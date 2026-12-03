@@ -1,5 +1,5 @@
 {
-  "next": 5779,
+  "next": 5781,
   "tickets": [
     {
       "id": 47,
@@ -38768,7 +38768,7 @@
         "kind:bug"
       ],
       "epic": "diagnostics",
-      "body": "From the AoC session (2026 day 3, 519213bbc). isTree: ∀ (at: Location) => p at ↔ q at; 'at => Iff.symm (isTree at)' gets 'write Iff.symm ∘ isTree', which doesn't check: ∘ needs a non-dependent function. Expected: no hint when the inner function's type is dependent. DeepSeek, ~20 min, queued for a build slot. Tell the AoC session when it lands.",
+      "body": "From the AoC session (2026 day 3, 519213bbc). isTree: ∀ (at: Location) => p at ↔ q at; 'at => Iff.symm (isTree at)' gets 'write Iff.symm ∘ isTree', which doesn't check: ∘ needs a non-dependent function. Expected: no hint when the inner function's type is dependent. DeepSeek, ~20 min, queued for a build slot. Tell the AoC session when it lands.\n\nMore from the AoC session (3 Dec): L-COMPOSE also suggests Nat.squareLog2SuccLe ∘ size for x => Nat.squareLog2SuccLe (size x) (dependent result: E-TYPE-MISMATCH); std's Cost.logLinearOfSucc has the same lambda shape.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -40229,6 +40229,32 @@
       "labels": [],
       "epic": "syntax-language",
       "body": "From SW-5735 review (docs/reviews/SW-5735-review.md). DeepSeek, 15 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5779,
+      "title": "L-MEMBERSHIP quick fix breaks a thunk whose result type isn't known: (_ => set.contains x) → (_ => x ∈ set) elaborates as the proposition; don't fire (or keep the Bool) when the expected type is open",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From the AoC 2018 session, 3 Dec, writing day 3's time bounds (aoc/src/Aoc/Year2026/Day03/Proofs/Cost.sw). Passed to Bool.ifThenElse.time with the result type open. Workaround: [a := Bool] on the call. Sonnet, 30 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5780,
+      "title": "arithmetic: E-ARITHMETIC-INTERNAL 'made a proof that doesn't check' after the L-MEMBERSHIP fix turned a Bool thunk into a proposition",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From the AoC 2018 session, 3 Dec, writing day 3's time bounds (aoc/src/Aoc/Year2026/Day03/Proofs/Cost.sw). Compiler bug in arithmetic's proof construction; reproduce from the L-MEMBERSHIP case (False as False = True). Opus/Fable, 40 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
