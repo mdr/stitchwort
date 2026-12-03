@@ -1,5 +1,5 @@
 {
-  "next": 5851,
+  "next": 5852,
   "tickets": [
     {
       "id": 47,
@@ -40834,10 +40834,12 @@
       "where": "",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5815 (docs/proposals/derived-instance-times.md). Stage 2, after stage 1. Sonnet, 15 min.\n\nD3938 (Matt, 3 Dec 14:39): accept rec, Ord.compare.cost.\n\n21:26: the AoC session is doing the aoc/ part (day 3 Cost.sw, Aoc.Common.Proofs.PlaneCost; delete coordsCompareCost/Is). Left for a lane: std Ord/Time.sw and docs/syntax.md's spotCost paragraph.",
+      "body": "From SW-5815 (docs/proposals/derived-instance-times.md). Stage 2, after stage 1. Sonnet, 15 min.\n\nD3938 (Matt, 3 Dec 14:39): accept rec, Ord.compare.cost.\n\n21:26: the AoC session is doing the aoc/ part (day 3 Cost.sw, Aoc.Common.Proofs.PlaneCost; delete coordsCompareCost/Is). Left for a lane: std Ord/Time.sw and docs/syntax.md's spotCost paragraph.\n\n21:31: aoc part done by the AoC session (ded3ed347): coordsCompareCost/Is deleted; coordsCompareCostAtMost states Ord.compare.cost ≤ 11; day 3 uses .cost (day 3 line 156 uses _ for now, see new ticket). Left: std Ord/Time.sw, docs/syntax.md hand-copy paragraph, proposal history mention.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "ded3ed347"
+      ]
     },
     {
       "id": 5822,
@@ -41216,6 +41218,19 @@
       "labels": [],
       "epic": "proof-automation",
       "body": "From SW-5820. Sonnet, 25 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5851,
+      "title": "Ord.compare.cost passed where the key type is an alias (Location = Coords YDown) doesn't reduce to the derived %compare.time: Set.fromListTimeAtMostLength trees Ord.compare.cost 11 (a b => coordsCompareCostAtMost a b) fails 'expected Ord.compare.cost a b ≤ 11, but this has type Coords.%compare.time a b ≤ 11'; bare lemma fails on Coords YDown vs Location",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From the AoC session after SW-5821, 3 Dec. Works: Set.containsTimeAtMost trees key Ord.compare.cost 11 (other => …). Workaround: _ in place of Ord.compare.cost (day 3 Cost.sw line 156). Likely the queued .cost term (type annotation) not unfolded during the comparison, or alias not unfolded. Bug fix carries a test. Fable/Opus, 30 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
