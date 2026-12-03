@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-COST-BOUND] Error: this cost bound can't be stated: only its leading parameters may be implicit or `auto`
+    ╭─[ reject/time-bound-auto-after-explicit.sw:11:35 ]
+    │
+ 11 │ theorem distinctBound ∀ (c: Nat): distinct.time ∈ O (n * Nat.log2 n) where n := xs.length, compareTime := a b => c := ?
+    │                                   ──────┬──────  
+    │                                         ╰──────── the function bounded
+    │ 
+    │ Note: a bound reads `f.time ∈ O(n * n) where n := xs.length`, with `xs` a parameter of `f.time` (docs/syntax.md, "Time bounds")
+────╯

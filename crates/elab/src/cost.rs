@@ -16,6 +16,9 @@
 //!   `∀ [a: Type] => Cost.O …`; except an effect row, which is the empty
 //!   one, and a divergence index, `Total`: a time function is about a pure
 //!   use.
+//! - A leading `auto` parameter (`Set.fromList`'s `[auto ord: Ord k]`) is
+//!   generalised the same way, as an `auto` parameter of the statement:
+//!   the bound holds for every instance, and no instance is searched for.
 //! - A size named as one of `t`'s parameters fixes it instead
 //!   (`where fTime := x => k`), so a higher-order time function is bounded
 //!   for a given cost of its function argument.
@@ -95,15 +98,20 @@ pub(crate) fn infer_big_o(
     let (t_term, t_ty) = infer(cx, t)?;
     let gv = cx.g();
     let mark = cx.mark();
-    // Leading implicit parameters: bound here, and around the statement.
-    let mut implicits: Vec<(Name, Term)> = Vec::new();
+    // Leading implicit and `auto` parameters: bound here, and around the
+    // statement, each with its own kind, so that a size which needs an
+    // instance (`xs.toSet.size`) finds the `auto` one in scope.
+    let mut implicits: Vec<(Name, Icit, Term)> = Vec::new();
     let mut ty = force(&gv, t_ty)?;
     let mut t_term = t_term;
-    while let Value::Pi(x, Icit::Implicit, dom, cod, _) = &ty {
+    while let Value::Pi(x, icit @ (Icit::Implicit | Icit::Auto), dom, cod, _) = &ty {
+        let icit = *icit;
         let dom_term = cx.quote_folded(dom)?;
         // An effect row is the empty one, and a divergence index `Total`:
         // a time function is about a pure use (crates/elab/src/time.rs).
-        if let Some(pure) = pure_constant(cx, &dom_term) {
+        if icit == Icit::Implicit
+            && let Some(pure) = pure_constant(cx, &dom_term)
+        {
             let value = cx.eval(&pure)?;
             t_term = Term::App(Rc::new(t_term), Rc::new(pure), Icit::Implicit);
             ty = force(&gv, cod.apply(&gv, value)?)?;
@@ -111,32 +119,26 @@ pub(crate) fn infer_big_o(
         }
         let var = cx.fresh_var(dom);
         cx.bind(x, (**dom).clone());
-        cx.set_kind(Icit::Implicit);
-        implicits.push((x.clone(), dom_term));
+        cx.set_kind(icit);
+        implicits.push((x.clone(), icit, dom_term));
         t_term = Term::App(
             Rc::new(t_term.shift(&gv, 1, 0)?),
             Rc::new(Term::Var(0)),
-            Icit::Implicit,
+            icit,
         );
         ty = force(&gv, cod.apply(&gv, var)?)?;
     }
     let result = bounded(cx, op, o, t, t_term, ty, &sizes, g);
     cx.reset(mark);
     let mut prop = result?;
-    for (x, dom) in implicits.into_iter().rev() {
-        prop = Term::Pi(
-            x,
-            Icit::Implicit,
-            Rc::new(dom),
-            Rc::new(prop),
-            ProofMark::NotProof,
-        );
+    for (x, icit, dom) in implicits.into_iter().rev() {
+        prop = Term::Pi(x, icit, Rc::new(dom), Rc::new(prop), ProofMark::NotProof);
     }
     Ok((prop, Value::Sort(Sort::Prop)))
 }
 
-/// The `Cost.O` statement, in the context with `t`'s implicit parameters
-/// bound: `t_term` is `t` applied to them, of type `ty`.
+/// The `Cost.O` statement, in the context with `t`'s leading implicit and
+/// `auto` parameters bound: `t_term` is `t` applied to them, of type `ty`.
 #[allow(clippy::too_many_arguments)]
 fn bounded(
     cx: &mut Ctx,
@@ -155,7 +157,7 @@ fn bounded(
             return Err(error(
                 cx,
                 t.span(),
-                "only its leading parameters may be implicit, and none may be `auto`",
+                "only its leading parameters may be implicit or `auto`",
             ));
         }
         if cod.body.mentions(0) {
