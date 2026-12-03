@@ -1,5 +1,5 @@
 {
-  "next": 5659,
+  "next": 5661,
   "tickets": [
     {
       "id": 47,
@@ -38497,16 +38497,18 @@
     },
     {
       "id": 5651,
-      "title": "The shipped AoC check cache has no entries for any day's Proofs namespaces",
+      "title": "Playground proof cache: confirm day proofs replay, then a completeness gate, mismatch signal and replay test (docs/proposals/playground-proof-cache.md)",
       "status": "doing",
       "agent": "Fable",
       "where": "SW-5651",
       "labels": [],
       "epic": "editor-playground",
-      "body": "Found by SW-5647: since SW-5433 the cache build checks only days[0].open and its imports, so every day's proofs are checked in the browser on first open.\n\n3 Dec: Fable design, est. 40 min -> docs/proposals/playground-proof-cache.md",
+      "body": "Found by SW-5647: since SW-5433 the cache build checks only days[0].open and its imports, so every day's proofs are checked in the browser on first open.\n\n3 Dec: Fable design, est. 40 min -> docs/proposals/playground-proof-cache.md\n\n09:43 3 Dec: Fable design merged. The original premise (no proofs shipped) looks wrong: the 2 Dec build has 79/81 Proofs namespaces (Chrome); SW-5647's lane probably saw a stale cache (key covers the namespace list; day 3 added this morning). Stages 0-3 Sonnet; stage 0 (confirm on a fresh build) after SW-5650. D3898 (build gate), D3899 (say 'replayed') on the decisions page. Model result: Fable, worked, 5 min (est. 40).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "521e55be7"
+      ]
     },
     {
       "id": 5652,
@@ -38597,6 +38599,36 @@
       "labels": [],
       "epic": "aoc-older",
       "body": "From SW-5645 review. O(n * log2 d) would be false at d = 1. DeepSeek, ~10 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5659,
+      "title": "Aoc.Year2024.Day22.Proofs has no playground cache entry in either browser (likely fails the worker's limits)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "editor-playground",
+      "body": "From SW-5651's design (docs/proposals/playground-proof-cache.md).",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5660,
+      "title": "WebKit playground cache lacks proofs for 2018 d6, 2020 d16, 2021 d16, 2024 d4 (smaller stack guard)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "editor-playground",
+      "body": "From SW-5651's design.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
