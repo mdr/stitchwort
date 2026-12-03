@@ -38576,7 +38576,7 @@
       "where": "",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5645 review (docs/reviews/SW-5645-cost-o-definition.md). Sonnet, ~30 min. Blocked on D3886.\n\nD3886 (Matt, 3 Dec ~09:45): keep Cost.O, add these bridges. Unblocked; queued after SW-5539 stage 1 for a build slot.",
+      "body": "From SW-5645 review (docs/reviews/SW-5645-cost-o-definition.md). Sonnet, ~30 min. Blocked on D3886.\n\nD3886 (Matt, 3 Dec ~09:45): keep Cost.O, add these bridges. Unblocked; queued after SW-5539 stage 1 for a build slot.\n\nHeld: Matt opened the definition itself to review (SW-5665, 3 Dec). Don't start the bridges until that review is decided.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
