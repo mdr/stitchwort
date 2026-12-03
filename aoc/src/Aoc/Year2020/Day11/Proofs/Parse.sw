@@ -10,8 +10,12 @@ import Aoc.Year2020.Day11 (..)
 import Aoc.Year2020.Day11.Spec (RowWritten, symbol)
 import Std (Fail, List, NonEmptyList, Parse, Result, Text)
 
+--| The cell parser `parseGridWith` makes from `parseLayout`'s legend.
+def seat(): {Parse Char} Seat := Parse.pick [(".", Floor), ("L", Empty), ("#", Occupied)]
+
 theorem readsSeat: Parse.Reads seat (read seat => read = [symbol seat]) :=
-  Parse.readsWeaken (Parse.readsPickBy [Floor, Empty, Occupied] Seat.symbol) (read seat (Both member same) =>
+  Parse.readsWeaken (Parse.readsPickBy [Floor, Empty, Occupied] (seat => (symbol seat).toText)) (read seat (Both member
+      same) =>
     match seat with
       | Floor | Empty => same
       | Occupied => same)

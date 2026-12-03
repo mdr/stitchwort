@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `howMany`
+    ╭─[ reject/time-bound-unnamed-parameter.sw:13:60 ]
+    │
+ 13 │ theorem quadrupleLinear: quadruple.time ∈ O (n) where n := howMany := Cost.ofLe _ _ 1 8 (count => ?)
+    │                                                            ───┬───  
+    │                                                               ╰───── not in scope
+    │ 
+    │ Note: the function bounded has a parameter with no name for a size to mention: name it in the definition's type, `def f: (xs: List a) → Nat := …`
+────╯

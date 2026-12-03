@@ -1,5 +1,5 @@
 {
-  "next": 5653,
+  "next": 5670,
   "tickets": [
     {
       "id": 47,
@@ -36581,17 +36581,17 @@
     {
       "id": 5539,
       "title": "A - operator on Mod n (design first: a Sub interface and how it relates to Nat's truncating and Int's -, or a narrower fix); today only Mod.sub, no Sub or Neg interface",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5539",
       "labels": [
         "kind:feature",
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "Matt, 2 Dec 2026 (via the AoC session): 'interesting to consider'. mstksg's day 2 part 1 used (next - prev - 1) + 1 in Finite 6. Needs a short design (Opus) before code.",
+      "body": "Matt, 2 Dec 2026 (via the AoC session): 'interesting to consider'. mstksg's day 2 part 1 used (next - prev - 1) + 1 in Finite 6. Needs a short design (Opus) before code.\n\n3 Dec, Matt via the AoC session: the design should also cover subtraction on Aoc.Common's Coords f (a proper group inverse, each field Int's -), not only Mod n. Day 3 (Year2026/Day03) has topRight.minus topLeft |> .turnRight; wants topRight - topLeft once - has an interface. Tell the AoC session when SW-5539 lands.\n\n09:18 3 Dec: Matt asked for a Fable design lane: docs/proposals/subtraction.md, est. 50 min, D base D3883.\n\n09:23 3 Dec: Fable design note docs/proposals/subtraction.md (lane/SW-5539, dd78d667f): rec lawful Sub over Add + Neg over Sub; D3883 (lawful?), D3884 (names), D3885 (prefix - now). D3883 on the decisions page. Model result: Fable, worked, 5 min (est. 50).\n\nD3883 (Matt, 3 Dec ~09:35): accepted, a lawful Sub over Add and Neg over Sub. D3884 (names) and D3885 (prefix -x now) on the decisions page.\n\nD3884 (Matt, 3 Dec ~09:36): names Sub and Neg. D3885: prefix -x through Neg, as stage 2. Stage 1 queued on Fable for the next free build slot.\n\n10:26 3 Dec: stage 1 (Sub, binary -) on Fable, est. 50 min.",
       "created": "2026-12-02",
-      "updated": "2026-12-02",
+      "updated": "2026-12-03",
       "commits": []
     },
     {
@@ -38199,33 +38199,35 @@
     {
       "id": 5633,
       "title": "'f.time ∈ O (…) where n := x.length' can't name a point-free definition's eta parameter (solvePart2.time's argument is anonymous: E-UNKNOWN-NAME), so day 2's part2Bound is written as unfolded Cost.O; let where bind the eta parameter's name, e.g. from the type or a binder",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "done",
+      "agent": "Fable",
+      "where": "SW-5633",
       "labels": [
         "kind:feature",
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5610 (Sonnet), 2 Dec 2026. Matt's target statements use the where form (docs/proposals/aoc-2026-bounds.md §1).",
+      "body": "From SW-5610 (Sonnet), 2 Dec 2026. Matt's target statements use the where form (docs/proposals/aoc-2026-bounds.md §1).\n\n3 Dec: Fable build lane, est. 60 min; stops for a D question if new syntax is needed\n\nMerged: named the parameter in solvePart2's type; part2Bound now in the where form (both forms prove each other); error note for unnamed parameters. Model result: Fable, worked, 23 min (est. 60).",
       "created": "2026-12-02",
-      "updated": "2026-12-02",
-      "commits": []
+      "updated": "2026-12-03",
+      "commits": [
+        "2c23bb892"
+      ]
     },
     {
       "id": 5634,
       "title": "arithmetic unfolds Nat.log2 (n + 1) into bitLength.%go and blows up (250M steps once); keep log2/bitLength opaque to it",
-      "status": "backlog",
-      "agent": "Sonnet",
-      "where": "Overmind lane/SW-5634",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5634",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5611 (Opus), 2 Dec 2026; worked round by quantifying over log values.\n\nOvermind lane stopped at a design question (17 min): the unfolding happens at evaluation, not in omega.rs: Nat.log2 is a non-glued def, so log2 (n+1) reduces to Succ (bitLength ((n+1)/2)) before arithmetic sees it. Options: a freeze-set for arithmetic (core, Opus) or opaque Nat.bitLength with unfolding where needed; either may change what arithmetic accepts. Parked for a decision; attempt patch in Overmind's scratchpad.",
+      "body": "From SW-5611 (Opus), 2 Dec 2026; worked round by quantifying over log values.\n\nOvermind lane stopped at a design question (17 min): the unfolding happens at evaluation, not in omega.rs: Nat.log2 is a non-glued def, so log2 (n+1) reduces to Succ (bitLength ((n+1)/2)) before arithmetic sees it. Options: a freeze-set for arithmetic (core, Opus) or opaque Nat.bitLength with unfolding where needed; either may change what arithmetic accepts. Parked for a decision; attempt patch in Overmind's scratchpad.\n\n3 Dec: Fable build lane, design then implement if it narrows nothing, est. 75 min",
       "created": "2026-12-02",
-      "updated": "2026-12-02",
+      "updated": "2026-12-03",
       "commits": []
     },
     {
@@ -38313,18 +38315,20 @@
     {
       "id": 5640,
       "title": "Audit elaborator callers of kernel conv (about 60 in crates/elab) for values holding solved-but-unfilled unknowns: conv doesn't look through them and says no (SW-5622's cause in arithmetic); also omega.rs atom's unification fallback is gated on an unsolved unknown in a read-back",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "done",
+      "agent": "Fable",
+      "where": "SW-5640",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5622 (Opus), 2 Dec 2026.",
+      "body": "From SW-5622 (Opus), 2 Dec 2026.\n\n3 Dec: Fable audit, est. 60 min -> docs/reviews/SW-5640-conv-solved-unknowns.md\n\nMerged: 65 calls, 30 safe, 35 wrong-'no' only, 0 soundness. Rec: conv looks through solved unknowns (SW-5661), D3890. Model result: Fable, worked, 7 min (est. 60).",
       "created": "2026-12-02",
-      "updated": "2026-12-02",
-      "commits": []
+      "updated": "2026-12-03",
+      "commits": [
+        "97a0be64e"
+      ]
     },
     {
       "id": 5641,
@@ -38395,23 +38399,25 @@
     {
       "id": 5645,
       "title": "Fable paper lane: review Cost.O's definition (∃ c d, ∀ x, t x ≤ c·g x + d) against Mathlib's filter-based IsBigO and the textbook threshold form; check our composition lemmas hold under each, the O(0) = O(1) quirk, multivariate pitfalls (Guéneau, Charguéraud, Pottier 2018); recommend an end state for Matt",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "done",
+      "agent": "Fable",
+      "where": "SW-5645",
       "labels": [
         "kind:docs",
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Matt, 2 Dec 2026 ~21:20, after comparing with Wikipedia's definition: 'Add it to the backlog to consider Fable paper lane later, we're well over token budget'. Rationale so far: docs/proposals/cost-bounds.md §6.2 (SW-5533).",
+      "body": "Matt, 2 Dec 2026 ~21:20, after comparing with Wikipedia's definition: 'Add it to the backlog to consider Fable paper lane later, we're well over token budget'. Rationale so far: docs/proposals/cost-bounds.md §6.2 (SW-5533).\n\n3 Dec: Fable paper lane, est. 45 min -> docs/reviews/SW-5645-cost-o-definition.md\n\nMerged: rec keep Cost.O (= t ≤ C·(g+1) on every input), add bridges (SW-5656). D3886/D3887 on the decisions page. Model result: Fable, worked, 5 min (est. 45).\n\nD3886 answered: keep, add bridges (SW-5656).",
       "created": "2026-12-02",
-      "updated": "2026-12-02",
-      "commits": []
+      "updated": "2026-12-03",
+      "commits": [
+        "c2cb866a3"
+      ]
     },
     {
       "id": 5646,
       "title": "Playground: show a project day's code while the compiler downloads: loadProject awaits giveShippedCache (fetching and unpacking the day's check cache, after versionReady) before focusDay shows the file; show the files first, hand the cache over before the first check",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5646",
       "labels": [
@@ -38419,15 +38425,17 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "Matt, 2 Dec 2026 ~21:35, screenshot of an empty editor beside 'Downloading the compiler: 9.8 of 17.2 MB': 'could we show the code while the progress bar is loading? Or is that awkward'.",
+      "body": "Matt, 2 Dec 2026 ~21:35, screenshot of an empty editor beside 'Downloading the compiler: 9.8 of 17.2 MB': 'could we show the code while the progress bar is loading? Or is that awkward'.\n\nModel result: DeepSeek, needed fixes (third commit skipped proofs to pass tests: rejected; Opus lane SW-5647 fixed progress and banner properly), ~40 min (est. 30).",
       "created": "2026-12-02",
-      "updated": "2026-12-02",
-      "commits": []
+      "updated": "2026-12-03",
+      "commits": [
+        "cbd6c5856"
+      ]
     },
     {
       "id": 5647,
       "title": "Playground loads take minutes: the AoC project is fetched as 806 separate files, 16 at a time through the COI service worker, before the day shows; plus the 17 MB wasm and the 6.5 MB std cache, which GitHub Pages serves with max-age=600. Bundle each project into one archive like std.bundle, fetch the opened day's files first, and keep versioned assets in Cache Storage across visits",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/scratch-sw-5646",
       "labels": [
@@ -38435,10 +38443,13 @@
         "impact:high"
       ],
       "epic": "editor-playground",
-      "body": "Matt, 2 Dec 2026 ~21:40: 'Seems to take eternity to load the playground at the moment, like multiple minutes', with screenshots: 'Downloading the standard library: 9.6 of 10.0 MB', 'Loading the project: 166 of 806 files'. See SW-5646 (show code while loading).\n\n08:10 3 Dec: Opus lane from DeepSeek's cbd6c5856+a8e17185d; finding why the shipped AoC cache stops replaying. DeepSeek's 0a4fb4d98 (skips deep proofs on first load) rejected: Matt, 'don't skip proofs'. Est. 45 min.",
+      "body": "Matt, 2 Dec 2026 ~21:40: 'Seems to take eternity to load the playground at the moment, like multiple minutes', with screenshots: 'Downloading the standard library: 9.6 of 10.0 MB', 'Loading the project: 166 of 806 files'. See SW-5646 (show code while loading).\n\n08:10 3 Dec: Opus lane from DeepSeek's cbd6c5856+a8e17185d; finding why the shipped AoC cache stops replaying. DeepSeek's 0a4fb4d98 (skips deep proofs on first load) rejected: Matt, 'don't skip proofs'. Est. 45 min.\n\nMerged: 121/126 browser tests on the lane, the 5 failures are day 1's dayBound E-RESOURCE, also on main (SW-5650). Model result: Opus, worked, 27 min (est. 45).",
       "created": "2026-12-02",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "a8e17185d",
+        "535670850"
+      ]
     },
     {
       "id": 5648,
@@ -38458,45 +38469,50 @@
     {
       "id": 5649,
       "title": "L-UNUSED-ABILITY misses abilities performed on the left of a |> pipe",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": "scratch-sw-5649",
       "labels": [
         "kind:bug"
       ],
       "epic": "diagnostics",
-      "body": "From the AoC session for Matt (3 Dec). In 2026 day 3 (aoc/src/Aoc/Year2026/Day03/Day03.sw):\n  def parseForest (input: Text): {Fail} Forest :=\n    let trees := parseGrid input spot |> .positionsWhere (== Tree)\n    ...\nparseGrid is {Fail}. stitchwort lint says L-UNUSED-ABILITY 'Fail is declared but never performed' and offers to drop it; doing so gives E-ABILITY. Splitting the pipe into two lets silences it. Lint: crates/elab/src/lint_unused_ability.rs. Tell the AoC session when it lands.",
+      "body": "From the AoC session for Matt (3 Dec). In 2026 day 3 (aoc/src/Aoc/Year2026/Day03/Day03.sw):\n  def parseForest (input: Text): {Fail} Forest :=\n    let trees := parseGrid input spot |> .positionsWhere (== Tree)\n    ...\nparseGrid is {Fail}. stitchwort lint says L-UNUSED-ABILITY 'Fail is declared but never performed' and offers to drop it; doing so gives E-ABILITY. Splitting the pipe into two lets silences it. Lint: crates/elab/src/lint_unused_ability.rs. Tell the AoC session when it lands.\n\nModel result: DeepSeek, needed fixes (didn't run the example's hash snapshot; I accepted it, additions only), ~20 min (est. 25).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "a34385fe1",
+        "39599c4e3"
+      ]
     },
     {
       "id": 5650,
       "title": "AoC 2026 day 1 dayBound runs out of resources in the playground (E-RESOURCE), breaking 5 browser tests on main",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "SW-5650",
       "labels": [
         "kind:bug"
       ],
       "epic": "editor-playground",
-      "body": "Found by the SW-5647 lane (3 Dec): in Chrome, checking aoc/src/Aoc/Year2026/Day01/Proofs/Cost.sw fails at line 229 (dayBound): 'recursed more deeply than allowed'. Reproduced with main's page code. Arrived with SW-5611/SW-5644 on 2 Dec; the deployed playground (9185c1dfa) is affected. Breaks browser tests: shipped, damaged, both line-numbers, opens as project. Per readability-over-check-speed: prefer fixing the checker/limits over reshaping the proof.",
+      "body": "Found by the SW-5647 lane (3 Dec): in Chrome, checking aoc/src/Aoc/Year2026/Day01/Proofs/Cost.sw fails at line 229 (dayBound): 'recursed more deeply than allowed'. Reproduced with main's page code. Arrived with SW-5611/SW-5644 on 2 Dec; the deployed playground (9185c1dfa) is affected. Breaks browser tests: shipped, damaged, both line-numbers, opens as project. Per readability-over-check-speed: prefer fixing the checker/limits over reshaping the proof.\n\n09:00 3 Dec: Matt, 'please can you fix the playground?' Opus lane, est. 60 min: fix the checker's depth, not the proof.\n\n10:25: lane done (85 min, est. 60): kernel check_ctor loop, omega quote loop, termination walk loop; wasm stack 846 -> 180 KiB; day 1 proofs check in the playground. 4/5 browser tests pass; 'opens as project' fails a 2.5 s speed limit (SW-5666). Fable review + soundness corpus running before merge.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
     },
     {
       "id": 5651,
-      "title": "The shipped AoC check cache has no entries for any day's Proofs namespaces",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "title": "Playground proof cache: confirm day proofs replay, then a completeness gate, mismatch signal and replay test (docs/proposals/playground-proof-cache.md)",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5651",
       "labels": [],
       "epic": "editor-playground",
-      "body": "Found by SW-5647: since SW-5433 the cache build checks only days[0].open and its imports, so every day's proofs are checked in the browser on first open.",
+      "body": "Found by SW-5647: since SW-5433 the cache build checks only days[0].open and its imports, so every day's proofs are checked in the browser on first open.\n\n3 Dec: Fable design, est. 40 min -> docs/proposals/playground-proof-cache.md\n\n09:43 3 Dec: Fable design merged. The original premise (no proofs shipped) looks wrong: the 2 Dec build has 79/81 Proofs namespaces (Chrome); SW-5647's lane probably saw a stale cache (key covers the namespace list; day 3 added this morning). Stages 0-3 Sonnet; stage 0 (confirm on a fresh build) after SW-5650. D3898 (build gate), D3899 (say 'replayed') on the decisions page. Model result: Fable, worked, 5 min (est. 40).\n\nD3898 (Matt, 3 Dec ~09:48): yes, the build fails on a missing entry, with an exceptions list. Stages 0-3 queued after SW-5650. D3899 (say 'replayed') not yet asked.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "521e55be7"
+      ]
     },
     {
       "id": 5652,
@@ -38507,6 +38523,235 @@
       "labels": [],
       "epic": "test-infra",
       "body": "Found by SW-5647: replay takes 0.54 s but the navigation index takes ~3 s, so the new worker sits within ~2% of the test's half-time threshold, on main too. Make the index cheaper or lazier; changing the test is Matt's call.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5653,
+      "title": "Comprehension generators accept a NonEmptyList, iterating its items as if .toList were written",
+      "status": "done",
+      "agent": "Opus",
+      "where": "SW-5653",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From the AoC session for Matt (3 Dec). 2026 day 3 (aoc/src/Aoc/Year2026/Day03/Day03.sw) has [for (y, row) in forest.treesIndexedByRow.toList, if y >= tree.y, other in row.toList, if other.x > tree.x => other], where row: NonEmptyList Location (from groupBy). Writing 'other in row' gives E-TYPE-MISMATCH (expected List _a): generators lower to List.filterMap/flatMap in crates/syntax/src/lower/comprehension.rs, before types are known. Wanted: a NonEmptyList generator iterates its items; the result is still a List. Tell the AoC session when it lands.\n\nModel result: Opus, worked, 20 min (est. 60). Mechanism: generators lower to hidden dot methods resolved to List.map/filterMap/flatMap; a NonEmptyList source goes through toList (same term as writing .toList).",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": [
+        "d2de897b9"
+      ]
+    },
+    {
+      "id": 5654,
+      "title": "Comprehension hover shows List.map for a NonEmptyList source, without the toList it is read through",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "Found by SW-5653: crates/driver/src/comprehension_hover.rs works from text alone; for a NonEmptyList generator source it shows a call that isn't the real term.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5655,
+      "title": "Hint: drop .toList on a NonEmptyList comprehension generator source",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "Found by SW-5653: x in xs.toList with xs a NonEmptyList can drop .toList; same term.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5656,
+      "title": "Cost.O bridge theorems: Cost.O g t ↔ ∃ C, ∀ x, t x ≤ C*(g x + 1), and the textbook threshold form when g ≥ 1 eventually; doc wording 'g + 1, on every input'",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From SW-5645 review (docs/reviews/SW-5645-cost-o-definition.md). Sonnet, ~30 min. Blocked on D3886.\n\nD3886 (Matt, 3 Dec ~09:45): keep Cost.O, add these bridges. Unblocked; queued after SW-5539 stage 1 for a build slot.\n\nHeld: Matt opened the definition itself to review (SW-5665, 3 Dec). Don't start the bridges until that review is decided.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5657,
+      "title": "Cost.mul: product rule O(f)·O(g) ⊆ O((f+1)·(g+1))",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From SW-5645: the naive product rule is false under Cost.O; the +1 form holds. Backlog until a proof wants it.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5658,
+      "title": "AoC 2026 cost headers and sugar: Day 1 header says O(n log d) but the theorem is n*(log2 d + 1); Day 2 part2Bound uses raw Cost.O (until SW-5633); annotate distanceToConstant",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "aoc-older",
+      "body": "From SW-5645 review. O(n * log2 d) would be false at d = 1. DeepSeek, ~10 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5659,
+      "title": "Aoc.Year2024.Day22.Proofs has no playground cache entry in either browser (likely fails the worker's limits)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "editor-playground",
+      "body": "From SW-5651's design (docs/proposals/playground-proof-cache.md).",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5660,
+      "title": "WebKit playground cache lacks proofs for 2018 d6, 2020 d16, 2021 d16, 2024 d4 (smaller stack guard)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "editor-playground",
+      "body": "From SW-5651's design.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5661,
+      "title": "conv looks through solved unknowns (force_solved in conv_step), fixing 35 at-risk tactic sites; simplify omega same_atom",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5640 audit (docs/reviews/SW-5640-conv-solved-unknowns.md), stage 1. Needs D3890. Opus or Fable, 60 min; docs/core.md; repros R1-R6 as examples; soundness set needs Matt's agreement in the brief. Then a Fable review (20 min).\n\nD3890 (Matt, 3 Dec ~09:46): yes. Queued on Fable for a build slot (kernel crate: soundness set to run in-lane per soundness-for-kernel-changes; Fable review after).",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5662,
+      "title": "Tidy by_hypothesis and conv_now's doc after the conv change",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5640, stage 4. DeepSeek, 20 min, after SW-5661.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5663,
+      "title": "omega.rs:4609, 4636 and ring.rs:1280 retry a failed unify on a read-back for the solved-unknown reason; revisit after the conv change",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From SW-5640.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5664,
+      "title": "stitchwort doc omits 'n = count' when a size is exactly a parameter (where n := count)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From SW-5633: examples/accept/time-bound-point-free.sw's quadruple shows 'time O(n), proved'. crates/driver/src/cost_bounds.rs.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5665,
+      "title": "Literature review: definitions of Big O for verified cost bounds, the major options and their trade-offs (open to changing Cost.O)",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5665",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "Matt, 3 Dec: 'let's do a proper literature review. Let's not bias it towards any particular solution... I'm open to changing our definition of big O... survey the landscape... what are the major options... pros and cons of each.' Fable paper lane; output docs/reviews/<id>-big-o-literature.md.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5666,
+      "title": "Keep k * x folded when x is a folded call (native::folds_mul), so 853 * (5 * …) doesn't expand to 853 copies; dayBound is 21.7M steps / 6.5 s in wasm",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5666",
+      "labels": [],
+      "epic": "performance",
+      "body": "From SW-5650 (finding 1). Breaks the browser test 'an AoC day opens as project files' (2.5 s limit). Changes when terms are computed: Opus/Fable.\n\n10:26 3 Dec: Fable build lane, est. 60 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5667,
+      "title": "Termination walk loops on an application's last argument too (about 700 frames deep on day 1, near Safari's limit)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5650 (finding 2).",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5668,
+      "title": "A playground-guard flag for stitchwort check, or make SW-5650's guarded.mjs a task, to reproduce playground E-RESOURCE natively",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "test-infra",
+      "body": "From SW-5650 (finding 4); repro needed a wasm build and a Node script (~13 min a measurement).",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5669,
+      "title": "L-COMPOSE suggests f ∘ g when g is a dependent ∀ (e.g. Iff.symm ∘ isTree), which fails E-TYPE-MISMATCH",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "diagnostics",
+      "body": "From the AoC session (2026 day 3, 519213bbc). isTree: ∀ (at: Location) => p at ↔ q at; 'at => Iff.symm (isTree at)' gets 'write Iff.symm ∘ isTree', which doesn't check: ∘ needs a non-dependent function. Expected: no hint when the inner function's type is dependent. DeepSeek, ~20 min, queued for a build slot. Tell the AoC session when it lands.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []

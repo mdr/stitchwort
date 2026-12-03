@@ -123,7 +123,7 @@ def Machine.fewestTokens (machine: Machine): Option Nat :=
 
 --| Part 2's prize, 10000000000000 further along both axes.
 def Machine.corrected (machine: Machine): Machine :=
-  { machine | prize = machine.prize.plus { x = 10000000000000, y = 10000000000000 } }
+  { machine | prize = machine.prize + { x = 10000000000000, y = 10000000000000 } }
 
 def solvePart1 (machines: List Machine): Nat :=
   machines.sumBy (machine => machine.fewestTokensWithin 100 |> .getOrElse 0)

@@ -18,7 +18,6 @@ test "steps" :=
     ∧ (at 0 0).step Left == None
     ∧ (at 1 1).step Up == Some (at 0 1)
     ∧ (at 1 1).step Right == Some (at 1 2)
-test "below and across" := (at 2 3).below 4 == at 6 3 ∧ (at 2 3).across 4 == at 2 7
 test "neighbours in a corner" := (at 0 0).neighbours == [at 0 1, at 1 0]
 test "neighbours inside" := (at 2 3).neighbours == [at 1 3, at 2 4, at 3 3, at 2 2]
 test "around a corner" := (at 0 0).around == [at 0 1, at 1 0, at 1 1]
@@ -67,6 +66,12 @@ test "parse a short row" := parsedGrid "123\n45\n" == Err "line 2: expected 3 ce
 test "parse a letter" :=
   parsedGrid "123\n4x6\n" == Err "line 2, column 2: expected a digit or the end of the line, got 'x'"
 test "parse nothing" := parsedGrid "" == Err "expected a grid, got no cells"
+test "parse a grid by its legend" :=
+  (Fail.toResult (() => "#.\n.#\n" |> parseGridWith [('#', True), ('.', False)]) |> .map (.rows))
+    == Ok [[True, False], [False, True]]
+test "a character not in the legend" :=
+  (Fail.toResult (() => "#x\n" |> parseGridWith [('#', True), ('.', False)]) |> .map (.rows))
+    == Err "line 1, column 2: expected '#', '.' or the end of the line, got 'x'"
 test "an empty line has no cells" :=
   parsedGrid "\n\n" == Err "line 1, column 1: expected a digit, got the end of the line"
 

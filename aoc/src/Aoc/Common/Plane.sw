@@ -21,7 +21,7 @@
 --| (Proofs/Plane.sw), the tests in `Aoc.Common.Tests` (Tests/Plane.sw).
 
 namespace Aoc.Common
-import Std (Bool, Int, List, Nat, NonEmptyList, Option)
+import Std (Add, Bool, Int, List, Nat, NonEmptyList, Option)
 
 --| What a frame of reference says about the plane: which way `y` grows,
 --| as `1` (up the page) or `-1` (down it). Its law is all the turning
@@ -60,6 +60,24 @@ def Coords.zero: Coords f := { x = 0, y = 0 }
 
 --| Coordinates added: the step `other` taken from `coords`.
 def Coords.plus (coords other: Coords f): Coords f := { x = coords.x + other.x, y = coords.y + other.y }
+
+theorem coordsExt ∀ (coords other: Coords f) (sameX: coords.x = other.x) (sameY: coords.y = other.y): coords = other :=
+  match coords, other with | { x, y }, { x = otherX, y = otherY } => rewrite sameX, sameY
+
+theorem coordsPlusComm ∀ (coords other: Coords f): coords.plus other = other.plus coords :=
+  coordsExt _ _ (arithmetic) (arithmetic)
+
+theorem coordsPlusAssoc ∀ (coords other third: Coords f):
+    (coords.plus other).plus third = coords.plus (other.plus third) :=
+  coordsExt _ _ (arithmetic) (arithmetic)
+
+theorem coordsPlusZero ∀ (coords: Coords f): coords.plus Coords.zero = coords := coordsExt _ _ (arithmetic) (arithmetic)
+
+theorem coordsZeroPlus ∀ (coords: Coords f): Coords.zero.plus coords = coords := coordsExt _ _ (arithmetic) (arithmetic)
+
+--| `+` on coordinates is `plus`.
+instance Coords.instAdd: Add (Coords f) :=
+  { zero = Coords.zero, add = Coords.plus, zeroAdd = coordsZeroPlus, assoc = coordsPlusAssoc, comm = coordsPlusComm }
 
 --| The step from `other` to `coords`, so that `other.plus (coords.minus other)` is `coords`.
 def Coords.minus (coords other: Coords f): Coords f := { x = coords.x - other.x, y = coords.y - other.y }
@@ -137,11 +155,11 @@ def Heading.toCoords [auto frame: Frame f]: Heading → Coords f
   | West => { x = -1, y = 0 }
 
 --| One step along `heading`.
-def Coords.step [auto frame: Frame f] (coords: Coords f) (heading: Heading): Coords f := coords.plus heading.toCoords
+def Coords.step [auto frame: Frame f] (coords: Coords f) (heading: Heading): Coords f := coords + heading.toCoords
 
 --| `distance` steps along `heading`.
 def Coords.moved [auto frame: Frame f] (coords: Coords f) (heading: Heading) (distance: Nat): Coords f :=
-  coords.plus (heading.toCoords.times distance.toInt)
+  coords + heading.toCoords.times distance.toInt
 
 --| A rectangle of the plane from corner `low` to corner `high`, both
 --| corners included: `low.x ≤ x ≤ high.x` and `low.y ≤ y ≤ high.y`. `low`
@@ -220,6 +238,9 @@ def Coords.toPoint (coords: Coords YDown): Option Point :=
 --| The step across a grid as `Coords YDown`: `x` the columns and `y` the
 --| rows, `y` down as rows are.
 def Offset.toCoords (offset: Offset): Coords YDown := { x = offset.columns, y = offset.rows }
+
+--| A grid position as `Coords YDown`: `x` the column and `y` the row.
+def Position.toCoords (position: Position): Coords YDown := { x = position.column.toInt, y = position.row.toInt }
 
 --| The grid offset of `YDown` coordinates: `x` columns, `y` rows.
 def Coords.toOffset (coords: Coords YDown): Offset := { rows = coords.y, columns = coords.x }

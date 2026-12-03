@@ -1,10 +1,3 @@
---| Advent of Code 2026, day 2: Fulminating Farmland. The input is the
---| robot's program, one line of colour letters (`obbvb`).
---|
---|   $ stitchwort run Aoc.Year2026.Day02.main < inputs/2026/day02.txt
---|
---| The tests are in `Aoc.Year2026.Day02.Tests` (Tests/).
-
 namespace Aoc.Year2026.Day02
 import Std (Char, Fail, IO, List, Text)
 
@@ -46,4 +39,4 @@ def Color.backFromRed (color: Color): Nat := (Color.count - color.index) % Color
 
 def furthestFirst (program: Program): Program := program.sortOn .backFromRed
 
-def solvePart2: Program → Nat := solvePart1 ∘ furthestFirst
+def solvePart2: (program: Program) → Nat := solvePart1 ∘ furthestFirst

@@ -54,7 +54,9 @@
 //! makes) is `NSucc` or `NAdd (NLit k)`, a stuck `a + b` is `NAdd`, `x * k`
 //! is `MulRight`, and `k * x` is `MulLeft k x` (up to [`MUL_LEFT_LIMIT`]),
 //! left folded as the call when `x` is a variable (`native::folds_mul`) and
-//! otherwise computed to `x + (x + … + 0)`. `a - b`, `Nat.max a b` and
+//! otherwise computed to `x + (x + … + 0)`, whose copies are found by
+//! reading them back with calls folded, also when `x` is a sum, so `x` is
+//! quoted once. `a - b`, `Nat.max a b` and
 //! `Nat.min a b` (stage 2) are atoms with an operation fact saying what
 //! they are (`FSub`/`FMax`/`FMin`, proved by `byComputing` since the environment
 //! holds the atom's own term), whose rows always hold and whose two cases
@@ -2706,26 +2708,55 @@ impl Quoter {
             return Ok(None);
         };
         let t = t.clone();
-        let t_term = cx.quote_unfolded(&t)?;
+        // The copies of `t` are the same value, so they read back the same
+        // with their calls kept folded, which is cheap. Reading a copy back
+        // unfolded costs the unfolding of every call in it:
+        // `686 * ((m + 1) * Nat.log2 (m + 1))` took 360 million steps that
+        // way (SW-5634). So unfolded read-back is only for a part that
+        // differs folded, and `t`'s is made when first needed.
+        let level = cx.level();
+        let t_folded = crate::check::quote_folded(&g, level, &t).ok();
+        let t_unfolded = std::cell::OnceCell::new();
+        let same_as_t = |x: &Value| -> Result<bool> {
+            if let Some(t_folded) = &t_folded
+                && let Ok(x_folded) = crate::check::quote_folded(&g, level, x)
+                && crate::matching::same(&x_folded, t_folded)
+            {
+                return Ok(true);
+            }
+            if t_unfolded.get().is_none() {
+                let _ = t_unfolded.set(cx.quote_unfolded(&t)?);
+            }
+            let t_term = t_unfolded.get().expect("set above");
+            Ok(crate::matching::same(&cx.quote_unfolded(x)?, t_term))
+        };
         let mut count: u32 = 0;
         let mut current = value.clone();
         loop {
             let current_forced = force(&g, current)?;
             match call_args(&current_forced, lib.add).as_deref() {
                 Some([x, rest]) => {
-                    if !crate::matching::same(&cx.quote_unfolded(x)?, &t_term) {
-                        return Ok(None);
+                    if same_as_t(x)? {
+                        count = count.saturating_add(1);
+                        current = rest.clone();
+                        continue;
                     }
-                    count = count.saturating_add(1);
-                    current = rest.clone();
+                    // When `t` is itself a sum `a + b`, the last copy is
+                    // one more `+`, whose first part is `a`, not `t`. Past
+                    // the limit the copies stay sums, which `quote` takes
+                    // one by one, where `k * t` would be refused.
+                    if (1..MUL_LEFT_LIMIT).contains(&count) && same_as_t(&current_forced)? {
+                        count = count.saturating_add(1);
+                        return Ok(Some((BigUint::from(count), t)));
+                    }
+                    return Ok(None);
                 }
                 _ => {
                     let (k, base) = stitchwort_core::native::view(&g, &current_forced)?;
                     let zero = base.is_none() && k == BigUint::default();
                     // The last `t + 0` is `t` itself when `t` is stuck: `+`
                     // computes on its second argument too (`nat_add.rs`).
-                    if !zero && crate::matching::same(&cx.quote_unfolded(&current_forced)?, &t_term)
-                    {
+                    if !zero && same_as_t(&current_forced)? {
                         count = count.saturating_add(1);
                         return Ok((count >= 2).then_some((BigUint::from(count), t)));
                     }

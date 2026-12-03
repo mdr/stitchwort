@@ -2119,7 +2119,13 @@ theorem reverseLinear: List.reverse.time ∈ O (n) where n := xs.length :=
 
 - The sizes are written in `f.time`'s parameters, by the names its
   definition gives them (`xs` here; a definition with arms names them in its
-  type, `def revNaive: (xs: List a) → List a`). Several sizes are one bound
+  type, `def revNaive: (xs: List a) → List a`, and so does one written
+  point-free, whose time function takes the arguments of the function it
+  evaluates to: `def solvePart2: (program: Program) → Nat := solvePart1 ∘
+  furthestFirst` gives `solvePart2.time ∈ O (n * log2 n) where n :=
+  program.length`; with the type `Program → Nat` the parameter has no name,
+  and a size that mentions one is `E-UNKNOWN-NAME`, with a note saying to
+  name it there). Several sizes are one bound
   in all of them: `len2.time ∈ O (n + m) where n := xs.length, m :=
   ys.length`. A `where` that names one of the parameters fixes it instead:
   `List.map.time ∈ O (n) where n := xs.length, fTime := x => k` bounds a
@@ -2778,12 +2784,14 @@ Examples: `examples/accept/ranges.sw`, `examples/accept/ranges-omega.sw`, `examp
 
 | Qualifier | Meaning |
 |---|---|
-| `p in xs` | each element of the list `xs`, matched against the pattern `p` (any pattern a lambda takes) |
+| `p in xs` | each element of the list `xs` (a `List` or a `NonEmptyList`), matched against the pattern `p` (any pattern a lambda takes) |
 | `some p in xs` | the same, keeping only the elements `p` matches |
 | `if c` (or `if h: c`) | keep this combination only if `c` |
 | `let p := e` | a name for the later qualifiers and the result |
 
 Each qualifier sees the names bound before it, the result sees them all, and none is seen outside the brackets. A later source may use earlier names (`b in a ..= n`) and is computed once per outer element. A source is read up to the next `,` or the `=>`, as a guard is, so `x in xs => e` doesn't read `xs => e` as a lambda; a range needs no brackets (`x in 0 ..< n`). `some in xs` binds a name `some`; before a pattern, `some` is the mark. A comprehension that starts with `if` or `let`, or has no `=>` and result, is `E-PARSE`. Inside the brackets lines continue as in any list literal.
+
+A source is a `List` or a `NonEmptyList` (such as a group from `groupBy`). A `NonEmptyList` source is read through its `toList`, so `x in group` is the same term, with the same hash, as `x in group.toList`, and the comprehension is still a `List` (`examples/accept/comprehension-nonempty.sw`). Which it is comes from the source's type where the comprehension is checked, a type defined as a `NonEmptyList` seen through; a source whose type isn't known yet there is taken to be a `List`. Anything else (a `Set`, a `Map`) is `E-TYPE-MISMATCH`: write `.toList`.
 
 It is the calls of the library's `List.map`, `List.filterMap` and `List.flatMap`, by their full names (a program's own functions of those names aren't used), and nothing else reaches the kernel:
 

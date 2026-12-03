@@ -80,20 +80,6 @@ theorem headingToDirectionOpposite ∀ (heading: Heading): heading.opposite.toDi
 
 -- Coordinates
 
-theorem coordsExt ∀ (coords other: Coords f) (sameX: coords.x = other.x) (sameY: coords.y = other.y): coords = other :=
-  match coords, other with | { x, y }, { x = otherX, y = otherY } => rewrite sameX, sameY
-
-theorem coordsPlusComm ∀ (coords other: Coords f): coords.plus other = other.plus coords :=
-  coordsExt _ _ (arithmetic) (arithmetic)
-
-theorem coordsPlusAssoc ∀ (coords other third: Coords f):
-    (coords.plus other).plus third = coords.plus (other.plus third) :=
-  coordsExt _ _ (arithmetic) (arithmetic)
-
-theorem coordsPlusZero ∀ (coords: Coords f): coords.plus Coords.zero = coords := coordsExt _ _ (arithmetic) (arithmetic)
-
-theorem coordsZeroPlus ∀ (coords: Coords f): Coords.zero.plus coords = coords := coordsExt _ _ (arithmetic) (arithmetic)
-
 --| From `other`, the step to `coords` arrives at `coords`.
 theorem coordsPlusMinus ∀ (coords other: Coords f): other.plus (coords.minus other) = coords :=
   coordsExt _ _ (arithmetic) (arithmetic)
