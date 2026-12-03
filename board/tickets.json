@@ -1,5 +1,5 @@
 {
-  "next": 5710,
+  "next": 5721,
   "tickets": [
     {
       "id": 47,
@@ -36593,7 +36593,7 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "Matt, 2 Dec 2026 (via the AoC session): 'interesting to consider'. mstksg's day 2 part 1 used (next - prev - 1) + 1 in Finite 6. Needs a short design (Opus) before code.\n\n3 Dec, Matt via the AoC session: the design should also cover subtraction on Aoc.Common's Coords f (a proper group inverse, each field Int's -), not only Mod n. Day 3 (Year2026/Day03) has topRight.minus topLeft |> .turnRight; wants topRight - topLeft once - has an interface. Tell the AoC session when SW-5539 lands.\n\n09:18 3 Dec: Matt asked for a Fable design lane: docs/proposals/subtraction.md, est. 50 min, D base D3883.\n\n09:23 3 Dec: Fable design note docs/proposals/subtraction.md (lane/SW-5539, dd78d667f): rec lawful Sub over Add + Neg over Sub; D3883 (lawful?), D3884 (names), D3885 (prefix - now). D3883 on the decisions page. Model result: Fable, worked, 5 min (est. 50).\n\nD3883 (Matt, 3 Dec ~09:35): accepted, a lawful Sub over Add and Neg over Sub. D3884 (names) and D3885 (prefix -x now) on the decisions page.\n\nD3884 (Matt, 3 Dec ~09:36): names Sub and Neg. D3885: prefix -x through Neg, as stage 2. Stage 1 queued on Fable for the next free build slot.\n\n10:26 3 Dec: stage 1 (Sub, binary -) on Fable, est. 50 min.\n\n10:48 3 Dec: stage 1 merged (c6427807e); verifying. Calls: an undecided - group still waits for a number type (not built at an unknown type like +); guide passage in ch. 5. Stage 3 must reword syntax.md's Mod paragraph. Findings SW-5701 SW-5702 SW-5703. Model result: Fable, worked, 22 min (est. 50).",
+      "body": "Matt, 2 Dec 2026 (via the AoC session): 'interesting to consider'. mstksg's day 2 part 1 used (next - prev - 1) + 1 in Finite 6. Needs a short design (Opus) before code.\n\n3 Dec, Matt via the AoC session: the design should also cover subtraction on Aoc.Common's Coords f (a proper group inverse, each field Int's -), not only Mod n. Day 3 (Year2026/Day03) has topRight.minus topLeft |> .turnRight; wants topRight - topLeft once - has an interface. Tell the AoC session when SW-5539 lands.\n\n09:18 3 Dec: Matt asked for a Fable design lane: docs/proposals/subtraction.md, est. 50 min, D base D3883.\n\n09:23 3 Dec: Fable design note docs/proposals/subtraction.md (lane/SW-5539, dd78d667f): rec lawful Sub over Add + Neg over Sub; D3883 (lawful?), D3884 (names), D3885 (prefix - now). D3883 on the decisions page. Model result: Fable, worked, 5 min (est. 50).\n\nD3883 (Matt, 3 Dec ~09:35): accepted, a lawful Sub over Add and Neg over Sub. D3884 (names) and D3885 (prefix -x now) on the decisions page.\n\nD3884 (Matt, 3 Dec ~09:36): names Sub and Neg. D3885: prefix -x through Neg, as stage 2. Stage 1 queued on Fable for the next free build slot.\n\n10:26 3 Dec: stage 1 (Sub, binary -) on Fable, est. 50 min.\n\n10:48 3 Dec: stage 1 merged (c6427807e); verifying. Calls: an undecided - group still waits for a number type (not built at an unknown type like +); guide passage in ch. 5. Stage 3 must reword syntax.md's Mod paragraph. Findings SW-5701 SW-5702 SW-5703. Model result: Fable, worked, 22 min (est. 50).\n\nStage 1 verified on main (operators tests incl. library+AoC lowering, prelude/projects/examples hashes, pinned hashes, examples filtered, Day01 proofs). Next: stage 2 (Neg + prefix -) on Fable.",
       "created": "2026-12-02",
       "updated": "2026-12-03",
       "commits": [
@@ -38502,10 +38502,14 @@
         "kind:bug"
       ],
       "epic": "editor-playground",
-      "body": "Found by the SW-5647 lane (3 Dec): in Chrome, checking aoc/src/Aoc/Year2026/Day01/Proofs/Cost.sw fails at line 229 (dayBound): 'recursed more deeply than allowed'. Reproduced with main's page code. Arrived with SW-5611/SW-5644 on 2 Dec; the deployed playground (9185c1dfa) is affected. Breaks browser tests: shipped, damaged, both line-numbers, opens as project. Per readability-over-check-speed: prefer fixing the checker/limits over reshaping the proof.\n\n09:00 3 Dec: Matt, 'please can you fix the playground?' Opus lane, est. 60 min: fix the checker's depth, not the proof.\n\n10:25: lane done (85 min, est. 60): kernel check_ctor loop, omega quote loop, termination walk loop; wasm stack 846 -> 180 KiB; day 1 proofs check in the playground. 4/5 browser tests pass; 'opens as project' fails a 2.5 s speed limit (SW-5666). Fable review + soundness corpus running before merge.",
+      "body": "Found by the SW-5647 lane (3 Dec): in Chrome, checking aoc/src/Aoc/Year2026/Day01/Proofs/Cost.sw fails at line 229 (dayBound): 'recursed more deeply than allowed'. Reproduced with main's page code. Arrived with SW-5611/SW-5644 on 2 Dec; the deployed playground (9185c1dfa) is affected. Breaks browser tests: shipped, damaged, both line-numbers, opens as project. Per readability-over-check-speed: prefer fixing the checker/limits over reshaping the proof.\n\n09:00 3 Dec: Matt, 'please can you fix the playground?' Opus lane, est. 60 min: fix the checker's depth, not the proof.\n\n10:25: lane done (85 min, est. 60): kernel check_ctor loop, omega quote loop, termination walk loop; wasm stack 846 -> 180 KiB; day 1 proofs check in the playground. 4/5 browser tests pass; 'opens as project' fails a 2.5 s speed limit (SW-5666). Fable review + soundness corpus running before merge.\n\n11:02: merged after Fable review (sound and equivalent) + fix; verifying. Browser: 4/5, remaining is speed only (SW-5720). Model result: Opus, needed fixes (stale recursion allowlist; nesting test re-aimed after SW-5634), 85 + 30 min (est. 60).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "c3c445677",
+        "45818bf89",
+        "ba76eff85"
+      ]
     },
     {
       "id": 5651,
@@ -38873,12 +38877,12 @@
     {
       "id": 5678,
       "title": "Playground first visit and revisit: design so a shared AoC day link shows coloured code fast, becomes interactive soon, loads the rest lazily, and caches usefully on revisit",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5678",
       "labels": [],
       "epic": "editor-playground",
-      "body": "Matt, 3 Dec: 'a good experience if I link someone for the first time to an Advent of Code day solution on playground that loads reasonably quickly and allows them to get syntax highlighting pretty fast ... even if other stuff has to lazily load ... if they revisit ... cached usefully'. Fable paper lane: end-state design + stages.\n\n10:37 3 Dec: Fable paper lane, est. 50 min; D3910-3913.\n\n10:45 3 Dec: Fable note merged; stages filed SW-5688 SW-5689 SW-5690 SW-5691 SW-5692 SW-5693 SW-5694 SW-5695; D3910/D3911 on the page. Model result: Fable, worked, 8 min (est. 50). Corrected my brief: colouring is already instant (web/index.html colour()).",
+      "body": "Matt, 3 Dec: 'a good experience if I link someone for the first time to an Advent of Code day solution on playground that loads reasonably quickly and allows them to get syntax highlighting pretty fast ... even if other stuff has to lazily load ... if they revisit ... cached usefully'. Fable paper lane: end-state design + stages.\n\n10:37 3 Dec: Fable paper lane, est. 50 min; D3910-3913.\n\n10:45 3 Dec: Fable note merged; stages filed SW-5688 SW-5689 SW-5690 SW-5691 SW-5692 SW-5693 SW-5694 SW-5695; D3910/D3911 on the page. Model result: Fable, worked, 8 min (est. 50). Corrected my brief: colouring is already instant (web/index.html colour()).\n\nD3910, D3911 (Matt, 3 Dec 10:47): accept recs (targets 1.5 s colour / 15 s hovers / 3 s revisit, provisional; stay on Pages). Stage 0 (SW-5688) after today's fixes are deployed (Matt's word).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": [
@@ -38992,15 +38996,17 @@
     {
       "id": 5687,
       "title": "Fable soundness audit of kernel changes since 19 Nov (record eta by shape SW-1851, byComputing glued fallback SW-4896, cast stops, new_type one-field records, cost/time derivation, SW-5650 loops)",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5687",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "Fable paper audit, 3 Dec (Matt: burn Fable). Probes with main's release binary only; no builds.",
+      "body": "Fable paper audit, 3 Dec (Matt: burn Fable). Probes with main's release binary only; no builds.\n\n11:02: Fable verdict sound (136 corpus programs, 100+ new attempts refused); 3 medium bugs beside the kernel (cast stops F1/F2, doc says proved F3). Filed SW-5715 SW-5716 SW-5717 SW-5718 SW-5719. Model result: Fable, worked, 16 min (est. 75).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "617d79645"
+      ]
     },
     {
       "id": 5688,
@@ -39218,7 +39224,7 @@
       "where": "SW-5704",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From the AoC session, 2026 day 3 cost work (beb9fd719). Matt asked for a Fable lane. E-NO-TIME on day 3's solvers: Map.get and Map.insert compute with a quotient and have no declared time; only Map.toList and Map.insertWith have one. Design first (which operations, how the quotient affects declared times, a list of missing times), then implement. Tell the AoC session when it lands.",
+      "body": "From the AoC session, 2026 day 3 cost work (beb9fd719). Matt asked for a Fable lane. E-NO-TIME on day 3's solvers: Map.get and Map.insert compute with a quotient and have no declared time; only Map.toList and Map.insertWith have one. Design first (which operations, how the quotient affects declared times, a list of missing times), then implement. Tell the AoC session when it lands.\n\n10:50 3 Dec: Fable, phase 1 paper design (30 min), then implementation on my go when a build slot frees; D3926-D3929.\n\n10:55 3 Dec: phase 1 design committed (c0d3a1c46); tier 1 (get, insert, size declared; Set derived) is phase 2, waiting for a build slot. Findings SW-5710 SW-5711 SW-5712 SW-5713 SW-5714.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -39244,7 +39250,7 @@
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "From the AoC session, 2026 day 3 cost work (beb9fd719). Sonnet, 30 min.",
+      "body": "From the AoC session, 2026 day 3 cost work (beb9fd719). Sonnet, 30 min.\n\nAlso add Int.compareTimeAtMost (SW-5704 F3; SW-5704 phase 2 adds it if this hasn't landed).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -39284,6 +39290,159 @@
       "labels": [],
       "epic": "elaborator-kernel",
       "body": "From the AoC session, 2026 day 3 cost work (beb9fd719). Instance resolution doesn't find it in that goal. Sonnet, 30 min; repro first.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5710,
+      "title": "Monotonicity theorem for derived times: an O theorem stated at compareTime := a b => c can't be used by a caller whose cost is only bounded by c",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From SW-5704 design (docs/proposals/map-set-times.md). F1; for the SW-5670 pilot. Sonnet, 45 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5711,
+      "title": "Map times tier 2: declared/derived times for path operations (remove, alter, adjust, min, max, popMin, below, above)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From SW-5704 design (docs/proposals/map-set-times.md). F5; Sonnet, after SW-5704; run before tier 3 (both edit Map.sw's Time section).",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5712,
+      "title": "Map times tier 3: whole-map walks (foldLeft, map, filter and what derives from them)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From SW-5704 design (docs/proposals/map-set-times.md). F5; Sonnet, after tier 2.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5713,
+      "title": "Map.liftBinary (union, intersect, difference) has no useful declared time: its raw operation's cost parameter is over representatives; short Opus note first (§5.4 sketches two ways)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From SW-5704 design (docs/proposals/map-set-times.md). F4.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5714,
+      "title": "Status edits: cost-bounds.md §9 stage 6 row and aoc-2026-bounds.md §3.4 still present pre-balance options as live",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "docs-tutorials",
+      "body": "From SW-5704 design (docs/proposals/map-set-times.md). F6; DeepSeek, 5 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5715,
+      "title": "Cast stops miss two shapes: a hole's proof reaching a cast through a definition applied to data (F1: run prints False for 7 as Bool) and a match on a hole's proof of a user indexed proposition (F2); run --reference panics on both (F5)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "audit-fuzzing",
+      "body": "From SW-5687 kernel audit (docs/reviews/SW-5687-kernel-audit-dec.md; probes in docs/reviews/SW-5687-probes/). Breaks D3820's promise. Causes: cast_stops.rs:176-196 counts data variables as clean; walk's Case arm only walks branches. Opus, 60-90 min; core.md and syntax.md with it. Probes f1-cast-through-definition.sw, f2-cast-by-match.sw.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5716,
+      "title": "stitchwort doc and hover say 'time O(1), proved' for a bound whose proof relies on another theorem's ?; ask assumption::relied_on",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-5687 kernel audit (docs/reviews/SW-5687-kernel-audit-dec.md; probes in docs/reviews/SW-5687-probes/). F3; cost_bounds.rs:31 scans only the bound's own proof. audit is right. Sonnet, 30 min. Probe f3-bound-relies-on-hole.sw.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5717,
+      "title": "A new type in a recursive group is E-AMBIGUOUS ('Neg could mean Neg or Neg.Neg'), even legal type Rose = new (List Wrap2)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5687 kernel audit (docs/reviews/SW-5687-kernel-audit-dec.md; probes in docs/reviews/SW-5687-probes/). F4. Sonnet, 30-45 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5718,
+      "title": "Soundness corpus: add the audit's new angles with accepted neighbours (probes a01, a02, a04, a05, h01, q01, t01)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "audit-fuzzing",
+      "body": "From SW-5687 kernel audit (docs/reviews/SW-5687-kernel-audit-dec.md; probes in docs/reviews/SW-5687-probes/). DeepSeek, 30 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5719,
+      "title": "Kernel unit tests for check_ctor's loop (wrong nested type, missing field at depth)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5687 kernel audit (docs/reviews/SW-5687-kernel-audit-dec.md; probes in docs/reviews/SW-5687-probes/). After SW-5650. Sonnet, 30 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5720,
+      "title": "Day 1's re-check after an edit takes 3.2 s in the playground (browser test limit 2.5 s): profile solveAtMost's kernel time (707 ms native, 433 ms kernel, 7.0M steps)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5650. 'an AoC day opens as project files' fails on time only (3,231 ms; 6.5 s before SW-5634). Profile first (Fable today).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []

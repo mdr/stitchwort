@@ -774,6 +774,16 @@ pub(crate) fn prop_mark(cx: &mut Ctx, ty: &Value) -> Result<ProofMark> {
 }
 
 /// [`check`] of constructor `c` of `d` applied to `args`.
+///
+/// A field that is itself a constructor (`Cons x (Cons y …)`, or the
+/// `NAdd a (NAdd b …)` of an `arithmetic` proof's reflected sum, 850 deep
+/// for `853 * x`: SW-5650) is checked in the same loop rather than by a
+/// call of [`check`]: the constructor waiting for it is set aside on a list
+/// on the heap, and taken up again once the field is checked. So a level of
+/// such nesting takes no Rust stack. The steps are those [`check`],
+/// [`check_form`] and a call of this function would take, in the same
+/// order: the visit `check` counts, the field's type forced, the
+/// constructor's fields checked in turn, its result indices compared.
 #[inline(never)]
 fn check_ctor(
     cx: &mut Ctx,
@@ -783,6 +793,61 @@ fn check_ctor(
     expected: &Value,
 ) -> Result<Term> {
     let g = cx.g;
+    // The constructors set aside for a field, innermost last.
+    let mut waiting: Vec<CtorInProgress> = Vec::new();
+    let mut ctor = start_ctor(cx, d, c, args, expected.clone())?;
+    loop {
+        let fields = &g.data(ctor.d).ctors[ctor.c].fields;
+        if let Some(arg) = ctor.args.get(ctor.out.len()) {
+            let ty = eval(&g, &ctor.env, &fields[ctor.out.len()].1)?;
+            if let Term::Ctor(d, c, args) = &**arg {
+                // `check(cx, arg, &ty)`, as `check` and `check_form` take it.
+                g.machine.budget.nesting(PASS)?;
+                let ty = force_ref(&g, &ty)?.into_owned();
+                let inner = start_ctor(cx, *d, *c, args, ty)?;
+                waiting.push(std::mem::replace(&mut ctor, inner));
+                continue;
+            }
+            let arg = check(cx, arg, &ty)?;
+            ctor.add_field(cx, arg)?;
+        } else {
+            let checked = finish_ctor(cx, ctor)?;
+            let Some(outer) = waiting.pop() else {
+                return Ok(checked);
+            };
+            ctor = outer;
+            ctor.add_field(cx, checked)?;
+        }
+    }
+}
+
+/// A constructor [`check_ctor`] is checking: constructor `c` of `d` applied
+/// to `args`, against `expected`, a `d` applied to `np` parameters and its
+/// indices. Its first `out.len()` fields are checked; `env` holds the
+/// parameters followed by those fields' values (as [`check_ctor_fields`]
+/// keeps them).
+struct CtorInProgress<'t> {
+    d: DataId,
+    c: usize,
+    args: &'t [Rc<Term>],
+    expected: Value,
+    np: usize,
+    env: Vec<Value>,
+    out: Vec<Term>,
+}
+
+/// The checks [`check_ctor`] makes before the fields: that the constructor
+/// exists, the expected type is its data type with the right number of
+/// arguments, and it has as many fields as `args`.
+#[inline(never)]
+fn start_ctor<'t>(
+    cx: &Ctx,
+    d: DataId,
+    c: usize,
+    args: &'t [Rc<Term>],
+    expected: Value,
+) -> Result<CtorInProgress<'t>> {
+    let g = cx.g;
     if g.env
         .datas()
         .get(d.0)
@@ -791,11 +856,11 @@ fn check_ctor(
     {
         return Err(malformed(cx, "reference to an unknown constructor"));
     }
-    let Value::Data(d2, type_args) = expected else {
-        return Err(ctor_mismatch(cx, d, c, expected));
+    let Value::Data(d2, type_args) = &expected else {
+        return Err(ctor_mismatch(cx, d, c, &expected));
     };
     if d != *d2 {
-        return Err(ctor_mismatch(cx, d, c, expected));
+        return Err(ctor_mismatch(cx, d, c, &expected));
     }
     let data = g.data(d);
     let np = data.params.len();
@@ -805,15 +870,62 @@ fn check_ctor(
             "a data type with the wrong number of arguments",
         ));
     }
-    let (params, indices) = type_args.split_at(np);
-    let (out, env) = check_ctor_fields(cx, d, c, params.to_vec(), args)?;
-    // The constructor's result indices, with the parameters and
-    // fields substituted, must be the expected type's.
+    let env = type_args[..np].to_vec();
     let ctor = &data.ctors[c];
-    for (r, expected_index) in ctor.result.iter().zip(indices) {
+    let n = ctor.fields.len();
+    if args.len() != n {
+        return Err(malformed(cx, format!("`{}` needs {n} field(s)", ctor.name)));
+    }
+    Ok(CtorInProgress {
+        d,
+        c,
+        args,
+        expected,
+        np,
+        env,
+        out: Vec::new(),
+    })
+}
+
+impl CtorInProgress<'_> {
+    /// Takes the next field, checked: its value is computed only if a later
+    /// field's type or a result index mentions it.
+    fn add_field(&mut self, cx: &mut Ctx, arg: Term) -> Result<()> {
+        let g = cx.g;
+        let ctor = &g.data(self.d).ctors[self.c];
+        let (i, n) = (self.out.len(), ctor.fields.len());
+        let needed = later_types_mention(&ctor.fields, i)
+            || ctor.result.iter().any(|r| r.mentions(n - 1 - i));
+        self.env
+            .push(if needed { cx.eval(&arg)? } else { unused() });
+        self.out.push(arg);
+        Ok(())
+    }
+}
+
+/// The constructor, its fields all checked, once its result indices (with
+/// the parameters and fields substituted) are found to be the expected
+/// type's.
+#[inline(never)]
+fn finish_ctor(cx: &mut Ctx, ctor: CtorInProgress) -> Result<Term> {
+    let g = cx.g;
+    let CtorInProgress {
+        d,
+        c,
+        expected,
+        np,
+        env,
+        out,
+        ..
+    } = ctor;
+    let Value::Data(_, type_args) = &expected else {
+        unreachable!("start_ctor checked the expected type is data")
+    };
+    let (params, indices) = type_args.split_at(np);
+    for (r, expected_index) in g.data(d).ctors[c].result.iter().zip(indices) {
         let found = eval(&g, &env, r)?;
         if !cx.conv(&found, expected_index)? {
-            return Err(ctor_index_mismatch(cx, d, c, params, &env, expected)?);
+            return Err(ctor_index_mismatch(cx, d, c, params, &env, &expected)?);
         }
     }
     Ok(Term::ctor(d, c, out))
