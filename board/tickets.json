@@ -39735,7 +39735,7 @@
       "where": "SW-5741",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Matt, 3 Dec: 'it would be nice to have better sugar for some of these bounds because it reads pretty hard to understand as it stands' (on Set.fromListTimeBound). Covers SW-5728 (auto params refused) and SW-5710 (bounded, not exact, comparison cost). Fable paper lane, 30 min; implementation follows.\n\nFable note docs/proposals/readable-time-bounds.md, 5 min (est. 30). D3934 (costs ≤ c) on the page. D3935 (no sugar on …AtMost lemmas; it would weaken them) is the orchestrator's call: yes, keep them, doc lines point to O theorems. Stages: 1 = SW-5728 (Fable today, 30 min, no wait); 2 costs ≤ (after D3934, 60); 3 std rewrite (Sonnet 45), supersedes SW-5710. Model result: Fable, worked, 5 min (est. 30).",
+      "body": "Matt, 3 Dec: 'it would be nice to have better sugar for some of these bounds because it reads pretty hard to understand as it stands' (on Set.fromListTimeBound). Covers SW-5728 (auto params refused) and SW-5710 (bounded, not exact, comparison cost). Fable paper lane, 30 min; implementation follows.\n\nFable note docs/proposals/readable-time-bounds.md, 5 min (est. 30). D3934 (costs ≤ c) on the page. D3935 (no sugar on …AtMost lemmas; it would weaken them) is the orchestrator's call: yes, keep them, doc lines point to O theorems. Stages: 1 = SW-5728 (Fable today, 30 min, no wait); 2 costs ≤ (after D3934, 60); 3 std rewrite (Sonnet 45), supersedes SW-5710. Model result: Fable, worked, 5 min (est. 30).\n\nD3934 answered 12:06: costs ≤ c.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": [
@@ -39750,7 +39750,7 @@
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5741 (docs/proposals/readable-time-bounds.md). Waits for D3934. Opus/Fable, 60 min.",
+      "body": "From SW-5741 (docs/proposals/readable-time-bounds.md). Waits for D3934. Opus/Fable, 60 min.\n\nD3934 (Matt, 3 Dec 12:06): accept rec: `compare costs ≤ c`. Unblocked; after SW-5728.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
