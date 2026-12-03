@@ -10,17 +10,17 @@ type Spot = | Tree | Ground
 
 type Forest = {
   trees: Set Position,
-  treesIndexByRow: Map Nat (NonEmptyList Position)
+  treesIndexedByRow: Map Nat (NonEmptyList Position)
 }
 
 def parseForest (input: Text): {Fail} Forest :=
   let trees := input |> parseGridWith [('#', Tree), ('.', Ground)] |> .positionsWhere (== Tree)
-  { trees = trees.toSet, treesIndexByRow = trees.groupBy .row }
+  { trees = trees.toSet, treesIndexedByRow = trees.groupBy .row }
 
 def Forest.hasTree (forest: Forest) (at: Position): Bool := at ∈ forest.trees
 
 def Forest.findTreesToRightOf (forest: Forest) (tree: Position): List Position :=
-  match forest.treesIndexByRow.get tree.row with
+  match forest.treesIndexedByRow.get tree.row with
     | Some row => row.toList.filter (.column > tree.column)
     | None => []
 
