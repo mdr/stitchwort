@@ -19,7 +19,7 @@
 --| `Aoc.Year2020.Day11.Tests` (Tests/); `run` checks neither.
 
 namespace Aoc.Year2020.Day11
-import Aoc.Common (Grid, Offset, Position, parseGrid)
+import Aoc.Common (Grid, Offset, Position, parseGridWith)
 import Std (Fail, IO, Int, List, Map, NonEmptyList, Option, Parse)
 
 def main(): {IO, Fail} () :=
@@ -31,19 +31,11 @@ def main(): {IO, Fail} () :=
 
 type Seat = | Floor | Empty | Occupied
 
---| How the layout writes a seat.
-def Seat.symbol: Seat → Text
-  | Floor => "."
-  | Empty => "L"
-  | Occupied => "#"
-
-def seat(): {Parse Char} Seat :=
-  Parse.pick (([Floor, Empty, Occupied]: NonEmptyList Seat).map (seat => (seat.symbol, seat)))
-
 type Layout = { grid: Grid Seat }
 
 --| One row of the layout per line, every row as long as the first.
-def parseLayout (input: Text): {Fail} Layout := { grid = parseGrid input seat }
+def parseLayout (input: Text): {Fail} Layout :=
+  { grid = input |> parseGridWith [('.', Floor), ('L', Empty), ('#', Occupied)] }
 
 def Layout.occupied (layout: Layout): Nat := layout.grid.cells.count (((_, here)) => here == Occupied)
 

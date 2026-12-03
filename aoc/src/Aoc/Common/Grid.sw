@@ -230,8 +230,8 @@ def parseGrid (input: Text) (cell: () → {Parse Char} a): {Fail} Grid a :=
   checkGrid (Parse.eachLine input (() => many1 cell |> .toList))
 
 --| `parseGrid` for a grid of single characters, each standing for what
---| `legend` pairs it with: `parseGridWith [('#', Tree), ('.', Ground)] input`.
-def parseGridWith (legend: NonEmptyList (Char, a)) (input: Text): {Fail} Grid a :=
+--| `legend` pairs it with: `input |> parseGridWith [('#', Tree), ('.', Ground)]`.
+def parseGridWith (input: Text) (legend: NonEmptyList (Char, a)): {Fail} Grid a :=
   let choices := legend.map (((symbol, cell)) => (symbol.toText, cell))
   parseGrid input (() => Parse.pick choices)
 

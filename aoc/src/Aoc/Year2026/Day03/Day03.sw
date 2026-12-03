@@ -1,10 +1,3 @@
---| Advent of Code 2026, day 3: Foggy Forest. The input is a map of the
---| trees, one row per line: `#` a tree, `.` ground.
---|
---|   $ stitchwort run Aoc.Year2026.Day03.main < inputs/2026/day03.txt
---|
---| The tests are in `Aoc.Year2026.Day03.Tests` (Tests/).
-
 namespace Aoc.Year2026.Day03
 import Aoc.Common (Position, parseGridWith)
 import Std (Fail, IO, List, Map, NonEmptyList, Option, Set, Text)
@@ -15,11 +8,14 @@ def main(): {IO, Fail} () :=
 
 type Spot = | Tree | Ground
 
---| `rows` holds the trees again, by row, to find those right of a tree quickly.
-type Forest = { trees: Set Position, rows: Map Nat (NonEmptyList Position) }
+type Forest = {
+  trees: Set Position,
+  --| The same trees by row, to find those right of a tree quickly.
+  rows: Map Nat (NonEmptyList Position)
+}
 
 def parseForest (input: Text): {Fail} Forest :=
-  let trees := parseGridWith [('#', Tree), ('.', Ground)] input |> .positionsWhere (== Tree)
+  let trees := input |> parseGridWith [('#', Tree), ('.', Ground)] |> .positionsWhere (== Tree)
   { trees = trees.toSet, rows = trees.groupBy .row }
 
 def Forest.hasTree (forest: Forest) (at: Position): Bool := at ∈ forest.trees

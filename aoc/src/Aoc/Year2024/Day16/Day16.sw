@@ -29,7 +29,7 @@ type Tile = | Wall | Floor | Start | End
 --| One row of tiles per line, every row as long as the first (`parseGridWith`
 --| checks it), with one S and one E.
 def parseMaze (input: Text): {Fail} Maze :=
-  let tiles := parseGridWith [('#', Wall), ('.', Floor), ('S', Start), ('E', End)] input
+  let tiles := input |> parseGridWith [('#', Wall), ('.', Floor), ('S', Start), ('E', End)]
   {
     openTiles = tiles.positionsWhere (!= Wall) |> .toSet,
     start = tiles.findOnly Start "S tile",
