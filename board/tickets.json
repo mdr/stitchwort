@@ -1,5 +1,5 @@
 {
-  "next": 5773,
+  "next": 5779,
   "tickets": [
     {
       "id": 47,
@@ -39665,7 +39665,7 @@
       "where": "SW-5735",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5731 (docs/proposals/set-operators.md §9; D3930-D3932 accepted by Matt 3 Dec 11:53). Fable today (design said Opus), 50 min.\n\n12:36: lane done (ce09b9a8b, 41 min, est. 50). if h: a ⊆ b names Set/List.decSubset directly (search fails on constant sides). Two new std instances; no hashes moved. Binder names not hashed, so stage 4 sweep keeps hashes. Fable review running. Findings SW-5767 SW-5768 SW-5769.",
+      "body": "From SW-5731 (docs/proposals/set-operators.md §9; D3930-D3932 accepted by Matt 3 Dec 11:53). Fable today (design said Opus), 50 min.\n\n12:36: lane done (ce09b9a8b, 41 min, est. 50). if h: a ⊆ b names Set/List.decSubset directly (search fails on constant sides). Two new std instances; no hashes moved. Binder names not hashed, so stage 4 sweep keeps hashes. Fable review running. Findings SW-5767 SW-5768 SW-5769.\n\nFable review: merge after 3 doc fixes (sent back to lane). Findings SW-5773 SW-5774 SW-5775 SW-5776 SW-5777 SW-5778 (plus SW-5767, SW-5768).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -40151,6 +40151,84 @@
       "labels": [],
       "epic": "proof-automation",
       "body": "From SW-5747 (Fable). Small. Sonnet, 30 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5773,
+      "title": "⊆ printer: show a ⊆ b after another binder in the same run (∀ (xs ∈ xss) => xs ⊆ ys prints the long form)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5735 review (docs/reviews/SW-5735-review.md). Sonnet, 20 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5774,
+      "title": "x ∈ xs ⊆ ys is a bare E-PARSE; make it E-COMPARISON-CHAIN; add a hint for ¬ xs ⊆ ys like !x in xs",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5735 review (docs/reviews/SW-5735-review.md). DeepSeek/Sonnet, 20 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5775,
+      "title": "if h: a ⊆ b elaborates each side three times (9.4 s vs 2.1 s on a 3,000-element literal); elaborate the instance call once and take the proposition from its type (if SW-5767 isn't done)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5735 review (docs/reviews/SW-5735-review.md). Sonnet, 30 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5776,
+      "title": "E-AUTO-NONE prints the computed proposition (nested hidden matches), not what was written",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5735 review (docs/reviews/SW-5735-review.md). diagnostics; Sonnet, 30 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5777,
+      "title": "VS Code grammar and web highlighter: add ⊆ ⊇ to the operator class",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5735 review (docs/reviews/SW-5735-review.md). DeepSeek, 10 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5778,
+      "title": "tools/fmt/dev/README.md slim-copy file list is stale (needs Driver1, Predicates, Slice6a); or a task that builds the slim copy",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5735 review (docs/reviews/SW-5735-review.md). DeepSeek, 15 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
