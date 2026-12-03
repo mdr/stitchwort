@@ -51,6 +51,30 @@
 //! same for a callee's method cost parameters. A dictionary that is
 //! neither (a superclass taken from a parameter, one from data) is refused.
 //!
+//! **Partly applied functions** (SW-5726). `g a` with fewer arguments than
+//! `g` has parameters builds a closure and calls nothing, so it costs what
+//! `a` does, once, where it is built; the counter counts a call only when a
+//! definition has all its arguments. This holds wherever the closure goes,
+//! by the argument for a lambda: every call of a function is charged
+//! through something that knows what it is (a function parameter's cost
+//! parameter, a known dictionary's field), or refused (a function from
+//! data or a `let`), so a closure whose call isn't charged is never
+//! called in a definition that has a time. It is what lets an instance
+//! with parameters have one: `Pair.instOrd [a] [b] [ordA] [ordB]` is a
+//! call (counted, as the counter has it) returning a record of partly
+//! applied functions, and passing it to `Set.contains` costs that call.
+//! When a method is then called on it, the field's function is charged on
+//! all its arguments, the stored ones' own calls left out
+//! ([`Walk::method_cost`]): they were made when the dictionary was built.
+//! Passed as a function it is the same: `xs.map (add (f n))` costs `f n`
+//! once, where it is passed ([`Walk::passed_cost`]), and each call the
+//! callee makes costs `add`'s time without it. A method given only its
+//! dictionary (`Ord.compare [k] ord`, which `Pair.instOrd` passes to
+//! `Pair.compareWith`) is the counted call that takes the field out; each
+//! call of it then costs what the field does. A definition applied to all
+//! its own parameters but not the ones of the function it returns is a
+//! call whose result is a closure; that is still refused.
+//!
 //! **Effect rows.** An effect-polymorphic definition (`List.map`, whose
 //! `f: a → {e} b`) is timed in a pure use, as the runtimes specialise it
 //! (`crates/rt/src/specialise.rs`): its row parameters are the empty row
@@ -1980,10 +2004,22 @@ impl Walk<'_> {
         }
         let m = binders.len();
         let value = value.shift(&self.e.ev(), m, 0).map_err(|d| d.to_string())?;
+        // A field that is a function partly applied (`List.compare a ord`
+        // in `List`'s instance) computed those arguments once, when the
+        // dictionary was built, and they are charged there.
+        let stored = match spine(&value) {
+            (Term::Def(id), given) if given.len() < self.e.kernel.def(*id).arity() => given.len(),
+            _ => 0,
+        };
         let applied = (binders.iter().enumerate()).fold(value, |f, (j, (_, icit, _))| {
             Term::App(Rc::new(f), Rc::new(Term::Var(m - 1 - j)), *icit)
         });
-        let cost = (self.cost(&applied, d + m)?).unwrap_or_else(|| number(0));
+        let cost = if stored > 0 && m > 0 {
+            self.app_cost(&applied, d + m, stored)?
+        } else {
+            self.cost(&applied, d + m)?
+        };
+        let cost = cost.unwrap_or_else(|| number(0));
         Ok(binders
             .into_iter()
             .rev()
@@ -2090,7 +2126,7 @@ impl Walk<'_> {
             Term::Case(..) | Term::NumCase(..) => {
                 Err("a `case` below a leaf of its case tree".into())
             }
-            Term::App(..) => self.app_cost(term, d),
+            Term::App(..) => self.app_cost(term, d, 0),
         }
     }
 
@@ -2107,7 +2143,16 @@ impl Walk<'_> {
         Ok(total)
     }
 
-    fn app_cost(&self, term: &Term, d: usize) -> std::result::Result<Option<Term>, Why> {
+    /// The calls the application `term` makes. Its first `stored` arguments
+    /// were computed earlier, when the head was partly applied to them and
+    /// kept (a dictionary's field, [`Self::method_cost`]), so their calls
+    /// aren't charged again here.
+    fn app_cost(
+        &self,
+        term: &Term,
+        d: usize,
+        stored: usize,
+    ) -> std::result::Result<Option<Term>, Why> {
         let (head, args) = spine(term);
         let arg_terms = || args.iter().map(|(a, _)| &***a);
         if let Some((names, body, ty)) = annotated_lambda(term, args.len()) {
@@ -2164,19 +2209,43 @@ impl Walk<'_> {
                 } else {
                     def.arity()
                 };
+                // An argument for a proof parameter is erased: never computed.
+                let erased = proof_params(def.ty(), args.len());
+                // Fewer arguments than parameters: a closure holding them
+                // is built and nothing is called, so only the arguments
+                // cost. Calling it later is charged there, where the cost
+                // is known (a dictionary's field, a function argument), or
+                // refused (a function from data), as for a lambda.
+                if args.len() < def.arity() {
+                    return self.costs(
+                        (args.iter().enumerate())
+                            .filter(|(k, _)| !erased[*k])
+                            .map(|(_, (a, _))| &***a),
+                        d,
+                    );
+                }
+                // A method given only its dictionary (`Ord.compare [k]
+                // ord`, kept or passed on as a function) is the call that
+                // takes the field out; the field's own calls are charged
+                // where it is called.
+                if args.len() != takes
+                    && args.len() == def.arity()
+                    && let Some((_, _, counted)) = self.e.interface_member(*id)
+                {
+                    let args_cost = self.costs(arg_terms(), d)?;
+                    return Ok(self.plus(args_cost, counted.then(|| number(1))));
+                }
                 if args.len() != takes {
                     return Err(format!(
-                        "it applies `{}` to {} arguments where it takes {takes}: a partly \
-                         applied function, or one returned, has no known cost",
+                        "it applies `{}` to {} arguments where it takes {takes}: a \
+                         function it returns has no known cost",
                         def.name(),
                         args.len(),
                     ));
                 }
-                // An argument for a proof parameter is erased: never computed.
-                let erased = proof_params(def.ty(), args.len());
                 let computed = |skip: &[usize]| -> Vec<&Term> {
                     (args.iter().enumerate())
-                        .filter(|(k, _)| !erased[*k] && !skip.contains(k))
+                        .filter(|(k, _)| *k >= stored && !erased[*k] && !skip.contains(k))
                         .map(|(_, (a, _))| &***a)
                         .collect()
                 };
@@ -2188,11 +2257,15 @@ impl Walk<'_> {
                         Ok(self.plus(args, Some(number(1))))
                     }
                     Callee::Time(time, functions, methods) => {
-                        let args_cost = self.costs(computed(&functions).into_iter(), d)?;
+                        let mut args_cost = self.costs(computed(&functions).into_iter(), d)?;
                         let mut call = args.iter().fold(Term::Def(time), |f, (a, icit)| {
                             Term::App(Rc::new(f), (*a).clone(), *icit)
                         });
                         for &k in &functions {
+                            if k >= stored && !erased[k] {
+                                let passed = self.passed_cost(args[k].0, d)?;
+                                args_cost = self.plus(args_cost, passed);
+                            }
                             let given = self.cost_function(args[k].0, d)?;
                             call = Term::App(Rc::new(call), Rc::new(given), Icit::Explicit);
                         }
@@ -2444,6 +2517,50 @@ impl Walk<'_> {
             .fold(cost, |b, (x, i, mark)| Term::Lam(x, i, Rc::new(b), mark)))
     }
 
+    /// The calls made where the function argument `arg` is passed, before
+    /// any call of it: none for a lambda, a parameter or a definition's
+    /// name; for a definition given its first arguments (`xs.map (add
+    /// (f n))`), those arguments', computed once whatever the callee then
+    /// does; for a method given its dictionary, the call that takes the
+    /// field out. [`Self::cost_function`] has what each call of it costs.
+    fn passed_cost(&self, arg: &Term, d: usize) -> std::result::Result<Option<Term>, Why> {
+        let (head, given) = spine(arg);
+        let Term::Def(id) = head else {
+            return Ok(None);
+        };
+        let def = self.e.kernel.def(*id);
+        if def.proof() {
+            return Ok(None);
+        }
+        if given.len() == def.arity()
+            && let Some((_, _, counted)) = self.e.interface_member(*id)
+        {
+            let dict = self.costs(given.iter().map(|(a, _)| &***a), d)?;
+            return Ok(self.plus(dict, counted.then(|| number(1))));
+        }
+        let erased = proof_params(def.ty(), given.len());
+        let mut total = None;
+        let mut ty = def.ty().strip_loc();
+        for (k, (a, _)) in given.iter().enumerate() {
+            let function = match ty {
+                Term::Pi(_, _, dom, cod, _) => {
+                    ty = cod.strip_loc();
+                    is_function(dom)
+                }
+                _ => false,
+            };
+            let cost = if erased[k] {
+                None
+            } else if function {
+                self.passed_cost(a, d)?
+            } else {
+                self.cost(a, d)?
+            };
+            total = self.plus(total, cost);
+        }
+        Ok(total)
+    }
+
     /// The cost function for a named definition passed as a function,
     /// `xs.map Color.fromLetter`, perhaps given its first arguments: the
     /// cost of calling it on the rest, as for the lambda `x => g … x`. The
@@ -2456,6 +2573,14 @@ impl Walk<'_> {
             return Err(refused().into());
         };
         let def = self.e.kernel.def(*id);
+        // A method given its dictionary is the dictionary's field: each
+        // call costs what the field does.
+        if given.len() == def.arity()
+            && given.len() == 2
+            && let Some((iface, field, _)) = self.e.interface_member(*id)
+        {
+            return self.method_cost(iface, field, given[1].0, d);
+        }
         let mut ty = def.ty().strip_loc();
         for _ in 0..given.len() {
             let Term::Pi(_, _, _, cod, _) = ty else {
@@ -2493,7 +2618,9 @@ impl Walk<'_> {
         for j in (0..k).rev() {
             call = Term::App(Rc::new(call), Rc::new(Term::Var(j)), Icit::Explicit);
         }
-        let cost = (self.cost(&call, d + k)?).unwrap_or_else(|| number(0));
+        // The arguments given were computed where the function was passed
+        // ([`Self::passed_cost`]), not at each call.
+        let cost = (self.app_cost(&call, d + k, given.len())?).unwrap_or_else(|| number(0));
         Ok(names.into_iter().rev().fold(cost, |b, (x, mark)| {
             Term::Lam(x, Icit::Explicit, Rc::new(b), mark)
         }))

@@ -334,7 +334,7 @@ fn the_pilots_time_functions_count_its_calls_exactly() {
 /// Recursion of the shapes the pilot lacks, for [`SHAPES`].
 const SHAPES_SOURCE: &str = "namespace CostAuditShapes
 
-import Std (Bag, List, Nat, Map)
+import Std (Bag, Bool, List, Nat, Map, Set)
 
 def digitsOnto (n: Nat) (acc: List Nat): List Nat
     decreasing n
@@ -459,7 +459,60 @@ def countAll (xs: List Nat): Map Nat Nat := xs.foldLeft Map.empty (m x => m.inse
 def bagOf (xs: List Nat): Bag Nat := xs.toBag
 
 def distinct (xs: List Nat): List (Nat, Nat) := xs.toBag.entries
+
+type Boxed (a: Type) = { inner: a, tag: Nat }
+
+def minPair (xs: List (Nat, Nat)): (Nat, Nat) := minimumFrom (1000, 1000) xs
+
+def minList (xs: List (List Nat)): List Nat := minimumFrom [1000] xs
+
+def minBoxed (xs: List (Boxed Nat)): Boxed Nat := minimumFrom { inner = 1000, tag = 0 } xs
+
+def minNested (xs: List (List (Nat, Nat))): List (Nat, Nat) := minimumFrom [(1000, 0)] xs
+
+def hasPair (set: Set (Nat, Nat)) (at: (Nat, Nat)): Bool := at ∈ set
+
+def hasList (set: Set (List Nat)) (at: List Nat): Bool := at ∈ set
+
+def hasBoxed (set: Set (Boxed Nat)) (at: Boxed Nat): Bool := at ∈ set
+
+def pairSet (xs: List (Nat, Nat)): Set (Nat, Nat) := xs.toSet
+
+def mapAdder (n: Nat) (xs: List Nat): List Nat := xs.map (Nat.add (bump n))
+
+def keepAdder (n: Nat): Nat := match (Nat.add (bump n), n) with
+  | (adder, k) => k
 ";
+
+/// `n` pairs, with repeated first parts so the second decides.
+fn pairs(n: usize) -> String {
+    let items: Vec<String> = (0..n).map(|i| format!("({}, {i})", i % 3)).collect();
+    format!("([{}]: List (Nat, Nat))", items.join(", "))
+}
+
+/// `n` lists sharing prefixes, so a comparison walks several elements.
+fn lists(n: usize) -> String {
+    let items: Vec<String> = (0..n)
+        .map(|i| format!("[{}]", vec!["1"; i % 4].join(", ")))
+        .collect();
+    format!("([{}]: List (List Nat))", items.join(", "))
+}
+
+/// `n` records of a type with a type parameter.
+fn boxes(n: usize) -> String {
+    let items: Vec<String> = (0..n)
+        .map(|i| format!("{{ inner = {}, tag = {i} }}", i % 3))
+        .collect();
+    format!("([{}]: List (CostAuditShapes.Boxed Nat))", items.join(", "))
+}
+
+/// `n` lists of pairs.
+fn nested(n: usize) -> String {
+    let items: Vec<String> = (0..n)
+        .map(|i| format!("[{}]", vec!["(1, 2)"; i % 4].join(", ")))
+        .collect();
+    format!("([{}]: List (List (Nat, Nat)))", items.join(", "))
+}
 
 /// `n` colours, cycling.
 fn colors(n: usize) -> String {
@@ -733,6 +786,53 @@ const SHAPES: &[Pair] = &[
         args: |n| vec![colors(n)],
         audited: true,
     },
+    // Instances with parameters (SW-5726): the dictionary is built by a
+    // call at each use, a record of partly applied functions, and each
+    // method call costs the field's function on all its arguments. A
+    // pair's, a list's, a record's with a type parameter, and a list's
+    // over a pair's (whose inner dictionary is built once, not per
+    // comparison).
+    Pair {
+        f: "CostAuditShapes.minPair",
+        time: "CostAuditShapes.minPair.time",
+        args: |n| vec![pairs(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.minList",
+        time: "CostAuditShapes.minList.time",
+        args: |n| vec![lists(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.minBoxed",
+        time: "CostAuditShapes.minBoxed.time",
+        args: |n| vec![boxes(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.minNested",
+        time: "CostAuditShapes.minNested.time",
+        args: |n| vec![nested(n)],
+        audited: true,
+    },
+    // A partly applied function passed as a function: its argument is
+    // computed once, where it is passed, however many calls the callee
+    // makes (none, for the empty list).
+    Pair {
+        f: "CostAuditShapes.mapAdder 3",
+        time: "CostAuditShapes.mapAdder.time 3",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    // A partly applied function kept in data and never called: its
+    // argument's calls, and none of its own.
+    Pair {
+        f: "CostAuditShapes.keepAdder",
+        time: "CostAuditShapes.keepAdder.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
 ];
 
 #[test]
@@ -837,6 +937,31 @@ const BOUNDS: &[Pair] = &[
         f: "CostAuditShapes.distinct",
         time: "CostAuditShapes.distinct.time",
         args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    // Keys whose instance takes parameters (SW-5726).
+    Pair {
+        f: "CostAuditShapes.hasPair {} (1, 1)",
+        time: "CostAuditShapes.hasPair.time {} (1, 1)",
+        args: |n| vec![format!("(Std.Set.fromList {})", pairs(n))],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.hasList {} [1, 1]",
+        time: "CostAuditShapes.hasList.time {} [1, 1]",
+        args: |n| vec![format!("(Std.Set.fromList {})", lists(n))],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.hasBoxed {} { inner = 1, tag = 1 }",
+        time: "CostAuditShapes.hasBoxed.time {} { inner = 1, tag = 1 }",
+        args: |n| vec![format!("(Std.Set.fromList {})", boxes(n))],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.pairSet",
+        time: "CostAuditShapes.pairSet.time",
+        args: |n| vec![pairs(n)],
         audited: true,
     },
 ];
