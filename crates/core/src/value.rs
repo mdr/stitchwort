@@ -3245,6 +3245,13 @@ fn needs_forcing(g: &Ev, value: &Value) -> bool {
     }
 }
 
+/// Whether `value` is headed by a metavariable that has a solution: never,
+/// without metavariables (the kernel).
+#[inline]
+fn solved_unknown(g: &Ev, value: &Value) -> bool {
+    matches!(value, Value::Neutral(Head::Meta(m), _) if g.meta_solution(*m).is_some())
+}
+
 /// Counts a `case` on `value` stuck in a definition whose result is data,
 /// if `value` is a proof of a proposition `d` with one constructor (what
 /// rule S would compute; `proof_counts`).
@@ -5634,7 +5641,11 @@ fn succ_unglued(g: &Ev, field: &Value) -> Result<Value> {
 }
 
 /// Definitional equality, with `level` variables in scope. Used by the kernel,
-/// which never sees metavariables (the elaborator unifies instead).
+/// which never sees metavariables, and by the elaborator, where it solves
+/// none (the elaborator unifies for that) but reads a solved one as its
+/// solution, wherever in the values it is; an unsolved one is equal only to
+/// itself applied to equal arguments. With no metavariables the answer
+/// doesn't depend on any of this (docs/core.md, "Conversion").
 /// `Ok(false)` means the values were compared and differ; an error means
 /// there's no answer.
 ///
@@ -5993,6 +6004,19 @@ fn conv_step(
     work: &mut Vec<ConvTask>,
     memo: &mut CallMemo,
 ) -> Result<Step> {
+    // A value made before an unknown was solved still has the unknown at
+    // its head: compared as its solution, like everything else that looks
+    // at a value ([`force`]). Every pair of parts comes through here, so
+    // this reaches an unknown anywhere inside the two values. The kernel
+    // has no unknowns ([`crate::ev::NoMetas`]), so there it never applies.
+    if from == Stage::Calls {
+        if solved_unknown(g, a) {
+            *a = force_solved(g, take(a))?;
+        }
+        if solved_unknown(g, b) {
+            *b = force_solved(g, take(b))?;
+        }
+    }
     if from == Stage::Calls
         && let Some(answer) = by_rule_i(g, a, b)
     {
@@ -8747,6 +8771,53 @@ mod tests {
         assert!(
             !same_closure_solved(&ev, &a, &b).unwrap(),
             "solved with another value"
+        );
+    }
+
+    /// SW-5661: `conv` reads an unknown solved since a value was made as
+    /// its solution, at the top and inside; unsolved, or with no store (the
+    /// kernel), it is only itself.
+    #[test]
+    fn conv_reads_a_solved_metavariable_as_its_solution() {
+        struct One(std::cell::RefCell<Option<Value>>);
+        impl crate::ev::Metas for One {
+            fn solution(&self, _m: usize) -> Option<Value> {
+                self.0.borrow().clone()
+            }
+            fn epoch(&self) -> u64 {
+                1
+            }
+        }
+        let g = crate::globals::Kernel::default();
+        let metas = One(std::cell::RefCell::new(None));
+        let ev = Ev {
+            metas: &metas,
+            ..g.ev()
+        };
+        let unknown = || Value::Neutral(Head::Meta(0), Spine::from(Vec::new()));
+        // `v1 ?0` against `v1 v3`, as values already made: the unknown is
+        // a part, which no evaluation fills in.
+        let inside = |argument: Value| {
+            let Value::Neutral(head, _) = Value::var(1) else {
+                unreachable!()
+            };
+            Value::Neutral(head, Spine::from(vec![Elim::App(argument, Icit::Explicit)]))
+        };
+        let same = |ev: &Ev, a: &Value, b: &Value| conv(ev, 5, a, b).unwrap();
+        assert!(same(&ev, &unknown(), &unknown()), "an unknown is itself");
+        assert!(!same(&ev, &unknown(), &Value::var(3)), "unsolved");
+        assert!(
+            !same(&ev, &inside(unknown()), &inside(Value::var(3))),
+            "unsolved"
+        );
+        *metas.0.borrow_mut() = Some(Value::var(3));
+        assert!(same(&ev, &unknown(), &Value::var(3)));
+        assert!(same(&ev, &Value::var(3), &unknown()));
+        assert!(same(&ev, &inside(unknown()), &inside(Value::var(3))));
+        assert!(!same(&ev, &unknown(), &Value::var(4)), "another value");
+        assert!(
+            !same(&g.ev(), &inside(unknown()), &inside(Value::var(3))),
+            "the kernel's store has no solution to read"
         );
     }
 

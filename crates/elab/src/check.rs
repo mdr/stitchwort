@@ -1118,12 +1118,14 @@ impl<'e> Ctx<'e> {
     }
 
     /// Whether `a` and `b` are equal by computation, solving nothing, with
-    /// an unknown solved since either was computed taken as its solution.
-    /// The kernel's conversion (`value::conv`) compares unknowns by their
-    /// numbers: to it, `Box ?a` with `?a` solved as `Nat` since isn't
-    /// `Box Nat` (SW-862). So where it says they differ and something has
-    /// been solved, both are computed again (`interfaces::refresh`) and
-    /// compared once more.
+    /// a computation stuck on an unknown solved since either was computed
+    /// taken as what it computes to now. `value::conv` reads a solved
+    /// unknown as its solution wherever it meets one (`Box ?a`, with `?a`
+    /// solved as `Nat` since, is `Box Nat`), but a definition's `case` that
+    /// was stuck on the unknown stays the stuck call, which isn't the
+    /// constructor it now computes to (SW-862, SW-5640). So where `conv`
+    /// says they differ and something has been solved, both are computed
+    /// again (`interfaces::refresh`) and compared once more.
     pub(crate) fn conv_now(&self, a: &Value, b: &Value) -> Result<bool> {
         let g = self.g();
         if stitchwort_core::value::conv(&g, self.level(), a, b)? {
