@@ -130,7 +130,7 @@
     {
       "id": 548,
       "title": "Effect.bindAssoc and bindDone use Quot.funext, so Quot.sound is an axiom (Effect/Laws.sw:3): can a design avoid it?",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "SW-548",
       "labels": [
@@ -138,10 +138,12 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "The problem: `Effect.bindAssoc` (associativity of bind) is assumed as an axiom in std. Every theorem that uses it shows up in `stitchwort audit` with an axiom, and the roguelike had to restructure its code (draw first, then plan) to avoid needing a proved monad law under handlers (rogue PROOFS.md gap 2).\n\nThe change: prove it (probably needs a computation-equality/extensionality principle for Comp), or restrict it to the handler-free case.\n\nWhat it should do: no axiom left in std for the effect monad laws; `audit` clean on the roguelike generation theorems. Related: SW-570 (symbolic stepping through handlers), SW-660.\n\nBoard audit (5 Nov 2026): Effect.bindAssoc is a proved theorem since SW-405; what remains is only its use of Quot.sound.\n\nAudit note (22 Nov): 22 Nov: still true. std/Effect/Laws.sw:3 says Quot.sound is the one axiom the effect laws use; an audit (7b953ad86) found nothing against it. Keep as a question.\n\nTriage (D3799, 2026-11-29): Part done: it is a proved theorem now; left is avoiding Quot.sound (via Quot.funext, Laws.sw:3), which needs a design Size M. Evidence: Effect/Laws.sw:25 bindAssoc is a proved theorem now, but via Quot.funext so Quot.sound is its one axiom (Laws.sw:3)\n\nGrooming pass 2 (SW-5095, 2026-11-29): retitled to what is left (was: Effect.bindAssoc's proof uses Quot.sound: can it avoid it?). the proof exists; only axiom avoidance is left Evidence: Effect/Laws.sw:25 bindAssoc is a proved theorem; its one axiom is Quot.sound via Quot.funext\n\n10:37 3 Dec: Fable paper lane (design note docs/proposals/effect-laws-without-quot-sound.md), est. 60 min; D3914-3917.",
+      "body": "The problem: `Effect.bindAssoc` (associativity of bind) is assumed as an axiom in std. Every theorem that uses it shows up in `stitchwort audit` with an axiom, and the roguelike had to restructure its code (draw first, then plan) to avoid needing a proved monad law under handlers (rogue PROOFS.md gap 2).\n\nThe change: prove it (probably needs a computation-equality/extensionality principle for Comp), or restrict it to the handler-free case.\n\nWhat it should do: no axiom left in std for the effect monad laws; `audit` clean on the roguelike generation theorems. Related: SW-570 (symbolic stepping through handlers), SW-660.\n\nBoard audit (5 Nov 2026): Effect.bindAssoc is a proved theorem since SW-405; what remains is only its use of Quot.sound.\n\nAudit note (22 Nov): 22 Nov: still true. std/Effect/Laws.sw:3 says Quot.sound is the one axiom the effect laws use; an audit (7b953ad86) found nothing against it. Keep as a question.\n\nTriage (D3799, 2026-11-29): Part done: it is a proved theorem now; left is avoiding Quot.sound (via Quot.funext, Laws.sw:3), which needs a design Size M. Evidence: Effect/Laws.sw:25 bindAssoc is a proved theorem now, but via Quot.funext so Quot.sound is its one axiom (Laws.sw:3)\n\nGrooming pass 2 (SW-5095, 2026-11-29): retitled to what is left (was: Effect.bindAssoc's proof uses Quot.sound: can it avoid it?). the proof exists; only axiom avoidance is left Evidence: Effect/Laws.sw:25 bindAssoc is a proved theorem; its one axiom is Quot.sound via Quot.funext\n\n10:37 3 Dec: Fable paper lane (design note docs/proposals/effect-laws-without-quot-sound.md), est. 60 min; D3914-3917.\n\n10:44 3 Dec: Fable note merged (docs/proposals/effect-laws-without-quot-sound.md): rec keep Quot.sound (laws have no users; audit allows it). D3914/D3915 on the page; follow-ups wait for D3914. Note: ticket text 'audit shows an axiom' is out of date (audit allows Quot.sound). Model result: Fable, worked, 6 min (est. 60).",
       "created": "2026-10-26",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "39fde9ae1"
+      ]
     },
     {
       "id": 553,
