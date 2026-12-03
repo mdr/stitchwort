@@ -224,4 +224,27 @@ test "sum uses Add" := moves.sum == { dx = -2, dy = 3 }
 
 Laws are erased: they cost nothing at run time. In exchange, a theorem about `List.sum` holds for every type with an `Add` instance.
 
-The library's interfaces are `DecEq` (`==`), `Ord` (order), `Show` (text), `Add` (`+`), `Mul` (`*`) and `Finite` (every value). More: [syntax.md, Interfaces](../syntax.md#interfaces), and the design note [interfaces.md](../proposals/interfaces.md).
+`-` works the same way, through `Sub`. A `Sub` instance is built on the type's `Add` instance (its `add` field) and has one law of its own, `addSub`: taking away what you added gets you back, `(x + y) - y = x`. That holds for `Nat`, where `-` stops at zero, as well as for `Int`, so one interface covers both, and generic code can subtract on either:
+
+<!-- snippet: interfaces.sw#sub -->
+```stitchwort
+instance Vector.instSub: Sub Vector := {
+  add = Vector.instAdd,
+  sub = a b => { dx = a.dx - b.dx, dy = a.dy - b.dy },
+  addSub = u v =>
+    Vector.ext { dx = u.dx + v.dx - v.dx, dy = u.dy + v.dy - v.dy } u (Int.addSub u.dx v.dx) (Int.addSub u.dy v.dy)
+}
+
+def from: Vector := { dx = 1, dy = 2 }
+def to: Vector := { dx = 4, dy = -2 }
+
+test "minus uses Sub" := to - from == { dx = 3, dy = -4 }
+
+def there [auto sub: Sub a] (start step: a): a := start + step - step
+
+test "there and back" := there from to == from ∧ there 2 5 == 2
+```
+
+A type whose subtraction would break the law (a counter that stops at a maximum, say) can't have `-`; it keeps a named function. `/`, `%` and a minus sign in front (`-x`) are for numbers only.
+
+The library's interfaces are `DecEq` (`==`), `Ord` (order), `Show` (text), `Add` (`+`), `Sub` (`-`), `Mul` (`*`) and `Finite` (every value). More: [syntax.md, Interfaces](../syntax.md#interfaces), and the design note [interfaces.md](../proposals/interfaces.md).

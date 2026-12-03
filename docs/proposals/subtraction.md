@@ -1,7 +1,11 @@
 # Proposal: `-` for every type that can subtract
 
-**Status:** draft 1, 3 December 2026. Ticket SW-5539. Written against `main` at `98b18dda4`.
-A paper design: nothing here was built or run. Migration cost (hashes, snapshots, sweeps) is
+**Status:** decided, 3 December 2026 (D3883: lawful; D3884: `Sub` and `Neg`; D3885: prefix
+`-x` is stage 2). Stage 1 (§8) is built: `Sub`, its `Nat` and `Int` instances, and binary `-`
+through it. One difference from §3.1: a group with `-` whose type nothing decides still waits
+whole for a number type, as before, rather than being built at an unknown type with a `Sub`
+obligation. Ticket SW-5539. Written against `main` at `98b18dda4`.
+As written, a paper design: nothing here was built or run. Migration cost (hashes, snapshots, sweeps) is
 not counted; options are judged by where they end up (D2303).
 
 Related notes: [interfaces.md](interfaces.md) §5.13 and §6.3 (how `+` became `Add.add`; D166

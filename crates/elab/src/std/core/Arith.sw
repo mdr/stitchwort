@@ -213,3 +213,30 @@ theorem Int.oneMul ∀ (a: Int): Int.mul (OfNat 1) a = a := match a with
 theorem Int.mulOne ∀ (a: Int): Int.mul a (OfNat 1) = a := match a with
   | OfNat n => Eq.cong OfNat (Nat.mulOne n)
   | NegSucc n => Eq.cong NegSucc (Nat.mulOne n)
+
+-- Subtraction laws: what the `Sub` instances for `Nat` and `Int` need
+-- (docs/proposals/subtraction.md §4).
+
+theorem Nat.subSelf ∀ (n: Nat): n - n = 0 := match n with
+  | Zero => byComputing
+  | Succ n => Nat.subSelf n
+
+--| Taking away what was added gives the number back, although `-` on
+--| `Nat` stops at zero.
+theorem Nat.addSub ∀ (n m: Nat): (n + m) - m = n := match m with
+  | Zero => Nat.addZero n
+  | Succ m => Eq.trans (Eq.cong (t => t - Succ m) (Nat.addSucc n m)) (Nat.addSub n m)
+
+theorem Int.subNatNatSelf ∀ (n: Nat): Int.subNatNat n n = OfNat 0 :=
+  Eq.trans (Eq.cong (Int.subNatNatFrom n n) (Nat.subSelf n)) (Eq.cong OfNat (Nat.subSelf n))
+
+--| A number plus its negative is zero.
+theorem Int.addNeg ∀ (a: Int): Int.add a (Int.neg a) = OfNat 0 := match a with
+  | OfNat Zero => byComputing
+  | OfNat (Succ n) | NegSucc n => Int.subNatNatSelf (Succ n)
+
+--| Taking away what was added gives the number back.
+theorem Int.addSub ∀ (a b: Int): Int.sub (Int.add a b) b = a := calc Int.add (Int.add a b) (Int.neg b)
+  _ = Int.add a (Int.add b (Int.neg b)) := Int.addAssoc a b (Int.neg b)
+  _ = Int.add a (OfNat 0) := Eq.cong (Int.add a) (Int.addNeg b)
+  _ = a := Int.addZero a

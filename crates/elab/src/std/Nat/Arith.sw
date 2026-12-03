@@ -45,14 +45,6 @@ theorem Nat.lessIrrefl ∀ (n: Nat): ¬(n < n)
 
 theorem Nat.leLessSucc ∀ (m n: Nat) (h: m ≤ n): m < Succ n := h
 
-theorem Nat.subSelf ∀ (n: Nat): n - n = 0 := match n with
-  | Zero => byComputing
-  | Succ n => Nat.subSelf n
-
-theorem Nat.addSub ∀ (n m: Nat): (n + m) - m = n := match m with
-  | Zero => Nat.addZero n
-  | Succ m => Eq.trans (Eq.cong (t => t - Succ m) (Nat.addSucc n m)) (Nat.addSub n m)
-
 theorem Nat.subLe ∀ (n m: Nat): n - m ≤ n := match n, m with
   | n, Zero => Nat.leRefl n
   | Zero, Succ m => byComputing

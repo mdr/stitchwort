@@ -688,12 +688,13 @@ struct Group<'a> {
     arith: bool,
     /// Whether it's `<` or `<=`.
     ordering: bool,
-    /// The first operator in it that only `Nat` and `Int` have (`-`, `/`,
-    /// `%`, prefix `-`): without one, it may be on any type with the
+    /// The first operator in it that only `Nat` and `Int` have (`/`, `%`,
+    /// prefix `-`): without one, it may be on any type with the
     /// instances its operators need (docs/proposals/interfaces.md §5.13).
     numeric_only: Option<&'static str>,
-    /// Whether it has `+`, and `*`.
+    /// Whether it has `+`, binary `-`, and `*`.
     adds: bool,
+    subs: bool,
     muls: bool,
     /// An equation read again with its comparison sides as `Bool`s
     /// ([`group_tried`]): a side that is `<` or `<=` doesn't decide the
@@ -756,6 +757,7 @@ impl<'a> Group<'a> {
                 self.arith = true;
                 match o {
                     BinOp::Add => self.adds = true,
+                    BinOp::Sub => self.subs = true,
                     BinOp::Mul => self.muls = true,
                     _ => {
                         self.numeric_only.get_or_insert(op_text(*o));
@@ -792,14 +794,23 @@ impl<'a> Group<'a> {
     }
 
     /// Whether the group may be on a type other than `Nat` and `Int`: it has
-    /// only `+`, `*`, `<` and `<=` (or is an equation), and the library's
-    /// `Add`, `Mul` and `Ord` are declared (after the prelude's bootstrap
-    /// phase, D187).
+    /// only `+`, binary `-`, `*`, `<` and `<=` (or is an equation), and the
+    /// library's `Add`, `Sub`, `Mul` and `Ord` are declared (after the
+    /// prelude's bootstrap phase, D187).
     fn generic(&self, cx: &Ctx) -> bool {
         self.numeric_only.is_none()
-            && ["Std.Add", "Std.Mul", "Std.Ord"]
+            && ["Std.Add", "Std.Sub", "Std.Mul", "Std.Ord"]
                 .iter()
                 .all(|path| crate::interfaces::library_interface(cx.e, path).is_some())
+    }
+
+    /// Whether the group, with nothing in it saying its type, is built at
+    /// once at an unknown type, its operators' dictionaries left as
+    /// obligations. A group with `-` isn't: it waits whole for a type, as
+    /// the numbers-only groups do, so an undecided `a - b` stays the `Nat`
+    /// or `Int` subtraction it would be without `Sub`.
+    fn built_undecided(&self, cx: &Ctx) -> bool {
+        self.generic(cx) && !self.subs
     }
 
     /// Why the group can't be on `t`, a type other than `Nat` and `Int`: an
@@ -812,6 +823,7 @@ impl<'a> Group<'a> {
         }
         let needed = [
             (self.adds, "Add", "+", "add"),
+            (self.subs, "Sub", "-", "sub"),
             (self.muls, "Mul", "*", "mul"),
             (self.ordering, "Ord", "<", "lessThan"),
         ];
@@ -1300,9 +1312,11 @@ fn group_with(
             // obligations on it, and its shape (`a = b`, `a < b`) is known
             // at once, as Lean elaborates `@Eq ?α 0 0`. `Nat` is the
             // literals' default, in the ladder (D2013); the operators are
-            // then specialised at the end (§5.10). With `-`, `/` or `%`,
-            // only a number type will do, and the group waits whole.
-            if !g.generic(cx) {
+            // then specialised at the end (§5.10). With `/`, `%` or a
+            // prefix `-`, only a number type will do, and the group waits
+            // whole; so does one with a binary `-`
+            // ([`Group::built_undecided`]).
+            if !g.built_undecided(cx) {
                 return queue_group(cx, expr, g, top, expected);
             }
             let t = match expected {
@@ -2058,8 +2072,9 @@ fn build(
 
 /// `a op b` on the type `t` (the number type `kind`, if it's one).
 ///
-/// `+`, `*`, `<` and `<=` mean the field `add`, `mul`, `lessThan` or
-/// `lessEq` of the dictionary of `Add`, `Mul` or `Ord` that §5.5 finds for
+/// `+`, `-`, `*`, `<` and `<=` mean the field `add`, `sub`, `mul`,
+/// `lessThan` or `lessEq` of the dictionary of `Add`, `Sub`, `Mul` or `Ord`
+/// that §5.5 finds for
 /// `t`, projected if it's a global instance (docs/proposals/interfaces.md
 /// §5.13: `Nat.add a b`). On `Nat` and `Int`, with no dictionary of the
 /// interface in scope, §5.5 can only find the library's instance, whose
@@ -2100,6 +2115,7 @@ fn operator(
     }
     let through = match op {
         BinOp::Add => Some(("Std.Add", "add")),
+        BinOp::Sub => Some(("Std.Sub", "sub")),
         BinOp::Mul => Some(("Std.Mul", "mul")),
         BinOp::Lt => Some(("Std.Ord", "lessThan")),
         BinOp::Le => Some(("Std.Ord", "lessEq")),
