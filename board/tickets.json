@@ -39605,7 +39605,7 @@
       "where": "SW-5731",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Matt, 3 Dec: 'I'd be interested in supporting adding these operators to the language: ⊆, ∪, ∩ - Possibly at both proposition and bool levels.' Fable paper design lane; D3930-D3933.\n\n11:51: Fable note done (lane/SW-5731 eb1a7ef94, 9 min): ⊆ beside ∈ (Prop, Bool via isSubset); ∪ ∩ lawful interfaces beside +/-; Unicode only. D3930-D3932 on the page. Stages: 1 ⊆⊇ (Opus 50), 2 ∪∩ (Opus 50), 3 std lemmas, 4 lint+sweep, 5 guide/VS Code, 6 ∖ ∅ design. Merge after the current verifier. Model result: Fable, worked, 9 min (est. 50).\n\nD3930 (Matt, 3 Dec 11:53): accept rec: ⊆ is the proposition, decided by isSubset as a Bool.",
+      "body": "Matt, 3 Dec: 'I'd be interested in supporting adding these operators to the language: ⊆, ∪, ∩ - Possibly at both proposition and bool levels.' Fable paper design lane; D3930-D3933.\n\n11:51: Fable note done (lane/SW-5731 eb1a7ef94, 9 min): ⊆ beside ∈ (Prop, Bool via isSubset); ∪ ∩ lawful interfaces beside +/-; Unicode only. D3930-D3932 on the page. Stages: 1 ⊆⊇ (Opus 50), 2 ∪∩ (Opus 50), 3 std lemmas, 4 lint+sweep, 5 guide/VS Code, 6 ∖ ∅ design. Merge after the current verifier. Model result: Fable, worked, 9 min (est. 50).\n\nD3930 (Matt, 3 Dec 11:53): accept rec: ⊆ is the proposition, decided by isSubset as a Bool.\n\nD3931 (Matt, 3 Dec 11:53): accept rec: lawful Union and Intersect interfaces, Set instances only.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
