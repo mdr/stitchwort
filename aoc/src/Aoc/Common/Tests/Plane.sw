@@ -44,11 +44,11 @@ test "step and moved" :=
 test "step then the opposite step returns" :=
   headings.all (heading => (up 4 (-7)).step heading |> .step heading.opposite |> (== up 4 (-7)))
 test "arithmetic" :=
-  (up 1 2).plus (up 3 (-4)) == up 4 (-2)
+  up 1 2 + up 3 (-4) == up 4 (-2)
     ∧ (up 1 2).minus (up 3 (-4)) == up (-2) 6
     ∧ (up 1 2).negate == up (-1) (-2)
     ∧ (up 1 2).times (-3) == up (-3) (-6)
-    ∧ (up 5 5).plus Coords.zero == up 5 5
+    ∧ up 5 5 + Coords.zero == up 5 5
 test "Manhattan length and distance" :=
   (up (-3) 4).manhattan == 7 ∧ (up 1 1).distance (up (-2) 5) == 7 ∧ (up 2 2).distance (up 2 2) == 0
 test "a box includes its edges" :=

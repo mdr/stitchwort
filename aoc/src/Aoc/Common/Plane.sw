@@ -155,11 +155,11 @@ def Heading.toCoords [auto frame: Frame f]: Heading → Coords f
   | West => { x = -1, y = 0 }
 
 --| One step along `heading`.
-def Coords.step [auto frame: Frame f] (coords: Coords f) (heading: Heading): Coords f := coords.plus heading.toCoords
+def Coords.step [auto frame: Frame f] (coords: Coords f) (heading: Heading): Coords f := coords + heading.toCoords
 
 --| `distance` steps along `heading`.
 def Coords.moved [auto frame: Frame f] (coords: Coords f) (heading: Heading) (distance: Nat): Coords f :=
-  coords.plus (heading.toCoords.times distance.toInt)
+  coords + heading.toCoords.times distance.toInt
 
 --| A rectangle of the plane from corner `low` to corner `high`, both
 --| corners included: `low.x ≤ x ≤ high.x` and `low.y ≤ y ≤ high.y`. `low`
