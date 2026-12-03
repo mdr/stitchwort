@@ -249,10 +249,18 @@ def Set.any (set: Set k [ord := o]) (p: k → Bool): Bool := Set.foldLeft set Fa
 --| The number of keys satisfying `p`.
 def Set.count (set: Set k [ord := o]) (p: k → Bool): Nat := Set.foldLeft set 0 (n key => Nat.succIf n (p key))
 
+--| The sum of `f` over the keys, in the set's order: 0 for the empty set,
+--| without converting the set to a list first.
+def Set.sumBy (set: Set k [ord := o]) (f: k → Nat): Nat := Set.foldLeft set 0 (acc key => acc + f key)
+
 test "set: map merges and reorders" := Set.toList (Set.map Set.example (x => 10 - x / 2)) == [9, 10]
 test "set: any" :=
   Set.any Set.example (> 2) ∧ Bool.not (Set.any Set.example (> 3)) ∧ Bool.not (Set.any (Set.empty: Set Nat) (x => True))
 test "set: count" := Set.count Set.example (≠ 2) == 2
+test "set: sumBy" :=
+  Set.sumBy Set.example (n => n * n) == 14
+    ∧ Set.sumBy (Set.empty: Set Nat) (n => n) == 0
+    ∧ Set.sumBy (Set.fromList [4, 1, 4]) (n => n) == 5
 
 test "set: unionAll" := Set.toList (Set.unionAll [Set.fromList [3, 1], Set.fromList [2], Set.empty]) == [1, 2, 3]
 test "set: List.unionAll" := Set.toList ([Set.fromList [3, 1], Set.fromList [2], Set.empty] |> .unionAll) == [1, 2, 3]
