@@ -40813,15 +40813,18 @@
     {
       "id": 5820,
       "title": "Ord.compare.cost (a method's .cost): the elaborator resolves the instance and yields the cost term method_cost already produces; tests, docs, guide",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5820",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5815 (docs/proposals/derived-instance-times.md). Stage 1. Waits for D3938. Opus/Fable, 35 min.\n\nD3938 on the decisions page.\n\nD3938 (Matt, 3 Dec 14:39): accept rec, Ord.compare.cost.\n\n20:17 3 Dec: Fable build lane, est. 35 min. Matt: burn the week's usage on Fable, one lane at a time, then reset.\n\n20:44: lane done (e6fa48931, 26 min, est. 35). Generates kernel terms → Fable review (D2364) before merge.\n\n20:54: Fable review: merge after fixes (F1 byKey unapplied .cost misplaced error; F2 pre-pass makes ~150 unused time functions and depends on the session → precise version, orchestrator's call). Sent back. Findings SW-5848 SW-5849.\n\n21:20: review fixes in (0c3895164, 25 min): F2 precise (on-demand time functions, retry once, sorted); F1 byKey accepted via the computed-out term (orchestrator's call: accept; it widens what works, Mod n kept); cache test narrowed to own-namespace keys (cross-namespace miss is main's behaviour, SW-5849). Merged; verifier running. Finding SW-5850.",
+      "body": "From SW-5815 (docs/proposals/derived-instance-times.md). Stage 1. Waits for D3938. Opus/Fable, 35 min.\n\nD3938 on the decisions page.\n\nD3938 (Matt, 3 Dec 14:39): accept rec, Ord.compare.cost.\n\n20:17 3 Dec: Fable build lane, est. 35 min. Matt: burn the week's usage on Fable, one lane at a time, then reset.\n\n20:44: lane done (e6fa48931, 26 min, est. 35). Generates kernel terms → Fable review (D2364) before merge.\n\n20:54: Fable review: merge after fixes (F1 byKey unapplied .cost misplaced error; F2 pre-pass makes ~150 unused time functions and depends on the session → precise version, orchestrator's call). Sent back. Findings SW-5848 SW-5849.\n\n21:20: review fixes in (0c3895164, 25 min): F2 precise (on-demand time functions, retry once, sorted); F1 byKey accepted via the computed-out term (orchestrator's call: accept; it widens what works, Mod n kept); cache test narrowed to own-namespace keys (cross-namespace miss is main's behaviour, SW-5849). Merged; verifier running. Finding SW-5850.\n\nVerified on main: 19/19 named tests (method-cost/time-bound/cost examples, hashes, cache tests, cost_audit, guide), std Ord/Set time, Aoc.Common.Proofs and 2026 days 1-3 proofs. Model result: Fable, needed fixes (from review: byKey error placement, pre-pass → on demand), 26+25 min (est. 35).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "e6fa48931",
+        "0c3895164"
+      ]
     },
     {
       "id": 5821,
