@@ -28,9 +28,7 @@ def Forest.findTreesToRightOf (forest: Forest) (tree: Location): List Location :
     | None => []
 
 def Forest.findTreesRightAndBelow (forest: Forest) (tree: Location): List Location :=
-  forest.treesIndexedByRow.toList
-    |> .filter (((y, _)) => y >= tree.y)
-    |> .flatMap (((_, row)) => row.toList.filter (.x > tree.x))
+  [for (y, row) in forest.treesIndexedByRow.toList, if y >= tree.y, other in row.toList, if other.x > tree.x => other]
 
 --| The top edge turned a quarter clockwise is the way down to the bottom
 --| corners.
