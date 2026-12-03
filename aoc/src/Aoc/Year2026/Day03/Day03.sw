@@ -35,16 +35,16 @@ def Forest.findTreesToRightOf (forest: Forest) (tree: Position): List Position :
   | Some row => row.toList.filter (.column > tree.column)
   | None => []
 
---| How many squares have this tree as their top left corner. Each tree
---| further right in its row is a top right corner that sets the side, so
---| the bottom two corners are where they must be.
-def Forest.squaresFrom (forest: Forest) (topLeft: Position): Nat :=
+--| Each tree further right in the row is a top right corner that sets the
+--| side, so the bottom two corners are where they must be.
+def Forest.countSquaresWithTopLeft (forest: Forest) (topLeft: Position): Nat :=
   forest.findTreesToRightOf topLeft
     |> .count (topRight =>
-      let bottom := topLeft.row + (topRight.column - topLeft.column)
-      forest.hasTree { row = bottom, column = topLeft.column }
-        && forest.hasTree { row = bottom, column = topRight.column })
+      let side := topRight.column - topLeft.column
+      let bottomLeft := topLeft.below side
+      let bottomRight := topRight.below side
+      forest.hasTree bottomLeft && forest.hasTree bottomRight)
 
 --| Part 1: the squares with a tree at each corner, each counted once, from
 --| its top left corner.
-def solvePart1 (forest: Forest): Nat := forest.trees.toList.sumBy forest.squaresFrom
+def solvePart1 (forest: Forest): Nat := forest.trees.toList.sumBy forest.countSquaresWithTopLeft
