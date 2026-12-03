@@ -39249,7 +39249,7 @@
     {
       "id": 5705,
       "title": "std: time lemmas for List.pairs, List.count, succIf from AoC 2026 day 3 Proofs/Cost.sw",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5798",
       "labels": [],
@@ -39257,12 +39257,14 @@
       "body": "From the AoC session, 2026 day 3 cost work (beb9fd719). Sonnet, 30 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "1220cf3ef"
+      ]
     },
     {
       "id": 5706,
       "title": "std: Int time lemmas (neg, subNatNatFrom, add, mul) from AoC 2026 day 3; std has none",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5798",
       "labels": [],
@@ -39270,7 +39272,9 @@
       "body": "From the AoC session, 2026 day 3 cost work (beb9fd719). Sonnet, 30 min.\n\nAlso add Int.compareTimeAtMost (SW-5704 F3; SW-5704 phase 2 adds it if this hasn't landed).\n\nAlso Int.compareTimeAtMost (≤ 4; the SW-5704 probe proves it in five lines).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "1220cf3ef"
+      ]
     },
     {
       "id": 5707,
@@ -40503,15 +40507,17 @@
     {
       "id": 5798,
       "title": "Move day 3's cost lemmas into std: Cost.squareLogOfSucc (beside logLinearOfSucc), Bool.ifThenElseTimeAtMost, Int == and < times ≤ 2, Ordering.andThen.time ≤ 1, List.lengthPairsLe; with SW-5705/5706 (pairs/count/succIf, Int neg/add/mul)",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5798",
       "labels": [],
       "epic": "std-library",
-      "body": "From the Fable agent that proved AoC 2026 day 3's part1Bound and part2Bound (aoc/src/Aoc/Year2026/Day03/Proofs/Cost.sw, 68dd9e2ab), via the AoC session, 3 Dec. One consolidation lane with SW-5705, SW-5706; day 3 then uses the std names. Sonnet/Fable, 45 min.\n\n13:49 3 Dec: Fable build lane with SW-5705, SW-5706, est. 45 min.\n\n13:58: lane done (1220cf3ef, 7 min, est. 45). Statements checked by orchestrator (all-inputs; negAtMost strengthened to = 1). Merged; verifier running. Findings SW-5815 SW-5816.",
+      "body": "From the Fable agent that proved AoC 2026 day 3's part1Bound and part2Bound (aoc/src/Aoc/Year2026/Day03/Proofs/Cost.sw, 68dd9e2ab), via the AoC session, 3 Dec. One consolidation lane with SW-5705, SW-5706; day 3 then uses the std names. Sonnet/Fable, 45 min.\n\n13:49 3 Dec: Fable build lane with SW-5705, SW-5706, est. 45 min.\n\n13:58: lane done (1220cf3ef, 7 min, est. 45). Statements checked by orchestrator (all-inputs; negAtMost strengthened to = 1). Merged; verifier running. Findings SW-5815 SW-5816.\n\nVerified on main: 5 std files, AoC 2026 days 1 and 3 with proofs, prelude/projects hashes. Model result: Fable, worked, 7 min (est. 45).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "1220cf3ef"
+      ]
     },
     {
       "id": 5799,
