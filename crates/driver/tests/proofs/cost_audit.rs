@@ -786,6 +786,36 @@ const BOUNDS: &[Pair] = &[
         audited: true,
     },
     Pair {
+        f: "Std.Map.get {} 1",
+        time: "Std.Map.get.time {} 1 Std.Nat.compare.time",
+        args: |n| vec![counts(n)],
+        audited: true,
+    },
+    Pair {
+        f: "Std.Map.insert {} 1 1",
+        time: "Std.Map.insert.time {} 1 1 Std.Nat.compare.time",
+        args: |n| vec![counts(n)],
+        audited: true,
+    },
+    Pair {
+        f: "Std.Map.size",
+        time: "Std.Map.size.time",
+        args: |n| vec![counts(n)],
+        audited: true,
+    },
+    Pair {
+        f: "Std.Set.contains {} 1",
+        time: "Std.Set.contains.time {} 1 Std.Nat.compare.time",
+        args: |n| vec![format!("(Std.Set.fromList {})", numbers(n))],
+        audited: true,
+    },
+    Pair {
+        f: "Std.Set.fromList",
+        time: "Std.Set.fromList.time {} Std.Nat.compare.time",
+        args: |n| vec![repeats(n)],
+        audited: true,
+    },
+    Pair {
         f: "CostAuditShapes.bagOf",
         time: "CostAuditShapes.bagOf.time",
         args: |n| vec![numbers(n)],
@@ -820,6 +850,7 @@ fn declared_times_bound_the_calls_counted() {
             session,
             "Std.Bag.entries (CostAuditShapes.bagOf ([1]: List Nat))",
         );
+        elaborate(session, "Std.Set.fromList ([1]: List Nat)");
         let mut over = Vec::new();
         for pair in BOUNDS {
             for s in samples(session, pair) {

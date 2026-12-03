@@ -193,6 +193,10 @@ This follows D3876's pattern, so it is an implementation call, not a new questio
 
 ### 3.4 `Map` and `Bag`: a quotient, and balance (Q-MAP, Matt's)
 
+(Since built: `@[time]`, SW-5607, and balance, SW-5612. Which `Map` and `Set` operations
+have a declared time and which are still missing is in
+[map-set-times.md](map-set-times.md) §5.)
+
 **A gap not in the staging.** `Map k v` is a record holding `Quot (Map.Raw k v)
 Map.Raw.Equiv` (`std/Map/Map.sw:23-28`) [checked]: two trees with the same entries are
 the same map. So a `Map` operation's time can't be a function of the map: the same map

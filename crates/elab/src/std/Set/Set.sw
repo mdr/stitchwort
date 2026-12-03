@@ -20,7 +20,7 @@ def Set.insert [auto ord: Ord k] (set: Set k) (key: k): Set k := { items = Map.i
 --| The set with just `key`.
 def Set.singleton [auto ord: Ord k] (key: k): Set k := Set.insert Set.empty key
 
---| Whether `key` is in the set, O(log n).
+--| Whether `key` is in the set, O(log n) (`Set.containsTimeAtMost`, std/Set/Time.sw).
 def Set.contains [auto ord: Ord k] (set: Set k) (key: k): Bool := key ∈ set.items
 
 --| `Some` of the set with `key` added, or `None` when `key` was already there, so a search can see in one step whether a

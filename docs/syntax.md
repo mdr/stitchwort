@@ -2032,13 +2032,49 @@ theorem Map.toListTimeBound ∀ (m: Map k v [ord := o]) (r: Map.Raw k v [ord := 
   library), so the time is in scope wherever `f` is. A body may lift over one
   quotient, outside every `match`, `let` and lambda; `Quot.mk` costs its
   argument, and `Quot.ind` and `Quot.sound` are proofs.
-- Std declares `Map.toList.time` (`2 * m.size + 5`) and `Map.insertWith.time`
-  (per level of the tree, at most `3 * log2 (size + 1) + 3` of them since
-  every tree is balanced, the largest cost of comparing the key with one of
-  the map's keys and combining the values, plus 35). Std's
-  `Bag/Time.sw` derives through them: `Bag.entriesTimeBound` (O(d) for d
-  distinct items), `Bag.addTimeAtMost` (O(log d)), and
-  `Bag.fromListTimeAtMost` and `Bag.fromListTimeBound` (O(n log d)).
+- Std declares five times, all in `std/Map/Map.sw`: `Map.toList.time`
+  (`2 * m.size + 5`), `Map.size.time` (5), and the three walks down a
+  tree, `Map.get.time`, `Map.insert.time` and `Map.insertWith.time`. A walk
+  costs, per level of the tree (`Map.levels`: at most `3 * log2 (size + 1) +
+  3` of them, since every tree is balanced), the largest cost of comparing
+  the key with one of the map's keys (`Map.maxCost`; for `insertWith`, plus
+  combining the values), and a constant: 2 for `get`, 35 for an insertion
+  with its rebalancing. Each has a closed form under a bound on the
+  comparison, `Map.getTimeAtMost`, `Map.insertTimeAtMost`,
+  `Map.insertWithTimeAtMost`: `(3 * log2 (m.size + 1) + 3) * (bound + c) +
+  d`. `Map.contains`, `Set` and `Bag` have no lift of their own, so their
+  times are derived through these. `Set/Time.sw`: `Set.containsTimeAtMost`
+  and `Set.insertTimeAtMost` (O(log n)), `Set.fromListTimeAtMost` (O(n log
+  d) for d distinct items) and `Set.fromListTimeAtMostLength` (O(n log n)),
+  with the `O` forms `Set.containsTimeBound`, `Set.insertTimeBound` and
+  `Set.fromListTimeBound`. `Bag/Time.sw`: `Bag.entriesTimeBound` (O(d)),
+  `Bag.addTimeAtMost` (O(log d)), and `Bag.fromListTimeAtMost` and
+  `Bag.fromListTimeBound` (O(n log d)). The operations still without a time
+  are listed in docs/proposals/map-set-times.md §5.
+- **A bound on a comparison** is what those lemmas take (`cheap: ∀ (kk: k)
+  => compareTime key kk ≤ bound`). For `Nat` keys the cost is
+  `Nat.compare.time` (`Nat.compareTimeAtMost`, at most 3). For a record
+  with a derived order the cost is the generated comparison's, which
+  source can't name; write a definition with the same body and pass that,
+  since the two agree by computing:
+
+  ```
+  type Spot = { x: Int, y: Int }
+
+  def spotCost (a b: Spot): Nat :=
+    Int.compare.time a.x b.x + Int.compare.time a.y b.y
+      + Std.Ordering.andThen.time (a.x.compare b.x) (a.y.compare b.y) + 2
+
+  theorem hasSpotAtMost ∀ (set: Set Spot) (at: Spot) (bound: Nat) (cheap: ∀ (kk: Spot) => spotCost at kk ≤ bound):
+      Set.contains.time set at spotCost ≤ (3 * Nat.log2 (set.size + 1) + 3) * (bound + 2) + 7 :=
+    Set.containsTimeAtMost set at spotCost bound cheap
+  ```
+
+  A definition that looks a `Spot` up has that cost in its own time (`def
+  has (set: Set Spot) (at: Spot): Bool := at ∈ set` has `has.time set at`,
+  bounded by the lemma above with `arithmetic`). A key type whose instance
+  takes parameters (a pair, a list, a record with a type parameter) has no
+  time yet: `E-NO-TIME`, "a partly applied function".
 - A definition whose body is a function value (`def f: A → B := …`, no
   parameters for `A`) can't have a declared time: write its parameters.
 
