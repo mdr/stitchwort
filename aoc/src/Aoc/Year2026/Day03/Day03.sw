@@ -3,19 +3,20 @@ import Aoc.Common (Coords, YDown, parseGridWith)
 import Std (Bool, Fail, IO, List, Set, Text)
 
 def main(): {IO, Fail} () :=
-  let forest := IO.readAll() |> parseForest
-  IO.print "Part 1: ${solvePart1 forest}"
-  IO.print "Part 2: ${solvePart2 forest}"
+  let trees := IO.readAll() |> parseTrees
+  IO.print "Part 1: ${solvePart1 trees}"
+  IO.print "Part 2: ${solvePart2 trees}"
 
 type Spot = | Tree | Ground
 
 type Location = Coords YDown
 
+def parseTrees (input: Text): {Fail} List Location :=
+  input |> parseGridWith [('#', Tree), ('.', Ground)] |> .positionsWhere (== Tree) |> .map .toCoords
+
 type Forest = { trees: Set Location, treesInReadingOrder: List Location }
 
-def parseForest (input: Text): {Fail} Forest :=
-  let trees := input |> parseGridWith [('#', Tree), ('.', Ground)] |> .positionsWhere (== Tree) |> .map .toCoords
-  { trees = trees.toSet, treesInReadingOrder = trees }
+def Forest.fromTrees (trees: List Location): Forest := { trees = trees.toSet, treesInReadingOrder = trees }
 
 def Forest.hasTree (forest: Forest) (at: Location): Bool := at ∈ forest.trees
 
@@ -29,8 +30,8 @@ def Forest.countSquares (forest: Forest) (canBeTopRight: Location → Location �
   forest.treesInReadingOrder.pairs.count (((topLeft, topRightCandidate)) =>
     canBeTopRight topLeft topRightCandidate && forest.completesSquare topLeft topRightCandidate)
 
-def solvePart1 (forest: Forest): Nat :=
-  forest.countSquares (topLeft topRightCandidate => topRightCandidate.y == topLeft.y)
+def solvePart1 (trees: List Location): Nat :=
+  Forest.fromTrees trees |> .countSquares (topLeft topRightCandidate => topRightCandidate.y == topLeft.y)
 
-def solvePart2 (forest: Forest): Nat :=
-  forest.countSquares (topLeft topRightCandidate => topRightCandidate.x > topLeft.x)
+def solvePart2 (trees: List Location): Nat :=
+  Forest.fromTrees trees |> .countSquares (topLeft topRightCandidate => topRightCandidate.x > topLeft.x)
