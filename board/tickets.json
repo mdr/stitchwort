@@ -41010,15 +41010,17 @@
     {
       "id": 5835,
       "title": "Playground: the Tests pane (and any right-hand pane) is blank white during the first load; show a loading state saying what it's waiting for",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5835",
       "labels": [],
       "epic": "editor-playground",
-      "body": "Matt, 3 Dec ~15:00, with a screenshot of the deployed playground at 2026 day 3: 'While first loading the playground, the test pane is just blank and white. Is there a way that we can sort of show a loading indicator…'. Fable, 30 min.\n\n15:34: lane done (b55402246, 32 min, est. 30). Spinner + 'what this tab will hold' line; new browser test passes, fails on old page. Orchestrator looked at the dark screenshot: good. Merge after the SW-5742/5808 verifier. Findings SW-5845 SW-5846 SW-5847.",
+      "body": "Matt, 3 Dec ~15:00, with a screenshot of the deployed playground at 2026 day 3: 'While first loading the playground, the test pane is just blank and white. Is there a way that we can sort of show a loading indicator…'. Fable, 30 min.\n\n15:34: lane done (b55402246, 32 min, est. 30). Spinner + 'what this tab will hold' line; new browser test passes, fails on old page. Orchestrator looked at the dark screenshot: good. Merge after the SW-5742/5808 verifier. Findings SW-5845 SW-5846 SW-5847.\n\nVerified on main: 4/4 named browser tests on the fresh web build. Not deployed (awaiting Matt). Model result: Fable, worked, 32 min (est. 30).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "b55402246"
+      ]
     },
     {
       "id": 5836,
