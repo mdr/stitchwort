@@ -1049,7 +1049,9 @@ export def area: Shape -> Nat
    * error's), as does `end()`.
    */
   const loading = (() => {
-    const STAGE_ORDER = ["compiler", "compile", "library", "project", "check"];
+    // The project's files arrive while the compiler downloads (SW-5646), and
+    // in less time, so they come first, or their stage would never show.
+    const STAGE_ORDER = ["project", "compiler", "compile", "library", "check"];
     const bar = document.getElementById("load-bar");
     const stages = new Map();
     let over = false;
@@ -1345,6 +1347,8 @@ export def area: Shape -> Nat
 
   /** The open project: the manifest, the files, and what's open; or null. */
   let project = null;
+  /** A project is being loaded: typing makes a draft, not a check, until its day is on show. */
+  let loadingProject = false;
   /** The editor's own text, even while a library file is shown. */
   const sourceText = () => source.value;
   const runHint = el("p", { className: "hint" });
@@ -1913,60 +1917,167 @@ export def area: Shape -> Nat
     return manifestPromises.get(name);
   }
 
+  /**
+   * Unpacks a project's one-file archive (pkg/projects/NAME/project.bundle,
+   * web/bundle-projects.sh): for each file a header line `path bytes` and
+   * then that many bytes, the format of pkg/std.bundle.
+   */
+  function unpackProjectBundle(bytes) {
+    const files = new Map();
+    const decoder = new TextDecoder();
+    let at = 0;
+    while (at < bytes.length) {
+      let end = at;
+      while (end < bytes.length && bytes[end] !== 10) end++;
+      if (end === bytes.length) throw new Error("the bundle ends in a header");
+      const header = decoder.decode(bytes.subarray(at, end));
+      const space = header.lastIndexOf(" ");
+      const path = space > 0 ? header.slice(0, space) : "";
+      const length = space > 0 ? Number(header.slice(space + 1)) : NaN;
+      const start = end + 1;
+      if (!path || !(length >= 0) || start + length > bytes.length) throw new Error(`bad bundle entry: ${header}`);
+      files.set(path, decoder.decode(bytes.subarray(start, start + length)));
+      at = start + length;
+    }
+    return files;
+  }
+
+  /**
+   * The project's one-file archive, or throw if this build has none. Its
+   * progress is counted in files (of `files`), as the per-file fetches count
+   * it: a file counts once its last byte has arrived.
+   */
+  async function fetchProjectBundle(name, files) {
+    loading.set("project", "Loading the project", 0, files, "files");
+    const r = await fetch(projectUrl("project.bundle", name));
+    if (!r.ok) throw new Error(`project.bundle: HTTP ${r.status}`);
+    let bytes;
+    if (!r.body) {
+      bytes = new Uint8Array(await r.arrayBuffer());
+    } else {
+      const chunks = [];
+      let done = 0;
+      // Walks the headers as the bytes arrive: `left` is what is still to
+      // come of the current file's body, or null while in a header.
+      let arrived = 0;
+      let header = [];
+      let left = null;
+      const walk = (chunk) => {
+        for (let i = 0; i < chunk.length; ) {
+          if (left === null) {
+            const nl = chunk.indexOf(10, i);
+            if (nl < 0) { header.push(chunk.subarray(i)); return; }
+            header.push(chunk.subarray(i, nl));
+            const text = header.map((part) => new TextDecoder().decode(part)).join("");
+            header = [];
+            left = Number(text.slice(text.lastIndexOf(" ") + 1)) || 0;
+            i = nl + 1;
+          } else {
+            const take = Math.min(left, chunk.length - i);
+            left -= take;
+            i += take;
+          }
+          if (left === 0) { arrived++; left = null; }
+        }
+      };
+      for (const reader = r.body.getReader(); ;) {
+        const { value, done: finished } = await reader.read();
+        if (finished) break;
+        chunks.push(value);
+        done += value.length;
+        walk(value);
+        loading.set("project", "Loading the project", Math.min(arrived, files), files, "files");
+      }
+      bytes = new Uint8Array(done);
+      let at = 0;
+      for (const chunk of chunks) { bytes.set(chunk, at); at += chunk.length; }
+    }
+    return unpackProjectBundle(bytes);
+  }
+
   /** The project's files, with the saved edits applied. */
   function fetchProject(manifest) {
     const name = manifest.name;
-    // A few at a time, and a refused one is asked again: through the service worker of a first
-    // visit (coi-serviceworker.js), Firefox fails some of ~800 simultaneous requests with a NetworkError.
-    const waiting = [];
-    let running = 0;
-    const slot = () => new Promise((go) => { if (running < 16) { running++; go(); } else waiting.push(go); });
-    const release = () => { const next = waiting.shift(); if (next) next(); else running--; };
-    const files = manifest.files.length + (manifest.data?.length ?? 0);
-    let fetched = 0;
-    const get = async (path) => {
-      await slot();
-      try {
-        for (let attempt = 1; ; attempt++) {
-          try {
-            const r = await fetch(projectUrl(path, name));
-            if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
-            const text = await r.text();
-            if (++fetched === files) loading.done("project");
-            else loading.set("project", "Loading the project", fetched, files, "files");
-            return text;
-          } catch (e) {
-            if (!(e instanceof TypeError) || attempt === 3) throw e;
-          }
-        }
-      } finally { release(); }
-    };
     // The sources, and the files `include` reads (`data`: the puzzle inputs).
-    if (!bundlePromises.has(name)) bundlePromises.set(name, Promise.all([Promise.all(manifest.files.map(get)), Promise.all((manifest.data ?? []).map(get))])
-      .then(([texts, data]) => {
-        const bundled = new Map(manifest.files.map((path, i) => [path, texts[i]]));
-        const state = { name, manifest, bundled, texts: new Map(bundled), stale: new Map(), dropped: [], day: 0, open: "",
-                        openTabs: [], expanded: new Set(), tree: null, errors: new Set(), namespaceOf: new Map(), carets: new Map(),
-                        examples: new Map(), data };
-        for (const path of manifest.files) {
-          let saved = null;
-          try { saved = JSON.parse(stored(fileKey(path, name))); } catch {}
-          if (!saved || typeof saved.text !== "string") continue;
-          if (saved.text === bundled.get(path)) { forget(fileKey(path, name)); continue; }
-          state.texts.set(path, saved.text);
-          // The bundled file changed since the edit: keep the edit, and ask.
-          if (saved.from !== shortHash(bundled.get(path))) state.stale.set(path, saved.from);
-        }
+    const paths = [...manifest.files, ...(manifest.data ?? [])];
+    /** The files one at a time: the fallback when the one-file archive is missing or incomplete. */
+    const fetchFiles = async () => {
+      // A few at a time, and a refused one is asked again: through the service worker of a first
+      // visit (coi-serviceworker.js), Firefox fails some of ~800 simultaneous requests with a NetworkError.
+      const waiting = [];
+      let running = 0;
+      const slot = () => new Promise((go) => { if (running < 16) { running++; go(); } else waiting.push(go); });
+      const release = () => { const next = waiting.shift(); if (next) next(); else running--; };
+      let fetched = 0;
+      const get = async (path) => {
+        await slot();
         try {
-          const prefix = `${keysOf(name)}file.`;
-          for (let i = 0; i < localStorage.length; i++) {
-            const key = localStorage.key(i);
-            if (key.startsWith(prefix) && !bundled.has(key.slice(prefix.length))) state.dropped.push(key);
+          for (let attempt = 1; ; attempt++) {
+            try {
+              const r = await fetch(projectUrl(path, name));
+              if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
+              const text = await r.text();
+              if (++fetched === paths.length) loading.done("project");
+              else loading.set("project", "Loading the project", fetched, paths.length, "files");
+              return text;
+            } catch (e) {
+              if (!(e instanceof TypeError) || attempt === 3) throw e;
+            }
           }
-          for (const key of state.dropped) forget(key);
+        } finally { release(); }
+      };
+      return [await Promise.all(manifest.files.map(get)), await Promise.all((manifest.data ?? []).map(get))];
+    };
+    if (!bundlePromises.has(name)) bundlePromises.set(name, (async () => {
+      // A file with a saved edit is also asked for on its own, beside the
+      // archive: the edit is compared with the file as served, which a host
+      // may serve anew without rebuilding the archive.
+      const saved = new Map();
+      for (const path of manifest.files) {
+        let edit = null;
+        try { edit = JSON.parse(stored(fileKey(path, name))); } catch {}
+        if (edit && typeof edit.text === "string") saved.set(path, edit);
+      }
+      const asServed = new Map();
+      const fetchEdited = Promise.all([...saved.keys()].map(async (path) => {
+        try {
+          const r = await fetch(projectUrl(path, name));
+          if (r.ok) asServed.set(path, await r.text());
         } catch {}
-        return state;
       }));
+      // One request for the whole project (SW-5647); the per-file fetches
+      // remain for a page built before the archive was, whose fetch fails or
+      // whose archive has lost a file.
+      let bundle = null;
+      try { bundle = await fetchProjectBundle(name, paths.length); } catch {}
+      if (bundle && !paths.every((path) => bundle.has(path))) bundle = null;
+      const [texts, data] = bundle
+        ? [manifest.files.map((path) => bundle.get(path)), (manifest.data ?? []).map((path) => bundle.get(path))]
+        : await fetchFiles();
+      if (bundle) {
+        await fetchEdited;
+        loading.done("project");
+      }
+      const bundled = new Map(manifest.files.map((path, i) => [path, (bundle && asServed.get(path)) ?? texts[i]]));
+      const state = { name, manifest, bundled, texts: new Map(bundled), stale: new Map(), dropped: [], day: 0, open: "",
+                      openTabs: [], expanded: new Set(), tree: null, errors: new Set(), namespaceOf: new Map(), carets: new Map(),
+                      examples: new Map(), data };
+      for (const [path, edit] of saved) {
+        if (edit.text === bundled.get(path)) { forget(fileKey(path, name)); continue; }
+        state.texts.set(path, edit.text);
+        // The bundled file changed since the edit: keep the edit, and ask.
+        if (edit.from !== shortHash(bundled.get(path))) state.stale.set(path, edit.from);
+      }
+      try {
+        const prefix = `${keysOf(name)}file.`;
+        for (let i = 0; i < localStorage.length; i++) {
+          const key = localStorage.key(i);
+          if (key.startsWith(prefix) && !bundled.has(key.slice(prefix.length))) state.dropped.push(key);
+        }
+        for (const key of state.dropped) forget(key);
+      } catch {}
+      return state;
+    })());
     return bundlePromises.get(name);
   }
 
@@ -2305,20 +2416,40 @@ export def area: Shape -> Nat
   }
 
   async function loadProject(name, index, openPath) {
+    loadingProject = true;
+    // An empty editor's text typed while the compiler and the day were on
+    // their way is kept as an edit of the day's file (SW-5646); anything
+    // else typed meanwhile stays the person's draft.
+    const unedited = project ? null : source.value;
+    if (project) saveOpenFile();
     const manifest = await fetchManifest(name);
-    if (!manifest) return loadExample("ex-lists");
+    if (!manifest) {
+      loadingProject = false;
+      return loadExample("ex-lists");
+    }
+    const day = manifest.days[Math.min(index, manifest.days.length - 1)];
+    // The day's check cache and the project's files start together, while the
+    // compiler is still on its way: the cache must be in the server before
+    // the first check of the day, so `project` is set (and the file shown)
+    // only once both are here.
+    const cacheReady = giveShippedCache(name, day);
     let state;
     try {
       state = await fetchProject(manifest);
     } catch (e) {
+      loadingProject = false;
       setStatus("The project didn’t load", "bad");
       output.replaceChildren(el("p", {}, `The bundled project couldn’t be fetched: ${e.message}`));
       return;
     }
+    try {
+      await cacheReady;
+    } catch (e) {
+      loadingProject = false;
+      throw e;
+    }
     if (project) rememberCaret();
     project = state;
-    const day = manifest.days[Math.min(index, manifest.days.length - 1)];
-    await giveShippedCache(name, day);
     giveServer(state);
     project.day = manifest.days.indexOf(day);
     project.open = openPath && manifest.files.includes(openPath) ? openPath : day.open;
@@ -2328,6 +2459,7 @@ export def area: Shape -> Nat
     project.expanded = new Set([...foldersOf(project.open), ...manifest.files.filter((p) => p.startsWith(dayFolder)).flatMap(foldersOf)]);
     project.checkOrder = null;
     project.errors = new Set();
+    if (unedited === "" && source.value !== "") project.texts.set(project.open, source.value);
     focusDay(initialTabs());
     const id = `${name}:${project.day}`;
     picker.value = id;
@@ -2335,6 +2467,9 @@ export def area: Shape -> Nat
     store("stitchwort.example", id);
     showEntryLink(id);
     store(`${keysOf(name)}open`, project.open);
+    // The day's file and its tree are on show now; the run input below can
+    // still be on its way.
+    showFile();
     evalImports = [];
     evalInput = day.evalInput ?? (!day.main ? "" : day.main === "Aoc.Year2025.Day02.main" ? "Aoc.Year2025.Day02.Tests.exampleRanges.map Aoc.Year2025.Day02.solvePart1" : `${day.main.replace(/main$/, "Tests.example")}`);
     // The Run input: what was saved for this day, else the day's first
@@ -2348,7 +2483,7 @@ export def area: Shape -> Nat
     setRunHint();
     runResult.replaceChildren();
     ranSource = null;
-    showFile();
+    loadingProject = false;
     refresh();
   }
 
@@ -3288,7 +3423,7 @@ export def area: Shape -> Nat
   const source = createEditor(document.getElementById("editor"), {
     colour,
     worker: new URL(`lsp-worker.js${LOAD}`, import.meta.url),
-    module: await wasm.catch(() => null),
+    module: wasm.catch(() => null),
     load: LOAD,
     sizes: SIZES,
     onProgress: ({ phase, done, total }) => {
@@ -3505,6 +3640,9 @@ export def area: Shape -> Nat
     if (project) saveOpenFile();
     else if (!sharedOpen) store("stitchwort.draft", source.value);
     clearTimeout(timer);
+    // While a project is loading its day's cache isn't in the server yet:
+    // typing is kept (a draft, or an edit of the file on show) but not checked.
+    if (loadingProject) return;
     timer = setTimeout(render, 250);
   }
 
