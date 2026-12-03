@@ -1,5 +1,5 @@
 {
-  "next": 5767,
+  "next": 5770,
   "tickets": [
     {
       "id": 47,
@@ -39665,7 +39665,7 @@
       "where": "SW-5735",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5731 (docs/proposals/set-operators.md §9; D3930-D3932 accepted by Matt 3 Dec 11:53). Fable today (design said Opus), 50 min.",
+      "body": "From SW-5731 (docs/proposals/set-operators.md §9; D3930-D3932 accepted by Matt 3 Dec 11:53). Fable today (design said Opus), 50 min.\n\n12:36: lane done (ce09b9a8b, 41 min, est. 50). if h: a ⊆ b names Set/List.decSubset directly (search fails on constant sides). Two new std instances; no hashes moved. Binder names not hashed, so stage 4 sweep keeps hashes. Fable review running. Findings SW-5767 SW-5768 SW-5769.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -40073,6 +40073,45 @@
       "labels": [],
       "epic": "elaborator-kernel",
       "body": "From SW-5727 (Fable). DeepSeek/Sonnet, 20 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5767,
+      "title": "Decision search: bind operands under a function type in bind::shape so a ⊆ b with constant sides is decided everywhere (inside ∧, ¬), and if_h_condition's special case can go",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5735 (Fable, set operators stage 1). Core language: Opus/Fable, 45 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5768,
+      "title": "⊆ decisions for mixed kinds: list in set, set in list, a map's keys (if h: only; Bool test already works)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5735 (Fable, set operators stage 1). Sonnet, 30 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5769,
+      "title": "fmt:twin: decide how the twin harness treats files the self-hosted formatter refuses (⊆ etc.) before the set-operators stage 4 sweep",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5735 (Fable, set operators stage 1). Paper/orchestrator decision, 15 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
