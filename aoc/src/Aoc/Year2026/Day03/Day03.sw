@@ -31,7 +31,7 @@ def parseForest (input: Text): {Fail} Forest :=
 def Forest.hasTree (forest: Forest) (at: Position): Bool := at ∈ forest.trees
 
 --| The trees further right in a tree's row.
-def Forest.rightOf (forest: Forest) (tree: Position): List Position := match forest.rows.get tree.row with
+def Forest.findTreesToRightOf (forest: Forest) (tree: Position): List Position := match forest.rows.get tree.row with
   | Some row => row.toList.filter (.column > tree.column)
   | None => []
 
@@ -39,7 +39,7 @@ def Forest.rightOf (forest: Forest) (tree: Position): List Position := match for
 --| further right in its row is a top right corner that sets the side, so
 --| the bottom two corners are where they must be.
 def Forest.squaresFrom (forest: Forest) (topLeft: Position): Nat :=
-  forest.rightOf topLeft
+  forest.findTreesToRightOf topLeft
     |> .count (topRight =>
       let bottom := topLeft.row + (topRight.column - topLeft.column)
       forest.hasTree { row = bottom, column = topLeft.column }
