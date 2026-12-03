@@ -761,6 +761,53 @@ test("a day link shows the day's own file, in colour, before the project's archi
   }
 }, { ms: 180000 });
 
+test("the results pane says what it is waiting for while a day loads, and the tests take its place", async (page) => {
+  // The compiler is held back until `__releaseCompiler()`, the archive and the day's check cache until `__release()`.
+  const hold = `const realFetch = window.fetch.bind(window);
+  window.__asked = [];
+  const compiler = new Promise((ok) => { window.__releaseCompiler = ok; });
+  const rest = new Promise((ok) => { window.__release = ok; });
+  window.fetch = (url, ...more) => {
+    const name = new URL(String(url), location.href).pathname.split("/").pop();
+    window.__asked.push(name);
+    const wait = /\\.wasm$/.test(name) ? compiler : /^project\\.bundle$|\\.cache\\.gz$/.test(name) ? rest : Promise.resolve();
+    return wait.then(() => realFetch(url, ...more));
+  };`;
+  const waiting = () => page.ev(`(() => { const w = document.querySelector("#output > .waiting");
+    return w ? [...w.children].map((p) => p.textContent) : null; })()`);
+  await page.open({ patch: hold, hash: "#aoc/2026/day01" });
+  await page.until(`window.__asked?.includes("project.bundle") && window.__asked.includes("stitchwort_web_bg.wasm")`, 30000, "the archive and the compiler to be asked for");
+  assert.equal(await page.ev(`document.querySelector('[role=tab][aria-selected="true"]').dataset.view`), "tests");
+  // The pane says what the pill says, and what the open tab will hold.
+  let [doing, then] = await waiting();
+  assert.equal(doing, (await page.status()).replace(" · hovers and errors follow", ""));
+  assert.match(doing, /^(Loading the project|Downloading the compiler)/);
+  assert.equal(then, "The tests appear here once 2026 / Day 1 is checked.");
+  await shots(page, "waiting-tests");
+  // Each tab has its own words; Run's controls are there from the start.
+  await page.tab("js");
+  assert.equal((await waiting())[1], "The JavaScript appears here once 2026 / Day 1 is checked.");
+  await page.tab("run");
+  assert.equal(await waiting(), null);
+  assert.ok(await page.ev(`!!document.getElementById("run-input")`));
+  await page.tab("tests");
+  assert.equal((await waiting())[1], "The tests appear here once 2026 / Day 1 is checked.");
+  await page.ev(`window.__releaseCompiler()`);
+  await page.until(`window.editor.stats.ready !== null`, 60000, "the server ready");
+  [doing] = await waiting();
+  assert.match(doing, /^Loading the project/, "with the compiler in, the pane waits for the project");
+  await page.ev(`window.__release()`);
+  await page.until(`!!document.getElementById("run-tests")`, 120000, "the day's tests");
+  assert.equal(await waiting(), null, "the tests took the notice's place");
+  assert.ok(await page.ev(`document.querySelectorAll("#output ul.tests li").length > 0`));
+  await shots(page, "waiting-tests-loaded");
+  // Another day: the first day's tests give way to the notice until the new day's are listed.
+  await page.pick(await aocDayId(page, 2, 2026));
+  assert.equal((await waiting())?.[1], "The tests appear here once 2026 / Day 2 is checked.");
+  await page.until(`!!document.getElementById("run-tests")`, 120000, "the second day's tests");
+  assert.equal(await waiting(), null);
+}, { ms: 240000 });
+
 test("opening another project while a day's own file is on show early doesn't save one project's text as the other's edit", async (page) => {
   // Each project's archive is held back until its `__release`.
   const hold = `const realFetch = window.fetch.bind(window);
