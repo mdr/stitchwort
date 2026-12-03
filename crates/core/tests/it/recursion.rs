@@ -199,7 +199,6 @@ const ALLOWED: &[&str] = &[
     "crates/elab/src/omega.rs:linear_split",
     "crates/elab/src/omega.rs:prove_goal",
     "crates/elab/src/omega.rs:prove_or",
-    "crates/elab/src/omega.rs:quote",
     "crates/elab/src/omega.rs:quote_int",
     "crates/elab/src/omega.rs:read",
     "crates/elab/src/omega.rs:render",
