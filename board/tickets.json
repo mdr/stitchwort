@@ -1,5 +1,5 @@
 {
-  "next": 5715,
+  "next": 5720,
   "tickets": [
     {
       "id": 47,
@@ -38992,15 +38992,17 @@
     {
       "id": 5687,
       "title": "Fable soundness audit of kernel changes since 19 Nov (record eta by shape SW-1851, byComputing glued fallback SW-4896, cast stops, new_type one-field records, cost/time derivation, SW-5650 loops)",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5687",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "Fable paper audit, 3 Dec (Matt: burn Fable). Probes with main's release binary only; no builds.",
+      "body": "Fable paper audit, 3 Dec (Matt: burn Fable). Probes with main's release binary only; no builds.\n\n11:02: Fable verdict sound (136 corpus programs, 100+ new attempts refused); 3 medium bugs beside the kernel (cast stops F1/F2, doc says proved F3). Filed SW-5715 SW-5716 SW-5717 SW-5718 SW-5719. Model result: Fable, worked, 16 min (est. 75).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "617d79645"
+      ]
     },
     {
       "id": 5688,
@@ -39349,6 +39351,81 @@
       "labels": [],
       "epic": "docs-tutorials",
       "body": "From SW-5704 design (docs/proposals/map-set-times.md). F6; DeepSeek, 5 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5715,
+      "title": "Cast stops miss two shapes: a hole's proof reaching a cast through a definition applied to data (F1: run prints False for 7 as Bool) and a match on a hole's proof of a user indexed proposition (F2); run --reference panics on both (F5)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "audit-fuzzing",
+      "body": "From SW-5687 kernel audit (docs/reviews/SW-5687-kernel-audit-dec.md; probes in docs/reviews/SW-5687-probes/). Breaks D3820's promise. Causes: cast_stops.rs:176-196 counts data variables as clean; walk's Case arm only walks branches. Opus, 60-90 min; core.md and syntax.md with it. Probes f1-cast-through-definition.sw, f2-cast-by-match.sw.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5716,
+      "title": "stitchwort doc and hover say 'time O(1), proved' for a bound whose proof relies on another theorem's ?; ask assumption::relied_on",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-5687 kernel audit (docs/reviews/SW-5687-kernel-audit-dec.md; probes in docs/reviews/SW-5687-probes/). F3; cost_bounds.rs:31 scans only the bound's own proof. audit is right. Sonnet, 30 min. Probe f3-bound-relies-on-hole.sw.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5717,
+      "title": "A new type in a recursive group is E-AMBIGUOUS ('Neg could mean Neg or Neg.Neg'), even legal type Rose = new (List Wrap2)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5687 kernel audit (docs/reviews/SW-5687-kernel-audit-dec.md; probes in docs/reviews/SW-5687-probes/). F4. Sonnet, 30-45 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5718,
+      "title": "Soundness corpus: add the audit's new angles with accepted neighbours (probes a01, a02, a04, a05, h01, q01, t01)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "audit-fuzzing",
+      "body": "From SW-5687 kernel audit (docs/reviews/SW-5687-kernel-audit-dec.md; probes in docs/reviews/SW-5687-probes/). DeepSeek, 30 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5719,
+      "title": "Kernel unit tests for check_ctor's loop (wrong nested type, missing field at depth)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5687 kernel audit (docs/reviews/SW-5687-kernel-audit-dec.md; probes in docs/reviews/SW-5687-probes/). After SW-5650. Sonnet, 30 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
