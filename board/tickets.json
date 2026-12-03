@@ -1,5 +1,5 @@
 {
-  "next": 5721,
+  "next": 5724,
   "tickets": [
     {
       "id": 47,
@@ -38657,7 +38657,7 @@
       "where": "SW-5661",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "From SW-5640 audit (docs/reviews/SW-5640-conv-solved-unknowns.md), stage 1. Needs D3890. Opus or Fable, 60 min; docs/core.md; repros R1-R6 as examples; soundness set needs Matt's agreement in the brief. Then a Fable review (20 min).\n\nD3890 (Matt, 3 Dec ~09:46): yes. Queued on Fable for a build slot (kernel crate: soundness set to run in-lane per soundness-for-kernel-changes; Fable review after).\n\n3 Dec: next build slot, on Fable (Matt: burn Fable today).\n\n10:40 3 Dec: Fable build lane, est. 60 min.",
+      "body": "From SW-5640 audit (docs/reviews/SW-5640-conv-solved-unknowns.md), stage 1. Needs D3890. Opus or Fable, 60 min; docs/core.md; repros R1-R6 as examples; soundness set needs Matt's agreement in the brief. Then a Fable review (20 min).\n\nD3890 (Matt, 3 Dec ~09:46): yes. Queued on Fable for a build slot (kernel crate: soundness set to run in-lane per soundness-for-kernel-changes; Fable review after).\n\n3 Dec: next build slot, on Fable (Matt: burn Fable today).\n\n10:40 3 Dec: Fable build lane, est. 60 min.\n\n11:17: lane done (d7a045edc, 36 min): conv_step forces solved unknowns; 7 repros fail on main and pass; no hash moved (prelude, 99 examples); no cost (-0.15% steps). Fable review running. Findings SW-5721 SW-5722 SW-5723.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -39445,6 +39445,45 @@
       "labels": [],
       "epic": "editor-playground",
       "body": "From SW-5650. 'an AoC day opens as project files' fails on time only (3,231 ms; 6.5 s before SW-5634). Profile first (Fable today).",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5721,
+      "title": "byFacts gives E-UNIVERSE on a flipped equation between types (h0: Box Bool = Box Nat; symmetry built at the wrong universe)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From SW-5661 (Fable). Repro: def r2 (h0: Box Bool = Box Nat): Nat := okBool (MkBox 3) (byFacts). Sonnet, 30 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5722,
+      "title": "A literal's type is defaulted too late for a tactic in a later argument: use (MkBox 3) (h => okNat cases) sees Box _a",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5661 (Fable). Not conv. Sonnet/Opus, 45 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5723,
+      "title": "Tidy after SW-5661: effects.rs:653 same_results doc says conv compares unknowns by number; by_hypothesis' second pass may now be redundant for cause A",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5661 (Fable). SW-5640 review ticket 4. DeepSeek/Sonnet, 20 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
