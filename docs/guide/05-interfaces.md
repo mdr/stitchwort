@@ -245,6 +245,26 @@ def there [auto sub: Sub a] (start step: a): a := start + step - step
 test "there and back" := there from to == from ∧ there 2 5 == 2
 ```
 
-A type whose subtraction would break the law (a counter that stops at a maximum, say) can't have `-`; it keeps a named function. `/`, `%` and a minus sign in front (`-x`) are for numbers only.
+A type whose subtraction would break the law (a counter that stops at a maximum, say) can't have `-`; it keeps a named function.
 
-The library's interfaces are `DecEq` (`==`), `Ord` (order), `Show` (text), `Add` (`+`), `Sub` (`-`), `Mul` (`*`) and `Finite` (every value). More: [syntax.md, Interfaces](../syntax.md#interfaces), and the design note [interfaces.md](../proposals/interfaces.md).
+A minus sign in front, `-x`, goes through a third interface, `Neg`, built on `Sub` in the same way. Its law is `addNeg`: a value plus its negative is zero, `x + (-x) = 0`. `Int` has an instance; `Nat` has none, because it has no negatives, so `-n` on a `Nat` is an error.
+
+<!-- snippet: interfaces.sw#neg -->
+```stitchwort
+instance Vector.instNeg: Neg Vector := {
+  sub = Vector.instSub,
+  neg = v => { dx = -v.dx, dy = -v.dy },
+  addNeg = v =>
+    Vector.ext { dx = v.dx + -v.dx, dy = v.dy + -v.dy } { dx = 0, dy = 0 } (Int.addNeg v.dx) (Int.addNeg v.dy)
+}
+
+test "minus in front uses Neg" := -to == { dx = -4, dy = 2 } ∧ from + -to == from - to
+
+def bounce [auto neg: Neg a] (start step: a): a := start + step + -step
+
+test "bounce" := bounce from to == from ∧ bounce (2: Int) 5 == 2
+```
+
+`/` and `%` are for numbers only.
+
+The library's interfaces are `DecEq` (`==`), `Ord` (order), `Show` (text), `Add` (`+`), `Sub` (`-`), `Neg` (`-x`), `Mul` (`*`) and `Finite` (every value). More: [syntax.md, Interfaces](../syntax.md#interfaces), and the design note [interfaces.md](../proposals/interfaces.md).

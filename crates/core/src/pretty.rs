@@ -1892,11 +1892,20 @@ impl<'g> Printer<'g> {
         // `-x` and `n.toInt`, as they're written (SW-937).
         if let [arg] = args {
             if self.g.env.registry().loaded_def(Builtin::IntNeg) == Some(*id) {
-                return Some(self.int_negation(names, arg));
+                return Some(self.negation(names, arg));
             }
             if self.g.env.registry().loaded_def(Builtin::NatToInt) == Some(*id) {
                 return Some((self.to_int(names, arg), Prec::Atom));
             }
+        }
+        // The library's `Neg` method, with its dictionary an `auto` argument
+        // (`Neg.neg x`), or the dictionary's field, taking it first
+        // (`Neg.%neg d x`).
+        match (self.g.def(*id).path.strip_prefix("Std."), args) {
+            (Some("Neg.neg"), [arg]) | (Some("Neg.%neg"), [_, arg]) => {
+                return Some(self.negation(names, arg));
+            }
+            _ => {}
         }
         if let Some(shown) = self.bool_logic(names, term) {
             return Some(shown);
@@ -2326,10 +2335,10 @@ impl<'g> Printer<'g> {
         }
     }
 
-    /// `-x`: `Int.neg x`, which `-x` elaborates to on an `Int`. An operand
-    /// that starts with a minus itself is put in brackets, `-(-x)`, as
-    /// `--` would start a comment.
-    fn int_negation(&self, names: &mut Vec<Name>, x: &Term) -> (String, Prec) {
+    /// `-x`: `Int.neg x`, which `-x` elaborates to on an `Int`, or `Neg.neg
+    /// x`, which it is on other types. An operand that starts with a minus
+    /// itself is put in brackets, `-(-x)`, as `--` would start a comment.
+    fn negation(&self, names: &mut Vec<Name>, x: &Term) -> (String, Prec) {
         let shown = self.print(names, x, Prec::Neg);
         if shown.starts_with('-') {
             (format!("-({shown})"), Prec::Neg)

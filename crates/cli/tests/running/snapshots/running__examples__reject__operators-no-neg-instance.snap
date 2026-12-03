@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: prefix `-` gives an `Int` or a `Float`
+    ╭─[ reject/operators-no-neg-instance.sw:28:33 ]
+    │
+ 28 │ def back (p q: Point): Point := p - -q
+    │                                 ───┬──  
+    │                                    ╰──── but `Point` is expected here
+    │ 
+    │ Note: on other types prefix `-` is `Neg.neg`, and there's no `Neg` instance for `Point` here
+────╯

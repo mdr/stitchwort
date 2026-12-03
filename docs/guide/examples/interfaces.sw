@@ -143,3 +143,18 @@ def there [auto sub: Sub a] (start step: a): a := start + step - step
 
 test "there and back" := there from to == from ∧ there 2 5 == 2
 -- end sub
+
+-- begin neg
+instance Vector.instNeg: Neg Vector := {
+  sub = Vector.instSub,
+  neg = v => { dx = -v.dx, dy = -v.dy },
+  addNeg = v =>
+    Vector.ext { dx = v.dx + -v.dx, dy = v.dy + -v.dy } { dx = 0, dy = 0 } (Int.addNeg v.dx) (Int.addNeg v.dy)
+}
+
+test "minus in front uses Neg" := -to == { dx = -4, dy = 2 } ∧ from + -to == from - to
+
+def bounce [auto neg: Neg a] (start step: a): a := start + step + -step
+
+test "bounce" := bounce from to == from ∧ bounce (2: Int) 5 == 2
+-- end neg

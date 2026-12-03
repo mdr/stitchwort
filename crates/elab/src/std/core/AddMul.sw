@@ -1,4 +1,4 @@
---| The `Add`, `Sub` and `Mul` interfaces and their instances for
+--| The `Add`, `Sub`, `Neg` and `Mul` interfaces and their instances for
 --| `Nat` and `Int`, and the congruence lemmas of `Int.add` and `Int.mul`.
 -- Loaded with the core: `+`, `-` and `*` go through these dictionaries, so
 -- they are checked before any program that adds two numbers
@@ -26,6 +26,16 @@ interface Sub (a: Type) = {
   addSub: ∀ (x y: a) => sub (Add.add x y) y = x
 }
 
+--| Things with negatives: what prefix `-` means. The law, `x + (-x) = 0`,
+--| is what `Nat` can't have, so `Nat` has `Sub` and no `Neg`. With `Sub`'s
+--| law it makes `x - y` the same as `x + (-y)`.
+-- (docs/proposals/subtraction.md §2 C; D3883, D3885)
+interface Neg (a: Type) = {
+  sub: Sub a,
+  neg: a → a,
+  addNeg: ∀ (x: a) => Add.add x (neg x) = Add.zero
+}
+
 --| Things you can multiply, starting from one (a monoid; not commutative):
 --| what `*` means.
 interface Mul (a: Type) = {
@@ -51,6 +61,8 @@ instance Int.instAdd: Add Int :=
   { zero = OfNat 0, add = Int.add, zeroAdd = Int.zeroAdd, assoc = Int.addAssoc, comm = Int.addComm }
 
 instance Int.instSub: Sub Int := { add = Int.instAdd, sub = Int.sub, addSub = Int.addSub }
+
+instance Int.instNeg: Neg Int := { sub = Int.instSub, neg = Int.neg, addNeg = Int.addNeg }
 
 instance Int.instMul: Mul Int :=
   { one = OfNat 1, mul = Int.mul, oneMul = Int.oneMul, mulOne = Int.mulOne, assoc = Int.mulAssoc }

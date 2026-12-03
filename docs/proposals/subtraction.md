@@ -1,8 +1,8 @@
 # Proposal: `-` for every type that can subtract
 
 **Status:** decided, 3 December 2026 (D3883: lawful; D3884: `Sub` and `Neg`; D3885: prefix
-`-x` is stage 2). Stage 1 (§8) is built: `Sub`, its `Nat` and `Int` instances, and binary `-`
-through it. One difference from §3.1: a group with `-` whose type nothing decides still waits
+`-x` is stage 2). Stages 1 and 2 (§8) are built: `Sub`, its `Nat` and `Int` instances, and binary `-`
+through it; `Neg`, its `Int` instance, and prefix `-` through it. One difference from §3.1: a group with `-` whose type nothing decides still waits
 whole for a number type, as before, rather than being built at an unknown type with a `Sub`
 obligation. Ticket SW-5539. Written against `main` at `98b18dda4`.
 As written, a paper design: nothing here was built or run. Migration cost (hashes, snapshots, sweeps) is
