@@ -191,6 +191,16 @@ pub(crate) fn unify_solving_arguments(cx: &mut Ctx, a: &Value, b: &Value) -> Res
     .is_some())
 }
 
+/// [`crate::unify::unify_reading_arguments`], undoing what it solved if it fails.
+#[track_caller]
+pub(crate) fn unify_reading_arguments(cx: &mut Ctx, a: &Value, b: &Value) -> Result<bool> {
+    let at = std::panic::Location::caller();
+    Ok(transaction(cx, |cx| {
+        Ok(crate::unify::unify_reading_arguments(&cx.u(), cx.level(), a, b, at)?.then_some(()))
+    })?
+    .is_some())
+}
+
 /// [`crate::unify::unify_abstracting`], undoing what it solved if it fails.
 #[track_caller]
 pub(crate) fn unify_abstracting(cx: &mut Ctx, a: &Value, b: &Value) -> Result<bool> {

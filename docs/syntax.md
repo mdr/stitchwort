@@ -2102,20 +2102,20 @@ theorem Map.toListTimeBound ∀ (m: Map k v [ord := o]) (r: Map.Raw k v [ord := 
   + 1` (`List.compareLexTimeAtMostProduct`: `(shorter + 1) * (bound + 2)`):
   a list comparison walks to the end of the shorter list, past the first
   difference. Each takes its pairs or lists last, so given all but the
-  last it is the `cheap` of a `Set` or `Map` lemma. The cost function is
-  written out, since a `_` for it isn't worked out:
+  last it is the `cheap` of a `Set` or `Map` lemma. The cost function can
+  be left as `_`: `cheap`'s type, `∀ (kk: k) => compareTime key kk ≤
+  bound`, says what it is where the key is a variable (`at` here), as the
+  function of both keys (`p q => Pair.compareWith.time Int.compare
+  Int.compare p q Int.compare.time Int.compare.time`). Where the key is
+  another expression (`(x, y)`, or a `let`'s name, which stands for its
+  value), write the function out:
 
   ```
   def hasPoint (set: Set (Int, Int)) (at: (Int, Int)): Bool := at ∈ set
 
   theorem hasPointAtMost ∀ (set: Set (Int, Int)) (at: (Int, Int)):
       hasPoint.time set at ≤ 36 * Nat.log2 (set.size + 1) + 49 :=
-    arithmetic [
-      Set.containsTimeAtMost set at
-        (p q => Pair.compareWith.time Int.compare Int.compare p q Int.compare.time Int.compare.time)
-        10
-        (Pair.compareIntsTimeAtMost at)
-    ]
+    arithmetic [Set.containsTimeAtMost set at _ 10 (Pair.compareIntsTimeAtMost at)]
   ```
 - A definition whose body is a function value (`def f: A → B := …`, no
   parameters for `A`) can't have a declared time: write its parameters.
