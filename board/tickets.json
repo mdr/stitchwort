@@ -1,5 +1,5 @@
 {
-  "next": 5850,
+  "next": 5851,
   "tickets": [
     {
       "id": 47,
@@ -40818,7 +40818,7 @@
       "where": "SW-5820",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5815 (docs/proposals/derived-instance-times.md). Stage 1. Waits for D3938. Opus/Fable, 35 min.\n\nD3938 on the decisions page.\n\nD3938 (Matt, 3 Dec 14:39): accept rec, Ord.compare.cost.\n\n20:17 3 Dec: Fable build lane, est. 35 min. Matt: burn the week's usage on Fable, one lane at a time, then reset.\n\n20:44: lane done (e6fa48931, 26 min, est. 35). Generates kernel terms → Fable review (D2364) before merge.\n\n20:54: Fable review: merge after fixes (F1 byKey unapplied .cost misplaced error; F2 pre-pass makes ~150 unused time functions and depends on the session → precise version, orchestrator's call). Sent back. Findings SW-5848 SW-5849.",
+      "body": "From SW-5815 (docs/proposals/derived-instance-times.md). Stage 1. Waits for D3938. Opus/Fable, 35 min.\n\nD3938 on the decisions page.\n\nD3938 (Matt, 3 Dec 14:39): accept rec, Ord.compare.cost.\n\n20:17 3 Dec: Fable build lane, est. 35 min. Matt: burn the week's usage on Fable, one lane at a time, then reset.\n\n20:44: lane done (e6fa48931, 26 min, est. 35). Generates kernel terms → Fable review (D2364) before merge.\n\n20:54: Fable review: merge after fixes (F1 byKey unapplied .cost misplaced error; F2 pre-pass makes ~150 unused time functions and depends on the session → precise version, orchestrator's call). Sent back. Findings SW-5848 SW-5849.\n\n21:20: review fixes in (0c3895164, 25 min): F2 precise (on-demand time functions, retry once, sorted); F1 byKey accepted via the computed-out term (orchestrator's call: accept; it widens what works, Mod n kept); cache test narrowed to own-namespace keys (cross-namespace miss is main's behaviour, SW-5849). Merged; verifier running. Finding SW-5850.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -41186,7 +41186,7 @@
       "where": "",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "From SW-5820 review (docs/reviews/SW-5820-review.md). Probe p1/g3.sw. Fable/Opus, 40 min.",
+      "body": "From SW-5820 review (docs/reviews/SW-5820-review.md). Probe p1/g3.sw. Fable/Opus, 40 min.\n\nSW-5820 lane: root cause is Walk::method_cost keeping an applied lambda for an Ord.byKey field the kernel can't type; computing the cost out there (as the .cost site now does) would probably fix both.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -41199,7 +41199,20 @@
       "where": "",
       "labels": [],
       "epic": "dev-loop-speed",
-      "body": "From SW-5820 review (docs/reviews/SW-5820-review.md). Probe proj2/ in the review. Fable, 40 min.",
+      "body": "From SW-5820 review (docs/reviews/SW-5820-review.md). Probe proj2/ in the review. Fable, 40 min.\n\nSW-5820 lane: narrowed: any namespace holding a time function of another project file's definition misses after any project edit (the entry records a position in that file, so it's keyed on every namespace's sources); reproduced on main with plain .time.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5850,
+      "title": "Hover and go-to-definition on M.cost (show the method and the resolved cost term)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From SW-5820. Sonnet, 25 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
