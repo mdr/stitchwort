@@ -676,6 +676,10 @@ enum State {
     Done(Term),
 }
 
+/// Why a group can't be on a type ([`Group::unsupported`]): the interface
+/// with no instance for it, if that is why, and the error's notes.
+type Unsupported = (Option<&'static str>, Vec<String>);
+
 #[derive(Default)]
 struct Group<'a> {
     leaves: Vec<Leaf<'a>>,
@@ -688,13 +692,16 @@ struct Group<'a> {
     arith: bool,
     /// Whether it's `<` or `<=`.
     ordering: bool,
-    /// The first operator in it that only `Nat` and `Int` have (`/`, `%`,
-    /// prefix `-`): without one, it may be on any type with the
-    /// instances its operators need (docs/proposals/interfaces.md §5.13).
+    /// The first operator in it that only the number types have (`/`, `%`,
+    /// a negative literal's `-`): without one, it may be on any type with
+    /// the instances its operators need (docs/proposals/interfaces.md
+    /// §5.13).
     numeric_only: Option<&'static str>,
-    /// Whether it has `+`, binary `-`, and `*`.
+    /// Whether it has `+`, binary `-`, a prefix `-` that isn't a literal's,
+    /// and `*`.
     adds: bool,
     subs: bool,
+    negs: bool,
     muls: bool,
     /// An equation read again with its comparison sides as `Bool`s
     /// ([`group_tried`]): a side that is `<` or `<=` doesn't decide the
@@ -769,10 +776,13 @@ impl<'a> Group<'a> {
             }
             Expr::Neg(inner, span, _) => {
                 self.minus.get_or_insert(*span);
-                self.numeric_only.get_or_insert("-");
+                // A literal is a number, so `-5` keeps the group to the
+                // number types; `-x` is on any type with a `Neg`.
                 if any_literal(expr) {
+                    self.numeric_only.get_or_insert("-");
                     return Ok(self.leaf(expr, op));
                 }
+                self.negs = true;
                 Ok(Node::Neg(Box::new(self.tree(cx, inner, "-")?), *span))
             }
             _ => Ok(self.leaf(expr, op)),
@@ -794,12 +804,12 @@ impl<'a> Group<'a> {
     }
 
     /// Whether the group may be on a type other than `Nat` and `Int`: it has
-    /// only `+`, binary `-`, `*`, `<` and `<=` (or is an equation), and the
-    /// library's `Add`, `Sub`, `Mul` and `Ord` are declared (after the
-    /// prelude's bootstrap phase, D187).
+    /// only `+`, `-`, `*`, `<` and `<=` (or is an equation), and the
+    /// library's `Add`, `Sub`, `Neg`, `Mul` and `Ord` are declared (after
+    /// the prelude's bootstrap phase, D187).
     fn generic(&self, cx: &Ctx) -> bool {
         self.numeric_only.is_none()
-            && ["Std.Add", "Std.Sub", "Std.Mul", "Std.Ord"]
+            && ["Std.Add", "Std.Sub", "Std.Neg", "Std.Mul", "Std.Ord"]
                 .iter()
                 .all(|path| crate::interfaces::library_interface(cx.e, path).is_some())
     }
@@ -814,18 +824,22 @@ impl<'a> Group<'a> {
     }
 
     /// Why the group can't be on `t`, a type other than `Nat` and `Int`: an
-    /// operator only those have (no notes), or an instance its
-    /// operators need that `t` doesn't have (notes saying so). `None` if it
-    /// can.
-    fn unsupported(&self, cx: &mut Ctx, t: &Value) -> Result<Option<Vec<String>>> {
+    /// operator only those have (no interface, no notes), or the interface
+    /// its operators need that `t` has no instance of (with notes saying
+    /// so). `None` if it can.
+    ///
+    /// `Neg` is looked for first: a type with one has `Sub` and `Add` too,
+    /// its parents, so in a group with a prefix `-` the note names `Neg`.
+    fn unsupported(&self, cx: &mut Ctx, t: &Value) -> Result<Option<Unsupported>> {
         if !self.generic(cx) {
-            return Ok(Some(Vec::new()));
+            return Ok(Some((None, Vec::new())));
         }
         let needed = [
-            (self.adds, "Add", "+", "add"),
-            (self.subs, "Sub", "-", "sub"),
-            (self.muls, "Mul", "*", "mul"),
-            (self.ordering, "Ord", "<", "lessThan"),
+            (self.negs, "Neg", "prefix `-`", "neg"),
+            (self.adds, "Add", "`+`", "add"),
+            (self.subs, "Sub", "`-`", "sub"),
+            (self.muls, "Mul", "`*`", "mul"),
+            (self.ordering, "Ord", "`<`", "lessThan"),
         ];
         for (used, name, op, field) in needed {
             let Some(interface) =
@@ -843,13 +857,13 @@ impl<'a> Group<'a> {
                     return Err(why);
                 }
                 let mut notes = vec![format!(
-                    "on other types `{op}` is `{name}.{field}`, and there's no `{name}` instance for `{}` here",
+                    "on other types {op} is `{name}.{field}`, and there's no `{name}` instance for `{}` here",
                     cx.show(t)
                 )];
                 if name == "Ord" {
                     notes.extend(crate::interfaces::no_ord_note(cx.e, t));
                 }
-                return Ok(Some(notes));
+                return Ok(Some((Some(name), notes)));
             }
         }
         Ok(None)
@@ -1150,14 +1164,19 @@ fn group_with(
             }
             Class::Other => match g.unsupported(cx, e)? {
                 None => decided = Some((e.clone(), Decider::Expected)),
-                Some(notes) => {
+                Some((missing, notes)) => {
                     let op = match &sides.0 {
                         Node::Op(op, ..) => op_text(*op),
                         _ => "-",
                     };
+                    let title = if missing == Some("Neg") {
+                        "prefix `-` gives an `Int` or a `Float`".to_string()
+                    } else {
+                        format!("`{op}` gives a `Nat` or an `Int`")
+                    };
                     let error = cx.error(
                         "E-TYPE-MISMATCH",
-                        format!("`{op}` gives a `Nat` or an `Int`"),
+                        title,
                         format!("but `{}` is expected here", cx.show(e)),
                     );
                     return Err(notes.into_iter().fold(error, Diagnostic::with_note));
@@ -1174,10 +1193,11 @@ fn group_with(
     }
 
     // 3. Pass 1: leaves that can't default anything. With a prefix `-` in
-    // the group, only an `Int` or a `Float` leaf decides here: any other
-    // leaf is left inferred, and the `-` below makes the group `Int`, so the
-    // leaf's mismatch is reported against the `-` (as when the `-` came
-    // first).
+    // the group, only an `Int` or a `Float` leaf decides here, or one of
+    // another type with a `Neg` instance (docs/proposals/subtraction.md
+    // §3.2): any other number or unknown leaf is left inferred, and the `-`
+    // below makes the group `Int`, so the leaf's mismatch is reported
+    // against the `-` (as when the `-` came first).
     for i in 0..g.leaves.len() {
         if decided.is_some() {
             break;
@@ -1188,8 +1208,19 @@ fn group_with(
         }
         if g.minus.is_some() {
             if let Some((term, ty)) = probe_leaf(cx, &mut g, i)? {
-                if let Class::Num(kind @ (Kind::Int | Kind::Float)) = classify(cx, &ty)? {
-                    decided = Some((num_type(cx, kind)?, Decider::Leaf(i)));
+                match classify(cx, &ty)? {
+                    Class::Num(kind @ (Kind::Int | Kind::Float)) => {
+                        decided = Some((num_type(cx, kind)?, Decider::Leaf(i)));
+                    }
+                    // A quantity has its own arithmetic, taken up below; in
+                    // a group with a negative literal only a number will do.
+                    Class::Other if g.generic(cx) && quantity::quantity_of(cx, &ty)?.is_none() => {
+                        match g.unsupported(cx, &ty)? {
+                            None => decided = Some((ty.clone(), Decider::Leaf(i))),
+                            Some(why) => return Err(unsupported_leaf(cx, &g, i, &ty, why)),
+                        }
+                    }
+                    _ => {}
                 }
                 g.leaves[i].state = State::Inferred(term, ty);
             }
@@ -1584,15 +1615,20 @@ impl crate::queue::Check for NumberGroup {
         }
         if !equality
             && matches!(classify(cx, &t)?, Class::Other)
-            && let Some(notes) = g.unsupported(cx, &t)?
+            && let Some((missing, notes)) = g.unsupported(cx, &t)?
         {
             let op = match &sides.0 {
                 Node::Op(op, ..) => op_text(*op),
                 _ => top.map_or("-", op_text),
             };
+            let title = if missing == Some("Neg") {
+                "prefix `-` works on `Int` and `Float`".to_string()
+            } else {
+                format!("`{op}` works on `Nat` and `Int`")
+            };
             let error = cx.error(
                 "E-TYPE-MISMATCH",
-                format!("`{op}` works on `Nat` and `Int`"),
+                title,
                 format!("but this is on `{}`", cx.show(&t)),
             );
             return Err(notes.into_iter().fold(error, Diagnostic::with_note));
@@ -1758,23 +1794,31 @@ fn infer_leaf(
         }
         Class::Other => match g.unsupported(cx, &ty)? {
             None => Some((ty.clone(), Decider::Leaf(i))),
-            Some(notes) => {
-                let op = match g.leaves[i].op {
-                    "+" | "*" | "<" | "<=" => g.numeric_only.unwrap_or(g.leaves[i].op),
-                    op => op,
-                };
-                let error = Diagnostic::error(
-                    "E-TYPE-MISMATCH",
-                    format!("`{op}` works on `Nat` and `Int`"),
-                )
-                .with_label(expr.span(), format!("this is `{}`", cx.show(&ty)));
-                let error = cx.with_text_fixed_use_label(error, expr.span());
-                return Err(notes.into_iter().fold(error, Diagnostic::with_note));
-            }
+            Some(why) => return Err(unsupported_leaf(cx, g, i, &ty, why)),
         },
     };
     g.leaves[i].state = State::Inferred(term, ty);
     Ok(decision)
+}
+
+/// The error for leaf `i` of type `ty`, which the group's operators don't
+/// support ([`Group::unsupported`]).
+fn unsupported_leaf(cx: &Ctx, g: &Group, i: usize, ty: &Value, why: Unsupported) -> Diagnostic {
+    let (missing, notes) = why;
+    let title = if missing == Some("Neg") {
+        "prefix `-` works on `Int` and `Float`".to_string()
+    } else {
+        let op = match g.leaves[i].op {
+            "+" | "*" | "<" | "<=" => g.numeric_only.unwrap_or(g.leaves[i].op),
+            op => op,
+        };
+        format!("`{op}` works on `Nat` and `Int`")
+    };
+    let span = g.leaves[i].expr.span();
+    let error = Diagnostic::error("E-TYPE-MISMATCH", title)
+        .with_label(span, format!("this is `{}`", cx.show(ty)));
+    let error = cx.with_text_fixed_use_label(error, span);
+    notes.into_iter().fold(error, Diagnostic::with_note)
 }
 
 /// Infers leaf `i` in pass 1 of a group with a prefix `-`: its term and
@@ -2059,15 +2103,57 @@ fn build(
         }
         Node::Neg(x, span) => {
             let x = build(cx, *x, t, kind, leaves)?;
-            let neg = if kind == Some(Kind::Float) {
-                float_def(cx, Builtin::FloatNeg)?
-            } else {
-                builtin_def(cx, Builtin::IntNeg)?
-            };
-            cx.e.note_operator(span, neg);
-            Ok(Term::Loc(span, Rc::new(Term::app(Term::Def(neg), x))))
+            let saved = std::mem::replace(&mut cx.span, span);
+            let term = negation(cx, t, kind, x);
+            cx.span = saved;
+            let term = term?;
+            if let (Term::Def(id), _) = term.spine() {
+                cx.e.note_operator(span, *id);
+            }
+            Ok(Term::Loc(span, Rc::new(term)))
         }
     }
+}
+
+/// `-x` on the type `t` (the number type `kind`, if it's one): the field
+/// `neg` of the `Neg` dictionary found for `t`, projected if it's a global
+/// instance, as [`operator`] builds `-`'s `Sub.sub`. On `Int` with no `Neg`
+/// dictionary in scope that can only be `Int.neg`, built directly; `Float`
+/// has no `Neg` (it has no `Add`), and its `-x` is the primitive.
+fn negation(cx: &mut Ctx, t: &Value, kind: Option<Kind>, x: Term) -> Result<Term> {
+    if kind == Some(Kind::Float) {
+        return Ok(Term::app(Term::Def(float_def(cx, Builtin::FloatNeg)?), x));
+    }
+    if let Some(interface) = crate::interfaces::library_interface(cx.e, "Std.Neg") {
+        let dictionary = match kind {
+            None => true,
+            Some(_) => {
+                let head = builtin_data(cx, Builtin::Int)?;
+                crate::interfaces::instance_ready(cx.e, interface, head)
+                    && (cx.e.options.uniform_operators
+                        || crate::interfaces::local_dictionary(cx, interface)?)
+            }
+        };
+        if dictionary {
+            return crate::interfaces::method_call(cx, interface, "neg", t, vec![x]).map_err(|e| {
+                if e.code == "E-INSTANCE-NONE" {
+                    e.with_note(
+                        "prefix `-` is `Neg.neg`, from the `Neg` instance for its operand's type",
+                    )
+                } else {
+                    e
+                }
+            });
+        }
+    }
+    if kind.is_none() {
+        return Err(cx.error(
+            "E-TYPE-MISMATCH",
+            "prefix `-` works on `Int` and `Float`",
+            format!("this is on `{}`", cx.show(t)),
+        ));
+    }
+    Ok(Term::app(Term::Def(builtin_def(cx, Builtin::IntNeg)?), x))
 }
 
 /// `a op b` on the type `t` (the number type `kind`, if it's one).

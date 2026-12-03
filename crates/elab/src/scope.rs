@@ -67,6 +67,7 @@ pub const PRELUDE: &[&str] = &[
     "Ord",
     "Add",
     "Sub",
+    "Neg",
     "Mul",
     "Show",
     "Finite",

@@ -91,9 +91,12 @@ def subNat (x: Nat) (y: Nat): Nat := x - y + x
 def subInt (x: Int) (y: Int): Int := x - y * 2
 def withSub [auto sub: Sub Nat] (x: Nat) (y: Nat): Nat := x - y
 def withAdd [auto add: Add Int] (x: Int) (y: Int): Int := x - y
+def negInt (x: Int) (y: Int): Int := -x + y
+def withNeg [auto neg: Neg Int] (x: Int): Int := -x
+def negWithSub [auto sub: Sub Int] (x: Int): Int := -x
 ";
 
-const NAMES: [&str; 23] = [
+const NAMES: [&str; 26] = [
     "addNat",
     "addInt",
     "leastNat",
@@ -117,6 +120,9 @@ const NAMES: [&str; 23] = [
     "subInt",
     "withSub",
     "withAdd",
+    "negInt",
+    "withNeg",
+    "negWithSub",
 ];
 
 /// The terms on `Nat` and `Int`: `+` and `*` are the built-in operations,
@@ -159,6 +165,11 @@ fn golden_terms_on_nat_and_int() {
             "(fun (fun ((Std.Int.sub #1) ((Std.Int.mul #0) (OfNat 2)))))",
         ),
         ("withAdd", "(fun auto (fun (fun ((Std.Int.sub #1) #0))))"),
+        // Prefix `-` goes through `Neg`, whose `Int` instance holds
+        // `Int.neg` (§3.2); a dictionary of another interface in scope
+        // doesn't change that.
+        ("negInt", "(fun (fun ((Std.Int.add (Std.Int.neg #1)) #0)))"),
+        ("negWithSub", "(fun auto (fun (Std.Int.neg #0)))"),
         // `auto`'s proofs from the decisions: `Decidable.sound` is a proof, so
         // its call stays a call (rule F, SW-4674); it unfolded to `Refl`
         // before.
@@ -396,6 +407,57 @@ def back [auto sub: Sub a] (x: a) (y: a): a := x + y - y
             "(fun implicit (fun auto (fun (fun ((((Std.Sub.sub implicit #3) auto #2) \
              ((((Std.Add.add implicit #3) auto ((Std.Sub.%add implicit #3) #2)) #1) #0)) #0)))))"
         );
+    }
+}
+
+/// Prefix `-` on a user's type is its `Neg` instance's field, projected,
+/// and generic code keeps the method; the binary `-` beside it finds `Sub`
+/// through the `Neg` dictionary's parent. A `Float`'s is the primitive.
+#[test]
+fn a_users_neg_instance_is_projected() {
+    let source = "\
+import Std (Float, Int)
+type Point = { x: Int, y: Int }
+def Point.add (p: Point) (q: Point): Point := { x = p.x + q.x, y = p.y + q.y }
+def Point.minus (p: Point) (q: Point): Point := { x = p.x - q.x, y = p.y - q.y }
+def Point.negate (p: Point): Point := { x = -p.x, y = -p.y }
+theorem Point.zeroAdd: (p: Point) -> Point.add { x = 0, y = 0 } p = p
+  | { x, y } => rewrite Int.zeroAdd x, Int.zeroAdd y then byComputing
+theorem Point.assoc (p: Point) (q: Point) (r: Point): Point.add (Point.add p q) r = Point.add p (Point.add q r) :=
+  rewrite Int.addAssoc p.x q.x r.x, Int.addAssoc p.y q.y r.y then byComputing
+theorem Point.comm (p: Point) (q: Point): Point.add p q = Point.add q p :=
+  rewrite Int.addComm p.x q.x, Int.addComm p.y q.y then byComputing
+theorem Point.addSub: (p: Point) -> (q: Point) -> Point.minus (Point.add p q) q = p
+  | { x, y }, q => rewrite Int.addSub x q.x, Int.addSub y q.y then byComputing
+theorem Point.addNeg (p: Point): Point.add p (Point.negate p) = { x = 0, y = 0 } :=
+  rewrite Int.addNeg p.x, Int.addNeg p.y then byComputing
+instance Point.instAdd: Add Point :=
+  { zero = { x = 0, y = 0 }, add = Point.add, zeroAdd = Point.zeroAdd, assoc = Point.assoc, comm = Point.comm }
+instance Point.instSub: Sub Point := { add = Point.instAdd, sub = Point.minus, addSub = Point.addSub }
+instance Point.instNeg: Neg Point := { sub = Point.instSub, neg = Point.negate, addNeg = Point.addNeg }
+def negate (p: Point): Point := -p
+def towards (p: Point) (q: Point): Point := p + -q
+def opposite [auto neg: Neg a] (x: a): a := -x
+def away [auto neg: Neg a] (x: a) (y: a): a := x - -y
+def negFloat (x: Float): Float := -x
+";
+    for uniform in [false, true] {
+        let session = load(source, uniform);
+        assert_eq!(body(&session, "negate"), "(fun (Main.Point.negate #0))");
+        assert_eq!(
+            body(&session, "towards"),
+            "(fun (fun ((Main.Point.add #1) (Main.Point.negate #0))))"
+        );
+        assert_eq!(
+            body(&session, "opposite"),
+            "(fun implicit (fun auto (fun (((Std.Neg.neg implicit #2) auto #1) #0))))"
+        );
+        assert_eq!(
+            body(&session, "away"),
+            "(fun implicit (fun auto (fun (fun ((((Std.Sub.sub implicit #3) auto ((Std.Neg.%sub implicit #3) #2)) #1) \
+             (((Std.Neg.neg implicit #3) auto #2) #0))))))"
+        );
+        assert_eq!(body(&session, "negFloat"), "(fun (Std.Float.neg #0))");
     }
 }
 
