@@ -16,7 +16,7 @@ def fiveLattice: Text := "#.#.#\n.....\n#.#.#\n.....\n#.#.#\n"
 
 def thirtyFull: Text := "#####\n#####\n#####\n#####\n#####\n"
 
-def trySolve1 (input: Text): Result Nat Text := Fail.toResult (() => parseForest input |> solvePart1)
+def trySolve1 (input: Text): Result Nat Text := Fail.toResult (() => parseTrees input |> solvePart1)
 
 test "one square at the corners" := trySolve1 oneCorners == Ok 1
 test "one square off to one side" := trySolve1 oneOffset == Ok 1
@@ -37,7 +37,7 @@ def latticeOfNine: Text := "#..#..#\n.......\n.......\n#..#..#\n.......\n.......
 def tiltedLattice: Text := "..#....\n....#..\n.#....#\n...#...\n#....#.\n..#....\n....#..\n"
 def fullSeven: Text := "#######\n#######\n#######\n#######\n#######\n#######\n#######\n"
 
-def trySolve2 (input: Text): Result Nat Text := Fail.toResult (() => parseForest input |> solvePart2)
+def trySolve2 (input: Text): Result Nat Text := Fail.toResult (() => parseTrees input |> solvePart2)
 
 test "part 2, a square at the corners" := trySolve2 oneCorners == Ok 1
 test "part 2, a tilted square" := trySolve2 tilted == Ok 1
