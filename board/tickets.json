@@ -39379,7 +39379,7 @@
         "kind:bug"
       ],
       "epic": "audit-fuzzing",
-      "body": "From SW-5687 kernel audit (docs/reviews/SW-5687-kernel-audit-dec.md; probes in docs/reviews/SW-5687-probes/). Breaks D3820's promise. Causes: cast_stops.rs:176-196 counts data variables as clean; walk's Case arm only walks branches. Opus, 60-90 min; core.md and syntax.md with it. Probes f1-cast-through-definition.sw, f2-cast-by-match.sw.\n\n11:18 3 Dec: Fable build lane, est. 60 min.\n\n11:47: lane done (0570648e5, 29 min, est. 60): F1 transitive proof-field rule; F2 proof-match is a cast on reference, rt, js; F5 gone; test shows fail before / pass after; no false stops on 3 AoC days. Fable review running. Findings SW-5732 SW-5733 SW-5734.",
+      "body": "From SW-5687 kernel audit (docs/reviews/SW-5687-kernel-audit-dec.md; probes in docs/reviews/SW-5687-probes/). Breaks D3820's promise. Causes: cast_stops.rs:176-196 counts data variables as clean; walk's Case arm only walks branches. Opus, 60-90 min; core.md and syntax.md with it. Probes f1-cast-through-definition.sw, f2-cast-by-match.sw.\n\n11:18 3 Dec: Fable build lane, est. 60 min.\n\n11:47: lane done (0570648e5, 29 min, est. 60): F1 transitive proof-field rule; F2 proof-match is a cast on reference, rt, js; F5 gone; test shows fail before / pass after; no false stops on 3 AoC days. Fable review running. Findings SW-5732 SW-5733 SW-5734.\n\n11:58: Fable review (docs/reviews/SW-5715-cast-stops-review.md): no wrong-value escape in 15 probes on 4 runtimes; but gate widened over-stops (unused hole stops hole-free casts, quot-protomap). Sent back: gate on reliance, tests, hardening, doc fixes (30 min).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
