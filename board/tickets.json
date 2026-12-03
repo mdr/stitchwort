@@ -38873,12 +38873,12 @@
     {
       "id": 5678,
       "title": "Playground first visit and revisit: design so a shared AoC day link shows coloured code fast, becomes interactive soon, loads the rest lazily, and caches usefully on revisit",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5678",
       "labels": [],
       "epic": "editor-playground",
-      "body": "Matt, 3 Dec: 'a good experience if I link someone for the first time to an Advent of Code day solution on playground that loads reasonably quickly and allows them to get syntax highlighting pretty fast ... even if other stuff has to lazily load ... if they revisit ... cached usefully'. Fable paper lane: end-state design + stages.\n\n10:37 3 Dec: Fable paper lane, est. 50 min; D3910-3913.\n\n10:45 3 Dec: Fable note merged; stages filed SW-5688 SW-5689 SW-5690 SW-5691 SW-5692 SW-5693 SW-5694 SW-5695; D3910/D3911 on the page. Model result: Fable, worked, 8 min (est. 50). Corrected my brief: colouring is already instant (web/index.html colour()).",
+      "body": "Matt, 3 Dec: 'a good experience if I link someone for the first time to an Advent of Code day solution on playground that loads reasonably quickly and allows them to get syntax highlighting pretty fast ... even if other stuff has to lazily load ... if they revisit ... cached usefully'. Fable paper lane: end-state design + stages.\n\n10:37 3 Dec: Fable paper lane, est. 50 min; D3910-3913.\n\n10:45 3 Dec: Fable note merged; stages filed SW-5688 SW-5689 SW-5690 SW-5691 SW-5692 SW-5693 SW-5694 SW-5695; D3910/D3911 on the page. Model result: Fable, worked, 8 min (est. 50). Corrected my brief: colouring is already instant (web/index.html colour()).\n\nD3910, D3911 (Matt, 3 Dec 10:47): accept recs (targets 1.5 s colour / 15 s hovers / 3 s revisit, provisional; stay on Pages). Stage 0 (SW-5688) after today's fixes are deployed (Matt's word).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": [
