@@ -1,5 +1,5 @@
 {
-  "next": 5731,
+  "next": 5732,
   "tickets": [
     {
       "id": 47,
@@ -39587,6 +39587,19 @@
       ],
       "epic": "syntax-language",
       "body": "From SW-5704 phase 2 (docs/proposals/map-set-times.md §11). F2 follow-up. Sonnet, 30 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5731,
+      "title": "Design: set operators ⊆, ∪, ∩ (and ∖, ⊂?) in the language, at proposition and Bool levels",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5731",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "Matt, 3 Dec: 'I'd be interested in supporting adding these operators to the language: ⊆, ∪, ∩ - Possibly at both proposition and bool levels.' Fable paper design lane; D3930-D3933.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
