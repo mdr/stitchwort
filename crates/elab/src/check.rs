@@ -1480,6 +1480,11 @@ impl<'e> Ctx<'e> {
         let (head, args) = term.spine();
         if let Term::Meta(m) = head {
             self.metas().set_meta_type(*m, ty.clone(), args.len());
+            let scope = args.iter().filter_map(|a| match a.strip_loc() {
+                Term::Var(ix) => Some(self.level() - 1 - ix),
+                _ => None,
+            });
+            self.metas().set_meta_scope(*m, scope.collect());
         }
         term
     }
@@ -10156,7 +10161,54 @@ fn compare_named(
     {
         return Ok(term);
     }
+    // A function left as `_` and applied in the expected type to a variable
+    // that was in scope where it was written (`∀ (kk: k) => ?compareTime key
+    // kk ≤ bound`, for a lemma's `cheap` argument): the call it is an
+    // argument of (`≤`) is stuck on it, so unfolding the two calls never
+    // says what it is, but their arguments do. Last, so that no comparison
+    // that succeeded before is solved another way; and only for that shape,
+    // which no pattern solves, so that a comparison that fails here and is
+    // made again once more is known (a lambda held for later) still is.
+    // The function is read off `found` as it computes, so it may be an
+    // unfolding (`x => Some (x + 1)`) where the call's arguments as written
+    // would have said `next` in a second pass ([`holes_by_arguments`]).
+    if (applies_to_own_scope(cx, expected)? || applies_to_own_scope(cx, found)?)
+        && crate::undo::unify_reading_arguments(cx, found, expected)?
+    {
+        return Ok(term);
+    }
     compare_failed(cx, term, found, expected)
+}
+
+/// Whether `ty` applies an unsolved unknown to a variable of the scope it
+/// was made in, as an argument given after it was made (`?f key kk`, for a
+/// `_` of function type written with `key` in scope, which is `?f … key …
+/// key kk` in full).
+fn applies_to_own_scope(cx: &Ctx, ty: &Value) -> Result<bool> {
+    let g = cx.g();
+    let term = cx.quote_folded(ty)?;
+    Ok(term.subterms().any(|(t, _)| {
+        let (Term::Meta(m), args) = t.spine() else {
+            return false;
+        };
+        if g.meta_solution(*m).is_some() {
+            return false;
+        }
+        let Some((_, scope)) = cx.metas().meta_type(*m) else {
+            return false;
+        };
+        let variable = |a: &&Term| match a.strip_loc() {
+            Term::Var(ix) => Some(*ix),
+            _ => None,
+        };
+        scope < args.len()
+            && args[scope..].iter().filter_map(variable).any(|ix| {
+                args[..scope]
+                    .iter()
+                    .filter_map(variable)
+                    .any(|own| own == ix)
+            })
+    }))
 }
 
 /// [`compare`] once everything it tries has failed: a test fact built

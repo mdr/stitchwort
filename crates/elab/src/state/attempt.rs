@@ -152,6 +152,8 @@ pub(crate) struct Attempt {
     pub(crate) solving_arguments: Cell<bool>,
     /// While `unify::unify_abstracting` runs. Set by a guard.
     pub(crate) abstracting: Cell<bool>,
+    /// While `unify::unify_reading_arguments` runs. Set by a guard.
+    pub(crate) reading_arguments: Cell<bool>,
     /// How many comparisons of two calls of one definition by their
     /// arguments (`unify::unify_step`'s first rule) are open around the
     /// current pair. Set by a guard.
@@ -275,6 +277,7 @@ impl Attempt {
             awaited_helpers: _,
             solving_arguments: _,
             abstracting: _,
+            reading_arguments: _,
             argument_checks: _,
             call_memo: _,
             pending: _,
@@ -330,6 +333,7 @@ impl Attempt {
             awaited_helpers: _,
             solving_arguments: _,
             abstracting: _,
+            reading_arguments: _,
             argument_checks: _,
             call_memo: _,
             pending: _,
@@ -401,6 +405,7 @@ impl Attempt {
             awaited_helpers: _,
             solving_arguments: _,
             abstracting: _,
+            reading_arguments: _,
             argument_checks: _,
             call_memo: _,
             pending: _,
@@ -462,6 +467,7 @@ impl Attempt {
             awaited_helpers: _,
             solving_arguments: _,
             abstracting: _,
+            reading_arguments: _,
             argument_checks: _,
             call_memo: _,
             pending: _,

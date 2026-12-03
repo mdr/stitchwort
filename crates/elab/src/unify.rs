@@ -3769,6 +3769,8 @@ fn settle<T>(r: std::result::Result<T, Fail>) -> Result<Option<T>> {
 fn solve(g: &Unifier<'_>, level: usize, m: usize, spine: &[Elim], rhs: &Value) -> Result<bool> {
     let mut renaming = HashMap::default();
     let mut repeated = Vec::new();
+    // The spine's variables in order, each with its position.
+    let mut variables = Vec::new();
     let mut icits = Vec::new();
     // An `auto` argument's unknown proof, inside a lambda that's been
     // applied to a term (`(t => c % 7) (f x)`), has that term in its spine.
@@ -3782,6 +3784,7 @@ fn solve(g: &Unifier<'_>, level: usize, m: usize, spine: &[Elim], rhs: &Value) -
                     if renaming.insert(l, icits.len()).is_some() {
                         repeated.push(l);
                     }
+                    variables.push((icits.len(), l));
                     icits.push(*icit);
                 }
                 _ if ignorable
@@ -3808,8 +3811,20 @@ fn solve(g: &Unifier<'_>, level: usize, m: usize, spine: &[Elim], rhs: &Value) -
     // scope) is a solution only if the other side doesn't mention it: with
     // `?m x x = x` there are two solutions (`a b => a` and `a b => b`), so
     // neither is chosen, but with `?m x x = p`, `a b => p` is the one.
-    for l in repeated {
-        renaming.remove(&l);
+    // Unless, as a caller's last resort, each is once in the unknown's own
+    // scope and once an argument given to it, when the argument is the one
+    // meant ([`arguments_over_scope`]).
+    match arguments_over_scope(g, level, m, &variables, &repeated, rhs)? {
+        Some(hidden) => {
+            for l in hidden {
+                renaming.remove(&l);
+            }
+        }
+        None => {
+            for l in repeated {
+                renaming.remove(&l);
+            }
+        }
     }
     let Some(mut solution) = settle(rename(g, m, &renaming, icits.len(), level, rhs, false))?
     else {
@@ -3824,6 +3839,103 @@ fn solve(g: &Unifier<'_>, level: usize, m: usize, spine: &[Elim], rhs: &Value) -
     }
     g.store.solve_meta(m, value);
     Ok(true)
+}
+
+/// For [`solve`] under [`unify_reading_arguments`], of `?m spine = rhs`
+/// whose spine's `variables` (each with its position) have `repeated` ones:
+/// whether every repeated variable is
+/// there exactly twice, once in the scope `?m` was made in and once as an
+/// argument it was then applied to, as the `_` in `lemma key _ (h key)` is
+/// with `h key: ∀ (other: k) => cost key other ≤ 10` for the parameter
+/// `∀ (other: k) => f key other ≤ bound`: `?f … key … key other`. Each
+/// occurrence of `key` on the other side could be either, so there are
+/// several solutions; the one taken reads every occurrence as the argument
+/// (`?f := … a b => cost a b`, not `… a b => cost key b`). It is the one a
+/// function-valued `_` is written for, and the only one that doesn't
+/// depend on which `key` the call happened to be made at.
+///
+/// That solution replaces a variable `x` of the scope by a parameter of
+/// another name, so it is well typed only if nothing in it relies on being
+/// about `x` itself. Three refusals make sure of that, without the
+/// variables' types, which the unifier doesn't have. They read `?m`'s
+/// recorded type and the order of its scope, which are about the context
+/// `?m` was made in, so the reading is taken only while the spine still
+/// begins with exactly the variables of that context ([`Meta::scope`]):
+/// for a `_` under a lambda since applied to another variable (`(t => …
+/// ?m n t …) w`), a level in the recorded type no longer names the
+/// variable the spine has, and nothing is solved. `?m`'s recorded type
+/// (the type of its arguments and result) mustn't mention a repeated
+/// variable: with `?m …: (y: A) → C x y`, `rhs: C x x` would be read as
+/// `C a a`. `rhs` mustn't mention a variable that came into scope after the
+/// first repeated one and isn't repeated itself, since its type may
+/// mention `x` (`h: P x`, used as a `P a`): the levels returned, which the
+/// caller takes out of the renaming. And `rhs` mustn't mention an unknown,
+/// which is applied to the whole scope and whose solution could then be
+/// either. Then `rhs` is typed by the variables before `x` and the
+/// repeated ones alone, and renaming those to the parameters keeps its
+/// typing.
+///
+/// `None` (nothing changes: repeated variables are left out of the
+/// solution) outside [`unify_reading_arguments`], when there are none, when
+/// `?m`'s type or scope isn't recorded or the spine no longer begins with
+/// that scope,
+/// or when a variable is repeated any other way: twice within the scope,
+/// twice among the arguments, or three times.
+fn arguments_over_scope(
+    g: &Unifier<'_>,
+    level: usize,
+    m: usize,
+    variables: &[(usize, usize)],
+    repeated: &[usize],
+    rhs: &Value,
+) -> Result<Option<Vec<usize>>> {
+    if repeated.is_empty() || !g.attempt.reading_arguments.get() {
+        return Ok(None);
+    }
+    let Some((ty, scope)) = g.store.meta_type(m) else {
+        return Ok(None);
+    };
+    let in_own_context = g.store.meta_scope(m).is_some_and(|made| {
+        made.len() == scope
+            && made
+                .iter()
+                .enumerate()
+                .all(|(p, l)| variables.contains(&(p, *l)))
+    });
+    if !in_own_context {
+        return Ok(None);
+    }
+    let mut first = None;
+    for l in repeated {
+        let mut at = variables.iter().filter(|(_, v)| v == l).map(|(p, _)| *p);
+        let (Some(inner), Some(outer), None) = (at.next(), at.next(), at.next()) else {
+            return Ok(None);
+        };
+        if !(inner < scope && scope <= outer) {
+            return Ok(None);
+        }
+        first = Some(first.map_or(inner, |f: usize| f.min(inner)));
+    }
+    let Some(first) = first else {
+        return Ok(None);
+    };
+    let Some(ty) = quote_at_most(g, level, &ty, KNOWN_CAP)? else {
+        return Ok(None);
+    };
+    if crate::matching::free_levels(&ty, level)
+        .iter()
+        .any(|l| repeated.contains(l))
+        || mentions_unknown(g, level, rhs)?
+    {
+        return Ok(None);
+    }
+    Ok(Some(
+        variables
+            .iter()
+            .filter(|(p, l)| first < *p && *p < scope && !repeated.contains(l))
+            .map(|(_, l)| *l)
+            .collect(),
+    ))
 }
 
 /// [`solve`] for `?m spine = rhs` where the spine is distinct variables but
@@ -4027,6 +4139,25 @@ pub(crate) fn unify_abstracting(
     at: &'static std::panic::Location<'static>,
 ) -> Result<bool> {
     let _abstracting = ScopedCell::set(&g.attempt.abstracting, true);
+    let _solving = ScopedCell::set(&g.attempt.solving_arguments, true);
+    let _memo = Scoped::set(&g.attempt.call_memo, None);
+    unify_at(g, level, a, b, at)
+}
+
+/// [`unify_solving_arguments`], except that an unknown applied to a
+/// variable of its own scope again, as `?f … key … key other`, is solved by
+/// reading the other side's `key` as the argument
+/// ([`arguments_over_scope`]). For a caller whose other comparisons have
+/// all failed, so that nothing they accept is solved another way: the
+/// reading is one solution of several.
+pub(crate) fn unify_reading_arguments(
+    g: &Unifier<'_>,
+    level: usize,
+    a: &Value,
+    b: &Value,
+    at: &'static std::panic::Location<'static>,
+) -> Result<bool> {
+    let _reading = ScopedCell::set(&g.attempt.reading_arguments, true);
     let _solving = ScopedCell::set(&g.attempt.solving_arguments, true);
     let _memo = Scoped::set(&g.attempt.call_memo, None);
     unify_at(g, level, a, b, at)
@@ -6146,6 +6277,123 @@ mod tests {
         let (m, lhs) = meta(g, &[0, 0]);
         assert!(unify(g, 1, &lhs, &ty()).unwrap());
         assert!(g.meta_solution(m).is_some());
+    }
+
+    /// `?m` applied to the variables `levels`, the first `scope` of them the
+    /// scope it was made in and the rest arguments given to it since, with
+    /// its type recorded as `of`.
+    fn meta_applied_past_scope(
+        g: &Unifier<'_>,
+        levels: &[usize],
+        scope: usize,
+        of: Value,
+    ) -> (usize, Value) {
+        let (m, value) = meta(g, levels);
+        g.store.set_meta_type(m, of, scope);
+        g.store.set_meta_scope(m, levels[..scope].into());
+        (m, value)
+    }
+
+    #[test]
+    fn a_variable_in_scope_and_given_as_an_argument_is_read_as_the_argument() {
+        let fresh = Fresh::default();
+        let g = &fresh.unifier();
+        // ?m x0 | x0 = x0 (made with x0 in scope, then applied to it): of
+        // `a b => a` and `a b => b`, the argument's.
+        let (m, lhs) = meta_applied_past_scope(g, &[0, 0], 1, ty());
+        // Only as a last resort: the plain comparison chooses neither.
+        assert!(!unify(g, 1, &lhs, &Value::var(0)).unwrap());
+        assert!(g.meta_solution(m).is_none());
+        assert!(reading(g, 1, &lhs, &Value::var(0)));
+        let solution = g.meta_solution(m).expect("solved");
+        let applied = apply_icit(
+            g,
+            apply_icit(g, solution, Value::var(5), Icit::Explicit).unwrap(),
+            Value::var(7),
+            Icit::Explicit,
+        )
+        .unwrap();
+        assert!(is_var(g, &applied, 7));
+        // With a variable that isn't repeated before it in the scope and
+        // after it among the arguments: ?m x0 x1 | x1 x2 = x1 x0 x2.
+        let (m, lhs) = meta_applied_past_scope(g, &[0, 1, 1, 2], 2, ty());
+        let rhs = [0, 2].into_iter().fold(Value::var(1), |f, l| {
+            apply_icit(g, f, Value::var(l), Icit::Explicit).unwrap()
+        });
+        assert!(reading(g, 3, &lhs, &rhs));
+        assert!(g.meta_solution(m).is_some());
+    }
+
+    /// [`unify_reading_arguments`] of `a` and `b`.
+    #[track_caller]
+    fn reading(g: &Unifier<'_>, level: usize, a: &Value, b: &Value) -> bool {
+        unify_reading_arguments(g, level, a, b, std::panic::Location::caller()).unwrap()
+    }
+
+    #[test]
+    fn a_variable_repeated_otherwise_is_still_refused() {
+        let fresh = Fresh::default();
+        let g = &fresh.unifier();
+        // Both in the scope, both arguments, or three times: no reading of
+        // `x0` is the one meant.
+        for (levels, scope) in [
+            (&[0, 0][..], 2),
+            (&[0, 0], 0),
+            (&[0, 0, 0], 1),
+            (&[0, 0, 0], 2),
+        ] {
+            let (m, lhs) = meta_applied_past_scope(g, levels, scope, ty());
+            assert!(!reading(g, 1, &lhs, &Value::var(0)));
+            assert!(g.meta_solution(m).is_none());
+        }
+        // An argument that isn't a variable is no pattern, in scope or not.
+        let (m, lhs) = meta_with_a_term(g);
+        g.store.set_meta_type(m, ty(), 1);
+        g.store.set_meta_scope(m, [0].into());
+        assert!(!reading(g, 1, &lhs, &Value::var(0)));
+        assert!(g.meta_solution(m).is_none());
+    }
+
+    #[test]
+    fn the_argument_is_not_read_where_the_solution_might_be_ill_typed() {
+        let fresh = Fresh::default();
+        let g = &fresh.unifier();
+        // The unknown's type mentions the variable: `rhs`'s type may too,
+        // other than through the argument.
+        let (m, lhs) = meta_applied_past_scope(g, &[0, 0], 1, Value::var(0));
+        assert!(!reading(g, 1, &lhs, &Value::var(0)));
+        assert!(g.meta_solution(m).is_none());
+        // The other side mentions x1, in scope after x0: its type may
+        // mention x0 (`h: P x0`). ?m x0 x1 | x0 = x1.
+        let (m, lhs) = meta_applied_past_scope(g, &[0, 1, 0], 2, ty());
+        assert!(!reading(g, 2, &lhs, &Value::var(1)));
+        assert!(g.meta_solution(m).is_none());
+        // The other side mentions an unknown, which may depend on x0 either
+        // way. ?m x0 | x0 = (x0 = ?n x0).
+        let (m, lhs) = meta_applied_past_scope(g, &[0, 0], 1, ty());
+        let (n, other) = meta(g, &[0]);
+        assert!(!reading(g, 1, &lhs, &eq(Value::var(0), other)));
+        assert!(g.meta_solution(m).is_none());
+        assert!(g.meta_solution(n).is_none());
+    }
+
+    #[test]
+    fn the_argument_is_not_read_out_of_the_context_the_unknown_was_made_in() {
+        let fresh = Fresh::default();
+        let g = &fresh.unifier();
+        // Made over x0 and x1 with a type that mentions x1, under a lambda
+        // since applied to x2: ?m x0 x2 | x2 = x2. The recorded type's x1
+        // is the spine's x2, which the levels don't show.
+        let (m, lhs) = meta(g, &[0, 2, 2]);
+        g.store.set_meta_type(m, Value::var(1), 2);
+        g.store.set_meta_scope(m, [0, 1].into());
+        assert!(!reading(g, 3, &lhs, &Value::var(2)));
+        assert!(g.meta_solution(m).is_none());
+        // And with no scope recorded.
+        let (m, lhs) = meta(g, &[0, 0]);
+        g.store.set_meta_type(m, ty(), 1);
+        assert!(!reading(g, 1, &lhs, &Value::var(0)));
+        assert!(g.meta_solution(m).is_none());
     }
 
     /// `?m x0 (x0 = x0)`, the second argument not a variable.

@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/hole-function-applied-to-a-term.sw:18:41 ]
+    │
+ 18 │   atKey (key + 1) _ (key + 1) (other => underAtMost (key + 1) other)
+    │                                         ─────────────┬─────────────  
+    │                                                      ╰─────────────── expected `_cost other (key + 1) ≤ key + 1`, but this has type `under (key + 1) other ≤ key + 1`
+    │ 
+    │ Note 1: `_cost` is `atKey`'s `_` for `cost`, not worked out
+    │ 
+    │ Note 2: the call's own type `_cost 0 (key + 1) ≤ key + 1` also does not match the expected type `under (key + 1) 0 ≤ key + 1`
+────╯

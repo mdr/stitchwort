@@ -37,6 +37,13 @@ pub struct Meta {
     /// to refuse pairing values whose types plainly differ (SW-919), so it
     /// may be missing.
     pub ty: Option<(Value, usize)>,
+    /// The levels of the variables in scope where it was made, which are
+    /// the first arguments of its spine there, where whoever made it said
+    /// (`Ctx::fresh_meta_of`). [`Meta::ty`] is a value in that context, so
+    /// a level in it names the same variable as in a spine only while the
+    /// spine still begins with these: under a lambda since applied to
+    /// something else, it doesn't.
+    pub scope: Option<Rc<[usize]>>,
     /// For a message that prints it as `?N`: which argument of which call it
     /// stands for ("the argument `b` of `lem`").
     pub origin: Option<Rc<str>>,
@@ -155,6 +162,7 @@ impl MetaStore {
             ignorable: None,
             ty: None,
             origin: None,
+            scope: None,
             param: None,
             context: None,
             instance: None,
@@ -212,6 +220,17 @@ impl MetaStore {
         let mut metas = self.metas.borrow_mut();
         metas[m].ty = Some((ty, arity));
         metas[m].mark.set(None);
+    }
+
+    /// Records the variables in scope where `m` was made (see
+    /// [`Meta::scope`]).
+    pub fn set_meta_scope(&self, m: usize, scope: Rc<[usize]>) {
+        self.metas.borrow_mut()[m].scope = Some(scope);
+    }
+
+    /// See [`Meta::scope`].
+    pub fn meta_scope(&self, m: usize) -> Option<Rc<[usize]>> {
+        self.metas.borrow()[m].scope.clone()
     }
 
     /// See [`Meta::ty`].

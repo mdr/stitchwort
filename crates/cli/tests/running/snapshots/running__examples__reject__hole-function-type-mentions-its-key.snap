@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/hole-function-type-mentions-its-key.sw:15:73 ]
+    │
+ 15 │ theorem typeMentions ∀ (a: Type) (x: a) (n: Nat): n = n := lem a _ x n (pickSelf a x n)
+    │                                                                         ───────┬──────  
+    │                                                                                ╰──────── expected `_f a x = _f a x`, but this has type `pick a x n = pick a x n`
+    │ 
+    │ Note: `_f` is `lem`'s `_` for `f`, not worked out
+────╯
