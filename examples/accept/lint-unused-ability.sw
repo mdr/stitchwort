@@ -4,7 +4,7 @@
 -- row promises more than the function does, and the lint `unused-ability` (a
 -- hint) says which ability to drop. The quick fix removes it, and the row's
 -- braces when it is the last one.
-import Std (List, Text, Fail, Empty, IO)
+import Std (List, Text, Fail, Empty, IO, Bool)
 
 ability Log where
   say: Nat → {Log} ()
@@ -72,6 +72,20 @@ def handled (prog: () → {Fail | e} a): {Fail | e} a :=
 -- Not: `List.map`'s own row is the callback's (`{e}`), so a call of it may
 -- perform whatever the callback does, and the walk can't say which.
 def mapped (xs: List Nat) (f: Nat → {Fail} Nat): {Fail} List Nat := List.map xs f
+
+-- Not: the pipe's left side performs `Fail`. A pipe fills a method section's
+-- receiver in (`x |> .f a` is `x.f a`), so the receiver is a call the walk
+-- must follow, as it follows an argument (SW-5649).
+type Grid: Type = { cells: List Nat }
+
+def Grid.positionsWhere (grid: Grid) (keep: Nat → Bool): List Nat := grid.cells.filter keep
+
+def parseGrid (t: Text): {Fail} Grid := Fail.fail t
+
+def viaPipeMethod (t: Text): {Fail} List Nat := parseGrid t |> .positionsWhere (== 1)
+
+-- Not: the same call without a pipe, a dot call on a call's result.
+def viaDotOnCall (t: Text): {Fail} List Nat := (parseGrid t).positionsWhere (== 1)
 
 -- Not: `main`'s row is the runner's, so the lint leaves it alone.
 def main(): {Fail, IO} () := IO.print "unused-ability"

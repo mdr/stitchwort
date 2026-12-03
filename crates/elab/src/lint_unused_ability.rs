@@ -4,13 +4,13 @@
 //!
 //! The walk reads the body as the checker does: a call performs what its
 //! callee's result row names, an operation of ability `A` performs `A`, and an
-//! argument is run before the call. A lambda is a value, so its body isn't run
-//! where it's written; a call the walk can't follow (an unresolved name, a
-//! handler, a local definition, a call of a parameter whose written type ends
-//! in a row variable) leaves every ability of the row possibly used, so
-//! nothing is said. `Partial` is a mode, not an ability, and is never named. A
-//! row that ends in a variable, `main` and an instance are left alone
-//! (docs/syntax.md, "Lints").
+//! argument and the receiver of a dot call are run before the call. A lambda
+//! is a value, so its body isn't run where it's written; a call the walk can't
+//! follow (an unresolved name, a handler, a local definition, a call of a
+//! parameter whose written type ends in a row variable) leaves every ability
+//! of the row possibly used, so nothing is said. `Partial` is a mode, not an
+//! ability, and is never named. A row that ends in a variable, `main` and an
+//! instance are left alone (docs/syntax.md, "Lints").
 
 use stitchwort_core::Value;
 use stitchwort_core::collections::HashSet;
@@ -109,6 +109,12 @@ impl Elaborator {
                 Expr::App(..) | Expr::Pipe(..) => {
                     let (head, args) = call_spine(expr);
                     stack.extend(args.iter().copied());
+                    // A pipe fills a method section's receiver in (`x |> .f a`
+                    // is `x.f a`), so the pipe's value is the dot call's
+                    // receiver and runs before it like an argument.
+                    if let Some(receiver) = call_receiver(head) {
+                        stack.push(receiver);
+                    }
                     self.call_effects(cx, head, &args, params, &bound, &mut effects);
                     continue;
                 }
@@ -119,6 +125,9 @@ impl Elaborator {
                 // call with no arguments and `t |> .f` are this form too,
                 // since the pipe fills the section's receiver in.
                 Expr::Var(..) | Expr::Field(..) => {
+                    if let Some(receiver) = call_receiver(expr) {
+                        stack.push(receiver);
+                    }
                     self.call_effects(cx, expr, &[], params, &bound, &mut effects);
                 }
                 // A handler's own row comes from its clauses, and a local
@@ -365,6 +374,18 @@ fn call_spine(expr: &Expr) -> (&Expr, Vec<&Expr>) {
         }
     }
     (head, args)
+}
+
+/// The receiver a dot call runs before it, if its head is one: `x.f` runs `x`.
+fn call_receiver(head: &Expr) -> Option<&Expr> {
+    let mut head = head;
+    while let Expr::Bracketed(inner, _) = head {
+        head = inner;
+    }
+    match head {
+        Expr::Field(receiver, _, _) => Some(receiver),
+        _ => None,
+    }
 }
 
 /// The written types of a signature's parameters, by the name each is bound
