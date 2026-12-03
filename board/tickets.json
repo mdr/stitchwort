@@ -38217,7 +38217,7 @@
     {
       "id": 5634,
       "title": "arithmetic unfolds Nat.log2 (n + 1) into bitLength.%go and blows up (250M steps once); keep log2/bitLength opaque to it",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5634",
       "labels": [
@@ -38225,10 +38225,12 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5611 (Opus), 2 Dec 2026; worked round by quantifying over log values.\n\nOvermind lane stopped at a design question (17 min): the unfolding happens at evaluation, not in omega.rs: Nat.log2 is a non-glued def, so log2 (n+1) reduces to Succ (bitLength ((n+1)/2)) before arithmetic sees it. Options: a freeze-set for arithmetic (core, Opus) or opaque Nat.bitLength with unfolding where needed; either may change what arithmetic accepts. Parked for a decision; attempt patch in Overmind's scratchpad.\n\n3 Dec: Fable build lane, design then implement if it narrows nothing, est. 75 min\n\nD3894 (Matt, 3 Dec 10:32): accept rec, log2/bitLength stay transparent to arithmetic.",
+      "body": "From SW-5611 (Opus), 2 Dec 2026; worked round by quantifying over log values.\n\nOvermind lane stopped at a design question (17 min): the unfolding happens at evaluation, not in omega.rs: Nat.log2 is a non-glued def, so log2 (n+1) reduces to Succ (bitLength ((n+1)/2)) before arithmetic sees it. Options: a freeze-set for arithmetic (core, Opus) or opaque Nat.bitLength with unfolding where needed; either may change what arithmetic accepts. Parked for a decision; attempt patch in Overmind's scratchpad.\n\n3 Dec: Fable build lane, design then implement if it narrows nothing, est. 75 min\n\nD3894 (Matt, 3 Dec 10:32): accept rec, log2/bitLength stay transparent to arithmetic.\n\nMerged 3 Dec; verified (Day01/02 proofs, prelude/examples/projects hashes; cost-pilot 4 proof hashes re-recorded). Model result: Fable, worked, 49 min (est. 75).",
       "created": "2026-12-02",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "596283803"
+      ]
     },
     {
       "id": 5635,
