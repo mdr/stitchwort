@@ -1,5 +1,5 @@
 {
-  "next": 5835,
+  "next": 5836,
   "tickets": [
     {
       "id": 47,
@@ -40995,6 +40995,19 @@
       "labels": [],
       "epic": "test-infra",
       "body": "From SW-5823 (Fable). Sonnet, 20 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5835,
+      "title": "Playground: the Tests pane (and any right-hand pane) is blank white during the first load; show a loading state saying what it's waiting for",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5835",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "Matt, 3 Dec ~15:00, with a screenshot of the deployed playground at 2026 day 3: 'While first loading the playground, the test pane is just blank and white. Is there a way that we can sort of show a loading indicator…'. Fable, 30 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
