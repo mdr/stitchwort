@@ -16,7 +16,7 @@ theorem comesBeforeOneWay ∀ (earlier later: Location)
 
 --| A top edge runs from the earlier tree to the later one.
 theorem topEdgeComesBefore ∀ (topLeft topRight: Location)
-    (isTop: IsTopEdge (topRight.minus topLeft)):
+    (isTop: IsTopEdge (topRight - topLeft)):
     ComesBefore topLeft topRight :=
   if level: topRight.y = topLeft.y then Inr (arithmetic, arithmetic) else Inl (arithmetic)
 
@@ -28,8 +28,8 @@ theorem completesSquareReads ∀ (trees: List Location) (topLeft topRight: Locat
     (leftTree: topLeft ∈ trees)
     (rightTree: topRight ∈ trees):
     (Forest.fromTrees trees).completesSquare topLeft topRight = True
-      ↔ AllTrees (at => at ∈ trees) (cornersFrom topLeft (topRight.minus topLeft)) :=
-  let top := topRight.minus topLeft
+      ↔ AllTrees (at => at ∈ trees) (cornersFrom topLeft (topRight - topLeft)) :=
+  let top := topRight - topLeft
   let down := top.turnRight
   {
     forward = completes =>
@@ -54,7 +54,7 @@ theorem completesSquareReads ∀ (trees: List Location) (topLeft topRight: Locat
 
 --| The square whose top edge runs from the first tree of a pair to the
 --| second.
-def squareOf (pair: (Location, Location)): Set Location := cornersFrom pair.fst (pair.snd.minus pair.fst)
+def squareOf (pair: (Location, Location)): Set Location := cornersFrom pair.fst (pair.snd - pair.fst)
 
 --| The test `countSquares` puts to each pair of trees.
 def isCounted (trees: List Location) (canBeTopRight: Location → Location → Bool) (pair: (Location, Location)): Bool :=
@@ -75,7 +75,7 @@ theorem countSquaresLength ∀ (trees: List Location) (canBeTopRight: Location �
 --| edge is a top edge that `allowed` accepts.
 def PicksTopEdges (canBeTopRight: Location → Location → Bool) (allowed: Location → Prop): Prop :=
   ∀ (topLeft topRight: Location) => ComesBefore topLeft topRight
-    → (canBeTopRight topLeft topRight = True ↔ IsTopEdge (topRight.minus topLeft) ∧ allowed (topRight.minus topLeft))
+    → (canBeTopRight topLeft topRight = True ↔ IsTopEdge (topRight - topLeft) ∧ allowed (topRight - topLeft))
 
 --| The pairs counted are the top edges, among those allowed, of squares
 --| standing on trees: `pairs` of a list in reading order gives each two
@@ -86,10 +86,10 @@ theorem countedPair ∀ (trees: List Location)
     (canBeTopRight: Location → Location → Bool) (allowed: Location → Prop)
     (picks: PicksTopEdges canBeTopRight allowed) (topLeft topRight: Location):
     (topLeft, topRight) ∈ trees.pairs.filter (isCounted trees canBeTopRight)
-      ↔ IsTopEdge (topRight.minus topLeft)
-        ∧ allowed (topRight.minus topLeft)
+      ↔ IsTopEdge (topRight - topLeft)
+        ∧ allowed (topRight - topLeft)
         ∧ AllTrees (at => at ∈ trees) (squareOf (topLeft, topRight)) :=
-  let top := topRight.minus topLeft
+  let top := topRight - topLeft
   let inPairs := memPairsOrdered ComesBefore trees ordered comesBeforeOneWay topLeft topRight
   {
     forward = member =>
@@ -138,11 +138,11 @@ theorem memCountedSquares ∀ (trees: List Location)
           let (isTop, isAllowed, allTrees) :=
             (countedPair trees ordered canBeTopRight allowed picks topLeft topRight).forward counted
           rewrite <- same then
-            ((topEdged _).backward (topLeft, topRight.minus topLeft, isTop, isAllowed, byComputing), allTrees),
+            ((topEdged _).backward (topLeft, topRight - topLeft, isTop, isAllowed, byComputing), allTrees),
     backward = (isShape, allTrees) =>
       let (topLeft, top, isTop, isAllowed, same) := (topEdged corners).forward isShape
       let topRight := topLeft + top
-      let sameEdge: topRight.minus topLeft = top := coordsExt _ _ (arithmetic) (arithmetic)
+      let sameEdge: topRight - topLeft = top := coordsExt _ _ (arithmetic) (arithmetic)
       let sameSquare: squareOf (topLeft, topRight) = corners :=
         Eq.trans (Eq.cong (cornersFrom topLeft) sameEdge) same.flipped
       let counted: (topLeft, topRight) ∈ trees.pairs.filter (isCounted trees canBeTopRight) :=
@@ -171,13 +171,7 @@ theorem distinctCountedSquares ∀ (trees: List Location)
           let (otherIsTop, _, _) :=
             (countedPair trees ordered canBeTopRight allowed picks otherTopLeft otherTopRight).forward otherCounted
           let (sameStart, sameEdge) :=
-            topEdgeUnique topLeft
-              (topRight.minus topLeft)
-              otherTopLeft
-              (otherTopRight.minus otherTopLeft)
-              isTop
-              otherIsTop
-              same
+            topEdgeUnique topLeft (topRight - topLeft) otherTopLeft (otherTopRight - otherTopLeft) isTop otherIsTop same
           let startX := Eq.cong Coords.x sameStart
           let startY := Eq.cong Coords.y sameStart
           let edgeX := Eq.cong Coords.x sameEdge

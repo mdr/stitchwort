@@ -98,7 +98,7 @@ def pressesToCover (step distance: Coords Unoriented): Option Nat :=
 
 --| The prize's offset after `presses` of a button that moves the claw `step`.
 def Machine.remaining (machine: Machine) (step: Coords Unoriented) (presses: Nat): Coords Unoriented :=
-  machine.prize.minus (step.times presses.toInt)
+  machine.prize - step.times presses.toInt
 
 --| The fewest tokens for buttons along the same line. Swapping presses of
 --| one button for presses of the other that move the claw as far keeps a
