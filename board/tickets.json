@@ -1,5 +1,5 @@
 {
-  "next": 5649,
+  "next": 5650,
   "tickets": [
     {
       "id": 47,
@@ -38449,6 +38449,21 @@
       "labels": [],
       "epic": "std-library",
       "body": "From the AoC session for Matt (3 Dec): 2026 day 3's solvePart1 is forest.trees.toList.sumBy forest.squaresFrom; with Set.sumBy it reads forest.trees.sumBy forest.squaresFrom. Sketch, like Set.count: Set.foldLeft set 0 (acc key => acc + f key). Add a lemma, set.sumBy f = set.toList.sumBy f, so proofs can use it. Consider Map and Bag too. Tell the AoC session when it lands.\n\n3 Dec: DeepSeek run in scratch-sw-5648, est. 20 min; Set first, Map/Bag only if time.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5649,
+      "title": "L-UNUSED-ABILITY misses abilities performed on the left of a |> pipe",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": "scratch-sw-5649",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "diagnostics",
+      "body": "From the AoC session for Matt (3 Dec). In 2026 day 3 (aoc/src/Aoc/Year2026/Day03/Day03.sw):\n  def parseForest (input: Text): {Fail} Forest :=\n    let trees := parseGrid input spot |> .positionsWhere (== Tree)\n    ...\nparseGrid is {Fail}. stitchwort lint says L-UNUSED-ABILITY 'Fail is declared but never performed' and offers to drop it; doing so gives E-ABILITY. Splitting the pipe into two lets silences it. Lint: crates/elab/src/lint_unused_ability.rs. Tell the AoC session when it lands.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
