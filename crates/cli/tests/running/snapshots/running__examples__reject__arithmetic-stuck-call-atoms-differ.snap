@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `Bool.ifThenElse.time cond (_ => True) (_ => False) falseTime trueTime ≤ 4`
+    ╭─[ reject/arithmetic-stuck-call-atoms-differ.sw:11:3 ]
+    │
+ 11 │   arithmetic
+    │   ─────┬────  
+    │        ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+    │ 
+    │ Note 1: facts: `Bool.ifThenElse.time cond (_ => True) (_ => False) trueTime falseTime ≤ 3` (most)
+    │ 
+    │ Note 2: atoms: `Bool.ifThenElse.time cond (_ => True) (_ => False) falseTime trueTime`, `Bool.ifThenElse.time cond (_ => True) (_ => False) trueTime falseTime`
+    │ 
+    │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): Bool.ifThenElse.time cond (_ => True) (_ => False) falseTime trueTime = 5, Bool.ifThenElse.time cond (_ => True) (_ => False) trueTime falseTime = 0
+────╯

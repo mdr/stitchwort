@@ -1,0 +1,6 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: "lines(session, d, f)"
+---
+Main.sameTimeWhateverTheBranches fedc1f3c4a626ef51feba91abbe6cd47bbff4a4974c9447474eb8615a75601e0
+Main.aFactAboutOneBoundsTheOther a92da26a69dd563c6ea7e2a3f2704dff33dd188c8f8e0a154f6c742eb943f040

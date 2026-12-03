@@ -4654,9 +4654,8 @@ fn emit(
             Term::Def(lib.fact_holds),
             vec![env.clone(), t.clone()],
         ))?;
-        // A type stuck on an unknown solved since computes once read again.
         let prop = &quoted[f].fact.prop;
-        if !cx.unify(&meaning, prop)? && !cx.unify(&meaning, &cx.eval(&cx.quote_folded(prop)?)?)? {
+        if !means(cx, &meaning, prop)? {
             return Err(internal(
                 span,
                 format!(
@@ -4681,11 +4680,7 @@ fn emit(
             3,
         )?,
     };
-    // A goal stuck on an unknown solved since (`?1 x`, in a field projection,
-    // say) computes once read again, as for a fact above.
-    if !cx.unify(&proved, expected)?
-        && !cx.unify(&proved, &cx.eval(&cx.quote_folded(expected)?)?)?
-    {
+    if !means(cx, &proved, expected)? {
         return Err(internal(
             span,
             format!(
@@ -4696,6 +4691,24 @@ fn emit(
         ));
     }
     Ok(term)
+}
+
+/// Whether `quoted`, what a quoted fact or goal computes to, is the
+/// proposition `prop` it was quoted from, as the kernel will compare them.
+///
+/// Unification is tried first, since it also solves an unknown left in
+/// either. But two atoms found the same by conversion ([`same_atom`]) are
+/// written once, as the first, and conversion has a rule unification
+/// lacks: two calls stuck on a `case` are equal when their case trees are,
+/// whatever arguments the trees ignore (`Bool.ifThenElse.time c t f …`
+/// for two different `t`s, SW-5780). So what unification refuses is
+/// compared by conversion before the proof is called wrong.
+fn means(cx: &Ctx, quoted: &Value, prop: &Value) -> Result<bool> {
+    // A type stuck on an unknown solved since (`?1 x`, in a field projection,
+    // say) computes once read again.
+    Ok(cx.unify(quoted, prop)?
+        || cx.unify(quoted, &cx.eval(&cx.quote_folded(prop)?)?)?
+        || cx.conv_now(quoted, prop)?)
 }
 
 /// `Bool.orLeft` or `Bool.orRight` applied to the two sides, which are
