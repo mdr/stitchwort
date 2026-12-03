@@ -46,6 +46,45 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 3 Dec 2026
 
+### SW-5749: the language server publishes a project's diagnostics before it indexes the library: first diagnostics on a playground revisit 5.6 s -> 2.5 s
+
+- **Status:** kept (Fable lane). Every answer is as before; the library
+  files' answers are stored later.
+- **Problem.** A project's first answers included the navigation index of
+  the whole library (`LiveProject::answers_of` with `library`,
+  `nav::index_data_within`): about 3 s in the playground's worker on every
+  visit, before the day's diagnostics were published
+  ([../reviews/SW-5688-playground-load-measurements.md](../reviews/SW-5688-playground-load-measurements.md)).
+  Only two kinds of request read the library files' answers: one about a
+  library document, and find references (the library's own uses of a
+  declaration). Hover, go to definition, completion, tokens and workspace
+  symbols in the project's files don't: a definition in the library is
+  found from the reference to it.
+- **Change.** The server's projects leave the library out of their answers
+  (`skip_library_answers`), and `LiveProject::library_answers` builds them
+  alone. With a checker thread (VS Code) they are stored straight after the
+  first answers are published and announced; a request that reads them
+  meanwhile waits for the checker (`Edit::Library`). Without threads (the
+  playground) they are stored when a request first reads them, so nothing
+  at load pays for them and the first find references, or the first
+  question about a library document, takes the 3 s once.
+- **How measured.** `task web:load-timing -- --url … --profile … --visits
+  3`, unthrottled, `#aoc/2026/day01`, local builds, machine load 7 to 28.
+  Before is the main checkout's build of 2 Dec (its day cache was stale, so
+  only the first piece of work compares); after is this branch.
+- **Result (measured).** The server's first piece of work 5.23 to 5.25 s ->
+  2.18 to 2.22 s; first diagnostics 5.58 to 5.68 s -> 2.48 to 2.57 s; the
+  status up at 2.76 to 2.85 s. 2024 day 6 after: first diagnostics 3.0 to
+  3.1 s, status 3.3 to 3.4 s. `answers: index` 3,006 to 3,022 ms -> 216 ms.
+- **The time no timer named.** New timers `load project` (910 to 990 ms)
+  and `load library` inside it (700 to 760 ms): the project's session
+  replaying the library's 134 check-cache entries
+  (`load_libraries_except`), with about 200 ms of making the session and
+  its store. What is left of day 1's first piece: load project 0.92,
+  replay 0.48, plan 0.35, answers 0.26, about 0.19 unnamed.
+- **Not measured.** A throttled first visit of the deployed site (the
+  review's estimate stands: 18.5 -> about 15.5 s at 10 Mbit/s); VS Code.
+
 ### SW-5634: `arithmetic` on `k * t` reads `t` once: day 1's whole-day bound written directly 477M -> 7.0M steps (57 s -> 0.5 s)
 
 - **Status:** kept (Fable lane). What `arithmetic` proves is unchanged or

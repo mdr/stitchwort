@@ -490,6 +490,40 @@ fn navigation_works_inside_a_library_document() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// In a project, whose diagnostics are published before the library is
+/// indexed (SW-5749): a request made as soon as they arrive that reads the
+/// library files' answers waits for them. The references to a library
+/// declaration include the library's own, and a library document answers.
+#[test]
+fn a_project_s_library_navigation_is_right_as_soon_as_it_is_checked() {
+    let dir = temp_dir("late_library");
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
+    let file = dir.join("src/Uses.sw");
+    let text = "namespace Uses\nimport Std (List)\n\ndef h: List Nat := List.filterMap [1] Some\n";
+    std::fs::write(&file, text).unwrap();
+    let uri = uri(&file);
+    let mut client = Client::start();
+    client.open(&uri, text);
+    assert_eq!(client.diagnostics(&uri, 1), Vec::<Value>::new());
+    let refs = client.at("textDocument/references", &uri, 3, 25);
+    let refs = refs.as_array().unwrap();
+    assert!(refs.iter().any(|r| r["uri"] == uri.as_str()), "{refs:?}");
+    assert!(refs.iter().any(|r| r["uri"] != uri.as_str()), "{refs:?}");
+    let library = client.at("textDocument/definition", &uri, 3, 25);
+    let std_uri = library["uri"].as_str().unwrap().to_string();
+    let source = stitchwort_elab::std_source(&std_rel(&std_uri), 64 << 20).unwrap();
+    client.open(&std_uri, &source);
+    let (line, found) = (source.lines().enumerate())
+        .find(|(_, l)| l.contains("List.consSome (f x)"))
+        .unwrap();
+    let col = found.find("List.consSome").unwrap() as u32 + 6;
+    let hover = client.at("textDocument/hover", &std_uri, line as u32, col);
+    assert!(hover.to_string().contains("consSome"), "{hover}");
+    client.shutdown();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// The built-in names have no declaration of their own, and lead to
 /// `core/Builtins.sw`, which documents them (SW-1146).
 #[test]

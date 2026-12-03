@@ -105,6 +105,116 @@ fn project_body() {
     );
 }
 
+/// A project's diagnostics are published before the library is indexed
+/// (SW-5749), and the requests that read the library files' answers still
+/// get them: the references to a library declaration from the library's own
+/// files, and anything asked of a library document.
+#[test]
+fn requests_that_read_the_library_are_answered_though_it_is_indexed_late() {
+    std::thread::Builder::new()
+        .stack_size(STACK)
+        .spawn(late_library_body)
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+fn late_library_body() {
+    let text = "namespace Uses\nimport Std (List)\n\ndef h: List Nat := List.filterMap [1] Some\n";
+    let root = std::path::Path::new("/memory/late");
+    let uri = "file:///memory/late/src/Uses.sw";
+    // A server with the project checked and its diagnostics published.
+    let checked = || {
+        let memory = common::cached_memory(STACK);
+        memory.add(MemoryProject {
+            root: root.into(),
+            sources: vec!["src".into()],
+            files: Arc::new([("src/Uses.sw".to_string(), text.to_string())].into()),
+        });
+        let mut server = Inline::new(Options::new(STACK), memory).unwrap();
+        for message in [
+            json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}}),
+            json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+            json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {
+                "uri": uri, "languageId": "stitchwort", "version": 1, "text": text,
+            }}}),
+        ] {
+            server.receive(&message.to_string());
+        }
+        let mut sent = Vec::new();
+        loop {
+            let (out, more) = server.tick();
+            sent.extend(out);
+            if !more {
+                break;
+            }
+        }
+        let published = (sent.iter())
+            .map(|m| serde_json::from_str::<Value>(m).unwrap())
+            .rfind(|m| {
+                m["method"] == "textDocument/publishDiagnostics" && m["params"]["uri"] == uri
+            })
+            .expect("diagnostics for Uses.sw");
+        assert_eq!(published["params"]["diagnostics"], json!([]), "{published}");
+        server
+    };
+    let ask = |server: &mut Inline, method: &str, uri: &str, line: usize, character: usize| {
+        let mut params = json!({
+            "textDocument": {"uri": uri}, "position": {"line": line, "character": character},
+        });
+        if method == "textDocument/references" {
+            params["context"] = json!({"includeDeclaration": false});
+        }
+        let reply = server.receive(
+            &json!({"jsonrpc": "2.0", "id": 7, "method": method, "params": params}).to_string(),
+        );
+        let reply: Value = serde_json::from_str(&reply[0]).unwrap();
+        reply["result"].clone()
+    };
+    let column = text.lines().nth(3).unwrap().find("filterMap").unwrap();
+
+    // Hover and go to definition are answered from the project's own files.
+    let mut server = checked();
+    assert!(!server.library_stored(root));
+    let hover = ask(&mut server, "textDocument/hover", uri, 3, column);
+    assert!(hover.to_string().contains("filterMap"), "{hover}");
+    let definition = ask(&mut server, "textDocument/definition", uri, 3, column);
+    let std_uri = definition["uri"].as_str().unwrap().to_string();
+    // A `stitchwort-std:` document, or the real file when the library was
+    // read from a directory.
+    let std_file = (std_uri.strip_prefix("stitchwort-std:"))
+        .or_else(|| std_uri.rsplit_once("/std/").map(|(_, file)| file))
+        .unwrap_or_else(|| panic!("{definition}"))
+        .to_string();
+    assert!(!server.library_stored(root));
+    // The references include the library's own uses of `List.filterMap`.
+    let refs = ask(&mut server, "textDocument/references", uri, 3, column);
+    let refs = refs.as_array().unwrap();
+    assert!(refs.iter().any(|r| r["uri"] == uri), "{refs:?}");
+    assert!(refs.iter().any(|r| r["uri"] != uri), "{refs:?}");
+    assert!(server.library_stored(root));
+
+    // A library document, asked about first: the recursive case of
+    // `filterMap` calls `List.consSome`.
+    let mut server = checked();
+    let source = stitchwort_elab::std_source(&std_file, 64 << 20).unwrap();
+    let (line, found) = (source.lines().enumerate())
+        .find(|(_, l)| l.contains("List.consSome (f x)"))
+        .unwrap();
+    let column = found.find("List.consSome").unwrap() + 6;
+    let hover = ask(&mut server, "textDocument/hover", &std_uri, line, column);
+    assert!(hover.to_string().contains("consSome"), "{hover}");
+    assert!(server.library_stored(root));
+    let definition = ask(
+        &mut server,
+        "textDocument/definition",
+        &std_uri,
+        line,
+        column,
+    );
+    assert!(definition["uri"].as_str().is_some(), "{definition}");
+}
+
 #[test]
 fn files_the_client_asks_for_are_checked_and_announced_with_the_one_edited() {
     std::thread::Builder::new()
