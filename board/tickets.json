@@ -1,5 +1,5 @@
 {
-  "next": 5720,
+  "next": 5721,
   "tickets": [
     {
       "id": 47,
@@ -38502,10 +38502,14 @@
         "kind:bug"
       ],
       "epic": "editor-playground",
-      "body": "Found by the SW-5647 lane (3 Dec): in Chrome, checking aoc/src/Aoc/Year2026/Day01/Proofs/Cost.sw fails at line 229 (dayBound): 'recursed more deeply than allowed'. Reproduced with main's page code. Arrived with SW-5611/SW-5644 on 2 Dec; the deployed playground (9185c1dfa) is affected. Breaks browser tests: shipped, damaged, both line-numbers, opens as project. Per readability-over-check-speed: prefer fixing the checker/limits over reshaping the proof.\n\n09:00 3 Dec: Matt, 'please can you fix the playground?' Opus lane, est. 60 min: fix the checker's depth, not the proof.\n\n10:25: lane done (85 min, est. 60): kernel check_ctor loop, omega quote loop, termination walk loop; wasm stack 846 -> 180 KiB; day 1 proofs check in the playground. 4/5 browser tests pass; 'opens as project' fails a 2.5 s speed limit (SW-5666). Fable review + soundness corpus running before merge.",
+      "body": "Found by the SW-5647 lane (3 Dec): in Chrome, checking aoc/src/Aoc/Year2026/Day01/Proofs/Cost.sw fails at line 229 (dayBound): 'recursed more deeply than allowed'. Reproduced with main's page code. Arrived with SW-5611/SW-5644 on 2 Dec; the deployed playground (9185c1dfa) is affected. Breaks browser tests: shipped, damaged, both line-numbers, opens as project. Per readability-over-check-speed: prefer fixing the checker/limits over reshaping the proof.\n\n09:00 3 Dec: Matt, 'please can you fix the playground?' Opus lane, est. 60 min: fix the checker's depth, not the proof.\n\n10:25: lane done (85 min, est. 60): kernel check_ctor loop, omega quote loop, termination walk loop; wasm stack 846 -> 180 KiB; day 1 proofs check in the playground. 4/5 browser tests pass; 'opens as project' fails a 2.5 s speed limit (SW-5666). Fable review + soundness corpus running before merge.\n\n11:02: merged after Fable review (sound and equivalent) + fix; verifying. Browser: 4/5, remaining is speed only (SW-5720). Model result: Opus, needed fixes (stale recursion allowlist; nesting test re-aimed after SW-5634), 85 + 30 min (est. 60).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "c3c445677",
+        "45818bf89",
+        "ba76eff85"
+      ]
     },
     {
       "id": 5651,
@@ -39426,6 +39430,19 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-5687 kernel audit (docs/reviews/SW-5687-kernel-audit-dec.md; probes in docs/reviews/SW-5687-probes/). After SW-5650. Sonnet, 30 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5720,
+      "title": "Day 1's re-check after an edit takes 3.2 s in the playground (browser test limit 2.5 s): profile solveAtMost's kernel time (707 ms native, 433 ms kernel, 7.0M steps)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5650. 'an AoC day opens as project files' fails on time only (3,231 ms; 6.5 s before SW-5634). Profile first (Fable today).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
