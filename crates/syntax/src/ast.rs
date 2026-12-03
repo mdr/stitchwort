@@ -172,6 +172,12 @@ pub enum Mode {
     Auto,
 }
 
+/// The type of the `let` a cost item of a bound's `where` is lowered to:
+/// `compare costs ≤ c` is `let compare: %costs := c` around the bound,
+/// beside the sizes' untyped `let`s. No source spells this name, so the
+/// elaborator (`crates/elab/src/cost.rs`) can tell the two apart.
+pub const COSTS: &str = "%costs";
+
 #[derive(Clone, Debug)]
 pub enum Expr {
     /// A variable, function, data type or constructor name.

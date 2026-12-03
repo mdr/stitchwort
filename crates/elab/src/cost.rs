@@ -22,6 +22,13 @@
 //! - A size named as one of `t`'s parameters fixes it instead
 //!   (`where fTime := x => k`), so a higher-order time function is bounded
 //!   for a given cost of its function argument.
+//! - A cost, `where compare costs ≤ c`, is about `t`'s parameter
+//!   `compareTime`, what a call of `compare` costs: the statement takes it
+//!   and a proof that it is at most `c` on every argument, before
+//!   `Cost.O`, `∀ (compareTime: k → k → Nat) (_: ∀ (a b: k) => compareTime
+//!   a b ≤ c) => Cost.O …`. So the bound holds for any `compare` that costs no more
+//!   (docs/proposals/readable-time-bounds.md §3.5). `c` is read outside
+//!   `t`'s arguments: one number for every call.
 //! - A parameter whose type mentions an earlier one is refused: the pairs
 //!   can't carry it.
 
@@ -81,18 +88,25 @@ pub(crate) fn infer_big_o(
     t: &Expr,
     bound: &Expr,
 ) -> Result<(Term, Value)> {
-    // The sizes, in order, and the bound inside them.
+    // The sizes and the costs, each in order, and the bound inside them.
     let mut sizes: Vec<(&AstName, &Expr, Span)> = Vec::new();
+    let mut costs: Vec<(&AstName, &Expr)> = Vec::new();
     let mut g = bound;
     while let Expr::Let {
         name,
-        ty: None,
+        ty,
         value,
         body,
         span,
     } = g
     {
-        sizes.push((name, value, *span));
+        match ty.as_deref() {
+            None => sizes.push((name, value, *span)),
+            Some(Expr::Var(mark)) if mark.text == stitchwort_syntax::ast::COSTS => {
+                costs.push((name, value));
+            }
+            Some(_) => break,
+        }
         g = body;
     }
     let (t_term, t_ty) = infer(cx, t)?;
@@ -128,7 +142,7 @@ pub(crate) fn infer_big_o(
         );
         ty = force(&gv, cod.apply(&gv, var)?)?;
     }
-    let result = bounded(cx, op, o, t, t_term, ty, &sizes, g);
+    let result = bounded(cx, op, o, t, t_term, ty, &sizes, &costs, g);
     cx.reset(mark);
     let mut prop = result?;
     for (x, icit, dom) in implicits.into_iter().rev() {
@@ -148,10 +162,11 @@ fn bounded(
     t_term: Term,
     mut ty: Value,
     sizes: &[(&AstName, &Expr, Span)],
+    costs: &[(&AstName, &Expr)],
     g: &Expr,
 ) -> Result<Term> {
     let gv = cx.g();
-    let mut params: Vec<Param> = Vec::new();
+    let mut named: Vec<(String, Value)> = Vec::new();
     while let Value::Pi(x, icit, dom, cod, _) = &ty {
         if *icit != Icit::Explicit {
             return Err(error(
@@ -167,21 +182,55 @@ fn bounded(
                 &format!("the type of what follows its parameter `{x}` depends on it"),
             ));
         }
-        let name = x.to_string();
-        let fixed = match sizes.iter().find(|(s, _, _)| s.text == name) {
-            Some((_, value, _)) => Some(check(cx, value, dom)?),
-            None => None,
-        };
-        params.push(Param {
-            name,
-            ty: cx.quote_folded(dom)?,
-            ty_value: (**dom).clone(),
-            fixed,
-        });
+        named.push((x.to_string(), (**dom).clone()));
         ty = force(&gv, cod.apply(&gv, unused())?)?;
     }
     let nat = nat(cx)?;
     let nat_value = cx.eval(&nat)?;
+    // Each cost binds its parameter and the proof that it is cheap, around
+    // the statement: `outer`, outermost first, each type in the context of
+    // the ones before it. `bounded_at` is the level of a parameter so bound.
+    let mut outer: Vec<(Name, Term, ProofMark)> = Vec::new();
+    let mut bounded_at: Vec<Option<usize>> = vec![None; named.len()];
+    for (of, cost) in costs {
+        let param = format!("{}Time", of.text);
+        let Some(k) = named.iter().position(|(name, _)| *name == param) else {
+            return Err(no_such_cost(t, of, &named));
+        };
+        if bounded_at[k].is_some() || sizes.iter().any(|(s, _, _)| s.text == param) {
+            return Err(cost_error(
+                of,
+                &format!("the cost of `{}` is stated twice", of.text),
+                "stated here",
+            ));
+        }
+        let dom = named[k].1.clone();
+        let limit = check(cx, cost, &nat_value).map_err(|d| outside_arguments_note(d, &named))?;
+        let dom_term = cx.quote_folded(&dom)?;
+        bounded_at[k] = Some(cx.level());
+        cx.bind(&param, dom.clone());
+        let cheap = cheap(cx, of, &param, &dom, &nat_value, limit.shift(&gv, 1, 0)?)?;
+        let cheap_value = cx.eval(&cheap)?;
+        let mark = cx.mark_of_type(&cheap_value);
+        cx.bind_hidden("_".into(), cheap_value);
+        outer.push((param.as_str().into(), dom_term, ProofMark::NotProof));
+        outer.push(("_".into(), cheap, mark));
+    }
+    let t_term = t_term.shift(&gv, outer.len(), 0)?;
+    let mut params: Vec<Param> = Vec::new();
+    for (k, (name, dom)) in named.into_iter().enumerate() {
+        let fixed = match (bounded_at[k], sizes.iter().find(|(s, _, _)| s.text == name)) {
+            (Some(level), _) => Some(Term::Var(cx.level() - 1 - level)),
+            (None, Some((_, value, _))) => Some(check(cx, value, &dom)?),
+            (None, None) => None,
+        };
+        params.push(Param {
+            name,
+            ty: cx.quote_folded(&dom)?,
+            ty_value: dom,
+            fixed,
+        });
+    }
     if !cx.unify(&ty, &nat_value)? {
         return Err(error(
             cx,
@@ -274,6 +323,27 @@ fn bounded(
                 d
             }
         })?;
+        // An open cost parameter that neither the bound nor a size
+        // mentions: the statement then claims the bound whatever that
+        // function costs.
+        let mentioned = crate::module::free_names_of(&sized);
+        for &p in &open {
+            let name = &params[p].name;
+            let written = mentioned.iter().any(|r| match r {
+                crate::module::Ref::Name(n) => {
+                    n.text.split('.').next().is_some_and(|first| first == name)
+                }
+                crate::module::Ref::Dot(..) => false,
+            });
+            if let Some(of) = name.strip_suffix("Time")
+                && !of.is_empty()
+                && !written
+                && matches!(force(&gv, params[p].ty_value.clone())?, Value::Pi(..))
+                && is_cost(cx, &params[p].ty_value, &nat_value)?
+            {
+                warn_unbounded(cx, t.span(), of);
+            }
+        }
         Ok((call, bound))
     })();
     cx.reset(mark);
@@ -292,7 +362,7 @@ fn bounded(
         )
     };
     let _ = op;
-    Ok(Term::App(
+    let mut prop = Term::App(
         Rc::new(Term::App(
             Rc::new(Term::App(
                 Rc::new(Term::Def(o)),
@@ -304,7 +374,172 @@ fn bounded(
         )),
         Rc::new(lam(call)),
         Icit::Explicit,
-    ))
+    );
+    for (x, ty, mark) in outer.into_iter().rev() {
+        prop = Term::Pi(x, Icit::Explicit, Rc::new(ty), Rc::new(prop), mark);
+    }
+    Ok(prop)
+}
+
+/// Whether `ty` is a cost's type: `Nat` after any parameters.
+fn is_cost(cx: &mut Ctx, ty: &Value, nat: &Value) -> Result<bool> {
+    let gv = cx.g();
+    let mark = cx.mark();
+    let mut ty = force(&gv, ty.clone())?;
+    while let Value::Pi(x, _, dom, cod, _) = &ty {
+        let var = cx.fresh_var(dom);
+        cx.bind_hidden(x.clone(), (**dom).clone());
+        ty = force(&gv, cod.apply(&gv, var)?)?;
+    }
+    let is = cx.unify(&ty, nat);
+    cx.reset(mark);
+    is
+}
+
+/// `∀ (a: A) (b: B) => xTime a b ≤ limit`, for the cost parameter `xTime:
+/// A → B → Nat` just bound: every call of `x` costs at most `limit`, a
+/// term in this context.
+fn cheap(
+    cx: &mut Ctx,
+    of: &AstName,
+    param: &str,
+    dom: &Value,
+    nat: &Value,
+    limit: Term,
+) -> Result<Term> {
+    if !is_cost(cx, dom, nat)? {
+        return Err(cost_error(
+            of,
+            &format!("`{param}` isn't a cost: its type is `{}`", cx.show(dom)),
+            "not a function called for a cost",
+        ));
+    }
+    let gv = cx.g();
+    let mark = cx.mark();
+    let mut binders: Vec<(Name, Icit, Term, ProofMark)> = Vec::new();
+    let mut ty = force(&gv, dom.clone())?;
+    let inner = (|| -> Result<()> {
+        while let Value::Pi(x, icit, dom, cod, _) = &ty {
+            // An arrow's parameter has no name: `a`, `b`, … to read by.
+            let name: Name = if &**x == "_" {
+                let letter = (b'a' + (binders.len() % 26) as u8) as char;
+                letter.to_string().as_str().into()
+            } else {
+                x.clone()
+            };
+            let var = cx.fresh_var(dom);
+            binders.push((
+                name.clone(),
+                *icit,
+                cx.quote_folded(dom)?,
+                cx.mark_of_type(dom),
+            ));
+            cx.bind_hidden(name, (**dom).clone());
+            ty = force(&gv, cod.apply(&gv, var)?)?;
+        }
+        Ok(())
+    })();
+    cx.reset(mark);
+    inner?;
+    let n = binders.len();
+    let mut call = Term::Var(n);
+    for (j, (_, icit, _, _)) in binders.iter().enumerate() {
+        call = Term::App(Rc::new(call), Rc::new(Term::Var(n - 1 - j)), *icit);
+    }
+    let le = crate::check::builtin_def(cx, Builtin::LessEq)?;
+    let mut prop = Term::app(Term::app(Term::Def(le), call), limit.shift(&gv, n, 0)?);
+    for (x, icit, dom, mark) in binders.into_iter().rev() {
+        prop = Term::Pi(x, icit, Rc::new(dom), Rc::new(prop), mark);
+    }
+    Ok(prop)
+}
+
+/// `W-COST-UNBOUNDED`, once for a bound: its function's cost parameter
+/// for `of` is left open and the bound doesn't mention it.
+fn warn_unbounded(cx: &Ctx, at: Span, of: &str) {
+    const CODE: &str = "W-COST-UNBOUNDED";
+    let message = format!("this bound must hold whatever `{of}` costs");
+    let mut seen = cx.e.attempt.lambda_warnings.borrow_mut();
+    if seen.iter().any(|w| {
+        w.code == CODE && w.message == message && w.labels.first().is_some_and(|l| l.span == at)
+    }) {
+        return;
+    }
+    seen.push(
+        Diagnostic::warning(CODE, message)
+            .with_label(
+                at,
+                format!("takes `{of}Time`, the cost of a call of `{of}`"),
+            )
+            .with_note(format!(
+                "say what `{of}` costs after `where`: `{of} costs ≤ c`, with `c` a parameter \
+                 of the theorem, `∀ (c: Nat)`. Left open, the bound is claimed for calls \
+                 of any cost, which is only true of a function that never makes one \
+                 (docs/syntax.md, \"Time bounds\")"
+            )),
+    );
+}
+
+/// `x costs ≤ e` where the function has no parameter `xTime`.
+fn no_such_cost(t: &Expr, of: &AstName, params: &[(String, Value)]) -> Diagnostic {
+    let function = match t {
+        Expr::Var(name) => format!("`{}`", name.text),
+        Expr::Field(of, field, _) => match &**of {
+            Expr::Var(name) => format!("`{}.{}`", name.text, field.text),
+            _ => "the function bounded".to_string(),
+        },
+        _ => "the function bounded".to_string(),
+    };
+    let d = cost_error(
+        of,
+        &format!(
+            "{function} has no cost for `{}`: it never calls it",
+            of.text
+        ),
+        "no parameter for this cost",
+    );
+    let costs: Vec<String> = params
+        .iter()
+        .filter_map(|(name, _)| name.strip_suffix("Time"))
+        .filter(|of| !of.is_empty())
+        .map(|of| format!("`{of}`"))
+        .collect();
+    if costs.is_empty() {
+        d
+    } else {
+        d.with_note(format!("its costs are: {}", costs.join(", ")))
+    }
+}
+
+/// The note for a name that isn't in scope in `e` of `x costs ≤ e`: an
+/// argument of the function, or a number the theorem doesn't take.
+fn outside_arguments_note(d: Diagnostic, params: &[(String, Value)]) -> Diagnostic {
+    if d.code != "E-UNKNOWN-NAME" {
+        return d;
+    }
+    let unknown = d.message.split('`').nth(1).unwrap_or_default();
+    let first = unknown.split('.').next().unwrap_or_default();
+    if params.iter().any(|(name, _)| name == first) {
+        d.with_note(
+            "a cost after `costs ≤` is one number for every call; for a cost that depends \
+             on the arguments, use the function's `…AtMost` lemma",
+        )
+    } else {
+        d.with_note("take it as a parameter of the theorem: `theorem name ∀ (c: Nat): …`")
+    }
+}
+
+fn cost_error(of: &AstName, why: &str, label: &str) -> Diagnostic {
+    Diagnostic::error(
+        "E-COST-BOUND",
+        format!("this cost bound can't be stated: {why}"),
+    )
+    .with_label(of.span, label)
+    .with_note(
+        "a cost reads `f.time ∈ O(n) where n := xs.length, compare costs ≤ c`: each call \
+         of `compare`, a function `f` calls, costs at most `c` (docs/syntax.md, \"Time \
+         bounds\")",
+    )
 }
 
 /// The constant a pure use gives a parameter of type `ty`: the empty row

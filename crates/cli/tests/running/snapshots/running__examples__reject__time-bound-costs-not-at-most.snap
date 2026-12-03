@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: after `costs` write `≤` and a number: `compare costs ≤ c`
+   ╭─[ reject/time-bound-costs-not-at-most.sw:9:106 ]
+   │
+ 9 │ theorem distinctBound ∀ (c: Nat): distinct.time ∈ O (n * Nat.log2 n) where n := xs.length, compare costs = c := ?
+   │                                                                                                          ┬  
+   │                                                                                                          ╰── expected `≤`
+───╯

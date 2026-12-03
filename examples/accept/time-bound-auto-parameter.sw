@@ -12,7 +12,8 @@ theorem distinctTime ∀ [auto ord: Ord k] (xs: List k) (c: Nat):
   arithmetic
 
 theorem distinctBound ∀ (c: Nat): distinct.time ∈ O (n * Nat.log2 n) where n := xs.length, compareTime := a b => c :=
-  Cost.mono _ _ _ (Cost.add _ _ _ (Set.fromListTimeBound c) (Cost.const _ 9)) (xs => distinctTime xs c)
+  Cost.mono _ _ _ (Cost.add _ _ _ (Set.fromListTimeBound c (a b => c) (a b => Nat.leRefl c)) (Cost.const _ 9)) (xs =>
+    distinctTime xs c)
 
 -- The same statement with the parameters and the functions written out.
 theorem distinctBoundLong ∀ (c: Nat) [k: Type] [auto ord: Ord k]:

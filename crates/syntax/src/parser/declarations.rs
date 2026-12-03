@@ -415,15 +415,30 @@ impl Parser<'_> {
         })
     }
 
-    /// `where n := xs.length, m := ys.length`: the sizes a cost bound's
-    /// statement is in, each a name and the expression it stands for.
+    /// `where n := xs.length, compare costs ≤ c`: what a cost bound's
+    /// statement is in. A size is a name and the expression it stands for;
+    /// `x costs ≤ e` says each call of the function `x` costs at most `e`.
+    /// `costs` is a word only here, after an item's name.
     fn sizes(&mut self) -> Result<()> {
         let start = self.mark();
         self.bump();
         loop {
             let size = self.mark();
             self.lower("a size's name, such as `n`")?;
-            self.expect(Tok::ColonEq, "`:=`")?;
+            if matches!(self.peek(), Some(Tok::Lower(word)) if word == "costs") {
+                self.bump();
+                if self.peek() != Some(&Tok::Le) {
+                    return Err(Diagnostic::error(
+                        "E-PARSE",
+                        "after `costs` write `≤` and a number: `compare costs ≤ c`",
+                    )
+                    .with_label(self.here(), "expected `≤`")
+                    .into());
+                }
+                self.bump();
+            } else {
+                self.expect(Tok::ColonEq, "`:=`")?;
+            }
             self.expr_inline()?;
             self.node(size, NodeKind::Size);
             if !self.eat(&Tok::Comma) {

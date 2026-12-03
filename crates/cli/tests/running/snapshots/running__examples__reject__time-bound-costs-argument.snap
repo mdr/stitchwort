@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `xs`
+    ╭─[ reject/time-bound-costs-argument.sw:10:97 ]
+    │
+ 10 │ theorem distinctBound: distinct.time ∈ O (n * Nat.log2 n) where n := xs.length, compare costs ≤ xs.length := ?
+    │                                                                                                 ─┬  
+    │                                                                                                  ╰── not in scope
+    │ 
+    │ Note: a cost after `costs ≤` is one number for every call; for a cost that depends on the arguments, use the function's `…AtMost` lemma
+────╯

@@ -1468,3 +1468,19 @@ fn a_comment_in_a_lambdas_parameters_in_a_let_in_a_type_keeps_the_let_whole() {
         "def a (p n: Nat): Nat\n    decreasing (let size := (r: -- c\n      P) => r; size p)\n:=\n  0\n",
     );
 }
+
+/// A cost after a bound's `where`, `compare costs ≤ c`, is printed as
+/// written, among the sizes: one space around `costs` and `≤`, a comma
+/// and a space between items. A statement too long for the header's line
+/// goes below it whole.
+#[test]
+fn a_cost_after_a_bounds_where_is_printed_as_written() {
+    check(
+        "theorem t ∀ (c: Nat): f.time ∈ O (n) where n := xs.length ,compare   costs ≤ c := p\n",
+        "theorem t ∀ (c: Nat): f.time ∈ O (n) where n := xs.length, compare costs ≤ c := p\n",
+    );
+    check(
+        "theorem distinctBoundWithALongName ∀ (c: Nat): distinct.time ∈ O (n * Nat.log2 n) where n := xs.length, compare costs ≤ c, f costs ≤ 2 * c := p\n",
+        "theorem distinctBoundWithALongName ∀ (c: Nat):\n    distinct.time ∈ O (n * Nat.log2 n) where n := xs.length, compare costs ≤ c, f costs ≤ 2 * c :=\n  p\n",
+    );
+}

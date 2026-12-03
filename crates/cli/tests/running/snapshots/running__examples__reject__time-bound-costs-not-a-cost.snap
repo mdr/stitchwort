@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-COST-BOUND] Error: this cost bound can't be stated: `labelTime` isn't a cost: its type is `Nat → Text`
+   ╭─[ reject/time-bound-costs-not-a-cost.sw:9:59 ]
+   │
+ 9 │ theorem stampsBound: stamps ∈ O (n) where n := xs.length, label costs ≤ 3 := ?
+   │                                                           ──┬──  
+   │                                                             ╰──── not a function called for a cost
+   │ 
+   │ Note: a cost reads `f.time ∈ O(n) where n := xs.length, compare costs ≤ c`: each call of `compare`, a function `f` calls, costs at most `c` (docs/syntax.md, "Time bounds")
+───╯

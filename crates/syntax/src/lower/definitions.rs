@@ -35,16 +35,34 @@ impl<'f> Lower<'f> {
     /// := e'`: each size becomes a `let` around the bound, `t ∈ O(let n :=
     /// e; let m := e'; g)`, for the elaborator to bind once it has named
     /// `t`'s parameters, which the sizes are written in (docs/syntax.md,
-    /// "Time bounds"). Anything else before `where` is an error.
+    /// "Time bounds"). A cost, `compare costs ≤ c`, becomes a `let` too,
+    /// `let compare: %costs := c`, told from a size by its type
+    /// ([`crate::ast::COSTS`]), which can't be written. Anything else
+    /// before `where` is an error.
     fn sized(&self, statement: Expr, sizes: Node<'f>) -> Lowering<Expr> {
         let mut lets = Vec::new();
         for size in sizes.children() {
             let Element::Node(size) = size else { continue };
-            let leaf = size.own_leaves().next();
-            let name = required(leaf.and_then(name), NodeKind::Size, "its name")?;
-            let value = required(size.after(&Tok::ColonEq), NodeKind::Size, "its value")?;
+            let mut leaves = size.own_leaves();
+            let name = required(leaves.next().and_then(name), NodeKind::Size, "its name")?;
+            let costs = leaves
+                .next()
+                .filter(|leaf| matches!(leaf.tok(), Tok::Lower(word) if word == "costs"));
+            let (value, ty) = match costs {
+                Some(costs) => (
+                    required(size.after(&Tok::Le), NodeKind::Size, "its cost")?,
+                    Some(Box::new(Expr::Var(Name {
+                        text: crate::ast::COSTS.to_string(),
+                        span: costs.span(),
+                    }))),
+                ),
+                None => (
+                    required(size.after(&Tok::ColonEq), NodeKind::Size, "its value")?,
+                    None,
+                ),
+            };
             let at = required(size.span(), NodeKind::Size, "its tokens")?;
-            lets.push((name, self.expr(value)?, at));
+            lets.push((name, ty, self.expr(value)?, at));
         }
         let span = sizes.span().unwrap_or(statement.span());
         let Expr::Binary(op @ crate::ast::BinOp::In, t, bound, op_span) = &statement else {
@@ -65,9 +83,9 @@ impl<'f> Lower<'f> {
             let at = g.span();
             lets.iter()
                 .rev()
-                .fold(g, |body, (name, value, _)| Expr::Let {
+                .fold(g, |body, (name, ty, value, _)| Expr::Let {
                     name: name.clone(),
-                    ty: None,
+                    ty: ty.clone(),
                     value: Box::new(value.clone()),
                     span: at,
                     body: Box::new(body),

@@ -525,10 +525,16 @@ theorem sumAllLinear: sumAll.time ∈ O (n) where n := xs.length := Cost.ofLe _ 
 -- begin time-bound-auto
 def distinct [auto ord: Ord k] (xs: List k): Nat := xs.toSet.size
 
-theorem distinctTime ∀ [auto ord: Ord k] (xs: List k) (c: Nat):
-    distinct.time xs (a b => c) ≤ Set.fromList.time xs (a b => c) + 9 :=
+theorem distinctTime ∀ [auto ord: Ord k] (xs: List k) (compareTime: k → k → Nat):
+    distinct.time xs compareTime ≤ Set.fromList.time xs compareTime + 9 :=
   arithmetic
 
-theorem distinctBound ∀ (c: Nat): distinct.time ∈ O (n * Nat.log2 n) where n := xs.length, compareTime := a b => c :=
-  Cost.mono _ _ _ (Cost.add _ _ _ (Set.fromListTimeBound c) (Cost.const _ 9)) (xs => distinctTime xs c)
+theorem distinctBound ∀ (c: Nat): distinct.time ∈ O (n * Nat.log2 n) where n := xs.length, compare costs ≤ c :=
+  compareTime cheap =>
+    Cost.mono _ _ _ (Cost.add _ _ _ (Set.fromListTimeBound c compareTime cheap) (Cost.const _ 9)) (xs =>
+      distinctTime xs compareTime)
+
+theorem distinctNatBound: Cost.O ((xs: List Nat) => xs.length * Nat.log2 xs.length) (xs =>
+      distinct.time xs Nat.compare.time) :=
+  distinctBound 3 Nat.compare.time Nat.compareTimeAtMost
 -- end time-bound-auto

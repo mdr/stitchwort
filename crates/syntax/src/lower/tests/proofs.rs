@@ -465,3 +465,57 @@ fn a_sized_cost_bound_does_not_span_its_where() {
     assert_eq!(written(ty), "f.time ∈ Cost.O (n * n");
     assert_eq!(written(bound), "Cost.O (n * n");
 }
+
+/// A cost after a bound's `where` is a `let` around the bound, as a size
+/// is, with the type no source can write: `let compare: %costs := c`. The
+/// items keep their order.
+#[test]
+fn a_cost_of_a_bound_is_a_let_with_the_costs_type() {
+    let text = "theorem t: f.time ∈ O (n) where n := xs.length, compare costs ≤ c := foo\n";
+    let module = parse(text);
+    let ty = module
+        .decls
+        .iter()
+        .find_map(|d| match d {
+            Decl::Signature { ty, .. } => Some(ty),
+            _ => None,
+        })
+        .expect("a signature");
+    let Expr::Binary(_, _, bound, _) = ty else {
+        panic!("expected an `∈`: {ty:?}");
+    };
+    let Expr::App(_, sized) = &**bound else {
+        panic!("expected `O (…)`: {bound:?}");
+    };
+    let Expr::Let {
+        name,
+        ty: None,
+        body,
+        ..
+    } = &**sized
+    else {
+        panic!("expected the size's `let`: {sized:?}");
+    };
+    assert_eq!(name.text, "n");
+    let Expr::Let {
+        name,
+        ty: Some(ty),
+        value,
+        ..
+    } = &**body
+    else {
+        panic!("expected the cost's `let`: {body:?}");
+    };
+    assert_eq!(name.text, "compare");
+    assert!(matches!(&**ty, Expr::Var(mark) if mark.text == crate::ast::COSTS));
+    assert!(matches!(&**value, Expr::Var(c) if c.text == "c"));
+    // `costs` is a word only after an item's name; anything but `≤` after
+    // it is refused.
+    assert!(
+        parse_module_text("theorem t: f.time ∈ O (n) where compare costs := c := foo\n").is_err()
+    );
+    assert!(
+        parse_module_text("theorem t: f.time ∈ O (costs) where costs := xs.length := foo\n")
+            .is_ok()
+    );
+}

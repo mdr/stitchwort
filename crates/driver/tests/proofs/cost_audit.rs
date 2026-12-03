@@ -1304,6 +1304,9 @@ def distinct [auto ord: Ord k] (xs: List k): Nat := xs.toSet.size
 theorem distinctOpen ∀ (c: Nat):
     distinct.time ∈ O (n * Nat.log2 n) where n := xs.length, compareTime := a b => c := ?
 
+theorem distinctCheap ∀ (c: Nat):
+    distinct.time ∈ O (n * Nat.log2 n) where n := xs.length, compare costs ≤ c := ?
+
 theorem appConstant: app.time ∈ O (1) where xs := [] := Cost.ofLe _ _ 0 2 (ys => byComputing)
 
 theorem appOpen: app.time ∈ O (n) where n := xs.length, ys := [] := ?
@@ -1313,7 +1316,9 @@ theorem appOpen: app.time ∈ O (n) where n := xs.length, ys := [] := ?
 /// parameter is shown after `with`, a bound under the theorem's own `∀`
 /// (the pilot's `mapLinear`) is shown, one whose proof is a `?` doesn't
 /// say proved, and the bounded function's `auto` parameter, which the
-/// statement takes as its own, doesn't hide the bound.
+/// statement takes as its own, doesn't hide the bound. A cost a `where`
+/// bounds (`compare costs ≤ c`; the pilot's `mapLinear` has `f costs ≤ k`)
+/// is shown after `when`.
 #[test]
 fn bound_lines_show_fixed_parameters_and_open_proofs() {
     with_pilot(Some(BOUND_LINES), |session| {
@@ -1330,13 +1335,15 @@ fn bound_lines_show_fixed_parameters_and_open_proofs() {
             Some(&vec![
                 "time O(n * n.log2), n = xs.length, with compareTime = a b => c, not yet proved (a `?`)"
                     .to_string(),
+                "time O(n * n.log2), n = xs.length, when compare costs ≤ c, not yet proved (a `?`)"
+                    .to_string(),
             ])
         );
         assert_eq!(
             bounds.get("Std.List.map"),
             Some(&vec![
                 "time O(xs.sumBy fTime + n), n = xs.length, proved".to_string(),
-                "time O(n), n = xs.length, with fTime = x => k, proved".to_string(),
+                "time O(n), n = xs.length, when f costs ≤ k, proved".to_string(),
             ])
         );
         assert_eq!(

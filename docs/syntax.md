@@ -2230,8 +2230,45 @@ theorem reverseLinear: List.reverse.time ∈ O (n) where n := xs.length :=
   Implicit and `auto` parameters may come in any order before the first
   explicit one; either kind after an explicit parameter is `E-COST-BOUND`
   (`examples/accept/time-bound-auto-parameter.sw`,
-  `examples/reject/time-bound-auto-after-explicit.sw`). Std's
-  `Set.fromListTimeBound` is stated this way.
+  `examples/reject/time-bound-auto-after-explicit.sw`).
+- **`x costs ≤ e`** after `where` says what a call of `x` costs, where `x`
+  is a function `f` takes or a method of an interface it takes: at most
+  `e`, on every argument (D3934). It is about `f.time`'s cost parameter
+  `xTime` (`compareTime` for `compare`, `fTime` for an argument `f`), and
+  the statement takes that parameter and the fact about it before `Cost.O`:
+  `distinctBound ∀ (c: Nat): distinct.time ∈ O (n * Nat.log2 n) where n :=
+  xs.length, compare costs ≤ c` states `∀ (c: Nat) [k: Type] [auto ord: Ord
+  k] (compareTime: k → k → Nat) (_: ∀ (a b: k) => compareTime a b ≤ c) =>
+  Cost.O (xs => let n := xs.length; n * Nat.log2 n) (xs => distinct.time xs
+  compareTime)`. Read aloud: "`distinct`'s time is in O of n log n, where n
+  is the list's length and `compare` costs at most c". Several costs are
+  taken in the order written, each cost function then its fact. A proof
+  takes them first, `compareTime cheap => Cost.ofLe _ _ …`, and a use gives
+  its comparison's cost and the lemma that bounds it: `distinctBound 3
+  Nat.compare.time Nat.compareTimeAtMost`. `e` is a `Nat` read outside
+  `f.time`'s arguments, a literal or a parameter of the theorem (`∀ (c:
+  Nat)`), so it is one number for every call: `compare costs ≤ xs.length`
+  is `E-UNKNOWN-NAME`, with a note (a cost that depends on the arguments,
+  such as comparing two `Text` keys, is stated with the function's
+  `…AtMost` lemma), and so is a `c` the theorem doesn't take. `costs` is a
+  word only here; after it comes `≤` (or `<=`), anything else is
+  `E-PARSE`. A cost for something `f` never calls (the note lists the
+  costs it has), a parameter `xTime` that isn't a function to `Nat`, and a
+  cost stated twice (bounded and fixed with `xTime := …`, or bounded
+  twice) are `E-COST-BOUND`. Prefer it to fixing the parameter, `xTime := a
+  b => c`, which says "exactly `c`" and so covers no real comparison;
+  fixing stays for bounding a function at one value of an argument that
+  isn't a cost. Std's `Set.fromListTimeBound` is stated this way
+  (`examples/accept/time-bound-costs.sw`,
+  `examples/reject/time-bound-costs-*.sw`).
+- A cost parameter left open, neither bounded, fixed, nor mentioned in the
+  bound or a size, is the warning `W-COST-UNBOUNDED`: "this bound must
+  hold whatever `compare` costs". The statement elaborates (the cost
+  function joins the arguments the bound ranges over) but claims the bound
+  for a `compare` of any cost, which is only true of a function that never
+  calls it. A bound that mentions the cost, `List.map.time ∈ O (xs.sumBy
+  fTime + n) where n := xs.length`, gets no warning
+  (`examples/accept/time-bound-costs-unbounded.sw`).
 - Prove one from an explicit bound with `Cost.ofLe g t c d (args => …)`
   (`_ _` for `g` and `t`), and combine them without unfolding:
   `Cost.trans` (inclusion), `Cost.ofPointwise` and `Cost.linearInSquare`
@@ -2267,13 +2304,15 @@ theorem reverseLinear: List.reverse.time ∈ O (n) where n := xs.length :=
   with the parameters a `where` fixes after `with`: "time O(n * n), n =
   xs.length, proved", "time O(n), n = xs.length, with fTime = x => k,
   proved". A bound under the theorem's own parameters (`∀ (k: Nat)`) is
-  shown too, naming them as the theorem does.
+  shown too, naming them as the theorem does. The costs a `where` bounds
+  come after `when`: "time O(n * n.log2), n = xs.length, when compare costs
+  ≤ c, proved".
 - `where` after a statement that isn't `… ∈ …` is `E-PARSE`; one whose bound
   isn't `O(…)`, a bound on something that isn't a function to `Nat`, one
   with an implicit or `auto` parameter after an explicit one, or one whose
-  later parameters' types mention earlier ones, is `E-COST-BOUND`. The self-hosted formatter
-  (`tools/fmt`) refuses a file with `where` after a statement: it is outside
-  its slices.
+  later parameters' types mention earlier ones, is `E-COST-BOUND`. The
+  formatter prints a size and a cost as written, in the order written. The self-hosted formatter (`tools/fmt`) refuses a file with
+  `where` after a statement, sizes or costs: it is outside its slices.
 
 Examples: `examples/projects/accept/cost-pilot`; the audit that checks each
 time function against the calls the evaluator counts is
