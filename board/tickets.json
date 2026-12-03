@@ -1,5 +1,5 @@
 {
-  "next": 5758,
+  "next": 5759,
   "tickets": [
     {
       "id": 47,
@@ -39950,6 +39950,19 @@
       "labels": [],
       "epic": "syntax-language",
       "body": "From SW-5745 (docs/proposals/method-match.md). F2. DeepSeek, 15 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5758,
+      "title": "Lint hint with quick fix: redundant brackets round a lambda's tuple pattern, ((a, b)) => e → (a, b) => e (same term, hashes kept); update docs/syntax.md L-UNUSED-PATTERN example",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "Requested by Matt via the AoC 2018 session, 3 Dec: about 65 double forms in aoc/ (grep '\\(\\(\\([a-z][^()]*\\)\\) =>'), plus bare ones in proofs. The AoC session is converting Matt's days (2018 1-6, 2026 1-3) by hand. Same term confirmed: day 3 tests ran from cache after the change (3b59bed30). DeepSeek/Sonnet, 30 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
