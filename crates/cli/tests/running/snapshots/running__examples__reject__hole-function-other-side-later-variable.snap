@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/hole-function-other-side-later-variable.sw:15:65 ]
+    │
+ 15 │ theorem laterVar ∀ (a: Type) (x: a) (n: Nat): 0 = 0 := lem a _ (sizeSelf a x n)
+    │                                                                 ───────┬──────  
+    │                                                                        ╰──────── expected `_f a = _f a`, but this has type `size a x n = size a x n`
+    │ 
+    │ Note: `_f` is `lem`'s `_` for `f`, not worked out
+────╯

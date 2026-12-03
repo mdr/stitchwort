@@ -1480,6 +1480,11 @@ impl<'e> Ctx<'e> {
         let (head, args) = term.spine();
         if let Term::Meta(m) = head {
             self.metas().set_meta_type(*m, ty.clone(), args.len());
+            let scope = args.iter().filter_map(|a| match a.strip_loc() {
+                Term::Var(ix) => Some(self.level() - 1 - ix),
+                _ => None,
+            });
+            self.metas().set_meta_scope(*m, scope.collect());
         }
         term
     }

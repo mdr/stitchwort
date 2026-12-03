@@ -1,0 +1,31 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/hole-function-under-applied-lambda.sw:17:76 ]
+    │
+ 17 │ theorem bad ∀ (n: Nat): ∀ (u w: Type) (x: w) => pick w x n = pick w x n := foo _ (t => (x: t) => lem t _ x)
+    │                                                                            ───────────────┬───────────────  
+    │                                                                                           ╰───────────────── expected `Type → ∀ (w: Type) (x: w) => pick w x n = pick w x n`, but this has type `Type → ∀ (w: Type) (x: w) => _f w x = _f w x`
+    │ 
+    │ Note: `_f` is `lem`'s `_` for `f`, not worked out
+────╯
+[L-THEOREM-BINDERS] Warning: the statement of `foo` starts with `∀`
+    ╭─[ reject/hole-function-under-applied-lambda.sw:15:57 ]
+    │
+ 15 │ theorem foo ∀ (b: Type → Prop) (f: ∀ (x: Type) => b x): ∀ (u w: Type) => b w := u w => f w
+    │                                                         ┬  
+    │                                                         ╰── write these variables before the colon
+    │ 
+    │ Note: `theorem f (n: Nat): P n` says the same as `theorem f: ∀ (n: Nat) => P n` and has the same hash; a proof by arms becomes `:= match n with`. The quick fix "Move ∀ variables before the colon" does it, and `stitchwort sweep theorem-binders` does it for a folder
+────╯
+[L-THEOREM-BINDERS] Warning: the statement of `bad` starts with `∀`
+    ╭─[ reject/hole-function-under-applied-lambda.sw:17:25 ]
+    │
+ 17 │ theorem bad ∀ (n: Nat): ∀ (u w: Type) (x: w) => pick w x n = pick w x n := foo _ (t => (x: t) => lem t _ x)
+    │                         ┬  
+    │                         ╰── write these variables before the colon
+    │ 
+    │ Note: `theorem f (n: Nat): P n` says the same as `theorem f: ∀ (n: Nat) => P n` and has the same hash; a proof by arms becomes `:= match n with`. The quick fix "Move ∀ variables before the colon" does it, and `stitchwort sweep theorem-binders` does it for a folder
+────╯

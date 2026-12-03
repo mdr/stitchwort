@@ -33,3 +33,18 @@ theorem onDiagonal ∀ (key: Nat) (cost: Nat → Nat → Nat) (bound: Nat)
   cheap
 
 theorem lessSelf ∀ (key: Nat): less key key ≤ key := onDiagonal key _ key (lessAtMost key key)
+
+-- The keys needn't be the call's last arguments: no function is simply
+-- named there, and it is `a b => cost3 a b 7`.
+def cost3 (a b c: Nat): Nat := match a with
+  | Zero => b + c
+  | Succ k => cost3 k b c + 1
+
+theorem cost3Bound ∀ (a b: Nat): cost3 a b 7 ≤ cost3 a b 7 := arithmetic []
+
+theorem atZero ∀ (key: Nat) (cost: Nat → Nat → Nat)
+    (cheap: ∀ (other: Nat) => cost key other ≤ cost key other):
+    cost 0 1 = cost 0 1 :=
+  byComputing
+
+theorem keysNotLast ∀ (key: Nat): cost3 0 1 7 = cost3 0 1 7 := atZero key _ (cost3Bound key)

@@ -3857,7 +3857,13 @@ fn solve(g: &Unifier<'_>, level: usize, m: usize, spine: &[Elim], rhs: &Value) -
 /// That solution replaces a variable `x` of the scope by a parameter of
 /// another name, so it is well typed only if nothing in it relies on being
 /// about `x` itself. Three refusals make sure of that, without the
-/// variables' types, which the unifier doesn't have. `?m`'s recorded type
+/// variables' types, which the unifier doesn't have. They read `?m`'s
+/// recorded type and the order of its scope, which are about the context
+/// `?m` was made in, so the reading is taken only while the spine still
+/// begins with exactly the variables of that context ([`Meta::scope`]):
+/// for a `_` under a lambda since applied to another variable (`(t => …
+/// ?m n t …) w`), a level in the recorded type no longer names the
+/// variable the spine has, and nothing is solved. `?m`'s recorded type
 /// (the type of its arguments and result) mustn't mention a repeated
 /// variable: with `?m …: (y: A) → C x y`, `rhs: C x x` would be read as
 /// `C a a`. `rhs` mustn't mention a variable that came into scope after the
@@ -3871,7 +3877,8 @@ fn solve(g: &Unifier<'_>, level: usize, m: usize, spine: &[Elim], rhs: &Value) -
 ///
 /// `None` (nothing changes: repeated variables are left out of the
 /// solution) outside [`unify_reading_arguments`], when there are none, when
-/// `?m`'s type or scope isn't recorded,
+/// `?m`'s type or scope isn't recorded or the spine no longer begins with
+/// that scope,
 /// or when a variable is repeated any other way: twice within the scope,
 /// twice among the arguments, or three times.
 fn arguments_over_scope(
@@ -3888,6 +3895,16 @@ fn arguments_over_scope(
     let Some((ty, scope)) = g.store.meta_type(m) else {
         return Ok(None);
     };
+    let in_own_context = g.store.meta_scope(m).is_some_and(|made| {
+        made.len() == scope
+            && made
+                .iter()
+                .enumerate()
+                .all(|(p, l)| variables.contains(&(p, *l)))
+    });
+    if !in_own_context {
+        return Ok(None);
+    }
     let mut first = None;
     for l in repeated {
         let mut at = variables.iter().filter(|(_, v)| v == l).map(|(p, _)| *p);
@@ -6273,6 +6290,7 @@ mod tests {
     ) -> (usize, Value) {
         let (m, value) = meta(g, levels);
         g.store.set_meta_type(m, of, scope);
+        g.store.set_meta_scope(m, levels[..scope].into());
         (m, value)
     }
 
@@ -6331,6 +6349,7 @@ mod tests {
         // An argument that isn't a variable is no pattern, in scope or not.
         let (m, lhs) = meta_with_a_term(g);
         g.store.set_meta_type(m, ty(), 1);
+        g.store.set_meta_scope(m, [0].into());
         assert!(!reading(g, 1, &lhs, &Value::var(0)));
         assert!(g.meta_solution(m).is_none());
     }
@@ -6356,6 +6375,25 @@ mod tests {
         assert!(!reading(g, 1, &lhs, &eq(Value::var(0), other)));
         assert!(g.meta_solution(m).is_none());
         assert!(g.meta_solution(n).is_none());
+    }
+
+    #[test]
+    fn the_argument_is_not_read_out_of_the_context_the_unknown_was_made_in() {
+        let fresh = Fresh::default();
+        let g = &fresh.unifier();
+        // Made over x0 and x1 with a type that mentions x1, under a lambda
+        // since applied to x2: ?m x0 x2 | x2 = x2. The recorded type's x1
+        // is the spine's x2, which the levels don't show.
+        let (m, lhs) = meta(g, &[0, 2, 2]);
+        g.store.set_meta_type(m, Value::var(1), 2);
+        g.store.set_meta_scope(m, [0, 1].into());
+        assert!(!reading(g, 3, &lhs, &Value::var(2)));
+        assert!(g.meta_solution(m).is_none());
+        // And with no scope recorded.
+        let (m, lhs) = meta(g, &[0, 0]);
+        g.store.set_meta_type(m, ty(), 1);
+        assert!(!reading(g, 1, &lhs, &Value::var(0)));
+        assert!(g.meta_solution(m).is_none());
     }
 
     /// `?m x0 (x0 = x0)`, the second argument not a variable.
