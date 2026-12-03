@@ -60,7 +60,8 @@ pub fn cached_bundle(options: &Options, stack: usize) -> Vec<u8> {
     {
         return bytes;
     }
-    let (bytes, _) = stitchwort_lsp::library_bundle(options).unwrap();
+    let (bytes, summary) = stitchwort_lsp::library_bundle(options).unwrap();
+    eprintln!("made the library bundle: {summary}");
     if turn.is_filling() {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(&file, &bytes).unwrap();

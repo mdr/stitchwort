@@ -588,6 +588,14 @@ both: as eager as before, and cheap.
   loads the library back from the bundle and fails the build unless every
   file that can be cached was replayed (67 of 68; `Float/Float.sw` binds
   primitives and is always checked, in 70 ms). About 40 s.
+  Between the two it rewrites the entries that hold another file's
+  step-count function (`f.time` lives in the entry of whichever file named
+  it first) to depend on it instead, checking those files once more
+  (`with_time_functions_apart`, SW-5807): a reader that loads the library
+  in another order, a day's files before the rest, would otherwise make
+  `f.time` first and miss the holder's entry on every visit, since the
+  bundle is read-only. The load back runs with the same rule, so it fails
+  the build if any entry still holds one.
 - **Staying in step.** The cache is made by the same WebAssembly that reads
   it, from the same `std.bundle`. Every entry is found by its key, which
   covers the compiler build (version and source fingerprint, which includes

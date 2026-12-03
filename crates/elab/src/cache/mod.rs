@@ -69,7 +69,9 @@
 //!   not made yet has it made first (`make_time_dependencies`), and an
 //!   entry that holds one made already is a miss (`decode`). The unit is
 //!   then elaborated and its entry rewritten to depend on it, which loads
-//!   in every session.
+//!   in every session. A read-only bundle can't be rewritten by its
+//!   readers, so its maker rewrites those entries itself
+//!   (`set_time_functions_apart`).
 //!
 //! This module only encodes and replays. Where entries are kept is the
 //! [`Store`] a host gives the elaborator (the CLI's is a directory).
@@ -589,6 +591,26 @@ impl Elaborator {
     /// made only from an entry whose proofs this build's kernel checked.
     pub fn set_load_without_proofs(&mut self, on: bool) {
         self.options.without_proofs = on;
+    }
+
+    /// Whether a library file's entry that holds a time function of a
+    /// definition in another file is a miss (off by default). The time
+    /// function is then made first, apart from any file, and the file is
+    /// elaborated: with a store that keeps what is written, its entry is
+    /// rewritten to depend on the time function, as every entry written
+    /// since would.
+    ///
+    /// For the session that makes a read-only bundle of the library
+    /// (`LibraryBundle`). Which entry holds `f.time` depends on the order
+    /// the writing session loaded files in; a reader that loads them in
+    /// another order makes `f.time` before the holder's entry arrives, and
+    /// that entry then misses for good, since a bundle can't be rewritten
+    /// (docs/reviews/SW-5693-std-cache-split-sizing.md §5.3). With every
+    /// such entry rewritten, none holds a time function that anything
+    /// loaded before it could have made, so the bundle's files replay in
+    /// any order that loads a file's needs first.
+    pub fn set_time_functions_apart(&mut self, on: bool) {
+        self.options.times_apart = on;
     }
 
     /// Whether the kernel holds a stated theorem: a session loaded without
@@ -4422,19 +4444,30 @@ impl Elaborator {
     /// the names they add are no namespace's, should the replay miss after
     /// this and the namespace be elaborated and written.
     fn make_time_dependencies(&mut self, deps: &[Dep]) {
+        let times: Vec<&str> = (deps.iter())
+            .filter(|(kind, _, _)| *kind == 0)
+            .map(|(_, path, _)| path.as_str())
+            .collect();
+        self.make_time_functions(&times);
+    }
+
+    /// Makes the time functions among the full paths `wanted` that aren't
+    /// made yet and whose definitions are here, in a unit of their own.
+    /// Whether there were any to make.
+    fn make_time_functions(&mut self, wanted: &[&str]) -> bool {
         self.session.paths.borrow_mut().sync(&self.kernel.env);
         let missing: Vec<(DefId, bool)> = {
             let paths = self.session.paths.borrow();
-            deps.iter()
-                .filter(|(kind, path, _)| *kind == 0 && !paths.has_def(path))
-                .filter_map(|(_, path, _)| {
+            (wanted.iter())
+                .filter(|path| !paths.has_def(path))
+                .filter_map(|path| {
                     let (owner, failing) = crate::time::owner_path(path)?;
                     Some((DefId(paths.unique_def(owner)?), failing))
                 })
                 .collect()
         };
         if missing.is_empty() {
-            return;
+            return false;
         }
         let outer = self.session.owners.enter(self.ids());
         self.unit_changed();
@@ -4443,6 +4476,7 @@ impl Elaborator {
         }
         self.session.owners.leave(self.ids(), outer);
         self.unit_changed();
+        true
     }
 
     /// Reads the rest of an entry, in this session: its dependencies must
@@ -4745,6 +4779,17 @@ impl Elaborator {
         let d = self.decode(&deps, head, &[], self.loads_proofs(hit))?;
         if !d.rest.tables.tests.is_empty() {
             return bad("a library file's entry with tests");
+        }
+        if self.options.times_apart {
+            // The owner of a time function the file's own declarations
+            // have isn't here yet, so one found is another file's.
+            let held: Vec<&str> = (d.defs.iter())
+                .map(|def| &*def.path)
+                .filter(|path| crate::time::owner_path(path).is_some())
+                .collect();
+            if self.make_time_functions(&held) {
+                return bad("it holds another file's time function");
+            }
         }
         self.admit_replayed(&d.defs, &d.datas, &d.bound, &d.rest.tables, true, hit)?;
         self.replay_tables(d.rest, &[]);

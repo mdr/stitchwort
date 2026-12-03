@@ -78,6 +78,10 @@ pub struct Options {
     /// Whether the check cache loads exact entries without their proofs
     /// (`set_load_without_proofs`; `check --jobs`'s workers).
     pub(crate) without_proofs: bool,
+    /// Whether a library file's entry that holds another file's time
+    /// function is a miss (`set_time_functions_apart`): for the session
+    /// that makes a read-only bundle.
+    pub(crate) times_apart: bool,
     /// The project namespace checked as an interface pass, if any
     /// (`set_interface_pass`; `check --jobs`'s workers, stage 3).
     pub(crate) interface_pass: Option<String>,
@@ -183,6 +187,9 @@ impl Options {
             stop: _,
             recheck: _,
             without_proofs: _,
+            // Which entries are read; one written instead is an ordinary
+            // entry.
+            times_apart: _,
             // An interface pass writes no entry and reads none.
             interface_pass: _,
             fail_replays_late: _,

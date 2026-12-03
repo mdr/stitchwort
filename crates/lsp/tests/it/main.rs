@@ -6,5 +6,6 @@ mod features;
 mod memory;
 mod profile;
 mod rename;
+mod split_replay;
 
 use stitchwort_test_alloc as _;
