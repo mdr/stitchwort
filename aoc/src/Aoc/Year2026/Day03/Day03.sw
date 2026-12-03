@@ -39,4 +39,4 @@ def Forest.countSquaresWithTopLeft (forest: Forest) (topLeft: Position): Nat :=
     forest.hasTree bottomLeft && forest.hasTree bottomRight
   forest.findTreesToRightOf topLeft |> .count completesSquare
 
-def solvePart1 (forest: Forest): Nat := forest.trees.toList.sumBy forest.countSquaresWithTopLeft
+def solvePart1 (forest: Forest): Nat := forest.trees.sumBy forest.countSquaresWithTopLeft
