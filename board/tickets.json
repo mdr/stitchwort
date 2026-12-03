@@ -1,5 +1,5 @@
 {
-  "next": 5688,
+  "next": 5696,
   "tickets": [
     {
       "id": 47,
@@ -38869,15 +38869,17 @@
     {
       "id": 5678,
       "title": "Playground first visit and revisit: design so a shared AoC day link shows coloured code fast, becomes interactive soon, loads the rest lazily, and caches usefully on revisit",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "SW-5678",
       "labels": [],
       "epic": "editor-playground",
-      "body": "Matt, 3 Dec: 'a good experience if I link someone for the first time to an Advent of Code day solution on playground that loads reasonably quickly and allows them to get syntax highlighting pretty fast ... even if other stuff has to lazily load ... if they revisit ... cached usefully'. Fable paper lane: end-state design + stages.\n\n10:37 3 Dec: Fable paper lane, est. 50 min; D3910-3913.",
+      "body": "Matt, 3 Dec: 'a good experience if I link someone for the first time to an Advent of Code day solution on playground that loads reasonably quickly and allows them to get syntax highlighting pretty fast ... even if other stuff has to lazily load ... if they revisit ... cached usefully'. Fable paper lane: end-state design + stages.\n\n10:37 3 Dec: Fable paper lane, est. 50 min; D3910-3913.\n\n10:45 3 Dec: Fable note merged; stages filed SW-5688 SW-5689 SW-5690 SW-5691 SW-5692 SW-5693 SW-5694 SW-5695; D3910/D3911 on the page. Model result: Fable, worked, 8 min (est. 50). Corrected my brief: colouring is already instant (web/index.html colour()).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "67487f1bb"
+      ]
     },
     {
       "id": 5679,
@@ -38992,6 +38994,110 @@
       "labels": [],
       "epic": "elaborator-kernel",
       "body": "Fable paper audit, 3 Dec (Matt: burn Fable). Probes with main's release binary only; no builds.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5688,
+      "title": "Playground loading stage 0: measure first visit, revisit and revisit after 11 min on the deployed site (headless Chrome, throttled); also the service worker's reload cost, wasm code cache through it, and whether the first Run re-checks the day",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5678 (docs/proposals/playground-loading.md §11). Sonnet, 60 min. Needs today's merges deployed first (Matt's word).",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5689,
+      "title": "Playground loading stage 1: show the day's own file first (before the project archive and check results), with wording and request priorities",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5678 (docs/proposals/playground-loading.md §11). Sonnet, 45 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5690,
+      "title": "Playground loading stage 2: start every download at once; compileStreaming for the compiler; the worker's two-part start",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5678 (docs/proposals/playground-loading.md §11). Sonnet, 60 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5691,
+      "title": "Playground loading stage 3: load std once before the first status (outline worker loads it again today); give the Run worker the day's shipped check results",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5678 (docs/proposals/playground-loading.md §11). Sonnet, 60 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5692,
+      "title": "Playground loading stage 4: a content hash per file stamped into index.html (fixes old page with new workers for 10 min after a deploy; a worker change no longer re-downloads 13.5 MB)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5678 (docs/proposals/playground-loading.md §11). Sonnet, 60 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5693,
+      "title": "Playground loading stage 5a: size a per-namespace split of std's check results (report only)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5678 (docs/proposals/playground-loading.md §11). Sonnet, 30 min; 5b (Opus, 90 min) only if a third or more saved.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5694,
+      "title": "Playground: profile the compiler wasm's size with twiggy (17.2 MB, 6.5 MB gzipped on the wire)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5678 (docs/proposals/playground-loading.md §11). Sonnet, 30 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5695,
+      "title": "docs/proposals/playground-projects.md §10.2 says the compiler is 2.6 MB; it is 17.2 MB",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5678 (docs/proposals/playground-loading.md §11). DeepSeek, 5 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
