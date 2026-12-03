@@ -38694,7 +38694,7 @@
     {
       "id": 5665,
       "title": "Literature review: definitions of Big O for verified cost bounds, the major options and their trade-offs (open to changing Cost.O)",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "SW-5665",
       "labels": [],
@@ -38702,7 +38702,9 @@
       "body": "Matt, 3 Dec: 'let's do a proper literature review. Let's not bias it towards any particular solution... I'm open to changing our definition of big O... survey the landscape... what are the major options... pros and cons of each.' Fable paper lane; output docs/reviews/<id>-big-o-literature.md.\n\n10:33 3 Dec: Fable review done (lane/SW-5665, 073560b81): rec uniform (every input), strict core + O as notation over it (g + 1 hidden), pilot of O-only composition. D3906-D3908 on the page. Merge after the SW-5634 verifier. Model result: Fable, worked, 12 min (est. 75).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "073560b81"
+      ]
     },
     {
       "id": 5666,
