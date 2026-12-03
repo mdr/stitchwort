@@ -169,15 +169,15 @@ theorem solveAtMost ∀ (input: Text): solve.time input ≤ input.length * (inpu
   let lines := input.lines
   let bound := (n: Nat) => 686 * (n * (n.log2 + 1)) + 82
   let grows: ∀ (i j: Nat) => i ≤ j → bound i ≤ bound j := i j le => arithmetic [Nat.mulLog2Mono i j le]
-  let finish: ∀ (done: List ContainerId → Nat) (t p x l: Nat) => t
+  let finish: ∀ (done: List ContainerId → Nat) (t p: Nat) => t
     = 1 + (p + Effect.foldComp done (o rest => 0) (parseIds input))
     → p ≤ 73 * m + 66
     → (∀ (ids: List ContainerId) => done ids ≤ bound (ids.length + 0))
-    → bound lines.length ≤ 686 * l + 82
-    → l ≤ 3 * x + 2
-    → m * 1 ≤ x
-    → t ≤ x * 2131 + 1521 :=
-    done t p x l eq parsed most up succ linear =>
+    → t ≤ m * (m.log2 + 1) * 2131 + 1521 :=
+    done t p eq parsed most =>
+      let up := grows lines.length (m + 1) (Text.lengthLines input)
+      let succ := Nat.mulLog2Succ m
+      let linear := Cost.mulLe m 1 (m.log2 + 1) (arithmetic)
       let solved :=
         Effect.foldCompStopAtMostBy done
           (.length + 0)
@@ -188,24 +188,14 @@ theorem solveAtMost ∀ (input: Text): solve.time input ≤ input.length * (inpu
           most
           (List.lengthMapFail lines _ 0)
       arithmetic [eq, parsed, solved, up, succ, linear]
-  finish _
-    (solve.time input)
-    (parseIds.time input)
-    (m * (m.log2 + 1))
-    ((m + 1) * (Nat.log2 (m + 1) + 1))
-    byComputing
-    (parseIdsAtMost input)
-    (ids =>
-      let second :=
-        Effect.foldCompStopAtMost
-          (x => solvePart2.time ids)
-          (343 * (ids.length * (ids.length.log2 + 1)) + 41)
-          (solvePart1 ids)
-          (x => part2AtMost ids)
-      arithmetic [part1AtMost ids, second])
-    (grows lines.length (m + 1) (Text.lengthLines input))
-    (Nat.mulLog2Succ m)
-    (Cost.mulLe m 1 (m.log2 + 1) (arithmetic))
+  finish _ (solve.time input) (parseIds.time input) byComputing (parseIdsAtMost input) (ids =>
+    let second :=
+      Effect.foldCompStopAtMost
+        (x => solvePart2.time ids)
+        (343 * (ids.length * (ids.length.log2 + 1)) + 41)
+        (solvePart1 ids)
+        (x => part2AtMost ids)
+    arithmetic [part1AtMost ids, second])
 
 theorem parseIdsLinear: parseIds.time ∈ O (m) where m := input.length :=
   Cost.ofLe _ _ 73 66 (input => parseIdsAtMost input)
