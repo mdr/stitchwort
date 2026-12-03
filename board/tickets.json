@@ -1,5 +1,5 @@
 {
-  "next": 5848,
+  "next": 5850,
   "tickets": [
     {
       "id": 47,
@@ -40818,7 +40818,7 @@
       "where": "SW-5820",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5815 (docs/proposals/derived-instance-times.md). Stage 1. Waits for D3938. Opus/Fable, 35 min.\n\nD3938 on the decisions page.\n\nD3938 (Matt, 3 Dec 14:39): accept rec, Ord.compare.cost.\n\n20:17 3 Dec: Fable build lane, est. 35 min. Matt: burn the week's usage on Fable, one lane at a time, then reset.\n\n20:44: lane done (e6fa48931, 26 min, est. 35). Generates kernel terms → Fable review (D2364) before merge.",
+      "body": "From SW-5815 (docs/proposals/derived-instance-times.md). Stage 1. Waits for D3938. Opus/Fable, 35 min.\n\nD3938 on the decisions page.\n\nD3938 (Matt, 3 Dec 14:39): accept rec, Ord.compare.cost.\n\n20:17 3 Dec: Fable build lane, est. 35 min. Matt: burn the week's usage on Fable, one lane at a time, then reset.\n\n20:44: lane done (e6fa48931, 26 min, est. 35). Generates kernel terms → Fable review (D2364) before merge.\n\n20:54: Fable review: merge after fixes (F1 byKey unapplied .cost misplaced error; F2 pre-pass makes ~150 unused time functions and depends on the session → precise version, orchestrator's call). Sent back. Findings SW-5848 SW-5849.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -41174,6 +41174,32 @@
       "labels": [],
       "epic": "editor-playground",
       "body": "From SW-5835 (Fable). Sonnet, 25 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5848,
+      "title": "f.time refused by the kernel for a caller of a Set keyed by an Ord.byKey instance with a lambda key (E-NO-TIME 'the kernel refused it'); on main",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5820 review (docs/reviews/SW-5820-review.md). Probe p1/g3.sw. Fable/Opus, 40 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5849,
+      "title": "Check cache: a namespace holding time functions is elaborated again on every run where a dependent is checked (plain .time, on main); find why it misses",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "dev-loop-speed",
+      "body": "From SW-5820 review (docs/reviews/SW-5820-review.md). Probe proj2/ in the review. Fable, 40 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
