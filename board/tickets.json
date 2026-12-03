@@ -40846,7 +40846,7 @@
       "where": "SW-5823",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5807 (Fable), finding 1, unverified. Fable/Opus, 30 min.\n\n14:28 3 Dec: Fable build lane, est. 30 min.",
+      "body": "From SW-5807 (Fable), finding 1, unverified. Fable/Opus, 30 min.\n\n14:28 3 Dec: Fable build lane, est. 30 min.\n\n14:29: held, load 33 (> 15); worktree ready, agent starts when load drops.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
