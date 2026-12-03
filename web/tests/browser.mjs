@@ -681,7 +681,7 @@ test("the first load shows its progress, stage by stage, and the bar is gone aft
   const seen = await page.ev(`window.__seen`);
   const downloads = seen.filter((s) => s.text.startsWith("Downloading the compiler: "));
   // The server sends the WebAssembly gzipped, so its length is not the count's: the sizes in version.json are.
-  assert.match(downloads[0]?.text ?? "", /^Downloading the compiler: \d+\.\d of 1\d\.\d MB(· hovers and errors follow)?$/, "the compiler's download is counted in bytes, against its size as built");
+  assert.match(downloads[0]?.text ?? "", /^Downloading the compiler: \d+\.\d of 1\d\.\d MB( · hovers and errors follow)?$/, "the compiler's download is counted in bytes, against its size as built");
   const widths = [...new Set(downloads.map((s) => s.width))];
   assert.ok(widths.length >= 3 && widths.every((w, i) => i === 0 || w > widths[i - 1]) && widths.every((w) => w >= 0 && w <= 100),
     `the bar advances with the download: ${widths}`);
@@ -690,10 +690,10 @@ test("the first load shows its progress, stage by stage, and the bar is gone aft
   for (const stage of ["Downloading the compiler", "Loading the project"]) {
     assert.ok(stages.has(stage) || seen.some((s) => s.text.startsWith(stage)), `the stage "${stage}" was shown: ${[...stages]}`);
   }
-  const project = seen.find((s) => /^Loading the project: \d+ of \d+ files(· hovers and errors follow)?$/.test(s.text));
+  const project = seen.find((s) => /^Loading the project: \d+ of \d+ files( · hovers and errors follow)?$/.test(s.text));
   assert.ok(project, `the project's files are counted: ${[...stages]}`);
-  const last = seen.at(-1);
-  assert.ok(!last.bar, "the bar is gone after the first check");
+  // Read from the page, not from the last sample, which can be up to 20 ms older than the status just waited for.
+  assert.ok(await page.ev(`document.getElementById("load-bar").hidden`), "the bar is gone after the first check");
   assert.ok(!(await page.ev(`document.getElementById("status").classList.contains("loading")`)), "the pill no longer says it is loading");
 });
 
@@ -703,11 +703,13 @@ test("a day link shows the day's own file, in colour, before the project's archi
   // `__release()`; what the page asks for is noted in order.
   const hold = `const realFetch = window.fetch.bind(window);
   window.__asked = [];
+  window.__askedAt = {};
   const compiler = new Promise((ok) => { window.__releaseCompiler = ok; });
   const rest = new Promise((ok) => { window.__release = ok; });
   window.fetch = (url, ...more) => {
     const name = new URL(String(url), location.href).pathname.split("/").pop();
     window.__asked.push(name);
+    window.__askedAt[name] ??= performance.now();
     const wait = /\\.wasm$/.test(name) ? compiler : /^project\\.bundle$|\\.cache\\.gz$/.test(name) ? rest : Promise.resolve();
     return wait.then(() => realFetch(url, ...more));
   };`;
@@ -719,9 +721,12 @@ test("a day link shows the day's own file, in colour, before the project's archi
   await page.until(`!!document.querySelector('#editor .cm-content [class*="hl-"]')`, 5000, "the code in colour");
   const asked = await page.ev(`window.__asked`);
   const at = (name) => asked.indexOf(name);
-  assert.ok(at("Day01.sw") >= 0 && at("Day01.sw") < at("project.bundle") && at("Day01.sw") < at("stitchwort_web_bg.wasm"),
-    `the day's file is asked for before the archive and the compiler: ${asked}`);
-  assert.match(await page.status(), /· hovers and errors follow$/, "the pill says what is still to come");
+  assert.ok(at("Day01.sw") >= 0 && at("Day01.sw") < at("project.bundle"), `the day's file is asked for before the archive: ${asked}`);
+  // The compiler waits for the day's file to be on show, but for 3 s at most: on a machine so busy that
+  // the editor's code and the manifest take longer, it rightly goes first.
+  const compilerAt = await page.ev(`window.__askedAt["stitchwort_web_bg.wasm"] ?? null`);
+  assert.ok(at("Day01.sw") < at("stitchwort_web_bg.wasm") || (compilerAt ?? Infinity) >= 2900, `the day's file is asked for before the compiler: ${asked}, the compiler at ${compilerAt} ms`);
+  assert.match(await page.status(), / · hovers and errors follow$/, "the pill says what is still to come");
   // With the compiler in and the archive still held back, the server is not told of the document: it would
   // check the file as a program on its own. The messages wait for the project.
   await page.ev(`window.__releaseCompiler()`);
@@ -754,6 +759,45 @@ test("a day link shows the day's own file, in colour, before the project's archi
     }
     assert.ok(files > 0, `${project}'s archive has files`);
   }
+}, { ms: 180000 });
+
+test("opening another project while a day's own file is on show early doesn't save one project's text as the other's edit", async (page) => {
+  // Each project's archive is held back until its `__release`.
+  const hold = `const realFetch = window.fetch.bind(window);
+  window.__asked = [];
+  window.__landed = [];
+  window.__release = {};
+  const gates = {};
+  for (const name of ["aoc", "rogue"]) gates[name] = new Promise((ok) => { window.__release[name] = ok; });
+  window.fetch = (url, ...more) => {
+    const m = /\\/pkg\\/projects\\/(aoc|rogue)\\/project\\.bundle$/.exec(new URL(String(url), location.href).pathname);
+    if (!m) return realFetch(url, ...more);
+    window.__asked.push(m[1]);
+    return gates[m[1]].then(() => realFetch(url, ...more)).then(async (r) => {
+      const copy = r.clone();
+      copy.arrayBuffer().then(() => window.__landed.push(m[1]));
+      return r;
+    });
+  };`;
+  const edits = () => page.ev(`Object.keys(localStorage).filter((k) => /^stitchwort\\.project\\.[a-z]+\\.file\\./.test(k))`);
+  await page.open({ patch: hold, hash: "#aoc/2026/day01" });
+  await page.until(`window.__asked?.includes("aoc")`, 30000, "the AoC archive to be asked for");
+  const day = await sourceText(page);
+  assert.equal(day, await bundled(page, "src/Aoc/Year2026/Day01/Day01.sw"), "the day's file is on show early");
+  await page.pick("rogue:0");
+  await page.until(`window.__asked.includes("rogue") && window.editor.value !== ${JSON.stringify(day)}`, 30000, "the roguelike's file on show early");
+  const rogue = await sourceText(page);
+  // The AoC archive lands with the roguelike's text in the editor: that load was overtaken, and stops.
+  await page.ev(`window.__release.aoc()`);
+  await page.until(`window.__landed.includes("aoc")`, 30000, "the AoC archive");
+  await sleep(1000);
+  assert.deepEqual(await edits(), []);
+  assert.equal(await sourceText(page), rogue, "the roguelike's file stays on show");
+  await page.ev(`window.__release.rogue()`);
+  await page.until(`document.getElementById("example").value === "rogue:0" && !!document.querySelector("#filetabs [role=tab]")`, 60000, "the roguelike open");
+  await sleep(500);
+  assert.equal(await sourceText(page), rogue);
+  assert.deepEqual(await edits(), []);
 }, { ms: 180000 });
 
 /**

@@ -1082,7 +1082,7 @@ export def area: Shape -> Nat
         if (over || hint) return;
         hint = document.createElement("span");
         hint.className = "hint";
-        hint.textContent = "· hovers and errors follow";
+        hint.textContent = " · hovers and errors follow";
         show();
       },
       end() { over = true; bar.hidden = true; },
@@ -1373,8 +1373,13 @@ export def area: Shape -> Nat
   let loadingProject = false;
   /** The file of a project still on its way that the editor shows: `{ name, path, text }`, or null. */
   let preview = null;
-  /** Counts the previews asked for and the programs shown on their own, so a late preview knows it was overtaken. */
-  let previews = 0;
+  /**
+   * Counts the project loads begun and the programs shown on their own. A
+   * project's load waits for its files several times; when it wakes to a
+   * higher count, something else was opened meanwhile and it stops, as the
+   * editor's text is no longer its own to read or replace.
+   */
+  let loads = 0;
   /** The editor's own text, even while a library file is shown. */
   const sourceText = () => source.value;
   const runHint = el("p", { className: "hint" });
@@ -2446,10 +2451,9 @@ export def area: Shape -> Nat
    * edit, else its text as served on its own (the same build publishes each
    * file and makes the archive from those copies, web/bundle-projects.sh).
    * Left alone if the editor's text has changed since the load began (it
-   * was `unedited`), or something else was opened meanwhile.
+   * was `unedited`), or something else was opened meanwhile (`overtaken`).
    */
-  async function previewFile(name, path, unedited) {
-    const mine = ++previews;
+  async function previewFile(name, path, unedited, overtaken) {
     try {
       let text = null;
       try { text = JSON.parse(stored(fileKey(path, name))).text; } catch {}
@@ -2460,7 +2464,7 @@ export def area: Shape -> Nat
           text = await r.text();
         } catch { return; }
       }
-      if (mine !== previews || project || source.value !== unedited) return;
+      if (overtaken() || project || source.value !== unedited) return;
       preview = { name, path, text };
       source.open({ uri: `file:///playground/${name}/${path}`, path, text });
       loading.reading();
@@ -2470,6 +2474,9 @@ export def area: Shape -> Nat
   }
 
   async function loadProject(name, index, openPath) {
+    const mine = ++loads;
+    // Whoever overtook this load owns `loadingProject` and the editor now.
+    const overtaken = () => mine !== loads;
     loadingProject = true;
     // An empty editor's text typed while the compiler and the day were on
     // their way is kept as an edit of the day's file (SW-5646); anything
@@ -2477,6 +2484,7 @@ export def area: Shape -> Nat
     const unedited = project ? null : source.value;
     if (project) saveOpenFile();
     const manifest = await fetchManifest(name);
+    if (overtaken()) return;
     if (!manifest) {
       loadingProject = false;
       return loadExample("ex-lists");
@@ -2487,7 +2495,7 @@ export def area: Shape -> Nat
     // it is asked for alone, ahead of everything else, and the project's
     // archive and the day's check cache start once it is on show, so they
     // don't share the line with it.
-    const first = !project && !bundlePromises.has(name) ? previewFile(name, open, unedited) : Promise.resolve().then(sighted);
+    const first = !project && !bundlePromises.has(name) ? previewFile(name, open, unedited, overtaken) : Promise.resolve().then(sighted);
     // The cache must be in the server before the first check of the day, so
     // `project` is set (and the server given the files) only once both the
     // files and the cache are here.
@@ -2496,6 +2504,7 @@ export def area: Shape -> Nat
     try {
       state = await first.then(() => fetchProject(manifest));
     } catch (e) {
+      if (overtaken()) return;
       loadingProject = false;
       setStatus("The project didn’t load", "bad");
       output.replaceChildren(el("p", {}, `The bundled project couldn’t be fetched: ${e.message}`));
@@ -2504,9 +2513,11 @@ export def area: Shape -> Nat
     try {
       await cacheReady;
     } catch (e) {
+      if (overtaken()) return;
       loadingProject = false;
       throw e;
     }
+    if (overtaken()) return;
     if (project) rememberCaret();
     project = state;
     giveServer(state);
@@ -2544,6 +2555,7 @@ export def area: Shape -> Nat
     inputChoice.hidden = !(day.inputs ?? []).length;
     let input = stored(inputKey(day.main));
     if (input === null) input = (await bundledInput(day.inputs?.[0]?.path)) ?? day.defaultInput ?? "";
+    if (overtaken()) return;
     setRunInput(input);
     setRunHint();
     runResult.replaceChildren();
@@ -3637,7 +3649,8 @@ export def area: Shape -> Nat
 
   /** Shows a program on its own. */
   function showText(text) {
-    previews++;
+    loads++;
+    loadingProject = false;
     preview = null;
     source.open({ uri: SINGLE_URI, text });
     sighted();
