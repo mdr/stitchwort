@@ -157,6 +157,11 @@ theorem List.lengthPairsDoubled ∀ (xs: List a):
 theorem List.lengthPairs ∀ (xs: List a): List.length (List.pairs xs) = List.length xs * (List.length xs - 1) / 2 :=
   rewrite Eq.flipped (List.lengthPairsDoubled xs), Nat.halfDouble (List.length (List.pairs xs))
 
+--| At most n * n pairs: the bound a cost proof wants, without the
+--| subtraction and halving of [`List.lengthPairs`].
+theorem List.lengthPairsLe ∀ (xs: List a): xs.pairs.length ≤ xs.length * xs.length :=
+  arithmetic [List.lengthPairsDouble xs]
+
 --| `p` written n times: n times as long, and one more copy goes on the end.
 theorem List.lengthConcatReplicate ∀ (p: List a) (n: Nat):
     List.length (List.concat (List.replicate n p)) = n * List.length p :=

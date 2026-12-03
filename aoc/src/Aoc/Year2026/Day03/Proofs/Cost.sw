@@ -11,60 +11,20 @@ import Std (Bool, Cost, Int, List, Nat, Set)
 import Std.Cost (O)
 import Std.Nat (log2)
 
-theorem negAtMost ∀ (a: Int): Int.neg.time a ≤ 1 := match a with
-  | Int.OfNat Zero => byComputing
-  | Int.OfNat (Succ n) => byComputing
-  | Int.NegSucc n => byComputing
-
-theorem subNatNatFromAtMost ∀ (m n diff: Nat): Int.subNatNatFrom.time m n diff ≤ 4 := match diff with
-  | Zero => byComputing
-  | Succ k => byComputing
-
-theorem addAtMost ∀ (a b: Int): Int.add.time a b ≤ 7 := match a, b with
-  | Int.OfNat m, Int.OfNat n => byComputing
-  | Int.OfNat m, Int.NegSucc n => arithmetic [subNatNatFromAtMost m (Succ n) (Succ n - m)]
-  | Int.NegSucc m, Int.OfNat n => arithmetic [subNatNatFromAtMost n (Succ m) (Succ m - n)]
-  | Int.NegSucc m, Int.NegSucc n => byComputing
-
-theorem mulAtMost ∀ (a b: Int): Int.mul.time a b ≤ 7 := match a, b with
-  | Int.OfNat m, Int.OfNat n => byComputing
-  | Int.OfNat m, Int.NegSucc n => arithmetic [negAtMost (Int.OfNat (m * Succ n))]
-  | Int.NegSucc m, Int.OfNat n => arithmetic [negAtMost (Int.OfNat (Succ m * n))]
-  | Int.NegSucc m, Int.NegSucc n => byComputing
-
 theorem minusAtMost ∀ (a b: Location): Coords.minus.time a b ≤ 23 :=
-  arithmetic [negAtMost b.x, negAtMost b.y, addAtMost a.x (-b.x), addAtMost a.y (-b.y)]
+  arithmetic [Int.negTimeIs b.x, Int.negTimeIs b.y, Int.addTimeAtMost a.x (-b.x), Int.addTimeAtMost a.y (-b.y)]
 
-theorem plusAtMost ∀ (a b: Location): Coords.plus.time a b ≤ 19 := arithmetic [addAtMost a.x b.x, addAtMost a.y b.y]
+theorem plusAtMost ∀ (a b: Location): Coords.plus.time a b ≤ 19 :=
+  arithmetic [Int.addTimeAtMost a.x b.x, Int.addTimeAtMost a.y b.y]
 
 theorem turnRightAtMost ∀ (a: Location): Coords.turnRight.time a ≤ 40 :=
   let up := Frame.up [frame := YDown.instFrame]
-  arithmetic [mulAtMost up a.y, mulAtMost up a.x, negAtMost (up * a.x), addAtMost 0 (-(up * a.x))]
-
-theorem pairsTimeIs ∀ (xs: List a): List.pairs.time xs = (xs.length + 1) * (xs.length + 1) := match xs with
-  | [] => byComputing
-  | [x, ..rest] =>
-    let n := rest.length
-    let mapped := List.mapTimeConstant rest (y => (x, y)) 0
-    let joined := List.appendTimeIs (rest.map (y => (x, y))) rest.pairs
-    let same := List.lengthMap rest (y => (x, y))
-    let square: (n + 1 + 1) * (n + 1 + 1) = (n + 1) * (n + 1) + 2 * n + 3 := algebra
-    arithmetic [pairsTimeIs rest, mapped, joined, same, square]
-
-theorem succIfAtMost ∀ (n: Nat) (b: Bool): Nat.succIf.time n b ≤ 3 := cases b
-
-theorem countTimeAtMost ∀ (xs: List a) (p: a → Bool) (pTime: a → Nat) (k: Nat)
-    (most: ∀ (x: a) => pTime x ≤ k):
-    List.count.time xs p pTime ≤ (k + 4) * xs.length + 2 :=
-  let fold :=
-    List.foldLeftTimeAtMost xs 0 (n x => Nat.succIf n (p x)) (n x => pTime x + Nat.succIf.time n (p x)) (k + 3) (n x =>
-      arithmetic [most x, succIfAtMost n (p x)])
-  arithmetic [fold]
-
-theorem pairsQuadratic: List.pairs.time ∈ O (n * n) where n := xs.length := Cost.ofLe _ _ 3 1 (xs =>
-  let n := xs.length
-  let square: (n + 1) * (n + 1) = n * n + 2 * n + 1 := algebra
-  arithmetic [pairsTimeIs xs, square, Cost.leSquare n])
+  arithmetic [
+    Int.mulTimeAtMost up a.y,
+    Int.mulTimeAtMost up a.x,
+    Int.negTimeIs (up * a.x),
+    Int.addTimeAtMost 0 (-(up * a.x))
+  ]
 
 --| What comparing two locations costs: the derived order compares `x`, then
 --| `y`. Source can't name the derived comparison's time, so this has the
@@ -76,13 +36,11 @@ def locationCompareCost (a b: Location): Nat :=
     + Std.Ordering.andThen.time (a.x.compare b.x) (a.y.compare b.y)
     + 2
 
-theorem andThenAtMost ∀ (first second: Std.Ordering): Std.Ordering.andThen.time first second ≤ 1 := cases first
-
 theorem locationCompareAtMost ∀ (a b: Location): locationCompareCost a b ≤ 11 :=
   arithmetic [
     Int.compareTimeAtMost a.x b.x,
     Int.compareTimeAtMost a.y b.y,
-    andThenAtMost (a.x.compare b.x) (a.y.compare b.y)
+    Std.Ordering.andThenTimeIs (a.x.compare b.x) (a.y.compare b.y)
   ]
 
 --| One lookup in a set of trees: O(log n) for its `n` trees.
@@ -109,25 +67,15 @@ theorem completesSquareTimeIs ∀ (forest: Forest) (topLeft topRight: Location):
         + 3 :=
   arithmetic
 
---| An `if` (and so `&&`, which is one) costs one call and the branch taken.
-theorem ifThenElseTimeAtMost ∀ [a: Type] (cond: Bool) (ifTrue ifFalse: Unit → a)
-    (trueTime falseTime: Unit → Nat) (most: Nat)
-    (mostTrue: trueTime () ≤ most)
-    (mostFalse: falseTime () ≤ most):
-    Bool.ifThenElse.time cond ifTrue ifFalse trueTime falseTime ≤ most + 1 :=
-  match cond with
-    | True => arithmetic [mostTrue]
-    | False => arithmetic [mostFalse]
-
 --| Proof idea: the exact count ([`completesSquareTimeIs`]) with each part's
 --| bound: the corner arithmetic is constant, and each lookup is
---| [`lookupAtMost`], the second through [`ifThenElseTimeAtMost`].
+--| [`lookupAtMost`], the second through [`Bool.ifThenElseTimeAtMost`].
 theorem completesSquareAtMost ∀ (forest: Forest) (topLeft topRight: Location):
     Forest.completesSquare.time forest topLeft topRight ≤ 26 * (3 * log2 (forest.trees.size + 1) + 3) + 121 :=
   let down := (topRight.minus topLeft).turnRight
   let second := lookupAtMost forest.trees (topRight + down)
   let rest :=
-    ifThenElseTimeAtMost
+    Bool.ifThenElseTimeAtMost
       [a := Bool]
       (topLeft + down ∈ forest.trees)
       (_ => topRight + down ∈ forest.trees)
@@ -151,7 +99,7 @@ theorem completesSquareAtMost ∀ (forest: Forest) (topLeft topRight: Location):
 --| test and at most one `completesSquare` for each pair, after listing them.
 --|
 --| Proof idea: `countSquares` is `pairs` then `count`
---| ([`pairsTimeIs`], [`countTimeAtMost`]); `finish` leaves the count's
+--| ([`List.pairsTimeIs`], [`List.countTimeAtMost`]); `finish` leaves the count's
 --| callback and its cost to be read off `countSquares.time` by computing.
 theorem countSquaresAtMost ∀ (forest: Forest) (canBeTopRight: Location → Location → Bool)
     (canBeTopRightTime: Location → Location → Nat) (testCost: Nat)
@@ -166,11 +114,12 @@ theorem countSquaresAtMost ∀ (forest: Forest) (canBeTopRight: Location → Loc
     = List.pairs.time trees + List.count.time trees.pairs pred pTime + 2
     → (∀ (pair: (Location, Location)) => pTime pair ≤ each)
     → t ≤ (each + 4) * trees.pairs.length + (trees.length + 1) * (trees.length + 1) + 4 :=
-    pred pTime t eq most => arithmetic [eq, countTimeAtMost trees.pairs pred pTime each most, pairsTimeIs trees]
+    pred pTime t eq most =>
+      arithmetic [eq, List.countTimeAtMost trees.pairs pred pTime each most, List.pairsTimeIs trees]
   finish _ _ (Forest.countSquares.time forest canBeTopRight canBeTopRightTime) byComputing (pair =>
     let found := completesSquareAtMost forest pair.fst pair.snd
     let rest :=
-      ifThenElseTimeAtMost
+      Bool.ifThenElseTimeAtMost
         (canBeTopRight pair.fst pair.snd)
         (_ => forest.completesSquare pair.fst pair.snd)
         (_ => False)
@@ -247,7 +196,6 @@ theorem countFromTreesAtMost ∀ (trees: List Location) (canBeTopRight: Location
   let n := trees.length
   let succLe: ∀ (m k: Nat) => m ≤ k → m + 1 ≤ k + 1 := m k h => arithmetic [h]
   let setLevels := Nat.log2Mono (trees.toSet.size + 1) (n + 1) (succLe trees.toSet.size n (Set.sizeFromList trees))
-  let fewPairs: trees.pairs.length ≤ n * n := arithmetic [List.lengthPairsDouble trees]
   squareLogTotal n
     (n.log2 + 1)
     (log2 (n + 1))
@@ -259,23 +207,9 @@ theorem countFromTreesAtMost ∀ (trees: List Location) (canBeTopRight: Location
     (arithmetic)
     (Nat.log2Succ n)
     (arithmetic [setLevels, Nat.log2Succ n])
-    fewPairs
+    (List.lengthPairsLe trees)
     (fromTreesAtMost trees)
     (countSquaresAtMost (Forest.fromTrees trees) canBeTopRight canBeTopRightTime testCost cheap)
-
---| Part 1's test, `==` on two `Int`s.
-theorem intEqualAtMost ∀ (a b: Int): Int.decEq.time a b ≤ 2 := match a, b with
-  | Int.OfNat m, Int.OfNat n => byComputing
-  | Int.OfNat m, Int.NegSucc n => byComputing
-  | Int.NegSucc m, Int.OfNat n => byComputing
-  | Int.NegSucc m, Int.NegSucc n => byComputing
-
---| Part 2's test, `>` on two `Int`s.
-theorem intLessAtMost ∀ (a b: Int): Int.less.time a b ≤ 2 := match a, b with
-  | Int.OfNat m, Int.OfNat n => byComputing
-  | Int.OfNat m, Int.NegSucc n => byComputing
-  | Int.NegSucc m, Int.OfNat n => byComputing
-  | Int.NegSucc m, Int.NegSucc n => byComputing
 
 theorem part1AtMost ∀ (trees: List Location):
     solvePart1.time trees ≤ 575 * (trees.length * trees.length * (trees.length.log2 + 1)) + 15 :=
@@ -285,7 +219,7 @@ theorem part1AtMost ∀ (trees: List Location):
     = Forest.fromTrees.time trees + Forest.countSquares.time (Forest.fromTrees trees) sameRow sameRowTime + 1 :=
     byComputing
   let counted := countFromTreesAtMost trees sameRow sameRowTime 4 (topLeft candidate =>
-    arithmetic [intEqualAtMost candidate.y topLeft.y])
+    arithmetic [Int.decEqTimeAtMost candidate.y topLeft.y])
   arithmetic [shape, counted]
 
 theorem part2AtMost ∀ (trees: List Location):
@@ -296,18 +230,11 @@ theorem part2AtMost ∀ (trees: List Location):
     = Forest.fromTrees.time trees + Forest.countSquares.time (Forest.fromTrees trees) toTheRight toTheRightTime + 1 :=
     byComputing
   let counted := countFromTreesAtMost trees toTheRight toTheRightTime 4 (topLeft candidate =>
-    arithmetic [intLessAtMost topLeft.x candidate.x])
+    arithmetic [Int.lessTimeAtMost topLeft.x candidate.x])
   arithmetic [shape, counted]
 
---| A bound `n * n * (n.log2 + 1)` is a bound `n * n * n.log2`: the `+ 1` only
---| guards the sizes 0 and 1, where `log2` is 0 ([`Nat.squareLog2SuccLe`]).
-theorem squareLogOfSucc ∀ [s: Type] (size t: s → Nat)
-    (h: Cost.O (x => size x * size x * (log2 (size x) + 1)) t):
-    Cost.O (x => size x * size x * log2 (size x)) t :=
-  Cost.trans _ _ _ h (Cost.ofLe _ _ 2 1 (x => arithmetic [Nat.squareLog2SuccLe (size x)]))
-
 theorem part1Bound: solvePart1.time ∈ O (n * n * log2 n) where n := trees.length :=
-  squareLogOfSucc _ _ (Cost.ofLe _ _ 575 15 (trees => part1AtMost trees))
+  Cost.squareLogOfSucc _ _ (Cost.ofLe _ _ 575 15 (trees => part1AtMost trees))
 
 theorem part2Bound: solvePart2.time ∈ O (n * n * log2 n) where n := trees.length :=
-  squareLogOfSucc _ _ (Cost.ofLe _ _ 575 15 (trees => part2AtMost trees))
+  Cost.squareLogOfSucc _ _ (Cost.ofLe _ _ 575 15 (trees => part2AtMost trees))
