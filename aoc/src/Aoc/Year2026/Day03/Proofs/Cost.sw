@@ -6,47 +6,22 @@
 
 namespace Aoc.Year2026.Day03.Proofs
 import Aoc.Year2026.Day03 (..)
-import Aoc.Common (Coords, Frame, YDown)
+import Aoc.Common (Coords)
+import Aoc.Common.Proofs (
+  coordsCompareCost,
+  coordsCompareCostAtMost,
+  coordsMinusTimeAtMost,
+  coordsPlusTimeAtMost,
+  coordsTurnRightTimeAtMost
+)
 import Std (Bool, Cost, Int, List, Nat, Set)
 import Std.Cost (O)
 import Std.Nat (log2)
 
-theorem minusAtMost ∀ (a b: Location): Coords.minus.time a b ≤ 23 :=
-  arithmetic [Int.negTimeIs b.x, Int.negTimeIs b.y, Int.addTimeAtMost a.x (-b.x), Int.addTimeAtMost a.y (-b.y)]
-
-theorem plusAtMost ∀ (a b: Location): Coords.plus.time a b ≤ 19 :=
-  arithmetic [Int.addTimeAtMost a.x b.x, Int.addTimeAtMost a.y b.y]
-
-theorem turnRightAtMost ∀ (a: Location): Coords.turnRight.time a ≤ 40 :=
-  let up := Frame.up [frame := YDown.instFrame]
-  arithmetic [
-    Int.mulTimeAtMost up a.y,
-    Int.mulTimeAtMost up a.x,
-    Int.negTimeIs (up * a.x),
-    Int.addTimeAtMost 0 (-(up * a.x))
-  ]
-
---| What comparing two locations costs: the derived order compares `x`, then
---| `y`. Source can't name the derived comparison's time, so this has the
---| same body, and the two agree by computing (docs/syntax.md, "Declared
---| times").
-def locationCompareCost (a b: Location): Nat :=
-  Int.compare.time a.x b.x
-    + Int.compare.time a.y b.y
-    + Std.Ordering.andThen.time (a.x.compare b.x) (a.y.compare b.y)
-    + 2
-
-theorem locationCompareAtMost ∀ (a b: Location): locationCompareCost a b ≤ 11 :=
-  arithmetic [
-    Int.compareTimeAtMost a.x b.x,
-    Int.compareTimeAtMost a.y b.y,
-    Std.Ordering.andThenTimeIs (a.x.compare b.x) (a.y.compare b.y)
-  ]
-
 --| One lookup in a set of trees: O(log n) for its `n` trees.
 theorem lookupAtMost ∀ (trees: Set Location) (key: Location):
-    Set.contains.time trees key locationCompareCost ≤ (3 * log2 (trees.size + 1) + 3) * 13 + 7 :=
-  Set.containsTimeAtMost trees key locationCompareCost 11 (other => locationCompareAtMost key other)
+    Set.contains.time trees key coordsCompareCost ≤ (3 * log2 (trees.size + 1) + 3) * 13 + 7 :=
+  Set.containsTimeAtMost trees key coordsCompareCost 11 (other => coordsCompareCostAtMost key other)
 
 --| The corner arithmetic, a lookup of the bottom left corner and, only if a
 --| tree is there (`&&` stops at a `False`), a lookup of the bottom right.
@@ -56,13 +31,13 @@ theorem completesSquareTimeIs ∀ (forest: Forest) (topLeft topRight: Location):
         + Coords.turnRight.time (topRight.minus topLeft)
         + Coords.plus.time topLeft (topRight.minus topLeft).turnRight
         + Coords.plus.time topRight (topRight.minus topLeft).turnRight
-        + Set.contains.time forest.trees (topLeft + (topRight.minus topLeft).turnRight) locationCompareCost
+        + Set.contains.time forest.trees (topLeft + (topRight.minus topLeft).turnRight) coordsCompareCost
         + Bool.ifThenElse.time
           [a := Bool]
           (topLeft + (topRight.minus topLeft).turnRight ∈ forest.trees)
           (_ => topRight + (topRight.minus topLeft).turnRight ∈ forest.trees)
           (_ => False)
-          (_ => Set.contains.time forest.trees (topRight + (topRight.minus topLeft).turnRight) locationCompareCost + 2)
+          (_ => Set.contains.time forest.trees (topRight + (topRight.minus topLeft).turnRight) coordsCompareCost + 2)
           (_ => 0)
         + 3 :=
   arithmetic
@@ -80,17 +55,17 @@ theorem completesSquareAtMost ∀ (forest: Forest) (topLeft topRight: Location):
       (topLeft + down ∈ forest.trees)
       (_ => topRight + down ∈ forest.trees)
       (_ => False)
-      (_ => Set.contains.time forest.trees (topRight + down) locationCompareCost + 2)
+      (_ => Set.contains.time forest.trees (topRight + down) coordsCompareCost + 2)
       (_ => 0)
       (13 * (3 * log2 (forest.trees.size + 1) + 3) + 9)
       (arithmetic [second])
       (arithmetic)
   arithmetic [
     completesSquareTimeIs forest topLeft topRight,
-    minusAtMost topRight topLeft,
-    turnRightAtMost (topRight.minus topLeft),
-    plusAtMost topLeft down,
-    plusAtMost topRight down,
+    coordsMinusTimeAtMost topRight topLeft,
+    coordsTurnRightTimeAtMost (topRight.minus topLeft),
+    coordsPlusTimeAtMost topLeft down,
+    coordsPlusTimeAtMost topRight down,
     lookupAtMost forest.trees (topLeft + down),
     rest
   ]
@@ -179,7 +154,7 @@ theorem fromTreesAtMost ∀ (trees: List Location):
     Forest.fromTrees.time trees ≤ (46 * (3 * log2 (trees.length + 1) + 3) + 8) * trees.length + 9 :=
   let levels := 3 * log2 (trees.length + 1) + 3
   let regroup: (levels * (11 + 35) + 8) * trees.length = (46 * levels + 8) * trees.length := algebra
-  arithmetic [Set.fromListTimeAtMostLength trees locationCompareCost 11 locationCompareAtMost, regroup]
+  arithmetic [Set.fromListTimeAtMostLength trees coordsCompareCost 11 coordsCompareCostAtMost, regroup]
 
 --| Building the forest and counting its squares with a test that costs at
 --| most `testCost`: what both parts do.
