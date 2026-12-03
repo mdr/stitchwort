@@ -1,5 +1,5 @@
 {
-  "next": 5781,
+  "next": 5785,
   "tickets": [
     {
       "id": 47,
@@ -39859,7 +39859,7 @@
       "where": "SW-5749",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5688 (docs/reviews/SW-5688-playground-load-measurements.md). Est. revisit live 6.2 → ~3.2 s; 10 Mbit/s first visit 18.5 → ~15.5 s. Also name the unattributed ~1.2 s. Fable/Opus, 60 min. First playground stage.\n\n12:44 3 Dec: Fable build lane.",
+      "body": "From SW-5688 (docs/reviews/SW-5688-playground-load-measurements.md). Est. revisit live 6.2 → ~3.2 s; 10 Mbit/s first visit 18.5 → ~15.5 s. Also name the unattributed ~1.2 s. Fable/Opus, 60 min. First playground stage.\n\n12:44 3 Dec: Fable build lane.\n\n13:15: lane done (b26be7e0b, 30 min, est. 60): revisit day 1 first diagnostics 5.6 → 2.5 s, status 2.8 s (measured, local build, unthrottled); 2024 day 6 3.0-3.1 s. Unnamed 1.2 s = session load (library replay 0.7 s). Fable review running. Findings SW-5781 SW-5782 SW-5783 SW-5784.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -40263,6 +40263,58 @@
       "labels": [],
       "epic": "diagnostics",
       "body": "From the AoC 2018 session, 3 Dec, writing day 3's time bounds (aoc/src/Aoc/Year2026/Day03/Proofs/Cost.sw). Compiler bug in arithmetic's proof construction; reproduce from the L-MEMBERSHIP case (False as False = True). Opus/Fable, 40 min.\n\n13:10 3 Dec: Fable build lane, est. 40 min (hit while writing day 3's bounds).",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5781,
+      "title": "Playground revisit: loading the project's session is now the biggest piece (0.92 s of 2.2 s, mostly replaying 134 library cache entries), done in 3-4 workers",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5749 (Fable). Overlaps stage 3 (one library load). Opus/Fable, 45 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5782,
+      "title": "load-timing.mjs: 'hover working' overstates (tries tokens with no hover first); hover a token known to have one",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5749 (Fable). DeepSeek, 15 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5783,
+      "title": "Lone files index the whole library on every answer (LiveFile calls index_data in full, live.rs ~2144); affects single-file playground examples and VS Code files outside a project",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5749 (Fable). Measure first. Sonnet/Fable, 40 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5784,
+      "title": "Playground: ship the library's navigation index with std.cache.gz (or build it in the search worker) so the first find-references doesn't pay ~3 s",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5749 (Fable). Follow-up to SW-5749's lazy index. Opus/Fable, 45 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
