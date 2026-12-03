@@ -39224,7 +39224,7 @@
       "where": "SW-5704",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From the AoC session, 2026 day 3 cost work (beb9fd719). Matt asked for a Fable lane. E-NO-TIME on day 3's solvers: Map.get and Map.insert compute with a quotient and have no declared time; only Map.toList and Map.insertWith have one. Design first (which operations, how the quotient affects declared times, a list of missing times), then implement. Tell the AoC session when it lands.\n\n10:50 3 Dec: Fable, phase 1 paper design (30 min), then implementation on my go when a build slot frees; D3926-D3929.\n\n10:55 3 Dec: phase 1 design committed (c0d3a1c46); tier 1 (get, insert, size declared; Set derived) is phase 2, waiting for a build slot. Findings SW-5710 SW-5711 SW-5712 SW-5713 SW-5714.",
+      "body": "From the AoC session, 2026 day 3 cost work (beb9fd719). Matt asked for a Fable lane. E-NO-TIME on day 3's solvers: Map.get and Map.insert compute with a quotient and have no declared time; only Map.toList and Map.insertWith have one. Design first (which operations, how the quotient affects declared times, a list of missing times), then implement. Tell the AoC session when it lands.\n\n10:50 3 Dec: Fable, phase 1 paper design (30 min), then implementation on my go when a build slot frees; D3926-D3929.\n\n10:55 3 Dec: phase 1 design committed (c0d3a1c46); tier 1 (get, insert, size declared; Set derived) is phase 2, waiting for a build slot. Findings SW-5710 SW-5711 SW-5712 SW-5713 SW-5714.\n\n11:09 3 Dec: phase 2 started (Matt: top priority for the next 2-3 h).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
