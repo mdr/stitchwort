@@ -3951,6 +3951,15 @@ fn open<'a>(bytes: &'a [u8], key: &Key, salt: [u8; 16]) -> Read<(Stamp, Vec<Dep>
     Ok((stamp, deps, body))
 }
 
+/// The library file a library entry's unit is for, as a path under `std/`:
+/// `List/Sort.sw` for `std.List.Sort+nav+ty` (whatever modes it names).
+/// `None` for a unit that isn't a library file's.
+pub fn library_unit_path(unit: &str) -> Option<String> {
+    let name = unit.strip_prefix("std.")?;
+    let name = name.split('+').next().filter(|n| !n.is_empty())?;
+    Some(format!("{}.sw", name.replace('.', "/")))
+}
+
 /// The entry `bytes` (a whole entry for `key`, sealed with `from`), sealed
 /// again with the salt `to`, its stamp, dependencies and body unchanged.
 /// `None` unless `bytes` is a whole entry for `key` written with `from`

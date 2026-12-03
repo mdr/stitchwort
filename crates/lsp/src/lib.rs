@@ -3712,6 +3712,47 @@ pub fn library_session(options: &Options) -> Session {
     session
 }
 
+/// The library files that checking the namespaces `targets` of the project
+/// at `root` loads, with what they use: paths under `std/`, in the order
+/// they load. It is the list a host records so that it can hand a server
+/// those files' entries before the rest of the library
+/// (`LibraryBundle::from_index`); the playground's build records one for
+/// each AoC day.
+///
+/// The session is a [`library_session`], which loads a library file only
+/// when something needs it, reading the project as the server does, so
+/// that `entries` (namespace entries a server's
+/// [`entry_sink`](Options::entry_sink) was told, as (unit, key, entry))
+/// are replayed where they fit instead of the namespaces being checked
+/// again; the files loaded are the same either way. The statistics say
+/// how many were (`namespace_hits`, `namespace_misses`). `Err` if the
+/// project can't be read or doesn't check.
+pub fn project_library_files(
+    options: &Options,
+    source: &dyn Source,
+    root: &Path,
+    targets: Vec<String>,
+    entries: &[(String, Key, Vec<u8>)],
+) -> Result<(Vec<String>, stitchwort_elab::cache::Stats), Vec<stitchwort_syntax::Diagnostic>> {
+    let mut session = library_session(options);
+    if let Some(bundle) = options.library.get() {
+        let store = LayeredStore::new(bundle.clone());
+        for (unit, key, entry) in entries {
+            store.restore(unit, key, entry);
+        }
+        session.elab.set_check_cache(Rc::new(store));
+    }
+    let name = root
+        .file_name()
+        .map_or("project".to_string(), |n| n.to_string_lossy().into_owned());
+    let target = stitchwort_driver::project::Target::Namespaces(targets);
+    session.load_project(&*source.files(root), &name, &target)?;
+    Ok((
+        session.elab.loaded_library_files(),
+        session.elab.check_cache_stats(),
+    ))
+}
+
 /// Checks the standard library as the server's sessions with `options`
 /// load it, and returns the entries written as a [`LibraryBundle`]'s bytes,
 /// for [`Options::library`] in a host built from the same code (the

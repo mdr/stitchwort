@@ -1160,6 +1160,84 @@ fn restored_body() {
     assert_eq!(second.published, first.published);
 }
 
+/// The library files a namespace's check loads are listed by a session
+/// that replays the entries a playground server wrote (the playground's
+/// build lists each AoC day's this way), and are the files a session that
+/// checks the namespaces itself loads.
+#[test]
+fn a_projects_library_files_are_listed_by_replaying_a_servers_entries() {
+    std::thread::Builder::new()
+        .stack_size(STACK)
+        .spawn(library_files_body)
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+fn library_files_body() {
+    let files = [
+        (
+            "src/A.sw",
+            "namespace A\nimport Std (List)\n\ndef a: List Nat := List.filterMap [1] Some\n",
+        ),
+        (
+            "src/B.sw",
+            "namespace B\nimport A (a)\n\ndef b: List Nat := a\n",
+        ),
+        ("src/C.sw", "namespace C\n\ndef c: Nat := 3\n"),
+    ];
+    let bundle = common::cached_bundle(&Options::new(STACK), STACK);
+    let collected: CollectedEntries = Arc::default();
+    let server = Playground::open_with(&files, &bundle, None, |options| {
+        let collected = collected.clone();
+        options.entry_sink = Some(stitchwort_driver::check_cache::EntrySink(Arc::new(
+            move |_: &str, unit: &str, key: &[u8; 32], entry: &[u8]| {
+                let entry = (String::new(), unit.to_string(), *key, entry.to_vec());
+                collected.lock().unwrap().push(entry);
+            },
+        )));
+    });
+    drop(server);
+    let entries: Vec<(String, [u8; 32], Vec<u8>)> = (collected.lock().unwrap().iter())
+        .map(|(_, unit, key, entry)| (unit.clone(), *key, entry.clone()))
+        .collect();
+    assert_eq!(entries.len(), 3, "an entry for each namespace");
+
+    let memory = stitchwort_lsp::Memory::default();
+    memory.add(MemoryProject {
+        root: "/memory/proj".into(),
+        sources: vec!["src".into()],
+        files: Arc::new(
+            (files.iter())
+                .map(|(p, t)| (p.to_string(), t.to_string()))
+                .collect(),
+        ),
+    });
+    let options = Options::new(STACK);
+    let bundle = stitchwort_driver::check_cache::LibraryBundle::decode(&bundle).unwrap();
+    let count = bundle.len();
+    options.library.set(Arc::new(bundle)).ok().unwrap();
+    let list = |entries: &[(String, [u8; 32], Vec<u8>)]| {
+        let root = std::path::Path::new("/memory/proj");
+        let targets = vec!["B".to_string()];
+        stitchwort_lsp::project_library_files(&options, &memory, root, targets, entries)
+            .unwrap_or_else(|ds| panic!("{:?}", ds.first().map(|d| &d.message)))
+    };
+
+    // B and the A it uses, from the server's entries; C isn't asked for.
+    let (replayed, stats) = list(&entries);
+    assert_eq!((stats.namespace_hits, stats.namespace_misses), (2, 0));
+    assert_eq!((stats.hits, stats.misses), (replayed.len(), 0));
+    assert!(
+        replayed.iter().any(|f| f.starts_with("List/")) && replayed.len() < count,
+        "{replayed:?}"
+    );
+    // Checked instead, the same files load.
+    let (checked, stats) = list(&[]);
+    assert_eq!((stats.namespace_hits, stats.namespace_misses), (0, 2));
+    assert_eq!(checked, replayed);
+}
+
 /// Types `keys` edits into `src/First.sw` of a project of six namespaces,
 /// each key's check done before the next is sent, as a page's worker does
 /// between keys; then lets the rest of the project settle. The number of

@@ -8,7 +8,11 @@
 // grouped, and written under PKG_DIR/projects/aoc.cache/:
 //   common.cache.gz       the namespaces no day owns (Aoc.Common and the like)
 //   YYYY-dayNN.cache.gz   a day's own namespaces (its program, tests, proofs)
-//   index.json            the files, with their sizes and what they hold
+//   index.json            the files, with their sizes and what they hold; for
+//                         a day, also `library`: the library files checking
+//                         its namespaces loads (paths under std/, in the
+//                         order they load), which the page fetches from
+//                         pkg/std.cache/ before the rest of the library
 // Each file is gzipped records: u32 unit length, the unit (`ns.Aoc.Common+nav+ty`),
 // the 32-byte key, u32 entry length, the entry (little-endian). The page hands them
 // to the worker (`restore_cache_entry`), which puts them in the project's in-memory
@@ -53,14 +57,21 @@ function records(entries) {
   return Buffer.concat(parts);
 }
 
-/** Checks the project in a fresh instance with stack guard `guard` (null: the build's); the entries it wrote. */
+/**
+ * Checks the project in a fresh instance with stack guard `guard` (null: the
+ * build's): the entries it wrote, and `library(namespaces, entries)`, the
+ * library files that checking `namespaces` loads in that instance, replaying
+ * `entries` (records), or null with a line logged if they don't check there.
+ */
 async function check(tag, guard, cacheFile) {
   const web = await import(`${pathToFileURL(join(pkg, "stitchwort_web.js")).href}?${tag}`);
   web.initSync({ module });
   if (guard !== null && !web.set_stack_guard(guard)) throw new Error("the guard was set too late");
   web.load_std(std);
   const server = new web.LanguageServer();
-  if (!server.load_library_cache(new Uint8Array(gunzipSync(readFileSync(join(pkg, cacheFile)))))) {
+  const cache = new Uint8Array(gunzipSync(readFileSync(join(pkg, cacheFile))));
+  // The server's copy, and the one for sessions outside it (`library`).
+  if (!server.load_library_cache(cache) || !web.load_library_cache(cache)) {
     throw new Error(`${cacheFile} isn't this build's library cache`);
   }
   const entries = [];
@@ -79,10 +90,22 @@ async function check(tag, guard, cacheFile) {
     params: { textDocument: { uri: `file://${ROOT}/${first}`, languageId: "stitchwort", version: 1, text: texts[paths.indexOf(first)] } },
   });
   for (let more = true; more; ) more = JSON.parse(server.tick()).more;
-  return entries;
+  const replayed = { namespaces: 0, checked: 0 };
+  const library = (namespaces, records) => {
+    // The project as the server was given it, so that its entries fit.
+    const r = JSON.parse(web.project_library_files(ROOT, ["src"], paths, texts, namespaces.join(","), records));
+    if (!r.ok) {
+      console.log(`${tag}: no library list for ${namespaces[0]}: ${String(r.errors).split("\n")[0]}`);
+      return null;
+    }
+    replayed.namespaces += r.replayed;
+    replayed.checked += r.checked;
+    return r.files;
+  };
+  return { entries, library, replayed };
 }
 
-function write(dir, entries) {
+function write(dir, entries, library) {
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   const groups = new Map();
@@ -93,14 +116,24 @@ function write(dir, entries) {
   }
   const files = {};
   let bytes = 0;
+  let lists = 0;
+  // A day's namespaces use the common ones, whose entries are replayed too.
+  const common = records(groups.get("common") ?? []);
   for (const [name, list] of [...groups].sort(([a], [b]) => (a < b ? -1 : 1))) {
-    const packed = gzipSync(records(list), { level: 9 });
+    const own = records(list);
+    const packed = gzipSync(own, { level: 9 });
     writeFileSync(join(dir, `${name}.cache.gz`), packed);
     files[name] = { bytes: packed.length, entries: list.length, namespaces: [...new Set(list.map((e) => e.unit.replace(/^ns\.|\+.*$/g, "")))].sort() };
     bytes += packed.length;
+    if (name === "common") continue;
+    const needs = library(files[name].namespaces, Buffer.concat([common, own]));
+    if (needs !== null) {
+      files[name].library = needs;
+      lists += 1;
+    }
   }
   writeFileSync(join(dir, "index.json"), JSON.stringify({ files }, null, 1) + "\n");
-  return { count: entries.length, files: groups.size, bytes };
+  return { count: entries.length, files: groups.size, bytes, lists };
 }
 
 for (const [dir, guard, cacheFile] of [
@@ -108,8 +141,11 @@ for (const [dir, guard, cacheFile] of [
   ["aoc.cache.webkit", WEBKIT_GUARD, "std.cache.webkit.gz"],
 ]) {
   const t0 = performance.now();
-  const entries = await check(dir, guard, cacheFile);
-  const out = write(join(pkg, "projects", dir), entries);
+  const { entries, library, replayed } = await check(dir, guard, cacheFile);
+  const out = write(join(pkg, "projects", dir), entries, library);
   const seconds = ((performance.now() - t0) / 1000).toFixed(1);
-  console.log(`${dir}: ${out.count} entries in ${out.files} files, ${out.bytes} bytes gzipped, in ${seconds} s`);
+  console.log(
+    `${dir}: ${out.count} entries in ${out.files} files, ${out.bytes} bytes gzipped, ` +
+      `${out.lists} days' library lists (${replayed.namespaces} namespaces replayed, ${replayed.checked} checked again), in ${seconds} s`,
+  );
 }

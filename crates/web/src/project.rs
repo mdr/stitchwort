@@ -320,6 +320,58 @@ pub fn check_project(
     }
 }
 
+/// The library files that checking the namespaces `targets`
+/// (comma-separated) of a project loads, in the order they load, for the
+/// list of them the page fetches before the rest of the library
+/// (`web/bundle-aoc-cache.mjs` records one per AoC day): `{"ok": true,
+/// "files": [paths under std/], "replayed": n, "checked": m}`, or `{"ok":
+/// false, "errors": "…"}`. The project is given as to
+/// `LanguageServer::add_project`. `entries` are its namespaces' check-cache
+/// entries as a server wrote them (records joined, as in a day's
+/// `.cache.gz`), replayed where they fit, since only the library files
+/// matter here; `replayed` and `checked` count the namespaces each way.
+/// It needs the library's cache ([`super::load_library_cache`]).
+#[wasm_bindgen]
+pub fn project_library_files(
+    root: &str,
+    sources: Vec<String>,
+    paths: Vec<String>,
+    texts: Vec<String>,
+    targets: &str,
+    entries: &[u8],
+) -> String {
+    if super::SHARED.with(|options| options.library.get().is_none()) {
+        return failure("no library cache is loaded");
+    }
+    let Some(entries) = stitchwort_driver::check_cache::records(entries) else {
+        return failure("the entries aren't whole records");
+    };
+    let Target::Namespaces(targets) = target_of(targets) else {
+        return failure("no namespaces named");
+    };
+    let memory = stitchwort_lsp::Memory::default();
+    memory.add(super::lsp::memory_project(root, sources, paths, texts));
+    let listed = super::SHARED.with(|options| {
+        let root = std::path::Path::new(root);
+        stitchwort_lsp::project_library_files(options, &memory, root, targets, &entries)
+    });
+    match listed {
+        Ok((files, stats)) => {
+            let files: Vec<String> = files.iter().map(|path| json_string(path)).collect();
+            format!(
+                r#"{{"ok":true,"files":[{}],"replayed":{},"checked":{}}}"#,
+                files.join(","),
+                stats.namespace_hits,
+                stats.namespace_misses
+            )
+        }
+        Err(diagnostics) => {
+            let first = diagnostics.first().map_or("", |d| d.message.as_str());
+            failure(first)
+        }
+    }
+}
+
 /// [`super::test`] for a project: each result also has its `namespace`.
 #[wasm_bindgen]
 pub fn test_project(

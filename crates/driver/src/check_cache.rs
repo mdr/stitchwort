@@ -133,8 +133,8 @@ impl CheckCache {
             None if self.use_installed => LibraryBundle::installed()?,
             None => return None,
         };
-        let entry = bundle.entries.get(&(unit.to_string(), *key))?;
-        stitchwort_elab::cache::reseal(entry, key, BUNDLE_SALT, self.salt)
+        let entry = bundle.entry(unit, key)?;
+        stitchwort_elab::cache::reseal(&entry, key, BUNDLE_SALT, self.salt)
     }
 
     fn file(&self, unit: &str, key: &Key) -> PathBuf {
@@ -697,6 +697,13 @@ fn random_salt() -> [u8; 16] {
 ///   loads a file's needs first (a program's files, then the rest), since
 ///   no entry holds a time function another file could have made by then
 ///   ([`with_time_functions_apart`]).
+/// - **In parts:** so a host can fetch a program's files' entries before
+///   the rest: the playground's `pkg/std.cache/` is the bundle's
+///   [`index`](LibraryBundle::index) and a file per entry
+///   ([`records`](LibraryBundle::records)), and the reader starts from
+///   the index ([`from_index`](LibraryBundle::from_index)) and adds the
+///   files as they arrive ([`add_records`](LibraryBundle::add_records)).
+///   A store already reading the bundle sees them.
 /// - **Trust:** its entries are admitted without the kernel's checks, as
 ///   a cache directory's are (check-cache.md, D1660). The salt that keeps a
 ///   directory from reading another's entries doesn't apply: the bundle
@@ -707,12 +714,100 @@ fn random_salt() -> [u8; 16] {
 #[derive(Default)]
 pub struct LibraryBundle {
     compiler: String,
-    entries: std::collections::BTreeMap<(String, Key), Vec<u8>>,
+    /// Behind a lock only for a bundle that arrives in parts
+    /// ([`LibraryBundle::from_index`]); any other never changes.
+    entries: std::sync::RwLock<Entries>,
     /// Paths under `std/` (`Float/Theory.sw`).
     pub left_out: std::collections::BTreeSet<String>,
     /// A hash of the content above, for a key that outlives the bundle's
-    /// address: the language server's kept search session.
+    /// address: the language server's kept search session. For a bundle
+    /// in parts it is the whole bundle's, from the first.
     id: Key,
+    /// For a bundle that arrives in parts: every entry of the whole
+    /// bundle, with its length. Empty otherwise.
+    listed: std::collections::BTreeMap<(String, Key), usize>,
+}
+
+type Entries = std::collections::BTreeMap<(String, Key), Vec<u8>>;
+
+/// A [`LibraryBundle`] without its entries, as JSON
+/// ([`LibraryBundle::index`]): what a host fetching the entries one by one
+/// reads first. A host may add fields of its own to it and to each entry
+/// (the playground's build adds each entry's file and compressed size);
+/// they are ignored here.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct BundleIndex {
+    format: u32,
+    compiler: String,
+    /// [`LibraryBundle::id`], in hex.
+    id: String,
+    left_out: Vec<String>,
+    entries: Vec<IndexEntry>,
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct IndexEntry {
+    /// The library file, as a path under `std/` (`List/Sort.sw`): what a
+    /// list of the files a program needs names.
+    path: String,
+    /// The entry's unit (`std.List.Sort+nav+ty`) and its key, in hex.
+    unit: String,
+    key: String,
+    /// The entry's length in bytes.
+    size: usize,
+}
+
+const INDEX_FORMAT: u32 = 1;
+
+fn unhex(text: &str) -> Option<Key> {
+    let mut key = [0; 32];
+    if text.len() != 64 || !text.is_ascii() {
+        return None;
+    }
+    for (i, byte) in key.iter_mut().enumerate() {
+        *byte = u8::from_str_radix(&text[2 * i..2 * i + 2], 16).ok()?;
+    }
+    Some(key)
+}
+
+/// One cache entry as a record: the unit's length (u32, little-endian as
+/// all the lengths are), the unit, the 32-byte key, the entry's length
+/// (u32), the entry. Records are simply joined, so a file may hold one or
+/// many. The playground serves the library's entries
+/// (`pkg/std.cache/`) and each AoC day's (`pkg/projects/aoc.cache/`) this
+/// way.
+pub fn record(unit: &str, key: &Key, entry: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(unit.len() + entry.len() + 40);
+    out.extend((unit.len() as u32).to_le_bytes());
+    out.extend(unit.as_bytes());
+    out.extend(key);
+    out.extend((entry.len() as u32).to_le_bytes());
+    out.extend(entry);
+    out
+}
+
+/// The entries in `bytes`, [`record`]s joined: (unit, key, entry) each.
+/// `None` if the bytes aren't whole records.
+pub fn records(bytes: &[u8]) -> Option<Vec<(String, Key, Vec<u8>)>> {
+    let mut r = bytes;
+    let mut take = |n: usize| -> Option<&[u8]> {
+        let (head, tail) = r.split_at_checked(n)?;
+        r = tail;
+        Some(head)
+    };
+    let mut out = Vec::new();
+    loop {
+        let Some(n) = take(4) else {
+            // Nothing left, or a few stray bytes.
+            return take(1).is_none().then_some(out);
+        };
+        let n = u32::from_le_bytes(n.try_into().ok()?) as usize;
+        let unit = String::from_utf8(take(n)?.to_vec()).ok()?;
+        let key: Key = take(32)?.try_into().ok()?;
+        let n = u32::from_le_bytes(take(4)?.try_into().ok()?) as usize;
+        out.push((unit, key, take(n)?.to_vec()));
+    }
 }
 
 const BUNDLE_MAGIC: &[u8] = b"stitchwort library bundle 1\n";
@@ -730,7 +825,7 @@ impl LibraryBundle {
     /// A hash of a bundle's content, independent of where it is in memory.
     fn content_id(
         compiler: &str,
-        entries: &std::collections::BTreeMap<(String, Key), Vec<u8>>,
+        entries: &Entries,
         left_out: &std::collections::BTreeSet<String>,
     ) -> Key {
         let mut hasher = blake3::Hasher::new();
@@ -757,28 +852,153 @@ impl LibraryBundle {
         self.id
     }
 
+    /// The entries it holds: for a bundle in parts, those that have
+    /// arrived.
     pub fn len(&self) -> usize {
-        self.entries.len()
+        self.held().len()
+    }
+
+    fn held(&self) -> std::sync::RwLockReadGuard<'_, Entries> {
+        self.entries.read().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// The entry of `unit` with `key`, if it holds one.
+    fn entry(&self, unit: &str, key: &Key) -> Option<Vec<u8>> {
+        self.held().get(&(unit.to_string(), *key)).cloned()
+    }
+
+    fn whole(
+        compiler: String,
+        entries: Entries,
+        left_out: std::collections::BTreeSet<String>,
+    ) -> LibraryBundle {
+        let id = Self::content_id(&compiler, &entries, &left_out);
+        LibraryBundle {
+            compiler,
+            entries: entries.into(),
+            left_out,
+            id,
+            listed: Default::default(),
+        }
+    }
+
+    /// The bundle without its entries, as JSON, for a host that fetches
+    /// the entries one by one ([`LibraryBundle::from_index`] reads it):
+    /// `{"format": 1, "compiler", "id", "leftOut": [paths], "entries":
+    /// [{"path", "unit", "key", "size"}]}`. `id` and `key` are in hex,
+    /// `path` is the library file under `std/` (`List/Sort.sw`), `size`
+    /// the entry's length. The entries are in the order of their units'
+    /// names, which says nothing of the order to load them in: a session
+    /// works that out from the library's text.
+    pub fn index(&self) -> String {
+        let entries = (self.held().iter())
+            .map(|((unit, key), entry)| IndexEntry {
+                path: stitchwort_elab::cache::library_unit_path(unit).unwrap_or_default(),
+                unit: unit.clone(),
+                key: hex(key),
+                size: entry.len(),
+            })
+            .collect();
+        let index = BundleIndex {
+            format: INDEX_FORMAT,
+            compiler: self.compiler.clone(),
+            id: hex(&self.id),
+            left_out: self.left_out.iter().cloned().collect(),
+            entries,
+        };
+        serde_json::to_string(&index).expect("strings and numbers")
+    }
+
+    /// A bundle that arrives in parts, from the whole one's
+    /// [`index`](LibraryBundle::index): it has the whole bundle's id and
+    /// `left_out` and none of its entries, which
+    /// [`add_records`](LibraryBundle::add_records) gives it, in any order
+    /// and any number of calls. `None` if `json` isn't an index, or is
+    /// another build's.
+    ///
+    /// Until it [`is_whole`](LibraryBundle::is_whole), a session reading
+    /// it finds no entry for the files in [`lacking`](LibraryBundle::lacking)
+    /// and would check them itself; a host that mustn't do that loads only
+    /// files that aren't lacking. The entries are trusted as the whole
+    /// bundle's are; the id is the index's and isn't checked against them.
+    pub fn from_index(json: &str) -> Option<LibraryBundle> {
+        let index: BundleIndex = serde_json::from_str(json).ok()?;
+        if index.format != INDEX_FORMAT || index.compiler != Self::this_compiler() {
+            return None;
+        }
+        let mut listed = std::collections::BTreeMap::new();
+        for entry in index.entries {
+            listed.insert((entry.unit, unhex(&entry.key)?), entry.size);
+        }
+        Some(LibraryBundle {
+            compiler: index.compiler,
+            entries: Default::default(),
+            left_out: index.left_out.into_iter().collect(),
+            id: unhex(&index.id)?,
+            listed,
+        })
+    }
+
+    /// Adds the entries in `bytes` ([`record`]s joined: one file of the
+    /// playground's `pkg/std.cache/`, or several joined) to a bundle made
+    /// by [`from_index`](LibraryBundle::from_index), and returns how many
+    /// it didn't have yet. `None`, with nothing added, if the bytes aren't
+    /// whole records or hold an entry the index doesn't list with that
+    /// key and length (so always for a bundle not made from an index).
+    pub fn add_records(&self, bytes: &[u8]) -> Option<usize> {
+        let new = records(bytes)?;
+        let listed = |(unit, key, entry): &(String, Key, Vec<u8>)| {
+            self.listed.get(&(unit.clone(), *key)) == Some(&entry.len())
+        };
+        if !new.iter().all(listed) {
+            return None;
+        }
+        let mut entries = self.entries.write().unwrap_or_else(|e| e.into_inner());
+        let before = entries.len();
+        entries.extend(
+            new.into_iter()
+                .map(|(unit, key, entry)| ((unit, key), entry)),
+        );
+        Some(entries.len() - before)
+    }
+
+    /// Whether every entry is here: always, unless it was made by
+    /// [`from_index`](LibraryBundle::from_index) and entries are still to
+    /// come.
+    pub fn is_whole(&self) -> bool {
+        self.held().len() >= self.listed.len()
+    }
+
+    /// The library files (paths under `std/`) whose entries are still to
+    /// come, in the order of their names.
+    pub fn lacking(&self) -> Vec<String> {
+        let held = self.held();
+        (self.listed.keys())
+            .filter(|id| !held.contains_key(*id))
+            .filter_map(|(unit, _)| stitchwort_elab::cache::library_unit_path(unit))
+            .collect()
+    }
+
+    /// Each entry as a [`record`], with its unit and key, in the order of
+    /// [`index`](LibraryBundle::index)'s entries.
+    pub fn records(&self) -> Vec<(String, Key, Vec<u8>)> {
+        (self.held().iter())
+            .map(|((unit, key), entry)| (unit.clone(), *key, record(unit, key, entry)))
+            .collect()
     }
 
     /// The entries of both. They are keyed by unit, which names the modes
     /// they were made in, so bundles of different modes don't collide.
     pub fn merged(a: &LibraryBundle, b: &LibraryBundle) -> LibraryBundle {
-        let mut entries = a.entries.clone();
-        entries.extend(b.entries.iter().map(|(k, v)| (k.clone(), v.clone())));
+        let mut entries = a.held().clone();
+        entries.extend(b.held().iter().map(|(k, v)| (k.clone(), v.clone())));
         let left_out: std::collections::BTreeSet<String> =
             a.left_out.union(&b.left_out).cloned().collect();
-        let id = Self::content_id(&a.compiler, &entries, &left_out);
-        LibraryBundle {
-            compiler: a.compiler.clone(),
-            entries,
-            left_out,
-            id,
-        }
+        Self::whole(a.compiler.clone(), entries, left_out)
     }
 
     pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
+        self.held().is_empty()
     }
 
     /// The bundle in `bytes`, or `None` if they aren't one or it was made by
@@ -808,13 +1028,7 @@ impl LibraryBundle {
         let left = String::from_utf8(chunk()?).ok()?;
         let left_out: std::collections::BTreeSet<String> =
             left.lines().map(str::to_string).collect();
-        let id = Self::content_id(&compiler, &entries, &left_out);
-        Some(LibraryBundle {
-            compiler,
-            entries,
-            left_out,
-            id,
-        })
+        Some(Self::whole(compiler, entries, left_out))
     }
 
     /// The length of the magic that starts an encoded bundle, for tests that
@@ -862,8 +1076,9 @@ impl LibraryBundle {
             out.extend(bytes);
         };
         chunk(self.compiler.as_bytes());
-        chunk(&(self.entries.len() as u64).to_le_bytes());
-        for ((unit, key), entry) in &self.entries {
+        let entries = self.held();
+        chunk(&(entries.len() as u64).to_le_bytes());
+        for ((unit, key), entry) in entries.iter() {
             chunk(unit.as_bytes());
             chunk(key);
             chunk(entry);
@@ -1017,7 +1232,7 @@ impl Store for BundleStore {
     }
 
     fn read(&self, unit: &str, key: &Key) -> Option<Vec<u8>> {
-        self.0.entries.get(&(unit.to_string(), *key)).cloned()
+        self.0.entry(unit, key)
     }
 
     fn write(&self, _: &str, _: &Key, _: &[u8]) {}
@@ -1252,7 +1467,7 @@ impl Store for LayeredStore {
             .entries
             .get(&(unit.to_string(), *key))
             .map(|(_, entry)| entry.clone())
-            .or_else(|| self.bundle.entries.get(&(unit.to_string(), *key)).cloned());
+            .or_else(|| self.bundle.entry(unit, key));
         let event = if found.is_some() {
             StoreEvent::Found
         } else {
@@ -1327,8 +1542,9 @@ impl BundleRecorder {
     /// A recorder that starts with `bundle`'s entries, which its session
     /// reads: an entry written replaces the one `bundle` had.
     pub fn over(bundle: std::sync::Arc<LibraryBundle>) -> Self {
+        let entries = bundle.held().clone();
         BundleRecorder {
-            entries: std::cell::RefCell::new(bundle.entries.clone()),
+            entries: std::cell::RefCell::new(entries),
             under: Some(bundle),
             ..Default::default()
         }
@@ -1336,14 +1552,7 @@ impl BundleRecorder {
 
     /// The entries written so far, and `left_out`.
     pub fn finish(&self, left_out: std::collections::BTreeSet<String>) -> LibraryBundle {
-        let entries = self.entries.take();
-        let id = LibraryBundle::content_id(&self.compiler, &entries, &left_out);
-        LibraryBundle {
-            compiler: self.compiler.clone(),
-            entries,
-            left_out,
-            id,
-        }
+        LibraryBundle::whole(self.compiler.clone(), self.entries.take(), left_out)
     }
 }
 
@@ -1360,7 +1569,7 @@ impl Store for BundleRecorder {
         // As the bundle had it, not as rewritten since: a file is read
         // once, before it is written.
         let under = self.under.as_ref()?;
-        under.entries.get(&(unit.to_string(), *key)).cloned()
+        under.entry(unit, key)
     }
 
     fn keeps(&self, unit: &str) -> bool {
@@ -1378,7 +1587,7 @@ impl std::fmt::Debug for LibraryBundle {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("LibraryBundle")
             .field("compiler", &self.compiler)
-            .field("entries", &self.entries.len())
+            .field("entries", &self.len())
             .field("left_out", &self.left_out)
             .finish()
     }
@@ -1456,6 +1665,81 @@ mod tests {
         other[at] ^= 1;
         assert!(LibraryBundle::decode(&other).is_none());
         assert!(LibraryBundle::decode(&bytes[..bytes.len() - 1]).is_none());
+    }
+
+    #[test]
+    fn a_library_bundle_in_parts_takes_its_listed_entries_in_any_order() {
+        let recorder = BundleRecorder::default();
+        recorder.write("std.List.Sort+nav+ty", &[1; 32], b"sort");
+        recorder.write("std.Map.Map+nav+ty", &[2; 32], b"the map");
+        recorder.write("std.Nat.Arith+nav+ty", &[3; 32], b"");
+        let whole = recorder.finish(["Float/Theory.sw".to_string()].into());
+        assert!(whole.is_whole() && whole.lacking().is_empty());
+        let index = whole.index();
+        let parts = whole.records();
+        let units: Vec<&str> = parts.iter().map(|(unit, ..)| unit.as_str()).collect();
+        assert_eq!(
+            units,
+            [
+                "std.List.Sort+nav+ty",
+                "std.Map.Map+nav+ty",
+                "std.Nat.Arith+nav+ty"
+            ]
+        );
+
+        // From the index: the whole bundle's id, and nothing to read yet.
+        let bundle = std::sync::Arc::new(LibraryBundle::from_index(&index).expect("an index"));
+        assert_eq!(bundle.id(), whole.id());
+        assert_eq!(bundle.left_out, whole.left_out);
+        assert_eq!((bundle.len(), bundle.is_whole()), (0, false));
+        assert_eq!(
+            bundle.lacking(),
+            ["List/Sort.sw", "Map/Map.sw", "Nat/Arith.sw"]
+        );
+        let store = BundleStore(bundle.clone());
+        assert_eq!(store.read("std.Map.Map+nav+ty", &[2; 32]), None);
+
+        // One file's record; a store made before it arrived reads it.
+        assert_eq!(bundle.add_records(&parts[1].2), Some(1));
+        assert_eq!(
+            store.read("std.Map.Map+nav+ty", &[2; 32]).as_deref(),
+            Some(&b"the map"[..])
+        );
+        assert_eq!(bundle.lacking(), ["List/Sort.sw", "Nat/Arith.sw"]);
+        // The rest joined in one file, with one it has already.
+        let rest = [&parts[2].2[..], &parts[1].2[..], &parts[0].2[..]].concat();
+        assert_eq!(bundle.add_records(&rest), Some(2));
+        assert!(bundle.is_whole() && bundle.lacking().is_empty());
+        assert_eq!(bundle.encode(), whole.encode());
+
+        // Nothing is added from bytes cut short, or holding an entry the
+        // index doesn't list: another key, another length, another unit.
+        let fresh = || LibraryBundle::from_index(&index).unwrap();
+        let cut = &rest[..rest.len() - 1];
+        let other_key = record("std.List.Sort+nav+ty", &[9; 32], b"sort");
+        let other_length = record("std.List.Sort+nav+ty", &[1; 32], b"sorted");
+        let other_unit = record("ns.Aoc.Common+nav+ty", &[1; 32], b"sort");
+        for bad in [cut, &other_key, &other_length, &other_unit] {
+            let bundle = fresh();
+            let both = [&parts[0].2[..], bad].concat();
+            assert_eq!(bundle.add_records(&both), None);
+            assert_eq!(bundle.len(), 0);
+        }
+        // A whole bundle lists nothing, so takes nothing.
+        assert_eq!(whole.add_records(&parts[0].2), None);
+
+        // The index may carry a host's own fields; another build's, or
+        // another format's, isn't read.
+        let mut json: serde_json::Value = serde_json::from_str(&index).unwrap();
+        json["entries"][0]["file"] = "List.Sort.gz".into();
+        json["bytes"] = 12.into();
+        assert!(LibraryBundle::from_index(&json.to_string()).is_some());
+        let mut other = json.clone();
+        other["compiler"] = "stitchwort-0-other".into();
+        assert!(LibraryBundle::from_index(&other.to_string()).is_none());
+        json["format"] = 2.into();
+        assert!(LibraryBundle::from_index(&json.to_string()).is_none());
+        assert!(LibraryBundle::from_index("{}").is_none());
     }
 
     #[test]
