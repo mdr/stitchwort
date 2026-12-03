@@ -38199,33 +38199,33 @@
     {
       "id": 5633,
       "title": "'f.time ∈ O (…) where n := x.length' can't name a point-free definition's eta parameter (solvePart2.time's argument is anonymous: E-UNKNOWN-NAME), so day 2's part2Bound is written as unfolded Cost.O; let where bind the eta parameter's name, e.g. from the type or a binder",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5633",
       "labels": [
         "kind:feature",
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5610 (Sonnet), 2 Dec 2026. Matt's target statements use the where form (docs/proposals/aoc-2026-bounds.md §1).",
+      "body": "From SW-5610 (Sonnet), 2 Dec 2026. Matt's target statements use the where form (docs/proposals/aoc-2026-bounds.md §1).\n\n3 Dec: Fable build lane, est. 60 min; stops for a D question if new syntax is needed",
       "created": "2026-12-02",
-      "updated": "2026-12-02",
+      "updated": "2026-12-03",
       "commits": []
     },
     {
       "id": 5634,
       "title": "arithmetic unfolds Nat.log2 (n + 1) into bitLength.%go and blows up (250M steps once); keep log2/bitLength opaque to it",
-      "status": "backlog",
-      "agent": "Sonnet",
-      "where": "Overmind lane/SW-5634",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5634",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5611 (Opus), 2 Dec 2026; worked round by quantifying over log values.\n\nOvermind lane stopped at a design question (17 min): the unfolding happens at evaluation, not in omega.rs: Nat.log2 is a non-glued def, so log2 (n+1) reduces to Succ (bitLength ((n+1)/2)) before arithmetic sees it. Options: a freeze-set for arithmetic (core, Opus) or opaque Nat.bitLength with unfolding where needed; either may change what arithmetic accepts. Parked for a decision; attempt patch in Overmind's scratchpad.",
+      "body": "From SW-5611 (Opus), 2 Dec 2026; worked round by quantifying over log values.\n\nOvermind lane stopped at a design question (17 min): the unfolding happens at evaluation, not in omega.rs: Nat.log2 is a non-glued def, so log2 (n+1) reduces to Succ (bitLength ((n+1)/2)) before arithmetic sees it. Options: a freeze-set for arithmetic (core, Opus) or opaque Nat.bitLength with unfolding where needed; either may change what arithmetic accepts. Parked for a decision; attempt patch in Overmind's scratchpad.\n\n3 Dec: Fable build lane, design then implement if it narrows nothing, est. 75 min",
       "created": "2026-12-02",
-      "updated": "2026-12-02",
+      "updated": "2026-12-03",
       "commits": []
     },
     {
@@ -38313,17 +38313,17 @@
     {
       "id": 5640,
       "title": "Audit elaborator callers of kernel conv (about 60 in crates/elab) for values holding solved-but-unfilled unknowns: conv doesn't look through them and says no (SW-5622's cause in arithmetic); also omega.rs atom's unification fallback is gated on an unsolved unknown in a read-back",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5640",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5622 (Opus), 2 Dec 2026.",
+      "body": "From SW-5622 (Opus), 2 Dec 2026.\n\n3 Dec: Fable audit, est. 60 min -> docs/reviews/SW-5640-conv-solved-unknowns.md",
       "created": "2026-12-02",
-      "updated": "2026-12-02",
+      "updated": "2026-12-03",
       "commits": []
     },
     {
@@ -38395,17 +38395,17 @@
     {
       "id": 5645,
       "title": "Fable paper lane: review Cost.O's definition (∃ c d, ∀ x, t x ≤ c·g x + d) against Mathlib's filter-based IsBigO and the textbook threshold form; check our composition lemmas hold under each, the O(0) = O(1) quirk, multivariate pitfalls (Guéneau, Charguéraud, Pottier 2018); recommend an end state for Matt",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5645",
       "labels": [
         "kind:docs",
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Matt, 2 Dec 2026 ~21:20, after comparing with Wikipedia's definition: 'Add it to the backlog to consider Fable paper lane later, we're well over token budget'. Rationale so far: docs/proposals/cost-bounds.md §6.2 (SW-5533).",
+      "body": "Matt, 2 Dec 2026 ~21:20, after comparing with Wikipedia's definition: 'Add it to the backlog to consider Fable paper lane later, we're well over token budget'. Rationale so far: docs/proposals/cost-bounds.md §6.2 (SW-5533).\n\n3 Dec: Fable paper lane, est. 45 min -> docs/reviews/SW-5645-cost-o-definition.md",
       "created": "2026-12-02",
-      "updated": "2026-12-02",
+      "updated": "2026-12-03",
       "commits": []
     },
     {
@@ -38496,12 +38496,12 @@
     {
       "id": 5651,
       "title": "The shipped AoC check cache has no entries for any day's Proofs namespaces",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5651",
       "labels": [],
       "epic": "editor-playground",
-      "body": "Found by SW-5647: since SW-5433 the cache build checks only days[0].open and its imports, so every day's proofs are checked in the browser on first open.",
+      "body": "Found by SW-5647: since SW-5433 the cache build checks only days[0].open and its imports, so every day's proofs are checked in the browser on first open.\n\n3 Dec: Fable design, est. 40 min -> docs/proposals/playground-proof-cache.md",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
