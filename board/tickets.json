@@ -1,5 +1,5 @@
 {
-  "next": 5832,
+  "next": 5835,
   "tickets": [
     {
       "id": 47,
@@ -40851,7 +40851,7 @@
       "where": "SW-5823",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5807 (Fable), finding 1, unverified. Fable/Opus, 30 min.\n\n14:28 3 Dec: Fable build lane, est. 30 min.\n\n14:29: held, load 33 (> 15); worktree ready, agent starts when load drops.",
+      "body": "From SW-5807 (Fable), finding 1, unverified. Fable/Opus, 30 min.\n\n14:28 3 Dec: Fable build lane, est. 30 min.\n\n14:29: held, load 33 (> 15); worktree ready, agent starts when load drops.\n\n14:57: lane done (654e70842, 24 min, est. 30): hazard confirmed (Day02.Proofs entry re-checked), fixed for project entries; maker loops up to 4 passes. Merged; verifier running incl. task web:pkg (script unrun in lane). Findings SW-5832 SW-5833 SW-5834.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -40956,6 +40956,45 @@
       "labels": [],
       "epic": "test-infra",
       "body": "From SW-5728. Check on main; re-record if the drift is from today's time-function merges. Orchestrator, 5 min.\n\nSeen on main after SW-5728's merge too; the example no longer defines Std.Decidable.holds.time (it's made outside the example's unit since today's time-function changes, SW-5727 era). Hash list only; re-recorded by orchestrator.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5832,
+      "title": "Task to run only web/bundle-aoc-cache.mjs against an existing web/pkg, so lanes can test the AoC cache maker without the whole web build",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "dev-loop-speed",
+      "body": "From SW-5823 (Fable). Sonnet, 25 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5833,
+      "title": "Playground: does the page fetch other days' cache files before the whole-project sweep reaches them? (SW-5823 fixed order of time functions only)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5823 (Fable). Fable paper, 20 min. Relevant to 5b stage 4.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5834,
+      "title": "Tier the heavy lsp it tests (aoc_cache_order ~150 s each, split_replay) like other slow tests",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "test-infra",
+      "body": "From SW-5823 (Fable). Sonnet, 20 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
