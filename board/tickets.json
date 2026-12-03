@@ -1,5 +1,5 @@
 {
-  "next": 5785,
+  "next": 5787,
   "tickets": [
     {
       "id": 47,
@@ -39859,7 +39859,7 @@
       "where": "SW-5749",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5688 (docs/reviews/SW-5688-playground-load-measurements.md). Est. revisit live 6.2 → ~3.2 s; 10 Mbit/s first visit 18.5 → ~15.5 s. Also name the unattributed ~1.2 s. Fable/Opus, 60 min. First playground stage.\n\n12:44 3 Dec: Fable build lane.\n\n13:15: lane done (b26be7e0b, 30 min, est. 60): revisit day 1 first diagnostics 5.6 → 2.5 s, status 2.8 s (measured, local build, unthrottled); 2024 day 6 3.0-3.1 s. Unnamed 1.2 s = session load (library replay 0.7 s). Fable review running. Findings SW-5781 SW-5782 SW-5783 SW-5784.",
+      "body": "From SW-5688 (docs/reviews/SW-5688-playground-load-measurements.md). Est. revisit live 6.2 → ~3.2 s; 10 Mbit/s first visit 18.5 → ~15.5 s. Also name the unattributed ~1.2 s. Fable/Opus, 60 min. First playground stage.\n\n12:44 3 Dec: Fable build lane.\n\n13:15: lane done (b26be7e0b, 30 min, est. 60): revisit day 1 first diagnostics 5.6 → 2.5 s, status 2.8 s (measured, local build, unthrottled); 2024 day 6 3.0-3.1 s. Unnamed 1.2 s = session load (library replay 0.7 s). Fable review running. Findings SW-5781 SW-5782 SW-5783 SW-5784.\n\nFable review: merge after 2 fixes (library_due race; freeze after deferred publish); sent back. Findings SW-5785 SW-5786.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -40315,6 +40315,32 @@
       "labels": [],
       "epic": "editor-playground",
       "body": "From SW-5749 (Fable). Follow-up to SW-5749's lazy index. Opus/Fable, 45 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5785,
+      "title": "LSP: a panic in Checker::library is charged to the whole session (library_due stays set, so all 15 restarts are spent and checking stops for every project); quarantine it like a project",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5749 review (docs/reviews/SW-5749-review.md). Sonnet/Fable, 30 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5786,
+      "title": "LSP: library files left out of a bundle (left_out) load later and never join the navigation index; fix or correct the library_stored comment",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5749 review (docs/reviews/SW-5749-review.md). Sonnet, 25 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
