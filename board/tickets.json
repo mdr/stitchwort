@@ -1,5 +1,5 @@
 {
-  "next": 5749,
+  "next": 5756,
   "tickets": [
     {
       "id": 47,
@@ -39014,15 +39014,17 @@
     {
       "id": 5688,
       "title": "Playground loading stage 0: measure first visit, revisit and revisit after 11 min on the deployed site (headless Chrome, throttled); also the service worker's reload cost, wasm code cache through it, and whether the first Run re-checks the day",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5688",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5678 (docs/proposals/playground-loading.md §11). Sonnet, 60 min. Needs today's merges deployed first (Matt's word).\n\n11:25 3 Dec: playground deployed 11:24 UTC (compiler c7b4fd80a14d5e05; Matt's go). Fable measuring lane, est. 60 min.",
+      "body": "From SW-5678 (docs/proposals/playground-loading.md §11). Sonnet, 60 min. Needs today's merges deployed first (Matt's word).\n\n11:25 3 Dec: playground deployed 11:24 UTC (compiler c7b4fd80a14d5e05; Matt's go). Fable measuring lane, est. 60 min.\n\nMeasured deployed site, 46 visits: all three D3910 targets missed (colour 2.8-4.0 s vs 1.5; live 17.7-19.7 s vs 15 at 10 Mbit/s; revisit 5.6-7.1 s vs 3). Biggest cost: first check 5.2-6.6 s, ~3 s of it library nav index. Stage order revised: A (), 1, hosting decision, 5a/5b, 6, 3, 4, cut-down 2. Findings SW-5749 SW-5750 SW-5751 SW-5752 SW-5753 SW-5754 SW-5755. Model result: Fable, worked, 46 min (est. 60).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "1026cba04"
+      ]
     },
     {
       "id": 5689,
@@ -39829,6 +39831,97 @@
       "labels": [],
       "epic": "proof-automation",
       "body": "From SW-5726 (Fable). Friction. DeepSeek, 15 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5749,
+      "title": "Playground loading stage A: publish the day's diagnostics before indexing the library for navigation (live.rs:1476-1488, nav.rs:472); every visit spends ~3 s of its 5.2-6.6 s first check indexing",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5688 (docs/reviews/SW-5688-playground-load-measurements.md). Est. revisit live 6.2 → ~3.2 s; 10 Mbit/s first visit 18.5 → ~15.5 s. Also name the unattributed ~1.2 s. Fable/Opus, 60 min. First playground stage.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5750,
+      "title": "Playground: std.cache.gz fetched 4-5 times a visit and its 25 MB inflated in 3-4 workers (language server, outline, search, Run)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5688 (docs/reviews/SW-5688-playground-load-measurements.md). Overlaps stage 3. Sonnet/Opus, 45 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5751,
+      "title": "Playground: Run re-checks the day every time (fresh session with no shipped results, project.rs:382-406); 2-4 s per Run",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5688 (docs/reviews/SW-5688-playground-load-measurements.md). Part of stage 3. 40 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5752,
+      "title": "Playground: status pill flickers between 'Loading the compiler…' and 'Downloading the compiler' in the first 0.7 s",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5688 (docs/reviews/SW-5688-playground-load-measurements.md). DeepSeek, 15 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5753,
+      "title": "Playground: a hover asked before the first check ends is answered empty and only shows on a later mouse move",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5688 (docs/reviews/SW-5688-playground-load-measurements.md). Sonnet, 30 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5754,
+      "title": "Update docs/proposals/playground-loading.md §3.1 step 1, §3.2, §4.3 A and the stage order from SW-5688's measurements",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5688 (docs/reviews/SW-5688-playground-load-measurements.md). Paper, Sonnet, 15 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5755,
+      "title": "browser.mjs: add --disable-renderer-backgrounding and companions; throttle the service-worker target too (CDP emulation on the page doesn't cover SW requests)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5688 (docs/reviews/SW-5688-playground-load-measurements.md). May explain flaky slow browser tests under load. DeepSeek, 15 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
