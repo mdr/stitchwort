@@ -2394,6 +2394,9 @@ impl Quoter {
             return Ok(QuoteStep::Within(Around::MulLeft(k), t));
         }
         if let Some([a, b]) = call_args(&base, lib.add).as_deref() {
+            // A sum's left operand is quoted by a call, so a left-nested sum
+            // `a + b + c + …` still takes a level of the stack per `+`.
+            cx.g().machine.budget.nesting("arithmetic tactic")?;
             let a = match self.quote(cx, lib, a, span)? {
                 Ok(t) => t,
                 Err(Unknown) => return Ok(QuoteStep::Unknown),
