@@ -1,5 +1,5 @@
 {
-  "next": 5704,
+  "next": 5710,
   "tickets": [
     {
       "id": 47,
@@ -39206,6 +39206,84 @@
       "labels": [],
       "epic": "std-library",
       "body": "From SW-5539 stage 1 (Fable). DeepSeek, 5 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5704,
+      "title": "Declared times for std's Map and Set (get, insert, contains, fromList, …): general design, then implement, so AoC 2026 day 3's solvers get O (n * n * log2 n) bounds",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5704",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From the AoC session, 2026 day 3 cost work (beb9fd719). Matt asked for a Fable lane. E-NO-TIME on day 3's solvers: Map.get and Map.insert compute with a quotient and have no declared time; only Map.toList and Map.insertWith have one. Design first (which operations, how the quotient affects declared times, a list of missing times), then implement. Tell the AoC session when it lands.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5705,
+      "title": "std: time lemmas for List.pairs, List.count, succIf from AoC 2026 day 3 Proofs/Cost.sw",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From the AoC session, 2026 day 3 cost work (beb9fd719). Sonnet, 30 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5706,
+      "title": "std: Int time lemmas (neg, subNatNatFrom, add, mul) from AoC 2026 day 3; std has none",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From the AoC session, 2026 day 3 cost work (beb9fd719). Sonnet, 30 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5707,
+      "title": "Aoc.Common: Coords/Plane time bounds (minus, plus, turnRight) from 2026 day 3",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "aoc-common",
+      "body": "From the AoC session, 2026 day 3 cost work (beb9fd719). Sonnet, 20 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5708,
+      "title": "cases on an Int gets stuck at n✝.toInt; an explicit match on OfNat Zero / OfNat (Succ n) / NegSucc works",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From the AoC session, 2026 day 3 cost work (beb9fd719). Repro in day 3's cost proofs. Sonnet, 30 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5709,
+      "title": "Frame.up for YDown needs [frame := YDown.instFrame] written out to match the goal",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "From the AoC session, 2026 day 3 cost work (beb9fd719). Instance resolution doesn't find it in that goal. Sonnet, 30 min; repro first.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
