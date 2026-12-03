@@ -166,6 +166,41 @@ fn last_per_unit(entries: Entries) -> Entries {
         .collect()
 }
 
+/// The maker's last step (SW-5808): each day's list of library files comes
+/// from the entries as shipped, in a session that loads the library on
+/// demand. Every namespace it needs is replayed, none checked again, and
+/// every library file loaded is replayed from the bundle.
+fn lists_replay(files: &BTreeMap<String, String>, entries: &Entries) {
+    let memory = Memory::default();
+    memory.add(MemoryProject {
+        root: ROOT.into(),
+        sources: vec!["src".into()],
+        files: Arc::new(files.clone()),
+    });
+    let options = Options::new(STACK);
+    let bundle = common::cached_bundle(&options, STACK);
+    let bundle = LibraryBundle::decode(&bundle).expect("this build's bundle");
+    let all = bundle.len();
+    options.library.set(Arc::new(bundle)).ok().unwrap();
+    for n in 1..=3 {
+        let prefix = format!("ns.Aoc.Year2026.Day{n:02}");
+        let own: Vec<String> = (entries.iter())
+            .filter_map(|(unit, ..)| unit.split('+').next())
+            .filter(|unit| *unit == prefix || unit.starts_with(&format!("{prefix}.")))
+            .map(|unit| unit.trim_start_matches("ns.").to_string())
+            .collect();
+        assert!(!own.is_empty(), "no entries for day {n}");
+        let root = std::path::Path::new(ROOT);
+        let (list, stats) =
+            stitchwort_lsp::project_library_files(&options, &memory, root, own.clone(), entries)
+                .unwrap_or_else(|ds| panic!("day {n}: {:?}", ds.first().map(|d| &d.message)));
+        assert_eq!(stats.namespace_misses, 0, "day {n} checked again");
+        assert!(stats.namespace_hits >= own.len(), "day {n}: {stats:?}");
+        assert_eq!((stats.hits, stats.misses), (list.len(), 0), "day {n}");
+        assert!(!list.is_empty() && list.len() < all, "day {n}: {list:?}");
+    }
+}
+
 /// The entries made with `written` open replay with `first` opened first
 /// and `then` after it: every entry found, none written again.
 fn replays(written: u8, first: u8, then: u8) {
@@ -188,6 +223,7 @@ fn replays(written: u8, first: u8, then: u8) {
             );
             assert!(read.count(StoreEvent::Found) >= namespaces);
             assert!(read.wrote.is_empty());
+            lists_replay(&files, &entries);
             eprintln!(
                 "{namespaces} entries, written at day {written} ({rewritten:?} again, \
                  apart), read at day {first}"
