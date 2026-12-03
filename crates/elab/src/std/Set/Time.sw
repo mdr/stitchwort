@@ -139,24 +139,29 @@ theorem Set.insertTimeBound ∀ [auto ord: Ord k] (c: Nat):
     let spread: (3 * log + 6) * (c + 35) = 3 * (c + 35) * log + (6 * (c + 35)) := algebra
     arithmetic [Set.insertTimeAtMost set key (a b => c) c (kk => Nat.leRefl c), wider, spread])
 
---| `xs.toSet` is O(n log n) for `n` items, with any `Ord` on the keys and a
---| comparison of constant cost `c`.
+--| `xs.toSet` is O(n log n) for `n` items, with any `Ord` on the keys whose
+--| comparison costs at most `c` a call. For a key type's own comparison,
+--| give its cost and the lemma that bounds it: `Set.fromListTimeBound 3
+--| Nat.compare.time Nat.compareTimeAtMost`. The proof spreads
+--| `Set.fromListTimeAtMostLength`'s count over `n * (log2 n + 1)` and drops
+--| the `+ 1` with `Cost.logLinearOfSucc`.
 theorem Set.fromListTimeBound ∀ (c: Nat):
-    Set.fromList.time ∈ O (n * Nat.log2 n) where n := xs.length, compareTime := a b => c :=
-  let each := 6 * (c + 35) + 8
-  Cost.logLinearOfSucc _ _
-    (Cost.ofLe _ _ each 6 (xs =>
-      let n := xs.length
-      let log := Nat.log2 n
-      let wider := Nat.leMulRight (3 * Nat.log2 (n + 1) + 3) (3 * log + 6) (c + 35) (arithmetic [Nat.log2Succ n])
-      let spread: (3 * log + 6) * (c + 35) + 8 ≤ each * (log + 1) :=
-        let e: each * (log + 1) = 6 * (c + 35) * log + 6 * (c + 35) + 8 * log + 8 := algebra
-        let f: (3 * log + 6) * (c + 35) = 3 * (c + 35) * log + 6 * (c + 35) := algebra
-        let g := Cost.mulLe (c + 35) (3 * log) (6 * log) (arithmetic)
-        let g3: (c + 35) * (3 * log) = 3 * (c + 35) * log := algebra
-        let g6: (c + 35) * (6 * log) = 6 * (c + 35) * log := algebra
-        arithmetic [e, f, g, g3, g6]
-      let all :=
-        Nat.leMulRight ((3 * Nat.log2 (n + 1) + 3) * (c + 35) + 8) (each * (log + 1)) n (arithmetic [wider, spread])
-      let regroup: each * (log + 1) * n = each * (n * (log + 1)) := algebra
-      arithmetic [Set.fromListTimeAtMostLength xs (a b => c) c (a b => Nat.leRefl c), all, regroup]))
+    Set.fromList.time ∈ O (n * Nat.log2 n) where n := xs.length, compare costs ≤ c :=
+  compareTime cheap =>
+    let each := 6 * (c + 35) + 8
+    Cost.logLinearOfSucc _ _
+      (Cost.ofLe _ _ each 6 (xs =>
+        let n := xs.length
+        let log := Nat.log2 n
+        let wider := Nat.leMulRight (3 * Nat.log2 (n + 1) + 3) (3 * log + 6) (c + 35) (arithmetic [Nat.log2Succ n])
+        let spread: (3 * log + 6) * (c + 35) + 8 ≤ each * (log + 1) :=
+          let e: each * (log + 1) = 6 * (c + 35) * log + 6 * (c + 35) + 8 * log + 8 := algebra
+          let f: (3 * log + 6) * (c + 35) = 3 * (c + 35) * log + 6 * (c + 35) := algebra
+          let g := Cost.mulLe (c + 35) (3 * log) (6 * log) (arithmetic)
+          let g3: (c + 35) * (3 * log) = 3 * (c + 35) * log := algebra
+          let g6: (c + 35) * (6 * log) = 6 * (c + 35) * log := algebra
+          arithmetic [e, f, g, g3, g6]
+        let all :=
+          Nat.leMulRight ((3 * Nat.log2 (n + 1) + 3) * (c + 35) + 8) (each * (log + 1)) n (arithmetic [wider, spread])
+        let regroup: each * (log + 1) * n = each * (n * (log + 1)) := algebra
+        arithmetic [Set.fromListTimeAtMostLength xs compareTime c cheap, all, regroup]))

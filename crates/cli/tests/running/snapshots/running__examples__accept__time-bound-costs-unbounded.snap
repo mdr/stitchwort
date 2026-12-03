@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-COST-UNBOUNDED] Warning: this bound must hold whatever `f` costs
+    ╭─[ accept/time-bound-costs-unbounded.sw:13:22 ]
+    │
+ 13 │ theorem onNoneBound: onNone.time ∈ O (1) := Cost.ofLe _ _ 0 20 (args => byComputing)
+    │                      ─────┬─────  
+    │                           ╰─────── takes `fTime`, the cost of a call of `f`
+    │ 
+    │ Note: say what `f` costs after `where`: `f costs ≤ c`, with `c` a parameter of the theorem, `∀ (c: Nat)`. Left open, the bound is claimed for calls of any cost, which is only true of a function that never makes one (docs/syntax.md, "Time bounds")
+────╯

@@ -7,7 +7,9 @@
 //! to a bound and a function of the same arguments, the function a call of
 //! a time function, and the bound the sizes' `let`s around its expression.
 //! With several arguments, both functions first bind each argument by a
-//! `let` of a projection.
+//! `let` of a projection. A cost, `where compare costs ≤ c`, is two
+//! parameters of the statement, the cost function and the proof that it is
+//! at most `c`; the line says "when compare costs ≤ c".
 
 use std::collections::BTreeMap;
 
@@ -40,8 +42,12 @@ pub fn bound_line(g: &Ev, ty: &Term) -> Option<(String, String)> {
     // The theorem's own parameters: implicit ones from the time function,
     // and any the statement takes (`∀ (k: Nat)` for a cost `x => k`).
     let mut names: Vec<Name> = Vec::new();
+    let mut costs = Vec::new();
     let mut t = ty.strip_loc();
-    while let Term::Pi(x, _, _, cod, _) = t {
+    while let Term::Pi(x, _, dom, cod, _) = t {
+        if let Some(cost) = cost_line(g, &names, dom) {
+            costs.push(cost);
+        }
         names.push(x.clone());
         t = cod.strip_loc();
     }
@@ -106,8 +112,46 @@ pub fn bound_line(g: &Ev, ty: &Term) -> Option<(String, String)> {
     if !fixed.is_empty() {
         line.push_str(&format!(", with {}", fixed.join(", ")));
     }
+    if !costs.is_empty() {
+        line.push_str(&format!(", when {}", costs.join(", ")));
+    }
     line.push_str(", proved");
     Some((owner, line))
+}
+
+/// `compare costs ≤ c`, if `hypothesis` is a cost's: `∀ a b => compareTime
+/// a b ≤ c`, with `compareTime` the parameter bound just before it (the
+/// last of `names`) applied to exactly the hypothesis's own variables.
+fn cost_line(g: &Ev, names: &[Name], hypothesis: &Term) -> Option<String> {
+    let of = names.last()?.strip_suffix("Time")?;
+    let mut inner = names.to_vec();
+    let mut t = hypothesis.strip_loc();
+    while let Term::Pi(x, _, _, cod, _) = t {
+        inner.push(x.clone());
+        t = cod.strip_loc();
+    }
+    let n = inner.len() - names.len();
+    let (head, args) = spine(t);
+    let Term::Def(le) = head else { return None };
+    if g.env
+        .registry()
+        .def(stitchwort_core::registry::Builtin::LessEq)
+        != Some(*le)
+        || args.len() != 2
+    {
+        return None;
+    }
+    let (cost, cost_args) = spine(args[0]);
+    let applied = matches!(cost.strip_loc(), Term::Var(i) if *i == n)
+        && cost_args.len() == n
+        && (cost_args.iter().enumerate())
+            .all(|(j, arg)| matches!(arg.strip_loc(), Term::Var(i) if *i == n - 1 - j));
+    applied.then(|| {
+        format!(
+            "{of} costs ≤ {}",
+            stitchwort_core::pretty::term(g, &inner, args[1])
+        )
+    })
 }
 
 /// Whether the proof `body` names a `?` itself. One relying on another

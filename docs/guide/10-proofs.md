@@ -897,21 +897,27 @@ theorem sumAllLinear: sumAll.time ∈ O (n) where n := xs.length := Cost.ofLe _ 
 
 `O` is std's `Cost.O` (`import Std (Cost)`, `import Std.Cost (O)`), and `Cost.ofLe` proves one from explicit constants; `Cost.trans`, `Cost.add` and the other `Cost` lemmas combine bounds without them. Products and loops show the hidden `+ 1`: `Cost.mul` puts a product of an `O (f)` and an `O (g)` in `O ((f + 1) * (g + 1))`. Hover on `sumAll` shows the bound as `time O(n), n = xs.length, proved`.
 
-A function that takes an interface, such as an `Ord` on its keys, is bounded for every instance at once. Its time function takes the cost of each method it calls as a parameter (`compareTime` for `compare`), and a `where` entry with that name says what a call costs:
+A function that takes an interface, such as an `Ord` on its keys, is bounded for every instance at once. Its time function takes the cost of each method it calls as a parameter (`compareTime` for `compare`), so a bound has to say what a call costs: `compare costs ≤ c` after `where`, "each comparison costs at most `c`":
 
 <!-- snippet: proofs.sw#time-bound-auto -->
 ```stitchwort
 def distinct [auto ord: Ord k] (xs: List k): Nat := xs.toSet.size
 
-theorem distinctTime ∀ [auto ord: Ord k] (xs: List k) (c: Nat):
-    distinct.time xs (a b => c) ≤ Set.fromList.time xs (a b => c) + 9 :=
+theorem distinctTime ∀ [auto ord: Ord k] (xs: List k) (compareTime: k → k → Nat):
+    distinct.time xs compareTime ≤ Set.fromList.time xs compareTime + 9 :=
   arithmetic
 
-theorem distinctBound ∀ (c: Nat): distinct.time ∈ O (n * Nat.log2 n) where n := xs.length, compareTime := a b => c :=
-  Cost.mono _ _ _ (Cost.add _ _ _ (Set.fromListTimeBound c) (Cost.const _ 9)) (xs => distinctTime xs c)
+theorem distinctBound ∀ (c: Nat): distinct.time ∈ O (n * Nat.log2 n) where n := xs.length, compare costs ≤ c :=
+  compareTime cheap =>
+    Cost.mono _ _ _ (Cost.add _ _ _ (Set.fromListTimeBound c compareTime cheap) (Cost.const _ 9)) (xs =>
+      distinctTime xs compareTime)
+
+theorem distinctNatBound: Cost.O ((xs: List Nat) => xs.length * Nat.log2 xs.length) (xs =>
+      distinct.time xs Nat.compare.time) :=
+  distinctBound 3 Nat.compare.time Nat.compareTimeAtMost
 ```
 
-`distinctBound` reads: for any key type with an order, if a comparison costs `c`, counting the distinct items of `n` is O(n log n). It is built from std's bound on `Set.fromList`, stated the same way, plus a constant. The details are in [the syntax reference](../syntax.md#time-functions).
+`distinctBound` reads: for any key type with an order whose comparison costs at most `c`, counting the distinct items of `n` is O(n log n). The statement takes the comparison's cost and the fact that it is at most `c`, so the proof starts `compareTime cheap =>`. It is built from std's bound on `Set.fromList`, stated the same way, plus a constant. `distinctNatBound` uses it at one key type, with `Nat`'s own comparison and the lemma that it costs at most 3. The same works for a function argument, `List.map.time ∈ O (n) where n := xs.length, f costs ≤ k`. A bound that leaves the cost out is claimed for a comparison of any cost, which can't be proved; the checker warns (`W-COST-UNBOUNDED`). Hover on `distinct` shows `time O(n * n.log2), n = xs.length, when compare costs ≤ c, proved`. The details are in [the syntax reference](../syntax.md#time-functions).
 
 ## Tests and propositions
 

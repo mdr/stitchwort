@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-COST-BOUND] Error: this cost bound can't be stated: the cost of `compare` is stated twice
+    ╭─[ reject/time-bound-costs-twice.sw:10:62 ]
+    │
+ 10 │     distinct.time ∈ O (n * Nat.log2 n) where n := xs.length, compare costs ≤ c, compareTime := a b => c :=
+    │                                                              ───┬───  
+    │                                                                 ╰───── stated here
+    │ 
+    │ Note: a cost reads `f.time ∈ O(n) where n := xs.length, compare costs ≤ c`: each call of `compare`, a function `f` calls, costs at most `c` (docs/syntax.md, "Time bounds")
+────╯

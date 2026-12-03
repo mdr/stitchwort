@@ -45,8 +45,14 @@ theorem revNaiveQuadratic: revNaive.time ∈ O (n * n) where n := xs.length :=
 theorem reverseLinear: List.reverse.time ∈ O (n) where n := xs.length :=
   Cost.ofLe _ _ 1 2 (xs => arithmetic [reverseTimeIs xs])
 
---| A map whose function costs `k` a call is linear, whatever the function.
-theorem mapLinear ∀ (k: Nat): List.map.time ∈ O (n) where n := xs.length, fTime := x => k :=
-  Cost.ofLe _ _ (k + 1) 1 (args => arithmetic [List.mapTimeConstant args.fst args.snd k])
+--| A map whose function costs at most `k` a call is linear, whatever the function.
+theorem mapLinear ∀ (k: Nat): List.map.time ∈ O (n) where n := xs.length, f costs ≤ k := fTime cheap =>
+  Cost.ofLe _ _ (k + 1) 1 (args =>
+    let spread: (k + 1) * args.fst.length = args.fst.length * k + args.fst.length := algebra
+    arithmetic [
+      List.mapTimeIs args.fst args.snd fTime,
+      List.sumByAtMost args.fst fTime k (x inside => cheap x),
+      spread
+    ])
 
 test "revNaive.time on three elements" := revNaive.time [1, 2, 3] == 10 ∧ List.reverse.time [1, 2, 3] == 5
