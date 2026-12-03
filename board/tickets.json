@@ -1,5 +1,5 @@
 {
-  "next": 5764,
+  "next": 5767,
   "tickets": [
     {
       "id": 47,
@@ -39555,7 +39555,7 @@
         "kind:bug"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-5704 phase 2 (docs/proposals/map-set-times.md §11). F7, predates SW-5704; repro DupB/DupC/DupE (~12 lines each, §11). Day 3's Proofs/Cost.sw will hit it. Fable today.\n\n11:52 3 Dec: Fable build lane, est. 50 min (blocks day 3's cost proofs).",
+      "body": "From SW-5704 phase 2 (docs/proposals/map-set-times.md §11). F7, predates SW-5704; repro DupB/DupC/DupE (~12 lines each, §11). Day 3's Proofs/Cost.sw will hit it. Fable today.\n\n11:52 3 Dec: Fable build lane, est. 50 min (blocks day 3's cost proofs).\n\n12:33: lane done (57c4ba917, 40 min, est. 50): cause was cache replay admitting a second f.time made by another unit; decode guard + make_time_dependencies; no format change. Also happens between project namespaces. Merged; verifier running. Findings SW-5764 SW-5765 SW-5766.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -40034,6 +40034,45 @@
       "labels": [],
       "epic": "syntax-language",
       "body": "From SW-5745 (docs/proposals/method-match.md); D3936 accepted by Matt 3 Dec 12:19. Sonnet, 20 min; waits for D3937.\n\nD3937 (Matt, 12:19): accept rec: both spellings, same term, no lint. Unblocked.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5764,
+      "title": "Check cache end state: list the time functions a unit names in its entry header and make them before capture (as equation_needs does), so which entry holds f.time no longer depends on the writing session",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5727 (Fable). Format bump + library index change. Opus/Fable, 60 min. Symptom fixed by SW-5727.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5765,
+      "title": "Two definitions with one path: a debug assertion or a refused-replay count, instead of a silent 'can't be cached' under STITCHWORT_CACHE_DEBUG",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5727 (Fable). Would have caught SW-5727 long ago; may reveal other unnoticed duplicates. Sonnet, 30 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5766,
+      "title": "check_cache::a_time_function_in_an_entry_is_not_made_twice takes 40-115 s (loads Bag and Map cold several times); trim",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5727 (Fable). DeepSeek/Sonnet, 20 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
