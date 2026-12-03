@@ -40834,7 +40834,7 @@
       "where": "",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5815 (docs/proposals/derived-instance-times.md). Stage 2, after stage 1. Sonnet, 15 min.\n\nD3938 (Matt, 3 Dec 14:39): accept rec, Ord.compare.cost.",
+      "body": "From SW-5815 (docs/proposals/derived-instance-times.md). Stage 2, after stage 1. Sonnet, 15 min.\n\nD3938 (Matt, 3 Dec 14:39): accept rec, Ord.compare.cost.\n\n21:26: the AoC session is doing the aoc/ part (day 3 Cost.sw, Aoc.Common.Proofs.PlaneCost; delete coordsCompareCost/Is). Left for a lane: std Ord/Time.sw and docs/syntax.md's spotCost paragraph.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
