@@ -509,7 +509,10 @@ fn a_project_s_library_navigation_is_right_as_soon_as_it_is_checked() {
     let refs = client.at("textDocument/references", &uri, 3, 25);
     let refs = refs.as_array().unwrap();
     assert!(refs.iter().any(|r| r["uri"] == uri.as_str()), "{refs:?}");
-    assert!(refs.iter().any(|r| r["uri"] != uri.as_str()), "{refs:?}");
+    // The declaration, known from the project's own reference, and the
+    // library's uses of it, which only the library's index has.
+    let in_library = refs.iter().filter(|r| r["uri"] != uri.as_str()).count();
+    assert!(in_library >= 2, "{refs:?}");
     let library = client.at("textDocument/definition", &uri, 3, 25);
     let std_uri = library["uri"].as_str().unwrap().to_string();
     let source = stitchwort_elab::std_source(&std_rel(&std_uri), 64 << 20).unwrap();

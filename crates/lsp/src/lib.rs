@@ -4538,6 +4538,8 @@ impl Checker {
                 }
             }
             self.caught(None, Checker::publish_deferred)?;
+            // Before a step, which a request waiting for them can't stop.
+            self.caught(None, Checker::library)?;
             if let Some(key) = self.caught(None, |c| c.next_key())? {
                 if self.caught(Some(&key), |c| c.awaits_fill(&key))? {
                     match edits.recv_timeout(FILL_POLL) {
@@ -4786,13 +4788,6 @@ impl Checker {
         let answered = started.elapsed();
         let published = Instant::now();
         self.publish(key, project, answers);
-        if project {
-            // A project's answers leave the library files' out.
-            let mut nav = self.nav.write().unwrap_or_else(|e| e.into_inner());
-            if let Some(ws) = nav.workspaces.get_mut(key) {
-                ws.library_due = !ws.library_stored;
-            }
-        }
         stitchwort_driver::live::phases::add("publish", published.elapsed());
         self.unanswered = false;
         // The quiet is counted from the answer: a check slower than it
@@ -4877,6 +4872,13 @@ impl Checker {
                 project,
                 ..Default::default()
             });
+        // A project's answers leave the library files' out. Set under the
+        // lock the answers are stored under, and before the client is told
+        // of them: a request that reads the library never finds the
+        // project's answers without the flag.
+        if project {
+            ws.library_due = !ws.library_stored;
+        }
         let mut notes = Vec::new();
         for (place, file) in answers {
             if let Place::Program(_) = place

@@ -194,6 +194,25 @@ fn late_library_body() {
     assert!(refs.iter().any(|r| r["uri"] != uri), "{refs:?}");
     assert!(server.library_stored(root));
 
+    // The project loaded again (the page closed and reopened it) keeps the
+    // library files' answers: they aren't indexed a second time, and the
+    // references still include the library's.
+    server.forget_project(root);
+    server.receive(
+        &json!({"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {
+            "textDocument": {"uri": uri, "version": 2},
+            "contentChanges": [{"text": format!("{text}\ndef again: Nat := 1\n")}],
+        }})
+        .to_string(),
+    );
+    while server.tick().1 {}
+    stitchwort_driver::live::phases::take();
+    assert!(server.library_stored(root));
+    let again = ask(&mut server, "textDocument/references", uri, 3, column);
+    assert_eq!(again.as_array().unwrap(), refs, "{again}");
+    let phases = stitchwort_driver::live::phases::take();
+    assert!(!phases.contains("library answers"), "{phases}");
+
     // A library document, asked about first: the recursive case of
     // `filterMap` calls `List.consSome`.
     let mut server = checked();
