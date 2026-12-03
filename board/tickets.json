@@ -1,5 +1,5 @@
 {
-  "next": 5696,
+  "next": 5700,
   "tickets": [
     {
       "id": 47,
@@ -130,7 +130,7 @@
     {
       "id": 548,
       "title": "Effect.bindAssoc and bindDone use Quot.funext, so Quot.sound is an axiom (Effect/Laws.sw:3): can a design avoid it?",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-548",
       "labels": [
@@ -138,7 +138,7 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "The problem: `Effect.bindAssoc` (associativity of bind) is assumed as an axiom in std. Every theorem that uses it shows up in `stitchwort audit` with an axiom, and the roguelike had to restructure its code (draw first, then plan) to avoid needing a proved monad law under handlers (rogue PROOFS.md gap 2).\n\nThe change: prove it (probably needs a computation-equality/extensionality principle for Comp), or restrict it to the handler-free case.\n\nWhat it should do: no axiom left in std for the effect monad laws; `audit` clean on the roguelike generation theorems. Related: SW-570 (symbolic stepping through handlers), SW-660.\n\nBoard audit (5 Nov 2026): Effect.bindAssoc is a proved theorem since SW-405; what remains is only its use of Quot.sound.\n\nAudit note (22 Nov): 22 Nov: still true. std/Effect/Laws.sw:3 says Quot.sound is the one axiom the effect laws use; an audit (7b953ad86) found nothing against it. Keep as a question.\n\nTriage (D3799, 2026-11-29): Part done: it is a proved theorem now; left is avoiding Quot.sound (via Quot.funext, Laws.sw:3), which needs a design Size M. Evidence: Effect/Laws.sw:25 bindAssoc is a proved theorem now, but via Quot.funext so Quot.sound is its one axiom (Laws.sw:3)\n\nGrooming pass 2 (SW-5095, 2026-11-29): retitled to what is left (was: Effect.bindAssoc's proof uses Quot.sound: can it avoid it?). the proof exists; only axiom avoidance is left Evidence: Effect/Laws.sw:25 bindAssoc is a proved theorem; its one axiom is Quot.sound via Quot.funext\n\n10:37 3 Dec: Fable paper lane (design note docs/proposals/effect-laws-without-quot-sound.md), est. 60 min; D3914-3917.\n\n10:44 3 Dec: Fable note merged (docs/proposals/effect-laws-without-quot-sound.md): rec keep Quot.sound (laws have no users; audit allows it). D3914/D3915 on the page; follow-ups wait for D3914. Note: ticket text 'audit shows an axiom' is out of date (audit allows Quot.sound). Model result: Fable, worked, 6 min (est. 60).",
+      "body": "The problem: `Effect.bindAssoc` (associativity of bind) is assumed as an axiom in std. Every theorem that uses it shows up in `stitchwort audit` with an axiom, and the roguelike had to restructure its code (draw first, then plan) to avoid needing a proved monad law under handlers (rogue PROOFS.md gap 2).\n\nThe change: prove it (probably needs a computation-equality/extensionality principle for Comp), or restrict it to the handler-free case.\n\nWhat it should do: no axiom left in std for the effect monad laws; `audit` clean on the roguelike generation theorems. Related: SW-570 (symbolic stepping through handlers), SW-660.\n\nBoard audit (5 Nov 2026): Effect.bindAssoc is a proved theorem since SW-405; what remains is only its use of Quot.sound.\n\nAudit note (22 Nov): 22 Nov: still true. std/Effect/Laws.sw:3 says Quot.sound is the one axiom the effect laws use; an audit (7b953ad86) found nothing against it. Keep as a question.\n\nTriage (D3799, 2026-11-29): Part done: it is a proved theorem now; left is avoiding Quot.sound (via Quot.funext, Laws.sw:3), which needs a design Size M. Evidence: Effect/Laws.sw:25 bindAssoc is a proved theorem now, but via Quot.funext so Quot.sound is its one axiom (Laws.sw:3)\n\nGrooming pass 2 (SW-5095, 2026-11-29): retitled to what is left (was: Effect.bindAssoc's proof uses Quot.sound: can it avoid it?). the proof exists; only axiom avoidance is left Evidence: Effect/Laws.sw:25 bindAssoc is a proved theorem; its one axiom is Quot.sound via Quot.funext\n\n10:37 3 Dec: Fable paper lane (design note docs/proposals/effect-laws-without-quot-sound.md), est. 60 min; D3914-3917.\n\n10:44 3 Dec: Fable note merged (docs/proposals/effect-laws-without-quot-sound.md): rec keep Quot.sound (laws have no users; audit allows it). D3914/D3915 on the page; follow-ups wait for D3914. Note: ticket text 'audit shows an axiom' is out of date (audit allows Quot.sound). Model result: Fable, worked, 6 min (est. 60).\n\nD3914, D3915 (Matt, 3 Dec 10:45): accept recs (keep Quot.sound; no axiom-free kernel note). Follow-ups SW-5697 SW-5698 SW-5699.",
       "created": "2026-10-26",
       "updated": "2026-12-03",
       "commits": [
@@ -38575,12 +38575,12 @@
     {
       "id": 5656,
       "title": "Cost.O bridge theorems: Cost.O g t ↔ ∃ C, ∀ x, t x ≤ C*(g x + 1), and the textbook threshold form when g ≥ 1 eventually; doc wording 'g + 1, on every input'",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5645 review (docs/reviews/SW-5645-cost-o-definition.md). Sonnet, ~30 min. Blocked on D3886.\n\nD3886 (Matt, 3 Dec ~09:45): keep Cost.O, add these bridges. Unblocked; queued after SW-5539 stage 1 for a build slot.\n\nHeld: Matt opened the definition itself to review (SW-5665, 3 Dec). Don't start the bridges until that review is decided.",
+      "body": "From SW-5645 review (docs/reviews/SW-5645-cost-o-definition.md). Sonnet, ~30 min. Blocked on D3886.\n\nD3886 (Matt, 3 Dec ~09:45): keep Cost.O, add these bridges. Unblocked; queued after SW-5539 stage 1 for a build slot.\n\nHeld: Matt opened the definition itself to review (SW-5665, 3 Dec). Don't start the bridges until that review is decided.\n\n3 Dec: absorbed by SW-5696 (D3906/D3907 decided).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -38588,12 +38588,12 @@
     {
       "id": 5657,
       "title": "Cost.mul: product rule O(f)·O(g) ⊆ O((f+1)·(g+1))",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5645: the naive product rule is false under Cost.O; the +1 form holds. Backlog until a proof wants it.",
+      "body": "From SW-5645: the naive product rule is false under Cost.O; the +1 form holds. Backlog until a proof wants it.\n\n3 Dec: absorbed by SW-5696 (D3906/D3907 decided).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -38606,7 +38606,7 @@
       "where": "",
       "labels": [],
       "epic": "aoc-older",
-      "body": "From SW-5645 review. O(n * log2 d) would be false at d = 1. DeepSeek, ~10 min.",
+      "body": "From SW-5645 review. O(n * log2 d) would be false at d = 1. DeepSeek, ~10 min.\n\n3 Dec: is SW-5665 stage 4 (wording sweep); also add a note at List.mapTimeBound on the constant's dependence on k (§4.4); after SW-5670.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -38696,12 +38696,12 @@
     {
       "id": 5665,
       "title": "Literature review: definitions of Big O for verified cost bounds, the major options and their trade-offs (open to changing Cost.O)",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5665",
       "labels": [],
       "epic": "proof-automation",
-      "body": "Matt, 3 Dec: 'let's do a proper literature review. Let's not bias it towards any particular solution... I'm open to changing our definition of big O... survey the landscape... what are the major options... pros and cons of each.' Fable paper lane; output docs/reviews/<id>-big-o-literature.md.\n\n10:33 3 Dec: Fable review done (lane/SW-5665, 073560b81): rec uniform (every input), strict core + O as notation over it (g + 1 hidden), pilot of O-only composition. D3906-D3908 on the page. Merge after the SW-5634 verifier. Model result: Fable, worked, 12 min (est. 75).",
+      "body": "Matt, 3 Dec: 'let's do a proper literature review. Let's not bias it towards any particular solution... I'm open to changing our definition of big O... survey the landscape... what are the major options... pros and cons of each.' Fable paper lane; output docs/reviews/<id>-big-o-literature.md.\n\n10:33 3 Dec: Fable review done (lane/SW-5665, 073560b81): rec uniform (every input), strict core + O as notation over it (g + 1 hidden), pilot of O-only composition. D3906-D3908 on the page. Merge after the SW-5634 verifier. Model result: Fable, worked, 12 min (est. 75).\n\nD3906, D3907, D3908 (Matt, 3 Dec 10:44): accept recs (uniform; hidden + 1; stay strict with several sizes until after the pilot). Stage 1 is SW-5696.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": [
@@ -38770,7 +38770,7 @@
       "where": "",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5665 §6.3 stage 2 (Sonnet, 45 min). Every ∈ O theorem today comes from Cost.ofLe on an explicit AtMost bound; callers carry callee constants (day 1 Cost.sw:74).",
+      "body": "From SW-5665 §6.3 stage 2 (Sonnet, 45 min). Every ∈ O theorem today comes from Cost.ofLe on an explicit AtMost bound; callers carry callee constants (day 1 Cost.sw:74).\n\n3 Dec: after SW-5696 (stage 2 of SW-5665).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -39098,6 +39098,58 @@
       "labels": [],
       "epic": "editor-playground",
       "body": "From SW-5678 (docs/proposals/playground-loading.md §11). DeepSeek, 5 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5696,
+      "title": "Cost strict core: Cost.Dominates (∃ c, ∀ x, t x ≤ c * g x), Cost.O g t ↔ Dominates (g + 1) t, product and loop rules with + 1 corollaries for O, bridges to the threshold form; header and syntax.md wording",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "SW-5665 §6.3 stage 1; D3906 (uniform) and D3907 (hidden + 1) accepted by Matt 3 Dec 10:44. Absorbs SW-5656 (bridges) and SW-5657 (Cost.mul). Test: check --std of Cost/Cost.sw. Then SW-5670 (pilot). Fable today, ~30 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5697,
+      "title": "Roguelike PROOFS.md gap 2: prove withSeed s (() => f (p ())) = f (withSeed s p) from State.runMap; run stitchwort axioms on it and State.runThen; rewrite gap 2 as answered",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From SW-548 (D3914 accepted). Sonnet, 30 min. If axioms reports Quot.sound for State.runThen, stop: the note's per-handler section would be wrong.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5698,
+      "title": "Docs: where the effect laws' Quot.sound comes from and the axiom-free patterns (Effect.alwaysBind, State.runThen/runMap), in Effect/Laws.sw header and proving-guide",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "docs-tutorials",
+      "body": "From SW-548 (D3914). DeepSeek, 20 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5699,
+      "title": "stitchwort axioms --why: print one chain of names from the target to the declaration that uses the axiom",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From SW-548. Sonnet, 45 min; crates/driver/src/axioms.rs keeps no path today.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
