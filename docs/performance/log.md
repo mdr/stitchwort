@@ -44,6 +44,56 @@ in [../proposals/README.md](../proposals/README.md).
 
 ---
 
+## 3 Dec 2026
+
+### SW-5634: `arithmetic` on `k * t` reads `t` once: day 1's whole-day bound written directly 477M -> 7.0M steps (57 s -> 0.5 s)
+
+- **Status:** kept (Fable lane). What `arithmetic` proves is unchanged or
+  wider; the proof term for `k * (a + b)` is smaller (`MulLeft k t`, not
+  `k` nested sums), so such theorems' hashes change: 14 in std (proofs
+  only, among them `Nat.mulLog2SuccLe` and `Map.Tree.rotateLBalanced`).
+- **Problem.** A cost bound such as `686 * ((m + 1) * (Nat.log2 (m + 1) +
+  1))` among `arithmetic`'s facts took hundreds of millions of steps, with
+  the note "over 250,000,000 evaluation steps so far, unfolding
+  `Nat.divFuel`" (SW-5611 worked round it by quantifying over the log
+  values). The log was not the cause, only the multiplier: `k * t` for a
+  `t` that isn't a variable computes to `k` copies of `t` added up, and
+  `Quoter::mul_left` recognised them by reading each copy back unfolded.
+  With `Nat.log2 (m + 1)` in `t` an unfolded read-back is some hundreds
+  of thousands of steps (`bitLength (m + 1)` steps once, to `Succ
+  (bitLength ((m + 1) / 2))`, and the division's fuelled helper is
+  written out). And when `t` is itself a sum (`(m + 1) * (l + 1)` computes
+  to `Succ (m + (m + 1) * l)`), the last copy is one more `+`, so the
+  copies were not recognised at all: `quote` walked the 686 sums one by
+  one, trying `mul_left` again at each (quadratic), and each copy's
+  product atom was read back unfolded again.
+- **How measured.** `stitchwort check --no-cache --timings` (steps per
+  declaration, deterministic), release, before (d732b33c4) and after; a
+  stack sample (`/usr/bin/sample`) of the slow check showed 686 nested
+  `Quoter::quote` frames under `quote_fact`, the time in read-back. All
+  measured.
+- **Change** (`crates/elab/src/omega.rs`, `mul_left`). Copies are compared
+  by their read-back with calls folded (the same value reads back the
+  same; cheap), the unfolded comparison only for one that differs, and
+  `t`'s unfolded read-back is made when first needed. A last copy that is
+  a sum is compared whole with `t`, up to 1000 copies: more stay sums,
+  as before, since `k * t` past 1000 is refused and `1001 * (x + y)` is
+  accepted today.
+- **Results** (steps, before / after): `t ≤ 686 * ((m + 1) * (Nat.log2 (m
+  + 1) + 1))` as fact and goal 362M / 2.4M (27 s / 0.1 s); the same with
+  an atom `f` for the log 6.4M / 0.25M; with `Nat.log2 m` 10.7M / 0.27M;
+  day 1's `solveAtMost` with the log written directly 477M /
+  7.0M; its `dayBound` 21.7M / 0.5M. The folded comparison alone (without
+  the sum case) left the first at 141M.
+- **Not done.** `Nat.log2` and `Nat.bitLength` are not opaque to
+  `arithmetic`: `Nat.log2 (m + 1)` is still read as it computes
+  (`bitLength (m + 1) - 1`, the call unfolded a step), which is what lets
+  facts about it written either way meet. `Std.Bag.foldAddTimeAtMost`
+  still takes 219M steps (11 s), in unification and zonking, not in
+  `arithmetic`: filed separately.
+- **Links.** SW-5634, SW-5611. Test:
+  `check_work::arithmetic_reads_the_copies_of_a_literal_multiple_once`.
+
 ## 2 Dec 2026
 
 ### SW-5474: the unifier's nested-call level 3,632 -> 2,848 bytes of stack; the playground-guard nesting test passes again

@@ -266,6 +266,44 @@ fn literal_times_unknown_stays_folded() {
     assert_eq!(small, huge);
 }
 
+/// SW-5634: `arithmetic` on `k * t` for a literal `k` and a `t` that isn't a
+/// variable, which computes to `k` copies of `t` added up. It recognises the
+/// copies by reading them back with their calls folded, and also when `t`
+/// is itself a sum (here `(m + 1) * (l + 1)` computes to
+/// `Succ (m + (m + 1) * l)`), so `t` is quoted once. It used to read each
+/// copy back unfolded, and to quote a sum's copies one by one: with
+/// `Nat.log2 (m + 1)` in `t`, whose unfolding is some hundreds of thousands
+/// of steps, that was 362 million steps for `k = 686` (a cost bound's
+/// constant, AoC 2026 day 1).
+#[test]
+fn arithmetic_reads_the_copies_of_a_literal_multiple_once() {
+    let program = |k: u64| {
+        let bound = format!("{k} * ((m + 1) * (Nat.log2 (m + 1) + 1))");
+        format!(
+            "import Std (Nat)\n\ntheorem t ∀ (m t: Nat) (h: t ≤ {bound}): t ≤ {bound} + 2 := arithmetic [h]\n"
+        )
+    };
+    let small = measure(program(86));
+    let large = measure(program(686));
+    println!("k * (a sum with a log): {small:?} / {large:?}");
+    // Both counts include loading the library `arithmetic` uses.
+    let grew = large.steps - small.steps;
+    assert!(
+        grew < 6_000_000,
+        "checking took {grew} more steps for 600 more copies"
+    );
+    // Copies of a sum written out are read the same way, and still prove;
+    // so do more copies of a sum than the 1000 `k * t` is taken up to,
+    // which stay sums.
+    let written = [
+        "theorem over ∀ (x y t: Nat) (h: t ≤ 1001 * (x + y)): t ≤ 1001 * (x + y) + 1 := arithmetic [h]",
+        "theorem two ∀ (x y: Nat): (x + y) + (x + y) = 2 * (x + y) := arithmetic",
+        "theorem three ∀ (x y: Nat): (x + y) + ((x + y) + (x + y)) = x * 3 + y * 3 := arithmetic",
+        "theorem notCopies ∀ (x y z: Nat): (x + y) + ((x + y) + (x + z)) = x * 3 + y * 2 + z := arithmetic",
+    ];
+    measure(written.join("\n") + "\n");
+}
+
 /// SW-1153: a `match` with a `let`-bound list before it, whose arm returns
 /// the list's length. The arm's generated equation is proved by comparing
 /// `f.%match1 0 xs`, unfolded to `Succ (List.length …)`, with `List.length
