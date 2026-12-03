@@ -41015,12 +41015,12 @@
     {
       "id": 5836,
       "title": "VS Code: the ▶ Run lens above main fails for any file in a project (E-FILE-MODE): runMain (editors/vscode/runs.js:80-90) always runs the file alone from its folder; run <namespace>.main from the project root as the test lenses do (runner.js:272-280); add 'Run with input file…' (file picker, piped to stdin)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "SW-5836",
       "labels": [],
       "epic": "dev-loop-speed",
-      "body": "From the AoC session, hit by Matt 3 Dec: open aoc/src/Aoc/Year2026/Day03/Day03.sw, click Run above main → E-FILE-MODE. A lone file keeps today's behaviour. Orchestrator's call: in a project, Run runs in the terminal (stdin typed there) and a second lens 'Run with input file…' asks for a file to pipe in; no AoC-specific input path guessing. Bug fix carries a test (the extension's tests). Sonnet, 30 min. Next build slot.",
+      "body": "From the AoC session, hit by Matt 3 Dec: open aoc/src/Aoc/Year2026/Day03/Day03.sw, click Run above main → E-FILE-MODE. A lone file keeps today's behaviour. Orchestrator's call: in a project, Run runs in the terminal (stdin typed there) and a second lens 'Run with input file…' asks for a file to pipe in; no AoC-specific input path guessing. Bug fix carries a test (the extension's tests). Sonnet, 30 min. Next build slot.\n\n15:18 3 Dec: Sonnet build lane, est. 30 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
