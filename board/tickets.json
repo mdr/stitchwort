@@ -1,5 +1,5 @@
 {
-  "next": 5770,
+  "next": 5773,
   "tickets": [
     {
       "id": 47,
@@ -39825,7 +39825,7 @@
       "where": "SW-5747",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5726 (Fable). Saves each AoC day redoing it; day 3 needs the pair case. Sonnet, 30 min.\n\n12:33 3 Dec: Fable build lane, est. 35 min (day 3, tier 1).",
+      "body": "From SW-5726 (Fable). Saves each AoC day redoing it; day 3 needs the pair case. Sonnet, 30 min.\n\n12:33 3 Dec: Fable build lane, est. 35 min (day 3, tier 1).\n\n12:44: lane done (5471f1c4e, 10 min, est. 35): Std/Ord/Time.sw with Int.compareTimeAtMost (≤4), Pair.compareWithTimeIs/AtMost, (Int,Int) ≤10 and (Nat,Nat) ≤8 corollaries, List.compareLexTimeAtMost (+ product form). Statements checked by orchestrator: all-inputs, say what names claim. Merge after SW-5727 verifier. Findings SW-5770 SW-5771 SW-5772.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -40112,6 +40112,45 @@
       "labels": [],
       "epic": "syntax-language",
       "body": "From SW-5735 (Fable, set operators stage 1). Paper/orchestrator decision, 15 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5770,
+      "title": "Cost lemmas: _ for compareTime isn't worked out (Set.containsTimeAtMost set at _ 10 (Pair.compareIntsTimeAtMost at)); solve ?f at kk from cheap's type, or name std cost functions like Pair.compareIntsTime",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From SW-5747 (Fable). Every caller writes a 100-char lambda today. Helps day 3; overlaps SW-5742 (costs ≤). Opus/Fable, 40 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5771,
+      "title": "List.compareLex and Pair.compareWith don't stop at the first difference (Ordering.andThen takes both results computed); match on the first result",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "From SW-5747 (Fable). Every Set/Map with list, pair or text-like keys walks to the end. Changes std core hashes; bounds still hold. Sonnet/Opus, 40 min, with a measurement.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5772,
+      "title": "arithmetic treats (Succ m).min (Succ n) * c as an atom even with Nat.minSucc as a fact",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From SW-5747 (Fable). Small. Sonnet, 30 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
