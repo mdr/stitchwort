@@ -39540,14 +39540,14 @@
     {
       "id": 5727,
       "title": "Check cache fault: after check --std Bag/Time.sw (or Set/Time.sw), a program using a lemma from it plus List.foldLeftTimeAtMost fails arithmetic because List.foldLeft.time and Std.List.foldLeft.time are two different definitions; --no-cache passes",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5727",
       "labels": [
         "kind:bug"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-5704 phase 2 (docs/proposals/map-set-times.md §11). F7, predates SW-5704; repro DupB/DupC/DupE (~12 lines each, §11). Day 3's Proofs/Cost.sw will hit it. Fable today.",
+      "body": "From SW-5704 phase 2 (docs/proposals/map-set-times.md §11). F7, predates SW-5704; repro DupB/DupC/DupE (~12 lines each, §11). Day 3's Proofs/Cost.sw will hit it. Fable today.\n\n11:52 3 Dec: Fable build lane, est. 50 min (blocks day 3's cost proofs).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
