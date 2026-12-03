@@ -197,6 +197,22 @@ theorem Nat.mulLog2SuccLe ∀ (n: Nat): n * (n.log2 + 1) ≤ 2 * (n * n.log2) + 
     let swap: n.log2 * n = n * n.log2 := algebra
     arithmetic [linear, spread, swap]
 
+--| The same for a square: `n * n * (n.log2 + 1)` is at most twice `n * n *
+--| n.log2`, plus one, so a bound for `n * n` steps of O(log n) each may be
+--| stated as `n * n * n.log2`.
+theorem Nat.squareLog2SuccLe ∀ (n: Nat): n * n * (n.log2 + 1) ≤ 2 * (n * n * n.log2) + 1 := match c: n ≤ 1 with
+  | True =>
+    match n with
+      | 0 => arithmetic
+      | 1 => byComputing
+      | Succ (Succ k) => arithmetic [c]
+  | False =>
+    let one: 1 ≤ Nat.log2 n := Nat.leLog2OfPowLe 1 n (arithmetic [c])
+    let linear := Nat.leMulRight 1 (Nat.log2 n) (n * n) one
+    let spread: n * n * (n.log2 + 1) = n * n * n.log2 + n * n := algebra
+    let swap: n.log2 * (n * n) = n * n * n.log2 := algebra
+    arithmetic [linear, spread, swap]
+
 --| One more item adds at most a constant factor to `n * (n.log2 + 1)`, so a
 --| bound in `n + 1` is one in `n`.
 theorem Nat.mulLog2Succ ∀ (n: Nat): (n + 1) * (Nat.log2 (n + 1) + 1) ≤ 3 * (n * (n.log2 + 1)) + 2 :=

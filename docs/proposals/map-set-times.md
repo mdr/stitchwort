@@ -1,7 +1,10 @@
 # Declared times for `Map` and `Set` (SW-5704)
 
-**Status:** 3 December 2026. A design note from a paper phase: nothing was built or run.
-Implementation (§7) waits for a build slot. No decision here is Matt's (§9).
+**Status:** 3 December 2026. Tier 1 (§5.1) is built: `Map.get`, `Map.insert` and
+`Map.size` have declared times and `std/Set/Time.sw` has the `Set` lemmas. A probe with
+day 3's shape proves `O (n * n * log2 n)` from them. Day 3 itself is still `E-NO-TIME`,
+for a reason outside std (§11). No decision here is Matt's (§9). §§0 to 10 are the design
+as written before the build; §11 says what the build found.
 
 How claims are marked: **[checked]** read in the code at the place given; **[inferred]**
 reasoning from that, not run; **[to probe]** to be settled by running it in phase 2.
@@ -355,3 +358,56 @@ orchestrator:
 - **F6.** `cost-bounds.md` §9's stage 6 row and `aoc-2026-bounds.md` §3.4 still describe
   `H(s) = s` and trusted entries as live options; both were overtaken by SW-5612. A
   one-line status edit each.
+
+## 11. What the build found (phase 2)
+
+**Built as designed.** The elaborator accepted the statements of §4 as written; the
+constants are `Map.getTime = levels * (maxCost + 2) + 4`, `Map.insertTime = levels *
+(maxCost + 35) + 5`, `Map.sizeTime = 5`, and for sets `(3 * log2 (set.size + 1) + 3) *
+(bound + 2) + 7` (`contains`) and `… * (bound + 35) + 7` (`insert`). `Nat.squareLog2SuccLe`
+(`n * n * (log2 n + 1) ≤ 2 * (n * n * log2 n) + 1`) was added to `Nat/Bits.sw`, since a
+bound of `n * n` lookups is stated as `n * n * log2 n`.
+
+**The probe.** A program with day 3's shape (a `Set` of a two-`Int` record built with
+`toSet`, then `pairs.count` with two lookups per pair, `&&` between them) proves
+`solve.time ∈ O (n * n * Nat.log2 n) where n := trees.length` from
+`Set.fromListTimeAtMostLength`, `Set.containsTimeAtMost`, `Set.sizeFromList`,
+`List.lengthPairsDouble` and day 3's own `pairsTimeIs` and `countTimeAtMost`: 150 lines,
+of which the solver's part is about 60.
+
+**Day 3 is still blocked, by its key type's instance (F8).** `Location` is `Coords YDown`,
+and `Coords` has a type parameter, so its derived instance `Coords.%instOrd` is a
+definition with a parameter. Passing it to `Set.contains` is then a call, whose time the
+derivation tries to make and can't: the instance's body is a record of partly applied
+functions (`Coords.%decide` given 1 argument of 3). The chain `check` reports:
+`Forest.hasTree` → `Coords.%instOrd` → `Coords.%instDecEq` → "applies `Coords.%decide` to 1
+arguments where it takes 3". The same stops every instance with parameters: `Set (Int,
+Int)` (`Pair.instOrd`), `Set (List Nat)` (`List.instOrd`), and a record with a type
+parameter. A set of `Nat`s or of a record without parameters works, because its instance
+is a constant. The fix is in `crates/elab/src/time.rs`, not std: building a dictionary
+stores functions and calls none, so a partly applied function that is only stored should
+cost its arguments; the methods are already charged where they are called
+(`known_dictionary`). An Opus lane, with audit shapes for a pair key and a parameterised
+record key.
+
+**F2, answered.** A program can't write `Spot.%compare.time` (`E-PARSE` at `.%`), but it
+doesn't need to: a definition with the same body as the generated comparison's cost
+(`Int.compare.time a.x b.x + Int.compare.time a.y b.y + Ordering.andThen.time … + 2`) is
+equal to it by computing, since records have eta, and the lemmas take it as
+`compareTime`. docs/syntax.md, "Declared times", shows it. Passing `_` for `compareTime`
+doesn't work (`arithmetic` needs the goal known).
+
+**A check-cache fault (F7).** After `check --std Bag/Time.sw` (or `Set/Time.sw`) has
+written that file's cache entry, a program that uses a lemma from it and then
+`List.foldLeftTimeAtMost` fails in `arithmetic`: the goal's `List.foldLeft.time` and the
+lemma's `Std.List.foldLeft.time` are two definitions. With `--no-cache` it checks. It
+happens on main's std too (reproduced with `Bag.entriesTimeIs`), so it predates this lane;
+it would bite day 3's `Proofs/Cost.sw`, which uses both kinds of lemma.
+
+**More findings.**
+
+- **F9.** `f.time ∈ O (…) where …` refuses a function with an `auto` parameter
+  (`E-COST-BOUND`), so every `O` theorem about `Set`, `Map` and `Bag` is written out as
+  `Cost.O` over a tuple of the arguments and gets no hover line.
+- **F10.** The probe's `solveAtMost` takes over 250 million evaluation steps (about 15 s),
+  unfolding the record projection `Forest.trees` under `arithmetic`.
