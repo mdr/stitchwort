@@ -3151,6 +3151,7 @@ pub(crate) fn infer_value(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
         Expr::Arrow(a, b) => infer_arrow(cx, a, b),
         // `x in c`: a proposition, by the type of `c`.
         Expr::Binary(BinOp::In, a, b, op) => crate::membership::infer_member(cx, *op, a, b),
+        Expr::Binary(BinOp::Subset, a, b, op) => crate::subset::infer_subset(cx, *op, a, b),
         // Arithmetic and comparisons: typed a group at a time.
         Expr::Binary(..) => crate::numbers::group(cx, expr, None),
         Expr::If { .. } => infer_if(cx, expr),
@@ -7636,6 +7637,9 @@ fn check_value_against(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Valu
         (Expr::Binary(BinOp::In, a, b, op), _) => {
             crate::membership::check_member(cx, *op, a, b, &expected)
         }
+        (Expr::Binary(BinOp::Subset, a, b, op), _) => {
+            crate::subset::check_subset(cx, *op, a, b, &expected)
+        }
         (Expr::Binary(op, ..), _) if crate::numbers::is_arith(*op) => {
             Ok(crate::numbers::group(cx, expr, Some(&expected))?.0)
         }
@@ -9152,6 +9156,12 @@ pub(crate) fn if_h_condition(cx: &mut Ctx, h: &AstName, cond: &Expr) -> Result<(
         let ((prop, decision), binding) =
             crate::chain::around(cx, name, value, |cx| if_h_condition(cx, h, &rest))?;
         return Ok((binding.inline(cx, &prop)?, binding.wrap(decision)));
+    }
+    // `a ⊆ b` on two sets or two lists: its instance, named (`subset.rs`).
+    if let Some(decision) = crate::subset::decision(cx, cond)? {
+        let (prop, _) = check_type(cx, cond)?;
+        let (decision, _) = infer(cx, &decision)?;
+        return Ok((prop, decision));
     }
     let (prop, sort) = check_type(cx, cond).map_err(|e| {
         if is_true_test(cond) {

@@ -1198,6 +1198,21 @@ theorem bigOne: ∃ (n ∈ [4, 9]) => n ≥ 5 := (9, Inr (Inl byComputing), arit
 
 They are shorthand: `∀ (x ∈ xs) => P` is `∀ (x: _) => x ∈ xs → P`, and `∃ (x ∈ xs) => P` is `∃ (x: _) => x ∈ xs ∧ P`, the same statements with the same hashes. So a proof of the `∀` takes the element and then the proof that it is in the collection (`i inRange => …`), and a proof of the `∃` is a tuple of the element, its membership and the rest. The variable's type is the collection's element type; where nothing fixes it, write it inside: `∀ ((n: Int) ∈ [1, 2, 3]) => …`. The collection may be a list, a range, a set, a map (its keys) or a bag, as for `x ∈ c`. Several binders nest left to right, so a later one can range over an earlier one, `∀ (row ∈ grid) (cell ∈ row) => cell < 10`, and `(a b ∈ xs)` is `(a ∈ xs) (b ∈ xs)`.
 
+"Everything in `a` is in `b`" has its own symbol: `a ⊆ b` is `∀ (x ∈ a) => x ∈ b`, the same statement again, and `a ⊇ b` is `b ⊆ a`. So a proof of one is a function of a member and its membership, and a hypothesis `sub: a ⊆ b` is used by applying it, `sub x member`. As a condition it is a test, like `∈`:
+
+<!-- snippet: proofs.sw#subset -->
+```stitchwort
+theorem stillAllowed ∀ (asked allowed more: List Nat) (sub: asked ⊆ allowed) (grows: allowed ⊆ more): asked ⊆ more :=
+  x member => grows x (sub x member)
+
+def refused (allowed: List Nat) (requests: List (List Nat)): List (List Nat) :=
+  requests.filter (asked => ¬(asked ⊆ allowed))
+
+test "refused" := refused [1, 2, 3] [[1], [2, 5], [3, 1]] == [[2, 5]]
+```
+
+Either side may be a list, a `Set`, the keys of a `Map` or a `Bag`, and the two needn't match: `xs ⊆ seen` asks whether every element of the list `xs` is in the set `seen`. These two symbols have no ASCII spelling; without them, write the `forall`, or the test `a.isSubset b` on sets.
+
 Write `∀` for a hypothesis that is about every value, as `all` and `comm` are. A theorem's own variables go before the colon, either in brackets (`theorem zeroPlus (n: Nat): 0 + n = n`) or after `∀` (`theorem zeroPlusAll ∀ (n: Nat): 0 + n = n`); the two state the same thing. A `∀` after the colon gets the warning `L-THEOREM-BINDERS`, and the editor's quick fix moves its variables before the colon. Goals and messages show a function type whose result is plainly a statement with `∀`, however it was written ([the syntax reference](../syntax.md#logic-notation-in--and-exists) says when).
 
 ### Building and opening `∃` and `∧`: tuples

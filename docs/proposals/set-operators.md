@@ -5,6 +5,23 @@ Written against `main` at `d1e55f903`. A paper design: nothing here was built or
 every "should work" below is from reading the code. Migration cost (hashes, snapshots,
 sweeps) is not counted; options are judged by where they end up (D2303).
 
+**Decided** (Matt, 3 Dec 2026): D3930 the proposition, D3931 lawful interfaces, D3932 Unicode
+only. **Stage 1 (`⊆`, `⊇`) is built** (SW-5735), as §2 P describes, with three things this
+note left open now known:
+
+- **The decision of `if h: a ⊆ b`.** An instance whose conclusion is a `∀` is found by the
+  decision search, but only while neither side computes: the search matches instances against
+  what the proposition computes to, and with a constant on a side (`asked ⊆ allowed`, `allowed`
+  a definition) each membership computes past the instance's shape (`E-AUTO-NONE`). So the
+  fallback of §2 P is used: for `if h: a ⊆ b` on two sets or two lists `subset.rs` names the
+  instance (`Set.decSubset`, `List.decSubset`). Inside a larger condition (`a ⊆ b ∧ p`) the
+  search still decides it only when neither side computes.
+- **Binder names are not hashed** (§10): `xs ⊆ s` and `∀ (y ∈ xs) => y ∈ s` have one hash
+  (`hash_stability::subset_hashes_as_the_long_form`).
+- **`tools/fmt`** refuses a file with either symbol without a change: its lexer fails on any
+  character past ASCII that `Tok.unicodeAlias` doesn't list (`tools/fmt/src/Syntax/Lexer.sw`,
+  `item`).
+
 Related notes: [logic-notation.md](logic-notation.md) (`∈`, D1200 to D1211, which refused
 these symbols), [subtraction.md](subtraction.md) (the lawful-operator precedent, D3883),
 [bool-as-proposition.md](bool-as-proposition.md) (a test as a proposition, readings).

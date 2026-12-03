@@ -117,6 +117,7 @@ pub mod search;
 mod shared;
 pub mod shown;
 mod state;
+mod subset;
 mod term_util;
 pub mod timings;
 pub mod trace;

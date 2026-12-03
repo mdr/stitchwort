@@ -450,6 +450,16 @@ theorem belowTop ∀ (n: Nat): ∀ (i ∈ 0 ..< n) => i < n := i inRange => arit
 theorem bigOne: ∃ (n ∈ [4, 9]) => n ≥ 5 := (9, Inr (Inl byComputing), arithmetic)
 -- end bounded
 
+-- begin subset
+theorem stillAllowed ∀ (asked allowed more: List Nat) (sub: asked ⊆ allowed) (grows: allowed ⊆ more): asked ⊆ more :=
+  x member => grows x (sub x member)
+
+def refused (allowed: List Nat) (requests: List (List Nat)): List (List Nat) :=
+  requests.filter (asked => ¬(asked ⊆ allowed))
+
+test "refused" := refused [1, 2, 3] [[1], [2, 5], [3, 1]] == [[2, 5]]
+-- end subset
+
 test "unseen" := unseen [1, 2] [1, 2, 3] == [3]
 
 -- begin literal-arms

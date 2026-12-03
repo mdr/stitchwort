@@ -2176,6 +2176,9 @@ impl<'g> Printer<'g> {
     /// in the group. An unused explicit binder, `p → q`, ends the run, so a
     /// hypothesis stays an implication inside the body.
     fn forall(&self, names: &mut Vec<Name>, term: &Term) -> (String, Prec) {
+        if let Some(subset) = self.subset(names, term) {
+            return (subset, Prec::Eq);
+        }
         // Each group: its kind, its type as printed (for a bounded group,
         // its range), its names, and whether it is bounded.
         let mut groups: Vec<(Icit, String, Vec<Name>, bool)> = Vec::new();
@@ -2245,6 +2248,44 @@ impl<'g> Printer<'g> {
             format!("{forall} {} => {body}", groups.join(" ")),
             Prec::Arrow,
         )
+    }
+
+    /// `a ⊆ b` for `term` when it is `∀ (x ∈ a) => x ∈ b`, with `x` in
+    /// neither `a` nor `b` (D3930). The symbol has no ASCII form, so
+    /// printing for JavaScript keeps the `forall`.
+    fn subset(&self, names: &mut Vec<Name>, term: &Term) -> Option<String> {
+        if self.ascii.get() {
+            return None;
+        }
+        let Term::Pi(_, Icit::Explicit, _, after, _) = term.strip_loc() else {
+            return None;
+        };
+        // `rest` is under `x` and the premise's proof, which it doesn't
+        // mention.
+        let (smaller, rest) = self.bounded_premise(after)?;
+        let larger = self.member_of(rest, 1)?;
+        if larger.mentions(1) {
+            return None;
+        }
+        let smaller = self.print_under(names, 1, smaller, Prec::Range);
+        let larger = self.print_under(names, 2, larger, Prec::Range);
+        Some(format!("{smaller} ⊆ {larger}"))
+    }
+
+    /// The container `c` of `prop` if it is `x ∈ c` on a list, a set or a
+    /// map, `x` being the variable with index `var`.
+    fn member_of<'t>(&self, prop: &'t Term, var: usize) -> Option<&'t Term> {
+        if let Some((x, under, xs)) = self.membership(prop) {
+            return matches!(x.strip_loc(), Term::Var(i) if *i == var + under).then_some(xs);
+        }
+        let Term::Eq(_, test, t) = prop.strip_loc() else {
+            return None;
+        };
+        if !self.is_ctor(t, Builtin::True) {
+            return None;
+        }
+        let (x, container) = self.keyed_membership(test)?;
+        matches!(x.strip_loc(), Term::Var(i) if *i == var).then_some(container)
     }
 
     /// The range of a bounded binder, from what follows its variable: an

@@ -491,6 +491,8 @@ impl<'f> Lower<'f> {
             Tok::Le => (BinOp::Le, false),
             Tok::Gt => (BinOp::Lt, true),
             Tok::Ge => (BinOp::Le, true),
+            Tok::Subset => (BinOp::Subset, false),
+            Tok::Superset => (BinOp::Subset, true),
             Tok::Compose | Tok::ComposeForward => {
                 let rhs = self.part_or_missing(rhs, node, "its right operand")?;
                 let lhs = self.expr(lhs)?;
@@ -977,6 +979,7 @@ mod tests {
             "-1.abs + f -1 -x !y",
             "f (-x) [-1]",
             "x ∈ xs && y ∉ ys && z !in zs",
+            "a ⊆ b ∧ c ++ d ⊇ e",
             "0 ..< n ++ (1 ..= m)",
             "[(0 ..< n)]",
             "[(0 ..< n),]",

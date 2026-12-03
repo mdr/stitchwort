@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: `⊆` needs a list, a set, a map or a bag on each side
+   ╭─[ reject/subset-not-a-collection.sw:3:40 ]
+   │
+ 3 │ theorem sub ∀ (n: Nat) (xs: List Nat): n ⊆ xs := ?
+   │                                        ┬  
+   │                                        ╰── this is a `Nat`
+   │ 
+   │ Note: `a ⊆ b` says that every member of `a` is a member of `b`: it is `∀ (x ∈ a) => x ∈ b`
+───╯

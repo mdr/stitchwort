@@ -753,6 +753,7 @@ pub(crate) fn op_text(op: BinOp) -> &'static str {
         BinOp::And => "&&",
         BinOp::Or => "||",
         BinOp::In => "in",
+        BinOp::Subset => "⊆",
     }
 }
 

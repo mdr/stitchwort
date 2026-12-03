@@ -2176,7 +2176,8 @@ pub fn method_section_of(expr: &Expr) -> Option<(Vec<&str>, bool)> {
         | BinOp::Mul
         | BinOp::Div
         | BinOp::Mod
-        | BinOp::In,
+        | BinOp::In
+        | BinOp::Subset,
         l,
         _,
         _,
@@ -2470,7 +2471,7 @@ pub struct BoundedFold<'a> {
 }
 
 /// Whether `expr` mentions a variable written `name`, or a field of it.
-fn mentions_variable(expr: &Expr, name: &str) -> bool {
+pub(crate) fn mentions_variable(expr: &Expr, name: &str) -> bool {
     let mut stack = vec![expr];
     let mut children = Vec::new();
     while let Some(e) = stack.pop() {

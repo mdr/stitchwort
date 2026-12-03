@@ -4671,9 +4671,19 @@ fn names_and_proofs(work: Vec<Work<'_>>) -> Vec<Ref<'_>> {
             | Expr::Goal(_)
             | Expr::Missing(_)
             | Expr::Unit(_) => {}
-            Expr::Binary(BinOp::In, a, b, _) => {
+            Expr::Binary(op @ (BinOp::In | BinOp::Subset), a, b, _) => {
                 out.extend(MEMBERSHIP.iter().map(Ref::Name));
                 out.push(Ref::Dot(&MEMBERSHIP[0], "contains".to_string(), None));
+                if *op == BinOp::Subset {
+                    // The tests it is where a `Bool` is expected. Its
+                    // decisions aren't named: `Set.decSubset` is in
+                    // `isSubset`'s library file, which this dot call
+                    // loads when `Set` is, and `List.decSubset` in
+                    // `List.decMem`'s. Naming `Set.decSubset` would make
+                    // every library file that writes `⊆` need `Set`'s.
+                    out.push(Ref::Dot(&MEMBERSHIP[0], "isSubset".to_string(), None));
+                    out.push(Ref::Dot(&MEMBERSHIP[0], "all".to_string(), None));
+                }
                 then(&mut stack, vec![Work::Expr(a), Work::Expr(b)]);
             }
             Expr::Binary(BinOp::Range | BinOp::RangeThrough, a, b, _) => {

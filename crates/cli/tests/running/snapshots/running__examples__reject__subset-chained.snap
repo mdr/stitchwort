@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-COMPARISON-CHAIN] Error: `⊆` can't be part of a chain of comparisons
+   ╭─[ reject/subset-chained.sw:4:38 ]
+   │
+ 4 │ theorem sub (xs ys zs: List Nat): xs ⊆ ys ⊆ zs := ?
+   │                                      ┬    ┬  
+   │                                      ╰─────── this comparison
+   │                                           │  
+   │                                           ╰── can't be followed by this one
+   │ 
+   │ Note: write the two separately, joined with `∧`: `a ⊆ b ∧ b ⊆ c`
+───╯

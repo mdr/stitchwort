@@ -1050,6 +1050,9 @@ pub enum BinOp {
     /// (D1201); the operator's span is the `Binary`'s. `x !in c` is parsed as
     /// `!(x in c)`.
     In,
+    /// `a ⊆ b`: every member of `a` is a member of `b`, the proposition
+    /// `∀ (x ∈ a) => x ∈ b` (D3930). `a ⊇ b` is parsed as `b ⊆ a`.
+    Subset,
 }
 
 impl Expr {
@@ -1088,6 +1091,7 @@ impl BinOp {
             BinOp::Div => "/",
             BinOp::Mod => "%",
             BinOp::In => "in",
+            BinOp::Subset => "⊆",
         }
     }
 }
