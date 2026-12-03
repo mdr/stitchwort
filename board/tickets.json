@@ -39115,15 +39115,17 @@
     {
       "id": 5696,
       "title": "Cost strict core: Cost.Dominates (∃ c, ∀ x, t x ≤ c * g x), Cost.O g t ↔ Dominates (g + 1) t, product and loop rules with + 1 corollaries for O, bridges to the threshold form; header and syntax.md wording",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5696",
       "labels": [],
       "epic": "proof-automation",
-      "body": "SW-5665 §6.3 stage 1; D3906 (uniform) and D3907 (hidden + 1) accepted by Matt 3 Dec 10:44. Absorbs SW-5656 (bridges) and SW-5657 (Cost.mul). Test: check --std of Cost/Cost.sw. Then SW-5670 (pilot). Fable today, ~30 min.\n\n10:49 3 Dec: Fable build lane, est. 40 min.\n\n11:08: done (be389b0ce), 21 new declarations, prelude hashes additions only, audit Std.Cost 37/0; waiting to merge after the SW-5650 verifier. Model result: Fable, worked, 19 min (est. 40).",
+      "body": "SW-5665 §6.3 stage 1; D3906 (uniform) and D3907 (hidden + 1) accepted by Matt 3 Dec 10:44. Absorbs SW-5656 (bridges) and SW-5657 (Cost.mul). Test: check --std of Cost/Cost.sw. Then SW-5670 (pilot). Fable today, ~30 min.\n\n10:49 3 Dec: Fable build lane, est. 40 min.\n\n11:08: done (be389b0ce), 21 new declarations, prelude hashes additions only, audit Std.Cost 37/0; waiting to merge after the SW-5650 verifier. Model result: Fable, worked, 19 min (est. 40).\n\nVerified on main (check --std Cost.sw, Day01/02 proofs, prelude/projects hashes).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "be389b0ce"
+      ]
     },
     {
       "id": 5697,
