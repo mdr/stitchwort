@@ -1,5 +1,3 @@
---| Day 2's tests: the examples from the puzzle.
-
 namespace Aoc.Year2026.Day02.Tests
 import Aoc.Year2026.Day02 (..)
 import Std (Fail, Result, Text)

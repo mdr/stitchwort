@@ -12,7 +12,6 @@ import Aoc.Year2026.Day02 (..)
 import Aoc.Year2026.Day02.Spec (..)
 import Std (List, Nat, Option, Void)
 
---| No move is longer than a full lap.
 theorem moveAtMostLap ∀ (here target: Color): distanceTo here target ≤ Color.count := cases here, target
 
 --| A move falls short of a full lap by at least how much further back from
@@ -72,7 +71,6 @@ theorem sortedShortfall ∀ (here: Color) (arranged: Program) (furthest: Nat)
         sortedShortfall next rest furthest restSorted after (other inRest => within other (Inr inRest)) nextWithin
       rewrite List.sumByCons then arithmetic [distanceBackFromRed here next nextBehind, later, nextBehind, nextWithin]
 
---| No colour of the program is further back than its furthest back.
 theorem furthestBound ∀ (program: Program) (color: Color)
     (member: color ∈ program):
     color.backFromRed ≤ (program.maximumOf .backFromRed).getOr 0 :=
@@ -114,7 +112,6 @@ theorem part2Formula ∀ (program: Program):
       arithmetic
   arithmetic [unfolded, atLeast, atMost, List.permLength _ _ perm]
 
---| No order of the program takes the robot further than the Elves' trick.
 theorem part2Longest ∀ (program arranged: Program)
     (same: List.Perm arranged program):
     simulateRobot (position := 0) arranged ≤ solvePart2 program :=

@@ -15,7 +15,6 @@ namespace Aoc.Year2026.Day01.Spec
 import Aoc.Year2026.Day01 (..)
 import Std (List, Nat)
 
---| How many times `id` occurs in the list.
 def occurrences (ids: List ContainerId) (id: ContainerId): Nat := ids.count (== id)
 
 --| `answer` is the product of three different IDs from the list, each of

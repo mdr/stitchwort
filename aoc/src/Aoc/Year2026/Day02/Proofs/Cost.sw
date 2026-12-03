@@ -8,10 +8,8 @@ import Std (Char, Cost, Effect, Fail, Function, List, Nat, Pair, Text)
 import Std.Cost (O)
 import Std.Nat (log2)
 
---| `distanceTo` takes at most 8 calls, whichever colours it is given.
 theorem distanceToAtMost ∀ (here target: Color): distanceTo.time here target ≤ 8 := cases here, target
 
---| `distanceTo` takes constant time.
 theorem distanceToConstant: distanceTo.time ∈ O (1) :=
   Cost.ofLe _ _ 1 8 (args => arithmetic [distanceToAtMost args.fst args.snd])
 
@@ -20,7 +18,6 @@ theorem moveAtMost ∀ (here target: Color):
     Function.uncurry.time distanceTo (MkPair here target) (h t => distanceTo.time h t) ≤ 11 :=
   cases here, target
 
---| `solvePart1` takes at most `15 * n + 6` calls.
 theorem part1AtMost ∀ (program: Program): solvePart1.time program ≤ 15 * program.length + 6 :=
   let pairs := [Red, ..program].zipWithNext
   let walk := List.zipWithNextTimeLe [Red, ..program]
@@ -35,15 +32,11 @@ theorem part1AtMost ∀ (program: Program): solvePart1.time program ≤ 15 * pro
   let size := List.lengthZipWithNext [Red, ..program]
   arithmetic [walk, moves, size]
 
---| `solvePart1` is linear in the program's length.
 theorem part1Linear: solvePart1.time ∈ O (n) where n := program.length :=
   Cost.ofLe _ _ 15 6 (program => part1AtMost program)
 
---| `Color.backFromRed` takes at most 8 calls, whichever colour it is given.
 theorem backAtMost ∀ (c: Color): Color.backFromRed.time c ≤ 8 := cases c
 
---| `furthestFirst` takes at most `176 * n * (n.log2 + 1) + 6` calls.
---|
 --| Proof idea: it is `sortOn` by `backFromRed`, whose key costs at most 8
 --| calls and whose comparison at most 4 ([`List.sortOnTimeAtMost`]).
 theorem furthestFirstAtMost ∀ (program: Program):
@@ -58,7 +51,6 @@ theorem furthestFirstAtMost ∀ (program: Program):
       Nat.compareTimeAtMost
   arithmetic [sorted]
 
---| `furthestFirst`, the sort by `backFromRed`, is O(n log n).
 theorem furthestFirstBound: furthestFirst.time ∈ O (n * log2 n) where n := program.length :=
   Cost.ofLe _ _ 352 182 (program =>
     let regroup: 176 * program.length * (program.length.log2 + 1)
@@ -66,8 +58,7 @@ theorem furthestFirstBound: furthestFirst.time ∈ O (n * log2 n) where n := pro
       algebra
     arithmetic [furthestFirstAtMost program, regroup, Nat.mulLog2SuccLe program.length])
 
---| Reading one letter takes at most 100 calls, whichever character it is:
---| the six colours one call, anything else the failure message's building.
+--| The six colours take one call; anything else builds the failure message.
 theorem fromLetterAtMost ∀ (letter: Char): Color.fromLetter.time letter ≤ 100 := match letter with
   | MkChar code valid =>
     match code with
@@ -79,8 +70,6 @@ theorem fromLetterAtMost ∀ (letter: Char): Color.fromLetter.time letter ≤ 10
       | 121 => byComputing
       | other => byComputing
 
---| `parseProgram` takes at most `165 * m + 170` calls on `m` characters.
---|
 --| Proof idea: it trims the input, takes its characters and maps `fromLetter`
 --| over them, up to the first failure; trimming takes linear time and never
 --| lengthens the text, and each letter costs at most 100 calls.
@@ -90,17 +79,12 @@ theorem parseProgramAtMost ∀ (input: Text): parseProgram.time input ≤ 165 * 
   let mapped := List.mapFailTimeAtMost input.trim.chars Color.fromLetter Color.fromLetter.time 100 fromLetterAtMost
   arithmetic [trimmed, size, mapped]
 
---| `parseProgram` is linear in the input's length.
 theorem parseProgramLinear: parseProgram.time ∈ O (m) where m := input.length :=
   Cost.ofLe _ _ 165 170 (input => parseProgramAtMost input)
 
---| Sorting does not change how many instructions there are.
 theorem furthestFirstLength ∀ (program: Program): (furthestFirst program).length = program.length :=
   List.permLength (furthestFirst program) program (List.sortOnPerm program .backFromRed)
 
---| `solvePart2` takes at most `199 * (n * (n.log2 + 1)) + 13` calls: the sort,
---| then part 1 on the sorted program, which is as long.
---|
 --| Proof idea: `solvePart2` is `furthestFirst` then `solvePart1` plus one
 --| call; each bound is known ([`furthestFirstAtMost`], [`part1AtMost`]), and
 --| `n` is at most `n * (n.log2 + 1)`.
@@ -119,7 +103,6 @@ theorem part2AtMost ∀ (program: Program):
     _ = furthestFirst.time program + solvePart1.time (furthestFirst program) + 1 := byComputing
     _ ≤ 199 * (program.length * (program.length.log2 + 1)) + 13 := arithmetic [sorted, walked, same, atLeast]
 
---| Part 2 is O(n log n) in the program's length.
 theorem part2Bound: Cost.O (program => program.length * log2 program.length) solvePart2.time :=
   Cost.ofLe _ _ 398 212 (program => arithmetic [part2AtMost program, Nat.mulLog2SuccLe program.length])
 
@@ -129,9 +112,8 @@ def solve (input: Text): {Fail} (Nat, Nat) :=
   let program := parseProgram input
   (solvePart1 program, solvePart2 program)
 
---| `solve` takes at most `m * (m.log2 + 1) * 379 + 196` calls on `m`
---| characters (the factor is written last: `arithmetic` takes literal
---| factors on the left only up to 1000).
+--| The factor is written last: `arithmetic` takes literal factors on the
+--| left only up to 1000.
 --|
 --| Proof idea: parsing is linear ([`parseProgramAtMost`]); if it finishes, it
 --| gives one instruction a letter ([`List.lengthMapFail`]), so at most `m`
@@ -173,7 +155,5 @@ theorem solveAtMost ∀ (input: Text): solve.time input ≤ input.length * (inpu
     (arithmetic [Nat.mulLog2Mono letters.length m (Text.lengthTrim input)])
     (Cost.mulLe m 1 (m.log2 + 1) (arithmetic))
 
---| The whole day, parsing then both parts, is O(m log m) in the input's
---| length.
 theorem dayBound: solve.time ∈ O (m * log2 m) where m := input.length :=
   Cost.ofLe _ _ 758 575 (input => arithmetic [solveAtMost input, Nat.mulLog2SuccLe input.length])

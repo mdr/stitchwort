@@ -19,10 +19,8 @@ type Color = | Red | Orange | Yellow | Green | Blue | Violet
 --| The robot's program: the colour of each waypoint to go to next, in order.
 type Program = List Color
 
---| The puzzle input: one line of colour letters, `obbvb`.
 def parseProgram (input: Text): {Fail} Program := input.trim.chars.map Color.fromLetter
 
---| The colour a letter names: its initial, `r` for red.
 def Color.fromLetter: Char → {Fail} Color
   | 'r' => Red
   | 'o' => Orange
@@ -38,8 +36,6 @@ def Color.fromLetter: Char → {Fail} Color
 def distanceTo (here target: Color): Nat :=
   if here.index < target.index then target.index - here.index else target.index + Color.count - here.index
 
---| The distance the program takes the robot, starting at a red waypoint: the
---| sum of its moves, each from one waypoint's colour to the next's.
 def solvePart1 (program: Program): Nat := [Red, ..program].zipWithNext.sumBy distanceTo.uncurry
 
 --| How many colours back from red a colour is, going round: red 0, violet
@@ -48,9 +44,6 @@ def solvePart1 (program: Program): Nat := [Red, ..program].zipWithNext.sumBy dis
 --| the next one back. So the Elves' trick takes the colours in this order.
 def Color.backFromRed (color: Color): Nat := (Color.count - color.index) % Color.count
 
---| The program in the order the Elves' trick gives, each move as far as
---| any instruction left could take the robot, starting at a red waypoint.
 def furthestFirst (program: Program): Program := program.sortOn .backFromRed
 
---| The distance the program takes the robot, put furthest-first.
 def solvePart2: Program → Nat := solvePart1 ∘ furthestFirst

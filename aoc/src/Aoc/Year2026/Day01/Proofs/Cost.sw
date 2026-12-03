@@ -10,9 +10,7 @@ import Std (Bag, Bool, Cost, Decidable, Effect, Fail, List, Nat, Pair, Text)
 import Std.Cost (O)
 import Std.Nat (log2)
 
---| `productOfFirstThree` takes at most `4 * d + 20` calls on a ranking of
---| `d` entries: the test for a tie walks the rest of the ranking, at 3 calls
---| an entry.
+--| The test for a tie walks the rest of the ranking, at 3 calls an entry.
 theorem productOfFirstThreeAtMost ∀ (ranked: List (ContainerId, Nat)):
     productOfFirstThree.time ranked ≤ 4 * ranked.length + 20 :=
   match ranked with
@@ -35,8 +33,6 @@ theorem idCompareAtMost ∀ (a b: ContainerId):
     ContainerId.value.time a + ContainerId.value.time b + (1 + Nat.compare.time a.value b.value) ≤ 6 :=
   match a, b with | ContainerId x, ContainerId y => arithmetic [Nat.compareTimeAtMost x y]
 
---| `idCounts` takes at most `275 * n * (n.log2 + 1) + 15` calls on `n` IDs.
---|
 --| Proof idea: building the bag is O(n log d) ([`Bag.fromListTimeAtMost`]),
 --| and `d ≤ n` makes each step's `3 * log2 (d + 1) + 3` at most `6 *
 --| (n.log2 + 1)`; reading the entries back is O(d).
@@ -58,8 +54,6 @@ theorem idCountsAtMost ∀ (ids: List ContainerId): idCounts.time ids ≤ 275 * 
     _ = 1 + (1 + Bag.fromList.time ids cmpT + Bag.entries.time ids.toBag) := byComputing
     _ ≤ 275 * (n * (n.log2 + 1)) + 15 := arithmetic [fromList, entries, few, all, regroup, linear]
 
---| `solvePart1` takes at most `343 * n * (n.log2 + 1) + 41` calls on `n` IDs.
---|
 --| Proof idea: counting ([`idCountsAtMost`]), then sorting the `d ≤ n`
 --| counts with a key and a comparison of constant cost, which is O(d log d)
 --| and so O(n log n) ([`Nat.mulLog2Mono`]), then a walk of the sorted
@@ -89,8 +83,7 @@ theorem part1AtMost ∀ (ids: List ContainerId): solvePart1.time ids ≤ 343 * (
           + productOfFirstThree.time (counts.sortOnDescending Pair.snd)) := byComputing
     _ ≤ 343 * (n * (n.log2 + 1)) + 41 := arithmetic [idCountsAtMost ids, sorted, regroup, smaller, same, pick, linear]
 
---| `solvePart2` takes at most `343 * n * (n.log2 + 1) + 41` calls on `n`
---| IDs, as `solvePart1` does: the sort is ascending instead.
+--| The same bound as `part1AtMost`: only the sort's direction differs.
 theorem part2AtMost ∀ (ids: List ContainerId): solvePart2.time ids ≤ 343 * (ids.length * (ids.length.log2 + 1)) + 41 :=
   let n := ids.length
   let counts := idCounts ids
@@ -116,24 +109,19 @@ theorem part2AtMost ∀ (ids: List ContainerId): solvePart2.time ids ≤ 343 * (
           + productOfFirstThree.time (counts.sortOn Pair.snd)) := byComputing
     _ ≤ 343 * (n * (n.log2 + 1)) + 41 := arithmetic [idCountsAtMost ids, sorted, regroup, smaller, same, pick, linear]
 
---| Counting the IDs is O(n log n).
 theorem idCountsBound: idCounts.time ∈ O (n * log2 n) where n := ids.length :=
   Cost.ofLe _ _ 550 290 (ids => arithmetic [idCountsAtMost ids, Nat.mulLog2SuccLe ids.length])
 
---| Taking the first three of a ranking is linear in its length.
 theorem productOfFirstThreeLinear: productOfFirstThree.time ∈ O (d) where d := ranked.length :=
   Cost.ofLe _ _ 4 20 (ranked => productOfFirstThreeAtMost ranked)
 
---| Part 1 is O(n log n) in the number of IDs.
 theorem part1Bound: solvePart1.time ∈ O (n * log2 n) where n := ids.length :=
   Cost.ofLe _ _ 686 384 (ids => arithmetic [part1AtMost ids, Nat.mulLog2SuccLe ids.length])
 
---| Part 2 is O(n log n) in the number of IDs.
 theorem part2Bound: solvePart2.time ∈ O (n * log2 n) where n := ids.length :=
   Cost.ofLe _ _ 686 384 (ids => arithmetic [part2AtMost ids, Nat.mulLog2SuccLe ids.length])
 
---| `parseIds` takes at most `73 * m + 66` calls on `m` characters, whether
---| it finishes or fails.
+--| The bound holds whether parsing finishes or fails.
 --|
 --| Proof idea: splitting into lines is linear; each line costs at most
 --| `12 * line.length + 50` (reading its digits, and the failure message,
@@ -168,9 +156,8 @@ def solve (input: Text): {Fail} (Nat, Nat) :=
   let ids := parseIds input
   (solvePart1 ids, solvePart2 ids)
 
---| `solve` takes at most `2131 * m * (m.log2 + 1) + 1521` calls on `m`
---| characters (the factor is written last: `arithmetic` takes literal
---| factors on the left only up to 1000).
+--| The factor is written last: `arithmetic` takes literal factors on the
+--| left only up to 1000.
 --|
 --| Proof idea: parsing is linear ([`parseIdsAtMost`]); if it finishes, it
 --| gives one ID a line ([`List.lengthMapFail`]), so at most `m + 1` IDs,
@@ -220,11 +207,8 @@ theorem solveAtMost ∀ (input: Text): solve.time input ≤ input.length * (inpu
     (Nat.mulLog2Succ m)
     (Cost.mulLe m 1 (m.log2 + 1) (arithmetic))
 
---| Parsing is linear in the input's length.
 theorem parseIdsLinear: parseIds.time ∈ O (m) where m := input.length :=
   Cost.ofLe _ _ 73 66 (input => parseIdsAtMost input)
 
---| The whole day, parsing then both parts, is O(m log m) in the input's
---| length.
 theorem dayBound: solve.time ∈ O (m * log2 m) where m := input.length :=
   Cost.unscale _ _ 5 (Cost.ofLe _ _ 853 3652 (input => arithmetic [solveAtMost input, Nat.mulLog2SuccLe input.length]))
