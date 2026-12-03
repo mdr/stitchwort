@@ -40846,15 +40846,17 @@
     {
       "id": 5823,
       "title": "AoC cache: test whether a day's entry can hold a library time function a later day depends on (opening the later day first would miss the earlier day's entry and check it in the tab); extend set_time_functions_apart to the AoC cache if so",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5823",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5807 (Fable), finding 1, unverified. Fable/Opus, 30 min.\n\n14:28 3 Dec: Fable build lane, est. 30 min.\n\n14:29: held, load 33 (> 15); worktree ready, agent starts when load drops.\n\n14:57: lane done (654e70842, 24 min, est. 30): hazard confirmed (Day02.Proofs entry re-checked), fixed for project entries; maker loops up to 4 passes. Merged; verifier running incl. task web:pkg (script unrun in lane). Findings SW-5832 SW-5833 SW-5834.",
+      "body": "From SW-5807 (Fable), finding 1, unverified. Fable/Opus, 30 min.\n\n14:28 3 Dec: Fable build lane, est. 30 min.\n\n14:29: held, load 33 (> 15); worktree ready, agent starts when load drops.\n\n14:57: lane done (654e70842, 24 min, est. 30): hazard confirmed (Day02.Proofs entry re-checked), fixed for project entries; maker loops up to 4 passes. Merged; verifier running incl. task web:pkg (script unrun in lane). Findings SW-5832 SW-5833 SW-5834.\n\nVerified on main: 8/8 named tests; task web:pkg passes (aoc.cache 30 entries written again, webkit 25; ~330 s per guard). Model result: Fable, worked, 24 min (est. 30).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "654e70842"
+      ]
     },
     {
       "id": 5824,
