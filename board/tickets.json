@@ -39575,14 +39575,14 @@
     {
       "id": 5728,
       "title": "f.time ∈ O (…) where … refuses a function with an auto parameter (E-COST-BOUND), so Set/Map/Bag O theorems are written as raw Cost.O over tuples with no hover line",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5728",
       "labels": [
         "kind:bug"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5704 phase 2 (docs/proposals/map-set-times.md §11). F9. Sonnet/Opus, 45 min.\n\nMatt, 3 Dec: yes, do it; design first in SW-5741.\n\nStage 1 of SW-5741's design: generalise a leading auto parameter like a leading implicit. Next free build slot.",
+      "body": "From SW-5704 phase 2 (docs/proposals/map-set-times.md §11). F9. Sonnet/Opus, 45 min.\n\nMatt, 3 Dec: yes, do it; design first in SW-5741.\n\nStage 1 of SW-5741's design: generalise a leading auto parameter like a leading implicit. Next free build slot.\n\n14:16 3 Dec: Fable build lane, est. 40 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -40733,12 +40733,12 @@
     {
       "id": 5815,
       "title": "Language gap: a derived Ord instance's comparison time can't be named in source, so every record key in a Set/Map cost proof restates it by hand (day 3's locationCompareCost)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "scratchpad/sw-5815",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5798 (Fable). Design question; Fable paper, 25 min.",
+      "body": "From SW-5798 (Fable). Design question; Fable paper, 25 min.\n\n14:16 3 Dec: Fable paper lane, est. 25 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
