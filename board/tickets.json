@@ -1,5 +1,5 @@
 {
-  "next": 5665,
+  "next": 5666,
   "tickets": [
     {
       "id": 47,
@@ -38685,6 +38685,19 @@
       "labels": [],
       "epic": "diagnostics",
       "body": "From SW-5633: examples/accept/time-bound-point-free.sw's quadruple shows 'time O(n), proved'. crates/driver/src/cost_bounds.rs.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5665,
+      "title": "Literature review: definitions of Big O for verified cost bounds, the major options and their trade-offs (open to changing Cost.O)",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5665",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "Matt, 3 Dec: 'let's do a proper literature review. Let's not bias it towards any particular solution... I'm open to changing our definition of big O... survey the landscape... what are the major options... pros and cons of each.' Fable paper lane; output docs/reviews/<id>-big-o-literature.md.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
