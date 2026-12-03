@@ -362,6 +362,10 @@
     .load-bar.unknown span { animation: load-slide 1.2s ease-in-out infinite alternate; }
   }
   @keyframes load-spin { to { transform: rotate(360deg); } }
+  .waiting { display: flex; flex-direction: column; gap: 6px; }
+  .waiting .doing { display: flex; align-items: center; gap: 8px; color: var(--goal); font-weight: 600; }
+  .waiting .doing::before { content: ""; flex: none; box-sizing: border-box; width: 13px; height: 13px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; }
+  @media (prefers-reduced-motion: no-preference) { .waiting .doing::before { animation: load-spin 0.9s linear infinite; } }
   @keyframes load-slide { from { left: 0; } to { left: 70%; } }
 
   .tabs { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -1045,6 +1049,48 @@ export def area: Shape -> Nat
     })
     .catch(() => {});
   /**
+   * What the results pane shows while it has nothing of its own yet: what
+   * the page is doing (the first load's stage, as the pill says it, else
+   * the step given to `show`) and what the open tab will hold once that is
+   * done. Whatever fills the pane next replaces it.
+   */
+  const waiting = (() => {
+    const doing = el("p", { className: "doing" });
+    const then = el("p", { className: "hint" });
+    const box = el("div", { className: "waiting", role: "status" }, doing, then);
+    // The first load's stage, while there is one; it wins over `step`.
+    let stage = null;
+    let step = "Loading…";
+    // What is on its way to being checked: a day's name, or "the program".
+    let subject = "the program";
+    function write() {
+      doing.textContent = stage ?? step;
+      then.textContent = {
+        check: `What the check finds appears here once ${subject} is checked.`,
+        tests: `The tests appear here once ${subject} is checked.`,
+        eval: `You can evaluate expressions here once ${subject} is checked.`,
+        js: `The JavaScript appears here once ${subject} is checked.`,
+        run: `You can run it here once ${subject} is checked.`,
+      }[view];
+    }
+    return {
+      get shown() { return output.firstChild === box; },
+      /** Puts the notice in the pane, in place of what is there. */
+      show(text) {
+        step = text;
+        write();
+        if (!this.shown || output.childNodes.length > 1) output.replaceChildren(box);
+      },
+      /** The first load's stage (null once it is over). */
+      stage(text) { stage = text; write(); },
+      subject(text) { subject = text; write(); },
+      /** The open tab changed. */
+      retitle: write,
+    };
+  })();
+  waiting.show("Loading…");
+
+  /**
    * The first load's progress: the pill names the stage that is furthest
    * from done and the bar under the header measures it (by bytes or files,
    * else it just moves). Stages overlap, so the earliest unfinished one in
@@ -1068,6 +1114,7 @@ export def area: Shape -> Nat
       const sized = total > 0;
       const text = !sized ? label : unit === "bytes" ? `${label}: ${mb(done)} of ${mb(total)} MB` : `${label}: ${done} of ${total} files`;
       if (status.firstChild?.nodeValue !== text || status.lastChild !== (hint ?? status.firstChild)) status.replaceChildren(text, ...(hint ? [hint] : []));
+      waiting.stage(text);
       bar.classList.toggle("unknown", !sized);
       bar.firstElementChild.style.width = sized ? `${Math.min(100, (100 * done) / total)}%` : "";
       bar.setAttribute("aria-label", text);
@@ -1085,7 +1132,7 @@ export def area: Shape -> Nat
         hint.textContent = " · hovers and errors follow";
         show();
       },
-      end() { over = true; bar.hidden = true; },
+      end() { over = true; bar.hidden = true; waiting.stage(null); },
     };
   })();
   loading.set("compiler", "Downloading the compiler");
@@ -2478,6 +2525,9 @@ export def area: Shape -> Nat
     // Whoever overtook this load owns `loadingProject` and the editor now.
     const overtaken = () => mine !== loads;
     loadingProject = true;
+    // What the pane holds is another program's.
+    waiting.subject("the day");
+    waiting.show("Opening…");
     // An empty editor's text typed while the compiler and the day were on
     // their way is kept as an edit of the day's file (SW-5646); anything
     // else typed meanwhile stays the person's draft.
@@ -2491,6 +2541,8 @@ export def area: Shape -> Nat
     }
     const day = manifest.days[Math.min(index, manifest.days.length - 1)];
     const open = openPath && manifest.files.includes(openPath) ? openPath : day.open;
+    waiting.subject(dayName(day));
+    if (waiting.shown) waiting.show(`Opening ${dayName(day)}…`);
     // A first visit reads the day's own file while the rest is on its way:
     // it is asked for alone, ahead of everything else, and the project's
     // archive and the day's check cache start once it is on show, so they
@@ -2561,6 +2613,7 @@ export def area: Shape -> Nat
     runResult.replaceChildren();
     ranSource = null;
     loadingProject = false;
+    if (waiting.shown) waiting.show("Checking…");
     refresh();
   }
 
@@ -2889,6 +2942,7 @@ export def area: Shape -> Nat
     const named = projectOfId(id);
     if (named) return loadProject(named, Number(id.slice(named.length + 1)) || 0);
     project = null;
+    waiting.subject("the program");
     filebar.hidden = true;
     banner.hidden = true;
     setRunHint();
@@ -3076,6 +3130,10 @@ export def area: Shape -> Nat
     if (view === "run") {
       output.replaceChildren(...runPanel);
       runStale.hidden = ranSource === null || ranSource === src;
+    } else if (waiting.shown || loadingProject || !loading.over) {
+      // During a load the check is a long way off, and what is in the pane
+      // may be another tab's (Run's controls).
+      waiting.show("Checking…");
     }
     if (project) {
       // Which files the day is made of (parsing only), for the tabs.
@@ -3163,6 +3221,8 @@ export def area: Shape -> Nat
       // it; until then the tab lists them with their cached results.
       const run = testsRunFor === src;
       if (run) output.replaceChildren(el("p", { className: "hint" }, "Running the tests…"));
+      // A project's tests take seconds to list; a single file's are back before a notice could be read.
+      else if (project) waiting.show("Listing the tests…");
       const result = await ask(requestFor("test", { known: stored(TEST_CACHE) ?? "", run }));
       if (result?.ok) rememberTests(result.added);
       if (current !== rendering || !result) return;
@@ -3273,8 +3333,10 @@ export def area: Shape -> Nat
         output.append(el("p", { className: "hint" }, "This file’s namespace isn’t known yet."));
         return;
       }
+      if (project) waiting.show("Translating to JavaScript…");
       const result = await ask(requestFor("extract", { namespace }));
       if (current !== rendering || !result) return;
+      output.replaceChildren();
       if (!result.ok) { output.append(...errorsView(result.errors)); return; }
       if (!/export declare function/.test(result.dts)) {
         output.append(el("p", { className: "hint" }, "Nothing is exported. Put `export` on the line before a function's signature."));
@@ -3732,6 +3794,7 @@ export def area: Shape -> Nat
     view = name;
     testsRunFor = null;
     for (const t of tabs) t.setAttribute("aria-selected", String(t.dataset.view === name));
+    waiting.retitle();
   }
 
   function selectView(name) {
