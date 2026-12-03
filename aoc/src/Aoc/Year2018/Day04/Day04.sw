@@ -1,11 +1,3 @@
---| Advent of Code 2018, day 4: Repose Record. Each line is a note of what a
---| guard did and when, such as `[1518-11-01 00:05] falls asleep`; the lines
---| are not in time order.
---|
---|   $ stitchwort run Aoc.Year2018.Day04.main < inputs/2018/day04.txt
---|
---| The tests are in `Aoc.Year2018.Day04.Tests` (Tests/).
-
 namespace Aoc.Year2018.Day04
 import Std (Bag, Fail, IO, List, Map, Nat, NonEmptyList, Option, Parse, Text)
 

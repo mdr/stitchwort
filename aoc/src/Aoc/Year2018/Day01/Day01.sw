@@ -1,12 +1,3 @@
---| Advent of Code 2018, day 1: Chronal Calibration. Starting from a
---| frequency of 0, apply each change (`+6`, `-3`) in turn; part 1 is the
---| resulting frequency. Part 2 repeats the list of changes over and over,
---| and is the first frequency reached twice.
---|
---|   $ stitchwort run Aoc.Year2018.Day01.main < inputs/2018/day01.txt
---|
---| The tests are in `Aoc.Year2018.Day01.Tests` (Tests/).
-
 namespace Aoc.Year2018.Day01
 import Std (Fail, IO, Int, List, NonEmptyList, Parse, Result, Set, Stream)
 

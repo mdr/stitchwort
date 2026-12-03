@@ -1,11 +1,3 @@
---| Advent of Code 2018, day 3: No Matter How You Slice It. Each line is an
---| Elf's claim on a rectangle of fabric, such as `#123 @ 3,2: 5x4`. Part 1:
---| how many square inches are within two or more claims?
---|
---|   $ stitchwort run Aoc.Year2018.Day03.main < inputs/2018/day03.txt
---|
---| The tests are in `Aoc.Year2018.Day03.Tests` (Tests/).
-
 namespace Aoc.Year2018.Day03
 import Aoc.Common (Point)
 import Std (Bag, Fail, IO, List, Map, Nat, Parse, Text)
