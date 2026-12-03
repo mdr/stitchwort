@@ -1,5 +1,5 @@
 {
-  "next": 5661,
+  "next": 5664,
   "tickets": [
     {
       "id": 47,
@@ -38313,7 +38313,7 @@
     {
       "id": 5640,
       "title": "Audit elaborator callers of kernel conv (about 60 in crates/elab) for values holding solved-but-unfilled unknowns: conv doesn't look through them and says no (SW-5622's cause in arithmetic); also omega.rs atom's unification fallback is gated on an unsolved unknown in a read-back",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5640",
       "labels": [
@@ -38321,10 +38321,12 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5622 (Opus), 2 Dec 2026.\n\n3 Dec: Fable audit, est. 60 min -> docs/reviews/SW-5640-conv-solved-unknowns.md",
+      "body": "From SW-5622 (Opus), 2 Dec 2026.\n\n3 Dec: Fable audit, est. 60 min -> docs/reviews/SW-5640-conv-solved-unknowns.md\n\nMerged: 65 calls, 30 safe, 35 wrong-'no' only, 0 soundness. Rec: conv looks through solved unknowns (SW-5661), D3890. Model result: Fable, worked, 7 min (est. 60).",
       "created": "2026-12-02",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "97a0be64e"
+      ]
     },
     {
       "id": 5641,
@@ -38629,6 +38631,45 @@
       ],
       "epic": "editor-playground",
       "body": "From SW-5651's design.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5661,
+      "title": "conv looks through solved unknowns (force_solved in conv_step), fixing 35 at-risk tactic sites; simplify omega same_atom",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5640 audit (docs/reviews/SW-5640-conv-solved-unknowns.md), stage 1. Needs D3890. Opus or Fable, 60 min; docs/core.md; repros R1-R6 as examples; soundness set needs Matt's agreement in the brief. Then a Fable review (20 min).",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5662,
+      "title": "Tidy by_hypothesis and conv_now's doc after the conv change",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5640, stage 4. DeepSeek, 20 min, after SW-5661.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5663,
+      "title": "omega.rs:4609, 4636 and ring.rs:1280 retry a failed unify on a read-back for the solved-unknown reason; revisit after the conv change",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From SW-5640.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
