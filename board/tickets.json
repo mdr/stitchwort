@@ -1,5 +1,5 @@
 {
-  "next": 5672,
+  "next": 5678,
   "tickets": [
     {
       "id": 47,
@@ -38778,6 +38778,84 @@
       "labels": [],
       "epic": "docs-tutorials",
       "body": "From SW-5665: one of Guéneau's four pitfalls; holds under every definition.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5672,
+      "title": "std: List.Pairwise lemmas from 2026 day 3 (distinctOfPairwise, distinctPairs, memPairsOrdered, pairwiseAppend, pairwiseMap, pairwiseFilterMap, pairwiseWithIndexFrom) and day 1 (pairwiseOfMap, pairwiseImplies) into std",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From the AoC session, 2026 day 3 proofs (519213bbc). Sources: aoc/src/Aoc/Year2026/Day03/Proofs/Lists.sw, Day01 locals. Sonnet, ~40 min; days switch to the std versions.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5673,
+      "title": "Aoc.Common.Proofs: reading order of a grid's positions (Day03 ReadingOrder.sw: PositionBefore, gridCellsOrdered, positionsWhereOrdered, memPositionsOf, cellAtMap; Parse.sw: locationsOf, locationsOfOrdered, memLocationsOf)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "aoc-common",
+      "body": "From the AoC session, 2026 day 3 proofs (519213bbc). Sonnet, ~40 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5674,
+      "title": "Aoc.Common Plane: lemma that turnRight in YDown is (x, y) ↦ (−y, x)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "aoc-common",
+      "body": "From the AoC session, 2026 day 3 proofs (519213bbc). Day 3 used it inline via arithmetic. Small; DeepSeek, ~15 min. Fold into the reading-order lane if convenient.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5675,
+      "title": "rewrite … at: when 'at' is read as the keyword before a variable named at, E-REWRITE-TARGET should say so",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From the AoC session, 2026 day 3 proofs (519213bbc). rewrite coordsExt at topLeft … parsed as rewrite … at <hypothesis>. DeepSeek, ~20 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5676,
+      "title": "cases on an ↔ goal: split into forward/backward instead of needing { forward = _ => cases, backward = _ => cases }",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From the AoC session, 2026 day 3 proofs (519213bbc). Sonnet, ~30 min; check how cases treats structure goals first.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5677,
+      "title": "E-REWRITE-NOTHING: when the rewrite would match after another bind step (nested binds), say a second rewrite is needed",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From the AoC session, 2026 day 3 proofs (519213bbc). parseTrees's pipeline elaborates as two pure steps after parseGrid, so one Fail.toResultThen rewrite finds nothing. DeepSeek, ~25 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
