@@ -1,42 +1,44 @@
---| Advent of Code 2026, day 3: Foggy Forest. The input is a map of the
---| trees, one row per line: `#` a tree, `.` ground.
---|
---|   $ stitchwort run Aoc.Year2026.Day03.main < inputs/2026/day03.txt
---|
---| The tests are in `Aoc.Year2026.Day03.Tests` (Tests/).
-
 namespace Aoc.Year2026.Day03
-import Aoc.Common (Position, parseGrid)
-import Std (Fail, IO, List, Map, NonEmptyList, Option, Parse, Set, Text)
-import Std.Parse (char)
+import Aoc.Common (Coords, YDown, parseGridWith)
+import Std (Fail, IO, Int, List, Map, NonEmptyList, Option, Set, Text)
 
 def main(): {IO, Fail} () :=
   let forest := IO.readAll() |> parseForest
   IO.print "Part 1: ${solvePart1 forest}"
+  IO.print "Part 2: ${solvePart2 forest}"
 
 type Spot = | Tree | Ground
 
---| `rows` holds the trees again, by row, to find those right of a tree quickly.
-type Forest = { trees: Set Position, rows: Map Nat (NonEmptyList Position) }
+type Location = Coords YDown
 
-def spot(): {Parse Char} Spot := Parse.oneOf [() => (char '#'; Tree), () => (char '.'; Ground)]
+type Forest = {
+  trees: Set Location,
+  treesIndexedByRow: Map Int (NonEmptyList Location)
+}
 
 def parseForest (input: Text): {Fail} Forest :=
-  let trees := parseGrid input spot |> .positionsWhere (== Tree)
-  { trees = trees.toSet, rows = trees.groupBy .row }
+  let trees := input |> parseGridWith [('#', Tree), ('.', Ground)] |> .positionsWhere (== Tree) |> .map .toCoords
+  { trees = trees.toSet, treesIndexedByRow = trees.groupBy .y }
 
-def Forest.hasTree (forest: Forest) (at: Position): Bool := at ∈ forest.trees
+def Forest.hasTree (forest: Forest) (at: Location): Bool := at ∈ forest.trees
 
-def Forest.findTreesToRightOf (forest: Forest) (tree: Position): List Position := match forest.rows.get tree.row with
-  | Some row => row.toList.filter (.column > tree.column)
-  | None => []
+def Forest.findTreesRightInRow (forest: Forest) (tree: Location): List Location :=
+  match forest.treesIndexedByRow.get tree.y with
+    | Some row => row.toList.filter (.x > tree.x)
+    | None => []
 
-def Forest.countSquaresWithTopLeft (forest: Forest) (topLeft: Position): Nat :=
-  def completesSquare (topRight: Position): Bool :=
-    let side := topRight.column - topLeft.column
-    let bottomLeft := topLeft.below side
-    let bottomRight := topRight.below side
-    forest.hasTree bottomLeft && forest.hasTree bottomRight
-  forest.findTreesToRightOf topLeft |> .count completesSquare
+def Forest.findTreesRightAndBelow (forest: Forest) (tree: Location): List Location :=
+  [for (y, row) in forest.treesIndexedByRow.toList, if y >= tree.y, other in row.toList, if other.x > tree.x => other]
 
-def solvePart1 (forest: Forest): Nat := forest.trees.toList.sumBy forest.countSquaresWithTopLeft
+def Forest.completesSquare (forest: Forest) (topLeft topRight: Location): Bool :=
+  let down := topRight.minus topLeft |> .turnRight
+  let bottomLeft := topLeft.plus down
+  let bottomRight := topRight.plus down
+  forest.hasTree bottomLeft && forest.hasTree bottomRight
+
+def Forest.countSquares (forest: Forest) (findTopRights: Location → List Location): Nat :=
+  forest.trees.sumBy (topLeft => findTopRights topLeft |> .count (forest.completesSquare topLeft))
+
+def solvePart1 (forest: Forest): Nat := forest.countSquares forest.findTreesRightInRow
+
+def solvePart2 (forest: Forest): Nat := forest.countSquares forest.findTreesRightAndBelow

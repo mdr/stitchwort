@@ -1,11 +1,3 @@
---| Advent of Code 2018, day 2: Inventory Management System. Each line is a
---| box ID. Part 1 is a checksum: the number of IDs with some letter exactly
---| twice, times the number with some letter exactly three times.
---|
---|   $ stitchwort run Aoc.Year2018.Day02.main < inputs/2018/day02.txt
---|
---| The tests are in `Aoc.Year2018.Day02.Tests` (Tests/).
-
 namespace Aoc.Year2018.Day02
 import Std (Bag, Char, Fail, IO, List, Map, NonEmptyList, Option, Parse, Text)
 

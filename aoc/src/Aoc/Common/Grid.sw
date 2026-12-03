@@ -13,7 +13,7 @@
 --| (Offset.sw).
 
 namespace Aoc.Common
-import Std (Array, Bool, Decidable, DecEq, Fail, Fin, List, Nat, Option, Parse, Text)
+import Std (Array, Bool, Char, Decidable, DecEq, Fail, Fin, List, Nat, NonEmptyList, Option, Parse, Text)
 import Std.Parse (many1)
 
 --| A position on a grid: row 0 is the top row, column 0 the left column.
@@ -47,14 +47,6 @@ def Position.step (position: Position): Direction → Option Position
     match position.column with
       | Zero => None
       | Succ before => Some { position | column = before }
-
---| The position `distance` rows further down. Unlike up, there's no edge
---| to fall off, so it's always a position.
-def Position.below (position: Position) (distance: Nat): Position := { position | row = position.row + distance }
-
---| The position `distance` columns further right. Unlike left, there's no
---| edge to fall off, so it's always a position.
-def Position.across (position: Position) (distance: Nat): Position := { position | column = position.column + distance }
 
 --| The positions one step up, right, down and left: two to four of them.
 def Position.neighbours (position: Position): List Position := directions.filterMap position.step
@@ -228,6 +220,12 @@ def Grid.lookupOr (grid: Grid a) (fallback: a): Position → a :=
 --| rectangles). A successful parse is a rectangle (`parseGridRectangle`).
 def parseGrid (input: Text) (cell: () → {Parse Char} a): {Fail} Grid a :=
   checkGrid (Parse.eachLine input (() => many1 cell |> .toList))
+
+--| `parseGrid` for a grid of single characters, each standing for what
+--| `legend` pairs it with: `input |> parseGridWith [('#', Tree), ('.', Ground)]`.
+def parseGridWith (input: Text) (legend: NonEmptyList (Char, a)): {Fail} Grid a :=
+  let choices := legend.map (((symbol, cell)) => (symbol.toText, cell))
+  parseGrid input (() => Parse.pick choices)
 
 --| The grid, if its first row has a cell and every row is as long as the
 --| first; otherwise fail, saying why.

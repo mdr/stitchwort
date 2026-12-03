@@ -9,8 +9,12 @@ import Aoc.Year2020.Day17 (..)
 import Aoc.Year2020.Day17.Spec (RowWritten, symbol)
 import Std (Fail, List, NonEmptyList, Parse, Result, Text)
 
+--| The cell parser `parseGridWith` makes from `parseSlice`'s legend.
+def cubeState(): {Parse Char} CubeState := Parse.pick [("#", Active), (".", Inactive)]
+
 theorem readsCubeState: Parse.Reads cubeState (read state => read = [symbol state]) :=
-  Parse.readsWeaken (Parse.readsPickBy [Active, Inactive] CubeState.symbol) (read state (Both member same) =>
+  Parse.readsWeaken (Parse.readsPickBy [Active, Inactive] (state => (symbol state).toText)) (read state (Both member
+      same) =>
     match state with
       | Active => same
       | Inactive => same)

@@ -7,3 +7,4 @@ import Std (Text)
 def inputForest: Text := include "../../../../../inputs/2026/day03.txt"
 
 test "real input, part 1" := trySolve1 inputForest == Ok 411
+test "real input, part 2" := trySolve2 inputForest == Ok 2730

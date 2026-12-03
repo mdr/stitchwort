@@ -1,10 +1,3 @@
---| Advent of Code 2026, day 2: Fulminating Farmland. The input is the
---| robot's program, one line of colour letters (`obbvb`).
---|
---|   $ stitchwort run Aoc.Year2026.Day02.main < inputs/2026/day02.txt
---|
---| The tests are in `Aoc.Year2026.Day02.Tests` (Tests/).
-
 namespace Aoc.Year2026.Day02
 import Std (Char, Fail, IO, List, Text)
 
