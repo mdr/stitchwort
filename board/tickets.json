@@ -38405,7 +38405,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Matt, 2 Dec 2026 ~21:20, after comparing with Wikipedia's definition: 'Add it to the backlog to consider Fable paper lane later, we're well over token budget'. Rationale so far: docs/proposals/cost-bounds.md §6.2 (SW-5533).\n\n3 Dec: Fable paper lane, est. 45 min -> docs/reviews/SW-5645-cost-o-definition.md\n\nMerged: rec keep Cost.O (= t ≤ C·(g+1) on every input), add bridges (SW-5656). D3886/D3887 on the decisions page. Model result: Fable, worked, 5 min (est. 45).",
+      "body": "Matt, 2 Dec 2026 ~21:20, after comparing with Wikipedia's definition: 'Add it to the backlog to consider Fable paper lane later, we're well over token budget'. Rationale so far: docs/proposals/cost-bounds.md §6.2 (SW-5533).\n\n3 Dec: Fable paper lane, est. 45 min -> docs/reviews/SW-5645-cost-o-definition.md\n\nMerged: rec keep Cost.O (= t ≤ C·(g+1) on every input), add bridges (SW-5656). D3886/D3887 on the decisions page. Model result: Fable, worked, 5 min (est. 45).\n\nD3886 answered: keep, add bridges (SW-5656).",
       "created": "2026-12-02",
       "updated": "2026-12-03",
       "commits": [
@@ -38574,7 +38574,7 @@
       "where": "",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5645 review (docs/reviews/SW-5645-cost-o-definition.md). Sonnet, ~30 min. Blocked on D3886.",
+      "body": "From SW-5645 review (docs/reviews/SW-5645-cost-o-definition.md). Sonnet, ~30 min. Blocked on D3886.\n\nD3886 (Matt, 3 Dec ~09:45): keep Cost.O, add these bridges. Unblocked; queued after SW-5539 stage 1 for a build slot.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
