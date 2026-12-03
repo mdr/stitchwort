@@ -10,19 +10,19 @@ type Spot = | Tree | Ground
 
 type Forest = {
   trees: Set Position,
-  --| The same trees by row, to find those right of a tree quickly.
-  rows: Map Nat (NonEmptyList Position)
+  treesIndexByRow: Map Nat (NonEmptyList Position)
 }
 
 def parseForest (input: Text): {Fail} Forest :=
   let trees := input |> parseGridWith [('#', Tree), ('.', Ground)] |> .positionsWhere (== Tree)
-  { trees = trees.toSet, rows = trees.groupBy .row }
+  { trees = trees.toSet, treesIndexByRow = trees.groupBy .row }
 
 def Forest.hasTree (forest: Forest) (at: Position): Bool := at ∈ forest.trees
 
-def Forest.findTreesToRightOf (forest: Forest) (tree: Position): List Position := match forest.rows.get tree.row with
-  | Some row => row.toList.filter (.column > tree.column)
-  | None => []
+def Forest.findTreesToRightOf (forest: Forest) (tree: Position): List Position :=
+  match forest.treesIndexByRow.get tree.row with
+    | Some row => row.toList.filter (.column > tree.column)
+    | None => []
 
 def Forest.countSquaresWithTopLeft (forest: Forest) (topLeft: Position): Nat :=
   def completesSquare (topRight: Position): Bool :=
