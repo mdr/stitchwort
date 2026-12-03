@@ -76,16 +76,14 @@ def locationCompareCost (a b: Location): Nat :=
     + Std.Ordering.andThen.time (a.x.compare b.x) (a.y.compare b.y)
     + 2
 
-theorem intCompareAtMost ∀ (a b: Int): Int.compare.time a b ≤ 4 := match a, b with
-  | Int.OfNat m, Int.OfNat n => arithmetic [Nat.compareTimeAtMost m n]
-  | Int.OfNat m, Int.NegSucc n => byComputing
-  | Int.NegSucc m, Int.OfNat n => byComputing
-  | Int.NegSucc m, Int.NegSucc n => arithmetic [Nat.compareTimeAtMost n m]
-
 theorem andThenAtMost ∀ (first second: Std.Ordering): Std.Ordering.andThen.time first second ≤ 1 := cases first
 
 theorem locationCompareAtMost ∀ (a b: Location): locationCompareCost a b ≤ 11 :=
-  arithmetic [intCompareAtMost a.x b.x, intCompareAtMost a.y b.y, andThenAtMost (a.x.compare b.x) (a.y.compare b.y)]
+  arithmetic [
+    Int.compareTimeAtMost a.x b.x,
+    Int.compareTimeAtMost a.y b.y,
+    andThenAtMost (a.x.compare b.x) (a.y.compare b.y)
+  ]
 
 --| One lookup in a set of trees: O(log n) for its `n` trees.
 theorem lookupAtMost ∀ (trees: Set Location) (key: Location):
