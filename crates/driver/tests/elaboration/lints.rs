@@ -231,6 +231,7 @@ fn the_value_lints_fix_to_what_they_say_and_check_again() {
                 "Bool := x ∈ b\n",
                 "Bool := x ∉ b\n",
                 "Bool := x + 1 ∈ s\n",
+                "((t: Set Nat) => y == 0 || y ∈ t)",
             ]
             .as_slice(),
         ),

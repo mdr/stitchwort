@@ -218,6 +218,49 @@ pub(crate) fn is_bool(cx: &Ctx, ty: &Value) -> Result<bool> {
         Value::Data(d, _) if cx.g().env.registry().is_data(Builtin::Bool, d)))
 }
 
+/// What the membership lint needs to know of `expr`, a membership written
+/// the long way (`c.contains x`, `c.contains x = True`) checked against
+/// `expected`, to promise that `x ∈ c` in its place is the same term: that a
+/// `Bool` is expected, and that `∈` would choose as the call did. `∈` reads
+/// the container's type and what is expected as they stand when it is
+/// checked, where a call can wait for them (a dot call on a receiver whose
+/// type a later argument gives; a result type a later argument gives), so a
+/// membership checked while either is unknown is noted as open.
+pub(crate) fn note_for_lint(cx: &mut Ctx, expr: &Expr, expected: &Value) {
+    let Some(m) = crate::lint::membership_parts(expr) else {
+        return;
+    };
+    let expected = force(&cx.g(), expected.clone());
+    if matches!(&expected, Ok(Value::Data(d, _)) if cx.g().env.registry().is_data(Builtin::Bool, *d))
+    {
+        cx.e.note_lint_bool_membership(expr.span());
+    }
+    if m.form == crate::lint::MemberForm::Mem || !cx.e.lints_record_facts() {
+        // `List.Mem x xs` is what `x ∈ xs` is on a list of a type not known.
+        return;
+    }
+    let open_result = m.form == crate::lint::MemberForm::Contains
+        && matches!(&expected, Ok(Value::Neutral(Head::Meta(_), _)));
+    if open_result || !type_known(cx, m.container) {
+        cx.e.note_lint_open_membership(expr.span());
+    }
+}
+
+/// Whether `container`'s type is known here, as far as its head: worked out
+/// and then forgotten, as [`container_kind`] does.
+fn type_known(cx: &mut Ctx, container: &Expr) -> bool {
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let known = match infer(cx, container) {
+        Ok((_, ty)) => !matches!(
+            without_implicits(cx, ty),
+            Ok(Value::Neutral(Head::Meta(_), _)) | Err(_)
+        ),
+        Err(_) => false,
+    };
+    snapshot.restore(cx);
+    known
+}
+
 /// The kind of `container`, from its type, worked out and then forgotten:
 /// the expression it becomes elaborates it again.
 pub(crate) fn container_kind(cx: &mut Ctx, container: &Expr) -> Result<Container> {

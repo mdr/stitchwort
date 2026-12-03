@@ -750,6 +750,10 @@ pub(crate) struct LintFacts {
     /// The membership shapes (`xs.contains x`, `!xs.contains x`, `s.contains x
     /// = True`) checked where a `Bool` is expected.
     bool_membership: stitchwort_core::collections::HashSet<Span>,
+    /// The membership shapes checked, at least once, while the container's
+    /// type or the type expected was still unknown: `x ∈ c` there could
+    /// elaborate another way (`membership::note_for_lint`).
+    open_membership: stitchwort_core::collections::HashSet<Span>,
     /// The binders (their names' spans) of a `∀ (x: T) => x ∈ c → P` or an
     /// `∃` written the long way whose `T` is `c`'s element type.
     foldable: stitchwort_core::collections::HashSet<Span>,
@@ -937,6 +941,14 @@ impl Elaborator {
         }
     }
 
+    /// The membership shape written at `span` was checked while its
+    /// container's type, or the type expected, was unknown.
+    pub(crate) fn note_lint_open_membership(&self, span: Span) {
+        if self.recording_facts() {
+            (self.goals.borrow_mut().lint_facts.open_membership).insert(span);
+        }
+    }
+
     /// Whether facts for lints are being recorded here.
     pub(crate) fn lints_record_facts(&self) -> bool {
         self.recording_facts()
@@ -1060,13 +1072,20 @@ impl Elaborator {
     /// on a list (convertible: `x ∈ xs` there is decided by `List.decMem`);
     /// each also under `!`. Whether a `contains` is a `Bool` test is the
     /// checker's note, since `x ∈ s` is a proposition where nothing asks for
-    /// a `Bool`.
+    /// a `Bool`. A `contains` checked while its container's type or the type
+    /// expected was unknown is left alone: `∈` would not wait for them as the
+    /// call does, and would be another term.
     fn membership_lint(&self, m: &Membership, expr: &Expr) -> Option<Diagnostic> {
         if matches!(
             strip_brackets(m.container),
             Expr::Binary(BinOp::Range | BinOp::RangeThrough, ..)
         ) {
             // `x in a ..< b` as a `Bool` is `List.inRange`, another term.
+            return None;
+        }
+        if m.form != MemberForm::Mem
+            && (self.goals.borrow().lint_facts.open_membership).contains(&expr.span())
+        {
             return None;
         }
         let as_bool = (self.goals.borrow().lint_facts.bool_membership).contains(&expr.span());
