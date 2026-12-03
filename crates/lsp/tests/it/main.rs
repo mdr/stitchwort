@@ -1,5 +1,6 @@
 //! The crate's integration tests in one binary (docs/proposals/fewer-test-binaries.md).
 
+mod aoc_cache_order;
 mod common;
 mod faults;
 mod features;

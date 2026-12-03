@@ -21,6 +21,15 @@
 // web/build.sh after the projects and the library's cache are written, with a
 // main-thread stack (`node --stack-size=3500`) that the deepest namespaces fit in,
 // so that their entries are made too.
+//
+// A step-count function (`f.time`) is in the entry of whichever namespace named
+// it first, which follows the order the project was checked in. A reader who
+// opens another day checks in another order, makes `f.time` before the entry
+// that holds it arrives, and that entry is then not used: the namespace would be
+// checked in the tab on every visit (SW-5823). So the project is checked again
+// from its entries with `set_time_functions_apart`, which writes such entries
+// again to depend on `f.time` (and those of the namespaces that use them, if their
+// keys change), until a check writes nothing; each namespace's last entry is kept.
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { join, resolve } from "node:path";
@@ -53,13 +62,23 @@ function records(entries) {
   return Buffer.concat(parts);
 }
 
-/** Checks the project in a fresh instance with stack guard `guard` (null: the build's); the entries it wrote. */
-async function check(tag, guard, cacheFile) {
+/** A fresh instance with stack guard `guard` (null: the build's). */
+async function instance(tag, guard) {
   const web = await import(`${pathToFileURL(join(pkg, "stitchwort_web.js")).href}?${tag}`);
   web.initSync({ module });
   if (guard !== null && !web.set_stack_guard(guard)) throw new Error("the guard was set too late");
   web.load_std(std);
+  return web;
+}
+
+/**
+ * Checks the project in a new server of `web`, from the entries `restored`; the entries it wrote.
+ * With `apart`, an entry that holds a time function of a definition outside its namespace is written again.
+ */
+function check(web, cacheFile, restored, apart) {
   const server = new web.LanguageServer();
+  server.set_time_functions_apart(apart);
+  for (const { unit, key, entry } of restored) server.restore_cache_entry(ROOT, unit, key, entry);
   if (!server.load_library_cache(new Uint8Array(gunzipSync(readFileSync(join(pkg, cacheFile)))))) {
     throw new Error(`${cacheFile} isn't this build's library cache`);
   }
@@ -79,7 +98,26 @@ async function check(tag, guard, cacheFile) {
     params: { textDocument: { uri: `file://${ROOT}/${first}`, languageId: "stitchwort", version: 1, text: texts[paths.indexOf(first)] } },
   });
   for (let more = true; more; ) more = JSON.parse(server.tick()).more;
+  server.free();
   return entries;
+}
+
+/** Each unit's last entry. */
+function lastPerUnit(entries) {
+  return [...new Map(entries.map((e) => [e.unit, e])).values()];
+}
+
+/** The entries to ship, and how many the checks with time functions apart wrote again. */
+function make(web, cacheFile) {
+  let entries = lastPerUnit(check(web, cacheFile, [], false));
+  let rewritten = 0;
+  for (let pass = 0; pass < 4; pass++) {
+    const again = check(web, cacheFile, entries, true);
+    if (again.length === 0) return { entries, rewritten };
+    rewritten += again.length;
+    entries = lastPerUnit([...entries, ...again]);
+  }
+  throw new Error(`${cacheFile}: the entries still change after 4 checks from them`);
 }
 
 function write(dir, entries) {
@@ -108,8 +146,10 @@ for (const [dir, guard, cacheFile] of [
   ["aoc.cache.webkit", WEBKIT_GUARD, "std.cache.webkit.gz"],
 ]) {
   const t0 = performance.now();
-  const entries = await check(dir, guard, cacheFile);
+  const { entries, rewritten } = make(await instance(dir, guard), cacheFile);
   const out = write(join(pkg, "projects", dir), entries);
   const seconds = ((performance.now() - t0) / 1000).toFixed(1);
-  console.log(`${dir}: ${out.count} entries in ${out.files} files, ${out.bytes} bytes gzipped, in ${seconds} s`);
+  console.log(
+    `${dir}: ${out.count} entries in ${out.files} files (${rewritten} written again to depend on time functions), ${out.bytes} bytes gzipped, in ${seconds} s`,
+  );
 }
