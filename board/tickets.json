@@ -40607,12 +40607,12 @@
     {
       "id": 5805,
       "title": "Design: x ∈ s in a thunk whose result type is an open variable becomes a proposition and silently turns a sibling False into False = True; warn, or let ∈ wait for the expected type as a dot call does",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "scratchpad/sw-5805",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5779 (Fable): the AoC session's actual day 3 surprise. Language design question; Fable paper, 25 min.",
+      "body": "From SW-5779 (Fable): the AoC session's actual day 3 surprise. Language design question; Fable paper, 25 min.\n\n14:21 3 Dec: Fable paper lane, est. 25 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -40807,7 +40807,7 @@
       "where": "",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5815 (docs/proposals/derived-instance-times.md). Stage 1. Waits for D3938. Opus/Fable, 35 min.",
+      "body": "From SW-5815 (docs/proposals/derived-instance-times.md). Stage 1. Waits for D3938. Opus/Fable, 35 min.\n\nD3938 on the decisions page.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
