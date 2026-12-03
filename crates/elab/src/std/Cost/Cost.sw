@@ -158,6 +158,14 @@ theorem Cost.logLinearOfSucc ∀ [s: Type] (size t: s → Nat)
     Cost.O (x => size x * Nat.log2 (size x)) t :=
   Cost.trans _ _ _ h (Cost.ofLe _ _ 2 1 (x => Nat.mulLog2SuccLe (size x)))
 
+--| A bound `n * n * (n.log2 + 1)` is a bound `n * n * n.log2`: the `+ 1` only
+--| guards the sizes 0 and 1, where `log2` is 0 (`Nat.squareLog2SuccLe`), so
+--| it doesn't change the class.
+theorem Cost.squareLogOfSucc ∀ [s: Type] (size t: s → Nat)
+    (h: Cost.O (x => size x * size x * (Nat.log2 (size x) + 1)) t):
+    Cost.O (x => size x * size x * Nat.log2 (size x)) t :=
+  Cost.trans _ _ _ h (Cost.ofLe _ _ 2 1 (x => Nat.squareLog2SuccLe (size x)))
+
 --| The functions on `s` that are at most a constant times `g` on every
 --| input: `Cost.Dominates g t` holds when some `c` makes `t x ≤ c * g x`
 --| for every `x`. This is the strict relation under `Cost.O`, which allows

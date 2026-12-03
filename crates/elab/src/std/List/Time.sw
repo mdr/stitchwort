@@ -1,7 +1,8 @@
---| How many calls `List.map`, `List.filter` and `List.foldLeft` make
---| (docs/syntax.md, "Time functions"), in a pure use: each is linear in the
---| list's length plus what its function costs, given as a cost function
---| (`fTime`, what one call of `f` costs on its arguments).
+--| How many calls `List.map`, `List.filter`, `List.foldLeft` and
+--| `List.count` make (docs/syntax.md, "Time functions"), in a pure use: each
+--| is linear in the list's length plus what its function costs, given as a
+--| cost function (`fTime`, what one call of `f` costs on its arguments).
+--| `List.pairs` is quadratic.
 -- A file of its own, so that programs that never name a time function
 -- don't make these.
 
@@ -237,3 +238,35 @@ theorem List.lengthMapFail ∀ [op: Type] [res: op → Type] (xs: List a)
               (f x)
               tail
           ]
+
+--| `List.pairs` makes exactly `(n + 1) * (n + 1)` calls for `n` elements:
+--| for each element, a `map` and an `append` over those after it.
+theorem List.pairsTimeIs ∀ (xs: List a): List.pairs.time xs = (xs.length + 1) * (xs.length + 1) := match xs with
+  | [] => byComputing
+  | [x, ..rest] =>
+    let n := rest.length
+    let mapped := List.mapTimeConstant rest (y => (x, y)) 0
+    let joined := List.appendTimeIs (rest.map (y => (x, y))) rest.pairs
+    let same := List.lengthMap rest (y => (x, y))
+    let square: (n + 1 + 1) * (n + 1 + 1) = (n + 1) * (n + 1) + 2 * n + 3 := algebra
+    arithmetic [List.pairsTimeIs rest, mapped, joined, same, square]
+
+--| `List.pairs` is quadratic in the list's length ([`List.pairsTimeIs`]).
+theorem List.pairsTimeBound: List.pairs.time ∈ Cost.O (n * n) where n := xs.length := Cost.ofLe _ _ 3 1 (xs =>
+  let n := xs.length
+  let square: (n + 1) * (n + 1) = n * n + 2 * n + 1 := algebra
+  arithmetic [List.pairsTimeIs xs, square, Cost.leSquare n])
+
+--| `Nat.succIf`, the step of [`List.count`], takes at most 3 calls.
+theorem Nat.succIfTimeAtMost ∀ (n: Nat) (cond: Bool): Nat.succIf.time n cond ≤ 3 := cases cond
+
+--| `List.count` with a test that costs at most `k` takes at most `k + 4`
+--| calls per element and 2 more: it is a fold whose step is the test and
+--| `Nat.succIf` ([`List.foldLeftTimeAtMost`], [`Nat.succIfTimeAtMost`]).
+theorem List.countTimeAtMost ∀ (xs: List a) (p: a → Bool) (pTime: a → Nat) (k: Nat)
+    (most: ∀ (x: a) => pTime x ≤ k):
+    List.count.time xs p pTime ≤ (k + 4) * xs.length + 2 :=
+  let fold :=
+    List.foldLeftTimeAtMost xs 0 (n x => Nat.succIf n (p x)) (n x => pTime x + Nat.succIf.time n (p x)) (k + 3) (n x =>
+      arithmetic [most x, Nat.succIfTimeAtMost n (p x)])
+  arithmetic [fold]
