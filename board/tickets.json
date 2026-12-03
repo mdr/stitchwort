@@ -39374,17 +39374,20 @@
     {
       "id": 5715,
       "title": "Cast stops miss two shapes: a hole's proof reaching a cast through a definition applied to data (F1: run prints False for 7 as Bool) and a match on a hole's proof of a user indexed proposition (F2); run --reference panics on both (F5)",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5715",
       "labels": [
         "kind:bug"
       ],
       "epic": "audit-fuzzing",
-      "body": "From SW-5687 kernel audit (docs/reviews/SW-5687-kernel-audit-dec.md; probes in docs/reviews/SW-5687-probes/). Breaks D3820's promise. Causes: cast_stops.rs:176-196 counts data variables as clean; walk's Case arm only walks branches. Opus, 60-90 min; core.md and syntax.md with it. Probes f1-cast-through-definition.sw, f2-cast-by-match.sw.\n\n11:18 3 Dec: Fable build lane, est. 60 min.\n\n11:47: lane done (0570648e5, 29 min, est. 60): F1 transitive proof-field rule; F2 proof-match is a cast on reference, rt, js; F5 gone; test shows fail before / pass after; no false stops on 3 AoC days. Fable review running. Findings SW-5732 SW-5733 SW-5734.\n\n11:58: Fable review (docs/reviews/SW-5715-cast-stops-review.md): no wrong-value escape in 15 probes on 4 runtimes; but gate widened over-stops (unused hole stops hole-free casts, quot-protomap). Sent back: gate on reliance, tests, hardening, doc fixes (30 min).\n\n12:17: re-review of 12af14578: merge. No escape in 15+8 probes on 4 runtimes; gate is the mention closure from entry points; soundM/soundWrap rightly run. Merge after the SW-5726 verifier. Findings SW-5759 SW-5760.",
+      "body": "From SW-5687 kernel audit (docs/reviews/SW-5687-kernel-audit-dec.md; probes in docs/reviews/SW-5687-probes/). Breaks D3820's promise. Causes: cast_stops.rs:176-196 counts data variables as clean; walk's Case arm only walks branches. Opus, 60-90 min; core.md and syntax.md with it. Probes f1-cast-through-definition.sw, f2-cast-by-match.sw.\n\n11:18 3 Dec: Fable build lane, est. 60 min.\n\n11:47: lane done (0570648e5, 29 min, est. 60): F1 transitive proof-field rule; F2 proof-match is a cast on reference, rt, js; F5 gone; test shows fail before / pass after; no false stops on 3 AoC days. Fable review running. Findings SW-5732 SW-5733 SW-5734.\n\n11:58: Fable review (docs/reviews/SW-5715-cast-stops-review.md): no wrong-value escape in 15 probes on 4 runtimes; but gate widened over-stops (unused hole stops hole-free casts, quot-protomap). Sent back: gate on reliance, tests, hardening, doc fixes (30 min).\n\n12:17: re-review of 12af14578: merge. No escape in 15+8 probes on 4 runtimes; gate is the mention closure from entry points; soundM/soundWrap rightly run. Merge after the SW-5726 verifier. Findings SW-5759 SW-5760.\n\nVerified on main: 59/59 (open_goals, cast/quot/goal examples, nesting, prelude hashes); 2026 day 3 runs (411, 2730). Model result: Fable, needed fixes (over-stopping on unused holes, found by review), 29+14 min (est. 60).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "0570648e5",
+        "12af14578"
+      ]
     },
     {
       "id": 5716,
