@@ -693,6 +693,10 @@ fn random_salt() -> [u8; 16] {
 ///   finds only misses, and the file is checked as without a cache. A
 ///   bundle from another compiler is not read at all
 ///   ([`LibraryBundle::decode`]), so its `left_out` isn't used either.
+/// - **Any order:** its files replay with a hit each in any order that
+///   loads a file's needs first (a program's files, then the rest), since
+///   no entry holds a time function another file could have made by then
+///   ([`with_time_functions_apart`]).
 /// - **Trust:** its entries are admitted without the kernel's checks, as
 ///   a cache directory's are (check-cache.md, D1660). The salt that keeps a
 ///   directory from reading another's entries doesn't apply: the bundle
@@ -924,15 +928,22 @@ fn library_bundle_with(
         )
     })?;
     let made = session.elab.check_cache_stats();
+    drop(session);
     let bundle = std::sync::Arc::new(recorder.finish(Default::default()));
+    let (bundle, rewritten) =
+        with_time_functions_apart(bundle, make(), made.uncacheable, |session| {
+            session.elab.load_all_libraries().is_ok()
+        })?;
     let mut again = make();
+    again.elab.set_time_functions_apart(true);
     again
         .elab
         .set_check_cache(std::rc::Rc::new(BundleStore(bundle.clone())));
     let loaded = again.elab.load_all_libraries();
     let replayed = again.elab.check_cache_stats();
     let summary = format!(
-        "{} library files' entries; {} not cacheable",
+        "{} library files' entries, {rewritten} rewritten to depend on time functions; \
+         {} not cacheable",
         bundle.len(),
         made.uncacheable
     );
@@ -943,6 +954,53 @@ fn library_bundle_with(
         ));
     }
     Ok((bundle, summary))
+}
+
+/// `bundle`, made by a session like `session` that loaded the library in
+/// canonical order, with each entry that holds another file's time function
+/// (`f.time`) rewritten to depend on it instead, so that the bundle's
+/// files replay in any order that loads a file's needs first: a program's
+/// files before the rest of the library, say. As written, `f.time` is in
+/// the entry of whichever file named it first; a reader that loads another
+/// file naming it before that one makes `f.time` itself, and the holder's
+/// entry would then miss in every such session, since a bundle is read
+/// only (`Elaborator::set_time_functions_apart`).
+///
+/// `load` loads the library in `session` as the bundle's maker did and
+/// says whether it loaded; `uncacheable` is how many files the maker
+/// couldn't cache. The files rewritten are checked again here; how many
+/// is returned with the bundle. To confirm that no entry of the result
+/// holds another file's time function, load it in a session with
+/// `set_time_functions_apart`: every entry must hit.
+pub fn with_time_functions_apart(
+    bundle: std::sync::Arc<LibraryBundle>,
+    mut session: crate::driver::Session,
+    uncacheable: usize,
+    load: impl FnOnce(&mut crate::driver::Session) -> bool,
+) -> Result<(std::sync::Arc<LibraryBundle>, usize), String> {
+    let recorder = std::rc::Rc::new(BundleRecorder::over(bundle.clone()));
+    session.elab.set_time_functions_apart(true);
+    session.elab.set_check_cache(recorder.clone());
+    let loaded = load(&mut session);
+    let stats = session.elab.check_cache_stats();
+    let rewritten = stats.written;
+    if !loaded
+        || stats.hits + rewritten != bundle.len()
+        || stats.misses != rewritten + uncacheable
+        || stats.uncacheable != uncacheable
+    {
+        return Err(format!(
+            "the library's bundle can't be rewritten to hold no other file's time function: \
+             {} hits, {} misses, {} written, {} not cacheable, of {} entries",
+            stats.hits,
+            stats.misses,
+            rewritten,
+            stats.uncacheable,
+            bundle.len()
+        ));
+    }
+    let apart = recorder.finish(bundle.left_out.clone());
+    Ok((std::sync::Arc::new(apart), rewritten))
 }
 
 /// A [`LibraryBundle`] as a session's check cache: read only, since what
@@ -1251,6 +1309,8 @@ impl LayeredStore {
 pub struct BundleRecorder {
     compiler: String,
     entries: std::cell::RefCell<std::collections::BTreeMap<(String, Key), Vec<u8>>>,
+    /// Read from, where nothing was written since.
+    under: Option<std::sync::Arc<LibraryBundle>>,
 }
 
 impl Default for BundleRecorder {
@@ -1258,11 +1318,22 @@ impl Default for BundleRecorder {
         BundleRecorder {
             compiler: LibraryBundle::this_compiler(),
             entries: Default::default(),
+            under: None,
         }
     }
 }
 
 impl BundleRecorder {
+    /// A recorder that starts with `bundle`'s entries, which its session
+    /// reads: an entry written replaces the one `bundle` had.
+    pub fn over(bundle: std::sync::Arc<LibraryBundle>) -> Self {
+        BundleRecorder {
+            entries: std::cell::RefCell::new(bundle.entries.clone()),
+            under: Some(bundle),
+            ..Default::default()
+        }
+    }
+
     /// The entries written so far, and `left_out`.
     pub fn finish(&self, left_out: std::collections::BTreeSet<String>) -> LibraryBundle {
         let entries = self.entries.take();
@@ -1285,8 +1356,11 @@ impl Store for BundleRecorder {
         BUNDLE_SALT
     }
 
-    fn read(&self, _: &str, _: &Key) -> Option<Vec<u8>> {
-        None
+    fn read(&self, unit: &str, key: &Key) -> Option<Vec<u8>> {
+        // As the bundle had it, not as rewritten since: a file is read
+        // once, before it is written.
+        let under = self.under.as_ref()?;
+        under.entries.get(&(unit.to_string(), *key)).cloned()
     }
 
     fn keeps(&self, unit: &str) -> bool {

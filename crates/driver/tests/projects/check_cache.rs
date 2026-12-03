@@ -19,7 +19,7 @@ use std::sync::{Arc, Mutex};
 
 use stitchwort_driver::check_cache::{
     BundleRecorder, BundleStore, CheckCache, EntrySink, LayeredStore, LibraryBundle, MemoryStore,
-    StoreLog,
+    StoreLog, with_time_functions_apart,
 };
 use stitchwort_driver::driver::{Session, all_tier, par_map, tier_sample_by, with_stack};
 use stitchwort_driver::project::{DiskFiles, Target};
@@ -657,6 +657,57 @@ fn bundle_of(source: &Source) -> std::sync::Arc<LibraryBundle> {
         finish_run(session, source);
         std::sync::Arc::new(recorder.finish(Default::default()))
     })
+}
+
+/// A bundle can't be rewritten as a cache directory is, so a reader that
+/// makes `List.foldLeft.time` before the entry holding it arrives (it
+/// loads `List/Time.sw`, which the bundle's maker didn't) misses that
+/// entry every time. `with_time_functions_apart` rewrites the entry to
+/// depend on the time function, and it then loads in that reader too
+/// (SW-5807).
+#[test]
+fn a_bundle_rewritten_holds_no_other_files_time_function() {
+    let one = Source::File("one.sw".to_string(), BAG_TIME.to_string());
+    let both = Source::File("both.sw".to_string(), BAG_AND_LIST_TIME.to_string());
+    let reads = |bundle: &Arc<LibraryBundle>, source: &Source, apart: bool| {
+        with_stack(STACK, || {
+            let mut session = Session::for_stack(STACK);
+            session.elab.set_time_functions_apart(apart);
+            (session.elab).set_check_cache(Rc::new(BundleStore(bundle.clone())));
+            finish_run(session, source)
+        })
+    };
+    let accepted = |run: &Run| run.dump.contains("accepted true\n");
+    let made = bundle_of(&one);
+    let before = reads(&made, &both, false);
+    assert!(accepted(&before));
+    assert!(before.stats.hits < made.len(), "{:?}", before.stats);
+    let (rewritten, entries) = with_stack(STACK, || {
+        let session = Session::for_stack(STACK);
+        with_time_functions_apart(made.clone(), session, 0, |session| {
+            session.load("one.sw", BAG_TIME).is_ok()
+        })
+        .unwrap()
+    });
+    assert_eq!(rewritten.len(), made.len());
+    assert!(entries > 0);
+    // Every entry now loads for `both`; its misses are the files that
+    // `one` doesn't load.
+    let after = reads(&rewritten, &both, false);
+    assert!(accepted(&after));
+    assert_eq!(
+        (after.stats.hits, after.stats.misses),
+        (made.len(), after.loaded - made.len())
+    );
+    // And the bundle's maker still reads all of it, with no entry left
+    // that holds another file's time function.
+    for apart in [false, true] {
+        let again = reads(&rewritten, &one, apart);
+        assert!(accepted(&again));
+        assert_eq!((again.stats.hits, again.stats.misses), (made.len(), 0));
+    }
+    // Which the bundle as made had.
+    assert!(reads(&made, &one, true).stats.misses > 0);
 }
 
 #[test]

@@ -3728,15 +3728,27 @@ pub fn library_bundle(options: &Options) -> Result<(Vec<u8>, String), String> {
     session.elab.set_check_cache(recorder.clone());
     let left_out = session.elab.load_libraries_that_check();
     let made = session.elab.check_cache_stats();
+    drop(session);
     let bundle = Arc::new(recorder.finish(left_out));
+    // The page loads a program's library files before the rest, so no
+    // entry may hold a time function another file could make first.
+    let left_out = bundle.left_out.clone();
+    let (bundle, rewritten) = stitchwort_driver::check_cache::with_time_functions_apart(
+        bundle,
+        session_for(options),
+        made.uncacheable,
+        |session| session.elab.load_libraries_except(&left_out).is_ok(),
+    )?;
     let mut again = session_for(options);
+    again.elab.set_time_functions_apart(true);
     again
         .elab
         .set_check_cache(Rc::new(BundleStore(bundle.clone())));
     let loaded = again.elab.load_libraries_except(&bundle.left_out);
     let replayed = again.elab.check_cache_stats();
     let summary = format!(
-        "{} library files' entries; {} not cacheable; left out: {:?}",
+        "{} library files' entries, {rewritten} rewritten to depend on time functions; \
+         {} not cacheable; left out: {:?}",
         bundle.len(),
         made.uncacheable,
         bundle.left_out,
