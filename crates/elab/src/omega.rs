@@ -2288,7 +2288,51 @@ const UNFOLD_WORK: u64 = 20_000;
 /// Quoting stopped at an unsolved metavariable.
 struct Unknown;
 
+/// What [`Quoter::quote_step`] made of a value: its term, or the part of it
+/// still to quote, with what goes around that part's term once it is quoted.
+enum QuoteStep {
+    Done(NTerm),
+    Unknown,
+    Within(Around, Value),
+}
+
+/// What goes around the term of the part of a value still to quote.
+enum Around {
+    /// Nothing: the part is the whole value, unfolded or recomputed.
+    Nothing,
+    /// `Succ t`, or `NLit k + t`.
+    Plus(BigUint),
+    /// `k * t`.
+    MulLeft(BigUint),
+    /// `t * k`.
+    MulRight(BigUint),
+    /// `a + t`.
+    AddTo(NTerm),
+}
+
+impl Around {
+    fn apply(self, t: NTerm) -> NTerm {
+        match self {
+            Around::Nothing => t,
+            Around::Plus(k) if k == BigUint::from(1u32) => NTerm::Succ(Box::new(t)),
+            Around::Plus(k) => NTerm::Add(Box::new(NTerm::Lit(k)), Box::new(t)),
+            Around::MulLeft(k) => NTerm::MulLeft(k, Box::new(t)),
+            Around::MulRight(k) => NTerm::MulRight(Box::new(t), k),
+            Around::AddTo(a) => NTerm::Add(Box::new(a), Box::new(t)),
+        }
+    }
+}
+
 impl Quoter {
+    /// The term of a `Nat` value, mirroring what it computes to.
+    ///
+    /// A sum's right operand, and the one operand of a `Succ`, a
+    /// multiplication by a number or an unfolded call, is quoted in this
+    /// loop rather than by a call of `quote`, so a long chain such as the
+    /// `x + (x + … + 0)` that `853 * x` computes to takes no Rust stack per
+    /// level (SW-5650: 2 KiB a level natively, and over the playground's
+    /// guard at 850 levels). The parts are quoted in the same order as by
+    /// recursion, so atoms are numbered the same.
     fn quote(
         &mut self,
         cx: &mut Ctx,
@@ -2296,26 +2340,42 @@ impl Quoter {
         value: &Value,
         span: Span,
     ) -> Result<std::result::Result<NTerm, Unknown>> {
+        // What goes around the part in hand, innermost last.
+        let mut around: Vec<Around> = Vec::new();
+        let mut value = value.clone();
+        let inner = loop {
+            match self.quote_step(cx, lib, &value, span)? {
+                QuoteStep::Done(t) => break t,
+                QuoteStep::Unknown => return Ok(Err(Unknown)),
+                QuoteStep::Within(a, part) => {
+                    around.push(a);
+                    value = part;
+                }
+            }
+        };
+        Ok(Ok(around.into_iter().rev().fold(inner, |t, a| a.apply(t))))
+    }
+
+    /// One level of [`Quoter::quote`].
+    fn quote_step(
+        &mut self,
+        cx: &mut Ctx,
+        lib: &Lib,
+        value: &Value,
+        span: Span,
+    ) -> Result<QuoteStep> {
         let g = cx.g();
         let value = force(&g, value.clone())?;
         let (k, base) = stitchwort_core::native::view(&g, &value)?;
         let Some(base) = base else {
-            return Ok(Ok(NTerm::Lit(k)));
+            return Ok(QuoteStep::Done(NTerm::Lit(k)));
         };
         if k != BigUint::default() {
-            let inner = match self.quote(cx, lib, &base, span)? {
-                Ok(t) => t,
-                Err(u) => return Ok(Err(u)),
-            };
-            return Ok(Ok(if k == BigUint::from(1u32) {
-                NTerm::Succ(Box::new(inner))
-            } else {
-                NTerm::Add(Box::new(NTerm::Lit(k)), Box::new(inner))
-            }));
+            return Ok(QuoteStep::Within(Around::Plus(k), base));
         }
         let base = force(&g, base)?;
         if let Value::Neutral(Head::Meta(_), _) = base {
-            return Ok(Err(Unknown));
+            return Ok(QuoteStep::Unknown);
         }
         if let Some((k, t)) = self.mul_left(cx, lib, &base)? {
             if k > BigUint::from(MUL_LEFT_LIMIT) {
@@ -2329,31 +2389,19 @@ impl Quoter {
                 ))
                 .with_note("write `x * k` instead, which stays as it is"));
             }
-            let inner = match self.quote(cx, lib, &t, span)? {
-                Ok(t) => t,
-                Err(u) => return Ok(Err(u)),
-            };
-            return Ok(Ok(NTerm::MulLeft(k, Box::new(inner))));
+            return Ok(QuoteStep::Within(Around::MulLeft(k), t));
         }
         if let Some([a, b]) = call_args(&base, lib.add).as_deref() {
             let a = match self.quote(cx, lib, a, span)? {
                 Ok(t) => t,
-                Err(u) => return Ok(Err(u)),
+                Err(Unknown) => return Ok(QuoteStep::Unknown),
             };
-            let b = match self.quote(cx, lib, b, span)? {
-                Ok(t) => t,
-                Err(u) => return Ok(Err(u)),
-            };
-            return Ok(Ok(NTerm::Add(Box::new(a), Box::new(b))));
+            return Ok(QuoteStep::Within(Around::AddTo(a), b.clone()));
         }
         if let Some([a, b]) = call_args(&base, lib.mul).as_deref() {
             let (k, rest) = stitchwort_core::native::view(&g, b)?;
             if rest.is_none() {
-                let a = match self.quote(cx, lib, a, span)? {
-                    Ok(t) => t,
-                    Err(u) => return Ok(Err(u)),
-                };
-                return Ok(Ok(NTerm::MulRight(Box::new(a), k)));
+                return Ok(QuoteStep::Within(Around::MulRight(k), a.clone()));
             }
             let (a, b) = (a.clone(), b.clone());
             let before = self.atoms.len();
@@ -2366,7 +2414,7 @@ impl Quoter {
             if i == before {
                 self.products.push((i, a, b, false));
             }
-            return Ok(Ok(NTerm::V(i)));
+            return Ok(QuoteStep::Done(NTerm::V(i)));
         }
         if let Some((kind, a, b)) = self.operation(cx, lib, &base)? {
             let t = self.atom(cx, base, None, false)?;
@@ -2378,7 +2426,7 @@ impl Quoter {
             {
                 self.ops.push(Op { kind, t, a, b });
             }
-            return Ok(Ok(NTerm::V(t)));
+            return Ok(QuoteStep::Done(NTerm::V(t)));
         }
         if let Some((numerator, fuel, divisor)) = self.division(cx, lib, &base)? {
             let q = self.atom(cx, base, None, false)?;
@@ -2393,15 +2441,15 @@ impl Quoter {
                     divisor,
                 });
             }
-            return Ok(Ok(NTerm::V(q)));
+            return Ok(QuoteStep::Done(NTerm::V(q)));
         }
         if let Some(unfolded) = self.unfolded_arithmetic(cx, lib, &base, false)? {
-            return self.quote(cx, lib, &unfolded, span);
+            return Ok(QuoteStep::Within(Around::Nothing, unfolded));
         }
         if let Some(reduced) = recomputed(cx, &base)? {
-            return self.quote(cx, lib, &reduced, span);
+            return Ok(QuoteStep::Within(Around::Nothing, reduced));
         }
-        Ok(Ok(NTerm::V(self.atom(cx, base, None, false)?)))
+        Ok(QuoteStep::Done(NTerm::V(self.atom(cx, base, None, false)?)))
     }
 
     /// An `Int` term, mirroring what it computes to as `quote` does for `Nat`.

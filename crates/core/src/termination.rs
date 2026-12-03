@@ -531,7 +531,20 @@ fn pins_var(g: &Ev, ty: &Term, ix: usize, pins: Pins) -> bool {
 }
 
 impl Walker<'_> {
-    fn walk(&mut self, term: &Term) -> Result<(), Diagnostic> {
+    fn walk(&mut self, mut term: &Term) -> Result<(), Diagnostic> {
+        // A constructor's last field (`Cons x (Cons y …)`, or the 850-deep
+        // `NAdd a (NAdd b …)` of an `arithmetic` proof, SW-5650) is walked
+        // in this loop rather than by a call, so such a chain takes no Rust
+        // stack per level. The visits are the calls' own, in their order.
+        while let Term::Data(_, args) | Term::Ctor(_, _, args) | Term::Quot(_, args, _, _) = term
+            && let Some((last, rest)) = args.split_last()
+        {
+            self.g.machine.budget.nesting("termination checker")?;
+            for arg in rest {
+                self.walk(arg)?;
+            }
+            term = last;
+        }
         self.g.machine.budget.nesting("termination checker")?;
         match term {
             Term::Loc(span, inner) => {

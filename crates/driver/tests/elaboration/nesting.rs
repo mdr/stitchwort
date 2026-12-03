@@ -173,6 +173,30 @@ fn nested_applications_under_the_playground_guard() {
     });
 }
 
+/// `853 * (5 * (m * m))` computes to `5 * (m * m) + (5 * (m * m) + … + 0)`,
+/// 853 levels of sum (`5 * (m * m)` stays folded, but `853 * …` of a call
+/// doesn't), which `arithmetic` reads and the kernel checks as an 853-deep
+/// `NAdd a (NAdd b …)`. The reading (`Quoter::quote`), the kernel's check
+/// of the constructors and the termination checker's walk each took a
+/// level of the Rust stack per sum, about 2 KiB natively, so AoC 2026 day
+/// 1's `dayBound` ran out under the playground's guard (SW-5650); now they
+/// loop.
+#[test]
+fn a_long_sum_in_arithmetic_checks_under_the_playground_guard() {
+    isolated(
+        "a_long_sum_in_arithmetic_checks_under_the_playground_guard",
+        || {
+            let mut session = Session::new();
+            session.elab.options.limits = Limits {
+                stack: guard(320),
+                ..Limits::default()
+            };
+            let program = "theorem t ∀ (m: Nat): m * m ≤ 853 * (5 * (m * m)) := arithmetic\n";
+            assert_eq!(first_error(&mut session, "x.sw", program), None);
+        },
+    );
+}
+
 /// The native stack a nested application takes, as the difference between
 /// the smallest guards that let 30 and 10 levels check, per level. Frames
 /// grew from 5.1 KiB a level (SW-3172) to 7.8 (SW-4849) over many small
