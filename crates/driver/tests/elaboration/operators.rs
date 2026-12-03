@@ -87,9 +87,13 @@ def Below [auto ord: Ord a] (x: a) (y: a): Prop := x < y
 def below [auto ord: Ord a] (x: a) (y: a): Bool := if Below x y then True else False
 def least (x: Nat) (y: Nat): Nat := if x < y then x else y
 def textBefore (x: Text) (y: Text): Bool := if x < y then True else False
+def subNat (x: Nat) (y: Nat): Nat := x - y + x
+def subInt (x: Int) (y: Int): Int := x - y * 2
+def withSub [auto sub: Sub Nat] (x: Nat) (y: Nat): Nat := x - y
+def withAdd [auto add: Add Int] (x: Int) (y: Int): Int := x - y
 ";
 
-const NAMES: [&str; 19] = [
+const NAMES: [&str; 23] = [
     "addNat",
     "addInt",
     "leastNat",
@@ -109,6 +113,10 @@ const NAMES: [&str; 19] = [
     "below",
     "least",
     "textBefore",
+    "subNat",
+    "subInt",
+    "withSub",
+    "withAdd",
 ];
 
 /// The terms on `Nat` and `Int`: `+` and `*` are the built-in operations,
@@ -140,6 +148,17 @@ fn golden_terms_on_nat_and_int() {
              (Std.Int )) ((Std.Int.decLessEq #1) #0)) (fun #2)) (fun #1))))",
         ),
         ("leNat", "(fun (fun ((Std.Nat.leq #1) #0)))"),
+        // `-` goes through `Sub`, whose `Nat` and `Int` instances hold the
+        // built-in subtractions (docs/proposals/subtraction.md §3.1).
+        (
+            "subNat",
+            "(fun (fun ((Std.Nat.add ((Std.Nat.sub #1) #0)) #1)))",
+        ),
+        (
+            "subInt",
+            "(fun (fun ((Std.Int.sub #1) ((Std.Int.mul #0) (OfNat 2)))))",
+        ),
+        ("withAdd", "(fun auto (fun (fun ((Std.Int.sub #1) #0))))"),
         // `auto`'s proofs from the decisions: `Decidable.sound` is a proof, so
         // its call stays a call (rule F, SW-4674); it unfolded to `Refl`
         // before.
@@ -335,6 +354,49 @@ def twice [auto add: Add a] (x: a): a := x + x
         body(&session, "twice"),
         "(fun implicit (fun auto (fun ((((Std.Add.add implicit #2) auto #1) #0) #0))))"
     );
+}
+
+/// `-` on a user's type is its `Sub` instance's field, projected, and
+/// generic code keeps the method; the `+` beside it finds `Add` through
+/// the `Sub` dictionary's parent.
+#[test]
+fn a_users_sub_instance_is_projected() {
+    let source = "\
+import Std (Int)
+type Point = { x: Int, y: Int }
+def Point.add (p: Point) (q: Point): Point := { x = p.x + q.x, y = p.y + q.y }
+def Point.minus (p: Point) (q: Point): Point := { x = p.x - q.x, y = p.y - q.y }
+theorem Point.zeroAdd: (p: Point) -> Point.add { x = 0, y = 0 } p = p
+  | { x, y } => rewrite Int.zeroAdd x, Int.zeroAdd y then byComputing
+theorem Point.assoc (p: Point) (q: Point) (r: Point): Point.add (Point.add p q) r = Point.add p (Point.add q r) :=
+  rewrite Int.addAssoc p.x q.x r.x, Int.addAssoc p.y q.y r.y then byComputing
+theorem Point.comm (p: Point) (q: Point): Point.add p q = Point.add q p :=
+  rewrite Int.addComm p.x q.x, Int.addComm p.y q.y then byComputing
+theorem Point.addSub: (p: Point) -> (q: Point) -> Point.minus (Point.add p q) q = p
+  | { x, y }, q => rewrite Int.addSub x q.x, Int.addSub y q.y then byComputing
+instance Point.instAdd: Add Point :=
+  { zero = { x = 0, y = 0 }, add = Point.add, zeroAdd = Point.zeroAdd, assoc = Point.assoc, comm = Point.comm }
+instance Point.instSub: Sub Point := { add = Point.instAdd, sub = Point.minus, addSub = Point.addSub }
+def minus (p: Point) (q: Point): Point := p - q
+def gap [auto sub: Sub a] (x: a) (y: a): a := x - y
+def back [auto sub: Sub a] (x: a) (y: a): a := x + y - y
+";
+    for uniform in [false, true] {
+        let session = load(source, uniform);
+        assert_eq!(
+            body(&session, "minus"),
+            "(fun (fun ((Main.Point.minus #1) #0)))"
+        );
+        assert_eq!(
+            body(&session, "gap"),
+            "(fun implicit (fun auto (fun (fun ((((Std.Sub.sub implicit #3) auto #2) #1) #0)))))"
+        );
+        assert_eq!(
+            body(&session, "back"),
+            "(fun implicit (fun auto (fun (fun ((((Std.Sub.sub implicit #3) auto #2) \
+             ((((Std.Add.add implicit #3) auto ((Std.Sub.%add implicit #3) #2)) #1) #0)) #0)))))"
+        );
+    }
 }
 
 /// The direct lowering on `Nat` and `Int` (stage 5, item 3) is skipped

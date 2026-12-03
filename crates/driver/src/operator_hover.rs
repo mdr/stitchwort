@@ -44,7 +44,7 @@ fn operator_of(tok: &Tok) -> Option<Operator> {
         ),
         Tok::Minus => (
             &["sub", "neg", "intSub", "intNeg"],
-            "Subtraction (on `Nat`, cut off at 0) or, written before a number, negation.",
+            "Subtraction: `Sub.sub`, on `Nat` (cut off at 0) and `Int` the built-in. Written before a number, negation.",
         ),
         Tok::Star => (
             &["mul"],

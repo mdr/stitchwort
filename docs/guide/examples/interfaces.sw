@@ -125,3 +125,21 @@ def moves: List Vector := [{ dx = 1, dy = 2 }, { dx = -3, dy = 1 }]
 
 test "sum uses Add" := moves.sum == { dx = -2, dy = 3 }
 -- end add
+
+-- begin sub
+instance Vector.instSub: Sub Vector := {
+  add = Vector.instAdd,
+  sub = a b => { dx = a.dx - b.dx, dy = a.dy - b.dy },
+  addSub = u v =>
+    Vector.ext { dx = u.dx + v.dx - v.dx, dy = u.dy + v.dy - v.dy } u (Int.addSub u.dx v.dx) (Int.addSub u.dy v.dy)
+}
+
+def from: Vector := { dx = 1, dy = 2 }
+def to: Vector := { dx = 4, dy = -2 }
+
+test "minus uses Sub" := to - from == { dx = 3, dy = -4 }
+
+def there [auto sub: Sub a] (start step: a): a := start + step - step
+
+test "there and back" := there from to == from ∧ there 2 5 == 2
+-- end sub

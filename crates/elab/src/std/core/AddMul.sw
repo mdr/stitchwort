@@ -1,6 +1,6 @@
---| The `Add` and `Mul` interfaces and their instances for
+--| The `Add`, `Sub` and `Mul` interfaces and their instances for
 --| `Nat` and `Int`, and the congruence lemmas of `Int.add` and `Int.mul`.
--- Loaded with the core: `+` and `*` go through `Add` and `Mul` dictionaries, so
+-- Loaded with the core: `+`, `-` and `*` go through these dictionaries, so
 -- they are checked before any program that adds two numbers
 -- (docs/proposals/prelude-slim.md §2.1).
 
@@ -15,6 +15,17 @@ interface Add (a: Type) = {
   comm: ∀ (x y: a) => add x y = add y x
 }
 
+--| Things you can subtract as well as add: what `-` means. The one law,
+--| `(x + y) - y = x`, holds for subtraction that stops at zero (`Nat`) and
+--| for subtraction with negatives (`Int`) alike; a type whose `-` breaks it
+--| (a counter that saturates, set difference) keeps a named function.
+-- (docs/proposals/subtraction.md §2 C; D3883)
+interface Sub (a: Type) = {
+  add: Add a,
+  sub: a → a → a,
+  addSub: ∀ (x y: a) => sub (Add.add x y) y = x
+}
+
 --| Things you can multiply, starting from one (a monoid; not commutative):
 --| what `*` means.
 interface Mul (a: Type) = {
@@ -25,17 +36,21 @@ interface Mul (a: Type) = {
   assoc: ∀ (x y z: a) => mul (mul x y) z = mul x (mul y z)
 }
 
--- The bootstrap phase ends here (D187): from now on `+`, `*`, `<` and `<=`
+-- The bootstrap phase ends here (D187): from now on `+`, `-`, `*`, `<` and `<=`
 -- on `Nat` and `Int` mean these dictionaries' fields, which are the
 -- operations above, so the terms are the same.
 instance Nat.instAdd: Add Nat :=
   { zero = 0, add = Nat.add, zeroAdd = x => byComputing, assoc = Nat.addAssoc, comm = Nat.addComm }
+
+instance Nat.instSub: Sub Nat := { add = Nat.instAdd, sub = Nat.sub, addSub = Nat.addSub }
 
 instance Nat.instMul: Mul Nat :=
   { one = 1, mul = Nat.mul, oneMul = Nat.oneMul, mulOne = Nat.mulOne, assoc = Nat.mulAssoc }
 
 instance Int.instAdd: Add Int :=
   { zero = OfNat 0, add = Int.add, zeroAdd = Int.zeroAdd, assoc = Int.addAssoc, comm = Int.addComm }
+
+instance Int.instSub: Sub Int := { add = Int.instAdd, sub = Int.sub, addSub = Int.addSub }
 
 instance Int.instMul: Mul Int :=
   { one = OfNat 1, mul = Int.mul, oneMul = Int.oneMul, mulOne = Int.mulOne, assoc = Int.mulAssoc }

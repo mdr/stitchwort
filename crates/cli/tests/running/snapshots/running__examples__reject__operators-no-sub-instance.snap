@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: `-` gives a `Nat` or an `Int`
+    ╭─[ reject/operators-no-sub-instance.sw:21:33 ]
+    │
+ 21 │ def diff (p q: Point): Point := p + q - p
+    │                                 ────┬────  
+    │                                     ╰────── but `Point` is expected here
+    │ 
+    │ Note: on other types `-` is `Sub.sub`, and there's no `Sub` instance for `Point` here
+────╯

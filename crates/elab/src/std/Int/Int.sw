@@ -145,9 +145,6 @@ theorem Int.divAddMod ∀ (a d: Int): d * (a / d) + a % d = a := match a, d with
       (Nat.divModEq m (Succ n))
       (Nat.modLess m (Succ n) (Nat.succNotZero n))
 
-theorem Int.subNatNatSelf ∀ (n: Nat): Int.subNatNat n n = OfNat 0 :=
-  Eq.trans (Eq.cong (Int.subNatNatFrom n n) (Nat.subSelf n)) (Eq.cong OfNat (Nat.subSelf n))
-
 theorem Int.subOfNats ∀ (m n: Nat): Nat.toInt m - Nat.toInt n = Int.subNatNat m n := match n with
   | Zero => Eq.trans (Eq.cong Nat.toInt (Nat.addZero m)) (Int.subNatNatZeroRight m).flipped
   | Succ n => byComputing
@@ -160,10 +157,6 @@ theorem Int.negSubNatNat ∀ (m n: Nat): Int.neg (Int.subNatNat m n) = Int.subNa
       _ = Int.neg (Int.subNatNat m n) := Eq.cong Int.neg (Int.subNatNatSucc m n)
       _ = Int.subNatNat n m := Int.negSubNatNat m n
       _ = Int.subNatNat (Succ n) (Succ m) := (Int.subNatNatSucc n m).flipped
-
-theorem Int.addNeg ∀ (a: Int): Int.add a (Int.neg a) = OfNat 0 := match a with
-  | OfNat Zero => byComputing
-  | OfNat (Succ n) | NegSucc n => Int.subNatNatSelf (Succ n)
 
 theorem Int.subSelf ∀ (a: Int): Int.sub a a = OfNat 0 := Int.addNeg a
 

@@ -2429,7 +2429,7 @@ impl<'g> Printer<'g> {
 
     /// The operator, its precedence and the operands of a call of `id` on
     /// the explicit arguments `args` shown as an operator: a built-in one
-    /// ([`Printer::infix`]), or the library's `Add` or `Mul` method, taking
+    /// ([`Printer::infix`]), or the library's `Add`, `Sub` or `Mul` method, taking
     /// its dictionary as an `auto` argument (`Add.add x y`), or the
     /// dictionary's field, taking it first (`Add.%add d x y`).
     fn arithmetic<'t>(
@@ -2468,6 +2468,8 @@ impl<'g> Printer<'g> {
         let (op, prec, field) = match path.strip_prefix("Std.")? {
             "Add.add" => ("+", Prec::Add, false),
             "Add.%add" => ("+", Prec::Add, true),
+            "Sub.sub" => ("-", Prec::Add, false),
+            "Sub.%sub" => ("-", Prec::Add, true),
             "Mul.mul" => ("*", Prec::Mul, false),
             "Mul.%mul" => ("*", Prec::Mul, true),
             _ => return None,
