@@ -92,6 +92,11 @@ pub enum Tok {
     KwIn,
     /// `!in` (or `∉`): `x !in xs` is `!(x in xs)` (D1201).
     NotIn,
+    /// `⊆`: `a ⊆ b` is `∀ (x ∈ a) => x ∈ b`. It has no ASCII spelling
+    /// (D3932).
+    Subset,
+    /// `⊇`: `a ⊇ b` is `b ⊆ a`.
+    Superset,
     /// `<->` (or `↔`): `p <-> q` is `Iff p q` (D1202).
     Iff,
     /// `<<` (or `∘`): `g << f` is `Function.compose g f`, `g` after `f`.
@@ -1458,6 +1463,10 @@ fn unicode_alias(ch: char) -> Option<Tok> {
         '≠' => Tok::NotEq,
         '∃' => Tok::KwExists,
         '∀' => Tok::KwForall,
+        // The set operators have no ASCII form (D3932), so they aren't in
+        // `UNICODE_ALIASES`.
+        '⊆' => Tok::Subset,
+        '⊇' => Tok::Superset,
         _ => return None,
     })
 }
@@ -1477,18 +1486,18 @@ const UNSUPPORTED: &[(char, &str)] = &[
     ('≢', "write `!=`"),
     ('≔', "write `:=`"),
     (
-        '⊆',
-        "there are no set operators: write it with a function, such as `List.All`",
+        '⊂',
+        "for a subset that isn't the whole set, write `a ⊆ b ∧ a ≠ b`",
     ),
-    ('⊂', "there are no set operators: write it with a function"),
     (
-        '⊇',
-        "there are no set operators: write it with a function, such as `List.All`",
+        '⊃',
+        "for a superset that isn't the same set, write `a ⊇ b ∧ a ≠ b`",
     ),
-    ('⊃', "there are no set operators: write it with a function"),
-    ('∪', "there are no set operators: write `Set.union`"),
-    ('∩', "there are no set operators: write `Set.intersect`"),
-    ('∖', "there are no set operators: write `Set.difference`"),
+    ('⊈', "write `¬(a ⊆ b)`"),
+    ('⊉', "write `¬(a ⊇ b)`"),
+    ('∪', "write `Set.union a b`, or `a.union b`"),
+    ('∩', "write `Set.intersect a b`, or `a.intersect b`"),
+    ('∖', "write `Set.difference a b`, or `a.difference b`"),
     ('∅', "write `Set.empty` or `[]`"),
     ('⊥', "write `Void`"),
     ('⊤', "write `Unit`"),
@@ -1924,6 +1933,24 @@ mod tests {
     }
 
     #[test]
+    fn subset_tokens() {
+        let lower = |s: &str| Tok::Lower(s.into());
+        assert_eq!(
+            tokens("a ⊆ b a⊇b"),
+            Ok(vec![
+                lower("a"),
+                Tok::Subset,
+                lower("b"),
+                lower("a"),
+                Tok::Superset,
+                lower("b"),
+            ])
+        );
+        // They have no ASCII spelling, so the alias table leaves them out.
+        assert!(UNICODE_ALIASES.iter().all(|(c, _)| !"⊆⊇".contains(*c)));
+    }
+
+    #[test]
     fn composition_tokens() {
         let lower = |s: &str| Tok::Lower(s.into());
         assert_eq!(
@@ -1989,7 +2016,8 @@ mod tests {
             d.notes.join(" ")
         };
         assert!(note("⇒").contains("`=>`"));
-        assert!(note("⊆").contains("set operators"));
+        assert!(note("∪").contains("`Set.union a b`"));
+        assert!(note("⊂").contains("`a ⊆ b ∧ a ≠ b`"));
         assert!(note("≡").contains("write `=`"));
         // A symbol the table doesn't name lists the aliases.
         assert!(note("⊗").contains("`∈` for `in`"));

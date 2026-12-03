@@ -456,6 +456,20 @@ fn a_long_pattern_breaks_like_a_call() {
 }
 
 #[test]
+fn subset_is_spaced_as_a_comparison() {
+    // D3930: `⊆` and `⊇` have a space each side, and no brackets are
+    // added or needed around a `++` operand.
+    check(
+        "theorem t (a b c: List Nat) (h: a⊆b): a++b  ⊇ c ∧ ¬(c ⊆a) := ?\n",
+        "theorem t ∀ (a b c: List Nat) (h: a ⊆ b): a ++ b ⊇ c ∧ ¬(c ⊆ a) := ?\n",
+    );
+    check(
+        "def f (xs: List (List Nat)) (a: List Nat): List (List Nat) := xs.filter (⊆ a)\n",
+        "def f (xs: List (List Nat)) (a: List Nat): List (List Nat) := xs.filter (⊆ a)\n",
+    );
+}
+
+#[test]
 fn a_bounded_binder_prints_as_a_parameter() {
     // S28, with bounded binders (D3841, D3842): spaced as a parameter,
     // `∈` or `in` as written, and a long range breaks as a long type does.

@@ -601,6 +601,33 @@ theorem g ∀ (n: Nat): ∀ (i: _) => i ∈ 0 ..< n → i < n := i mem => arithm
     assert_eq!(lines, own_lines(written));
 }
 
+/// `a ⊆ b` is the proposition `∀ (x ∈ a) => x ∈ b` (D3930) and `a ⊇ b` is
+/// `b ⊆ a`, whatever kinds of collection the sides are, so each
+/// declaration hashes as its long form, proofs included; where a `Bool` is
+/// expected it is the test, named in full here.
+#[test]
+fn subset_hashes_as_the_long_form() {
+    let sugar = "import Std (Map, Set)
+def a (xs ys: List Nat): Prop := xs ⊆ ys
+theorem b ∀ (s t u: Set Nat) (st: s ⊆ t) (tu: t ⊆ u): s ⊆ u := x m => tu x (st x m)
+def c (xs: List Nat) (m: Map Nat Text): Prop := m ⊇ xs ∧ xs ++ xs ⊆ m
+def d (x: List Nat) (s: Set Nat): Prop := x ⊆ s
+def e (s t: Set Nat): Bool := s ⊆ t
+def f (xs: List Nat) (s: Set Nat): Bool := xs ⊆ s
+";
+    let long = "import Std (Map, Set)
+def a (xs ys: List Nat): Prop := ∀ (x ∈ xs) => x ∈ ys
+theorem b ∀ (s t u: Set Nat) (st: ∀ (x ∈ s) => x ∈ t) (tu: ∀ (x ∈ t) => x ∈ u): ∀ (x ∈ s) => x ∈ u := x m => tu x (st x m)
+def c (xs: List Nat) (m: Map Nat Text): Prop := (∀ (x ∈ xs) => x ∈ m) ∧ (∀ (x ∈ xs ++ xs) => x ∈ m)
+def d (x: List Nat) (s: Set Nat): Prop := ∀ (y ∈ x) => y ∈ s
+def e (s t: Set Nat): Bool := s.isSubset t
+def f (xs: List Nat) (s: Set Nat): Bool := xs.all (x => s.contains x)
+";
+    let lines = own_lines(sugar);
+    assert_eq!(lines.lines().count(), 6, "{lines}");
+    assert_eq!(lines, own_lines(long));
+}
+
 /// A group `(a b: T)` is shorthand for `(a: T) (b: T)` (D3679): wherever
 /// it's written, its declarations hash as the split form's, also when a `_`
 /// or an implicit argument in `T` comes out differently for each name.

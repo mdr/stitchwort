@@ -455,6 +455,19 @@ test "set: isSubset, edge cases" :=
 theorem Set.isSubsetReads ∀ [auto ord: Ord k] (a b: Set k): Set.isSubset a b ↔ ∀ (key ∈ a) => key ∈ b :=
   { forward = Set.isSubsetElim a b, backward = Set.isSubsetIntro }
 
+--| Decides `a ⊆ b` on two sets by `a.isSubset b`, so `if h: a ⊆ b` names
+--| the proof that every key of `a` is in `b`.
+-- Its type spells out what `a ⊆ b` is, as `List.decMem`'s does.
+instance Set.decSubset (a b: Set k [ord := o]): Decidable (∀ (key: k) => key ∈ a → key ∈ b) :=
+  { holds = Set.isSubset a b, sound = h => Set.isSubsetElim a b h, complete = h => Set.isSubsetIntro h }
+
+test "Set.decSubset" :=
+  (if h: Set.fromList [1, 2] ⊆ Set.example then True else False)
+    ∧ (if h: Set.fromList [1, 4] ⊆ Set.example then False else True)
+
+test "set: ⊆ as a test" :=
+  Set.fromList [1, 2] ⊆ Set.example ∧ Set.example ⊇ Set.fromList [1, 2] ∧ ¬(Set.fromList [1, 4] ⊆ Set.example)
+
 -- Folds and `map`
 
 theorem Set.foldEntries ∀ (f: b → k → b) (entries: List (k, ())) (initial: b):

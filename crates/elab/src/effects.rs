@@ -4778,10 +4778,10 @@ fn comp_compound(
             let b = run_first(cx, b, row, &mut bound)?;
             Expr::Binary(*op, Box::new(a), Box::new(b), *at)
         }
-        Expr::Binary(BinOp::In, a, b, at) => {
+        Expr::Binary(op @ (BinOp::In | BinOp::Subset), a, b, at) => {
             let a = run_first(cx, a, row, &mut bound)?;
             let b = run_first(cx, b, row, &mut bound)?;
-            Expr::Binary(BinOp::In, Box::new(a), Box::new(b), *at)
+            Expr::Binary(*op, Box::new(a), Box::new(b), *at)
         }
         Expr::Binary(op, a, b, at) if nested_effects(cx, a, b)? => {
             // As before groups where that works, so existing programs
@@ -4864,7 +4864,7 @@ fn comp_compound(
         }
         // Membership, and a comparison that is a proposition where a `Bool`
         // is expected, are checked, so that they're decided (SW-573).
-        (Some(t), Expr::Binary(BinOp::In, ..)) => (check(cx, &pure, t)?, t.clone()),
+        (Some(t), Expr::Binary(BinOp::In | BinOp::Subset, ..)) => (check(cx, &pure, t)?, t.clone()),
         (Some(t), _) if is_proposition(&pure) && is_bool(cx, t)? => {
             (check(cx, &pure, t)?, t.clone())
         }
@@ -4883,7 +4883,7 @@ fn is_proposition(e: &Expr) -> bool {
     matches!(
         e,
         Expr::Binary(
-            BinOp::In | BinOp::Eq | BinOp::Ne(_) | BinOp::Lt | BinOp::Le,
+            BinOp::In | BinOp::Subset | BinOp::Eq | BinOp::Ne(_) | BinOp::Lt | BinOp::Le,
             ..
         )
     )

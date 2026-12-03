@@ -1,0 +1,160 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[GOAL] Goal: in `written`
+   ╭─[ goals/subset.sw:6:44 ]
+   │
+ 6 │ theorem written ∀ (a b: Set Nat): a ⊆ b := ?
+   │                                            ┬  
+   │                                            ╰── a: Set Nat [ord := Std.Nat.instOrd]
+   │                                                b: Set Nat [ord := Std.Nat.instOrd]
+   │                                                ⊢ a ⊆ b
+   │ 
+   │ Note: this statement is false; a counterexample:
+   │         a = { items = Map.fromList [(0, ())] }
+   │         b = { items = Map.fromList [] }
+   │         x = 0
+   │       `x ∈ a` holds
+   │       `x ∈ b` is false:
+   │         left:  False
+   │         right: True
+───╯
+[GOAL] Goal: in `bounded`
+   ╭─[ goals/subset.sw:8:57 ]
+   │
+ 8 │ theorem bounded ∀ (a b: Set Nat): ∀ (x ∈ a) => x ∈ b := ?
+   │                                                         ┬  
+   │                                                         ╰── a: Set Nat [ord := Std.Nat.instOrd]
+   │                                                             b: Set Nat [ord := Std.Nat.instOrd]
+   │                                                             ⊢ a ⊆ b
+   │ 
+   │ Note: this statement is false; a counterexample:
+   │         a = { items = Map.fromList [(0, ())] }
+   │         b = { items = Map.fromList [] }
+   │         x = 0
+   │       `x ∈ a` holds
+   │       `x ∈ b` is false:
+   │         left:  False
+   │         right: True
+───╯
+[L-BOUNDED-FORALL] Hint: write `∀ (x: T) => x ∈ c → P` as `∀ (x ∈ c) => P`
+    ╭─[ goals/subset.sw:10:32 ]
+    │
+ 10 │ theorem long ∀ (a b: Set Nat): ∀ (x: Nat) => x ∈ a → x ∈ b := ?
+    │                                ─────────────┬─────────────  
+    │                                             ╰─────────────── `(x ∈ c)` says this shorter
+    │ 
+    │ Note: the same term: `∀ (x ∈ c) => P` is `∀ (x: T) => x ∈ c → P`, and the goal prints it that way too (docs/syntax.md, "Logic notation"); the quick fix "Write ∀ (x ∈ c)" does it
+────╯
+try: write ∀ (x ∈ c)
+[GOAL] Goal: in `long`
+    ╭─[ goals/subset.sw:10:63 ]
+    │
+ 10 │ theorem long ∀ (a b: Set Nat): ∀ (x: Nat) => x ∈ a → x ∈ b := ?
+    │                                                               ┬  
+    │                                                               ╰── a: Set Nat [ord := Std.Nat.instOrd]
+    │                                                                   b: Set Nat [ord := Std.Nat.instOrd]
+    │                                                                   ⊢ a ⊆ b
+    │ 
+    │ Note: this statement is false; a counterexample:
+    │         a = { items = Map.fromList [(0, ())] }
+    │         b = { items = Map.fromList [] }
+    │         x = 0
+    │       `x ∈ a` holds
+    │       `x ∈ b` is false:
+    │         left:  False
+    │         right: True
+────╯
+[GOAL] Goal: in `superset`
+    ╭─[ goals/subset.sw:13:45 ]
+    │
+ 13 │ theorem superset ∀ (a b: Set Nat): a ⊇ b := ?
+    │                                             ┬  
+    │                                             ╰── a: Set Nat [ord := Std.Nat.instOrd]
+    │                                                 b: Set Nat [ord := Std.Nat.instOrd]
+    │                                                 ⊢ b ⊆ a
+    │ 
+    │ Note: this statement is false; a counterexample:
+    │         a = { items = Map.fromList [] }
+    │         b = { items = Map.fromList [(0, ())] }
+    │         x = 0
+    │       `x ∈ b` holds
+    │       `x ∈ a` is false:
+    │         left:  False
+    │         right: True
+────╯
+[GOAL] Goal: in `lists`
+    ╭─[ goals/subset.sw:16:47 ]
+    │
+ 16 │ theorem lists ∀ (xs ys: List Nat): xs ⊆ ys := ?
+    │                                               ┬  
+    │                                               ╰── xs: List Nat
+    │                                                   ys: List Nat
+    │                                                   ⊢ xs ⊆ ys
+    │ 
+    │ Note: this statement is false; a counterexample:
+    │         xs = [0]
+    │         ys = []
+    │         x = 0
+    │       `x ∈ xs` holds
+    │       `x ∈ ys` is false
+────╯
+[GOAL] Goal: in `mixed`
+    ╭─[ goals/subset.sw:18:61 ]
+    │
+ 18 │ theorem mixed ∀ (xs: List Nat) (m: Map Nat Text): xs ⊆ m := ?
+    │                                                             ┬  
+    │                                                             ╰── xs: List Nat
+    │                                                                 m: Map Nat Text [ord := Std.Nat.instOrd]
+    │                                                                 ⊢ xs ⊆ m
+    │ 
+    │ Note: this statement is false; a counterexample:
+    │         xs = [0]
+    │         m = Map.fromList []
+    │         x = 0
+    │       `x ∈ xs` holds
+    │       `x ∈ m` is false:
+    │         left:  False
+    │         right: True
+────╯
+[GOAL] Goal: in `hypothesis`
+    ╭─[ goals/subset.sw:21:73 ]
+    │
+ 21 │ theorem hypothesis ∀ (xs ys: List Nat) (sub: xs ⊆ ys): xs ++ xs ⊆ ys := ?
+    │                                                                         ┬  
+    │                                                                         ╰── xs: List Nat
+    │                                                                             ys: List Nat
+    │                                                                             sub: xs ⊆ ys
+    │                                                                             ⊢ xs ++ xs ⊆ ys
+────╯
+[GOAL] Goal: in `negated`
+    ╭─[ goals/subset.sw:23:62 ]
+    │
+ 23 │ theorem negated ∀ (xs ys: List Nat): ¬(xs ⊆ ys) ∨ ys ⊆ xs := ?
+    │                                                              ┬  
+    │                                                              ╰── xs: List Nat
+    │                                                                  ys: List Nat
+    │                                                                  ⊢ ¬(xs ⊆ ys) ∨ ys ⊆ xs
+    │ 
+    │ Note: this statement is false; a counterexample:
+    │         xs = []
+    │         ys = [0]
+    │       `¬(xs ⊆ ys) ∨ ys ⊆ xs` is false
+────╯
+[GOAL] Goal: in `smaller`
+    ╭─[ goals/subset.sw:27:58 ]
+    │
+ 27 │ theorem smaller ∀ (xs: List Nat): ∀ (x ∈ xs) => x ≤ x := ?
+    │                                                          ┬  
+    │                                                          ╰── xs: List Nat
+    │                                                              ⊢ ∀ (x ∈ xs) => x ≤ x
+────╯
+[GOAL] Goal: in `mentions`
+    ╭─[ goals/subset.sw:29:61 ]
+    │
+ 29 │ theorem mentions ∀ (xs: List Nat): ∀ (x ∈ xs) => x ∈ [x] := ?
+    │                                                             ┬  
+    │                                                             ╰── xs: List Nat
+    │                                                                 ⊢ ∀ (x ∈ xs) => x ∈ [x]
+────╯

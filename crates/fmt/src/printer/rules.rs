@@ -1061,6 +1061,8 @@ impl<'a> Rules<'a> {
                             | Tok::Le
                             | Tok::Gt
                             | Tok::Ge
+                            | Tok::Subset
+                            | Tok::Superset
                             | Tok::AndAnd
                             | Tok::OrOr
                             | Tok::EqEq

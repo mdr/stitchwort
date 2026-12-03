@@ -98,6 +98,12 @@ fn operator_of(tok: &Tok) -> Option<Operator> {
             "`x in c` (`x ∈ c`): membership, a proposition.",
         ),
         Tok::NotIn => (&[], "`x !in c` (`x ∉ c`): `¬(x in c)`."),
+        Tok::Subset => (
+            &["isSubset"],
+            "`a ⊆ b`: every member of `a` is a member of `b`, the proposition `∀ (x ∈ a) => x ∈ \
+             b`; where a `Bool` is expected, the test `a.isSubset b` or `a.all (x => x ∈ b)`.",
+        ),
+        Tok::Superset => (&[], "`a ⊇ b` is written for `b ⊆ a`."),
         Tok::Iff => (
             &[],
             "`p <-> q` (`p ↔ q`): `Iff p q`, each implies the other.",

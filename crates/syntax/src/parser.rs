@@ -932,6 +932,8 @@ impl<'t> Parser<'t> {
             | Tok::Bang
             | Tok::KwIn
             | Tok::NotIn
+            | Tok::Subset
+            | Tok::Superset
             | Tok::KwExists
             | Tok::KwForall => {
                 match self
@@ -971,6 +973,8 @@ impl<'t> Parser<'t> {
                 | Tok::Compose
                 | Tok::ComposeForward
                 | Tok::NotIn
+                | Tok::Subset
+                | Tok::Superset
         )
     }
 
@@ -3357,7 +3361,15 @@ impl<'t> Parser<'t> {
         }
         let relation = matches!(
             self.tokens[i].tok,
-            Tok::NotIn | Tok::Lt | Tok::Le | Tok::Gt | Tok::Ge | Tok::NotEq | Tok::Equals
+            Tok::NotIn
+                | Tok::Subset
+                | Tok::Superset
+                | Tok::Lt
+                | Tok::Le
+                | Tok::Gt
+                | Tok::Ge
+                | Tok::NotEq
+                | Tok::Equals
         );
         if i > self.pos + 1 && relation {
             return Some(
@@ -4435,6 +4447,7 @@ impl<'t> Parser<'t> {
         }
         let descending = match self.peek() {
             Some(Tok::Equals | Tok::NotEq | Tok::EqEq | Tok::Lt | Tok::Le) => false,
+            Some(Tok::Subset | Tok::Superset) => false,
             Some(Tok::Gt | Tok::Ge) => true,
             _ => return Ok(()),
         };
@@ -4467,10 +4480,17 @@ impl<'t> Parser<'t> {
                     | Tok::Ge
                     | Tok::KwIn
                     | Tok::NotIn
+                    | Tok::Subset
+                    | Tok::Superset
             )
         ) {
             self.node(lhs_start as u32, NodeKind::Binary);
             return Ok(());
+        }
+        if matches!(first_tok, Some(Tok::Subset | Tok::Superset))
+            || matches!(self.peek(), Some(Tok::Subset | Tok::Superset))
+        {
+            return Err(self.subset_chain_error(first_op));
         }
         let equality = matches!(first_tok, Some(Tok::Equals | Tok::NotEq | Tok::EqEq));
         self.comparison_chain(lhs_start as u32, first_op, second, equality, descending)
@@ -4552,6 +4572,9 @@ impl<'t> Parser<'t> {
                          comparisons separately, joined with `&&`: `a != b && b != c`",
                     ));
                 }
+                Some(Tok::Subset | Tok::Superset) => {
+                    return Err(self.subset_chain_error(first_op));
+                }
                 Some(Tok::KwIn | Tok::NotIn) => {
                     return Err(chain_error(
                         (self.lowered_span(operands[0]), "the chain starts here"),
@@ -4601,6 +4624,36 @@ impl<'t> Parser<'t> {
         }
         self.node(first_start, NodeKind::Chain);
         Ok(())
+    }
+
+    /// The error for `⊆` or `⊇` next to another comparison, `a ⊆ b ⊆ c` or
+    /// `a ⊆ b = c`: the first operator is token `first_op` and the second
+    /// is the next token.
+    #[cold]
+    #[inline(never)]
+    fn subset_chain_error(&self, first_op: u32) -> Box<Diagnostic> {
+        let first = &self.tokens[first_op as usize];
+        let (first_symbol, second_symbol) = (
+            self.spelled(first),
+            self.tokens
+                .get(self.pos)
+                .map_or_else(String::new, |t| self.spelled(t)),
+        );
+        let subset = if matches!(first.tok, Tok::Subset | Tok::Superset) {
+            first_symbol.clone()
+        } else {
+            second_symbol.clone()
+        };
+        chain_error(
+            (first.span, "this comparison"),
+            (self.here(), "can't be followed by this one"),
+            format!("{subset} can't be part of a chain of comparisons"),
+            format!(
+                "write the two separately, joined with `∧`: `a {} b ∧ b {} c`",
+                first_symbol.trim_matches('`'),
+                second_symbol.trim_matches('`')
+            ),
+        )
     }
 
     /// The operand in tokens `range` as a suggestion writes it: a name or a
@@ -5651,6 +5704,8 @@ fn describe(tok: &Tok) -> String {
         Tok::Bang => "`!`".into(),
         Tok::KwIn => "`in`".into(),
         Tok::NotIn => "`!in`".into(),
+        Tok::Subset => "`⊆`".into(),
+        Tok::Superset => "`⊇`".into(),
         Tok::Iff => "`<->`".into(),
         Tok::Compose => "`<<`".into(),
         Tok::ComposeForward => "`>>`".into(),

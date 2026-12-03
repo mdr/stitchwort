@@ -215,6 +215,8 @@ fn spaced_operator(tok: &Tok) -> bool {
             | Ge
             | KwIn
             | NotIn
+            | Subset
+            | Superset
             | Iff
             | Compose
             | ComposeForward

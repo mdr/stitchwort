@@ -636,6 +636,21 @@ theorem List.sumByCong ∀ [auto add: Add b] (xs: List a) (f1 f2: a → b)
 instance List.decMem [auto eq: DecEq a] (x: a) (xs: List a): Decidable (List.Mem x xs) :=
   { holds = List.contains xs x, sound = (List.memContains xs x).forward, complete = (List.memContains xs x).backward }
 
+--| Decides `xs ⊆ ys` on two lists by testing each element of `xs` with
+--| `ys.contains`, so `if h: xs ⊆ ys` names the proof that every element of
+--| `xs` is in `ys`.
+-- Its type spells out what `xs ⊆ ys` is, as `List.decMem`'s does.
+instance List.decSubset [auto eq: DecEq a] (xs ys: List a): Decidable (∀ (x: a) => List.Mem x xs → List.Mem x ys) := {
+  holds = xs.all (x => ys.contains x),
+  sound = h x m => (List.memContains ys x).forward ((List.allReads xs (x => ys.contains x)).forward h x m),
+  complete = h => (List.allReads xs (x => ys.contains x)).backward (x m => (List.memContains ys x).backward (h x m))
+}
+
+test "List.decSubset" :=
+  (if h: [1, 2] ⊆ [3, 2, 1] then True else False) ∧ (if h: [1, 4] ⊆ [3, 2, 1] then False else True)
+
+test "list: ⊆ as a test" := [1, 2] ⊆ [3, 2, 1] ∧ [3, 2, 1] ⊇ [2] ∧ ¬([1, 4] ⊆ [3, 2, 1]) ∧ ([]: List Nat) ⊆ []
+
 test "List.decMem" := 2 ∈ [1, 2, 3] ∧ 4 ∉ [1, 2, 3] ∧ 'a' ∉ []
 
 test "List.decMem on a variable" := List.all [3, 1] (x => x ∈ [1, 2, 3])

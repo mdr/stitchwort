@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: as a `Bool`, `⊆` needs a list or a set on its left
+   ╭─[ reject/subset-bag-test.sw:6:59 ]
+   │
+ 6 │ def stocked (order: Bag Text) (shelf: List Text): Bool := order ⊆ shelf
+   │                                                           ──┬──  
+   │                                                             ╰──── this is a bag
+   │ 
+   │ Note: a `Bool` is expected here, so `a ⊆ b` is a test, and a bag has none: test its members as a list or a set, or state the proposition, `∀ (x ∈ a) => x ∈ b`, and prove it
+───╯

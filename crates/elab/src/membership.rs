@@ -28,7 +28,7 @@ use crate::{Ctx, Global};
 
 /// What `c` in `x in c` is.
 #[derive(Clone, Copy)]
-enum Container {
+pub(crate) enum Container {
     /// A list, or a type not known yet (taken to be a list).
     List,
     /// A list of `Int`s, as a range with `Int` ends is (tested by
@@ -38,7 +38,15 @@ enum Container {
     /// `Nat`'s, so a written range of these is tested by walking it).
     NewList,
     /// A `Set`, a `Map` (its keys) or a `Bag`.
-    Keys,
+    Keys(Keyed),
+}
+
+/// Which of the types tested by `contains` a container is.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Keyed {
+    Set,
+    Map,
+    Bag,
 }
 
 /// Records a bounded binder (`∀ (x ∈ c)`, `∃ (x ∈ c)`, D3841) for the
@@ -157,7 +165,7 @@ pub(crate) fn infer_member(
     let container = as_list;
     let prop = match kind {
         Container::List | Container::IntList | Container::NewList => list_mem(op, elem, container),
-        Container::Keys => keys_prop(op, elem, container),
+        Container::Keys(_) => keys_prop(op, elem, container),
     };
     infer(cx, &prop).map_err(|e| range_note(cx, container, e))
 }
@@ -199,8 +207,8 @@ pub(crate) fn check_member(
             }
         }
         Container::List | Container::IntList | Container::NewList => list_mem(op, elem, as_list),
-        Container::Keys if is_bool(cx, expected)? => contains(op, elem, container),
-        Container::Keys => keys_prop(op, elem, container),
+        Container::Keys(_) if is_bool(cx, expected)? => contains(op, elem, container),
+        Container::Keys(_) => keys_prop(op, elem, container),
     };
     check(cx, &expr, expected).map_err(|e| range_note(cx, container, e))
 }
@@ -212,7 +220,7 @@ pub(crate) fn is_bool(cx: &Ctx, ty: &Value) -> Result<bool> {
 
 /// The kind of `container`, from its type, worked out and then forgotten:
 /// the expression it becomes elaborates it again.
-fn container_kind(cx: &mut Ctx, container: &Expr) -> Result<Container> {
+pub(crate) fn container_kind(cx: &mut Ctx, container: &Expr) -> Result<Container> {
     let snapshot = crate::undo::Snapshot::take(cx);
     let found = infer(cx, container);
     // The error names `found`, the type as inferred.
@@ -264,11 +272,12 @@ fn container_kind(cx: &mut Ctx, container: &Expr) -> Result<Container> {
                     }
                     _ => Some(Container::List),
                 }
-            } else if g.env.registry().loaded_data(Builtin::Map) == Some(*d)
-                || matches!(cx.e.named("Std.Set"), Some((Global::Data(set), _)) if set == d)
-                || matches!(cx.e.named("Std.Bag"), Some((Global::Data(bag), _)) if bag == d)
-            {
-                Some(Container::Keys)
+            } else if g.env.registry().loaded_data(Builtin::Map) == Some(*d) {
+                Some(Container::Keys(Keyed::Map))
+            } else if matches!(cx.e.named("Std.Set"), Some((Global::Data(set), _)) if set == d) {
+                Some(Container::Keys(Keyed::Set))
+            } else if matches!(cx.e.named("Std.Bag"), Some((Global::Data(bag), _)) if bag == d) {
+                Some(Container::Keys(Keyed::Bag))
             } else {
                 None
             }

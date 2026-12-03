@@ -133,6 +133,21 @@ fn a_comparison_chain_is_one_node() {
 }
 
 #[test]
+fn subset_is_a_comparison_that_does_not_chain() {
+    // D3930: looser than `++`, tighter than `∧`.
+    assert_eq!(
+        sexp("def f: Prop := a ++ b ⊆ c ∧ c ⊇ d"),
+        "(Def def f (ResultType : Prop) (Body := (Binary (Binary (Binary a ++ b) ⊆ c) ∧ (Binary c ⊇ d))))"
+    );
+    for chained in ["a ⊆ b ⊆ c", "a ⊆ b = c", "a < b ⊆ c", "a ≤ b < c ⊇ d"] {
+        let file = SourceMap::new().next_id();
+        let errors = parse_module(file, &format!("def f: Prop := {chained}\n"))
+            .expect_err("a chain with `⊆` is refused");
+        assert_eq!(errors[0].code, "E-COMPARISON-CHAIN", "{chained}");
+    }
+}
+
+#[test]
 fn pipes_associate_left() {
     assert_eq!(
         sexp("def f: Nat := xs |> f |> g"),

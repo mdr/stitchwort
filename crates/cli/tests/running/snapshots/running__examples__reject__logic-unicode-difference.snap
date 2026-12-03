@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: unexpected character `∖`
+   ╭─[ reject/logic-unicode-difference.sw:6:42 ]
+   │
+ 6 │ def without (a b: Set Nat): Set Nat := a ∖ b
+   │                                          ┬  
+   │                                          ╰── here
+   │ 
+   │ Note: `∖` isn't supported: write `Set.difference a b`, or `a.difference b`
+───╯
