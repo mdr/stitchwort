@@ -841,7 +841,9 @@ impl LiveProject {
         // kernel) each time the namespace is re-checked; `Mod` made
         // re-checking `Aoc.Year2025.Day01` take 140 ms instead of 30. Loading them
         // all changes nothing a check reports (`tests/std_library.rs`).
+        let began = Instant::now();
         let library = session.elab.load_libraries_except(skip);
+        phases::add("load library", began.elapsed());
         let base = session.mark();
         LiveProject {
             session,
@@ -970,6 +972,23 @@ impl LiveProject {
     /// project's files, which saves indexing the whole library.
     pub fn skip_library_answers(&mut self) {
         self.library_answered = true;
+    }
+
+    /// The library files' answers alone, as the first
+    /// [`LiveProject::answers`] gives them: for a caller that called
+    /// [`LiveProject::skip_library_answers`] so that the project's own
+    /// answers didn't wait for the index of the whole library, and now
+    /// needs it (navigation inside a library file, or the references to a
+    /// declaration from the library's files).
+    pub fn library_answers(&mut self) -> Answers {
+        let began = Instant::now();
+        self.library_answered = false;
+        let all: BTreeSet<usize> = (0..self.steps.len()).collect();
+        let (mut answers, _) = self.answers_of(&all, false);
+        self.library_answered = true;
+        answers.retain(|place, _| matches!(place, Place::Library(_)));
+        phases::add("library answers", began.elapsed());
+        answers
     }
 
     /// What the session's check cache has done so far.

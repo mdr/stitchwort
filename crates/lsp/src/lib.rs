@@ -815,6 +815,15 @@ struct WorkspaceNav {
     /// Each source file's outline from its syntax alone, by path: covers
     /// the namespaces not checked yet (a file checked is in `files`).
     outlines: BTreeMap<String, Vec<OutlineItem>>,
+    /// The project's own answers are in `files`, and the library files'
+    /// aren't yet: indexing the whole library takes seconds, so the
+    /// project's diagnostics are published first. A request that reads the
+    /// library files' answers ([`wants_library`]) has the checker store them
+    /// before it is answered.
+    library_due: bool,
+    /// The library files' answers are in `files`. They never change, so
+    /// they are stored once, whatever is checked or loaded again.
+    library_stored: bool,
 }
 
 impl WorkspaceNav {
@@ -920,6 +929,11 @@ enum Edit {
     Whole,
     /// A request about renaming, answered by the checker.
     Rename(rename::RenameJob),
+    /// Store the library files' answers of every workspace that waits for
+    /// them ([`WorkspaceNav::library_due`]), then drop the sender: the
+    /// main thread waits for that before it answers a request that reads
+    /// them.
+    Library(Sender<()>),
 }
 
 impl Edit {
@@ -932,7 +946,7 @@ impl Edit {
             | Edit::Saved { path, .. }
             | Edit::Disk { path } => Some(path),
             Edit::Rename(job) => job.path(),
-            Edit::Focus { .. } | Edit::Whole => None,
+            Edit::Focus { .. } | Edit::Whole | Edit::Library(_) => None,
         }
     }
 }
@@ -1663,6 +1677,7 @@ impl Main {
                     {
                         return Ok(());
                     }
+                    self.await_library(&request);
                     self.request(request);
                 }
                 Message::Notification(n) => self.notified(n),
@@ -1670,6 +1685,29 @@ impl Main {
             }
         }
         Ok(())
+    }
+
+    /// Whether `request` reads library files' answers that the checker has
+    /// yet to store.
+    fn library_due(&self, request: &Request) -> bool {
+        wants_library(request) && {
+            let nav = self.nav.read().unwrap_or_else(|e| e.into_inner());
+            nav.workspaces.values().any(|ws| ws.library_due)
+        }
+    }
+
+    /// Before a request that reads the library files' answers: waits for
+    /// the checker thread to store those it hasn't yet, so that the request
+    /// is answered from all of them, not from the project's files alone.
+    /// The check running isn't stopped for it. If the checker has gone, the
+    /// channel closes and the request is answered with what there is.
+    fn await_library(&self, request: &Request) {
+        if self.library_due(request) {
+            let (done, wait) = crossbeam_channel::bounded(0);
+            if self.to_checker.send(Edit::Library(done)).is_ok() {
+                let _ = wait.recv();
+            }
+        }
     }
 
     /// Answers a request other than `shutdown`, now or from a search. A
@@ -3198,6 +3236,25 @@ fn parse<P: serde::de::DeserializeOwned>(request: &Request) -> Result<P, String>
     serde_json::from_value(request.params.clone()).map_err(|e| e.to_string())
 }
 
+/// Whether answering `request` reads the library files' answers: it is
+/// about a library document, or it looks through every file of a workspace
+/// (the references to a declaration, which the library's files may hold).
+/// Everything else is answered from the project's own files: a definition in
+/// the library is found from the reference to it.
+fn wants_library(request: &Request) -> bool {
+    if request.method == request::References::METHOD {
+        return true;
+    }
+    let uri = |v: &serde_json::Value| {
+        let uri = v.get("uri")?.as_str()?;
+        Some(std_path(&Url::parse(uri).ok()?).is_some())
+    };
+    let params = &request.params;
+    (params.get("textDocument").and_then(uri))
+        .or_else(|| uri(params))
+        .unwrap_or(false)
+}
+
 /// The workspace and file of a document.
 fn locate<'n>(nav: &'n Nav, uri: &Url) -> Option<(&'n Path, &'n WorkspaceNav, Place)> {
     if let Some(std) = std_path(uri) {
@@ -4446,6 +4503,9 @@ impl Checker {
         // pause for typing still comes before the next step.
         let mut carried = false;
         loop {
+            // Straight after a project's first answers are published and
+            // announced: this thread has nothing the client waits for.
+            self.caught(None, Checker::library)?;
             let idle = !self.work.values().any(Work::pending);
             let mut edited = std::mem::take(&mut carried);
             if idle {
@@ -4478,6 +4538,8 @@ impl Checker {
                 }
             }
             self.caught(None, Checker::publish_deferred)?;
+            // Before a step, which a request waiting for them can't stop.
+            self.caught(None, Checker::library)?;
             if let Some(key) = self.caught(None, |c| c.next_key())? {
                 if self.caught(Some(&key), |c| c.awaits_fill(&key))? {
                     match edits.recv_timeout(FILL_POLL) {
@@ -4629,6 +4691,7 @@ impl Checker {
             }
             Work::File(f) => f.step(),
         };
+        stitchwort_driver::live::phases::add("step", started.elapsed());
         // The files were read again: their outlines, for the workspace
         // search, before any namespace but the first is checked.
         let outlines = match work {
@@ -4740,6 +4803,38 @@ impl Checker {
         });
     }
 
+    /// Stores the library files' answers of each workspace that waits for
+    /// them ([`WorkspaceNav::library_due`]): the index of the whole
+    /// library, which takes seconds, left out of the project's first
+    /// answers so that its diagnostics didn't wait for it. Nothing is
+    /// published: a library file has no diagnostics.
+    fn library(&mut self) {
+        let due: Vec<PathBuf> = {
+            let nav = self.nav.read().unwrap_or_else(|e| e.into_inner());
+            (nav.workspaces.iter())
+                .filter(|(_, ws)| ws.library_due)
+                .map(|(key, _)| key.clone())
+                .collect()
+        };
+        for key in due {
+            // With the project gone, nothing is left to index, and its
+            // next answers ask again.
+            let answers = match self.work.get_mut(&key) {
+                Some(Work::Project(p)) => Some(p.live.library_answers()),
+                _ => None,
+            };
+            let mut nav = self.nav.write().unwrap_or_else(|e| e.into_inner());
+            if let Some(ws) = nav.workspaces.get_mut(&key) {
+                ws.library_due = false;
+                ws.library_stored = answers.is_some();
+                for (place, file) in answers.into_iter().flatten() {
+                    ws.store(place, file);
+                }
+            }
+            trace(|| format!("library answers stored for {}", key.display()));
+        }
+    }
+
     /// Publishes the answers deferred ([`Checker::deferred`]) once the
     /// edits waiting then are applied: those of a workspace whose focus
     /// must be checked again wait for that check, which publishes them
@@ -4777,6 +4872,13 @@ impl Checker {
                 project,
                 ..Default::default()
             });
+        // A project's answers leave the library files' out. Set under the
+        // lock the answers are stored under, and before the client is told
+        // of them: a request that reads the library never finds the
+        // project's answers without the flag.
+        if project {
+            ws.library_due = !ws.library_stored;
+        }
         let mut notes = Vec::new();
         for (place, file) in answers {
             if let Place::Program(_) = place
@@ -4946,6 +5048,11 @@ impl Checker {
             self.rename_job(job);
             return;
         }
+        if let Edit::Library(done) = edit {
+            self.library();
+            drop(done);
+            return;
+        }
         if let Edit::Change { path, text, .. } = &edit {
             self.rename_warnings_stale(path, text);
         }
@@ -5033,7 +5140,7 @@ impl Checker {
                 self.whole = true;
                 self.give_scope();
             }
-            Edit::Rename(_) => unreachable!("handled first"),
+            Edit::Rename(_) | Edit::Library(_) => unreachable!("handled first"),
             Edit::Disk { path } => {
                 let open = self.versions.contains_key(&path);
                 let disk = self.source.read(&path);
@@ -5144,12 +5251,14 @@ impl Checker {
         let folder = path.parent().unwrap_or(Path::new("/"));
         self.settle_home(path);
         let home = self.workspace_of(path);
-        if home != path
-            && !self.work.contains_key(&home)
-            && let Some(work) = self.load_project(&home)
-        {
-            self.work
-                .insert(home.clone(), Work::Project(Box::new(work)));
+        if home != path && !self.work.contains_key(&home) {
+            let began = Instant::now();
+            let work = self.load_project(&home);
+            stitchwort_driver::live::phases::add("load project", began.elapsed());
+            if let Some(work) = work {
+                self.work
+                    .insert(home.clone(), Work::Project(Box::new(work)));
+            }
         }
         if self.project_of(path).is_some() {
             return;
@@ -5257,6 +5366,8 @@ impl Checker {
         live.share_exhausted(self.options.exhausted.clone());
         // Cleared as the edits waiting are applied (`Checker::run_caught`).
         live.caller_clears_cancel();
+        // Stored after the project's first answers (`Checker::library`).
+        live.skip_library_answers();
         Some(ProjectWork {
             live,
             sources: project
@@ -5358,6 +5469,15 @@ impl Inline {
         self.checker.forget_project(root);
     }
 
+    /// For tests: whether the library files' answers of the project at
+    /// `root` are stored (they are left out of its first answers, and
+    /// stored when a request first reads them).
+    #[doc(hidden)]
+    pub fn library_stored(&self, root: &Path) -> bool {
+        let nav = self.main.nav.read().unwrap_or_else(|e| e.into_inner());
+        (nav.workspaces.get(root)).is_some_and(|ws| ws.library_stored)
+    }
+
     /// The searches queued since the last call, for the host to run:
     /// `{"id": …, "search": …}` each, the search for [`Searcher::run`].
     pub fn take_searches(&mut self) -> Vec<String> {
@@ -5416,7 +5536,14 @@ impl Inline {
                     let _ = self.main.connection.sender.send(response.into());
                 }
                 request::Shutdown::METHOD => self.main.answer_null(request.id),
-                _ => self.main.request(request),
+                _ => {
+                    // No checker thread to store them meanwhile, and none
+                    // to wait for: they are stored when first read.
+                    if self.main.library_due(&request) {
+                        self.checker.library();
+                    }
+                    self.main.request(request)
+                }
             },
             Ok(Message::Notification(n)) => self.main.notified(n),
             Ok(Message::Response(response)) => self.main.replied(response),
