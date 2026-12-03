@@ -111,9 +111,6 @@ theorem Set.fromListTimeAtMostLength ∀ [auto ord: Ord k] (xs: List k) (compare
     (Set.fromListTimeAtMost xs compareTime bound cheap)
     wider
 
--- The `O` forms are written out as `Cost.O` over the arguments, since the
--- statement `f.time ∈ O (…) where …` doesn't take an `auto` parameter.
-
 --| `set.contains key` is O(log n) for a set of `n` keys and a comparison of
 --| constant cost `c`: `Set.contains.time ∈ O (log2 n) where n := set.size,
 --| compareTime := a b => c`.
@@ -142,11 +139,10 @@ theorem Set.insertTimeBound ∀ [auto ord: Ord k] (c: Nat):
     let spread: (3 * log + 6) * (c + 35) = 3 * (c + 35) * log + (6 * (c + 35)) := algebra
     arithmetic [Set.insertTimeAtMost set key (a b => c) c (kk => Nat.leRefl c), wider, spread])
 
---| `xs.toSet` is O(n log n) for `n` items and a comparison of constant cost
---| `c`: `Set.fromList.time ∈ O (n * log2 n) where n := xs.length,
---| compareTime := a b => c`.
-theorem Set.fromListTimeBound ∀ [auto ord: Ord k] (c: Nat):
-    Cost.O ((xs: List k) => xs.length * Nat.log2 xs.length) ((xs: List k) => Set.fromList.time xs (a b => c)) :=
+--| `xs.toSet` is O(n log n) for `n` items, with any `Ord` on the keys and a
+--| comparison of constant cost `c`.
+theorem Set.fromListTimeBound ∀ (c: Nat):
+    Set.fromList.time ∈ O (n * Nat.log2 n) where n := xs.length, compareTime := a b => c :=
   let each := 6 * (c + 35) + 8
   Cost.logLinearOfSucc _ _
     (Cost.ofLe _ _ each 6 (xs =>
