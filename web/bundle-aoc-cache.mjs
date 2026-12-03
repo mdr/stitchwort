@@ -8,7 +8,11 @@
 // grouped, and written under PKG_DIR/projects/aoc.cache/:
 //   common.cache.gz       the namespaces no day owns (Aoc.Common and the like)
 //   YYYY-dayNN.cache.gz   a day's own namespaces (its program, tests, proofs)
-//   index.json            the files, with their sizes and what they hold
+//   index.json            the files, with their sizes and what they hold; for
+//                         a day, also `library`: the library files checking
+//                         its namespaces loads (paths under std/, in the
+//                         order they load), which the page fetches from
+//                         pkg/std.cache/ before the rest of the library
 // Each file is gzipped records: u32 unit length, the unit (`ns.Aoc.Common+nav+ty`),
 // the 32-byte key, u32 entry length, the entry (little-endian). The page hands them
 // to the worker (`restore_cache_entry`), which puts them in the project's in-memory
@@ -42,6 +46,9 @@ const std = new Uint8Array(readFileSync(join(pkg, "std.bundle")));
 const aoc = join(pkg, "projects", "aoc");
 const manifest = JSON.parse(readFileSync(join(aoc, "manifest.json"), "utf8"));
 const ROOT = "/playground/aoc";
+// The project's files as the page gives them to a server: the sources and the data.
+const paths = [...manifest.files, ...(manifest.data ?? [])];
+const texts = paths.map((p) => readFileSync(join(aoc, p), "utf8"));
 
 /** The group a namespace's entry belongs to: a day's own namespaces, else `common`. */
 function groupOf(unit) {
@@ -86,8 +93,6 @@ function check(web, cacheFile, restored, apart) {
   globalThis.stitchwortCacheEntry = (root, unit, key, entry) => {
     if (root === ROOT) entries.push({ unit, key: key.slice(), entry: entry.slice() });
   };
-  const paths = [...manifest.files, ...(manifest.data ?? [])];
-  const texts = paths.map((p) => readFileSync(join(aoc, p), "utf8"));
   server.add_project(ROOT, ["src"], paths, texts);
   const first = manifest.days[0].open;
   const send = (m) => server.receive(JSON.stringify({ jsonrpc: "2.0", ...m }));
@@ -120,7 +125,35 @@ function make(web, cacheFile) {
   throw new Error(`${cacheFile}: the entries still change after 4 checks from them`);
 }
 
-function write(dir, entries) {
+/**
+ * For the library lists, in the instance `web` that made the entries, once they
+ * are final: `library(namespaces, entries)` is the library files that checking
+ * `namespaces` loads there, in a session that loads the library on demand and
+ * replays `entries` (records), or null with a line logged if they don't check.
+ * `replayed` counts the namespaces replayed and those checked again instead
+ * (which only costs the build time: the files loaded are the same).
+ */
+function lister(web, tag, cacheFile) {
+  // The library's cache for sessions outside a server.
+  if (!web.load_library_cache(new Uint8Array(gunzipSync(readFileSync(join(pkg, cacheFile)))))) {
+    throw new Error(`${cacheFile} isn't this build's library cache`);
+  }
+  const replayed = { namespaces: 0, checked: 0 };
+  const library = (namespaces, entries) => {
+    // The project as the server was given it, so that its entries fit.
+    const r = JSON.parse(web.project_library_files(ROOT, ["src"], paths, texts, namespaces.join(","), entries));
+    if (!r.ok) {
+      console.log(`${tag}: no library list for ${namespaces[0]}: ${String(r.errors).split("\n")[0]}`);
+      return null;
+    }
+    replayed.namespaces += r.replayed;
+    replayed.checked += r.checked;
+    return r.files;
+  };
+  return { library, replayed };
+}
+
+function write(dir, entries, library) {
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   const groups = new Map();
@@ -131,14 +164,24 @@ function write(dir, entries) {
   }
   const files = {};
   let bytes = 0;
+  let lists = 0;
+  // A day's namespaces use the common ones, whose entries are replayed too.
+  const common = records(groups.get("common") ?? []);
   for (const [name, list] of [...groups].sort(([a], [b]) => (a < b ? -1 : 1))) {
-    const packed = gzipSync(records(list), { level: 9 });
+    const own = records(list);
+    const packed = gzipSync(own, { level: 9 });
     writeFileSync(join(dir, `${name}.cache.gz`), packed);
     files[name] = { bytes: packed.length, entries: list.length, namespaces: [...new Set(list.map((e) => e.unit.replace(/^ns\.|\+.*$/g, "")))].sort() };
     bytes += packed.length;
+    if (name === "common") continue;
+    const needs = library(files[name].namespaces, Buffer.concat([common, own]));
+    if (needs !== null) {
+      files[name].library = needs;
+      lists += 1;
+    }
   }
   writeFileSync(join(dir, "index.json"), JSON.stringify({ files }, null, 1) + "\n");
-  return { count: entries.length, files: groups.size, bytes };
+  return { count: entries.length, files: groups.size, bytes, lists };
 }
 
 for (const [dir, guard, cacheFile] of [
@@ -146,10 +189,15 @@ for (const [dir, guard, cacheFile] of [
   ["aoc.cache.webkit", WEBKIT_GUARD, "std.cache.webkit.gz"],
 ]) {
   const t0 = performance.now();
-  const { entries, rewritten } = make(await instance(dir, guard), cacheFile);
-  const out = write(join(pkg, "projects", dir), entries);
+  const web = await instance(dir, guard);
+  const { entries, rewritten } = make(web, cacheFile);
+  const made = ((performance.now() - t0) / 1000).toFixed(1);
+  // The lists come from the entries as shipped, after the last pass.
+  const { library, replayed } = lister(web, dir, cacheFile);
+  const out = write(join(pkg, "projects", dir), entries, library);
   const seconds = ((performance.now() - t0) / 1000).toFixed(1);
   console.log(
-    `${dir}: ${out.count} entries in ${out.files} files (${rewritten} written again to depend on time functions), ${out.bytes} bytes gzipped, in ${seconds} s`,
+    `${dir}: ${out.count} entries in ${out.files} files (${rewritten} written again to depend on time functions), ${out.bytes} bytes gzipped, in ${made} s; ` +
+      `${out.lists} days' library lists (${replayed.namespaces} namespaces replayed, ${replayed.checked} checked again), ${seconds} s in all`,
   );
 }

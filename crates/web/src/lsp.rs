@@ -246,6 +246,52 @@ pub fn describe_library_cache(bytes: &[u8]) -> String {
     })
 }
 
+/// The library cache `build_library_cache` made, split for a page that
+/// fetches the entries a program needs before the rest
+/// (`pkg/std.cache/`, written by `web/bundle-std-cache.mjs`).
+#[wasm_bindgen]
+pub struct SplitLibraryCache {
+    index: String,
+    records: Vec<Vec<u8>>,
+}
+
+#[wasm_bindgen]
+impl SplitLibraryCache {
+    /// Fails if `bytes` aren't a library cache of this build.
+    #[wasm_bindgen(constructor)]
+    pub fn new(bytes: &[u8]) -> Result<SplitLibraryCache, String> {
+        let bundle = LibraryBundle::decode(bytes).ok_or("not a library cache of this build")?;
+        Ok(SplitLibraryCache {
+            index: bundle.index(),
+            records: (bundle.records().into_iter())
+                .map(|(_, _, record)| record)
+                .collect(),
+        })
+    }
+
+    /// The cache without its entries, as JSON (`LibraryBundle::index`).
+    pub fn index(&self) -> String {
+        self.index.clone()
+    }
+
+    /// The `i`th of the index's entries as a record: the bytes of its
+    /// file, before compression. Empty past the last.
+    pub fn record(&self, i: usize) -> Vec<u8> {
+        self.records.get(i).cloned().unwrap_or_default()
+    }
+}
+
+/// The library cache put together again from its index (JSON) and all its
+/// files' records, joined in any order: the bytes `build_library_cache`
+/// gave, so that the build can check what it wrote. `None` if the index
+/// isn't this build's, a record isn't one it lists, or any is missing.
+#[wasm_bindgen]
+pub fn join_library_cache(index: &str, records: &[u8]) -> Option<Vec<u8>> {
+    let bundle = LibraryBundle::from_index(index)?;
+    bundle.add_records(records)?;
+    bundle.is_whole().then(|| bundle.encode())
+}
+
 /// The namespace the project check last began on: after a crash, the one
 /// that crashed. Not a method: a crash leaves the server borrowed.
 #[wasm_bindgen]
