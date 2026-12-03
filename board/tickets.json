@@ -38411,7 +38411,7 @@
     {
       "id": 5646,
       "title": "Playground: show a project day's code while the compiler downloads: loadProject awaits giveShippedCache (fetching and unpacking the day's check cache, after versionReady) before focusDay shows the file; show the files first, hand the cache over before the first check",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5646",
       "labels": [
@@ -38419,15 +38419,17 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "Matt, 2 Dec 2026 ~21:35, screenshot of an empty editor beside 'Downloading the compiler: 9.8 of 17.2 MB': 'could we show the code while the progress bar is loading? Or is that awkward'.",
+      "body": "Matt, 2 Dec 2026 ~21:35, screenshot of an empty editor beside 'Downloading the compiler: 9.8 of 17.2 MB': 'could we show the code while the progress bar is loading? Or is that awkward'.\n\nModel result: DeepSeek, needed fixes (third commit skipped proofs to pass tests: rejected; Opus lane SW-5647 fixed progress and banner properly), ~40 min (est. 30).",
       "created": "2026-12-02",
-      "updated": "2026-12-02",
-      "commits": []
+      "updated": "2026-12-03",
+      "commits": [
+        "cbd6c5856"
+      ]
     },
     {
       "id": 5647,
       "title": "Playground loads take minutes: the AoC project is fetched as 806 separate files, 16 at a time through the COI service worker, before the day shows; plus the 17 MB wasm and the 6.5 MB std cache, which GitHub Pages serves with max-age=600. Bundle each project into one archive like std.bundle, fetch the opened day's files first, and keep versioned assets in Cache Storage across visits",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/scratch-sw-5646",
       "labels": [
@@ -38435,10 +38437,13 @@
         "impact:high"
       ],
       "epic": "editor-playground",
-      "body": "Matt, 2 Dec 2026 ~21:40: 'Seems to take eternity to load the playground at the moment, like multiple minutes', with screenshots: 'Downloading the standard library: 9.6 of 10.0 MB', 'Loading the project: 166 of 806 files'. See SW-5646 (show code while loading).\n\n08:10 3 Dec: Opus lane from DeepSeek's cbd6c5856+a8e17185d; finding why the shipped AoC cache stops replaying. DeepSeek's 0a4fb4d98 (skips deep proofs on first load) rejected: Matt, 'don't skip proofs'. Est. 45 min.",
+      "body": "Matt, 2 Dec 2026 ~21:40: 'Seems to take eternity to load the playground at the moment, like multiple minutes', with screenshots: 'Downloading the standard library: 9.6 of 10.0 MB', 'Loading the project: 166 of 806 files'. See SW-5646 (show code while loading).\n\n08:10 3 Dec: Opus lane from DeepSeek's cbd6c5856+a8e17185d; finding why the shipped AoC cache stops replaying. DeepSeek's 0a4fb4d98 (skips deep proofs on first load) rejected: Matt, 'don't skip proofs'. Est. 45 min.\n\nMerged: 121/126 browser tests on the lane, the 5 failures are day 1's dayBound E-RESOURCE, also on main (SW-5650). Model result: Opus, worked, 27 min (est. 45).",
       "created": "2026-12-02",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "a8e17185d",
+        "535670850"
+      ]
     },
     {
       "id": 5648,
@@ -38517,15 +38522,17 @@
     {
       "id": 5653,
       "title": "Comprehension generators accept a NonEmptyList, iterating its items as if .toList were written",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "SW-5653",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From the AoC session for Matt (3 Dec). 2026 day 3 (aoc/src/Aoc/Year2026/Day03/Day03.sw) has [for (y, row) in forest.treesIndexedByRow.toList, if y >= tree.y, other in row.toList, if other.x > tree.x => other], where row: NonEmptyList Location (from groupBy). Writing 'other in row' gives E-TYPE-MISMATCH (expected List _a): generators lower to List.filterMap/flatMap in crates/syntax/src/lower/comprehension.rs, before types are known. Wanted: a NonEmptyList generator iterates its items; the result is still a List. Tell the AoC session when it lands.",
+      "body": "From the AoC session for Matt (3 Dec). 2026 day 3 (aoc/src/Aoc/Year2026/Day03/Day03.sw) has [for (y, row) in forest.treesIndexedByRow.toList, if y >= tree.y, other in row.toList, if other.x > tree.x => other], where row: NonEmptyList Location (from groupBy). Writing 'other in row' gives E-TYPE-MISMATCH (expected List _a): generators lower to List.filterMap/flatMap in crates/syntax/src/lower/comprehension.rs, before types are known. Wanted: a NonEmptyList generator iterates its items; the result is still a List. Tell the AoC session when it lands.\n\nModel result: Opus, worked, 20 min (est. 60). Mechanism: generators lower to hidden dot methods resolved to List.map/filterMap/flatMap; a NonEmptyList source goes through toList (same term as writing .toList).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "d2de897b9"
+      ]
     },
     {
       "id": 5654,
