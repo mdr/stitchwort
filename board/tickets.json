@@ -40646,12 +40646,12 @@
     {
       "id": 5808,
       "title": "Stage 5b.2: the web build writes std.cache/ (one gzipped entry per library file + index) and each day's library list in the AoC cache index; LibraryBundle takes entries in parts",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5808",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5693 (docs/reviews/SW-5693-std-cache-split-sizing.md): a day needs 34-50% of std's check results; split saves 46-61% of std.cache.gz; est. first visit live at 10 Mbit/s 12.5-13.5 s (target 15). Sonnet/Fable, 40 min. After 5b.1.\n\nSW-5807: library now 137 files, day 3 list 74, day 1 53; rest replays with the day still loaded (no rewind needed).",
+      "body": "From SW-5693 (docs/reviews/SW-5693-std-cache-split-sizing.md): a day needs 34-50% of std's check results; split saves 46-61% of std.cache.gz; est. first visit live at 10 Mbit/s 12.5-13.5 s (target 15). Sonnet/Fable, 40 min. After 5b.1.\n\nSW-5807: library now 137 files, day 3 list 74, day 1 53; rest replays with the day still loaded (no rewind needed).\n\n14:27 3 Dec: Fable build lane, est. 40 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
