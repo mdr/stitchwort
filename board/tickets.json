@@ -36589,7 +36589,7 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "Matt, 2 Dec 2026 (via the AoC session): 'interesting to consider'. mstksg's day 2 part 1 used (next - prev - 1) + 1 in Finite 6. Needs a short design (Opus) before code.\n\n3 Dec, Matt via the AoC session: the design should also cover subtraction on Aoc.Common's Coords f (a proper group inverse, each field Int's -), not only Mod n. Day 3 (Year2026/Day03) has topRight.minus topLeft |> .turnRight; wants topRight - topLeft once - has an interface. Tell the AoC session when SW-5539 lands.\n\n09:18 3 Dec: Matt asked for a Fable design lane: docs/proposals/subtraction.md, est. 50 min, D base D3883.\n\n09:23 3 Dec: Fable design note docs/proposals/subtraction.md (lane/SW-5539, dd78d667f): rec lawful Sub over Add + Neg over Sub; D3883 (lawful?), D3884 (names), D3885 (prefix - now). D3883 on the decisions page. Model result: Fable, worked, 5 min (est. 50).\n\nD3883 (Matt, 3 Dec ~09:35): accepted, a lawful Sub over Add and Neg over Sub. D3884 (names) and D3885 (prefix -x now) on the decisions page.\n\nD3884 (Matt, 3 Dec ~09:36): names Sub and Neg. D3885: prefix -x through Neg, as stage 2. Stage 1 queued on Fable for the next free build slot.",
+      "body": "Matt, 2 Dec 2026 (via the AoC session): 'interesting to consider'. mstksg's day 2 part 1 used (next - prev - 1) + 1 in Finite 6. Needs a short design (Opus) before code.\n\n3 Dec, Matt via the AoC session: the design should also cover subtraction on Aoc.Common's Coords f (a proper group inverse, each field Int's -), not only Mod n. Day 3 (Year2026/Day03) has topRight.minus topLeft |> .turnRight; wants topRight - topLeft once - has an interface. Tell the AoC session when SW-5539 lands.\n\n09:18 3 Dec: Matt asked for a Fable design lane: docs/proposals/subtraction.md, est. 50 min, D base D3883.\n\n09:23 3 Dec: Fable design note docs/proposals/subtraction.md (lane/SW-5539, dd78d667f): rec lawful Sub over Add + Neg over Sub; D3883 (lawful?), D3884 (names), D3885 (prefix - now). D3883 on the decisions page. Model result: Fable, worked, 5 min (est. 50).\n\nD3883 (Matt, 3 Dec ~09:35): accepted, a lawful Sub over Add and Neg over Sub. D3884 (names) and D3885 (prefix -x now) on the decisions page.\n\nD3884 (Matt, 3 Dec ~09:36): names Sub and Neg. D3885: prefix -x through Neg, as stage 2. Stage 1 queued on Fable for the next free build slot.\n\n10:26 3 Dec: stage 1 (Sub, binary -) on Fable, est. 50 min.",
       "created": "2026-12-02",
       "updated": "2026-12-03",
       "commits": []
@@ -38705,12 +38705,12 @@
     {
       "id": 5666,
       "title": "Keep k * x folded when x is a folded call (native::folds_mul), so 853 * (5 * …) doesn't expand to 853 copies; dayBound is 21.7M steps / 6.5 s in wasm",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5666",
       "labels": [],
       "epic": "performance",
-      "body": "From SW-5650 (finding 1). Breaks the browser test 'an AoC day opens as project files' (2.5 s limit). Changes when terms are computed: Opus/Fable.",
+      "body": "From SW-5650 (finding 1). Breaks the browser test 'an AoC day opens as project files' (2.5 s limit). Changes when terms are computed: Opus/Fable.\n\n10:26 3 Dec: Fable build lane, est. 60 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
