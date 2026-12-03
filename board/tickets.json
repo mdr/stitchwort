@@ -1,5 +1,5 @@
 {
-  "next": 5756,
+  "next": 5758,
   "tickets": [
     {
       "id": 47,
@@ -39786,15 +39786,17 @@
     {
       "id": 5745,
       "title": "Design: method-style match: foo.match | p => e, and .match | … as a dot-lambda in chains; relation to |> match | and clause lambdas",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5745",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Matt, 3 Dec: 'a sort of method syntax alternative where you can say things like: foo.match ...patterns..., and can make lambdas: |> .match ...patterns.' Fable paper lane, 25 min.",
+      "body": "Matt, 3 Dec: 'a sort of method syntax alternative where you can say things like: foo.match ...patterns..., and can make lambdas: |> .match ...patterns.' Fable paper lane, 25 min.\n\nFable note, 5 min (est. 25). D3936 (e.match + pipe-into-match is a real match) and D3937 (.match | as a lambda too) on the page. Stages: 1 Opus 45, 2 Sonnet 25, 3 Sonnet 20, 4 DeepSeek 20; tier 3 priority. Findings SW-5756 SW-5757. Model result: Fable, worked, 5 min (est. 25).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "35355018b"
+      ]
     },
     {
       "id": 5746,
@@ -39922,6 +39924,32 @@
       "labels": [],
       "epic": "editor-playground",
       "body": "From SW-5688 (docs/reviews/SW-5688-playground-load-measurements.md). May explain flaky slow browser tests under load. DeepSeek, 15 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5756,
+      "title": "A piped clause lambda in a proof (b |> match | True => … | False => …) fails with a message naming the other arm's type; say a piped match doesn't refine the goal",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5745 (docs/proposals/method-match.md). F1; method-match part 2 removes the case. Sonnet, 20 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5757,
+      "title": "def Shape.match (s: Shape) checks though match is a keyword nothing can call by dot; refuse like a field named match",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5745 (docs/proposals/method-match.md). F2. DeepSeek, 15 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
