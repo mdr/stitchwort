@@ -1,5 +1,5 @@
 {
-  "next": 5845,
+  "next": 5848,
   "tickets": [
     {
       "id": 47,
@@ -41009,7 +41009,7 @@
       "where": "SW-5835",
       "labels": [],
       "epic": "editor-playground",
-      "body": "Matt, 3 Dec ~15:00, with a screenshot of the deployed playground at 2026 day 3: 'While first loading the playground, the test pane is just blank and white. Is there a way that we can sort of show a loading indicator…'. Fable, 30 min.",
+      "body": "Matt, 3 Dec ~15:00, with a screenshot of the deployed playground at 2026 day 3: 'While first loading the playground, the test pane is just blank and white. Is there a way that we can sort of show a loading indicator…'. Fable, 30 min.\n\n15:34: lane done (b55402246, 32 min, est. 30). Spinner + 'what this tab will hold' line; new browser test passes, fails on old page. Orchestrator looked at the dark screenshot: good. Merge after the SW-5742/5808 verifier. Findings SW-5845 SW-5846 SW-5847.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -41127,6 +41127,45 @@
       "labels": [],
       "epic": "syntax-language",
       "body": "From the AoC session, 3 Dec (SW-5539 stage 2 bug). Repro: aoc/src/Aoc/Common/Tests/Plane.sw, def up (x y: Int): Coords YUp := { x, y }; test -(up 1 2) == up (-1) (-2). Workaround in 5bd271d42: -(up 1 2: Coords YUp). Suspect the stage 1 'undecided - group waits for a number type' rule deciding from syntax / sibling literals before inferring the operand. Expected: -e uses e's type's Neg when known, as + does. Bug fix carries a test. Opus/Fable, 30 min. Queued: Matt travelling, no new lanes (3 Dec).",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5845,
+      "title": "Browser test 'an AoC day opens as project files, and an edit of a proof is checked again at once' fails its 2.5 s limit (~3.1 s) on unchanged main under nice/load; measure and fix or retime",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "test-infra",
+      "body": "From SW-5835 (Fable). Sonnet, 25 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5846,
+      "title": "Playground: on a stale bundle the Tests tab showed E-RESOURCE in day 1 Proofs/Cost.sw while the pill said checked by the kernel; find why the two disagree",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5835 (Fable). Fable, 30 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5847,
+      "title": "Playground: during a day link's first load the EXAMPLE dropdown shows the previous choice ('Proofs about lists') while the editor shows 2026 Day 1 (SW-5835 screenshot); also selectView renders single-file mid-load",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5835 (Fable). Sonnet, 25 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
