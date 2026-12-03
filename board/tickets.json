@@ -40633,15 +40633,17 @@
     {
       "id": 5807,
       "title": "Stage 5b.1: split-order replay test (a day's library list loaded alone, then the rest; f.time held by a file not in the list); fix the bundle build if it fails",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5807",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5693 (docs/reviews/SW-5693-std-cache-split-sizing.md): a day needs 34-50% of std's check results; split saves 46-61% of std.cache.gz; est. first visit live at 10 Mbit/s 12.5-13.5 s (target 15). Opus/Fable, 30 min. Safe first.\n\n14:01 3 Dec: Fable build lane, est. 30 min.\n\n14:27: lane done (bcb21cacc, 24 min, est. 30): split replay failed before (136/137 hits), makers now rewrite 10 entries. Orchestrator review: option only turns hits into fresh checks. Merged; verifier running. Findings SW-5823 SW-5824.",
+      "body": "From SW-5693 (docs/reviews/SW-5693-std-cache-split-sizing.md): a day needs 34-50% of std's check results; split saves 46-61% of std.cache.gz; est. first visit live at 10 Mbit/s 12.5-13.5 s (target 15). Opus/Fable, 30 min. Safe first.\n\n14:01 3 Dec: Fable build lane, est. 30 min.\n\n14:27: lane done (bcb21cacc, 24 min, est. 30): split replay failed before (136/137 hits), makers now rewrite 10 entries. Orchestrator review: option only turns hits into fresh checks. Merged; verifier running. Findings SW-5823 SW-5824.\n\nVerified on main: 8/8 (split_replay days 1 and 3, check_cache bundle and time-function tests, prelude hashes). Model result: Fable, worked, 24 min (est. 30).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "bcb21cacc"
+      ]
     },
     {
       "id": 5808,
