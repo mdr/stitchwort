@@ -39548,17 +39548,20 @@
     {
       "id": 5727,
       "title": "Check cache fault: after check --std Bag/Time.sw (or Set/Time.sw), a program using a lemma from it plus List.foldLeftTimeAtMost fails arithmetic because List.foldLeft.time and Std.List.foldLeft.time are two different definitions; --no-cache passes",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5727",
       "labels": [
         "kind:bug"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-5704 phase 2 (docs/proposals/map-set-times.md §11). F7, predates SW-5704; repro DupB/DupC/DupE (~12 lines each, §11). Day 3's Proofs/Cost.sw will hit it. Fable today.\n\n11:52 3 Dec: Fable build lane, est. 50 min (blocks day 3's cost proofs).\n\n12:33: lane done (57c4ba917, 40 min, est. 50): cause was cache replay admitting a second f.time made by another unit; decode guard + make_time_dependencies; no format change. Also happens between project namespaces. Merged; verifier running. Findings SW-5764 SW-5765 SW-5766.",
+      "body": "From SW-5704 phase 2 (docs/proposals/map-set-times.md §11). F7, predates SW-5704; repro DupB/DupC/DupE (~12 lines each, §11). Day 3's Proofs/Cost.sw will hit it. Fable today.\n\n11:52 3 Dec: Fable build lane, est. 50 min (blocks day 3's cost proofs).\n\n12:33: lane done (57c4ba917, 40 min, est. 50): cause was cache replay admitting a second f.time made by another unit; decode guard + make_time_dependencies; no format change. Also happens between project namespaces. Merged; verifier running. Findings SW-5764 SW-5765 SW-5766.\n\nVerified on main: check_cache 132/133 (digest failure predated it: SW-5539 moved core; FORMAT 53 + repin in 3708876d4), cost_audit, prelude, AoC 2026 days 1-3 cached and --no-cache. Model result: Fable, worked, 40 min (est. 50).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "57c4ba917",
+        "3708876d4"
+      ]
     },
     {
       "id": 5728,
@@ -39660,15 +39663,18 @@
     {
       "id": 5735,
       "title": "Set operators stage 1: ⊆ and ⊇ as the proposition ∀ (x ∈ a) => x ∈ b, decided by isSubset as a Bool; tokens, precedence, subset.rs, printer, Rust formatter, tools/fmt refuses, syntax.md",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5735",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5731 (docs/proposals/set-operators.md §9; D3930-D3932 accepted by Matt 3 Dec 11:53). Fable today (design said Opus), 50 min.\n\n12:36: lane done (ce09b9a8b, 41 min, est. 50). if h: a ⊆ b names Set/List.decSubset directly (search fails on constant sides). Two new std instances; no hashes moved. Binder names not hashed, so stage 4 sweep keeps hashes. Fable review running. Findings SW-5767 SW-5768 SW-5769.\n\nFable review: merge after 3 doc fixes (sent back to lane). Findings SW-5773 SW-5774 SW-5775 SW-5776 SW-5777 SW-5778 (plus SW-5767, SW-5768).",
+      "body": "From SW-5731 (docs/proposals/set-operators.md §9; D3930-D3932 accepted by Matt 3 Dec 11:53). Fable today (design said Opus), 50 min.\n\n12:36: lane done (ce09b9a8b, 41 min, est. 50). if h: a ⊆ b names Set/List.decSubset directly (search fails on constant sides). Two new std instances; no hashes moved. Binder names not hashed, so stage 4 sweep keeps hashes. Fable review running. Findings SW-5767 SW-5768 SW-5769.\n\nFable review: merge after 3 doc fixes (sent back to lane). Findings SW-5773 SW-5774 SW-5775 SW-5776 SW-5777 SW-5778 (plus SW-5767, SW-5768).\n\nVerified on main: std Set/Spec, List/Toolkit; hashes (prelude, examples, subset, bounded quantifiers); examples; guide; syntax/fmt tests. Model result: Fable, needed fixes (3 doc fixes from review), 41+1 min (est. 50).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "ce09b9a8b",
+        "d6b8c0b09"
+      ]
     },
     {
       "id": 5736,
@@ -39820,15 +39826,17 @@
     {
       "id": 5747,
       "title": "std: bound Pair.compareWith.time and List.compareLex.time by the parts' comparison bounds",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5747",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5726 (Fable). Saves each AoC day redoing it; day 3 needs the pair case. Sonnet, 30 min.\n\n12:33 3 Dec: Fable build lane, est. 35 min (day 3, tier 1).\n\n12:44: lane done (5471f1c4e, 10 min, est. 35): Std/Ord/Time.sw with Int.compareTimeAtMost (≤4), Pair.compareWithTimeIs/AtMost, (Int,Int) ≤10 and (Nat,Nat) ≤8 corollaries, List.compareLexTimeAtMost (+ product form). Statements checked by orchestrator: all-inputs, say what names claim. Merge after SW-5727 verifier. Findings SW-5770 SW-5771 SW-5772.",
+      "body": "From SW-5726 (Fable). Saves each AoC day redoing it; day 3 needs the pair case. Sonnet, 30 min.\n\n12:33 3 Dec: Fable build lane, est. 35 min (day 3, tier 1).\n\n12:44: lane done (5471f1c4e, 10 min, est. 35): Std/Ord/Time.sw with Int.compareTimeAtMost (≤4), Pair.compareWithTimeIs/AtMost, (Int,Int) ≤10 and (Nat,Nat) ≤8 corollaries, List.compareLexTimeAtMost (+ product form). Statements checked by orchestrator: all-inputs, say what names claim. Merge after SW-5727 verifier. Findings SW-5770 SW-5771 SW-5772.\n\nVerified on main (Ord/Time.sw, Set/Time.sw, AoC days 1-3, prelude hashes). Model result: Fable, worked, 10 min (est. 35).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "5471f1c4e"
+      ]
     },
     {
       "id": 5748,
