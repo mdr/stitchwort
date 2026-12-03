@@ -36589,9 +36589,9 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "Matt, 2 Dec 2026 (via the AoC session): 'interesting to consider'. mstksg's day 2 part 1 used (next - prev - 1) + 1 in Finite 6. Needs a short design (Opus) before code.",
+      "body": "Matt, 2 Dec 2026 (via the AoC session): 'interesting to consider'. mstksg's day 2 part 1 used (next - prev - 1) + 1 in Finite 6. Needs a short design (Opus) before code.\n\n3 Dec, Matt via the AoC session: the design should also cover subtraction on Aoc.Common's Coords f (a proper group inverse, each field Int's -), not only Mod n. Day 3 (Year2026/Day03) has topRight.minus topLeft |> .turnRight; wants topRight - topLeft once - has an interface. Tell the AoC session when SW-5539 lands.",
       "created": "2026-12-02",
-      "updated": "2026-12-02",
+      "updated": "2026-12-03",
       "commits": []
     },
     {
