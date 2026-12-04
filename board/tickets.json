@@ -41420,15 +41420,17 @@
     {
       "id": 5865,
       "title": "Prefix minus: a Float-typed call decides the group too (D3943, amends D732); move examples/reject/float-minus-leaf-with-literal.sw to accept; one arm in numbers.rs minus_leaf_decides",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "SW-5865",
       "labels": [],
       "epic": "syntax-language",
-      "body": "D3943 answered yes by Matt, 4 Dec 10:34. Follow-up to SW-5844. Sonnet, 15 min.\n\n10:49 4 Dec: Sonnet build lane, est. 15 min.",
+      "body": "D3943 answered yes by Matt, 4 Dec 10:34. Follow-up to SW-5844. Sonnet, 15 min.\n\n10:49 4 Dec: Sonnet build lane, est. 15 min.\n\nVerified on main (operator/float examples, prelude+example hashes) and pushed. Model result: Sonnet, worked, 20 min (est. 15).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "2fe7c3407"
+      ]
     },
     {
       "id": 5866,
