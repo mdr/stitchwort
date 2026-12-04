@@ -4528,12 +4528,16 @@ fn unforced_number_arg(g: &Ev, op: native::Native, spine: &Spine, from: usize) -
         };
         let kept;
         let head = match arg {
+            // A kept unfolding that is a metavariable solved since is
+            // forced as an unforced call is: the reference's `force`
+            // recomputes the call and follows the solution, and reads
+            // what it finds (`reference::folded_numbers_read`).
             Value::Call(_, _, unfolding) => match unfolding.get(g) {
-                Some(value) => {
+                Some(value) if !needs_forcing(g, &value) => {
                     kept = value;
                     &kept
                 }
-                None => return Some(index),
+                _ => return Some(index),
             },
             other => other,
         };

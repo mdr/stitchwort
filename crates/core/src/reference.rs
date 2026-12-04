@@ -1085,7 +1085,10 @@ fn unfold_uncounted(g: &Ev, id: DefId, spine: Vec<Elim>) -> Result<Value> {
 /// ([`is_folded`]) that computes to a number replaced by that number,
 /// looking at them in [`native::run`]'s order and stopping where it stops:
 /// at an argument whose head is no number. A metavariable stops it too,
-/// solved or not, as the machine leaves those to the native.
+/// solved or not, as the machine leaves those to the native; but a glued
+/// call is forced through to what it computes to, metavariables solved
+/// included, as the machine forces one whose kept unfolding is a
+/// metavariable solved since.
 fn folded_numbers_read(g: &Ev, op: native::Native, mut spine: Vec<Elim>) -> Result<Vec<Elim>> {
     if !spine
         .iter()
