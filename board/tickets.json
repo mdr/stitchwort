@@ -43259,7 +43259,7 @@
       "where": "",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-5989 (Opus). Likely what remains of AoC day 4's 'unfolded facts'. Changes many goals snapshots; user-visible display, so check with Matt before building. Opus, 45 min.",
+      "body": "From SW-5989 (Opus). Likely what remains of AoC day 4's 'unfolded facts'. Changes many goals snapshots; user-visible display, so check with Matt before building. Opus, 45 min.\n\nD3954 yes (Matt, 21:46, decisions page): hypotheses print as written with a 'computes to' line, everywhere goals are shown. Next build slot after SW-6020 merges (shares the display/read-back code). Opus, est. 45 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -43820,12 +43820,12 @@
     {
       "id": 6036,
       "title": "Conditional list items stage 1: [a, if c => x, b] lowered to [a, ..(if c then [x] else []), b]; parser, lowering, Rust formatter, errors, hover, docs/syntax.md, guide, tour example; tools/fmt refuses it",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "D3956 yes (Matt, 4 Dec 21:46, decisions page): spelling if c => x. Design: docs/proposals/collection-literals.md §5.4, §6, stage 1 (SW-6029). First check: parser if always needs else; whether comprehensions are inside a tools/fmt slice. Opus, est. 40 min.",
+      "body": "D3956 yes (Matt, 4 Dec 21:46, decisions page): spelling if c => x. Design: docs/proposals/collection-literals.md §5.4, §6, stage 1 (SW-6029). First check: parser if always needs else; whether comprehensions are inside a tools/fmt slice. Opus, est. 40 min.\n\n21:47 lane started (Opus, est. 40 min).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
