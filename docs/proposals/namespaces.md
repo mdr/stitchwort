@@ -944,9 +944,14 @@ type of `List Code` is `Code`). So
 `codes.sumBy (code => code.numericPart)`, `codes |> .sumBy (.scaled 2)` and
 a value through a generic function or `List.scanLeft` find `Code`'s
 functions. A value whose type never mentions the alias, a hand-written
-`digits: List Nat` or a literal `[1, 2]`, looks only in `List`; its
-`E-UNKNOWN-FIELD` note says the type doesn't mention `Code` and suggests
-`Code.numericPart digits` or an annotation. Known gap: a metavariable
+`digits: List Nat` or a literal `[1, 2]`, looks in `List` first. Where
+that finds nothing, the aliases the file can see by their short names (its
+own namespace's, and those its imports bring) are tried, keeping each
+`A.f` whose receiver parameter's type the value's type unifies with
+(D3941, [alias-dot-lookup.md](alias-dot-lookup.md)): `digits.numericPart`
+is `Code.numericPart digits`. The file's own namespace wins over imports;
+two that fit are `E-AMBIGUOUS`; a type with an unknown still in it waits.
+A value no alias fits gets `E-UNKNOWN-FIELD`. Known gap: a metavariable
 solved by checking against an expected type, which is unfolded first,
 gets the unfolded type (alias-functions.md §3.2, place 3), so a lambda
 whose parameter type is fixed that way, before the alias-typed value is

@@ -1,5 +1,10 @@
 # Should a type alias have its own functions?
 
+**Update (D3941, 4 December 2026):** where Lean's rule below finds nothing, dot notation now
+falls back to the functions of the aliases the file can see whose type the value's type
+unifies with: a narrow, type-checked form of option (c1). See
+[alias-dot-lookup.md](alias-dot-lookup.md).
+
 **Status:** design note, 28 October 2026. Recommendation ([§8](#8-recommendation)) items 1–3
 implemented: fixes 1 and 2, with fix 2 evaluating a definition's type again only when it names
 a definition (no measurable cost on the bench), the same for the types of definitions a body

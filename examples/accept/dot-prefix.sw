@@ -37,5 +37,20 @@ def Color.back: Color -> Nat
 def constructorDot: Nat := Green.back
 def constructorPrefix: Nat := Color.back Green
 
+-- A function of an alias the value's type doesn't mention, but is (D3941).
+type Barcode = List Bool
+
+def Barcode.scaled (barcode: Barcode) (scale: Nat): Nat := scale * barcode.length
+
+def aliasDot (barcodes: List Barcode): Nat := barcodes.concat.scaled 2
+def aliasPrefix (barcodes: List Barcode): Nat := Barcode.scaled barcodes.concat 2
+
+type Grid (a: Type) = List (List a)
+
+def Grid.height (grid: Grid a): Nat := grid.length
+
+def genericAliasDot (rows: List (List Nat)): Nat := rows.reverse.height
+def genericAliasPrefix (rows: List (List Nat)): Nat := Grid.height rows.reverse
+
 test "the literal's type comes from the expected type" := intsDot == [1, 2] ∧ reversedDot == [2, 1]
 test "the others agree" := sortedDot == [1, 2, 3] ∧ elemDot
