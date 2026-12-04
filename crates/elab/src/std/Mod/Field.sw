@@ -178,12 +178,15 @@ theorem Mod.productMapMul ∀ [n: Nat]
         _ = Mod.pow i (List.length [x, ..xs]) * List.product [x, ..xs] :=
           Eq.cong (t => Mod.pow i (List.length xs + 1) * t) (List.productCons x xs).flipped
 
+--| In a prime modulus, the number 1 has value 1: the modulus is at least 2, so 1
+--| isn't reduced to 0.
+theorem Mod.valueOnePrime ∀ [p: Nat] (prime: Nat.Prime p): (Mod.one: Mod p).value = 1 := calc (Mod.one: Mod p).value
+  _ = 1 % Mod.size p := Mod.valueOfNat 1
+  _ = 1 := Nat.modSmall 1 (Mod.size p) (arithmetic [prime.left])
+
 --| 1 isn't 0 in a prime modulus.
 theorem Mod.oneNeZero ∀ [p: Nat] (prime: Nat.Prime p): (Mod.one: Mod p) ≠ Mod.zero := zero =>
-  let value: (Mod.one: Mod p).value = 1 := calc (Mod.one: Mod p).value
-    _ = 1 % Mod.size p := Mod.valueOfNat 1
-    _ = 1 := Nat.modSmall 1 (Mod.size p) (arithmetic [prime.left])
-  arithmetic [value, Eq.cong (.value) zero]
+  arithmetic [Mod.valueOnePrime prime, Eq.cong (.value) zero]
 
 --| A product of numbers other than 0 isn't 0, in a prime modulus.
 theorem Mod.productNeZero ∀ [p: Nat]

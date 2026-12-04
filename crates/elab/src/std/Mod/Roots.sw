@@ -207,12 +207,7 @@ theorem Mod.existsPowHalfNegOne ∀ [p: Nat]
     (odd: p ≠ 2):
     ∃ (g: Nat) => 2 ≤ g ∧ g < p ∧ Mod.pow (Mod.ofNat g: Mod p) ((p - 1) / 2) = -Mod.one :=
   let half := (p - 1) / 2
-  let notEven: p % 2 ≠ 0 := even =>
-    let divides: Nat.divides 2 p = True := rewrite Nat.dividesMod 2 p, even
-    match prime.right 2 divides with
-      | Inl one => arithmetic [one]
-      | Inr two => odd two.flipped
-  let halves: half + half = p - 1 := arithmetic [prime.left, notEven]
+  let halves: half + half = p - 1 := Nat.primeHalfDouble prime odd
   let lengthNonzeros: List.length (Mod.nonzeros: List (Mod p)) = p - 1 := rewrite Mod.lengthNonzeros
   match found: (Mod.nonzeros: List (Mod p)).find ((g: Mod p) => Mod.pow g half != Mod.one) with
     | None =>
@@ -236,10 +231,7 @@ theorem Mod.existsPowHalfNegOne ∀ [p: Nat]
       let negOne: Mod.pow g half = -Mod.one := match Mod.squareEqOne prime (Mod.pow g half) square with
         | Inl one => Void.impossible (notOne one)
         | Inr neg => neg
-      let oneValue: (Mod.one: Mod p).value = 1 := calc (Mod.one: Mod p).value
-        _ = 1 % Mod.size p := Mod.valueOfNat 1
-        _ = 1 := Nat.modSmall 1 (Mod.size p) (arithmetic [prime.left])
       let notOneValue: g.value ≠ 1 := isOne =>
-        notOne (rewrite Mod.ext g Mod.one (Eq.trans isOne oneValue.flipped) then Mod.onePow half)
+        notOne (rewrite Mod.ext g Mod.one (Eq.trans isOne (Mod.valueOnePrime prime).flipped) then Mod.onePow half)
       let below: g.value < p := rewrite <- Mod.sizePrime prime then g.isLt
       (g.value, arithmetic [Mod.valueNeZero g nonzero, notOneValue], below, rewrite Mod.ofNatValue g then negOne)
