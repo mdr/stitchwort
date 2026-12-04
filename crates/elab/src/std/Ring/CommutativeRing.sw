@@ -172,7 +172,7 @@ theorem CommutativeRing.ofNatOne ∀ [auto ring: CommutativeRing a]: (Commutativ
     _ = Add.zero + Mul.one := Eq.cong (t => t + Mul.one) CommutativeRing.ofNatZero
     _ = Mul.one := Add.zeroAdd Mul.one
 
---| `ofNat` respects adding.
+--| `ofNat` respects adding. By induction on `n`, one `ofNatSucc` a step.
 theorem CommutativeRing.ofNatAdd ∀ [auto ring: CommutativeRing a] (m n: Nat):
     (CommutativeRing.ofNat (m + n): a) = CommutativeRing.ofNat m + CommutativeRing.ofNat n :=
   match n with
@@ -193,7 +193,8 @@ theorem CommutativeRing.ofNatAdd ∀ [auto ring: CommutativeRing a] (m n: Nat):
         _ = CommutativeRing.ofNat m + CommutativeRing.ofNat (Succ n) :=
           Eq.cong (t => CommutativeRing.ofNat m + t) (CommutativeRing.ofNatSucc n).flipped
 
---| `ofNat` respects multiplying.
+--| `ofNat` respects multiplying. By induction on `n`: `m * (n + 1)` is
+--| `m + m * n`, which `ofNatAdd` and `mulAdd` split the same way.
 theorem CommutativeRing.ofNatMul ∀ [auto ring: CommutativeRing a] (m n: Nat):
     (CommutativeRing.ofNat (m * n): a) = CommutativeRing.ofNat m * CommutativeRing.ofNat n :=
   match n with

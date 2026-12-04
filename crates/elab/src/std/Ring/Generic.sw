@@ -137,7 +137,10 @@ def Ring.Poly.evalIn [auto ring: CommutativeRing a] (env: Ring.REnv a): (poly: L
 
 -- Integers as numbers of the ring
 
---| `m - n` for naturals, as a number of the ring.
+--| `m - n` for naturals, as a number of the ring: `ofNat m - ofNat n`.
+--| By induction on both: `m - 0` and `0 - (n + 1)` compute, and
+--| subtracting `n + 1` from `m + 1` is subtracting `n` from `m`, where the
+--| two `+ 1`s cancel in the ring.
 theorem Ring.castSubNatNat ∀ [auto ring: CommutativeRing a] (m n: Nat):
     (Ring.castInt (Int.subNatNat m n): a) = (CommutativeRing.ofNat m: a) + -(CommutativeRing.ofNat n: a) :=
   match m, n with
@@ -193,7 +196,9 @@ theorem Ring.castNeg ∀ [auto ring: CommutativeRing a] (c: Int): (Ring.castInt 
     | OfNat (Succ n) => byComputing
     | NegSucc n => (CommutativeRing.negNeg (CommutativeRing.ofNat (Succ n))).flipped
 
---| Adding integers adds them in the ring.
+--| Adding integers adds them in the ring. By the signs: two `OfNat`s are
+--| `ofNatAdd`, mixed signs are `castSubNatNat`, and two negatives are the
+--| negative of a sum of whole numbers.
 theorem Ring.castAdd ∀ [auto ring: CommutativeRing a] (c d: Int):
     (Ring.castInt (Int.add c d): a) = Ring.castInt c + Ring.castInt d :=
   match c, d with
@@ -215,7 +220,8 @@ theorem Ring.castAdd ∀ [auto ring: CommutativeRing a] (c d: Int):
         _ = -(CommutativeRing.ofNat (Succ m): a) + -(CommutativeRing.ofNat (Succ n): a) :=
           CommutativeRing.negAdd (CommutativeRing.ofNat (Succ m)) (CommutativeRing.ofNat (Succ n))
 
---| Multiplying integers multiplies them in the ring.
+--| Multiplying integers multiplies them in the ring. By the signs, from
+--| `ofNatMul`, with `mulNeg`, `negMul` and `negNeg` placing the negatives.
 theorem Ring.castMul ∀ [auto ring: CommutativeRing a] (c d: Int):
     (Ring.castInt (Int.mul c d): a) = Ring.castInt c * Ring.castInt d :=
   match c, d with
@@ -249,6 +255,7 @@ theorem Ring.castMul ∀ [auto ring: CommutativeRing a] (c d: Int):
 
 -- Variables
 
+--| An even variable is a `Nat` atom, as a whole number of the ring.
 theorem Ring.lookupNatIn ∀ [auto ring: CommutativeRing a] (i: Nat) (ns: List Nat) (xs: List a):
     Ring.lookupIn ns xs (Ring.twice i) = CommutativeRing.ofNat (Ring.natAt ns i) :=
   match i, ns with
@@ -256,6 +263,7 @@ theorem Ring.lookupNatIn ∀ [auto ring: CommutativeRing a] (i: Nat) (ns: List N
     | Succ i, [] => Ring.lookupNatIn i [] (Ring.tailIn xs)
     | Succ i, [n, ..ns] => Ring.lookupNatIn i ns (Ring.tailIn xs)
 
+--| An odd variable is an atom of the ring.
 theorem Ring.lookupAtomIn ∀ [auto ring: CommutativeRing a] (j: Nat) (ns: List Nat) (xs: List a):
     Ring.lookupIn ns xs (Succ (Ring.twice j)) = Ring.atIn xs j :=
   match j, xs with
@@ -263,6 +271,7 @@ theorem Ring.lookupAtomIn ∀ [auto ring: CommutativeRing a] (j: Nat) (ns: List 
     | Succ j, [] => Ring.lookupAtomIn j (Ring.natTail ns) []
     | Succ j, [x, ..xs] => Ring.lookupAtomIn j (Ring.natTail ns) xs
 
+--| Inserting a variable into a sorted product multiplies by it.
 theorem Ring.prodInsertVarIn ∀ [auto ring: CommutativeRing a] (env: Ring.REnv a) (v: Nat) (ws: List Nat):
     Ring.prodIn env (Ring.insertVar v ws) = Ring.varIn env v * Ring.prodIn env ws :=
   match ws with
@@ -275,6 +284,7 @@ theorem Ring.prodInsertVarIn ∀ [auto ring: CommutativeRing a] (env: Ring.REnv 
             (Eq.cong (t => Ring.varIn env w * t) (Ring.prodInsertVarIn env v ws))
             (CommutativeRing.mulLeftComm (Ring.varIn env w) (Ring.varIn env v) (Ring.prodIn env ws))
 
+--| The variables of a product of monomials multiply.
 theorem Ring.prodMulVarsIn ∀ [auto ring: CommutativeRing a] (env: Ring.REnv a) (vs ws: List Nat):
     Ring.prodIn env (Ring.mulVars vs ws) = Ring.prodIn env vs * Ring.prodIn env ws :=
   match vs with
@@ -289,6 +299,8 @@ theorem Ring.prodMulVarsIn ∀ [auto ring: CommutativeRing a] (env: Ring.REnv a)
 
 -- Polynomials
 
+--| A monomial in front of a polynomial adds its value (and a zero
+--| coefficient, which `Ring.cons` drops, adds zero).
 theorem Ring.evalConsIn ∀ [auto ring: CommutativeRing a] (env: Ring.REnv a) (c: Int) (vs: List Nat) (p: List Ring.Mono):
     Ring.Poly.evalIn env (Ring.cons c vs p) = Ring.castInt c * Ring.prodIn env vs + Ring.Poly.evalIn env p :=
   match c with
@@ -303,6 +315,10 @@ theorem Ring.evalConsIn ∀ [auto ring: CommutativeRing a] (env: Ring.REnv a) (c
               (Eq.cong (t => t * Ring.prodIn env vs) CommutativeRing.ofNatZero.flipped))
     | OfNat (Succ _) | NegSucc _ => byComputing
 
+--| Inserting a monomial into a polynomial adds its value. By induction
+--| on the polynomial: in front of a greater monomial or at the end it is
+--| `evalConsIn`; beside one alike, the coefficients add (`castAdd`, then
+--| `addMul`); past a smaller one, the sums reorder (`addLeftComm`).
 theorem Ring.evalInsertIn ∀ [auto ring: CommutativeRing a] (env: Ring.REnv a) (c: Int)
     (vs: List Nat) (p: List Ring.Mono):
     Ring.Poly.evalIn env (Ring.insert c vs p) = Ring.castInt c * Ring.prodIn env vs + Ring.Poly.evalIn env p :=
@@ -339,6 +355,7 @@ theorem Ring.evalInsertIn ∀ [auto ring: CommutativeRing a] (env: Ring.REnv a) 
               (Ring.castInt c * Ring.prodIn env vs)
               (Ring.Poly.evalIn env p))
 
+--| The sum of two normal forms means the sum of their values.
 theorem Ring.evalAddIn ∀ [auto ring: CommutativeRing a] (env: Ring.REnv a) (p q: List Ring.Mono):
     Ring.Poly.evalIn env (Ring.add p q) = Ring.Poly.evalIn env p + Ring.Poly.evalIn env q :=
   match p with
@@ -352,6 +369,10 @@ theorem Ring.evalAddIn ∀ [auto ring: CommutativeRing a] (env: Ring.REnv a) (p 
         _ = Ring.castInt c * Ring.prodIn env vs + Ring.Poly.evalIn env p + Ring.Poly.evalIn env q :=
           (Add.assoc (Ring.castInt c * Ring.prodIn env vs) (Ring.Poly.evalIn env p) (Ring.Poly.evalIn env q)).flipped
 
+--| A normal form times one monomial means the product of their values.
+--| By induction on the polynomial: each product's coefficient is
+--| `castMul` and its variables `prodMulVarsIn`, regrouped by `mulMulSwap`,
+--| and the products add up by `mulAdd`.
 theorem Ring.evalScaleIn ∀ [auto ring: CommutativeRing a] (env: Ring.REnv a) (c: Int)
     (vs: List Nat) (q: List Ring.Mono):
     Ring.Poly.evalIn env (Ring.scale c vs q) = Ring.castInt c * Ring.prodIn env vs * Ring.Poly.evalIn env q :=
@@ -380,6 +401,7 @@ theorem Ring.evalScaleIn ∀ [auto ring: CommutativeRing a] (env: Ring.REnv a) (
             (Ring.castInt d * Ring.prodIn env ws)
             (Ring.Poly.evalIn env q)).flipped
 
+--| The product of two normal forms means the product of their values.
 theorem Ring.evalMulIn ∀ [auto ring: CommutativeRing a] (env: Ring.REnv a) (p q: List Ring.Mono):
     Ring.Poly.evalIn env (Ring.mul p q) = Ring.Poly.evalIn env p * Ring.Poly.evalIn env q :=
   match p with
@@ -397,6 +419,7 @@ theorem Ring.evalMulIn ∀ [auto ring: CommutativeRing a] (env: Ring.REnv a) (p 
             (Ring.Poly.evalIn env p)
             (Ring.Poly.evalIn env q)).flipped
 
+--| A normal form negated means its value negated.
 theorem Ring.evalNegIn ∀ [auto ring: CommutativeRing a] (env: Ring.REnv a) (p: List Ring.Mono):
     Ring.Poly.evalIn env (Ring.neg p) = -Ring.Poly.evalIn env p :=
   calc Ring.Poly.evalIn env (Ring.scale (NegSucc 0) [] p)
@@ -408,6 +431,7 @@ theorem Ring.evalNegIn ∀ [auto ring: CommutativeRing a] (env: Ring.REnv a) (p:
     _ = -(Mul.one * Ring.Poly.evalIn env p) := CommutativeRing.negMul Mul.one (Ring.Poly.evalIn env p)
     _ = -Ring.Poly.evalIn env p := Eq.cong (Neg.neg: a → a) (Mul.oneMul (Ring.Poly.evalIn env p))
 
+--| A constant polynomial means its integer, in the ring.
 theorem Ring.evalConstIn ∀ [auto ring: CommutativeRing a] (env: Ring.REnv a) (c: Int):
     Ring.Poly.evalIn env (Ring.const c) = Ring.castInt c :=
   calc Ring.Poly.evalIn env (Ring.const c)
@@ -415,6 +439,7 @@ theorem Ring.evalConstIn ∀ [auto ring: CommutativeRing a] (env: Ring.REnv a) (
     _ = Ring.castInt c * Mul.one := CommutativeRing.addZero (Ring.castInt c * Mul.one)
     _ = Ring.castInt c := Mul.mulOne (Ring.castInt c)
 
+--| The polynomial of one variable means that variable's value.
 theorem Ring.evalSingleIn ∀ [auto ring: CommutativeRing a] (env: Ring.REnv a) (v: Nat):
     Ring.Poly.evalIn env (Ring.single v) = Ring.varIn env v :=
   calc Ring.Poly.evalIn env (Ring.single v)
@@ -424,6 +449,8 @@ theorem Ring.evalSingleIn ∀ [auto ring: CommutativeRing a] (env: Ring.REnv a) 
     _ = Mul.one * Ring.varIn env v := Eq.cong2 (t u => t * u) CommutativeRing.ofNatOne (Mul.mulOne (Ring.varIn env v))
     _ = Ring.varIn env v := Mul.oneMul (Ring.varIn env v)
 
+--| A normal form to the power `k` means its value to the power `k`, by the
+--| ring's `pow` laws.
 theorem Ring.evalPowIn ∀ [auto ring: CommutativeRing a] (env: Ring.REnv a) (p: List Ring.Mono) (k: Nat):
     Ring.Poly.evalIn env (Ring.powPoly p k) = CommutativeRing.pow (Ring.Poly.evalIn env p) k :=
   match k with
@@ -442,7 +469,9 @@ theorem Ring.evalPowIn ∀ [auto ring: CommutativeRing a] (env: Ring.REnv a) (p:
 
 -- The normal form of a side means the side.
 
---| A `Nat` side's normal form means the whole number it stands for.
+--| A `Nat` side's normal form means the whole number it stands for. By
+--| induction on the side, each node by the matching `eval…In` lemma and
+--| `ofNat`'s laws.
 theorem Ring.NExpr.soundIn ∀ [auto ring: CommutativeRing a] (env: Ring.REnv a) (e: Ring.NExpr):
     Ring.Poly.evalIn env (Ring.NExpr.poly e) = CommutativeRing.ofNat (Ring.REnv.natEval env e) :=
   match e with
@@ -476,7 +505,9 @@ theorem Ring.NExpr.soundIn ∀ [auto ring: CommutativeRing a] (env: Ring.REnv a)
         _ = CommutativeRing.ofNat (Succ (Ring.REnv.natEval env x)) :=
           Eq.cong CommutativeRing.ofNat (Ring.natAddOne (Ring.REnv.natEval env x))
 
---| A side's normal form means the side, in every commutative ring.
+--| A side's normal form means the side, in every commutative ring. By
+--| induction on the side, each node by the matching `eval…In` lemma; a
+--| subtraction is adding the negative (`subEq`).
 theorem Ring.RExpr.sound ∀ [auto ring: CommutativeRing a] (env: Ring.REnv a) (e: Ring.RExpr):
     Ring.Poly.evalIn env (Ring.RExpr.poly e) = Ring.RExpr.eval env e :=
   match e with
@@ -530,6 +561,7 @@ theorem Ring.flipIn ∀ [a: Type] (l r: a) (h: l = r): r = l := h.flipped
 --| A hypothesis with a coefficient, `algebra [c * h]`: `c * l = c * r`.
 theorem Ring.scaleIn ∀ [auto ring: CommutativeRing a] (c l r: a) (h: l = r): c * l = c * r := Eq.cong (t => c * t) h
 
+--| When the hypotheses hold, their left sides add up to their right sides'.
 theorem Ring.RExpr.sidesAgree ∀ [auto ring: CommutativeRing a] (env: Ring.REnv a)
     (hs: List (Pair Ring.RExpr Ring.RExpr)) (h: Ring.RExpr.allHold env hs):
     Ring.RExpr.eval env (Ring.RExpr.lefts hs) = Ring.RExpr.eval env (Ring.RExpr.rights hs) :=
