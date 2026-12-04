@@ -12,23 +12,23 @@ theorem List.getOrIndexOf ∀ [auto eq: DecEq a] (xs: List a) (d x: a)
     List.getOr xs (List.indexOf xs x) d = x :=
   match xs with
     | [y, ..ys] =>
-      match DecEq.decide y x with
-        | { holds = True, sound = same, complete = _ } => same byComputing
-        | { holds = False, sound = _, complete = missed } =>
+      match DecEq.split y x with
+        | Inl same => rewrite DecEq.ifEq same _ _ then same
+        | Inr apart =>
           match m with
-            | Inl q => Void.impossible (Bool.falseNotTrue (missed q))
-            | Inr rest => List.getOrIndexOf ys d x rest
+            | Inl q => (apart q).impossible
+            | Inr rest => rewrite DecEq.ifNe apart _ _ then List.getOrIndexOf ys d x rest
 
 --| An element's position is inside the list.
 theorem List.indexOfLt ∀ [auto eq: DecEq a] (xs: List a) (x: a) (m: x ∈ xs): List.indexOf xs x < List.length xs :=
   match xs with
     | [y, ..ys] =>
-      match DecEq.decide y x with
-        | { holds = True, sound = _, complete = _ } => byComputing
-        | { holds = False, sound = _, complete = missed } =>
+      match DecEq.split y x with
+        | Inl same => rewrite DecEq.ifEq same _ _ then byComputing
+        | Inr apart =>
           match m with
-            | Inl q => Void.impossible (Bool.falseNotTrue (missed q))
-            | Inr rest => List.indexOfLt ys x rest
+            | Inl q => (apart q).impossible
+            | Inr rest => rewrite DecEq.ifNe apart _ _ then List.indexOfLt ys x rest
 
 --| `x` is in `xs` exactly when its first place is inside it.
 theorem List.containsIndexOf ∀ [auto eq: DecEq a] (x: a) (xs: List a):

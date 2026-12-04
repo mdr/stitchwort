@@ -92,22 +92,23 @@ theorem List.memInsertEverywhereRemoveFirst ∀ [auto eq: DecEq a] (p: List a) (
   match p, m with
     | [], m => m.impossible
     | [y, ..ys], m =>
-      match DecEq.decide y x with
-        | { holds = True, sound = same, complete = _ } =>
-          rewrite same byComputing then
+      match DecEq.split y x with
+        | Inl same =>
+          rewrite DecEq.ifEq same _ _, same then
             match ys with
               | [] => Inl byComputing
               | [z, ..zs] => Inl byComputing
-        | { holds = False, sound = _, complete = missed } =>
+        | Inr apart =>
           let later: x ∈ ys := match m with
-            | Inl same => Void.impossible (Bool.falseNotTrue (missed same))
+            | Inl same => (apart same).impossible
             | Inr rest => rest
-          Inr
-            (List.memMap
-              (List.insertEverywhere (ys.removeFirst x) x)
-              ys
-              (List.memInsertEverywhereRemoveFirst ys x later)
-              (zs => [y, ..zs]))
+          rewrite DecEq.ifNe apart _ _ then
+            Inr
+              (List.memMap
+                (List.insertEverywhere (ys.removeFirst x) x)
+                ys
+                (List.memInsertEverywhereRemoveFirst ys x later)
+                (zs => [y, ..zs]))
 
 --| The orders of a list are exactly the permutations of it.
 theorem List.memPermutations ∀ [auto eq: DecEq a] (xs p: List a): (p ∈ List.permutations xs) ↔ List.Perm p xs := {

@@ -20,17 +20,13 @@ theorem memRestOfNe ∀ [auto eq: DecEq k] (key first: k) (rest: List k)
 --| The first key reads the first value.
 theorem valueAtHere ∀ [auto eq: DecEq k] (fallback: v) (first: k) (rest: List k) (value: v) (values: List v):
     valueAt fallback [first, ..rest] [value, ..values] first = value :=
-  match DecEq.decide first first with
-    | { holds = True, sound = _, complete = _ } => byComputing
-    | { holds = False, sound = _, complete = refl } => Void.impossible (Bool.falseNotTrue (refl byComputing))
+  DecEq.reflDecide first _ _
 
 --| A key other than the first reads from the rest.
 theorem valueAtLater ∀ [auto eq: DecEq k] (fallback: v) (first: k) (rest: List k) (value: v) (values: List v) (key: k)
     (other: key ≠ first):
     valueAt fallback [first, ..rest] [value, ..values] key = valueAt fallback rest values key :=
-  match DecEq.decide first key with
-    | { holds = True, sound = same, complete = _ } => (other (same byComputing).flipped).impossible
-    | { holds = False, sound = _, complete = _ } => byComputing
+  DecEq.ifNe (same => other same.flipped) _ _
 
 --| Reading each of distinct keys gives the values, in order.
 theorem mapValueAt ∀ [auto eq: DecEq k] (fallback: v) (keys: List k) (values: List v)
