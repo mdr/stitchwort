@@ -97,7 +97,7 @@ def sameRule (a b: Rule): Bool := a == b
 
 ## Declaring an interface
 
-An interface is a record type with one type parameter, whose fields are its operations. An instance is a definition marked `instance`, whose value is a record of the operations:
+An interface is a record type with a type parameter, whose fields are its operations. An instance is a definition marked `instance`, whose value is a record of the operations:
 
 <!-- snippet: interfaces.sw#interface -->
 ```stitchwort
@@ -177,6 +177,35 @@ def freezing: Celsius := { degrees = 0 }
 test "custom text" := "${freezing}" == "0°C"
 test "inside a list" := "${[freezing]}" == "[0°C]"
 ```
+
+## Parameters the instance decides
+
+An interface can have more type parameters after the first. The instance is still found by the first one, and the instance then says what the others are. A container interface uses this to say what a container holds:
+
+<!-- snippet: interfaces.sw#determined -->
+```stitchwort
+interface Contents (c: Type) (item: Type) = { contents: c → List item }
+
+type Hand = { cards: List Card }
+
+instance Hand.instContents: Contents Hand Card := { contents = hand => hand.cards }
+
+instance Contents.instOption: Contents (Option a) a := {
+  contents =
+    match
+      | Some x => [x]
+      | None => []
+}
+
+def howMany [auto contents: Contents c item] (container: c): Nat := (Contents.contents container).length
+
+def hand: Hand := { cards = [aceOfSpades, twoOfClubs] }
+
+test "count what's inside" := howMany hand == 2 ∧ howMany (Some 3) == 1
+test "the item type comes from the instance" := (Contents.contents hand).map .suit == [Spades, Clubs]
+```
+
+Nothing in `(Contents.contents hand).map .suit` says the items are cards until the compiler finds `Hand.instContents`, which says so. Because the first parameter decides the rest, a type has one instance whatever the others are: a second `Contents Hand …` is an error, as it would be for a one-parameter interface. An interface like this can't have superclasses.
 
 ## Interfaces with laws
 

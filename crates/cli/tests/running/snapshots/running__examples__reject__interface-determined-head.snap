@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-INSTANCE-HEAD] Error: an instance must be for a type name applied to distinct variables, like `Items (List a)`; `Items (List Nat) Nat` isn't
+    ╭─[ reject/interface-determined-head.sw:10:10 ]
+    │
+ 10 │ instance Items.instNats: Items (List Nat) Nat := { items = xs => xs }
+    │          ───────┬──────  
+    │                 ╰──────── an instance must be for a type name applied to distinct variables, like `Items (List a)`; `Items (List Nat) Nat` isn't
+    │ 
+    │ Note: so two instances of one interface overlap exactly when they're for the same type name; use a named alternative (a `def` of the interface's type, passed by name) for anything more specific
+────╯

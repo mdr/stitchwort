@@ -111,6 +111,8 @@ struct Candidate {
     path: String,
     interface: DataId,
     arg: Value,
+    /// The arguments after the first, which `arg` determines.
+    rest: Vec<Value>,
 }
 
 /// An interface's relation fields and their deciders (§5.16): each field
@@ -187,7 +189,11 @@ impl Elaborator {
         self.tables.interfaces.contains_key(&d)
     }
 
-    /// An interface's header: one parameter, a type, in `Type` (D174).
+    /// An interface's header: one or more parameters, each a type, in
+    /// `Type` (D174, SW-6037). Instances are found by the first; the later
+    /// ones are determined by the instance found
+    /// (docs/proposals/type-former-interfaces.md, option (d1)). They are
+    /// types, like the first, as no use of a value there is known.
     pub(crate) fn check_interface_header(
         &self,
         decl: &Decl,
@@ -197,18 +203,23 @@ impl Elaborator {
         let Decl::Data { name, span, .. } = decl else {
             unreachable!()
         };
-        let one_type = matches!(params, [(_, ty)] if matches!(ty.strip_loc(), Term::Sort(stitchwort_core::Sort::Type(0))));
-        if !one_type || sort != stitchwort_core::Sort::Type(0) {
+        let types = !params.is_empty()
+            && params.iter().all(|(_, ty)| {
+                matches!(ty.strip_loc(), Term::Sort(stitchwort_core::Sort::Type(0)))
+            });
+        if !types || sort != stitchwort_core::Sort::Type(0) {
             return Err(error(
                 "E-INTERFACE-SHAPE",
                 *span,
                 format!(
-                    "an interface has one parameter, a type: `interface {} (a: Type) = {{ … }}`",
+                    "an interface's parameters are types: `interface {} (a: Type) = {{ … }}`",
                     name.text
                 ),
             )
             .with_note(
-                "interfaces with several parameters, or over type constructors, aren't supported",
+                "instances are found by the first parameter's type, and any later ones are \
+                 types the instance determines, as in `interface ToList (c: Type) (item: Type)`; \
+                 interfaces over type constructors aren't supported",
             ));
         }
         Ok(())
@@ -251,6 +262,27 @@ impl Elaborator {
         if !self.is_interface(j) {
             return Ok(());
         }
+        // A superclass path is followed on the first argument alone
+        // (`locals`, `check_supers`); with determined parameters it would
+        // also have to carry them, which nothing needs yet (SW-6037).
+        let own_params = self.kernel.data(d).params().len();
+        if own_params > 1 {
+            return Err(error(
+                "E-INTERFACE-SHAPE",
+                field.span,
+                format!(
+                    "`{}` has {own_params} parameters, so it can't have a superclass; the field \
+                     `{}` is one, as its type is the interface `{}`",
+                    g.data(d).name(),
+                    field.text,
+                    g.data(j).name()
+                ),
+            )
+            .with_note(
+                "only an interface with one parameter can have superclasses; ask for the other \
+                 interface as an `auto` parameter where it's used instead",
+            ));
+        }
         let on_param = matches!(args.as_slice(), [a] if matches!(force(g, a.clone())?, Value::Neutral(Head::Var(0, _, _), s) if s.is_empty()));
         if !on_param {
             return Err(error(
@@ -277,7 +309,8 @@ impl Elaborator {
         // Superclasses: fields whose type is an interface (on the parameter,
         // as `check_interface_field` made sure).
         let mut supers = Vec::new();
-        let mut env = vec![Value::var(0)];
+        let n_params = data.params().len();
+        let mut env: Vec<Value> = (0..n_params).map(Value::var).collect();
         for (i, (_, ty)) in fields.iter().enumerate() {
             // Earlier fields aren't needed: a superclass's type doesn't
             // mention them.
@@ -301,44 +334,49 @@ impl Elaborator {
         let mut methods = Vec::new();
         for (i, (field, _)) in fields.iter().enumerate() {
             let proj = projections[i];
-            // `Proj: [a: Type] -> (r: I a) -> T` becomes
-            // `I.f: [a: Type] -> [auto i: I a] -> T`, defined as `Proj [a] i`.
+            // `Proj: [a: Type] -> … -> (r: I a …) -> T` becomes
+            // `I.f: [a: Type] -> … -> [auto i: I a …] -> T`, defined as
+            // `Proj [a] … i`.
             let proj_ty = self.kernel.def(proj).ty().clone();
-            let Term::Pi(a, _, a_ty, rest, _) = &proj_ty else {
+            let mut binders: Vec<(Name, Rc<Term>)> = Vec::new();
+            let mut rest = &proj_ty;
+            for _ in 0..n_params {
+                let Term::Pi(a, _, a_ty, cod, _) = rest else {
+                    unreachable!("a projection's type")
+                };
+                binders.push((a.clone(), a_ty.clone()));
+                rest = cod;
+            }
+            let Term::Pi(_, _, r_ty, result, _) = rest else {
                 unreachable!("a projection's type")
             };
-            let Term::Pi(_, _, r_ty, result, _) = &**rest else {
-                unreachable!("a projection's type")
-            };
-            let (a, a_ty, r_ty, result) = (a.clone(), a_ty.clone(), r_ty.clone(), result.clone());
             let dict_name: Name = dict.as_str().into();
-            let ty = Term::Pi(
-                a.clone(),
-                Icit::Implicit,
-                a_ty,
-                Rc::new(Term::Pi(
-                    dict_name.clone(),
-                    Icit::Auto,
-                    r_ty,
-                    result,
-                    ProofMark::Unknown,
-                )),
+            let mut ty = Term::Pi(
+                dict_name.clone(),
+                Icit::Auto,
+                r_ty.clone(),
+                result.clone(),
                 ProofMark::Unknown,
             );
-            let body = Term::Lam(
-                a,
-                Icit::Implicit,
-                Rc::new(Term::Lam(
-                    dict_name,
-                    Icit::Auto,
-                    Rc::new(Term::app(
-                        Term::app_icit(Term::Def(proj), Term::Var(1), Icit::Implicit),
-                        Term::Var(0),
-                    )),
-                    ProofMark::Unknown,
-                )),
+            let applied = (0..n_params).fold(Term::Def(proj), |t, k| {
+                Term::app_icit(t, Term::Var(n_params - k), Icit::Implicit)
+            });
+            let mut body = Term::Lam(
+                dict_name,
+                Icit::Auto,
+                Rc::new(Term::app(applied, Term::Var(0))),
                 ProofMark::Unknown,
             );
+            for (a, a_ty) in binders.into_iter().rev() {
+                ty = Term::Pi(
+                    a.clone(),
+                    Icit::Implicit,
+                    a_ty,
+                    Rc::new(ty),
+                    ProofMark::Unknown,
+                );
+                body = Term::Lam(a, Icit::Implicit, Rc::new(body), ProofMark::Unknown);
+            }
             let method: Name = format!("{name}.{field}").into();
             let id = kernel::declare_def(
                 &mut self.kernel,
@@ -502,7 +540,7 @@ impl Elaborator {
                 (Some(k), _) => kinds.push(InstanceParam::Head(k)),
                 (None, Icit::Auto) => {
                     let on_head = match force(g, dom.clone())? {
-                        Value::Data(j, a) if self.is_interface(j) && a.len() == 1 => matches!(
+                        Value::Data(j, a) if self.is_interface(j) => matches!(
                             force(g, a[0].clone())?,
                             Value::Neutral(Head::Var(m, _, _), s) if s.is_empty() && position[m].is_some()
                         ),
@@ -845,16 +883,61 @@ impl Elaborator {
     }
 }
 
-/// Whether `goal` is an interface applied to a type: the interface and the
-/// type.
+/// Whether `goal` is an interface applied to its types: the interface and
+/// the first type, which its instance is found by (any later ones are
+/// determined by the instance, [`attempt`]).
 pub(crate) fn interface_goal(e: &Elaborator, goal: &Value) -> Result<Option<(DataId, Value)>> {
     if e.tables.interfaces.is_empty() {
         return Ok(None);
     }
     Ok(match force(&e.ev(), goal.clone())? {
-        Value::Data(i, args) if e.is_interface(i) && args.len() == 1 => Some((i, args[0].clone())),
+        Value::Data(i, args) if e.is_interface(i) && !args.is_empty() => Some((i, args[0].clone())),
         _ => None,
     })
+}
+
+/// The determined arguments of interface goal `goal`: those after the first.
+fn determined(cx: &Ctx, goal: &Value) -> Result<Vec<Value>> {
+    match force(&cx.g(), goal.clone())? {
+        Value::Data(_, args) => args.iter().skip(1).map(|a| refresh(cx, a)).collect(),
+        _ => Ok(Vec::new()),
+    }
+}
+
+/// Unifies a found dictionary's determined arguments, `found`, with the
+/// goal's, `wanted`: an error naming `source` if they differ.
+fn unify_determined(
+    cx: &mut Ctx,
+    goal: &Value,
+    interface: DataId,
+    first: &Value,
+    found: &[Value],
+    wanted: &[Value],
+    source: &str,
+) -> Result<()> {
+    for (f, w) in found.iter().zip(wanted) {
+        if !cx.unify(f, w)? {
+            let mut args = vec![first.clone()];
+            args.extend(found.iter().cloned());
+            let gives = Value::Data(interface, args.into());
+            return Err(cx
+                .error(
+                    "E-TYPE-MISMATCH",
+                    format!(
+                        "`{source}` gives `{}`, but `{}` is needed",
+                        cx.show(&gives),
+                        cx.show(goal)
+                    ),
+                    format!("this needs `{}`", cx.show(goal)),
+                )
+                .with_note(format!(
+                    "`{}`'s parameters after the first are determined by the instance found \
+                     for the first",
+                    cx.g().data(interface).name()
+                )));
+        }
+    }
+    Ok(())
 }
 
 /// Spends one step of obligation tree `tree`'s budget.
@@ -897,7 +980,10 @@ pub(crate) fn attempt(
         return Ok(Attempt::Solved);
     }
     let arg = &refresh(cx, arg)?;
-    let goal = Value::Data(interface, vec![arg.clone()].into());
+    let wanted = determined(cx, &ob.goal)?;
+    let mut goal_args = vec![arg.clone()];
+    goal_args.extend(wanted.iter().cloned());
+    let goal = Value::Data(interface, goal_args.into());
     let iface_name = g.data(interface).name().to_string();
     let dict = cx.e.tables.interfaces[&interface].dict.clone();
     step(cx, ob.tree, &goal)?;
@@ -960,7 +1046,8 @@ pub(crate) fn attempt(
     match distinct.len() {
         0 => {}
         1 => {
-            let (_, value) = distinct.pop().expect("one");
+            let (c, value) = distinct.pop().expect("one");
+            unify_determined(cx, &goal, interface, arg, &c.rest, &wanted, &c.path)?;
             let trail = cx.metas().meta_trail.borrow().len();
             let solved = solve(cx, &placeholder, &value)?;
             if let Term::Meta(m) = ob.meta.spine().0 {
@@ -1092,6 +1179,14 @@ pub(crate) fn attempt(
         };
         term = Term::app_icit(term, arg_term, icit);
         ty = cod.apply(&g, value)?;
+    }
+    if !wanted.is_empty() {
+        let Value::Data(_, found) = force(&g, ty)? else {
+            unreachable!("an instance's type is an interface")
+        };
+        let found: Vec<Value> = found.iter().skip(1).cloned().collect();
+        let name = g.def(def).name().to_string();
+        unify_determined(cx, &goal, interface, arg, &found, &wanted, &name)?;
     }
     let value = cx.eval(&term)?;
     solve(cx, &placeholder, &value)
@@ -1354,6 +1449,7 @@ fn locals(cx: &Ctx) -> Result<Vec<Candidate>> {
             path: cx.names[level].to_string(),
             interface: i,
             arg: args[0].clone(),
+            rest: args.iter().skip(1).cloned().collect(),
         }];
         while let Some(c) = pending.pop() {
             let info = &cx.e.tables.interfaces[&c.interface];
@@ -1369,6 +1465,8 @@ fn locals(cx: &Ctx) -> Result<Vec<Candidate>> {
                     path: format!("{}.{field_name}", c.path),
                     interface: parent,
                     arg: c.arg.clone(),
+                    // Only a one-parameter interface has superclasses.
+                    rest: Vec::new(),
                 });
             }
             out.push(c);
