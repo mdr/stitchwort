@@ -1606,22 +1606,65 @@ fn alias_fallback(
     tried: &[TyHead],
     receiver_ty: &Ty,
 ) -> Result<Fallback> {
-    if cx.e.unit.loading_prelude {
+    let (mut fits, unsettled) = alias_fits(cx, Some(&field.text), tried, receiver_ty)?;
+    if fits.is_empty() {
         return Ok(Fallback::Nothing);
+    }
+    if let Some(blocker) = unsettled {
+        return Ok(Fallback::Unsettled(blocker));
+    }
+    if fits.iter().any(|fit| fit.own) {
+        fits.retain(|fit| fit.own);
+    }
+    if fits.len() == 1 {
+        let fit = fits.remove(0);
+        return Ok(Fallback::Found(fit.alias, fit.f, fit.shown));
+    }
+    let mut names: Vec<String> = fits.into_iter().map(|fit| fit.shown).collect();
+    names.sort();
+    Ok(Fallback::Ambiguous(names))
+}
+
+/// An alias's function that fits a receiver ([`alias_fits`]).
+struct AliasFit {
+    alias: DefId,
+    f: DefId,
+    /// Its name as written here.
+    shown: String,
+    /// Whether the alias is this namespace's own.
+    own: bool,
+    /// The function's name inside the alias's namespace, and its key.
+    member: String,
+    key: String,
+}
+
+/// The aliases' functions that fit a receiver of `receiver_ty`, whose view
+/// has tried `tried`: those called `name`, or every one if it is `None`
+/// (completion). The second is the unknown still in the receiver's type,
+/// if one is.
+fn alias_fits(
+    cx: &Ctx,
+    name: Option<&str>,
+    tried: &[TyHead],
+    receiver_ty: &Ty,
+) -> Result<(Vec<AliasFit>, Option<usize>)> {
+    if cx.e.unit.loading_prelude {
+        return Ok((Vec::new(), None));
     }
     let g = cx.g();
     let level = cx.level();
-    let suffix = format!(".{}", field.text);
     let tried_namespaces: Vec<String> = tried.iter().map(|h| namespace(cx, *h)).collect();
     // By name and head first, which needs no unification: a function `f`
     // of an alias taking the alias first, which unfolds to a head the view
     // has tried.
-    let mut candidates: Vec<(DefId, DefId, usize, String)> = Vec::new();
+    let mut candidates: Vec<(DefId, DefId, usize, String, String)> = Vec::new();
     for key in cx.e.scope.keys() {
-        let Some(owner) = key.strip_suffix(&suffix) else {
+        let Some((owner, member)) = key.rsplit_once('.') else {
             continue;
         };
-        if owner.contains('%')
+        if name.is_some_and(|n| n != member)
+            || member.starts_with('%')
+            || owner.contains('%')
             || tried_namespaces.iter().any(|ns| ns == owner)
             || cx.e.tables.helper_keys.contains_key(key)
         {
@@ -1644,19 +1687,18 @@ fn alias_fallback(
             continue;
         };
         if hs.first() == Some(&TyHead::Def(alias)) && hs.iter().any(|h| tried.contains(h)) {
-            candidates.push((alias, f, depth, owner.to_string()));
+            candidates.push((alias, f, depth, owner.to_string(), member.to_string()));
         }
     }
     if candidates.is_empty() {
-        return Ok(Fallback::Nothing);
+        return Ok((Vec::new(), None));
     }
     let receiver = match receiver_ty {
         Ty::Value(value) => value.clone(),
         Ty::Term(term, env) => eval(&g, env, term)?,
     };
-    // Each that fits, with whether it is this namespace's.
-    let mut fits: Vec<(DefId, DefId, String, bool)> = Vec::new();
-    for (alias, f, depth, owner) in candidates {
+    let mut fits: Vec<AliasFit> = Vec::new();
+    for (alias, f, depth, owner, member) in candidates {
         if !takes_receiver(cx, f, depth, &receiver)? {
             continue;
         }
@@ -1672,25 +1714,50 @@ fn alias_fallback(
             },
             _ => continue,
         };
-        let shown = cx.e.shortest_written(&format!("{owner}{suffix}"));
-        fits.push((alias, f, shown, own));
+        let key = format!("{owner}.{member}");
+        let shown = cx.e.shortest_written(&key);
+        fits.push(AliasFit {
+            alias,
+            f,
+            shown,
+            own,
+            member,
+            key,
+        });
     }
-    if fits.is_empty() {
-        return Ok(Fallback::Nothing);
+    let unsettled = match fits.is_empty() {
+        true => None,
+        false => unsolved_in(cx, &receiver),
+    };
+    Ok((fits, unsettled))
+}
+
+/// What `recv.` offers beyond its view's members: the aliases' functions
+/// [`alias_fallback`] would call, each name once, and none that two imported
+/// aliases both give (the call would be ambiguous) or while the receiver's
+/// type is unsettled.
+fn alias_members(
+    cx: &Ctx,
+    tried: &[TyHead],
+    receiver_ty: &Ty,
+) -> Result<Vec<(String, String, DefId)>> {
+    let (mut fits, unsettled) = alias_fits(cx, None, tried, receiver_ty)?;
+    if unsettled.is_some() {
+        return Ok(Vec::new());
     }
-    if let Some(blocker) = unsolved_in(cx, &receiver) {
-        return Ok(Fallback::Unsettled(blocker));
+    fits.sort_by(|a, b| a.member.cmp(&b.member));
+    let mut out: Vec<(String, String, DefId)> = Vec::new();
+    for group in fits.chunk_by(|a, b| a.member == b.member) {
+        let own: Vec<&AliasFit> = group.iter().filter(|fit| fit.own).collect();
+        let chosen: Vec<&AliasFit> = match own.is_empty() {
+            true => group.iter().collect(),
+            false => own,
+        };
+        if let [fit] = chosen[..] {
+            out.push((fit.member.clone(), fit.key.clone(), fit.f));
+        }
     }
-    if fits.iter().any(|(.., own)| *own) {
-        fits.retain(|(.., own)| *own);
-    }
-    if fits.len() == 1 {
-        let (alias, f, shown, _) = fits.remove(0);
-        return Ok(Fallback::Found(alias, f, shown));
-    }
-    let mut names: Vec<String> = fits.into_iter().map(|(_, _, shown, _)| shown).collect();
-    names.sort();
-    Ok(Fallback::Ambiguous(names))
+    Ok(out)
 }
 
 /// Whether `id` is a type alias: a definition of a type whose body is a
@@ -2985,7 +3052,8 @@ fn receiver_members(cx: &mut Ctx, recv: &Expr) -> Result<Vec<crate::nav::ScopeNa
     let start = view_start(cx, &rterm, &rty)?;
     let g = cx.g();
     let mut out: Vec<crate::nav::ScopeName> = Vec::new();
-    for h in heads(&g, start)? {
+    let tried = heads(&g, start)?;
+    for h in tried.iter().copied() {
         let prefix = format!("{}.", namespace(cx, h));
         let member = |key: &str| {
             key.strip_prefix(prefix.as_str())
@@ -3036,6 +3104,13 @@ fn receiver_members(cx: &mut Ctx, recv: &Expr) -> Result<Vec<crate::nav::ScopeNa
                 out.push(found);
             }
         }
+    }
+    // Last: what the lookup falls back to once the view has nothing.
+    for (name, key, f) in alias_members(cx, &tried, &Ty::Value(rty))? {
+        if out.iter().any(|n| n.name == name) {
+            continue;
+        }
+        out.push(cx.e.scope_name(name, &key, Global::Def(f), false));
     }
     Ok(out)
 }
