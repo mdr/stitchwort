@@ -42800,15 +42800,18 @@
     {
       "id": 5963,
       "title": "Fuel rules into the docs: reword E-TERMINATION's note (crates/core/src/termination.rs:1161-1164) to offer decreasing first and drop 'or returning a default'; the five rules in the proving guide and the guide's recursion chapter (docs/guide/07-recursion.md), checked examples",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "SW-5963",
       "labels": [],
       "epic": "docs-tutorials",
-      "body": "D3952 (Matt, 4 Dec): fuel rules, docs/proposals/fuel.md §4. Migration item 6. Sonnet, 30 min. First, so lanes after it read the rules.\n\n16:03 4 Dec: Sonnet, est. 30 min.",
+      "body": "D3952 (Matt, 4 Dec): fuel rules, docs/proposals/fuel.md §4. Migration item 6. Sonnet, 30 min. First, so lanes after it read the rules.\n\n16:03 4 Dec: Sonnet, est. 30 min.\n\nVerified on main (the 84 examples quoting the note incl. soundness, guide quoting test) and pushed; 5 'see the note above' snapshots re-recorded by me. Model result: Sonnet, needed fixes (5 snapshots), 45 min (est. 30).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "8c089e05f",
+        "06c45a85a"
+      ]
     },
     {
       "id": 5964,
