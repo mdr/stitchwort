@@ -42705,15 +42705,17 @@
     {
       "id": 5956,
       "title": "A local def has no time function: printableIn.mergeFrom.time gives E-UNKNOWN-FIELD ('Function has no field time'), also by full name; printableIn.time.unfold doesn't exist",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "SW-5956",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From the AoC session, 4 Dec: had to lift mergeFrom to the top level to state day 4's scan cost. Design: how local defs' time functions are named and reached. Opus, 45 min.\n\n15:43 4 Dec: prioritised (Matt, via the AoC session: wants mergeFrom local again). Opus, est. 50 min.\n\n16:09: lane done (1ff835342, 25 min, est. 50). Cause: ensure_named_times only saw f.time with f a plain name. Merged; verifying. Findings SW-5972 SW-5973.",
+      "body": "From the AoC session, 4 Dec: had to lift mergeFrom to the top level to state day 4's scan cost. Design: how local defs' time functions are named and reached. Opus, 45 min.\n\n15:43 4 Dec: prioritised (Matt, via the AoC session: wants mergeFrom local again). Opus, est. 50 min.\n\n16:09: lane done (1ff835342, 25 min, est. 50). Cause: ensure_named_times only saw f.time with f a plain name. Merged; verifying. Findings SW-5972 SW-5973.\n\nVerified on main (time/cost examples, cost_audit, hashes, recursion: 19/19) and pushed. Model result: Opus, worked, 25 min (est. 50).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "1ff835342"
+      ]
     },
     {
       "id": 5957,
