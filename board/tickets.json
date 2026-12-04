@@ -1,5 +1,5 @@
 {
-  "next": 5959,
+  "next": 5960,
   "tickets": [
     {
       "id": 47,
@@ -42422,7 +42422,7 @@
       "where": "SW-5936",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Matt, 4 Dec: 'could this be a hint ... that you could actually unify them?' Only DecEq '=' guards are the same term; '==' (Bool) guards differ, so hint on '=' only, or on '==' with a note. Wording orchestrator's. Sonnet, 30 min.\n\n14:19 4 Dec: Sonnet, est. 30 min.",
+      "body": "Matt, 4 Dec: 'could this be a hint ... that you could actually unify them?' Only DecEq '=' guards are the same term; '==' (Bool) guards differ, so hint on '=' only, or on '==' with a note. Wording orchestrator's. Sonnet, 30 min.\n\n14:19 4 Dec: Sonnet, est. 30 min.\n\n15:20: lane done (87425836c, 82dca7d13; 55 min, est. 30). L-GUARD-REPEAT with --fix; fires nowhere in std/aoc/games/tools, only 4 examples comparing guard vs repeat (allowed). codes::entry_examples_check timed out at 600 s (SW-5924 shape). Waiting for the current verifier to merge. Finding SW-5959.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42709,6 +42709,19 @@
       "labels": [],
       "epic": "docs-tutorials",
       "body": "From SW-5921 (Overmind) and SW-5942 (moved its tickets). DeepSeek, 10 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5959,
+      "title": "L-GUARD-REPEAT: widen to arms where b is still used in the body or later guard (rename those uses to a, with scope checking), and consider b = a with b bound first (fire without a fix, or a convertible fix)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5936 (Sonnet). Sonnet, 30 min. Low priority: the hint fires nowhere in std/aoc/games/tools today.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
