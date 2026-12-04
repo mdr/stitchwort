@@ -1,5 +1,5 @@
 {
-  "next": 6011,
+  "next": 6017,
   "tickets": [
     {
       "id": 47,
@@ -42065,7 +42065,7 @@
       "where": ".claude/worktrees/SW-5909",
       "labels": [],
       "epic": "performance",
-      "body": "From SW-5899 (docs/proposals/consume-once.md). After stage 2. Sonnet, 20 min.\n\nD3951 not now; the pilot decides whether inference is enough (warning → error later).\n\n20:24: lane started, Opus (pilot also gathers D3951 evidence: what an error rule would refuse), est. 40 min. Matt 4 Dec ~20:30: consider whether this should be an error rather than a warning.",
+      "body": "From SW-5899 (docs/proposals/consume-once.md). After stage 2. Sonnet, 20 min.\n\nD3951 not now; the pilot decides whether inference is enough (warning → error later).\n\n20:24: lane started, Opus (pilot also gathers D3951 evidence: what an error rule would refuse), est. 40 min. Matt 4 Dec ~20:30: consider whether this should be an error rather than a warning.\n\n20:37: lane done (f0633e48f, 11 min, est. 40). 23 sites, 4 warnings (2 right, 2 false), 4 silent copy shapes. D3951 on the decisions page. Findings SW-6011 SW-6012 SW-6013 SW-6014 SW-6015 SW-6016.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -43115,7 +43115,7 @@
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "From SW-5935 (Opus): its Table.mark probe makes 0 ArrayCopies; check against SW-5949's exact shape first. Opus, 40 min.",
+      "body": "From SW-5935 (Opus): its Table.mark probe makes 0 ArrayCopies; check against SW-5949's exact shape first. Opus, 40 min.\n\nSW-5909 pilot: the same root gives a false W-ARRAY-COPY on a dot field read off an owned record (2020 day 15 Game.say); repro in docs/reviews/SW-5909-consume-once-pilot.md.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -43470,6 +43470,84 @@
       "labels": [],
       "epic": "test-infra",
       "body": "From SW-5995 (Sonnet): insta stops at the first mismatch, one 35-165 s run per snapshot; a missing-snapshot check would have caught SW-5995 when the example landed. Sonnet, 40 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6011,
+      "title": "W-ARRAY-COPY misses a shared record passed to a function that changes its array field (Graph.IndexTable.set: 3,000/3,000 copies, no warning); std's indexCosts silent where user code warns (likely same root)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "From the SW-5909 consume-once pilot (docs/reviews/SW-5909-consume-once-pilot.md has the repro). Medium. Opus, 45 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6012,
+      "title": "W-ARRAY-COPY misses an Option captured by a lambda and matched inside it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "From the SW-5909 consume-once pilot (docs/reviews/SW-5909-consume-once-pilot.md has the repro). Low. Opus, 30 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6013,
+      "title": "W-ARRAY-COPY: test declarations aren't checked (std's 8 Array.example sets copy silently)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "From the SW-5909 consume-once pilot (docs/reviews/SW-5909-consume-once-pilot.md has the repro). Low. Sonnet, 20 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6014,
+      "title": "W-ARRAY-COPY false positives: array in a pair accumulator; List.map callbacks; array matched out of an owned list; functions stored in a record of functions",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "From the SW-5909 consume-once pilot (docs/reviews/SW-5909-consume-once-pilot.md has the repro). Repros in the pilot doc. Opus, 60 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6015,
+      "title": "W-ARRAY-COPY: pushPop warning should point at the None arm that keeps the array",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "From the SW-5909 consume-once pilot (docs/reviews/SW-5909-consume-once-pilot.md has the repro). Sonnet, 20 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6016,
+      "title": "W-ARRAY-COPY: per-definition allow and a per-project level (warning | error), like check: open-goals",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "From the SW-5909 consume-once pilot (docs/reviews/SW-5909-consume-once-pilot.md has the repro). Waits on D3951. Sonnet, 30 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
