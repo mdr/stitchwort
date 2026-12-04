@@ -43118,7 +43118,7 @@
       "where": "",
       "labels": [],
       "epic": "proof-automation",
-      "body": "AoC session, 4 Dec; not blocking (workarounds). Repro patches are in the AoC session's scratchpad (unreadable as agent); ask it to push a branch or put them under /Users/Shared. Opus, 45 min.",
+      "body": "AoC session, 4 Dec; not blocking (workarounds). Repro patches are in the AoC session's scratchpad (unreadable as agent); ask it to push a branch or put them under /Users/Shared. Opus, 45 min.\n\nRepro patches 0001-0003 in /Users/Shared/stitchwort-arith-repro/ (git am on origin/main, then swap longEnough/sized in countsFromSpectrum, Proofs/Solver.sw).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
