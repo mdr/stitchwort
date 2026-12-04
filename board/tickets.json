@@ -42044,15 +42044,18 @@
     {
       "id": 5908,
       "title": "Copy warning: where set/push/pop will copy, warn at the line naming what still holds the array; Array.copy for intended copies; callback summaries; guide, syntax.md (consume-once stage 2)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "SW-5908",
       "labels": [],
       "epic": "performance",
-      "body": "From SW-5899 (docs/proposals/consume-once.md). Waits for D3950 and SW-5894 (last-use analysis). Opus, 45 min.\n\n12:30 4 Dec: D3950 yes (Matt, chat): inferred warning, maybe later an error, explicit copy. D3951 not now: no declared marker (cautious about changing foldLeft-style signatures).\n\n14:19 4 Dec: Opus, est. 45 min.\n\n14:46: lane done (f1a353117, 25 min, est. 45). W-ARRAY-COPY on the SW-5894 verdicts; not-owned verdicts also warn (lane's call, ok); 0 warnings on std Array. Merged; verifying. Findings SW-5949 SW-5950 SW-5951 SW-5952.",
+      "body": "From SW-5899 (docs/proposals/consume-once.md). Waits for D3950 and SW-5894 (last-use analysis). Opus, 45 min.\n\n12:30 4 Dec: D3950 yes (Matt, chat): inferred warning, maybe later an error, explicit copy. D3951 not now: no declared marker (cautious about changing foldLeft-style signatures).\n\n14:19 4 Dec: Opus, est. 45 min.\n\n14:46: lane done (f1a353117, 25 min, est. 45). W-ARRAY-COPY on the SW-5894 verdicts; not-owned verdicts also warn (lane's call, ok); 0 warnings on std Array. Merged; verifying. Findings SW-5949 SW-5950 SW-5951 SW-5952.\n\nVerified on main (Array tests 14/14, cost_audit, hash_stability, array examples, soundness; prelude snapshot gained Array.copy/copyEq, committed) and pushed. Model result: Opus, needed fixes (prelude hash snapshot not recorded), 25 min (est. 45).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "f1a353117",
+        "0d8c459cc"
+      ]
     },
     {
       "id": 5909,
