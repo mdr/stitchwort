@@ -95,7 +95,12 @@
 //! metavariable inside an atom is solved by unifying the atom with the first
 //! earlier one of the same head that it fits (the goal's are quoted first);
 //! if none fits, it stays part of the atom. One in the goal's arithmetic is
-//! an error.
+//! an error. Atoms and the parts compared here are read back unfolded, or
+//! with calls as written where that is too large (`Ctx::quote_or_written`):
+//! every fact in scope is quoted, so a hypothesis the goal doesn't need,
+//! such as `depthAt k (grow 30 (Leaf x)) = b`, must not run out (SW-5986).
+//! A part read back as written is still the same term for the same value,
+//! and an atom so read is matched to another by conversion.
 //!
 //! **Emitting** (§6.8): every fact is a candidate, but only the facts and
 //! atoms the certificate uses are written, renumbered. Before returning, the
@@ -2576,12 +2581,12 @@ impl Quoter {
         {
             let (x, d) = (x.clone(), d.clone());
             let i = self.atom(cx, value, None, true)?;
-            let x_term = cx.quote_unfolded(&x)?;
-            let d_term = cx.quote_unfolded(&d)?;
+            let x_term = cx.quote_or_written(&x)?;
+            let d_term = cx.quote_or_written(&d)?;
             let mut known = false;
             for e in &self.int_divisions {
-                if crate::matching::same(&cx.quote_unfolded(&e.numerator)?, &x_term)
-                    && crate::matching::same(&cx.quote_unfolded(&e.divisor)?, &d_term)
+                if crate::matching::same(&cx.quote_or_written(&e.numerator)?, &x_term)
+                    && crate::matching::same(&cx.quote_or_written(&e.divisor)?, &d_term)
                 {
                     known = true;
                     break;
@@ -2617,8 +2622,8 @@ impl Quoter {
         let gap = force(&cx.g(), gap.clone())?;
         let same = crate::matching::same;
         if let Some([n2, m2]) = call_args(&gap, lib.sub).as_deref()
-            && same(&cx.quote_unfolded(n2)?, &cx.quote_unfolded(n)?)
-            && same(&cx.quote_unfolded(m2)?, &cx.quote_unfolded(m)?)
+            && same(&cx.quote_or_written(n2)?, &cx.quote_or_written(n)?)
+            && same(&cx.quote_or_written(m2)?, &cx.quote_or_written(m)?)
         {
             return Ok(Some((m.clone(), n.clone())));
         }
@@ -2630,7 +2635,10 @@ impl Quoter {
             vec![cx.quote_folded(n)?, cx.quote_folded(m)?],
         );
         let computed = force(&cx.g(), cx.eval(&gap_of)?)?;
-        let matches = same(&cx.quote_unfolded(&computed)?, &cx.quote_unfolded(&gap)?);
+        let matches = same(
+            &cx.quote_or_written(&computed)?,
+            &cx.quote_or_written(&gap)?,
+        );
         Ok(matches.then(|| (m.clone(), n.clone())))
     }
 
@@ -2646,28 +2654,30 @@ impl Quoter {
         lib: &Lib,
         value: &Value,
     ) -> Result<Option<(Value, Value, BigUint)>> {
-        let (numerator, fuel, divisor, step) = if let Some([fuel, n, d]) =
-            call_args(value, lib.div_fuel).as_deref()
-        {
-            (n.clone(), fuel.clone(), d.clone(), false)
-        } else if let Some([n, d]) = call_args(value, lib.div).as_deref() {
-            (n.clone(), n.clone(), d.clone(), false)
-        } else if let Some([_, fuel, n, d]) = call_args(value, lib.div_step).as_deref() {
-            let fuel = Term::ctor(lib.succ.0, lib.succ.1, vec![cx.quote_folded(fuel)?]);
-            // Only the step that `Nat.divFuel (Succ fuel) n d` takes, so
-            // that the facts about that call are about this atom.
-            let call = apps(
-                Term::Def(lib.div_fuel),
-                vec![fuel.clone(), cx.quote_folded(n)?, cx.quote_folded(d)?],
-            );
-            let computed = force(&cx.g(), cx.eval(&call)?)?;
-            if !crate::matching::same(&cx.quote_unfolded(&computed)?, &cx.quote_unfolded(value)?) {
+        let (numerator, fuel, divisor, step) =
+            if let Some([fuel, n, d]) = call_args(value, lib.div_fuel).as_deref() {
+                (n.clone(), fuel.clone(), d.clone(), false)
+            } else if let Some([n, d]) = call_args(value, lib.div).as_deref() {
+                (n.clone(), n.clone(), d.clone(), false)
+            } else if let Some([_, fuel, n, d]) = call_args(value, lib.div_step).as_deref() {
+                let fuel = Term::ctor(lib.succ.0, lib.succ.1, vec![cx.quote_folded(fuel)?]);
+                // Only the step that `Nat.divFuel (Succ fuel) n d` takes, so
+                // that the facts about that call are about this atom.
+                let call = apps(
+                    Term::Def(lib.div_fuel),
+                    vec![fuel.clone(), cx.quote_folded(n)?, cx.quote_folded(d)?],
+                );
+                let computed = force(&cx.g(), cx.eval(&call)?)?;
+                if !crate::matching::same(
+                    &cx.quote_or_written(&computed)?,
+                    &cx.quote_or_written(value)?,
+                ) {
+                    return Ok(None);
+                }
+                (n.clone(), cx.eval(&fuel)?, d.clone(), true)
+            } else {
                 return Ok(None);
-            }
-            (n.clone(), cx.eval(&fuel)?, d.clone(), true)
-        } else {
-            return Ok(None);
-        };
+            };
         // A divisor of 0 only as `Nat.divFuel f x 0`, which is what
         // `Nat.divZero`'s fact is about: a `Nat.divStep` by 0 always computes
         // (its comparison `Nat.leq 0 x` is `True`), so it isn't stuck here.
@@ -2721,9 +2731,9 @@ impl Quoter {
             (Some(t), Some(o)) if k_then == k_otherwise => (k_then, t, o),
             _ => (BigUint::default(), then, otherwise),
         };
-        let then = cx.quote_unfolded(&then)?;
-        let otherwise = cx.quote_unfolded(&otherwise)?;
-        let (ta, tb) = (cx.quote_unfolded(a)?, cx.quote_unfolded(b)?);
+        let then = cx.quote_or_written(&then)?;
+        let otherwise = cx.quote_or_written(&otherwise)?;
+        let (ta, tb) = (cx.quote_or_written(a)?, cx.quote_or_written(b)?);
         let same = crate::matching::same;
         let (a, b) = (
             from_view(k.clone(), Some(a.clone())),
@@ -2772,10 +2782,10 @@ impl Quoter {
                 return Ok(true);
             }
             if t_unfolded.get().is_none() {
-                let _ = t_unfolded.set(cx.quote_unfolded(&t)?);
+                let _ = t_unfolded.set(cx.quote_or_written(&t)?);
             }
             let t_term = t_unfolded.get().expect("set above");
-            Ok(crate::matching::same(&cx.quote_unfolded(x)?, t_term))
+            Ok(crate::matching::same(&cx.quote_or_written(x)?, t_term))
         };
         let mut count: u32 = 0;
         let mut current = value.clone();
@@ -2890,7 +2900,7 @@ impl Quoter {
         unsupported: Option<&'static str>,
         int: bool,
     ) -> Result<usize> {
-        let term = cx.quote_unfolded(&value)?;
+        let term = cx.quote_or_written(&value)?;
         if let Some(i) = self
             .atoms
             .iter()
@@ -2961,15 +2971,20 @@ pub(crate) fn same_atom(cx: &Ctx, earlier: &Value, value: &Value) -> bool {
 
 /// A stuck call computed again, if that gets further: it was stuck on an
 /// unknown solved since, as `r.row` is once `r` is known to be
-/// `{ row = 1, column = 0 }`. `None` if it's no different.
+/// `{ row = 1, column = 0 }`. `None` if it's no different, or if it is too
+/// large to read back unfolded: computed again it would be as large, and an
+/// atom either way.
 fn recomputed(cx: &Ctx, value: &Value) -> Result<Option<Value>> {
     if !matches!(value, Value::Neutral(Head::Def(_), _)) {
         return Ok(None);
     }
-    let term = cx.quote_unfolded(value)?;
+    let (term, written) = crate::check::quote_or_written(&cx.g(), cx.level(), value)?;
+    if written {
+        return Ok(None);
+    }
     let again = force(&cx.g(), cx.eval(&term)?)?;
     if matches!(&again, Value::Neutral(Head::Def(_), _))
-        && crate::matching::same(&cx.quote_unfolded(&again)?, &term)
+        && crate::matching::same(&cx.quote_or_written(&again)?, &term)
     {
         return Ok(None);
     }
@@ -3780,12 +3795,12 @@ fn nat_abs_dichotomies(
 ) -> Result<Vec<Extra>> {
     let mut known = Vec::new();
     for e in extra {
-        known.push(cx.quote_unfolded(&e.ty)?);
+        known.push(cx.quote_or_written(&e.ty)?);
     }
     let mut made = Vec::new();
     for t in sizes {
         let (term, ty) = lemma(cx, lib.nat_abs_dichotomy, &[both(cx, t)?])?;
-        let quoted = cx.quote_unfolded(&ty)?;
+        let quoted = cx.quote_or_written(&ty)?;
         if known.iter().any(|k| crate::matching::same(k, &quoted)) {
             continue;
         }
@@ -3919,11 +3934,11 @@ fn linear_once(
     // `x * y` and `y * x` are two atoms, related by `Nat.mulComm x y` (or
     // `Int.mulComm`).
     for (k, (i, x, y, int)) in quoter.products.iter().enumerate() {
-        let (tx, ty) = (cx.quote_unfolded(x)?, cx.quote_unfolded(y)?);
+        let (tx, ty) = (cx.quote_or_written(x)?, cx.quote_or_written(y)?);
         for (j, x2, y2, int2) in &quoter.products[k + 1..] {
             let same = crate::matching::same;
             if int != int2
-                || !(same(&tx, &cx.quote_unfolded(y2)?) && same(&ty, &cx.quote_unfolded(x2)?))
+                || !(same(&tx, &cx.quote_or_written(y2)?) && same(&ty, &cx.quote_or_written(x2)?))
             {
                 continue;
             }
@@ -4121,8 +4136,8 @@ fn division_facts(cx: &Ctx, lib: &Lib, quoter: &Quoter, division: &Division) -> 
     // Otherwise only the lower bound is a fact.
     let same = crate::matching::same;
     let enough_fuel = if same(
-        &cx.quote_unfolded(&division.numerator)?,
-        &cx.quote_unfolded(&division.fuel)?,
+        &cx.quote_or_written(&division.numerator)?,
+        &cx.quote_or_written(&division.fuel)?,
     ) {
         Some(lemma(cx, lib.le_refl, std::slice::from_ref(&numerator))?)
     } else {
@@ -4131,7 +4146,10 @@ fn division_facts(cx: &Ctx, lib: &Lib, quoter: &Quoter, division: &Division) -> 
         match (base, base_fuel) {
             (Some(base), Some(base_fuel))
                 if k_fuel >= k
-                    && same(&cx.quote_unfolded(&base)?, &cx.quote_unfolded(&base_fuel)?) =>
+                    && same(
+                        &cx.quote_or_written(&base)?,
+                        &cx.quote_or_written(&base_fuel)?,
+                    ) =>
             {
                 let more = number(&k_fuel - &k);
                 Some(lemma(cx, lib.le_add_left, &[more, both(cx, &base)?])?)
