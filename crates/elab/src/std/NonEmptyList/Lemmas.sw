@@ -306,3 +306,37 @@ theorem NonEmptyList.maximumOfAttained ∀ [auto ord: Ord b] (xs: NonEmptyList a
     ∃ (x ∈ xs.toList) => f x = xs.maximumOf f :=
   let (x, member, same) := List.memMapElim f (xs.maximumOf f) xs.toList (NonEmptyList.maximumMem (xs.map f))
   (x, member, same)
+
+--| `List`'s indexing lemmas, stated for a `NonEmptyList` itself.
+
+theorem NonEmptyList.lengthMap ∀ (xs: NonEmptyList a) (f: a → b): (xs.map f).length = xs.length :=
+  Eq.cong Succ (List.lengthMap xs.tail f)
+
+theorem NonEmptyList.getMap ∀ (xs: NonEmptyList a) (f: a → b) (index: Nat):
+    (xs.map f).get index = Option.map (xs.get index) f :=
+  List.getMap xs.toList f index
+
+--| An index with an element is below the length.
+theorem NonEmptyList.getSomeLt ∀ (xs: NonEmptyList a) (index: Nat) (x: a)
+    (found: xs.get index = Some x):
+    index < xs.length :=
+  List.getSomeLt xs.toList index x found
+
+theorem NonEmptyList.getOrOfGet ∀ (xs: NonEmptyList a) (index: Nat) (fallback x: a)
+    (found: xs.get index = Some x):
+    xs.getOr index fallback = x :=
+  List.getOrOfGet xs.toList index fallback x found
+
+theorem NonEmptyList.getOfGetOr ∀ (xs: NonEmptyList a) (index: Nat) (fallback: a)
+    (below: index < xs.length):
+    xs.get index = Some (xs.getOr index fallback) :=
+  List.getOfGetOr xs.toList index fallback below
+
+theorem NonEmptyList.getOrMap ∀ (xs: NonEmptyList a) (index: Nat) (fallback: a) (f: a → b):
+    (xs.map f).getOr index (f fallback) = f (xs.getOr index fallback) :=
+  List.getOrMap xs.toList index fallback f
+
+theorem NonEmptyList.getOrMapLt ∀ (xs: NonEmptyList a) (index: Nat) (fallback: a) (other: b)
+    (below: index < xs.length) (f: a → b):
+    (xs.map f).getOr index other = f (xs.getOr index fallback) :=
+  List.getOrMapLt xs.toList index fallback other below f

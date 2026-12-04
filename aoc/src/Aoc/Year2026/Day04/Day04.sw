@@ -1,5 +1,5 @@
 namespace Aoc.Year2026.Day04
-import Std (Array, Bool, Char, Fail, IO, List, Nat, Text)
+import Std (Array, Bool, Char, Fail, IO, List, Nat, NonEmptyList, Text)
 
 def main(): {IO, Fail} () :=
   let barcodes := IO.readAll() |> parseBarcodes
@@ -10,9 +10,19 @@ type Color = | Red | Orange | Yellow | Green | Blue | Violet
 
 type Stripe = | Seen (color: Color) | Unreadable
 
-type Barcode = List Stripe
+type Barcode = NonEmptyList Stripe
 
-def parseBarcodes (input: Text): {Fail} List Barcode := input.lines.map (.chars.map Stripe.fromLetter)
+def parseBarcodes (input: Text): {Fail} NonEmptyList Barcode := match input.lines.map Barcode.parse |> .nonEmpty with
+  | Some barcodes => barcodes
+  | None => Fail.fail "there are no barcodes"
+
+def Barcode.parse (line: Text): {Fail} Barcode := match line.chars.map Stripe.fromLetter |> .nonEmpty with
+  | Some barcode => barcode
+  | None => Fail.fail "a barcode has at least one stripe"
+
+--| The barcodes one after another, as one barcode.
+def Barcode.join (barcodes: NonEmptyList Barcode): Barcode :=
+  { head = barcodes.head.head, tail = barcodes.head.tail ++ barcodes.tail.flatMap .toList }
 
 def Stripe.fromLetter: Char → {Fail} Stripe
   | 'r' => Seen Red
@@ -36,7 +46,7 @@ def Stripe.requirement: Stripe → Requirement
   | Seen color => Exactly color
   | Unreadable => AnyColor
 
-def printableIn (requirements: List Requirement) (length: Nat): Bool :=
+def printableIn (requirements: NonEmptyList Requirement) (length: Nat): Bool :=
   def mergeFrom (instructions: Array Requirement) (index: Nat): (stripes: List Requirement) → Bool
     | [] => True
     | [stripe, ..stripes] =>
@@ -44,12 +54,12 @@ def printableIn (requirements: List Requirement) (length: Nat): Bool :=
       match (instructions.getOr column AnyColor).merge stripe with
         | Clash => False
         | merged => mergeFrom (instructions.set column merged) (index + 1) stripes
-  mergeFrom (Array.replicate length AnyColor) 0 requirements
+  mergeFrom (Array.replicate length AnyColor) 0 requirements.toList
 
 def Barcode.fewestInstructions (barcode: Barcode): Nat :=
   let requirements := barcode.map .requirement
-  (1 ..= barcode.length).find (printableIn requirements) |> .getOrElse 0 -- only an empty barcode finds no length
+  (1 ..= barcode.length).find (printableIn requirements) |> .getOrElse 0 -- never used: the whole barcode's length prints it
 
-def solvePart1: (barcodes: List Barcode) → Nat := .sumBy .fewestInstructions
+def solvePart1: (barcodes: NonEmptyList Barcode) → Nat := .sumBy .fewestInstructions
 
-def solvePart2: (barcodes: List Barcode) → Nat := .concat.fewestInstructions
+def solvePart2 (barcodes: NonEmptyList Barcode): Nat := Barcode.join barcodes |> .fewestInstructions

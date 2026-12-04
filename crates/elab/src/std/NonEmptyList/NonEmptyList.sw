@@ -29,6 +29,12 @@ def NonEmptyList.count (xs: NonEmptyList a) (p: a → {e} Bool): {e} Nat := List
 --| perform abilities, which run in list order.
 def NonEmptyList.sumBy [auto add: Add b] (xs: NonEmptyList a) (f: a → {e} b): {e} b := List.sumBy xs.toList f
 
+--| Sums over the same elements agree when the functions agree on each.
+theorem NonEmptyList.sumByCongMem ∀ [auto add: Add b] (xs: NonEmptyList a) (f g: a → b)
+    (agree: ∀ (x: a) => NonEmptyList.Mem x xs → f x = g x):
+    xs.sumBy f = xs.sumBy g :=
+  List.sumByCongMem xs.toList f g agree
+
 --| The sum of the elements ([`NonEmptyList.sumToList`]).
 def NonEmptyList.sum [auto add: Add a] (xs: NonEmptyList a): a := List.sum xs.toList
 

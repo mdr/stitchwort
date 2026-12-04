@@ -1,6 +1,6 @@
 namespace Aoc.Year2026.Day04.Proofs
 import Aoc.Year2026.Day04 (..)
-import Std (Array, Bool, Eq, List, Nat, Option)
+import Std (Array, Bool, Eq, List, Nat, NonEmptyList, Option)
 
 theorem keptAllows ∀ [old stripe kept: Requirement]
     (merged: old.merge stripe = kept) (painted: Color):
@@ -89,7 +89,7 @@ theorem mergeFromTrue ∀ (length: Nat)
 
 theorem zeroPlus ∀ (offset: Nat): 0 + offset = offset := arithmetic
 
-theorem printableInTrue ∀ (requirements: List Requirement) (length: Nat)
+theorem printableInTrue ∀ (requirements: NonEmptyList Requirement) (length: Nat)
     (positive: 0 < length):
     printableIn requirements length = True
       ↔ ∃ (paint: Nat → Color) => ∀ (offset: Nat) (requirement: Requirement) => requirements.get offset
@@ -103,7 +103,7 @@ theorem printableInTrue ∀ (requirements: List Requirement) (length: Nat)
       (Array.sizeReplicate length AnyColor)
       (column => rewrite anything column then (clash => cases))
       0
-      requirements
+      requirements.toList
   {
     forward = holds =>
       let (paint, _, fits) := fromStart.forward holds
