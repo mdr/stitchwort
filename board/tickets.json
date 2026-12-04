@@ -1,5 +1,5 @@
 {
-  "next": 6024,
+  "next": 6025,
   "tickets": [
     {
       "id": 47,
@@ -43496,7 +43496,7 @@
       "where": ".claude/worktrees/SW-6011",
       "labels": [],
       "epic": "performance",
-      "body": "From the SW-5909 consume-once pilot (docs/reviews/SW-5909-consume-once-pilot.md has the repro). Medium. Opus, 45 min.\n\n20:40: lane started, Opus, est. 45 min.",
+      "body": "From the SW-5909 consume-once pilot (docs/reviews/SW-5909-consume-once-pilot.md has the repro). Medium. Opus, 45 min.\n\n20:40: lane started, Opus, est. 45 min.\n\n21:09: lane done (0e2d47d32, 29 min, est. 45). Orchestrator's call, recorded: functions stored in a record stay silent (option B leaves it to the build; warning would break std's pins); f.time still charges. Merged; verifying.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -43548,7 +43548,7 @@
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "From the SW-5909 consume-once pilot (docs/reviews/SW-5909-consume-once-pilot.md has the repro). Sonnet, 20 min.",
+      "body": "From the SW-5909 consume-once pilot (docs/reviews/SW-5909-consume-once-pilot.md has the repro). Sonnet, 20 min.\n\nSW-6011: site 17 (extract/arrays.sw:30) now gives the callback reason; still doesn't name the None => state arm.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -43653,6 +43653,19 @@
       "labels": [],
       "epic": "diagnostics",
       "body": "From SW-5998 (Sonnet). DeepSeek, 15 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6024,
+      "title": "W-ARRAY-COPY's new array-holding-parameter filter looks only at data types, not at a def type alias: a parameter typed through an alias could be skipped",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "From SW-6011 (Opus). Not seen in the repo. Sonnet, 20 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
