@@ -1,5 +1,5 @@
 {
-  "next": 5865,
+  "next": 5866,
   "tickets": [
     {
       "id": 47,
@@ -40690,7 +40690,7 @@
       "where": "",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5693 (docs/reviews/SW-5693-std-cache-split-sizing.md): a day needs 34-50% of std's check results; split saves 46-61% of std.cache.gz; est. first visit live at 10 Mbit/s 12.5-13.5 s (target 15). Sonnet/Fable, 45 min.\n\nFrom SW-5833 (docs/reviews/SW-5833-aoc-cache-fetch.md): fetch AoC cache files on demand, not all after live (+8.4 MB per visit). Button/?check=all fetch every unfetched file first ('Fetching check results…'; measured whole check 174.5 s → 21.1 s, 318 checked → 0). Opening another day's file from tree/tabs fetches its file. Fix the test 'Check whole project checks the files nobody opened' to expect replays. Read the index from shippedCacheDir() (Safari). Scope of dependents waits for D3942.\n\nFrom SW-5809: page API is LanguageServer.start_library_cache(index, records), add_library_records(records) (keep calling tick while more), library_cache_whole(), set_library_list(root, paths) before the project is added. Searches the server runs itself (Inline::tick) and LiveFile still use a partial bundle with no gating: don't hand the server's own sessions a partial bundle, or gate them.",
+      "body": "From SW-5693 (docs/reviews/SW-5693-std-cache-split-sizing.md): a day needs 34-50% of std's check results; split saves 46-61% of std.cache.gz; est. first visit live at 10 Mbit/s 12.5-13.5 s (target 15). Sonnet/Fable, 45 min.\n\nFrom SW-5833 (docs/reviews/SW-5833-aoc-cache-fetch.md): fetch AoC cache files on demand, not all after live (+8.4 MB per visit). Button/?check=all fetch every unfetched file first ('Fetching check results…'; measured whole check 174.5 s → 21.1 s, 318 checked → 0). Opening another day's file from tree/tabs fetches its file. Fix the test 'Check whole project checks the files nobody opened' to expect replays. Read the index from shippedCacheDir() (Safari). Scope of dependents waits for D3942.\n\nFrom SW-5809: page API is LanguageServer.start_library_cache(index, records), add_library_records(records) (keep calling tick while more), library_cache_whole(), set_library_list(root, paths) before the project is added. Searches the server runs itself (Inline::tick) and LiveFile still use a partial bundle with no gating: don't hand the server's own sessions a partial bundle, or gate them.\n\nD3942 answered by Matt, 4 Dec 10:34: playground checks open files + imports only; dependents only on the 'Check whole project' button.",
       "created": "2026-12-03",
       "updated": "2026-12-04",
       "commits": []
@@ -41293,7 +41293,7 @@
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5853 (docs/proposals/alias-dot-lookup.md). S1. Waits for D3941. Opus, 40 min.",
+      "body": "From SW-5853 (docs/proposals/alias-dot-lookup.md). S1. Waits for D3941. Opus, 40 min.\n\nD3941 answered yes by Matt, 4 Dec 10:05 (decisions page). Ready.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -41411,6 +41411,19 @@
       "labels": [],
       "epic": "std-library",
       "body": "Requested by the AoC session for Matt (priority), 4 Dec. Implementation + ordinary lemmas only; no ring interface. Sonnet, est. 35 min.\n\n10:42: lane done (947aa2c21, 8 min, est. 35): Sub/Neg instances, Mod.pow, Mod.inv (extended Euclid, Option), Nat.extendedGcd/isPrime in Divides.sw, nextPowerOfTwo/reverseBits in Bits.sw; prelude +57/-0. Timings: Mod 998244353 mul ~40 ns native, pow 30-bit ~2 µs; --machine ~490 ns/mul. Reviewed; merges after the running verifier.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5865,
+      "title": "Prefix minus: a Float-typed call decides the group too (D3943, amends D732); move examples/reject/float-minus-leaf-with-literal.sw to accept; one arm in numbers.rs minus_leaf_decides",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "D3943 answered yes by Matt, 4 Dec 10:34. Follow-up to SW-5844. Sonnet, 15 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
