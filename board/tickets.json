@@ -42011,7 +42011,7 @@
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "From SW-5899 (docs/proposals/consume-once.md). Waits for D3950 and SW-5894 (last-use analysis). Opus, 45 min.",
+      "body": "From SW-5899 (docs/proposals/consume-once.md). Waits for D3950 and SW-5894 (last-use analysis). Opus, 45 min.\n\n12:30 4 Dec: D3950 yes (Matt, chat): inferred warning, maybe later an error, explicit copy. D3951 not now: no declared marker (cautious about changing foldLeft-style signatures).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42024,7 +42024,7 @@
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "From SW-5899 (docs/proposals/consume-once.md). After stage 2. Sonnet, 20 min.",
+      "body": "From SW-5899 (docs/proposals/consume-once.md). After stage 2. Sonnet, 20 min.\n\nD3951 not now; the pilot decides whether inference is enough (warning → error later).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
