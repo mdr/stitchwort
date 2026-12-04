@@ -1,5 +1,5 @@
 {
-  "next": 5992,
+  "next": 5993,
   "tickets": [
     {
       "id": 47,
@@ -43196,6 +43196,19 @@
       "labels": [],
       "epic": "performance",
       "body": "Overmind merge step on bcebe4900, 4 Dec 18:21. Bisect with the SW-5979 one; then profile and fix, not raise the cap. Opus, 45 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5992,
+      "title": "clippy large_enum_variant fails with -D warnings on enum Qualifier (crates/syntax/src/lower/comprehension.rs:34); would fail task test:broad's clippy step; likely from SW-5888 (621d1f396)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "test-infra",
+      "body": "From Overmind (SW-5964 lane). Box the large variant or allow it with a reason. DeepSeek or Sonnet, 15 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
