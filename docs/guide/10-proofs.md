@@ -383,7 +383,7 @@ theorem scaledUp ∀ (a b: Int) (half: a = 2 * b): 4 * a = 8 * b := algebra [2 *
 1 error: in `scaledUp`
 ```
 
-`algebra` works the same way in `Mod n`, the numbers that wrap around, and in generic code over any commutative ring: a type with a `CommutativeRing` instance (`import Std (CommutativeRing)`), which says that its `+`, `-` and `*` obey the usual laws, multiplication included in any order. There `Mod.zero`, `Mod.one`, `Mod.ofNat k` and `Mod.pow x k` with a number `k` are read as the numbers and powers they are, and a coefficient in `algebra [c * h]` is any value of the type:
+`algebra` works the same way in `Mod n`, the numbers that wrap around, and in generic code over any commutative ring: a type with a `CommutativeRing` instance (`import Std (CommutativeRing)`), which says that its `+`, `-` and `*` obey the usual laws, multiplication included in any order. There `Mod.zero`, `Mod.one`, `Mod.ofNat k` and `Mod.pow x k` with a literal `k` of at most 64 are read as the numbers and powers they are, and a coefficient in `algebra [c * h]` is any value of the type:
 
 <!-- snippet: proofs.sw#ring-commutative -->
 ```stitchwort
