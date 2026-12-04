@@ -42686,12 +42686,12 @@
     {
       "id": 5955,
       "title": "std time lemmas from day 4's cost proof: List.findTimeAtMostOn (bound only for members, most: ∀ (x ∈ xs) => pTime x ≤ k), exact time lemmas for List.length, List.rangeFrom / ..=, Option.getOrElse",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "overmind:SW-5955",
       "labels": [],
       "epic": "std-library",
-      "body": "From the AoC session, 4 Dec: local in aoc/src/Aoc/Year2026/Day04/Proofs/Cost.sw (7a3fc1ab7), loose ≤ 2n + 2 bounds there; exact ones belong in std. Don't edit the AoC file; tell the AoC session when pushed. Sonnet, 30 min.",
+      "body": "From the AoC session, 4 Dec: local in aoc/src/Aoc/Year2026/Day04/Proofs/Cost.sw (7a3fc1ab7), loose ≤ 2n + 2 bounds there; exact ones belong in std. Don't edit the AoC file; tell the AoC session when pushed. Sonnet, 30 min.\n\n15:26 4 Dec: Overmind lane SW-5955 (with SW-5960), Sonnet, est. 40 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42751,12 +42751,12 @@
     {
       "id": 5960,
       "title": "L-UNUSED-IMPORT changed on main: examples/accept/cases-binders.sw now hints Void unused; lint-unused-import.sw no longer hints Set unused (its snapshot expects it). Find the commit (likely SW-5897's receiver-type loader edges or SW-5857) and decide which is right",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "overmind:SW-5955",
       "labels": [],
       "epic": "diagnostics",
-      "body": "Found by the 4 Dec batch verifier (INSTA run); snapshots left as committed, so the two examples fail on main. Reproduce, read the recent commits before bisecting. Sonnet, 30 min.",
+      "body": "Found by the 4 Dec batch verifier (INSTA run); snapshots left as committed, so the two examples fail on main. Reproduce, read the recent commits before bisecting. Sonnet, 30 min.\n\n15:26 4 Dec: Overmind lane SW-5955 (with SW-5960), Sonnet, est. 40 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
