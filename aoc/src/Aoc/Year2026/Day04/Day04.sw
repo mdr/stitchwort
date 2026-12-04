@@ -1,5 +1,5 @@
 namespace Aoc.Year2026.Day04
-import Std (Bool, Char, Fail, IO, List, Nat, Text)
+import Std (Array, Bool, Char, Fail, IO, List, Nat, Text)
 
 def main(): {IO, Fail} () :=
   let barcodes := IO.readAll() |> parseBarcodes
@@ -37,17 +37,14 @@ def Stripe.requirement: Stripe → Requirement
   | Unreadable => AnyColor
 
 def Requirement.repeatsEvery (requirements: List Requirement) (length: Nat): Bool :=
-  -- `ahead` is what the earlier rows require of the rest of this row; `behind` is this row so far,
-  -- merged with them, newest first.
-  def mergeRows (column: Nat) (ahead behind: List Requirement): (stripes: List Requirement) → Bool
+  def mergeFrom (instructions: Array Requirement) (index: Nat): (stripes: List Requirement) → Bool
     | [] => True
     | [stripe, ..stripes] =>
-      match (ahead.head.getOrElse AnyColor).merge stripe with
+      let column := index % length
+      match (instructions.getOr column AnyColor).merge stripe with
         | Clash => False
-        | merged =>
-          if column + 1 == length then mergeRows 0 (behind.reverseOnto [merged]) [] stripes
-          else mergeRows (column + 1) (ahead.drop 1) [merged, ..behind] stripes
-  mergeRows 0 [] [] requirements
+        | merged => mergeFrom (instructions.set column merged) (index + 1) stripes
+  mergeFrom (Array.replicate length AnyColor) 0 requirements
 
 def Barcode.fewestInstructions (barcode: Barcode): Nat :=
   let requirements := barcode.map .requirement
