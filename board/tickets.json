@@ -1,5 +1,5 @@
 {
-  "next": 5887,
+  "next": 5892,
   "tickets": [
     {
       "id": 47,
@@ -41672,12 +41672,12 @@
     {
       "id": 5883,
       "title": "Design note: a repeated name in a pattern means the parts are equal (D3946 yes): lowering to a guard (if x = y), same term and facts as the hand-written form, coverage, typo hazard, cost, scope (match, clause lambdas, def clauses), relation to D3945",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "scratchpad/sw-5883",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Matt answered D3946 yes, 4 Dec 11:44: Opus design note, then build on guards. Builds on docs/proposals/non-linear-patterns.md. Opus paper lane, est. 30 min.",
+      "body": "Matt answered D3946 yes, 4 Dec 11:44: Opus design note, then build on guards. Builds on docs/proposals/non-linear-patterns.md. Opus paper lane, est. 30 min.\n\n11:53: note done (10 min, est. 30). Repeat → hidden c✝ + guard 'if c = c✝' (DecEq) before the user's guard; same term as hand-written; lowering in crates/syntax/src/lower; no parser/formatter change. D3947 (arm-local only), D3948 (replaces D3945: error only where a pattern can't fail). Stages SW-5887 SW-5888 SW-5889; stage 4 AoC session. Model result: Opus, worked, 10 min (est. 30).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -41717,6 +41717,71 @@
       "labels": [],
       "epic": "diagnostics",
       "body": "From SW-5857 (Opus). Unverified whether either runs during a check. Sonnet, 20 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5887,
+      "title": "Equality patterns stage 1: detect a name repeated in one pattern; E-PATTERN-REPEAT everywhere (arms too, for one batch); rename offenders the checks find",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5883 (docs/proposals/equality-patterns.md). Waits for D3947/D3948. Opus, 35 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5888,
+      "title": "Equality patterns stage 2: a repeat in an arm means equal (lowered to guard if c = c✝ via DecEq), c✝ display, messages, go-to-definition/rename, syntax.md, guide, feature-tour page",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5883 (docs/proposals/equality-patterns.md). After stage 1. Opus, 50 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5889,
+      "title": "Equality patterns stage 3: editor hover and semantic token for a repeat's later occurrence",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5883 (docs/proposals/equality-patterns.md). After stage 2. Sonnet, 20 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5890,
+      "title": "L-SHADOW misses a repeat inside one pattern ((a, a, a), let (a, a), ((a, a)) =>, (a, a) in ps); match induct accepts a repeated binder name silently",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From SW-5883 (docs/proposals/equality-patterns.md). Findings 1-2; likely folded into stage 1. Sonnet, 15 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5891,
+      "title": "Guide/lemma: (Exactly c).merge (Exactly c) = Exactly c can't be byComputing (c = c doesn't compute for unknown c); match same: a = b gives Bool a == b needing .read",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "docs-tutorials",
+      "body": "From SW-5883 (docs/proposals/equality-patterns.md). Findings 3-4. Sonnet, 15 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
