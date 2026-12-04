@@ -43491,15 +43491,17 @@
     {
       "id": 6011,
       "title": "W-ARRAY-COPY misses a shared record passed to a function that changes its array field (Graph.IndexTable.set: 3,000/3,000 copies, no warning); std's indexCosts silent where user code warns (likely same root)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6011",
       "labels": [],
       "epic": "performance",
-      "body": "From the SW-5909 consume-once pilot (docs/reviews/SW-5909-consume-once-pilot.md has the repro). Medium. Opus, 45 min.\n\n20:40: lane started, Opus, est. 45 min.\n\n21:09: lane done (0e2d47d32, 29 min, est. 45). Orchestrator's call, recorded: functions stored in a record stay silent (option B leaves it to the build; warning would break std's pins); f.time still charges. Merged; verifying.",
+      "body": "From the SW-5909 consume-once pilot (docs/reviews/SW-5909-consume-once-pilot.md has the repro). Medium. Opus, 45 min.\n\n20:40: lane started, Opus, est. 45 min.\n\n21:09: lane done (0e2d47d32, 29 min, est. 45). Orchestrator's call, recorded: functions stored in a record stay silent (option B leaves it to the build; warning would break std's pins); f.time still charges. Merged; verifying.\n\nVerified on main (array-copy and time examples, hashes, warning pins after two unrelated std lint fixes; 2020 day 15 and 2026 day 4 checks) and pushed. Model result: Opus, worked, 29 min (est. 45).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "0e2d47d32"
+      ]
     },
     {
       "id": 6012,
