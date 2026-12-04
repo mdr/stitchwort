@@ -1,5 +1,5 @@
 {
-  "next": 6009,
+  "next": 6010,
   "tickets": [
     {
       "id": 47,
@@ -43320,7 +43320,7 @@
       "where": ".claude/worktrees/SW-5999",
       "labels": [],
       "epic": "std-library",
-      "body": "From SW-5937 (Sonnet): six such matches written in List/Take/Positions/SortLemmas proofs. Sonnet, 30 min.\n\n20:06: lane started, Sonnet, est. 30 min.",
+      "body": "From SW-5937 (Sonnet): six such matches written in List/Take/Positions/SortLemmas proofs. Sonnet, 30 min.\n\n20:06: lane started, Sonnet, est. 30 min.\n\n20:20: lane done (f342c6a29, 12 min, est. 30). Statements checked by orchestrator: ifEq, ifNe, reflDecide, split say what their names claim. SW-6009 filed.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -43438,6 +43438,19 @@
       "labels": [],
       "epic": "dev-loop-speed",
       "body": "From SW-5996 (Opus) friction: 7 elab rebuilds for debug prints; goal-index update rewrites every goals snapshot. Sonnet, 40 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6009,
+      "title": "Pre-commit stitchwort-check hook passes core std files (core/*.sw) to check --std, which refuses them (E-STD-TARGET): skip them or check a neighbouring file",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "dev-loop-speed",
+      "body": "From SW-5999 (Sonnet): forced a --no-verify commit. DeepSeek, 15 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
