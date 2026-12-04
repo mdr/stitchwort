@@ -43617,7 +43617,7 @@
       "where": ".claude/worktrees/SW-6020",
       "labels": [],
       "epic": "proof-automation",
-      "body": "Matt's direction (relayed by the AoC session, 4 Dec): NonEmptyList as usable as List wherever it makes sense, no proofs routed through toList. Found converting AoC 2026 day 4 to NonEmptyList barcodes (ae123ef55). Options: keep .length folded in goals and in arithmetic's atoms, or have arithmetic normalise Succ before taking a product as an atom. Day 4 workaround: squareBound and part2Shape in Proofs/Cost.sw. Opus, 60 min.\n\n20:58: lane started, Opus, est. 60 min.\n\n21:11: lane actually started (held for load until now).",
+      "body": "Matt's direction (relayed by the AoC session, 4 Dec): NonEmptyList as usable as List wherever it makes sense, no proofs routed through toList. Found converting AoC 2026 day 4 to NonEmptyList barcodes (ae123ef55). Options: keep .length folded in goals and in arithmetic's atoms, or have arithmetic normalise Succ before taking a product as an atom. Day 4 workaround: squareBound and part2Shape in Proofs/Cost.sw. Opus, 60 min.\n\n20:58: lane started, Opus, est. 60 min.\n\n21:11: lane actually started (held for load until now).\n\n22:19 Merged main, one mechanism (SW-6017's GluedNative) with SW-6020's cases folded in (282c328af). Fable review: sound; fixing history-dependent folded read-back (matches_at_once uses get, not force) + core.md wording before merge. Also fixes SW-6026, SW-6033. Watch: read-back ~n² on long kept sums.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
