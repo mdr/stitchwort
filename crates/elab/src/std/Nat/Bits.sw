@@ -189,6 +189,82 @@ theorem Nat.reverseBitsSucc ∀ (width n: Nat):
     Nat.reverseBits (Succ width) n = n % 2 * Nat.pow 2 width + Nat.reverseBits width (n / 2) :=
   arithmetic [Nat.reverseBitsOntoAcc width (n / 2) (n % 2)]
 
+--| Reversing `width` bits always gives a number of `width` bits, whatever the size
+--| of `n`: `Nat.reverseBits 3 n < 8`. Use it to show that a reversed index is in
+--| bounds for a table of `2 ^ width` entries.
+--|
+--| Proof idea: by induction on `width`; the lowest bit of `n` is 0 or 1 and goes to
+--| the top, above the reversed rest, which is below `2 ^ (width - 1)`.
+theorem Nat.reverseBitsBelow ∀ (width n: Nat): Nat.reverseBits width n < Nat.pow 2 width := match width with
+  | Zero => byComputing
+  | Succ rest =>
+    let lower := Nat.reverseBitsBelow rest (n / 2)
+    let bit: n % 2 < 2 := Nat.modLess n 2 (two => cases)
+    rewrite Nat.reverseBitsSucc rest n, Nat.powSucc 2 rest then
+      match bitIs: n % 2 with
+        | Zero => arithmetic
+        | Succ Zero => arithmetic
+
+--| Reversing a number made of `high` bits, `upper`, above `low` bits, `lower`,
+--| puts the low bits, reversed, on top of the high bits, reversed. The two parts
+--| trade places: `Nat.reverseBits (2 + 1) (1 * 2 + 1)` is
+--| `Nat.reverseBits 1 1 * 4 + Nat.reverseBits 2 1`, which is 6. `lower` must fit
+--| in `low` bits; `upper` may be any size, and its bits from `high` up are
+--| dropped.
+--|
+--| Proof idea: by induction on `low`, peeling the lowest bit, which `reverseBits`
+--| moves to the top.
+theorem Nat.reverseBitsAppend ∀ (high low upper lower: Nat)
+    (below: lower < Nat.pow 2 low):
+    Nat.reverseBits (high + low) (upper * Nat.pow 2 low + lower)
+      = Nat.reverseBits low lower * Nat.pow 2 high + Nat.reverseBits high upper :=
+  match low with
+    | Zero =>
+      let empty: lower = 0 := arithmetic
+      let times: upper * 1 = upper := arithmetic
+      rewrite empty, times then arithmetic
+    | Succ rest =>
+      let power := Nat.pow 2 rest
+      let whole: upper * Nat.pow 2 (Succ rest) + lower = lower + upper * power * 2 :=
+        rewrite Nat.powSucc 2 rest then algebra
+      let halfBelow: lower / 2 < power := Nat.divLtOfLtMul lower 2 power (rewrite <- Nat.powSucc 2 rest then below)
+      let inner := Nat.reverseBitsAppend high rest upper (lower / 2) halfBelow
+      let swapped: lower / 2 + upper * power = upper * power + lower / 2 := algebra
+      rewrite Nat.reverseBitsSucc (high + rest) (upper * Nat.pow 2 (Succ rest) + lower),
+          whole,
+          Nat.modAddMul lower (upper * power) 2,
+          Nat.divAddMul lower (upper * power) 2,
+          swapped,
+          inner,
+          Nat.reverseBitsSucc rest lower,
+          Nat.powAdd 2 high rest then
+        algebra
+
+--| Bit reversal undoes itself on numbers of `width` bits, so it is a permutation
+--| of the numbers below `2 ^ width`. `n` must fit: `Nat.reverseBits 3` drops the
+--| bits of 8 from the fourth up, so reversing it twice gives 0.
+--|
+--| Proof idea: split off the lowest bit with [`Nat.reverseBitsAppend`] one way,
+--| then the reversed rest the other way, and use induction on the rest.
+theorem Nat.reverseBitsReverseBits ∀ (width n: Nat)
+    (below: n < Nat.pow 2 width):
+    Nat.reverseBits width (Nat.reverseBits width n) = n :=
+  match width with
+    | Zero => arithmetic
+    | Succ rest =>
+      let othersBelow: n / 2 < Nat.pow 2 rest :=
+        Nat.divLtOfLtMul n 2 (Nat.pow 2 rest) (rewrite <- Nat.powSucc 2 rest then below)
+      let split :=
+        Nat.reverseBitsAppend 1 rest (n % 2) (Nat.reverseBits rest (n / 2)) (Nat.reverseBitsBelow rest (n / 2))
+      let widths: 1 + rest = Succ rest := arithmetic
+      let oneBit: Nat.reverseBits 1 (n % 2) = n % 2 :=
+        rewrite Nat.reverseBitsSucc 0 (n % 2), Nat.modMod n 2 then arithmetic
+      rewrite Nat.reverseBitsSucc rest n,
+          (rewrite widths at split then split),
+          Nat.reverseBitsReverseBits rest (n / 2) othersBelow,
+          oneBit then
+        arithmetic [Nat.divModEq n 2]
+
 test "Nat.reverseBits" :=
   Nat.reverseBits 3 1 == 4
     ∧ Nat.reverseBits 3 4 == 1
