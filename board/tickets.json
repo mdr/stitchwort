@@ -41940,10 +41940,10 @@
       "title": "NT 2: Mod ring laws (commutativity, distributivity; algebra on Mod) and Mod.pow laws (powAdd, powMul, powOne)",
       "status": "doing",
       "agent": "Sonnet",
-      "where": "SW-5902",
+      "where": "overmind:SW-5902",
       "labels": [],
       "epic": "std-library",
-      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). After the sketch; may be the ring interface's first instance. Sonnet/Opus.\n\n12:37 4 Dec: Sonnet, est. 45 min.",
+      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). After the sketch; may be the ring interface's first instance. Sonnet/Opus.\n\n12:37 4 Dec: Sonnet, est. 45 min.\n\n12:45: moved to Overmind's build lane (Speedwell load ~98).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
