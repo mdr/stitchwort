@@ -1,6 +1,8 @@
---| Each `NonEmptyList` function is its `List` twin on `toList`, and what
---| `NonEmptyList` can say about membership. State facts about a
---| `NonEmptyList` through `toList` and use `List`'s lemmas on them.
+--| `NonEmptyList`'s lemmas, stated on the `NonEmptyList` itself as `List`'s
+--| are on a list (`NonEmptyList.getMap`, `NonEmptyList.lengthMap`, …), what it
+--| can say about membership, and each function's bridge to its `List` twin on
+--| `toList`. A `List` lemma that a `NonEmptyList` proof needs belongs here in
+--| its `NonEmptyList` form, rather than the proof going through `toList`.
 -- docs/proposals/non-empty-lists.md §9
 
 import Std (Eq)

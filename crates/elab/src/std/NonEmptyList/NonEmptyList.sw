@@ -4,11 +4,12 @@
 --| returns the value, and the ones that keep a list non-empty (`map`, `zip`,
 --| `sort`, `reverse`, `append`) return a `NonEmptyList` again.
 --|
---| Each function has the name of its `List` twin, and a lemma saying it is
---| that twin on `toList` (`NonEmptyList.maximumToList`: `xs.toList.maximum` is
---| `Some xs.maximum`), so the `List` lemmas apply through `toList`. `toList`
---| is `[xs.head, ..xs.tail]`, a `Cons` for every `xs`, which is why most of
---| those lemmas are `byComputing`. There are no coercions: `xs.toList` goes back to a
+--| Each function has the name of its `List` twin, and its lemmas are stated
+--| on the `NonEmptyList` itself, as `List`'s are (Lemmas.sw). Each also has a
+--| lemma saying it is that twin on `toList` (`NonEmptyList.maximumToList`:
+--| `xs.toList.maximum` is `Some xs.maximum`). `toList` is
+--| `[xs.head, ..xs.tail]`, a `Cons` for every `xs`, which is why most of those
+--| lemmas are `byComputing`. There are no coercions: `xs.toList` goes back to a
 --| `List`, and `ys.toNonEmpty` (given a proof that `ys ≠ []`, found by `auto`)
 --| or `ys.nonEmpty` (an `Option`) goes forward.
 --|
