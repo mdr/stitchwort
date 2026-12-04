@@ -41981,15 +41981,18 @@
     {
       "id": 5904,
       "title": "NT 4: polynomials over a field and Lagrange's root bound; for odd prime p some g in [2, p) has g^((p-1)/2) = -1",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "SW-5904",
       "labels": [],
       "epic": "std-library",
-      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). After NT 3. Opus (hard).\n\nTell the AoC session (bridge AoC 2018) when this lands: it waits on it for day 4's termination.\n\n13:57 4 Dec: Opus, est. 90 min.\n\n14:11: lane done (8746aede6, 7adde8e9b; 14 min, est. 90). 3 statements identical to the sketch (checked). Merged; verifying. Findings SW-5938 SW-5939.",
+      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). After NT 3. Opus (hard).\n\nTell the AoC session (bridge AoC 2018) when this lands: it waits on it for day 4's termination.\n\n13:57 4 Dec: Opus, est. 90 min.\n\n14:11: lane done (8746aede6, 7adde8e9b; 14 min, est. 90). 3 statements identical to the sketch (checked). Merged; verifying. Findings SW-5938 SW-5939.\n\nVerified on main (Roots and Ring tests, prelude hash) and pushed. Model result: Opus, worked, 14 min (est. 90).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "8746aede6",
+        "7adde8e9b"
+      ]
     },
     {
       "id": 5905,
