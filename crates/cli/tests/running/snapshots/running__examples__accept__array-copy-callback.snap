@@ -1,0 +1,23 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-ARRAY-COPY] Warning: this `set` copies its array: it is a callback's parameter, and the function calling the callback may keep the array it passes
+    ╭─[ accept/array-copy-callback.sw:11:60 ]
+    │
+ 11 │ def viaKept (array: Array Nat): Nat := keepAndChange (a => a.set 0 1) array
+    │                                                            ────┬────  
+    │                                                                ╰────── copies the whole array, O(size)
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯
+[L-METHOD-SECTION] Hint: write this lambda as a method section: `.set …`
+    ╭─[ accept/array-copy-callback.sw:11:55 ]
+    │
+ 11 │ def viaKept (array: Array Nat): Nat := keepAndChange (a => a.set 0 1) array
+    │                                                       ───────┬──────  
+    │                                                              ╰──────── write `.set`, then the rest of the body as written
+    │ 
+    │ Note: a method section `.f.g args` is the lambda `x => x.f.g args`, with the receiver left out; as an argument it takes no arguments, so a section with some is bracketed (docs/syntax.md, "Method sections"); the quick fix "Write a method section" does it
+────╯
+try: write a method section

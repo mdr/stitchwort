@@ -455,9 +455,25 @@ test "set out of range changes nothing" := ([5, 6].toArray).set 2 9 == [5, 6].to
 test "getLt needs no Option when the index is in range" := ([7, 8, 9].toArray).getLt 1 == 8
 ```
 
-Nothing panics. `get array i` is an `Option`, `None` past the end; `getOr array i fallback` takes the answer for that case; and `getLt array i` takes a proof that `i < array.size`, found by `auto` where the compiler can see it (as for a literal array above, or after a check such as `if i < array.size`), so the result needs no `Option` at all. `set array i x` past the end leaves the array unchanged, as `List.set` does, and so do `modify` and `swap`. The rest: `size`, `push`, `pop`, `replicate`, `tabulate`, `map`, `foldLeft`, `withIndex`, `toList` and `toVec`. Two arrays are equal when their lists are, and `toList` is what a proof sees: an array *is* its list, so every list lemma applies, and the proofs about a program that uses arrays are the proofs about the lists it would have used.
+Nothing panics. `get array i` is an `Option`, `None` past the end; `getOr array i fallback` takes the answer for that case; and `getLt array i` takes a proof that `i < array.size`, found by `auto` where the compiler can see it (as for a literal array above, or after a check such as `if i < array.size`), so the result needs no `Option` at all. `set array i x` past the end leaves the array unchanged, as `List.set` does, and so do `modify` and `swap`. The rest: `size`, `push`, `pop`, `copy`, `replicate`, `tabulate`, `map`, `foldLeft`, `withIndex`, `toList` and `toVec`. Two arrays are equal when their lists are, and `toList` is what a proof sees: an array *is* its list, so every list lemma applies, and the proofs about a program that uses arrays are the proofs about the lists it would have used.
 
 **In place.** `set`, `push`, `pop` and `modify` take the array and give back a new one, but when nothing else holds the old one, `stitchwort run` (native code or `--machine`, and the playground) changes the same buffer instead of copying it. That is what makes the loop above linear. It only works while you pass the new array on and don't use the old one again. If you do (the old array is kept in a variable you read later, a `Map`, a closure), the first change must copy it first: the answer is still right, but that step takes time in proportion to the array's size, which brings back the cost you used an array to avoid. Under `--js` every operation runs as written, on the list, so it is correct but slow.
+
+`check` tells you where this happens, before anything runs: a change that will copy its array gets a warning, `W-ARRAY-COPY`, which points at the change and at what still holds the array (a later use, a lambda that captured it, the record it came from, a top-level constant):
+
+```
+[W-ARRAY-COPY] Warning: this `set` copies its array: it is used again afterwards
+```
+
+Reorder the code so that the change is the array's last use, or, where you mean to keep both versions, say so with `array.copy`: it makes a new array with the same elements (to a proof, `array.copy = array`), which the change then takes over with no warning. Uses of the old array inside a proof don't count: a proof never runs.
+
+<!-- snippet: library.sw#array-copy -->
+```stitchwort
+-- The board before a move and after it, side by side: the copy is meant.
+def withMove (board: Array Nat) (i: Nat): (Array Nat, Array Nat) := (board, board.copy.set i 1)
+
+test "a copy leaves the original as it was" := withMove [0, 0].toArray 1 == ([0, 0].toArray, [0, 1].toArray)
+```
 
 A run that makes many large copies says so when it ends:
 

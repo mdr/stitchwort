@@ -1,0 +1,6 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: "lines(session, d, f)"
+---
+Main.keepAndChange 50b1fb8a1d25b9acd02df8abd0706776fb3b101d77bb6a279970f876f4afb28e
+Main.viaKept 530a3f1dc5ed6a79224ba8be9587eae46f68fa948b1478f61f2c8368590b40fd

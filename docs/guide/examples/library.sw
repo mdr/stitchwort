@@ -186,3 +186,10 @@ test "set out of range changes nothing" := ([5, 6].toArray).set 2 9 == [5, 6].to
 
 test "getLt needs no Option when the index is in range" := ([7, 8, 9].toArray).getLt 1 == 8
 -- end array
+
+-- begin array-copy
+-- The board before a move and after it, side by side: the copy is meant.
+def withMove (board: Array Nat) (i: Nat): (Array Nat, Array Nat) := (board, board.copy.set i 1)
+
+test "a copy leaves the original as it was" := withMove [0, 0].toArray 1 == ([0, 0].toArray, [0, 1].toArray)
+-- end array-copy

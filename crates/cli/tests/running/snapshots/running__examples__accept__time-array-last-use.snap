@@ -1,0 +1,26 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-ARRAY-COPY] Warning: this `set` copies its array: it is used again afterwards
+    ╭─[ accept/time-array-last-use.sw:17:54 ]
+    │
+ 17 │ def setThenRead (array: Array Nat) (i: Nat): Nat := (array.set i 7).getOr i 0 + array.getOr i 0
+    │                                                      ──────┬──────              ──┬──  
+    │                                                            ╰─────────────────────────── copies the whole array, O(size)
+    │                                                                                   │    
+    │                                                                                   ╰──── used again here
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯
+[W-ARRAY-COPY] Warning: this call of `bumpAt` copies the array it changes: it is used again afterwards
+    ╭─[ accept/time-array-last-use.sw:35:44 ]
+    │
+ 35 │ def bumpShared (array: Array Nat): Nat := (bumpAt array 0).size + array.size
+    │                                            ───────┬──────         ──┬──  
+    │                                                   ╰────────────────────── copies the whole array, O(size)
+    │                                                                     │    
+    │                                                                     ╰──── used again here
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯
