@@ -1,5 +1,5 @@
 {
-  "next": 5870,
+  "next": 5872,
   "tickets": [
     {
       "id": 47,
@@ -41480,6 +41480,32 @@
       "labels": [],
       "epic": "dev-loop-speed",
       "body": "From SW-5861 (Opus). Sonnet, 25 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5870,
+      "title": "Stepped ranges/slices: every n-th element from an offset (Python s[i::n], Rust step_by, F# r .. p .. n); design note: range step syntax vs List/Array functions, then build",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "scratchpad/sw-5870",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From the AoC session (day 4 Reddit thread; it relays Matt's 'do now'), 4 Dec. Opus paper lane first (15 min), D question for the user-visible form.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5871,
+      "title": "Semigroup/Monoid interface (combine + identity, laws) and a fold (List.combineAll); relation to Add/Mul is Matt's design question. Backlog only",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From the AoC session (Matt: backlog, don't start), 4 Dec. Motivation: day 4's Requirement (AnyColor identity, Clash absorbing, merge); NeilNjae's Haskell mconcat. Matt earlier deferred a commutative-ring interface.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
