@@ -1,5 +1,5 @@
 {
-  "next": 5880,
+  "next": 5883,
   "tickets": [
     {
       "id": 47,
@@ -41594,12 +41594,12 @@
     {
       "id": 5877,
       "title": "Non-linear patterns: the same variable twice in a pattern (| Exactly c, Exactly c => …) meaning the two are equal; research note: other languages, pitfalls, proofs, coverage",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "scratchpad/sw-5877",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Matt asked, 4 Dec, from day 4's Requirement.merge. Fable paper lane, est. 30 min.",
+      "body": "Matt asked, 4 Dec, from day 4's Requirement.merge. Fable paper lane, est. 30 min.\n\n11:43: note done (Fable, ~7 min, est. 30). Matt's wished-for arm already checks and silently means the wrong thing (second binding hides the first; merge (Exactly 1) (Exactly 2) = Exactly 2). Rec: make it an error now (D3945), equality meaning not now (D3946). Guard form if first = second works today, same term, gives facts. 7 such arms in ~31,600. Stages SW-5880 SW-5881 SW-5882. Model result: Fable, worked, 7 min (est. 30).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -41626,6 +41626,45 @@
       "labels": [],
       "epic": "elaborator-kernel",
       "body": "From SW-5862 (Opus) audit: no second gap found. Low priority. Opus, 30 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5880,
+      "title": "A name bound twice in one match arm (or one lambda's parameters) is an error, with a note showing the guard to write (if first = second); code page, docs, L-SHADOW adjusted",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5877 (docs/proposals/non-linear-patterns.md). Stage 1. Waits for D3945. Opus, 40 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5881,
+      "title": "x == y vs x = y in a guard or if: different terms, only = gives the branches a fact; a lint or proving-guide line",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From SW-5877 (docs/proposals/non-linear-patterns.md). Finding 2. Sonnet, 20 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5882,
+      "title": "check hides the L-SHADOW hint that would catch a pattern hiding its own earlier binding; consider showing it by default",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From SW-5877 (docs/proposals/non-linear-patterns.md). Finding 5; moot if D3945 is yes. Sonnet, 15 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
