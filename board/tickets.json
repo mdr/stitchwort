@@ -43448,15 +43448,18 @@
     {
       "id": 6009,
       "title": "Pre-commit stitchwort-check hook passes core std files (core/*.sw) to check --std, which refuses them (E-STD-TARGET): skip them or check a neighbouring file",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "dev-loop-speed",
-      "body": "From SW-5999 (Sonnet): forced a --no-verify commit. DeepSeek, 15 min.",
+      "body": "From SW-5999 (Sonnet): forced a --no-verify commit. DeepSeek, 15 min.\n\nFixed by orchestrator (one-line case in dev/hooks/stitchwort-check); tested with core-only and mixed file lists, both rc 0.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "HEAD",
+        "04171ae6c"
+      ]
     },
     {
       "id": 6010,
