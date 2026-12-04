@@ -1,5 +1,5 @@
 {
-  "next": 5993,
+  "next": 5994,
   "tickets": [
     {
       "id": 47,
@@ -43209,6 +43209,19 @@
       "labels": [],
       "epic": "test-infra",
       "body": "From Overmind (SW-5964 lane). Box the large variant or allow it with a reason. DeepSeek or Sonnet, 15 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5993,
+      "title": "algebra over rings follow-ups (SW-5980 review): note when a library file lacks Std.Ring.prove (error says 'isn't an equation' at Mod n); unfold user calls once on the ring route (double x at Mod n); hint when a type's + and the ring's Add instance disagree; syntax.md 'eight interfaces' count and misplaced 'them' sentence; guide: Mod.pow exponent at most 64; reject examples for exponent > 64, non-literal exponent, hypothesis at another type",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From the Opus review of SW-5980, 4 Dec. Also: Overmind to compare AoC check times (every algebra program loads Ring/Generic.sw; every Mod program loads CommutativeRing.sw). Sonnet, 45 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
