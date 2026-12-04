@@ -1,5 +1,5 @@
 {
-  "next": 5972,
+  "next": 5974,
   "tickets": [
     {
       "id": 47,
@@ -42710,7 +42710,7 @@
       "where": "SW-5956",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From the AoC session, 4 Dec: had to lift mergeFrom to the top level to state day 4's scan cost. Design: how local defs' time functions are named and reached. Opus, 45 min.\n\n15:43 4 Dec: prioritised (Matt, via the AoC session: wants mergeFrom local again). Opus, est. 50 min.",
+      "body": "From the AoC session, 4 Dec: had to lift mergeFrom to the top level to state day 4's scan cost. Design: how local defs' time functions are named and reached. Opus, 45 min.\n\n15:43 4 Dec: prioritised (Matt, via the AoC session: wants mergeFrom local again). Opus, est. 50 min.\n\n16:09: lane done (1ff835342, 25 min, est. 50). Cause: ensure_named_times only saw f.time with f a plain name. Merged; verifying. Findings SW-5972 SW-5973.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42908,6 +42908,32 @@
       "labels": [],
       "epic": "comparative-speed",
       "body": "D3952 (Matt, 4 Dec): fuel rules, docs/proposals/fuel.md §4. Low. DeepSeek, 15 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5972,
+      "title": "Time functions have no equation lemmas or .unfold (f.time.eq1, f.time.unfold don't exist even at top level): make them, or document that byComputing and a theorem's own match do that job",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From SW-5956 (Opus); the AoC session went looking for printableIn.time.unfold. Sonnet, 30 min (doc) or Opus 60 (lemmas).",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5973,
+      "title": "Cost.ofLe with a two-parameter function takes the arguments as a tuple (args => … args.fst args.snd); writing weight xs => … gives a type mismatch with no hint at the tuple",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From SW-5956 (Opus). Sonnet, 20 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
