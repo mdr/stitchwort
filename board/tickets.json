@@ -41256,7 +41256,8 @@
       "updated": "2026-12-04",
       "commits": [
         "8768d1aaa",
-        "0e440ddc4"
+        "0e440ddc4",
+        "199502dc9"
       ]
     },
     {
@@ -41288,15 +41289,17 @@
     {
       "id": 5855,
       "title": "Dot lookup through visible aliases (D3941): fallback in find_in_view after E-UNKNOWN-FIELD; own namespace wins; several → E-AMBIGUOUS sorted; unsettled type waits; generic aliases; quiet lookup path too; tests and docs",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "SW-5855",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5853 (docs/proposals/alias-dot-lookup.md). S1. Waits for D3941. Opus, 40 min.\n\nD3941 answered yes by Matt, 4 Dec 10:05 (decisions page). Ready.\n\n10:49 4 Dec: Opus build lane, est. 40 min.",
+      "body": "From SW-5853 (docs/proposals/alias-dot-lookup.md). S1. Waits for D3941. Opus, 40 min.\n\nD3941 answered yes by Matt, 4 Dec 10:05 (decisions page). Ready.\n\n10:49 4 Dec: Opus build lane, est. 40 min.\n\nVerified on main (dot_prefix, pipe_forms, readings, hashes incl. projects, dot/alias/pipe examples, AoC 2024 day 15 and 2026 day 4 no cache) and pushed. readings:: failures were SW-5852's lint on an unused Iff in two fixtures, fixed in 199502dc9. Model result: Opus, worked, 27 min (est. 40).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "8167d1c30"
+      ]
     },
     {
       "id": 5856,
