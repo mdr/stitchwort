@@ -43222,15 +43222,17 @@
     {
       "id": 5992,
       "title": "clippy large_enum_variant fails with -D warnings on enum Qualifier (crates/syntax/src/lower/comprehension.rs:34); would fail task test:broad's clippy step; likely from SW-5888 (621d1f396)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5995",
       "labels": [],
       "epic": "test-infra",
-      "body": "From Overmind (SW-5964 lane). Box the large variant or allow it with a reason. DeepSeek or Sonnet, 15 min.\n\n19:50: lane SW-5995 (with SW-5992) started, Sonnet, est. 35 min.\n\n20:25: lane done (762396ace, 35 min, est. 35). ⊢ _ was a display bug (stated() accepted a statement with a solved metavariable); Qualifier::Let boxed. Waits for merge.",
+      "body": "From Overmind (SW-5964 lane). Box the large variant or allow it with a reason. DeepSeek or Sonnet, 15 min.\n\n19:50: lane SW-5995 (with SW-5992) started, Sonnet, est. 35 min.\n\n20:25: lane done (762396ace, 35 min, est. 35). ⊢ _ was a display bug (stated() accepted a statement with a solved metavariable); Qualifier::Let boxed. Waits for merge.\n\nVerified on main and pushed. Model result: Sonnet, worked, 35 min (est. 35).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "762396ace"
+      ]
     },
     {
       "id": 5993,
@@ -43263,41 +43265,47 @@
     {
       "id": 5995,
       "title": "examples/goals/arm-as-written-gaps.sw fails on main (⊢ _ with 'computes to p (Some False)'); goal-index snapshots missing for pattern-repeat and subset examples",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5995",
       "labels": [],
       "epic": "test-infra",
-      "body": "From SW-5989 (Opus), seen on the main binary. Sonnet, 30 min.\n\n19:50: lane SW-5995 (with SW-5992) started, Sonnet, est. 35 min.\n\n20:25: lane done (762396ace, 35 min, est. 35). ⊢ _ was a display bug (stated() accepted a statement with a solved metavariable); Qualifier::Let boxed. Waits for merge.",
+      "body": "From SW-5989 (Opus), seen on the main binary. Sonnet, 30 min.\n\n19:50: lane SW-5995 (with SW-5992) started, Sonnet, est. 35 min.\n\n20:25: lane done (762396ace, 35 min, est. 35). ⊢ _ was a display bug (stated() accepted a statement with a solved metavariable); Qualifier::Let boxed. Waits for merge.\n\nVerified on main and pushed. Model result: Sonnet, worked, 35 min (est. 35).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "762396ace"
+      ]
     },
     {
       "id": 5996,
       "title": "rewrite redone without the as-written result (as Map.ByPosition needs) still computes calls in the goal; refold only the parts the rewrite didn't touch",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5996",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5989 (Opus). Opus, 45 min.\n\nAoC 4 Dec (f17276e59): still E-RESOURCE in Day04/Periodicity/Proofs/Spectrum.sw spectrumIsDft: rewrite product 3 1 (left side at a mirror * at b k, at = (atRoots root size …).getOr i Mod.zero, atRoots wraps transform) fails 'too large to write out … while unfolding transform.butterflies'. Workaround combinationCong stays. Use this as the repro.\n\n19:24: lane SW-5996 (with SW-5997) started, Opus, est. 60 min.\n\n20:11: lane done (77a5a9830, 46 min, est. 60). Plain rewrite in spectrumIsDft now checks (3 accurate warnings, goal too large); Spectrum.sw:258 and Butterflies warnings gone. Findings SW-6006 SW-6007 SW-6008.",
+      "body": "From SW-5989 (Opus). Opus, 45 min.\n\nAoC 4 Dec (f17276e59): still E-RESOURCE in Day04/Periodicity/Proofs/Spectrum.sw spectrumIsDft: rewrite product 3 1 (left side at a mirror * at b k, at = (atRoots root size …).getOr i Mod.zero, atRoots wraps transform) fails 'too large to write out … while unfolding transform.butterflies'. Workaround combinationCong stays. Use this as the repro.\n\n19:24: lane SW-5996 (with SW-5997) started, Opus, est. 60 min.\n\n20:11: lane done (77a5a9830, 46 min, est. 60). Plain rewrite in spectrumIsDft now checks (3 accurate warnings, goal too large); Spectrum.sw:258 and Butterflies warnings gone. Findings SW-6006 SW-6007 SW-6008.\n\nVerified on main (std, Aoc.Common + Day04, tools/fmt, rewrite/goal examples, goal index, all hashes; lemmas snapshot re-recorded for new goal examples) and pushed. Model result: Opus, worked, 46 min (est. 60).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "77a5a9830"
+      ]
     },
     {
       "id": 5997,
       "title": "W-REWRITE-UNCONFIRMED fires as noise where the rewrite succeeds: AoC 2026 day 4 Spectrum.sw:258 (4 of 6 rules; goal term j = Mod.ofNat (mismatchTerm …), term a let lambda over (powers codes size e).getOr …) and Butterflies.sw:741-742 (highQuotient, reverseEven rest block); proofs check",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5996",
       "labels": [],
       "epic": "diagnostics",
-      "body": "AoC session, 4 Dec, f17276e59. Either the fallback search should confirm cheaply, or the warning should only fire when the result could differ. Opus, 40 min; pair with SW-5996.\n\n19:24: lane SW-5996 (with SW-5997) started, Opus, est. 60 min.\n\n20:11: lane done (77a5a9830, 46 min, est. 60). Plain rewrite in spectrumIsDft now checks (3 accurate warnings, goal too large); Spectrum.sw:258 and Butterflies warnings gone. Findings SW-6006 SW-6007 SW-6008.",
+      "body": "AoC session, 4 Dec, f17276e59. Either the fallback search should confirm cheaply, or the warning should only fire when the result could differ. Opus, 40 min; pair with SW-5996.\n\n19:24: lane SW-5996 (with SW-5997) started, Opus, est. 60 min.\n\n20:11: lane done (77a5a9830, 46 min, est. 60). Plain rewrite in spectrumIsDft now checks (3 accurate warnings, goal too large); Spectrum.sw:258 and Butterflies warnings gone. Findings SW-6006 SW-6007 SW-6008.\n\nVerified on main (std, Aoc.Common + Day04, tools/fmt, rewrite/goal examples, goal index, all hashes; lemmas snapshot re-recorded for new goal examples) and pushed. Model result: Opus, worked, 46 min (est. 60).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "77a5a9830"
+      ]
     },
     {
       "id": 5998,
@@ -43315,15 +43323,17 @@
     {
       "id": 5999,
       "title": "DecEq lemmas for proofs about repeat arms: DecEq.reflDecide (if p = p then a else b = a) and a match-friendly split, replacing verbose DecEq.decide record matches",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5999",
       "labels": [],
       "epic": "std-library",
-      "body": "From SW-5937 (Sonnet): six such matches written in List/Take/Positions/SortLemmas proofs. Sonnet, 30 min.\n\n20:06: lane started, Sonnet, est. 30 min.\n\n20:20: lane done (f342c6a29, 12 min, est. 30). Statements checked by orchestrator: ifEq, ifNe, reflDecide, split say what their names claim. SW-6009 filed.",
+      "body": "From SW-5937 (Sonnet): six such matches written in List/Take/Positions/SortLemmas proofs. Sonnet, 30 min.\n\n20:06: lane started, Sonnet, est. 30 min.\n\n20:20: lane done (f342c6a29, 12 min, est. 30). Statements checked by orchestrator: ifEq, ifNe, reflDecide, split say what their names claim. SW-6009 filed.\n\nVerified on main and pushed. Model result: Sonnet, worked, 12 min (est. 30).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "f342c6a29"
+      ]
     },
     {
       "id": 6000,
