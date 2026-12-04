@@ -45,7 +45,6 @@ theorem printableIff ∀ (barcode: Barcode) (length: Nat)
       )
   }
 
---| Printing a barcode takes at least one instruction.
 theorem printsNeedInstructions ∀ (instructions: List Color) (barcode: Barcode)
     (could: CouldPrint instructions barcode):
     0 < instructions.length :=
@@ -65,8 +64,6 @@ theorem printsItself ∀ (barcode: Barcode): CouldPrint (barcode.map .anyPaint).
     | Unreadable => Inr byComputing
   (stripe.anyPaint, (rewrite sameIndex, NonEmptyList.getMap barcode Stripe.anyPaint index, found), shows)
 
---| The instructions include each colour the barcode shows, and those colours are all different, so
---| there are at least as many instructions as colours.
 theorem printsEveryColor ∀ (instructions: List Color) (barcode: Barcode)
     (could: CouldPrint instructions barcode):
     barcode.colors.length ≤ instructions.length :=
@@ -97,7 +94,6 @@ theorem printsEveryColor ∀ (instructions: List Color) (barcode: Barcode)
           cases
       rewrite isPainted then List.memOfGet instructions _ painted atColumn)
 
---| Any instructions that print the barcode are at least as many as `fewestPossible`.
 theorem printsAtLeastPossible ∀ (instructions: List Color) (barcode: Barcode)
     (could: CouldPrint instructions barcode):
     barcode.fewestPossible ≤ instructions.length :=

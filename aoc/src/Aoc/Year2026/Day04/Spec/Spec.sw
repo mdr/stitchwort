@@ -17,7 +17,6 @@ def CouldPrint (instructions: List Color) (barcode: Barcode): Prop :=
     → ∃ (painted: Color) => instructions.get (index % instructions.length) = Some painted
       ∧ (stripe = Seen painted ∨ stripe = Unreadable)
 
---| `count` instructions could print the barcode, and no fewer could.
 def IsFewest (barcode: Barcode) (count: Nat): Prop :=
   (∃ (instructions: List Color) => instructions.length = count ∧ CouldPrint instructions barcode)
     ∧ ∀ (instructions: List Color) => CouldPrint instructions barcode → count ≤ instructions.length
