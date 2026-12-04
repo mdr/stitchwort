@@ -43315,12 +43315,12 @@
     {
       "id": 5999,
       "title": "DecEq lemmas for proofs about repeat arms: DecEq.reflDecide (if p = p then a else b = a) and a match-friendly split, replacing verbose DecEq.decide record matches",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5999",
       "labels": [],
       "epic": "std-library",
-      "body": "From SW-5937 (Sonnet): six such matches written in List/Take/Positions/SortLemmas proofs. Sonnet, 30 min.",
+      "body": "From SW-5937 (Sonnet): six such matches written in List/Take/Positions/SortLemmas proofs. Sonnet, 30 min.\n\n20:06: lane started, Sonnet, est. 30 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
