@@ -93,6 +93,27 @@ test "custom text" := "${freezing}" == "0°C"
 test "inside a list" := "${[freezing]}" == "[0°C]"
 -- end custom-show
 
+-- begin determined
+interface Contents (c: Type) (item: Type) = { contents: c → List item }
+
+type Hand = { cards: List Card }
+
+instance Hand.instContents: Contents Hand Card := { contents = hand => hand.cards }
+
+instance Contents.instOption: Contents (Option a) a := {
+  contents = match
+    | Some x => [x]
+    | None => []
+}
+
+def howMany [auto contents: Contents c item] (container: c): Nat := (Contents.contents container).length
+
+def hand: Hand := { cards = [aceOfSpades, twoOfClubs] }
+
+test "count what's inside" := howMany hand == 2 ∧ howMany (Some 3) == 1
+test "the item type comes from the instance" := (Contents.contents hand).map .suit == [Spades, Clubs]
+-- end determined
+
 -- begin custom-order
 def highestFirst (cards: List Card): List Card := cards.sortBy (a b => Ord.compare b.rank a.rank)
 

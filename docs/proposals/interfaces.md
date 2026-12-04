@@ -472,7 +472,10 @@ interface DecEq (a: Type) =
   elaborator keeps: this record is an interface. The kernel sees a data
   type with one constructor, as for any record.
 - **One parameter, a type** (D174). `a: Type`, so the interface itself is
-  in `Type`. No universe change.
+  in `Type`. No universe change. Later lifted in part (D3960, SW-6037):
+  further type parameters that the first one determines, as in `ToList
+  (c: Type) (item: Type)`; see
+  [type-former-interfaces.md](type-former-interfaces.md).
 - **Fields are operations and laws.** A field whose type is a
   proposition is a law, erased at runtime like any proof field. A field
   may mention earlier fields, as record fields can.

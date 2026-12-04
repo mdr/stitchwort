@@ -1,0 +1,23 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[L-METHOD-SECTION] Hint: write this lambda as a method section: `.shelves`
+    ╭─[ reject/interface-determined-mismatch.sw:10:64 ]
+    │
+ 10 │ instance Stock.instItems: Items Stock (Text, Nat) := { items = s => s.shelves }
+    │                                                                ───────┬──────  
+    │                                                                       ╰──────── write `.shelves`
+    │ 
+    │ Note: a method section `.f.g args` is the lambda `x => x.f.g args`, with the receiver left out; as an argument it takes no arguments, so a section with some is bracketed (docs/syntax.md, "Method sections"); the quick fix "Write a method section" does it
+────╯
+try: write a method section
+[E-TYPE-MISMATCH] Error: `Stock.instItems` gives `Items Stock (Text, Nat)`, but `Items Stock Nat` is needed
+    ╭─[ reject/interface-determined-mismatch.sw:16:21 ]
+    │
+ 16 │ def stocked: Nat := total stock
+    │                     ─────┬─────  
+    │                          ╰─────── this needs `Items Stock Nat`
+    │ 
+    │ Note: `Items`'s parameters after the first are determined by the instance found for the first
+────╯

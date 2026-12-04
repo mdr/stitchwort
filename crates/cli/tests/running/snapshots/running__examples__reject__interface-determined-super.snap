@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-INTERFACE-SHAPE] Error: `Items` has 2 parameters, so it can't have a superclass; the field `pretty` is one, as its type is the interface `Pretty`
+    ╭─[ reject/interface-determined-super.sw:10:3 ]
+    │
+ 10 │   pretty: Pretty c,
+    │   ───┬──  
+    │      ╰──── `Items` has 2 parameters, so it can't have a superclass; the field `pretty` is one, as its type is the interface `Pretty`
+    │ 
+    │ Note: only an interface with one parameter can have superclasses; ask for the other interface as an `auto` parameter where it's used instead
+────╯

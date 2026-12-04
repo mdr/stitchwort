@@ -1,14 +1,13 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-INTERFACE-SHAPE] Error: an interface has one parameter, a type: `interface Convert (a: Type) = { … }`
-   ╭─[ reject/interface-shape.sw:5:1 ]
+[E-INTERFACE-SHAPE] Error: an interface's parameters are types: `interface Sized (a: Type) = { … }`
+   ╭─[ reject/interface-shape.sw:7:1 ]
    │
- 5 │ ╭─▶ interface Convert (a: Type) (b: Type) =
- 6 │ ├─▶   { convert: a → b }
-   │ │                          
-   │ ╰────────────────────────── an interface has one parameter, a type: `interface Convert (a: Type) = { … }`
-   │     
-   │     Note: interfaces with several parameters, or over type constructors, aren't supported
+ 7 │ interface Sized (a: Type) (n: Nat) = { size: a → Nat }
+   │ ───────────────────────────┬──────────────────────────  
+   │                            ╰──────────────────────────── an interface's parameters are types: `interface Sized (a: Type) = { … }`
+   │ 
+   │ Note: instances are found by the first parameter's type, and any later ones are types the instance determines, as in `interface ToList (c: Type) (item: Type)`; interfaces over type constructors aren't supported
 ───╯
