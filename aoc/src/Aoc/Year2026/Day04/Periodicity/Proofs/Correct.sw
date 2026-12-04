@@ -21,13 +21,6 @@ def trueMismatches (barcode: Barcode): List Nat := (0 ..< barcode.length).map (m
 
 def goodShifts (barcode: Barcode): Array Bool := Array.fromList ((trueMismatches barcode).map (count => count == 0))
 
-theorem findCongMem ∀ (xs: List a) (p1 p2: a → Bool)
-    (same: ∀ (x: a) (m: x ∈ xs) => p1 x = p2 x):
-    xs.find p1 = xs.find p2 :=
-  match xs with
-    | [] => byComputing
-    | [x, ..rest] => rewrite same x (Inl byComputing), findCongMem rest p1 p2 (y m => same y (Inr m))
-
 theorem goodShiftAt ∀ (barcode: Barcode) (shift: Nat)
     (below: shift < barcode.length):
     (goodShifts barcode).getOr shift False = True ↔ GoodShift barcode shift :=
@@ -80,7 +73,7 @@ theorem shortestPeriodAgrees ∀ (barcode: Barcode):
     shortestPeriod barcode.length (trueMismatches barcode) = barcode.fewestInstructions :=
   Eq.cong
     (found => Option.getOrElse found 0)
-    (findCongMem
+    (List.findCongMem
       (1 ..= barcode.length)
       (periodFits barcode.length (goodShifts barcode))
       (printableIn (barcode.map .requirement))
