@@ -1,5 +1,5 @@
 {
-  "next": 5862,
+  "next": 5863,
   "tickets": [
     {
       "id": 47,
@@ -41232,7 +41232,7 @@
       "where": "SW-5851",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From the AoC session after SW-5821, 3 Dec. Works: Set.containsTimeAtMost trees key Ord.compare.cost 11 (other => …). Workaround: _ in place of Ord.compare.cost (day 3 Cost.sw line 156). Likely the queued .cost term (type annotation) not unfolded during the comparison, or alias not unfolded. Bug fix carries a test. Fable/Opus, 30 min.\n\n09:57 4 Dec: Opus build lane, est. 30 min.",
+      "body": "From the AoC session after SW-5821, 3 Dec. Works: Set.containsTimeAtMost trees key Ord.compare.cost 11 (other => …). Workaround: _ in place of Ord.compare.cost (day 3 Cost.sw line 156). Likely the queued .cost term (type annotation) not unfolded during the comparison, or alias not unfolded. Bug fix carries a test. Fable/Opus, 30 min.\n\n09:57 4 Dec: Opus build lane, est. 30 min.\n\n10:28: lane done (1b6829b5a, 43e793f64, fa2c35813; 30 min, est. 30). Cause not the alias: a ≤ stuck on a pending .cost placeholder compared args (9 vs 11) instead of waiting; new stuck_on_pending in unify.rs same_heads. Day 3 line 156 back to Ord.compare.cost. Merged; verifier running. Finding SW-5862.",
       "created": "2026-12-03",
       "updated": "2026-12-04",
       "commits": []
@@ -41363,6 +41363,19 @@
       "labels": [],
       "epic": "elaborator-kernel",
       "body": "Found by SW-5852's verifier (all-examples run), 4 Dec. Both fail on a binary built from 054a261dc. Read the failure and recent unifier/elab merges first (SW-5770 aa4f2a1a5/83465f0e9, SW-5820, SW-5742, SW-5728); bisect only if that can't explain it. Opus, 40 min. Next build slot.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5862,
+      "title": "Audit callers of blocked/blocked_within (values_differ, fill_after_meeting, …): they skip pending placeholders as SW-5851's same_heads did, so a computed constant moved across ≤ or + may fail instead of waiting",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5851 (Opus). Opus, 40 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
