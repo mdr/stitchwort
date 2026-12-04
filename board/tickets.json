@@ -1,5 +1,5 @@
 {
-  "next": 6032,
+  "next": 6034,
   "tickets": [
     {
       "id": 47,
@@ -43576,7 +43576,7 @@
       "where": ".claude/worktrees/SW-6017",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "From SW-6006 (Opus): with a stuck native Nat +, the sum keeps what a glued call computes to, not the call, so r + spread a can't be displayed (⊢ …), read back as written, scanned for dictionaries or rewritten when the argument computes large. Where: value.rs run_native / native::run_partial Native::Add / nat_add::stuck. May change folded read-backs, goal displays and hashes. Kernel evaluator → Opus, Fable review. Est. 60 min. Repro (r + spread a = r := ? shows ⊢ …):\n\n```\ndef spread (y: Nat): Nat :=\n  let a0 := y + 1\n  let a1 := a0 * a0\n  let a2 := a1 * a1\n  let a3 := a2 * a2\n  let a4 := a3 * a3\n  let a5 := a4 * a4\n  let a6 := a5 * a5\n  let a7 := a6 * a6\n  let a8 := a7 * a7\n  let a9 := a8 * a8\n  let a10 := a9 * a9\n  let a11 := a10 * a10\n  let a12 := a11 * a11\n  let a13 := a12 * a12\n  let a14 := a13 * a13\n  let a15 := a14 * a14\n  let a16 := a15 * a15\n  let a17 := a16 * a16\n  let a18 := a17 * a17\n  let a19 := a18 * a18\n  let a20 := a19 * a19\n  let a21 := a20 * a20\n  let a22 := a21 * a21\n  a22\n\ndef slow (x: Nat): Nat := (0 ..< 200).foldLeft x (acc _ => acc)\ntheorem t ∀ (a b r: Nat): slow a + r = r := ?\n```\n\n20:40: lane started, Opus, est. 60 min; Fable review if kernel evaluation changes.\n\n21:22: lane done (972df9de7, c790c6df1; 45 min, est. 60). Native results over glued calls kept as calls; also fixes SW-6006 at 50 iterations (200 still runs past the unconfirmed budget: lazy natives would fix, decision after Fable review). Fable review running. Findings SW-6026 SW-6027 SW-6028.",
+      "body": "From SW-6006 (Opus): with a stuck native Nat +, the sum keeps what a glued call computes to, not the call, so r + spread a can't be displayed (⊢ …), read back as written, scanned for dictionaries or rewritten when the argument computes large. Where: value.rs run_native / native::run_partial Native::Add / nat_add::stuck. May change folded read-backs, goal displays and hashes. Kernel evaluator → Opus, Fable review. Est. 60 min. Repro (r + spread a = r := ? shows ⊢ …):\n\n```\ndef spread (y: Nat): Nat :=\n  let a0 := y + 1\n  let a1 := a0 * a0\n  let a2 := a1 * a1\n  let a3 := a2 * a2\n  let a4 := a3 * a3\n  let a5 := a4 * a4\n  let a6 := a5 * a5\n  let a7 := a6 * a6\n  let a8 := a7 * a7\n  let a9 := a8 * a8\n  let a10 := a9 * a9\n  let a11 := a10 * a10\n  let a12 := a11 * a11\n  let a13 := a12 * a12\n  let a14 := a13 * a13\n  let a15 := a14 * a14\n  let a16 := a15 * a15\n  let a17 := a16 * a16\n  let a18 := a17 * a17\n  let a19 := a18 * a18\n  let a20 := a19 * a19\n  let a21 := a20 * a20\n  let a22 := a21 * a21\n  a22\n\ndef slow (x: Nat): Nat := (0 ..< 200).foldLeft x (acc _ => acc)\ntheorem t ∀ (a b r: Nat): slow a + r = r := ?\n```\n\n20:40: lane started, Opus, est. 60 min; Fable review if kernel evaluation changes.\n\n21:22: lane done (972df9de7, c790c6df1; 45 min, est. 60). Native results over glued calls kept as calls; also fixes SW-6006 at 50 iterations (200 still runs past the unconfirmed budget: lazy natives would fix, decision after Fable review). Fable review running. Findings SW-6026 SW-6027 SW-6028.\n\n21:27 Fable review: sound to merge with follow-ups (SW-6032, SW-6033, SW-6026). Verifier must add tools/fmt --no-cache, soundness, differential, Day04.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -43693,7 +43693,7 @@
       "where": "",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-6017 (Opus). Sonnet or Opus, 30 min.",
+      "body": "From SW-6017 (Opus). Sonnet or Opus, 30 min.\n\nFable review of SW-6017: also match-induct-list-cases shows ⊢ 0 ≤ [].length (Shown mode steps the native once via matches_at_once/unfold_once): treat a native-headed call as its unfolding in shown and computes-to read-backs.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -43759,6 +43759,32 @@
       "labels": [],
       "epic": "docs-tutorials",
       "body": "From SW-6022 (Opus). DeepSeek, 10 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6032,
+      "title": "Known-stuck lazy natives: leave a number native unrun when the argument its case tree matches first is already forced and not number-headed (r + spread a), instead of running it and keeping the result (SW-6017's GluedNative); short note in docs/proposals and a profile on iterate/fold proofs first",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "From the Fable review of SW-6017, 4 Dec: sound; general lazy natives rejected (deep unrun chains in folds, closed sums stop collapsing). Expected to make SW-6006's 200-iteration repro check (unverified). Orchestrator's call: pursue as measured follow-up. Opus note + build, Fable review.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6033,
+      "title": "SW-6017 review follow-ups: docs/core.md 'Glued calls' (only literal Nat and needs-forcing results are exempt; frames per level now four for these natives); stale comments value.rs ~4265 and ~4456 ('A native is never glued'); consider exempting fieldless constructor results (True/False) from wrapping if project proofs churn",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "From the Fable review of SW-6017. Sonnet, 20 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
