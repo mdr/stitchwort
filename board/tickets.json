@@ -41438,28 +41438,36 @@
     {
       "id": 5866,
       "title": "Nat.reverseBits is quadratic in width (recomputes Nat.pow 2 width per level): 34% of day 4's NTT, 161M Nat.pow calls; make it O(width) with an accumulator, same results",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "SW-5866",
       "labels": [],
       "epic": "performance",
-      "body": "From the AoC session (Matt asked), 4 Dec, day 4 NTT profile. Sonnet.\n\n11:03 4 Dec: Sonnet lane with SW-5867, est. 40 min.\n\n11:16: lane done (9921bfc4d, ea8d94084, 02dfd7f27; 11 min, est. 40). Day 4 NTT native 3.1 → 1.3 s, machine 31.0 → 13.4 s (before measured at load 60). reverseBits via accumulator; Mod.ofNat gives the range proof by Nat.modLt instead of deciding Nat.leq; Mod.sub wraps once (Mod.subEq added); statements unchanged; 63 prelude hashes moved (migration). Merged; verifier running. Finding SW-5876.",
+      "body": "From the AoC session (Matt asked), 4 Dec, day 4 NTT profile. Sonnet.\n\n11:03 4 Dec: Sonnet lane with SW-5867, est. 40 min.\n\n11:16: lane done (9921bfc4d, ea8d94084, 02dfd7f27; 11 min, est. 40). Day 4 NTT native 3.1 → 1.3 s, machine 31.0 → 13.4 s (before measured at load 60). reverseBits via accumulator; Mod.ofNat gives the range proof by Nat.modLt instead of deciding Nat.leq; Mod.sub wraps once (Mod.subEq added); statements unchanged; 63 prelude hashes moved (migration). Merged; verifier running. Finding SW-5876.\n\nVerified on main (std Mod/Bits tests, prelude/example/pinned hashes, day 4 Periodicity tests 25/25) and pushed. Model result: Sonnet, worked, 11 min (est. 40).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "9921bfc4d",
+        "ea8d94084",
+        "02dfd7f27"
+      ]
     },
     {
       "id": 5867,
       "title": "Mod.ofNat is 39.5% self time of day 4's NTT (67.3M calls, ~260 ns each on the machine): every Mod.add/mul/sub/neg goes through it; find what it does at run time and cut it (add without %, sub without neg+add, natives, proof erasure), results unchanged (D3447)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "SW-5866",
       "labels": [],
       "epic": "performance",
-      "body": "From the AoC session (Matt asked), 4 Dec, day 4 NTT profile. Profile first. Sonnet.",
+      "body": "From the AoC session (Matt asked), 4 Dec, day 4 NTT profile. Profile first. Sonnet.\n\nVerified on main (std Mod/Bits tests, prelude/example/pinned hashes, day 4 Periodicity tests 25/25) and pushed. Model result: Sonnet, worked, 11 min (est. 40).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "9921bfc4d",
+        "ea8d94084",
+        "02dfd7f27"
+      ]
     },
     {
       "id": 5868,
