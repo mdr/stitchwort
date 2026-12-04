@@ -61,6 +61,7 @@ use crate::value::{
     Closure, Elim, Ends, Head, LEVEL_CAP, RESERVED_LEVELS, Shared, Spine, Value, quot_mk_rep,
     quot_value,
 };
+use stitchwort_syntax::Span;
 
 thread_local! {
     static PLAIN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
@@ -143,8 +144,75 @@ thread_local! {
     static NATIVE_TIMES: std::cell::RefCell<Vec<(DefId, DefId)>> =
         const { std::cell::RefCell::new(Vec::new()) };
     /// What the running count charged for building an `Array` from its list
-    /// and reading the list back out ([`charge_array_copy`]).
+    /// and reading the list back out ([`charge_array_copy`]), and for the
+    /// copies a call pays ([`SiteCharge::Copies`]).
     static COPIED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// The calls the running count charges differently by where they are
+    /// ([`count_calls_charging`]).
+    static SITES: std::cell::RefCell<crate::collections::HashMap<(Span, DefId), SiteCharge>> =
+        std::cell::RefCell::new(Default::default());
+    /// The innermost source span around what is evaluating now, within the
+    /// current definition's body or closure, while a count runs: the key of
+    /// [`SITES`], as the elaborator's time functions key their verdicts.
+    static SPAN: std::cell::Cell<Option<Span>> = const { std::cell::Cell::new(None) };
+}
+
+/// How a count charges one call, found by the elaborator's last-use
+/// analysis (`stitchwort_elab::consume`, D3949): an array change (`set`,
+/// `push`, `pop`) made in place costs 1 instead of its trusted time, and a
+/// call passing a shared array to a parameter its callee changes pays a
+/// copy of it, its size plus 1, for each listed parameter (and record
+/// field path).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SiteCharge {
+    InPlace,
+    Copies(Vec<(usize, Vec<usize>)>),
+}
+
+/// The site key for a call of `id` made now, and what it is charged.
+fn site_charge(id: DefId) -> Option<SiteCharge> {
+    let span = SPAN.with(|s| s.get())?;
+    SITES.with(|s| s.borrow().get(&(span, id)).cloned())
+}
+
+/// Runs `f` with `span` around it: a body entered (with its definition's
+/// span, which keys the calls its tree's root makes, whose own location
+/// `peel_lams` drops), or a closure (with none), whose calls are keyed by
+/// its own spans.
+fn in_body<T>(span: Option<Span>, f: impl FnOnce() -> T) -> T {
+    if !counting() {
+        return f();
+    }
+    let outer = SPAN.with(|s| s.replace(span));
+    let out = f();
+    SPAN.with(|s| s.set(outer));
+    out
+}
+
+/// Charges the copies a call of `id` on `spine` pays.
+fn charge_copies(g: &Ev, copies: &[(usize, Vec<usize>)], spine: &[Elim]) -> Result<()> {
+    for (k, path) in copies {
+        let Some(Elim::App(arg, _)) = spine.get(*k) else {
+            continue;
+        };
+        let mut value = Some(force(g, arg.clone())?);
+        for &j in path {
+            value = match unfold_folded(g, value.take().expect("a value"))? {
+                Value::Ctor(_, 0, fields) if j < fields.len() => Some(force(g, fields[j].clone())?),
+                _ => None,
+            };
+            if value.is_none() {
+                break;
+            }
+        }
+        if let Some(value) = value
+            && let Value::Ctor(d, 0, fields) = unfold_folded(g, value)?
+            && let [list] = &fields[..]
+        {
+            charge_array_copy(g, d, list)?;
+        }
+    }
+    Ok(())
 }
 
 /// The calls one evaluation made, in the unit of docs/proposals/cost-bounds.md
@@ -194,23 +262,37 @@ impl Calls {
 /// running, the evaluator pays one thread-local read per full application.
 /// Counts don't nest: an inner `count_calls` takes over until it returns.
 pub fn count_calls<T>(f: impl FnOnce() -> T) -> (T, Calls) {
-    count_calls_charging(&[], f)
+    count_calls_charging(&[], &[], f)
 }
 
 /// [`count_calls`], with each definition of `times` charged its trusted
 /// time (`@[nativeTime]`, the elaborator's `native_times`) instead of
 /// counting its call: the time function on the call's arguments, computed
 /// uncounted, as `f.time` derived through it charges, with nothing the
-/// definition calls counted.
-pub fn count_calls_charging<T>(times: &[(DefId, DefId)], f: impl FnOnce() -> T) -> (T, Calls) {
+/// definition calls counted. `sites` (the elaborator's `consume_sites`)
+/// are the calls charged by where they are: a change in place costs 1, and
+/// a call passing a shared array to a parameter that is changed pays its
+/// copy ([`SiteCharge`]). They are the verdicts `f.time` is derived from,
+/// read rather than worked out again, so the audit checks how the time
+/// functions add the charges up; whether a change charged 1 really is in
+/// place is the machine's copy count's to check.
+pub fn count_calls_charging<T>(
+    times: &[(DefId, DefId)],
+    sites: &[((Span, DefId), SiteCharge)],
+    f: impl FnOnce() -> T,
+) -> (T, Calls) {
     let outer = CALLS.with(|c| c.replace(Some(Default::default())));
     let was_native = IN_NATIVE.with(|n| n.replace(false));
     let outer_times = NATIVE_TIMES.with(|t| t.replace(times.to_vec()));
     let outer_copied = COPIED.with(|c| c.replace(0));
+    let outer_sites = SITES.with(|s| s.replace(sites.iter().cloned().collect()));
+    let outer_span = SPAN.with(|s| s.replace(None));
     let out = f();
     let counted = CALLS.with(|c| c.replace(outer)).unwrap_or_default();
     IN_NATIVE.with(|n| n.set(was_native));
     NATIVE_TIMES.with(|t| t.replace(outer_times));
+    SITES.with(|s| s.replace(outer_sites));
+    SPAN.with(|s| s.set(outer_span));
     let copied = COPIED.with(|c| c.replace(outer_copied));
     (
         out,
@@ -511,9 +593,58 @@ fn eval_app(g: &Ev, env: &[Value], term: &Term) -> Result<Value> {
     let a = if counting() && erased_argument(g, &f) {
         in_type(|| eval(g, env, a))?
     } else {
-        eval(g, env, a)?
+        let value = eval(g, env, a)?;
+        eta_at_site(g, a, value)?
     };
     apply_icit(g, f, a, *i)
+}
+
+/// A named definition passed as an argument (`xs.foldLeft counts bump`) is
+/// read as its eta-expansion `x => bump x`, called at the location of the
+/// call it is passed to, as `f.time` reads it: where that site copies an
+/// array `bump` changes ([`SiteCharge::Copies`]), each call of it is charged
+/// the copy there. Elsewhere the value is left as it is.
+fn eta_at_site(g: &Ev, arg: &Term, value: Value) -> Result<Value> {
+    if !charging() {
+        return Ok(value);
+    }
+    let mut head = arg;
+    let mut given = 0;
+    loop {
+        match head {
+            Term::Loc(_, x) | Term::Ann(x, _) => head = x,
+            Term::App(f, _, _) => {
+                given += 1;
+                head = f;
+            }
+            _ => break,
+        }
+    }
+    let Term::Def(id) = head else {
+        return Ok(value);
+    };
+    let arity = g.def(*id).arity;
+    let Some(span) = SPAN.with(|s| s.get()) else {
+        return Ok(value);
+    };
+    if given >= arity || !matches!(site_charge(*id), Some(SiteCharge::Copies(_))) {
+        return Ok(value);
+    }
+    let n = arity - given;
+    let mut call = Term::Var(n);
+    for j in (0..n).rev() {
+        call = Term::App(Rc::new(call), Rc::new(Term::Var(j)), Icit::Explicit);
+    }
+    let mut eta = Term::Loc(span, Rc::new(call));
+    for _ in 0..n {
+        eta = Term::Lam(
+            crate::term::Name::from("%x"),
+            Icit::Explicit,
+            Rc::new(eta),
+            ProofMark::NotProof,
+        );
+    }
+    eval(g, &[value], &eta)
 }
 
 pub fn eval(g: &Ev, env: &[Value], term: &Term) -> Result<Value> {
@@ -567,7 +698,13 @@ pub fn eval(g: &Ev, env: &[Value], term: &Term) -> Result<Value> {
             *i,
             Closure {
                 env: env.into(),
-                body: b.clone(),
+                // While counting, the body keeps the span around the
+                // lambda: a call at its top is keyed by the innermost
+                // location over it, as `f.time` keys it ([`SiteCharge`]).
+                body: match SPAN.with(|s| s.get()) {
+                    Some(span) if counting() => Rc::new(Term::Loc(span, b.clone())),
+                    _ => b.clone(),
+                },
             },
             *mark,
         ),
@@ -582,8 +719,10 @@ pub fn eval(g: &Ev, env: &[Value], term: &Term) -> Result<Value> {
             eval(g, &env, body)?
         }
         Term::Case(..) | Term::NumCase(..) => {
-            eval_tree(g, env.to_vec(), term, false, false, None, Vec::new())?
-                .expect("internal error: a case outside a definition's case tree got stuck")
+            let outer = SPAN.with(|c| c.get());
+            let out = eval_tree(g, env.to_vec(), term, false, false, None, Vec::new());
+            SPAN.with(|c| c.set(outer));
+            out?.expect("internal error: a case outside a definition's case tree got stuck")
         }
         Term::Eq(ty, a, b) => in_type(|| {
             Ok::<_, crate::budget::ResourceError>(Value::Eq(
@@ -634,6 +773,12 @@ pub fn eval(g: &Ev, env: &[Value], term: &Term) -> Result<Value> {
         }
         // The one computation rule: `Quot.lift f h (Quot.mk a)` is `f a`.
         Term::Quot(form, args, _, mark) => eval_quot(g, env, *form, args, *mark)?,
+        Term::Loc(s, t) if counting() => {
+            let outer = SPAN.with(|c| c.replace(Some(*s)));
+            let out = eval(g, env, t);
+            SPAN.with(|c| c.set(outer));
+            out?
+        }
         Term::Loc(_, t) => eval(g, env, t)?,
         Term::Proj(d, i, t) => project(g, *d, *i, eval(g, env, t)?)?,
     })
@@ -664,7 +809,7 @@ fn eta_case(g: &Ev, d: crate::term::DataId) -> bool {
 pub fn apply_closure(g: &Ev, closure: &Closure, arg: Value) -> Result<Value> {
     let mut env = closure.env.to_vec();
     env.push(arg);
-    eval(g, &env, &closure.body)
+    in_body(None, || eval(g, &env, &closure.body))
 }
 
 pub fn apply_icit(g: &Ev, f: Value, arg: Value, icit: Icit) -> Result<Value> {
@@ -832,22 +977,35 @@ fn unfold(g: &Ev, id: DefId, spine: Vec<Elim>) -> Result<Value> {
         && !crate::value::hidden(g, id)
         && !frozen
         && !folds(g, id);
+    let site = if computes && charging() {
+        site_charge(id)
+    } else {
+        None
+    };
+    if let Some(SiteCharge::Copies(copies)) = &site {
+        charge_copies(g, copies, &spine)?;
+    }
     if computes
         && charging()
         && let Some(charge) = native_time(g, id, &spine)?
     {
+        let charge = if site == Some(SiteCharge::InPlace) {
+            1
+        } else {
+            charge
+        };
         CALLS.with(|c| {
             if let Some(calls) = c.borrow_mut().as_mut() {
                 *calls.entry(id).or_insert(0) += charge;
             }
         });
         IN_NATIVE.with(|n| n.set(true));
-        let out = unfold_uncounted(g, id, spine);
+        let out = in_body(None, || unfold_uncounted(g, id, spine));
         end_native(true);
         return out;
     }
     let native = computes && count_call(g, id);
-    let out = unfold_uncounted(g, id, spine);
+    let out = in_body(Some(g.def(id).span()), || unfold_uncounted(g, id, spine));
     end_native(native);
     out
 }
@@ -1094,7 +1252,16 @@ fn eval_tree(
     def: Option<DefId>,
     mut bound: Vec<Bound>,
 ) -> Result<Option<Value>> {
-    match term.strip_loc() {
+    // The tree's spans key the calls of the leaf reached, as `f.time`'s
+    // tree keys them (`SiteCharge`); a body is entered with none.
+    let mut term = term;
+    while let Term::Loc(s, inner) = term {
+        if counting() {
+            SPAN.with(|c| c.set(Some(*s)));
+        }
+        term = inner;
+    }
+    match term {
         Term::Case(ix, d, branches) => {
             let (c, fields) = match scrutinee(g, env[env.len() - 1 - ix].clone())? {
                 // Another type's constructor, from an ill-typed term the

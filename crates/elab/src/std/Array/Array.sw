@@ -115,11 +115,10 @@ def Array.toVec (array: Array a): Vec a array.size := Vec.fromList array.toList
 --| unchanged. O(1) when run, in place when nothing else holds the array.
 def Array.set (array: Array a) (index: Nat) (value: a): Array a := { toList = List.set array.toList index value }
 
---| `Array.set`'s time, `Array.set.time`: `array.size + 1`, a copy of the array: the native changes it in
---| place when nothing else holds it and copies it otherwise, and until the
---| time can tell the two apart (docs/proposals/array-costs.md §3, D3949)
---| every change is charged the copy, what the native that replaces it
---| costs when a program runs, trusted rather than proved (docs/syntax.md,
+--| `Array.set`'s time, `Array.set.time`: `array.size + 1`, a copy of the array, what the native
+--| that replaces it costs when something else holds the array, trusted
+--| rather than proved. Where the call is the array's last use, a caller's
+--| time charges 1 instead, the change in place (D3949; docs/syntax.md,
 --| "Time functions").
 @[nativeTime "Array.set"]
 def Array.setTime (array: Array a) (index: Nat) (value: a): Nat := array.size + 1
@@ -128,11 +127,10 @@ def Array.setTime (array: Array a) (index: Nat) (value: a): Nat := array.size + 
 --| place when nothing else holds the array.
 def Array.push (array: Array a) (value: a): Array a := { toList = List.append array.toList [value] }
 
---| `Array.push`'s time, `Array.push.time`: `array.size + 1`, a copy of the array: the native changes it in
---| place when nothing else holds it and copies it otherwise, and until the
---| time can tell the two apart (docs/proposals/array-costs.md §3, D3949)
---| every change is charged the copy, what the native that replaces it
---| costs when a program runs, trusted rather than proved (docs/syntax.md,
+--| `Array.push`'s time, `Array.push.time`: `array.size + 1`, a copy of the array, what the native
+--| that replaces it costs when something else holds the array, trusted
+--| rather than proved. Where the call is the array's last use, a caller's
+--| time charges 1 instead, the change in place (D3949; docs/syntax.md,
 --| "Time functions").
 @[nativeTime "Array.push"]
 def Array.pushTime (array: Array a) (value: a): Nat := array.size + 1
@@ -143,11 +141,10 @@ def Array.pop (array: Array a): Option (Array a, a) := match List.reverse array.
   | [] => None
   | [x, ..rest] => Some ({ toList = List.reverse rest }, x)
 
---| `Array.pop`'s time, `Array.pop.time`: `array.size + 1`, a copy of the array: the native changes it in
---| place when nothing else holds it and copies it otherwise, and until the
---| time can tell the two apart (docs/proposals/array-costs.md §3, D3949)
---| every change is charged the copy, what the native that replaces it
---| costs when a program runs, trusted rather than proved (docs/syntax.md,
+--| `Array.pop`'s time, `Array.pop.time`: `array.size + 1`, a copy of the array, what the native
+--| that replaces it costs when something else holds the array, trusted
+--| rather than proved. Where the call is the array's last use, a caller's
+--| time charges 1 instead, the change in place (D3949; docs/syntax.md,
 --| "Time functions").
 @[nativeTime "Array.pop"]
 def Array.popTime (array: Array a): Nat := array.size + 1
