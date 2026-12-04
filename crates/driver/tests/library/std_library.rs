@@ -616,10 +616,11 @@ fn dot_notation_loads_a_file_only_when_the_receivers_type_can_be_loaded() {
         loaded_by_dot("def x (xs: List Nat) : Nat := xs.size\n"),
         ["ListMore.sw"]
     );
-    // With `Clock` named, it might, and `.tick` might mean `Clock.tick`.
+    // With `Clock` named, `.tick` might mean `Clock.tick`, whose written
+    // result is a `Clock`, so the `.size` after it is `Clock.size` alone.
     assert_eq!(
         loaded_by_dot("import Std (Clock)\ndef x (c: Clock) : Nat := c.tick.size\n"),
-        ["Clock.sw", "ClockMore.sw", "ListMore.sw"]
+        ["Clock.sw", "ClockMore.sw"]
     );
     // A `Clock` from a function in another file: `Clock.sw` loads with it.
     assert_eq!(
