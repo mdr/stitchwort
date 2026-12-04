@@ -33,16 +33,22 @@ def rootFrom (modulus size bound base: Nat): Option TransformModulus
     else rootFrom modulus size bound (base + 1) [decreasing := arithmetic]
   else None
 
---| A modulus for transforms of `size` points whose results are below `bound`: the first prime
---| `multiple * size + 1` above `bound` with a suitable root, by Dirichlet's theorem on primes in
---| arithmetic progressions. Partial until that is proved.
-def findTransformModulus (size bound: Nat): {Partial} TransformModulus := searchFrom size bound (bound / size + 1)
+def IsPowerOfTwo (n: Nat): Prop := ∃ (k: Nat) => n = Nat.pow 2 k
 
-def searchFrom (size bound multiple: Nat): {Partial} TransformModulus :=
+theorem nextPowerOfTwoIs ∀ (n: Nat): IsPowerOfTwo (Nat.nextPowerOfTwo n) := (Nat.ceilLog2 n, byComputing)
+
+--| A modulus for transforms of `size` points whose results are below `bound`: the first prime
+--| `multiple * size + 1` above `bound` with a suitable root. One exists only when `size` is a power
+--| of two: for an odd size the root would have to be -1 and of odd order. Partial until that
+--| prime's existence is proved.
+def findTransformModulus (size bound: Nat) (powerOfTwo: IsPowerOfTwo size): {Partial} TransformModulus :=
+  searchFrom size bound powerOfTwo (bound / size + 1)
+
+def searchFrom (size bound: Nat) (powerOfTwo: IsPowerOfTwo size) (multiple: Nat): {Partial} TransformModulus :=
   let candidate := multiple * size + 1
   match (if Nat.isPrime candidate then rootFrom candidate size bound 2 else None) with
     | Some chosen => chosen
-    | None => searchFrom size bound (multiple + 1)
+    | None => searchFrom size bound powerOfTwo (multiple + 1)
 
 def inverse [n: Nat] (x: Mod n): Mod n := x.inv.getOrElse Mod.zero
 
@@ -84,7 +90,7 @@ def correlate (xs ys: List Nat): {Partial} List Nat :=
   if xs.isEmpty || ys.isEmpty then []
   else
     let size := Nat.nextPowerOfTwo (xs.length + ys.length - 1)
-    let chosen := findTransformModulus size (xs.sum * ys.sum)
+    let chosen := findTransformModulus size (xs.sum * ys.sum) (nextPowerOfTwoIs (xs.length + ys.length - 1))
     let root := chosen.rootMod
     let xsAtRoots := atRoots root size (xs.map Mod.ofNat)
     let ysAtRoots := atRoots root size (ys.map Mod.ofNat)
