@@ -6,7 +6,7 @@ import Std (Int, List, Option, Text)
 
 def eqTexts: List Text → List Text → Bool
   | [], [] => True
-  | [x, ..xs], [y, ..ys] => if x == y then eqTexts xs ys else False
+  | [x, ..xs], [x, ..ys] => eqTexts xs ys
   | _, _ => False
 
 -- A dial turn like "L68" or "R5": negative for left, positive for right.

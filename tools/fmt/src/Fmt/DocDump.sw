@@ -239,7 +239,8 @@ def groupDeclarations (current: List Text) (done: List (List Text)): (lines: Lis
 --| The first line where two texts differ, with the line's number from 1.
 def firstDifference (index: Nat): List Text → List Text → Option (Nat, Text, Text)
   | [], [] => None
-  | [a, ..rest], [b, ..others] => if a == b then firstDifference (index + 1) rest others else Some (index, a, b)
+  | [line, ..rest], [line, ..others] => firstDifference (index + 1) rest others
+  | [a, .._], [b, .._] => Some (index, a, b)
   | [a, .._], [] => Some (index, a, "<end>")
   | [], [b, .._] => Some (index, "<end>", b)
 

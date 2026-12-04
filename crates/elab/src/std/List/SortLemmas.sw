@@ -1768,9 +1768,9 @@ theorem List.removeFirstAbsent ∀ [auto eq: DecEq a] (xs: List a) (x: a) (n: x 
   match xs with
     | [] => byComputing
     | [y, ..ys] =>
-      match e: y == x with
-        | True => Void.impossible (n (Inl e.read))
-        | False => rewrite List.removeFirstAbsent ys x (m => n (Inr m))
+      match DecEq.decide y x with
+        | { holds = True, sound = same, complete = _ } => Void.impossible (n (Inl (same byComputing)))
+        | { holds = False, sound = _, complete = _ } => rewrite List.removeFirstAbsent ys x (m => n (Inr m))
 
 --| With `x` in the list, `x` and the rest are the list in another order.
 theorem List.occurrencesRemoveFirst [auto eq: DecEq a]:
@@ -1778,11 +1778,11 @@ theorem List.occurrencesRemoveFirst [auto eq: DecEq a]:
       = Bool.toNat (p x) + List.occurrences (ys.removeFirst x) p
   | [], x, m, p => m.impossible
   | [y, ..ys], x, m, p =>
-    match e: y == x with
-      | True => rewrite e.read
-      | False =>
+    match DecEq.decide y x with
+      | { holds = True, sound = same, complete = _ } => rewrite same byComputing
+      | { holds = False, sound = _, complete = missed } =>
         let later: x ∈ ys := match m with
-          | Inl same => (e.read same).impossible
+          | Inl same => Void.impossible (Bool.falseNotTrue (missed same))
           | Inr rest => rest
         rewrite List.occurrencesRemoveFirst ys x later p then Nat.addLeftComm (Bool.toNat (p y)) (Bool.toNat (p x)) _
 
@@ -1812,11 +1812,11 @@ theorem List.sumByRemoveFirst [auto eq: DecEq a] [auto add: Add b]:
     ∀ (ys: List a) (x ∈ ys) => ∀ (f: a → b) => List.sumBy ys f = f x + List.sumBy (ys.removeFirst x) f
   | [], x, m, f => m.impossible
   | [y, ..ys], x, m, f =>
-    match e: y == x with
-      | True => rewrite List.sumByCons ys y f, e.read
-      | False =>
+    match DecEq.decide y x with
+      | { holds = True, sound = same, complete = _ } => rewrite List.sumByCons ys y f, same byComputing
+      | { holds = False, sound = _, complete = missed } =>
         let later: x ∈ ys := match m with
-          | Inl same => (e.read same).impossible
+          | Inl same => Void.impossible (Bool.falseNotTrue (missed same))
           | Inr rest => rest
         rewrite List.sumByCons ys y f, List.sumByCons (ys.removeFirst x) y f, List.sumByRemoveFirst ys x later f then
           Add.addLeftComm (f y) (f x) _
@@ -1847,11 +1847,11 @@ theorem List.productRemoveFirst ∀ [auto eq: DecEq a] [auto mul: Mul a]
   match ys, m with
     | [], m => m.impossible
     | [y, ..ys], m =>
-      match e: y == x with
-        | True => rewrite List.productCons y ys, e.read
-        | False =>
+      match DecEq.decide y x with
+        | { holds = True, sound = same, complete = _ } => rewrite List.productCons y ys, same byComputing
+        | { holds = False, sound = _, complete = missed } =>
           let later: x ∈ ys := match m with
-            | Inl same => (e.read same).impossible
+            | Inl same => Void.impossible (Bool.falseNotTrue (missed same))
             | Inr rest => rest
           let rest := List.product (ys.removeFirst x)
           rewrite List.productCons y ys,
@@ -2327,9 +2327,9 @@ theorem List.sumByRangeSucc ∀ [auto add: Add c] (f: Nat → c) (n: Nat):
 theorem List.memOfRemoveFirst ∀ [auto eq: DecEq a] (ys: List a) (x y: a) (member: y ∈ ys.removeFirst x): y ∈ ys :=
   match ys with
     | [first, ..ys] =>
-      match e: first == x with
-        | True => Inr member
-        | False =>
+      match DecEq.decide first x with
+        | { holds = True, sound = _, complete = _ } => Inr member
+        | { holds = False, sound = _, complete = _ } =>
           match member with
             | Inl same => Inl same
             | Inr later => Inr (List.memOfRemoveFirst ys x y later)
@@ -2342,12 +2342,12 @@ theorem List.memRemoveFirst ∀ [auto eq: DecEq a] (ys: List a) (x y: a)
     y ∈ ys.removeFirst x :=
   match ys with
     | [first, ..ys] =>
-      match e: first == x with
-        | True =>
+      match DecEq.decide first x with
+        | { holds = True, sound = equal, complete = _ } =>
           match member with
-            | Inl same => Void.impossible (apart (Eq.trans same.flipped e.read))
+            | Inl same => Void.impossible (apart (Eq.trans same.flipped (equal byComputing)))
             | Inr later => later
-        | False =>
+        | { holds = False, sound = _, complete = _ } =>
           match member with
             | Inl same => Inl same
             | Inr later => Inr (List.memRemoveFirst ys x y apart later)
@@ -2359,13 +2359,13 @@ theorem List.distinctRemoveFirst ∀ [auto eq: DecEq a] (ys: List a) (x: a) (h: 
   match ys, h with
     | [], distinct => Both Trivial (member => member)
     | [first, ..ys], (Both fresh distinct) =>
-      match e: first == x with
-        | True => Both distinct (rewrite <- e.read then fresh)
-        | False =>
+      match DecEq.decide first x with
+        | { holds = True, sound = equal, complete = _ } => Both distinct (rewrite <- (equal byComputing) then fresh)
+        | { holds = False, sound = _, complete = missed } =>
           match List.distinctRemoveFirst ys x distinct with
             | Both restDistinct absent =>
               Both (Both (member => fresh (List.memOfRemoveFirst ys x first member)) restDistinct) (match
-                | Inl same => e.read same
+                | Inl same => Void.impossible (Bool.falseNotTrue (missed same))
                 | Inr later => absent later)
 
 --| The terms where `f` is not zero that `ys` has are in `rest`, once `x` is taken from both.

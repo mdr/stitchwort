@@ -24,7 +24,7 @@ def updated(): {IO} Pair2 := { base() | a = next() }
 
 def eqTexts: List Text → List Text → Bool
   | [], [] => True
-  | [x, ..xs], [y, ..ys] => if x == y then eqTexts xs ys else False
+  | [x, ..xs], [x, ..ys] => eqTexts xs ys
   | _, _ => False
 
 test "fields run in the order written" := (Pair.snd (IO.simulate ["1", "2"] backwards)).b == "1"

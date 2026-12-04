@@ -211,8 +211,8 @@ def meaningKept (file: SourceFile) (tidied: Tidied): Text :=
 
 def firstDifference: List Text → List Text → Option Text
   | [], [] => None
-  | [first, ..rest], [other, ..others] =>
-    if first == other then firstDifference rest others else Some "${first.trim} / ${other.trim}"
+  | [line, ..rest], [line, ..others] => firstDifference rest others
+  | [first, .._], [other, .._] => Some "${first.trim} / ${other.trim}"
   | [first, .._], [] => Some "${first.trim} / nothing"
   | [], [other, .._] => Some "nothing / ${other.trim}"
 

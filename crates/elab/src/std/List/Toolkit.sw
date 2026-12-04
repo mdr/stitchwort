@@ -440,8 +440,8 @@ def List.startsWith [auto eq: DecEq a]: (xs: List a) → (prefix: List a) → Bo
 @[tailrec]
 def List.stripPrefix [auto eq: DecEq a]: (xs: List a) → (prefix: List a) → Option (List a)
   | xs, [] => Some xs
-  | [], [_, .._] => None
-  | [x, ..xs], [p, ..ps] => if x == p then List.stripPrefix xs ps else None
+  | [x, ..xs], [x, ..ps] => List.stripPrefix xs ps
+  | _, _ => None
 
 --| The rest of `xs` after `prefix`, or `None` if `xs` doesn't start with it,
 --| comparing each item of `prefix` with the one in `xs` by `same`:
@@ -505,7 +505,8 @@ test "List.partition" :=
 @[tailrec]
 def List.lookup [auto eq: DecEq k]: (entries: List (Pair k v)) → (key: k) → Option v
   | [], _ => None
-  | [MkPair entryKey value, ..rest], key => if entryKey == key then Some value else rest.lookup key
+  | [MkPair key value, .._], key => Some value
+  | [_, ..rest], key => rest.lookup key
 
 --| `List.padRight xs width x` is `xs` followed by enough copies of `x` to make it
 --| `width` long (it is `xs` itself when that is already `width` long or longer).

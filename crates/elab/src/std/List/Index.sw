@@ -259,7 +259,8 @@ test "List.withIndexRange" :=
 --| element satisfying a test, use [`List.findIndex`].
 def List.indexOf [auto eq: DecEq a]: (xs: List a) → (x: a) → Nat
   | [], _ => 0
-  | [y, ..ys], x => if y == x then 0 else Succ (List.indexOf ys x)
+  | [x, .._], x => 0
+  | [_, ..ys], x => Succ (List.indexOf ys x)
 
 test "List.indexOf" := [5, 7, 5].indexOf 7 == 1 ∧ [5, 7, 5].indexOf 5 == 0 ∧ [5, 7, 5].indexOf 9 == 3
 
