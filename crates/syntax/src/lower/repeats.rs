@@ -79,13 +79,20 @@ fn see<'p>(name: &'p Name, seen: &mut Vec<&'p Name>) -> Option<&'p Name> {
 
 /// The first repeat in `p` against `seen` and itself, as (first, again);
 /// otherwise `p`'s names are added to `seen`.
-fn repeat_in<'p>(p: &'p Pattern, seen: &mut Vec<&'p Name>) -> Option<(&'p Name, &'p Name)> {
+// Depth: the recursion follows the pattern's written nesting, which lowering it
+// bounded by stack (`Lower::node_pattern`) in larger frames than these. A list
+// or tuple pattern's right spine, as long as its items and built in a loop, is
+// walked in one.
+fn repeat_in<'p>(mut p: &'p Pattern, seen: &mut Vec<&'p Name>) -> Option<(&'p Name, &'p Name)> {
+    while let Pattern::Tuple(first, rest, _) | Pattern::Cons(first, rest, _) = p {
+        if let Some(found) = repeat_in(first, seen) {
+            return Some(found);
+        }
+        p = rest;
+    }
     match p {
         Pattern::Var(name) => see(name, seen).map(|first| (first, name)),
         Pattern::Ctor(_, args, _) => args.iter().find_map(|p| repeat_in(p, seen)),
-        Pattern::Tuple(a, b, _) | Pattern::Cons(a, b, _) => {
-            repeat_in(a, seen).or_else(|| repeat_in(b, seen))
-        }
         Pattern::Named(_, p, _) => repeat_in(p, seen),
         Pattern::Prefix { rest, .. } => repeat_in(rest, seen),
         Pattern::Record { fields, .. } | Pattern::CtorFields { fields, .. } => {

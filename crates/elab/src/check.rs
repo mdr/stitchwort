@@ -8071,7 +8071,12 @@ fn explicit_lambda(
     note_binder_step(cx, StepForm::Lambda, first.span, None, expected, &cod);
     let check_body = |cx: &mut Ctx| {
         let result = if rest.is_empty() {
-            settle_section_comparison(cx, first, body, &cod).and_then(|()| check(cx, body, &cod))
+            settle_section_comparison(cx, first, body, &cod)
+                .and_then(|()| check(cx, body, &cod))
+                .and_then(|term| {
+                    crate::lint::note_composition(cx, expr, dom, &cod)?;
+                    Ok(term)
+                })
         } else {
             check(
                 cx,

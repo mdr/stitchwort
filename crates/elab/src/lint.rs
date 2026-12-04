@@ -15,14 +15,18 @@
 //! they are asked for (`stitchwort_driver::fixes`), as the other style
 //! fixes are.
 
+use stitchwort_core::Value;
 use stitchwort_core::registry::Builtin;
 use stitchwort_syntax::ast::{BinOp, Expr, MatchKind, Mode, Pattern};
 use stitchwort_syntax::{Diagnostic, Severity, Span};
 
+use crate::check::infer;
 use crate::module::{Ref, free_names_of};
 use crate::proof_chain::sub_expressions;
+use crate::rewrite::is_proof_type;
 use crate::scope::Resolved;
-use crate::{Elaborator, Global};
+use crate::undo::Snapshot;
+use crate::{Ctx, Elaborator, Global, Result};
 
 /// What a lint's level makes of it when it is reported.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -388,7 +392,8 @@ pub const LINTS: &[Lint] = &[
         doc: "a lambda `x => g (f x)`, whose parameter is used only there and has no written \
               type, is the composition `g ∘ f`, and `x => h (g (f x))` is `h ∘ g ∘ f`; not \
               `x => f x` (eta), nor a lambda that only calls methods of its parameter \
-              (`method-section`'s)",
+              (`method-section`'s), nor one that takes, passes along or makes a proof \
+              (`Function.compose` is between types in `Type`)",
     },
     Lint {
         name: "allow-unused",
@@ -771,6 +776,9 @@ pub(crate) struct LintFacts {
     /// The binders (their names' spans) of a `∀ (x: T) => x ∈ c → P` or an
     /// `∃` written the long way whose `T` is `c`'s element type.
     foldable: stitchwort_core::collections::HashSet<Span>,
+    /// The lambdas shaped as compositions that take or make a proof
+    /// ([`note_composition`]).
+    proof_compositions: stitchwort_core::collections::HashSet<Span>,
 }
 
 impl Elaborator {
@@ -972,6 +980,13 @@ impl Elaborator {
     pub(crate) fn note_lint_foldable(&self, name: Span) {
         if self.recording_facts() {
             (self.goals.borrow_mut().lint_facts.foldable).insert(name);
+        }
+    }
+
+    /// The composition-shaped lambda written at `lambda` involves a proof.
+    fn note_lint_proof_composition(&self, lambda: Span) {
+        if self.recording_facts() {
+            (self.goals.borrow_mut().lint_facts.proof_compositions).insert(lambda);
         }
     }
 
@@ -1297,7 +1312,9 @@ impl Elaborator {
                 if let Some(d) = method_section_diagnostic(expr) {
                     found.push(d);
                 }
-                if let Some(d) = composition_diagnostic(expr) {
+                if !(self.goals.borrow().lint_facts.proof_compositions).contains(&expr.span())
+                    && let Some(d) = composition_diagnostic(expr)
+                {
                     found.push(d);
                 }
             }
@@ -2268,16 +2285,6 @@ pub fn composition_of(expr: &Expr) -> Option<Vec<&Expr>> {
     if param.text == "_" || param.text.starts_with('%') {
         return None;
     }
-    let uses = free_names_of(body)
-        .iter()
-        .filter(|r| {
-            let (Ref::Name(n) | Ref::Dot(n, ..)) = r;
-            n.text.split('.').next() == Some(param.text.as_str())
-        })
-        .count();
-    if uses != 1 {
-        return None;
-    }
     // The body is one call per function, the innermost of them the
     // parameter: `h (g (f x))` is `App(h, App(g, App(f, x)))`.
     let mut functions = Vec::new();
@@ -2303,7 +2310,60 @@ pub fn composition_of(expr: &Expr) -> Option<Vec<&Expr>> {
     if functions.len() < 2 || functions.iter().any(|f| written_name(f).is_none()) {
         return None;
     }
+    let uses = free_names_of(body)
+        .iter()
+        .filter(|r| {
+            let (Ref::Name(n) | Ref::Dot(n, ..)) = r;
+            n.text.split('.').next() == Some(param.text.as_str())
+        })
+        .count();
+    if uses != 1 {
+        return None;
+    }
     Some(functions)
+}
+
+/// Notes the lambda `lambda`, if it is shaped as a composition ([`composition_of`])
+/// and its parameter, its result or the result of one of its calls is a proof:
+/// `Function.compose` is between types in `Type`, so there is no composition to
+/// suggest. To be called with the parameter, of type `parameter`, still bound
+/// and the body checked against `result`.
+pub(crate) fn note_composition(
+    cx: &mut Ctx,
+    lambda: &Expr,
+    parameter: &Value,
+    result: &Value,
+) -> Result<()> {
+    if !cx.e.lints_on() || composition_of(lambda).is_none() {
+        return Ok(());
+    }
+    let Expr::Lam(_, body, _) = lambda else {
+        return Ok(());
+    };
+    // `is_proof_type` says no where a type isn't known: the result of a
+    // lambda passed where effects are still open is such a type.
+    let mut proof = is_proof_type(cx, parameter)? || is_proof_type(cx, result)?;
+    // The calls inside the outermost: `f x` and `g (f x)` in `h (g (f x))`.
+    let mut call = strip_brackets(body);
+    while !proof
+        && let Expr::App(_, argument) = call
+        && let inner @ Expr::App(..) = strip_brackets(argument)
+    {
+        let snapshot = Snapshot::take(cx);
+        let found = infer(cx, inner).and_then(|(_, ty)| is_proof_type(cx, &ty));
+        snapshot.restore(cx);
+        proof = match found {
+            Ok(found) => found,
+            Err(e) if crate::undo::fatal(&e) => return Err(e),
+            // A call that has no type of its own keeps the hint.
+            Err(_) => false,
+        };
+        call = inner;
+    }
+    if proof {
+        cx.e.note_lint_proof_composition(lambda.span());
+    }
+    Ok(())
 }
 
 /// How `expr` reads as a name, for a message and for the fix: a variable or

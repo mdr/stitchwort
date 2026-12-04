@@ -293,6 +293,45 @@ fn the_value_lints_stay_quiet_where_the_names_are_not_theirs() {
     assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
 }
 
+/// `Function.compose` takes functions between types in `Type`, so a lambda
+/// that takes, passes along or builds a proof has no composition to suggest:
+/// writing one is `E-UNIVERSE`. The data composition beside them still has.
+#[test]
+fn compose_stays_quiet_where_a_proof_is_involved() {
+    let text = "\
+import Std (List, Nat)
+
+def double (n: Nat): Nat := n * 2
+
+def inc (n: Nat): Nat := n + 1
+
+def bumped (xs: List Nat): List Nat := xs.map (n => double (inc n))
+
+theorem chained ∀ (p q r: Prop) (first: p ↔ q) (second: q ↔ r): r → p :=
+  holds => first.backward (second.backward holds)
+
+theorem trivially ∀ (n: Nat): 0 = 0 := byComputing
+
+def one (h: 0 = 0): Nat := 1
+
+def fromProof: 0 = 0 → Nat := h => double (one h)
+
+def throughProof (xs: List Nat): List Nat := xs.map (n => one (trivially n))
+
+theorem restated ∀ (p q: Prop) (f: Nat → p) (g: p → q): Nat → q := n => g (f n)
+";
+    let session = checked("compose-proofs.sw", text);
+    let found = lints(&session);
+    let composed: Vec<&Diagnostic> = (found.iter().copied())
+        .filter(|d| d.code == "L-COMPOSE")
+        .collect();
+    assert_eq!(composed.len(), 1, "{composed:#?}");
+    assert!(
+        composed[0].message.contains("double ∘ inc"),
+        "{composed:#?}"
+    );
+}
+
 #[test]
 fn method_section_stays_quiet_where_the_lambda_is_not_one() {
     let (path, text) = example("lint-method-section-not-firing.sw");
