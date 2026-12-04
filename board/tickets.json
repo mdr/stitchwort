@@ -1,5 +1,5 @@
 {
-  "next": 6034,
+  "next": 6036,
   "tickets": [
     {
       "id": 47,
@@ -43734,7 +43734,7 @@
       "where": ".claude/worktrees/SW-6029",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Matt asked 4 Dec ~21:45: a Fable paper research lane. Builds on list-spread.md (D2309/D2325) and comprehensions.md (D3792). Fable, est. 30 min.",
+      "body": "Matt asked 4 Dec ~21:45: a Fable paper research lane. Builds on list-spread.md (D2309/D2325) and comprehensions.md (D3792). Fable, est. 30 min.\n\n21:32: note done (2c434a65e, 7 min, est. 30). D3956 on the decisions page (D3957 folded in as its spelling options); D3958, D3959 follow. Findings SW-6034 SW-6035. Model result: Fable, worked, 7 min (est. 30).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -43787,6 +43787,32 @@
       "labels": [],
       "epic": "elaborator-kernel",
       "body": "From the Fable review of SW-6017. Sonnet, 20 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6034,
+      "title": "std lemmas: y ∈ (if c then [x] else []) ↔ c ∧ y = x, its length twin, and y ∈ opt.toList ↔ opt = Some y (search for existing ones first)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From SW-6029 (Fable). Useful whatever D3956 decides. Sonnet, 20 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6035,
+      "title": "Check what [?x] parses to today (a hole applied to x?); if so, consider a warning",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From SW-6029 (Fable): relevant to Dart's ?x optional elements. DeepSeek, 15 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
