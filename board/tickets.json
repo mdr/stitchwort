@@ -1,5 +1,5 @@
 {
-  "next": 5860,
+  "next": 5861,
   "tickets": [
     {
       "id": 47,
@@ -40688,9 +40688,9 @@
       "where": "",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5693 (docs/reviews/SW-5693-std-cache-split-sizing.md): a day needs 34-50% of std's check results; split saves 46-61% of std.cache.gz; est. first visit live at 10 Mbit/s 12.5-13.5 s (target 15). Sonnet/Fable, 45 min.",
+      "body": "From SW-5693 (docs/reviews/SW-5693-std-cache-split-sizing.md): a day needs 34-50% of std's check results; split saves 46-61% of std.cache.gz; est. first visit live at 10 Mbit/s 12.5-13.5 s (target 15). Sonnet/Fable, 45 min.\n\nFrom SW-5833 (docs/reviews/SW-5833-aoc-cache-fetch.md): fetch AoC cache files on demand, not all after live (+8.4 MB per visit). Button/?check=all fetch every unfetched file first ('Fetching check results…'; measured whole check 174.5 s → 21.1 s, 318 checked → 0). Opening another day's file from tree/tabs fetches its file. Fix the test 'Check whole project checks the files nobody opened' to expect replays. Read the index from shippedCacheDir() (Safari). Scope of dependents waits for D3942.",
       "created": "2026-12-03",
-      "updated": "2026-12-03",
+      "updated": "2026-12-04",
       "commits": []
     },
     {
@@ -40989,12 +40989,12 @@
     {
       "id": 5833,
       "title": "Playground: does the page fetch other days' cache files before the whole-project sweep reaches them? (SW-5823 fixed order of time functions only)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "scratchpad/sw-5833",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5823 (Fable). Fable paper, 20 min. Relevant to 5b stage 4.\n\n10:02 4 Dec: Opus paper lane, est. 20 min.",
+      "body": "From SW-5823 (Fable). Fable paper, 20 min. Relevant to 5b stage 4.\n\n10:02 4 Dec: Opus paper lane, est. 20 min.\n\n10:12: note done (9 min, est. 20): only common + the opened day's cache files are fetched; others checked in the tab. Folded into SW-5810. D3942 (scope: dependents of open files) on the decisions page. Finding SW-5860. Lane briefly deleted web/tests/browser.mjs in main via a symlinked copy; restored at once (main clean). Model result: Opus, worked, 9 min (est. 20).",
       "created": "2026-12-03",
       "updated": "2026-12-04",
       "commits": []
@@ -41335,6 +41335,19 @@
       "labels": [],
       "epic": "docs-tutorials",
       "body": "From SW-5852 (Opus). DeepSeek, 15 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5860,
+      "title": "Profile: one language-server step took 37.5 s during the playground's whole-project check (under load), freezing diagnostics and progress",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5833. Measure unloaded first. Sonnet/Opus, 30 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
