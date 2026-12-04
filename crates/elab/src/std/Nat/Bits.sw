@@ -140,6 +140,51 @@ test "Nat.ceilLog2" :=
     ∧ Nat.ceilLog2 (Nat.pow 2 64) == 64
     ∧ Nat.ceilLog2 (Nat.pow 2 64 + 1) == 65
 
+--| The smallest power of 2 that is at least `n`, with 0 going to 1 (the size an
+--| FFT pads its input to): `Nat.nextPowerOfTwo 40000` is 65536, and a power of 2
+--| stays itself.
+def Nat.nextPowerOfTwo (n: Nat): Nat := Nat.pow 2 (Nat.ceilLog2 n)
+
+--| The next power of 2 is at least `n`.
+theorem Nat.leNextPowerOfTwo ∀ (n: Nat): n ≤ Nat.nextPowerOfTwo n := Nat.lePowCeilLog2 n
+
+test "Nat.nextPowerOfTwo" :=
+  Nat.nextPowerOfTwo 0 == 1
+    ∧ Nat.nextPowerOfTwo 1 == 1
+    ∧ Nat.nextPowerOfTwo 2 == 2
+    ∧ Nat.nextPowerOfTwo 3 == 4
+    ∧ Nat.nextPowerOfTwo 4 == 4
+    ∧ Nat.nextPowerOfTwo 5 == 8
+    ∧ Nat.nextPowerOfTwo 40000 == 65536
+    ∧ Nat.nextPowerOfTwo 65536 == 65536
+    ∧ Nat.nextPowerOfTwo 65537 == 131072
+
+--| The low `width` bits of `n` in reverse order, as a number below `2 ^ width`:
+--| the first bit becomes the last. `Nat.reverseBits 3 1` is 4 (`001` to `100`),
+--| `Nat.reverseBits 3 6` is 3 (`110` to `011`), and bits of `n` from `width` up are dropped.
+--| It is the reordering at the start of an in-place FFT.
+def Nat.reverseBits: (width: Nat) → (n: Nat) → Nat
+  | Zero, _ => 0
+  | Succ width, n => n % 2 * Nat.pow 2 width + Nat.reverseBits width (n / 2)
+
+theorem Nat.reverseBitsZero ∀ (n: Nat): Nat.reverseBits 0 n = 0 := byComputing
+
+theorem Nat.reverseBitsSucc ∀ (width n: Nat):
+    Nat.reverseBits (Succ width) n = n % 2 * Nat.pow 2 width + Nat.reverseBits width (n / 2) :=
+  byComputing
+
+test "Nat.reverseBits" :=
+  Nat.reverseBits 3 1 == 4
+    ∧ Nat.reverseBits 3 4 == 1
+    ∧ Nat.reverseBits 3 6 == 3
+    ∧ Nat.reverseBits 3 5 == 5
+    ∧ Nat.reverseBits 3 8 == 0
+    ∧ Nat.reverseBits 4 1 == 8
+    ∧ Nat.reverseBits 4 11 == 13
+    ∧ Nat.reverseBits 0 7 == 0
+    ∧ Nat.reverseBits 1 1 == 1
+    ∧ Nat.reverseBits 16 1 == 32768
+
 --| A larger number has at least as many binary digits.
 theorem Nat.bitLengthMono ∀ (a b: Nat) (h: a ≤ b): Nat.bitLength a ≤ Nat.bitLength b :=
   Nat.bitLengthLeOfLt a (Nat.bitLength b) (arithmetic [h, Nat.ltPowBitLength b])
