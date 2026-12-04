@@ -26,19 +26,19 @@ def fewestBothWays (line: Text): {Partial} List Nat :=
 
 test "the modulus found suits, at every size" := (0 ..< 12).all (width =>
   let size := Nat.pow 2 width
-  (findTransformModulus size 5000).suits size 5000)
+  (findTransformModulus size 5000 (width, byComputing)).suits size 5000)
 
 test "the modulus found is prime and just above the bound" :=
-  let chosen := findTransformModulus (size := 8) (bound := 1000)
+  let chosen := findTransformModulus (size := 8) (bound := 1000) (3, byComputing)
   Nat.isPrime chosen.modulus ∧ chosen.modulus % 8 == 1 ∧ 1000 < chosen.modulus ∧ chosen.modulus < 1100
 
 test "transform agrees with the direct sum" :=
-  let chosen := findTransformModulus (size := 8) (bound := 100)
+  let chosen := findTransformModulus (size := 8) (bound := 100) (3, byComputing)
   let xs: List (Mod chosen.modulus) := [3, 1, 4, 1, 5, 9, 2, 6].map Mod.ofNat
   (transform chosen.rootMod (Array.fromList xs)).toList == slowTransform chosen.rootMod xs
 
 test "the inverse transform undoes the transform" :=
-  let chosen := findTransformModulus (size := 8) (bound := 100)
+  let chosen := findTransformModulus (size := 8) (bound := 100) (3, byComputing)
   let xs: Array (Mod chosen.modulus) := Array.fromList ([3, 1, 4, 1, 5, 9, 2, 6].map Mod.ofNat)
   (inverseTransform chosen.rootMod (transform chosen.rootMod xs)).toList == xs.toList
 

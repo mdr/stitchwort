@@ -34,7 +34,7 @@ def mismatches (codes: List Nat): {Partial} List Nat :=
   else
     let length := codes.length
     let size := Nat.nextPowerOfTwo (2 * length - 1)
-    let chosen := findTransformModulus size (192 * length)
+    let chosen := findTransformModulus size (192 * length) (nextPowerOfTwoIs (2 * length - 1))
     let root := chosen.rootMod
     let powerAtRoots := (exponent: Nat) => atRoots root size (codes.map (code => Mod.ofNat (Nat.pow code exponent)))
     let codes1 := powerAtRoots 1
@@ -48,10 +48,16 @@ def mismatches (codes: List Nat): {Partial} List Nat :=
     inverseTransform root combined |> .toList |> .take length |> .map .value
 
 def fewestInstructions (barcode: Barcode): {Partial} Nat :=
-  let length := barcode.length
-  let goodShift := mismatches (barcode.map stripeCode) |> .map (mismatch => mismatch == 0) |> Array.fromList
-  let printableIn := (period: Nat) => List.stepRange period length period |> .all (shift => goodShift.getOr shift False)
-  (1 ..= length).find printableIn |> .getOrElse 0 -- only an empty barcode finds no length
+  shortestPeriod barcode.length (mismatches (barcode.map stripeCode))
+
+--| The fewest instructions for a barcode of `length` stripes, from each shift's mismatch count.
+def shortestPeriod (length: Nat) (mismatchCounts: List Nat): Nat :=
+  let goodShift := mismatchCounts.map (count => count == 0) |> Array.fromList
+  (1 ..= length).find (periodFits length goodShift) |> .getOrElse 0 -- only an empty barcode finds no length
+
+--| Whether every multiple of `period` is a good shift.
+def periodFits (length: Nat) (goodShift: Array Bool) (period: Nat): Bool :=
+  List.stepRange period length period |> .all (shift => goodShift.getOr shift False)
 
 def solvePart1 (barcodes: List Barcode): {Partial} Nat := barcodes.sumBy fewestInstructions
 
