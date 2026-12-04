@@ -43,21 +43,21 @@ theorem List.sumByMulLeft ∀ (xs: List a) (c: Nat) (f: a → Nat): List.sumBy x
     | [x, ..xs] =>
       rewrite List.sumByCons xs x (y => c * f y), List.sumByCons xs x f, List.sumByMulLeft xs c f then algebra
 
-theorem List.sumByRangeShift ∀ (f: Nat → Nat) (n s: Nat):
+theorem List.sumByRangeShift ∀ [auto add: Add c] (f: Nat → c) (n s: Nat):
     List.sumBy (List.rangeFrom n (Succ s)) f = List.sumBy (List.rangeFrom n s) (i => f (Succ i)) :=
   match n with
     | Zero => byComputing
     | Succ n =>
-      calc (List.rangeFrom n (Succ (Succ s))).foldLeft (f (Succ s)) (acc x => acc + f x)
-        _ = f (Succ s) + List.sumBy (List.rangeFrom n (Succ (Succ s))) (x => f x) :=
+      calc [Succ s, ..List.rangeFrom n (Succ (Succ s))].sumBy f
+        _ = f (Succ s) + List.sumBy (List.rangeFrom n (Succ (Succ s))) f :=
           List.sumByCons (List.rangeFrom n (Succ (Succ s))) (Succ s) f
         _ = f (Succ s) + (List.rangeFrom n (Succ s)).sumBy (i => f (Succ i)) :=
           Eq.cong (t => f (Succ s) + t) (List.sumByRangeShift f n (Succ s))
-        _ = (List.rangeFrom n (Succ s)).foldLeft (f (Succ s)) (acc x => acc + f (Succ x)) :=
+        _ = [s, ..List.rangeFrom n (Succ s)].sumBy (i => f (Succ i)) :=
           Eq.flipped (List.sumByCons (List.rangeFrom n (Succ s)) s (i => f (Succ i)))
 
 --| A sum over `s, s + 1, ..., s + n - 1`, as one over `0, 1, ..., n - 1`.
-theorem List.sumByRangeOffset ∀ (f: Nat → Nat) (s n: Nat):
+theorem List.sumByRangeOffset ∀ [auto add: Add c] (f: Nat → c) (s n: Nat):
     List.sumBy (List.rangeFrom n s) f = List.sumBy (List.range 0 n) (i => f (s + i)) :=
   match s with
     | Zero => List.sumByCong (0 ..< n) f (i => f (0 + i)) (i => byComputing)
@@ -316,6 +316,12 @@ theorem List.sumByZero ∀ [auto add: Add c] (xs: List a): List.sumBy xs (x => A
       _ = Add.zero + xs.sumBy (x1 => Add.zero) := List.sumByCons xs x (x => Add.zero)
       _ = xs.sumBy (x1 => Add.zero) := add.zeroAdd (List.sumBy xs (x => Add.zero))
       _ = Add.zero := List.sumByZero xs
+
+--| A sum whose terms are all zero is zero.
+theorem List.sumByEachZero ∀ [auto add: Add c] (xs: List a) (f: a → c)
+    (zero: ∀ (x ∈ xs) => f x = Add.zero):
+    xs.sumBy f = Add.zero :=
+  Eq.trans (List.sumByCongMem xs f (x => Add.zero) zero) (List.sumByZero xs)
 
 theorem Nat.keepIfZero ∀ (b: Bool): Nat.keepIf 0 b = 0 := match b with | True | False => byComputing
 
@@ -2312,7 +2318,7 @@ theorem List.sortedDedupAdjacent ∀ [auto eq: DecEq a] (le: a → a → Bool) (
     | [y, ..ys] => List.sortedDedupAdjacentAfter le y ys s
 
 --| A sum over the first n + 1 numbers is the first term and the sum over the rest.
-theorem List.sumByRangeSucc ∀ (f: Nat → Nat) (n: Nat):
+theorem List.sumByRangeSucc ∀ [auto add: Add c] (f: Nat → c) (n: Nat):
     List.sumBy (List.range 0 (Succ n)) f = f 0 + List.sumBy (List.range 0 n) (i => f (Succ i)) :=
   rewrite List.sumByCons (List.rangeFrom n 1) 0 f, List.sumByRangeShift f n 0
 
@@ -2362,52 +2368,60 @@ theorem List.distinctRemoveFirst ∀ [auto eq: DecEq a] (ys: List a) (x: a) (h: 
                 | Inl same => e.read same
                 | Inr later => absent later)
 
---| The terms where `f` is not 0 that `ys` has are in `rest`, once `x` is taken from both.
-theorem List.sumByDistinctNonzeroThere ∀ [auto eq: DecEq a] (f: a → Nat) (x: a) (rest ys: List a)
+--| The terms where `f` is not zero that `ys` has are in `rest`, once `x` is taken from both.
+theorem List.sumByDistinctNonzeroThere ∀ [auto eq: DecEq a] [auto add: Add c] (f: a → c) (x: a) (rest ys: List a)
     (fresh: ¬(x ∈ rest))
-    (there: ∀ (y: a) => f y ≠ 0 → y ∈ [x, ..rest] → y ∈ ys):
-    (∀ (y: a) => f y ≠ 0 → y ∈ rest → y ∈ ys.removeFirst x) :=
+    (there: ∀ (y: a) => f y ≠ Add.zero → y ∈ [x, ..rest] → y ∈ ys):
+    (∀ (y: a) => f y ≠ Add.zero → y ∈ rest → y ∈ ys.removeFirst x) :=
   y nonzero member =>
     List.memRemoveFirst ys x y (same => fresh (Eq.subst (z => z ∈ rest) same member)) (there y nonzero (Inr member))
 
---| The terms where `f` is not 0 that `rest` has are in `ys`, once `x` is taken from both.
-theorem List.sumByDistinctNonzeroBack ∀ [auto eq: DecEq a] (f: a → Nat) (x: a) (rest ys: List a)
+--| The terms where `f` is not zero that `rest` has are in `ys`, once `x` is taken from both.
+theorem List.sumByDistinctNonzeroBack ∀ [auto eq: DecEq a] [auto add: Add c] (f: a → c) (x: a) (rest ys: List a)
     (absent: ¬(x ∈ ys.removeFirst x))
-    (back: ∀ (y: a) => f y ≠ 0 → y ∈ ys → y ∈ [x, ..rest]):
-    (∀ (y: a) => f y ≠ 0 → y ∈ ys.removeFirst x → y ∈ rest) :=
+    (back: ∀ (y: a) => f y ≠ Add.zero → y ∈ ys → y ∈ [x, ..rest]):
+    (∀ (y: a) => f y ≠ Add.zero → y ∈ ys.removeFirst x → y ∈ rest) :=
   y nonzero member =>
     match back y nonzero (List.memOfRemoveFirst ys x y member) with
       | Inl same => Void.impossible (absent (Eq.subst (z => z ∈ ys.removeFirst x) same.flipped member))
       | Inr later => later
 
---| Two lists without repeats that hold the same elements where `f` is not 0
---| have the same `sumBy f`: elements where `f` is 0 add nothing, so the lists
---| may differ in those.
-theorem List.sumByDistinctNonzero ∀ [auto eq: DecEq a] (f: a → Nat) (xs ys: List a)
-    (distinctX: xs.Distinct) (distinctY: ys.Distinct)
-    (there: ∀ (x: a) => f x ≠ 0 → x ∈ xs → x ∈ ys)
-    (back: ∀ (x: a) => f x ≠ 0 → x ∈ ys → x ∈ xs):
+--| Two lists without repeats that hold the same elements where `f` is not
+--| zero have the same `sumBy f`: elements where `f` is zero add nothing, so
+--| the lists may differ in those.
+--|
+--| Proof idea: by induction on `xs`. A head where `f` is zero is dropped; any
+--| other head is in `ys`, and is taken out of both lists
+--| ([`List.sumByRemoveFirst`]), which keeps them without repeats.
+theorem List.sumByDistinctNonzero ∀ [auto eq: DecEq a] [auto add: Add c] [auto eqValue: DecEq c] (f: a → c)
+    (xs ys: List a) (distinctX: xs.Distinct) (distinctY: ys.Distinct)
+    (there: ∀ (x: a) => f x ≠ Add.zero → x ∈ xs → x ∈ ys)
+    (back: ∀ (x: a) => f x ≠ Add.zero → x ∈ ys → x ∈ xs):
     xs.sumBy f = ys.sumBy f :=
   match xs, distinctX with
     | [], distinctX =>
       Eq.flipped
-        (List.sumByZeroIntro ys f (x member =>
-          match zero: f x with
-            | 0 => byComputing
-            | Succ more => Void.impossible (back x (rewrite zero then Nat.succNotZero more) member)))
+        (List.sumByEachZero ys f (x member =>
+          match zero: f x == Add.zero with
+            | True => zero.read
+            | False => Void.impossible (back x (DecEq.soundFalse (f x) Add.zero zero) member)))
     | [x, ..rest], (Both fresh distinctRest) =>
       Eq.trans
         (List.sumByCons rest x f)
-        (match zero: f x with
-          | 0 =>
-            List.sumByDistinctNonzero f rest ys distinctRest distinctY
-              (y nonzero member => there y nonzero (Inr member))
-              (y nonzero member =>
-                match back y nonzero member with
-                  | Inl same => Void.impossible (nonzero (rewrite <- same then zero))
-                  | Inr later => later)
-          | Succ more =>
-            let nonzero: f x ≠ 0 := rewrite zero then Nat.succNotZero more
+        (match zero: f x == Add.zero with
+          | True =>
+            calc f x + rest.sumBy f
+              _ = Add.zero + rest.sumBy f := Eq.cong (t => t + rest.sumBy f) zero.read
+              _ = rest.sumBy f := add.zeroAdd (rest.sumBy f)
+              _ = ys.sumBy f :=
+                List.sumByDistinctNonzero f rest ys distinctRest distinctY
+                  (y nonzero member => there y nonzero (Inr member))
+                  (y nonzero member =>
+                    match back y nonzero member with
+                      | Inl same => Void.impossible (nonzero (rewrite <- same then zero.read))
+                      | Inr later => later)
+          | False =>
+            let nonzero: f x ≠ Add.zero := DecEq.soundFalse (f x) Add.zero zero
             let found := there x nonzero (Inl byComputing)
             match List.distinctRemoveFirst ys x distinctY with
               | Both restDistinct absent =>
