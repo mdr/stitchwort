@@ -42666,12 +42666,12 @@
     {
       "id": 5953,
       "title": "Run time: a pure let used in a type loses sharing: let chosen := findTransformModulus … then Mod chosen.modulus arithmetic in an Array.tabulate lambda recomputes it at every Mod op (searchFrom 6,348 calls instead of 20; day 4 part 1 60 s instead of 1.7 s, part 2 E-RESOURCE)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "SW-5953",
       "labels": [],
       "epic": "performance",
-      "body": "From the AoC session, 4 Dec. Repro: git checkout fd5b064f5, stitchwort run --profile Aoc.Year2026.Day04.Periodicity.main on 3 lines of inputs/2026/day04.txt. Started once findTransformModulus stopped being {Partial}. Workaround in day 4 (pass chosen as a parameter). Reproduce first, under the user's conditions. Opus, 60 min.",
+      "body": "From the AoC session, 4 Dec. Repro: git checkout fd5b064f5, stitchwort run --profile Aoc.Year2026.Day04.Periodicity.main on 3 lines of inputs/2026/day04.txt. Started once findTransformModulus stopped being {Partial}. Workaround in day 4 (pass chosen as a parameter). Reproduce first, under the user's conditions. Opus, 60 min.\n\n15:51 4 Dec: Opus, est. 60 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
