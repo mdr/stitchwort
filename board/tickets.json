@@ -1,5 +1,5 @@
 {
-  "next": 5927,
+  "next": 5928,
   "tickets": [
     {
       "id": 47,
@@ -42203,7 +42203,7 @@
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "From the AoC session, 4 Dec: proved locally in Day04/Periodicity/Proofs/Correct.sw (4 lines, allCongMem's pattern). Add to std; tell the AoC session to drop its local copy. Sonnet, 10 min.",
+      "body": "From the AoC session, 4 Dec: proved locally in Day04/Periodicity/Proofs/Correct.sw (4 lines, allCongMem's pattern). Add to std; tell the AoC session to drop its local copy. Sonnet, 10 min.\n\nPair with SW-5927 in one lane (both AoC → std moves); next Overmind lane.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42269,6 +42269,19 @@
       "labels": [],
       "epic": "elaborator-kernel",
       "body": "From SW-5897 (Sonnet): its fix covers receiver chains with known types only. Design call; Opus, 45 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5927,
+      "title": "std: move three Nat.reverseBits lemmas from AoC 2026 day 4 (Periodicity/Proofs/Indices.sw: reverseBitsBelow, reverseBitsSplit, reverseBitsReverseBits) to Nat/Bits.sw by std's names (e.g. reverseBitsLt, reverseBitsAppend, reverseBitsInvolutive)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From the AoC session (Matt asked), 4 Dec. Don't edit the AoC file; tell the AoC session when pushed. Pair with SW-5921 (findCongMem). Sonnet, 15 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
