@@ -1,5 +1,5 @@
 {
-  "next": 5897,
+  "next": 5898,
   "tickets": [
     {
       "id": 47,
@@ -41536,7 +41536,7 @@
       "where": "SW-5872",
       "labels": [],
       "epic": "std-library",
-      "body": "From SW-5870 (docs/proposals/stepped-ranges.md). Sonnet, 45 min. Waits for D3944.\n\nD3944 answered yes by Matt, 4 Dec 11:17 (decisions page): functions, no syntax. Ready.\n\n11:36 4 Dec: Sonnet, est. 45 min.",
+      "body": "From SW-5870 (docs/proposals/stepped-ranges.md). Sonnet, 45 min. Waits for D3944.\n\nD3944 answered yes by Matt, 4 Dec 11:17 (decisions page): functions, no syntax. Ready.\n\n11:36 4 Dec: Sonnet, est. 45 min.\n\n11:56: lane done (4d26a644f + guide sync; ~33 min, est. 45). Statements checked by orchestrator: memStepRange as the note, unconditional; everyNthIndex exact equality (p ≠ 0); everyNthRange; lengths. Merging. Finding SW-5897.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -41609,15 +41609,17 @@
     {
       "id": 5878,
       "title": "examples/reject/postponed-lambda-second-error.sw checks since SW-5855 (c.size resolves through Counts.size): needs a new construction that still gives the postponed-lambda second error",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "SW-5878",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-5854 (Sonnet), 4 Dec. Example fails on main. Sonnet, 15 min. Next slot.\n\n11:49 4 Dec: Sonnet, est. 15 min.",
+      "body": "From SW-5854 (Sonnet), 4 Dec. Example fails on main. Sonnet, 15 min. Next slot.\n\n11:49 4 Dec: Sonnet, est. 15 min.\n\nVerified on main (rejected examples, postponed) and pushed. Model result: Sonnet, worked, 4 min (est. 15).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "34f43c016"
+      ]
     },
     {
       "id": 5879,
@@ -41849,6 +41851,19 @@
       "labels": [],
       "epic": "performance",
       "body": "From SW-5884 (docs/proposals/array-costs.md). Findings. Sonnet, 20 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5897,
+      "title": "std loader's reference analysis misses x.m dot-calls on an unannotated receiver in a library file (E-INTERNAL 'reference analysis missed this use'); seen with text.toList.everyNth in Text.everyNth",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5872 (Sonnet), 4 Dec. Reproduce first. Sonnet/Opus, 30 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
