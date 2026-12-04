@@ -1,5 +1,5 @@
 {
-  "next": 6047,
+  "next": 6048,
   "tickets": [
     {
       "id": 47,
@@ -32283,7 +32283,7 @@
         "impact:high"
       ],
       "epic": "std-library",
-      "body": "Matt, 30 Nov 2026: 'I'd quite like to explore a Monad interface that requires laws with proofs, partly as a test of Stitchwort's ability. Lawful interfaces are a key feature of programming language abstractions, and a dependently typed language's advantage is that we might be able to realistically prove those laws correct.' Follows SW-5291 (let <- hard-coded to Option/Result). Fable paper lane (end-state std core design).\n\nSW-6038 (4 Dec) built on this note's probes: docs/proposals/type-former-interfaces.md; D3961 asks whether to go ahead with its stages after ToList (D3960).",
+      "body": "Matt, 30 Nov 2026: 'I'd quite like to explore a Monad interface that requires laws with proofs, partly as a test of Stitchwort's ability. Lawful interfaces are a key feature of programming language abstractions, and a dependently typed language's advantage is that we might be able to realistically prove those laws correct.' Follows SW-5291 (let <- hard-coded to Option/Result). Fable paper lane (end-state std core design).\n\nSW-6038 (4 Dec) built on this note's probes: docs/proposals/type-former-interfaces.md; D3961 asks whether to go ahead with its stages after ToList (D3960).\n\nD3961 yes (Matt, 4 Dec 22:31, page): go ahead with interfaces over type formers (Functor, Monad) per this note's stages, after SW-6037 (ToList). Status stays review until then.",
       "created": "2026-11-30",
       "updated": "2026-12-04",
       "commits": []
@@ -43967,6 +43967,19 @@
       "labels": [],
       "epic": "docs-tutorials",
       "body": "From SW-6036 friction. DeepSeek, 15 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6047,
+      "title": "tools/fmt: read and print guarded list items inside a proved slice (sketch first), then rewrite its 72 conditional-item lines",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "parser-proofs",
+      "body": "D3959: later (Matt, 4 Dec 22:32, page: 'Let's do this at a later date'). Not scheduled; bring back when the formatter's slices next grow or on Matt's ask. docs/proposals/collection-literals.md §6, §7 stage 5.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
