@@ -5941,9 +5941,7 @@ theorem Float.Theory.keyFlip ∀ (n: Nat)
     | True =>
       let c2: Nat.leq 9223372036854775808 (n - 9223372036854775808) = False := arithmetic [c, v]
       rewrite c2 then arithmetic [c]
-    | False =>
-      let c2: Nat.leq 9223372036854775808 (n + 9223372036854775808) = True := arithmetic
-      rewrite c2 then arithmetic
+    | False => arithmetic
 
 --| Flipping the sign keeps the magnitude.
 theorem Float.Theory.magFlip ∀ (n: Nat)
@@ -5953,9 +5951,7 @@ theorem Float.Theory.magFlip ∀ (n: Nat)
     | True =>
       let c2: Nat.leq 9223372036854775808 (n - 9223372036854775808) = False := arithmetic [c, v]
       rewrite c2
-    | False =>
-      let c2: Nat.leq 9223372036854775808 (n + 9223372036854775808) = True := arithmetic
-      rewrite c2 then arithmetic
+    | False => arithmetic
 
 --| Negation reverses the total order, for doubles other than the NaN.
 theorem Float.negAntitone ∀ (x y: Float)

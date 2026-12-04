@@ -1,0 +1,86 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: json
+---
+[
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "a",
+          "type": "Nat"
+        },
+        {
+          "name": "r",
+          "type": "Nat"
+        }
+      ],
+      "lemma": "theorem keepsGoal1 (a: Nat) (r: Nat): r + spread a = r := ?",
+      "target": "r + spread a = r"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "a: Nat\nr: Nat\n⊢ r + spread a = r",
+        "range": [
+          31,
+          48,
+          31,
+          49
+        ]
+      }
+    ],
+    "message": "in `keeps`",
+    "notes": [],
+    "range": [
+      31,
+      48,
+      31,
+      49
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "a",
+          "type": "Nat"
+        },
+        {
+          "name": "r",
+          "type": "Nat"
+        }
+      ],
+      "lemma": "theorem keepsLeftGoal1 (a: Nat) (r: Nat): spread a + r = r := ?",
+      "target": "spread a + r = r"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "a: Nat\nr: Nat\n⊢ spread a + r = r",
+        "range": [
+          33,
+          52,
+          33,
+          53
+        ]
+      }
+    ],
+    "message": "in `keepsLeft`",
+    "notes": [],
+    "range": [
+      33,
+      52,
+      33,
+      53
+    ],
+    "severity": "goal"
+  }
+]

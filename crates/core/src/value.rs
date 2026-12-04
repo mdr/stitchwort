@@ -1733,6 +1733,11 @@ enum Frame {
         spine: Spine,
         asked: usize,
     },
+    /// What native definition `id` applied to `spine`, which has a glued
+    /// call among its arguments, computed ([`glues_native`]): kept as the
+    /// call `id spine` with this as its unfolding, unless it's a number or
+    /// itself still needs forcing (then it is the result as it is).
+    GluedNative { id: DefId, spine: Spine },
     /// Float operation `id` applied to `spine`, unfolded gluing if `glue`,
     /// waiting as a [`Frame::NativeAgain`] does ([`run_float`]).
     FloatAgain {
@@ -3053,6 +3058,15 @@ fn resume_rare(g: &Ev, frame: Frame, value: Value, stack: &mut Stack) -> Result<
             branch_asked(g, stack, tree, env, stuck, scrutinee, asked)?
         }
         Frame::NativeAgain { id, spine, asked } => run_native(g, stack, id, spine, asked)?,
+        Frame::GluedNative { id, spine } => {
+            if matches!(value, Value::Nat(_)) || needs_forcing(g, &value) {
+                Control::Return(value)
+            } else {
+                let unfolding = Rc::<Unfolding>::default();
+                unfolding.set(g, value);
+                Control::Return(Value::Call(id, spine, unfolding))
+            }
+        }
         Frame::FloatAgain {
             id,
             spine,
@@ -4291,9 +4305,37 @@ fn unfold_unless_float(
     if let Some(op) = g.env.builtins().native(id)
         && op.arity() == spine.len()
     {
+        if glue && glues_native(g, &spine) {
+            let waiting = Frame::GluedNative {
+                id,
+                spine: spine.clone(),
+            };
+            push(g, stack, waiting)?;
+        }
         return from_native(g, stack, id, spine, 0);
     }
     case_tree(g, id, spine, glue)
+}
+
+/// Whether a native definition applied to all its arguments, `spine`, is
+/// kept as its call once it has run ([`Frame::GluedNative`]): gluing is on,
+/// no program is running, and one of its arguments is a glued call. The
+/// native runs at once, as it always does, and its result is kept as the
+/// call's unfolding, unless it's a number.
+///
+/// Without this, a sum the native or R3 and R4 leave stuck holds what the
+/// call computed to, not the call: `r + spread a` is `1 + (r + …)`, with
+/// `spread a`'s unfolding in it, which can be too large to read back, and
+/// reads back unlike what was written (SW-6017). A definition's call
+/// (`Mod n`'s `+`) keeps the call by gluing; this does the same for a
+/// native, but only where a call is at stake, so `x + 1` stays `Succ x`.
+#[inline]
+fn glues_native(g: &Ev, spine: &Spine) -> bool {
+    g.machine.glue.get()
+        && !g.machine.erasure.program_running()
+        && spine
+            .iter()
+            .any(|e| matches!(e, Elim::App(Value::Call(..), _)))
 }
 
 /// Native definition `id` applied to all its arguments, `spine`, once its
