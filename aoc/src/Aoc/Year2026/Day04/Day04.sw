@@ -36,7 +36,7 @@ def Stripe.requirement: Stripe → Requirement
   | Seen color => Exactly color
   | Unreadable => AnyColor
 
-def Requirement.repeatsEvery (requirements: List Requirement) (length: Nat): Bool :=
+def printableIn (requirements: List Requirement) (length: Nat): Bool :=
   def mergeFrom (instructions: Array Requirement) (index: Nat): (stripes: List Requirement) → Bool
     | [] => True
     | [stripe, ..stripes] =>
@@ -48,7 +48,7 @@ def Requirement.repeatsEvery (requirements: List Requirement) (length: Nat): Boo
 
 def Barcode.fewestInstructions (barcode: Barcode): Nat :=
   let requirements := barcode.map .requirement
-  (1 ..= barcode.length).find (Requirement.repeatsEvery requirements) |> .getOrElse 0 -- only an empty barcode finds no length
+  (1 ..= barcode.length).find (printableIn requirements) |> .getOrElse 0 -- only an empty barcode finds no length
 
 def solvePart1 (barcodes: List Barcode): Nat := barcodes.sumBy .fewestInstructions
 
