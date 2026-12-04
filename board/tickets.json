@@ -42038,12 +42038,12 @@
     {
       "id": 5908,
       "title": "Copy warning: where set/push/pop will copy, warn at the line naming what still holds the array; Array.copy for intended copies; callback summaries; guide, syntax.md (consume-once stage 2)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "SW-5908",
       "labels": [],
       "epic": "performance",
-      "body": "From SW-5899 (docs/proposals/consume-once.md). Waits for D3950 and SW-5894 (last-use analysis). Opus, 45 min.\n\n12:30 4 Dec: D3950 yes (Matt, chat): inferred warning, maybe later an error, explicit copy. D3951 not now: no declared marker (cautious about changing foldLeft-style signatures).",
+      "body": "From SW-5899 (docs/proposals/consume-once.md). Waits for D3950 and SW-5894 (last-use analysis). Opus, 45 min.\n\n12:30 4 Dec: D3950 yes (Matt, chat): inferred warning, maybe later an error, explicit copy. D3951 not now: no declared marker (cautious about changing foldLeft-style signatures).\n\n14:19 4 Dec: Opus, est. 45 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42402,12 +42402,12 @@
     {
       "id": 5936,
       "title": "Lint hint: an arm guard comparing two names bound in the same arm's patterns (| (a, b) if a = b => …) suggests writing the name twice; --fix rewrites it (same term, D3946). Leave examples that test guards themselves",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "SW-5936",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Matt, 4 Dec: 'could this be a hint ... that you could actually unify them?' Only DecEq '=' guards are the same term; '==' (Bool) guards differ, so hint on '=' only, or on '==' with a note. Wording orchestrator's. Sonnet, 30 min.",
+      "body": "Matt, 4 Dec: 'could this be a hint ... that you could actually unify them?' Only DecEq '=' guards are the same term; '==' (Bool) guards differ, so hint on '=' only, or on '==' with a note. Wording orchestrator's. Sonnet, 30 min.\n\n14:19 4 Dec: Sonnet, est. 30 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
