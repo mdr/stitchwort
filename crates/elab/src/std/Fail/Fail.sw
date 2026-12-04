@@ -24,6 +24,7 @@ ability Fail where
 def Fail.fail (msg: Text): {Fail} a := Empty.absurd (Fail.stop msg)
 
 --| The value in an `Option`, or fail with `msg`.
+@[allow "or-fail"] -- the definition `.orFail` calls
 def Fail.need (option: Option a) (msg: Text): {Fail} a := match option with
   | Some x => x
   | None => Fail.fail msg

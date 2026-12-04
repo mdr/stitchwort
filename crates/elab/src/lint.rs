@@ -180,6 +180,7 @@ pub const BOUNDED_FORALL: &str = "L-BOUNDED-FORALL";
 pub const UNUSED_ABILITY: &str = "L-UNUSED-ABILITY";
 pub const UNUSED_IMPORT: &str = "L-UNUSED-IMPORT";
 pub const GUARD_REPEAT: &str = "L-GUARD-REPEAT";
+pub const OR_FAIL: &str = "L-OR-FAIL";
 
 /// Every lint.
 pub const LINTS: &[Lint] = &[
@@ -342,6 +343,16 @@ pub const LINTS: &[Lint] = &[
         fix: Some("Write `.map` or `.flatMap`"),
         doc: "a `match` on an `Option` with `None => None` and `Some x => e` is \
               `.map (x => e')` when `e` is `Some e'`, else `.flatMap (x => e)`",
+    },
+    Lint {
+        name: "or-fail",
+        code: OR_FAIL,
+        level: Level::Hint,
+        class: FixClass::Convertible,
+        looks: "definitions' and theorems' bodies, and tests",
+        fix: Some("Write `.orFail`"),
+        doc: "a `match` on an `Option` with `Some x => x` and `None => Fail.fail msg` is \
+              `.orFail msg`; on a `Result` with `Ok x => x` and `Err e => Fail.fail e`, `.orFail`",
     },
     Lint {
         name: "bool-compare",
@@ -1337,6 +1348,9 @@ impl Elaborator {
                 if let Some(flat) = self.option_map_kind(expr) {
                     found.push(option_map_diagnostic(flat, expr.span()));
                 }
+                if let Some(result) = self.or_fail_kind(expr) {
+                    found.push(or_fail_diagnostic(result, expr.span()));
+                }
             }
             Expr::Binary(BinOp::EqEq, l, r, _) => {
                 for (operand, literal) in [(l, r), (r, l)] {
@@ -1485,6 +1499,84 @@ impl Elaborator {
         }
         let body = some.2.body.as_ref()?;
         Some(!matches!(body, Expr::App(f, _) if self.is_ctor_expr(f, Builtin::Some)))
+    }
+
+    /// For a `match` that is `.orFail`: whether it is on a `Result`. Its
+    /// arms are `Some x => x` with `None => Fail.fail msg`, or `Ok x => x`
+    /// with `Err e => Fail.fail e` (`Result.orFail` fails with the error
+    /// itself, so `Err _ => Fail.fail msg` is not it), in either order, with
+    /// no guard, on one unnamed scrutinee; the library's `Fail.fail`.
+    fn or_fail_kind(&self, expr: &Expr) -> Option<bool> {
+        let Expr::Match {
+            scrutinees,
+            alts,
+            kind: MatchKind::Match,
+            ..
+        } = expr
+        else {
+            return None;
+        };
+        let ([scrutinee], [first, second]) = (&scrutinees[..], &alts[..]) else {
+            return None;
+        };
+        if scrutinee.name.is_some() {
+            return None;
+        }
+        // The constructor an arm matches, with its binder if it has one.
+        let head = |a: &stitchwort_syntax::ast::Alt| -> Option<(String, Option<String>)> {
+            if a.guard.is_some() {
+                return None;
+            }
+            match &a.patterns[..] {
+                [Pattern::Ctor(n, args, _)] => match &args[..] {
+                    [] => Some((n.text.clone(), None)),
+                    [Pattern::Var(x)] if !x.text.starts_with('%') => {
+                        Some((n.text.clone(), Some(x.text.clone())))
+                    }
+                    _ => None,
+                },
+                [Pattern::Var(n)] => Some((n.text.clone(), None)),
+                _ => None,
+            }
+        };
+        let (a, b) = (head(first)?, head(second)?);
+        let pairs = [
+            (Builtin::Some, Builtin::None, false),
+            (Builtin::ResultOk, Builtin::ResultErr, true),
+        ];
+        for (good, bad, result) in pairs {
+            let (value, failing) = if self.names_builtin_ctor(&a.0, good) {
+                ((&a, first), (&b, second))
+            } else if self.names_builtin_ctor(&b.0, good) {
+                ((&b, second), (&a, first))
+            } else {
+                continue;
+            };
+            let ((value, value_alt), (fail, fail_alt)) = (value, failing);
+            if !self.names_builtin_ctor(&fail.0, bad) {
+                return None;
+            }
+            // `good x => x`.
+            let x = value.1.as_ref()?;
+            if x == "_" || !matches!(value_alt.body.as_ref()?, Expr::Var(n) if &n.text == x) {
+                return None;
+            }
+            // `None => Fail.fail msg`, or `Err e => Fail.fail e`.
+            let Expr::App(f, arg) = fail_alt.body.as_ref()? else {
+                return None;
+            };
+            if !matches!(&**f, Expr::Var(n) if self.names_library_def(&n.text, "Fail.fail")) {
+                return None;
+            }
+            let ok = if result {
+                let e = fail.1.as_ref()?;
+                matches!(&**arg, Expr::Var(n) if &n.text == e)
+            } else {
+                fail.1.is_none() && !matches!(&**arg, Expr::NamedArg(..))
+            };
+            return ok.then_some(result);
+        }
+        None
     }
 
     /// Whether lints are reported: programs only. The core's warnings reach
@@ -2754,6 +2846,34 @@ fn option_map_diagnostic(flat: bool, span: Span) -> Diagnostic {
     .with_note(format!(
         "`Option.{name}` is defined by exactly these two alternatives, so the result is the same \
          term up to unfolding; the quick fix \"Write `.map` or `.flatMap`\" does it"
+    ))
+}
+
+fn or_fail_diagnostic(result: bool, span: Span) -> Diagnostic {
+    let (ty, written, call) = if result {
+        (
+            "Result",
+            "`Ok x => x` and `Err e => Fail.fail e`",
+            "`.orFail`",
+        )
+    } else {
+        (
+            "Option",
+            "`Some x => x` and `None => Fail.fail msg`",
+            "`.orFail msg`",
+        )
+    };
+    Diagnostic::hint(
+        OR_FAIL,
+        format!(
+            "this `match` on {} `{ty}` is `.orFail`",
+            if result { "a" } else { "an" }
+        ),
+    )
+    .with_label(span, format!("write {call} for {written}"))
+    .with_note(format!(
+        "`{ty}.orFail` is defined by exactly these two alternatives, so the result is the same \
+         term up to unfolding; the quick fix \"Write `.orFail`\" does it"
     ))
 }
 
