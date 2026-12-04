@@ -3835,22 +3835,27 @@ fn solve(g: &Unifier<'_>, level: usize, m: usize, spine: &[Elim], rhs: &Value) -
     // Unless, as a caller's last resort, each is once in the unknown's own
     // scope and once an argument given to it, when the argument is the one
     // meant ([`arguments_over_scope`]).
-    match arguments_over_scope(g, level, m, &variables, &repeated, rhs)? {
+    let read = match arguments_over_scope(g, level, m, &variables, &repeated, rhs)? {
         Some(hidden) => {
             for l in hidden {
                 renaming.remove(&l);
             }
+            true
         }
         None => {
             for l in repeated {
                 renaming.remove(&l);
             }
+            false
         }
-    }
+    };
     let Some(mut solution) = settle(rename(g, m, &renaming, icits.len(), level, rhs, false))?
     else {
         return Ok(false);
     };
+    if read {
+        g.attempt.read_an_argument.set(true);
+    }
     for icit in icits.into_iter().rev() {
         solution = Term::Lam("x".into(), icit, Rc::new(solution), ProofMark::Unknown);
     }
@@ -4171,6 +4176,15 @@ pub(crate) fn unify_abstracting(
 /// ([`arguments_over_scope`]). For a caller whose other comparisons have
 /// all failed, so that nothing they accept is solved another way: the
 /// reading is one solution of several.
+///
+/// It succeeds only if that reading solved an unknown. Otherwise its
+/// success would come from comparing by arguments without the call memo
+/// alone, which the caller's comparison failing doesn't ask for: a
+/// comparison of a `_` function's call with another unknown (`Parse.runsBind
+/// num _ …`'s `j v` against `Parse.runsPure _ after`'s value), failing until
+/// a later argument or a retried body says what the function is, would be
+/// solved now with the function's result not depending on its argument
+/// (SW-5861).
 pub(crate) fn unify_reading_arguments(
     g: &Unifier<'_>,
     level: usize,
@@ -4179,9 +4193,10 @@ pub(crate) fn unify_reading_arguments(
     at: &'static std::panic::Location<'static>,
 ) -> Result<bool> {
     let _reading = ScopedCell::set(&g.attempt.reading_arguments, true);
+    let _read = ScopedCell::set(&g.attempt.read_an_argument, false);
     let _solving = ScopedCell::set(&g.attempt.solving_arguments, true);
     let _memo = Scoped::set(&g.attempt.call_memo, None);
-    unify_at(g, level, a, b, at)
+    Ok(unify_at(g, level, a, b, at)? && g.attempt.read_an_argument.get())
 }
 
 /// Whether data type `d` has exactly one value: one constructor, without
