@@ -42224,7 +42224,7 @@
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From Overmind's rolling check of 6e4a40db1, 4 Dec 13:18. crates/syntax/src/tree.rs:1097. Reproduce first. Sonnet, 30 min.",
+      "body": "From Overmind's rolling check of 6e4a40db1, 4 Dec 13:18. crates/syntax/src/tree.rs:1097. Reproduce first. Sonnet, 30 min.\n\n13:26: Overmind's tree step finds 5 spans with no node: List/Toolkit.sw:652:70; Set/Spec.sw:469:43 and :59 (Set.example ⊇ …, Set.fromList [1, 2] ∧ ¬(…⊆…)); examples/accept/subset.sw:45:1 (Decl::Test) and :45:35 (Expr::Binary [2].toSet ∧ ¬(allowed). All ∧ with ⊆/⊇ (SW-5735). Repro: Overmind's tree step / the tree test.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
