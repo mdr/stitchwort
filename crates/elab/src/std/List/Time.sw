@@ -270,3 +270,46 @@ theorem List.countTimeAtMost ∀ (xs: List a) (p: a → Bool) (pTime: a → Nat)
     List.foldLeftTimeAtMost xs 0 (n x => Nat.succIf n (p x)) (n x => pTime x + Nat.succIf.time n (p x)) (k + 3) (n x =>
       arithmetic [most x, Nat.succIfTimeAtMost n (p x)])
   arithmetic [fold]
+
+--| `List.find` calls `p` on each element up to and including the first one
+--| that satisfies it (all of them if none does): the elements before it
+--| (`takeWhile` not `p`) each cost `p`'s calls and one call of `find`, and
+--| then the found element costs `p`'s calls on it and one call, or the end
+--| `[]` costs one call.
+--|
+--| Proof idea: induction on `xs`; a satisfying first element stops the
+--| search, a failing one adds its cost to the rest's.
+theorem List.findTimeIs ∀ (xs: List a) (p: a → Bool) (pTime: a → Nat):
+    List.find.time xs p pTime
+      = (xs.takeWhile (x => ¬(p x))).sumBy pTime
+        + (xs.takeWhile (x => ¬(p x))).length
+        + (match List.find xs p with
+          | None => 1
+          | Some y => pTime y + 1) :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] =>
+      let ih := List.findTimeIs rest p pTime
+      match p x with
+        | True => byComputing
+        | False => arithmetic [ih, List.sumByCons (rest.takeWhile (x => ¬(p x))) x pTime]
+
+--| `List.find` with a test that costs at most `k` a call: `k + 1` calls per
+--| element, and one for `[]`, whatever the list holds.
+theorem List.findTimeAtMost ∀ (xs: List a) (p: a → Bool) (pTime: a → Nat) (k: Nat)
+    (most: ∀ (x: a) => pTime x ≤ k):
+    List.find.time xs p pTime ≤ (k + 1) * xs.length + 1 :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] =>
+      let ih := List.findTimeAtMost rest p pTime k most
+      let spread: (k + 1) * (rest.length + 1) = (k + 1) * rest.length + k + 1 := algebra
+      match p x with
+        | True => arithmetic [most x, spread]
+        | False => arithmetic [ih, most x, spread]
+
+--| `List.find` with a test that costs `k` a call, the form for a test of fixed
+--| cost (`pTime := x => k`): at most `k + 1` calls per element, and one more.
+theorem List.findTimeConstant ∀ (xs: List a) (p: a → Bool) (k: Nat):
+    List.find.time xs p (x => k) ≤ (k + 1) * xs.length + 1 :=
+  List.findTimeAtMost xs p (x => k) k (x => arithmetic)
