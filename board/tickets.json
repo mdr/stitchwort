@@ -41366,15 +41366,18 @@
     {
       "id": 5861,
       "title": "Regression on main: accept/variable-plan-retried-without.sw fails (E-TYPE-MISMATCH at 41:8, a Parse.runsBind chain with _ holes) and reject/implicit-record-from-field-of-unknown-differs.sw gains an E-TYPE-MISMATCH; present before SW-5852. Suspect SW-5770 (unifier argument reading for _, verified on hole-function examples only); find the merge, fix or revert",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "SW-5861",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-5852's verifier (all-examples run), 4 Dec. Both fail on a binary built from 054a261dc. Read the failure and recent unifier/elab merges first (SW-5770 aa4f2a1a5/83465f0e9, SW-5820, SW-5742, SW-5728); bisect only if that can't explain it. Opus, 40 min. Next build slot.\n\n10:33 4 Dec: Opus build lane, est. 40 min.\n\n11:03: lane done (fbff8a12e, 2e3ee1804; 21 min, est. 40). Cause 1: SW-5770's unify_reading_arguments succeeded without reading any argument (call memo off), solving a _ function as constant; now succeeds only if the reading solved an unknown. Cause 2: SW-5735's ⊆ printing shortened a mismatch under LONG_MISMATCH; snapshot re-recorded (orchestrator's call: keep; counterexample note as helpful). Findings SW-5868 SW-5869. Merged; verifier running.",
+      "body": "Found by SW-5852's verifier (all-examples run), 4 Dec. Both fail on a binary built from 054a261dc. Read the failure and recent unifier/elab merges first (SW-5770 aa4f2a1a5/83465f0e9, SW-5820, SW-5742, SW-5728); bisect only if that can't explain it. Opus, 40 min. Next build slot.\n\n10:33 4 Dec: Opus build lane, est. 40 min.\n\n11:03: lane done (fbff8a12e, 2e3ee1804; 21 min, est. 40). Cause 1: SW-5770's unify_reading_arguments succeeded without reading any argument (call memo off), solving a _ function as constant; now succeeds only if the reading solved an unknown. Cause 2: SW-5735's ⊆ printing shortened a mismatch under LONG_MISMATCH; snapshot re-recorded (orchestrator's call: keep; counterexample note as helpful). Findings SW-5868 SW-5869. Merged; verifier running.\n\nVerified on main (unify, soundness, variable-plan/implicit-record/hole-function/method-cost/cost examples, hashes, AoC 2026 days 1 and 3 proofs no cache) and pushed. Model result: Opus, worked, 21 min (est. 40).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "fbff8a12e",
+        "2e3ee1804"
+      ]
     },
     {
       "id": 5862,
