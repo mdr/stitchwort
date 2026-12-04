@@ -42679,12 +42679,12 @@
     {
       "id": 5954,
       "title": ".unfold resolves too loosely and fakes mutual recursion: rewrite rootFrom.unfold in rootFromFound gives E-DECREASING ('.unfold might mean …searchFrom.unfold, so they are checked together'), even written in full (Aoc.Year2026.Day04.Periodicity.rootFrom.unfold), though the note says the full name settles it",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5954",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "From the AoC session, 4 Dec. Workaround: day 4 moved the root search to Periodicity.Roots. Repro from the commit before b8c94a99b. Opus, 45 min.",
+      "body": "From the AoC session, 4 Dec. Workaround: day 4 moved the root search to Periodicity.Roots. Repro from the commit before b8c94a99b. Opus, 45 min.\n\n16:56: lane started, Opus, est. 45 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42964,12 +42964,12 @@
     {
       "id": 5975,
       "title": "L-UNUSED-IMPORT wrongly flags an import used only inside arithmetic [...] hints: day 4 Cost.sw imports Option for Option.getOrElseTimeIs (…) 0 in fewestInstructionsTimeAtMost's arithmetic hint list; lint says unused, removing it gives E-UNKNOWN-NAME",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5975",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From the AoC session, 4 Dec (cb1d68338). Repro: stitchwort lint Aoc.Year2026.Day04. Likely hint lists are elaborated under Scope::without_noting or outside the use-recording pass; check other tactic hint lists (simp/rewrite) too. Sonnet, 25 min.",
+      "body": "From the AoC session, 4 Dec (cb1d68338). Repro: stitchwort lint Aoc.Year2026.Day04. Likely hint lists are elaborated under Scope::without_noting or outside the use-recording pass; check other tactic hint lists (simp/rewrite) too. Sonnet, 25 min.\n\n16:56: lane started, Sonnet, est. 25 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
