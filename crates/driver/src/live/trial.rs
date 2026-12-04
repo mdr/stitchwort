@@ -1043,6 +1043,12 @@ impl LiveProject {
                 // listed themselves.
                 continue;
             }
+            if d.code == stitchwort_elab::lint::UNUSED_IMPORT {
+                // An edit that drops the last use of an imported name leaves
+                // the import unneeded, not the program broken: the import's
+                // own fix is offered next time, as any lint's.
+                continue;
+            }
             let declaration = self.declaration_at(&mut outlines, &placed.path, placed.range);
             let key = (placed.path.clone(), d.code, declaration.clone());
             match before.get_mut(&key) {
