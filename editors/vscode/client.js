@@ -149,20 +149,20 @@ function goalHtml(answer) {
   const rows = (answer.context || [])
     .map((h) => {
       const value = h.value === undefined ? '' : ` := <span class="v">${escapeHtml(h.value)}</span>`;
-      return `<div class="h"><span class="n">${escapeHtml(h.name)}</span>: ${escapeHtml(h.type)}${value}</div>`;
+      return `<div class="h"><span class="n">${escapeHtml(h.name)}</span>: ${escapeHtml(h.type)}${value}</div>${computesHtml(h.typeComputed)}`;
     })
     .join('');
   return `<div class="owner">in ${escapeHtml(answer.owner)}</div>${rows}<div class="goal">⊢ ${escapeHtml(answer.goal)}</div>${computesHtml(answer.goalComputed)}`;
 }
 
-// The `computes to` line under a goal printed as written, when what it
-// computes to prints differently (D3522); dimmed by the panel's style, and
-// cut at 240 characters like a message's notes.
+// The `computes to` line under a goal or hypothesis printed as written, when
+// what it computes to prints differently (D3522), dimmed by the panel's style;
+// none when that is over 240 characters, too long to help (D3954; the
+// server's `computes_to_shown`).
 const COMPUTES_TO_LIMIT = 240;
 const computesHtml = (computed) => {
-  if (!computed) return '';
-  const cut = [...computed].length > COMPUTES_TO_LIMIT ? [...computed].slice(0, COMPUTES_TO_LIMIT - 1).join('') + '…' : computed;
-  return `<div class="computed">computes to ${escapeHtml(cut)}</div>`;
+  if (!computed || [...computed].length > COMPUTES_TO_LIMIT) return '';
+  return `<div class="computed">computes to ${escapeHtml(computed)}</div>`;
 };
 
 // The context list of an answer, as rows.
@@ -170,7 +170,7 @@ const hypothesisRows = (context) =>
   (context || [])
     .map((h) => {
       const value = h.value === undefined ? '' : ` := <span class="v">${escapeHtml(h.value)}</span>`;
-      return `<div class="h"><span class="n">${escapeHtml(h.name)}</span>: ${escapeHtml(h.type)}${value}</div>`;
+      return `<div class="h"><span class="n">${escapeHtml(h.name)}</span>: ${escapeHtml(h.type)}${value}</div>${computesHtml(h.typeComputed)}`;
     })
     .join('');
 
@@ -194,7 +194,7 @@ function contextHtml(answer) {
     .map((h) => {
       const value = h.value === undefined ? '' : ` := <span class="v">${escapeHtml(h.value)}</span>`;
       const mark = added.has(h.name) ? ['<div class="h added">+ ', '</div>'] : ['<div class="h">', '</div>'];
-      return `${mark[0]}<span class="n">${escapeHtml(h.name)}</span>: ${escapeHtml(h.type)}${value}${mark[1]}`;
+      return `${mark[0]}<span class="n">${escapeHtml(h.name)}</span>: ${escapeHtml(h.type)}${value}${mark[1]}${computesHtml(h.typeComputed)}`;
     })
     .join('');
   if (step) {

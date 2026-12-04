@@ -64,7 +64,8 @@ expression: json
         },
         {
           "name": "h",
-          "type": "x✝¹ = x✝"
+          "type": "{ x = x✝¹, y = y✝¹ }.x = { x = x✝, y = y✝ }.x",
+          "typeComputed": "x✝¹ = x✝"
         },
         {
           "name": "y✝",
@@ -76,7 +77,7 @@ expression: json
     "labels": [
       {
         "file": 0,
-        "message": "x✝¹: Nat\ny✝¹: Nat\nx✝: Nat\nh: x✝¹ = x✝\ny✝: Nat\n⊢ { x = x✝¹, y = y✝¹ } = { x = x✝, y = y✝ }",
+        "message": "x✝¹: Nat\ny✝¹: Nat\nx✝: Nat\nh: { x = x✝¹, y = y✝¹ }.x = { x = x✝, y = y✝ }.x\n  computes to x✝¹ = x✝\ny✝: Nat\n⊢ { x = x✝¹, y = y✝¹ } = { x = x✝, y = y✝ }",
         "range": [
           13,
           114,

@@ -124,8 +124,12 @@ pub fn word_at(text: &str, line: u32, character: u32) -> Option<Range> {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Local {
     pub name: String,
+    /// Its type as written (D3954).
     #[serde(rename = "type")]
     pub ty: String,
+    /// What `ty` computes to, when that prints differently.
+    #[serde(rename = "typeComputed", skip_serializing_if = "Option::is_none")]
+    pub computed: Option<String>,
     /// For a `let` of data, its value.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub value: Option<String>,
@@ -194,6 +198,7 @@ pub fn goals_of(file: &FileAnswers) -> Vec<Goal> {
                     .map(|h| Local {
                         name: h.name.clone(),
                         ty: h.ty.clone(),
+                        computed: h.computed.clone(),
                         value: h.value.clone(),
                         splits: h.splits.clone(),
                     })
@@ -368,6 +373,13 @@ pub fn hover_at(
     let mut markdown = String::from("```stitchwort\n");
     for local in &goal.context {
         markdown.push_str(&format!("{}: {}\n", local.name, local.ty));
+        if let Some(computed) = local
+            .computed
+            .as_deref()
+            .and_then(stitchwort_syntax::computes_to_shown)
+        {
+            markdown.push_str(&format!("  computes to {computed}\n"));
+        }
     }
     for fact in &goal.facts {
         markdown.push_str(&format!("{fact}\n"));
@@ -375,7 +387,9 @@ pub fn hover_at(
     markdown.push_str(&format!("⊢ {}\n```", goal.goal));
     // The goal is in the code block: only what it doesn't show (what it
     // computes to, and the notes) follows, so it isn't repeated.
-    if let Some(computed) = &goal.goal_computed {
+    if let Some(computed) =
+        (goal.goal_computed.as_deref()).and_then(stitchwort_syntax::computes_to_shown)
+    {
         markdown.push_str(&format!("\n\n  computes to {computed}"));
     }
     if !goal.notes.is_empty() {
@@ -882,6 +896,7 @@ impl Local {
         Local {
             name: h.name,
             ty: h.ty,
+            computed: h.computed,
             value: h.value,
             splits: h.splits,
         }
@@ -889,11 +904,14 @@ impl Local {
 }
 
 /// The line `computes to …` under a goal printed after `indent` columns,
-/// plain (the editors dim it), cut to [`stitchwort_syntax::COMPUTES_TO_LIMIT`].
+/// plain (the editors dim it), if short enough to show
+/// ([`stitchwort_syntax::computes_to_shown`]).
 fn computes_to(out: &mut String, indent: usize, computed: &Option<String>) {
-    if let Some(computed) = computed {
-        let cut = stitchwort_syntax::cut_computed(computed);
-        out.push_str(&format!("{:indent$}computes to {cut}\n", ""));
+    if let Some(computed) = computed
+        .as_deref()
+        .and_then(stitchwort_syntax::computes_to_shown)
+    {
+        out.push_str(&format!("{:indent$}computes to {computed}\n", ""));
     }
 }
 
@@ -921,6 +939,7 @@ impl Context {
                 )),
                 None => out.push_str(&format!("  {mark}{}: {}\n", local.name, local.ty)),
             }
+            computes_to(&mut out, 4 + mark.len(), &local.computed);
         }
         let goal = |proof: bool| if proof { "⊢" } else { "expected" };
         match &self.step {

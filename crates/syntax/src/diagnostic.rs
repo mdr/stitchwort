@@ -180,25 +180,28 @@ impl GoalData {
     }
 }
 
-/// How many characters of a goal's `computes to` line are shown: the same
-/// as a message's notes (D3522).
+/// The longest computed form a `computes to` line shows, in characters
+/// (D3522's limit for a message's notes).
 pub const COMPUTES_TO_LIMIT: usize = 240;
 
-/// `computed` cut to [`COMPUTES_TO_LIMIT`] characters, ending in `…`.
-pub fn cut_computed(computed: &str) -> String {
-    if computed.chars().count() <= COMPUTES_TO_LIMIT {
-        return computed.to_string();
-    }
-    let mut cut: String = computed.chars().take(COMPUTES_TO_LIMIT - 1).collect();
-    cut.push('…');
-    cut
+/// What the `computes to` line under a goal or a hypothesis printed as
+/// written shows: `computed`, if it is short enough to help (D3954); a
+/// longer one, cut, would show only its first part, which reads no better
+/// than the form as written, so there is no line.
+pub fn computes_to_shown(computed: &str) -> Option<&str> {
+    (computed.chars().count() <= COMPUTES_TO_LIMIT).then_some(computed)
 }
 
 /// One name in scope at a goal.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Hypothesis {
     pub name: String,
+    /// Its type as written, calls kept (D3954), else as computed.
     pub ty: String,
+    /// What `ty` computes to, when it is printed as written and that
+    /// prints differently; shown on a `computes to` line
+    /// ([`computes_to_shown`]).
+    pub computed: Option<String>,
     /// For a `let` of data, its value.
     pub value: Option<String>,
     /// The patterns that split it into its type's constructors, as they

@@ -15,17 +15,18 @@ expression: json
         },
         {
           "name": "all",
-          "type": "next"
+          "type": "allTrue [next]",
+          "typeComputed": "next"
         }
       ],
-      "lemma": "theorem shownGoal1 (next: Bool) (all: next): allTrue [next] := ?",
+      "lemma": "theorem shownGoal1 (next: Bool) (all: allTrue [next]): allTrue [next] := ?",
       "target": "allTrue [next]",
       "targetComputed": "next"
     },
     "labels": [
       {
         "file": 0,
-        "message": "next: Bool\nall: next\n⊢ allTrue [next]\n  computes to next",
+        "message": "next: Bool\nall: allTrue [next]\n  computes to next\n⊢ allTrue [next]\n  computes to next",
         "range": [
           13,
           14,

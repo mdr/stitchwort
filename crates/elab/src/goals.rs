@@ -26,7 +26,7 @@ use stitchwort_core::pretty::{Declaration, NameScope};
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{Head, force, quote_shown};
 use stitchwort_core::{Ev, Icit, Name, Sort, Term, Value, pretty};
-use stitchwort_syntax::{Diagnostic, FileId, GoalData, Hypothesis, Span, cut_computed};
+use stitchwort_syntax::{Diagnostic, FileId, GoalData, Hypothesis, Span, computes_to_shown};
 
 use crate::Elaborator;
 use crate::check::Ctx;
@@ -1473,7 +1473,8 @@ impl Elaborator {
     }
 
     /// `context` printed, each type with the alias it was named by, if any
-    /// (`counts: Counts`, SW-858).
+    /// (`counts: Counts`, SW-858), else as written with what it computes
+    /// to (D3954): the goal's rule ([`written_unless_same`]).
     fn print_hypotheses(
         &self,
         scope: &GoalScope,
@@ -1485,29 +1486,37 @@ impl Elaborator {
         let show = |v: &Value| pretty::value_for_goal(g, scope, names, &predicates, v);
         context
             .iter()
-            .map(|e| Hypothesis {
-                name: e.name.clone(),
-                ty: if let Some(term) = &e.written {
+            .map(|e| {
+                let (ty, computed) = if let Some(term) = &e.written {
                     let before = e.level.min(names.len());
-                    pretty::term_for_goal_in(
+                    let ty = pretty::term_for_goal_in(
                         g,
                         scope,
                         &names[..before],
                         &predicates[..before.min(predicates.len())],
                         term,
-                    )
+                    );
+                    (ty, None)
                 } else {
-                    show(
-                        &(crate::dot::meta_name_in(self, names.len(), &e.ty)
-                            .ok()
-                            .flatten())
-                        .unwrap_or_else(|| e.ty.clone()),
-                    )
-                },
-                value: e.value.as_ref().map(show),
-                splits: self
-                    .split_patterns_of(&e.ty)
-                    .map(|patterns| self.reachable_patterns(e.level, context, patterns)),
+                    let ty = (crate::dot::meta_name_in(self, names.len(), &e.ty)
+                        .ok()
+                        .flatten())
+                    .unwrap_or_else(|| e.ty.clone());
+                    let computed = show(&ty);
+                    match written_unless_same(g, scope, names, &predicates, &ty, &computed) {
+                        Some(written) => (written, Some(computed)),
+                        None => (computed, None),
+                    }
+                };
+                Hypothesis {
+                    name: e.name.clone(),
+                    ty,
+                    computed,
+                    value: e.value.as_ref().map(show),
+                    splits: self
+                        .split_patterns_of(&e.ty)
+                        .map(|patterns| self.reachable_patterns(e.level, context, patterns)),
+                }
             })
             .collect()
     }
@@ -1951,13 +1960,16 @@ impl Elaborator {
         let predicates = self.predicate_flags(p.names.len(), &p.context, &p.hidden);
         let show = |v: &Value| pretty::value_for_goal(g, &scope, &p.names, &predicates, v);
         let hypotheses = self.print_hypotheses(&scope, &p.names, &p.context);
-        let mut lines: Vec<String> = hypotheses
-            .iter()
-            .map(|h| match &h.value {
+        let mut lines: Vec<String> = Vec::new();
+        for h in &hypotheses {
+            lines.push(match &h.value {
                 Some(value) => format!("{}: {} := {}", h.name, h.ty, value),
                 None => format!("{}: {}", h.name, h.ty),
-            })
-            .collect();
+            });
+            if let Some(computed) = h.computed.as_deref().and_then(computes_to_shown) {
+                lines.push(format!("  computes to {computed}"));
+            }
+        }
         if let Ok(goals) = self.goals.try_borrow() {
             goals.unknown_shown.set(false);
         }
@@ -2004,8 +2016,10 @@ impl Elaborator {
             .collect();
         lines.extend(guards.iter().cloned());
         lines.push(format!("⊢ {}", written.as_deref().unwrap_or(&target)));
-        if written.is_some() {
-            lines.push(format!("  computes to {}", cut_computed(&target)));
+        if written.is_some()
+            && let Some(computed) = computes_to_shown(&target)
+        {
+            lines.push(format!("  computes to {computed}"));
         }
         let lemma = if known {
             let all_facts: Vec<String> = arm
@@ -2016,16 +2030,25 @@ impl Elaborator {
                 .collect();
             // The goal as written first: the pasted lemma reads like the
             // goal shown. Where that text, pasted, isn't the same goal, the
-            // computed form.
-            written
-                .as_deref()
+            // computed form, hypotheses and target alike.
+            let any_written = written.is_some() || hypotheses.iter().any(|h| h.computed.is_some());
+            let computed_hypotheses: Vec<Hypothesis> = (hypotheses.iter())
+                .map(|h| Hypothesis {
+                    ty: h.computed.clone().unwrap_or_else(|| h.ty.clone()),
+                    computed: None,
+                    ..h.clone()
+                })
+                .collect();
+            let w = written.as_deref().unwrap_or(&target);
+            any_written
+                .then_some(w)
                 .filter(|w| self.written_is_the_goal(p, &hypotheses, &all_facts, w, &target, &show))
                 .and_then(|w| {
-                    self.lemma_of(p, &hypotheses, &all_facts, w, &show, false)
+                    self.lemma_of(p, &hypotheses, &all_facts, w, &show, written.is_none())
                         .ok()
                 })
                 .or_else(|| {
-                    self.lemma_of(p, &hypotheses, &all_facts, &target, &show, true)
+                    self.lemma_of(p, &computed_hypotheses, &all_facts, &target, &show, true)
                         .ok()
                 })
         } else {

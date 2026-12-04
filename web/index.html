@@ -3654,20 +3654,20 @@ export def area: Shape -> Nat
   // The panel stays hidden until the first answer.
   const goalPanel = document.getElementById("goalpanel");
   let lastGoal = null;
-  const hypothesis = (h, added) => el("div", { className: added ? "row added" : "row" },
-    added ? "+ " : "", el("b", {}, h.name), `: ${h.type}`, ...(h.value === undefined ? [] : [el("i", {}, ` := ${h.value}`)]));
+  const hypothesis = (h, added) => [el("div", { className: added ? "row added" : "row" },
+    added ? "+ " : "", el("b", {}, h.name), `: ${h.type}`, ...(h.value === undefined ? [] : [el("i", {}, ` := ${h.value}`)])),
+    ...computesRow(h.typeComputed)];
   const goalRows = (answer) => [
     el("div", { className: "owner" }, `in ${answer.owner}`),
-    ...(answer.context ?? []).map((h) => hypothesis(h, false)),
+    ...(answer.context ?? []).flatMap((h) => hypothesis(h, false)),
     el("div", { className: "target" }, `⊢ ${answer.goal}`),
     ...computesRow(answer.goalComputed),
   ];
-  // The `computes to` line under a goal shown as written (D3522), cut at 240 characters.
+  // The `computes to` line under a goal or hypothesis shown as written
+  // (D3522); none over 240 characters, too long to help (D3954).
   const computesRow = (computed) => {
-    if (!computed) return [];
-    const chars = [...computed];
-    const cut = chars.length > 240 ? `${chars.slice(0, 239).join("")}…` : computed;
-    return [el("div", { className: "computed" }, `computes to ${cut}`)];
+    if (!computed || [...computed].length > 240) return [];
+    return [el("div", { className: "computed" }, `computes to ${computed}`)];
   };
   function contextRows(answer) {
     const step = answer.step;
@@ -3675,7 +3675,7 @@ export def area: Shape -> Nat
     const added = new Set(step?.adds ?? []);
     const rows = [
       ...(where ? [el("div", { className: "owner" }, `in ${where}`)] : []),
-      ...(answer.locals ?? []).map((h) => hypothesis(h, added.has(h.name))),
+      ...(answer.locals ?? []).flatMap((h) => hypothesis(h, added.has(h.name))),
     ];
     const line = (cls, label, text) => el("div", { className: cls }, el("span", { className: "label" }, label), text);
     if (step) {
