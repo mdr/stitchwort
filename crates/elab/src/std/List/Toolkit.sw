@@ -1290,6 +1290,18 @@ theorem List.allCongMem ∀ (xs: List a) (p1 p2: a → Bool)
     | [] => byComputing
     | [x, ..xs] => rewrite ep x (Inl byComputing), List.allCongMem xs p1 p2 (y m => ep y (Inr m))
 
+--| Predicates that agree on the list's elements (not everywhere) find the same
+--| first element, or both find none: `xs.find p1` is `xs.find p2` when
+--| `p1 x = p2 x` for every `x ∈ xs`. The [`List.find`] counterpart of
+--| [`List.allCongMem`]; use it to swap in a predicate that is only correct on
+--| the values being searched.
+theorem List.findCongMem ∀ (xs: List a) (p1 p2: a → Bool)
+    (ep: ∀ (x: a) (m: x ∈ xs) => p1 x = p2 x):
+    List.find xs p1 = List.find xs p2 :=
+  match xs with
+    | [] => byComputing
+    | [x, ..xs] => rewrite ep x (Inl byComputing), List.findCongMem xs p1 p2 (y m => ep y (Inr m))
+
 theorem List.occurrencesCongMem ∀ (xs: List a) (p1 p2: a → Bool)
     (ep: ∀ (x: a) (m: x ∈ xs) => p1 x = p2 x):
     List.occurrences xs p1 = List.occurrences xs p2 :=

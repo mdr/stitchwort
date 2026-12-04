@@ -154,6 +154,22 @@ theorem Nat.isPrimeOfPrime ∀ (n: Nat) (prime: Nat.Prime n): Nat.isPrime n = Tr
 theorem Nat.isPrimeIff ∀ (n: Nat): Nat.isPrime n = True ↔ Nat.Prime n :=
   { forward = Nat.primeOfIsPrime n, backward = Nat.isPrimeOfPrime n }
 
+--| A prime other than 2 is odd (Mathlib's `Nat.Prime.odd_of_ne_two`):
+--| it leaves 1 on division by 2, since 2 divides it only if it is 2.
+theorem Nat.primeOdd ∀ [p: Nat] (prime: Nat.Prime p) (odd: p ≠ 2): p % 2 = 1 :=
+  let notEven: p % 2 ≠ 0 := even =>
+    let divides: Nat.divides 2 p = True := rewrite Nat.dividesMod 2 p, even
+    match prime.right 2 divides with
+      | Inl one => arithmetic [one]
+      | Inr two => odd two.flipped
+  arithmetic [Nat.modLess p 2 (Nat.succNotZero 1), notEven]
+
+--| For an odd prime `p`, `(p - 1) / 2` is exactly half of `p - 1`: adding it to
+--| itself gives `p - 1` back, with nothing lost to the division. Euler's
+--| criterion and square roots modulo `p` split the exponent `p - 1` this way.
+theorem Nat.primeHalfDouble ∀ [p: Nat] (prime: Nat.Prime p) (odd: p ≠ 2): (p - 1) / 2 + (p - 1) / 2 = p - 1 :=
+  arithmetic [prime.left, Nat.primeOdd prime odd]
+
 --| Divisibility is transitive (Lean's `Nat.dvd_trans`).
 theorem Nat.dividesTrans ∀ (d a b: Nat)
     (da: Nat.divides d a = True)
