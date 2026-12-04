@@ -42330,13 +42330,13 @@
     },
     {
       "id": 5931,
-      "title": "Guide and feature tour catch-up for 4 Dec's features: stepped ranges (stepRange, everyNth on List/Text/Array) in web/guide/34-ranges.sw; alias dot lookup (SW-5855, D3941: x.f finds an alias's function) in the guide, syntax.md and a tour page if a newcomer would enjoy it; check E-PATTERN-REPEAT and equality patterns read well together",
+      "title": "Language guide catch-up for 4 Dec's features: stepped ranges (stepRange, everyNth on List/Text/Array) and alias dot lookup (SW-5855, D3941) in the guide and syntax.md; check E-PATTERN-REPEAT and equality patterns read well together",
       "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "docs-tutorials",
-      "body": "Matt, 4 Dec: keep the feature tour and language guide up to date. Equality patterns already has guide 03-data.md 'A name written twice' and web/guide/52-repeated-names.sw (SW-5888). Sonnet, 30 min; examples checked.",
+      "body": "Matt, 4 Dec: keep the feature tour and language guide up to date. Equality patterns already has guide 03-data.md 'A name written twice' and web/guide/52-repeated-names.sw (SW-5888). Sonnet, 30 min; examples checked.\n\nMatt, 4 Dec: the tour is the highlights, the interesting bits of Stitchwort, not a comprehensive encyclopedia. So no tour page for stepped ranges; alias lookup only if it's genuinely a highlight (lean no). Guide and syntax.md are the comprehensive places.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
