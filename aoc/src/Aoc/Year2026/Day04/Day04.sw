@@ -55,8 +55,6 @@ def printableIn (requirements: NonEmptyList Requirement) (length: Nat): Bool :=
         | merged => mergeFrom (instructions.set column merged) (index + 1) stripes
   mergeFrom (Array.replicate length AnyColor) 0 requirements.toList
 
---| Each instruction paints one colour, so the search starts at the number of colours the barcode
---| shows.
 def Barcode.fewestInstructions (barcode: Barcode): Nat :=
   let requirements := barcode.map .requirement
   (barcode.fewestPossible ..< barcode.length).find (printableIn requirements) |> .getOrElse barcode.length
@@ -67,6 +65,7 @@ def Barcode.shows (barcode: Barcode) (color: Color): Bool := barcode.any (.shows
 
 def Stripe.shows (stripe: Stripe) (color: Color): Bool := stripe == Seen color
 
+--| Each instruction paints one colour, so it takes at least one instruction per colour shown.
 def Barcode.fewestPossible (barcode: Barcode): Nat := Nat.max 1 barcode.colors.length
 
 def solvePart1: (barcodes: NonEmptyList Barcode) → Nat := .sumBy .fewestInstructions
