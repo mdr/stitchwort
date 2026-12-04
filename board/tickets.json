@@ -1,5 +1,5 @@
 {
-  "next": 5915,
+  "next": 5919,
   "tickets": [
     {
       "id": 47,
@@ -41740,7 +41740,7 @@
       "where": "SW-5887",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5883 (docs/proposals/equality-patterns.md). Waits for D3947/D3948. Opus, 35 min.\n\n12:09 4 Dec: D3947 and D3948 accepted by Matt (12:08-12:09). Ready; next free build slot.\n\n12:12 4 Dec: Opus, est. 35 min.",
+      "body": "From SW-5883 (docs/proposals/equality-patterns.md). Waits for D3947/D3948. Opus, 35 min.\n\n12:09 4 Dec: D3947 and D3948 accepted by Matt (12:08-12:09). Ready; next free build slot.\n\n12:12 4 Dec: Opus, est. 35 min.\n\n12:37: lane done (67273dcdf, 9bb5c2f56; 24 min, est. 35). 13 sites renamed with _ (meaning kept); no tools/fmt grammar or acceptance change. Waiting for SW-5892's verifier to merge. Findings SW-5915 SW-5916 SW-5917 SW-5918.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -41930,12 +41930,12 @@
     {
       "id": 5902,
       "title": "NT 2: Mod ring laws (commutativity, distributivity; algebra on Mod) and Mod.pow laws (powAdd, powMul, powOne)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "SW-5902",
       "labels": [],
       "epic": "std-library",
-      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). After the sketch; may be the ring interface's first instance. Sonnet/Opus.",
+      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). After the sketch; may be the ring interface's first instance. Sonnet/Opus.\n\n12:37 4 Dec: Sonnet, est. 45 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42092,6 +42092,58 @@
       "labels": [],
       "epic": "goal-as-written",
       "body": "From SW-5892 (Opus). Opus, 30 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5915,
+      "title": "Rust formatter refuses a file with a lowering error (E-PATTERN-REPEAT, E-OR-PATTERN-BINDS, E-DUPLICATE-PARAMETER) while tools/fmt formats it: decide whether formatting stops at the syntax tree, so the two behave the same",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5887 (Opus). Formatters in sync rule. Opus, 30 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5916,
+      "title": "stitchwort dev lower PATHS: lower every file and print lowering errors, for repo-wide syntax migrations in seconds",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "dev-loop-speed",
+      "body": "From SW-5887 (Opus). Sonnet, 30 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5917,
+      "title": "tools/fmt ReadBack proofs: give the proof component renamed to _ in SW-5887 a real name ((item, isRead, isKind, _, word) arms)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "parser-proofs",
+      "body": "From SW-5887 (Opus). Sonnet, 15 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5918,
+      "title": "E-PATTERN-REPEAT for handler clauses (| op p, k in handle / match reify) and ∀ binders",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5887 (Opus). Not in the equality-patterns note. Sonnet, 20 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
