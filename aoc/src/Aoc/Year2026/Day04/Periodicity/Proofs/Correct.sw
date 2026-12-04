@@ -67,19 +67,19 @@ theorem periodFitsAgrees ∀ (barcode: Barcode) (period: Nat)
 
 --| Given each shift's true mismatch count, the literature's search finds the scan's answer.
 theorem shortestPeriodAgrees ∀ (barcode: Barcode):
-    shortestPeriod barcode.length (trueMismatches barcode) = barcode.fewestInstructions :=
+    shortestPeriod barcode.fewestPossible barcode.length (trueMismatches barcode) = barcode.fewestInstructions :=
   Eq.cong
     (found => Option.getOrElse found barcode.length)
     (List.findCongMem
-      (1 ..< barcode.length)
+      (barcode.fewestPossible ..< barcode.length)
       (periodFits barcode.length (goodShifts barcode))
       (printableIn (barcode.map .requirement))
       (period member =>
-        let (low, _) := (List.memRange period 1 barcode.length).forward member
-        periodFitsAgrees barcode period arithmetic))
+        let (low, _) := (List.memRange period barcode.fewestPossible barcode.length).forward member
+        periodFitsAgrees barcode period (arithmetic [low, Nat.leMaxLeft 1 barcode.colors.length])))
 
 theorem shortestPeriodCorrect ∀ (barcode: Barcode):
-    IsFewest barcode (shortestPeriod barcode.length (trueMismatches barcode)) :=
+    IsFewest barcode (shortestPeriod barcode.fewestPossible barcode.length (trueMismatches barcode)) :=
   rewrite shortestPeriodAgrees barcode then fewestCorrect barcode
 
 --| A count below the modulus comes back from its residue unchanged.

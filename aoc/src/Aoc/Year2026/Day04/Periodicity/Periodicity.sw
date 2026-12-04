@@ -46,12 +46,14 @@ def mismatches (codes: NonEmptyList Nat): List Nat :=
     at codes3 mirror * at codes1 index - squares - squares + at codes1 mirror * at codes3 index)
   inverseTransform root combined |> .toList |> .take length |> .map .value
 
-def fewestInstructions (barcode: Barcode): Nat := shortestPeriod barcode.length (mismatches (barcode.map stripeCode))
+def fewestInstructions (barcode: Barcode): Nat :=
+  shortestPeriod barcode.fewestPossible barcode.length (mismatches (barcode.map stripeCode))
 
---| The fewest instructions for a barcode of `length` stripes, from each shift's mismatch count.
-def shortestPeriod (length: Nat) (mismatchCounts: List Nat): Nat :=
+--| The fewest instructions for a barcode of `length` stripes, from each shift's mismatch count,
+--| trying no fewer than `fewestPossible`.
+def shortestPeriod (fewestPossible length: Nat) (mismatchCounts: List Nat): Nat :=
   let goodShift := mismatchCounts.map (count => count == 0) |> Array.fromList
-  (1 ..< length).find (periodFits length goodShift) |> .getOrElse length
+  (fewestPossible ..< length).find (periodFits length goodShift) |> .getOrElse length
 
 --| Whether every multiple of `period` is a good shift.
 def periodFits (length: Nat) (goodShift: Array Bool) (period: Nat): Bool :=
