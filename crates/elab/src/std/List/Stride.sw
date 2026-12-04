@@ -138,6 +138,13 @@ theorem List.memStepRange ∀ (x a b p: Nat): x ∈ List.stepRange a b p ↔ (a 
           ))
 }
 
+--| `x ∈ List.stepRange a b p` gives `a ≤ x < b`; for `arithmetic` and `auto`, which
+--| take a hypothesis of that form apart into the two bounds with it, as with
+--| [`List.memRangeBounds`]. The other direction needs the step's own condition,
+--| so it isn't read back: use [`List.memStepRange`].
+theorem List.memStepRangeBounds ∀ (x a b p: Nat) (m: x ∈ List.stepRange a b p): a ≤ x < b :=
+  match (List.memStepRange x a b p).forward m with | Both bounds _ => bounds
+
 --| `List.stepRange a b p` has `List.stepCount (b - a) p` numbers.
 theorem List.lengthStepRange ∀ (a b p: Nat): List.length (List.stepRange a b p) = List.stepCount (b - a) p :=
   List.lengthStepRangeFrom (List.stepCount (b - a) p) a p
@@ -168,6 +175,14 @@ theorem List.stepRangeOne ∀ (a b: Nat): List.stepRange a b 1 = List.range a b 
 theorem List.stepRangeFromOne ∀ (c s: Nat): List.stepRangeFrom c s 1 = List.rangeFrom c s := match c with
   | Zero => byComputing
   | Succ n => rewrite List.stepRangeFromOne n (s + 1)
+
+--| Step 0 from inside the gap gives just the start.
+theorem List.stepRangeZero ∀ (a b: Nat) (h: a < b): List.stepRange a b 0 = [a] :=
+  Eq.cong (c => List.stepRangeFrom c a 0) (arithmetic: List.stepCount (b - a) 0 = 1)
+
+--| Step 0 from past the end gives nothing, as every step does.
+theorem List.stepRangeZeroEmpty ∀ (a b: Nat) (h: b ≤ a): List.stepRange a b 0 = [] :=
+  Eq.cong (c => List.stepRangeFrom c a 0) (arithmetic: List.stepCount (b - a) 0 = 0)
 
 test "List.stepRangeOne" := List.stepRange 3 8 1 == List.range 3 8
 

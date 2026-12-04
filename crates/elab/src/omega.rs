@@ -303,7 +303,9 @@ fn prove_premise_within(
         other => {
             negated(cx, &lib, &other)?.is_some()
                 || match &lib.ranges {
-                    Some(ranges) => ranges.parts(cx, &other)?.is_some(),
+                    Some(ranges) => ranges
+                        .parts(cx, &other)?
+                        .is_some_and(|(kind, _)| !matches!(kind, RangeKind::Step)),
                     None => false,
                 }
         }
@@ -517,6 +519,17 @@ struct Ranges {
     from_of: DefId,
     /// The `Int` range's three, when its file is loaded.
     int: Option<IntRanges>,
+    /// The stepped range's bounds lemma, when `List/Stride.sw` is loaded.
+    step: Option<StepRanges>,
+}
+
+/// `List.stepRange`, and the lemma reading `x ∈ List.stepRange a b p` as `a ≤ x < b`.
+/// Only that direction: the bounds don't give membership, the step's own
+/// condition is also needed.
+struct StepRanges {
+    range: DefId,
+    /// `List.memStepRangeBounds x a b p (m: x ∈ List.stepRange a b p): a ≤ x < b`.
+    bounds: DefId,
 }
 
 /// `Int.range`, and the lemmas reading `x ∈ Int.range a b` as its bounds.
@@ -556,6 +569,12 @@ impl Ranges {
                     range_from: def("Std.Int.rangeFrom")?,
                     from_bounds: def("Std.Int.memRangeFrom")?,
                     from_of: def("Std.Int.memRangeFromOf")?,
+                })
+            })(),
+            step: (|| {
+                Some(StepRanges {
+                    range: def("Std.List.stepRange")?,
+                    bounds: def("Std.List.memStepRangeBounds")?,
                 })
             })(),
         })
@@ -636,6 +655,19 @@ impl Ranges {
                 };
                 (RangeKind::Int, [x.clone(), a.clone(), b.clone()])
             }
+            Value::Call(id, spine, _)
+                if self.step.as_ref().is_some_and(|step| *id == step.range)
+                    && !stitchwort_core::value::is_call_field(spine) =>
+            {
+                let ends = stitchwort_core::value::call_args(spine);
+                let [(a, _), (b, _), (p, _)] = ends.as_slice() else {
+                    return Ok(None);
+                };
+                return Ok(Some((
+                    RangeKind::Step,
+                    vec![both(cx, x)?, both(cx, a)?, both(cx, b)?, both(cx, p)?],
+                )));
+            }
             _ => match force(&cx.g(), xs.clone())? {
                 Value::Neutral(Head::Def(id), spine) if id == self.range_from => {
                     let [Elim::App(c, _), Elim::App(s, _)] = spine.iter().as_slice() else {
@@ -681,6 +713,8 @@ enum RangeKind {
     Int,
     /// `Int.rangeFrom c s`, what an `Int` range unfolds to.
     IntFrom,
+    /// `List.stepRange a b p`: read as its bounds, never proved from them.
+    Step,
 }
 
 impl Ranges {
@@ -688,6 +722,12 @@ impl Ranges {
     fn bounds(&self, kind: RangeKind) -> DefId {
         match (kind, &self.int) {
             (RangeKind::Range, _) => self.bounds,
+            (RangeKind::Step, _) => {
+                self.step
+                    .as_ref()
+                    .expect("a stepped range is found only when its lemma is loaded")
+                    .bounds
+            }
             (RangeKind::From, _) => self.from_bounds,
             (RangeKind::Int, Some(int)) => int.bounds,
             (RangeKind::IntFrom, Some(int)) => int.from_bounds,
@@ -701,6 +741,9 @@ impl Ranges {
     fn of(&self, kind: RangeKind) -> DefId {
         match (kind, &self.int) {
             (RangeKind::Range, _) => self.of,
+            (RangeKind::Step, _) => {
+                unreachable!("a stepped range's membership isn't proved from bounds")
+            }
             (RangeKind::From, _) => self.from_of,
             (RangeKind::Int, Some(int)) => int.of,
             (RangeKind::IntFrom, Some(int)) => int.from_of,
@@ -1109,6 +1152,7 @@ fn prove_goal(
     // A membership in a range, from its two bounds.
     if let Some(ranges) = &lib.ranges
         && let Some((kind, mut args)) = ranges.parts(cx, expected)?
+        && !matches!(kind, RangeKind::Step)
     {
         let which = ranges.of(kind);
         let (_, ty) = lemma(cx, which, &args)?;
