@@ -1,5 +1,5 @@
 {
-  "next": 6039,
+  "next": 6042,
   "tickets": [
     {
       "id": 47,
@@ -43856,6 +43856,45 @@
       "labels": [],
       "epic": "syntax-language",
       "body": "Matt, 4 Dec ~22:00, in chat: 'If type classes can't express things like Functor, that feels like it would be nice to be able to make that work.' Revisits interfaces.md non-goals and §5.15 D168 (decisions are soft: reopen with evidence). Feeds SW-6037 (what .. spreads). Fable paper lane, est. 30 min.\n\n21:59 Fable paper lane started (est. 30 min).",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6039,
+      "title": "Convertible-fix trial refuses a match on a recursive library call inside a {Fail} definition (option-map, or-fail: xs.find big, xs.map f |> .head say 'not convertible'); likely conv_open_bodies or the lifted helper's reading",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From SW-6025 (Sonnet). Blocks lint --fix=or-fail sweeps. Bug: reproduce with the lane's cases first. Sonnet, 30 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6040,
+      "title": "docs: how to try a quick fix on one file (scratch project: stitchwort.yaml with sources: [src], lint --fix=NAME --dry-run)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "docs-tutorials",
+      "body": "From SW-6025 friction. DeepSeek, 10 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6041,
+      "title": "std: Nat.leSquare (n ≤ n * n), from AoC 2026 day 4's selfLeSquare",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From SW-6020. Sonnet or DeepSeek, 10 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
