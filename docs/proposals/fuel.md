@@ -286,9 +286,13 @@ checks.
    in its statement or name. This is the poor relation of Lean's
    `partial_fixpoint` and Agda's `runFor` (§5), and the only way to get
    partial-correctness theorems in Stitchwort today.
-4. **The process may not stop and we only run it: `{Partial}`.** A game
-   loop, a REPL, reading until end of input, an exploratory Collatz. No
-   fuel, no cap to justify.
+4. **`{Partial}` only when it's needed.** Being "only run" is not a
+   reason: code that is only run is still total where it can be. The
+   reasons are a process meant to go on indefinitely (a game loop, a
+   REPL, reading until end of input), or one whose termination we can't
+   prove, or that may not terminate, and that we want to run anyway (an
+   exploratory Collatz). No fuel, no cap to justify. (Wording revised with
+   Matt, 4 Dec 2026.)
 5. **Never: an arbitrary constant with a silent fallback.** A guessed cap
    is acceptable only with an explicit give-up (rule 3), named as a
    constant with a doc saying why it was chosen, and its error message
