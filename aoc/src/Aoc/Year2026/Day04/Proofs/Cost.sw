@@ -1,6 +1,8 @@
---| The scan's time bound: O(n²) calls for a barcode of `n` stripes ([`fewestInstructionsBound`]).
---| It tries each length up to `n`, and a try costs the length (a fresh array) plus a constant per
---| stripe: each `set` is the array's last use, so it changes the array in place.
+--| The scan's time bounds: O(n²) calls for a barcode of `n` stripes ([`fewestInstructionsBound`]),
+--| and O(n² + b) for each part, for `n` stripes in all over `b` barcodes ([`part1Bound`],
+--| [`part2Bound`]). A barcode tries each length up to its own, and a try costs the length (a fresh
+--| array) plus a constant per stripe: each `set` is the array's last use, so it changes the array
+--| in place. Each barcode, even an empty one, also costs a constant, hence the `b`.
 
 namespace Aoc.Year2026.Day04.Proofs
 import Aoc.Year2026.Day04 (..)
@@ -96,3 +98,57 @@ theorem selfLeSquare ∀ (n: Nat): n ≤ n * n := match n with
 
 theorem fewestInstructionsBound: Barcode.fewestInstructions.time ∈ O (n * n) where n := barcode.length :=
   Cost.ofLe _ _ 33 15 (barcode => arithmetic [fewestInstructionsTimeAtMost barcode, selfLeSquare barcode.length])
+
+--| A fold over barcodes whose step costs at most a barcode's bound: the squares of the barcodes'
+--| lengths add up to at most the square of their total.
+theorem barcodeFoldTimeAtMost ∀ (barcodes: List Barcode) (initial: Nat) (f stepTime: Nat → Barcode → Nat)
+    (most: ∀ (acc: Nat) (barcode: Barcode) => stepTime acc barcode
+      ≤ 21 * (barcode.length * barcode.length) + 12 * barcode.length + 17):
+    List.foldLeft.time barcodes initial f stepTime
+      ≤ 21 * (barcodes.concat.length * barcodes.concat.length)
+        + 12 * barcodes.concat.length
+        + 18 * barcodes.length
+        + 1 :=
+  match barcodes with
+    | [] => byComputing
+    | [barcode, ..rest] =>
+      let ih := barcodeFoldTimeAtMost rest (f initial barcode) f stepTime most
+      let n := barcode.length
+      let m := rest.concat.length
+      let joined: [barcode, ..rest].concat.length = n + m := List.lengthAppend barcode rest.concat
+      let square: (n + m) * (n + m) = n * n + m * m + 2 * (n * m) := algebra
+      rewrite joined then arithmetic [ih, most initial barcode, square]
+
+theorem concatTimeAtMost ∀ (barcodes: List Barcode):
+    List.concat.time barcodes ≤ barcodes.concat.length + 2 * barcodes.length + 1 :=
+  match barcodes with
+    | [] => byComputing
+    | [barcode, ..rest] =>
+      arithmetic [concatTimeAtMost rest, List.appendTimeIs barcode rest.concat, List.lengthAppend barcode rest.concat]
+
+theorem part1AtMost ∀ (barcodes: List Barcode):
+    solvePart1.time barcodes
+      ≤ 21 * (barcodes.concat.length * barcodes.concat.length)
+        + 12 * barcodes.concat.length
+        + 18 * barcodes.length
+        + 4 :=
+  let step := (acc: Nat) (barcode: Barcode) => acc + barcode.fewestInstructions
+  let stepTime := (acc: Nat) (barcode: Barcode) => Barcode.fewestInstructions.time barcode + 2
+  let exact: solvePart1.time barcodes = List.foldLeft.time barcodes 0 step stepTime + 3 := arithmetic
+  let steps :=
+    barcodeFoldTimeAtMost barcodes 0 step stepTime (acc barcode => arithmetic [fewestInstructionsTimeAtMost barcode])
+  arithmetic [exact, steps]
+
+theorem part2AtMost ∀ (barcodes: List Barcode):
+    solvePart2.time barcodes
+      ≤ 21 * (barcodes.concat.length * barcodes.concat.length)
+        + 13 * barcodes.concat.length
+        + 2 * barcodes.length
+        + 17 :=
+  arithmetic [concatTimeAtMost barcodes, fewestInstructionsTimeAtMost barcodes.concat]
+
+theorem part1Bound: solvePart1.time ∈ O (n * n + b) where n := barcodes.concat.length, b := barcodes.length :=
+  Cost.ofLe _ _ 33 4 (barcodes => arithmetic [part1AtMost barcodes, selfLeSquare barcodes.concat.length])
+
+theorem part2Bound: solvePart2.time ∈ O (n * n + b) where n := barcodes.concat.length, b := barcodes.length :=
+  Cost.ofLe _ _ 34 17 (barcodes => arithmetic [part2AtMost barcodes, selfLeSquare barcodes.concat.length])
