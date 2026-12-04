@@ -2121,6 +2121,13 @@ impl Elaborator {
                 {
                     continue;
                 }
+                // A library file's list literals may be a `List`'s, and
+                // `NonEmptyList`'s file is built on the list files: a library
+                // file that builds a `NonEmptyList` this way names
+                // `prependList` itself.
+                if own.is_some() && matches!(r, Ref::Name(n) if std::ptr::eq(n, &*PREPEND_LIST)) {
+                    continue;
+                }
                 if matches!(r, Ref::Name(n) if std::ptr::eq(n, &*RING_MARKER)) {
                     if let Some(index) = &library
                         && own.is_none()
@@ -4308,6 +4315,14 @@ pub(crate) static RANGE: std::sync::LazyLock<[ast::Name; 2]> = std::sync::LazyLo
     })
 });
 
+/// What a `NonEmptyList` literal with a spread before its first plain item
+/// refers to, written nowhere (`non_empty_literal`).
+pub(crate) static PREPEND_LIST: std::sync::LazyLock<ast::Name> =
+    std::sync::LazyLock::new(|| ast::Name {
+        text: "NonEmptyList.prependList".to_string(),
+        span: Span::NOWHERE,
+    });
+
 /// What a comprehension's generators refer to, written nowhere: the
 /// library's `List` functions they call (`ast::generator_method`). The
 /// `toList` a `NonEmptyList` source is read through needs nothing more: it
@@ -4825,7 +4840,16 @@ fn names_and_proofs(work: Vec<Work<'_>>) -> Vec<Ref<'_>> {
             Expr::Ann(e, t, _) | Expr::Tuple(e, t, _) => {
                 then(&mut stack, vec![Work::Expr(e), Work::Expr(t)]);
             }
-            Expr::List(items, _) => then(&mut stack, items.iter().map(Work::Expr).collect()),
+            Expr::List(items, _) => {
+                // Against a `NonEmptyList`, a spread (or guarded item) before
+                // the first plain item is put in front with `prependList`
+                // (`non_empty_literal`); the expected type isn't known here.
+                let is_spread = |i: &Expr| matches!(i, Expr::Spread(..));
+                if items.first().is_some_and(is_spread) && !items.iter().all(is_spread) {
+                    out.push(Ref::Name(&PREPEND_LIST));
+                }
+                then(&mut stack, items.iter().map(Work::Expr).collect())
+            }
             Expr::Spread(e, _) => then(&mut stack, vec![Work::Expr(e)]),
             Expr::Record { base, fields, .. } => {
                 let mut steps: Vec<Work> = base.iter().map(|b| Work::Expr(b)).collect();
