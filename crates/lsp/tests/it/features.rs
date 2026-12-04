@@ -2936,3 +2936,39 @@ fn semantic_tokens_mark_a_rewrites_contextual_words_and_only_those() {
         );
     });
 }
+
+const ALIAS_MEMBERS: &str = "namespace Demo\n\n\
+    type Counts = List Nat\n\n\
+    def Counts.total (c: Counts): Nat := c.length\n\n\
+    type Names = List Text\n\n\
+    def Names.first (n: Names): Nat := n.length\n\n\
+    def f (xs: List Nat): Nat :=\n  xs.total\n";
+
+/// After a dot, the functions of a visible alias whose first parameter the
+/// receiver's type unifies with are offered, as the call `x.f` would take
+/// them (SW-5856, docs/proposals/alias-dot-lookup.md S2).
+#[test]
+fn completion_after_a_dot_offers_the_aliases_functions_that_fit() {
+    big_stack(|| {
+        let mut s = Session::open(ALIAS_MEMBERS);
+        let typing = ALIAS_MEMBERS.replace("  xs.total\n", "  xs.\n");
+        s.change(2, &typing);
+        let items = s.complete_at_end(&typing, 11, Some("."));
+        let shown = labels(&items);
+        item(&items, "length");
+        item(&items, "total");
+        // `Names` is a list of text, not of numbers.
+        assert!(!shown.contains(&"first"), "{shown:?}");
+    });
+}
+
+/// Hovering the member of an alias-resolved call shows the alias's function.
+#[test]
+fn hover_on_an_alias_resolved_call_shows_the_alias_function() {
+    big_stack(|| {
+        let mut s = Session::open(ALIAS_MEMBERS);
+        let hover = hover_at(&mut s, ALIAS_MEMBERS, "xs.total");
+        let text = hover["contents"]["value"].as_str().unwrap_or_default();
+        assert!(text.contains("Counts.total"), "{hover}");
+    });
+}
