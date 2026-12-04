@@ -43151,15 +43151,17 @@
     {
       "id": 5987,
       "title": "Kernel/byComputing: native arithmetic doesn't compute a decreasing definition's result passed to it (def big (n) decreasing n := if 0 < n then big (n/2) else 10^12; theorem: Nat.equal (sq (big 3)) (10^24) = True := byComputing hangs or hits depth; big 3 * 3 checks). Forced isqrt's match workaround in SW-5964; matters for fuel rule 1 (decreasing first)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5987",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "From SW-5964 (Overmind, Sonnet). Possibly docs/core.md G4/G9 (unconfirmed). Reproduce, find where decreasing's well-founded recursion blocks native evaluation, fix or document. Opus; kernel → Fable review. 60 min.\n\n18:54: lane started, Opus, est. 60 min; kernel → Fable review before merge.\n\n19:30: lane done (638c27b3e, 35 min, est. 60). Cause: natives never looked inside a folded decreasing call; 10^12 * big 3 fell back to Nat.mul's definition. Fable review running before merge. Findings SW-6000 SW-6001.",
+      "body": "From SW-5964 (Overmind, Sonnet). Possibly docs/core.md G4/G9 (unconfirmed). Reproduce, find where decreasing's well-founded recursion blocks native evaluation, fix or document. Opus; kernel → Fable review. 60 min.\n\n18:54: lane started, Opus, est. 60 min; kernel → Fable review before merge.\n\n19:30: lane done (638c27b3e, 35 min, est. 60). Cause: natives never looked inside a folded decreasing call; 10^12 * big 3 fell back to Nat.mul's definition. Fable review running before merge. Findings SW-6000 SW-6001.\n\nVerified on main (all hash_stability, soundness, sqrt hardware, pinned_hashes, differential incl. decreasing examples, proof_equivalence: 46/46) and pushed. Fable review: sound, follow-ups SW-6002. Model result: Opus, worked, 35 min (est. 60).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "638c27b3e"
+      ]
     },
     {
       "id": 5988,
