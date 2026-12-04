@@ -1,5 +1,5 @@
 {
-  "next": 5857,
+  "next": 5860,
   "tickets": [
     {
       "id": 47,
@@ -41243,7 +41243,7 @@
       "where": "SW-5852",
       "labels": [],
       "epic": "diagnostics",
-      "body": "Matt asked, via the AoC session, 4 Dec. Repro: aoc/src/Aoc/Year2026/Day04/Day04.sw had import Std (Bool, Char, Fail, IO, List, Nat, Set, Text); after .toSet |> .size became .unique.length nothing used Set, and stitchwort lint gave 0 hints. If something makes it hard (names used only through dot notation or instances), the lane says so. Siblings: L-UNUSED-PATTERN, L-UNUSED-ABILITY. Sonnet/Fable, 45 min. Backlog.\n\n09:27 4 Dec: Fable build lane (Matt asked), est. 45 min.\n\n09:35: Fable lane hit the weekly limit mid-work; its uncommitted work saved as WIP 717e43150 on the branch; continued on Opus (Matt asked), est. 40 min.",
+      "body": "Matt asked, via the AoC session, 4 Dec. Repro: aoc/src/Aoc/Year2026/Day04/Day04.sw had import Std (Bool, Char, Fail, IO, List, Nat, Set, Text); after .toSet |> .size became .unique.length nothing used Set, and stitchwort lint gave 0 hints. If something makes it hard (names used only through dot notation or instances), the lane says so. Siblings: L-UNUSED-PATTERN, L-UNUSED-ABILITY. Sonnet/Fable, 45 min. Backlog.\n\n09:27 4 Dec: Fable build lane (Matt asked), est. 45 min.\n\n09:35: Fable lane hit the weekly limit mid-work; its uncommitted work saved as WIP 717e43150 on the branch; continued on Opus (Matt asked), est. 40 min.\n\n10:04: lane done on Opus (8768d1aaa, ~30 min after Fable's WIP): conservative uses (dot calls/instances don't need the import; .. imports, lone constructors, all-unused project imports left out). 44 AoC hints in sample, all judged true. Orchestrator's call: editor offers it without a trial (same-term); not in fix-all on save. Merged; verifier running. Findings SW-5857 SW-5858 SW-5859.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -41296,6 +41296,45 @@
       "labels": [],
       "epic": "editor-playground",
       "body": "From SW-5853 (docs/proposals/alias-dot-lookup.md). S2, after S1. Sonnet, 20 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5857,
+      "title": "lint --fix sees fewer L-UNUSED-IMPORT hints than lint (Day03.Proofs: 7 vs 2; Parts' Nat gone after round 1); editor uses the same machinery; find why (import spans differ between checks?)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From SW-5852 (Opus). Sonnet/Opus, 30 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5858,
+      "title": "Sweep: remove unused imports across aoc/ (about 44 in the sample) with --fix=unused-import, day by day; std too (lint --std)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "aoc-common",
+      "body": "From SW-5852 (Opus). After the --fix gap is fixed. DeepSeek, 30 min. AoC files: coordinate with the AoC session.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5859,
+      "title": "docs/testing.md: a new lint changes the warning snapshots of every expect-warning example it fires on; lint them; lint --fix on a single file says 'pass its path' when it was passed (needs a project)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "docs-tutorials",
+      "body": "From SW-5852 (Opus). DeepSeek, 15 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
