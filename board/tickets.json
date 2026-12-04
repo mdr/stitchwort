@@ -42967,12 +42967,12 @@
     {
       "id": 5975,
       "title": "L-UNUSED-IMPORT wrongly flags an import used only inside arithmetic [...] hints: day 4 Cost.sw imports Option for Option.getOrElseTimeIs (…) 0 in fewestInstructionsTimeAtMost's arithmetic hint list; lint says unused, removing it gives E-UNKNOWN-NAME",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5975",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From the AoC session, 4 Dec (cb1d68338). Repro: stitchwort lint Aoc.Year2026.Day04. Likely hint lists are elaborated under Scope::without_noting or outside the use-recording pass; check other tactic hint lists (simp/rewrite) too. Sonnet, 25 min.\n\n16:56: lane started, Sonnet, est. 25 min.",
+      "body": "From the AoC session, 4 Dec (cb1d68338). Repro: stitchwort lint Aoc.Year2026.Day04. Likely hint lists are elaborated under Scope::without_noting or outside the use-recording pass; check other tactic hint lists (simp/rewrite) too. Sonnet, 25 min.\n\n16:56: lane started, Sonnet, est. 25 min.\n\nNot a bug: on main (with cb1d68338) the only L-UNUSED-IMPORT hint in Day04 is Option in Periodicity/Transform.sw:7, which really is unused; Cost.sw's Option (used only in arithmetic [...]) isn't flagged. Lane (Sonnet) also recreated the form standalone: no false hint. Closed. Model result: Sonnet, worked (not reproduced, correctly), 10 min (est. 25).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
