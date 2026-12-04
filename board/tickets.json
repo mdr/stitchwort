@@ -1,5 +1,5 @@
 {
-  "next": 5863,
+  "next": 5864,
   "tickets": [
     {
       "id": 47,
@@ -40675,7 +40675,7 @@
       "where": "SW-5809",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5693 (docs/reviews/SW-5693-std-cache-split-sizing.md): a day needs 34-50% of std's check results; split saves 46-61% of std.cache.gz; est. first visit live at 10 Mbit/s 12.5-13.5 s (target 15). Opus/Fable, 60 min. After 5b.2.\n\nSW-5807: library now 137 files, day 3 list 74, day 1 53; rest replays with the day still loaded (no rewind needed).\n\nSW-5808: a session reading a partial bundle checks a lacking file itself (just a miss); the server must gate on LibraryBundle::lacking()/is_whole(). LibraryBundle lives in crates/driver/src/check_cache.rs.\n\n09:57 4 Dec: Opus build lane, est. 60 min.",
+      "body": "From SW-5693 (docs/reviews/SW-5693-std-cache-split-sizing.md): a day needs 34-50% of std's check results; split saves 46-61% of std.cache.gz; est. first visit live at 10 Mbit/s 12.5-13.5 s (target 15). Opus/Fable, 60 min. After 5b.2.\n\nSW-5807: library now 137 files, day 3 list 74, day 1 53; rest replays with the day still loaded (no rewind needed).\n\nSW-5808: a session reading a partial bundle checks a lacking file itself (just a miss); the server must gate on LibraryBundle::lacking()/is_whole(). LibraryBundle lives in crates/driver/src/check_cache.rs.\n\n09:57 4 Dec: Opus build lane, est. 60 min.\n\n10:29: lane done (444d96d42, 31 min, est. 60). Partial-library server with replay-only holds, base moves; 2 new tests + split_replay/aoc_cache_order/memory pass. Merge after SW-5851's verifier. Finding SW-5863.",
       "created": "2026-12-03",
       "updated": "2026-12-04",
       "commits": []
@@ -40688,7 +40688,7 @@
       "where": "",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5693 (docs/reviews/SW-5693-std-cache-split-sizing.md): a day needs 34-50% of std's check results; split saves 46-61% of std.cache.gz; est. first visit live at 10 Mbit/s 12.5-13.5 s (target 15). Sonnet/Fable, 45 min.\n\nFrom SW-5833 (docs/reviews/SW-5833-aoc-cache-fetch.md): fetch AoC cache files on demand, not all after live (+8.4 MB per visit). Button/?check=all fetch every unfetched file first ('Fetching check results…'; measured whole check 174.5 s → 21.1 s, 318 checked → 0). Opening another day's file from tree/tabs fetches its file. Fix the test 'Check whole project checks the files nobody opened' to expect replays. Read the index from shippedCacheDir() (Safari). Scope of dependents waits for D3942.",
+      "body": "From SW-5693 (docs/reviews/SW-5693-std-cache-split-sizing.md): a day needs 34-50% of std's check results; split saves 46-61% of std.cache.gz; est. first visit live at 10 Mbit/s 12.5-13.5 s (target 15). Sonnet/Fable, 45 min.\n\nFrom SW-5833 (docs/reviews/SW-5833-aoc-cache-fetch.md): fetch AoC cache files on demand, not all after live (+8.4 MB per visit). Button/?check=all fetch every unfetched file first ('Fetching check results…'; measured whole check 174.5 s → 21.1 s, 318 checked → 0). Opening another day's file from tree/tabs fetches its file. Fix the test 'Check whole project checks the files nobody opened' to expect replays. Read the index from shippedCacheDir() (Safari). Scope of dependents waits for D3942.\n\nFrom SW-5809: page API is LanguageServer.start_library_cache(index, records), add_library_records(records) (keep calling tick while more), library_cache_whole(), set_library_list(root, paths) before the project is added. Searches the server runs itself (Inline::tick) and LiveFile still use a partial bundle with no gating: don't hand the server's own sessions a partial bundle, or gate them.",
       "created": "2026-12-03",
       "updated": "2026-12-04",
       "commits": []
@@ -41376,6 +41376,19 @@
       "labels": [],
       "epic": "elaborator-kernel",
       "body": "From SW-5851 (Opus). Opus, 40 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5863,
+      "title": "LiveProject puts library-load errors in fatal, but plan_steps clears fatal at the end of the first plan, so they may never be shown (pre-existing)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5809 (Opus). Reproduce first. Sonnet, 25 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
