@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ALGEBRA] Error: `algebra` can't prove `a = a`
+   ╭─[ reject/ring-no-instance.sw:5:38 ]
+   │
+ 5 │ theorem orSelf ∀ (a: Bool): a = a := algebra
+   │                                      ───┬───  
+   │                                         ╰───── this goal isn't an equation between `Nat`s, `Int`s or numbers of a commutative ring
+   │ 
+   │ Note 1: `algebra` proves `a = b` where `a` and `b` are `Nat`s, `Int`s, `Mod n`s, or values of a type with a `CommutativeRing` instance, built from `+`, `*`, numbers and atoms (and `-` except at `Nat`) that are equal as polynomials
+   │ 
+   │ Note 2: `Bool` has no `CommutativeRing` instance: one gives it `algebra`, with the laws that multiplying commutes (`mulComm`) and distributes over adding (`mulAdd`), and its `ofNat` and `pow` (std/Ring/CommutativeRing.sw)
+───╯

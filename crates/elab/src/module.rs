@@ -2121,6 +2121,16 @@ impl Elaborator {
                 {
                     continue;
                 }
+                if matches!(r, Ref::Name(n) if std::ptr::eq(n, &*RING_MARKER)) {
+                    if let Some(index) = &library
+                        && own.is_none()
+                    {
+                        for name in crate::ring::GENERIC_NAMES.iter() {
+                            self.note_library_use(index, &Ref::Name(name), &mut needs);
+                        }
+                    }
+                    continue;
+                }
                 if matches!(r, Ref::Name(n) if std::ptr::eq(n, &*REWRITE_MARKER)) {
                     if let Some(index) = &library
                         && own.is_none()
@@ -4208,6 +4218,17 @@ pub(crate) static REWRITE_MARKER: std::sync::LazyLock<ast::Name> =
         span: Span::NOWHERE,
     });
 
+/// A reference no declaration can have: `algebra` is here. A program's
+/// module loads the library for `algebra` at any commutative ring
+/// (`ring::GENERIC_NAMES`); a library file doesn't, as for
+/// [`REWRITE_MARKER`]: `CommutativeRing`'s instances are built on files
+/// that use `algebra`.
+pub(crate) static RING_MARKER: std::sync::LazyLock<ast::Name> =
+    std::sync::LazyLock::new(|| ast::Name {
+        text: "%ring".to_string(),
+        span: Span::NOWHERE,
+    });
+
 /// A reference no declaration can have: a walk (`byWalking`) is here. It
 /// uses the `@[walk]` lemmas in sight without writing their names, so
 /// `check --only` keeps them ([`crate::project::plan_theorems`]).
@@ -4891,6 +4912,7 @@ fn names_and_proofs(work: Vec<Work<'_>>) -> Vec<Ref<'_>> {
             // And `algebra` (crates/elab/src/ring.rs).
             Expr::Ring { facts, .. } => {
                 out.extend(crate::ring::LIBRARY_NAMES.iter().map(Ref::Name));
+                out.push(Ref::Name(&RING_MARKER));
                 then(&mut stack, facts.iter().map(Work::Expr).collect());
             }
             Expr::Calc { first, steps, .. } => {

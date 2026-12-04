@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ALGEBRA] Error: `algebra` can't prove `(a.add b).mul (a.add b) = (a.mul a).add (b.mul b)`
+   ╭─[ reject/ring-mod-different.sw:6:86 ]
+   │
+ 6 │ theorem freshmansDream ∀ [n: Nat] (a b: Mod n): (a + b) * (a + b) = a * a + b * b := algebra
+   │                                                                                      ───┬───  
+   │                                                                                         ╰───── the two sides are different polynomials
+   │ 
+   │ Note 1: left:  a * a + 2 * a * b + b * b
+   │ 
+   │ Note 2: right: a * a + b * b
+   │ 
+   │ Note 3: the left side has `2 * a * b` more
+───╯
