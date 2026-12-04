@@ -90,6 +90,7 @@ mod header;
 mod matching;
 mod patterns;
 mod proofs;
+mod repeats;
 pub(crate) mod sections;
 #[cfg(test)]
 mod tests;

@@ -27,6 +27,7 @@ use crate::tree::{Element, Node, NodeKind};
 
 use super::access::required;
 use super::binding::{Stmt, bind_let, clause_some, library_var};
+use super::repeats::{RepeatPlace, no_repeat};
 use super::{Lower, Lowering, Unsupported};
 
 /// One qualifier of a comprehension.
@@ -96,6 +97,11 @@ impl<'f> Lower<'f> {
         };
         let pattern = required(parts.next(), kind, "a pattern")?;
         let pattern = self.pattern(pattern)?;
+        let place = match some {
+            Some(_) => RepeatPlace::Arm,
+            None => RepeatPlace::For,
+        };
+        no_repeat(std::slice::from_ref(&pattern), place)?;
         let source = required(node.after(&Tok::KwIn), kind, "its list")?;
         Ok(Qualifier::Generator {
             pattern,

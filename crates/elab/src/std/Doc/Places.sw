@@ -966,7 +966,7 @@ theorem Doc.Proofs.newlineBroken ∀ (printer: Printer) (indent: Nat) (place: Pl
         started,
         modes,
         heldSpaces,
-        carry
+        carry = _
       }, Mid at carry, (start, none, blank, owes, same, events, zero, floors), _ =>
       match suffixes, none with
         | [first, ..more], never => (consNotNil first more never).impossible
@@ -997,7 +997,7 @@ theorem Doc.Proofs.newlineBroken ∀ (printer: Printer) (indent: Nat) (place: Pl
         started,
         modes,
         heldSpaces,
-        carry
+        carry = _
       }, Held at carry, (start, (Witness comment (Both one (Both word events))), blank, owes, same, floors), _ =>
       let written: eventsOf [comment, " ", ..trimSpaces out] = eventsOf out ++ [{ word = comment, start = None }] :=
         rewrite eventsWord comment [" ", ..trimSpaces out] word, trimBlank out, blank, trimEvents out

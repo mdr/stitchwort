@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PATTERN-REPEAT] Error: `a` is written twice in this lambda's parameters, which can't fail
+   ╭─[ reject/pattern-repeat-lambda.sw:7:34 ]
+   │
+ 7 │ def second: Nat → Nat → Nat := a a => a
+   │                                ┬ ┬  
+   │                                ╰──── first written here
+   │                                  │  
+   │                                  ╰── written again here
+   │ 
+   │ Note: the second `a` would hide the first; give each its own name, or use `match` to say what happens when they differ
+───╯

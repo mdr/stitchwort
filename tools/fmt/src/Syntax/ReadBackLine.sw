@@ -286,7 +286,7 @@ theorem speltStarts ∀ (expr: Expr) (read: List Item)
     (spelt: Spelt expr read):
     ∃ (item: Item) (more: List Item) => read = [item, ..more] ∧ leadKind item.kind = True :=
   match expr, spelt with
-    | Atom kind word, (item, isRead, isKind, _, word) =>
+    | Atom kind _, (item, isRead, isKind, _, word) =>
       (item, [], isRead, rewrite isKind then startLead kind (wordStart kind word))
     | Paren _ _ _, (first, inside, last, isRead, isOpen, _) => (first, inside ++ [last], isRead, rewrite isOpen)
     | Tuple _ [_, _, .._] _ _, (first, read1, separator, read2, steps, last, isRead, _, isOpen, _) =>
@@ -309,7 +309,7 @@ theorem speltPlainStarts ∀ (expr: Expr) (read: List Item)
     (unsigned: expr.signed = False):
     ∃ (item: Item) (more: List Item) => read = [item, ..more] ∧ startKind item.kind = True :=
   match expr, spelt, unsigned with
-    | Atom kind word, (item, isRead, isKind, _, word), _ => (item, [], isRead, rewrite isKind then wordStart kind word)
+    | Atom kind _, (item, isRead, isKind, _, word), _ => (item, [], isRead, rewrite isKind then wordStart kind word)
     | Paren _ _ _, (first, inside, last, isRead, isOpen, _), _ => (first, inside ++ [last], isRead, rewrite isOpen)
     | Tuple _ [_, _, .._] _ _, (first, read1, separator, read2, steps, last, isRead, _, isOpen, _), _ =>
       (first, read1 ++ ([separator, ..read2] ++ (commaReads steps ++ [last])), isRead, rewrite isOpen)
@@ -393,7 +393,7 @@ theorem signExpr ∀ (kind: Tok) (signed: signKind kind = True): exprKind kind =
 
 theorem speltExpr ∀ (expr: Expr) (read: List Item) (spelt: Spelt expr read): exprAll read = True :=
   match expr, spelt with
-    | Atom kind word, (item, isRead, isKind, _, word) => rewrite isRead, isKind, wordExpr kind word
+    | Atom kind _, (item, isRead, isKind, _, word) => rewrite isRead, isKind, wordExpr kind word
     | Paren _ inner _, (first, inside, last, isRead, isOpen, _, isClose, _, innerSpelt) =>
       rewrite isRead, isOpen, exprAppend inside [last], speltExpr inner inside innerSpelt, isClose
     | Tuple _ [one, two, ..others] _ _, (first, read1, separator, read2, steps, last, isRead, _, isOpen, _, isComma,
@@ -548,7 +548,7 @@ theorem groupInsideReverse ∀ (expr: Expr) (read: List Item)
     (open: Tok) (outer: List Tok) (found rest: List Item):
     groupInside [open, ..outer] found (read ++ rest) = groupInside [open, ..outer] (List.reverseOnto read found) rest :=
   match expr, spelt with
-    | Atom kind word, (item, isRead, isKind, _, word) =>
+    | Atom kind _, (item, isRead, isKind, _, word) =>
       let (notOpen, notClose) := wordFlat kind word
       rewrite isRead then
         groupPlain open outer found item rest (rewrite isKind then notOpen) (rewrite isKind then notClose)
@@ -691,7 +691,7 @@ theorem speltLast ∀ (expr: Expr) (read: List Item)
     (spelt: Spelt expr read) (found: List Item):
     headPlain (List.reverseOnto read found) = True :=
   match expr, spelt with
-    | Atom kind word, (item, isRead, isKind, _, word) => rewrite isRead, isKind, wordNotSection kind word
+    | Atom kind _, (item, isRead, isKind, _, word) => rewrite isRead, isKind, wordNotSection kind word
     | Paren _ _ _, (first, inside, last, isRead, _, _, isClose, _) =>
       rewrite isRead then lastOf inside [last] [first, ..found] (before => rewrite isClose)
     | Tuple _ [_, _, .._] _ _, (first, read1, separator, read2, steps, last, isRead, _, _, _, _, isClose, _) =>
@@ -845,7 +845,7 @@ theorem noAutoLine ∀ (expr: Expr) (item: Item) (more rest: List Item)
     (free: expr.autoPlaced True = True):
     (item.kind == LBracket && namelessAutoAt [item, ..more ++ rest]) = False :=
   match expr, spelt, free with
-    | Atom kind word, (first, isRead, isKind, _, word), _ =>
+    | Atom kind _, (first, isRead, isKind, _, word), _ =>
       rewrite firstKind item first more [] isRead, isKind, wordNotBracket kind word
     | Paren _ _ _, (first, inside, _, isRead, isOpen, _), _ => rewrite firstKind item first more _ isRead, isOpen
     | Tuple _ [_, _, .._] _ _, (first, _, _, _, _, _, isRead, _, isOpen, _), _ =>
@@ -1075,7 +1075,7 @@ theorem speltNoUnit ∀ (expr: Expr) (first: Item) (more later: List Item)
     (spelt: Spelt expr [first, ..more]):
     unitCall [first, ..more ++ later] = False :=
   match expr, spelt with
-    | Atom kind word, (item, isRead, isKind, _, word) =>
+    | Atom kind _, (item, isRead, isKind, _, word) =>
       let notParen: (first.kind == LParen) = False :=
         rewrite firstKind first item more [] isRead, isKind then wordNotParen kind word
       unitNotParen first (more ++ later) notParen

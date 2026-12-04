@@ -36,7 +36,7 @@ theorem joinedMore ∀ (xs ys: List (Nat, Nat))
     (h: Joined xs a b):
     Joined ys a b :=
   match b, h with
-    | a, Itself a => Itself a
+    | _, Itself a => Itself a
     | b, Connected m => Connected (more (a, b) m)
     | b, Backwards j => Backwards (joinedMore xs ys more b a j)
     | c, Chain [b := m] j k => Chain (joinedMore xs ys more a m j) (joinedMore xs ys more m c k)
@@ -52,7 +52,7 @@ theorem sameLabelOfJoined ∀ (label: Nat → Nat) (xs: List (Nat, Nat))
     (h: Joined xs a b):
     label a = label b :=
   match b, h with
-    | a, Itself a => byComputing
+    | _, Itself a => byComputing
     | b, Connected m => agree a b m
     | b, Backwards j => Eq.flipped (sameLabelOfJoined label xs agree b a j)
     | c, Chain [b := m] j k =>

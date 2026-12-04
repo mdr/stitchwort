@@ -15,6 +15,7 @@ use super::access::{at_most, required};
 use super::decls::name;
 use super::definitions::last_token;
 use super::header::Param;
+use super::repeats::{RepeatPlace, no_repeat};
 use super::{Lower, Lowering, Unsupported};
 
 /// One line of a block.
@@ -455,6 +456,7 @@ impl<'f> Lower<'f> {
         let keyword = required(node.first_leaf_is(&Tok::KwLet), kind, "`let`")?;
         let pattern = required(node.after(&Tok::KwLet), kind, "its pattern")?;
         let pattern = self.pattern(pattern)?;
+        no_repeat(std::slice::from_ref(&pattern), RepeatPlace::Let)?;
         // The arrow is the `let`'s own `<` and `-`, or `←`: a `<` in a type
         // or a value is inside a node of its own.
         let arrow = match (node.leaf(&Tok::LeftArrow), node.leaf(&Tok::Lt)) {
@@ -537,6 +539,7 @@ impl<'f> Lower<'f> {
         if params.is_empty() {
             return Err(Unsupported::Missing(kind, "a parameter"));
         }
+        no_repeated_params(&params)?;
         let start = required(start, kind, "a parameter")?;
         let end = required(last_token(node), kind, "tokens")?;
         Ok(lambda_of(params, self.expr(body)?, start, end))
@@ -840,6 +843,23 @@ impl<'f> Lower<'f> {
             body,
         })
     }
+}
+
+/// `E-PATTERN-REPEAT` if a lambda's parameters, names and patterns
+/// together, bind a name twice.
+fn no_repeated_params(params: &[LamParam]) -> Lowering<()> {
+    let mut patterns = Vec::new();
+    for param in params {
+        match param {
+            LamParam::Plain(name, None) | LamParam::Typed(name, _, _) => {
+                patterns.push(Pattern::Var(name.clone()))
+            }
+            LamParam::Plain(_, Some(pattern)) | LamParam::TypedPattern(_, pattern, _) => {
+                patterns.push(pattern.clone())
+            }
+        }
+    }
+    no_repeat(&patterns, RepeatPlace::Lambda)
 }
 
 /// An element's first token's span: where the parser starts a span it

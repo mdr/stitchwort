@@ -7,6 +7,7 @@ use crate::tree::{Element, Leaf, Node, NodeKind};
 
 use super::access::required;
 use super::decls::name;
+use super::repeats::{RepeatPlace, no_repeat, no_repeated_name};
 use super::{Lower, Lowering, Unsupported};
 
 impl<'f> Lower<'f> {
@@ -89,6 +90,7 @@ impl<'f> Lower<'f> {
                 pattern => patterns.push(self.pattern(pattern)?),
             }
         }
+        no_repeat(&patterns, RepeatPlace::Arm)?;
         Ok((patterns, guard, body))
     }
 
@@ -179,6 +181,7 @@ impl<'f> Lower<'f> {
             {
                 binders.push(required(binder_name(leaf), kind, "a binder")?);
             }
+            no_repeated_name(&binders, RepeatPlace::Induct)?;
             heads.push((case, binders));
         }
         let body = required(node.after(&Tok::FatArrow), kind, "its body")?;
@@ -270,7 +273,7 @@ def p (x: T): Nat := match x, h: y with
   | Some -1, (-3, a) => 3
   | [], [..r] => 4
   | [a, b,], [A | B, ..r] => 5
-  | (a, b, c), (Some a, (b, c)) => 6
+  | (a, b, c), (Some d, (e, f)) => 6
   | { x, y = Some z, .. }, C { x = p, y } => 7
   | (C { x }), D [n := (Succ m)] y => 8
   | A | B, 'c' if h: q => 9
