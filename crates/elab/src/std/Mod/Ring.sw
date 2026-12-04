@@ -85,6 +85,20 @@ theorem Mod.ofNatAdd ∀ [n: Nat] (x y: Nat): (Mod.ofNat (x + y): Mod n) = Mod.o
         _ = (x + y) % Mod.size n := Nat.addModMod x y (Mod.size n)
         _ = (Mod.ofNat (x + y): Mod n).value := byComputing))
 
+--| Wrapping a sum over a list is summing the wrapped numbers: the sum version of
+--| [`Mod.ofNatAdd`].
+theorem Mod.ofNatSumBy ∀ [n: Nat] (xs: List a) (f: a → Nat):
+    (Mod.ofNat (xs.sumBy f): Mod n) = xs.sumBy (x => Mod.ofNat (f x)) :=
+  match xs with
+    | [] => byComputing
+    | [x, ..xs] =>
+      calc (Mod.ofNat ([x, ..xs].sumBy f): Mod n)
+        _ = Mod.ofNat (f x + xs.sumBy f) := Eq.cong Mod.ofNat (List.sumByCons xs x f)
+        _ = Mod.ofNat (f x) + Mod.ofNat (xs.sumBy f) := Mod.ofNatAdd (f x) (xs.sumBy f)
+        _ = Mod.ofNat (f x) + xs.sumBy (x => Mod.ofNat (f x)) :=
+          Eq.cong (t => Mod.ofNat (f x) + t) (Mod.ofNatSumBy xs f)
+        _ = [x, ..xs].sumBy (x => Mod.ofNat (f x)) := Eq.flipped (List.sumByCons xs x (x => Mod.ofNat (f x)))
+
 --| Wrapping a product is multiplying the wrapped numbers (Lean's `Nat.cast_mul`).
 theorem Mod.ofNatMul ∀ [n: Nat] (x y: Nat): (Mod.ofNat (x * y): Mod n) = Mod.ofNat x * Mod.ofNat y :=
   Mod.ext
@@ -292,7 +306,23 @@ theorem Mod.mulSelfSubOne ∀ [n: Nat] (i: Mod n): (i + Mod.one) * (i + -Mod.one
     Eq.cong (t => i * i + (t + -Mod.one)) (Eq.trans (Mod.addComm (-i) i) (Mod.addNeg i))
   _ = i * i + -Mod.one := Eq.cong (t => i * i + t) (Mod.zeroAdd (-Mod.one))
 
+--| If `x * y = 1` then `y ^ e * x ^ e = 1`: powers of inverses are inverses.
+theorem Mod.powMulInv ∀ [n: Nat] (x y: Mod n) (h: x * y = Mod.one) (e: Nat): Mod.pow y e * Mod.pow x e = Mod.one :=
+  calc Mod.pow y e * Mod.pow x e
+    _ = Mod.pow x e * Mod.pow y e := Mod.mulComm (Mod.pow y e) (Mod.pow x e)
+    _ = Mod.pow (x * y) e := (Mod.mulPow x y e).flipped
+    _ = Mod.pow Mod.one e := Eq.cong (t => Mod.pow t e) h
+    _ = Mod.one := Mod.onePow e
+
+--| If `x * y = 1` then `x ^ e * y ^ e = 1`.
+theorem Mod.powInvMul ∀ [n: Nat] (x y: Mod n) (h: x * y = Mod.one) (e: Nat): Mod.pow x e * Mod.pow y e = Mod.one :=
+  Eq.trans (Mod.mulComm (Mod.pow x e) (Mod.pow y e)) (Mod.powMulInv x y h e)
+
 test "mod: pow laws on a small modulus" :=
   Mod.pow (Mod.ofNat 3: Mod 100) 13 == Mod.pow (Mod.ofNat 3) 6 * Mod.pow (Mod.ofNat 3) 7
     ∧ Mod.pow (Mod.ofNat 3: Mod 100) 12 == Mod.pow (Mod.pow (Mod.ofNat 3) 3) 4
     ∧ (Mod.ofNat (Nat.pow 7 5): Mod 100) == Mod.pow (Mod.ofNat 7) 5
+
+test "mod: sum of wrapped numbers and powers of an inverse" :=
+  (Mod.ofNat ([1, 2, 3].sumBy (x => x * 40)): Mod 7) == [1, 2, 3].sumBy (x => Mod.ofNat (x * 40))
+    ∧ Mod.pow (Mod.ofNat 9: Mod 17) 5 * Mod.pow (Mod.ofNat 2) 5 == Mod.one

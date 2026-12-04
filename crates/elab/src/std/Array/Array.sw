@@ -248,6 +248,14 @@ theorem Array.copyEq ∀ (array: Array a): array.copy = array := match array wit
 --| The size is the list's length.
 theorem Array.sizeToList ∀ (array: Array a): array.size = List.length array.toList := byComputing
 
+--| `Array.tabulate n f` has `n` elements.
+theorem Array.sizeTabulate ∀ (n: Nat) (f: Nat → a): (Array.tabulate n f).size = n :=
+  Eq.trans (List.lengthMap (List.range 0 n) f) (List.lengthRange 0 n)
+
+--| In range, `getOr` of a `tabulate` is the function at that index, whatever the fallback.
+theorem Array.getOrTabulate ∀ (n: Nat) (f: Nat → a) (i: Nat) (d: a) (h: i < n): (Array.tabulate n f).getOr i d = f i :=
+  Eq.trans (List.getOrMapRange f d n 0 i h) (Eq.cong f (Nat.addZero i))
+
 --| `getLt` finds what `get` finds.
 theorem Array.getLtGet ∀ (array: Array a) (i: Nat)
     (ok: i < array.size):
@@ -379,6 +387,10 @@ test "array: modify" :=
 test "array: swap" := (Array.example.swap 0 2).toList == [2, 1, 3] ∧ Array.example.swap 0 5 == Array.example
 test "array: replicate and tabulate" :=
   (Array.replicate 3 'x').toList == ['x', 'x', 'x'] ∧ (Array.tabulate 4 (i => i * i)).toList == [0, 1, 4, 9]
+test "array: tabulate size and getOr" :=
+  (Array.tabulate 4 (i => i * i)).size == 4
+    ∧ (Array.tabulate 4 (i => i * i)).getOr 3 99 == 9
+    ∧ (Array.tabulate 4 (i => i * i)).getOr 4 99 == 99
 test "array: whole-array operations" :=
   (Array.example.map Succ).toList == [4, 2, 3]
     ∧ Array.example.foldLeft 0 (+) == 6
