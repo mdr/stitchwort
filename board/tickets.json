@@ -41527,12 +41527,12 @@
     {
       "id": 5872,
       "title": "Stepped ranges stage 1: List.stepRange a b p, stepRangeFrom, List.everyNth / Text.everyNth (step 0 = just the start), tests, main lemmas, guide + syntax.md",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "SW-5872",
       "labels": [],
       "epic": "std-library",
-      "body": "From SW-5870 (docs/proposals/stepped-ranges.md). Sonnet, 45 min. Waits for D3944.\n\nD3944 answered yes by Matt, 4 Dec 11:17 (decisions page): functions, no syntax. Ready.",
+      "body": "From SW-5870 (docs/proposals/stepped-ranges.md). Sonnet, 45 min. Waits for D3944.\n\nD3944 answered yes by Matt, 4 Dec 11:17 (decisions page): functions, no syntax. Ready.\n\n11:36 4 Dec: Sonnet, est. 45 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
