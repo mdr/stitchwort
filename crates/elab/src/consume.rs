@@ -574,6 +574,9 @@ struct Slot {
 enum Kind {
     /// Read and let go: the array of a reading native.
     Borrow,
+    /// The array a `set`, `push` or `pop` changes. With a later use of the
+    /// array it copies, so the new array holds nothing of this one.
+    Change,
     /// A projection of field `j`.
     Field(usize),
     Plain,
@@ -637,6 +640,59 @@ impl An<'_> {
         &self.e.kernel
     }
 
+    /// One level of a walk over a term: whether the operation has used the
+    /// stack it may. The walks then stop short; the budget has marked the
+    /// operation too deep, so its result is reported as that error and the
+    /// partial analysis is never used.
+    fn nesting(&self) -> bool {
+        (self.e.kernel.machine.budget)
+            .nesting("last-use analysis")
+            .is_err()
+    }
+
+    /// The field `j` that the definition `id` projects, if it is a record's
+    /// field function (`Table.cells`).
+    fn projection_field(&self, id: DefId) -> Option<usize> {
+        let g = self.kernel();
+        let def = g.def(id);
+        if def.arity() != 1 || !self.e.analysable(id) {
+            return None;
+        }
+        // A `case` on the record, its one branch returning a field.
+        let Term::Case(0, d, branches) = def.computing_body()?.peel_lams(1).strip_loc() else {
+            return None;
+        };
+        let [branch] = &**branches else { return None };
+        let Some(Term::Var(field)) = branch.body.as_ref().map(|b| b.strip_loc()) else {
+            return None;
+        };
+        (record(g, *d)
+            && !g.env.registry().is_data(Builtin::Array, *d)
+            && *field < branch.names.len())
+        .then(|| branch.names.len() - 1 - field)
+    }
+
+    /// Where `id`'s body first uses its parameter `k`: the variable's own
+    /// location in it.
+    fn callee_use_span(&self, id: DefId, k: usize) -> Option<Span> {
+        let def = self.kernel().def(id);
+        let n = def.arity();
+        if k >= n || !self.e.analysable(id) {
+            return None;
+        }
+        let tree = def.computing_body()?.peel_lams(n);
+        let mut before: Option<&Term> = None;
+        for (t, binders) in tree.subterms() {
+            if let (Term::Var(ix), Some(Term::Loc(at, _))) = (t, before)
+                && *ix == binders + n - 1 - k
+            {
+                return Some(*at);
+            }
+            before = Some(t);
+        }
+        None
+    }
+
     /// `t`'s parts, if it is a call of a row eliminator.
     fn glue<'t>(&self, t: &'t Term) -> Option<Glue<'t>> {
         let (head, args) = crate::time::spine(t);
@@ -647,6 +703,9 @@ impl An<'_> {
 
     /// The case tree: owned fields bound, each leaf analysed.
     fn tree(&mut self, t: &Term, env: &mut Vec<Slot>, span: Option<Span>) {
+        if self.nesting() {
+            return;
+        }
         match t {
             Term::Loc(s, x) => self.tree(x, env, Some(*s)),
             Term::Case(ix, d, branches) => {
@@ -697,6 +756,9 @@ impl An<'_> {
         keys: &mut Vec<(Key, usize)>,
         lf: &mut Leaf,
     ) {
+        if self.nesting() {
+            return;
+        }
         let g = self.kernel();
         match t {
             Term::Loc(s, x) => self.order(x, lam, kind, Some(*s), keys, lf),
@@ -744,8 +806,20 @@ impl An<'_> {
                                 }
                                 let kind = if Some(k) == borrow {
                                     Kind::Borrow
+                                } else if Some(k) == self.e.consuming_native(*id) {
+                                    Kind::Change
+                                } else if let Some(j) = self.projection_field(*id) {
+                                    Kind::Field(j)
                                 } else {
                                     Kind::Plain
+                                };
+                                // A variable passed bare (a lifted `match`'s
+                                // captures have no location of their own)
+                                // is used where the callee uses it.
+                                let span = if matches!(&***a, Term::Var(_)) {
+                                    self.callee_use_span(*id, k).or(span)
+                                } else {
+                                    span
                                 };
                                 self.order(a, lam, kind, span, keys, lf);
                             }
@@ -868,6 +942,9 @@ impl An<'_> {
         tail: bool,
         lf: &Leaf,
     ) {
+        if self.nesting() {
+            return;
+        }
         let g = &self.e.kernel;
         match t {
             Term::Loc(s, x) => return self.visit(x, env, lam, Some(*s), tail, lf),
@@ -1394,6 +1471,9 @@ impl An<'_> {
     /// Whether `t` (its field `path`) is unshared where the value is taken
     /// at `cut`: what it relies on, or why not.
     fn judge(&self, t: &Term, path: &[usize], cut: usize, env: &[Slot], lf: &Leaf) -> Judged {
+        if self.nesting() {
+            return Err((Reason::NotOwned, None));
+        }
         let g = &self.e.kernel;
         let registry = g.env.registry();
         match t {
@@ -1463,6 +1543,18 @@ impl An<'_> {
                         if args.len() < def.arity() {
                             return Err((Reason::NotOwned, None));
                         }
+                        // A field read with a dot, `table.cells`: held by
+                        // the record as a projection is, but never taken
+                        // out of it, so a copy even at the record's last
+                        // use.
+                        if let Some(j) = self.projection_field(*id) {
+                            let mut p = vec![j];
+                            p.extend_from_slice(path);
+                            return match self.judge(args[0].0, &p, cut, env, lf) {
+                                Err(why) if why.0 != Reason::NotOwned => Err(why),
+                                _ => Err((Reason::NotOwned, None)),
+                            };
+                        }
                         if self.e.fresh_native(*id) || g.env.builtins().has_native(*id) {
                             return Ok(Vec::new());
                         }
@@ -1510,6 +1602,9 @@ impl An<'_> {
         env: &[Slot],
         lf: &Leaf,
     ) -> Result<Vec<Root>, (Reason, Option<Span>)> {
+        if self.nesting() {
+            return Err((Reason::NotOwned, None));
+        }
         match &env[level].own {
             Own::Roots(r) => Ok(r.clone()),
             Own::No(reason) => Err((*reason, None)),
@@ -1542,7 +1637,9 @@ impl An<'_> {
 
     /// Whether the use `at` of the variable `key` (its field `path`) is
     /// its last: no other use after `cut`, no capture, and every use before
-    /// one that holds nothing (a read, or another field). A read in a later
+    /// one that holds nothing (a read, another field, or a change, which
+    /// copies where the array is used again: `(a.push 1, a.push 2)` has one
+    /// copy, the first). A read in a later
     /// argument of the same call counts as before: the runtime reads it
     /// before handing the array over (`array.set i (array.getOr i 0 + 1)`
     /// makes no copy).
@@ -1571,7 +1668,7 @@ impl An<'_> {
                 return Err((later, o.span));
             }
             match o.kind {
-                Kind::Borrow => {}
+                Kind::Borrow | Kind::Change => {}
                 Kind::Field(j) if path.first().is_some_and(|f| *f != j) => {}
                 _ => return Err((Reason::UsedLater, o.span)),
             }
