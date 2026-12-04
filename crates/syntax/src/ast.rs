@@ -658,15 +658,17 @@ impl Expr {
     /// nest as deeply as they're long, so this walks down each side of them
     /// in a loop. Two forms don't have their parts in written order, so
     /// their span covers both parts: a comparison `a > b` is stored as
-    /// `b < a` (only `<` and `<=` are stored turned round, so only they pay
-    /// for the check), and the function the parser writes at an operator
+    /// `b < a` (only `<`, `<=` and `⊆` are stored turned round, so only they
+    /// pay for the check), and the function the parser writes at an operator
     /// ([`OPERATOR_HEADS`]) is at the operator, which may be in the middle
     /// of the application: `p <-> q` is `Std.Iff p q`.
     pub fn span(&self) -> Span {
         let mut first = self;
         let start = loop {
             match first {
-                Expr::Binary(BinOp::Lt | BinOp::Le, a, b, _) => break a.span().to(b.span()),
+                Expr::Binary(BinOp::Lt | BinOp::Le | BinOp::Subset, a, b, _) => {
+                    break a.span().to(b.span());
+                }
                 Expr::App(f, arg) if is_operator_head_var(f) => {
                     break f.own_span().to(arg.span());
                 }
@@ -694,7 +696,9 @@ impl Expr {
         let mut last = self;
         let end = loop {
             match last {
-                Expr::Binary(BinOp::Lt | BinOp::Le, a, b, _) => break a.span().to(b.span()),
+                Expr::Binary(BinOp::Lt | BinOp::Le | BinOp::Subset, a, b, _) => {
+                    break a.span().to(b.span());
+                }
                 // A composition's operands are in neither order (above).
                 Expr::App(c, x) if is_compose_call(c) => break c.span().to(x.span()),
                 Expr::App(gf, f) if is_compose_head(gf) => break gf.span().to(f.span()),
