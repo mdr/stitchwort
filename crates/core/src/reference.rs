@@ -1955,8 +1955,8 @@ type CallPair = (usize, String, String);
 
 /// Steps the printed key of a pair of calls may take to build ([`CallPair`]).
 /// A stuck call can have a normal form exponentially larger than the call
-/// (std's `Float.Model.isqrt n` unrolls 64 Newton steps that each use the
-/// last guess four times, a tree of about 4^64 nodes), and printing it to
+/// (64 unrolled steps of Newton's square root, each using the last guess
+/// four times, make a tree of about 4^64 nodes), and printing it to
 /// look the pair up costs more than the comparison it would save; such a
 /// pair is compared without a record (SW-4265).
 const KEY_STEPS: u64 = 20_000;

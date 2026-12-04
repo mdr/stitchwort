@@ -962,25 +962,39 @@ fn the_evaluators_agree_on_let() {
     });
 }
 
+/// Newton's square root with 64 steps of fuel: a stuck call of `newton` has
+/// a normal form of about 4^64 nodes, since each step uses the last guess
+/// four times.
+const NEWTON: &str = r#"import Std (Float, Nat)
+
+def newtonFrom: (fuel n guess: Nat) → Nat
+  | Zero, _, guess => guess
+  | Succ fuel, n, guess =>
+    let sum: Nat := guess + Nat.divFuel n n guess
+    let next: Nat := Nat.divFuel sum sum 2
+    if Nat.leq guess next then guess else newtonFrom fuel n next
+
+def newton (n: Nat): Nat := newtonFrom 64 n (Float.Model.pow2 (Nat.divFuel n n 2))
+
+def probe (n: Nat): Nat := newton n + Float.Model.pow2 n
+"#;
+
 /// Two stuck calls are compared by their case trees, and looked up by their
-/// printed normal forms. `Float.Model.isqrt`'s is a tree of about 4^64 nodes
-/// (a Newton step uses the last guess four times, 64 steps unrolled), so
-/// printing it to look the pair up took over the budget and the comparison
-/// was skipped; it is now compared without a record (SW-4265).
+/// printed normal forms. Printing `newton`'s ([`NEWTON`]) to look the pair
+/// up took over the budget and the comparison was skipped; it is now
+/// compared without a record (SW-4265).
 #[test]
 fn a_pair_of_calls_with_an_enormous_normal_form_compares_without_printing_it() {
     with_stack(STACK, || {
         let mut session = Session::for_stack(STACK);
-        session
-            .load("isqrt", "import Std (Float)\ndef probe (n: Nat): Nat := Float.Model.isqrt n + Float.Model.pow2 n\n")
-            .expect("checks");
+        session.load("newton", NEWTON).expect("checks");
         let g = &session.elab.ev();
         let value = |name: &str| value::eval(g, &[], &Term::Def(def(g, name))).expect("no limits");
-        let (isqrt, pow2) = (value("Float.Model.isqrt"), value("Float.Model.pow2"));
+        let (newton, pow2) = (value("newton"), value("Float.Model.pow2"));
         reference::set_budget(Some(1_000_000));
-        let slow = reference::conv(g, 0, &isqrt, &pow2);
+        let slow = reference::conv(g, 0, &newton, &pow2);
         reference::set_budget(None);
         assert!(!slow.expect("within the budget"));
-        assert!(!value::conv(g, 0, &isqrt, &pow2).expect("no limits"));
+        assert!(!value::conv(g, 0, &newton, &pow2).expect("no limits"));
     });
 }
