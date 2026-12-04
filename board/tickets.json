@@ -1,5 +1,5 @@
 {
-  "next": 6050,
+  "next": 6051,
   "tickets": [
     {
       "id": 47,
@@ -44006,6 +44006,19 @@
       "labels": [],
       "epic": "diagnostics",
       "body": "From SW-6037 probe P03Fail. Sonnet, 20 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6050,
+      "title": "interfaces.md §5.15 and non-goals: universes aren't a blocker for Functor (D3962: universes stay as they are); point at type-former-interfaces.md",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "docs-tutorials",
+      "body": "D3962 yes (Matt, 4 Dec 22:35). DeepSeek, 10 min; after SW-6037 stage 1 (which edits the several-parameters non-goal line).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
