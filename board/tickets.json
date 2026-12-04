@@ -42060,12 +42060,12 @@
     {
       "id": 5909,
       "title": "Copy warning pilot over every array-using namespace, incl. Graph.Costs, IndexTable.setAt, std's shared-constant tests (consume-once stage 3)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5909",
       "labels": [],
       "epic": "performance",
-      "body": "From SW-5899 (docs/proposals/consume-once.md). After stage 2. Sonnet, 20 min.\n\nD3951 not now; the pilot decides whether inference is enough (warning → error later).",
+      "body": "From SW-5899 (docs/proposals/consume-once.md). After stage 2. Sonnet, 20 min.\n\nD3951 not now; the pilot decides whether inference is enough (warning → error later).\n\n20:24: lane started, Opus (pilot also gathers D3951 evidence: what an error rule would refuse), est. 40 min. Matt 4 Dec ~20:30: consider whether this should be an error rather than a warning.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
