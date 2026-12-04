@@ -2789,25 +2789,6 @@ impl Walk<'_> {
                                 args_cost = self.plus(args_cost, Some(copy));
                             }
                         }
-                        // A named definition passed as a callback, which
-                        // changes an array it is given that this callee
-                        // isn't known to hand over unshared: each call would
-                        // copy, inside the callee, where no charge reaches.
-                        for &k in &functions {
-                            let Term::Def(g) = args[k].0.strip_loc() else {
-                                continue;
-                            };
-                            if self.verdicts(site, *g).iter().any(|v| !v.reason.in_place()) {
-                                return Err(format!(
-                                    "it passes `{}`, which changes an array it is given, to `{}`, \
-                                     which isn't known to hand it over at its last use: each \
-                                     call may copy the array, which its time can't charge \
-                                     (pass a lambda instead)",
-                                    self.e.kernel.def(*g).name(),
-                                    def.name(),
-                                ));
-                            }
-                        }
                         for &k in &functions {
                             if k >= stored && !erased[k] {
                                 let passed = self.passed_cost(args[k].0, d)?;
@@ -3136,12 +3117,15 @@ impl Walk<'_> {
         {
             return self.method_cost(iface, field, given[1].0, d);
         }
-        let mut ty = def.ty().strip_loc();
-        for _ in 0..given.len() {
-            let Term::Pi(_, _, _, cod, _) = ty else {
+        let g = &self.e.ev();
+        // Its type with the arguments given put in, so the parameters
+        // left have their types at depth `d`.
+        let mut ty = def.ty().strip_loc().clone();
+        for (a, _) in &given {
+            let Term::Pi(_, _, _, cod, _) = ty.strip_loc() else {
                 return Err(refused().into());
             };
-            ty = cod.strip_loc();
+            ty = cod.instantiate(g, a).map_err(|e| e.to_string())?;
         }
         // The function value's parameters too, unless the arguments given
         // already make the call: that is computed once, where it is passed,
@@ -3153,25 +3137,38 @@ impl Walk<'_> {
             def.arity()
         };
         let mut names = Vec::new();
+        let mut domains = Vec::new();
         for _ in given.len()..takes {
-            let Term::Pi(x, Icit::Explicit, _, cod, mark) = ty else {
+            let Term::Pi(x, Icit::Explicit, dom, cod, mark) = ty.strip_loc() else {
                 return Err(refused().into());
             };
             names.push((x.clone(), *mark));
-            ty = cod.strip_loc();
+            domains.push(dom.clone());
+            let cod = (**cod).clone();
+            ty = cod;
         }
         let k = names.len();
         if k == 0 {
             return Err(refused().into());
         }
-        let g = &self.e.ev();
+        // Read as `x => f x` called here: where this site copies an array
+        // `f` changes (`crate::consume`), the copy is charged at that call,
+        // which needs the parameters' types.
+        let copies = (self.verdicts(self.span.get(), *id).iter()).any(|v| !v.reason.in_place());
         let mut call = Term::Def(*id);
         for (a, icit) in &given {
             let a = a.shift(g, k, 0).map_err(|d| d.to_string())?;
             call = Term::App(Rc::new(call), Rc::new(a), *icit);
         }
-        for j in (0..k).rev() {
-            call = Term::App(Rc::new(call), Rc::new(Term::Var(j)), Icit::Explicit);
+        for (i, dom) in domains.iter().enumerate() {
+            let var = Term::Var(k - 1 - i);
+            let var = if copies {
+                let dom = dom.shift(g, k - i, 0).map_err(|d| d.to_string())?;
+                Term::Ann(Rc::new(var), Rc::new(dom))
+            } else {
+                var
+            };
+            call = Term::App(Rc::new(call), Rc::new(var), Icit::Explicit);
         }
         // The arguments given were computed where the function was passed
         // ([`Self::passed_cost`]), not at each call.

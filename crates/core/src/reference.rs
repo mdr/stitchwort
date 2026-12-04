@@ -593,9 +593,58 @@ fn eval_app(g: &Ev, env: &[Value], term: &Term) -> Result<Value> {
     let a = if counting() && erased_argument(g, &f) {
         in_type(|| eval(g, env, a))?
     } else {
-        eval(g, env, a)?
+        let value = eval(g, env, a)?;
+        eta_at_site(g, a, value)?
     };
     apply_icit(g, f, a, *i)
+}
+
+/// A named definition passed as an argument (`xs.foldLeft counts bump`) is
+/// read as its eta-expansion `x => bump x`, called at the location of the
+/// call it is passed to, as `f.time` reads it: where that site copies an
+/// array `bump` changes ([`SiteCharge::Copies`]), each call of it is charged
+/// the copy there. Elsewhere the value is left as it is.
+fn eta_at_site(g: &Ev, arg: &Term, value: Value) -> Result<Value> {
+    if !charging() {
+        return Ok(value);
+    }
+    let mut head = arg;
+    let mut given = 0;
+    loop {
+        match head {
+            Term::Loc(_, x) | Term::Ann(x, _) => head = x,
+            Term::App(f, _, _) => {
+                given += 1;
+                head = f;
+            }
+            _ => break,
+        }
+    }
+    let Term::Def(id) = head else {
+        return Ok(value);
+    };
+    let arity = g.def(*id).arity;
+    let Some(span) = SPAN.with(|s| s.get()) else {
+        return Ok(value);
+    };
+    if given >= arity || !matches!(site_charge(*id), Some(SiteCharge::Copies(_))) {
+        return Ok(value);
+    }
+    let n = arity - given;
+    let mut call = Term::Var(n);
+    for j in (0..n).rev() {
+        call = Term::App(Rc::new(call), Rc::new(Term::Var(j)), Icit::Explicit);
+    }
+    let mut eta = Term::Loc(span, Rc::new(call));
+    for _ in 0..n {
+        eta = Term::Lam(
+            crate::term::Name::from("%x"),
+            Icit::Explicit,
+            Rc::new(eta),
+            ProofMark::NotProof,
+        );
+    }
+    eval(g, &[value], &eta)
 }
 
 pub fn eval(g: &Ev, env: &[Value], term: &Term) -> Result<Value> {

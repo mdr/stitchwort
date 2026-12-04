@@ -1059,8 +1059,9 @@ impl An<'_> {
                         // A named definition passed as the callback: what it
                         // changes in place must be handed over, as for a
                         // lambda's parameters; where it isn't, the verdict
-                        // is a copy the time can't charge, so `f.time` is
-                        // refused there (`Walk::app_cost`).
+                        // is a copy, charged at each call of its
+                        // eta-expansion `x => f x` (`Walk::named_cost_function`,
+                        // and the counter's `eta_at_site`).
                         if let Term::Def(g) = peel(a)
                             && self.e.analysable(*g)
                             && let Some(site) = span

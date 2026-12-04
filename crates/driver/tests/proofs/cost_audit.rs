@@ -1167,7 +1167,8 @@ fn array_operations_cost_their_natives_times() {
 /// copy there (`stitchwort_elab::consume`). The shapes: a parameter read
 /// then changed, a fresh array, a `foldLeft` callback, Day 4's scan
 /// (`mergeFrom`), a record taken apart around its array; and the copies: an
-/// old version read after, a shared pass, a capture, a constant.
+/// old version read after, a shared pass, a capture, a constant, a named
+/// function passed to one that keeps the array.
 const LAST_USE_SOURCE: &str = "namespace CostAuditLastUse
 
 import Std (Array, List, Nat)
@@ -1200,6 +1201,13 @@ def markAll (xs: List Nat): Nat :=
   (xs.foldLeft { cells = Array.replicate xs.length 0, total = 0 } Table.mark).total
 
 def setThenRead (array: Array Nat) (i: Nat): Nat := (array.set i 7).getOr i 0 + array.getOr i 0
+
+def bumpFirst (array: Array Nat): Array Nat := array.set 0 1
+
+def keepAndChange (change: Array Nat → Array Nat) (array: Array Nat): Nat :=
+  (change array).size + array.size
+
+def bumpKept (array: Array Nat): Nat := keepAndChange bumpFirst array
 
 def bumpShared (array: Array Nat): Nat := (bumpAt array 0).size + array.size
 
@@ -1267,6 +1275,12 @@ const LAST_USE: &[Pair] = &[
         audited: true,
     },
     Pair {
+        f: "CostAuditLastUse.bumpKept",
+        time: "CostAuditLastUse.bumpKept.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
         f: "CostAuditLastUse.setConstant",
         time: "CostAuditLastUse.setConstant.time",
         args: |_| vec!["0".into()],
@@ -1311,6 +1325,19 @@ fn array_changes_cost_1_at_a_last_use_and_a_copy_elsewhere() {
         assert_eq!(reasons("bumpShared"), [Reason::UsedLater]);
         assert_eq!(reasons("captured"), [Reason::Captured]);
         assert_eq!(reasons("setConstant"), [Reason::Constant]);
+        // A named function passed to one that keeps the array: read as
+        // `x => bumpFirst x`, each call charged the copy.
+        assert_eq!(reasons("bumpKept"), [Reason::UnknownCallback]);
+        ensure_time(session, "CostAuditLastUse.bumpKept.time");
+        let copied = time(
+            session,
+            &format!("CostAuditLastUse.bumpKept.time {}", array(20)),
+        );
+        let small = time(
+            session,
+            &format!("CostAuditLastUse.bumpKept.time {}", array(0)),
+        );
+        assert_eq!(copied - small, 20, "the copy of 20 elements");
         // Linear where it was quadratic: `scan` of 20 numbers.
         ensure_time(session, "CostAuditLastUse.scan.time");
         let twenty = time(
@@ -1334,7 +1361,8 @@ fn a_time_that_charges_no_copy_makes_none_on_the_machine() {
     // Not here: `bumpFresh`, a fresh array handed to `bumpAt`, which
     // changes it. Its time charges no copy, as for the recursive `scan`,
     // but the machine copies once per call (its borrow inference appears
-    // to lend a non-recursive function's parameter): SW-5894's report.
+    // to lend a non-recursive function's parameter): a runtime bug, filed
+    // from SW-5894. The time keeps the language's meaning, 1.
     let cases = [
         ("(freshSet 50).size", false),
         ("tallyFresh (List.range 0 50)", false),
@@ -1344,6 +1372,7 @@ fn a_time_that_charges_no_copy_makes_none_on_the_machine() {
         ("bumpShared (Array.replicate 50 0)", true),
         ("captured (Array.replicate 50 0) (List.range 0 50)", true),
         ("setConstant 1", true),
+        ("bumpKept (Array.replicate 50 0)", true),
     ];
     let mut made_all = Vec::new();
     for (call, copies) in cases {

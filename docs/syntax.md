@@ -1916,9 +1916,10 @@ the runtimes charge (D3873):
   per element. Each change's verdict and its reason (fresh, last use, used
   later, captured, a field of a record still in use, a constant, an
   unknown callback) come from `crates/elab/src/consume.rs`
-  (`examples/accept/time-array-last-use.sw`). A named function that changes
-  an array it is given, passed to a function not known to hand it over,
-  has no time (`E-NO-TIME`): pass a lambda. The whole-array operations (`map`, `foldLeft`,
+  (`examples/accept/time-array-last-use.sw`). A named function passed on
+  (`xs.foldLeft counts bump`) counts as its lambda `x => bump x`: where the
+  function it is passed to isn't known to hand the array over, each call
+  is charged the copy. The whole-array operations (`map`, `foldLeft`,
   `tabulate`, …) are derived from their definitions as usual. A trusted
   time is checked by the cost audit, not proved, and only the standard
   library may declare one, for a definition the runtimes replace
