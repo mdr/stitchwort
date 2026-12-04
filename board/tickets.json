@@ -1,5 +1,5 @@
 {
-  "next": 5979,
+  "next": 5980,
   "tickets": [
     {
       "id": 47,
@@ -43009,6 +43009,19 @@
       "labels": [],
       "epic": "dev-loop-speed",
       "body": "From SW-5953 (Opus): ~25 min of eprintln debugging and rebuilds would have been minutes with this. Sonnet, 25 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5979,
+      "title": "Bench: std's check steps +147.5% (338.9M → 838.7M) and allocations +91.9% against the 1 Dec baseline, with visits only +3.3%; check-list-sym-rfl and check-closed-indexed peak heap/allocations +10-16%. Find what made checking std much more expensive per visit before re-recording",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "Overmind bench alone on 6e62e4fe8, 4 Dec 16:55; last pass da0d3dcc8 (2 Dec 20:24), range not bisected; log in Overmind scratchpad roll/bench-alone-6e62e4fe8.log. Profile first (std check with --profile / step counts by namespace), find the namespace or commit, then fix or explain. Candidates: SW-5953 (share_lets/zonk_let folding), today's std additions (Mod, number theory, time lemmas). Opus, 60 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
