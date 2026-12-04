@@ -4992,6 +4992,17 @@ pub(crate) type Around = (usize, usize, Rc<Term>);
 /// folds whatever form the solution holds it in. Only a proof held
 /// elsewhere, in another form, is left unfolded (SW-4986).
 pub(crate) fn value_forms(g: &Ev, level: usize, value: &Value, proof: bool) -> Result<Vec<Term>> {
+    value_forms_reading(g, level, value, proof, true)
+}
+
+/// [`value_forms`], with the unfolded form left out unless `unfolded`.
+fn value_forms_reading(
+    g: &Ev,
+    level: usize,
+    value: &Value,
+    proof: bool,
+    unfolded: bool,
+) -> Result<Vec<Term>> {
     if matches!(value, Value::Lam(..)) {
         return Ok(Vec::new());
     }
@@ -5004,6 +5015,9 @@ pub(crate) fn value_forms(g: &Ev, level: usize, value: &Value, proof: bool) -> R
         return Ok(forms);
     }
     for folded in [true, false] {
+        if !folded && !unfolded {
+            continue;
+        }
         let read = || match folded {
             // Within `cheap_limits`: a form too large to read is left out, so
             // the fallback to the call as written is the `quote_as_written` above.
@@ -5482,8 +5496,22 @@ fn zonk_let(
     // as they are where the body was elaborated: a solution found there
     // holds this form, which can differ from the value's form with them as
     // variables (`192 * length` steps to a sum when `length` is a call),
-    // and is folded first, before its parts are (SW-5953).
-    let in_context: Vec<Term> = if normals.is_empty() || !lets.iter().any(|a| a.0 < level) {
+    // and is folded first, before its parts are (SW-5953). Only a value
+    // that mentions an enclosing `let` can differ, so no other is computed
+    // again; and it is read back as written and folded, not unfolded: the
+    // unfolding, with the `let`s' values in it, costs as much again as the
+    // value's own (35 K steps a constructor of three fields in a derived
+    // instance) and mostly runs past `cheap_limits` (SW-5991).
+    let mentions_a_let = || {
+        let free: std::collections::BTreeSet<usize> = (v_now.subterms())
+            .filter_map(|(t, binders)| match t {
+                Term::Var(i) | Term::Case(i, ..) | Term::NumCase(i, ..) => i.checked_sub(binders),
+                _ => None,
+            })
+            .collect();
+        (lets.iter()).any(|a| a.0 < level && free.contains(&(level - 1 - a.0)))
+    };
+    let in_context: Vec<Term> = if normals.is_empty() || !mentions_a_let() {
         Vec::new()
     } else {
         cheaply(g, || {
@@ -5497,7 +5525,7 @@ fn zonk_let(
             let ty = eval(g, &env, &a_now)?;
             let proof = stitchwort_core::value::mark_of_type(g, &ty, &|_| None, level + 1_000_000)?
                 .is_proof();
-            value_forms(g, level, &eval(g, &values, &v_now)?, proof)
+            value_forms_reading(g, level, &eval(g, &values, &v_now)?, proof, false)
         })
         .unwrap_or_default()
         .into_iter()

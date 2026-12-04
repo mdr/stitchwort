@@ -172,7 +172,9 @@ fn derived_instances_of_wide_constructors_stay_cheap() {
     // 2.28 M before rule F (SW-4674), 3.11 M after it, 2.58 M once
     // zonking stopped reading back a function-valued `let` such as
     // `%sameIff`'s `%k`, which it never folds (`unify::value_forms`,
-    // SW-4905).
+    // SW-4905). 3.37 M when zonking also read a `let`'s value back
+    // unfolded with the enclosing `let`s' values in it (SW-5953), 2.76 M
+    // once it didn't (SW-5991).
     if many > 3_000_000 {
         failures.push(format!(
             "16 constructors of 3 fields took {many} steps, over 3 M"
