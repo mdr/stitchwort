@@ -64,6 +64,7 @@ pub mod lint;
 pub mod lint_comprehension;
 mod lint_shadow;
 mod lint_unused_ability;
+mod lint_unused_import;
 mod lint_unused_pattern;
 mod literal_facts;
 mod local;

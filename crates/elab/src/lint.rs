@@ -174,6 +174,7 @@ pub const MEMBERSHIP_LIST: &str = "L-MEMBERSHIP-LIST";
 pub const UNUSED_PATTERN: &str = "L-UNUSED-PATTERN";
 pub const BOUNDED_FORALL: &str = "L-BOUNDED-FORALL";
 pub const UNUSED_ABILITY: &str = "L-UNUSED-ABILITY";
+pub const UNUSED_IMPORT: &str = "L-UNUSED-IMPORT";
 
 /// Every lint.
 pub const LINTS: &[Lint] = &[
@@ -517,6 +518,18 @@ pub const LINTS: &[Lint] = &[
               row with a variable tail, `main`, an instance, or a call of a parameter whose \
               written type has a row variable",
     },
+    Lint {
+        name: "unused-import",
+        code: UNUSED_IMPORT,
+        level: Level::Hint,
+        class: FixClass::SameTerm,
+        looks: "imports",
+        fix: Some("Remove the unused import"),
+        doc: "a name an `import` lists that no name lookup in the file reaches: not written, \
+              not a qualifier, and none of its constructors or operations is; a dot call, a \
+              pipe and an instance need no import. Not `import N (..)`, a constructor imported \
+              on its own, or the last names of a project namespace's `import`",
+    },
 ];
 
 /// The levels the standard library and the core give lints that differ
@@ -546,6 +559,7 @@ impl Lint {
                 | WALK_UNUSED
                 | REWRITE_UNUSED
                 | UNUSED_ABILITY
+                | UNUSED_IMPORT
         )
     }
 }

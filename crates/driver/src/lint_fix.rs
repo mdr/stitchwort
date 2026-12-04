@@ -614,8 +614,11 @@ fn fix_class<H: FixHost>(
             // its own declaration: a problem elsewhere is a bug in a lint.
             // A library that no longer loads (`E-STD`) can be broken by any
             // fix, since its files use each other: it is not a bug in a lint.
-            let elsewhere_allowed =
-                !class.needs_no_trial() || problems.diagnostics.iter().any(|d| d.code == "E-STD");
+            // An import is in no declaration, and every declaration of its
+            // file may need it, so a problem anywhere may be its fix's.
+            let elsewhere_allowed = !class.needs_no_trial()
+                || problems.diagnostics.iter().any(|d| d.code == "E-STD")
+                || tried.iter().any(|(c, _)| c.lint == "unused-import");
             match tried.len() {
                 1 if elsewhere_allowed => {
                     let reason = problems.describe(&doing).join("; ");

@@ -7,7 +7,7 @@
 -- for. With the call in the goal instead, the goal itself is too
 -- large and the `match` runs out:
 -- examples/reject/as-written-unconfirmed-slow-check.sw.
-import Std (Bool, Eq, List, Nat, Option, Void)
+import Std (Eq, Nat, Option, Void)
 
 def step (n k: Nat): Nat := n * k + 1
 

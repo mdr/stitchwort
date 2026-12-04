@@ -433,8 +433,56 @@ fn lint_edits(
         stitchwort_elab::lint::UNUSED_PATTERN => unused_pattern(text, from, to, data?),
         stitchwort_elab::lint::BOUNDED_FORALL => bounded_forall(text, from, to, data? == "typed"),
         stitchwort_elab::lint::UNUSED_ABILITY => unused_ability(text, from, to),
+        stitchwort_elab::lint::UNUSED_IMPORT => unused_import(text, from, to),
         _ => clause_lambda(text, code, from, to),
     }
+}
+
+/// The edit for `L-UNUSED-IMPORT` on the import item at `from..to` (`x`, or
+/// `x as y`): the item and the comma after it; for the last of the list, the
+/// comma before it instead; for the only one, the whole `import`, with the
+/// rest of its line when nothing else is on it. None where a comment sits
+/// between the item and its neighbours.
+fn unused_import(text: &str, from: usize, to: usize) -> Option<Vec<Edit>> {
+    let before = text.get(..from)?.trim_end();
+    let after = text.get(to..)?;
+    let rest = after.trim_start();
+    let gap = after.len() - rest.len();
+    let remove = |start: usize, end: usize| {
+        Some(vec![Edit {
+            range: span(text, start, end),
+            new_text: String::new(),
+        }])
+    };
+    if let Some(rest) = rest.strip_prefix(',') {
+        let spaces = rest.len() - rest.trim_start().len();
+        return remove(from, to + gap + 1 + spaces);
+    }
+    if !rest.starts_with(')') {
+        return None;
+    }
+    if before.ends_with(',') {
+        return remove(before.len() - 1, to);
+    }
+    // The only item: `import Path (item)` goes.
+    let path = before.strip_suffix('(')?.trim_end();
+    let start = path.rfind("import")?;
+    let named = |c: char| c.is_alphanumeric() || c == '.' || c == '_';
+    let line_start = text[..start].rfind('\n').map_or(0, |i| i + 1);
+    if !path[start + "import".len()..].trim().chars().all(named)
+        || !text[line_start..start].trim().is_empty()
+    {
+        return None;
+    }
+    let mut end = to + gap + 1;
+    let tail = text.get(end..)?;
+    let line = tail.split_inclusive('\n').next().unwrap_or("");
+    let (mut start, blank) = (start, line.trim().is_empty());
+    if blank {
+        start = line_start;
+        end += line.len();
+    }
+    remove(start, end)
 }
 
 /// The edit for `L-UNUSED-ABILITY` on the ability at `from..to`: the ability

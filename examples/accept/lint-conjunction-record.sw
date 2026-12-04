@@ -4,7 +4,6 @@
 -- with a name for each fact is for (docs/proving-guide.md, "Writing
 -- statements"). The lint `conjunction-record` is a hint with no fix: the
 -- record and its field names are the author's.
-import Std (Nat)
 
 theorem small ∀ (a b c d: Prop) (ha: a) (hb: b) (hc: c) (hd: d): a ∧ b ∧ c ∧ d := (ha, hb, hc, hd)
 
