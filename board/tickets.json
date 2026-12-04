@@ -1,5 +1,5 @@
 {
-  "next": 5942,
+  "next": 5945,
   "tickets": [
     {
       "id": 47,
@@ -42202,7 +42202,7 @@
       "where": "overmind:SW-5922",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From the AoC session, 4 Dec. Repro: aoc/src/Aoc/Year2026/Day04/Periodicity/Proofs/Correct.sw, forward = holds => printable.backward (multiples.forward (fits.forward holds)) in an Iff record; also zero => free.forward (DecEq.sound zero). A Prop-level compose is a design call, not this ticket. Fails-before test. Sonnet, 20 min.\n\n13:25 4 Dec: Overmind lane (SW-5922 then SW-5920), est. 40 min.",
+      "body": "From the AoC session, 4 Dec. Repro: aoc/src/Aoc/Year2026/Day04/Periodicity/Proofs/Correct.sw, forward = holds => printable.backward (multiples.forward (fits.forward holds)) in an Iff record; also zero => free.forward (DecEq.sound zero). A Prop-level compose is a design call, not this ticket. Fails-before test. Sonnet, 20 min.\n\n13:25 4 Dec: Overmind lane (SW-5922 then SW-5920), est. 40 min.\n\n14:25: done in SW-5922's lane (fb9cfbca1). Proof check includes the lambda's parameter (orchestrator's call: compose is between Types). Merged; verifying.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42210,12 +42210,12 @@
     {
       "id": 5921,
       "title": "std: List.findCongMem (find counterpart of List.allCongMem) in List/Toolkit.sw",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "overmind",
       "labels": [],
       "epic": "std-library",
-      "body": "From the AoC session, 4 Dec: proved locally in Day04/Periodicity/Proofs/Correct.sw (4 lines, allCongMem's pattern). Add to std; tell the AoC session to drop its local copy. Sonnet, 10 min.\n\nPair with SW-5927 in one lane (both AoC → std moves); next Overmind lane.",
+      "body": "From the AoC session, 4 Dec: proved locally in Day04/Periodicity/Proofs/Correct.sw (4 lines, allCongMem's pattern). Add to std; tell the AoC session to drop its local copy. Sonnet, 10 min.\n\nPair with SW-5927 in one lane (both AoC → std moves); next Overmind lane.\n\n14:25 4 Dec: Overmind lane with SW-5927, SW-5938, SW-5939; Sonnet, est. 35 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42228,7 +42228,7 @@
       "where": "overmind:SW-5922",
       "labels": [],
       "epic": "test-infra",
-      "body": "From Overmind's rolling check of 6e4a40db1, 4 Dec 13:18. crates/core/tests/it/recursion.rs:707. Sonnet, 20 min.\n\n13:25 4 Dec: Overmind lane (SW-5922 then SW-5920), est. 40 min.\n\nOvermind 4 Dec: recursion-guard test now also lists library.rs receiver_namespace (SW-5897); check the lane covers it at merge.",
+      "body": "From Overmind's rolling check of 6e4a40db1, 4 Dec 13:18. crates/core/tests/it/recursion.rs:707. Sonnet, 20 min.\n\n13:25 4 Dec: Overmind lane (SW-5922 then SW-5920), est. 40 min.\n\nOvermind 4 Dec: recursion-guard test now also lists library.rs receiver_namespace (SW-5897); check the lane covers it at merge.\n\n14:25: Overmind lane done (2dfc9db7c, 57 min, est. 40). Merged with my loop for receiver_namespace (SW-5897's helper, newer than its base); verifying. Findings SW-5942 SW-5943 SW-5944.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42290,9 +42290,9 @@
     {
       "id": 5927,
       "title": "std: move three Nat.reverseBits lemmas from AoC 2026 day 4 (Periodicity/Proofs/Indices.sw: reverseBitsBelow, reverseBitsSplit, reverseBitsReverseBits) to Nat/Bits.sw by std's names (e.g. reverseBitsLt, reverseBitsAppend, reverseBitsInvolutive)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "overmind:SW-5921",
       "labels": [],
       "epic": "std-library",
       "body": "From the AoC session (Matt asked), 4 Dec. Don't edit the AoC file; tell the AoC session when pushed. Pair with SW-5921 (findCongMem). Sonnet, 15 min.",
@@ -42433,9 +42433,9 @@
     {
       "id": 5938,
       "title": "std: Nat.primeOdd (Nat.Prime p → p ≠ 2 → p % 2 = 1) and (p-1)/2 + (p-1)/2 = p - 1 for odd p, now buried in Mod.existsPowHalfNegOne",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "overmind:SW-5921",
       "labels": [],
       "epic": "std-library",
       "body": "From SW-5904 (Opus). Sonnet, 10 min; pair with SW-5905 or the SW-5921/5927 lane.",
@@ -42446,9 +42446,9 @@
     {
       "id": 5939,
       "title": "std: Mod.valueOnePrime ((Mod.one: Mod p).value = 1 for prime p), proved twice inline (Field.oneNeZero, Roots)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "overmind:SW-5921",
       "labels": [],
       "epic": "std-library",
       "body": "From SW-5904 (Opus). Sonnet, 10 min; pair with SW-5905 or the SW-5921/5927 lane.",
@@ -42478,6 +42478,45 @@
       "labels": [],
       "epic": "performance",
       "body": "From SW-5894 (Opus). Sonnet, 20 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5942,
+      "title": "bound_names (syntax/lower/patterns.rs) is allowlisted for recursion but recurses down a list pattern's right spine: a very long list pattern may overflow",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5922 (Overmind, Sonnet). Not tried. Sonnet, 15 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5943,
+      "title": "repeat_in walks an or-pattern's first alternative twice, so nested or-patterns cost exponentially in depth",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5922 (Overmind). Read, not measured. Sonnet, 15 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5944,
+      "title": "L-COMPOSE may still give a broken hint for ∀ x, p x with p a variable predicate (is_proof_type doesn't recognise it)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From SW-5920 (Overmind). Sonnet, 15 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
