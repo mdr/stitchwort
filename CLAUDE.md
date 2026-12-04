@@ -44,9 +44,14 @@ does not do significant work itself:
 - It brings Matt only the decisions that are his, as D questions numbered up
   from the highest in use, each with a recommendation: `D2189: start these
   lanes? [rec: yes]`. His are direction, scope, a design's end state,
-  user-visible language, trust and process; at most one or two a turn, and
-  only when a lane is about to need the answer (Matt, 7 Nov 2026: "I can't
-  possibly review 80 decisions"). Sequencing, implementation details and
+  user-visible language, trust and process. They go on the decisions page
+  (https://claude.ai/artifact/2SAhDdyc8deHi6sGiLBVD5, collection
+  `decisions`), all of a paper's or lane's questions at once unless one
+  depends heavily on another's answer (Matt, 4 Dec 2026: "The point of the
+  decisions page is to give all decisions at once, unless they are very
+  dependent"); chat only says how many are new. Only decisions that are
+  really his (Matt, 7 Nov 2026: "I can't possibly review 80 decisions").
+  Sequencing, implementation details and
   reversible calls it makes itself, records on the ticket as the
   orchestrator's call, and mentions in one line. So are optimisations that
   only lower step, frame or allocation counts with results, messages,

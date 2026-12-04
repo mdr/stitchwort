@@ -930,9 +930,12 @@ instead of the mechanism. Record each such call on its ticket as "the
 orchestrator's call" and mention it in a line so he can object. Review and
 design lanes produce questions faster than he can answer them (about 150 on
 7 Nov 2026: "I can't possibly review 80 decisions. Come on."), so take every
-reversible, low-risk or within-a-direction question as recommended, and
-bring at most one or two a turn, most important first, only when a lane is
-about to need the answer. The rest stay in their notes, unlisted. Never
+reversible, low-risk or within-a-direction question as recommended. The
+ones that are his go on the decisions page together, as soon as the paper
+or lane that raised them lands, unless one depends heavily on another's
+answer (Matt, 4 Dec 2026: "The point of the decisions page is to give all
+decisions at once, unless they are very dependent"); in chat, say only how
+many are new. Never
 block a lane on a minor call, overnight least of all (4 Nov 2026: "I'd hate
 to wake up and discover that you blocked on a minor decision").
 
