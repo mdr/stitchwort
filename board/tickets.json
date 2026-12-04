@@ -1,5 +1,5 @@
 {
-  "next": 5948,
+  "next": 5949,
   "tickets": [
     {
       "id": 47,
@@ -42197,7 +42197,7 @@
     {
       "id": 5920,
       "title": "L-COMPOSE suggests a composition that doesn't compile when the lambda builds a proof (Function.compose's b must be a Type: E-UNIVERSE); no hint when the composed functions' types are propositions",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "overmind:SW-5922",
       "labels": [],
@@ -42205,7 +42205,9 @@
       "body": "From the AoC session, 4 Dec. Repro: aoc/src/Aoc/Year2026/Day04/Periodicity/Proofs/Correct.sw, forward = holds => printable.backward (multiples.forward (fits.forward holds)) in an Iff record; also zero => free.forward (DecEq.sound zero). A Prop-level compose is a design call, not this ticket. Fails-before test. Sonnet, 20 min.\n\n13:25 4 Dec: Overmind lane (SW-5922 then SW-5920), est. 40 min.\n\n14:25: done in SW-5922's lane (fb9cfbca1). Proof check includes the lambda's parameter (orchestrator's call: compose is between Types). Merged; verifying.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "fb9cfbca1"
+      ]
     },
     {
       "id": 5921,
@@ -42223,15 +42225,17 @@
     {
       "id": 5922,
       "title": "recursion::self_recursion_is_guarded_or_stated fails: new unguarded recursion in time.rs elem_type, passed_cost (SW-5892) and lower/repeats.rs repeat_in (SW-5887); guard or state each",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "overmind:SW-5922",
       "labels": [],
       "epic": "test-infra",
-      "body": "From Overmind's rolling check of 6e4a40db1, 4 Dec 13:18. crates/core/tests/it/recursion.rs:707. Sonnet, 20 min.\n\n13:25 4 Dec: Overmind lane (SW-5922 then SW-5920), est. 40 min.\n\nOvermind 4 Dec: recursion-guard test now also lists library.rs receiver_namespace (SW-5897); check the lane covers it at merge.\n\n14:25: Overmind lane done (2dfc9db7c, 57 min, est. 40). Merged with my loop for receiver_namespace (SW-5897's helper, newer than its base); verifying. Findings SW-5942 SW-5943 SW-5944.",
+      "body": "From Overmind's rolling check of 6e4a40db1, 4 Dec 13:18. crates/core/tests/it/recursion.rs:707. Sonnet, 20 min.\n\n13:25 4 Dec: Overmind lane (SW-5922 then SW-5920), est. 40 min.\n\nOvermind 4 Dec: recursion-guard test now also lists library.rs receiver_namespace (SW-5897); check the lane covers it at merge.\n\n14:25: Overmind lane done (2dfc9db7c, 57 min, est. 40). Merged with my loop for receiver_namespace (SW-5897's helper, newer than its base); verifying. Findings SW-5942 SW-5943 SW-5944.\n\nVerified on main (lints, dot loader, lower, examples, cost_audit: 220/221; the recursion test still fails only on 9 functions from SW-5894/SW-5888, now SW-5948) and pushed. Model result: Sonnet (Overmind), worked, 57 min (est. 40).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "2dfc9db7c"
+      ]
     },
     {
       "id": 5923,
@@ -42556,6 +42560,19 @@
       "labels": [],
       "epic": "docs-tutorials",
       "body": "From SW-5905 (Opus). Collected from SW-5903/5904/5905 friction. DeepSeek, 10 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5948,
+      "title": "Recursion guard test lists 9 new functions from today's lanes: consume.rs judge/order/owned/tree/visit and time.rs type_value (SW-5894), lower/repeats.rs has_absurd/walk and lower/tests/patterns.rs first_alt (SW-5888). Guard or state each (Depth comment, nesting guard, or loop)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "test-infra",
+      "body": "Found by the SW-5922 verifier, 4 Dec. Lanes should run recursion::self_recursion_is_guarded_or_stated when adding recursive Rust functions (brief line). Sonnet, 30 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
