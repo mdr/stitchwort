@@ -41401,7 +41401,7 @@
       "where": "SW-5864",
       "labels": [],
       "epic": "std-library",
-      "body": "Requested by the AoC session for Matt (priority), 4 Dec. Implementation + ordinary lemmas only; no ring interface. Sonnet, est. 35 min.",
+      "body": "Requested by the AoC session for Matt (priority), 4 Dec. Implementation + ordinary lemmas only; no ring interface. Sonnet, est. 35 min.\n\n10:42: lane done (947aa2c21, 8 min, est. 35): Sub/Neg instances, Mod.pow, Mod.inv (extended Euclid, Option), Nat.extendedGcd/isPrime in Divides.sw, nextPowerOfTwo/reverseBits in Bits.sw; prelude +57/-0. Timings: Mod 998244353 mul ~40 ns native, pow 30-bit ~2 µs; --machine ~490 ns/mul. Reviewed; merges after the running verifier.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
