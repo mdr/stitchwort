@@ -5,7 +5,7 @@
 --| convolution (Clifford and Clifford 2007).
 namespace Aoc.Year2026.Day04.Periodicity
 import Aoc.Year2026.Day04 (Barcode, Color, Stripe, parseBarcodes)
-import Aoc.Year2026.Day04.Periodicity.Roots (TransformModulus, nextPowerOfTwoIs)
+import Aoc.Year2026.Day04.Periodicity.Roots (nextPowerOfTwoIs)
 import Std (Array, Bool, Fail, IO, List, Mod, Nat)
 
 def main(): {IO, Fail} () :=
@@ -35,21 +35,18 @@ def mismatches (codes: List Nat): List Nat :=
   else
     let length := codes.length
     let size := Nat.nextPowerOfTwo (2 * length - 1)
-    mismatchesModulo (findTransformModulus size (192 * length) (nextPowerOfTwoIs (2 * length - 1))) size codes
-
-def mismatchesModulo (chosen: TransformModulus) (size: Nat) (codes: List Nat): List Nat :=
-  let length := codes.length
-  let root := chosen.rootMod
-  let powerAtRoots := (exponent: Nat) => atRoots root size (codes.map (code => Mod.ofNat (Nat.pow code exponent)))
-  let codes1 := powerAtRoots 1
-  let codes2 := powerAtRoots 2
-  let codes3 := powerAtRoots 3
-  let at := (spectrum: Array (Mod chosen.modulus)) (index: Nat) => spectrum.getOr index Mod.zero
-  let combined := Array.tabulate size (index =>
-    let mirror := mirrored size index
-    let squares := at codes2 mirror * at codes2 index
-    at codes3 mirror * at codes1 index - squares - squares + at codes1 mirror * at codes3 index)
-  inverseTransform root combined |> .toList |> .take length |> .map .value
+    let chosen := findTransformModulus size (192 * length) (nextPowerOfTwoIs (2 * length - 1))
+    let root := chosen.rootMod
+    let powerAtRoots := (exponent: Nat) => atRoots root size (codes.map (code => Mod.ofNat (Nat.pow code exponent)))
+    let codes1 := powerAtRoots 1
+    let codes2 := powerAtRoots 2
+    let codes3 := powerAtRoots 3
+    let at := (spectrum: Array (Mod chosen.modulus)) (index: Nat) => spectrum.getOr index Mod.zero
+    let combined := Array.tabulate size (index =>
+      let mirror := mirrored size index
+      let squares := at codes2 mirror * at codes2 index
+      at codes3 mirror * at codes1 index - squares - squares + at codes1 mirror * at codes3 index)
+    inverseTransform root combined |> .toList |> .take length |> .map .value
 
 def fewestInstructions (barcode: Barcode): Nat := shortestPeriod barcode.length (mismatches (barcode.map stripeCode))
 

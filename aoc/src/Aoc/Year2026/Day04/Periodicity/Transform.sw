@@ -3,8 +3,8 @@
 --| radix-2 butterflies (1965). Exact, unlike a floating-point FFT, as long as
 --| every true coefficient of the result is below the modulus.
 namespace Aoc.Year2026.Day04.Periodicity
-import Aoc.Year2026.Day04.Periodicity.Roots (TransformModulus, nextPowerOfTwoIs)
-import Std (Array, List, Mod, Nat, Option)
+import Aoc.Year2026.Day04.Periodicity.Roots (nextPowerOfTwoIs)
+import Std (Array, List, Mod, Nat)
 
 def inverse [n: Nat] (x: Mod n): Mod n := x.inv.getOrElse Mod.zero
 
@@ -46,16 +46,10 @@ def correlate (xs ys: List Nat): List Nat :=
   if xs.isEmpty || ys.isEmpty then []
   else
     let size := Nat.nextPowerOfTwo (xs.length + ys.length - 1)
-    correlateModulo
-      (findTransformModulus size (xs.sum * ys.sum) (nextPowerOfTwoIs (xs.length + ys.length - 1)))
-      size
-      xs
-      ys
-
-def correlateModulo (chosen: TransformModulus) (size: Nat) (xs ys: List Nat): List Nat :=
-  let root := chosen.rootMod
-  let xsAtRoots := atRoots root size (xs.map Mod.ofNat)
-  let ysAtRoots := atRoots root size (ys.map Mod.ofNat)
-  let products :=
-    Array.tabulate size (index => xsAtRoots.getOr (mirrored size index) Mod.zero * ysAtRoots.getOr index Mod.zero)
-  inverseTransform root products |> .toList |> .take ys.length |> .map .value
+    let chosen := findTransformModulus size (xs.sum * ys.sum) (nextPowerOfTwoIs (xs.length + ys.length - 1))
+    let root := chosen.rootMod
+    let xsAtRoots := atRoots root size (xs.map Mod.ofNat)
+    let ysAtRoots := atRoots root size (ys.map Mod.ofNat)
+    let products :=
+      Array.tabulate size (index => xsAtRoots.getOr (mirrored size index) Mod.zero * ysAtRoots.getOr index Mod.zero)
+    inverseTransform root products |> .toList |> .take ys.length |> .map .value
