@@ -3,52 +3,8 @@
 --| radix-2 butterflies (1965). Exact, unlike a floating-point FFT, as long as
 --| every true coefficient of the result is below the modulus.
 namespace Aoc.Year2026.Day04.Periodicity
+import Aoc.Year2026.Day04.Periodicity.Roots (TransformModulus, nextPowerOfTwoIs)
 import Std (Array, List, Mod, Nat, Option)
-
---| A modulus with a root of unity for transforms of some size.
-type TransformModulus = { modulus: Nat, root: Nat }
-
-def TransformModulus.rootMod (chosen: TransformModulus): Mod chosen.modulus := Mod.ofNat chosen.root
-
---| Whether transforms of `size` points, a power of two, are exact and invertible modulo
---| `chosen.modulus` for results below `bound`. `root ^ (size / 2) = -1` is all the transform
---| needs, in any modulus: the sum of `root ^ (j * k)` over `j` is then zero for every `k` that
---| isn't a multiple of `size`, which is what lets the inverse transform undo it.
-def TransformModulus.suits (chosen: TransformModulus) (size bound: Nat): Bool :=
-  let root := chosen.rootMod
-  bound < chosen.modulus
-    && (size == 1 || Mod.pow root (size / 2) == Mod.neg Mod.one)
-    && (Mod.inv (Mod.ofNat size: Mod chosen.modulus)).isSome
-
---| The first `g ^ ((modulus - 1) / size)`, for `g` from `base` up to `modulus`, that suits.
---| For a prime modulus that is `1` more than a multiple of `size`, it is found at the first `g`
---| that isn't a square modulo it.
-def rootFrom (modulus size bound base: Nat): Option TransformModulus
-    decreasing modulus - base
-:=
-  if below: Nat.leq (base + 1) modulus = True then
-    let power: Mod modulus := Mod.pow (Mod.ofNat base) ((modulus - 1) / size)
-    let candidate := { modulus, root = power.value }
-    if candidate.suits size bound then Some candidate
-    else rootFrom modulus size bound (base + 1) [decreasing := arithmetic]
-  else None
-
-def IsPowerOfTwo (n: Nat): Prop := ∃ (k: Nat) => n = Nat.pow 2 k
-
-theorem nextPowerOfTwoIs ∀ (n: Nat): IsPowerOfTwo (Nat.nextPowerOfTwo n) := (Nat.ceilLog2 n, byComputing)
-
---| A modulus for transforms of `size` points whose results are below `bound`: the first prime
---| `multiple * size + 1` above `bound` with a suitable root. One exists only when `size` is a power
---| of two: for an odd size the root would have to be -1 and of odd order. Partial until that
---| prime's existence is proved.
-def findTransformModulus (size bound: Nat) (powerOfTwo: IsPowerOfTwo size): {Partial} TransformModulus :=
-  searchFrom size bound powerOfTwo (bound / size + 1)
-
-def searchFrom (size bound: Nat) (powerOfTwo: IsPowerOfTwo size) (multiple: Nat): {Partial} TransformModulus :=
-  let candidate := multiple * size + 1
-  match (if Nat.isPrime candidate then rootFrom candidate size bound 2 else None) with
-    | Some chosen => chosen
-    | None => searchFrom size bound powerOfTwo (multiple + 1)
 
 def inverse [n: Nat] (x: Mod n): Mod n := x.inv.getOrElse Mod.zero
 
@@ -86,14 +42,20 @@ def mirrored (size index: Nat): Nat := (size - index) % size
 --| `Σ j, xs[j] * ys[j + shift]` for each `shift` below `ys.length`: at each root, `xs` read
 --| mirrored times `ys`, transformed back. The padding to at least `xs.length + ys.length - 1`
 --| stops `j + shift` wrapping round, and every sum is at most `xs.sum * ys.sum`.
-def correlate (xs ys: List Nat): {Partial} List Nat :=
+def correlate (xs ys: List Nat): List Nat :=
   if xs.isEmpty || ys.isEmpty then []
   else
     let size := Nat.nextPowerOfTwo (xs.length + ys.length - 1)
-    let chosen := findTransformModulus size (xs.sum * ys.sum) (nextPowerOfTwoIs (xs.length + ys.length - 1))
-    let root := chosen.rootMod
-    let xsAtRoots := atRoots root size (xs.map Mod.ofNat)
-    let ysAtRoots := atRoots root size (ys.map Mod.ofNat)
-    let products :=
-      Array.tabulate size (index => xsAtRoots.getOr (mirrored size index) Mod.zero * ysAtRoots.getOr index Mod.zero)
-    inverseTransform root products |> .toList |> .take ys.length |> .map .value
+    correlateModulo
+      (findTransformModulus size (xs.sum * ys.sum) (nextPowerOfTwoIs (xs.length + ys.length - 1)))
+      size
+      xs
+      ys
+
+def correlateModulo (chosen: TransformModulus) (size: Nat) (xs ys: List Nat): List Nat :=
+  let root := chosen.rootMod
+  let xsAtRoots := atRoots root size (xs.map Mod.ofNat)
+  let ysAtRoots := atRoots root size (ys.map Mod.ofNat)
+  let products :=
+    Array.tabulate size (index => xsAtRoots.getOr (mirrored size index) Mod.zero * ysAtRoots.getOr index Mod.zero)
+  inverseTransform root products |> .toList |> .take ys.length |> .map .value

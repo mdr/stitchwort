@@ -1,15 +1,41 @@
---| `rootFrom` finds a root for every odd prime it is given that is one more than a multiple of the
---| size ([`rootFromFinds`]): some `g` has `g ^ ((p - 1) / 2) = -1` (`Mod.existsPowHalfNegOne`), so
---| `g ^ ((p - 1) / size)` is a root of the order wanted, and the search reaches it if it finds
---| nothing sooner.
-
-namespace Aoc.Year2026.Day04.Periodicity.Proofs
-import Aoc.Year2026.Day04.Periodicity (IsPowerOfTwo, TransformModulus, rootFrom)
+--| The root search: a root of unity of order `size` modulo a prime one more than a multiple of
+--| `size`. For an odd prime the search always finds one ([`rootFromFinds`]).
+namespace Aoc.Year2026.Day04.Periodicity.Roots
 import Std (Bool, DecEq, Eq, Mod, Nat, Option)
+
+--| A modulus with a root of unity for transforms of some size.
+type TransformModulus = { modulus: Nat, root: Nat }
+
+def TransformModulus.rootMod (chosen: TransformModulus): Mod chosen.modulus := Mod.ofNat chosen.root
+
+--| Whether transforms of `size` points, a power of two, are exact and invertible modulo
+--| `chosen.modulus` for results below `bound`. `root ^ (size / 2) = -1` is all the transform
+--| needs, in any modulus: the sum of `root ^ (j * k)` over `j` is then zero for every `k` that
+--| isn't a multiple of `size`, which is what lets the inverse transform undo it.
+def TransformModulus.suits (chosen: TransformModulus) (size bound: Nat): Bool :=
+  let root := chosen.rootMod
+  bound < chosen.modulus
+    && (size == 1 || Mod.pow root (size / 2) == Mod.neg Mod.one)
+    && (Mod.inv (Mod.ofNat size: Mod chosen.modulus)).isSome
+
+def IsPowerOfTwo (n: Nat): Prop := ∃ (k: Nat) => n = Nat.pow 2 k
+
+theorem nextPowerOfTwoIs ∀ (n: Nat): IsPowerOfTwo (Nat.nextPowerOfTwo n) := (Nat.ceilLog2 n, byComputing)
 
 --| The candidate `rootFrom` tries at `base`.
 def rootCandidate (modulus size base: Nat): TransformModulus :=
   { modulus, root = (Mod.pow (Mod.ofNat base: Mod modulus) ((modulus - 1) / size)).value }
+
+--| The first candidate from `base` up to `modulus` that suits. For an odd prime modulus that is
+--| `1` more than a multiple of `size`, it is found by the first `g` that isn't a square modulo it.
+def rootFrom (modulus size bound base: Nat): Option TransformModulus
+    decreasing modulus - base
+:=
+  if below: Nat.leq (base + 1) modulus = True then
+    let candidate := rootCandidate modulus size base
+    if candidate.suits size bound then Some candidate
+    else rootFrom modulus size bound (base + 1) [decreasing := arithmetic]
+  else None
 
 theorem rootFromFound ∀ (modulus size bound base: Nat)
     (within: Nat.leq (base + 1) modulus = True)
@@ -95,6 +121,7 @@ theorem rootSuits ∀ (modulus size bound g: Nat)
   let invertible: (Mod.inv (Mod.ofNat size: Mod modulus)).isSome = True := rewrite found
   Bool.andIntro above (Bool.andIntro order invertible)
 
+--| For an odd prime one more than a multiple of the size, the root search finds a root.
 theorem rootFromFinds ∀ (modulus size bound: Nat)
     (prime: Nat.Prime modulus)
     (odd: modulus ≠ 2)
