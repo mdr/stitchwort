@@ -50,6 +50,6 @@ def Barcode.fewestInstructions (barcode: Barcode): Nat :=
   let requirements := barcode.map .requirement
   (1 ..= barcode.length).find (printableIn requirements) |> .getOrElse 0 -- only an empty barcode finds no length
 
-def solvePart1 (barcodes: List Barcode): Nat := barcodes.sumBy .fewestInstructions
+def solvePart1: List Barcode → Nat := .sumBy .fewestInstructions
 
-def solvePart2 (barcodes: List Barcode): Nat := Barcode.fewestInstructions barcodes.concat
+def solvePart2: List Barcode → Nat := .concat.fewestInstructions
