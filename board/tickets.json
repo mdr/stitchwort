@@ -43175,15 +43175,17 @@
     {
       "id": 5989,
       "title": "rewrite writes its rewritten hypothesis computed rather than as written (rewrite same at big gives depthAt k (Node (Node …)) for grow 2; AoC day 4 sees transform.butterflies / findTransformModulus unfolded), and rewrite big on a goal with a huge side runs out (E-RESOURCE); write results as the source wrote them",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5989",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5986 (Opus); repro was scratchpad/sw-5986/probe/p2.sw (copied to scratchpad/sw-5989-repro). AoC session's day 4 workarounds simplify after. Opus, 45 min.\n\n18:13: lane started, Opus, est. 45 min.\n\n18:49: lane done (9f11ba8a2, 35 min, est. 45). Merged; verifying incl. all hash_stability, Map/ByPosition, tools/fmt --no-cache, day 4. Findings SW-5994 SW-5995 SW-5996.",
+      "body": "From SW-5986 (Opus); repro was scratchpad/sw-5986/probe/p2.sw (copied to scratchpad/sw-5989-repro). AoC session's day 4 workarounds simplify after. Opus, 45 min.\n\n18:13: lane started, Opus, est. 45 min.\n\n18:49: lane done (9f11ba8a2, 35 min, est. 45). Merged; verifying incl. all hash_stability, Map/ByPosition, tools/fmt --no-cache, day 4. Findings SW-5994 SW-5995 SW-5996.\n\nVerified on main (rewrite/as-written/goals examples, all hash_stability, Map/ByPosition, tools/fmt check --no-cache, AoC day 4: all pass) and pushed. Model result: Opus, worked, 35 min (est. 45).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "9f11ba8a2"
+      ]
     },
     {
       "id": 5990,
