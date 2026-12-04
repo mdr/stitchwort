@@ -41280,7 +41280,7 @@
       "where": "",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-5853 (docs/proposals/alias-dot-lookup.md). S0 (F1-F3), whatever D3941's answer. Sonnet, 15 min.",
+      "body": "From SW-5853 (docs/proposals/alias-dot-lookup.md). S0 (F1-F3), whatever D3941's answer. Sonnet, 15 min.\n\nFrom SW-5855: dot-alias-not-mentioned's note now suggests Code.numericPart for digits: List Int, which wouldn't check; suggest only an alias that fits, by the same unification test as dot.rs alias_fallback.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
