@@ -1,5 +1,5 @@
 {
-  "next": 5938,
+  "next": 5940,
   "tickets": [
     {
       "id": 47,
@@ -41986,7 +41986,7 @@
       "where": "SW-5904",
       "labels": [],
       "epic": "std-library",
-      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). After NT 3. Opus (hard).\n\nTell the AoC session (bridge AoC 2018) when this lands: it waits on it for day 4's termination.\n\n13:57 4 Dec: Opus, est. 90 min.",
+      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). After NT 3. Opus (hard).\n\nTell the AoC session (bridge AoC 2018) when this lands: it waits on it for day 4's termination.\n\n13:57 4 Dec: Opus, est. 90 min.\n\n14:11: lane done (8746aede6, 7adde8e9b; 14 min, est. 90). 3 statements identical to the sketch (checked). Merged; verifying. Findings SW-5938 SW-5939.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42418,6 +42418,32 @@
       "labels": [],
       "epic": "syntax-language",
       "body": "Matt, 4 Dec. After SW-5936. Different term (DecEq '=' instead of Bool '==', and an extra arm), so hashes and proofs about these move; migration cost doesn't count (D2303). Judge each site on readability; report the ones left. About 15 std/AoC sites plus ~15 examples. Sonnet, 45 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5938,
+      "title": "std: Nat.primeOdd (Nat.Prime p → p ≠ 2 → p % 2 = 1) and (p-1)/2 + (p-1)/2 = p - 1 for odd p, now buried in Mod.existsPowHalfNegOne",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From SW-5904 (Opus). Sonnet, 10 min; pair with SW-5905 or the SW-5921/5927 lane.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5939,
+      "title": "std: Mod.valueOnePrime ((Mod.one: Mod p).value = 1 for prime p), proved twice inline (Field.oneNeZero, Roots)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From SW-5904 (Opus). Sonnet, 10 min; pair with SW-5905 or the SW-5921/5927 lane.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
