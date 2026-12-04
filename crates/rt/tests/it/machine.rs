@@ -309,6 +309,36 @@ def main(): {IO} () := IO.print (Nat.toText (total 20000 (Some 1)))
     assert_eq!(out, "1200150\n");
 }
 
+/// A `let` whose value is in the type of an operator's operands is computed
+/// once, not once per operation: `*` and `+` on `Mod m` are `Mod.mul [m]`
+/// and `Mod.add [m]`, the `let`'s variable, not its value `slow n` (SW-5953:
+/// AoC 2026 day 4 ran its modulus search at every product). Counted in
+/// steps: sixty computations of `slow` would take far more than the limit.
+#[test]
+fn a_let_in_an_operators_type_is_computed_once() {
+    let (out, result) = on_the_machine(
+        r#"
+import Std (List, Mod, Nat, Text)
+
+def slow (n: Nat): Nat := List.range 0 n |> .sumBy (i => i % 7)
+
+def total (n: Nat): Nat :=
+  let m := slow n
+  List.range 0 20 |> .map (i => (Mod.ofNat i: Mod m)) |> .map (x => x * x + x) |> .sumBy .value
+
+def main(): {IO} () := IO.print (Nat.toText (total 20000))
+"#,
+        Limits {
+            steps: 500_000,
+            frames: 1_000_000,
+            native_frames: 1_000_000,
+            number_words: false,
+        },
+    );
+    assert_eq!(result, Ok(()));
+    assert_eq!(out, "2660\n");
+}
+
 /// On a million characters, each of `Text.take`, `Text.drop` and
 /// `Text.contains` is one native step, not one step per character as its
 /// definition would be.

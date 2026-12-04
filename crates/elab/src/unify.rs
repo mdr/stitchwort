@@ -5478,10 +5478,44 @@ fn zonk_let(
     {
         normals.push(v_now.strip_loc().clone());
     }
+    // The value as computed where the enclosing `let`s are their values,
+    // as they are where the body was elaborated: a solution found there
+    // holds this form, which can differ from the value's form with them as
+    // variables (`192 * length` steps to a sum when `length` is a call),
+    // and is folded first, before its parts are (SW-5953).
+    let in_context: Vec<Term> = if normals.is_empty() || !lets.iter().any(|a| a.0 < level) {
+        Vec::new()
+    } else {
+        cheaply(g, || {
+            let mut values: Vec<Value> = (0..level).map(Value::var).collect();
+            let mut seen = std::collections::BTreeSet::new();
+            for (slot, scope, normal) in lets {
+                if *slot < level && *scope <= *slot && seen.insert(*slot) {
+                    values[*slot] = eval(g, &values[..*scope], normal)?;
+                }
+            }
+            let ty = eval(g, &env, &a_now)?;
+            let proof = stitchwort_core::value::mark_of_type(g, &ty, &|_| None, level + 1_000_000)?
+                .is_proof();
+            value_forms(g, level, &eval(g, &values, &v_now)?, proof)
+        })
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|n| {
+            worth_folding(g, n)
+                && !normals
+                    .iter()
+                    .any(|m| stitchwort_core::value::same_term(m, n))
+        })
+        .collect()
+    };
     let b2 = if normals.is_empty() {
         go(b, level + 1)?
     } else {
-        let mut inner = lets.to_vec();
+        let mut inner: Vec<Around> = (in_context.into_iter())
+            .map(|n| (level, level, Rc::new(n)))
+            .collect();
+        inner.extend(lets.iter().cloned());
         inner.extend(normals.into_iter().map(|n| (level, level, Rc::new(n))));
         zonk_changed(g, level + 1, b, keep, &inner, depth + 1, changing)?.map(Rc::new)
     };
