@@ -948,12 +948,6 @@ impl<'a> Compiler<'a> {
             Expr::Let(slot, value, body) => {
                 let mut l = live.clone();
                 self.uses(body, &mut l);
-                // What the slot holds now is dead: every read after the
-                // value is computed reads the value written into it. A
-                // `let` nested in the value may share the slot (the IR
-                // reuses it there), and with the slot counted live its
-                // last read would copy rather than move (SW-5935).
-                l.remove(*slot);
                 self.later.push(Later::Expr(body));
                 self.expr(value, *slot, false, &l);
                 self.later.pop();
