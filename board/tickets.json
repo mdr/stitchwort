@@ -42414,12 +42414,12 @@
     {
       "id": 5935,
       "title": "Runtime: a fresh array passed to a non-recursive function that changes it is copied on the machine (def v1 (array) (i) := array.set i 7 called with a fresh array copies once per call; the time charges 1). Likely borrow inference in crates/rt/src/borrow.rs treating the parameter as lent",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5935",
       "labels": [],
       "epic": "performance",
-      "body": "From SW-5894 (Opus). Orchestrator's call: the time stays at the language's meaning; the machine must match. Reproduce with SW-5894's cost_audit bumpFresh. Opus, 45 min. Relates to SW-5893.\n\nSW-5949 (4 Dec): the machine also copies the second of two pushes in (array.push 1, array.push 2) and the + form (pushTwo 50: 2 ArrayCopies; time and cost audit charge 1). Likely the same lending in crates/rt/src/borrow.rs. Also table.cells.set at the record's last use is charged a copy, pending a runtime check. Raise priority: the time now undercharges the machine in more shapes.",
+      "body": "From SW-5894 (Opus). Orchestrator's call: the time stays at the language's meaning; the machine must match. Reproduce with SW-5894's cost_audit bumpFresh. Opus, 45 min. Relates to SW-5893.\n\nSW-5949 (4 Dec): the machine also copies the second of two pushes in (array.push 1, array.push 2) and the + form (pushTwo 50: 2 ArrayCopies; time and cost audit charge 1). Likely the same lending in crates/rt/src/borrow.rs. Also table.cells.set at the record's last use is charged a copy, pending a runtime check. Raise priority: the time now undercharges the machine in more shapes.\n\n17:02: lane started, Opus, est. 50 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -43024,7 +43024,7 @@
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "Overmind bench alone on 6e62e4fe8, 4 Dec 16:55; last pass da0d3dcc8 (2 Dec 20:24), range not bisected; log in Overmind scratchpad roll/bench-alone-6e62e4fe8.log. Profile first (std check with --profile / step counts by namespace), find the namespace or commit, then fix or explain. Candidates: SW-5953 (share_lets/zonk_let folding), today's std additions (Mod, number theory, time lemmas). Opus, 60 min.\n\nNot SW-5953: the bench ran on 6e62e4fe8, before it merged.",
+      "body": "Overmind bench alone on 6e62e4fe8, 4 Dec 16:55; last pass da0d3dcc8 (2 Dec 20:24), range not bisected; log in Overmind scratchpad roll/bench-alone-6e62e4fe8.log. Profile first (std check with --profile / step counts by namespace), find the namespace or commit, then fix or explain. Candidates: SW-5953 (share_lets/zonk_let folding), today's std additions (Mod, number theory, time lemmas). Opus, 60 min.\n\nNot SW-5953: the bench ran on 6e62e4fe8, before it merged.\n\n17:02: bisect of the std bench counts asked of Overmind (whole-std measurement); fix lane after.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
