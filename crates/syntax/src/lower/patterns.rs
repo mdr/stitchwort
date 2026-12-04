@@ -395,19 +395,20 @@ fn items<'f>(node: Node<'f>, punctuation: &[Tok]) -> Vec<Element<'f>> {
         .collect()
 }
 
-/// The first variable a pattern binds, if any (a punned record field is
-/// one).
 /// The names `p` binds, left to right. An or-pattern inside binds its first
 /// alternative's: [`Lower::unshared_name`] has checked the others bind the
 /// same.
-fn bound_names<'p>(p: &'p Pattern, out: &mut Vec<&'p Name>) {
+// Depth: a list or tuple pattern's right spine is walked in a loop, so its
+// length has no stack bound; other recursion follows the written nesting,
+// bounded by `Lower::node_pattern`'s stack guard.
+fn bound_names<'p>(mut p: &'p Pattern, out: &mut Vec<&'p Name>) {
+    while let Pattern::Tuple(first, rest, _) | Pattern::Cons(first, rest, _) = p {
+        bound_names(first, out);
+        p = rest;
+    }
     match p {
         Pattern::Var(name) => out.push(name),
         Pattern::Ctor(_, args, _) => args.iter().for_each(|p| bound_names(p, out)),
-        Pattern::Tuple(a, b, _) | Pattern::Cons(a, b, _) => {
-            bound_names(a, out);
-            bound_names(b, out);
-        }
         Pattern::Named(_, p, _) => bound_names(p, out),
         Pattern::Prefix { rest, .. } => bound_names(rest, out),
         Pattern::Record { fields, .. } | Pattern::CtorFields { fields, .. } => {

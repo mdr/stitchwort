@@ -257,7 +257,6 @@ const ALLOWED: &[&str] = &[
     "crates/syntax/src/lower/coverage.rs:bodies",
     "crates/syntax/src/lower/exprs.rs:binary",
     "crates/syntax/src/lower/exprs.rs:chain",
-    "crates/syntax/src/lower/patterns.rs:bound_names",
     "crates/syntax/src/lower/sections.rs:method_section",
     "crates/syntax/src/lower/sections.rs:section_body",
     "crates/syntax/src/lower/sections.rs:section_dot",
