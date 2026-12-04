@@ -38,17 +38,19 @@ def inverseTransform (root: Residue) (values: Array Residue): Array Residue :=
   let scale := inverse (Mod.ofNat values.size)
   transform (inverse root) values |> .map (value => value * scale)
 
+--| The transform of `coefficients` padded with zeros to `size`, a power of two.
+def atRoots (size: Nat) (coefficients: List Residue): Array Residue :=
+  transform (rootOfUnity size) (Array.fromList (coefficients.padRight size Mod.zero))
+
 def convolve (xs ys: List Residue): List Residue :=
   if xs.isEmpty || ys.isEmpty then []
   else
     let length := xs.length + ys.length - 1
     let size := Nat.nextPowerOfTwo length
-    let root := rootOfUnity size
-    let atRoots := (coefficients: List Residue) => transform root (Array.fromList (coefficients.padRight size Mod.zero))
-    let xsAtRoots := atRoots xs
-    let ysAtRoots := atRoots ys
+    let xsAtRoots := atRoots size xs
+    let ysAtRoots := atRoots size ys
     let productAtRoots := Array.tabulate size (index => xsAtRoots.getOr index Mod.zero * ysAtRoots.getOr index Mod.zero)
-    (inverseTransform root productAtRoots).toList.take length
+    (inverseTransform (rootOfUnity size) productAtRoots).toList.take length
 
 --| `Σ j, xs[j] * ys[j + shift]` for each `shift` from 0 to `ys.length - 1`.
 def correlate (xs ys: List Residue): List Residue := convolve xs.reverse ys |> .drop (xs.length - 1)

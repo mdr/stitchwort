@@ -26,14 +26,27 @@ def stripeCode: Stripe → Nat
 --| For each shift `s`, `Σ j, a * b * (a - b)^2` over the overlapping codes `a` at `j` and `b` at
 --| `j + s`: zero exactly when the shift is good. Each term is at most 6 * 6 * 5^2 = 900, so a
 --| barcode under a million stripes keeps every sum below `modulus` and a zero is a true zero.
+--| The sum is three correlations, `a³b - 2a²b² + ab³`; the transform is linear, so they are
+--| combined at the roots and transformed back once.
 def mismatches (codes: List Nat): List Residue :=
-  let powers := (exponent: Nat) => codes.map (code => (Mod.ofNat (Nat.pow code exponent): Residue))
-  let cubesThenCodes := correlate (powers 3) (powers 1)
-  let squares := correlate (powers 2) (powers 2)
-  let codesThenCubes := correlate (powers 1) (powers 3)
-  List.zipWith cubesThenCodes
-    (List.zipWith squares codesThenCubes (square cube => cube - square - square))
-    (first rest => first + rest)
+  if codes.isEmpty then []
+  else
+    let length := codes.length
+    let size := Nat.nextPowerOfTwo (2 * length - 1)
+    let powers := (exponent: Nat) => codes.map (code => (Mod.ofNat (Nat.pow code exponent): Residue))
+    let forward := (exponent: Nat) => atRoots size (powers exponent)
+    let backward := (exponent: Nat) => atRoots size (powers exponent).reverse
+    let codes1 := forward 1
+    let codes2 := forward 2
+    let codes3 := forward 3
+    let reversed1 := backward 1
+    let reversed2 := backward 2
+    let reversed3 := backward 3
+    let at := (spectrum: Array Residue) (index: Nat) => spectrum.getOr index Mod.zero
+    let combined := Array.tabulate size (index =>
+      let squares := at reversed2 index * at codes2 index
+      at reversed3 index * at codes1 index - squares - squares + at reversed1 index * at codes3 index)
+    inverseTransform (rootOfUnity size) combined |> .toList |> .drop (length - 1) |> .take length
 
 def fewestInstructions (barcode: Barcode): Nat :=
   let length := barcode.length
