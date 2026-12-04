@@ -1,5 +1,5 @@
 {
-  "next": 6057,
+  "next": 6059,
   "tickets": [
     {
       "id": 47,
@@ -43261,7 +43261,7 @@
       "where": "",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-5989 (Opus). Likely what remains of AoC day 4's 'unfolded facts'. Changes many goals snapshots; user-visible display, so check with Matt before building. Opus, 45 min.\n\nD3954 yes (Matt, 21:46, decisions page): hypotheses print as written with a 'computes to' line, everywhere goals are shown. Next build slot after SW-6020 merges (shares the display/read-back code). Opus, est. 45 min.\n\n22:55 Opus lane started (est. 45 min).",
+      "body": "From SW-5989 (Opus). Likely what remains of AoC day 4's 'unfolded facts'. Changes many goals snapshots; user-visible display, so check with Matt before building. Opus, 45 min.\n\nD3954 yes (Matt, 21:46, decisions page): hypotheses print as written with a 'computes to' line, everywhere goals are shown. Next build slot after SW-6020 merges (shares the display/read-back code). Opus, est. 45 min.\n\n22:55 Opus lane started (est. 45 min).\n\n23:20 Lane done (74a085f0f, 23 min, est. 45). Orchestrator's calls: one 240-char cutoff rule for goals too (3 goal displays lose their cut line); distinct-names reads worse (SW-6057). Last batch tonight.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -44104,6 +44104,32 @@
       "labels": [],
       "epic": "proof-search",
       "body": "Overmind rolling check at de797a78b (23:15, 4 Dec); reproduced on main 23:20. Range ec4b42293..de797a78b: suspects e6ffe14ab (SW-6022, notNotOf into core, search.sw no longer loads std/Decidable) and b915d99d0 (SW-6017 kept native calls). Read the tier code first, then test at each suspect merge's parents. Fix, keeping the test as is. Sonnet, 25 min.\n\nHeld for the overnight pause (Matt, 4 Dec 23:22); first in the queue tomorrow.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6057,
+      "title": "As-written read-back keeps a field of a record literal the compiler produced ({ x = a, … }.x), e.g. distinct-names' hypothesis; simplify such projections in quote_as_written_shown",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "goal-as-written",
+      "body": "From SW-5994 (Opus). Display only. Sonnet or Opus, 30 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6058,
+      "title": "Run web/tests/browser.mjs and the VS Code extension tests for SW-5994's hypothesis rows (typeComputed)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5994: JS changes unexercised. Sonnet, 20 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
