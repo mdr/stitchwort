@@ -1,5 +1,5 @@
 {
-  "next": 5922,
+  "next": 5925,
   "tickets": [
     {
       "id": 47,
@@ -42199,6 +42199,45 @@
       "labels": [],
       "epic": "std-library",
       "body": "From the AoC session, 4 Dec: proved locally in Day04/Periodicity/Proofs/Correct.sw (4 lines, allCongMem's pattern). Add to std; tell the AoC session to drop its local copy. Sonnet, 10 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5922,
+      "title": "recursion::self_recursion_is_guarded_or_stated fails: new unguarded recursion in time.rs elem_type, passed_cost (SW-5892) and lower/repeats.rs repeat_in (SW-5887); guard or state each",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "test-infra",
+      "body": "From Overmind's rolling check of 6e4a40db1, 4 Dec 13:18. crates/core/tests/it/recursion.rs:707. Sonnet, 20 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5923,
+      "title": "tree::tests::every_span_of_the_compilers_tree_is_a_node fails: Expr::Binary span with no node in a ∧/⊆ chain (List/Toolkit.sw: [2] ∧ ¬([1, 4] ⊆ [3, 2, 1]) ∧ ([]: List Nat) ⊆ []), likely SW-5735's set operators",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From Overmind's rolling check of 6e4a40db1, 4 Dec 13:18. crates/syntax/src/tree.rs:1097. Reproduce first. Sonnet, 30 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5924,
+      "title": "Two tests time out at 300 s: doc::a_library_name_shows_header_doc_location_and_theorems and pinned_hashes::every_binding_by_hash_applies_to_the_library (were 277 s and 257 s on c4447629b); make them faster or split them",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "test-infra",
+      "body": "From Overmind's rolling check of 6e4a40db1, 4 Dec 13:18. Std growth plus load. Profile first. Sonnet/Opus, 30 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
