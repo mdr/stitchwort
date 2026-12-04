@@ -431,6 +431,7 @@ fn lint_edits(
             membership_edit(text, from, to).map(|e| vec![e])
         }
         stitchwort_elab::lint::UNUSED_PATTERN => unused_pattern(text, from, to, data?),
+        stitchwort_elab::lint::GUARD_REPEAT => guard_repeat(text, from, to, data?),
         stitchwort_elab::lint::BOUNDED_FORALL => bounded_forall(text, from, to, data? == "typed"),
         stitchwort_elab::lint::UNUSED_ABILITY => unused_ability(text, from, to),
         stitchwort_elab::lint::UNUSED_IMPORT => unused_import(text, from, to),
@@ -521,6 +522,68 @@ fn unused_ability(text: &str, from: usize, to: usize) -> Option<Vec<Edit>> {
         }]);
     }
     None
+}
+
+/// The edits for `L-GUARD-REPEAT` on the arm at `from..to` (its `|` to the
+/// end of its guard), `data` being `a b`: `b`'s binder written `a`, and
+/// `a = b` out of the guard, with the `if` when it was all of it. `None` if
+/// the text there no longer reads as that arm.
+fn guard_repeat(text: &str, from: usize, to: usize, data: &str) -> Option<Vec<Edit>> {
+    use stitchwort_syntax::ast::Expr;
+    let (a, b) = data.split_once(' ')?;
+    let written = text.get(from..to)?;
+    // The arm sits at its own column, as a layout-reading parse needs.
+    let column = text[..from].rfind('\n').map_or(from, |i| from - i - 1);
+    let head = format!("match\n{}", " ".repeat(column.max(1)));
+    let source = format!("{head}{written} => 0");
+    let mut sources = SourceMap::new();
+    let file = sources.add("fix", source.clone());
+    let parsed = stitchwort_syntax::parse_expression(file, &source).ok()?;
+    // A clause lambda, `match | …`, is a lambda of a `match` on its parameters.
+    let Expr::Lam(_, body, _) = &parsed else {
+        return None;
+    };
+    let Expr::Match { alts, .. } = &**body else {
+        return None;
+    };
+    let [alt] = alts.as_slice() else {
+        return None;
+    };
+    let shape =
+        stitchwort_elab::lint_guard_repeat::shape(&alt.patterns, alt.guard.as_ref(), &|_| false)?;
+    if (shape.a.text.as_str(), shape.b.text.as_str()) != (a, b) {
+        return None;
+    }
+    let at = |offset: u32| (offset as usize).checked_sub(head.len()).map(|o| from + o);
+    let edit = |start: usize, end: usize, new_text: &str| Edit {
+        range: span(text, start, end),
+        new_text: new_text.to_string(),
+    };
+    let binder = (at(shape.b.span.start)?, at(shape.b.span.end)?);
+    let (conjunct, guard) = (shape.conjunct, shape.guard);
+    let (conjunct_start, conjunct_end) = (at(conjunct.start)?, at(conjunct.end)?);
+    let (guard_start, guard_end) = (at(guard.start)?, at(guard.end)?);
+    if text.get(binder.0..binder.1)? != b || !text.get(guard_start..)?.starts_with("if") {
+        return None;
+    }
+    let after = text.get(conjunct_end..guard_end)?;
+    let rename = edit(binder.0, binder.1, a);
+    let dropped = if shape.rest.is_some() {
+        // `a = b ∧ rest`: the conjunct and its operator go.
+        let tail = after.trim_start();
+        let tail = tail.strip_prefix("&&").or_else(|| tail.strip_prefix('∧'))?;
+        let end = guard_end - tail.trim_start().len();
+        edit(conjunct_start, end, "")
+    } else if after.trim().is_empty()
+        && text.get(guard_start + 2..conjunct_start)?.trim().is_empty()
+    {
+        // The whole guard: the `if` and the space before it.
+        let start = text.get(..guard_start)?.trim_end().len();
+        edit(start, guard_end, "")
+    } else {
+        return None;
+    };
+    Some(vec![rename, dropped])
 }
 
 /// `data` (`_`, or `name = _` for a record field written by its name alone)

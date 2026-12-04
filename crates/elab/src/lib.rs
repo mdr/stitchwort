@@ -64,6 +64,7 @@ mod library_tests;
 mod lift;
 pub mod lint;
 pub mod lint_comprehension;
+pub mod lint_guard_repeat;
 mod lint_shadow;
 mod lint_unused_ability;
 mod lint_unused_import;
@@ -3968,6 +3969,7 @@ impl Elaborator {
                     self.shadowing(equations, theorem)
                         .into_iter()
                         .chain(self.unused_patterns(equations, theorem))
+                        .chain(self.guard_repeats(equations))
                         .map(|d| (*index, d)),
                 );
             }

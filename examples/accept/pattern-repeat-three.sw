@@ -8,6 +8,7 @@ def allSame: (Nat, Nat, Nat) → Bool
   | (a, a, a) => True
   | _ => False
 
+@[allow "guard-repeat"]
 def allSameByHand: (Nat, Nat, Nat) → Bool
   | (a, b, c) if a = b ∧ a = c => True
   | _ => False

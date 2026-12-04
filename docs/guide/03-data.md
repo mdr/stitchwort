@@ -453,6 +453,8 @@ test "two colours clash" := (Exactly Red).merge (Exactly Blue) == Clash
 
 It is the condition `| Exactly c, Exactly c2 if c = c2 =>` written for you, and the same program: a proof sees the fact `c = c✝` in the arm (`c✝` is the second `c`, which code can't name) and the arms below know it failed. Like any arm with a condition, it covers nothing when the compiler checks that every case is handled. The comparison is the type's `=`, so the type needs one (`DecEq`, which data types get without asking; functions have none). It costs what the comparison costs: `| tree, tree` compares two whole trees, node by node. Only names within the arm's own patterns compare: a parameter or a variable from outside the arm with the same name is hidden, as before. Where a pattern can't fail, in a `let`, a lambda's parameters or a `for` without `some`, writing a name twice is an error, `E-PATTERN-REPEAT`.
 
+The other way round, a hand-written `| (a, b) if a = b =>` is reported by the hint `L-GUARD-REPEAT`, whose fix writes `(a, a)` for you.
+
 ## Option instead of null
 
 A value that may be missing has the type `Option a`, which is `Some value` or `None`. The type tells the caller to handle both, and the compiler checks that they do. The library has the usual helpers, so a `match` is often unnecessary:
