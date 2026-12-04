@@ -38,7 +38,8 @@
 //!
 //! **Results.** A summary also says what a definition's result may share:
 //! nothing (it is fresh), only some of its parameters (`Array.modify`
-//! returns its array, changed or not), or anything.
+//! returns its array, changed or not) or parts of them (a record rebuilt
+//! from its parameter's fields), or anything.
 //!
 //! **Where it stops** (each a copy, never an undercharge): a call whose
 //! position has no source span (generated code); a lambda applied in
@@ -81,6 +82,12 @@ pub enum Reason {
     /// A copy: a callback's parameter, where the function calling it isn't
     /// known to hand it over at its last use.
     UnknownCallback,
+    /// A copy: a parameter of a function stored in a record (a record of
+    /// functions, such as `Graph.Costs`). Whether it is shared depends on
+    /// how the record's users call the field, which the analysis doesn't
+    /// see, so `f.time` charges a copy but nothing warns (consume-once.md
+    /// §4 B lets an unknowable site stay silent; SW-6011).
+    FieldFunction,
     /// A copy: something this definition doesn't own (a field of a value
     /// that isn't a record, a call whose result may be shared).
     NotOwned,
@@ -126,6 +133,11 @@ enum Root {
 enum Source {
     Param(usize),
     Result(usize),
+    /// Only in a result: it holds part of parameter `i` (a field matched
+    /// out of it), so it is unshared when the whole argument is at its last
+    /// use. `W.put`, which rebuilds its record with the old `n`, returns
+    /// this, and a fold threading a `W` through it is in place (SW-6011).
+    Part(usize),
 }
 
 /// What a definition's result may share.
@@ -999,23 +1011,18 @@ impl An<'_> {
                 }
                 None => self.visit_app(t, env, lam, span, lf),
             },
-            Term::Lam(..) => {
-                // A lambda that isn't a known callee's callback.
-                let (n, body) = lambdas(t).unwrap();
-                for j in 0..n {
-                    env.push(Slot {
-                        own: Own::No(Reason::UnknownCallback),
-                        lam: lam + 1,
-                        key: (ptr(t), j),
-                    });
-                }
-                self.visit(body, env, lam + 1, innermost_span(t, span), false, lf);
-                env.truncate(env.len() - n);
-            }
+            // A lambda that isn't a known callee's callback.
+            Term::Lam(..) => self.visit_lambda(t, Reason::UnknownCallback, env, lam, span, lf),
             Term::Ctor(d, c, args) => {
                 let erased = g.env.data(*d).ctors()[*c].field_erased.clone();
+                let fields = record(g, *d);
                 for (k, a) in args.iter().enumerate() {
-                    if !erased.get(k).copied().unwrap_or(false) {
+                    if erased.get(k).copied().unwrap_or(false) {
+                        continue;
+                    }
+                    if fields && matches!(peel(a), Term::Lam(..)) {
+                        self.visit_lambda(a, Reason::FieldFunction, env, lam, span, lf);
+                    } else {
                         self.visit(a, env, lam, span, false, lf);
                     }
                 }
@@ -1056,17 +1063,14 @@ impl An<'_> {
             let r = match self.judge(t, &[], lf.last, env, lf) {
                 Ok(roots) => {
                     let mut from = Vec::new();
-                    let mut known = true;
                     for root in roots {
                         match root {
                             Root::Param(i, path) if path.is_empty() => from.push(Source::Param(i)),
+                            Root::Param(i, _) => from.push(Source::Part(i)),
                             Root::Result(k) => from.push(Source::Result(k)),
-                            Root::Param(..) => known = false,
                         }
                     }
-                    if !known {
-                        Res::Unknown
-                    } else if from.is_empty() {
+                    if from.is_empty() {
                         Res::Fresh
                     } else {
                         Res::From(from)
@@ -1077,6 +1081,28 @@ impl An<'_> {
             let old = std::mem::replace(&mut self.result, Res::Fresh);
             self.result = old.join(r);
         }
+    }
+
+    /// The lambda `t`, its parameters not owned, for `reason`.
+    fn visit_lambda(
+        &mut self,
+        t: &Term,
+        reason: Reason,
+        env: &mut Vec<Slot>,
+        lam: usize,
+        span: Option<Span>,
+        lf: &Leaf,
+    ) {
+        let Some((n, body)) = lambdas(t) else { return };
+        for j in 0..n {
+            env.push(Slot {
+                own: Own::No(reason),
+                lam: lam + 1,
+                key: (ptr(lambda_node(t)), j),
+            });
+        }
+        self.visit(body, env, lam + 1, innermost_span(t, span), false, lf);
+        env.truncate(env.len() - n);
     }
 
     fn visit_app(
@@ -1288,7 +1314,7 @@ impl An<'_> {
                     let mut out = Some(Vec::new());
                     for source in sources {
                         let more = match source {
-                            Source::Param(i) => match args.get(*i) {
+                            Source::Param(i) | Source::Part(i) => match args.get(*i) {
                                 Some((a, _)) => sources_of(self.judge(a, &[], cut, env, lf)),
                                 None => None,
                             },
@@ -1337,7 +1363,7 @@ impl An<'_> {
         let mut roots = Vec::new();
         for source in sources {
             match source {
-                Source::Param(i) => {
+                Source::Param(i) | Source::Part(i) => {
                     let Some((a, _)) = args.get(*i) else {
                         return Own::No(Reason::UnknownCallback);
                     };
@@ -1394,6 +1420,10 @@ impl An<'_> {
                 Source::Param(i) => {
                     let (a, _) = args.get(i).ok_or((Reason::UnknownCallback, None))?;
                     self.judge(a, path, cut, env, lf)
+                }
+                Source::Part(i) => {
+                    let (a, _) = args.get(i).ok_or((Reason::UnknownCallback, None))?;
+                    self.judge(a, &[], cut, env, lf)
                 }
                 Source::Result(k2) => {
                     let (a, _) = args.get(k2).ok_or((Reason::UnknownCallback, None))?;
@@ -1570,6 +1600,11 @@ impl An<'_> {
                                         Source::Param(i) => {
                                             let a = args.get(i).ok_or((Reason::NotOwned, None))?;
                                             out.extend(self.judge(a.0, path, cut, env, lf)?);
+                                        }
+                                        // Which part is unknown, so all of it.
+                                        Source::Part(i) => {
+                                            let a = args.get(i).ok_or((Reason::NotOwned, None))?;
+                                            out.extend(self.judge(a.0, &[], cut, env, lf)?);
                                         }
                                         Source::Result(k) => {
                                             let a = args.get(k).ok_or((Reason::NotOwned, None))?;

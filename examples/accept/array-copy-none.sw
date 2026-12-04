@@ -16,6 +16,13 @@ type Sized = { cells: Array Nat, length: Nat, sized: cells.size = length }
 def Sized.mark (table: Sized) (i: Nat): Sized := match table with
   | { cells, length, sized } => { cells = cells.set i 1, length, sized = rewrite Array.sizeSet cells i 1 then sized }
 
+-- A record passed on at its last use to a function that changes its array
+-- field, and the result passed on again: `mark` keeps the record's `length`,
+-- so its result is unshared when the record it was given is.
+def markTwice (table: Sized) (i: Nat): Sized := (table.mark i).mark (i + 1)
+
+def markAll (table: Sized) (xs: List Nat): Sized := xs.foldLeft table (acc x => acc.mark x)
+
 -- Both versions kept on purpose.
 def beforeAndAfter (array: Array Nat) (i: Nat): (Array Nat, Array Nat) := (array, array.copy.set i 1)
 
