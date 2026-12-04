@@ -60,14 +60,6 @@ def spectrum [n: Nat] (root: Mod n) (size: Nat) (codes: List Nat): Array (Mod n)
     let squares := at codes2 mirror * at codes2 index
     at codes3 mirror * at codes1 index - squares - squares + at codes1 mirror * at codes3 index)
 
---| The transform of a tabulated array, as a sum over the function.
-theorem dftTabulate ∀ [n: Nat]
-    (root: Mod n) (size: Nat)
-    (values: Nat → Mod n) (k: Nat):
-    dft root (Array.tabulate size values) k = (0 ..< size).sumBy (j => values j * Mod.pow root (j * k)) :=
-  rewrite Array.sizeTabulate size values then
-    List.sumByCongRange _ _ 0 size (j low high => rewrite Array.getOrTabulate size values j Mod.zero high)
-
 --| A sum of `first - squares - squares + last` is that combination of the sums.
 theorem sumCombination ∀ [n: Nat] (xs: List a)
     (first squares last: a → Mod n):

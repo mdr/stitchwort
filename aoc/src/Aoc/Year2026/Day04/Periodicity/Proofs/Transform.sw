@@ -48,6 +48,126 @@ theorem inverseTransformDft ∀ [n: Nat]
       = values.getOr shift Mod.zero :=
   ?
 
+--| The transform of a tabulated array, as a sum over the function.
+theorem dftTabulate ∀ [n: Nat]
+    (root: Mod n) (size: Nat)
+    (values: Nat → Mod n) (k: Nat):
+    dft root (Array.tabulate size values) k = (0 ..< size).sumBy (j => values j * Mod.pow root (j * k)) :=
+  rewrite Array.sizeTabulate size values then
+    List.sumByCongRange _ _ 0 size (j low high => rewrite Array.getOrTabulate size values j Mod.zero high)
+
+--| The transform of an array of a known size.
+theorem dftSized ∀ [n: Nat]
+    (root: Mod n)
+    (values: Array (Mod n)) (size k: Nat)
+    (sized: values.size = size):
+    dft root values k = (0 ..< size).sumBy (j => values.getOr j Mod.zero * Mod.pow root (j * k)) :=
+  rewrite <- sized
+
+--| A root whose `size / 2`th power is -1 has `size`th power 1, when the size is past 1.
+theorem fullTurnOf ∀ [n: Nat]
+    (root: Mod n) (size: Nat)
+    (powerOfTwo: IsPowerOfTwo size)
+    (halfTurn: HalfTurn root size)
+    (big: 1 < size):
+    Mod.pow root size = Mod.one :=
+  let (width, sizeIs) := powerOfTwo
+  let negHalf: Mod.pow root (size / 2) = -Mod.one := match halfTurn with
+    | Inl one => (arithmetic [one, big]: Void).impossible
+    | Inr turn => turn
+  let wide: width ≠ 0 := zero =>
+    let one: size = 1 := rewrite sizeIs, zero
+    arithmetic [one, big]
+  let half := Nat.pow 2 (width - 1)
+  let shape: size = 2 * half := calc size
+    _ = Nat.pow 2 width := sizeIs
+    _ = Nat.pow 2 (width - 1 + 1) := Eq.cong (exponent => Nat.pow 2 exponent) (arithmetic: width = width - 1 + 1)
+    _ = half * Nat.pow 2 1 := Nat.powAdd 2 (width - 1) 1
+    _ = 2 * half := algebra
+  let halved: size / 2 * 2 = size :=
+    let regroup: 2 * half = 0 + half * 2 := algebra
+    rewrite shape, regroup, Nat.divAddMul 0 half 2 then algebra
+  let doubled: Mod.pow root (size / 2 * 2) = Mod.one :=
+    rewrite Mod.powMul root (size / 2) 2, negHalf then Mod.negOnePowEven 1
+  rewrite halved at doubled then doubled
+
+--| With a full turn, a power depends only on the exponent's index modulo the size.
+theorem powPeriodic ∀ [n: Nat]
+    (root: Mod n) (size index k: Nat)
+    (fullTurn: Mod.pow root size = Mod.one):
+    Mod.pow root (index % size * k) = Mod.pow root (index * k) :=
+  let turns := index / size * k
+  Eq.flipped
+    (calc Mod.pow root (index * k)
+      _ = Mod.pow root ((index / size * size + index % size) * k) :=
+        Eq.cong (whole => Mod.pow root (whole * k)) (Nat.divModEq index size)
+      _ = Mod.pow root (size * turns + index % size * k) :=
+        Eq.cong (Mod.pow root) (algebra: (index / size * size + index % size) * k = size * turns + index % size * k)
+      _ = Mod.pow (Mod.pow root size) turns * Mod.pow root (index % size * k) :=
+        rewrite Mod.powAdd root (size * turns) (index % size * k), Mod.powMul root size turns
+      _ = Mod.pow root (index % size * k) := rewrite fullTurn, Mod.onePow turns then algebra)
+
+--| Read along from `shift`, the transform of `b` at `k` is the transform itself, turned back by
+--| `shift` steps: `mirror` undoes `k`.
+theorem shiftedDft ∀ [n: Nat]
+    (root: Mod n)
+    (b: Array (Mod n)) (size k mirror shift: Nat)
+    (period: ∀ (index: Nat) => Mod.pow root (index % size * k) = Mod.pow root (index * k))
+    (cancel: ∀ (j: Nat) => Mod.pow root (j * mirror) * Mod.pow root (j * k) = Mod.one):
+    (0 ..< size).sumBy (s => b.getOr ((shift + s) % size) Mod.zero * Mod.pow root (s * k))
+      = (0 ..< size).sumBy (l => b.getOr l Mod.zero * Mod.pow root (l * k)) * Mod.pow root (shift * mirror) :=
+  let f := (l: Nat) => b.getOr l Mod.zero * Mod.pow root (l * k)
+  let back := Mod.pow root (shift * mirror)
+  let term := (s: Nat) =>
+    let read := b.getOr ((s + shift) % size) Mod.zero
+    let along: Mod.pow root ((s + shift) % size * k) = Mod.pow root (s * k) * Mod.pow root (shift * k) :=
+      rewrite period (s + shift), (algebra: (s + shift) * k = s * k + shift * k), Mod.powAdd root (s * k) (shift * k)
+    let undone := cancel shift
+    (rewrite Nat.addComm shift s then algebra [read * Mod.pow root (s * k) * undone, read * back * along]: b.getOr
+      ((shift + s) % size)
+      Mod.zero
+      * Mod.pow root (s * k)
+      = f ((s + shift) % size) * back)
+  calc (0 ..< size).sumBy (s => b.getOr ((shift + s) % size) Mod.zero * Mod.pow root (s * k))
+    _ = (0 ..< size).sumBy (s => f ((s + shift) % size) * back) := List.sumByCong _ _ _ term
+    _ = (0 ..< size).sumBy (s => f ((s + shift) % size)) * back :=
+      Mod.sumByMulRight _ back (s => f ((s + shift) % size))
+    _ = (0 ..< size).sumBy f * back := rewrite List.sumByRangeRotate f size shift
+
+--| A transform at `mirror` times one at `k` is the transform of the correlation at `k`, for any
+--| root whose powers repeat every `size` steps at `k` and where `mirror` undoes `k`.
+theorem correlationDft ∀ [n: Nat]
+    (root: Mod n)
+    (a b: Array (Mod n)) (size k mirror: Nat)
+    (sizeA: a.size = size)
+    (sizeB: b.size = size)
+    (period: ∀ (index: Nat) => Mod.pow root (index % size * k) = Mod.pow root (index * k))
+    (cancel: ∀ (j: Nat) => Mod.pow root (j * mirror) * Mod.pow root (j * k) = Mod.one):
+    dft root a mirror * dft root b k = dft root (Array.tabulate size (correlation size a b)) k :=
+  let at := (j: Nat) => a.getOr j Mod.zero
+  let partner := (j s: Nat) => b.getOr ((j + s) % size) Mod.zero
+  let power := (e: Nat) => Mod.pow root e
+  let whole := (0 ..< size).sumBy (l => b.getOr l Mod.zero * power (l * k))
+  Eq.flipped
+    (calc dft root (Array.tabulate size (correlation size a b)) k
+      _ = (0 ..< size).sumBy (s => (0 ..< size).sumBy (j => at j * partner j s) * power (s * k)) :=
+        dftTabulate root size (correlation size a b) k
+      _ = (0 ..< size).sumBy (s => (0 ..< size).sumBy (j => at j * partner j s * power (s * k))) :=
+        List.sumByCong _ _ _ (s => (Mod.sumByMulRight _ (power (s * k)) (j => at j * partner j s)).flipped)
+      _ = (0 ..< size).sumBy (j => (0 ..< size).sumBy (s => at j * partner j s * power (s * k))) :=
+        List.sumBySwap _ _ (s j => at j * partner j s * power (s * k))
+      _ = (0 ..< size).sumBy (j => at j * (0 ..< size).sumBy (s => partner j s * power (s * k))) :=
+        List.sumByCong _ _ _ (j =>
+          Eq.trans
+            (List.sumByCong _ _ _ (s =>
+              (algebra: at j * partner j s * power (s * k) = at j * (partner j s * power (s * k)))))
+            (Mod.sumByMulLeft _ (at j) (s => partner j s * power (s * k))))
+      _ = (0 ..< size).sumBy (j => at j * power (j * mirror) * whole) := List.sumByCong _ _ _ (j =>
+        rewrite shiftedDft root b size k mirror j period cancel then
+          (algebra: at j * (whole * power (j * mirror)) = at j * power (j * mirror) * whole))
+      _ = (0 ..< size).sumBy (j => at j * power (j * mirror)) * whole := Mod.sumByMulRight _ whole _
+      _ = dft root a mirror * dft root b k := rewrite dftSized root a size mirror sizeA, dftSized root b size k sizeB)
+
 --| One transform read at mirrored points, times another, is the transform of their correlation:
 --| reading at `size - k` is reading at the inverse root's `k`th power.
 theorem dftMirroredMul ∀ [n: Nat]
@@ -58,7 +178,31 @@ theorem dftMirroredMul ∀ [n: Nat]
     (halfTurn: HalfTurn root a.size) (k: Nat)
     (below: k < a.size):
     dft root a (mirrored a.size k) * dft root b k = dft root (Array.tabulate a.size (correlation a.size a b)) k :=
-  ?
+  let size := a.size
+  let mirror := mirrored size k
+  if zero: k = 0 then
+    let mirrorZero: mirror = 0 := rewrite zero then Nat.modSelf size
+    let period := (index: Nat) =>
+      (rewrite zero, (arithmetic: index % size * 0 = 0), (arithmetic: index * 0 = 0): Mod.pow root (index % size * k)
+        = Mod.pow root (index * k))
+    let cancel := (j: Nat) =>
+      (rewrite mirrorZero, zero, (arithmetic: j * 0 = 0), Mod.powZero root then algebra: Mod.pow root (j * mirror)
+        * Mod.pow root (j * k)
+        = Mod.one)
+    correlationDft root a b size k mirror byComputing sameSize period cancel
+  else
+    let fullTurn := fullTurnOf root size powerOfTwo halfTurn arithmetic
+    let mirrorIs: mirror = size - k := Nat.modSmall (size - k) size arithmetic
+    let turnsBack: mirror + k = size := rewrite mirrorIs then arithmetic
+    let cancel := (j: Nat) =>
+      (calc Mod.pow root (j * mirror) * Mod.pow root (j * k)
+        _ = Mod.pow root (j * mirror + j * k) := (Mod.powAdd root (j * mirror) (j * k)).flipped
+        _ = Mod.pow root ((mirror + k) * j) := Eq.cong (Mod.pow root) (algebra: j * mirror + j * k = (mirror + k) * j)
+        _ = Mod.pow root (size * j) := Eq.cong (turn => Mod.pow root (turn * j)) turnsBack
+        _ = Mod.one := rewrite Mod.powMul root size j, fullTurn then Mod.onePow j: Mod.pow root (j * mirror)
+        * Mod.pow root (j * k)
+        = Mod.one)
+    correlationDft root a b size k mirror byComputing sameSize (index => powPeriodic root size index k fullTurn) cancel
 
 --| A fold whose every step keeps an array's size keeps its size.
 theorem foldKeepsSize ∀ (items: List b) (start: Array a) (step: Array a → b → Array a)
