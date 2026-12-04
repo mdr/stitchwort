@@ -304,6 +304,39 @@ fn arithmetic_reads_the_copies_of_a_literal_multiple_once() {
     measure(written.join("\n") + "\n");
 }
 
+/// SW-5979: `arithmetic` asks of every sum `a + (b + …)` in a fact whether
+/// it is copies of `a`, and so compares `a` and `b`. It used to read them
+/// back unfolded when they differed folded, which for a bound such as
+/// `(3 * Nat.log2 (size + 1) + 3) * (b + 35)`, with `size` a fold's, is some
+/// hundreds of thousands of steps a fact: 221 million steps for std's
+/// `Set.foldInsertTimeAtMost`, whose local lemmas each read every such fact
+/// in scope. Here each fact in scope costs what reading its atom does.
+#[test]
+fn arithmetic_compares_the_parts_of_a_sum_folded() {
+    let program = |facts: u32| {
+        let hypotheses: String = (0..facts)
+            .map(|i| {
+                format!(
+                    "    (h{i}: t ≤ (3 * Nat.log2 ((List.foldLeft xs s (s x => s.insert x)).size + 1) + 3) * (b + {}))\n",
+                    35 + i
+                )
+            })
+            .collect();
+        format!(
+            "import Std (List, Nat, Set)\n\ntheorem t ∀ (xs: List Nat) (s: Set Nat) (b t: Nat)\n{hypotheses}    : t + 1 ≤ t + 2 := arithmetic\n"
+        )
+    };
+    let one = measure(program(1));
+    let eight = measure(program(8));
+    println!("facts with a fold's log in scope, 1 / 8: {one:?} / {eight:?}");
+    let grew = eight.steps - one.steps;
+    // 3.4 million with the parts compared folded, 8.0 million before.
+    assert!(
+        grew < 5_000_000,
+        "checking took {grew} more steps for 7 more facts in scope"
+    );
+}
+
 /// SW-1153: a `match` with a `let`-bound list before it, whose arm returns
 /// the list's length. The arm's generated equation is proved by comparing
 /// `f.%match1 0 xs`, unfolded to `Succ (List.length …)`, with `List.length

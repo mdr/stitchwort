@@ -2769,17 +2769,22 @@ impl Quoter {
         // with their calls kept folded, which is cheap. Reading a copy back
         // unfolded costs the unfolding of every call in it:
         // `686 * ((m + 1) * Nat.log2 (m + 1))` took 360 million steps that
-        // way (SW-5634). So unfolded read-back is only for a part that
-        // differs folded, and `t`'s is made when first needed.
+        // way (SW-5634). A part that differs folded isn't a copy, so it is
+        // not read back unfolded: every sum `a + (b + …)` comes here, and
+        // reading `a` and `b` back unfolded to find them different cost
+        // std's `Set.foldInsertTimeAtMost` 221 million steps, with
+        // `Nat.log2` of a fold's size in them (SW-5979). Two parts that are
+        // equal only unfolded are still one atom when the sum is quoted
+        // (`atom`'s conversion check). Unfolded read-back is only for a
+        // part too large to read back folded.
         let level = cx.level();
         let t_folded = crate::check::quote_folded(&g, level, &t).ok();
         let t_unfolded = std::cell::OnceCell::new();
         let same_as_t = |x: &Value| -> Result<bool> {
             if let Some(t_folded) = &t_folded
                 && let Ok(x_folded) = crate::check::quote_folded(&g, level, x)
-                && crate::matching::same(&x_folded, t_folded)
             {
-                return Ok(true);
+                return Ok(crate::matching::same(&x_folded, t_folded));
             }
             if t_unfolded.get().is_none() {
                 let _ = t_unfolded.set(cx.quote_or_written(&t)?);
