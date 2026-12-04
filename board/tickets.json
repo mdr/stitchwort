@@ -43229,15 +43229,17 @@
     {
       "id": 5993,
       "title": "algebra over rings follow-ups (SW-5980 review): note when a library file lacks Std.Ring.prove (error says 'isn't an equation' at Mod n); unfold user calls once on the ring route (double x at Mod n); hint when a type's + and the ring's Add instance disagree; syntax.md 'eight interfaces' count and misplaced 'them' sentence; guide: Mod.pow exponent at most 64; reject examples for exponent > 64, non-literal exponent, hypothesis at another type",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5993",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From the Opus review of SW-5980, 4 Dec. Also: Overmind to compare AoC check times (every algebra program loads Ring/Generic.sw; every Mod program loads CommutativeRing.sw). Sonnet, 45 min.\n\n18:54: lane started, Sonnet, est. 40 min.",
+      "body": "From the Opus review of SW-5980, 4 Dec. Also: Overmind to compare AoC check times (every algebra program loads Ring/Generic.sw; every Mod program loads CommutativeRing.sw). Sonnet, 45 min.\n\n18:54: lane started, Sonnet, est. 40 min.\n\nVerified on main (ring examples, hashes) and pushed. Item 3's hint untested (no instance pair to trigger it). Model result: Sonnet, worked, 20 min (est. 40).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "66144427c"
+      ]
     },
     {
       "id": 5994,
