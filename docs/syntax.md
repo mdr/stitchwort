@@ -1974,6 +1974,25 @@ theorem appendTimeIs ∀ (xs ys: List a): List.append.time xs ys = xs.length + 1
   and `List.map.time xs f fTime` is `(xs.map fTime).sum + xs.length + 1`
   (`List.mapTimeIs`). Where `f.time` passes a lambda on, its cost is a lambda
   returning the lambda's body's cost; where it passes its own `f`, `fTime`.
+- **A local definition** has a time function named as it is from outside
+  ([Local definitions](#local-definitions)), `f.go.time` (`f.go.inner.time`
+  for one inside `go`), taking what `f.go` takes: the outer variables `go`
+  uses, then its own parameters (SW-5956). The owner's `f.time` calls it,
+  so a bound on `f.time` uses one on `f.go.time`
+  (`examples/accept/time-local-definition.sw`):
+
+  ```
+  def weighted (weight: Nat) (xs: List Nat): Nat :=
+    def go (total: Nat): (rest: List Nat) → Nat
+      | [] => total
+      | [x, ..rest] => go (total + x * weight) rest
+    go 0 xs
+
+  theorem goTime ∀ (weight total: Nat) (rest: List Nat): weighted.go.time weight total rest = 3 * rest.length + 1 :=
+    match rest with
+      | [] => byComputing
+      | [x, ..rest] => arithmetic [goTime weight (total + x * weight) rest]
+  ```
 - **A dictionary's methods** (`[auto ord: Ord k]`, then `Ord.compare x y`
   or `ord.compare x y`; `acc + f x` in a definition generic over `Add`) get
   a cost parameter each, named after the method (`compareTime: k → k →

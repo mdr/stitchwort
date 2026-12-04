@@ -294,11 +294,14 @@ impl Elaborator {
         let mut owners = Vec::new();
         for (_, decl, equations) in members {
             for (r, _) in crate::module::decl_refs(decl, equations) {
-                // `f.time` as one name, or as a field of `f`.
+                // `f.time` as one name, or as a field of `f`; a local
+                // definition's, `f.go.time`, as the field `go.time` of `f`.
                 let written = match r {
                     crate::module::Ref::Name(name) => name.text.clone(),
                     crate::module::Ref::Dot(owner, field, None)
-                        if field == SUFFIX || field == FAIL_SUFFIX =>
+                        if field == SUFFIX
+                            || field == FAIL_SUFFIX
+                            || owner_path(&field).is_some() =>
                     {
                         format!("{}.{field}", owner.text)
                     }

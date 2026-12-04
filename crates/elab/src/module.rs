@@ -4458,6 +4458,24 @@ fn variable_receiver<'a>(bound: &Bound<'a>, x: &str, explicit: usize) -> Option<
     }
 }
 
+/// `f.a.b` written as fields of a name: `f`, and the path `a.b` after it.
+fn field_path(mut e: &Expr) -> Option<(&ast::Name, String)> {
+    let mut fields = Vec::new();
+    loop {
+        match e {
+            Expr::Field(inner, field, _) => {
+                fields.push(field.text.as_str());
+                e = inner;
+            }
+            Expr::Var(owner) => {
+                fields.reverse();
+                return Some((owner, fields.join(".")));
+            }
+            _ => return None,
+        }
+    }
+}
+
 /// What is known, before anything is elaborated, of the type of the dot
 /// call receiver `e`: a local variable with a written type, or one a
 /// constructor pattern binds, applied to some explicit arguments
@@ -4793,6 +4811,15 @@ fn names_and_proofs(work: Vec<Work<'_>>) -> Vec<Ref<'_>> {
                         || crate::equations::is_equation_name(&format!("f.{}", field.text)))
                 {
                     out.push(Ref::Dot(owner, field.text.clone(), None));
+                }
+                // A local definition's time, `f.go.time`: the field is the
+                // path from `f`, which `Elaborator::ensure_named_times` reads
+                // as one name.
+                if (field.text == crate::time::SUFFIX || field.text == crate::time::FAIL_SUFFIX)
+                    && let Expr::Field(..) = &**e
+                    && let Some((owner, path)) = field_path(e)
+                {
+                    out.push(Ref::Dot(owner, format!("{path}.{}", field.text), None));
                 }
                 stack.push(Work::Expr(e));
             }

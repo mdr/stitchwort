@@ -880,6 +880,25 @@ theorem applyTwiceTime ∀ (f fTime: Nat → Nat) (n: Nat): applyTwice.time f n 
 
 So std's `List.mapTimeIs` says `List.map.time xs f fTime = xs.sumBy fTime + xs.length + 1`. A definition whose body is a function (`def solve: (program: Program) → Nat := part1 ∘ furthestFirst`) has a time function on that function's arguments too, `solve.time program`. Naming the argument in the type, as here, lets a bound's `where` mention it. Naming `f.time` for a function that performs abilities that may resume (`{IO}`, not `{Fail}`), or returns a function that takes a function, is an error that says why.
 
+A local `def` has a time function too, named as the definition is from outside: `weighted.go.time` takes the outer variables `go` uses (here `weight`), then its own parameters, and the owner's time is stated with it:
+
+<!-- snippet: proofs.sw#time-local -->
+```stitchwort
+def weighted (weight: Nat) (xs: List Nat): Nat :=
+  def go (total: Nat): (rest: List Nat) → Nat
+    | [] => total
+    | [x, ..rest] => go (total + x * weight) rest
+  go 0 xs
+
+theorem goTime ∀ (weight total: Nat) (rest: List Nat): weighted.go.time weight total rest = 3 * rest.length + 1 :=
+  match rest with
+    | [] => byComputing
+    | [x, ..rest] => arithmetic [goTime weight (total + x * weight) rest]
+
+theorem weightedTime ∀ (weight: Nat) (xs: List Nat): weighted.time weight xs = 3 * xs.length + 2 :=
+  arithmetic [goTime weight 0 xs]
+```
+
 An exact count is a fragile promise: change how `sumAll` adds up and every caller's proof breaks. A public bound hides the constants, as `O(…)` does on paper. `t ∈ O (g)` says that `t` is at most a constant times `g + 1` on every input (some `c` and `d` make `t ≤ c * g + d` for every argument), with the sizes in `g` named after `where`:
 
 <!-- snippet: proofs.sw#time-bound -->
