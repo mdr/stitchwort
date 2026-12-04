@@ -41925,15 +41925,17 @@
     {
       "id": 5901,
       "title": "NT 1: Nat.isPrime sound and complete against Prime; every n ≥ 2 has a prime factor; k ∣ n! for 1 ≤ k ≤ n",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "SW-5901",
       "labels": [],
       "epic": "std-library",
-      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). After the sketch. Sonnet.\n\n12:28 4 Dec: Sonnet, est. 60 min.",
+      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). After the sketch. Sonnet.\n\n12:28 4 Dec: Sonnet, est. 60 min.\n\nVerified on main (Prime 1/1, Divides 8/8, prelude hash, pins, bound-to-prelude) and pushed. Statements checked by orchestrator against the sketch. Model result: Sonnet, worked, 13 min (est. 60).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "8b67b6098"
+      ]
     },
     {
       "id": 5902,
