@@ -1,5 +1,5 @@
 {
-  "next": 5933,
+  "next": 5935,
   "tickets": [
     {
       "id": 47,
@@ -41846,7 +41846,7 @@
       "where": "SW-5894",
       "labels": [],
       "epic": "goal-as-written",
-      "body": "From SW-5884 (docs/proposals/array-costs.md). Waits for D3949. Opus, 2 × 45 min.\n\n12:19: from SW-5899: say how a callback's own parameter is owned (foldLeft callbacks in Day04 Transform.sw:23-35, 2018 Fabric.sw:25), else they're charged size + 1 per step (O(n²) bound for an O(n) fold). Keep each call's verdict and reason for the warning (consume-once stage 1, +10 min).\n\n12:50 4 Dec: D3949 accepted by Matt (12:49, recorded late). Ready: next local Opus slot when load ≤ 15, before SW-5888. Brief must cover callback-owned parameters (foldLeft) and keep each call's verdict and reason for SW-5908's warning.\n\n12:50 4 Dec: Opus, est. 90 min (2 × 45).",
+      "body": "From SW-5884 (docs/proposals/array-costs.md). Waits for D3949. Opus, 2 × 45 min.\n\n12:19: from SW-5899: say how a callback's own parameter is owned (foldLeft callbacks in Day04 Transform.sw:23-35, 2018 Fabric.sw:25), else they're charged size + 1 per step (O(n²) bound for an O(n) fold). Keep each call's verdict and reason for the warning (consume-once stage 1, +10 min).\n\n12:50 4 Dec: D3949 accepted by Matt (12:49, recorded late). Ready: next local Opus slot when load ≤ 15, before SW-5888. Brief must cover callback-owned parameters (foldLeft) and keep each call's verdict and reason for SW-5908's warning.\n\n12:50 4 Dec: Opus, est. 90 min (2 × 45).\n\n14:09: lane done (d6c75fc6a, 77 min, est. 90). Its new E-NO-TIME refusal (named function to unknown HOF) would be a narrowing (D3688); sent back to read f as x => f x instead (orchestrator's call, no refusal), est. 25. Machine copy for fresh array into non-recursive fn: board: unknown epic \"runtime\" (see board/epics.json; one of: goal-as-written, record-eta, editor-playground, aoc-2020, aoc-older, parser-proofs, proof-automation, syntax-language, elaborator-kernel, diagnostics, std-library, docs-tutorials, test-infra, effects-native, performance, comparative-speed, aoc-common, proof-search, audit-fuzzing, dev-loop-speed, floats, whereabouts, board-grooming) (time stays 1, orchestrator's call). Findings board: unknown epic \"runtime\" (see board/epics.json; one of: goal-as-written, record-eta, editor-playground, aoc-2020, aoc-older, parser-proofs, proof-automation, syntax-language, elaborator-kernel, diagnostics, std-library, docs-tutorials, test-infra, effects-native, performance, comparative-speed, aoc-common, proof-search, audit-fuzzing, dev-loop-speed, floats, whereabouts, board-grooming) SW-5933 SW-5934.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42353,6 +42353,32 @@
       "labels": [],
       "epic": "std-library",
       "body": "From SW-5903 (Opus). Design with SW-5871. Backlog.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5933,
+      "title": "cost_audit: say why a session won't load (panics with 'called Result::unwrap() on an Err value: Any')",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "dev-loop-speed",
+      "body": "From SW-5894 (Opus). Sonnet/DeepSeek, 10 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5934,
+      "title": "CLI: a way to see the machine's array copy count or bytecode for a run (e.g. run --machine printing ArrayCopies)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "dev-loop-speed",
+      "body": "From SW-5894 (Opus). Lane spent ~15 min rebuilding tests to find why a set copied. Sonnet, 30 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
