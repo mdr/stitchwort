@@ -5241,11 +5241,10 @@ fn goal_list(
             g.place.place(),
             g.target.replace('\n', "\n    ")
         );
-        if let Some(computed) = &g.computed {
-            println!(
-                "    computes to {}",
-                stitchwort_syntax::cut_computed(computed)
-            );
+        if let Some(computed) =
+            (g.computed.as_deref()).and_then(stitchwort_syntax::computes_to_shown)
+        {
+            println!("    computes to {computed}");
         }
         let list = |names: &[String]| {
             const SHOWN: usize = 8;

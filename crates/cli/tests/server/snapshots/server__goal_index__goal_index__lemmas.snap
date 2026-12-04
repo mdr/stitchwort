@@ -2,7 +2,7 @@
 source: crates/cli/tests/server/goal_index.rs
 expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
 ---
-210 lemmas, 54 goals without one
+213 lemmas, 54 goals without one
 
 arm-as-written-computes goal 1: no lemma
 arm-as-written-computes goal 2: theorem stepsGoal2: f "" ≠ 0 ∨ "" = "" := ?
@@ -152,6 +152,9 @@ guard-hypotheses-as-written goal 1: theorem characterGoal1 (c: Char) (h: 0 < pic
 guard-hypotheses-as-written goal 2: theorem characterGoal2 (n: Nat) (c: Char) (h: 0 < pick (c == 'a')): pick (c == 'a') = 1 ∨ 0 < 1 := ?
 guard-hypotheses-as-written goal 3: theorem variableGoal1 (b: Bool) (h: 0 < pick True) (h2: pick True = 1) (g: b): pick True = 1 := ?
 guard-hypotheses-as-written goal 4: theorem variableGoal2 (n: Nat) (b: Bool) (h: 0 < pick b) (h2: pick b = 1): pick b = 1 := ?
+hypothesis-keeps-calls goal 1: theorem fromAFactGoal1 (x: Nat) (k: Nat) (deep: depthAt k (grow 2 (Leaf x)) = k): k = k := ?
+hypothesis-keeps-calls goal 2: theorem fromABigFactGoal1 (x: Nat) (k: Nat) (deep: depthAt k (grow 6 (Leaf x)) = k): k = k := ?
+hypothesis-keeps-calls goal 3: theorem afterRewriteGoal1 (x: Nat) (k: Nat) (b: Nat) (same: k = b) (deep: depthAt b (grow 2 (Leaf x)) = b): b = b := ?
 if-match-partial-unfold goal 1: no lemma
 if-match-partial-unfold goal 2: no lemma
 if-match-partial-unfold goal 3: theorem followsStartHGoal1 (lower: Bool) (n: Nat) (h: n = 0): Parse.Follows SameNat SameNat (arg => start lower n) (arg => start lower n) := ?
@@ -196,7 +199,7 @@ match-no-rescue-through-calls goal 1: theorem boundedGoal1 (more: Nat) (lists: L
 match-no-rescue-through-calls goal 2: theorem boundedGoal2 (more: Nat) (lists: List (List Nat)) (cap: Nat) (most: Nat) (found: (lists.map (chainThrough more)).maximum = Some most): chainOf more lists ≤ cap := ?
 match-partial-unfold goal 1: no lemma
 match-refined-hypothesis goal 1: theorem boundedGoal1 (p: Nat → Prop) (small: ∀ (m: Nat) => p m → m < 3) (k: Nat) (holds: p (Succ k)): Succ k < 4 := ?
-match-unnamed-fields goal 1: theorem shownGoal1 (next: Bool) (all: next): allTrue [next] := ?
+match-unnamed-fields goal 1: theorem shownGoal1 (next: Bool) (all: allTrue [next]): allTrue [next] := ?
 match-unnamed-fields goal 2: no lemma
 native-sum-keeps-call goal 1: theorem keepsGoal1 (a: Nat) (r: Nat): r + spread a = r := ?
 native-sum-keeps-call goal 2: theorem keepsLeftGoal1 (a: Nat) (r: Nat): spread a + r = r := ?

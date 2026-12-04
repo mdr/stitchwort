@@ -1149,7 +1149,7 @@ fn index_of_files(
 }
 
 /// `text` as a JSON string.
-/// A goal's `goal` member: `{"hypotheses":[{"name","type","value"?}],
+/// A goal's `goal` member: `{"hypotheses":[{"name","type","typeComputed"?,"value"?}],
 /// "facts"?:["m ≠ 5"], "target","targetComputed"?,"lemma"?}`, each part as the goal's label prints it.
 fn goal_json(out: &mut String, goal: &GoalData) {
     out.push_str(r#"{"hypotheses":["#);
@@ -1163,6 +1163,9 @@ fn goal_json(out: &mut String, goal: &GoalData) {
             string(&h.name),
             string(&h.ty)
         );
+        if let Some(computed) = &h.computed {
+            let _ = write!(out, r#","typeComputed":{}"#, string(computed));
+        }
         if let Some(value) = &h.value {
             let _ = write!(out, r#","value":{}"#, string(value));
         }

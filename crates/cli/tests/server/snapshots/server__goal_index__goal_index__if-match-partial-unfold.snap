@@ -24,7 +24,7 @@ expression: json
     "labels": [
       {
         "file": 0,
-        "message": "lower: Bool\nn: Nat\n⊢ Parse.Follows SameNat SameNat (arg => if False then Done 0 else Std.Effect.bind (here ()) (x => Done (Succ x))) (arg => if False then Done 0 else Std.Effect.bind (here ()) (x => Done (Succ x)))\n  computes to ∀ (state other: Parse.State Nat) (value: Nat) (after: Parse.Mark Nat) => Parse.Mark.Alike SameNat state.at other.at → Parse.runFrom state (arg => Call (L (Parse.mark ())) (y => Call (L (Parse.mark ())) (y1 => Done (Succ y.offset, y1)))) = …",
+        "message": "lower: Bool\nn: Nat\n⊢ Parse.Follows SameNat SameNat (arg => if False then Done 0 else Std.Effect.bind (here ()) (x => Done (Succ x))) (arg => if False then Done 0 else Std.Effect.bind (here ()) (x => Done (Succ x)))",
         "range": [
           17,
           17,
@@ -64,7 +64,7 @@ expression: json
     "labels": [
       {
         "file": 0,
-        "message": "lower: Bool\nn: Nat\n⊢ Parse.Follows SameNat SameNat (arg => if False then Done 0 else Std.Effect.bind (here ()) (x => Done (Succ x))) (arg => if False then Done 0 else Std.Effect.bind (here ()) (x => Done (Succ x)))\n  computes to ∀ (state other: Parse.State Nat) (value: Nat) (after: Parse.Mark Nat) => Parse.Mark.Alike SameNat state.at other.at → Parse.runFrom state (arg => Call (L (Parse.mark ())) (y => Call (L (Parse.mark ())) (y1 => Done (Succ y.offset, y1)))) = …",
+        "message": "lower: Bool\nn: Nat\n⊢ Parse.Follows SameNat SameNat (arg => if False then Done 0 else Std.Effect.bind (here ()) (x => Done (Succ x))) (arg => if False then Done 0 else Std.Effect.bind (here ()) (x => Done (Succ x)))",
         "range": [
           21,
           17,
@@ -109,7 +109,7 @@ expression: json
     "labels": [
       {
         "file": 0,
-        "message": "lower: Bool\nn: Nat\nh: n = 0\n⊢ Parse.Follows SameNat SameNat (arg => start lower n) (arg => start lower n)\n  computes to ∀ (state other: Parse.State Nat) (value: Nat) (after: Parse.Mark Nat) => Parse.Mark.Alike SameNat state.at other.at → Parse.runFrom state (arg => Std.Effect.bind (start lower n) (x => Call (L (Parse.mark ())) (y => Done (x, y)))) = Ok (val…",
+        "message": "lower: Bool\nn: Nat\nh: n = 0\n⊢ Parse.Follows SameNat SameNat (arg => start lower n) (arg => start lower n)",
         "range": [
           25,
           19,
@@ -153,7 +153,7 @@ expression: json
     "labels": [
       {
         "file": 0,
-        "message": "lower: Bool\nn: Nat\nh: n ≠ 0\n⊢ Parse.Follows SameNat SameNat (arg => if False then Done 0 else Std.Effect.bind (here ()) (x => Done (Succ x))) (arg => if False then Done 0 else Std.Effect.bind (here ()) (x => Done (Succ x)))\n  computes to ∀ (state other: Parse.State Nat) (value: Nat) (after: Parse.Mark Nat) => Parse.Mark.Alike SameNat state.at other.at → Parse.runFrom state (arg => Call (L (Parse.mark ())) (y => Call (L (Parse.mark ())) (y1 => Done (Succ y.offset, y1)))) = …",
+        "message": "lower: Bool\nn: Nat\nh: n ≠ 0\n⊢ Parse.Follows SameNat SameNat (arg => if False then Done 0 else Std.Effect.bind (here ()) (x => Done (Succ x))) (arg => if False then Done 0 else Std.Effect.bind (here ()) (x => Done (Succ x)))",
         "range": [
           29,
           17,

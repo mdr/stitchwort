@@ -20,7 +20,8 @@ expression: output
     │                                                                                                                   ╰── x✝¹: Nat
     │                                                                                                                       y✝¹: Nat
     │                                                                                                                       x✝: Nat
-    │                                                                                                                       h: x✝¹ = x✝
+    │                                                                                                                       h: { x = x✝¹, y = y✝¹ }.x = { x = x✝, y = y✝ }.x
+    │                                                                                                                         computes to x✝¹ = x✝
     │                                                                                                                       y✝: Nat
     │                                                                                                                       ⊢ { x = x✝¹, y = y✝¹ } = { x = x✝, y = y✝ }
 ────╯

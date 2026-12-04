@@ -8,7 +8,8 @@ expression: output
  14 │   | [next] => ?
     │               ┬  
     │               ╰── next: Bool
-    │                   all: next
+    │                   all: allTrue [next]
+    │                     computes to next
     │                   ⊢ allTrue [next]
     │                     computes to next
 ────╯

@@ -81,6 +81,7 @@ fn goal_of(session: &Session, id: DefId) -> Option<FoundGoal> {
         hypotheses.push(Hypothesis {
             name: fresh.clone(),
             ty,
+            computed: None,
             value: None,
             splits: None,
         });

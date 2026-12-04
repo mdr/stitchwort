@@ -115,17 +115,23 @@ fn goal_examples_in_the_index() {
                 .as_array()
                 .unwrap()
                 .iter()
-                .map(|h| match h["value"].as_str() {
-                    Some(v) => format!(
-                        "{}: {} := {v}",
-                        h["name"].as_str().unwrap(),
-                        h["type"].as_str().unwrap()
-                    ),
-                    None => format!(
-                        "{}: {}",
-                        h["name"].as_str().unwrap(),
-                        h["type"].as_str().unwrap()
-                    ),
+                .flat_map(|h| {
+                    let line = match h["value"].as_str() {
+                        Some(v) => format!(
+                            "{}: {} := {v}",
+                            h["name"].as_str().unwrap(),
+                            h["type"].as_str().unwrap()
+                        ),
+                        None => format!(
+                            "{}: {}",
+                            h["name"].as_str().unwrap(),
+                            h["type"].as_str().unwrap()
+                        ),
+                    };
+                    let computed = (h["typeComputed"].as_str())
+                        .and_then(stitchwort_syntax::computes_to_shown)
+                        .map(|c| format!("  computes to {c}"));
+                    std::iter::once(line).chain(computed)
                 })
                 .collect();
             lines.extend(
@@ -136,12 +142,11 @@ fn goal_examples_in_the_index() {
                     .map(|f| f.as_str().unwrap().to_string()),
             );
             lines.push(format!("⊢ {}", goal["target"].as_str().unwrap()));
-            if let Some(computed) = goal["targetComputed"].as_str() {
-                // The label cuts a long one, as `--full-goals` is for.
-                lines.push(format!(
-                    "  computes to {}",
-                    stitchwort_syntax::cut_computed(computed)
-                ));
+            if let Some(computed) =
+                (goal["targetComputed"].as_str()).and_then(stitchwort_syntax::computes_to_shown)
+            {
+                // The label leaves out a long one; the index has it all.
+                lines.push(format!("  computes to {computed}"));
             }
             assert_eq!(
                 d["labels"][0]["message"].as_str().unwrap(),
