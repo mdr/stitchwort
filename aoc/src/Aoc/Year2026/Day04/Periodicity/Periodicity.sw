@@ -49,8 +49,7 @@ def mismatches (codes: List Nat): List Residue :=
 def fewestInstructions (barcode: Barcode): Nat :=
   let length := barcode.length
   let goodShift := mismatches (barcode.map stripeCode) |> .map Mod.isZero |> Array.fromList
-  let printableIn := (period: Nat) =>
-    (1 ..= (length - 1) / period).all (multiple => goodShift.getOr (multiple * period) False)
+  let printableIn := (period: Nat) => List.stepRange period length period |> .all (shift => goodShift.getOr shift False)
   (1 ..= length).find printableIn |> .getOrElse 0 -- only an empty barcode finds no length
 
 def solvePart1 (barcodes: List Barcode): Nat := barcodes.sumBy fewestInstructions
