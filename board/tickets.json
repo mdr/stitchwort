@@ -1,5 +1,5 @@
 {
-  "next": 5911,
+  "next": 5913,
   "tickets": [
     {
       "id": 47,
@@ -41902,12 +41902,12 @@
     {
       "id": 5900,
       "title": "Number theory sketch: statements, names and files for std's elementary number theory (Prime, isPrime, Mod field, Fermat, order, Lagrange root bound, primes ≡ 1 mod 2^k); relation to the Monoid/ring interface (SW-5871); stage plan",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "scratchpad/sw-5900",
       "labels": [],
       "epic": "std-library",
-      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). Fable paper lane, est. 30 min. Decides what to prove (D3682).",
+      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). Fable paper lane, est. 30 min. Decides what to prove (D3682).\n\n12:28: sketch done (10 min, est. 30). Orchestrator's calls: keep Lagrange (SW-5904; shortcut saves only 30-45 min of ~6 h and leaves one-off lemmas); Mod ring laws as plain lemmas now, not waiting for SW-5871. searchFrom's power-of-two hypothesis (sketch's D3953) passed to the AoC session, whose code it is. Stages 5901 S60, 5902 S45, 5903 O75, 5904 O90, 5905 S60. Findings SW-5911 SW-5912. Model result: Fable, worked, 10 min (est. 30).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -41915,12 +41915,12 @@
     {
       "id": 5901,
       "title": "NT 1: Nat.isPrime sound and complete against Prime; every n ≥ 2 has a prime factor; k ∣ n! for 1 ≤ k ≤ n",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "SW-5901",
       "labels": [],
       "epic": "std-library",
-      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). After the sketch. Sonnet.",
+      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). After the sketch. Sonnet.\n\n12:28 4 Dec: Sonnet, est. 60 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -41940,7 +41940,7 @@
     },
     {
       "id": 5903,
-      "title": "NT 3: Mod p is a field for prime p (Mod.inv = Some for nonzero, no zero divisors); Fermat's little theorem; multiplicative order (g^k = 1 ⇔ order ∣ k)",
+      "title": "NT 3: Mod/Field.sw: Mod p is a field for prime p (Mod.inv = Some for nonzero, no zero divisors); Fermat's little theorem (Mod.powPrimeSubOne); Mod.powGcd (no multiplicative order)",
       "status": "backlog",
       "agent": "",
       "where": "",
@@ -41966,7 +41966,7 @@
     },
     {
       "id": 5905,
-      "title": "NT 5: primes ≡ 1 mod 2^k above any bound (odd prime q ∣ x^(2^(k-1)) + 1 ⇒ q ≡ 1 mod 2^k)",
+      "title": "NT 5: Mod/PrimesOneMod.sw: x^(2^k) = -1 mod an odd prime p gives p ≡ 1 mod 2^(k+1); primes ≡ 1 mod 2^k above any bound, with an explicit limit (Nat.primeOneModPowTwoLimit)",
       "status": "backlog",
       "agent": "",
       "where": "",
@@ -42038,6 +42038,32 @@
       "labels": [],
       "epic": "editor-playground",
       "body": "From SW-5856 (Sonnet). Sonnet, 15 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5911,
+      "title": "algebra on Mod n, by transfer through Mod.ofInt (ring.rs is hard-wired to Nat and Int)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From SW-5900 (docs/proposals/number-theory.md). Optional. Opus, 60 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5912,
+      "title": "std: unbounded search with a limit and an existence proof (a Nat.find equivalent) for decreasing searches",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From SW-5900 (docs/proposals/number-theory.md). Sonnet/Opus, 45 min; check whether decreasing could take an ∃.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
