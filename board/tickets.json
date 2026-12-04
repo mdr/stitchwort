@@ -43048,41 +43048,48 @@
     {
       "id": 5981,
       "title": "Finite sums over a commutative ring (at least Mod n) for (0 ..< n).sumBy f: linearity (f + g, c * f, zeros), swapping a double sum, splitting 0 ..< 2m into evens/odds and halves, reindexing j ↦ (j + s) % n, single nonzero term; nice to have: roots-of-unity filter Σ_{j<N} w^{jk} = N if N ∣ k else 0 (N a power of two, w^{N/2} = −1)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5981",
       "labels": [],
       "epic": "std-library",
-      "body": "AoC session, 4 Dec, same goal as SW-5980. std's sumBy lemmas are almost all over Nat. Shape (generic vs Mod n) follows the SW-5980 design. Sonnet (routine) or Opus (filter).\n\n17:20: lane started over Mod n (orchestrator's call: AoC priority; generalising later is mechanical if SW-5982 picks an interface), Opus, est. 60 min.",
+      "body": "AoC session, 4 Dec, same goal as SW-5980. std's sumBy lemmas are almost all over Nat. Shape (generic vs Mod n) follows the SW-5980 design. Sonnet (routine) or Opus (filter).\n\n17:20: lane started over Mod n (orchestrator's call: AoC priority; generalising later is mechanical if SW-5982 picks an interface), Opus, est. 60 min.\n\nVerified on main (10 std files, tests, prelude hash, the six AoC days calling the generalised lemmas: 23 namespaces) and pushed. Model result: Opus, worked, 15 min (est. 60).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "7ec2cfdcc"
+      ]
     },
     {
       "id": 5982,
       "title": "Design note: algebra and finite sums over commutative rings (Mod n first): a std CommRing interface with a generic reflective normaliser, or lifting Mod n goals to Int's normaliser; where the sum lemmas live and at what generality",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "proof-automation",
-      "body": "Paper lane for SW-5980 and SW-5981. Opus, 40 min. End state judged, not migration cost (D2303); D question for Matt if it adds a std interface.\n\nD3953 answered yes; name CommutativeRing.",
+      "body": "Paper lane for SW-5980 and SW-5981. Opus, 40 min. End state judged, not migration cost (D2303); D question for Matt if it adds a std interface.\n\nD3953 answered yes; name CommutativeRing.\n\nMerged; renamed CommRing → CommutativeRing per D3953.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "5d9d6b96b",
+        "69b89d2bc"
+      ]
     },
     {
       "id": 5983,
       "title": "Std lemmas for day 4's transform proof: Array.sizeTabulate, Array.getOrTabulate (i < n → (Array.tabulate n f).getOr i d = f i); Mod.ofNatSumBy (Mod.ofNat (xs.sumBy f) = xs.sumBy (x => Mod.ofNat (f x))); powers of an inverse (x * y = Mod.one → Mod.pow y e * Mod.pow x e = Mod.one)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5983",
       "labels": [],
       "epic": "std-library",
-      "body": "AoC session, 4 Dec, with SW-5980/5981. Routine std proofs. Sonnet, 30 min.\n\n17:18: lane started, Sonnet, est. 30 min; Matt: AoC needs are the priority.",
+      "body": "AoC session, 4 Dec, with SW-5980/5981. Routine std proofs. Sonnet, 30 min.\n\n17:18: lane started, Sonnet, est. 30 min; Matt: AoC needs are the priority.\n\nVerified on main (std check/test, prelude hash) and pushed. Model result: Sonnet, worked, 10 min (est. 30).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "420233510"
+      ]
     },
     {
       "id": 5984,
