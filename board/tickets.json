@@ -1,5 +1,5 @@
 {
-  "next": 5853,
+  "next": 5854,
   "tickets": [
     {
       "id": 47,
@@ -41244,6 +41244,19 @@
       "labels": [],
       "epic": "diagnostics",
       "body": "Matt asked, via the AoC session, 4 Dec. Repro: aoc/src/Aoc/Year2026/Day04/Day04.sw had import Std (Bool, Char, Fail, IO, List, Nat, Set, Text); after .toSet |> .size became .unique.length nothing used Set, and stitchwort lint gave 0 hints. If something makes it hard (names used only through dot notation or instances), the lane says so. Siblings: L-UNUSED-PATTERN, L-UNUSED-ABILITY. Sonnet/Fable, 45 min. Backlog.\n\n09:27 4 Dec: Fable build lane (Matt asked), est. 45 min.\n\n09:35: Fable lane hit the weekly limit mid-work; its uncommitted work saved as WIP 717e43150 on the branch; continued on Opus (Matt asked), est. 40 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5853,
+      "title": "Design: dot notation finds a function through a type alias that unfolds to the value's type (barcodes.concat.fewestInstructions where type Barcode = List Stripe and the result is List Stripe); one alias with the name: use it; several: ambiguity error listing them",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "Matt's proposal via the AoC session, 4 Dec. Repro: aoc/src/Aoc/Year2026/Day04/Day04.sw, def Barcode.fewestInstructions (barcode: Barcode): Nat; barcodes: List Barcode; barcodes.concat.fewestInstructions → E-UNKNOWN-FIELD (List.concat's a := Stripe loses the alias). Today: Barcode.fewestInstructions barcodes.concat or (barcodes.concat: Barcode).fewestInstructions. Same term, hashes unchanged. Questions for the note: which aliases are visible (file, imports), determinism, interaction with record/new types (not aliases), method sections .f and pipes, LSP completion. Fable/Opus paper note in docs/proposals first, 25 min; then a build lane. Not urgent.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
