@@ -171,7 +171,7 @@ fn a_rewrite_whose_check_runs_out_of_the_budget_is_used_as_written() {
 /// usual search take its type. The shape of AoC 2021 day 11's `programRun`
 /// over `Cavern.step` (SW-5010).
 const BESIDE_A_LARGE_STEP: &str = "\
-import Std (Bool, Eq, List, Nat)
+import Std (List, Nat)
 
 type Board = { cells: List Nat }
 
