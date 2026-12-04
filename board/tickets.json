@@ -43916,15 +43916,17 @@
     {
       "id": 6042,
       "title": "NonEmptyList literal with a spread before its head ([..xs, 1], [if c => 0, 1]) fails E-UNKNOWN-NAME 'needs the prelude's NonEmptyList.prependList' unless the file names prependList",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-6036 (Opus). Bug: reproduce first; non-empty-list-brackets.sw passes only because it names prependList. Sonnet, 20 min.\n\n22:55 Sonnet lane started (est. 20 min).",
+      "body": "From SW-6036 (Opus). Bug: reproduce first; non-empty-list-brackets.sw passes only because it names prependList. Sonnet, 20 min.\n\n22:55 Sonnet lane started (est. 20 min).\n\nVerified on main (24/24, day 4) and pushed. Plain [..xs, 1] now loads NonEmptyList's file; Overmind measuring bench. Model result: Sonnet, worked, 20 min (est. 20).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "d4b30f71e"
+      ]
     },
     {
       "id": 6043,
