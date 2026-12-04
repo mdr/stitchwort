@@ -1427,7 +1427,7 @@ pub fn is_call_field(spine: &[Elim]) -> bool {
 ///
 /// A native kept as a call ([`glues_native`]) computed from the glued
 /// calls among its arguments. Where it took one apart, a call that
-/// computed to a `Succ` of something unknown, it steps at once only if that
+/// computes (forced) to a `Succ` of something unknown, it steps at once only if that
 /// call does, and is otherwise written as the call, as that call is:
 /// `xs.length * xs.length`, not `xs.tail.length + xs.tail.length *
 /// xs.length + 1`. Over calls that are numbers (`Add.zero + c` is `c`) or
@@ -1442,13 +1442,17 @@ pub fn matches_at_once(g: &Ev, id: DefId, spine: &Spine) -> Result<bool> {
             }
             continue;
         }
+        // Each argument call is forced, not read from its kept unfolding,
+        // which may not fit this reader (metavariables taken back, the
+        // kernel, another transparency): the answer must be the same in a
+        // body checked afresh and one replayed, as `def_matches_at_once`'s
+        // is.
         for elim in spine.iter() {
-            if let Elim::App(Value::Call(i, s, unfolding), _) = elim
-                && unfolding
-                    .get(g)
-                    .is_some_and(|v| native::nat_like(g, &v) && !closed_value(&v))
-            {
-                pending.push((*i, s.clone()));
+            if let Elim::App(call @ Value::Call(i, s, _), _) = elim {
+                let unfolded = force(g, call.clone())?;
+                if native::nat_like(g, &unfolded) && !closed_value(&unfolded) {
+                    pending.push((*i, s.clone()));
+                }
             }
         }
     }
@@ -1771,8 +1775,9 @@ enum Frame {
     },
     /// What native definition `id` applied to `spine`, which has a glued
     /// call among its arguments, computed ([`glues_native`]): kept as the
-    /// call `id spine` with this, forced, as its unfolding, unless that is
-    /// closed ([`closed_value`]: then it is the result as it is).
+    /// call `id spine` with this as its unfolding (forced, if it is another
+    /// native kept as its call), unless it is closed ([`closed_value`]) or
+    /// another call: then it is the result as it is.
     GluedNative { id: DefId, spine: Spine },
     /// Float operation `id` applied to `spine`, unfolded gluing if `glue`,
     /// waiting as a [`Frame::NativeAgain`] does ([`run_float`]).
@@ -3094,15 +3099,18 @@ fn resume_rare(g: &Ev, frame: Frame, value: Value, stack: &mut Stack) -> Result<
             branch_asked(g, stack, tree, env, stuck, scrutinee, asked)?
         }
         Frame::NativeAgain { id, spine, asked } => run_native(g, stack, id, spine, asked)?,
-        // A result that is itself a call (`L + a * L`, the sum kept as its
-        // own call, from `L * L`) is forced first, so the call kept is this
+        // A result that is another native kept as its call (`L + a * L`, the
+        // sum kept from inside `L * L`) is forced, which takes no step, as
+        // its unfolding was kept just now, so the call kept is this
         // native's: returned as it is, `L * L` would read back as the sum.
-        Frame::GluedNative { id, spine } if needs_forcing(g, &value) => {
+        // Any other call is returned as it is, unforced: forcing it would
+        // compute what nothing asked for (`mul x (double 5)`, SW-2572).
+        Frame::GluedNative { id, spine } if is_native_call(g, &value) => {
             push(g, stack, Frame::GluedNative { id, spine })?;
             Control::Force(value)
         }
         Frame::GluedNative { id, spine } => {
-            if closed_value(&value) {
+            if closed_value(&value) || needs_forcing(g, &value) {
                 Control::Return(value)
             } else {
                 let unfolding = Rc::<Unfolding>::default();
@@ -4388,6 +4396,11 @@ fn glues_native(g: &Ev, spine: &Spine) -> bool {
         && spine
             .iter()
             .any(|e| matches!(e, Elim::App(Value::Call(..), _)))
+}
+
+/// Whether `value` is a native kept as its call ([`Frame::GluedNative`]).
+fn is_native_call(g: &Ev, value: &Value) -> bool {
+    matches!(value, Value::Call(id, _, _) if g.env.builtins().native(*id).is_some())
 }
 
 /// Whether a native's result is closed, and so isn't kept as its call
