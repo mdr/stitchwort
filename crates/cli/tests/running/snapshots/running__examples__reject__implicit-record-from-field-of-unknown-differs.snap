@@ -1,6 +1,5 @@
 ---
 source: crates/cli/tests/running/examples.rs
-assertion_line: 957
 expression: output
 ---
 [L-BOUNDED-FORALL] Hint: write `∀ (x: T) => x ∈ c → P` as `∀ (x ∈ c) => P`
@@ -13,15 +12,20 @@ expression: output
     │ Note: the same term: `∀ (x ∈ c) => P` is `∀ (x: T) => x ∈ c → P`, and the goal prints it that way too (docs/syntax.md, "Logic notation"); the quick fix "Write ∀ (x ∈ c)" does it
 ────╯
 try: write ∀ (x ∈ c)
-[E-TYPE-MISMATCH] Error: `image.flip` here, but `image.rotate` is expected
+[E-TYPE-MISMATCH] Error: type mismatch
     ╭─[ reject/implicit-record-from-field-of-unknown-differs.sw:19:20 ]
     │
  19 │   withinTrans once again
     │                    ──┬──  
-    │                      ╰──── this has the `found` type below
+    │                      ╰──── expected `image.flip.rotate.pixelRows ⊆ image.rotate.pixelRows`, but this has type `Within image.flip image.flip.rotate`
     │ 
-    │ Note 1: expected: ∀ (x ∈ image.flip.rotate.pixelRows) => x ∈ image.rotate.pixelRows
-    │            found: Within image.flip image.flip.rotate
+    │ Note 1: this statement is false; a counterexample:
+    │           image = { pixelRows = [0] }
+    │           x = 1
+    │         `image.pixelRows.reverseOnto [] ⊆ image.pixelRows` holds
+    │         `(image.pixelRows.map (row => row + 1)).reverseOnto [] ⊆ image.pixelRows.map (row => row + 1)` holds
+    │         `x ∈ (image.pixelRows.map (row => row + 1)).reverseOnto []` holds
+    │         `x ∈ image.pixelRows` is false
     │ 
-    │ Note 2: `Within image.flip image.flip.rotate` is `∀ (x ∈ (image.pixelRows.map (row => row + 1)).reverseOnto []) => x ∈ image.pixelRows.map (row => row + 1)`
+    │ Note 2: `Within image.flip image.flip.rotate` is `(image.pixelRows.map (row => row + 1)).reverseOnto [] ⊆ image.pixelRows.map (row => row + 1)`
 ────╯
