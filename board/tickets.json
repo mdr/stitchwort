@@ -1,5 +1,5 @@
 {
-  "next": 5868,
+  "next": 5870,
   "tickets": [
     {
       "id": 47,
@@ -41371,7 +41371,7 @@
       "where": "SW-5861",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-5852's verifier (all-examples run), 4 Dec. Both fail on a binary built from 054a261dc. Read the failure and recent unifier/elab merges first (SW-5770 aa4f2a1a5/83465f0e9, SW-5820, SW-5742, SW-5728); bisect only if that can't explain it. Opus, 40 min. Next build slot.\n\n10:33 4 Dec: Opus build lane, est. 40 min.",
+      "body": "Found by SW-5852's verifier (all-examples run), 4 Dec. Both fail on a binary built from 054a261dc. Read the failure and recent unifier/elab merges first (SW-5770 aa4f2a1a5/83465f0e9, SW-5820, SW-5742, SW-5728); bisect only if that can't explain it. Opus, 40 min. Next build slot.\n\n10:33 4 Dec: Opus build lane, est. 40 min.\n\n11:03: lane done (fbff8a12e, 2e3ee1804; 21 min, est. 40). Cause 1: SW-5770's unify_reading_arguments succeeded without reading any argument (call memo off), solving a _ function as constant; now succeeds only if the reading solved an unknown. Cause 2: SW-5735's ⊆ printing shortened a mismatch under LONG_MISMATCH; snapshot re-recorded (orchestrator's call: keep; counterexample note as helpful). Findings SW-5868 SW-5869. Merged; verifier running.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -41454,6 +41454,32 @@
       "labels": [],
       "epic": "performance",
       "body": "From the AoC session (Matt asked), 4 Dec, day 4 NTT profile. Profile first. Sonnet.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5868,
+      "title": "When a printing change lands, list reject snapshots whose expected type crosses LONG_MISMATCH (60 chars, check.rs) and so switch layout; SW-5735's ⊆ printing silently dropped a 'x here, but y is expected' headline",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From SW-5861 (Opus). Sonnet, 20 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5869,
+      "title": "STITCHWORT_TRACE_UNIFY: label last-resort / retry comparisons and allow filtering (416k lines on one theorem); add a Ctx show_value debug helper",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "dev-loop-speed",
+      "body": "From SW-5861 (Opus). Sonnet, 25 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
