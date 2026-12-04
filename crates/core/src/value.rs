@@ -1717,6 +1717,14 @@ enum Frame {
         spine: Spine,
         next: usize,
     },
+    /// What argument `index` of native definition `id` applied to `spine`,
+    /// a folded call, unfolds to ([`native_arg`]): read in its place if
+    /// it's a number, then the arguments after it are looked at.
+    NativeFolded {
+        id: DefId,
+        spine: Spine,
+        index: usize,
+    },
     /// Native definition `id` applied to `spine`, waiting for a glued call
     /// inside one of its numbers to be forced before it runs again
     /// ([`run_native`]), the last of `asked` times.
@@ -2649,6 +2657,18 @@ fn resume(g: &Ev, frame: Frame, value: Value, stack: &mut Stack) -> Result<Contr
             // stops there and forces no more (`run_partial` may).
             if native::number_head(g, &value) {
                 from_native(g, stack, id, spine, next)?
+            } else if folded_call(g, &value) {
+                let index = next - 1;
+                unfold_for(g, stack, value, Frame::NativeFolded { id, spine, index })?
+            } else {
+                run_native(g, stack, id, spine, 0)?
+            }
+        }
+        Frame::NativeFolded { id, spine, index } => {
+            if native::number_head(g, &value) {
+                let mut args: Vec<Elim> = spine.iter().cloned().collect();
+                args[index] = Elim::App(value, Icit::Explicit);
+                from_native(g, stack, id, args.into(), index + 1)?
             } else {
                 run_native(g, stack, id, spine, 0)?
             }
@@ -3192,6 +3212,7 @@ fn resume_rare(g: &Ev, frame: Frame, value: Value, stack: &mut Stack) -> Result<
         | Frame::AppFun(..)
         | Frame::AppErased(..)
         | Frame::NativeArg { .. }
+        | Frame::NativeFolded { .. }
         | Frame::ReadNumber(..)
         | Frame::AddNat(..)
         | Frame::Args { .. }
@@ -4482,11 +4503,18 @@ fn force_or_ask(g: &Ev, value: Value) -> Result<Value> {
 
 /// The index of the first number argument of native `op`, from `from` on,
 /// that [`native::run`] would force and that is a glued call without a kept
-/// unfolding, if there is one. It looks at the arguments as `native::run`
-/// does, in order, and stops where it stops (an argument whose head is no
-/// number, or a spine that isn't all explicit arguments), so the machine
-/// forces only what the native would have. A solved metavariable it leaves
-/// to the native: it keeps no unfolding to find.
+/// unfolding, or a folded call ([`folded_call`], such as a `decreasing`
+/// definition's), if there is one. It looks at the arguments as
+/// `native::run` does, in order, and stops where it stops (an argument
+/// whose head is no number, or a spine that isn't all explicit arguments),
+/// so the machine forces only what the native would have. A solved
+/// metavariable it leaves to the native: it keeps no unfolding to find.
+///
+/// A folded call is unfolded as a `case` on it would be ([`native_arg`]),
+/// and read in its place if it computes to a number: what's equal doesn't
+/// change, only that the native reads the number at once. Left to the case
+/// tree, `n * f x` would add `f x` to itself `n` times, one call deep each
+/// (SW-5987).
 fn unforced_number_arg(g: &Ev, op: native::Native, spine: &Spine, from: usize) -> Option<usize> {
     if !spine
         .iter()
@@ -4509,6 +4537,9 @@ fn unforced_number_arg(g: &Ev, op: native::Native, spine: &Spine, from: usize) -
             },
             other => other,
         };
+        if folded_call(g, head) {
+            return Some(index);
+        }
         if needs_forcing(g, head) || !native::number_head(g, head) {
             return None;
         }
@@ -4546,13 +4577,24 @@ fn case_tree(g: &Ev, id: DefId, spine: Spine, glue: bool) -> Result<Control> {
 }
 
 /// Forcing argument `index` of native `id` applied to `spine`
-/// ([`Control::NativeArg`]), with the native to run once it is forced.
+/// ([`Control::NativeArg`]), with the native to run once it is forced; or,
+/// for a folded call (perhaps a glued call's kept unfolding), unfolding it
+/// ([`Frame::NativeFolded`]).
 #[cold]
 #[inline(never)]
 fn native_arg(g: &Ev, stack: &mut Stack, id: DefId, spine: Spine, index: usize) -> Result<Control> {
     let Some(Elim::App(arg, _)) = spine.get(index) else {
         unreachable!("an explicit argument, by unforced_number_arg")
     };
+    let kept = match arg {
+        Value::Call(_, _, unfolding) => unfolding.get(g),
+        other => Some(other.clone()),
+    };
+    if let Some(head) = kept
+        && folded_call(g, &head)
+    {
+        return unfold_for(g, stack, head, Frame::NativeFolded { id, spine, index });
+    }
     let arg = arg.clone();
     push(
         g,
