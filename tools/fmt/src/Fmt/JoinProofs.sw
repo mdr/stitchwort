@@ -991,7 +991,7 @@ theorem leadJoins ∀ (kinds: Text → Tok) (expr: Expr) (joinable: Joinable kin
     | Atom kind word, joins => joins
     | Paren _ _ _ | Tuple _ _ _ _ | ListOf _ _ _ _, (opener, _) => opener.left
     | App head _ | Infix _ head _ _, (headJoins, _) => leadJoins kinds head headJoins
-    | Prefix operator operand, (operator, _) => operator
+    | Prefix _ operand, (operator, _) => operator
 
 theorem framedExprPasses ∀ (kinds: Text → Tok) (expr: Expr) (around: Around) (doc: Doc) (post: Edge → Prop)
     (within: expr.within1 = True)

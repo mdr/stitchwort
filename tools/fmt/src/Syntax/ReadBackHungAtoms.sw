@@ -42,7 +42,7 @@ theorem atomHung ∀ (modes: Modes)
   let innerModes := modes.inBrackets
   let innerQuiet := quietBrackets modes quiet
   match expr, spelt with
-    | Atom kind word, (item, isRead, isKind, isWord, word) =>
+    | Atom kind _, (item, isRead, isKind, isWord, word) =>
       let openItem: openHead modes [item] = True := rewrite <- isRead then facts.openFirst
       rewrite isRead then
         (

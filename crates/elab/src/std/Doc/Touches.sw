@@ -238,7 +238,7 @@ theorem Doc.Proofs.touchesWeaker ∀ (doc: Doc) (seam: Seam) (trace: List Touch)
     | Choice options, touches => optionsTouchWeaker options seam trace strong weak implies touches
     | LineSuffix comment, touches =>
       match seam, touches with
-        | Along word, Both word touches => (word, (implies _ _ touches))
+        | Along _, Both word touches => (word, (implies _ _ touches))
         | Begun | Awaiting _ _, never => never
 
 --| `TouchesAll` holds with a weaker continuation.
