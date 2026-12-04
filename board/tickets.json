@@ -43612,15 +43612,17 @@
     {
       "id": 6020,
       "title": "NonEmptyList.length computes to Succ xs.tail.length: rewrite can't find a pattern stated with xs.length (day 4 Correct.sw goodShiftAt) and arithmetic sees L * L as tail.length * (tail.length + 1), a different atom",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6020",
       "labels": [],
       "epic": "proof-automation",
-      "body": "Matt's direction (relayed by the AoC session, 4 Dec): NonEmptyList as usable as List wherever it makes sense, no proofs routed through toList. Found converting AoC 2026 day 4 to NonEmptyList barcodes (ae123ef55). Options: keep .length folded in goals and in arithmetic's atoms, or have arithmetic normalise Succ before taking a product as an atom. Day 4 workaround: squareBound and part2Shape in Proofs/Cost.sw. Opus, 60 min.\n\n20:58: lane started, Opus, est. 60 min.\n\n21:11: lane actually started (held for load until now).\n\n22:19 Merged main, one mechanism (SW-6017's GluedNative) with SW-6020's cases folded in (282c328af). Fable review: sound; fixing history-dependent folded read-back (matches_at_once uses get, not force) + core.md wording before merge. Also fixes SW-6026, SW-6033. Watch: read-back ~n² on long kept sums.",
+      "body": "Matt's direction (relayed by the AoC session, 4 Dec): NonEmptyList as usable as List wherever it makes sense, no proofs routed through toList. Found converting AoC 2026 day 4 to NonEmptyList barcodes (ae123ef55). Options: keep .length folded in goals and in arithmetic's atoms, or have arithmetic normalise Succ before taking a product as an atom. Day 4 workaround: squareBound and part2Shape in Proofs/Cost.sw. Opus, 60 min.\n\n20:58: lane started, Opus, est. 60 min.\n\n21:11: lane actually started (held for load until now).\n\n22:19 Merged main, one mechanism (SW-6017's GluedNative) with SW-6020's cases folded in (282c328af). Fable review: sound; fixing history-dependent folded read-back (matches_at_once uses get, not force) + core.md wording before merge. Also fixes SW-6026, SW-6033. Watch: read-back ~n² on long kept sums.\n\nVerified on main (70/70 incl. soundness, differential, glue::, all hashes; Float.Theory, day 4, tools/fmt --no-cache) and pushed. Model result: Opus, worked, 36+30+15 min (est. 60+30+20); review fixes needed (history-dependent read-back, SW-2572 regression caught by glue::).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "483133778 122785e3e"
+      ]
     },
     {
       "id": 6021,
@@ -43694,12 +43696,12 @@
     {
       "id": 6026,
       "title": "Shown read-back: a native's kept call loses the 'computes to' line (operators-and-names: count + Demo.Ops.count no longer shows computes to count + 3); read a native's kept call as its unfolding in shown mode when it fits",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-6017 (Opus). Sonnet or Opus, 30 min.\n\nFable review of SW-6017: also match-induct-list-cases shows ⊢ 0 ≤ [].length (Shown mode steps the native once via matches_at_once/unfold_once): treat a native-headed call as its unfolding in shown and computes-to read-backs.",
+      "body": "From SW-6017 (Opus). Sonnet or Opus, 30 min.\n\nFable review of SW-6017: also match-induct-list-cases shows ⊢ 0 ≤ [].length (Shown mode steps the native once via matches_at_once/unfold_once): treat a native-headed call as its unfolding in shown and computes-to read-backs.\n\nDone by SW-6020's merge (e3776ad1a).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -43787,12 +43789,12 @@
     {
       "id": 6033,
       "title": "SW-6017 review follow-ups: docs/core.md 'Glued calls' (only literal Nat and needs-forcing results are exempt; frames per level now four for these natives); stale comments value.rs ~4265 and ~4456 ('A native is never glued'); consider exempting fieldless constructor results (True/False) from wrapping if project proofs churn",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "From the Fable review of SW-6017. Sonnet, 20 min.",
+      "body": "From the Fable review of SW-6017. Sonnet, 20 min.\n\nDone by SW-6020's merge (e3776ad1a).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
