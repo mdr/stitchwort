@@ -1,0 +1,7 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: "lines(session, d, f)"
+---
+Main.setThenRead e01ab534d9b46da8b897a2b2c01b1e093d2b876cd1aa801274d499063059cd5e
+Main.bumpAt cc96db87a4a98fb3e50985e215ecc34f1b36905d6838d5b42fa7081b9ca24de9
+Main.bumpShared 7f9ff0ea89d8e757b1a2a2a6dd8bd405b5fbc9847fe5d2dba2da16d3fe739f59

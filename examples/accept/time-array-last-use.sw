@@ -1,3 +1,4 @@
+-- expect-warning: W-ARRAY-COPY
 -- An array change (`set`, `push`, `pop`) costs 1 where it is the array's
 -- last use, and a copy, `size + 1`, anywhere else (D3949, docs/syntax.md
 -- "Time functions"). A last use is a fresh array, or a variable the

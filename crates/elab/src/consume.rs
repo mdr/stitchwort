@@ -317,7 +317,7 @@ impl Elaborator {
         .any(|b| r.def(*b) == Some(id))
     }
 
-    fn array_param(&self, id: DefId) -> Option<usize> {
+    pub(crate) fn array_param(&self, id: DefId) -> Option<usize> {
         let r = self.kernel.env.registry();
         let mut ty = self.kernel.def(id).ty().strip_loc();
         let mut k = 0;
@@ -1397,7 +1397,12 @@ impl An<'_> {
         let g = &self.e.kernel;
         let registry = g.env.registry();
         match t {
-            Term::Loc(_, x) | Term::Ann(x, _) => self.judge(x, path, cut, env, lf),
+            // A constant's own position is where the warning points.
+            Term::Loc(at, x) => match self.judge(x, path, cut, env, lf) {
+                Err((Reason::Constant, None)) => Err((Reason::Constant, Some(*at))),
+                judged => judged,
+            },
+            Term::Ann(x, _) => self.judge(x, path, cut, env, lf),
             Term::Var(ix) => {
                 let level = env
                     .len()

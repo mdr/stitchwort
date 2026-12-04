@@ -1,0 +1,15 @@
+# W-ARRAY-COPY: An array change that copies the array
+
+A warning. `set`, `push` and `pop` (and a function of the program that changes an array parameter, such as one calling `set` on it) change the array in place only when nothing else holds it; otherwise they copy the whole array first, O(size), and a loop of such changes is quadratic. The check finds where that happens and says what still holds the array: a use of it afterwards, a lambda that captured it, the record it is a field of, a top-level constant, or a callback's caller that may keep it. The program's answer is the same either way, so nothing is refused. Make the change the array's last use (read what you need first, then pass the new array on), or write `array.copy` before the change where keeping both versions is meant: a change of the copy is in place, and to a proof `array.copy = array` (`Array.copyEq`). Uses inside proofs don't count.
+
+```sw broken
+import Std (Array, Nat)
+
+def setAndCompare (array: Array Nat) (i: Nat): Bool := (array.set i 0).getOr i 1 == array.getOr i 1
+```
+
+```sw fixed
+import Std (Array, Nat)
+
+def setAndCompare (array: Array Nat) (i: Nat): Bool := (array.copy.set i 0).getOr i 1 == array.getOr i 1
+```

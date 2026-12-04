@@ -12,6 +12,7 @@ use stitchwort_test_alloc as _;
 
 mod abstract_types;
 mod arm_display;
+mod array_copy;
 mod arrow_bind;
 mod assume;
 mod attributes;
@@ -3542,6 +3543,8 @@ impl Elaborator {
             }
             self.scope.insert(&key, Global::Def(id), span, false);
             self.tables.helper_keys.add(key);
+            let copies = self.array_copy_warnings(id);
+            self.unit.warnings.extend(copies);
             if self.kernel.def(id).tailrec() {
                 self.check_tailrec(id)?;
             }
@@ -4660,6 +4663,8 @@ impl Elaborator {
         if *export {
             self.add_validators(id)?;
         }
+        let copies = self.array_copy_warnings(id);
+        self.unit.warnings.extend(copies);
         Ok(())
     }
 

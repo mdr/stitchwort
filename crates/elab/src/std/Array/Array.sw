@@ -9,8 +9,9 @@
 --| `set`, `push` and `pop` change the buffer in place when nothing else
 --| holds the array; when something does (an older version kept in a
 --| variable, a map, a closure), they copy it first, which is O(n) but still
---| right. `stitchwort run` counts those copies and says so at the end of a
---| run that made many. Keep an array unshared by passing the new version on
+--| right. `check` warns at such a change (`W-ARRAY-COPY`), and `copy` makes
+--| a copy on purpose. `stitchwort run` counts those copies and says so at
+--| the end of a run that made many. Keep an array unshared by passing the new version on
 --| and not using the old one again. Whole-array operations (`map`,
 --| `foldLeft`, …) and `toList` are O(n). Under `--js` an array is a version
 --| array: the newest version holds the buffer and each older one a record of
@@ -161,6 +162,14 @@ def Array.swap (array: Array a) (i j: Nat): Array a := match array.get i, array.
   | Some x, Some y => (array.set i y).set j x
   | _, _ => array
 
+--| A new array with the same elements, for a copy you mean to make:
+--| `array.copy.set i x` keeps `array` as it was and changes the copy. To
+--| proofs it is the array itself (`Array.copyEq`). O(n) when run. A change
+--| to its result is in place, so the check gives no `W-ARRAY-COPY` there,
+--| where `array.set i x` with `array` still used afterwards copies the
+--| array just the same, with a warning.
+def Array.copy (array: Array a): Array a := { toList = array.toList }
+
 -- The whole array: each is its list's operation, O(n).
 
 --| `f` on each element, in order.
@@ -232,6 +241,9 @@ theorem Array.toListToArray ∀ (xs: List a): xs.toArray.toList = xs := byComput
 --| The array of an array's list is the array.
 theorem Array.fromListToList ∀ (array: Array a): Array.fromList array.toList = array := match array with
   | { toList = xs } => byComputing
+
+--| A copy is the array it copies.
+theorem Array.copyEq ∀ (array: Array a): array.copy = array := match array with | { toList = xs } => byComputing
 
 --| The size is the list's length.
 theorem Array.sizeToList ∀ (array: Array a): array.size = List.length array.toList := byComputing

@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-ARRAY-COPY] Warning: this `set` copies its array: it is a top-level constant, shared by every use
+   ╭─[ accept/array-copy-constant.sw:8:35 ]
+   │
+ 8 │ def setConstant (i: Nat): Nat := (blank.set i 1).size
+   │                                   ──┬───┬──────  
+   │                                     ╰──────────── a constant
+   │                                         │        
+   │                                         ╰──────── copies the whole array, O(size)
+   │ 
+   │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+───╯
