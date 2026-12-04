@@ -43852,7 +43852,7 @@
     {
       "id": 6038,
       "title": "Research: interfaces over type formers (Functor, Foldable/ToList): minimal Type 1 interfaces over Type 0 containers vs cumulativity vs universe polymorphism; kernel, elaborator, instance search, erasure, extraction; Lean/Agda/Idris from sources; what programs gain; recommendation + D question",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
@@ -43860,7 +43860,10 @@
       "body": "Matt, 4 Dec ~22:00, in chat: 'If type classes can't express things like Functor, that feels like it would be nice to be able to make that work.' Revisits interfaces.md non-goals and §5.15 D168 (decisions are soft: reopen with evidence). Feeds SW-6037 (what .. spreads). Fable paper lane, est. 30 min.\n\n21:59 Fable paper lane started (est. 30 min).\n\n22:07 note done (891099f12, 28bae1346; ~7 min, est. 30). D3960 on the page; D3961, D3962 follow. Findings: special cases dot.rs:610, check.rs:7268 (for SW-6037); 132 ...ToList bridge lemmas survey; interfaces.md §5.15 wording; reject/interface-shape.sw if D3960 yes. Merge after the SW-6025 verifier. Model result: Fable, worked, 7 min (est. 30).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "891099f12",
+        "28bae1346"
+      ]
     },
     {
       "id": 6039,
