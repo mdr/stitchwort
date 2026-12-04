@@ -4,8 +4,8 @@
 --| root's `size / 2`th power is -1 ([`HalfTurn`]), in any modulus.
 
 namespace Aoc.Year2026.Day04.Periodicity.Proofs
-import Aoc.Year2026.Day04.Periodicity (IsPowerOfTwo, inverseTransform, mirrored, transform)
-import Std (Array, List, Mod, Nat)
+import Aoc.Year2026.Day04.Periodicity (IsPowerOfTwo, inverse, inverseTransform, mirrored, transform)
+import Std (Array, Eq, List, Mod, Nat)
 
 --| The transform by its definition: the polynomial with coefficients `values` at `root ^ k`.
 def dft [n: Nat] (root: Mod n) (values: Array (Mod n)) (k: Nat): Mod n :=
@@ -53,3 +53,22 @@ theorem dftMirroredMul ∀ [n: Nat]
     (below: k < a.size):
     dft root a (mirrored a.size k) * dft root b k = dft root (Array.tabulate a.size (correlation a.size a b)) k :=
   ?
+
+--| A fold whose every step keeps an array's size keeps its size.
+theorem foldKeepsSize ∀ (items: List b) (start: Array a) (step: Array a → b → Array a)
+    (keeps: ∀ (array: Array a) (item: b) => (step array item).size = array.size):
+    (items.foldLeft start step).size = start.size :=
+  match items with
+    | [] => byComputing
+    | [item, ..rest] => Eq.trans (foldKeepsSize rest (step start item) step keeps) (keeps start item)
+
+theorem transformSize ∀ [n: Nat] (root: Mod n) (values: Array (Mod n)): (transform root values).size = values.size :=
+  let levels := foldKeepsSize _ _ _ (array level =>
+    foldKeepsSize _ array _ (before butterfly => Eq.trans (Array.sizeSet _ _ _) (Array.sizeSet _ _ _)))
+  Eq.trans levels (tabulateSize values.size _)
+
+theorem inverseTransformSize ∀ [n: Nat]
+    (root: Mod n)
+    (values: Array (Mod n)):
+    (inverseTransform root values).size = values.size :=
+  Eq.trans (Array.sizeMap _ _) (transformSize (inverse root) values)

@@ -3,11 +3,8 @@
 --| ([`shortestPeriodAgrees`]), and so the fewest instructions ([`shortestPeriodCorrect`]). A
 --| length passes both searches' tests together: every multiple of it is a good shift (Columns.sw)
 --| exactly when that many instructions could print the barcode, and a shift has no mismatches
---| exactly when it is good (Mismatches.sw).
---|
---| Not proved yet: that `mismatches` returns `trueMismatches`. That is the transform's
---| correctness, with [`valueBelow`] for reading the counts back from their residues, and it waits
---| for `mismatches` to be total.
+--| exactly when it is good (Mismatches.sw). That `mismatches` returns `trueMismatches` is
+--| [`mismatchesTrue`] (Solver.sw).
 
 namespace Aoc.Year2026.Day04.Periodicity.Proofs
 import Aoc.Year2026.Day04 (..)
