@@ -42682,15 +42682,18 @@
     {
       "id": 5954,
       "title": ".unfold resolves too loosely and fakes mutual recursion: rewrite rootFrom.unfold in rootFromFound gives E-DECREASING ('.unfold might mean …searchFrom.unfold, so they are checked together'), even written in full (Aoc.Year2026.Day04.Periodicity.rootFrom.unfold), though the note says the full name settles it",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5954",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "From the AoC session, 4 Dec. Workaround: day 4 moved the root search to Periodicity.Roots. Repro from the commit before b8c94a99b. Opus, 45 min.\n\n16:56: lane started, Opus, est. 45 min.",
+      "body": "From the AoC session, 4 Dec. Workaround: day 4 moved the root search to Periodicity.Roots. Repro from the commit before b8c94a99b. Opus, 45 min.\n\n16:56: lane started, Opus, est. 45 min.\n\nVerified on main (12 unfold/decreasing/dot examples, hashes, tools/fmt check --no-cache 150 namespaces) and pushed; orchestrator moved dot_namespace's doc back (22290394f). Model result: Opus, worked, 15 min (est. 45).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "2e8f300fa",
+        "22290394f"
+      ]
     },
     {
       "id": 5955,
