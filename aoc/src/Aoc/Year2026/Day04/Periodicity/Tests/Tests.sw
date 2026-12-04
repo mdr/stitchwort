@@ -1,6 +1,7 @@
 namespace Aoc.Year2026.Day04.Periodicity.Tests
 import Aoc.Year2026.Day04 (Barcode, parseBarcodes)
 import Aoc.Year2026.Day04.Periodicity (..)
+import Aoc.Year2026.Day04.Periodicity.Roots (TransformModulus)
 import Aoc.Year2026.Day04.Tests (example, inputBarcodes)
 import Std (Array, Fail, List, Mod, Nat, Text)
 
@@ -20,7 +21,7 @@ def barcodesOf (text: Text): List Barcode := Fail.toResult (() => parseBarcodes 
 
 def codesOf (line: Text): List Nat := barcodesOf line |> .concat |> .map stripeCode
 
-def fewestBothWays (line: Text): {Partial} List Nat :=
+def fewestBothWays (line: Text): List Nat :=
   let barcode := barcodesOf line |> .concat
   [fewestInstructions barcode, Aoc.Year2026.Day04.Barcode.fewestInstructions barcode]
 
