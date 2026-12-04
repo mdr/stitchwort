@@ -35,6 +35,180 @@ theorem transformIsDft ∀ [n: Nat]
   let allLevels := rewrite (arithmetic: 0 + width = width) at holds then holds
   rewrite transformFold root values, widthIs then finalIsDft root values width _ sizeIs allLevels k below
 
+--| Summed against the mirrored powers, the transform picks out one value, `size` times: the inner
+--| sums over the roots are `size` at `shift` and zero elsewhere.
+theorem filterDft ∀ [n: Nat]
+    (root: Mod n)
+    (values: Array (Mod n)) (size shift mirror: Nat)
+    (sized: values.size = size)
+    (below: shift < size)
+    (hit: (0 ..< size).sumBy (k => Mod.pow root (k * (shift + mirror))) = Mod.ofNat size)
+    (miss: ∀ (i: Nat) => i < size → i ≠ shift → (0 ..< size).sumBy (k => Mod.pow root (k * (i + mirror))) = Mod.zero):
+    (0 ..< size).sumBy (k => dft root values k * Mod.pow root (k * mirror))
+      = Mod.ofNat size * values.getOr shift Mod.zero :=
+  let v := (i: Nat) => values.getOr i Mod.zero
+  let filtered := (i: Nat) => (0 ..< size).sumBy (k => Mod.pow root (k * (i + mirror)))
+  calc (0 ..< size).sumBy (k => dft root values k * Mod.pow root (k * mirror))
+    _ = (0 ..< size).sumBy (k => (0 ..< size).sumBy (i => v i * Mod.pow root (i * k)) * Mod.pow root (k * mirror)) :=
+      List.sumByCong _ _ _ (k => Eq.cong (t => t * Mod.pow root (k * mirror)) (dftSized root values size k sized))
+    _ = (0 ..< size).sumBy (k => (0 ..< size).sumBy (i => v i * Mod.pow root (i * k) * Mod.pow root (k * mirror))) :=
+      List.sumByCong _ _ _ (k =>
+        (Mod.sumByMulRight _ (Mod.pow root (k * mirror)) (i => v i * Mod.pow root (i * k))).flipped)
+    _ = (0 ..< size).sumBy (i => (0 ..< size).sumBy (k => v i * Mod.pow root (i * k) * Mod.pow root (k * mirror))) :=
+      List.sumBySwap _ _ (k i => v i * Mod.pow root (i * k) * Mod.pow root (k * mirror))
+    _ = (0 ..< size).sumBy (i => v i * filtered i) := List.sumByCong _ _ _ (i =>
+      Eq.trans
+        (List.sumByCong _ _ _ (k =>
+          let combined: Mod.pow root (i * k) * Mod.pow root (k * mirror) = Mod.pow root (k * (i + mirror)) :=
+            Eq.trans
+              (Mod.powAdd root (i * k) (k * mirror)).flipped
+              (Eq.cong (Mod.pow root) (algebra: i * k + k * mirror = k * (i + mirror)))
+          (algebra [v i * combined]: v i * Mod.pow root (i * k) * Mod.pow root (k * mirror)
+            = v i * Mod.pow root (k * (i + mirror)))))
+        (Mod.sumByMulLeft _ (v i) (k => Mod.pow root (k * (i + mirror)))))
+    _ = v shift * filtered shift :=
+      List.sumByRangeSingle (i => v i * filtered i) 0 size shift arithmetic below (j low high apart =>
+        (Eq.trans (Eq.cong (t => v j * t) (miss j high apart)) (Mod.mulZero (v j)): v j * filtered j = Mod.zero))
+    _ = Mod.ofNat size * v shift := Eq.trans (Eq.cong (t => v shift * t) hit) (Mod.mulComm (v shift) (Mod.ofNat size))
+
+theorem zeroPowSucc ∀ [n: Nat] (e: Nat): Mod.pow (Mod.zero: Mod n) (e + 1) = Mod.zero :=
+  Eq.trans (Mod.powSuccStep Mod.zero e) (Mod.zeroMul (Mod.pow Mod.zero e))
+
+--| In a prime modulus, a root with a full turn has an inverse, and their powers cancel.
+theorem inverseRoot ∀ [n: Nat]
+    (root: Mod n) (size: Nat)
+    (prime: Nat.Prime n)
+    (fullTurn: Mod.pow root size = Mod.one)
+    (positive: 0 < size) (e: Nat):
+    Mod.pow root e * Mod.pow (inverse root) e = Mod.one :=
+  let nonzero: root ≠ Mod.zero := isZero =>
+    Mod.oneNeZero prime
+      (calc (Mod.one: Mod n)
+        _ = Mod.pow root size := fullTurn.flipped
+        _ = Mod.pow Mod.zero (size - 1 + 1) :=
+          Eq.trans (Eq.cong (r => Mod.pow r size) isZero) (Eq.cong (Mod.pow Mod.zero) (arithmetic: size = size - 1 + 1))
+        _ = Mod.zero := zeroPowSucc (size - 1))
+  let (j, found, product) := Mod.invPrime prime root nonzero
+  let inverseIs: inverse root = j := rewrite found
+  rewrite inverseIs then Mod.powInvSome root j found e
+
+--| Past size 1, the size is a power of two with exponent at least 1, and the root's power at half
+--| of it is -1.
+theorem halfTurnAt ∀ [n: Nat]
+    (root: Mod n) (size: Nat)
+    (powerOfTwo: IsPowerOfTwo size)
+    (halfTurn: HalfTurn root size)
+    (big: 1 < size):
+    ∃ (m: Nat) => size = Nat.pow 2 (m + 1) ∧ Mod.pow root (Nat.pow 2 m) = -Mod.one :=
+  let (width, sizeIs) := powerOfTwo
+  let negHalf: Mod.pow root (size / 2) = -Mod.one := match halfTurn with
+    | Inl one => (arithmetic [one, big]: Void).impossible
+    | Inr turn => turn
+  let wide: width ≠ 0 := zero =>
+    let one: size = 1 := rewrite sizeIs, zero
+    arithmetic [one, big]
+  let m := width - 1
+  let shape: size = Nat.pow 2 (m + 1) := Eq.trans sizeIs (Eq.cong (Nat.pow 2) (arithmetic: width = width - 1 + 1))
+  let doubled: size = 2 * Nat.pow 2 m := Eq.trans shape (Nat.powSucc 2 m)
+  let halfIs: size / 2 = Nat.pow 2 m :=
+    let regroup: 2 * Nat.pow 2 m = 0 + Nat.pow 2 m * 2 := algebra
+    rewrite doubled, regroup, Nat.divAddMul 0 (Nat.pow 2 m) 2
+  (m, shape, rewrite halfIs at negHalf then negHalf)
+
+--| The root's powers at `k * e`, summed over a full turn: `size` when `size` divides `e`.
+theorem rootSumDivides ∀ [n: Nat]
+    (root: Mod n) (size e m: Nat)
+    (shape: size = Nat.pow 2 (m + 1))
+    (half: Mod.pow root (Nat.pow 2 m) = -Mod.one)
+    (divides: Nat.divides size e = True):
+    (0 ..< size).sumBy (k => Mod.pow root (k * e)) = Mod.ofNat size :=
+  rewrite shape at divides then rewrite shape then Mod.sumPowRootDivides root m e half divides
+
+--| And zero when it doesn't.
+theorem rootSumApart ∀ [n: Nat]
+    (root: Mod n) (size e m: Nat)
+    (shape: size = Nat.pow 2 (m + 1))
+    (half: Mod.pow root (Nat.pow 2 m) = -Mod.one)
+    (apart: Nat.divides size e = False):
+    (0 ..< size).sumBy (k => Mod.pow root (k * e)) = Mod.zero :=
+  rewrite shape at apart then rewrite shape then Mod.sumPowRootApart root m e half apart
+
+--| An index other than `shift`, plus `shift`'s mirror, is not a whole number of turns.
+theorem mirrorApart ∀ (size shift i: Nat)
+    (below: shift < size)
+    (within: i < size)
+    (apart: i ≠ shift):
+    Nat.divides size (i + mirrored size shift) = False :=
+  if zero: shift = 0 then
+    let mirrorZero: mirrored size shift = 0 := rewrite zero then Nat.modSelf size
+    let nonzero: i ≠ 0 := rewrite <- zero then apart
+    rewrite mirrorZero then Nat.dividesSmall size (i + 0) arithmetic arithmetic
+  else
+    let mirrorIs: mirrored size shift = size - shift := Nat.modSmall (size - shift) size arithmetic
+    rewrite mirrorIs then
+      if early: i < shift then Nat.dividesSmall size (i + (size - shift)) arithmetic arithmetic
+      else
+        let after: shift ≠ i := same => apart same.flipped
+        let regroup: i + (size - shift) = i - shift + size := arithmetic
+        rewrite regroup,
+            Nat.dividesMod size (i - shift + size),
+            Nat.modAddOfModZero (i - shift) size size (Nat.modSelf size),
+            <- Nat.dividesMod size (i - shift) then
+          Nat.dividesSmall size (i - shift) arithmetic arithmetic
+
+--| Reading an array scaled by `c` reads the value, times `c`.
+theorem scaledGetOr ∀ [n: Nat]
+    (array: Array (Mod n))
+    (c: Mod n) (i: Nat)
+    (below: i < array.size):
+    (array.map (value => value * c)).getOr i Mod.zero = array.getOr i Mod.zero * c :=
+  List.getOrMapLt array.toList i Mod.zero Mod.zero below (value => value * c)
+
+theorem inverseInverts ∀ [n: Nat] (x: Mod n) (invertible: (Mod.inv x).isSome = True): x * inverse x = Mod.one :=
+  match found: Mod.inv x with | Some y => Mod.invSome x y found
+
+--| The inverse transform undoes the transform, given what the inverse root's powers are and the
+--| filter's two sums.
+theorem inverseCore ∀ [n: Nat]
+    (root: Mod n)
+    (values: Array (Mod n)) (shift mirror: Nat)
+    (below: shift < values.size)
+    (powerOfTwo: IsPowerOfTwo values.size)
+    (invertible: (Mod.inv (Mod.ofNat values.size: Mod n)).isSome = True)
+    (halfInverse: HalfTurn (inverse root) values.size)
+    (inversePowers: ∀ (k: Nat) => Mod.pow (inverse root) (k * shift) = Mod.pow root (k * mirror))
+    (hit: (0 ..< values.size).sumBy (k => Mod.pow root (k * (shift + mirror))) = Mod.ofNat values.size)
+    (miss: ∀ (i: Nat) => i < values.size
+      → i ≠ shift
+      → (0 ..< values.size).sumBy (k => Mod.pow root (k * (i + mirror))) = Mod.zero):
+    (inverseTransform root (Array.tabulate values.size (dft root values))).getOr shift Mod.zero
+      = values.getOr shift Mod.zero :=
+  let size := values.size
+  let spectrum := Array.tabulate size (dft root values)
+  let sized: spectrum.size = size := Array.sizeTabulate size (dft root values)
+  let scale := inverse (Mod.ofNat spectrum.size: Mod n)
+  let scaleIs: scale = inverse (Mod.ofNat size) := Eq.cong (count => inverse (Mod.ofNat count: Mod n)) sized
+  let transformed := transform (inverse root) spectrum
+  let transformedBelow: shift < transformed.size := rewrite transformSize (inverse root) spectrum, sized then below
+  let powerSpectrum: IsPowerOfTwo spectrum.size := rewrite sized then powerOfTwo
+  let halfSpectrum: HalfTurn (inverse root) spectrum.size := rewrite sized then halfInverse
+  let belowSpectrum: shift < spectrum.size := rewrite sized then below
+  let undo := inverseInverts (Mod.ofNat size) invertible
+  calc (inverseTransform root spectrum).getOr shift Mod.zero
+    _ = transformed.getOr shift Mod.zero * scale := scaledGetOr transformed scale shift transformedBelow
+    _ = dft (inverse root) spectrum shift * scale :=
+      Eq.cong (t => t * scale) (transformIsDft (inverse root) spectrum powerSpectrum halfSpectrum shift belowSpectrum)
+    _ = (0 ..< size).sumBy (k => spectrum.getOr k Mod.zero * Mod.pow (inverse root) (k * shift))
+        * inverse (Mod.ofNat size) := rewrite dftSized (inverse root) spectrum size shift sized, scaleIs
+    _ = (0 ..< size).sumBy (k => dft root values k * Mod.pow root (k * mirror)) * inverse (Mod.ofNat size) :=
+      Eq.cong
+        (t => t * inverse (Mod.ofNat size))
+        (List.sumByCongRange _ _ 0 size (k low high =>
+          rewrite Array.getOrTabulate size (dft root values) k Mod.zero high, inversePowers k))
+    _ = Mod.ofNat size * values.getOr shift Mod.zero * inverse (Mod.ofNat size) :=
+      rewrite filterDft root values size shift mirror byComputing below hit miss
+    _ = values.getOr shift Mod.zero := algebra [values.getOr shift Mod.zero * undo]
+
 --| Transforming back, with the inverse root and divided by the size, gives the values again.
 theorem inverseTransformDft ∀ [n: Nat]
     (root: Mod n)
@@ -46,7 +220,68 @@ theorem inverseTransformDft ∀ [n: Nat]
     (below: shift < values.size):
     (inverseTransform root (Array.tabulate values.size (dft root values))).getOr shift Mod.zero
       = values.getOr shift Mod.zero :=
-  ?
+  let size := values.size
+  let mirror := mirrored size shift
+  let positive: 0 < size := arithmetic
+  if one: size = 1 then
+    let start: shift = 0 := arithmetic
+    let mirrorZero: mirror = 0 := rewrite start then Nat.modSelf size
+    let inversePowers := (k: Nat) =>
+      (rewrite mirrorZero, start, (arithmetic: k * 0 = 0), Mod.powZero (inverse root): Mod.pow
+        (inverse root)
+        (k * shift)
+        = Mod.pow root (k * mirror))
+    let hit: (0 ..< size).sumBy (k => Mod.pow root (k * (shift + mirror))) = Mod.ofNat size :=
+      rewrite mirrorZero, start then
+        calc (0 ..< size).sumBy (k => Mod.pow root (k * (0 + 0)))
+          _ = Mod.pow root (0 * (0 + 0)) :=
+            List.sumByRangeSingle (k => Mod.pow root (k * (0 + 0))) 0 size 0 arithmetic positive (k low high apart =>
+              (apart (arithmetic: k = 0)).impossible)
+          _ = Mod.one := Eq.trans (Eq.cong (Mod.pow root) (arithmetic: 0 * (0 + 0) = 0)) (Mod.powZero root)
+          _ = Mod.ofNat size := rewrite one then algebra
+    let miss := (i: Nat) (within: i < size) (apart: i ≠ shift) =>
+      ((apart (arithmetic: i = shift)).impossible: (0 ..< size).sumBy (k => Mod.pow root (k * (i + mirror))) = Mod.zero)
+    inverseCore root values shift mirror below powerOfTwo invertible (Inl one) inversePowers hit miss
+  else
+    let big: 1 < size := arithmetic
+    let fullTurn := fullTurnOf root size powerOfTwo halfTurn big
+    let inverted := inverseRoot root size prime fullTurn positive
+    let (m, shape, half) := halfTurnAt root size powerOfTwo halfTurn big
+    let halfInverse: HalfTurn (inverse root) size := match halfTurn with
+      | Inl one => (arithmetic [one, big]: Void).impossible
+      | Inr turn =>
+        let cancels := inverted (size / 2)
+        Inr (algebra [(-Mod.one) * cancels, Mod.pow (inverse root) (size / 2) * turn])
+    let cancel: Mod.pow root shift * Mod.pow root mirror = Mod.one := calc Mod.pow root shift * Mod.pow root mirror
+      _ = Mod.pow root ((shift + mirror) * 1) :=
+        Eq.trans
+          (Mod.powAdd root shift mirror).flipped
+          (Eq.cong (Mod.pow root) (algebra: shift + mirror = (shift + mirror) * 1))
+      _ = Mod.pow root ((shift + mirror) % size * 1) := (powPeriodic root size (shift + mirror) 1 fullTurn).flipped
+      _ = Mod.pow root (0 * 1) := Eq.cong (turns => Mod.pow root (turns * 1)) (mirroredAdds size shift below)
+      _ = Mod.one := Eq.trans (Eq.cong (Mod.pow root) (arithmetic: 0 * 1 = 0)) (Mod.powZero root)
+    let back: Mod.pow (inverse root) shift = Mod.pow root mirror :=
+      let undone := inverted shift
+      algebra [Mod.pow root mirror * undone, (-Mod.pow (inverse root) shift) * cancel]
+    let inversePowers := (k: Nat) =>
+      (calc Mod.pow (inverse root) (k * shift)
+        _ = Mod.pow (Mod.pow (inverse root) shift) k :=
+          Eq.trans
+            (Eq.cong (Mod.pow (inverse root)) (algebra: k * shift = shift * k))
+            (Mod.powMul (inverse root) shift k)
+        _ = Mod.pow (Mod.pow root mirror) k := Eq.cong (base => Mod.pow base k) back
+        _ = Mod.pow root (k * mirror) :=
+          Eq.trans
+            (Mod.powMul root mirror k).flipped
+            (Eq.cong (Mod.pow root) (algebra: mirror * k = k * mirror)): Mod.pow (inverse root) (k * shift)
+        = Mod.pow root (k * mirror))
+    let hitDivides: Nat.divides size (shift + mirror) = True :=
+      rewrite Nat.dividesMod size (shift + mirror), mirroredAdds size shift below
+    let miss := (i: Nat) (within: i < size) (apart: i ≠ shift) =>
+      rootSumApart root size (i + mirror) m shape half (mirrorApart size shift i below within apart)
+    inverseCore root values shift mirror below powerOfTwo invertible halfInverse inversePowers
+      (rootSumDivides root size (shift + mirror) m shape half hitDivides)
+      miss
 
 --| The transform of a tabulated array, as a sum over the function.
 theorem dftTabulate ∀ [n: Nat]

@@ -5,7 +5,7 @@
 namespace Aoc.Year2026.Day04.Periodicity.Proofs
 import Aoc.Year2026.Day04 (..)
 import Aoc.Year2026.Day04.Periodicity (stripeCode)
-import Std (DecEq, Finite, List, Nat)
+import Std (Finite, List, Nat)
 
 theorem termAtMost ∀ (first second: Stripe): mismatchTerm (stripeCode first) (stripeCode second) ≤ 192 :=
   let pair := (first, second)
