@@ -1,5 +1,5 @@
 {
-  "next": 5884,
+  "next": 5886,
   "tickets": [
     {
       "id": 47,
@@ -41678,6 +41678,32 @@
       "labels": [],
       "epic": "syntax-language",
       "body": "Matt answered D3946 yes, 4 Dec 11:44: Opus design note, then build on guards. Builds on docs/proposals/non-linear-patterns.md. Opus paper lane, est. 30 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5884,
+      "title": "Cost model: Array natives get declared runtime costs in the native table (D3873): getOr/get/getLt/set/size/push O(1), replicate/tabulate/fromList/toList O(count); audited against counted runs",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "scratchpad/sw-5884",
+      "labels": [],
+      "epic": "goal-as-written",
+      "body": "From the AoC session (Matt asked), 4 Dec: day 4's scan is O(n²) run but O(n³) provable, since f.time charges Array ops by their List definitions. Opus paper lane first (how the table works today; D question on set/push when the array is shared), then build.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5885,
+      "title": "std: List.find time lemma (as List.mapTimeIs)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From the AoC session, 4 Dec. After the Array cost table lands. Sonnet, 15 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
