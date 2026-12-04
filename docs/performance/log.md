@@ -46,6 +46,47 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 4 Dec 2026
 
+### SW-5979: `arithmetic` compares a sum's parts folded only: std's `Set.foldInsertTimeAtMost` 221.6M -> 7.8M steps, `Bag.foldAddTimeAtMost` 219.3M -> 7.5M
+
+- **Status:** kept (Opus lane). What `arithmetic` proves is unchanged.
+- **Problem.** The two theorems were about 441M of std's ~850M check
+  steps (Overmind's per-declaration report). SW-5634's entry put
+  `Bag.foldAddTimeAtMost`'s cost in unification; it is in `arithmetic`.
+  `STITCHWORT_STEP_PHASES` put 221.3M of `Set.foldInsertTimeAtMost`'s
+  221.8M in read-back, and `STITCHWORT_BIG_READBACK=20000` found 483
+  read-backs of about 55,000-57,000 nodes, 464 of them under
+  `Quoter::mul_left`, from the four local lemmas' `arithmetic` calls
+  (`succLe`, `levelsLe`, `fits`, `total`; 115-120 each). Their own goals
+  are tiny, but `arithmetic` reads every fact in scope, among them `here`
+  and `ih`, whose bounds hold `(3 * Nat.log2 (size + 1) + 3) * (bound +
+  35)` with `size` a fold's. `quote` asks `mul_left` of every sum `a + (b +
+  …)` whether it is copies of `a`; when `a` and `b` differed folded,
+  `mul_left` read both back unfolded to compare them again, and the
+  unfolded `Nat.log2` of a fold's `Set.size` is some 450,000 steps.
+- **How measured.** `stitchwort check --std --std-dir . Bag/Time.sw
+  Set/Time.sw --timings=all` from `crates/elab/src/std` (steps per
+  declaration, deterministic), release, before (3c5223fe6) and after; a
+  comment appended to a file forced its recheck past the cache for the
+  before figures. All measured.
+- **Change** (`crates/elab/src/omega.rs`, `mul_left`). Copies of `k * t`
+  are the same value and read back the same folded, so a part that
+  differs folded is not a copy, and there is no unfolded comparison; it is
+  kept only for a part too large to read back folded. Two parts equal only
+  unfolded are still one atom when the sum is quoted (`atom`'s conversion
+  check), so a fact reads the same.
+- **Results** (steps, before / after): `Set.foldInsertTimeAtMost` 221.6M /
+  7.8M, `Bag.foldAddTimeAtMost` 219.3M / 7.5M, `Set.fromListTimeBound`
+  12.6M / 11.0M, `Bag.fromListTimeBound` 6.0M / 5.9M,
+  `Set.fromListTimeAtMostLength` 4.6M / 3.0M. A probe with 1 and 8 facts
+  `t ≤ (3 * Nat.log2 (fold's size + 1) + 3) * (b + 35 + i)` in scope:
+  1.12M / 0.46M and 9.13M / 3.83M.
+- **Not done.** What is left of the two theorems is still read-back (7.4M
+  of 7.8M): each fact's `Nat.log2` atom is read back unfolded (about
+  29,000 nodes, twice a fact a call), as atoms are (SW-5986). Reading
+  atoms folded, or once per `arithmetic` call, would be the next step.
+- **Links.** SW-5979, SW-5634. Test:
+  `check_work::arithmetic_compares_the_parts_of_a_sum_folded`.
+
 ### SW-6022: `Decidable.notNotOf` moves into the core, so a guard loads no library file: check-closed-indexed 1,536,703 -> 1,476,007 steps (-3.9%)
 
 - **Problem.** SW-5937's sweep (ab28ef09f) turned `if y == x` arms into
