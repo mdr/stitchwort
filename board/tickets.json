@@ -41751,12 +41751,12 @@
     {
       "id": 5888,
       "title": "Equality patterns stage 2: a repeat in an arm means equal (lowered to guard if c = c✝ via DecEq), c✝ display, messages, go-to-definition/rename, syntax.md, guide, feature-tour page",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "SW-5888",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5883 (docs/proposals/equality-patterns.md). After stage 1. Opus, 50 min.",
+      "body": "From SW-5883 (docs/proposals/equality-patterns.md). After stage 1. Opus, 50 min.\n\n12:57 4 Dec: Opus, est. 50 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -41945,7 +41945,7 @@
       "where": "overmind:SW-5902",
       "labels": [],
       "epic": "std-library",
-      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). After the sketch; may be the ring interface's first instance. Sonnet/Opus.\n\n12:37 4 Dec: Sonnet, est. 45 min.\n\n12:45: moved to Overmind's build lane (Speedwell load ~98).",
+      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). After the sketch; may be the ring interface's first instance. Sonnet/Opus.\n\n12:37 4 Dec: Sonnet, est. 45 min.\n\n12:45: moved to Overmind's build lane (Speedwell load ~98).\n\nOvermind started it ~12:47 (origin/main 6e4a40db1); est. 45 min, due ~13:32; check at 1.5× (~13:55).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
