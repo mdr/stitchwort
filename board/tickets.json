@@ -1,5 +1,5 @@
 {
-  "next": 5975,
+  "next": 5976,
   "tickets": [
     {
       "id": 47,
@@ -42957,6 +42957,19 @@
       "labels": [],
       "epic": "elaborator-kernel",
       "body": "From SW-5960 (Overmind, Sonnet), read from code; its probe with a user type Set still checked, no failing case yet. Pair with SW-5926 (speculative loader edges). Opus, 30 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5975,
+      "title": "L-UNUSED-IMPORT wrongly flags an import used only inside arithmetic [...] hints: day 4 Cost.sw imports Option for Option.getOrElseTimeIs (…) 0 in fewestInstructionsTimeAtMost's arithmetic hint list; lint says unused, removing it gives E-UNKNOWN-NAME",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From the AoC session, 4 Dec (cb1d68338). Repro: stitchwort lint Aoc.Year2026.Day04. Likely hint lists are elaborated under Scope::without_noting or outside the use-recording pass; check other tactic hint lists (simp/rewrite) too. Sonnet, 25 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
