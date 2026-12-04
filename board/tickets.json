@@ -43675,12 +43675,12 @@
     {
       "id": 6025,
       "title": "Lint hint: a match on an Option whose None arm only calls Fail.fail msg and whose Some x arm returns x suggests .orFail msg, with a quick fix (same for Result with Result.orFail)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6025",
       "labels": [],
       "epic": "diagnostics",
-      "body": "Matt's request, relayed by the AoC session 4 Dec. Example (AoC 2026 day 4's parser): match line.chars.map Stripe.fromLetter |> .nonEmpty with | Some barcode => barcode | None => Fail.fail \"…\" → line.chars.map Stripe.fromLetter |> .nonEmpty |> .orFail \"…\". Option.orFail at std/Fail/Fail.sw:33. Fix only when same term (or the hint without a fix otherwise; say which). Sonnet, 30 min.",
+      "body": "Matt's request, relayed by the AoC session 4 Dec. Example (AoC 2026 day 4's parser): match line.chars.map Stripe.fromLetter |> .nonEmpty with | Some barcode => barcode | None => Fail.fail \"…\" → line.chars.map Stripe.fromLetter |> .nonEmpty |> .orFail \"…\". Option.orFail at std/Fail/Fail.sw:33. Fix only when same term (or the hint without a fix otherwise; say which). Sonnet, 30 min.\n\n21:23: lane started, Sonnet, est. 30 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
