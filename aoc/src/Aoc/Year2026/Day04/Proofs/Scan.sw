@@ -15,7 +15,7 @@ theorem mergeFromTrue ∀ (length: Nat)
     (sized: instructions.size = length)
     (noClash: ∀ (column: Nat) => instructions.getOr column AnyColor ≠ Clash)
     (index: Nat) (stripes: List Requirement):
-    printableIn.mergeFrom length instructions index stripes = True
+    mergeFrom length instructions index stripes = True
       ↔ ∃ (paint: Nat → Color) => (∀ (column: Nat) => column < length
         → (instructions.getOr column AnyColor).allows (paint column) = True)
         ∧ ∀ (offset: Nat) (stripe: Requirement) => stripes.get offset = Some stripe
