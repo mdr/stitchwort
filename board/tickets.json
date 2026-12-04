@@ -1,5 +1,5 @@
 {
-  "next": 5892,
+  "next": 5897,
   "tickets": [
     {
       "id": 47,
@@ -41685,12 +41685,12 @@
     {
       "id": 5884,
       "title": "Cost model: Array natives get declared runtime costs in the native table (D3873): getOr/get/getLt/set/size/push O(1), replicate/tabulate/fromList/toList O(count); audited against counted runs",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "scratchpad/sw-5884",
       "labels": [],
       "epic": "goal-as-written",
-      "body": "From the AoC session (Matt asked), 4 Dec: day 4's scan is O(n²) run but O(n³) provable, since f.time charges Array ops by their List definitions. Opus paper lane first (how the table works today; D question on set/push when the array is shared), then build.",
+      "body": "From the AoC session (Matt asked), 4 Dec: day 4's scan is O(n²) run but O(n³) provable, since f.time charges Array ops by their List definitions. Opus paper lane first (how the table works today; D question on set/push when the array is shared), then build.\n\n11:55: note done (6 min, est. 20). Rec: last-use charging (D3949), size + 1 interim. Stages SW-5892 SW-5893 SW-5894 SW-5895. Model result: Opus, worked, 6 min (est. 20).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -41782,6 +41782,71 @@
       "labels": [],
       "epic": "docs-tutorials",
       "body": "From SW-5883 (docs/proposals/equality-patterns.md). Findings 3-4. Sonnet, 15 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5892,
+      "title": "Array costs stage 1: trusted native time entries (std-only, registry-bound natives); Array getOr/get/getLt/size/replicate at runtime cost, changes (set/push/pop) at size + 1; construction and toList charged; call-count audit cases; docs, snapshot",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "goal-as-written",
+      "body": "From SW-5884 (docs/proposals/array-costs.md). Doesn't wait for D3949. Opus, 45 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5893,
+      "title": "Array costs stage 2: growth audit on the machine and a zero-copy check where no copy is charged",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "goal-as-written",
+      "body": "From SW-5884 (docs/proposals/array-costs.md). After stage 1. Sonnet, 30 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5894,
+      "title": "Array costs stage 3: last-use charging for array changes (1 where the derivation sees the last use, size + 1 elsewhere)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "goal-as-written",
+      "body": "From SW-5884 (docs/proposals/array-costs.md). Waits for D3949. Opus, 2 × 45 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5895,
+      "title": "Day 4 scan bound at O(n²) with Array costs",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "goal-as-written",
+      "body": "From SW-5884 (docs/proposals/array-costs.md). After stage 3 and SW-5885. Sonnet, 30 min; or the AoC session.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5896,
+      "title": "Copy note never shows in stitchwort test (run_partial) nor for arrays under 1,000 elements; on JS, reading an older array version costs one step per later change",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "From SW-5884 (docs/proposals/array-costs.md). Findings. Sonnet, 20 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
