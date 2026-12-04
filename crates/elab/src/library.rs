@@ -1286,7 +1286,9 @@ impl Elaborator {
                     if key == name.text || key.ends_with(&format!(".{}", name.text)))
             })?;
             let head = crate::module::signature_result_head(decl, 1 + applied)?;
-            namespace = self.data_namespace(head)?;
+            // A name the library's declaration writes, not this file: looking
+            // it up here uses none of the file's imports.
+            namespace = self.scope.without_noting(|| self.data_namespace(head))?;
         }
         Some(namespace)
     }

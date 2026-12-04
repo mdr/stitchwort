@@ -14,7 +14,8 @@
 //! so they don't count: that is the case the lint is for. Nor does a lookup
 //! made only to print a name (a type in a message, or the editor's hovers,
 //! which `check` doesn't make), so the editor and `lint --fix` find what
-//! `lint` does.
+//! `lint` does; nor the loader's reading of a library method's written
+//! result type, to find which files a chain of dot calls needs.
 //!
 //! Left alone (docs/syntax.md, "Lints"): `import N (..)`; an item that
 //! didn't register (an error, a repeat, a constructor listed beside its
