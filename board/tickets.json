@@ -41877,15 +41877,17 @@
     {
       "id": 5897,
       "title": "std loader's reference analysis misses x.m dot-calls on an unannotated receiver in a library file (E-INTERNAL 'reference analysis missed this use'); seen with text.toList.everyNth in Text.everyNth",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "SW-5897",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "From SW-5872 (Sonnet), 4 Dec. Reproduce first. Sonnet/Opus, 30 min.\n\n13:05 4 Dec: Sonnet, est. 30 min.\n\n13:29: lane done (34ecf737c, 22 min, est. 30). Reproduced; cause: untyped dot targets dropped as cycles; fix follows receiver chain types. Merged; verifying. Finding SW-5926.",
+      "body": "From SW-5872 (Sonnet), 4 Dec. Reproduce first. Sonnet/Opus, 30 min.\n\n13:05 4 Dec: Sonnet, est. 30 min.\n\n13:29: lane done (34ecf737c, 22 min, est. 30). Reproduced; cause: untyped dot targets dropped as cycles; fix follows receiver chain types. Merged; verifying. Finding SW-5926.\n\nVerified on main (Text 28/28, prelude hash, bound-to-prelude: 5/5) and pushed. Model result: Sonnet, worked, 22 min (est. 30).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "34ecf737c"
+      ]
     },
     {
       "id": 5898,
