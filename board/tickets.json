@@ -41800,15 +41800,17 @@
     {
       "id": 5892,
       "title": "Array costs stage 1: trusted native time entries (std-only, registry-bound natives); Array getOr/get/getLt/size/replicate at runtime cost, changes (set/push/pop) at size + 1; construction and toList charged; call-count audit cases; docs, snapshot",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "SW-5892",
       "labels": [],
       "epic": "goal-as-written",
-      "body": "From SW-5884 (docs/proposals/array-costs.md). Doesn't wait for D3949. Opus, 45 min.\n\n11:55 4 Dec: Opus, est. 45 min.\n\n12:31: lane done (53970d892, 33 min, est. 45). Reviewed: @[nativeTime] defines f.time by a std definition (no axiom; kernel untouched), allowed only on RUNTIME_NATIVE_DEFS in std; counter charges the same. Merged (prelude snapshot conflict with SW-5873 resolved by hand); verifying. Findings SW-5913 SW-5914.",
+      "body": "From SW-5884 (docs/proposals/array-costs.md). Doesn't wait for D3949. Opus, 45 min.\n\n11:55 4 Dec: Opus, est. 45 min.\n\n12:31: lane done (53970d892, 33 min, est. 45). Reviewed: @[nativeTime] defines f.time by a std definition (no axiom; kernel untouched), allowed only on RUNTIME_NATIVE_DEFS in std; counter charges the same. Merged (prelude snapshot conflict with SW-5873 resolved by hand); verifying. Findings SW-5913 SW-5914.\n\nVerified on main (cost_audit, hash_stability, pins, time/cost/stepped examples, soundness: 36/36) and pushed. Model result: Opus, worked, 33 min (est. 45).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "53970d892"
+      ]
     },
     {
       "id": 5893,
