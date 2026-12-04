@@ -42492,12 +42492,12 @@
     {
       "id": 5942,
       "title": "bound_names (syntax/lower/patterns.rs) is allowlisted for recursion but recurses down a list pattern's right spine: a very long list pattern may overflow",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "SW-5942",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5922 (Overmind, Sonnet). Not tried. Sonnet, 15 min.\n\n14:46 4 Dec: Sonnet with SW-5943 and SW-5948's lower/ functions, est. 35 min.",
+      "body": "From SW-5922 (Overmind, Sonnet). Not tried. Sonnet, 15 min.\n\n14:46 4 Dec: Sonnet with SW-5943 and SW-5948's lower/ functions, est. 35 min.\n\nProgress: fixed in lane/SW-5942. bound_names, has_absurd, Found::walk loop down the list/tuple spine; repeat_in saves the first alternative's names instead of re-walking (linear). Tests: a_very_long_list_pattern_lowers, nested_or_patterns_lower_in_linear_time.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42505,12 +42505,12 @@
     {
       "id": 5943,
       "title": "repeat_in walks an or-pattern's first alternative twice, so nested or-patterns cost exponentially in depth",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "SW-5942",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5922 (Overmind). Read, not measured. Sonnet, 15 min.",
+      "body": "From SW-5922 (Overmind). Read, not measured. Sonnet, 15 min.\n\nProgress: fixed in lane/SW-5942. bound_names, has_absurd, Found::walk loop down the list/tuple spine; repeat_in saves the first alternative's names instead of re-walking (linear). Tests: a_very_long_list_pattern_lowers, nested_or_patterns_lower_in_linear_time.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42575,7 +42575,7 @@
       "where": "SW-5949 (consume/time part), SW-5942 (lower part)",
       "labels": [],
       "epic": "test-infra",
-      "body": "Found by the SW-5922 verifier, 4 Dec. Lanes should run recursion::self_recursion_is_guarded_or_stated when adding recursive Rust functions (brief line). Sonnet, 30 min.",
+      "body": "Found by the SW-5922 verifier, 4 Dec. Lanes should run recursion::self_recursion_is_guarded_or_stated when adding recursive Rust functions (brief line). Sonnet, 30 min.\n\nProgress: lower/ half done in lane/SW-5942 (repeats.rs has_absurd/walk, tests first_alt).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
