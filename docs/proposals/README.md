@@ -119,6 +119,7 @@ status line now says the wrong thing; the details are in
 | [functional-induction.md](functional-induction.md) | Functional induction that proofs use: fix std's `match induct` (B1), teach it, cases for partly overlapped guarded arms and calls in inner `match`es | proposed: one D question (re-scope, case shape) | SW-4229 |
 | [omega.md](omega.md) | `omega`: linear arithmetic by a checked certificate | built: `crates/elab/src/omega.rs`, `crates/elab/src/std/Omega/` | SW-101, SW-314, SW-315, SW-326 |
 | [proof-automation.md](proof-automation.md) | Rewriting under binders, `ring`, and a controlled `simp` | built, stages 0-2 (`crates/elab/src/ring.rs`); `simp` (stage 3) deferred | SW-374; open SW-897, SW-904 |
+| [ring-algebra.md](ring-algebra.md) | `algebra` and finite sums over any commutative ring (`Mod n` first): a std `CommRing` interface with one soundness proof, against lifting `Mod n` goals to `Int` | proposed: one D question (§8) | SW-5982; SW-5980, SW-5981, SW-5983 |
 | [simp.md](simp.md) | Automatic case splitting, and where `simp` fits | built, stage 1 as `cases`: `crates/elab/src/cases.rs` | SW-592 |
 | [decide.md](decide.md) | `decide`: check every case of a finite statement | built: `crates/elab/src/derive_finite.rs` (SW-807) | SW-800, SW-807 |
 | [bool-and-prop.md](bool-and-prop.md) | Whether a decidable fact lives in `Bool` or `Prop`: tests first, `Decidable` as a `Bool` with proofs, no `propext` | proposed: D3479-D3482 open | SW-2692 |
