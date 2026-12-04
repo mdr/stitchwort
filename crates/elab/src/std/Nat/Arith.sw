@@ -769,6 +769,17 @@ theorem Nat.powMono ∀ (b e f: Nat) (h: e ≤ f): Nat.pow (Succ b) e ≤ Nat.po
     (Eq.trans (Eq.flipped (Nat.powAdd (Succ b) e (f - e))) (Eq.cong (t => Nat.pow (Succ b) t) (Nat.addSubCancel e f h)))
     (Nat.leMulPos (Nat.pow (Succ b) e) (Nat.pow (Succ b) (f - e)) (Nat.powSuccPos b (f - e)))
 
+--| A power of a positive base is positive (Mathlib's `Nat.pow_pos`).
+theorem Nat.powPos ∀ (b e: Nat) (positive: 1 ≤ b): 1 ≤ Nat.pow b e := match b with
+  | Zero => Void.impossible (Bool.falseNotTrue positive)
+  | Succ b => Nat.powSuccPos b e
+
+--| A larger exponent gives a power at least as large, for a positive base
+--| (Mathlib's `Nat.pow_le_pow_right`).
+theorem Nat.powLePowRight ∀ (b e f: Nat) (positive: 1 ≤ b) (h: e ≤ f): Nat.pow b e ≤ Nat.pow b f := match b with
+  | Zero => Void.impossible (Bool.falseNotTrue positive)
+  | Succ b => Nat.powMono b e f h
+
 theorem Nat.addTwo ∀ (n: Nat): n + 2 = Succ (Succ n) := rewrite Nat.addSucc n 1, Nat.addOne n
 
 --| `m == n` on numbers is `Nat.equal m n`: the test of [`Nat.decEq`].
