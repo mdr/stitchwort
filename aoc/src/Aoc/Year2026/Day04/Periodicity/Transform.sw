@@ -3,7 +3,6 @@
 --| radix-2 butterflies (1965). Exact, unlike a floating-point FFT, as long as
 --| every true coefficient of the result is below the modulus.
 namespace Aoc.Year2026.Day04.Periodicity
-import Aoc.Year2026.Day04.Periodicity.Roots (nextPowerOfTwoIs)
 import Std (Array, List, Mod, Nat)
 
 def inverse [n: Nat] (x: Mod n): Mod n := x.inv.getOrElse Mod.zero

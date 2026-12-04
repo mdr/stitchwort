@@ -5,7 +5,6 @@
 --| convolution (Clifford and Clifford 2007).
 namespace Aoc.Year2026.Day04.Periodicity
 import Aoc.Year2026.Day04 (Barcode, Color, Stripe, parseBarcodes)
-import Aoc.Year2026.Day04.Periodicity.Roots (nextPowerOfTwoIs)
 import Std (Array, Bool, Fail, IO, List, Mod, Nat)
 
 def main(): {IO, Fail} () :=
