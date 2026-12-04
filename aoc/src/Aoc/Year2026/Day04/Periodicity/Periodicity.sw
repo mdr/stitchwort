@@ -7,7 +7,7 @@ namespace Aoc.Year2026.Day04.Periodicity
 import Aoc.Year2026.Day04 (Barcode, Color, Stripe, parseBarcodes)
 import Std (Array, Bool, Fail, IO, List, Mod, Nat)
 
-def main(): {IO, Fail} () :=
+def main(): {IO, Fail, Partial} () :=
   let barcodes := IO.readAll() |> parseBarcodes
   IO.print "Part 1: ${solvePart1 barcodes}"
   IO.print "Part 2: ${solvePart2 barcodes}"
@@ -24,35 +24,35 @@ def stripeCode: Stripe → Nat
   | Seen Violet => 6
 
 --| For each shift `s`, `Σ j, a * b * (a - b)^2` over the overlapping codes `a` at `j` and `b` at
---| `j + s`: zero exactly when the shift is good. Each term is at most 6 * 6 * 5^2 = 900, so a
---| barcode under a million stripes keeps every sum below `modulus` and a zero is a true zero.
---| The sum is three correlations, `a³b - 2a²b² + ab³`, of the codes' powers with each other, so
---| three transforms serve them all: combined at the roots as in `correlate`, and transformed
---| back once.
-def mismatches (codes: List Nat): List Residue :=
+--| `j + s`: zero exactly when the shift is good. Each term is at most 2 * 6 * 4^2 = 192, so every
+--| sum is at most `192 * length`, and the modulus is chosen above that so the sums come back
+--| exactly. The sum is three correlations, `a³b - 2a²b² + ab³`, of the codes' powers with each
+--| other, so three transforms serve them all: combined at the roots as in `correlate`, and
+--| transformed back once.
+def mismatches (codes: List Nat): {Partial} List Nat :=
   if codes.isEmpty then []
   else
     let length := codes.length
     let size := Nat.nextPowerOfTwo (2 * length - 1)
-    let powerAtRoots := (exponent: Nat) =>
-      atRoots size (codes.map (code => (Mod.ofNat (Nat.pow code exponent): Residue)))
+    let chosen := findTransformModulus size (192 * length)
+    let root := chosen.rootMod
+    let powerAtRoots := (exponent: Nat) => atRoots root size (codes.map (code => Mod.ofNat (Nat.pow code exponent)))
     let codes1 := powerAtRoots 1
     let codes2 := powerAtRoots 2
     let codes3 := powerAtRoots 3
-    let at := (spectrum: Array Residue) (index: Nat) => spectrum.getOr index Mod.zero
+    let at := (spectrum: Array (Mod chosen.modulus)) (index: Nat) => spectrum.getOr index Mod.zero
     let combined := Array.tabulate size (index =>
       let mirror := mirrored size index
       let squares := at codes2 mirror * at codes2 index
       at codes3 mirror * at codes1 index - squares - squares + at codes1 mirror * at codes3 index)
-    inverseTransform (rootOfUnity size) combined |> .toList |> .take length
+    inverseTransform root combined |> .toList |> .take length |> .map .value
 
-def fewestInstructions (barcode: Barcode): Nat :=
+def fewestInstructions (barcode: Barcode): {Partial} Nat :=
   let length := barcode.length
-  let goodShift := mismatches (barcode.map stripeCode) |> .map Mod.isZero |> Array.fromList
-  let printableIn := (period: Nat) =>
-    (1 ..= (length - 1) / period).all (multiple => goodShift.getOr (multiple * period) False)
+  let goodShift := mismatches (barcode.map stripeCode) |> .map (mismatch => mismatch == 0) |> Array.fromList
+  let printableIn := (period: Nat) => List.stepRange period length period |> .all (shift => goodShift.getOr shift False)
   (1 ..= length).find printableIn |> .getOrElse 0 -- only an empty barcode finds no length
 
-def solvePart1 (barcodes: List Barcode): Nat := barcodes.sumBy fewestInstructions
+def solvePart1 (barcodes: List Barcode): {Partial} Nat := barcodes.sumBy fewestInstructions
 
-def solvePart2 (barcodes: List Barcode): Nat := fewestInstructions barcodes.concat
+def solvePart2 (barcodes: List Barcode): {Partial} Nat := fewestInstructions barcodes.concat
