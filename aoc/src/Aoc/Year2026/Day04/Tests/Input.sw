@@ -7,3 +7,4 @@ import Std (Text)
 def inputBarcodes: Text := include "../../../../../inputs/2026/day04.txt"
 
 test "real input, part 1" := trySolve1 inputBarcodes == Ok 7984
+test "real input, part 2" := trySolve2 inputBarcodes == Ok 1999

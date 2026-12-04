@@ -4,6 +4,7 @@ import Std (Bool, Char, Fail, IO, List, Nat, Text)
 def main(): {IO, Fail} () :=
   let barcodes := IO.readAll() |> parseBarcodes
   IO.print "Part 1: ${solvePart1 barcodes}"
+  IO.print "Part 2: ${solvePart2 barcodes}"
 
 type Color = | Red | Orange | Yellow | Green | Blue | Violet
 
@@ -33,3 +34,5 @@ def Barcode.fewestInstructions (barcode: Barcode): Nat :=
   (1 ..= barcode.length).find barcode.repeatsEvery |> .getOrElse 0 -- only an empty barcode finds no length
 
 def solvePart1 (barcodes: List Barcode): Nat := barcodes.sumBy .fewestInstructions
+
+def solvePart2 (barcodes: List Barcode): Nat := Barcode.fewestInstructions barcodes.concat
