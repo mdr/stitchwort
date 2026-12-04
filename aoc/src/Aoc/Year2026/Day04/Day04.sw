@@ -12,16 +12,11 @@ type Stripe = | Seen (color: Color) | Unreadable
 
 type Barcode = NonEmptyList Stripe
 
-def parseBarcodes (input: Text): {Fail} NonEmptyList Barcode := match input.lines.map Barcode.parse |> .nonEmpty with
-  | Some barcodes => barcodes
-  | None => Fail.fail "there are no barcodes"
+def parseBarcodes (input: Text): {Fail} NonEmptyList Barcode :=
+  input.lines.map Barcode.parse |> .nonEmpty |> .orFail "there are no barcodes"
 
-def Barcode.parse (line: Text): {Fail} Barcode := match line.chars.map Stripe.fromLetter |> .nonEmpty with
-  | Some barcode => barcode
-  | None => Fail.fail "a barcode has at least one stripe"
-
-def Barcode.join (barcodes: NonEmptyList Barcode): Barcode :=
-  { head = barcodes.head.head, tail = barcodes.head.tail ++ barcodes.tail.flatMap .toList }
+def Barcode.parse (line: Text): {Fail} Barcode :=
+  line.chars.map Stripe.fromLetter |> .nonEmpty |> .orFail "a barcode has at least one stripe"
 
 def Stripe.fromLetter: Char → {Fail} Stripe
   | 'r' => Seen Red
@@ -55,8 +50,6 @@ def printableIn (requirements: NonEmptyList Requirement) (length: Nat): Bool :=
         | merged => mergeFrom (instructions.set column merged) (index + 1) stripes
   mergeFrom (Array.replicate length AnyColor) 0 requirements.toList
 
---| Each instruction paints one colour, so the search starts at the number of colours the barcode
---| shows.
 def Barcode.fewestInstructions (barcode: Barcode): Nat :=
   let requirements := barcode.map .requirement
   (barcode.fewestPossible ..< barcode.length).find (printableIn requirements) |> .getOrElse barcode.length
@@ -67,8 +60,9 @@ def Barcode.shows (barcode: Barcode) (color: Color): Bool := barcode.any (.shows
 
 def Stripe.shows (stripe: Stripe) (color: Color): Bool := stripe == Seen color
 
+--| Each instruction paints one colour, so it takes at least one instruction per colour shown.
 def Barcode.fewestPossible (barcode: Barcode): Nat := Nat.max 1 barcode.colors.length
 
 def solvePart1: (barcodes: NonEmptyList Barcode) → Nat := .sumBy .fewestInstructions
 
-def solvePart2 (barcodes: NonEmptyList Barcode): Nat := Barcode.join barcodes |> .fewestInstructions
+def solvePart2 (barcodes: NonEmptyList Barcode): Nat := barcodes.flatten.fewestInstructions

@@ -146,6 +146,11 @@ def NonEmptyList.append (xs ys: NonEmptyList a): NonEmptyList a :=
 def NonEmptyList.appendList (xs: NonEmptyList a) (ys: List a): NonEmptyList a :=
   { head = xs.head, tail = List.append xs.tail ys }
 
+--| The lists one after another ([`NonEmptyList.flattenToList`]):
+--| `{ head = [1, 2], tail = [[3]] }` flattens to `[1, 2, 3]`.
+def NonEmptyList.flatten (xss: NonEmptyList (NonEmptyList a)): NonEmptyList a :=
+  xss.head.appendList (xss.tail.flatMap .toList)
+
 --| A plain list, then `xs` ([`NonEmptyList.prependListToList`]).
 @[noReceiver]
 def NonEmptyList.prependList (prefix: List a) (xs: NonEmptyList a): NonEmptyList a := match prefix with

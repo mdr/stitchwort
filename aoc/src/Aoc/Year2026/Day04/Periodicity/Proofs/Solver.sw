@@ -100,5 +100,5 @@ theorem part1Correct ∀ (barcodes: NonEmptyList Barcode) (counts: Barcode → N
   NonEmptyList.sumByCongMem barcodes _ counts (barcode member =>
     fewestUnique (fewestInstructionsCorrect barcode) (fewest barcode member))
 
-theorem part2Correct ∀ (barcodes: NonEmptyList Barcode): IsFewest (Barcode.join barcodes) (solvePart2 barcodes) :=
-  fewestInstructionsCorrect (Barcode.join barcodes)
+theorem part2Correct ∀ (barcodes: NonEmptyList Barcode): IsFewest barcodes.flatten (solvePart2 barcodes) :=
+  fewestInstructionsCorrect barcodes.flatten
