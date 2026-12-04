@@ -52,4 +52,4 @@ def Barcode.fewestInstructions (barcode: Barcode): Nat :=
 
 def solvePart1 (barcodes: List Barcode): Nat := barcodes.sumBy .fewestInstructions
 
-def solvePart2 (barcodes: List Barcode): Nat := Barcode.fewestInstructions barcodes.concat
+def solvePart2 (barcodes: List Barcode): Nat := barcodes.concat.fewestInstructions
