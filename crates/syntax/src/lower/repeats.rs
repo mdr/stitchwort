@@ -100,17 +100,22 @@ fn repeat_in<'p>(mut p: &'p Pattern, seen: &mut Vec<&'p Name>) -> Option<(&'p Na
         }
         Pattern::Or(alternatives, _) => {
             let before = seen.len();
-            for alternative in alternatives {
+            let mut first_names = Vec::new();
+            for (i, alternative) in alternatives.iter().enumerate() {
                 seen.truncate(before);
                 if let Some(found) = repeat_in(alternative, seen) {
                     return Some(found);
                 }
+                if i == 0 {
+                    first_names = seen[before..].to_vec();
+                }
             }
             // Keep the first alternative's names, as each binds the same.
+            // They are saved, not walked again, so nested or-patterns cost
+            // linear time, not exponential.
             seen.truncate(before);
-            alternatives
-                .first()
-                .and_then(|first| repeat_in(first, seen))
+            seen.extend(first_names);
+            None
         }
         _ => None,
     }
@@ -246,11 +251,19 @@ pub(crate) fn equate_repeats(
 }
 
 /// Whether `p` has an absurd pattern `()` in it.
-fn has_absurd(p: &Pattern) -> bool {
+// Depth: the recursion follows the pattern's written nesting, bounded by
+// `Lower::node_pattern`'s stack guard; a list or tuple pattern's right spine
+// is walked in a loop, so its length has no stack bound.
+fn has_absurd(mut p: &Pattern) -> bool {
+    while let Pattern::Tuple(first, rest, _) | Pattern::Cons(first, rest, _) = p {
+        if has_absurd(first) {
+            return true;
+        }
+        p = rest;
+    }
     match p {
         Pattern::Absurd(_) => true,
         Pattern::Ctor(_, args, _) => args.iter().any(has_absurd),
-        Pattern::Tuple(a, b, _) | Pattern::Cons(a, b, _) => has_absurd(a) || has_absurd(b),
         Pattern::Named(_, p, _) => has_absurd(p),
         Pattern::Prefix { rest, .. } => has_absurd(rest),
         Pattern::Record { fields, .. } | Pattern::CtorFields { fields, .. } => {
@@ -269,17 +282,18 @@ struct Found {
 }
 
 impl Found {
-    fn walk(&mut self, p: &mut Pattern) -> Lowering<()> {
+    // Depth: as `has_absurd`; the right spine of a list or tuple is a loop.
+    fn walk(&mut self, mut p: &mut Pattern) -> Lowering<()> {
+        while let Pattern::Tuple(first, rest, _) | Pattern::Cons(first, rest, _) = p {
+            self.walk(first)?;
+            p = rest;
+        }
         match p {
             Pattern::Var(name) => self.name(name),
             Pattern::Ctor(_, args, _) => {
                 for arg in args {
                     self.walk(arg)?;
                 }
-            }
-            Pattern::Tuple(a, b, _) | Pattern::Cons(a, b, _) => {
-                self.walk(a)?;
-                self.walk(b)?;
             }
             Pattern::Named(_, p, _) => self.walk(p)?,
             Pattern::Prefix { rest, .. } => self.walk(rest)?,

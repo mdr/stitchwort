@@ -232,6 +232,7 @@ fn rejects_binding_in_or_patterns() {
 /// header's parameters aren't counted (D3947).
 #[test]
 fn a_name_repeated_in_one_arm_compares() {
+    // Depth: follows the nesting of the short test texts below.
     fn first_alt(e: &Expr) -> &Alt {
         match e {
             Expr::Match { alts, .. } => &alts[0],
@@ -565,4 +566,43 @@ fn lambda_patterns_may_be_annotated() {
     };
     assert_eq!(names[0].text, "x");
     assert!(matches!(**body, Expr::TypedLam(..)));
+}
+
+/// A list pattern's right spine is walked in a loop wherever the lowering
+/// reads a pattern's binders, so its length has no stack bound (SW-5942).
+#[test]
+fn a_very_long_list_pattern_lowers() {
+    let list = format!("[{}]", vec!["_"; 100_000].join(", "));
+    for text in [
+        format!("def f (o : Nat) : Nat := match o with\n  | Inl {list} | Inr {list} => 0\n"),
+        format!("def f (o : Nat) : Nat := match o with\n  | ({list}, {list}) => 0\n"),
+        format!(
+            "def f (o : Nat) : Nat := match o, o with\n  | {list}, {list} => 0\n  | _, () => 1\n"
+        ),
+    ] {
+        rhs_of(&text).unwrap_or_else(|e| panic!("{e:?}"));
+    }
+}
+
+/// An or-pattern nested `depth` deep, `(Inl (Inl … x | Inr x) | Inr x)`,
+/// each level's alternatives binding `x` (SW-5943).
+fn nested_or(depth: usize) -> String {
+    let mut p = String::from("x");
+    for _ in 0..depth {
+        p = format!("(Inl {p} | Inr x)");
+    }
+    format!("def f (o : Nat) : Nat := match o with\n  | {p} => x\n")
+}
+
+/// The repeat check walked an or-pattern's first alternative twice, so each
+/// level of nesting doubled the work (SW-5943).
+#[test]
+fn nested_or_patterns_lower_in_linear_time() {
+    let start = std::time::Instant::now();
+    rhs_of(&nested_or(26)).unwrap();
+    assert!(
+        start.elapsed() < std::time::Duration::from_secs(1),
+        "took {:?}",
+        start.elapsed()
+    );
 }
