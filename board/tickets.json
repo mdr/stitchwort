@@ -1,5 +1,5 @@
 {
-  "next": 5955,
+  "next": 5957,
   "tickets": [
     {
       "id": 47,
@@ -42657,6 +42657,32 @@
       "labels": [],
       "epic": "elaborator-kernel",
       "body": "From the AoC session, 4 Dec. Workaround: day 4 moved the root search to Periodicity.Roots. Repro from the commit before b8c94a99b. Opus, 45 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5955,
+      "title": "std time lemmas from day 4's cost proof: List.findTimeAtMostOn (bound only for members, most: ∀ (x ∈ xs) => pTime x ≤ k), exact time lemmas for List.length, List.rangeFrom / ..=, Option.getOrElse",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From the AoC session, 4 Dec: local in aoc/src/Aoc/Year2026/Day04/Proofs/Cost.sw (7a3fc1ab7), loose ≤ 2n + 2 bounds there; exact ones belong in std. Don't edit the AoC file; tell the AoC session when pushed. Sonnet, 30 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5956,
+      "title": "A local def has no time function: printableIn.mergeFrom.time gives E-UNKNOWN-FIELD ('Function has no field time'), also by full name; printableIn.time.unfold doesn't exist",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From the AoC session, 4 Dec: had to lift mergeFrom to the top level to state day 4's scan cost. Design: how local defs' time functions are named and reached. Opus, 45 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
