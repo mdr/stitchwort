@@ -41607,12 +41607,12 @@
     {
       "id": 5878,
       "title": "examples/reject/postponed-lambda-second-error.sw checks since SW-5855 (c.size resolves through Counts.size): needs a new construction that still gives the postponed-lambda second error",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "SW-5878",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-5854 (Sonnet), 4 Dec. Example fails on main. Sonnet, 15 min. Next slot.",
+      "body": "From SW-5854 (Sonnet), 4 Dec. Example fails on main. Sonnet, 15 min. Next slot.\n\n11:49 4 Dec: Sonnet, est. 15 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
