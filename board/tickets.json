@@ -1,5 +1,5 @@
 {
-  "next": 5957,
+  "next": 5959,
   "tickets": [
     {
       "id": 47,
@@ -42223,7 +42223,7 @@
       "where": "overmind",
       "labels": [],
       "epic": "std-library",
-      "body": "From the AoC session, 4 Dec: proved locally in Day04/Periodicity/Proofs/Correct.sw (4 lines, allCongMem's pattern). Add to std; tell the AoC session to drop its local copy. Sonnet, 10 min.\n\nPair with SW-5927 in one lane (both AoC → std moves); next Overmind lane.\n\n14:25 4 Dec: Overmind lane with SW-5927, SW-5938, SW-5939; Sonnet, est. 35 min.",
+      "body": "From the AoC session, 4 Dec: proved locally in Day04/Periodicity/Proofs/Correct.sw (4 lines, allCongMem's pattern). Add to std; tell the AoC session to drop its local copy. Sonnet, 10 min.\n\nPair with SW-5927 in one lane (both AoC → std moves); next Overmind lane.\n\n14:25 4 Dec: Overmind lane with SW-5927, SW-5938, SW-5939; Sonnet, est. 35 min.\n\n15:19: Overmind lane done (lane/SW-5921, 52 min, est. 35). Merged; prelude snapshot re-recorded on main; verifying.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42305,7 +42305,7 @@
       "where": "overmind:SW-5921",
       "labels": [],
       "epic": "std-library",
-      "body": "From the AoC session (Matt asked), 4 Dec. Don't edit the AoC file; tell the AoC session when pushed. Pair with SW-5921 (findCongMem). Sonnet, 15 min.",
+      "body": "From the AoC session (Matt asked), 4 Dec. Don't edit the AoC file; tell the AoC session when pushed. Pair with SW-5921 (findCongMem). Sonnet, 15 min.\n\n15:19: Overmind lane done (lane/SW-5921, 52 min, est. 35). Merged; prelude snapshot re-recorded on main; verifying.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42448,7 +42448,7 @@
       "where": "overmind:SW-5921",
       "labels": [],
       "epic": "std-library",
-      "body": "From SW-5904 (Opus). Sonnet, 10 min; pair with SW-5905 or the SW-5921/5927 lane.",
+      "body": "From SW-5904 (Opus). Sonnet, 10 min; pair with SW-5905 or the SW-5921/5927 lane.\n\n15:19: Overmind lane done (lane/SW-5921, 52 min, est. 35). Merged; prelude snapshot re-recorded on main; verifying.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42461,7 +42461,7 @@
       "where": "overmind:SW-5921",
       "labels": [],
       "epic": "std-library",
-      "body": "From SW-5904 (Opus). Sonnet, 10 min; pair with SW-5905 or the SW-5921/5927 lane.",
+      "body": "From SW-5904 (Opus). Sonnet, 10 min; pair with SW-5905 or the SW-5921/5927 lane.\n\n15:19: Overmind lane done (lane/SW-5921, 52 min, est. 35). Merged; prelude snapshot re-recorded on main; verifying.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42500,7 +42500,7 @@
       "where": "SW-5942",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5922 (Overmind, Sonnet). Not tried. Sonnet, 15 min.\n\n14:46 4 Dec: Sonnet with SW-5943 and SW-5948's lower/ functions, est. 35 min.",
+      "body": "From SW-5922 (Overmind, Sonnet). Not tried. Sonnet, 15 min.\n\n14:46 4 Dec: Sonnet with SW-5943 and SW-5948's lower/ functions, est. 35 min.\n\n15:19: lane done (e4dccb57f, 31 min, est. 35). bound_names didn't overflow (tail call), but has_absurd/walk did on a 100k list; or-patterns 3.36 s → <0.01 s at depth 26. Merged; verifying.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42578,7 +42578,7 @@
       "where": "SW-5949 (consume/time part), SW-5942 (lower part)",
       "labels": [],
       "epic": "test-infra",
-      "body": "Found by the SW-5922 verifier, 4 Dec. Lanes should run recursion::self_recursion_is_guarded_or_stated when adding recursive Rust functions (brief line). Sonnet, 30 min.",
+      "body": "Found by the SW-5922 verifier, 4 Dec. Lanes should run recursion::self_recursion_is_guarded_or_stated when adding recursive Rust functions (brief line). Sonnet, 30 min.\n\nlower/ part done in SW-5942 (e4dccb57f); consume.rs/time.rs part in SW-5949.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42683,6 +42683,32 @@
       "labels": [],
       "epic": "proof-automation",
       "body": "From the AoC session, 4 Dec: had to lift mergeFrom to the top level to state day 4's scan cost. Design: how local defs' time functions are named and reached. Opus, 45 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5957,
+      "title": "hash_stability::a_namespace_checked_alone_has_the_same_hashes timed out at 600 s on Overmind (load ~13, 2 threads); a_group_hashes_as_its_split_form over 7 min: near the limit",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "test-infra",
+      "body": "From SW-5921 (Overmind). Pair with SW-5924 (timeouts). Sonnet, 30 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5958,
+      "title": "Docs: the pre-commit hook temporarily stashes unstaged changes while it runs (affects a concurrent audit/test); and a lane's standing instructions (move ticket to review) conflict with briefs saying don't touch board/",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "docs-tutorials",
+      "body": "From SW-5921 (Overmind) and SW-5942 (moved its tickets). DeepSeek, 10 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
