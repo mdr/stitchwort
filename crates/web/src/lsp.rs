@@ -17,6 +17,9 @@ pub struct LanguageServer {
     projects: Arc<Memory>,
     /// The server's [`Options::library`](stitchwort_lsp::Options::library).
     library: Arc<OnceLock<Arc<LibraryBundle>>>,
+    /// The server's [`Options::library_lists`](stitchwort_lsp::Options::library_lists).
+    library_lists:
+        Arc<std::sync::Mutex<std::collections::BTreeMap<std::path::PathBuf, Vec<String>>>>,
     /// The server's [`Options::exhausted`](stitchwort_lsp::Options::exhausted).
     exhausted: Arc<stitchwort_driver::live::Exhausted>,
     /// The server's [`Options::restored`](stitchwort_lsp::Options::restored).
@@ -36,6 +39,7 @@ impl LanguageServer {
             |root, unit, key, entry| js_cache_entry(root, unit, key, entry),
         )));
         let library = options.library.clone();
+        let library_lists = options.library_lists.clone();
         let exhausted = options.exhausted.clone();
         let restored = options.restored.clone();
         let time_functions_apart = options.time_functions_apart.clone();
@@ -43,6 +47,7 @@ impl LanguageServer {
             inner: stitchwort_lsp::Inline::new(options, projects.clone())?,
             projects,
             library,
+            library_lists,
             exhausted,
             restored,
             time_functions_apart,
@@ -97,6 +102,54 @@ impl LanguageServer {
     /// before.
     pub fn load_library_cache(&self, bytes: &[u8]) -> bool {
         LibraryBundle::decode(bytes).is_some_and(|b| self.library.set(Arc::new(b)).is_ok())
+    }
+
+    /// Starts the standard library's check cache in parts
+    /// (`pkg/std.cache/`): its `index` (`index.json`), and `records`, the
+    /// files of the entries fetched so far, decompressed and joined in any
+    /// order (none at all is fine). Instead of `load_library_cache`.
+    /// Until every entry has arrived ([`LanguageServer::add_library_records`]),
+    /// a project added starts with the library files
+    /// [`LanguageServer::set_library_list`] gave for it, and checks only
+    /// what replays from the entries it has: an AoC day's namespaces, from
+    /// their shipped entries, are checked and published; edits, and
+    /// anything else that would be checked in the tab, wait for the rest.
+    /// `false` if the index isn't this build's, a record isn't one it
+    /// lists, or a cache was read already.
+    pub fn start_library_cache(&self, index: &str, records: &[u8]) -> bool {
+        let Some(bundle) = LibraryBundle::from_index(index) else {
+            return false;
+        };
+        bundle.add_records(records).is_some() && self.library.set(Arc::new(bundle)).is_ok()
+    }
+
+    /// More of the library cache started with
+    /// [`LanguageServer::start_library_cache`]: entries' files, joined in
+    /// any order. Returns how many entries were new, or `None` (nothing
+    /// added) if the bytes aren't records the index lists, or no cache was
+    /// started. Once the cache is whole, the next `tick` loads the rest of
+    /// the library and checks what waited for it: call `tick` after this
+    /// while it says there is more to do.
+    pub fn add_library_records(&self, records: &[u8]) -> Option<u32> {
+        let added = self.library.get()?.add_records(records)?;
+        Some(added as u32)
+    }
+
+    /// Whether every entry of the library cache has arrived (true for one
+    /// loaded whole; false before any).
+    pub fn library_cache_whole(&self) -> bool {
+        self.library.get().is_some_and(|b| b.is_whole())
+    }
+
+    /// The library files (paths under `std/`, `List/Sort.sw`) that the
+    /// project in `root` starts with while the library cache isn't whole:
+    /// the day's `library` list in `projects/aoc.cache/index.json`. Call
+    /// before the project is added. Without one, a project started then
+    /// loads no library file, and waits for the rest before checking what
+    /// uses one.
+    pub fn set_library_list(&self, root: &str, paths: Vec<String>) {
+        (self.library_lists.lock().unwrap_or_else(|e| e.into_inner()))
+            .insert(std::path::PathBuf::from(root), paths);
     }
 
     /// Adds the project in folder `root` (`/playground/aoc`), whose

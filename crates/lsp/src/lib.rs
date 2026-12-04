@@ -136,7 +136,22 @@ pub struct Options {
     /// entries are replayed instead of checking the library files again.
     /// Read when a project or file is loaded, so a host may set it after
     /// starting the server (the playground fetches it meanwhile).
+    ///
+    /// It may arrive in parts (`LibraryBundle::from_index`, then
+    /// `add_records`): until it is whole, a project loaded starts with the
+    /// library files [`Options::library_lists`] gives for it and only
+    /// replays (`LiveProject::new_partial`); what would have to be
+    /// elaborated waits, edits included, and goes on once the bundle is
+    /// whole, at the checker's next turn.
     pub library: Arc<std::sync::OnceLock<Arc<LibraryBundle>>>,
+    /// The library files (paths under `std/`) each project, by folder,
+    /// starts with while [`Options::library`] isn't whole yet: the closure
+    /// of what the namespaces wanted first load
+    /// ([`project_library_files`]; the playground's build records one for
+    /// each AoC day). Read when the project is loaded. A project with
+    /// none starts with no library file, and checks only what needs none
+    /// until the library is whole.
+    pub library_lists: Arc<Mutex<BTreeMap<PathBuf, Vec<String>>>>,
     /// Namespaces the host's own stack ran out on (the browser's engine,
     /// SW-4862): projects loaded later leave them unchecked, reporting
     /// `E-RESOURCE`, until their text changes.
@@ -558,6 +573,7 @@ impl Options {
             search_wanted: 3,
             search_time: Duration::from_secs(5),
             library: Arc::default(),
+            library_lists: Arc::default(),
             exhausted: Arc::default(),
             entry_sink: None,
             restored: Arc::default(),
@@ -4565,9 +4581,21 @@ impl Checker {
             // Straight after a project's first answers are published and
             // announced: this thread has nothing the client waits for.
             self.caught(None, Checker::library)?;
+            self.caught(None, Checker::complete_libraries)?;
             let idle = !self.work.values().any(Work::pending);
             let mut edited = std::mem::take(&mut carried);
-            if idle {
+            if idle && self.awaits_library() {
+                // Nothing tells this thread when the rest of the library
+                // arrives: it looks again now and then.
+                match edits.recv_timeout(FILL_POLL) {
+                    Ok(edit) => {
+                        self.apply_caught(edit)?;
+                        edited = true;
+                    }
+                    Err(RecvTimeoutError::Timeout) => continue,
+                    Err(RecvTimeoutError::Disconnected) => return Ok(()),
+                }
+            } else if idle {
                 match edits.recv() {
                     Ok(edit) => {
                         self.apply_caught(edit)?;
@@ -4640,6 +4668,29 @@ impl Checker {
                 self.step_caught(&key)?;
             }
             self.caught(None, Checker::announce)?;
+        }
+    }
+
+    /// Whether a project has only part of the library and the rest is
+    /// still to come.
+    fn awaits_library(&self) -> bool {
+        (self.work.values()).any(|w| matches!(w, Work::Project(p) if p.live.library_partial()))
+    }
+
+    /// Once [`Options::library`] is whole, loads the rest of the library
+    /// into each project that started with part of it
+    /// (`LiveProject::complete_library`): what waited for it is checked
+    /// at the next steps, and the library's answers are stored after them.
+    fn complete_libraries(&mut self) {
+        if !(self.options.library.get()).is_some_and(|bundle| bundle.is_whole()) {
+            return;
+        }
+        for work in self.work.values_mut() {
+            if let Work::Project(p) = work
+                && p.live.library_partial()
+            {
+                p.live.complete_library();
+            }
         }
     }
 
@@ -4724,6 +4775,7 @@ impl Checker {
         }
         self.publish_deferred();
         self.caches.restore_pending(&self.options);
+        self.complete_libraries();
         if let Some(key) = self.next_key()
             && self.sweep_wait().is_none()
         {
@@ -4879,6 +4931,9 @@ impl Checker {
             // With the project gone, nothing is left to index, and its
             // next answers ask again.
             let answers = match self.work.get_mut(&key) {
+                // Indexed once the rest of the library has loaded: it is
+                // still due then.
+                Some(Work::Project(p)) if p.live.library_partial() => continue,
                 Some(Work::Project(p)) => Some(p.live.library_answers()),
                 _ => None,
             };
@@ -5382,6 +5437,7 @@ impl Checker {
         session.elab.set_stop_flag(self.options.stop.clone());
         let writable = Rc::new(Cell::new(true));
         let mut skip = BTreeSet::new();
+        let mut partial = false;
         if let Some(cache) = self.source.project_cache(dir) {
             let workers = self.options.settings.startup_workers();
             if workers >= 2
@@ -5419,12 +5475,22 @@ impl Checker {
                 self.options.time_functions_apart.load(Ordering::Relaxed),
             );
             skip = bundle.left_out.clone();
+            partial = !bundle.is_whole();
         }
         if let Some(include) = self.source.files(dir).include_files() {
             session.include_from(include);
         }
-        let mut live =
-            LiveProject::new_except(session, &name, project.config, project.files, &skip);
+        let mut live = if partial {
+            let list = (self.options.library_lists.lock())
+                .unwrap_or_else(|e| e.into_inner())
+                .get(dir)
+                .cloned()
+                .unwrap_or_default();
+            let (config, files) = (project.config, project.files);
+            LiveProject::new_partial(session, &name, config, files, &skip, &list)
+        } else {
+            LiveProject::new_except(session, &name, project.config, project.files, &skip)
+        };
         live.share_exhausted(self.options.exhausted.clone());
         // Cleared as the edits waiting are applied (`Checker::run_caught`).
         live.caller_clears_cancel();
@@ -5538,6 +5604,19 @@ impl Inline {
     pub fn library_stored(&self, root: &Path) -> bool {
         let nav = self.main.nav.read().unwrap_or_else(|e| e.into_inner());
         (nav.workspaces.get(root)).is_some_and(|ws| ws.library_stored)
+    }
+
+    /// For tests: the check cache's statistics of the project at `root`'s
+    /// session, and whether it has only part of the library.
+    #[doc(hidden)]
+    pub fn project_cache_stats(
+        &self,
+        root: &Path,
+    ) -> Option<(stitchwort_elab::cache::Stats, bool)> {
+        match self.checker.work.get(root) {
+            Some(Work::Project(p)) => Some((p.live.check_cache_stats(), p.live.library_partial())),
+            _ => None,
+        }
     }
 
     /// The searches queued since the last call, for the host to run:
@@ -6462,7 +6541,9 @@ mod tests {
             let source: Arc<dyn Source> = Arc::new(Disk);
             let cache = source.project_cache(&dir).unwrap();
             let project = source.project(&dir).unwrap();
-            let check = |live: &mut LiveProject| while live.step() != Ok(Progress::Done) {};
+            let check = |live: &mut LiveProject| {
+                while !matches!(live.step(), Ok(Progress::Done | Progress::Waiting)) {}
+            };
 
             let mut session = session_for(&options);
             session.use_check_cache_as_build(

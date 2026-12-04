@@ -128,7 +128,9 @@ impl ProjectChecker {
     fn settle(&mut self) -> Result<(), String> {
         loop {
             match self.live.step() {
-                Ok(Progress::Done | Progress::Checked { done: true, .. }) => return Ok(()),
+                Ok(Progress::Done | Progress::Waiting | Progress::Checked { done: true, .. }) => {
+                    return Ok(());
+                }
                 Ok(Progress::Checked { .. }) => {}
                 Err(_) => return Err("the check was cancelled".to_string()),
             }

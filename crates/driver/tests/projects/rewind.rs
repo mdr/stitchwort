@@ -663,7 +663,7 @@ fn a_language_servers_check_cancelled_at_each_namespace_rewinds() {
         let mut cancelled = 0;
         loop {
             match live.step() {
-                Ok(Progress::Done) => break,
+                Ok(Progress::Done | Progress::Waiting) => break,
                 Ok(Progress::Checked { .. }) => {}
                 Err(_) => cancelled += 1,
             }

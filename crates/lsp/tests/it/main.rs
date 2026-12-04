@@ -5,6 +5,7 @@ mod common;
 mod faults;
 mod features;
 mod memory;
+mod partial_library;
 mod profile;
 mod rename;
 mod split_replay;
