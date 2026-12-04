@@ -1,6 +1,5 @@
 ---
 source: crates/cli/tests/running/examples.rs
-assertion_line: 957
 expression: output
 ---
 [E-TERMINATION] Error: can't show that `shiftedInW` terminates
@@ -23,5 +22,5 @@ expression: output
     │ 
     │ Note 1: (see the note above: "however the recursive calls…")
     │ 
-    │ Note 2: (see the note above: "non-terminating definitions are rejected…")
+    │ Note 2: (see the note above: "non-terminating definitions are rejected.…")
 ────╯

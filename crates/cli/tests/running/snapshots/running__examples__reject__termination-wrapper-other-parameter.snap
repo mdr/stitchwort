@@ -24,5 +24,5 @@ expression: output
     │ 
     │ Note 2: (see the note above: "however the recursive calls…")
     │ 
-    │ Note 3: (see the note above: "non-terminating definitions are rejected…")
+    │ Note 3: (see the note above: "non-terminating definitions are rejected.…")
 ────╯
