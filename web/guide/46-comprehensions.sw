@@ -33,3 +33,9 @@ test "both ends" := bothEnds [(1, 3), (5, 8)] == [1, 3, 5, 8]
 def below (n: Nat): List (Nat, Nat) := [for a in 0 ..< n, b in 0 ..< a => (a, b)]
 
 theorem belowIsFlatMap ∀ (n: Nat): below n = (0 ..< n).flatMap (a => (0 ..< a).map (b => (a, b))) := byComputing
+
+-- Among other items, `if c => x` is an item that's there only when `c`
+-- holds: the same term as the spread `..(if c then [x] else [])`.
+def greeting (name: Text) (formal: Bool): List Text := [if formal => "Dear", name, if !formal => "!"]
+
+test "greetings" := greeting "Ada" True == ["Dear", "Ada"] && greeting "Ada" False == ["Ada", "!"]

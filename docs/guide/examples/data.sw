@@ -112,6 +112,13 @@ def simplify: Expr → Expr
 test "nested patterns" := simplify (Add (Num 0) (Neg (Neg (Num 5)))) == Num 5
 -- end nested-patterns
 
+-- begin list-items
+def command (verbose: Bool) (files: List Text): List Text := ["build", if verbose => "--verbose", ..files, "--done"]
+
+test "a guarded item" := command False ["a.sw"] == ["build", "a.sw", "--done"]
+test "with it" := command True [] == ["build", "--verbose", "--done"]
+-- end list-items
+
 -- begin or-patterns
 type Colour = | Red | Yellow | Green | Blue
 

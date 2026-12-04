@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: a list item can't start with `let`
+   ╭─[ reject/list-guarded-item-let.sw:5:37 ]
+   │
+ 5 │ def items (n: Nat): List Nat := [1, let m := n * 2, if m > 3 => m]
+   │                                     ─┬─  
+   │                                      ╰─── here
+   │ 
+   │ Note: an item there only when a condition holds starts with `if`: `[a, if c => x]`; to name a value for an item, bind it before the list: `let y := e; [a, if y > 0 => y]`
+───╯

@@ -228,6 +228,10 @@ pub enum NodeKind {
     Comprehension,
     /// `x in xs` or `some p in xs`: a comprehension's generator.
     Generator,
+    /// `if c => x` or `if c => ..xs` among a list literal's items: a `Guard`,
+    /// the `=>` and the item, there only when `c` holds
+    /// (docs/proposals/collection-literals.md §5.4).
+    GuardedItem,
     /// `{ x = 1, y }`, or an update `{ r | x = 1 }`.
     Record,
     /// `x = 1` in a record literal or update; a punned `x` is a token.
@@ -1059,6 +1063,7 @@ mod tests {
         "examples/accept/decisions.sw",
         "examples/accept/rows.sw",
         "examples/accept/comprehension.sw",
+        "examples/accept/list-guarded-item.sw",
     ];
 
     fn sample(path: &str) -> String {
@@ -1770,6 +1775,25 @@ def h: Nat := 2
             (
                 "[for some in xs, y in ys => some]",
                 "Comprehension[[ for Generator[some in xs] , Generator[y in ys] => some ]]",
+            ),
+        ]);
+    }
+
+    #[test]
+    fn guarded_list_items_are_marked_as_written() {
+        check_expressions(&[
+            (
+                "[a, if c => x, b]",
+                "List[[ a , GuardedItem[Guard[if c] => x] , b ]]",
+            ),
+            (
+                "[if h: p x => ..ys]",
+                "List[[ GuardedItem[Guard[if h : App[p x]] => Spread[.. ys]] ]]",
+            ),
+            // `then` makes it the expression, and a nested `if` is one too.
+            (
+                "[if c then x else y, f (if c then x else y)]",
+                "List[[ If[if c then x else y] , App[f Paren[( If[if c then x else y] )]] ]]",
             ),
         ]);
     }

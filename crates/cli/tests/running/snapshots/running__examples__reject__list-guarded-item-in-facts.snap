@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: a list of facts can't have a guarded item
+   ╭─[ reject/list-guarded-item-in-facts.sw:5:62 ]
+   │
+ 5 │ theorem small ∀ (a: Nat) (h: a < 2): a < 3 := arithmetic [h, if True => h]
+   │                                                              ──────┬─────  
+   │                                                                    ╰─────── here
+   │ 
+   │ Note: this list is the facts to use, one term each
+───╯
