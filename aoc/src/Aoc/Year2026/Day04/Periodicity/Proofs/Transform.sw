@@ -4,8 +4,7 @@
 --| root's `size / 2`th power is -1 ([`HalfTurn`]), in any modulus.
 
 namespace Aoc.Year2026.Day04.Periodicity.Proofs
-import Aoc.Year2026.Day04.Periodicity (inverseTransform, mirrored, transform)
-import Aoc.Year2026.Day04.Periodicity.Roots (IsPowerOfTwo)
+import Aoc.Year2026.Day04.Periodicity (IsPowerOfTwo, inverseTransform, mirrored, transform)
 import Std (Array, List, Mod, Nat)
 
 --| The transform by its definition: the polynomial with coefficients `values` at `root ^ k`.

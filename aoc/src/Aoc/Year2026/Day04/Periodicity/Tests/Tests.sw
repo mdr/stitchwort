@@ -1,7 +1,6 @@
 namespace Aoc.Year2026.Day04.Periodicity.Tests
 import Aoc.Year2026.Day04 (Barcode, parseBarcodes)
 import Aoc.Year2026.Day04.Periodicity (..)
-import Aoc.Year2026.Day04.Periodicity.Roots (TransformModulus)
 import Aoc.Year2026.Day04.Tests (example, inputBarcodes)
 import Std (Array, Fail, List, Mod, Nat, Text)
 
