@@ -1,5 +1,5 @@
 {
-  "next": 5877,
+  "next": 5878,
   "tickets": [
     {
       "id": 47,
@@ -41585,6 +41585,19 @@
       "labels": [],
       "epic": "performance",
       "body": "From SW-5866/5867 (Sonnet), 4 Dec. Profile first. The day 4 transform code is the AoC session's; std findings only here. Sonnet, 30 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5877,
+      "title": "Non-linear patterns: the same variable twice in a pattern (| Exactly c, Exactly c => …) meaning the two are equal; research note: other languages, pitfalls, proofs, coverage",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "scratchpad/sw-5877",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "Matt asked, 4 Dec, from day 4's Requirement.merge. Fable paper lane, est. 30 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
