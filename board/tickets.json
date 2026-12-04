@@ -1,5 +1,5 @@
 {
-  "next": 5898,
+  "next": 5899,
   "tickets": [
     {
       "id": 47,
@@ -41552,7 +41552,7 @@
       "where": "SW-5873",
       "labels": [],
       "epic": "std-library",
-      "body": "From SW-5870 (docs/proposals/stepped-ranges.md). Sonnet, 45 min. After stage 1.\n\n11:56 4 Dec: Sonnet started.",
+      "body": "From SW-5870 (docs/proposals/stepped-ranges.md). Sonnet, 45 min. After stage 1.\n\n11:56 4 Dec: Sonnet started.\n\n12:12: lane done (ca44eeaa2, 14 min, est. 45). omega reviewed: Step kind read as bounds only, never proves membership. Merged; verifying. Finding SW-5898.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -41731,12 +41731,12 @@
     {
       "id": 5887,
       "title": "Equality patterns stage 1: detect a name repeated in one pattern; E-PATTERN-REPEAT everywhere (arms too, for one batch); rename offenders the checks find",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "SW-5887",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5883 (docs/proposals/equality-patterns.md). Waits for D3947/D3948. Opus, 35 min.\n\n12:09 4 Dec: D3947 and D3948 accepted by Matt (12:08-12:09). Ready; next free build slot.",
+      "body": "From SW-5883 (docs/proposals/equality-patterns.md). Waits for D3947/D3948. Opus, 35 min.\n\n12:09 4 Dec: D3947 and D3948 accepted by Matt (12:08-12:09). Ready; next free build slot.\n\n12:12 4 Dec: Opus, est. 35 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -41867,6 +41867,19 @@
       "labels": [],
       "epic": "elaborator-kernel",
       "body": "From SW-5872 (Sonnet), 4 Dec. Reproduce first. Sonnet/Opus, 30 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5898,
+      "title": "A for generator binds the element's membership (i ∈ range) for auto, so [for i in 0 ..< array.size => array.getLt i] checks without .attach",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5873 (Sonnet): stepped-ranges.md §4 assumed it; today it gives E-AUTO-STUCK. Opus, 40 min (elaborator).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
