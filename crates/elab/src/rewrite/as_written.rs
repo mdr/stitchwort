@@ -86,6 +86,35 @@ pub(super) fn first(
     remaining: &mut u64,
     on_path: bool,
 ) -> Result<First> {
+    // Read back folded, a call that steps at once is written as what it
+    // steps to, and so the result would be: `grow 2 (Leaf x)` comes back as
+    // the tree it builds, where the source wrote the call (SW-5989). So
+    // where the goal reads differently with every call as written, that
+    // reading is tried first, and kept on the same terms: found, and no
+    // copy of the left side left hidden. Something later in the `rewrite`
+    // may need the call stepped (a lemma's type that unifies only with what
+    // it steps to), so the result counts as the partial unfold's does, and a
+    // `rewrite` that then fails is made again without it
+    // ([`crate::unfold_path::retried`]).
+    if crate::unfold_path::enabled() && steps_at_once(cx, goal)? {
+        let (found, outcome) = attempt(
+            cx,
+            rule,
+            place,
+            equation,
+            goal,
+            unfolded,
+            remaining,
+            Mode::Complete,
+            Reading::AsWritten,
+            false,
+        )?;
+        if let Some(replaced) = found {
+            crate::unfold_path::note_kept();
+            report(&outcome, Mode::Complete, Reading::AsWritten, rule);
+            return Ok(First::Kept(Box::new(replaced)));
+        }
+    }
     let (found, outcome) = attempt(
         cx,
         rule,
@@ -186,20 +215,62 @@ pub(super) fn unconfirmed(
     // As written: the unknowns are the call's arguments, and the left side
     // unfolded may be what is too large.
     let open = equation.open(&cx.quote_folded(&equation.lhs)?);
-    let (kept, outcome) = attempt(
-        cx,
-        rule,
-        place,
-        equation,
-        goal,
-        None,
-        remaining,
-        Mode::Unconfirmed,
-        Reading::Folded,
-        false,
-    )?;
-    let ran_out = matches!(outcome, Outcome::Unconfirmed);
-    Ok(kept.map(|replaced| (replaced, ran_out || open)))
+    // As written first, as in [`first`]: here also because reading a side
+    // back folded computes the calls that step at once, which for one too
+    // large to write out (`depthAt k (grow 30 (Leaf x))`) spends the whole
+    // budget before falling back to the call (SW-5989). Retried without, as
+    // there.
+    let readings: &[Reading] = match crate::unfold_path::enabled() {
+        true => &[Reading::AsWritten, Reading::Folded],
+        false => &[Reading::Folded],
+    };
+    for &reading in readings {
+        let (kept, outcome) = attempt(
+            cx,
+            rule,
+            place,
+            equation,
+            goal,
+            None,
+            remaining,
+            Mode::Unconfirmed,
+            reading,
+            false,
+        )?;
+        if let Some(replaced) = kept {
+            if reading == Reading::AsWritten {
+                crate::unfold_path::note_kept();
+            }
+            let ran_out = matches!(outcome, Outcome::Unconfirmed);
+            return Ok(Some((replaced, ran_out || open)));
+        }
+    }
+    Ok(None)
+}
+
+/// Whether `goal` reads back differently folded than with every call as
+/// written: whether it holds a call that steps at once. A read-back that
+/// runs out counts as no: [`first`]'s folded attempt then decides.
+fn steps_at_once(cx: &mut Ctx, goal: &Value) -> Result<bool> {
+    let g = cx.g();
+    let written = stitchwort_core::value::quote_as_written(&g, cx.level(), goal);
+    let snapshot = Snapshot::take(cx);
+    match (written, cx.quote_folded(goal)) {
+        // Too deep to compare on the stack: as [`search_with`] does, such a
+        // goal is left to the usual search.
+        (Ok(written), Ok(folded)) => Ok(!deeper_than(&folded, DEEPEST_WRITTEN)
+            && !deeper_than(&written, DEEPEST_WRITTEN)
+            && !same(&written, &folded)),
+        (_, Err(e)) if fatal(&e) && !recoverable(cx, &e) => Err(e),
+        (_, Err(e)) => {
+            if fatal(&e) {
+                recovered(cx);
+            }
+            snapshot.restore(cx);
+            Ok(false)
+        }
+        (Err(_), Ok(_)) => Ok(false),
+    }
 }
 
 /// `W-REWRITE-UNCONFIRMED`, for a rule used by [`unconfirmed`].

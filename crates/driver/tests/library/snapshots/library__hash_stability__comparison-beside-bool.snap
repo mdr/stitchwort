@@ -2,7 +2,7 @@
 source: crates/driver/tests/library/hash_stability.rs
 expression: "lines(session, d, f)"
 ---
-Main.foldMaxBelow 4d5c42b1ba5571d2c127dde8abb4a23739d987fed8c9aff2beef231fd8721ee8
+Main.foldMaxBelow 7c61166c2b23f7856c88ace5af71a9020f08628a7aab8cb02bdfad8a8c951ab5
 Main.foldMaxBelow.%match1 1308d8cbbe045b45c3d80f01f9b7352bcf9558bbfc2ad4be75e98a656829709c
 Main.foldMaxBelow.%match2 dcc102ebeb2db776b541353db226fafd0a8aa4172f304d266c230f87f8723e8c
 Main.foldMaxBelow.%match3 1950924367dc4860196f1df18a8b35cdd51493797bbd16489154c30a5967a028

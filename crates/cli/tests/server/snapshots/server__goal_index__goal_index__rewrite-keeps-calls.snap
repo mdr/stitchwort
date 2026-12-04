@@ -1,0 +1,55 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: json
+---
+[
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "x",
+          "type": "Nat"
+        },
+        {
+          "name": "k",
+          "type": "Nat"
+        },
+        {
+          "name": "b",
+          "type": "Nat"
+        },
+        {
+          "name": "same",
+          "type": "b = k"
+        }
+      ],
+      "lemma": "theorem onTheGoalGoal1 (x: Nat) (k: Nat) (b: Nat) (same: b = k): depthAt k (grow 2 (Leaf x)) = k := ?",
+      "target": "depthAt k (grow 2 (Leaf x)) = k",
+      "targetComputed": "depthAt k (Node (Node (Leaf x) (Leaf x)) (Node (Leaf x) (Leaf x))) = k"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "x: Nat\nk: Nat\nb: Nat\nsame: b = k\n⊢ depthAt k (grow 2 (Leaf x)) = k\n  computes to depthAt k (Node (Node (Leaf x) (Leaf x)) (Node (Leaf x) (Leaf x))) = k",
+        "range": [
+          17,
+          20,
+          17,
+          21
+        ]
+      }
+    ],
+    "message": "in `onTheGoal`",
+    "notes": [],
+    "range": [
+      17,
+      20,
+      17,
+      21
+    ],
+    "severity": "goal"
+  }
+]
