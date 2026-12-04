@@ -46,6 +46,41 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 4 Dec 2026
 
+### SW-6022: `Decidable.notNotOf` moves into the core, so a guard loads no library file: check-closed-indexed 1,536,703 -> 1,476,007 steps (-3.9%)
+
+- **Problem.** SW-5937's sweep (ab28ef09f) turned `if y == x` arms into
+  repeated names in std, and every check-closed-* benchmark grew by the same
+  amount: about +61k steps and +76k allocations each. Profiled by swapping
+  std directories under one build (`STITCHWORT_STD_DIR`; std is read at run
+  time): the whole increase came from `List/Toolkit.sw` alone, and either of
+  its two changed definitions (`stripPrefix`, `lookup`) gave all of it. So
+  it wasn't the repeat's evaluation or its decision term but a fixed cost: a
+  repeated name lowers to a guard, every guarded arm counts the guard lemmas
+  as needs (`GUARD_LEMMAS`, `module.rs`), and one of them,
+  `Decidable.notNotOf`, was the only one outside the core, in
+  `std/Decidable/Decidable.sw`. The Toolkit, loaded by `import Std (List)`,
+  so newly needed that file, and every program importing the list toolkit
+  elaborated its 64 lines of `DecEq` and `Nat` lemmas.
+- **Change.** `Decidable.notNotOf` (three lines, using only the core) moves
+  to `std/core/Decidable.sw`. Its name is unchanged. A comment at `GuardLemmas` and
+  at the theorem says why each guard lemma must stay in the core. Dropping it
+  from the guard lemmas was tried first and rejected: `match induct` uses it
+  for a `¬Q` condition (`equations/induct.rs`), so a guard that needed it
+  and found it missing would give a weaker induction principle.
+- **Measured** (`stitchwort-bench --no-time`, one program at a time, same
+  build, main's std against this change):
+
+  | Program | Steps | Allocations |
+  |---|---|---|
+  | check-closed-indexed | 1,536,703 -> 1,476,007 (-3.9%) | 2,027,187 -> 1,951,551 (-3.7%) |
+  | check-closed-dot | 1,498,442 -> 1,437,662 (-4.1%) | 1,973,585 -> 1,897,889 (-3.8%) |
+
+  Before the sweep (027d1bab3^'s std, same build): indexed 1,475,997 steps
+  and 1,951,289 allocations, so the regression is gone to within 10 steps
+  (the theorem now checked in the core). The rest of the rise against the
+  baseline (+3.8% steps on dot) is older, before 6e62e4fe8, and not this
+  entry's.
+
 ### SW-5866 and SW-5867: `Nat.reverseBits` in one pass, `Mod.ofNat` without its run-time range test: day 4's transforms 31.0 s -> 13.4 s on the machine, 3.1 s -> 1.3 s native
 
 - **Problem.** `stitchwort run --profile Aoc.Year2026.Day04.Periodicity.main`

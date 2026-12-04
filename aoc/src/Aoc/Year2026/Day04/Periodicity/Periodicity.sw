@@ -58,4 +58,4 @@ def periodFits (length: Nat) (goodShift: Array Bool) (period: Nat): Bool :=
 
 def solvePart1 (barcodes: NonEmptyList Barcode): Nat := barcodes.sumBy fewestInstructions
 
-def solvePart2 (barcodes: NonEmptyList Barcode): Nat := fewestInstructions (Barcode.join barcodes)
+def solvePart2 (barcodes: NonEmptyList Barcode): Nat := fewestInstructions barcodes.flatten

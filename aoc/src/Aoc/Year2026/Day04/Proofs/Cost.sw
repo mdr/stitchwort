@@ -157,14 +157,8 @@ theorem barcodesAtMostStripes ∀ (barcodes: List Barcode): barcodes.length ≤ 
       NonEmptyList.lengthPos barcode
     ]
 
-theorem joinLength ∀ (barcodes: NonEmptyList Barcode): (Barcode.join barcodes).length = stripes barcodes.toList :=
-  let first := barcodes.head
-  let joined := barcodes.tail.flatMap NonEmptyList.toList
-  arithmetic [
-    List.lengthAppend first.tail joined,
-    List.lengthFlatMap NonEmptyList.toList barcodes.tail,
-    List.sumByCons barcodes.tail first NonEmptyList.length
-  ]
+theorem joinLength ∀ (barcodes: NonEmptyList Barcode): barcodes.flatten.length = stripes barcodes.toList :=
+  NonEmptyList.lengthFlatten barcodes
 
 --| A fold over barcodes whose step costs at most a barcode's bound: the squares of the barcodes'
 --| lengths add up to at most the square of their total.
@@ -183,29 +177,9 @@ theorem barcodeFoldTimeAtMost ∀ (barcodes: List Barcode) (initial: Nat) (f ste
       let square: (n + m) * (n + m) = n * n + m * m + 2 * (n * m) := algebra
       rewrite joined then arithmetic [ih, most initial barcode, square]
 
-theorem flatMapTimeAtMost ∀ (barcodes: List Barcode):
-    List.flatMap.time barcodes NonEmptyList.toList NonEmptyList.toList.time
-      ≤ stripes barcodes + 10 * barcodes.length + 1 :=
-  match barcodes with
-    | [] => byComputing
-    | [barcode, ..rest] =>
-      arithmetic [
-        flatMapTimeAtMost rest,
-        List.appendTimeIs barcode.toList (rest.flatMap NonEmptyList.toList),
-        NonEmptyList.toListTimeIs barcode,
-        NonEmptyList.lengthToList barcode,
-        List.sumByCons rest barcode NonEmptyList.length
-      ]
-
 theorem joinTimeAtMost ∀ (barcodes: NonEmptyList Barcode):
-    Barcode.join.time barcodes ≤ 12 * stripes barcodes.toList + 12 :=
-  let first := barcodes.head
-  arithmetic [
-    flatMapTimeAtMost barcodes.tail,
-    List.appendTimeIs first.tail (barcodes.tail.flatMap NonEmptyList.toList),
-    barcodesAtMostStripes barcodes.toList,
-    List.sumByCons barcodes.tail first NonEmptyList.length
-  ]
+    NonEmptyList.flatten.time barcodes ≤ 12 * stripes barcodes.toList + 12 :=
+  arithmetic [NonEmptyList.flattenTimeAtMost barcodes, barcodesAtMostStripes barcodes.toList]
 
 theorem part1AtMost ∀ (barcodes: NonEmptyList Barcode):
     solvePart1.time barcodes
@@ -239,18 +213,18 @@ theorem part2AtMost ∀ (barcodes: NonEmptyList Barcode):
       ≤ 21 * (stripes barcodes.toList * stripes barcodes.toList) + 72 * stripes barcodes.toList + 143 :=
   part2Shape
     (solvePart2.time barcodes)
-    (Barcode.join.time barcodes)
-    (Barcode.fewestInstructions.time (Barcode.join barcodes))
-    (Barcode.join barcodes).length
+    (NonEmptyList.flatten.time barcodes)
+    (Barcode.fewestInstructions.time barcodes.flatten)
+    barcodes.flatten.length
     (stripes barcodes.toList)
     (byComputing: solvePart2.time barcodes
-      = Barcode.join.time barcodes + Barcode.fewestInstructions.time (Barcode.join barcodes) + 1)
+      = NonEmptyList.flatten.time barcodes + Barcode.fewestInstructions.time barcodes.flatten + 1)
     (joinTimeAtMost barcodes)
-    (fewestInstructionsTimeAtMost (Barcode.join barcodes))
+    (fewestInstructionsTimeAtMost barcodes.flatten)
     (joinLength barcodes)
 
-theorem part1Bound: solvePart1.time ∈ O (n * n) where n := (Barcode.join barcodes).length :=
+theorem part1Bound: solvePart1.time ∈ O (n * n) where n := barcodes.flatten.length :=
   Cost.ofLe _ _ 214 8 (barcodes => squareBound _ _ _ 193 8 (part1AtMost barcodes) (joinLength barcodes))
 
-theorem part2Bound: solvePart2.time ∈ O (n * n) where n := (Barcode.join barcodes).length :=
+theorem part2Bound: solvePart2.time ∈ O (n * n) where n := barcodes.flatten.length :=
   Cost.ofLe _ _ 93 143 (barcodes => squareBound _ _ _ 72 143 (part2AtMost barcodes) (joinLength barcodes))

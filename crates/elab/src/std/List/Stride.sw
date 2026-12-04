@@ -248,7 +248,7 @@ theorem List.stepCountSucc ∀ (m k: Nat): List.stepCount (Succ m) (Succ k) = Su
         _ = k / Succ k := Eq.cong (t => t / Succ k) arithmetic
         _ = 0 := Nat.divSmall k (Succ k) arithmetic
         _ = m / Succ k := (Nat.divSmall m (Succ k) arithmetic).flipped
-  rewrite first then rewrite second
+  rewrite first, second
 
 --| Dropping `k` from the run `List.rangeFrom m t` leaves the run `m - k` long, `k` later.
 theorem List.dropRangeFrom ∀ (m t k: Nat): List.drop (List.rangeFrom m t) k = List.rangeFrom (m - k) (t + k) :=

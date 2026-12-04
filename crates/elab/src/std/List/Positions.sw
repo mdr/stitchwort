@@ -24,7 +24,7 @@ theorem List.indexOfLt ∀ [auto eq: DecEq a] (xs: List a) (x: a) (m: x ∈ xs):
   match xs with
     | [y, ..ys] =>
       match DecEq.split y x with
-        | Inl same => rewrite DecEq.ifEq same _ _ then byComputing
+        | Inl same => rewrite DecEq.ifEq same _ _
         | Inr apart =>
           match m with
             | Inl q => (apart q).impossible

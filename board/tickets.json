@@ -1,5 +1,5 @@
 {
-  "next": 6025,
+  "next": 6037,
   "tickets": [
     {
       "id": 47,
@@ -43428,7 +43428,7 @@
       "where": "",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5996 (Opus): interfaces::find_ready_dictionaries → scanned falls back to quote_folded, computing calls that step at once; with pending obligations and a goal too large to read back, rewrite fails with E-RESOURCE before its own as-written fallback runs. Opus, 45 min. Repro:\n\n```\ndef spread (y: Nat): Nat :=\n  let a0 := y + 1\n  let a1 := a0 * a0\n  let a2 := a1 * a1\n  let a3 := a2 * a2\n  let a4 := a3 * a3\n  let a5 := a4 * a4\n  let a6 := a5 * a5\n  let a7 := a6 * a6\n  let a8 := a7 * a7\n  let a9 := a8 * a8\n  let a10 := a9 * a9\n  let a11 := a10 * a10\n  let a12 := a11 * a11\n  let a13 := a12 * a12\n  let a14 := a13 * a13\n  let a15 := a14 * a14\n  let a16 := a15 * a15\n  let a17 := a16 * a16\n  let a18 := a17 * a17\n  let a19 := a18 * a18\n  let a20 := a19 * a19\n  let a21 := a20 * a20\n  let a22 := a21 * a21\n  a22\n\ndef slow (x: Nat): Nat := (0 ..< 200).foldLeft x (acc _ => acc)\n\ntheorem nearMiss ∀ (a b c d r: Nat)\n    (product: ∀ (p: Nat) => slow p * slow b = r):\n    slow a * slow b + slow c * slow b + slow d * slow b + spread a = slow a * slow b + slow c * slow b + r + spread a :=\n  rewrite product d\n```\n\n20:28: lane started, Opus, est. 45 min.\n\n20:39: lane stopped without a fix (12 min). The dictionary scan already falls back to as-written; the goal itself can't be read back as written because native Nat + keeps the unfolding (blocked on SW-6017). After SW-6017: apply this patch (interfaces.rs scanned_if_fits in find_ready_dictionaries) and use the repro above as the accept example.\n\n```diff\ndiff --git a/crates/elab/src/interfaces.rs b/crates/elab/src/interfaces.rs\nindex 5fdbbc1da..5e2aba233 100644\n--- a/crates/elab/src/interfaces.rs\n+++ b/crates/elab/src/interfaces.rs\n@@ -30,6 +30,7 @@ use std::rc::Rc;\n use stitchwort_core::ProofMark;\n \n use crate::kernel;\n+use stitchwort_core::budget::ResourceError;\n use stitchwort_core::value::{ELIDED, Head, conv, force, quote_at_most, unfold_folded};\n use stitchwort_core::{DataId, DefId, Icit, Name, Term, Value, pretty};\n use stitchwort_syntax::ast::{self, Decl};\n@@ -1462,6 +1463,32 @@ pub(crate) fn scanned(cx: &Ctx, v: &Value) -> Result<Term> {\n     }\n }\n \n+/// [`scanned`], or `None` where `v` is too large to read back even with\n+/// its calls written as calls: a goal whose stuck arithmetic holds what a\n+/// call computed to (`… + spread a`, `+` native on `Nat`), where the\n+/// value has no call left to write (SW-6006). The size reports the failed\n+/// read-backs noted are put back as they were, since nothing ran out.\n+fn scanned_if_fits(cx: &Ctx, v: &Value) -> Result<Option<Term>> {\n+    let g = cx.g();\n+    if let Some(term) = quote_at_most(&g, cx.level(), v, SCAN_LIMIT)? {\n+        return Ok(Some(term));\n+    }\n+    let budget = &g.machine.budget;\n+    let ran_out_in = budget.take_ran_out_in();\n+    budget.set_ran_out_in(ran_out_in);\n+    let too_large = budget.take_too_large();\n+    budget.set_too_large(too_large);\n+    match crate::check::quote_folded(&g, cx.level(), v) {\n+        Ok(term) => Ok(Some(term)),\n+        Err(ResourceError::Size(_)) if budget.exhausted().is_none() => {\n+            budget.set_ran_out_in(ran_out_in);\n+            budget.set_too_large(too_large);\n+            Ok(None)\n+        }\n+        Err(e) => Err(e.into()),\n+    }\n+}\n+\n /// `v` with the solutions of its unknowns substituted, computed again: a\n /// definition left folded because it was stuck on an unknown that's solved\n /// now takes its step. Read back as written, not as its normal form: a\n@@ -1820,7 +1847,9 @@ pub(crate) fn find_ready_dictionaries(\n     {\n         return Ok(None);\n     }\n-    let term = scanned(cx, ty)?;\n+    let Some(term) = scanned_if_fits(cx, ty)? else {\n+        return Ok(None);\n+    };\n     let mut stale = stuck_term(cx, &term);\n     let zonked = cx.e.zonk_keeping(&term, cx.level(), &|_| true)?;\n     let mut keep = Vec::new();\n```",
+      "body": "From SW-5996 (Opus): interfaces::find_ready_dictionaries → scanned falls back to quote_folded, computing calls that step at once; with pending obligations and a goal too large to read back, rewrite fails with E-RESOURCE before its own as-written fallback runs. Opus, 45 min. Repro:\n\n```\ndef spread (y: Nat): Nat :=\n  let a0 := y + 1\n  let a1 := a0 * a0\n  let a2 := a1 * a1\n  let a3 := a2 * a2\n  let a4 := a3 * a3\n  let a5 := a4 * a4\n  let a6 := a5 * a5\n  let a7 := a6 * a6\n  let a8 := a7 * a7\n  let a9 := a8 * a8\n  let a10 := a9 * a9\n  let a11 := a10 * a10\n  let a12 := a11 * a11\n  let a13 := a12 * a12\n  let a14 := a13 * a13\n  let a15 := a14 * a14\n  let a16 := a15 * a15\n  let a17 := a16 * a16\n  let a18 := a17 * a17\n  let a19 := a18 * a18\n  let a20 := a19 * a19\n  let a21 := a20 * a20\n  let a22 := a21 * a21\n  a22\n\ndef slow (x: Nat): Nat := (0 ..< 200).foldLeft x (acc _ => acc)\n\ntheorem nearMiss ∀ (a b c d r: Nat)\n    (product: ∀ (p: Nat) => slow p * slow b = r):\n    slow a * slow b + slow c * slow b + slow d * slow b + spread a = slow a * slow b + slow c * slow b + r + spread a :=\n  rewrite product d\n```\n\n20:28: lane started, Opus, est. 45 min.\n\n20:39: lane stopped without a fix (12 min). The dictionary scan already falls back to as-written; the goal itself can't be read back as written because native Nat + keeps the unfolding (blocked on SW-6017). After SW-6017: apply this patch (interfaces.rs scanned_if_fits in find_ready_dictionaries) and use the repro above as the accept example.\n\n```diff\ndiff --git a/crates/elab/src/interfaces.rs b/crates/elab/src/interfaces.rs\nindex 5fdbbc1da..5e2aba233 100644\n--- a/crates/elab/src/interfaces.rs\n+++ b/crates/elab/src/interfaces.rs\n@@ -30,6 +30,7 @@ use std::rc::Rc;\n use stitchwort_core::ProofMark;\n \n use crate::kernel;\n+use stitchwort_core::budget::ResourceError;\n use stitchwort_core::value::{ELIDED, Head, conv, force, quote_at_most, unfold_folded};\n use stitchwort_core::{DataId, DefId, Icit, Name, Term, Value, pretty};\n use stitchwort_syntax::ast::{self, Decl};\n@@ -1462,6 +1463,32 @@ pub(crate) fn scanned(cx: &Ctx, v: &Value) -> Result<Term> {\n     }\n }\n \n+/// [`scanned`], or `None` where `v` is too large to read back even with\n+/// its calls written as calls: a goal whose stuck arithmetic holds what a\n+/// call computed to (`… + spread a`, `+` native on `Nat`), where the\n+/// value has no call left to write (SW-6006). The size reports the failed\n+/// read-backs noted are put back as they were, since nothing ran out.\n+fn scanned_if_fits(cx: &Ctx, v: &Value) -> Result<Option<Term>> {\n+    let g = cx.g();\n+    if let Some(term) = quote_at_most(&g, cx.level(), v, SCAN_LIMIT)? {\n+        return Ok(Some(term));\n+    }\n+    let budget = &g.machine.budget;\n+    let ran_out_in = budget.take_ran_out_in();\n+    budget.set_ran_out_in(ran_out_in);\n+    let too_large = budget.take_too_large();\n+    budget.set_too_large(too_large);\n+    match crate::check::quote_folded(&g, cx.level(), v) {\n+        Ok(term) => Ok(Some(term)),\n+        Err(ResourceError::Size(_)) if budget.exhausted().is_none() => {\n+            budget.set_ran_out_in(ran_out_in);\n+            budget.set_too_large(too_large);\n+            Ok(None)\n+        }\n+        Err(e) => Err(e.into()),\n+    }\n+}\n+\n /// `v` with the solutions of its unknowns substituted, computed again: a\n /// definition left folded because it was stuck on an unknown that's solved\n /// now takes its step. Read back as written, not as its normal form: a\n@@ -1820,7 +1847,9 @@ pub(crate) fn find_ready_dictionaries(\n     {\n         return Ok(None);\n     }\n-    let term = scanned(cx, ty)?;\n+    let Some(term) = scanned_if_fits(cx, ty)? else {\n+        return Ok(None);\n+    };\n     let mut stale = stuck_term(cx, &term);\n     let zonked = cx.e.zonk_keeping(&term, cx.level(), &|_| true)?;\n     let mut keep = Vec::new();\n```\n\nSW-6017 fixes this at 50 iterations (example rewrite-native-sum-as-written); the 200 repro still runs past UNCONFIRMED_BUDGET in round_trip; the saved scan patch isn't needed.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -43491,15 +43491,17 @@
     {
       "id": 6011,
       "title": "W-ARRAY-COPY misses a shared record passed to a function that changes its array field (Graph.IndexTable.set: 3,000/3,000 copies, no warning); std's indexCosts silent where user code warns (likely same root)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6011",
       "labels": [],
       "epic": "performance",
-      "body": "From the SW-5909 consume-once pilot (docs/reviews/SW-5909-consume-once-pilot.md has the repro). Medium. Opus, 45 min.\n\n20:40: lane started, Opus, est. 45 min.\n\n21:09: lane done (0e2d47d32, 29 min, est. 45). Orchestrator's call, recorded: functions stored in a record stay silent (option B leaves it to the build; warning would break std's pins); f.time still charges. Merged; verifying.",
+      "body": "From the SW-5909 consume-once pilot (docs/reviews/SW-5909-consume-once-pilot.md has the repro). Medium. Opus, 45 min.\n\n20:40: lane started, Opus, est. 45 min.\n\n21:09: lane done (0e2d47d32, 29 min, est. 45). Orchestrator's call, recorded: functions stored in a record stay silent (option B leaves it to the build; warning would break std's pins); f.time still charges. Merged; verifying.\n\nVerified on main (array-copy and time examples, hashes, warning pins after two unrelated std lint fixes; 2020 day 15 and 2026 day 4 checks) and pushed. Model result: Opus, worked, 29 min (est. 45).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "0e2d47d32"
+      ]
     },
     {
       "id": 6012,
@@ -43574,7 +43576,7 @@
       "where": ".claude/worktrees/SW-6017",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "From SW-6006 (Opus): with a stuck native Nat +, the sum keeps what a glued call computes to, not the call, so r + spread a can't be displayed (⊢ …), read back as written, scanned for dictionaries or rewritten when the argument computes large. Where: value.rs run_native / native::run_partial Native::Add / nat_add::stuck. May change folded read-backs, goal displays and hashes. Kernel evaluator → Opus, Fable review. Est. 60 min. Repro (r + spread a = r := ? shows ⊢ …):\n\n```\ndef spread (y: Nat): Nat :=\n  let a0 := y + 1\n  let a1 := a0 * a0\n  let a2 := a1 * a1\n  let a3 := a2 * a2\n  let a4 := a3 * a3\n  let a5 := a4 * a4\n  let a6 := a5 * a5\n  let a7 := a6 * a6\n  let a8 := a7 * a7\n  let a9 := a8 * a8\n  let a10 := a9 * a9\n  let a11 := a10 * a10\n  let a12 := a11 * a11\n  let a13 := a12 * a12\n  let a14 := a13 * a13\n  let a15 := a14 * a14\n  let a16 := a15 * a15\n  let a17 := a16 * a16\n  let a18 := a17 * a17\n  let a19 := a18 * a18\n  let a20 := a19 * a19\n  let a21 := a20 * a20\n  let a22 := a21 * a21\n  a22\n\ndef slow (x: Nat): Nat := (0 ..< 200).foldLeft x (acc _ => acc)\ntheorem t ∀ (a b r: Nat): slow a + r = r := ?\n```\n\n20:40: lane started, Opus, est. 60 min; Fable review if kernel evaluation changes.",
+      "body": "From SW-6006 (Opus): with a stuck native Nat +, the sum keeps what a glued call computes to, not the call, so r + spread a can't be displayed (⊢ …), read back as written, scanned for dictionaries or rewritten when the argument computes large. Where: value.rs run_native / native::run_partial Native::Add / nat_add::stuck. May change folded read-backs, goal displays and hashes. Kernel evaluator → Opus, Fable review. Est. 60 min. Repro (r + spread a = r := ? shows ⊢ …):\n\n```\ndef spread (y: Nat): Nat :=\n  let a0 := y + 1\n  let a1 := a0 * a0\n  let a2 := a1 * a1\n  let a3 := a2 * a2\n  let a4 := a3 * a3\n  let a5 := a4 * a4\n  let a6 := a5 * a5\n  let a7 := a6 * a6\n  let a8 := a7 * a7\n  let a9 := a8 * a8\n  let a10 := a9 * a9\n  let a11 := a10 * a10\n  let a12 := a11 * a11\n  let a13 := a12 * a12\n  let a14 := a13 * a13\n  let a15 := a14 * a14\n  let a16 := a15 * a15\n  let a17 := a16 * a16\n  let a18 := a17 * a17\n  let a19 := a18 * a18\n  let a20 := a19 * a19\n  let a21 := a20 * a20\n  let a22 := a21 * a21\n  a22\n\ndef slow (x: Nat): Nat := (0 ..< 200).foldLeft x (acc _ => acc)\ntheorem t ∀ (a b r: Nat): slow a + r = r := ?\n```\n\n20:40: lane started, Opus, est. 60 min; Fable review if kernel evaluation changes.\n\n21:22: lane done (972df9de7, c790c6df1; 45 min, est. 60). Native results over glued calls kept as calls; also fixes SW-6006 at 50 iterations (200 still runs past the unconfirmed budget: lazy natives would fix, decision after Fable review). Fable review running. Findings SW-6026 SW-6027 SW-6028.\n\n21:27 Fable review: sound to merge with follow-ups (SW-6032, SW-6033, SW-6026). Verifier must add tools/fmt --no-cache, soundness, differential, Day04.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -43600,7 +43602,7 @@
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "Matt's direction (relayed by the AoC session, 4 Dec): NonEmptyList as usable as List wherever it makes sense, no proofs routed through toList. Found converting AoC 2026 day 4 to NonEmptyList barcodes (ae123ef55). Map List's lemma files first and list the gaps; then fill in batches (each lemma proved over NonEmptyList, not via toList). Sonnet, in batches of ~45 min; first batch: join + membership + cost lemmas day 4 needs.",
+      "body": "Matt's direction (relayed by the AoC session, 4 Dec): NonEmptyList as usable as List wherever it makes sense, no proofs routed through toList. Found converting AoC 2026 day 4 to NonEmptyList barcodes (ae123ef55). Map List's lemma files first and list the gaps; then fill in batches (each lemma proved over NonEmptyList, not via toList). Sonnet, in batches of ~45 min; first batch: join + membership + cost lemmas day 4 needs.\n\nAoC session (4 Dec ~21:20): added NonEmptyList.flatten with flattenToList, lengthFlatten, flattenTimeAtMost, flatMapToListTimeAtMost (replaces day 4's Barcode.join); don't redo.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -43613,7 +43615,7 @@
       "where": ".claude/worktrees/SW-6020",
       "labels": [],
       "epic": "proof-automation",
-      "body": "Matt's direction (relayed by the AoC session, 4 Dec): NonEmptyList as usable as List wherever it makes sense, no proofs routed through toList. Found converting AoC 2026 day 4 to NonEmptyList barcodes (ae123ef55). Options: keep .length folded in goals and in arithmetic's atoms, or have arithmetic normalise Succ before taking a product as an atom. Day 4 workaround: squareBound and part2Shape in Proofs/Cost.sw. Opus, 60 min.\n\n20:58: lane started, Opus, est. 60 min.",
+      "body": "Matt's direction (relayed by the AoC session, 4 Dec): NonEmptyList as usable as List wherever it makes sense, no proofs routed through toList. Found converting AoC 2026 day 4 to NonEmptyList barcodes (ae123ef55). Options: keep .length folded in goals and in arithmetic's atoms, or have arithmetic normalise Succ before taking a product as an atom. Day 4 workaround: squareBound and part2Shape in Proofs/Cost.sw. Opus, 60 min.\n\n20:58: lane started, Opus, est. 60 min.\n\n21:11: lane actually started (held for load until now).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -43634,15 +43636,17 @@
     {
       "id": 6022,
       "title": "Bench regression: check-closed-* allocations +10.7% and check-closed-indexed steps +13.9% (allocations +17%), not undone by SW-5991; grew in two parts (before 6e62e4fe8, and 6e62e4fe8..5d3ee086e)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6022",
       "labels": [],
       "epic": "performance",
-      "body": "From Overmind's 5d3ee086e cycle and its 20:57 measurement at c6a198ec0. Overmind bisecting the second part (88 commits). Then profile and fix, Opus.\n\n21:09 Overmind: the later part is ab28ef09f, Merge SW-5937 (repeated-name sweep): check-closed-indexed steps +60.7 k (+4.1%), allocations +3.9%. Likely the repeated-name lowering (DecEq.decide with fall-through) costs more than the == it replaced in std List.indexOf/lookup/stripPrefix/removeFirst. Fix the lowering, not the code (readability over check speed). Earlier +6-9% before 6e62e4fe8 not bisected yet.\n\n21:10: lane started, Opus, est. 45 min (profile first).",
+      "body": "From Overmind's 5d3ee086e cycle and its 20:57 measurement at c6a198ec0. Overmind bisecting the second part (88 commits). Then profile and fix, Opus.\n\n21:09 Overmind: the later part is ab28ef09f, Merge SW-5937 (repeated-name sweep): check-closed-indexed steps +60.7 k (+4.1%), allocations +3.9%. Likely the repeated-name lowering (DecEq.decide with fall-through) costs more than the == it replaced in std List.indexOf/lookup/stripPrefix/removeFirst. Fix the lowering, not the code (readability over check speed). Earlier +6-9% before 6e62e4fe8 not bisected yet.\n\n21:10: lane started, Opus, est. 45 min (profile first).\n\n21:26: lane done (8782348b0, 15 min, est. 45). Cause: Decidable.notNotOf (a guard lemma) lived in std/Decidable, so the sweep's first guard in List/Toolkit made every list-using program load it; moved into core. check-closed-indexed 1,536,703 → 1,476,007. Remaining +3.8% is the older, pre-6e62e4fe8 part. Findings SW-6030 SW-6031.\n\nVerified on main (repeat examples, hashes, warning and hash pins, Aoc.Common) and pushed. Remaining +3.8% is the older part, Overmind bisecting. Model result: Opus, worked, 15 min (est. 45).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "8782348b0"
+      ]
     },
     {
       "id": 6023,
@@ -43666,6 +43670,162 @@
       "labels": [],
       "epic": "performance",
       "body": "From SW-6011 (Opus). Not seen in the repo. Sonnet, 20 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6025,
+      "title": "Lint hint: a match on an Option whose None arm only calls Fail.fail msg and whose Some x arm returns x suggests .orFail msg, with a quick fix (same for Result with Result.orFail)",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6025",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "Matt's request, relayed by the AoC session 4 Dec. Example (AoC 2026 day 4's parser): match line.chars.map Stripe.fromLetter |> .nonEmpty with | Some barcode => barcode | None => Fail.fail \"…\" → line.chars.map Stripe.fromLetter |> .nonEmpty |> .orFail \"…\". Option.orFail at std/Fail/Fail.sw:33. Fix only when same term (or the hint without a fix otherwise; say which). Sonnet, 30 min.\n\n21:23: lane started, Sonnet, est. 30 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6026,
+      "title": "Shown read-back: a native's kept call loses the 'computes to' line (operators-and-names: count + Demo.Ops.count no longer shows computes to count + 3); read a native's kept call as its unfolding in shown mode when it fits",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From SW-6017 (Opus). Sonnet or Opus, 30 min.\n\nFable review of SW-6017: also match-induct-list-cases shows ⊢ 0 ≤ [].length (Shown mode steps the native once via matches_at_once/unfold_once): treat a native-headed call as its unfolding in shown and computes-to read-backs.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6027,
+      "title": "Sweep std for no-op rewrites (a rule whose left side computes to the same thing it replaces), as found in Float.Theory keyFlip/magFlip by SW-6017",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From SW-6017. A lint may already flag them ('drop the rewrite'). Sonnet, 30 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6028,
+      "title": "matches_at_once has no model of natives: in folded or shown mode a native call with a literal first argument counts as 'steps at once' and is computed in full (3 + spread a)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "From SW-6017 (Opus). Opus, 40 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6029,
+      "title": "Research: Dart-style collection literals for Stitchwort (collection if/else, for, spread, null-aware ?x elements) and comparable features elsewhere; options, consequences for proofs, formatters, patterns, Map/Set literals; docs/proposals/collection-literals.md",
+      "status": "doing",
+      "agent": "Fable",
+      "where": ".claude/worktrees/SW-6029",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "Matt asked 4 Dec ~21:45: a Fable paper research lane. Builds on list-spread.md (D2309/D2325) and comprehensions.md (D3792). Fable, est. 30 min.\n\n21:32: note done (2c434a65e, 7 min, est. 30). D3956 on the decisions page (D3957 folded in as its spelling options); D3958, D3959 follow. Findings SW-6034 SW-6035. Model result: Fable, worked, 7 min (est. 30).\n\nD3956 answered yes (21:47, spelling if c => x); stage 1 is board: unknown epic \"language\" (see board/epics.json; one of: goal-as-written, record-eta, editor-playground, aoc-2020, aoc-older, parser-proofs, proof-automation, syntax-language, elaborator-kernel, diagnostics, std-library, docs-tutorials, test-infra, effects-native, performance, comparative-speed, aoc-common, proof-search, audit-fuzzing, dev-loop-speed, floats, whereabouts, board-grooming). D3958 next on the page.\n\nD3956 answered yes (21:46, spelling if c => x); stage 1 is SW-6036. D3958 next on the page.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6030,
+      "title": "Test that every name in GUARD_LEMMAS (module.rs) resolves to std's core, so a guarded arm never makes a file load a library file again (SW-6022's cause)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "test-infra",
+      "body": "From SW-6022 (Opus). Sonnet, 20 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6031,
+      "title": "docs: STITCHWORT_STD_DIR lets one bench build compare std versions (find std-caused regressions without rebuilding); add to docs/testing.md and the performance log's 'How things are measured'",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "docs-tutorials",
+      "body": "From SW-6022 (Opus). DeepSeek, 10 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6032,
+      "title": "Known-stuck lazy natives: leave a number native unrun when the argument its case tree matches first is already forced and not number-headed (r + spread a), instead of running it and keeping the result (SW-6017's GluedNative); short note in docs/proposals and a profile on iterate/fold proofs first",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "From the Fable review of SW-6017, 4 Dec: sound; general lazy natives rejected (deep unrun chains in folds, closed sums stop collapsing). Expected to make SW-6006's 200-iteration repro check (unverified). Orchestrator's call: pursue as measured follow-up. Opus note + build, Fable review.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6033,
+      "title": "SW-6017 review follow-ups: docs/core.md 'Glued calls' (only literal Nat and needs-forcing results are exempt; frames per level now four for these natives); stale comments value.rs ~4265 and ~4456 ('A native is never glued'); consider exempting fieldless constructor results (True/False) from wrapping if project proofs churn",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "From the Fable review of SW-6017. Sonnet, 20 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6034,
+      "title": "std lemmas: y ∈ (if c then [x] else []) ↔ c ∧ y = x, its length twin, and y ∈ opt.toList ↔ opt = Some y (search for existing ones first)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From SW-6029 (Fable). Useful whatever D3956 decides. Sonnet, 20 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6035,
+      "title": "Check what [?x] parses to today (a hole applied to x?); if so, consider a warning",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From SW-6029 (Fable): relevant to Dart's ?x optional elements. DeepSeek, 15 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6036,
+      "title": "Conditional list items stage 1: [a, if c => x, b] lowered to [a, ..(if c then [x] else []), b]; parser, lowering, Rust formatter, errors, hover, docs/syntax.md, guide, tour example; tools/fmt refuses it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "D3956 yes (Matt, 4 Dec 21:46, decisions page): spelling if c => x. Design: docs/proposals/collection-literals.md §5.4, §6, stage 1 (SW-6029). First check: parser if always needs else; whether comprehensions are inside a tools/fmt slice. Opus, est. 40 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []

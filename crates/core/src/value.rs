@@ -1425,10 +1425,13 @@ pub fn is_call_field(spine: &[Elim]) -> bool {
 /// `Succ (List.length xs)`, while `invalid r` or `List.length (f xs)` stay
 /// calls (docs/proposals/folded-calls.md, stage 3).
 ///
-/// A native kept as a call ([`keeps_native_call`]) computed from the glued
-/// calls among its arguments, so it steps at once if they all do, and is
-/// otherwise written as the call, as they are: `xs.length * xs.length`,
-/// not `xs.tail.length + xs.tail.length * xs.length + 1`. Natives nest as
+/// A native kept as a call ([`glues_native`]) computed from the glued
+/// calls among its arguments. Where it took one apart, a call that
+/// computed to a `Succ` of something unknown, it steps at once only if that
+/// call does, and is otherwise written as the call, as that call is:
+/// `xs.length * xs.length`, not `xs.tail.length + xs.tail.length *
+/// xs.length + 1`. Over calls that are numbers (`Add.zero + c` is `c`) or
+/// stuck, it steps at once, as it did before it was kept. Natives nest as
 /// deeply as a sum is long, so they are walked with a list.
 pub fn matches_at_once(g: &Ev, id: DefId, spine: &Spine) -> Result<bool> {
     let mut pending = vec![(id, spine.clone())];
@@ -1440,7 +1443,11 @@ pub fn matches_at_once(g: &Ev, id: DefId, spine: &Spine) -> Result<bool> {
             continue;
         }
         for elim in spine.iter() {
-            if let Elim::App(Value::Call(i, s, _), _) = elim {
+            if let Elim::App(Value::Call(i, s, unfolding), _) = elim
+                && unfolding
+                    .get(g)
+                    .is_some_and(|v| native::nat_like(g, &v) && !closed_value(&v))
+            {
                 pending.push((*i, s.clone()));
             }
         }
@@ -1754,10 +1761,6 @@ enum Frame {
         spine: Spine,
         index: usize,
     },
-    /// What native definition `id` applied to `spine`, which has a glued
-    /// call among its arguments, computes to: kept as the call if the
-    /// native looked inside one of them ([`keeps_native_call`]).
-    NativeKept { id: DefId, spine: Spine },
     /// Native definition `id` applied to `spine`, waiting for a glued call
     /// inside one of its numbers to be forced before it runs again
     /// ([`run_native`]), the last of `asked` times.
@@ -1766,6 +1769,11 @@ enum Frame {
         spine: Spine,
         asked: usize,
     },
+    /// What native definition `id` applied to `spine`, which has a glued
+    /// call among its arguments, computed ([`glues_native`]): kept as the
+    /// call `id spine` with this, forced, as its unfolding, unless that is
+    /// closed ([`closed_value`]: then it is the result as it is).
+    GluedNative { id: DefId, spine: Spine },
     /// Float operation `id` applied to `spine`, unfolded gluing if `glue`,
     /// waiting as a [`Frame::NativeAgain`] does ([`run_float`]).
     FloatAgain {
@@ -3086,12 +3094,20 @@ fn resume_rare(g: &Ev, frame: Frame, value: Value, stack: &mut Stack) -> Result<
             branch_asked(g, stack, tree, env, stuck, scrutinee, asked)?
         }
         Frame::NativeAgain { id, spine, asked } => run_native(g, stack, id, spine, asked)?,
-        Frame::NativeKept { id, spine } => {
-            if needs_forcing(g, &value) {
-                push(g, stack, Frame::NativeKept { id, spine })?;
-                Control::Force(value)
+        // A result that is itself a call (`L + a * L`, the sum kept as its
+        // own call, from `L * L`) is forced first, so the call kept is this
+        // native's: returned as it is, `L * L` would read back as the sum.
+        Frame::GluedNative { id, spine } if needs_forcing(g, &value) => {
+            push(g, stack, Frame::GluedNative { id, spine })?;
+            Control::Force(value)
+        }
+        Frame::GluedNative { id, spine } => {
+            if closed_value(&value) {
+                Control::Return(value)
             } else {
-                Control::Return(native_kept(g, id, spine, value))
+                let unfolding = Rc::<Unfolding>::default();
+                unfolding.set(g, value);
+                Control::Return(Value::Call(id, spine, unfolding))
             }
         }
         Frame::FloatAgain {
@@ -4332,25 +4348,41 @@ fn unfold_unless_float(
     if let Some(op) = g.env.builtins().native(id)
         && op.arity() == spine.len()
     {
-        if glue && has_glued_arg(g, &spine) {
-            push(
-                g,
-                stack,
-                Frame::NativeKept {
-                    id,
-                    spine: spine.clone(),
-                },
-            )?;
+        if glue && glues_native(g, &spine) {
+            let waiting = Frame::GluedNative {
+                id,
+                spine: spine.clone(),
+            };
+            push(g, stack, waiting)?;
         }
         return from_native(g, stack, id, spine, 0);
     }
     case_tree(g, id, spine, glue)
 }
 
-/// Whether a native applied to `spine` may be kept as a call
-/// ([`keeps_native_call`]): gluing is on, no program is running, and an
-/// argument is a glued call.
-fn has_glued_arg(g: &Ev, spine: &Spine) -> bool {
+/// Whether a native definition applied to all its arguments, `spine`, is
+/// kept as its call once it has run ([`Frame::GluedNative`]): gluing is on,
+/// no program is running, and one of its arguments is a glued call. The
+/// native runs at once, as it always does, and its result is kept as the
+/// call's unfolding, unless it's a number.
+///
+/// Without this, a sum the native or R3 and R4 leave stuck holds what the
+/// call computed to, not the call: `r + spread a` is `1 + (r + …)`, with
+/// `spread a`'s unfolding in it, which can be too large to read back, and
+/// reads back unlike what was written (SW-6017). A definition's call
+/// (`Mod n`'s `+`) keeps the call by gluing; this does the same for a
+/// native, but only where a call is at stake, so `x + 1` stays `Succ x`.
+///
+/// The same goes for a native that looks inside a call, which would
+/// otherwise be gone from the value (SW-6020): `xs.length` on a
+/// `NonEmptyList` computes to `Succ xs.tail.length`, so `i < xs.length`
+/// would be `i ≤ xs.tail.length`, and `xs.length * xs.length` would be
+/// `xs.tail.length + xs.tail.length * xs.length + 1`, where no `rewrite`
+/// finds `xs.length`. Forced, the kept call is the same value as before; it
+/// reads back as written, and folded too unless the calls it took apart
+/// step at once ([`matches_at_once`]).
+#[inline]
+fn glues_native(g: &Ev, spine: &Spine) -> bool {
     g.machine.glue.get()
         && !g.machine.erasure.program_running()
         && spine
@@ -4358,46 +4390,17 @@ fn has_glued_arg(g: &Ev, spine: &Spine) -> bool {
             .any(|e| matches!(e, Elim::App(Value::Call(..), _)))
 }
 
-/// A native's result, `value`, or the call `id spine` glued to it
-/// ([`keeps_native_call`]).
-fn native_kept(g: &Ev, id: DefId, spine: Spine, value: Value) -> Value {
-    if !keeps_native_call(g, &spine, &value) {
-        return value;
-    }
-    let unfolding = Rc::<Unfolding>::default();
-    unfolding.set(g, value);
-    Value::Call(id, spine, unfolding)
-}
-
-/// Whether a native applied to `spine`, which computed to `value`, is kept
-/// as the call glued to `value`, as a definition's call is (SW-6020). A
-/// native computes at once, so it is otherwise never a call, and where it
-/// looks inside a glued call among its arguments, that call is gone from
-/// the value: `i < xs.length`, with `xs.length` computing to
-/// `Succ xs.tail.length`, is `i ≤ xs.tail.length`, and `xs.length *
-/// xs.length` is `xs.tail.length + xs.tail.length * xs.length + 1`, so
-/// neither a `rewrite` nor a reading as written can find `xs.length`
-/// there. Kept, the call reads back as written ([`quote_as_written`]), and
-/// folded too where a call it looked inside is itself read as a call
-/// ([`matches_at_once`]); forced, it is the same value as before. Only where the
-/// native looked inside an argument's call that unfolded to a `Succ` of
-/// something unknown, and the result is not a closed value: a call that is
-/// a number (`Add.zero`) reads better as the number, a number or `True`
-/// says nothing about the calls it came from, and a computation over
-/// numbers (`Nat.iterate 2000 next seed`) keeps no chain of calls.
-fn keeps_native_call(g: &Ev, spine: &Spine, value: &Value) -> bool {
-    let closed = |value: &Value| match value {
+/// Whether a native's result is closed, and so isn't kept as its call
+/// ([`Frame::GluedNative`]): a number, `True`, `False` or another
+/// constructor without fields says nothing about the calls it came from,
+/// and a computation over numbers (`Nat.iterate 2000 next seed`) keeps no
+/// chain of calls.
+fn closed_value(value: &Value) -> bool {
+    match value {
         Value::Nat(_) | Value::Chars(_) | Value::Refl => true,
         Value::Ctor(_, _, fields) => fields.is_empty(),
         _ => false,
-    };
-    !closed(value)
-        && spine.iter().any(|e| match e {
-            Elim::App(Value::Call(_, _, unfolding), _) => unfolding
-                .get(g)
-                .is_some_and(|unfolded| native::nat_like(g, &unfolded) && !closed(&unfolded)),
-            _ => false,
-        })
+    }
 }
 
 /// Native definition `id` applied to all its arguments, `spine`, once its

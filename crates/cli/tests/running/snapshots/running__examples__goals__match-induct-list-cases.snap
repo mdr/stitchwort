@@ -29,5 +29,6 @@ expression: output
    │             xs: List Nat
    │             h1: k ≤ x
    │             ih: countAbove k xs ≤ xs.length
-   │             ⊢ countAbove k xs ≤ xs.length
+   │             ⊢ countAbove k xs < [x, ..xs].length
+   │               computes to countAbove k xs ≤ xs.length
 ───╯
