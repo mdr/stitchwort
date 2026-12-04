@@ -1,5 +1,5 @@
 {
-  "next": 6051,
+  "next": 6054,
   "tickets": [
     {
       "id": 47,
@@ -43040,7 +43040,7 @@
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "Overmind bench alone on 6e62e4fe8, 4 Dec 16:55; last pass da0d3dcc8 (2 Dec 20:24), range not bisected; log in Overmind scratchpad roll/bench-alone-6e62e4fe8.log. Profile first (std check with --profile / step counts by namespace), find the namespace or commit, then fix or explain. Candidates: SW-5953 (share_lets/zonk_let folding), today's std additions (Mod, number theory, time lemmas). Opus, 60 min.\n\nNot SW-5953: the bench ran on 6e62e4fe8, before it merged.\n\n17:02: bisect of the std bench counts asked of Overmind (whole-std measurement); fix lane after.\n\nOvermind interim bisect (19:40): jump A = f432533a4, merge of SW-5704 tier 1 (declared times for Map/Set), std steps 589.6M → 831.1M (+41%), allocations +30%. Jump B (+228M) between da0d3dcc8 and 1e94f3f6e (2 Dec), still bisecting. Flat elsewhere. Next: per-namespace steps at the two jumps to tell new content from slowdown.\n\n20:38 Overmind cycle 5d3ee086e: new bench regressions since 6e62e4fe8, check-closed-* allocations +10.7%, check-closed-indexed steps +13.9% (allocations +17%). Suspect SW-5953 (pre-SW-5991). Asked Overmind to measure at origin/main (with SW-5991) and add it to the bisect.\n\n20:54 Overmind bisect done: B = d1da338be (Merge SW-5607, @[time] declared times through a quotient: Map.toList/insertWith, Bag.fromList/entries; +227 M steps, +63%); A = f432533a4 (Merge SW-5704 tier 1, declared times for Map.get/insert/size, Set contains/insert/fromList; +241.5 M, +41%). Nothing else over 25 M. Next: per-declaration timings at both pairs (Overmind) to tell new content from a slowdown in checking @[time] on quotients; then a lane on the hotspot.\n\n22:29 Overmind per-declaration std steps: new content, not a slowdown; one theorem per jump. B (SW-5607): Std.Bag.foldAddTimeAtMost (Bag/Time.sw:54) 219.2 M steps = 97% of +227 M. A (SW-5704): Std.Set.foldInsertTimeAtMost (Set/Time.sw:42) 221.6 M = 92% of +241.5 M. Together ~441 M of std's ~850 M. Next: Opus lane, profile first (which step costs: likely the final total/fits application or log2 over a fold), fix in the checker if possible, reshape only if as readable.\n\n22:32 Opus fix lane started (est. 45 min).",
+      "body": "Overmind bench alone on 6e62e4fe8, 4 Dec 16:55; last pass da0d3dcc8 (2 Dec 20:24), range not bisected; log in Overmind scratchpad roll/bench-alone-6e62e4fe8.log. Profile first (std check with --profile / step counts by namespace), find the namespace or commit, then fix or explain. Candidates: SW-5953 (share_lets/zonk_let folding), today's std additions (Mod, number theory, time lemmas). Opus, 60 min.\n\nNot SW-5953: the bench ran on 6e62e4fe8, before it merged.\n\n17:02: bisect of the std bench counts asked of Overmind (whole-std measurement); fix lane after.\n\nOvermind interim bisect (19:40): jump A = f432533a4, merge of SW-5704 tier 1 (declared times for Map/Set), std steps 589.6M → 831.1M (+41%), allocations +30%. Jump B (+228M) between da0d3dcc8 and 1e94f3f6e (2 Dec), still bisecting. Flat elsewhere. Next: per-namespace steps at the two jumps to tell new content from slowdown.\n\n20:38 Overmind cycle 5d3ee086e: new bench regressions since 6e62e4fe8, check-closed-* allocations +10.7%, check-closed-indexed steps +13.9% (allocations +17%). Suspect SW-5953 (pre-SW-5991). Asked Overmind to measure at origin/main (with SW-5991) and add it to the bisect.\n\n20:54 Overmind bisect done: B = d1da338be (Merge SW-5607, @[time] declared times through a quotient: Map.toList/insertWith, Bag.fromList/entries; +227 M steps, +63%); A = f432533a4 (Merge SW-5704 tier 1, declared times for Map.get/insert/size, Set contains/insert/fromList; +241.5 M, +41%). Nothing else over 25 M. Next: per-declaration timings at both pairs (Overmind) to tell new content from a slowdown in checking @[time] on quotients; then a lane on the hotspot.\n\n22:29 Overmind per-declaration std steps: new content, not a slowdown; one theorem per jump. B (SW-5607): Std.Bag.foldAddTimeAtMost (Bag/Time.sw:54) 219.2 M steps = 97% of +227 M. A (SW-5704): Std.Set.foldInsertTimeAtMost (Set/Time.sw:42) 221.6 M = 92% of +241.5 M. Together ~441 M of std's ~850 M. Next: Opus lane, profile first (which step costs: likely the final total/fits application or log2 over a fold), fix in the checker if possible, reshape only if as readable.\n\n22:32 Opus fix lane started (est. 45 min).\n\n22:53 Fixed in arithmetic's Quoter::mul_left (b29e36561, 20 min, est. 45): a part differing folded isn't read back unfolded to compare. Set.foldInsertTimeAtMost 221.6M→7.8M, Bag.foldAddTimeAtMost 219.3M→7.5M (~425M off std's ~850M). 25 prelude proof hashes + omega-division re-recorded; statements unchanged. Orchestrator's call (perf only; arithmetic proves the same, kernel checks). Merge after SW-6020's verifier.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -44019,6 +44019,45 @@
       "labels": [],
       "epic": "docs-tutorials",
       "body": "D3962 yes (Matt, 4 Dec 22:35). DeepSeek, 10 min; after SW-6037 stage 1 (which edits the several-parameters non-goal line).",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6051,
+      "title": "arithmetic: read each fact's atoms once per call (or folded where enough); facts with Nat.log2 of a fold still cost ~29k-node read-backs twice per fact per call (7.4M of the 7.8M left in Set.foldInsertTimeAtMost)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "From SW-5979. Profile first. Opus, 45 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6052,
+      "title": "arithmetic reads every fact in scope, so local lemmas pay for every large let above them: filter facts to those sharing atoms with the goal, or cache each fact's reading per scope",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "From SW-5979 (Opus). Design note first if it changes what arithmetic proves (it mustn't). Opus, 45 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6053,
+      "title": "Recheck one std file past the cache (--no-cache-for FILE, or document the append-a-comment trick in the proving guide's profiling section)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "dev-loop-speed",
+      "body": "From SW-5979 friction. Sonnet, 20 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
