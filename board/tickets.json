@@ -1,5 +1,5 @@
 {
-  "next": 6002,
+  "next": 6003,
   "tickets": [
     {
       "id": 47,
@@ -43343,6 +43343,19 @@
       "labels": [],
       "epic": "elaborator-kernel",
       "body": "From SW-5987 (Opus). Kernel → Fable review. Opus, 45 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6002,
+      "title": "SW-5987 follow-ups (Fable review): differential example with open native calls on folded args (Succ m * big 3, big 3 - y, y * big 3 kept, big y * 5 stuck, Nat.divFuel, a metavariable); keep the stuck unfolding for the following case (no 2^d repeat; Outcome::Again re-unfolding); docs/core.md:432 add read-back/hash effect, natives-off scope, head-only (G5/G9); machine vs reference metavariable corner (value.rs:4543 vs reference.rs:1103)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "From the Fable review of SW-5987, 4 Dec: sound to merge with these. Opus, 60 min; Fable review of any kernel change.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
