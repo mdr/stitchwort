@@ -29,7 +29,7 @@ type Requirement = | AnyColor | Exactly (color: Color) | Clash
 def Requirement.merge: Requirement → Requirement → Requirement
   | AnyColor, other => other
   | other, AnyColor => other
-  | Exactly first, Exactly second => if first == second then Exactly first else Clash
+  | Exactly color, Exactly color => Exactly color
   | _, _ => Clash
 
 def Stripe.requirement: Stripe → Requirement
