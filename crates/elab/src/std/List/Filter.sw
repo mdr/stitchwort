@@ -710,7 +710,7 @@ theorem List.lengthZipWithAtLeast: ∀ (u: List a) (n: Nat) (v: List b) => n ≤
   | [x, ..xs], Succ n, [y, ..ys], hu, hv, f => List.lengthZipWithAtLeast xs n ys hu hv f
 
 --| A sum over the numbers below b is the sum below t and the sum from t up to b.
-theorem List.sumByRangeSplit ∀ (f: Nat → Nat) (t b: Nat)
+theorem List.sumByRangeSplit ∀ [auto add: Add c] (f: Nat → c) (t b: Nat)
     (tb: t ≤ b):
     List.sumBy (List.rangeFrom b 0) f = List.sumBy (List.rangeFrom t 0) f + List.sumBy (List.rangeFrom (b - t) t) f :=
   calc List.sumBy (List.rangeFrom b 0) f
