@@ -41531,15 +41531,18 @@
     {
       "id": 5872,
       "title": "Stepped ranges stage 1: List.stepRange a b p, stepRangeFrom, List.everyNth / Text.everyNth (step 0 = just the start), tests, main lemmas, guide + syntax.md",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "SW-5872",
       "labels": [],
       "epic": "std-library",
-      "body": "From SW-5870 (docs/proposals/stepped-ranges.md). Sonnet, 45 min. Waits for D3944.\n\nD3944 answered yes by Matt, 4 Dec 11:17 (decisions page): functions, no syntax. Ready.\n\n11:36 4 Dec: Sonnet, est. 45 min.\n\n11:56: lane done (4d26a644f + guide sync; ~33 min, est. 45). Statements checked by orchestrator: memStepRange as the note, unconditional; everyNthIndex exact equality (p ≠ 0); everyNthRange; lengths. Merging. Finding SW-5897.",
+      "body": "From SW-5870 (docs/proposals/stepped-ranges.md). Sonnet, 45 min. Waits for D3944.\n\nD3944 answered yes by Matt, 4 Dec 11:17 (decisions page): functions, no syntax. Ready.\n\n11:36 4 Dec: Sonnet, est. 45 min.\n\n11:56: lane done (4d26a644f + guide sync; ~33 min, est. 45). Statements checked by orchestrator: memStepRange as the note, unconditional; everyNthIndex exact equality (p ≠ 0); everyNthRange; lengths. Merging. Finding SW-5897.\n\nVerified on main (Stride 8/8, Text 28/28, prelude hashes, pins, bound-to-prelude, guide) and pushed. Model result: Sonnet, worked, 33 min (est. 45).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "a1019053b",
+        "4d26a644f"
+      ]
     },
     {
       "id": 5873,
