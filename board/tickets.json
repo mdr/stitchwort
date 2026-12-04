@@ -42227,12 +42227,12 @@
     {
       "id": 5923,
       "title": "tree::tests::every_span_of_the_compilers_tree_is_a_node fails: Expr::Binary span with no node in a ∧/⊆ chain (List/Toolkit.sw: [2] ∧ ¬([1, 4] ⊆ [3, 2, 1]) ∧ ([]: List Nat) ⊆ []), likely SW-5735's set operators",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "SW-5923",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From Overmind's rolling check of 6e4a40db1, 4 Dec 13:18. crates/syntax/src/tree.rs:1097. Reproduce first. Sonnet, 30 min.\n\n13:26: Overmind's tree step finds 5 spans with no node: List/Toolkit.sw:652:70; Set/Spec.sw:469:43 and :59 (Set.example ⊇ …, Set.fromList [1, 2] ∧ ¬(…⊆…)); examples/accept/subset.sw:45:1 (Decl::Test) and :45:35 (Expr::Binary [2].toSet ∧ ¬(allowed). All ∧ with ⊆/⊇ (SW-5735). Repro: Overmind's tree step / the tree test.",
+      "body": "From Overmind's rolling check of 6e4a40db1, 4 Dec 13:18. crates/syntax/src/tree.rs:1097. Reproduce first. Sonnet, 30 min.\n\n13:26: Overmind's tree step finds 5 spans with no node: List/Toolkit.sw:652:70; Set/Spec.sw:469:43 and :59 (Set.example ⊇ …, Set.fromList [1, 2] ∧ ¬(…⊆…)); examples/accept/subset.sw:45:1 (Decl::Test) and :45:35 (Expr::Binary [2].toSet ∧ ¬(allowed). All ∧ with ⊆/⊇ (SW-5735). Repro: Overmind's tree step / the tree test.\n\n13:48 4 Dec: Sonnet, est. 30 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
