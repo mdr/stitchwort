@@ -42060,15 +42060,17 @@
     {
       "id": 5909,
       "title": "Copy warning pilot over every array-using namespace, incl. Graph.Costs, IndexTable.setAt, std's shared-constant tests (consume-once stage 3)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5909",
       "labels": [],
       "epic": "performance",
-      "body": "From SW-5899 (docs/proposals/consume-once.md). After stage 2. Sonnet, 20 min.\n\nD3951 not now; the pilot decides whether inference is enough (warning → error later).\n\n20:24: lane started, Opus (pilot also gathers D3951 evidence: what an error rule would refuse), est. 40 min. Matt 4 Dec ~20:30: consider whether this should be an error rather than a warning.\n\n20:37: lane done (f0633e48f, 11 min, est. 40). 23 sites, 4 warnings (2 right, 2 false), 4 silent copy shapes. D3951 on the decisions page. Findings SW-6011 SW-6012 SW-6013 SW-6014 SW-6015 SW-6016.",
+      "body": "From SW-5899 (docs/proposals/consume-once.md). After stage 2. Sonnet, 20 min.\n\nD3951 not now; the pilot decides whether inference is enough (warning → error later).\n\n20:24: lane started, Opus (pilot also gathers D3951 evidence: what an error rule would refuse), est. 40 min. Matt 4 Dec ~20:30: consider whether this should be an error rather than a warning.\n\n20:37: lane done (f0633e48f, 11 min, est. 40). 23 sites, 4 warnings (2 right, 2 false), 4 silent copy shapes. D3951 on the decisions page. Findings SW-6011 SW-6012 SW-6013 SW-6014 SW-6015 SW-6016.\n\nMerged (report only). D3955 on the decisions page. Model result: Opus, worked, 11 min (est. 40).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "f0633e48f"
+      ]
     },
     {
       "id": 5910,
