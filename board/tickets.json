@@ -42271,7 +42271,7 @@
       "where": "",
       "labels": [],
       "epic": "test-infra",
-      "body": "From Overmind's rolling check of 6e4a40db1, 4 Dec 13:18. Std growth plus load. Profile first. Sonnet/Opus, 30 min.\n\nOvermind 4 Dec dde8a07dd: lsp the_editor_carries_over_an_earlier_builds_entries also timed out at 300 s (223 s on c4447629b, 279 s on 6e4a40db1) under load; same shape, add it here.\n\nOvermind 4 Dec 6e62e4fe8: stitchwort-rt machine::library_tests_agree also timed out at 300 s (289, 300, 268, 274 s on the last four cycles): at the cap.",
+      "body": "From Overmind's rolling check of 6e4a40db1, 4 Dec 13:18. Std growth plus load. Profile first. Sonnet/Opus, 30 min.\n\nOvermind 4 Dec dde8a07dd: lsp the_editor_carries_over_an_earlier_builds_entries also timed out at 300 s (223 s on c4447629b, 279 s on 6e4a40db1) under load; same shape, add it here.\n\nOvermind 4 Dec 6e62e4fe8: stitchwort-rt machine::library_tests_agree also timed out at 300 s (289, 300, 268, 274 s on the last four cycles): at the cap.\n\n4 Dec: machine::examples_agree times out at 600 s with 2 test threads on Speedwell, with and without SW-5935 (so not that change); verifiers can't run it in budget.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42419,7 +42419,7 @@
       "where": ".claude/worktrees/SW-5935",
       "labels": [],
       "epic": "performance",
-      "body": "From SW-5894 (Opus). Orchestrator's call: the time stays at the language's meaning; the machine must match. Reproduce with SW-5894's cost_audit bumpFresh. Opus, 45 min. Relates to SW-5893.\n\nSW-5949 (4 Dec): the machine also copies the second of two pushes in (array.push 1, array.push 2) and the + form (pushTwo 50: 2 ArrayCopies; time and cost audit charge 1). Likely the same lending in crates/rt/src/borrow.rs. Also table.cells.set at the record's last use is charged a copy, pending a runtime check. Raise priority: the time now undercharges the machine in more shapes.\n\n17:02: lane started, Opus, est. 50 min.\n\n17:21: lane done (d07a89914, 18 min, est. 50). Cause: code.rs let case counted the let's own slot live while compiling its value, so an inlined let on the same slot copied at its last read. Merged; verifying. Findings SW-5984 SW-5985.",
+      "body": "From SW-5894 (Opus). Orchestrator's call: the time stays at the language's meaning; the machine must match. Reproduce with SW-5894's cost_audit bumpFresh. Opus, 45 min. Relates to SW-5893.\n\nSW-5949 (4 Dec): the machine also copies the second of two pushes in (array.push 1, array.push 2) and the + form (pushTwo 50: 2 ArrayCopies; time and cost audit charge 1). Likely the same lending in crates/rt/src/borrow.rs. Also table.cells.set at the record's last use is charged a copy, pending a runtime check. Raise priority: the time now undercharges the machine in more shapes.\n\n17:02: lane started, Opus, est. 50 min.\n\n17:21: lane done (d07a89914, 18 min, est. 50). Cause: code.rs let case counted the let's own slot live while compiling its value, so an inlined let on the same slot copied at its last read. Merged; verifying. Findings SW-5984 SW-5985.\n\nexamples_agree timeout reproduced without the fix (600 s, 2 threads): not caused by it. Merge reverted to unblock the AoC batch; re-merging after.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
