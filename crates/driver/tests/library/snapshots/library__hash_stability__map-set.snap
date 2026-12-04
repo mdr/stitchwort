@@ -1,6 +1,5 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-assertion_line: 434
 expression: "lines(session, d, f)"
 ---
 data Main.State 85de017bfba669387e7abba0d3cf8705427dca441fe960de4dbe25ac908798f9
@@ -46,5 +45,5 @@ Main.test "unionWith" ab29311f55bfcbdba9c80f895f2092526e101b06307640ede62760c6a7
 Main.test "min and below" 2000856271ba20b228a58fa9c028ff8ae8bd538b2c0c803ec13842855faa92d9
 Main.test "keySet" dd9917e3d22bf35f94feb16202c1be823da0c18f5c324222de098c482bfe4e2e
 Main.test "isSubset" ec6c5f215d8100fdc80a8c075d6c98a0dce27b98a8602e09f7f06919f44919a8
-Main.commonKeyHeld fddb5e434fc6d52b49f96fda477d88c62b5ea20f70098d83efdf5368ce969fbc
+Main.commonKeyHeld 229ba37c88f2684e2c08fd3a41c8695a2134f193d8991e48e0cbfb834540adc4
 Main.commonAtMostEither 241c57126d652ac04e7d8376ee2767aa97c78d01b3b4c1bafaa936a65eb8a27a

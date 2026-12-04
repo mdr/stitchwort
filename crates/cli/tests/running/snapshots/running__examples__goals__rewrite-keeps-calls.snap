@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+assertion_line: 560
+expression: output
+---
+[GOAL] Goal: in `onTheGoal`
+    ╭─[ goals/rewrite-keeps-calls.sw:18:21 ]
+    │
+ 18 │   rewrite same then ?
+    │                     ┬  
+    │                     ╰── x: Nat
+    │                         k: Nat
+    │                         b: Nat
+    │                         same: b = k
+    │                         ⊢ depthAt k (grow 2 (Leaf x)) = k
+    │                           computes to depthAt k (Node (Node (Leaf x) (Leaf x)) (Node (Leaf x) (Leaf x))) = k
+────╯
