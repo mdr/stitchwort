@@ -1898,10 +1898,27 @@ the runtimes charge (D3873):
   definition's: `size`, `get`, `getOr` and `getLt` cost 1 wherever the
   index is (`Array.getOr.time a 50 x = 1`, where the list definition would
   give 53), and `replicate count x` costs `count + 1`. A change (`set`,
-  `push`, `pop`) costs `array.size + 1`, a copy: the native changes the
-  array in place when nothing else holds it and copies it otherwise, and
-  until the derivation can tell the two apart (D3949) every change is
-  charged the copy. The whole-array operations (`map`, `foldLeft`,
+  `push`, `pop`) costs 1 where it is the array's **last use**, and a copy,
+  `array.size + 1`, anywhere else (D3949): the native changes the array in
+  place when nothing else holds it and copies it otherwise. A last use is
+  a fresh array (what a change, `replicate` or a constructor returns), or
+  a parameter or `let` that nothing uses afterwards and no lambda
+  captures; a read in the change's own later argument comes before it,
+  since the runtime reads it before handing the array over, so
+  `array.set i (array.getOr i 0 + 1)` is a last use. Uses in proofs and
+  types don't count, and a field matched out
+  of a record the rest of the definition doesn't use counts as the
+  record's. A definition owns its parameters, so a caller that passes an
+  array it uses again to a parameter the callee changes is charged the
+  copy there, `size + 1`. A lambda's parameter is owned when the function
+  calling it hands that argument over at its last use, as `foldLeft` does
+  its accumulator, so `xs.foldLeft counts (acc x => acc.set x 1)` costs 1
+  per element. Each change's verdict and its reason (fresh, last use, used
+  later, captured, a field of a record still in use, a constant, an
+  unknown callback) come from `crates/elab/src/consume.rs`
+  (`examples/accept/time-array-last-use.sw`). A named function that changes
+  an array it is given, passed to a function not known to hand it over,
+  has no time (`E-NO-TIME`): pass a lambda. The whole-array operations (`map`, `foldLeft`,
   `tabulate`, …) are derived from their definitions as usual. A trusted
   time is checked by the cost audit, not proved, and only the standard
   library may declare one, for a definition the runtimes replace

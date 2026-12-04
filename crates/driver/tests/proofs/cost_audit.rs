@@ -238,7 +238,18 @@ fn count(session: &mut Session, call: &str) -> (u64, String) {
     // The runtime natives' trusted times (`@[nativeTime]`) are charged as
     // `f.time` charges them.
     let times = session.elab.native_times();
-    let (value, calls) = reference::count_calls_charging(&times, || {
+    // Array changes in place, and the copies callers pay, where the
+    // derivation's last-use verdicts put them (D3949).
+    let sites: Vec<_> = (session.elab.consume_sites().into_iter())
+        .map(|(key, charge)| {
+            let charge = match charge {
+                stitchwort_elab::consume::SiteCharge::InPlace => reference::SiteCharge::InPlace,
+                stitchwort_elab::consume::SiteCharge::Copies(c) => reference::SiteCharge::Copies(c),
+            };
+            (key, charge)
+        })
+        .collect();
+    let (value, calls) = reference::count_calls_charging(&times, &sites, || {
         args.into_iter()
             .try_fold(head, |f, (a, icit)| reference::apply_icit(g, f, a, icit))
     });
@@ -1148,6 +1159,232 @@ fn array_operations_cost_their_natives_times() {
             101
         );
     });
+}
+
+/// Last-use charging (D3949, docs/proposals/array-costs.md stage 3): a
+/// change at the array's last use costs 1, anywhere else a copy, and a
+/// caller passing a shared array to a parameter its callee changes pays the
+/// copy there (`stitchwort_elab::consume`). The shapes: a parameter read
+/// then changed, a fresh array, a `foldLeft` callback, Day 4's scan
+/// (`mergeFrom`), a record taken apart around its array; and the copies: an
+/// old version read after, a shared pass, a capture, a constant.
+const LAST_USE_SOURCE: &str = "namespace CostAuditLastUse
+
+import Std (Array, List, Nat)
+
+def bumpAt (array: Array Nat) (i: Nat): Array Nat := array.set i (array.getOr i 0 + 1)
+
+def bumpFresh (count: Nat): Nat := (bumpAt (Array.replicate count 0) 3).size
+
+def freshSet (count: Nat): Array Nat := (Array.replicate count 0).set 0 1
+
+def tally (counts: Array Nat) (xs: List Nat): Array Nat :=
+  xs.foldLeft counts (acc x => acc.set x (acc.getOr x 0 + 1))
+
+def tallyFresh (xs: List Nat): Nat := (tally (Array.replicate xs.length 0) xs).size
+
+def mergeFrom (cells: Array Nat) (index: Nat): List Nat → Nat
+  | [] => cells.size
+  | [x, ..rest] => match cells.getOr index 0 + x + 1 with
+    | 0 => 0
+    | merged => mergeFrom (cells.set index merged) (index + 1) rest
+
+def scan (xs: List Nat): Nat := mergeFrom (Array.replicate xs.length 0) 0 xs
+
+type Table = { cells: Array Nat, total: Nat }
+
+def Table.mark (table: Table) (i: Nat): Table := match table with
+  | { cells, total } => { cells = cells.set i 1, total = total + 1 }
+
+def markAll (xs: List Nat): Nat :=
+  (xs.foldLeft { cells = Array.replicate xs.length 0, total = 0 } Table.mark).total
+
+def setThenRead (array: Array Nat) (i: Nat): Nat := (array.set i 7).getOr i 0 + array.getOr i 0
+
+def bumpShared (array: Array Nat): Nat := (bumpAt array 0).size + array.size
+
+def captured (array: Array Nat) (xs: List Nat): Nat :=
+  (array.set 0 1).size + xs.foldLeft 0 (total x => total + array.getOr x 0)
+
+def example: Array Nat := Array.replicate 3 0
+
+def setConstant (i: Nat): Nat := (example.set i 1).size
+";
+
+const LAST_USE: &[Pair] = &[
+    Pair {
+        f: "CostAuditLastUse.bumpAt",
+        time: "CostAuditLastUse.bumpAt.time",
+        args: |n| vec![array(n), "0".into()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.freshSet",
+        time: "CostAuditLastUse.freshSet.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.tally",
+        time: "CostAuditLastUse.tally.time",
+        args: |n| vec![array(n), numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.tallyFresh",
+        time: "CostAuditLastUse.tallyFresh.time",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.scan",
+        time: "CostAuditLastUse.scan.time",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.markAll",
+        time: "CostAuditLastUse.markAll.time",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.setThenRead",
+        time: "CostAuditLastUse.setThenRead.time",
+        args: |n| vec![array(n), "0".into()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.bumpShared",
+        time: "CostAuditLastUse.bumpShared.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.captured",
+        time: "CostAuditLastUse.captured.time",
+        args: |n| vec![array(n), numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditLastUse.setConstant",
+        time: "CostAuditLastUse.setConstant.time",
+        args: |_| vec!["0".into()],
+        audited: true,
+    },
+];
+
+/// The definition named `name`.
+fn def_named(session: &Session, name: &str) -> DefId {
+    let defs = session.elab.kernel.env.defs();
+    let at = (defs.iter())
+        .position(|d| &**d.name() == name)
+        .unwrap_or_else(|| panic!("no `{name}`"));
+    DefId(at)
+}
+
+#[test]
+fn array_changes_cost_1_at_a_last_use_and_a_copy_elsewhere() {
+    with_pilot(Some(LAST_USE_SOURCE), |session| {
+        for pair in LAST_USE {
+            for s in samples(session, pair) {
+                eprintln!(
+                    "{}: counted {}, claimed {} ({})",
+                    s.call, s.counted, s.claimed, s.breakdown
+                );
+            }
+        }
+        let mismatches = audit(session, LAST_USE);
+        assert!(mismatches.is_empty(), "{mismatches:#?}");
+        // Each verdict, with its reason.
+        use stitchwort_elab::consume::Reason;
+        let reasons = |name: &str| -> Vec<Reason> {
+            let id = def_named(session, &format!("CostAuditLastUse.{name}"));
+            (session.elab.consume_verdicts_of(id).into_iter())
+                .map(|v| v.reason)
+                .collect()
+        };
+        assert_eq!(reasons("bumpAt"), [Reason::LastUse]);
+        assert_eq!(reasons("freshSet"), [Reason::Fresh]);
+        assert_eq!(reasons("tally"), [Reason::LastUse]);
+        assert_eq!(reasons("setThenRead"), [Reason::UsedLater]);
+        assert_eq!(reasons("bumpShared"), [Reason::UsedLater]);
+        assert_eq!(reasons("captured"), [Reason::Captured]);
+        assert_eq!(reasons("setConstant"), [Reason::Constant]);
+        // Linear where it was quadratic: `scan` of 20 numbers.
+        ensure_time(session, "CostAuditLastUse.scan.time");
+        let twenty = time(
+            session,
+            &format!("CostAuditLastUse.scan.time {}", numbers(20)),
+        );
+        let forty = time(
+            session,
+            &format!("CostAuditLastUse.scan.time {}", numbers(40)),
+        );
+        assert!(forty < 2 * twenty + 10, "scan: {twenty} then {forty}");
+    });
+}
+
+/// The copy check (docs/proposals/array-costs.md §2, check 3): a function
+/// whose time charges no copy makes none on the machine, and one whose
+/// time charges a copy makes one. This is what ties a `set` charged 1 to
+/// what the runtime does.
+#[test]
+fn a_time_that_charges_no_copy_makes_none_on_the_machine() {
+    // Not here: `bumpFresh`, a fresh array handed to `bumpAt`, which
+    // changes it. Its time charges no copy, as for the recursive `scan`,
+    // but the machine copies once per call (its borrow inference appears
+    // to lend a non-recursive function's parameter): SW-5894's report.
+    let cases = [
+        ("(freshSet 50).size", false),
+        ("tallyFresh (List.range 0 50)", false),
+        ("scan (List.range 0 50)", false),
+        ("markAll (List.range 0 50)", false),
+        ("setThenRead (Array.replicate 50 0) 3", true),
+        ("bumpShared (Array.replicate 50 0)", true),
+        ("captured (Array.replicate 50 0) (List.range 0 50)", true),
+        ("setConstant 1", true),
+    ];
+    let mut made_all = Vec::new();
+    for (call, copies) in cases {
+        let source = format!(
+            "{}\ndef main (): {{IO}} () := IO.print (Show.toText ({call}))\n",
+            LAST_USE_SOURCE.replace(
+                "import Std (Array, List, Nat)",
+                "import Std (Array, List, Nat, Show)"
+            )
+        );
+        let made = stitchwort_driver::driver::with_stack(STACK, move || {
+            let mut session = Session::for_stack(STACK);
+            session.use_test_std_cache();
+            if let Err(errors) = session.load("last-use.sw", &source) {
+                panic!("doesn't load: {errors:#?}");
+            }
+            let main = session.main().expect("`main` has the right type");
+            let program = stitchwort_rt::lower_main(
+                &session.elab.ev(),
+                session.elab.options.limits,
+                main.term(),
+                main.row,
+            )
+            .expect("lowers");
+            stitchwort_rt::reset_array_copies();
+            let mut output = Vec::new();
+            stitchwort_rt::run_main(
+                &program,
+                stitchwort_rt::Limits::from_core(session.elab.options.limits),
+                &mut "".as_bytes(),
+                &mut output,
+            )
+            .expect("runs");
+            stitchwort_rt::array_copies().count
+        });
+        eprintln!("`{call}`: {made} copies");
+        made_all.push((call, made, copies));
+    }
+    for (call, made, copies) in made_all {
+        assert_eq!(made > 0, copies, "`{call}` made {made} copies");
+    }
 }
 
 /// The pilot's `revNaive.time` written by hand with its base case one

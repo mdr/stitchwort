@@ -67,6 +67,9 @@ pub(crate) struct Caches {
     /// being checked needs and that aren't made yet (`crate::time`): made
     /// between two checks of the declaration, which empties this.
     pub(crate) cost_wanted: RefCell<Vec<DefId>>,
+    /// Last-use summaries and verdicts of array changes (`crate::consume`),
+    /// worked out from final definitions' bodies on demand.
+    pub(crate) consume: RefCell<crate::consume::Table>,
 }
 
 /// What a rewind mark keeps of [`Caches`]: nothing (see the module's
@@ -87,8 +90,10 @@ impl Caches {
             time_skips,
             time_methods,
             cost_wanted,
+            consume,
         } = self;
         cost_wanted.get_mut().clear();
+        *consume.get_mut() = Default::default();
         cong_candidates.get_mut().clear();
         result_heads.get_mut().clear();
         *decision_order.get_mut() = None;
@@ -128,8 +133,10 @@ impl Caches {
             time_skips,
             time_methods,
             cost_wanted,
+            consume,
         } = self;
         cost_wanted.get_mut().clear();
+        *consume.get_mut() = Default::default();
         cong_candidates.get_mut().clear();
         result_heads.get_mut().truncate(defs);
         time_skips.get_mut().retain(|(id, _), _| id.0 < defs);

@@ -162,6 +162,16 @@
 //! or what the list is built from ([`Walk::elem_type`]), and a time is
 //! refused where it can't be found.
 //!
+//! **Array changes at a last use** (SW-5894, D3949). `set`, `push` and
+//! `pop` are declared a copy, `size + 1`; a call that `crate::consume`
+//! finds is the array's last use is charged 1 instead, the change in place,
+//! and a call passing a shared array to a parameter its callee changes is
+//! charged that copy, `size + 1` of what it passes ([`Walk::copy_cost`]).
+//! The verdicts are keyed by the innermost source span around the call and
+//! the callee ([`Walk::span`]; the tree's root, whose location `peel_lams`
+//! drops, by the definition's span), which is how the reference counter
+//! finds the same ones.
+//!
 //! **Not made** (`E-NO-TIME` when named, with the reason): theorems; a
 //! definition, or one it calls, whose result is a function taking a
 //! function, or a computation in a row with an ability that may resume, or
@@ -458,6 +468,7 @@ impl Elaborator {
             c: 0,
             discovery,
             outside: true,
+            span: std::cell::Cell::new(None),
         };
         // First for the time functions it reaches that aren't made.
         let found = Discovery::default();
@@ -1135,7 +1146,7 @@ impl Elaborator {
     /// or `Array`'s field `toList`, whose native (`ToList`) copies the list
     /// out. That field is a definition taking the record apart with a
     /// `case`, not a projection, so it is recognised by that shape.
-    fn native_owner(&self, id: DefId) -> bool {
+    pub(crate) fn native_owner(&self, id: DefId) -> bool {
         let registry = self.kernel.env.registry();
         if registry.is_runtime_native(id) {
             return true;
@@ -1301,6 +1312,10 @@ impl Elaborator {
             c: c + x,
             discovery,
             outside: false,
+            // The tree's root has lost its location to `peel_lams`: its
+            // calls are keyed by the definition's span, as the counter
+            // keys them.
+            span: std::cell::Cell::new(Some(def.span())),
         };
         walk.tree(&tree, 0)
     }
@@ -1669,7 +1684,7 @@ fn pure_glue_rows(
 /// Whether `run`, the run body of `name` (of `arity` parameters), calls its
 /// own `name.%step`: `name` is a `decreasing` definition (as
 /// `reference::runs_step` tells it).
-fn runs_step(name: &str, arity: usize, run: &Term, g: &stitchwort_core::Kernel) -> bool {
+pub(crate) fn runs_step(name: &str, arity: usize, run: &Term, g: &stitchwort_core::Kernel) -> bool {
     let mut head = run.peel_lams(arity);
     while let Term::App(f, _, _) | Term::Loc(_, f) = head {
         head = f;
@@ -1680,7 +1695,7 @@ fn runs_step(name: &str, arity: usize, run: &Term, g: &stitchwort_core::Kernel) 
 
 /// Whether a parameter's type is a function's: a `Pi` that ends in data,
 /// not a type former (`Type → Type`).
-fn is_function(ty: &Term) -> bool {
+pub(crate) fn is_function(ty: &Term) -> bool {
     let mut t = ty.strip_loc();
     let mut arrows = 0;
     while let Term::Pi(_, _, _, cod, _) = t {
@@ -1746,7 +1761,7 @@ fn with_codomain_after(ty: &Term, arrows: usize, nat: &Term) -> Term {
 
 /// The head and arguments of an application, locations and annotations
 /// peeled off the head.
-fn spine(term: &Term) -> (&Term, Vec<(&Rc<Term>, Icit)>) {
+pub(crate) fn spine(term: &Term) -> (&Term, Vec<(&Rc<Term>, Icit)>) {
     let mut args = Vec::new();
     let mut head = term;
     loop {
@@ -1996,13 +2011,22 @@ struct Walk<'a> {
     /// The walk is of a method's cost named in source (`M.cost`), outside
     /// any definition: its refusals are worded for that.
     outside: bool,
+    /// The innermost source span around the term being walked, in the
+    /// leaf or the case tree above it: with the callee, the key of a
+    /// call's last-use verdict (`crate::consume`), as the counter keys it.
+    span: std::cell::Cell<Option<Span>>,
 }
 
 impl Walk<'_> {
     fn tree(&self, term: &Term, d: usize) -> std::result::Result<Term, Why> {
         nesting(self.e)?;
         match term {
-            Term::Loc(s, t) => Ok(Term::Loc(*s, Rc::new(self.tree(t, d)?))),
+            Term::Loc(s, t) => {
+                let outer = self.span.replace(Some(*s));
+                let inner = self.tree(t, d);
+                self.span.set(outer);
+                Ok(Term::Loc(*s, Rc::new(inner?)))
+            }
             Term::Case(ix, data, branches) => {
                 let branches = (branches.iter())
                     .map(|b| {
@@ -2360,7 +2384,13 @@ impl Walk<'_> {
                 let copy = self.array_copy(&args[0], &args[0], d)?;
                 Ok(self.plus(self.cost(&args[0], d)?, Some(copy)))
             }
-            Term::Loc(_, t) | Term::Ann(t, _) | Term::Proj(_, _, t) => self.cost(t, d),
+            Term::Loc(s, t) => {
+                let outer = self.span.replace(Some(*s));
+                let cost = self.cost(t, d);
+                self.span.set(outer);
+                cost
+            }
+            Term::Ann(t, _) | Term::Proj(_, _, t) => self.cost(t, d),
             Term::Var(_)
             | Term::Def(_)
             | Term::Data(..)
@@ -2457,7 +2487,7 @@ impl Walk<'_> {
     /// or array it is built from.
     fn elem_type(&self, term: &Term, d: usize) -> std::result::Result<Option<Term>, Why> {
         let registry = self.e.kernel.env.registry();
-        let ty = match term {
+        let value = match term {
             Term::Loc(_, t) => return self.elem_type(t, d),
             Term::Proj(data, 0, t) if registry.is_data(Builtin::Array, *data) => {
                 return self.elem_type(t, d);
@@ -2472,6 +2502,50 @@ impl Walk<'_> {
             {
                 return self.elem_type(&args[1], d);
             }
+            _ => match self.type_value(term, d)? {
+                Some(value) => value,
+                None => return Ok(None),
+            },
+        };
+        let g = &self.e.ev();
+        let level = self.level(d);
+        let stitchwort_core::value::Value::Data(data, args) = &value else {
+            return Ok(None);
+        };
+        if !(registry.is_data(Builtin::Array, *data) || Some(*data) == registry.data(Builtin::List))
+        {
+            return Ok(None);
+        }
+        let Some(elem) = args.first() else {
+            return Ok(None);
+        };
+        Ok(Some(
+            crate::check::quote_internal(g, level, elem).map_err(|e| e.to_string())?,
+        ))
+    }
+
+    /// The number of variables in scope at depth `d`: the context types
+    /// are read in, each variable standing for itself.
+    fn level(&self, d: usize) -> usize {
+        d + self.c + self.m.eta.len() + self.n + self.m.extra() + 1
+    }
+
+    /// The type of `term` at depth `d`, read in a context of variables
+    /// standing for themselves ([`Self::level`]), so a type that computes
+    /// (`{e} List b` at the empty row is `List b`) is seen as it is: from a
+    /// parameter's type, a call's result type, an annotation, or a record
+    /// field's type in the record's.
+    fn type_value(
+        &self,
+        term: &Term,
+        d: usize,
+    ) -> std::result::Result<Option<stitchwort_core::value::Value>, Why> {
+        use stitchwort_core::value::{Value, eval, force};
+        let g = &self.e.ev();
+        let level = self.level(d);
+        let env: Vec<Value> = (0..level).map(Value::var).collect();
+        let ty = match term {
+            Term::Loc(_, t) => return self.type_value(t, d),
             Term::Ann(_, ty) => (**ty).clone(),
             Term::Var(ix) => match self.param(*ix, d) {
                 Some(k) => (self.m.params[k].2)
@@ -2495,30 +2569,74 @@ impl Walk<'_> {
                 }
                 ty
             }
+            // A record's field: its type in the context of the record's
+            // parameters and its earlier fields, as the kernel types it.
+            Term::Proj(data, j, t) => {
+                let Some(Value::Data(d2, params)) = self.type_value(t, d)? else {
+                    return Ok(None);
+                };
+                let decl = self.e.kernel.env.data(*data);
+                if d2 != *data || decl.ctors().len() != 1 {
+                    return Ok(None);
+                }
+                let mut fields_env: Vec<Value> = params.to_vec();
+                fields_env.truncate(decl.params().len());
+                for i in 0..*j {
+                    let field = Term::Proj(*data, i, t.clone());
+                    fields_env.push(eval(g, &env, &field).map_err(|e| e.to_string())?);
+                }
+                let Some((_, field_ty)) = decl.ctors()[0].fields.get(*j) else {
+                    return Ok(None);
+                };
+                let value = eval(g, &fields_env, field_ty).map_err(|e| e.to_string())?;
+                return Ok(Some(force(g, value).map_err(|e| e.to_string())?));
+            }
             _ => return Ok(None),
         };
-        // Read in a context of variables standing for themselves, deep
-        // enough for every variable `ty` may name, so a type that computes
-        // (`{e} List b` at the empty row is `List b`) is seen as it is.
-        let g = &self.e.ev();
-        let level = d + self.c + self.m.eta.len() + self.n + self.m.extra() + 1;
-        let env: Vec<stitchwort_core::value::Value> =
-            (0..level).map(stitchwort_core::value::Value::var).collect();
-        let value = stitchwort_core::value::eval(g, &env, &ty).map_err(|e| e.to_string())?;
-        let value = stitchwort_core::value::force(g, value).map_err(|e| e.to_string())?;
-        let stitchwort_core::value::Value::Data(data, args) = &value else {
-            return Ok(None);
-        };
-        if !(registry.is_data(Builtin::Array, *data) || Some(*data) == registry.data(Builtin::List))
-        {
-            return Ok(None);
+        let value = eval(g, &env, &ty).map_err(|e| e.to_string())?;
+        Ok(Some(force(g, value).map_err(|e| e.to_string())?))
+    }
+
+    /// The last-use verdicts at the call of `callee` at `site`
+    /// (`crate::consume`), for a walk of a definition's body.
+    fn verdicts(&self, site: Option<Span>, callee: DefId) -> Vec<crate::consume::Verdict> {
+        if self.outside || self.m.id.0 >= self.e.kernel.env.defs().len() {
+            return Vec::new();
         }
-        let Some(elem) = args.first() else {
-            return Ok(None);
+        let mut verdicts = self.e.consume_verdicts(self.m.id, site, callee);
+        verdicts.retain(|v| v.owner == self.m.id);
+        verdicts
+    }
+
+    /// What copying the array `arg` passes (its field `path`, for a
+    /// record) costs: its size plus 1, as the counter charges it.
+    fn copy_cost(&self, arg: &Term, path: &[usize], d: usize) -> std::result::Result<Term, Why> {
+        use stitchwort_core::value::Value;
+        let registry = self.e.kernel.env.registry();
+        let mut target = arg.clone();
+        for &j in path {
+            let Some(Value::Data(data, _)) = self.type_value(&target, d)? else {
+                return Err(
+                    "it passes an array that is used again to a definition that changes it, \
+                     inside a value whose type the time function can't name: the copy's cost \
+                     needs it"
+                        .into(),
+                );
+            };
+            target = Term::Proj(data, j, Rc::new(target));
+        }
+        let Some(Value::Data(array, _)) = self.type_value(&target, d)? else {
+            return Err(
+                "it passes an array that is used again to a definition that changes it, and \
+                 the time function can't name its type: the copy's cost needs it"
+                    .into(),
+            );
         };
-        Ok(Some(
-            crate::check::quote_internal(g, level, elem).map_err(|e| e.to_string())?,
-        ))
+        if !registry.is_data(Builtin::Array, array) {
+            return Err("a copy charged for something that isn't an array".into());
+        }
+        let list = Term::Proj(array, 0, Rc::new(target.clone()));
+        self.array_copy(&list, &target, d)
     }
 
     fn costs<'t>(
@@ -2640,6 +2758,7 @@ impl Walk<'_> {
                         .map(|(_, (a, _))| &***a)
                         .collect()
                 };
+                let site = self.span.get();
                 let callee = self.callee(*id, &args, d)?;
                 match callee {
                     Callee::Free => self.costs(computed(&[]).into_iter(), d),
@@ -2652,6 +2771,43 @@ impl Walk<'_> {
                         let mut call = args.iter().fold(Term::Def(time), |f, (a, icit)| {
                             Term::App(Rc::new(f), (*a).clone(), *icit)
                         });
+                        // An array change at its last use is made in place,
+                        // 1; a shared array passed to a parameter its callee
+                        // changes is copied, its size plus 1 (`crate::consume`).
+                        let verdicts = self.verdicts(site, *id);
+                        if self.e.consuming_native(*id).is_some() {
+                            if !verdicts.is_empty() && verdicts.iter().all(|v| v.reason.in_place())
+                            {
+                                call = number(1);
+                            }
+                        } else {
+                            for v in verdicts.iter().filter(|v| !v.reason.in_place()) {
+                                let Some((arg, _)) = args.get(v.param) else {
+                                    continue;
+                                };
+                                let copy = self.copy_cost(arg, &v.path, d)?;
+                                args_cost = self.plus(args_cost, Some(copy));
+                            }
+                        }
+                        // A named definition passed as a callback, which
+                        // changes an array it is given that this callee
+                        // isn't known to hand over unshared: each call would
+                        // copy, inside the callee, where no charge reaches.
+                        for &k in &functions {
+                            let Term::Def(g) = args[k].0.strip_loc() else {
+                                continue;
+                            };
+                            if self.verdicts(site, *g).iter().any(|v| !v.reason.in_place()) {
+                                return Err(format!(
+                                    "it passes `{}`, which changes an array it is given, to `{}`, \
+                                     which isn't known to hand it over at its last use: each \
+                                     call may copy the array, which its time can't charge \
+                                     (pass a lambda instead)",
+                                    self.e.kernel.def(*g).name(),
+                                    def.name(),
+                                ));
+                            }
+                        }
                         for &k in &functions {
                             if k >= stored && !erased[k] {
                                 let passed = self.passed_cost(args[k].0, d)?;
@@ -2886,6 +3042,7 @@ impl Walk<'_> {
     /// parameter, or for a lambda, a lambda over the same parameters
     /// returning its body's cost.
     fn cost_function(&self, arg: &Term, d: usize) -> std::result::Result<Term, Why> {
+        let original = arg;
         let arg = arg.strip_loc();
         if let Term::Var(ix) = arg
             && let Some(cost) = self.param(*ix, d).and_then(|k| self.cost_var(k, d))
@@ -2901,7 +3058,14 @@ impl Walk<'_> {
         if binders.is_empty() {
             return self.named_cost_function(arg, d);
         }
-        let cost = (self.cost(body, d + binders.len())?).unwrap_or_else(|| number(0));
+        // A call at the body's top is keyed by the innermost location over
+        // it, the lambda's or one inside it, as the counter keys it.
+        let outer = self.span.get();
+        self.span
+            .set(crate::consume::innermost_span(original, outer));
+        let cost = self.cost(body, d + binders.len());
+        self.span.set(outer);
+        let cost = cost?.unwrap_or_else(|| number(0));
         Ok(binders
             .into_iter()
             .rev()
