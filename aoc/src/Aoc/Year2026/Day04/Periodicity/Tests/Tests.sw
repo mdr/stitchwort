@@ -8,11 +8,9 @@ def residues (xs: List Nat): List Residue := xs.map Mod.ofNat
 
 def values (xs: List Residue): List Nat := xs.map .value
 
-def slowConvolve (xs ys: List Nat): List Nat :=
-  if xs.isEmpty || ys.isEmpty then []
-  else
-    (0 ..< xs.length + ys.length - 1).map (k =>
-      (0 ..< xs.length).sumBy (i => if i ≤ k then xs.getOr i 0 * ys.getOr (k - i) 0 else 0))
+def slowCorrelate (xs ys: List Nat): List Nat :=
+  if xs.isEmpty then []
+  else (0 ..< ys.length).map (shift => (0 ..< xs.length).sumBy (j => xs.getOr j 0 * ys.getOr (j + shift) 0))
 
 def slowTransform (root: Residue) (xs: List Residue): List Residue :=
   (0 ..< xs.length).map (k => xs.withIndex.map ((j, x) => x * Mod.pow root (j * k)) |> .sum)
@@ -40,14 +38,13 @@ test "the inverse transform undoes the transform" :=
   let xs := Array.fromList (residues [3, 1, 4, 1, 5, 9, 2, 6])
   (inverseTransform (rootOfUnity 8) (transform (rootOfUnity 8) xs)).toList == xs.toList
 
-test "convolve multiplies polynomials" := values (convolve (residues [1, 2, 1]) (residues [3, 1])) == [3, 7, 5, 1]
-
-test "convolve agrees with the slow way, at a length that isn't a power of two" :=
+test "correlate agrees with the slow way, at lengths that aren't powers of two" :=
   let xs := (0 ..< 37).map (i => i * i % 101)
   let ys := (0 ..< 23).map (i => i * 7 % 13)
-  values (convolve (residues xs) (residues ys)) == slowConvolve xs ys
+  values (correlate (residues xs) (residues ys)) == slowCorrelate xs ys
+    ∧ values (correlate (residues ys) (residues xs)) == slowCorrelate ys xs
 
-test "convolve of nothing is nothing" := convolve [] (residues [1, 2]) == []
+test "correlate of nothing is nothing" := correlate [] (residues [1, 2]) == [] ∧ correlate (residues [1, 2]) [] == []
 
 test "correlate lines up shifts" := values (correlate (residues [1, 2]) (residues [1, 2, 3])) == [5, 8, 3]
 

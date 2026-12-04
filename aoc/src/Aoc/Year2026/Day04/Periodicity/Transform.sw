@@ -42,15 +42,19 @@ def inverseTransform (root: Residue) (values: Array Residue): Array Residue :=
 def atRoots (size: Nat) (coefficients: List Residue): Array Residue :=
   transform (rootOfUnity size) (Array.fromList (coefficients.padRight size Mod.zero))
 
-def convolve (xs ys: List Residue): List Residue :=
+--| Where to read a transform to get the transform of its input reversed: at the root's inverse
+--| power, `size - index`, wrapping to 0.
+def mirrored (size index: Nat): Nat := (size - index) % size
+
+--| `Σ j, xs[j] * ys[j + shift]` for each `shift` below `ys.length`: at each root, `xs` read
+--| mirrored times `ys`, transformed back. The padding to at least `xs.length + ys.length - 1`
+--| stops `j + shift` wrapping round.
+def correlate (xs ys: List Residue): List Residue :=
   if xs.isEmpty || ys.isEmpty then []
   else
-    let length := xs.length + ys.length - 1
-    let size := Nat.nextPowerOfTwo length
+    let size := Nat.nextPowerOfTwo (xs.length + ys.length - 1)
     let xsAtRoots := atRoots size xs
     let ysAtRoots := atRoots size ys
-    let productAtRoots := Array.tabulate size (index => xsAtRoots.getOr index Mod.zero * ysAtRoots.getOr index Mod.zero)
-    (inverseTransform (rootOfUnity size) productAtRoots).toList.take length
-
---| `Σ j, xs[j] * ys[j + shift]` for each `shift` from 0 to `ys.length - 1`.
-def correlate (xs ys: List Residue): List Residue := convolve xs.reverse ys |> .drop (xs.length - 1)
+    let products :=
+      Array.tabulate size (index => xsAtRoots.getOr (mirrored size index) Mod.zero * ysAtRoots.getOr index Mod.zero)
+    inverseTransform (rootOfUnity size) products |> .toList |> .take ys.length
