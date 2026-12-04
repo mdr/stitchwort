@@ -42414,15 +42414,18 @@
     {
       "id": 5935,
       "title": "Runtime: a fresh array passed to a non-recursive function that changes it is copied on the machine (def v1 (array) (i) := array.set i 7 called with a fresh array copies once per call; the time charges 1). Likely borrow inference in crates/rt/src/borrow.rs treating the parameter as lent",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5935",
       "labels": [],
       "epic": "performance",
-      "body": "From SW-5894 (Opus). Orchestrator's call: the time stays at the language's meaning; the machine must match. Reproduce with SW-5894's cost_audit bumpFresh. Opus, 45 min. Relates to SW-5893.\n\nSW-5949 (4 Dec): the machine also copies the second of two pushes in (array.push 1, array.push 2) and the + form (pushTwo 50: 2 ArrayCopies; time and cost audit charge 1). Likely the same lending in crates/rt/src/borrow.rs. Also table.cells.set at the record's last use is charged a copy, pending a runtime check. Raise priority: the time now undercharges the machine in more shapes.\n\n17:02: lane started, Opus, est. 50 min.\n\n17:21: lane done (d07a89914, 18 min, est. 50). Cause: code.rs let case counted the let's own slot live while compiling its value, so an inlined let on the same slot copied at its last read. Merged; verifying. Findings SW-5984 SW-5985.\n\nexamples_agree timeout reproduced without the fix (600 s, 2 threads): not caused by it. Merge reverted to unblock the AoC batch; re-merging after.",
+      "body": "From SW-5894 (Opus). Orchestrator's call: the time stays at the language's meaning; the machine must match. Reproduce with SW-5894's cost_audit bumpFresh. Opus, 45 min. Relates to SW-5893.\n\nSW-5949 (4 Dec): the machine also copies the second of two pushes in (array.push 1, array.push 2) and the + form (pushTwo 50: 2 ArrayCopies; time and cost audit charge 1). Likely the same lending in crates/rt/src/borrow.rs. Also table.cells.set at the record's last use is charged a copy, pending a runtime check. Raise priority: the time now undercharges the machine in more shapes.\n\n17:02: lane started, Opus, est. 50 min.\n\n17:21: lane done (d07a89914, 18 min, est. 50). Cause: code.rs let case counted the let's own slot live while compiling its value, so an inlined let on the same slot copied at its last read. Merged; verifying. Findings SW-5984 SW-5985.\n\nexamples_agree timeout reproduced without the fix (600 s, 2 threads): not caused by it. Merge reverted to unblock the AoC batch; re-merging after.\n\nRestored and pushed. Verified: arrays/reuse/machine (58/59; examples_agree times out at 600 s with and without the fix), cost_audit. Model result: Opus, worked, 18 min (est. 50).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "d07a89914",
+        "febcf1e9250c3606fe85889689ac3a34f53cd5b3"
+      ]
     },
     {
       "id": 5936,
