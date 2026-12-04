@@ -48,7 +48,7 @@ def main(): {IO} () :=
 
 def eqTexts: List Text → List Text → Bool
   | [], [] => True
-  | [x, ..xs], [y, ..ys] => if x == y then eqTexts xs ys else False
+  | [x, ..xs], [x, ..ys] => eqTexts xs ys
   | _, _ => False
 
 def printed (input: List Text): List Text := Pair.fst (IO.simulate input main)

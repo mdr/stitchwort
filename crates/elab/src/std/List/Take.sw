@@ -228,7 +228,10 @@ theorem List.stripPrefixAppend ∀ [auto eq: DecEq a] (prefix rest: List a):
     List.stripPrefix (List.append prefix rest) prefix = Some rest :=
   match prefix with
     | [] => byComputing
-    | [p, ..ps] => rewrite DecEq.refl p then List.stripPrefixAppend ps rest
+    | [p, ..ps] =>
+      match DecEq.decide p p with
+        | { holds = True, sound = _, complete = _ } => List.stripPrefixAppend ps rest
+        | { holds = False, sound = _, complete = refl } => Void.impossible (Bool.falseNotTrue (refl byComputing))
 
 --| `stripPrefix` is `startsWith`, then `drop`.
 theorem List.stripPrefixStartsWith ∀ [auto eq: DecEq a] (xs prefix: List a):
@@ -238,9 +241,9 @@ theorem List.stripPrefixStartsWith ∀ [auto eq: DecEq a] (xs prefix: List a):
     | xs, [] => byComputing
     | [], [p, ..ps] => byComputing
     | [x, ..xs], [p, ..ps] =>
-      match same: x == p with
-        | True => List.stripPrefixStartsWith xs ps
-        | False => byComputing
+      match DecEq.decide x p with
+        | { holds = True, sound = _, complete = _ } => List.stripPrefixStartsWith xs ps
+        | { holds = False, sound = _, complete = _ } => byComputing
 
 --| `isEmpty` is `== []`.
 theorem List.isEmptyEqNil ∀ [auto eq: DecEq a] (xs: List a): List.isEmpty xs = (xs == []) := match xs with

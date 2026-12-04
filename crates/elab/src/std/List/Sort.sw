@@ -185,7 +185,8 @@ test "List.sort by Ord.reverse" := List.sort [ord := Ord.reverse] [1, 3, 2, 3] =
 --| the list ([`List.permRemoveFirst`]).
 def List.removeFirst [auto eq: DecEq a]: (xs: List a) → (x: a) → List a
   | [], _ => []
-  | [y, ..ys], x => if y == x then ys else [y, ..ys.removeFirst x]
+  | [x, ..ys], x => ys
+  | [y, ..ys], x => [y, ..ys.removeFirst x]
 
 test "List.removeFirst" :=
   [1, 2, 1].removeFirst 1 == [2, 1] ∧ [1, 2].removeFirst 3 == [1, 2] ∧ [3, 1, 2].removeFirst 2 == [3, 1]

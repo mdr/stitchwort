@@ -9,5 +9,6 @@ import Std (DecEq, List)
 --| The value at `key`'s place in `keys`, in `values`; `fallback` when `key`
 --| is not among the keys, or the lists are of different lengths.
 def valueAt [auto eq: DecEq k] (fallback: v): (keys: List k) → (values: List v) → (key: k) → v
-  | [first, ..rest], [value, ..values], key => if key == first then value else valueAt fallback rest values key
+  | [key, .._], [value, .._], key => value
+  | [_, ..rest], [_, ..values], key => valueAt fallback rest values key
   | _, _, _ => fallback

@@ -12,22 +12,22 @@ theorem List.getOrIndexOf ∀ [auto eq: DecEq a] (xs: List a) (d x: a)
     List.getOr xs (List.indexOf xs x) d = x :=
   match xs with
     | [y, ..ys] =>
-      match e: y == x with
-        | True => e.read
-        | False =>
+      match DecEq.decide y x with
+        | { holds = True, sound = same, complete = _ } => same byComputing
+        | { holds = False, sound = _, complete = missed } =>
           match m with
-            | Inl q => (e.read q).impossible
+            | Inl q => Void.impossible (Bool.falseNotTrue (missed q))
             | Inr rest => List.getOrIndexOf ys d x rest
 
 --| An element's position is inside the list.
 theorem List.indexOfLt ∀ [auto eq: DecEq a] (xs: List a) (x: a) (m: x ∈ xs): List.indexOf xs x < List.length xs :=
   match xs with
     | [y, ..ys] =>
-      match e: y == x with
-        | True => byComputing
-        | False =>
+      match DecEq.decide y x with
+        | { holds = True, sound = _, complete = _ } => byComputing
+        | { holds = False, sound = _, complete = missed } =>
           match m with
-            | Inl q => (e.read q).impossible
+            | Inl q => Void.impossible (Bool.falseNotTrue (missed q))
             | Inr rest => List.indexOfLt ys x rest
 
 --| `x` is in `xs` exactly when its first place is inside it.
@@ -36,9 +36,9 @@ theorem List.containsIndexOf ∀ [auto eq: DecEq a] (x: a) (xs: List a):
   match xs with
     | [] => byComputing
     | [y, ..rest] =>
-      match e: y == x with
-        | True => byComputing
-        | False => List.containsIndexOf x rest
+      match DecEq.decide y x with
+        | { holds = True, sound = _, complete = _ } => byComputing
+        | { holds = False, sound = _, complete = _ } => List.containsIndexOf x rest
 
 --| `x` is in `xs` exactly when its first place in `xs` followed by more is inside `xs`.
 theorem List.containsIndexOfAppend ∀ [auto eq: DecEq a] (x: a) (more xs: List a):
@@ -46,9 +46,9 @@ theorem List.containsIndexOfAppend ∀ [auto eq: DecEq a] (x: a) (more xs: List 
   match xs with
     | [] => byComputing
     | [y, ..rest] =>
-      match e: y == x with
-        | True => byComputing
-        | False => List.containsIndexOfAppend x more rest
+      match DecEq.decide y x with
+        | { holds = True, sound = _, complete = _ } => byComputing
+        | { holds = False, sound = _, complete = _ } => List.containsIndexOfAppend x more rest
 
 --| A fold of `Nat.max` is below `k` exactly when its start and every `f x` are.
 theorem List.foldMaxLt ∀ (f: a → Nat) (k: Nat) (xs: List a) (start: Nat):

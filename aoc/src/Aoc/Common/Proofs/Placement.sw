@@ -11,19 +11,26 @@ import Std (Bool, DecEq, Eq, List, Nat, Void)
 --| A member that is not the head is in the rest.
 theorem memRestOfNe ∀ [auto eq: DecEq k] (key first: k) (rest: List k)
     (member: key ∈ [first, ..rest])
-    (other: (key == first) = False):
+    (other: key ≠ first):
     key ∈ rest :=
   match member with
-    | Inl equal => (other.read equal.flipped).impossible
+    | Inl equal => (other equal.flipped).impossible
     | Inr later => later
+
+--| The first key reads the first value.
+theorem valueAtHere ∀ [auto eq: DecEq k] (fallback: v) (first: k) (rest: List k) (value: v) (values: List v):
+    valueAt fallback [first, ..rest] [value, ..values] first = value :=
+  match DecEq.decide first first with
+    | { holds = True, sound = _, complete = _ } => byComputing
+    | { holds = False, sound = _, complete = refl } => Void.impossible (Bool.falseNotTrue (refl byComputing))
 
 --| A key other than the first reads from the rest.
 theorem valueAtLater ∀ [auto eq: DecEq k] (fallback: v) (first: k) (rest: List k) (value: v) (values: List v) (key: k)
     (other: key ≠ first):
     valueAt fallback [first, ..rest] [value, ..values] key = valueAt fallback rest values key :=
-  match same: key == first with
-    | True => (other same.read).impossible
-    | False => byComputing
+  match DecEq.decide first key with
+    | { holds = True, sound = same, complete = _ } => (other (same byComputing).flipped).impossible
+    | { holds = False, sound = _, complete = _ } => byComputing
 
 --| Reading each of distinct keys gives the values, in order.
 theorem mapValueAt ∀ [auto eq: DecEq k] (fallback: v) (keys: List k) (values: List v)
@@ -32,7 +39,7 @@ theorem mapValueAt ∀ [auto eq: DecEq k] (fallback: v) (keys: List k) (values: 
   match keys, values, h with
     | [], [], distinct => byComputing
     | [first, ..rest], [value, ..values], Both fresh distinct =>
-      rewrite DecEq.refl first,
+      rewrite valueAtHere fallback first rest value values,
           List.mapCongMem rest
             (valueAt fallback [first, ..rest] [value, ..values])
             (valueAt fallback rest values)
@@ -45,9 +52,11 @@ theorem valueAtRelated ∀ [auto eq: DecEq k] (fallback: v) (related: v → k �
     ∀ (keys: List k) (values: List v) => List.All2 related values keys
       → ∀ (key ∈ keys) => related (valueAt fallback keys values key) key
   | [first, ..rest], [value, ..values], Both here later, key, member =>
-    match same: key == first with
-      | True => rewrite same.read then here
-      | False => valueAtRelated fallback related rest values later key (memRestOfNe key first rest member same)
+    match DecEq.decide first key with
+      | { holds = True, sound = same, complete = _ } => rewrite (same byComputing).flipped then here
+      | { holds = False, sound = _, complete = missed } =>
+        valueAtRelated fallback related rest values later key
+          (memRestOfNe key first rest member (same => Bool.falseNotTrue (missed same.flipped)))
   | [], values, related2, key, member => member.impossible
   | [first, ..rest], [], related2, key, member => related2.impossible
 
@@ -58,11 +67,14 @@ theorem valueAtMember ∀ [auto eq: DecEq k] (fallback: v):
   | [], values, lengths, key, member => member.impossible
   | [first, ..rest], [], lengths, key, member => (Nat.succNotZero _ lengths).impossible
   | [first, ..rest], [value, ..values], lengths, key, member =>
-    match here: key == first with
-      | True => Inl byComputing
-      | False =>
+    match DecEq.decide first key with
+      | { holds = True, sound = _, complete = _ } => Inl byComputing
+      | { holds = False, sound = _, complete = missed } =>
         Inr
-          (valueAtMember fallback rest values (Nat.succInjective lengths) key (memRestOfNe key first rest member here))
+          (valueAtMember fallback rest values
+            (Nat.succInjective lengths)
+            key
+            (memRestOfNe key first rest member (same => Bool.falseNotTrue (missed same.flipped))))
 
 --| Distinct values mean distinct keys have distinct values.
 theorem valueAtInjective ∀ [auto eq: DecEq k] (fallback: v):
@@ -76,34 +88,35 @@ theorem valueAtInjective ∀ [auto eq: DecEq k] (fallback: v):
   | [head, ..rest], [], lengths, distinct, first, second, inFirst, inSecond, same =>
     Void.impossible (Nat.succNotZero _ lengths)
   | [head, ..rest], [value, ..values], lengths, Both fresh distinct, first, second, inFirst, inSecond, same =>
-    match firstHere: first == head with
-      | True =>
-        match secondHere: second == head with
-          | True => Eq.trans firstHere.read secondHere.read.flipped
-          | False =>
+    match DecEq.decide head first with
+      | { holds = True, sound = firstHere, complete = _ } =>
+        match DecEq.decide head second with
+          | { holds = True, sound = secondHere, complete = _ } =>
+            Eq.trans (firstHere byComputing).flipped (secondHere byComputing)
+          | { holds = False, sound = _, complete = secondMissed } =>
             Void.impossible
               (fresh
                 (rewrite same then
                   valueAtMember fallback rest values
                     (Nat.succInjective lengths)
                     second
-                    (memRestOfNe second head rest inSecond secondHere)))
-      | False =>
-        match secondHere: second == head with
-          | True =>
+                    (memRestOfNe second head rest inSecond (same => Bool.falseNotTrue (secondMissed same.flipped)))))
+      | { holds = False, sound = _, complete = firstMissed } =>
+        match DecEq.decide head second with
+          | { holds = True, sound = _, complete = _ } =>
             Void.impossible
               (fresh
                 (rewrite <- same then
                   valueAtMember fallback rest values
                     (Nat.succInjective lengths)
                     first
-                    (memRestOfNe first head rest inFirst firstHere)))
-          | False =>
+                    (memRestOfNe first head rest inFirst (same => Bool.falseNotTrue (firstMissed same.flipped)))))
+          | { holds = False, sound = _, complete = secondMissed } =>
             valueAtInjective fallback rest values
               (Nat.succInjective lengths)
               distinct
               first
               second
-              (memRestOfNe first head rest inFirst firstHere)
-              (memRestOfNe second head rest inSecond secondHere)
+              (memRestOfNe first head rest inFirst (same => Bool.falseNotTrue (firstMissed same.flipped)))
+              (memRestOfNe second head rest inSecond (same => Bool.falseNotTrue (secondMissed same.flipped)))
               same

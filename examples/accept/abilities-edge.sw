@@ -11,7 +11,7 @@ def sndOf: Pair a b → b
 
 def eqNats: List Nat → List Nat → Bool
   | [], [] => True
-  | [x, ..xs], [y, ..ys] => if x == y then eqNats xs ys else False
+  | [x, ..xs], [x, ..ys] => eqNats xs ys
   | _, _ => False
 
 ability State (s: Type) where

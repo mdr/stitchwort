@@ -90,7 +90,7 @@ test "natToText round trip, larger" :=
 -- Splitting keeps empty fields.
 def eqTexts: List Text → List Text → Bool
   | [], [] => True
-  | [x, ..xs], [y, ..ys] => if x == y then eqTexts xs ys else False
+  | [x, ..xs], [x, ..ys] => eqTexts xs ys
   | _, _ => False
 
 test "split" := eqTexts ("a,b".split ',').toList ["a", "b"]

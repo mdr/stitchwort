@@ -57,12 +57,12 @@ def ResOf: (b: Bool) → OpsOf b → Type
 
 def eqPairs: List (Pair Nat Nat) → List (Pair Nat Nat) → Bool
   | [], [] => True
-  | [MkPair a b, ..xs], [MkPair c d, ..ys] => if a == c then (if b == d then eqPairs xs ys else False) else False
+  | [MkPair a b, ..xs], [MkPair a b, ..ys] => eqPairs xs ys
   | _, _ => False
 
 def eqNats: List Nat → List Nat → Bool
   | [], [] => True
-  | [x, ..xs], [y, ..ys] => if x == y then eqNats xs ys else False
+  | [x, ..xs], [x, ..ys] => eqNats xs ys
   | _, _ => False
 
 def fstOf: Pair a b → a

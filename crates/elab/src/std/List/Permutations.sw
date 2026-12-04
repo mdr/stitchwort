@@ -92,15 +92,15 @@ theorem List.memInsertEverywhereRemoveFirst ∀ [auto eq: DecEq a] (p: List a) (
   match p, m with
     | [], m => m.impossible
     | [y, ..ys], m =>
-      match e: y == x with
-        | True =>
-          rewrite e.read then
+      match DecEq.decide y x with
+        | { holds = True, sound = same, complete = _ } =>
+          rewrite same byComputing then
             match ys with
               | [] => Inl byComputing
               | [z, ..zs] => Inl byComputing
-        | False =>
+        | { holds = False, sound = _, complete = missed } =>
           let later: x ∈ ys := match m with
-            | Inl same => (e.read same).impossible
+            | Inl same => Void.impossible (Bool.falseNotTrue (missed same))
             | Inr rest => rest
           Inr
             (List.memMap
