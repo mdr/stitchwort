@@ -41709,12 +41709,12 @@
     {
       "id": 5885,
       "title": "std: List.find time lemma (as List.mapTimeIs)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "SW-5885",
       "labels": [],
       "epic": "std-library",
-      "body": "From the AoC session, 4 Dec. After the Array cost table lands. Sonnet, 15 min.",
+      "body": "From the AoC session, 4 Dec. After the Array cost table lands. Sonnet, 15 min.\n\n12:57 4 Dec: Sonnet, est. 15 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
