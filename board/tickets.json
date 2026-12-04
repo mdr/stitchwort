@@ -1,5 +1,5 @@
 {
-  "next": 5960,
+  "next": 5961,
   "tickets": [
     {
       "id": 47,
@@ -42218,15 +42218,20 @@
     {
       "id": 5921,
       "title": "std: List.findCongMem (find counterpart of List.allCongMem) in List/Toolkit.sw",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "overmind",
       "labels": [],
       "epic": "std-library",
-      "body": "From the AoC session, 4 Dec: proved locally in Day04/Periodicity/Proofs/Correct.sw (4 lines, allCongMem's pattern). Add to std; tell the AoC session to drop its local copy. Sonnet, 10 min.\n\nPair with SW-5927 in one lane (both AoC → std moves); next Overmind lane.\n\n14:25 4 Dec: Overmind lane with SW-5927, SW-5938, SW-5939; Sonnet, est. 35 min.\n\n15:19: Overmind lane done (lane/SW-5921, 52 min, est. 35). Merged; prelude snapshot re-recorded on main; verifying.",
+      "body": "From the AoC session, 4 Dec: proved locally in Day04/Periodicity/Proofs/Correct.sw (4 lines, allCongMem's pattern). Add to std; tell the AoC session to drop its local copy. Sonnet, 10 min.\n\nPair with SW-5927 in one lane (both AoC → std moves); next Overmind lane.\n\n14:25 4 Dec: Overmind lane with SW-5927, SW-5938, SW-5939; Sonnet, est. 35 min.\n\n15:19: Overmind lane done (lane/SW-5921, 52 min, est. 35). Merged; prelude snapshot re-recorded on main; verifying.\n\nVerified on main (std tests, prelude hash re-recorded) and pushed. Model result: Sonnet (Overmind), worked, 52 min (est. 35).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "57336abac",
+        "45fede7a7",
+        "dfe54f3d4",
+        "4a5360b4b"
+      ]
     },
     {
       "id": 5922,
@@ -42300,15 +42305,20 @@
     {
       "id": 5927,
       "title": "std: move three Nat.reverseBits lemmas from AoC 2026 day 4 (Periodicity/Proofs/Indices.sw: reverseBitsBelow, reverseBitsSplit, reverseBitsReverseBits) to Nat/Bits.sw by std's names (e.g. reverseBitsLt, reverseBitsAppend, reverseBitsInvolutive)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "overmind:SW-5921",
       "labels": [],
       "epic": "std-library",
-      "body": "From the AoC session (Matt asked), 4 Dec. Don't edit the AoC file; tell the AoC session when pushed. Pair with SW-5921 (findCongMem). Sonnet, 15 min.\n\n15:19: Overmind lane done (lane/SW-5921, 52 min, est. 35). Merged; prelude snapshot re-recorded on main; verifying.",
+      "body": "From the AoC session (Matt asked), 4 Dec. Don't edit the AoC file; tell the AoC session when pushed. Pair with SW-5921 (findCongMem). Sonnet, 15 min.\n\n15:19: Overmind lane done (lane/SW-5921, 52 min, est. 35). Merged; prelude snapshot re-recorded on main; verifying.\n\nVerified on main (std tests, prelude hash re-recorded) and pushed. Model result: Sonnet (Overmind), worked, 52 min (est. 35).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "57336abac",
+        "45fede7a7",
+        "dfe54f3d4",
+        "4a5360b4b"
+      ]
     },
     {
       "id": 5928,
@@ -42443,28 +42453,38 @@
     {
       "id": 5938,
       "title": "std: Nat.primeOdd (Nat.Prime p → p ≠ 2 → p % 2 = 1) and (p-1)/2 + (p-1)/2 = p - 1 for odd p, now buried in Mod.existsPowHalfNegOne",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "overmind:SW-5921",
       "labels": [],
       "epic": "std-library",
-      "body": "From SW-5904 (Opus). Sonnet, 10 min; pair with SW-5905 or the SW-5921/5927 lane.\n\n15:19: Overmind lane done (lane/SW-5921, 52 min, est. 35). Merged; prelude snapshot re-recorded on main; verifying.",
+      "body": "From SW-5904 (Opus). Sonnet, 10 min; pair with SW-5905 or the SW-5921/5927 lane.\n\n15:19: Overmind lane done (lane/SW-5921, 52 min, est. 35). Merged; prelude snapshot re-recorded on main; verifying.\n\nVerified on main (std tests, prelude hash re-recorded) and pushed. Model result: Sonnet (Overmind), worked, 52 min (est. 35).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "57336abac",
+        "45fede7a7",
+        "dfe54f3d4",
+        "4a5360b4b"
+      ]
     },
     {
       "id": 5939,
       "title": "std: Mod.valueOnePrime ((Mod.one: Mod p).value = 1 for prime p), proved twice inline (Field.oneNeZero, Roots)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "overmind:SW-5921",
       "labels": [],
       "epic": "std-library",
-      "body": "From SW-5904 (Opus). Sonnet, 10 min; pair with SW-5905 or the SW-5921/5927 lane.\n\n15:19: Overmind lane done (lane/SW-5921, 52 min, est. 35). Merged; prelude snapshot re-recorded on main; verifying.",
+      "body": "From SW-5904 (Opus). Sonnet, 10 min; pair with SW-5905 or the SW-5921/5927 lane.\n\n15:19: Overmind lane done (lane/SW-5921, 52 min, est. 35). Merged; prelude snapshot re-recorded on main; verifying.\n\nVerified on main (std tests, prelude hash re-recorded) and pushed. Model result: Sonnet (Overmind), worked, 52 min (est. 35).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "57336abac",
+        "45fede7a7",
+        "dfe54f3d4",
+        "4a5360b4b"
+      ]
     },
     {
       "id": 5940,
@@ -42495,25 +42515,27 @@
     {
       "id": 5942,
       "title": "bound_names (syntax/lower/patterns.rs) is allowlisted for recursion but recurses down a list pattern's right spine: a very long list pattern may overflow",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "SW-5942",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5922 (Overmind, Sonnet). Not tried. Sonnet, 15 min.\n\n14:46 4 Dec: Sonnet with SW-5943 and SW-5948's lower/ functions, est. 35 min.\n\n15:19: lane done (e4dccb57f, 31 min, est. 35). bound_names didn't overflow (tail call), but has_absurd/walk did on a 100k list; or-patterns 3.36 s → <0.01 s at depth 26. Merged; verifying.",
+      "body": "From SW-5922 (Overmind, Sonnet). Not tried. Sonnet, 15 min.\n\n14:46 4 Dec: Sonnet with SW-5943 and SW-5948's lower/ functions, est. 35 min.\n\n15:19: lane done (e4dccb57f, 31 min, est. 35). bound_names didn't overflow (tail call), but has_absurd/walk did on a 100k list; or-patterns 3.36 s → <0.01 s at depth 26. Merged; verifying.\n\nVerified on main (lower 202, recursion test lists only SW-5949's six) and pushed. Model result: Sonnet, worked, 31 min (est. 35).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "e4dccb57f"
+      ]
     },
     {
       "id": 5943,
       "title": "repeat_in walks an or-pattern's first alternative twice, so nested or-patterns cost exponentially in depth",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "SW-5942",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5922 (Overmind). Read, not measured. Sonnet, 15 min.",
+      "body": "From SW-5922 (Overmind). Read, not measured. Sonnet, 15 min.\n\nVerified on main (lower 202, recursion test lists only SW-5949's six) and pushed. Model result: Sonnet, worked, 31 min (est. 35).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42722,6 +42744,19 @@
       "labels": [],
       "epic": "syntax-language",
       "body": "From SW-5936 (Sonnet). Sonnet, 30 min. Low priority: the hint fires nowhere in std/aoc/games/tools today.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5960,
+      "title": "L-UNUSED-IMPORT changed on main: examples/accept/cases-binders.sw now hints Void unused; lint-unused-import.sw no longer hints Set unused (its snapshot expects it). Find the commit (likely SW-5897's receiver-type loader edges or SW-5857) and decide which is right",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "Found by the 4 Dec batch verifier (INSTA run); snapshots left as committed, so the two examples fail on main. Reproduce, read the recent commits before bisecting. Sonnet, 30 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
