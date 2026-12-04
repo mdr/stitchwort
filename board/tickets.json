@@ -41944,25 +41944,28 @@
     {
       "id": 5902,
       "title": "NT 2: Mod ring laws (commutativity, distributivity; algebra on Mod) and Mod.pow laws (powAdd, powMul, powOne)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "overmind:SW-5902",
       "labels": [],
       "epic": "std-library",
-      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). After the sketch; may be the ring interface's first instance. Sonnet/Opus.\n\n12:37 4 Dec: Sonnet, est. 45 min.\n\n12:45: moved to Overmind's build lane (Speedwell load ~98).\n\nOvermind started it ~12:47 (origin/main 6e4a40db1); est. 45 min, due ~13:32; check at 1.5× (~13:55).\n\n13:25: Overmind lane done (c21fe7b21, 995a79a3d; ~37 min, est. 45). 15 statements match the sketch exactly (checked by orchestrator), 5 documented helpers; audit Std.Mod 66/66; break check fails as it should. Merged; verifying. Finding SW-5925.",
+      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). After the sketch; may be the ring interface's first instance. Sonnet/Opus.\n\n12:37 4 Dec: Sonnet, est. 45 min.\n\n12:45: moved to Overmind's build lane (Speedwell load ~98).\n\nOvermind started it ~12:47 (origin/main 6e4a40db1); est. 45 min, due ~13:32; check at 1.5× (~13:55).\n\n13:25: Overmind lane done (c21fe7b21, 995a79a3d; ~37 min, est. 45). 15 statements match the sketch exactly (checked by orchestrator), 5 documented helpers; audit Std.Mod 66/66; break check fails as it should. Merged; verifying. Finding SW-5925.\n\nVerified on main (Ring.sw test, prelude hash) and pushed. Model result: Sonnet (Overmind), worked, 37 min (est. 45).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "c21fe7b21",
+        "995a79a3d"
+      ]
     },
     {
       "id": 5903,
       "title": "NT 3: Mod/Field.sw: Mod p is a field for prime p (Mod.inv = Some for nonzero, no zero divisors); Fermat's little theorem (Mod.powPrimeSubOne); Mod.powGcd (no multiplicative order)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "SW-5903",
       "labels": [],
       "epic": "std-library",
-      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). After NT 1-2. Sonnet/Opus.",
+      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). After NT 1-2. Sonnet/Opus.\n\n13:27 4 Dec: Opus, est. 75 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
