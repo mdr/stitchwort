@@ -1,5 +1,5 @@
 {
-  "next": 5899,
+  "next": 5900,
   "tickets": [
     {
       "id": 47,
@@ -41880,6 +41880,19 @@
       "labels": [],
       "epic": "syntax-language",
       "body": "From SW-5873 (Sonnet): stepped-ranges.md §4 assumed it; today it gives E-AUTO-STUCK. Opus, 40 min (elaborator).",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5899,
+      "title": "Research: read-many, consume-once (uniqueness/linear/ownership) for arrays and other performance-sensitive types in Stitchwort; literature, implementations, fit with proofs, cost model and D3949",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "scratchpad/sw-5899",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "Matt asked 4 Dec ~12:15: Fable paper lane. Not only arrays: other data types where performance matters. Fable, est. 30 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
