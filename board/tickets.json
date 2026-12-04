@@ -1,5 +1,5 @@
 {
-  "next": 5910,
+  "next": 5911,
   "tickets": [
     {
       "id": 47,
@@ -41311,7 +41311,7 @@
       "where": "SW-5856",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5853 (docs/proposals/alias-dot-lookup.md). S2, after S1. Sonnet, 20 min.\n\n11:56 4 Dec: Sonnet started.",
+      "body": "From SW-5853 (docs/proposals/alias-dot-lookup.md). S2, after S1. Sonnet, 20 min.\n\n11:56 4 Dec: Sonnet started.\n\n12:28: lane done (3f72c4371, 30 min, est. 20). alias_fits shared by lookup and completion. Merged; verifying. Finding SW-5910.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42025,6 +42025,19 @@
       "labels": [],
       "epic": "performance",
       "body": "From SW-5899 (docs/proposals/consume-once.md). After stage 2. Sonnet, 20 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5910,
+      "title": "Completion ranks alias functions after the view's own members (new sort key in crates/lsp/src/complete.rs); test the ambiguous-name rule",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5856 (Sonnet). Sonnet, 15 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
