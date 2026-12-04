@@ -5,7 +5,7 @@
 namespace Aoc.Year2026.Day04.Periodicity.Proofs
 import Aoc.Year2026.Day04 (..)
 import Aoc.Year2026.Day04.Periodicity (stripeCode)
-import Std (Finite, List, Nat)
+import Std (Finite, List, Nat, NonEmptyList)
 
 theorem termAtMost ∀ (first second: Stripe): mismatchTerm (stripeCode first) (stripeCode second) ≤ 192 :=
   let pair := (first, second)
@@ -14,7 +14,7 @@ theorem termAtMost ∀ (first second: Stripe): mismatchTerm (stripeCode first) (
 --| Past the end, a code reads as an unreadable stripe's.
 theorem codeAt ∀ (barcode: Barcode) (index: Nat):
     (barcode.map stripeCode).getOr index 0 = stripeCode (barcode.getOr index Unreadable) :=
-  List.getOrMap barcode index Unreadable stripeCode
+  NonEmptyList.getOrMap barcode index Unreadable stripeCode
 
 theorem mismatchCountAtMost ∀ (barcode: Barcode) (shift: Nat):
     mismatchCount (barcode.map stripeCode) shift ≤ 192 * barcode.length :=
@@ -27,5 +27,5 @@ theorem mismatchCountAtMost ∀ (barcode: Barcode) (shift: Nat):
       (index =>
         rewrite codeAt barcode index, codeAt barcode (index + shift) then
           termAtMost (barcode.getOr index Unreadable) (barcode.getOr (index + shift) Unreadable))
-  let lengths: codes.length = barcode.length := List.lengthMap barcode stripeCode
+  let lengths: codes.length = barcode.length := NonEmptyList.lengthMap barcode stripeCode
   arithmetic [each, List.lengthRange 0 (codes.length - shift), lengths]

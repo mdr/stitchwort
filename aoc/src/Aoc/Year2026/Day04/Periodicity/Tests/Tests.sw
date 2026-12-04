@@ -1,8 +1,8 @@
 namespace Aoc.Year2026.Day04.Periodicity.Tests
-import Aoc.Year2026.Day04 (Barcode, parseBarcodes)
+import Aoc.Year2026.Day04 (Barcode, Stripe, parseBarcodes)
 import Aoc.Year2026.Day04.Periodicity (..)
 import Aoc.Year2026.Day04.Tests (example, inputBarcodes)
-import Std (Array, Fail, List, Mod, Nat, Text)
+import Std (Array, Fail, List, Mod, Nat, NonEmptyList, Text)
 
 def slowCorrelate (xs ys: List Nat): List Nat :=
   if xs.isEmpty then []
@@ -11,17 +11,20 @@ def slowCorrelate (xs ys: List Nat): List Nat :=
 def slowTransform [n: Nat] (root: Mod n) (xs: List (Mod n)): List (Mod n) :=
   (0 ..< xs.length).map (k => xs.withIndex.map ((j, x) => x * Mod.pow root (j * k)) |> .sum)
 
-def slowGoodShift (codes: List Nat) (shift: Nat): Bool := (0 ..< codes.length - shift).all (j =>
+def slowGoodShift (codes: NonEmptyList Nat) (shift: Nat): Bool := (0 ..< codes.length - shift).all (j =>
   let a := codes.getOr j 0
   let b := codes.getOr (j + shift) 0
   a == 0 || b == 0 || a == b)
 
-def barcodesOf (text: Text): List Barcode := Fail.toResult (() => parseBarcodes text) |> .getOrElse []
+--| The barcodes in `text`, which the tests write well formed.
+def barcodesOf (text: Text): NonEmptyList Barcode :=
+  let unreadable: Barcode := { head = Stripe.Unreadable, tail = [] }
+  Fail.toResult (() => parseBarcodes text) |> .getOrElse { head = unreadable, tail = [] }
 
-def codesOf (line: Text): List Nat := barcodesOf line |> .concat |> .map stripeCode
+def codesOf (line: Text): NonEmptyList Nat := Barcode.join (barcodesOf line) |> .map stripeCode
 
 def fewestBothWays (line: Text): List Nat :=
-  let barcode := barcodesOf line |> .concat
+  let barcode := Barcode.join (barcodesOf line)
   [fewestInstructions barcode, Aoc.Year2026.Day04.Barcode.fewestInstructions barcode]
 
 test "the modulus found suits, at every size" := (0 ..< 12).all (width =>

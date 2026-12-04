@@ -2,7 +2,7 @@ namespace Aoc.Year2026.Day04.Periodicity.Proofs
 import Aoc.Year2026.Day04 (..)
 import Aoc.Year2026.Day04.Proofs.Stripe (anyPaint)
 import Aoc.Year2026.Day04.Spec (..)
-import Std (Bool, DecEq, Eq, List, Nat, Option)
+import Std (Bool, DecEq, Eq, List, Nat, NonEmptyList, Option)
 
 --| Every multiple of `period` is a good shift.
 def GoodMultiples (barcode: Barcode) (period: Nat): Prop :=
@@ -60,7 +60,7 @@ theorem agreeAhead ∀ (barcode: Barcode) (period: Nat)
         arithmetic
       else arithmetic
     let high: shift < barcode.length :=
-      let below := List.getSomeLt barcode (start + shift) (Seen second) atShifted
+      let below := NonEmptyList.getSomeLt barcode (start + shift) (Seen second) atShifted
       arithmetic
     let stepped: (shift - period) % period = 0 := rewrite Nat.subModSelf shift period low then multiple
     let member := (List.memStepRange shift period barcode.length period).backward ((low, high), stepped)
@@ -102,8 +102,8 @@ theorem columnColorIs ∀ (barcode: Barcode) (period: Nat)
   let column := index % period
   let wanted := (other: Nat) => other % period == column && (barcode.getOr other Unreadable).isSeen
   let atIndex: barcode.getOr index Unreadable = Seen color :=
-    List.getOrOfGet barcode index Unreadable (Seen color) found
-  let below := List.getSomeLt barcode index (Seen color) found
+    NonEmptyList.getOrOfGet barcode index Unreadable (Seen color) found
+  let below := NonEmptyList.getSomeLt barcode index (Seen color) found
   let member: index ∈ (0 ..< barcode.length) := (List.memRange index 0 barcode.length).backward (arithmetic, below)
   let passes: wanted index = True := rewrite atIndex, DecEq.refl column
   match chosen: (0 ..< barcode.length).find wanted with
@@ -115,7 +115,7 @@ theorem columnColorIs ∀ (barcode: Barcode) (period: Nat)
       match otherStripe: barcode.getOr other Unreadable with
         | Seen otherColor =>
           let otherAt: barcode.get other = Some (Seen otherColor) :=
-            rewrite <- otherStripe then List.getOfGetOr barcode other Unreadable otherBelow
+            rewrite <- otherStripe then NonEmptyList.getOfGetOr barcode other Unreadable otherBelow
           agreeInColumn barcode period positive good other index otherColor color otherAt found (DecEq.sound sameColumn)
 
 --| Every multiple of a length is a good shift exactly when that many instructions could print the

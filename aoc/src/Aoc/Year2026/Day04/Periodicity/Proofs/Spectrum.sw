@@ -5,7 +5,7 @@
 
 namespace Aoc.Year2026.Day04.Periodicity.Proofs
 import Aoc.Year2026.Day04.Periodicity (IsPowerOfTwo, atRoots, inverseTransform, mirrored)
-import Std (Array, Eq, List, Mod, Nat)
+import Std (Array, Eq, List, Mod, Nat, NonEmptyList)
 
 theorem arrayExtGetOr ∀ (fallback: a) (first second: Array a)
     (sameSize: first.size = second.size)
@@ -14,25 +14,25 @@ theorem arrayExtGetOr ∀ (fallback: a) (first second: Array a)
   Array.toListInjective first second (List.extGetOr fallback first.toList second.toList sameSize same)
 
 --| A list of codes' `exponent`th powers, padded with zeros to `size`, as the transform takes them.
-def powers [n: Nat] (codes: List Nat) (size exponent: Nat): Array (Mod n) :=
-  Array.fromList ((codes.map (code => Mod.ofNat (Nat.pow code exponent))).padRight size Mod.zero)
+def powers [n: Nat] (codes: NonEmptyList Nat) (size exponent: Nat): Array (Mod n) :=
+  Array.fromList ((codes.map (code => Mod.ofNat (Nat.pow code exponent))).toList.padRight size Mod.zero)
 
-theorem powersSize ∀ [n: Nat] (codes: List Nat) (size exponent: Nat)
+theorem powersSize ∀ [n: Nat] (codes: NonEmptyList Nat) (size exponent: Nat)
     (fits: codes.length ≤ size):
     (powers codes size exponent: Array (Mod n)).size = size :=
   let powered := codes.map (code => (Mod.ofNat (Nat.pow code exponent): Mod n))
   let poweredFits: powered.length ≤ size :=
-    rewrite List.lengthMap codes (code => (Mod.ofNat (Nat.pow code exponent): Mod n)) then fits
-  List.padRightLength powered size Mod.zero poweredFits
+    rewrite NonEmptyList.lengthMap codes (code => (Mod.ofNat (Nat.pow code exponent): Mod n)) then fits
+  List.padRightLength powered.toList size Mod.zero poweredFits
 
 theorem atRootsDft ∀ [n: Nat]
     (root: Mod n)
-    (codes: List Nat) (size exponent: Nat)
+    (codes: NonEmptyList Nat) (size exponent: Nat)
     (powerOfTwo: IsPowerOfTwo size)
     (halfTurn: HalfTurn root size)
     (fits: codes.length ≤ size) (k: Nat)
     (below: k < size):
-    (atRoots root size (codes.map (code => Mod.ofNat (Nat.pow code exponent)))).getOr k Mod.zero
+    (atRoots root size (codes.map (code => Mod.ofNat (Nat.pow code exponent)) |> .toList)).getOr k Mod.zero
       = dft root (powers codes size exponent) k :=
   let sized := powersSize codes size exponent fits
   let sizedPowerOfTwo := rewrite <- sized at powerOfTwo then powerOfTwo
@@ -41,7 +41,7 @@ theorem atRootsDft ∀ [n: Nat]
   transformIsDft root (powers codes size exponent) sizedPowerOfTwo sizedHalfTurn k sizedBelow
 
 --| `Σ a³b - 2a²b² + ab³` over the pairs of codes `shift` apart, wrapping round at `size`.
-def combinedCorrelation [n: Nat] (codes: List Nat) (size shift: Nat): Mod n :=
+def combinedCorrelation [n: Nat] (codes: NonEmptyList Nat) (size shift: Nat): Mod n :=
   let squares := correlation size (powers codes size 2) (powers codes size 2) shift
   correlation size (powers codes size 3) (powers codes size 1) shift
     - squares
@@ -49,8 +49,9 @@ def combinedCorrelation [n: Nat] (codes: List Nat) (size shift: Nat): Mod n :=
     + correlation size (powers codes size 1) (powers codes size 3) shift
 
 --| `mismatches`'s combination of the transforms at each root, as it computes it.
-def spectrum [n: Nat] (root: Mod n) (size: Nat) (codes: List Nat): Array (Mod n) :=
-  let powerAtRoots := (exponent: Nat) => atRoots root size (codes.map (code => Mod.ofNat (Nat.pow code exponent)))
+def spectrum [n: Nat] (root: Mod n) (size: Nat) (codes: NonEmptyList Nat): Array (Mod n) :=
+  let powerAtRoots := (exponent: Nat) =>
+    atRoots root size (codes.map (code => Mod.ofNat (Nat.pow code exponent)) |> .toList)
   let codes1 := powerAtRoots 1
   let codes2 := powerAtRoots 2
   let codes3 := powerAtRoots 3
@@ -122,13 +123,13 @@ theorem dftMirroredMulSized ∀ [n: Nat]
 --| transform of a correlation.
 theorem mirroredProduct ∀ [n: Nat]
     (root: Mod n)
-    (codes: List Nat) (size first second: Nat)
+    (codes: NonEmptyList Nat) (size first second: Nat)
     (powerOfTwo: IsPowerOfTwo size)
     (halfTurn: HalfTurn root size)
     (fits: codes.length ≤ size) (k: Nat)
     (below: k < size):
-    (atRoots root size (codes.map (code => Mod.ofNat (Nat.pow code first)))).getOr (mirrored size k) Mod.zero
-      * (atRoots root size (codes.map (code => Mod.ofNat (Nat.pow code second)))).getOr k Mod.zero
+    (atRoots root size (codes.map (code => Mod.ofNat (Nat.pow code first)) |> .toList)).getOr (mirrored size k) Mod.zero
+      * (atRoots root size (codes.map (code => Mod.ofNat (Nat.pow code second)) |> .toList)).getOr k Mod.zero
       = dft root (Array.tabulate size (correlation size (powers codes size first) (powers codes size second))) k :=
   let sizedProduct :=
     dftMirroredMulSized root
@@ -156,7 +157,7 @@ theorem combinationCong ∀ [n: Nat]
 
 theorem spectrumIsDft ∀ [n: Nat]
     (root: Mod n)
-    (codes: List Nat) (size: Nat)
+    (codes: NonEmptyList Nat) (size: Nat)
     (powerOfTwo: IsPowerOfTwo size)
     (halfTurn: HalfTurn root size)
     (fits: codes.length ≤ size) (k: Nat)
@@ -164,7 +165,7 @@ theorem spectrumIsDft ∀ [n: Nat]
     (spectrum root size codes).getOr k Mod.zero = dft root (Array.tabulate size (combinedCorrelation codes size)) k :=
   let product := (first second: Nat) => mirroredProduct root codes size first second powerOfTwo halfTurn fits k below
   let at := (exponent index: Nat) =>
-    (atRoots root size (codes.map (code => Mod.ofNat (Nat.pow code exponent)))).getOr index Mod.zero
+    (atRoots root size (codes.map (code => Mod.ofNat (Nat.pow code exponent)) |> .toList)).getOr index Mod.zero
   let correlated := (first second: Nat) =>
     (correlation size (powers codes size first) (powers codes size second): Nat → Mod n)
   let mirror := mirrored size k
@@ -180,25 +181,25 @@ theorem spectrumIsDft ∀ [n: Nat]
       (dftCombination root size (correlated 3 1) (correlated 2 2) (correlated 1 3) k).flipped
 
 --| A padded power within the codes: the code's power.
-theorem powersWithin ∀ [n: Nat] (codes: List Nat) (size exponent index: Nat)
+theorem powersWithin ∀ [n: Nat] (codes: NonEmptyList Nat) (size exponent index: Nat)
     (within: index < codes.length):
     (powers codes size exponent: Array (Mod n)).getOr index Mod.zero
       = Mod.pow (Mod.ofNat (codes.getOr index 0)) exponent :=
   let mapped := codes.map (code => (Mod.ofNat (Nat.pow code exponent): Mod n))
   calc (powers codes size exponent: Array (Mod n)).getOr index Mod.zero
-    _ = mapped.getOr index Mod.zero := List.getOrPadRight mapped Mod.zero size index
+    _ = mapped.getOr index Mod.zero := List.getOrPadRight mapped.toList Mod.zero size index
     _ = Mod.ofNat (Nat.pow (codes.getOr index 0) exponent) :=
-      List.getOrMapLt codes index 0 Mod.zero within (code => (Mod.ofNat (Nat.pow code exponent): Mod n))
+      NonEmptyList.getOrMapLt codes index 0 Mod.zero within (code => (Mod.ofNat (Nat.pow code exponent): Mod n))
     _ = Mod.pow (Mod.ofNat (codes.getOr index 0)) exponent := Mod.ofNatPow (codes.getOr index 0) exponent
 
 --| Past the codes, the padding: zero.
-theorem powersPast ∀ [n: Nat] (codes: List Nat) (size exponent index: Nat)
+theorem powersPast ∀ [n: Nat] (codes: NonEmptyList Nat) (size exponent index: Nat)
     (past: codes.length ≤ index):
     (powers codes size exponent: Array (Mod n)).getOr index Mod.zero = Mod.zero :=
   let mapped := codes.map (code => (Mod.ofNat (Nat.pow code exponent): Mod n))
   let longAs: mapped.length ≤ index :=
-    rewrite List.lengthMap codes (code => (Mod.ofNat (Nat.pow code exponent): Mod n)) then past
-  Eq.trans (List.getOrPadRight mapped Mod.zero size index) (List.getOrPast mapped index Mod.zero longAs)
+    rewrite NonEmptyList.lengthMap codes (code => (Mod.ofNat (Nat.pow code exponent): Mod n)) then past
+  Eq.trans (List.getOrPadRight mapped.toList Mod.zero size index) (List.getOrPast mapped.toList index Mod.zero longAs)
 
 --| The gap between two codes, squared, is their difference squared.
 theorem gapSquared ∀ [n: Nat] (a b: Nat):
@@ -237,7 +238,7 @@ theorem termAsPowers ∀ [n: Nat] (a b: Nat):
   algebra [unfolded, Mod.ofNat a * Mod.ofNat b * squared]
 
 --| With room for every shift without wrapping, the combined correlations are the mismatch counts.
-theorem combinedCorrelationCounts ∀ [n: Nat] (codes: List Nat) (size: Nat)
+theorem combinedCorrelationCounts ∀ [n: Nat] (codes: NonEmptyList Nat) (size: Nat)
     (wide: 2 * codes.length - 1 ≤ size) (shift: Nat)
     (below: shift < codes.length):
     (combinedCorrelation codes size shift: Mod n) = Mod.ofNat (mismatchCount codes shift) :=
@@ -298,7 +299,7 @@ theorem isTabulatedDft ∀ [n: Nat]
 
 theorem spectrumCounts ∀ [n: Nat]
     (root: Mod n)
-    (codes: List Nat) (size: Nat)
+    (codes: NonEmptyList Nat) (size: Nat)
     (prime: Nat.Prime n)
     (powerOfTwo: IsPowerOfTwo size)
     (halfTurn: HalfTurn root size)

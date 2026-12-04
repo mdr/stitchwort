@@ -18,11 +18,11 @@ import Aoc.Year2026.Day04.Periodicity (
 )
 import Aoc.Year2026.Day04.Proofs (fewestUnique)
 import Aoc.Year2026.Day04.Spec (IsFewest)
-import Std (Array, Eq, List, Mod, Nat)
+import Std (Array, Eq, List, Mod, Nat, NonEmptyList)
 
 --| An array that holds each shift's mismatch count, as a residue, reads back as the counts, when
 --| every count is below the modulus.
-theorem countsReadBack ∀ [n: Nat] (codes: List Nat)
+theorem countsReadBack ∀ [n: Nat] (codes: NonEmptyList Nat)
     (transformed: Array (Mod n)) (size: Nat)
     (sized: transformed.size = size)
     (longEnough: codes.length ≤ size)
@@ -54,7 +54,7 @@ theorem countsReadBack ∀ [n: Nat] (codes: List Nat)
 --| prime modulus above every count, with a suitable root.
 theorem countsFromSpectrum ∀ [n: Nat]
     (root: Mod n)
-    (codes: List Nat) (size: Nat)
+    (codes: NonEmptyList Nat) (size: Nat)
     (prime: Nat.Prime n)
     (powerOfTwo: IsPowerOfTwo size)
     (halfTurn: HalfTurn root size)
@@ -72,29 +72,25 @@ theorem countsFromSpectrum ∀ [n: Nat]
 
 --| The transforms count each shift's mismatches exactly.
 theorem mismatchesTrue ∀ (barcode: Barcode): mismatches (barcode.map stripeCode) = trueMismatches barcode :=
-  match barcode with
-    | [] => byComputing
-    | [stripe, ..rest] =>
-      let stripes := [stripe, ..rest]
-      let codes := stripes.map stripeCode
-      let length := codes.length
-      let lengths: length = stripes.length := List.lengthMap stripes stripeCode
-      let size := Nat.nextPowerOfTwo (2 * length - 1)
-      let powerOfTwo := nextPowerOfTwoIs (2 * length - 1)
-      let chosen := findTransformModulus size (192 * length) powerOfTwo
-      let (suited, prime) := findTransformModulusSuits size (192 * length) powerOfTwo
-      let (above, halfTurn, invertible) := suitsReads chosen size (192 * length) suited
-      let fits := (shift: Nat) =>
-        (arithmetic [mismatchCountAtMost stripes shift, lengths, above]: mismatchCount codes shift < chosen.modulus)
-      let counts :=
-        countsFromSpectrum chosen.rootMod codes size prime powerOfTwo halfTurn invertible
-          (Nat.leNextPowerOfTwo (2 * length - 1))
-          fits
-      calc mismatches codes
-        _ = ((inverseTransform chosen.rootMod (spectrum chosen.rootMod size codes)).toList.take length).map .value :=
-          byComputing
-        _ = (0 ..< length).map (mismatchCount codes) := counts
-        _ = trueMismatches stripes := Eq.cong (end => (0 ..< end).map (mismatchCount codes)) lengths
+  let codes := barcode.map stripeCode
+  let length := codes.length
+  let lengths: length = barcode.length := NonEmptyList.lengthMap barcode stripeCode
+  let size := Nat.nextPowerOfTwo (2 * length - 1)
+  let powerOfTwo := nextPowerOfTwoIs (2 * length - 1)
+  let chosen := findTransformModulus size (192 * length) powerOfTwo
+  let (suited, prime) := findTransformModulusSuits size (192 * length) powerOfTwo
+  let (above, halfTurn, invertible) := suitsReads chosen size (192 * length) suited
+  let fits := (shift: Nat) =>
+    (arithmetic [mismatchCountAtMost barcode shift, lengths, above]: mismatchCount codes shift < chosen.modulus)
+  let counts :=
+    countsFromSpectrum chosen.rootMod codes size prime powerOfTwo halfTurn invertible
+      (Nat.leNextPowerOfTwo (2 * length - 1))
+      fits
+  calc mismatches codes
+    _ = ((inverseTransform chosen.rootMod (spectrum chosen.rootMod size codes)).toList.take length).map .value :=
+      byComputing
+    _ = (0 ..< length).map (mismatchCount codes) := counts
+    _ = trueMismatches barcode := Eq.cong (end => (0 ..< end).map (mismatchCount codes)) lengths
 
 theorem fewestInstructionsCorrect ∀ (barcode: Barcode): IsFewest barcode (fewestInstructions barcode) :=
   let same: fewestInstructions barcode = shortestPeriod barcode.length (trueMismatches barcode) :=
@@ -102,11 +98,11 @@ theorem fewestInstructionsCorrect ∀ (barcode: Barcode): IsFewest barcode (fewe
   let correct := shortestPeriodCorrect barcode
   rewrite <- same at correct then correct
 
-theorem part1Correct ∀ (barcodes: List Barcode) (counts: Barcode → Nat)
-    (fewest: ∀ (barcode ∈ barcodes) => IsFewest barcode (counts barcode)):
+theorem part1Correct ∀ (barcodes: NonEmptyList Barcode) (counts: Barcode → Nat)
+    (fewest: ∀ (barcode: Barcode) => NonEmptyList.Mem barcode barcodes → IsFewest barcode (counts barcode)):
     solvePart1 barcodes = barcodes.sumBy counts :=
-  List.sumByCongMem barcodes _ counts (barcode member =>
+  NonEmptyList.sumByCongMem barcodes _ counts (barcode member =>
     fewestUnique (fewestInstructionsCorrect barcode) (fewest barcode member))
 
-theorem part2Correct ∀ (barcodes: List Barcode): IsFewest barcodes.concat (solvePart2 barcodes) :=
-  fewestInstructionsCorrect barcodes.concat
+theorem part2Correct ∀ (barcodes: NonEmptyList Barcode): IsFewest (Barcode.join barcodes) (solvePart2 barcodes) :=
+  fewestInstructionsCorrect (Barcode.join barcodes)

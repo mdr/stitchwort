@@ -10,7 +10,7 @@
 namespace Aoc.Year2026.Day04.Proofs
 import Aoc.Year2026.Day04 (..)
 import Aoc.Year2026.Day04.Spec (..)
-import Std (List, Nat)
+import Std (Nat, NonEmptyList)
 
 --| The spec pins down one number for each barcode.
 theorem fewestUnique ∀ [barcode: Barcode] [first second: Nat]
@@ -24,11 +24,12 @@ theorem fewestUnique ∀ [barcode: Barcode] [first second: Nat]
   arithmetic
 
 --| Part 1's answer is the sum of each barcode's fewest instructions.
-theorem part1Correct ∀ (barcodes: List Barcode) (counts: Barcode → Nat)
-    (fewest: ∀ (barcode ∈ barcodes) => IsFewest barcode (counts barcode)):
+theorem part1Correct ∀ (barcodes: NonEmptyList Barcode) (counts: Barcode → Nat)
+    (fewest: ∀ (barcode: Barcode) => NonEmptyList.Mem barcode barcodes → IsFewest barcode (counts barcode)):
     solvePart1 barcodes = barcodes.sumBy counts :=
-  List.sumByCongMem barcodes _ counts (barcode member => fewestUnique (fewestCorrect barcode) (fewest barcode member))
+  NonEmptyList.sumByCongMem barcodes _ counts (barcode member =>
+    fewestUnique (fewestCorrect barcode) (fewest barcode member))
 
 --| Part 2's answer is the fewest instructions for all the barcodes joined into one.
-theorem part2Correct ∀ (barcodes: List Barcode): IsFewest barcodes.concat (solvePart2 barcodes) :=
-  fewestCorrect barcodes.concat
+theorem part2Correct ∀ (barcodes: NonEmptyList Barcode): IsFewest (Barcode.join barcodes) (solvePart2 barcodes) :=
+  fewestCorrect (Barcode.join barcodes)
