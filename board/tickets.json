@@ -41306,15 +41306,17 @@
     {
       "id": 5856,
       "title": "Completion after a dot offers alias functions under D3941's rule; hover test",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "SW-5856",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5853 (docs/proposals/alias-dot-lookup.md). S2, after S1. Sonnet, 20 min.\n\n11:56 4 Dec: Sonnet started.\n\n12:28: lane done (3f72c4371, 30 min, est. 20). alias_fits shared by lookup and completion. Merged; verifying. Finding SW-5910.",
+      "body": "From SW-5853 (docs/proposals/alias-dot-lookup.md). S2, after S1. Sonnet, 20 min.\n\n11:56 4 Dec: Sonnet started.\n\n12:28: lane done (3f72c4371, 30 min, est. 20). alias_fits shared by lookup and completion. Merged; verifying. Finding SW-5910.\n\nVerified on main (lsp completion/hover, alias examples and elaboration: 6/6) and pushed. Model result: Sonnet, worked, 30 min (est. 20).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "3f72c4371"
+      ]
     },
     {
       "id": 5857,
