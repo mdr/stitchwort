@@ -1,5 +1,6 @@
 //! `algebra` (docs/syntax.md, "algebra"; docs/proposals/proof-automation.md
-//! §6.2): a proof of an equation between `Nat`s or `Int`s whose two sides are
+//! §6.2): a proof of an equation between `Nat`s, `Int`s or numbers of a
+//! commutative ring (docs/proposals/ring-algebra.md) whose two sides are
 //! equal as polynomials in their atoms.
 //!
 //! ```text
@@ -16,7 +17,9 @@
 //! Std.Ring.proveNatWith env a b [MkPair l1 r1, …] rfl (Both h1 (… Trivial))
 //! ```
 //!
-//! (and `proveInt`, `proveIntWith` at `Int`), where `a` and `b` are the goal's
+//! (and `proveInt`, `proveIntWith` at `Int`; at any other type with a
+//! `CommutativeRing` instance, `Std.Ring.prove [a] [ring] (MkREnv [nat atoms]
+//! [atoms]) a b rfl` and `proveWith`, std/Ring/Generic.sw), where `a` and `b` are the goal's
 //! sides as syntax over numbered atoms, and `byComputing` is the kernel running the
 //! library's normaliser on both and finding the same normal form. With
 //! hypotheses, the sides checked are `a + (r1 + …)` and `b + (l1 + …)`, and
@@ -36,7 +39,11 @@
 //! `Nat.toInt n`, `writeTimes k b (Succ n)`), and is otherwise an atom
 //! written as the call (`multiplier k n`, `Nat.pow 10 k`). Anything else is an
 //! atom: two subterms are one atom if they're the same term, or if a bounded
-//! conversion check says so.
+//! conversion check says so. In a commutative ring, the interfaces' methods
+//! at the ring's own dictionaries (`Add.add`, `Mul.one`,
+//! `CommutativeRing.pow x 3`, …) and `Mod n`'s functions (`Mod.add`,
+//! `Mod.ofNat`, …) are read where they are calls, before anything unfolds:
+//! `Mod.add x y` unfolds to a record.
 //!
 //! **Checking** happens here first, with the same normal form computed in
 //! Rust, so a failure can show both normal forms and their difference over
@@ -52,7 +59,7 @@ use std::sync::LazyLock;
 use num_bigint::{BigInt, BigUint, Sign};
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{Elim, Head, force};
-use stitchwort_core::{DataId, DefId, Term, Value};
+use stitchwort_core::{DataId, DefId, Icit, Term, Value};
 use stitchwort_syntax::ast::{self, Expr};
 use stitchwort_syntax::{Diagnostic, Span};
 
@@ -71,15 +78,34 @@ const LIBRARY: &[&str] = &[
     "Std.Ring.ZExpr.poly",
 ];
 
-pub(crate) static LIBRARY_NAMES: LazyLock<Vec<ast::Name>> = LazyLock::new(|| {
-    LIBRARY
+pub(crate) static LIBRARY_NAMES: LazyLock<Vec<ast::Name>> = LazyLock::new(|| names(LIBRARY));
+
+/// The names `algebra` at a type with a `CommutativeRing` instance uses
+/// (std/Ring/Generic.sw). A program loads them wherever `algebra` is
+/// written; a library file doesn't, since the interface's instances are
+/// built on files that use `algebra` (an edge back would be a cycle), so
+/// there `algebra` works at such a type only where the file loads them
+/// anyway ([`crate::module::RING_MARKER`]).
+const GENERIC: &[&str] = &[
+    "Std.CommutativeRing",
+    "Std.Ring.prove",
+    "Std.Ring.proveWith",
+    "Std.Ring.RExpr.poly",
+    "Std.Ring.flipIn",
+    "Std.Ring.scaleIn",
+];
+
+pub(crate) static GENERIC_NAMES: LazyLock<Vec<ast::Name>> = LazyLock::new(|| names(GENERIC));
+
+fn names(texts: &[&str]) -> Vec<ast::Name> {
+    texts
         .iter()
         .map(|text| ast::Name {
             text: (*text).to_string(),
             span: Span::NOWHERE,
         })
         .collect()
-});
+}
 
 /// `algebra` where nothing says what it should prove.
 pub(crate) fn no_goal(_cx: &Ctx, expr: &Expr) -> Diagnostic {
@@ -117,16 +143,39 @@ fn ring_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     let span = *span;
     let lib = Lib::new(cx, span)?;
     let goal = force(&cx.g(), expected.clone())?;
-    let Some((sort, l, r)) = equation(cx, &lib, &goal)? else {
-        return Err(Diagnostic::error(
+    let not_equation = |cx: &Ctx| {
+        Diagnostic::error(
             "E-ALGEBRA",
             format!("`algebra` can't prove `{}`", cx.show(expected)),
         )
-        .with_label(span, "this goal isn't an equation between `Nat`s or `Int`s")
+        .with_label(
+            span,
+            "this goal isn't an equation between `Nat`s, `Int`s or numbers of a commutative ring",
+        )
         .with_note(
-            "`algebra` proves `a = b` where `a` and `b` are `Nat`s or `Int`s built from `+`, `*`, numbers and atoms (and `-` at `Int`) that are equal as polynomials",
-        ));
+            "`algebra` proves `a = b` where `a` and `b` are `Nat`s, `Int`s, `Mod n`s, or values of a type with a `CommutativeRing` instance, built from `+`, `*`, numbers and atoms (and `-` except at `Nat`) that are equal as polynomials",
+        )
     };
+    let Some((sort, goal_ty, l, r)) = equation(cx, &lib, &goal)? else {
+        return Err(not_equation(cx));
+    };
+    let mut reader = Reader::default();
+    if sort == Sort::Ring {
+        let Some(generic) = &lib.generic else {
+            return Err(not_equation(cx));
+        };
+        match ring_instance(cx, generic, &goal_ty)? {
+            Some(dict) => {
+                reader.ring = Some(RingAt::new(cx, generic, &goal_ty, dict)?);
+            }
+            None => {
+                return Err(not_equation(cx).with_note(format!(
+                    "`{}` has no `CommutativeRing` instance: one gives it `algebra`, with the laws that multiplying commutes (`mulComm`) and distributes over adding (`mulAdd`), and its `ofNat` and `pow` (std/Ring/CommutativeRing.sw)",
+                    cx.show(&goal_ty)
+                )));
+            }
+        }
+    }
     // Each entry is a sum of terms `c * h` (docs/syntax.md, algebra); a term
     // with a `-` written in its entry is used as written, the others either
     // way round.
@@ -139,21 +188,29 @@ fn ring_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
         for term in terms {
             let (proof, ty) = crate::Elaborator::settled_fact(cx, term.proof)?;
             let forced = force(&cx.g(), ty.clone())?;
-            let (hl, hr) = match equation(cx, &lib, &forced)? {
-                Some((s, hl, hr)) if s == sort => (hl, hr),
-                _ => {
+            let same_type = match equation(cx, &lib, &forced)? {
+                Some((s, hty, hl, hr)) if s == sort => {
+                    (sort != Sort::Ring || cx.unify(&hty, &goal_ty)?).then_some((hl, hr))
+                }
+                _ => None,
+            };
+            let (hl, hr) = match same_type {
+                Some(sides) => sides,
+                None => {
+                    let name = match sort {
+                        Sort::Ring => cx.show(&goal_ty),
+                        _ => sort.name().to_string(),
+                    };
                     let mut d = Diagnostic::error(
                         "E-ALGEBRA",
                         format!(
-                            "`algebra` takes equations between `{}`s, and this is `{}`",
-                            sort.name(),
+                            "`algebra` takes equations between `{name}`s, and this is `{}`",
                             cx.show(&ty)
                         ),
                     )
                     .with_label(term.proof.span(), "not an equation of the goal's type")
                     .with_note(format!(
-                        "each hypothesis of `algebra [h1, h2]` proves `l = r` between `{}`s, like the goal",
-                        sort.name()
+                        "each hypothesis of `algebra [h1, h2]` proves `l = r` between `{name}`s, like the goal"
                     ));
                     if !term.coefficients.is_empty() {
                         d = d.with_note("a coefficient goes before its hypothesis: `c * h`");
@@ -169,17 +226,16 @@ fn ring_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
                 span: term.proof.span(),
             };
             if term.negative {
-                h = flipped(cx, &lib, sort, h)?;
+                h = flipped(cx, &lib, sort, &reader, h)?;
             }
             if !term.coefficients.is_empty() {
-                h = scaled(cx, &lib, sort, &term.coefficients, h)?;
+                h = scaled(cx, &lib, sort, &reader, &term.coefficients, h)?;
             }
             hyps.push(h);
             free.push(!minus);
         }
     }
 
-    let mut reader = Reader::default();
     let unknown = |cx: &Ctx| {
         Diagnostic::error(
             "E-ALGEBRA",
@@ -260,7 +316,7 @@ fn ring_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     let mut flipped_hyps = Vec::with_capacity(hyps.len());
     for (i, (h, side)) in hyps.into_iter().zip(sides.iter_mut()).enumerate() {
         if flipped_at(flips, i) {
-            flipped_hyps.push(flipped(cx, &lib, sort, h)?);
+            flipped_hyps.push(flipped(cx, &lib, sort, &reader, h)?);
             std::mem::swap(&mut side.0, &mut side.1);
         } else {
             flipped_hyps.push(h);
@@ -323,15 +379,22 @@ fn split_fact<'a>(
 }
 
 /// `h: l = r` turned round to `r = l`.
-fn flipped(cx: &Ctx, lib: &Lib, sort: Sort, h: Hyp) -> Result<Hyp> {
-    let flip = match sort {
+fn flipped(cx: &Ctx, lib: &Lib, sort: Sort, reader: &Reader, h: Hyp) -> Result<Hyp> {
+    let mut head = Term::Def(match sort {
         Sort::Nat => lib.flip_nat,
         Sort::Int => lib.flip_int,
+        Sort::Ring => lib.generic().flip,
+    });
+    // A ring's operations are quoted as the calls they are: `Mod.add x y`
+    // unfolded is a record, which reads back as an atom.
+    let quote = |v: &Value| match reader.ring {
+        Some(_) => cx.quote_folded(v),
+        None => cx.quote_unfolded(v),
     };
-    let proof = apps(
-        Term::Def(flip),
-        vec![cx.quote_unfolded(&h.l)?, cx.quote_unfolded(&h.r)?, h.proof],
-    );
+    if let Some(ring) = &reader.ring {
+        head = Term::app_icit(head, ring.ty.clone(), Icit::Implicit);
+    }
+    let proof = apps(head, vec![quote(&h.l)?, quote(&h.r)?, h.proof]);
     let Value::Eq(t, l, r) = force(&cx.g(), h.ty)? else {
         unreachable!("a hypothesis is an equation")
     };
@@ -345,23 +408,32 @@ fn flipped(cx: &Ctx, lib: &Lib, sort: Sort, h: Hyp) -> Result<Hyp> {
 }
 
 /// `h: l = r` times the product of `coefficients`: `c * l = c * r`.
-fn scaled(cx: &mut Ctx, lib: &Lib, sort: Sort, coefficients: &[&Expr], h: Hyp) -> Result<Hyp> {
-    let (mul, scale) = match sort {
-        Sort::Nat => (lib.mul, lib.scale_nat),
-        Sort::Int => (lib.int_mul, lib.scale_int),
-    };
+fn scaled(
+    cx: &mut Ctx,
+    lib: &Lib,
+    sort: Sort,
+    reader: &Reader,
+    coefficients: &[&Expr],
+    h: Hyp,
+) -> Result<Hyp> {
     let Value::Eq(t, _, _) = force(&cx.g(), h.ty.clone())? else {
         unreachable!("a hypothesis is an equation")
     };
-    let mut c: Option<Term> = None;
+    let mut terms = Vec::new();
     for e in coefficients {
-        let term = check(cx, e, &t)?;
-        c = Some(match c {
-            None => term,
-            Some(acc) => apps(Term::Def(mul), vec![acc, term]),
-        });
+        terms.push(check(cx, e, &t)?);
     }
-    let c = c.expect("at least one coefficient");
+    if let Some(ring) = &reader.ring {
+        return ring.scaled(cx, lib.generic(), terms, h);
+    }
+    let (mul, scale) = match sort {
+        Sort::Nat => (lib.mul, lib.scale_nat),
+        _ => (lib.int_mul, lib.scale_int),
+    };
+    let c = terms
+        .into_iter()
+        .reduce(|acc, term| apps(Term::Def(mul), vec![acc, term]))
+        .expect("at least one coefficient");
     let (l, r) = (cx.quote_unfolded(&h.l)?, cx.quote_unfolded(&h.r)?);
     let new_l = cx.eval(&apps(Term::Def(mul), vec![c.clone(), l.clone()]))?;
     let new_r = cx.eval(&apps(Term::Def(mul), vec![c.clone(), r.clone()]))?;
@@ -392,6 +464,8 @@ struct Hyp {
 enum Sort {
     Nat,
     Int,
+    /// Any other type: `algebra` there needs a `CommutativeRing` instance.
+    Ring,
 }
 
 impl Sort {
@@ -399,22 +473,24 @@ impl Sort {
         match self {
             Sort::Nat => "Nat",
             Sort::Int => "Int",
+            Sort::Ring => "CommutativeRing",
         }
     }
 }
 
-/// `l = r` at `Nat` or `Int`.
-fn equation(cx: &Ctx, lib: &Lib, value: &Value) -> Result<Option<(Sort, Value, Value)>> {
+/// `l = r`, with the type it's at.
+fn equation(cx: &Ctx, lib: &Lib, value: &Value) -> Result<Option<(Sort, Value, Value, Value)>> {
     let Value::Eq(ty, l, r) = value else {
         return Ok(None);
     };
     let ty = force(&cx.g(), (**ty).clone())?;
-    let sort = match ty {
-        Value::Data(d, _) if d == lib.nat => Sort::Nat,
-        Value::Data(d, _) if d == lib.int => Sort::Int,
-        _ => return Ok(None),
+    let sort = match &ty {
+        Value::Data(d, _) if *d == lib.nat => Sort::Nat,
+        Value::Data(d, _) if *d == lib.int => Sort::Int,
+        Value::Sort(_) | Value::Pi(..) | Value::Neutral(Head::Meta(_), _) => return Ok(None),
+        _ => Sort::Ring,
     };
-    Ok(Some((sort, (**l).clone(), (**r).clone())))
+    Ok(Some((sort, ty, (**l).clone(), (**r).clone())))
 }
 
 /// The definitions and constructors the proof is made of.
@@ -463,6 +539,323 @@ struct Lib {
     mk_pair: (DataId, usize),
     of_nat: (DataId, usize),
     neg_succ: (DataId, usize),
+    /// What `algebra` at a commutative ring uses, if its library is loaded
+    /// ([`GENERIC`]).
+    generic: Option<Generic>,
+}
+
+/// The library for `algebra` at a type with a `CommutativeRing` instance
+/// (std/Ring/Generic.sw), and the operations it reads.
+struct Generic {
+    interface: DataId,
+    prove: DefId,
+    prove_with: DefId,
+    rpoly: DefId,
+    flip: DefId,
+    scale: DefId,
+    mk_renv: (DataId, usize),
+    ratom: (DataId, usize),
+    rnat: (DataId, usize),
+    rzero: (DataId, usize),
+    rone: (DataId, usize),
+    radd: (DataId, usize),
+    rmul: (DataId, usize),
+    rneg: (DataId, usize),
+    rsub: (DataId, usize),
+    rpow: (DataId, usize),
+    /// The dictionary paths from a `CommutativeRing` to its `Add`, `Sub`,
+    /// `Neg` and `Mul`: `CommutativeRing.neg`, `Neg.sub`, `Sub.add`,
+    /// `CommutativeRing.mul`.
+    ring_neg: DefId,
+    neg_sub: DefId,
+    sub_add: DefId,
+    ring_mul: DefId,
+    /// Each operation `algebra` reads, by the definition it's a call of:
+    /// the interfaces' methods (`Add.add`, taking the type and the
+    /// dictionary first) and `Mod n`'s own functions (taking `n` first),
+    /// which is what `+` on `Mod n` is.
+    ops: Vec<(DefId, Op)>,
+}
+
+/// An operation of a commutative ring, as a call: how many arguments come
+/// before the operands (implicit ones), and which dictionary it takes, if
+/// it is a method.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct Op {
+    kind: OpKind,
+    leading: usize,
+    dict: Option<Dict>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum OpKind {
+    Add,
+    Mul,
+    Sub,
+    Neg,
+    Zero,
+    One,
+    OfNat,
+    Pow,
+}
+
+impl OpKind {
+    fn operands(self) -> usize {
+        match self {
+            OpKind::Add | OpKind::Mul | OpKind::Sub | OpKind::Pow => 2,
+            OpKind::Neg | OpKind::OfNat => 1,
+            OpKind::Zero | OpKind::One => 0,
+        }
+    }
+}
+
+/// Which of the ring's dictionaries a method takes.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Dict {
+    Add,
+    Sub,
+    Neg,
+    Mul,
+    Ring,
+}
+
+impl Generic {
+    fn new(cx: &Ctx) -> Option<Generic> {
+        let def = |key: &str| match cx.e.named(key) {
+            Some((Global::Def(id), _)) => Some(*id),
+            _ => None,
+        };
+        let ctor = |key: &str| match cx.e.named(key) {
+            Some((Global::Ctor(d, i), _)) => Some((*d, *i)),
+            _ => None,
+        };
+        let interface = crate::interfaces::library_interface(cx.e, "Std.CommutativeRing")?;
+        // A method is a call of its name or, where its dictionary is a
+        // variable, of the projection it unfolds to, `Add.%add`.
+        let method = |key: &str, kind: OpKind, dict: Dict| {
+            let (namespace, field) = key.rsplit_once('.').expect("a method has a namespace");
+            [def(key), def(&format!("{namespace}.%{field}"))].map(|id| {
+                id.map(|id| {
+                    (
+                        id,
+                        Op {
+                            kind,
+                            leading: 2,
+                            dict: Some(dict),
+                        },
+                    )
+                })
+            })
+        };
+        let mut ops: Vec<(DefId, Op)> = [
+            method("Std.Add.add", OpKind::Add, Dict::Add),
+            method("Std.Add.zero", OpKind::Zero, Dict::Add),
+            method("Std.Sub.sub", OpKind::Sub, Dict::Sub),
+            method("Std.Neg.neg", OpKind::Neg, Dict::Neg),
+            method("Std.Mul.mul", OpKind::Mul, Dict::Mul),
+            method("Std.Mul.one", OpKind::One, Dict::Mul),
+            method("Std.CommutativeRing.ofNat", OpKind::OfNat, Dict::Ring),
+            method("Std.CommutativeRing.pow", OpKind::Pow, Dict::Ring),
+        ]
+        .into_iter()
+        .flatten()
+        .flatten()
+        .collect();
+        // `Mod n`'s operations, kept as calls where its `+` is written:
+        // reading them stops there, since each unfolds to a record.
+        for (key, kind) in [
+            ("Std.Mod.add", OpKind::Add),
+            ("Std.Mod.mul", OpKind::Mul),
+            ("Std.Mod.sub", OpKind::Sub),
+            ("Std.Mod.neg", OpKind::Neg),
+            ("Std.Mod.zero", OpKind::Zero),
+            ("Std.Mod.one", OpKind::One),
+            ("Std.Mod.ofNat", OpKind::OfNat),
+            ("Std.Mod.pow", OpKind::Pow),
+        ] {
+            if let Some(id) = def(key) {
+                ops.push((
+                    id,
+                    Op {
+                        kind,
+                        leading: 1,
+                        dict: None,
+                    },
+                ));
+            }
+        }
+        Some(Generic {
+            interface,
+            prove: def("Std.Ring.prove")?,
+            prove_with: def("Std.Ring.proveWith")?,
+            rpoly: def("Std.Ring.RExpr.poly")?,
+            flip: def("Std.Ring.flipIn")?,
+            scale: def("Std.Ring.scaleIn")?,
+            mk_renv: ctor("Std.Ring.REnv.MkREnv")?,
+            ratom: ctor("Std.Ring.RExpr.RAtom")?,
+            rnat: ctor("Std.Ring.RExpr.RNat")?,
+            rzero: ctor("Std.Ring.RExpr.RZero")?,
+            rone: ctor("Std.Ring.RExpr.ROne")?,
+            radd: ctor("Std.Ring.RExpr.RAdd")?,
+            rmul: ctor("Std.Ring.RExpr.RMul")?,
+            rneg: ctor("Std.Ring.RExpr.RNeg")?,
+            rsub: ctor("Std.Ring.RExpr.RSub")?,
+            rpow: ctor("Std.Ring.RExpr.RPow")?,
+            ring_neg: def("Std.CommutativeRing.neg")?,
+            neg_sub: def("Std.Neg.sub")?,
+            sub_add: def("Std.Sub.add")?,
+            ring_mul: def("Std.CommutativeRing.mul")?,
+            ops,
+        })
+    }
+
+    fn op(&self, id: DefId) -> Option<Op> {
+        self.ops.iter().find(|(d, _)| *d == id).map(|(_, op)| *op)
+    }
+}
+
+/// The ring `algebra` works in: the goal's type, its `CommutativeRing`
+/// dictionary, and the dictionaries of its operations, as terms and values.
+struct RingAt {
+    ty: Term,
+    dict: Term,
+    dicts: Vec<(Dict, Value)>,
+}
+
+impl RingAt {
+    fn new(cx: &Ctx, generic: &Generic, ty: &Value, dict: Term) -> Result<RingAt> {
+        let ty = cx.quote_folded(ty)?;
+        let field = |f: DefId, d: Term| {
+            Term::app_icit(
+                Term::app_icit(Term::Def(f), ty.clone(), Icit::Implicit),
+                d,
+                Icit::Auto,
+            )
+        };
+        let neg = field(generic.ring_neg, dict.clone());
+        let sub = field(generic.neg_sub, neg.clone());
+        let add = field(generic.sub_add, sub.clone());
+        let mul = field(generic.ring_mul, dict.clone());
+        let mut dicts = Vec::new();
+        for (which, term) in [
+            (Dict::Ring, dict.clone()),
+            (Dict::Neg, neg),
+            (Dict::Sub, sub),
+            (Dict::Add, add),
+            (Dict::Mul, mul),
+        ] {
+            dicts.push((which, cx.eval(&term)?));
+        }
+        Ok(RingAt { ty, dict, dicts })
+    }
+
+    /// Whether `value` is the ring's dictionary `which`.
+    fn is_dict(&self, cx: &Ctx, which: Dict, value: &Value) -> Result<bool> {
+        let Some((_, expected)) = self.dicts.iter().find(|(d, _)| *d == which) else {
+            return Ok(false);
+        };
+        let ok = stitchwort_core::value::conv(&cx.g(), cx.env.len(), expected, value)?;
+        Ok(ok)
+    }
+
+    /// `h: l = r` times the product of `coefficients`: `c * l = c * r`, by
+    /// `Ring.scaleIn`, whose statement gives the sides.
+    fn scaled(
+        &self,
+        cx: &mut Ctx,
+        generic: &Generic,
+        coefficients: Vec<Term>,
+        h: Hyp,
+    ) -> Result<Hyp> {
+        let mut terms = coefficients.into_iter();
+        let mut c = terms.next().expect("at least one coefficient");
+        let mul_value = &self
+            .dicts
+            .iter()
+            .find(|(d, _)| *d == Dict::Mul)
+            .expect("the ring has a `Mul`")
+            .1;
+        let mul_dict = cx.quote_folded(mul_value)?;
+        let mul = generic
+            .ops
+            .iter()
+            .find(|(_, op)| op.kind == OpKind::Mul && op.dict.is_some())
+            .map(|(id, _)| *id)
+            .expect("`Mul.mul` is loaded with `CommutativeRing`");
+        for term in terms {
+            c = apps(
+                Term::Def(mul),
+                vec![
+                    (self.ty.clone(), Icit::Implicit),
+                    (mul_dict.clone(), Icit::Auto),
+                    (c, Icit::Explicit),
+                    (term, Icit::Explicit),
+                ],
+            );
+        }
+        let (l, r) = (cx.quote_folded(&h.l)?, cx.quote_folded(&h.r)?);
+        let args = vec![
+            (self.ty.clone(), Icit::Implicit),
+            (self.dict.clone(), Icit::Auto),
+            (c, Icit::Explicit),
+            (l, Icit::Explicit),
+            (r, Icit::Explicit),
+        ];
+        let g = cx.g();
+        let mut ty = g.def(generic.scale).ty_value().clone();
+        for (arg, _) in &args {
+            let Value::Pi(_, _, _, cod, _) = force(&g, ty)? else {
+                return Err(internal(
+                    h.span,
+                    "`Std.Ring.scaleIn` has fewer parameters than expected".into(),
+                ));
+            };
+            ty = cod.apply(&g, cx.eval(arg)?)?;
+        }
+        let Value::Pi(_, _, _, cod, _) = force(&g, ty)? else {
+            return Err(internal(
+                h.span,
+                "`Std.Ring.scaleIn` has fewer parameters than expected".into(),
+            ));
+        };
+        let ty = force(&g, cod.apply(&g, Value::Refl)?)?;
+        let Value::Eq(_, new_l, new_r) = &ty else {
+            return Err(internal(
+                h.span,
+                "`Std.Ring.scaleIn` doesn't prove an equation".into(),
+            ));
+        };
+        let (new_l, new_r) = ((**new_l).clone(), (**new_r).clone());
+        Ok(Hyp {
+            proof: apps(
+                Term::Def(generic.scale),
+                [args, vec![(h.proof, Icit::Explicit)]].concat(),
+            ),
+            ty,
+            l: new_l,
+            r: new_r,
+            span: h.span,
+        })
+    }
+}
+
+/// The `CommutativeRing` instance for `ty`, if it has one.
+fn ring_instance(cx: &mut Ctx, generic: &Generic, ty: &Value) -> Result<Option<Term>> {
+    let goal = Value::Data(generic.interface, vec![ty.clone()].into());
+    if crate::interfaces::findable(cx, &goal)?.is_some() {
+        return Ok(None);
+    }
+    let meta = crate::check::implicit_arg(cx, Icit::Auto, &goal);
+    match cx.e.solve_tree(&meta, true) {
+        Ok(()) => {}
+        Err(e) if crate::undo::fatal(&e) => return Err(e),
+        Err(_) => return Ok(None),
+    }
+    let dict = force(&cx.g(), cx.eval(&meta)?)?;
+    if let Value::Neutral(Head::Meta(_), _) = dict {
+        return Ok(None);
+    }
+    Ok(Some(cx.quote_folded(&dict)?))
 }
 
 impl Lib {
@@ -525,7 +918,15 @@ impl Lib {
             mk_pair: builtin_ctor(cx, Builtin::MkPair)?,
             of_nat: builtin_ctor(cx, Builtin::OfNat)?,
             neg_succ: builtin_ctor(cx, Builtin::NegSucc)?,
+            generic: Generic::new(cx),
         })
+    }
+
+    /// The commutative-ring library, once a goal has been found to need it.
+    fn generic(&self) -> &Generic {
+        self.generic
+            .as_ref()
+            .expect("`Sort::Ring` is only chosen with the library loaded")
     }
 
     fn ctor(&self, which: (DataId, usize), fields: Vec<Term>) -> Term {
@@ -575,10 +976,25 @@ enum Z {
     NegSucc(N),
 }
 
+/// A side in a commutative ring (`Std.Ring.RExpr`).
+#[derive(Clone, Debug)]
+enum R {
+    Atom(usize),
+    Nat(N),
+    Zero,
+    One,
+    Add(Box<R>, Box<R>),
+    Mul(Box<R>, Box<R>),
+    Neg(Box<R>),
+    Sub(Box<R>, Box<R>),
+    Pow(Box<R>, BigUint),
+}
+
 #[derive(Clone, Debug)]
 enum Side {
     N(N),
     Z(Z),
+    R(R),
 }
 
 impl Side {
@@ -586,6 +1002,7 @@ impl Side {
         match sort {
             Sort::Nat => Side::N(N::Num(BigUint::default())),
             Sort::Int => Side::Z(Z::OfNat(N::Num(BigUint::default()))),
+            Sort::Ring => Side::R(R::Zero),
         }
     }
 
@@ -593,6 +1010,7 @@ impl Side {
         match self {
             Side::N(n) => n.poly(),
             Side::Z(z) => z.poly(),
+            Side::R(r) => r.poly(),
         }
     }
 
@@ -600,6 +1018,50 @@ impl Side {
         match self {
             Side::N(n) => n.term(lib),
             Side::Z(z) => z.term(lib),
+            Side::R(r) => r.term(lib),
+        }
+    }
+}
+
+impl R {
+    // Depth: the side's own nesting, as `N::poly` and `Z::poly`.
+    fn poly(&self) -> Poly {
+        match self {
+            R::Atom(i) => Poly::var(2 * i + 1),
+            R::Nat(n) => n.poly(),
+            R::Zero => Poly::default(),
+            R::One => Poly::constant(BigInt::from(1)),
+            R::Add(a, b) => a.poly().add(&b.poly()),
+            R::Mul(a, b) => a.poly().mul(&b.poly()),
+            R::Neg(a) => a.poly().neg(),
+            R::Sub(a, b) => a.poly().add(&b.poly().neg()),
+            R::Pow(a, k) => {
+                let base = a.poly();
+                let mut p = Poly::constant(BigInt::from(1));
+                let mut i = BigUint::default();
+                while &i < k {
+                    p = base.mul(&p);
+                    i += 1u32;
+                }
+                p
+            }
+        }
+    }
+
+    // Depth: the side's own nesting, as `N::term` and `Z::term`.
+    fn term(&self, lib: &Lib) -> Term {
+        let g = lib.generic();
+        let ctor = |which: (DataId, usize), fields: Vec<Term>| Term::ctor(which.0, which.1, fields);
+        match self {
+            R::Atom(i) => ctor(g.ratom, vec![nat_term(*i as u64)]),
+            R::Nat(n) => ctor(g.rnat, vec![n.term(lib)]),
+            R::Zero => ctor(g.rzero, Vec::new()),
+            R::One => ctor(g.rone, Vec::new()),
+            R::Add(a, b) => ctor(g.radd, vec![a.term(lib), b.term(lib)]),
+            R::Mul(a, b) => ctor(g.rmul, vec![a.term(lib), b.term(lib)]),
+            R::Neg(a) => ctor(g.rneg, vec![a.term(lib)]),
+            R::Sub(a, b) => ctor(g.rsub, vec![a.term(lib), b.term(lib)]),
+            R::Pow(a, k) => ctor(g.rpow, vec![a.term(lib), nat_term(k.clone())]),
         }
     }
 }
@@ -728,8 +1190,15 @@ struct Reader {
     /// Each atom's number in its sort's list.
     index: Vec<usize>,
     nats: usize,
+    /// `Int` atoms, or the ring's: whichever the goal is between.
     ints: usize,
+    /// The ring, when the goal is in one ([`Sort::Ring`]).
+    ring: Option<RingAt>,
 }
+
+/// The largest exponent `algebra` multiplies out: a power is a product of
+/// that many copies of its base's normal form.
+const MAX_EXPONENT: u32 = 64;
 
 /// A definition applied to all its explicit and implicit arguments, kept as
 /// the call (`Value::Call`) or stuck (`Value::Neutral`).
@@ -767,7 +1236,93 @@ impl Reader {
         Ok(match sort {
             Sort::Nat => self.read_nat(cx, lib, value)?.map(Side::N),
             Sort::Int => self.read_int(cx, lib, value)?.map(Side::Z),
+            Sort::Ring => self.read_ring(cx, lib, value)?.map(Side::R),
         })
+    }
+
+    /// A side in the ring. An operation is read where it is a call, before
+    /// anything is unfolded: `Mod.add x y` unfolds to a record, which isn't
+    /// arithmetic `algebra` knows. A value that is no operation is forced
+    /// and looked at again (a `let`, a solved unknown); anything else is
+    /// an atom, written as the call where it was one.
+    fn read_ring(
+        &mut self,
+        cx: &Ctx,
+        lib: &Lib,
+        value: &Value,
+    ) -> Result<std::result::Result<R, Unknown>> {
+        if let Some(r) = self.ring_op(cx, lib, value)? {
+            return Ok(r);
+        }
+        let forced = force(&cx.g(), value.clone())?;
+        if let Value::Neutral(Head::Meta(_), _) = forced {
+            return Ok(Err(Unknown));
+        }
+        if !matches!(value, Value::Call(..))
+            && let Some(r) = self.ring_op(cx, lib, &forced)?
+        {
+            return Ok(r);
+        }
+        let atom = if matches!(value, Value::Call(..)) {
+            value.clone()
+        } else {
+            forced
+        };
+        Ok(Ok(R::Atom(self.atom(cx, lib, Sort::Ring, atom)?)))
+    }
+
+    /// `value` read as one of the ring's operations, if it is one with its
+    /// operands, and (a method) with the ring's own dictionary.
+    fn ring_op(
+        &mut self,
+        cx: &Ctx,
+        lib: &Lib,
+        value: &Value,
+    ) -> Result<Option<std::result::Result<R, Unknown>>> {
+        let Some((id, args)) = def_args(value) else {
+            return Ok(None);
+        };
+        let Some(op) = lib.generic().op(id) else {
+            return Ok(None);
+        };
+        if args.len() != op.leading + op.kind.operands() {
+            return Ok(None);
+        }
+        let ring = self.ring.as_ref().expect("reading a ring side");
+        if let Some(which) = op.dict
+            && !ring.is_dict(cx, which, &args[1])?
+        {
+            return Ok(None);
+        }
+        let operands = &args[op.leading..];
+        macro_rules! side {
+            ($v:expr) => {
+                match self.read_ring(cx, lib, $v)? {
+                    Ok(r) => Box::new(r),
+                    Err(u) => return Ok(Some(Err(u))),
+                }
+            };
+        }
+        Ok(Some(Ok(match op.kind {
+            OpKind::Add => R::Add(side!(&operands[0]), side!(&operands[1])),
+            OpKind::Mul => R::Mul(side!(&operands[0]), side!(&operands[1])),
+            OpKind::Sub => R::Sub(side!(&operands[0]), side!(&operands[1])),
+            OpKind::Neg => R::Neg(side!(&operands[0])),
+            OpKind::Zero => R::Zero,
+            OpKind::One => R::One,
+            OpKind::OfNat => match self.read_nat(cx, lib, &operands[0])? {
+                Ok(n) => R::Nat(n),
+                Err(u) => return Ok(Some(Err(u))),
+            },
+            OpKind::Pow => {
+                let exponent = force(&cx.g(), operands[1].clone())?;
+                let (k, base) = stitchwort_core::native::view(&cx.g(), &exponent)?;
+                if base.is_some() || k > BigUint::from(MAX_EXPONENT) {
+                    return Ok(None);
+                }
+                R::Pow(side!(&operands[0]), k)
+            }
+        })))
     }
 
     /// A folded call is read as its unfolding when that is arithmetic, and
@@ -794,6 +1349,8 @@ impl Reader {
                     || matches!(def_args(&forced), Some((id, _))
                         if [lib.int_add, lib.int_mul, lib.int_neg, lib.int_sub].contains(&id))
             }
+            // A ring side is read by `read_ring`, which doesn't unfold.
+            Sort::Ring => false,
         };
         Ok(if arithmetic {
             (forced, None)
@@ -962,11 +1519,22 @@ impl Reader {
             _ if def_args(&value).is_some_and(|(id, _)| &**g.def(id).path() == "Std.Nat.pow") => {
                 Some("a power is multiplied out only when its exponent is a number")
             }
+            _ if def_args(&value).is_some_and(|(id, _)| {
+                [
+                    "Std.Mod.pow",
+                    "Std.CommutativeRing.pow",
+                    "Std.CommutativeRing.%pow",
+                ]
+                .contains(&&**g.def(id).path())
+            }) =>
+            {
+                Some("a power is multiplied out only when its exponent is a number, at most 64")
+            }
             _ => None,
         };
         let n = match sort {
             Sort::Nat => &mut self.nats,
-            Sort::Int => &mut self.ints,
+            Sort::Int | Sort::Ring => &mut self.ints,
         };
         let i = *n;
         *n += 1;
@@ -985,6 +1553,8 @@ impl Reader {
     fn at_var(&self, v: usize) -> &Atom {
         let (sort, i) = if v.is_multiple_of(2) {
             (Sort::Nat, v / 2)
+        } else if self.ring.is_some() {
+            (Sort::Ring, v / 2)
         } else {
             (Sort::Int, v / 2)
         };
@@ -1159,17 +1729,32 @@ fn emit(
     hyps: &[Hyp],
     span: Span,
 ) -> Result<Term> {
-    let env = lib.ctor(
-        lib.mk_env,
-        vec![
-            reader.env_list(cx, lib, Sort::Nat)?,
-            reader.env_list(cx, lib, Sort::Int)?,
-        ],
-    );
+    let env = match sort {
+        Sort::Ring => lib.ctor(
+            lib.generic().mk_renv,
+            vec![
+                reader.env_list(cx, lib, Sort::Nat)?,
+                reader.env_list(cx, lib, Sort::Ring)?,
+            ],
+        ),
+        _ => lib.ctor(
+            lib.mk_env,
+            vec![
+                reader.env_list(cx, lib, Sort::Nat)?,
+                reader.env_list(cx, lib, Sort::Int)?,
+            ],
+        ),
+    };
     let (ta, tb) = (a.term(lib), b.term(lib));
     let poly = match sort {
         Sort::Nat => lib.npoly,
         Sort::Int => lib.zpoly,
+        Sort::Ring => lib.generic().rpoly,
+    };
+    let add = match sort {
+        Sort::Nat => lib.nadd,
+        Sort::Int => lib.zadd,
+        Sort::Ring => lib.generic().radd,
     };
     // The sides the normal forms are of.
     let (checked_a, checked_b) = if sides.is_empty() {
@@ -1177,17 +1762,10 @@ fn emit(
     } else {
         let sum = |pick: &dyn Fn(&(Side, Side)) -> Term| -> Term {
             let zero = Side::zero(sort).term(lib);
-            sides.iter().rev().fold(zero, |acc, s| {
-                let add = match sort {
-                    Sort::Nat => lib.nadd,
-                    Sort::Int => lib.zadd,
-                };
-                lib.ctor(add, vec![pick(s), acc])
-            })
-        };
-        let add = match sort {
-            Sort::Nat => lib.nadd,
-            Sort::Int => lib.zadd,
+            sides
+                .iter()
+                .rev()
+                .fold(zero, |acc, s| lib.ctor(add, vec![pick(s), acc]))
         };
         (
             lib.ctor(add, vec![ta.clone(), sum(&|(_, r)| r.term(lib))]),
@@ -1205,10 +1783,19 @@ fn emit(
     let (prove, prove_with) = match sort {
         Sort::Nat => (lib.prove_nat, lib.prove_nat_with),
         Sort::Int => (lib.prove_int, lib.prove_int_with),
+        Sort::Ring => (lib.generic().prove, lib.generic().prove_with),
     };
-    let mut args = vec![env, ta, tb];
+    let mut args: Vec<(Term, Icit)> = Vec::new();
+    if let Some(ring) = &reader.ring {
+        args.push((ring.ty.clone(), Icit::Implicit));
+        args.push((ring.dict.clone(), Icit::Auto));
+    }
+    args.extend([env, ta, tb].map(|t| (t, Icit::Explicit)));
     let (term, which) = if sides.is_empty() {
-        let term = apps(Term::Def(prove), [args.clone(), vec![Term::Refl]].concat());
+        let term = apps(
+            Term::Def(prove),
+            [args.clone(), vec![(Term::Refl, Icit::Explicit)]].concat(),
+        );
         (term, prove)
     } else {
         let pairs = lib.list(
@@ -1221,10 +1808,14 @@ fn emit(
         for h in hyps.iter().rev() {
             proofs = Term::ctor(lib.and, 0, vec![h.proof.clone(), proofs]);
         }
-        args.push(pairs);
+        args.push((pairs, Icit::Explicit));
         let term = apps(
             Term::Def(prove_with),
-            [args.clone(), vec![Term::Refl, proofs]].concat(),
+            [
+                args.clone(),
+                vec![(Term::Refl, Icit::Explicit), (proofs, Icit::Explicit)],
+            ]
+            .concat(),
         );
         (term, prove_with)
     };
@@ -1238,7 +1829,7 @@ fn emit(
         )
     };
     let mut ty = g.def(which).ty_value().clone();
-    for arg in &args {
+    for (arg, _) in &args {
         let Value::Pi(_, _, _, cod, _) = force(&g, ty)? else {
             return Err(shape());
         };

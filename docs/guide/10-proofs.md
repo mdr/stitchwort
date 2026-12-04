@@ -299,7 +299,7 @@ With `x = 10`, `x + 1 <= 10` is false: the hypothesis needs to be `x < y`. Note 
 
 ## Algebra: `algebra`
 
-`arithmetic` doesn't multiply unknowns together. For an equation that holds by the laws of `+` and `*` (`x * y = y * x`, multiplying out brackets), `algebra` multiplies both sides out, collects like terms, and checks that they match. It works over `Nat` and `Int`, and treats anything else (`xs.length`, `a - b` between `Nat`s, a function call) as an unknown. `algebra [h]` also uses the equation `h`:
+`arithmetic` doesn't multiply unknowns together. For an equation that holds by the laws of `+` and `*` (`x * y = y * x`, multiplying out brackets), `algebra` multiplies both sides out, collects like terms, and checks that they match. It works over `Nat`, `Int`, `Mod n` and any other type with a `CommutativeRing` instance (below), and treats anything else (`xs.length`, `a - b` between `Nat`s, a function call) as an unknown. `algebra [h]` also uses the equation `h`:
 
 <!-- snippet: proofs.sw#ring -->
 ```stitchwort
@@ -382,6 +382,23 @@ theorem scaledUp ∀ (a b: Int) (half: a = 2 * b): 4 * a = 8 * b := algebra [2 *
 ───╯
 1 error: in `scaledUp`
 ```
+
+`algebra` works the same way in `Mod n`, the numbers that wrap around, and in generic code over any commutative ring: a type with a `CommutativeRing` instance (`import Std (CommutativeRing)`), which says that its `+`, `-` and `*` obey the usual laws, multiplication included in any order. There `Mod.zero`, `Mod.one`, `Mod.ofNat k` and `Mod.pow x k` with a number `k` are read as the numbers and powers they are, and a coefficient in `algebra [c * h]` is any value of the type:
+
+<!-- snippet: proofs.sw#ring-commutative -->
+```stitchwort
+theorem butterfly ∀ [n: Nat] (u v w x: Mod n): (u + v * w) * x = u * x + v * w * x := algebra
+
+theorem cube ∀ [n: Nat] (a b: Mod n): Mod.pow (a + b) 3 = Mod.pow a 3 + Mod.ofNat 3 * a * b * (a + b) + Mod.pow b 3 :=
+  algebra
+
+theorem squareFrom ∀ [n: Nat] (a b c: Mod n) (h: a = b + c): a * a = b * b + Mod.ofNat 2 * b * c + c * c :=
+  algebra [(a + b + c) * h]
+
+theorem differenceOfSquares ∀ [auto ring: CommutativeRing c] (a b: c): (a + b) * (a - b) = a * a - b * b := algebra
+```
+
+`algebra` doesn't reduce the numbers modulo `n`: `x + x + x = Mod.zero` holds in `Mod 3` but isn't an identity of polynomials, so `algebra` refuses it.
 
 `(algebra: a = b)` states the equation, so it can be given to `rewrite`: `rewrite (algebra: i + (p + q) = i + p + q)`.
 

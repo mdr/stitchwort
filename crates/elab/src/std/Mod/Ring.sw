@@ -1,39 +1,9 @@
---| The ring laws of `Mod n`: multiplying commutes and distributes over adding,
---| `Mod.ofNat` respects `+`, `*` and powers, and the laws of [`Mod.pow`].
+--| The ring laws of `Mod n` beyond those its `CommutativeRing` instance
+--| asks for (`Mod.mulComm`, `Mod.mulAdd`, `Mod.ofNatAdd` and the first laws
+--| of [`Mod.pow`], in Mod.sw): `Mod.ofNat` respects `*` and powers, and the
+--| rest of `Mod.pow`'s laws.
 -- A file of its own, apart from Mod.sw, so that programs using `Mod`'s
 -- operations don't check these.
-
---| Multiplying modulo n commutes (Lean's `mul_comm`).
-theorem Mod.mulComm ∀ [n: Nat] (i j: Mod n): i * j = j * i :=
-  Mod.ext
-    (i * j)
-    (j * i)
-    (calc (i.mul j).value
-      _ = (i.value * j.value) % Mod.size n := Mod.valueMul i j
-      _ = (j.value * i.value) % Mod.size n := Eq.cong (t => t % Mod.size n) (Nat.mulComm i.value j.value)
-      _ = (j.mul i).value := (Mod.valueMul j i).flipped)
-
---| Multiplying distributes over adding, from the left (Lean's `mul_add`).
-theorem Mod.mulAdd ∀ [n: Nat] (i j k: Mod n): i * (j + k) = i * j + i * k :=
-  Mod.ext
-    (i * (j + k))
-    (i * j + i * k)
-    (calc (i.mul (j.add k)).value
-      _ = (i.value * (j.add k).value) % Mod.size n := Mod.valueMul i (Mod.add j k)
-      _ = (i.value * ((j.value + k.value) % Mod.size n)) % Mod.size n :=
-        Eq.cong (t => (i.value * t) % Mod.size n) (Mod.valueAdd j k)
-      _ = (i.value * (j.value + k.value)) % Mod.size n := Nat.mulModMod i.value (j.value + k.value) (Mod.size n)
-      _ = (i.value * j.value + i.value * k.value) % Mod.size n :=
-        Eq.cong (t => t % Mod.size n) (Nat.mulDistribLeft i.value j.value k.value)
-      _ = ((i.value * j.value) % Mod.size n + i.value * k.value) % Mod.size n :=
-        Eq.flipped (Nat.modAddMod (i.value * j.value) (i.value * k.value) (Mod.size n))
-      _ = ((i.value * j.value) % Mod.size n + (i.value * k.value) % Mod.size n) % Mod.size n :=
-        Eq.flipped (Nat.addModMod ((i.value * j.value) % Mod.size n) (i.value * k.value) (Mod.size n))
-      _ = ((i.mul j).value + (i.value * k.value) % Mod.size n) % Mod.size n :=
-        Eq.cong (t => (t + (i.value * k.value) % Mod.size n) % Mod.size n) (Mod.valueMul i j).flipped
-      _ = ((i.mul j).value + (i.mul k).value) % Mod.size n :=
-        Eq.cong (t => ((i.mul j).value + t) % Mod.size n) (Mod.valueMul i k).flipped
-      _ = ((i.mul j).add (i.mul k)).value := Eq.flipped (Mod.valueAdd (Mod.mul i j) (Mod.mul i k)))
 
 --| Multiplying distributes over adding, from the right (Lean's `add_mul`).
 theorem Mod.addMul ∀ [n: Nat] (i j k: Mod n): (i + j) * k = i * k + j * k := calc (i + j) * k
@@ -70,20 +40,6 @@ theorem Mod.mulNeg ∀ [n: Nat] (i j: Mod n): i * (-j) = -(i * j) :=
       Eq.flipped (Mod.addAssoc (Mod.mul i (Mod.neg j)) (Mod.mul i j) (Mod.neg (Mod.mul i j)))
     _ = Mod.zero.add (i.mul j).neg := Eq.cong (t => Mod.add t (Mod.neg (Mod.mul i j))) cancels
     _ = (i.mul j).neg := Mod.zeroAdd (Mod.neg (Mod.mul i j))
-
---| Wrapping a sum is adding the wrapped numbers (Lean's `Nat.cast_add`).
-theorem Mod.ofNatAdd ∀ [n: Nat] (x y: Nat): (Mod.ofNat (x + y): Mod n) = Mod.ofNat x + Mod.ofNat y :=
-  Mod.ext
-    (Mod.ofNat (x + y))
-    (Mod.ofNat x + Mod.ofNat y)
-    (Eq.flipped
-      (calc ((Mod.ofNat x: Mod n).add (Mod.ofNat y)).value
-        _ = ((Mod.ofNat x: Mod n).value + (Mod.ofNat y: Mod n).value) % Mod.size n :=
-          Mod.valueAdd (Mod.ofNat x: Mod n) (Mod.ofNat y)
-        _ = (x % Mod.size n + y % Mod.size n) % Mod.size n := byComputing
-        _ = (x + y % Mod.size n) % Mod.size n := Nat.modAddMod x (y % Mod.size n) (Mod.size n)
-        _ = (x + y) % Mod.size n := Nat.addModMod x y (Mod.size n)
-        _ = (Mod.ofNat (x + y): Mod n).value := byComputing))
 
 --| Wrapping a sum over a list is summing the wrapped numbers: the sum version of
 --| [`Mod.ofNatAdd`].
@@ -128,68 +84,6 @@ theorem Mod.ofNatEqZero ∀ [n: Nat] (x: Nat): (Mod.ofNat x: Mod n) = Mod.zero �
 -- The laws of [`Mod.pow`]. It squares the base and halves the exponent, so
 -- `Mod.powSucc`, which hides that, comes first and the rest follow by
 -- induction on the exponent.
-
---| One step of the repeated squaring, for a positive exponent.
-theorem Mod.powHalves ∀ [n: Nat]
-    (base: Mod n) (e: Nat)
-    (some: Nat.leq e 0 = False):
-    Mod.pow base e
-      = (if e % 2 == 1 then Mod.mul base (Mod.pow (Mod.mul base base) (e / 2))
-         else Mod.pow (Mod.mul base base) (e / 2)) :=
-  rewrite Mod.pow.unfold base e, some
-
---| An even power is a power of the square.
-theorem Mod.powEven ∀ [n: Nat]
-    (base: Mod n) (e: Nat)
-    (even: e % 2 = 0):
-    Mod.pow base e = Mod.pow (Mod.mul base base) (e / 2) :=
-  match some: Nat.leq e 0 with
-    | True =>
-      rewrite (arithmetic [some.read]: e = 0) then Eq.trans (Mod.powZero base) (Mod.powZero (Mod.mul base base)).flipped
-    | False => rewrite Mod.powHalves base e some, even
-
---| An odd power is the base times a power of the square.
-theorem Mod.powOdd ∀ [n: Nat]
-    (base: Mod n) (e: Nat)
-    (odd: e % 2 = 1):
-    Mod.pow base e = Mod.mul base (Mod.pow (Mod.mul base base) (e / 2)) :=
-  match some: Nat.leq e 0 with
-    | True => Void.impossible (arithmetic [odd, some.read])
-    | False => rewrite Mod.powHalves base e some, odd
-
---| [`Mod.powSucc`] with the exponent written `Succ e`.
--- By strong induction on `e`. An even `e` makes `Succ e` odd, and both sides
--- are the base times a power of the square. An odd `e` makes `Succ e` even:
--- the induction at the square peels one `base * base`, which reassociates.
-theorem Mod.powSuccStep ∀ [n: Nat] (base: Mod n) (e: Nat): Mod.pow base (Succ e) = Mod.mul base (Mod.pow base e)
-    decreasing e
-:=
-  let split: e = e / 2 * 2 + e % 2 := Nat.divModEq e 2
-  match parity: e % 2 with
-    | Zero =>
-      let shape: Succ e = e / 2 * 2 + 1 := arithmetic [split, parity]
-      let odd: Succ e % 2 = 1 := Nat.modUnique (Succ e) 2 (e / 2) 1 byComputing shape
-      let halved: Succ e / 2 = e / 2 := Nat.divUnique (Succ e) 2 (e / 2) 1 byComputing shape
-      calc Mod.pow base (Succ e)
-        _ = base.mul (Mod.pow (base.mul base) (Succ e / 2)) := Mod.powOdd base (Succ e) odd
-        _ = base.mul (Mod.pow (base.mul base) (e / 2)) :=
-          Eq.cong (t => Mod.mul base (Mod.pow (Mod.mul base base) t)) halved
-        _ = base.mul (Mod.pow base e) := Eq.cong (t => Mod.mul base t) (Mod.powEven base e parity).flipped
-    | Succ rest =>
-      let below: e % 2 < 2 := Nat.modLt e 2
-      let one: e % 2 = 1 := arithmetic [below, parity]
-      let shape: Succ e = Succ (e / 2) * 2 + 0 := arithmetic [split, one]
-      let even: Succ e % 2 = 0 := Nat.modUnique (Succ e) 2 (Succ (e / 2)) 0 byComputing shape
-      let halved: Succ e / 2 = Succ (e / 2) := Nat.divUnique (Succ e) 2 (Succ (e / 2)) 0 byComputing shape
-      let some: Nat.leq e 0 = False := Nat.leqFalseOfLess 0 e (arithmetic [split, one])
-      let step := Mod.powSuccStep (Mod.mul base base) (e / 2) [decreasing := Nat.halfLess e some]
-      calc Mod.pow base (Succ e)
-        _ = Mod.pow (base.mul base) (Succ e / 2) := Mod.powEven base (Succ e) even
-        _ = Mod.pow (base.mul base) (Succ (e / 2)) := Eq.cong (t => Mod.pow (Mod.mul base base) t) halved
-        _ = (base.mul base).mul (Mod.pow (base.mul base) (e / 2)) := step
-        _ = base.mul (base.mul (Mod.pow (base.mul base) (e / 2))) :=
-          Mod.mulAssoc base base (Mod.pow (Mod.mul base base) (e / 2))
-        _ = base.mul (Mod.pow base e) := Eq.cong (t => Mod.mul base t) (Mod.powOdd base e one).flipped
 
 --| One more factor of the base (Lean's `pow_succ'`).
 theorem Mod.powSucc ∀ [n: Nat] (base: Mod n) (e: Nat): Mod.pow base (e + 1) = base * Mod.pow base e :=
