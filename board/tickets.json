@@ -1,5 +1,5 @@
 {
-  "next": 5994,
+  "next": 5997,
   "tickets": [
     {
       "id": 47,
@@ -43180,7 +43180,7 @@
       "where": ".claude/worktrees/SW-5989",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5986 (Opus); repro was scratchpad/sw-5986/probe/p2.sw (copied to scratchpad/sw-5989-repro). AoC session's day 4 workarounds simplify after. Opus, 45 min.\n\n18:13: lane started, Opus, est. 45 min.",
+      "body": "From SW-5986 (Opus); repro was scratchpad/sw-5986/probe/p2.sw (copied to scratchpad/sw-5989-repro). AoC session's day 4 workarounds simplify after. Opus, 45 min.\n\n18:13: lane started, Opus, est. 45 min.\n\n18:49: lane done (9f11ba8a2, 35 min, est. 45). Merged; verifying incl. all hash_stability, Map/ByPosition, tools/fmt --no-cache, day 4. Findings SW-5994 SW-5995 SW-5996.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -43233,6 +43233,45 @@
       "labels": [],
       "epic": "proof-automation",
       "body": "From the Opus review of SW-5980, 4 Dec. Also: Overmind to compare AoC check times (every algebra program loads Ring/Generic.sw; every Mod program loads CommutativeRing.sw). Sonnet, 45 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5994,
+      "title": "Goal display: hypotheses print with calls computed (big: depthAt k (Node …) = b) while the goal prints as written with a 'computes to' line; print hypotheses the same way as the goal",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From SW-5989 (Opus). Likely what remains of AoC day 4's 'unfolded facts'. Changes many goals snapshots; user-visible display, so check with Matt before building. Opus, 45 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5995,
+      "title": "examples/goals/arm-as-written-gaps.sw fails on main (⊢ _ with 'computes to p (Some False)'); goal-index snapshots missing for pattern-repeat and subset examples",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "test-infra",
+      "body": "From SW-5989 (Opus), seen on the main binary. Sonnet, 30 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5996,
+      "title": "rewrite redone without the as-written result (as Map.ByPosition needs) still computes calls in the goal; refold only the parts the rewrite didn't touch",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From SW-5989 (Opus). Opus, 45 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
