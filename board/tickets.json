@@ -41877,12 +41877,12 @@
     {
       "id": 5897,
       "title": "std loader's reference analysis misses x.m dot-calls on an unannotated receiver in a library file (E-INTERNAL 'reference analysis missed this use'); seen with text.toList.everyNth in Text.everyNth",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "SW-5897",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "From SW-5872 (Sonnet), 4 Dec. Reproduce first. Sonnet/Opus, 30 min.",
+      "body": "From SW-5872 (Sonnet), 4 Dec. Reproduce first. Sonnet/Opus, 30 min.\n\n13:05 4 Dec: Sonnet, est. 30 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
