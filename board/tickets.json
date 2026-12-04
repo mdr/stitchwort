@@ -1,5 +1,5 @@
 {
-  "next": 6030,
+  "next": 6032,
   "tickets": [
     {
       "id": 47,
@@ -43641,7 +43641,7 @@
       "where": ".claude/worktrees/SW-6022",
       "labels": [],
       "epic": "performance",
-      "body": "From Overmind's 5d3ee086e cycle and its 20:57 measurement at c6a198ec0. Overmind bisecting the second part (88 commits). Then profile and fix, Opus.\n\n21:09 Overmind: the later part is ab28ef09f, Merge SW-5937 (repeated-name sweep): check-closed-indexed steps +60.7 k (+4.1%), allocations +3.9%. Likely the repeated-name lowering (DecEq.decide with fall-through) costs more than the == it replaced in std List.indexOf/lookup/stripPrefix/removeFirst. Fix the lowering, not the code (readability over check speed). Earlier +6-9% before 6e62e4fe8 not bisected yet.\n\n21:10: lane started, Opus, est. 45 min (profile first).",
+      "body": "From Overmind's 5d3ee086e cycle and its 20:57 measurement at c6a198ec0. Overmind bisecting the second part (88 commits). Then profile and fix, Opus.\n\n21:09 Overmind: the later part is ab28ef09f, Merge SW-5937 (repeated-name sweep): check-closed-indexed steps +60.7 k (+4.1%), allocations +3.9%. Likely the repeated-name lowering (DecEq.decide with fall-through) costs more than the == it replaced in std List.indexOf/lookup/stripPrefix/removeFirst. Fix the lowering, not the code (readability over check speed). Earlier +6-9% before 6e62e4fe8 not bisected yet.\n\n21:10: lane started, Opus, est. 45 min (profile first).\n\n21:26: lane done (8782348b0, 15 min, est. 45). Cause: Decidable.notNotOf (a guard lemma) lived in std/Decidable, so the sweep's first guard in List/Toolkit made every list-using program load it; moved into core. check-closed-indexed 1,536,703 → 1,476,007. Remaining +3.8% is the older, pre-6e62e4fe8 part. Findings SW-6030 SW-6031.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -43733,6 +43733,32 @@
       "labels": [],
       "epic": "syntax-language",
       "body": "Matt asked 4 Dec ~21:45: a Fable paper research lane. Builds on list-spread.md (D2309/D2325) and comprehensions.md (D3792). Fable, est. 30 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6030,
+      "title": "Test that every name in GUARD_LEMMAS (module.rs) resolves to std's core, so a guarded arm never makes a file load a library file again (SW-6022's cause)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "test-infra",
+      "body": "From SW-6022 (Opus). Sonnet, 20 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6031,
+      "title": "docs: STITCHWORT_STD_DIR lets one bench build compare std versions (find std-caused regressions without rebuilding); add to docs/testing.md and the performance log's 'How things are measured'",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "docs-tutorials",
+      "body": "From SW-6022 (Opus). DeepSeek, 10 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
