@@ -41529,7 +41529,7 @@
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "From SW-5870 (docs/proposals/stepped-ranges.md). Sonnet, 45 min. Waits for D3944.",
+      "body": "From SW-5870 (docs/proposals/stepped-ranges.md). Sonnet, 45 min. Waits for D3944.\n\nD3944 answered yes by Matt, 4 Dec 11:17 (decisions page): functions, no syntax. Ready.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
