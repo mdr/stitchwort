@@ -1,5 +1,5 @@
 {
-  "next": 5931,
+  "next": 5932,
   "tickets": [
     {
       "id": 47,
@@ -42324,6 +42324,19 @@
       "labels": [],
       "epic": "dev-loop-speed",
       "body": "From SW-5888 (Opus). Sonnet, 10 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5931,
+      "title": "Guide and feature tour catch-up for 4 Dec's features: stepped ranges (stepRange, everyNth on List/Text/Array) in web/guide/34-ranges.sw; alias dot lookup (SW-5855, D3941: x.f finds an alias's function) in the guide, syntax.md and a tour page if a newcomer would enjoy it; check E-PATTERN-REPEAT and equality patterns read well together",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "docs-tutorials",
+      "body": "Matt, 4 Dec: keep the feature tour and language guide up to date. Equality patterns already has guide 03-data.md 'A name written twice' and web/guide/52-repeated-names.sw (SW-5888). Sonnet, 30 min; examples checked.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
