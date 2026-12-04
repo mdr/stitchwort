@@ -1,5 +1,5 @@
 {
-  "next": 5991,
+  "next": 5992,
   "tickets": [
     {
       "id": 47,
@@ -43183,6 +43183,19 @@
       "labels": [],
       "epic": "performance",
       "body": "From SW-5986 (Opus). Sonnet, 30 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5991,
+      "title": "derive_cost::derived_instances_of_wide_constructors_stay_cheap fails: 16 constructors of 3 fields took 3,366,836 steps, over the 3 M cap (passed on cb1d68338, 17:16); suspect SW-5953 (share_lets/zonk_let folding), not bisected; maybe the same as SW-5979's std steps growth",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "Overmind merge step on bcebe4900, 4 Dec 18:21. Bisect with the SW-5979 one; then profile and fix, not raise the cap. Opus, 45 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
