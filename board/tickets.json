@@ -41288,12 +41288,12 @@
     {
       "id": 5855,
       "title": "Dot lookup through visible aliases (D3941): fallback in find_in_view after E-UNKNOWN-FIELD; own namespace wins; several → E-AMBIGUOUS sorted; unsettled type waits; generic aliases; quiet lookup path too; tests and docs",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "SW-5855",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5853 (docs/proposals/alias-dot-lookup.md). S1. Waits for D3941. Opus, 40 min.\n\nD3941 answered yes by Matt, 4 Dec 10:05 (decisions page). Ready.",
+      "body": "From SW-5853 (docs/proposals/alias-dot-lookup.md). S1. Waits for D3941. Opus, 40 min.\n\nD3941 answered yes by Matt, 4 Dec 10:05 (decisions page). Ready.\n\n10:49 4 Dec: Opus build lane, est. 40 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -41420,12 +41420,12 @@
     {
       "id": 5865,
       "title": "Prefix minus: a Float-typed call decides the group too (D3943, amends D732); move examples/reject/float-minus-leaf-with-literal.sw to accept; one arm in numbers.rs minus_leaf_decides",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "SW-5865",
       "labels": [],
       "epic": "syntax-language",
-      "body": "D3943 answered yes by Matt, 4 Dec 10:34. Follow-up to SW-5844. Sonnet, 15 min.",
+      "body": "D3943 answered yes by Matt, 4 Dec 10:34. Follow-up to SW-5844. Sonnet, 15 min.\n\n10:49 4 Dec: Sonnet build lane, est. 15 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
