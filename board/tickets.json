@@ -1,5 +1,5 @@
 {
-  "next": 5928,
+  "next": 5931,
   "tickets": [
     {
       "id": 47,
@@ -41760,7 +41760,7 @@
       "where": "SW-5888",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5883 (docs/proposals/equality-patterns.md). After stage 1. Opus, 50 min.\n\n12:57 4 Dec: Opus, est. 50 min.",
+      "body": "From SW-5883 (docs/proposals/equality-patterns.md). After stage 1. Opus, 50 min.\n\n12:57 4 Dec: Opus, est. 50 min.\n\n13:42: lane done (621d1f396, 50 min, est. 50). Same term as the hand-written guard (kernel-checked by byComputing in the examples). Merged; verifying, recording hash snapshots for the new examples. Findings SW-5928 SW-5929 SW-5930.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42282,6 +42282,45 @@
       "labels": [],
       "epic": "std-library",
       "body": "From the AoC session (Matt asked), 4 Dec. Don't edit the AoC file; tell the AoC session when pushed. Pair with SW-5921 (findCongMem). Sonnet, 15 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5928,
+      "title": "Hidden-binder daggers numbered in two orders: goals number from innermost out (third a is a✝), equations and dev term statically (second a is a✝); make them agree",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From SW-5888 (Opus). Sonnet, 20 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5929,
+      "title": "A repeat-name arm recursing on the first name isn't structural ([a, a, ..rest] => f [a, ..rest] fails termination; the guard form recursing on [b, ..rest] passes): guide line or termination fix",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5888 (Opus). Opus to judge; 20 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5930,
+      "title": "Box Qualifier::Let(Stmt) (440 bytes, clippy large_enum_variant); derive.rs items after a test module",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "dev-loop-speed",
+      "body": "From SW-5888 (Opus). Sonnet, 10 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
