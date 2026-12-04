@@ -41306,12 +41306,12 @@
     {
       "id": 5856,
       "title": "Completion after a dot offers alias functions under D3941's rule; hover test",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "SW-5856",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5853 (docs/proposals/alias-dot-lookup.md). S2, after S1. Sonnet, 20 min.",
+      "body": "From SW-5853 (docs/proposals/alias-dot-lookup.md). S2, after S1. Sonnet, 20 min.\n\n11:56 4 Dec: Sonnet started.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -41544,12 +41544,12 @@
     {
       "id": 5873,
       "title": "Stepped ranges stage 2: auto/arithmetic read x ∈ stepRange as its bounds; Array.everyNth with direct index reads",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "SW-5873",
       "labels": [],
       "epic": "std-library",
-      "body": "From SW-5870 (docs/proposals/stepped-ranges.md). Sonnet, 45 min. After stage 1.",
+      "body": "From SW-5870 (docs/proposals/stepped-ranges.md). Sonnet, 45 min. After stage 1.\n\n11:56 4 Dec: Sonnet started.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
