@@ -1,5 +1,5 @@
 {
-  "next": 5852,
+  "next": 5853,
   "tickets": [
     {
       "id": 47,
@@ -41233,6 +41233,19 @@
       "body": "From the AoC session after SW-5821, 3 Dec. Works: Set.containsTimeAtMost trees key Ord.compare.cost 11 (other => …). Workaround: _ in place of Ord.compare.cost (day 3 Cost.sw line 156). Likely the queued .cost term (type annotation) not unfolded during the comparison, or alias not unfolded. Bug fix carries a test. Fable/Opus, 30 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5852,
+      "title": "Lint L-UNUSED-IMPORT: a hint for a name in an import list nothing uses (import Std (…, Set, …) after the last Set use went), quick fix removes it from the list (or the import if it empties); same term, hashes kept. Decide what counts as a use: dot calls (.toSet resolves Set's namespace), instances, types only in signatures, re-exports",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "Matt asked, via the AoC session, 4 Dec. Repro: aoc/src/Aoc/Year2026/Day04/Day04.sw had import Std (Bool, Char, Fail, IO, List, Nat, Set, Text); after .toSet |> .size became .unique.length nothing used Set, and stitchwort lint gave 0 hints. If something makes it hard (names used only through dot notation or instances), the lane says so. Siblings: L-UNUSED-PATTERN, L-UNUSED-ABILITY. Sonnet/Fable, 45 min. Backlog.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
       "commits": []
     }
   ]
