@@ -1,5 +1,5 @@
 {
-  "next": 5878,
+  "next": 5880,
   "tickets": [
     {
       "id": 47,
@@ -41281,7 +41281,7 @@
       "where": "SW-5854",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-5853 (docs/proposals/alias-dot-lookup.md). S0 (F1-F3), whatever D3941's answer. Sonnet, 15 min.\n\nFrom SW-5855: dot-alias-not-mentioned's note now suggests Code.numericPart for digits: List Int, which wouldn't check; suggest only an alias that fits, by the same unification test as dot.rs alias_fallback.\n\n11:20 4 Dec: Sonnet, est. 20 min.",
+      "body": "From SW-5853 (docs/proposals/alias-dot-lookup.md). S0 (F1-F3), whatever D3941's answer. Sonnet, 15 min.\n\nFrom SW-5855: dot-alias-not-mentioned's note now suggests Code.numericPart for digits: List Int, which wouldn't check; suggest only an alias that fits, by the same unification test as dot.rs alias_fallback.\n\n11:20 4 Dec: Sonnet, est. 20 min.\n\n11:35: lane done (afa9bbeae, ~14 min, est. 20). F1 filters alias candidates by takes_receiver (skipped while the receiver has unknowns); F2 shortest_written; F3 … only when params follow. New reject example unknown-field-elsewhere-last-argument. Merged; verifier running. Finding SW-5878.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -41385,12 +41385,12 @@
     {
       "id": 5862,
       "title": "Audit callers of blocked/blocked_within (values_differ, fill_after_meeting, …): they skip pending placeholders as SW-5851's same_heads did, so a computed constant moved across ≤ or + may fail instead of waiting",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "SW-5862",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "From SW-5851 (Opus). Opus, 40 min.\n\n11:20 4 Dec: Opus, est. 40 min.",
+      "body": "From SW-5851 (Opus). Opus, 40 min.\n\n11:20 4 Dec: Opus, est. 40 min.\n\n11:35: audit done, no code (13 min, est. 40). Callers of blocked: only same_heads needed pending placeholders, which SW-5851 fixed; values_differ waits via sets_aside; same_calls/record eta/flexible no repro (7 probes, instrumented build). Finding SW-5879. Model result: Opus, worked, 13 min (est. 40).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -41598,6 +41598,32 @@
       "labels": [],
       "epic": "syntax-language",
       "body": "Matt asked, 4 Dec, from day 4's Requirement.merge. Fable paper lane, est. 30 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5878,
+      "title": "examples/reject/postponed-lambda-second-error.sw checks since SW-5855 (c.size resolves through Counts.size): needs a new construction that still gives the postponed-lambda second error",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From SW-5854 (Sonnet), 4 Dec. Example fails on main. Sonnet, 15 min. Next slot.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5879,
+      "title": "Unifier: one helper for 'may change later' (blocked ignores frozen unknowns; on_pending/stuck_on_pending handle pending) so a new blocked caller can't miss pending placeholders; add SW-5862's +, <, * probe shapes to method-cost.sw",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5862 (Opus) audit: no second gap found. Low priority. Opus, 30 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
