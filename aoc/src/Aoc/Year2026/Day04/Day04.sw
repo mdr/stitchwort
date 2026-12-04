@@ -37,19 +37,21 @@ def Stripe.requirement: Stripe → Requirement
   | Unreadable => AnyColor
 
 def printableIn (requirements: List Requirement) (length: Nat): Bool :=
-  def mergeFrom (instructions: Array Requirement) (index: Nat): (stripes: List Requirement) → Bool
-    | [] => True
-    | [stripe, ..stripes] =>
-      let column := index % length
-      match (instructions.getOr column AnyColor).merge stripe with
-        | Clash => False
-        | merged => mergeFrom (instructions.set column merged) (index + 1) stripes
-  mergeFrom (Array.replicate length AnyColor) 0 requirements
+  mergeFrom length (Array.replicate length AnyColor) 0 requirements
+
+--| Whether `stripes`, from position `index` on, can be merged into `instructions` without a clash.
+def mergeFrom (length: Nat) (instructions: Array Requirement) (index: Nat): (stripes: List Requirement) → Bool
+  | [] => True
+  | [stripe, ..stripes] =>
+    let column := index % length
+    match (instructions.getOr column AnyColor).merge stripe with
+      | Clash => False
+      | merged => mergeFrom length (instructions.set column merged) (index + 1) stripes
 
 def Barcode.fewestInstructions (barcode: Barcode): Nat :=
   let requirements := barcode.map .requirement
   (1 ..= barcode.length).find (printableIn requirements) |> .getOrElse 0 -- only an empty barcode finds no length
 
-def solvePart1: List Barcode → Nat := .sumBy .fewestInstructions
+def solvePart1: (barcodes: List Barcode) → Nat := .sumBy .fewestInstructions
 
-def solvePart2: List Barcode → Nat := .concat.fewestInstructions
+def solvePart2: (barcodes: List Barcode) → Nat := .concat.fewestInstructions
