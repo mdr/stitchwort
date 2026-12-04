@@ -1,5 +1,5 @@
 {
-  "next": 5864,
+  "next": 5865,
   "tickets": [
     {
       "id": 47,
@@ -41389,6 +41389,19 @@
       "labels": [],
       "epic": "editor-playground",
       "body": "From SW-5809 (Opus). Reproduce first. Sonnet, 25 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5864,
+      "title": "std: Mod Sub/Neg instances, Mod.pow (repeated squaring), Mod.inv, Nat.isPrime, Nat.nextPowerOfTwo, Nat.reverseBits (for AoC 2026 day 4's NTT)",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "SW-5864",
+      "labels": [],
+      "epic": "std-library",
+      "body": "Requested by the AoC session for Matt (priority), 4 Dec. Implementation + ordinary lemmas only; no ring interface. Sonnet, est. 35 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
