@@ -416,7 +416,7 @@ decided by a `ToList` interface?** [rec: yes]
   has it. To cover `Set`, `Map` and the rest it needs interfaces to take
   a second parameter that the first determines (the container fixes its
   item type), which lifts half of D174 in a limited form.
-- *What it should do.* `[..set]`, `[..opt]`, `[x * 2 | x <- bag]` work
+- *What it should do.* `[..set]`, `[..opt]`, `[for x in bag => x * 2]` work
   with no `.toList`; a user type opts in with a three-line instance.
   Existing programs elaborate to the same terms. No kernel change.
   Estimated about 2.5 hours of lanes (stages 0 to 3). The measured saving
