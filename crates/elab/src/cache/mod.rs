@@ -345,6 +345,10 @@ pub struct Stats {
     pub type_index_hits: usize,
     pub type_index_misses: usize,
     pub type_index_entries_written: usize,
+    /// Library files and namespaces held instead of elaborated, each time
+    /// one was ([`Elaborator::set_replay_only`]). Not counted in `misses`
+    /// or `namespace_misses`.
+    pub held: usize,
 }
 
 impl Stats {
@@ -619,6 +623,40 @@ impl Elaborator {
     /// nothing is written.
     pub fn set_time_functions_apart(&mut self, on: bool) {
         self.options.times_apart = on;
+    }
+
+    /// With `on`, nothing is elaborated: a library file or project
+    /// namespace that the check cache has no entry for (or none that fits)
+    /// is held instead, counted in [`Stats::held`]. A library file held
+    /// fails to load, with an internal error, and a namespace held reports
+    /// one; what the check did is not a result, and the host rewinds it.
+    ///
+    /// For a session whose library arrives in parts (a
+    /// `LibraryBundle` made from its index): until every entry is there, a
+    /// miss may only mean that the file's entry hasn't arrived, and
+    /// elaborating it, or a namespace against what is loaded so far, would
+    /// check the library in the reader's tab
+    /// (docs/reviews/SW-5693-std-cache-split-sizing.md §6, rule 2).
+    pub fn set_replay_only(&mut self, on: bool) {
+        self.options.replay_only = on;
+    }
+
+    /// Whether [`Elaborator::set_replay_only`] is on.
+    pub fn replay_only(&self) -> bool {
+        self.options.replay_only
+    }
+
+    /// Counts a library file or namespace held by
+    /// [`Elaborator::set_replay_only`], and the error that stops the check
+    /// that needed it.
+    pub(crate) fn hold(&mut self, what: &str) -> Diagnostic {
+        self.session.cache_stats.held += 1;
+        debug(&format!("{what}: held, not elaborated (replay only)"));
+        Diagnostic::error(
+            "E-INTERNAL",
+            format!("internal error: `{what}` has no entry, and this session only replays"),
+        )
+        .with_note("the host rewinds this check and runs it again once it may elaborate")
     }
 
     /// Whether the kernel holds a stated theorem: a session loaded without
@@ -970,7 +1008,9 @@ impl Elaborator {
     pub(crate) fn load_from_cache(&mut self, f: usize, unit: &str, key: &Key) -> bool {
         let store = self.options.check_cache.clone().expect("a cache is set");
         let Some((bytes, hit)) = self.cache_read(&*store, unit, key) else {
-            self.session.cache_stats.misses += 1;
+            if !self.options.replay_only {
+                self.session.cache_stats.misses += 1;
+            }
             return false;
         };
         match self.replay(&bytes, key, store.salt(), hit) {
@@ -988,7 +1028,9 @@ impl Elaborator {
             }
             Err(Bad(why)) => {
                 debug(&format!("std file {f}: a miss: {why}"));
-                self.session.cache_stats.misses += 1;
+                if !self.options.replay_only {
+                    self.session.cache_stats.misses += 1;
+                }
                 false
             }
         }
@@ -1494,6 +1536,11 @@ impl Elaborator {
         // Also when no entry has its key, which says nothing above: a key
         // seen for the first time (a dependency with an error has no digest,
         // so it is keyed by its source instead) is still a fresh check.
+        if self.options.replay_only {
+            let held = self.hold(ns);
+            self.commit(transaction);
+            return (vec![held], false);
+        }
         debug(&format!("{ns}: elaborated"));
         for input in inputs {
             debug(&format!("  {input}"));

@@ -82,6 +82,9 @@ pub struct Options {
     /// its unit is a miss (`set_time_functions_apart`): for the session
     /// that makes entries their readers can't rewrite.
     pub(crate) times_apart: bool,
+    /// Whether a library file or namespace with no entry that fits is held
+    /// instead of elaborated (`set_replay_only`).
+    pub(crate) replay_only: bool,
     /// The project namespace checked as an interface pass, if any
     /// (`set_interface_pass`; `check --jobs`'s workers, stage 3).
     pub(crate) interface_pass: Option<String>,
@@ -190,6 +193,8 @@ impl Options {
             // Which entries are read; one written instead is an ordinary
             // entry.
             times_apart: _,
+            // Whether anything is elaborated, not what elaborating gives.
+            replay_only: _,
             // An interface pass writes no entry and reads none.
             interface_pass: _,
             fail_replays_late: _,

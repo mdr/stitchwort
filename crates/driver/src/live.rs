@@ -282,6 +282,11 @@ pub enum Progress {
     /// A namespace (or the file) was checked. `focus`: it's the namespace of
     /// the file last edited; `done`: nothing is left to check.
     Checked { focus: bool, done: bool },
+    /// The next namespace would have to be elaborated, or needs a library
+    /// file that isn't loaded, while the project has only part of the
+    /// library ([`LiveProject::new_partial`]): nothing more is checked
+    /// until [`LiveProject::complete_library`].
+    Waiting,
 }
 
 /// The answers of a check: for each file, what to show now, replacing
@@ -580,8 +585,22 @@ pub struct LiveProject {
     /// Files the editor wants checked and published next to the focus's
     /// ([`LiveProject::set_also`]).
     also: Vec<String>,
-    /// The session before anything of the project.
-    base: Mark,
+    /// The session before anything of the project: always there but while
+    /// [`LiveProject::rebase`] moves it.
+    base: Option<Mark>,
+    /// The library files left to load on demand ([`LiveProject::new_except`]).
+    skip: BTreeSet<String>,
+    /// Only part of the library is loaded, and the session only replays
+    /// ([`LiveProject::new_partial`]).
+    partial: bool,
+    /// A step was held while `partial`: nothing is checked until the
+    /// texts change or the rest of the library arrives.
+    waiting: bool,
+    /// The rest of the library was loaded on top of this many steps
+    /// ([`LiveProject::complete_library`]): rewinding below them would
+    /// unload it, so such a rewind goes back to the base and loads it
+    /// there instead.
+    rest_above: Option<usize>,
     /// The namespaces checked, in the order they were.
     steps: Vec<Step>,
     /// The namespaces to check next, in order.
@@ -844,6 +863,64 @@ impl LiveProject {
         let began = Instant::now();
         let library = session.elab.load_libraries_except(skip);
         phases::add("load library", began.elapsed());
+        let mut live = Self::over(session, project, config, files, skip);
+        live.fatal = library.err().unwrap_or_default();
+        live
+    }
+
+    /// [`LiveProject::new_except`] for a session whose check cache has only
+    /// part of the library's entries so far (a `LibraryBundle` arriving in
+    /// parts): it loads only the library files `list` names (paths under
+    /// `std/`) with what they need, and the session only replays
+    /// (`Elaborator::set_replay_only`). A namespace that would have to be
+    /// elaborated, or that needs a library file not loaded whose entry
+    /// hasn't arrived, waits ([`Progress::Waiting`]): a miss then may only
+    /// mean the entry is still to come, and elaborating against part of
+    /// the library could make a step-count function (`f.time`) before the
+    /// entry that holds it arrives, which would then miss for good. So
+    /// what replays (an AoC day from its shipped entries, with the
+    /// library files its list names) is checked and answered as before,
+    /// and the rest, edits included, once
+    /// [`LiveProject::complete_library`] is called
+    /// (docs/reviews/SW-5693-std-cache-split-sizing.md §6).
+    ///
+    /// `list` is the closure a session loading on demand loaded for the
+    /// namespaces wanted first (`stitchwort_lsp::project_library_files`);
+    /// an empty one loads nothing, and every namespace that needs a
+    /// library file waits. A listed file whose entry hasn't arrived isn't
+    /// loaded, nor what needs it.
+    pub fn new_partial(
+        mut session: Session,
+        project: &str,
+        config: Option<String>,
+        files: BTreeMap<String, String>,
+        skip: &BTreeSet<String>,
+        list: &[String],
+    ) -> Self {
+        let began = Instant::now();
+        session.elab.set_replay_only(true);
+        for path in list {
+            // One at a time, so that one held leaves the rest to load. A
+            // file held, or one that doesn't exist, is no error of the
+            // project's: what needs it is held in its turn.
+            let _ = session
+                .elab
+                .check_library_targets(std::slice::from_ref(path));
+        }
+        phases::add("load library", began.elapsed());
+        let mut live = Self::over(session, project, config, files, skip);
+        live.partial = true;
+        live
+    }
+
+    /// The project over `session` as it is now, its base.
+    fn over(
+        mut session: Session,
+        project: &str,
+        config: Option<String>,
+        files: BTreeMap<String, String>,
+        skip: &BTreeSet<String>,
+    ) -> Self {
         let base = session.mark();
         LiveProject {
             session,
@@ -852,14 +929,18 @@ impl LiveProject {
             texts: files,
             focus: None,
             also: Vec::new(),
-            base,
+            base: Some(base),
+            skip: skip.clone(),
+            partial: false,
+            waiting: false,
+            rest_above: None,
             steps: Vec::new(),
             plan: VecDeque::new(),
             dirty: true,
             analysis: None,
             canonical: Vec::new(),
             namespace_files: BTreeMap::new(),
-            fatal: library.err().unwrap_or_default(),
+            fatal: Vec::new(),
             scratch: SourceMap::new(),
             library_answered: false,
             parsed: BTreeMap::new(),
@@ -1124,9 +1205,85 @@ impl LiveProject {
         })
     }
 
-    /// Whether [`LiveProject::step`] has work to do.
+    /// Whether [`LiveProject::step`] has work to do: not while it waits
+    /// for the rest of the library ([`Progress::Waiting`]) and the texts
+    /// are as they were.
     pub fn pending(&self) -> bool {
-        self.dirty || !self.plan.is_empty()
+        self.dirty || (!self.plan.is_empty() && !self.waiting)
+    }
+
+    /// Whether the project has only part of the library
+    /// ([`LiveProject::new_partial`]) until
+    /// [`LiveProject::complete_library`].
+    pub fn library_partial(&self) -> bool {
+        self.partial
+    }
+
+    /// Whether a step waits for the rest of the library
+    /// ([`Progress::Waiting`]).
+    pub fn waiting(&self) -> bool {
+        self.waiting
+    }
+
+    /// For a project made with [`LiveProject::new_partial`], once the
+    /// session's check cache has every library entry: loads the rest of
+    /// the library and lets the session elaborate again, so the steps that
+    /// waited carry on. Nothing if the library is whole already.
+    ///
+    /// The rest is loaded on top of what has been checked, which keeps it:
+    /// the bundle's entries replay in any order (SW-5807). Should one miss
+    /// all the same (it would have to be elaborated over the project's
+    /// namespaces), it goes back to the base instead, loads the rest there
+    /// and checks the project again from its entries. And as rewinding
+    /// below where the rest was loaded would unload it, a later edit that
+    /// rewinds that far does the same ([`LiveProject::rewind_to`]).
+    pub fn complete_library(&mut self) {
+        if !self.partial {
+            return;
+        }
+        let began = Instant::now();
+        self.partial = false;
+        self.waiting = false;
+        if self.steps.is_empty() {
+            self.rebase();
+            self.dirty = true;
+        } else {
+            let mark = self.session.mark();
+            let held = self.session.elab.check_cache_stats().held;
+            let loaded = self.session.elab.load_libraries_except(&self.skip);
+            if loaded.is_err() || self.session.elab.check_cache_stats().held > held {
+                self.session.rewind(&mark);
+                self.session.release(mark);
+                self.rebase();
+                self.dirty = true;
+            } else {
+                self.session.release(mark);
+                self.session.elab.set_replay_only(false);
+                self.rest_above = Some(self.steps.len());
+            }
+        }
+        phases::add("load rest of library", began.elapsed());
+    }
+
+    /// Goes back to before the project, loads the library there (all of
+    /// it but `skip`), and marks the base again: every step goes, and is
+    /// checked again (from the check cache where it can be) once the
+    /// caller plans.
+    fn rebase(&mut self) {
+        let base = self.base.take().expect("a base");
+        self.session.rewind(&base);
+        self.session.release(base);
+        self.steps.clear();
+        self.answered = 0;
+        self.plan.clear();
+        self.lifted.clear();
+        self.rest_above = None;
+        self.analysis = None;
+        self.session.elab.set_replay_only(false);
+        let library = self.session.elab.load_libraries_except(&self.skip);
+        self.fatal = library.err().unwrap_or_default();
+        self.base = Some(self.session.mark());
+        (self.session.elab).retain_broken_tests(|_| false);
     }
 
     /// Whether the namespaces of the focus and the `also` files, which are
@@ -1230,6 +1387,10 @@ impl LiveProject {
         let planned = self.dirty || std::mem::take(&mut self.planned_ahead);
         if self.dirty {
             self.make_plan();
+            self.waiting = false;
+        }
+        if self.waiting {
+            return Ok(Progress::Waiting);
         }
         self.lift_cone();
         let Some(name) = self.plan.pop_front() else {
@@ -1256,6 +1417,7 @@ impl LiveProject {
             .filter(|s| s.unchecked)
             .map(|s| s.name.clone())
             .collect();
+        let held = self.session.elab.check_cache_stats().held;
         let check = |s: &mut Session| {
             let began = Instant::now();
             let ns = parse_namespace(s, &project, &name, &files);
@@ -1312,6 +1474,15 @@ impl LiveProject {
         } else {
             self.session.cancellable_at(&mark, check)
         };
+        if checked.is_ok() && self.session.elab.check_cache_stats().held > held {
+            // It needs what only the rest of the library makes possible:
+            // what it did is undone, and it is first again once that comes.
+            self.session.rewind(&mark);
+            self.session.release(mark);
+            self.plan.push_front(name);
+            self.waiting = true;
+            return Ok(Progress::Waiting);
+        }
         let (diagnostics, outcome, unchecked) = match checked {
             Ok(((diagnostics, outcome), names, unchecked)) => {
                 self.names.extend(names);
@@ -1382,6 +1553,11 @@ impl LiveProject {
         let Some(first) = self.steps.iter().position(|s| cone.contains(&s.name)) else {
             return;
         };
+        // Not if that would unload the rest of the library, loaded on top
+        // of the steps (`complete_library`).
+        if self.rest_above.is_some_and(|above| first < above) {
+            return;
+        }
         let began = Instant::now();
         let dropped: Vec<String> = self.steps[first..].iter().map(|s| s.name.clone()).collect();
         let plan = std::mem::take(&mut self.plan);
@@ -1889,14 +2065,18 @@ impl LiveProject {
     /// by the rewind: the session holds a mark for each step kept and the
     /// base, so its journal holds what they need and no more.
     fn rewind_to(&mut self, keep: usize) {
-        if keep < self.steps.len() {
+        if self.rest_above.is_some_and(|above| keep < above) {
+            // Below the rest of the library: that goes back to the base
+            // and loads it there, and every step is checked again.
+            self.rebase();
+        } else if keep < self.steps.len() {
             self.session.rewind(&self.steps[keep].mark);
             self.steps.truncate(keep + 1);
             let step = self.steps.pop().expect("the step rewound to");
             self.session.release(step.mark);
         } else if self.steps.is_empty() {
             // What a failed plan read.
-            self.session.rewind(&self.base);
+            self.session.rewind(self.base.as_ref().expect("a base"));
         }
         self.steps.truncate(keep);
         self.answered = self.answered.min(keep);

@@ -83,7 +83,7 @@ fn sample(what: &str, live: &mut LiveProject, t: Instant) {
 fn run(live: &mut LiveProject, until_focus: bool) {
     loop {
         match live.step().expect("not cancelled") {
-            Progress::Done => return,
+            Progress::Done | Progress::Waiting => return,
             Progress::Checked { focus, done } => {
                 let _ = live.take_outlines();
                 if focus || done {

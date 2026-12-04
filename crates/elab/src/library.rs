@@ -1614,6 +1614,10 @@ impl Elaborator {
             self.drop_unconfirmed(f);
             return Ok(());
         }
+        if self.options.replay_only {
+            let path = format!("std/{}", file.path);
+            return Err(vec![self.hold(&path)]);
+        }
         let before = cached.as_ref().map(|_| self.cache_before());
         let lib = self
             .session

@@ -22,15 +22,15 @@ use stitchwort_lsp::{Inline, Memory, MemoryProject, Options, RestoredEntries};
 
 use crate::common;
 
-const STACK: usize = 256 * 1024 * 1024;
-const ROOT: &str = "/playground/aoc";
+pub(crate) const STACK: usize = 256 * 1024 * 1024;
+pub(crate) const ROOT: &str = "/playground/aoc";
 
-type Entries = Vec<(String, [u8; 32], Vec<u8>)>;
+pub(crate) type Entries = Vec<(String, [u8; 32], Vec<u8>)>;
 
 /// `aoc/`'s shared namespaces and its 2026 days, with their inputs: a
 /// project small enough to check in a test, whose days share the library's
 /// and `Aoc.Common`'s time functions.
-fn small_aoc() -> BTreeMap<String, String> {
+pub(crate) fn small_aoc() -> BTreeMap<String, String> {
     fn walk(dir: &std::path::Path, root: &std::path::Path, out: &mut BTreeMap<String, String>) {
         for e in std::fs::read_dir(dir).unwrap() {
             let p = e.unwrap().path();
@@ -133,7 +133,7 @@ fn check(
     }
 }
 
-fn day(n: u8) -> String {
+pub(crate) fn day(n: u8) -> String {
     format!("src/Aoc/Year2026/Day{n:02}/Day{n:02}.sw")
 }
 
@@ -141,7 +141,7 @@ fn day(n: u8) -> String {
 /// one check with `open` open, then checks from the entries so far with
 /// time functions apart, keeping each unit's last entry, until one writes
 /// nothing. Also the units the later passes wrote again.
-fn make(files: &BTreeMap<String, String>, open: &str) -> (Entries, Vec<String>) {
+pub(crate) fn make(files: &BTreeMap<String, String>, open: &str) -> (Entries, Vec<String>) {
     let mut entries = last_per_unit(check(files, &Vec::new(), &[open], false).wrote);
     let mut rewritten = Vec::new();
     for _ in 0..4 {
