@@ -282,20 +282,24 @@ def Float.Model.roundBits (a: Nat): Nat :=
 
 --| The integer square root of `n` by Newton's method, given a `guess` at
 --| least it: each step averages `guess` and `n / guess`, which decreases
---| until it reaches the root, where the average stops falling. The fuel is
---| far beyond the steps needed from `Float.Model.isqrt`'s starting point.
-def Float.Model.isqrtFrom: (fuel: Nat) → (n guess: Nat) → Nat
-  | Zero, _, guess => guess
-  | Succ fuel, n, guess =>
-    let sum: Nat := guess + Nat.divFuel n n guess
-    let next: Nat := Nat.divFuel sum sum 2
-    if Nat.leq guess next then guess else Float.Model.isqrtFrom fuel n next
+--| until it reaches the root, where the average stops falling.
+def Float.Model.isqrtFrom (n guess: Nat): Nat
+    decreasing guess
+:=
+  let sum: Nat := guess + Nat.divFuel n n guess
+  let next: Nat := Nat.divFuel sum sum 2
+  if next < guess then Float.Model.isqrtFrom n next else guess
 
 --| The largest `r` with `r * r <= n`, for `n` positive: Newton's method from
 --| the power of two just above the root.
+-- The `match` hands back the root unchanged, but computed: the checker's
+-- native arithmetic doesn't compute a `decreasing` call it is given, so
+-- without it `byComputing` runs out of depth squaring a large root.
 def Float.Model.isqrt (n: Nat): Nat :=
-  Float.Model.isqrtFrom 64 n
-    (Float.Model.pow2 (Nat.divFuel (Float.Model.bitLength n + 1) (Float.Model.bitLength n + 1) 2))
+  let start: Nat := Float.Model.pow2 (Nat.divFuel (Float.Model.bitLength n + 1) (Float.Model.bitLength n + 1) 2)
+  match Float.Model.isqrtFrom n start with
+    | Zero => Zero
+    | Succ below => Succ below
 
 --| `sqrt x`, IEEE 754's correctly rounded square root: the NaN for the NaN
 --| and for any negative number but `-0.0` (which is its own root), `x` for

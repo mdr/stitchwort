@@ -190,7 +190,7 @@ pub const PINS: &[Pin] = &[
     ),
     kernel(
         Builtin::FloatSqrt,
-        "184d3e4b2dd2fe29a89d92cc93513c7662e11b6eabba18d4b86b15e3d26fbfa5",
+        "64ddc469aa8567febe668f3a42bce759c8d584ee4200af64ea8fb1b95a20d7fb",
     ),
 ];
 
