@@ -42005,15 +42005,17 @@
     {
       "id": 5907,
       "title": "Copy note: shown from stitchwort test too, with total elements copied and the copying definition named (consume-once stage 0)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "SW-5907",
       "labels": [],
       "epic": "performance",
-      "body": "From SW-5899 (docs/proposals/consume-once.md). Sonnet, 30 min. Overlaps SW-5896's first finding; do together.\n\n12:32 4 Dec: Sonnet, est. 30 min; with SW-5896's first finding.\n\n12:48: lane done (b2a5a8c93, 30 min, est. 30). Merged; verifying incl. native. Finding SW-5919.",
+      "body": "From SW-5899 (docs/proposals/consume-once.md). Sonnet, 30 min. Overlaps SW-5896's first finding; do together.\n\n12:32 4 Dec: Sonnet, est. 30 min; with SW-5896's first finding.\n\n12:48: lane done (b2a5a8c93, 30 min, est. 30). Merged; verifying incl. native. Finding SW-5919.\n\nVerified on main (test_files, arrays, native, prelude hash: 92/92) and pushed. Model result: Sonnet, worked, 30 min (est. 30).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "b2a5a8c93"
+      ]
     },
     {
       "id": 5908,
