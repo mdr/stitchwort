@@ -1,5 +1,5 @@
 {
-  "next": 5876,
+  "next": 5877,
   "tickets": [
     {
       "id": 47,
@@ -41443,7 +41443,7 @@
       "where": "SW-5866",
       "labels": [],
       "epic": "performance",
-      "body": "From the AoC session (Matt asked), 4 Dec, day 4 NTT profile. Sonnet.\n\n11:03 4 Dec: Sonnet lane with SW-5867, est. 40 min.",
+      "body": "From the AoC session (Matt asked), 4 Dec, day 4 NTT profile. Sonnet.\n\n11:03 4 Dec: Sonnet lane with SW-5867, est. 40 min.\n\n11:16: lane done (9921bfc4d, ea8d94084, 02dfd7f27; 11 min, est. 40). Day 4 NTT native 3.1 → 1.3 s, machine 31.0 → 13.4 s (before measured at load 60). reverseBits via accumulator; Mod.ofNat gives the range proof by Nat.modLt instead of deciding Nat.leq; Mod.sub wraps once (Mod.subEq added); statements unchanged; 63 prelude hashes moved (migration). Merged; verifier running. Finding SW-5876.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -41561,6 +41561,19 @@
       "labels": [],
       "epic": "docs-tutorials",
       "body": "From SW-5870 (docs/proposals/stepped-ranges.md). DeepSeek, 10 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5876,
+      "title": "Day 4 NTT next cost: List.foldLeft (50.6%) and List.rangeFrom (15%) in the transform's list-based butterflies; and look for other std subtypes deciding a proof at run time to build a value (as Mod.ofNat did)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "From SW-5866/5867 (Sonnet), 4 Dec. Profile first. The day 4 transform code is the AoC session's; std findings only here. Sonnet, 30 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
