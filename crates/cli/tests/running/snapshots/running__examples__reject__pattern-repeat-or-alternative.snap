@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PATTERN-REPEAT] Error: `a` is written twice in one alternative of this or-pattern
+   ╭─[ reject/pattern-repeat-or-alternative.sw:8:15 ]
+   │
+ 8 │   | Some ((a, a) | (a, _)) => a
+   │            ┬  ┬  
+   │            ╰───── first written here
+   │               │  
+   │               ╰── written again here
+   │ 
+   │ Note: an arm has one condition, and the second `a` would exist in only one alternative; give it its own name and compare in a condition, or split the alternatives into arms of their own
+───╯

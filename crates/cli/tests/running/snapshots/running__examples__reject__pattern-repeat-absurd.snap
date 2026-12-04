@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PATTERN-REPEAT] Error: `a` is written twice in an arm with no body
+   ╭─[ reject/pattern-repeat-absurd.sw:9:9 ]
+   │
+ 9 │   | (a, a, ())
+   │      ┬  ┬  
+   │      ╰───── first written here
+   │         │  
+   │         ╰── written again here
+   │ 
+   │ Note: the comparison would test nothing, as the arm has no values to match; give the second `a` its own name
+───╯

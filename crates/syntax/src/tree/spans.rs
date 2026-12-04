@@ -17,7 +17,7 @@ use super::{NodeKind, SyntaxFile};
 use crate::Span;
 use crate::ast::{
     Alt, Attribute, BIND, BIND_OK, BIND_SOME, BinOp, Binder, CHAIN, Clause, Decl, Expr, Guard,
-    MatchKind, Module, Name, Pattern, SECTION,
+    MatchKind, Module, Name, Pattern, REPEAT_PREFIX, SECTION,
 };
 use crate::lexer::Tok;
 use std::collections::{BTreeMap, BTreeSet};
@@ -97,6 +97,11 @@ pub enum Synthetic {
     /// `→` or `∧` it joins run from the name to the end of the body, which
     /// is no node.
     Bounded,
+    /// A name written twice in an arm's patterns adds the condition `c =
+    /// c✝ && …` (docs/proposals/equality-patterns.md): each equation is at
+    /// the later occurrence, and the joins run from one to the next, which
+    /// is no node.
+    Repeat,
     /// A definition is a `Decl::Signature`, from its keyword to the end of
     /// its type, whose type is a `Pi` for each of the header's parameters,
     /// from that parameter to the end; and a `Decl::Equation` for its `:=`
@@ -184,7 +189,11 @@ impl<'a> Walk<'a> {
         if let Some(binder) = &guard.binder {
             self.name("Guard binder", binder);
         }
-        self.expr(&guard.cond);
+        if guard.repeats.is_empty() {
+            self.expr(&guard.cond);
+        } else {
+            self.inner(&guard.cond, Synthetic::Repeat);
+        }
     }
 
     /// An alternative of a `match`; `added` if it is the last of a `match
@@ -284,6 +293,14 @@ impl<'a> Walk<'a> {
                 if why == Some(Synthetic::Bounded) && *op == BinOp::And {
                     self.inner(a, Synthetic::Bounded);
                     self.expr(b);
+                } else if why == Some(Synthetic::Repeat) && *op == BinOp::And {
+                    self.inner(a, Synthetic::Repeat);
+                    match &**b {
+                        Expr::Binary(BinOp::Eq, _, hidden, _) if matches!(&**hidden, Expr::Var(n) if n.text.starts_with(REPEAT_PREFIX)) => {
+                            self.inner(b, Synthetic::Repeat)
+                        }
+                        _ => self.expr(b),
+                    }
                 } else if why == Some(Synthetic::Interpolation) {
                     // The pieces of an interpolated text, joined.
                     self.inner(a, Synthetic::Interpolation);

@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PATTERN-REPEAT] Error: `a` is written twice in an arm whose condition is named
+   ╭─[ reject/pattern-repeat-named-guard.sw:9:9 ]
+   │
+ 9 │   | (a, a) if h: 0 < a => True
+   │      ┬  ┬  
+   │      ╰───── first written here
+   │         │  
+   │         ╰── written again here
+   │ 
+   │ Note: a repeat adds `a = a2` to the arm's condition, which the name would cover only in part; write the equation into the named condition yourself, as in `| (a, a2) if h: a = a2 ∧ … => …`
+───╯

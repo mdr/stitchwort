@@ -31,7 +31,7 @@ pub(crate) struct Arm {
     pub definite: bool,
     /// The condition of a guarded arm this case is reached through when it
     /// fails, if any: that arm covers nothing.
-    pub guard: Option<Span>,
+    pub guard: Option<GuardAt>,
     /// For the numbers no arm of a number case matches: the message that
     /// lists the ones that are matched, which says more than a pattern `_`.
     pub other_numbers: Option<String>,
@@ -123,14 +123,62 @@ impl Arm {
 
     /// The case left when the guarded arm whose condition is at `guard`
     /// fails and no row follows it.
-    pub(crate) fn through_guard(guard: Span) -> Arm {
+    pub(crate) fn through_guard(guard: &stitchwort_syntax::ast::Guard) -> Arm {
+        // With an `if` of the user's own as well, the label is at the `if`.
+        let at = match guard.repeats.first() {
+            Some(repeat) if guard.span == repeat.later.span => GuardAt {
+                span: repeat.later.span,
+                repeated: Some(repeat.later.text.clone()),
+            },
+            _ => GuardAt {
+                span: guard.span,
+                repeated: None,
+            },
+        };
         Arm {
             definite: true,
-            guard: Some(guard),
+            guard: Some(at),
             ..Arm::default()
         }
     }
+}
 
+/// Where a guarded arm's condition is, for the label saying the arm covers
+/// nothing: the user's `if`, or the name written again that made the
+/// condition (docs/proposals/equality-patterns.md §4.4).
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct GuardAt {
+    pub span: Span,
+    /// The name an arm with no `if` of its own repeats.
+    pub repeated: Option<String>,
+}
+
+impl GuardAt {
+    pub(crate) fn label(&self, d: Diagnostic) -> Diagnostic {
+        match &self.repeated {
+            None => d.with_label(self.span, "this arm has a condition, so it covers nothing"),
+            Some(x) => d.with_label(
+                self.span,
+                format!("this arm repeats `{x}`, which compares, so it covers nothing"),
+            ),
+        }
+    }
+
+    /// The note after the labels of `guards`.
+    pub(crate) fn note(guards: &[GuardAt]) -> &'static str {
+        if guards.iter().all(|g| g.repeated.is_some()) {
+            "an arm that writes a name twice covers no case for sure: add an arm with each name \
+             written once for these values"
+        } else if guards.iter().any(|g| g.repeated.is_some()) {
+            "an arm with `if`, or that writes a name twice, covers no case for sure: add an arm \
+             without either for these values"
+        } else {
+            "an arm with `if` covers no case for sure: add an arm without `if` for these values"
+        }
+    }
+}
+
+impl Arm {
     pub(crate) fn definite() -> Arm {
         Arm {
             definite: true,
@@ -780,14 +828,14 @@ pub(crate) fn definite(tree: &Tree, span: Span) -> Option<Diagnostic> {
     if let Some(arm) = numbers(tree) {
         return Some(arm.diagnostic(span));
     }
-    fn collect(tree: &Tree, out: &mut Vec<(Vec<usize>, String)>, guards: &mut Vec<Span>) {
+    fn collect(tree: &Tree, out: &mut Vec<(Vec<usize>, String)>, guards: &mut Vec<GuardAt>) {
         match tree {
             Tree::Leaf { .. } | Tree::Absurd { .. } => {}
             Tree::Guard { otherwise, .. } => collect(otherwise, out, guards),
             Tree::Missing { arm, .. } => {
                 if arm.definite {
                     out.push((arm.order.clone(), arm.pattern.clone()));
-                    guards.extend(arm.guard);
+                    guards.extend(arm.guard.clone());
                 }
             }
             Tree::Case { branches, .. } => {
@@ -811,12 +859,10 @@ pub(crate) fn definite(tree: &Tree, span: Span) -> Option<Diagnostic> {
     let mut d = diagnostic(span, cases);
     guards.dedup();
     if !guards.is_empty() {
-        for guard in guards {
-            d = d.with_label(guard, "this arm has a condition, so it covers nothing");
+        for guard in &guards {
+            d = guard.label(d);
         }
-        d = d.with_note(
-            "an arm with `if` covers no case for sure: add an arm without `if` for these values",
-        );
+        d = d.with_note(GuardAt::note(&guards));
     }
     Some(d)
 }

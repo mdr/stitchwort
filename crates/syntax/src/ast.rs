@@ -583,9 +583,31 @@ pub struct Guard {
     /// `h` in `if h: P`.
     pub binder: Option<Name>,
     pub cond: Expr,
-    /// From the `if` to the end of the condition.
+    /// From the `if` to the end of the condition; for a condition made
+    /// only from repeats, the first repeat's later occurrence.
     pub span: Span,
+    /// The names written more than once in the arm's patterns, which the
+    /// lowering turned into the equations at the front of `cond`
+    /// (docs/proposals/equality-patterns.md §2.7). Empty for a condition
+    /// the user wrote alone.
+    pub repeats: Vec<Repeat>,
 }
+
+/// A later occurrence of a name in one arm's patterns: renamed to the
+/// hidden binder `%repeat<k>.<name>` and compared with the first.
+#[derive(Clone, Debug)]
+pub struct Repeat {
+    /// The first occurrence, which binds the name.
+    pub first: Name,
+    /// The later occurrence, as written.
+    pub later: Name,
+    /// The hidden binder at the later occurrence's place.
+    pub hidden: Name,
+}
+
+/// The prefix of a hidden binder a repeated pattern name is renamed to:
+/// `%repeat1.c` is the second `c`, `%repeat2.c` the third. Shown as `c✝`.
+pub const REPEAT_PREFIX: &str = "%repeat";
 
 /// One alternative of a `match induct`: `| eqK b₁ b₂ … => body`.
 #[derive(Clone, Debug)]

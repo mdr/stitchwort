@@ -3701,6 +3701,9 @@ fn readable(x: &Name, names: &[Name]) -> Name {
     let Some(rest) = x.strip_prefix('%') else {
         return x.clone();
     };
+    if let Some(shown) = repeat_readable(rest) {
+        return shown.into();
+    }
     let letters = &rest[..rest
         .find(|c: char| !c.is_ascii_alphabetic())
         .unwrap_or(rest.len())];
@@ -3721,6 +3724,24 @@ fn readable(x: &Name, names: &[Name]) -> Name {
         .find(|candidate| !names.iter().any(|n| **n == **candidate))
         .expect("some name is free")
         .into()
+}
+
+/// A repeated pattern name's hidden binder, `%repeat<k>.<x>` (without its
+/// `%`), as goals show it: `x✝` for the second occurrence, `x✝¹` for the
+/// third (docs/proposals/equality-patterns.md §2.6).
+pub fn repeat_readable(rest: &str) -> Option<String> {
+    let (k, x) = rest.strip_prefix("repeat")?.split_once('.')?;
+    let k: usize = k.parse().ok()?;
+    const DIGITS: [char; 10] = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'];
+    let mark: String = match k {
+        0 | 1 => String::new(),
+        k => (k - 1)
+            .to_string()
+            .chars()
+            .map(|d| DIGITS[d.to_digit(10).unwrap_or(0) as usize])
+            .collect(),
+    };
+    Some(format!("{x}✝{mark}"))
 }
 
 /// A binder `x` over `body` as shown, where `names` are the variables in

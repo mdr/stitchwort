@@ -1,0 +1,46 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[GOAL] Goal: in `pairs`
+    ╭─[ goals/pattern-repeat.sw:12:13 ]
+    │
+ 12 │   | a, a => ?
+    │             ┬  
+    │             ╰── p: Nat → Nat → Prop
+    │                 a: Nat
+    │                 y: Nat
+    │                 a = y
+    │                 ⊢ p a y
+────╯
+[GOAL] Goal: in `pairs`
+    ╭─[ goals/pattern-repeat.sw:13:13 ]
+    │
+ 13 │   | a, b => ?
+    │             ┬  
+    │             ╰── p: Nat → Nat → Prop
+    │                 a: Nat
+    │                 b: Nat
+    │                 a ≠ b
+    │                 ⊢ p a b
+────╯
+[GOAL] Goal: in `triples`
+    ╭─[ goals/pattern-repeat.sw:16:18 ]
+    │
+ 16 │   | (a, a, a) => ?
+    │                  ┬  
+    │                  ╰── p: (Nat, Nat, Nat) → Prop
+    │                      a: Nat
+    │                      (a == a✝¹ && a == a✝) = True
+    │                      ⊢ p (a, a✝¹, a✝)
+────╯
+[GOAL] Goal: in `triples`
+    ╭─[ goals/pattern-repeat.sw:17:10 ]
+    │
+ 17 │   | _ => ?
+    │          ┬  
+    │          ╰── p: (Nat, Nat, Nat) → Prop
+    │              t: (Nat, Nat, Nat)
+    │              (a✝² == a✝¹ && a✝² == a✝) = False
+    │              ⊢ p t
+────╯

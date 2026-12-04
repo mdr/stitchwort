@@ -50,6 +50,16 @@ fn superscript(k: usize) -> String {
         .collect()
 }
 
+/// The name a repeat's hidden binder `%repeat<k>.<x>` stands for, `x`. A
+/// goal shows it as any variable that can't be referred to, with a dagger:
+/// `x✝`, numbered from the innermost out when several are alike
+/// (docs/proposals/equality-patterns.md §2.6).
+pub(crate) fn repeat_base(text: &str) -> Option<&str> {
+    let rest = text.strip_prefix(stitchwort_syntax::ast::REPEAT_PREFIX)?;
+    let (k, x) = rest.split_once('.')?;
+    k.parse::<usize>().ok().map(|_| x)
+}
+
 /// One side of a failed comparison, for the notes in its message: each
 /// readback ([`Ctx::normal_of`], [`Ctx::shown_of`]) is made the first time a
 /// note asks and shared by the rest, since a big side takes long to read
@@ -745,7 +755,10 @@ impl<'e> Ctx<'e> {
     /// Binds a variable that can be referred to by `name`.
     pub fn bind(&mut self, name: &str, ty: Value) {
         self.scope.0.push((name.to_string(), self.level()));
-        self.bind_hidden(name.into(), ty);
+        self.bind_hidden(
+            repeat_base(name).map_or_else(|| name.into(), Name::from),
+            ty,
+        );
     }
 
     /// Binds a variable that can't be referred to by name.
@@ -1152,8 +1165,17 @@ impl<'e> Ctx<'e> {
         let level = self.level();
         let mut referable: Vec<Option<&str>> = vec![None; level];
         let mut seen: stitchwort_core::collections::HashSet<&str> = Default::default();
+        // A repeat's hidden binder can't be written: it is shown by the
+        // name it repeats, which the dagger below marks.
+        let mut repeats: Vec<Option<String>> = vec![None; level];
         for (position, (n, l)) in self.scope.iter().enumerate().rev() {
             if !seen.insert(n.as_str()) {
+                continue;
+            }
+            if let Some(base) = repeat_base(n) {
+                if *l < level && referable[*l].is_none() {
+                    repeats[*l] = Some(base.to_string());
+                }
                 continue;
             }
             let shadowed = (self.locals.iter()).any(|x| x.name == *n && x.scope > position);
@@ -1161,8 +1183,12 @@ impl<'e> Ctx<'e> {
                 referable[*l] = Some(n);
             }
         }
-        let mut shown: Vec<Name> = (referable.iter().zip(&self.names))
-            .map(|(r, raw)| r.map_or_else(|| raw.clone(), Name::from))
+        let mut shown: Vec<Name> = (referable.iter().zip(&self.names).zip(repeats))
+            .map(|((r, raw), repeat)| match (r, repeat) {
+                (Some(r), _) => Name::from(*r),
+                (None, Some(repeat)) => Name::from(repeat),
+                (None, None) => repeat_base(raw).map_or_else(|| raw.clone(), Name::from),
+            })
             .collect();
         let mut count: stitchwort_core::collections::HashMap<Name, usize> = Default::default();
         for n in &shown {
@@ -1170,7 +1196,7 @@ impl<'e> Ctx<'e> {
         }
         for l in 0..level {
             let n = &shown[l];
-            if referable[l].is_some() || n.starts_with('%') || &**n == "_" || n.ends_with('✝') {
+            if referable[l].is_some() || n.starts_with('%') || &**n == "_" || n.contains('✝') {
                 continue;
             }
             if dagger || count[n] > 1 {
