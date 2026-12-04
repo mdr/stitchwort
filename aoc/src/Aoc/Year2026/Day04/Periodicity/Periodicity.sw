@@ -5,7 +5,7 @@
 --| convolution (Clifford and Clifford 2007).
 namespace Aoc.Year2026.Day04.Periodicity
 import Aoc.Year2026.Day04 (Barcode, Color, Stripe, parseBarcodes)
-import Std (Array, Bool, Fail, IO, List, Mod, Nat)
+import Std (Array, Bool, Fail, IO, List, Mod, Nat, NonEmptyList)
 
 def main(): {IO, Fail} () :=
   let barcodes := IO.readAll() |> parseBarcodes
@@ -29,35 +29,34 @@ def stripeCode: Stripe → Nat
 --| exactly. The sum is three correlations, `a³b - 2a²b² + ab³`, of the codes' powers with each
 --| other, so three transforms serve them all: combined at the roots as in `correlate`, and
 --| transformed back once.
-def mismatches (codes: List Nat): List Nat :=
-  if codes.isEmpty then []
-  else
-    let length := codes.length
-    let size := Nat.nextPowerOfTwo (2 * length - 1)
-    let chosen := findTransformModulus size (192 * length) (nextPowerOfTwoIs (2 * length - 1))
-    let root := chosen.rootMod
-    let powerAtRoots := (exponent: Nat) => atRoots root size (codes.map (code => Mod.ofNat (Nat.pow code exponent)))
-    let codes1 := powerAtRoots 1
-    let codes2 := powerAtRoots 2
-    let codes3 := powerAtRoots 3
-    let at := (spectrum: Array (Mod chosen.modulus)) (index: Nat) => spectrum.getOr index Mod.zero
-    let combined := Array.tabulate size (index =>
-      let mirror := mirrored size index
-      let squares := at codes2 mirror * at codes2 index
-      at codes3 mirror * at codes1 index - squares - squares + at codes1 mirror * at codes3 index)
-    inverseTransform root combined |> .toList |> .take length |> .map .value
+def mismatches (codes: NonEmptyList Nat): List Nat :=
+  let length := codes.length
+  let size := Nat.nextPowerOfTwo (2 * length - 1)
+  let chosen := findTransformModulus size (192 * length) (nextPowerOfTwoIs (2 * length - 1))
+  let root := chosen.rootMod
+  let powerAtRoots := (exponent: Nat) =>
+    atRoots root size (codes.map (code => Mod.ofNat (Nat.pow code exponent)) |> .toList)
+  let codes1 := powerAtRoots 1
+  let codes2 := powerAtRoots 2
+  let codes3 := powerAtRoots 3
+  let at := (spectrum: Array (Mod chosen.modulus)) (index: Nat) => spectrum.getOr index Mod.zero
+  let combined := Array.tabulate size (index =>
+    let mirror := mirrored size index
+    let squares := at codes2 mirror * at codes2 index
+    at codes3 mirror * at codes1 index - squares - squares + at codes1 mirror * at codes3 index)
+  inverseTransform root combined |> .toList |> .take length |> .map .value
 
 def fewestInstructions (barcode: Barcode): Nat := shortestPeriod barcode.length (mismatches (barcode.map stripeCode))
 
 --| The fewest instructions for a barcode of `length` stripes, from each shift's mismatch count.
 def shortestPeriod (length: Nat) (mismatchCounts: List Nat): Nat :=
   let goodShift := mismatchCounts.map (count => count == 0) |> Array.fromList
-  (1 ..= length).find (periodFits length goodShift) |> .getOrElse 0 -- only an empty barcode finds no length
+  (1 ..= length).find (periodFits length goodShift) |> .getOrElse 0 -- never used: the whole length always fits
 
 --| Whether every multiple of `period` is a good shift.
 def periodFits (length: Nat) (goodShift: Array Bool) (period: Nat): Bool :=
   List.stepRange period length period |> .all (shift => goodShift.getOr shift False)
 
-def solvePart1 (barcodes: List Barcode): Nat := barcodes.sumBy fewestInstructions
+def solvePart1 (barcodes: NonEmptyList Barcode): Nat := barcodes.sumBy fewestInstructions
 
-def solvePart2 (barcodes: List Barcode): Nat := fewestInstructions barcodes.concat
+def solvePart2 (barcodes: NonEmptyList Barcode): Nat := fewestInstructions (Barcode.join barcodes)
