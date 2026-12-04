@@ -52,6 +52,9 @@ theorem Mod.mulZero ∀ [n: Nat] (i: Mod n): i * Mod.zero = Mod.zero :=
       _ = 0 % Mod.size n := Eq.cong (t => t % Mod.size n) (Nat.mulZero i.value)
       _ = 0 := Nat.modSmall 0 (Mod.size n) (Mod.zero: Mod n).isLt)
 
+--| 0 times anything is 0 (Lean's `zero_mul`).
+theorem Mod.zeroMul ∀ [n: Nat] (i: Mod n): Mod.zero * i = Mod.zero := Eq.trans (Mod.mulComm Mod.zero i) (Mod.mulZero i)
+
 --| A negated factor negates the product (Lean's `mul_neg`).
 -- Both sides add to `i * j` to give 0.
 theorem Mod.mulNeg ∀ [n: Nat] (i j: Mod n): i * (-j) = -(i * j) :=
