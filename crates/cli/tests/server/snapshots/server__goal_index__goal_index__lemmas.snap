@@ -2,7 +2,7 @@
 source: crates/cli/tests/server/goal_index.rs
 expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
 ---
-208 lemmas, 54 goals without one
+210 lemmas, 54 goals without one
 
 arm-as-written-computes goal 1: no lemma
 arm-as-written-computes goal 2: theorem stepsGoal2: f "" ≠ 0 ∨ "" = "" := ?
@@ -198,6 +198,8 @@ match-partial-unfold goal 1: no lemma
 match-refined-hypothesis goal 1: theorem boundedGoal1 (p: Nat → Prop) (small: ∀ (m: Nat) => p m → m < 3) (k: Nat) (holds: p (Succ k)): Succ k < 4 := ?
 match-unnamed-fields goal 1: theorem shownGoal1 (next: Bool) (all: next): allTrue [next] := ?
 match-unnamed-fields goal 2: no lemma
+native-sum-keeps-call goal 1: theorem keepsGoal1 (a: Nat) (r: Nat): r + spread a = r := ?
+native-sum-keeps-call goal 2: theorem keepsLeftGoal1 (a: Nat) (r: Nat): spread a + r = r := ?
 operators-and-names goal 1: theorem onNatGoal1 (a: Nat) (b: Nat): (a < b && b <= a + 3 || b < a) = (gentle a b || b < a) := ?
 operators-and-names goal 2: theorem onIntGoal1 (a: Int) (b: Int) (h: a < b) (k: a ≤ b): (a < b && a <= b) = True := ?
 operators-and-names goal 3: theorem throughOrdGoal1 (t: Type) (ord: Ord t) (a: t) (b: t) (h: a < b): (a <= b || a < b) = True := ?
