@@ -42271,7 +42271,7 @@
       "where": "",
       "labels": [],
       "epic": "test-infra",
-      "body": "From Overmind's rolling check of 6e4a40db1, 4 Dec 13:18. Std growth plus load. Profile first. Sonnet/Opus, 30 min.\n\nOvermind 4 Dec dde8a07dd: lsp the_editor_carries_over_an_earlier_builds_entries also timed out at 300 s (223 s on c4447629b, 279 s on 6e4a40db1) under load; same shape, add it here.",
+      "body": "From Overmind's rolling check of 6e4a40db1, 4 Dec 13:18. Std growth plus load. Profile first. Sonnet/Opus, 30 min.\n\nOvermind 4 Dec dde8a07dd: lsp the_editor_carries_over_an_earlier_builds_entries also timed out at 300 s (223 s on c4447629b, 279 s on 6e4a40db1) under load; same shape, add it here.\n\nOvermind 4 Dec 6e62e4fe8: stitchwort-rt machine::library_tests_agree also timed out at 300 s (289, 300, 268, 274 s on the last four cycles): at the cap.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
