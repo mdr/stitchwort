@@ -1075,7 +1075,15 @@ pub(crate) fn attempt(
             unreachable!("an instance's parameters")
         };
         let (arg_term, value) = match p {
-            InstanceParam::Head(k) => (cx.quote_folded(&args[*k])?, args[*k].clone()),
+            // As written, so that a `let`'s value among them (`Mod
+            // chosen.modulus`) is still the call it is the value of, which
+            // zonking and an operator's projection fold back to the
+            // variable (SW-5953); read back folded, a call that steps at
+            // once is its result, which nothing folds.
+            InstanceParam::Head(k) => (
+                stitchwort_core::value::quote_as_written(&g, cx.level(), &args[*k])?,
+                args[*k].clone(),
+            ),
             InstanceParam::Prerequisite => {
                 let meta = crate::check::prerequisite_arg(cx, &dom, ob.tree);
                 let value = cx.eval(&meta)?;
@@ -1456,9 +1464,13 @@ pub(crate) fn scanned(cx: &Ctx, v: &Value) -> Result<Term> {
 
 /// `v` with the solutions of its unknowns substituted, computed again: a
 /// definition left folded because it was stuck on an unknown that's solved
-/// now takes its step.
+/// now takes its step. Read back as written, not as its normal form: a
+/// call stays the call, which steps when it's forced, and a `let`'s value
+/// in it (`Mod chosen.modulus`) stays what zonking folds back to the
+/// variable; its normal form would be computed again at run time wherever
+/// the instance found for it is used (SW-5953).
 pub(crate) fn refresh(cx: &Ctx, v: &Value) -> Result<Value> {
-    let term = scanned(cx, v)?;
+    let term = stitchwort_core::value::quote_as_written(&cx.g(), cx.level(), v)?;
     let term = cx.e.zonk_keeping(&term, cx.level(), &|_| true)?;
     cx.eval(&term)
 }
@@ -1990,7 +2002,11 @@ pub(crate) fn method_call(
     let found = unfold_folded(&g, &found)?.unwrap_or(found);
     let head = match found {
         Value::Ctor(_, 0, fields) if matches!(fields[index], Value::Neutral(Head::Def(_), _)) => {
-            cx.quote_folded(&fields[index])?
+            let head = cx.quote_folded(&fields[index])?;
+            match shared_projection(cx, &meta, &head, index)? {
+                Some(shared) => shared,
+                None => head,
+            }
         }
         _ => {
             let method = cx.e.tables.interfaces[&interface].methods[index];
@@ -2004,6 +2020,24 @@ pub(crate) fn method_call(
         }
     };
     Ok(args.into_iter().fold(head, Term::app))
+}
+
+/// `head`, the field `field` of the dictionary `meta` found for an operator,
+/// with the `let`s in scope that its arguments compute shared: `Mod.mul
+/// [chosen.modulus]`, not `Mod.mul [(findModulus size).modulus]` computed
+/// again at every product (SW-5953). The dictionary as written, with each
+/// `let`'s value folded back to its variable ([`Ctx::share_lets`]), is
+/// projected with the `let`s left as variables. `None` where no `let` is
+/// shared, so `head` stands.
+fn shared_projection(cx: &Ctx, meta: &Term, head: &Term, field: usize) -> Result<Option<Term>> {
+    if !cx.has_costly_lets() || head.spine().1.iter().all(|a| crate::bind::cheap(a)) {
+        return Ok(None);
+    }
+    let written = stitchwort_core::value::quote_as_written(&cx.g(), cx.level(), &cx.eval(meta)?)?;
+    let Some(dict) = cx.share_lets(&written)? else {
+        return Ok(None);
+    };
+    cx.e.projected(&dict, field, cx.level())
 }
 
 /// Notes that an operator's call is `method [a] [meta] …`, its dictionary

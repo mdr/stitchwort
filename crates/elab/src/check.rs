@@ -1111,6 +1111,78 @@ impl<'e> Ctx<'e> {
         Ok(quote_folded(&self.g(), self.level(), value)?)
     }
 
+    /// Whether a `let` in scope has a value that isn't cheap to compute
+    /// ([`crate::bind::cheap`]): one whose occurrences [`Ctx::share_lets`]
+    /// is worth folding back.
+    pub(crate) fn has_costly_lets(&self) -> bool {
+        (0..self.level()).any(|l| self.costly_let(l))
+    }
+
+    fn costly_let(&self, level: usize) -> bool {
+        matches!(self.lets.get(level), Some(Some(def)) if !crate::bind::cheap(&def.value))
+    }
+
+    /// `term`, a term in the context read back as written, with each
+    /// occurrence of the value of a `let` in scope folded back to its
+    /// variable, as zonking does for a metavariable's solution inside the
+    /// `let` (`unify::zonk_in`); `None` if there's none. In a value, a
+    /// `let`'s variable is its value, so a term the program runs, read
+    /// back from one, would compute the value again at each occurrence
+    /// instead of sharing it.
+    ///
+    /// A `let`'s value is looked for in two forms: as the context holds it,
+    /// with the values of the `let`s it mentions in it, latest `let` first,
+    /// so that it is folded whole before its parts are (`192 * length`
+    /// computed with `length`'s value is no longer `192 * length`); then as
+    /// written, with those `let`s as variables, earliest first, as zonking
+    /// does.
+    pub(crate) fn share_lets(&self, term: &Term) -> Result<Option<Term>> {
+        use crate::unify::{cheaply, refold, value_forms, worth_folding};
+        let g = self.g();
+        let costly: Vec<usize> = (0..self.level()).filter(|&l| self.costly_let(l)).collect();
+        let forms = |l: usize, value: &dyn Fn() -> stitchwort_core::budget::Result<Value>| {
+            let Some(Some(def)) = self.lets.get(l) else {
+                return Vec::new();
+            };
+            let env: Vec<Value> = (0..l).map(Value::var).collect();
+            cheaply(&g, || {
+                let ty = eval(&g, &env, &def.ty)?;
+                let proof =
+                    stitchwort_core::value::mark_of_type(&g, &ty, &|_| None, l + 1_000_000)?
+                        .is_proof();
+                value_forms(&g, l, &value()?, proof)
+            })
+            .unwrap_or_default()
+        };
+        let mut around = Vec::new();
+        for &l in costly.iter().rev() {
+            for normal in forms(l, &|| Ok(self.env[l].clone())) {
+                if worth_folding(&g, &normal) {
+                    around.push((l, l, Rc::new(normal)));
+                }
+            }
+        }
+        for &l in &costly {
+            let Some(Some(def)) = self.lets.get(l) else {
+                continue;
+            };
+            let env: Vec<Value> = (0..l).map(Value::var).collect();
+            for normal in forms(l, &|| eval(&g, &env, &def.value)) {
+                if worth_folding(&g, &normal) {
+                    around.push((l, l, Rc::new(normal)));
+                }
+            }
+        }
+        if around.is_empty() {
+            return Ok(None);
+        }
+        let shared = refold(&g, term.clone(), self.level(), &around).map_err(|e| match e {
+            crate::unify::ZonkError::Resource(e) => e,
+            crate::unify::ZonkError::Unsolved(_) => unreachable!("refolding solves nothing"),
+        })?;
+        Ok((!stitchwort_core::value::same_term(&shared, term)).then_some(shared))
+    }
+
     /// `Ok(false)` if `a` and `b` can't be made equal; an error if it ran out
     /// of resources finding out.
     #[track_caller]
