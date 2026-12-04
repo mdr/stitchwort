@@ -43826,15 +43826,17 @@
     {
       "id": 6036,
       "title": "Conditional list items stage 1: [a, if c => x, b] lowered to [a, ..(if c then [x] else []), b]; parser, lowering, Rust formatter, errors, hover, docs/syntax.md, guide, tour example; tools/fmt refuses it",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "D3956 yes (Matt, 4 Dec 21:46, decisions page): spelling if c => x. Design: docs/proposals/collection-literals.md §5.4, §6, stage 1 (SW-6029). First check: parser if always needs else; whether comprehensions are inside a tools/fmt slice. Opus, est. 40 min.\n\n21:47 lane started (Opus, est. 40 min).",
+      "body": "D3956 yes (Matt, 4 Dec 21:46, decisions page): spelling if c => x. Design: docs/proposals/collection-literals.md §5.4, §6, stage 1 (SW-6029). First check: parser if always needs else; whether comprehensions are inside a tools/fmt slice. Opus, est. 40 min.\n\n21:47 lane started (Opus, est. 40 min).\n\nVerified on main (45/45 + guide 43 + tour 5) and pushed. Model result: Opus, worked, 33 min (est. 40).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "1501bda96"
+      ]
     },
     {
       "id": 6037,
