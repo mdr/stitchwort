@@ -1,0 +1,12 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: "lines(session, d, f)"
+---
+Main.lower 0a94558a158d06ea9757e94ede95b9af1c13687023e578ccef7d2f0d0f340e51
+Main.upper 965097d8144505c8718f4ef0ab673f06a2d5f574c7f8619ef6b883cf869d5229
+Main.sum 4f4402e6e06b06ff4194969091958c321abec6271f1a9c19971ffa8af5ca4b2a
+Main.below 8d1d800f0a5d1a015f1709fcc54b96a12f1a979ddbcb2c393663198a8b9003fb
+Main.belowStep cda2f82bc76c28774b356fa9a64f2078efc3c663d6ccafa27c8ac0b6de325ac5
+Main.pickStepped 6fdf512c5790e76fe8323116f0034181fef70331c164c60e41947bce2c1667d4
+Main.test "auto in calls" 5797b3ce726d9b80f6d8d986102492aacc7ee7413a5534bd8fc002f9833f70c8
+Main.test "the picks" 074d5f0ed7c855e5f3ec30adf427fe1733a608de35417c7b55803f3fca6c4b20
