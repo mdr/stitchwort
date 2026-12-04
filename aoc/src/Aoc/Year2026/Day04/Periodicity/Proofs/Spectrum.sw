@@ -224,17 +224,6 @@ theorem gapSquared ∀ [n: Nat] (a b: Nat):
           * Mod.ofNat (a - b)
           = (Mod.ofNat a - Mod.ofNat b) * (Mod.ofNat a - Mod.ofNat b))
 
-theorem productsCong ∀ [n: Nat]
-    (x3 x2 x1 y3 y2 y1 a3 a2 a1 b3 b2 b1: Mod n)
-    (h3: x3 = a3)
-    (h2: x2 = a2)
-    (h1: x1 = a1)
-    (k3: y3 = b3)
-    (k2: y2 = b2)
-    (k1: y1 = b1):
-    x3 * y1 - x2 * y2 - x2 * y2 + x1 * y3 = a3 * b1 - a2 * b2 - a2 * b2 + a1 * b3 :=
-  rewrite h3, h2, h1, k3, k2, k1
-
 --| Clifford and Clifford's term, in the modulus: `a³b - 2a²b² + ab³`.
 theorem termAsPowers ∀ [n: Nat] (a b: Nat):
     (Mod.ofNat (mismatchTerm a b): Mod n)
@@ -266,26 +255,7 @@ theorem combinedCorrelationCounts ∀ [n: Nat] (codes: List Nat) (size: Nat)
     let at := (exponent: Nat) => powersWithin [n := n] codes size exponent j arithmetic
     let across := (exponent: Nat) =>
       Eq.trans (Eq.cong (power exponent) partnerIs) (powersWithin [n := n] codes size exponent (j + shift) arithmetic)
-    (Eq.trans
-      (productsCong
-        (power 3 j)
-        (power 2 j)
-        (power 1 j)
-        (power 3 (partner j))
-        (power 2 (partner j))
-        (power 1 (partner j))
-        (Mod.pow (Mod.ofNat (codes.getOr j 0)) 3)
-        (Mod.pow (Mod.ofNat (codes.getOr j 0)) 2)
-        (Mod.pow (Mod.ofNat (codes.getOr j 0)) 1)
-        (Mod.pow (Mod.ofNat (codes.getOr (j + shift) 0)) 3)
-        (Mod.pow (Mod.ofNat (codes.getOr (j + shift) 0)) 2)
-        (Mod.pow (Mod.ofNat (codes.getOr (j + shift) 0)) 1)
-        (at 3)
-        (at 2)
-        (at 1)
-        (across 3)
-        (across 2)
-        (across 1))
+    (rewrite at 3, at 2, at 1, across 3, across 2, across 1 then
       (termAsPowers (codes.getOr j 0) (codes.getOr (j + shift) 0)).flipped: term j
       = Mod.ofNat (mismatchTerm (codes.getOr j 0) (codes.getOr (j + shift) 0)))
   let outside := (j: Nat) (member: j ∈ overlap ..< size) =>
@@ -294,56 +264,10 @@ theorem combinedCorrelationCounts ∀ [n: Nat] (codes: List Nat) (size: Nat)
       let partnerIs: partner j = j + shift := Nat.modSmall (j + shift) size arithmetic
       let across := (exponent: Nat) =>
         Eq.trans (Eq.cong (power exponent) partnerIs) (powersPast [n := n] codes size exponent (j + shift) arithmetic)
-      let same := (exponent: Nat) => (byComputing: power exponent j = power exponent j)
-      Eq.trans
-        (productsCong
-          (power 3 j)
-          (power 2 j)
-          (power 1 j)
-          (power 3 (partner j))
-          (power 2 (partner j))
-          (power 1 (partner j))
-          (power 3 j)
-          (power 2 j)
-          (power 1 j)
-          Mod.zero
-          Mod.zero
-          Mod.zero
-          (same 3)
-          (same 2)
-          (same 1)
-          (across 3)
-          (across 2)
-          (across 1))
-        (algebra: power 3 j * Mod.zero - power 2 j * Mod.zero - power 2 j * Mod.zero + power 1 j * Mod.zero = Mod.zero)
+      rewrite across 3, across 2, across 1 then algebra
     else
       let at := (exponent: Nat) => powersPast [n := n] codes size exponent j arithmetic
-      let same := (exponent: Nat) => (byComputing: power exponent (partner j) = power exponent (partner j))
-      Eq.trans
-        (productsCong
-          (power 3 j)
-          (power 2 j)
-          (power 1 j)
-          (power 3 (partner j))
-          (power 2 (partner j))
-          (power 1 (partner j))
-          Mod.zero
-          Mod.zero
-          Mod.zero
-          (power 3 (partner j))
-          (power 2 (partner j))
-          (power 1 (partner j))
-          (at 3)
-          (at 2)
-          (at 1)
-          (same 3)
-          (same 2)
-          (same 1))
-        (algebra: Mod.zero * power 1 (partner j)
-          - Mod.zero * power 2 (partner j)
-          - Mod.zero * power 2 (partner j)
-          + Mod.zero * power 3 (partner j)
-          = Mod.zero): term j = Mod.zero)
+      rewrite at 3, at 2, at 1 then algebra: term j = Mod.zero)
   calc (combinedCorrelation codes size shift: Mod n)
     _ = (0 ..< size).sumBy term :=
       (sumCombination (0 ..< size) (j => power 3 j * power 1 (partner j)) (j => power 2 j * power 2 (partner j)) (j =>
