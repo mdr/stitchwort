@@ -1,22 +1,26 @@
-# E-PATTERN-REPEAT: A name is written twice in one pattern
+# E-PATTERN-REPEAT: A name is written twice where it can't compare
 
-A name may be bound only once in one arm's patterns, one `let` or `for`
-pattern, one lambda's parameters, or one `match induct` case's binders: the
-second would hide the first. Where a pattern can't fail (`let`, a lambda, a
-`for` without `some`) this is permanent. In an arm a repeat will mean "these
-parts are equal" (docs/proposals/equality-patterns.md); for now it is refused
-too, and the comparison is a condition: `| Exactly c, Exactly c2 if c = c2 =>
-…`. A name bound outside the arm, such as a parameter, isn't counted: the
-arm's binding hides it (`L-SHADOW`).
+In a `match` arm, a definition's arm, a clause lambda or a `some p in xs`
+generator, a name written twice matches only when the parts are equal
+(docs/proposals/equality-patterns.md). Where a pattern can't fail, there is
+nothing to compare against, and the second name would only hide the first:
+one `let` or `for` pattern (without `some`), one lambda's parameters or
+pattern, or one `match induct` case's binders. Give each its own name, or
+use `match` to say what happens when they differ. For now a repeat is also
+refused in an arm whose condition is named (`if h: c`: write the equation
+into the named condition, `if h: a = a2 ∧ c`), in an absurd arm (`| p, ()`,
+which has no body to test), and inside one alternative of an or-pattern. A
+name bound outside the arm, such as a parameter, isn't counted: the arm's
+binding hides it (`L-SHADOW`).
 
 ```sw broken
-def same: (Nat, Nat) → Bool
-  | (a, a) => True
-  | _ => False
+def sum (pair: (Nat, Nat)): Nat :=
+  let (a, a) := pair
+  a + a
 ```
 
 ```sw fixed
-def same: (Nat, Nat) → Bool
-  | (a, b) if a = b => True
-  | _ => False
+def sum (pair: (Nat, Nat)): Nat :=
+  let (a, b) := pair
+  a + b
 ```

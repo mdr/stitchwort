@@ -27,7 +27,7 @@ use crate::tree::{Element, Node, NodeKind};
 
 use super::access::required;
 use super::binding::{Stmt, bind_let, clause_some, library_var};
-use super::repeats::{RepeatPlace, no_repeat};
+use super::repeats::{RepeatPlace, equate_repeats, no_repeat};
 use super::{Lower, Lowering, Unsupported};
 
 /// One qualifier of a comprehension.
@@ -97,11 +97,10 @@ impl<'f> Lower<'f> {
         };
         let pattern = required(parts.next(), kind, "a pattern")?;
         let pattern = self.pattern(pattern)?;
-        let place = match some {
-            Some(_) => RepeatPlace::Arm,
-            None => RepeatPlace::For,
-        };
-        no_repeat(std::slice::from_ref(&pattern), place)?;
+        // With `some` the pattern is an arm's, where a repeat compares.
+        if some.is_none() {
+            no_repeat(std::slice::from_ref(&pattern), RepeatPlace::For)?;
+        }
         let source = required(node.after(&Tok::KwIn), kind, "its list")?;
         Ok(Qualifier::Generator {
             pattern,
@@ -172,6 +171,9 @@ impl<'f> Lower<'f> {
                     },
                     _ => None,
                 };
+                let mut patterns = [pattern];
+                let guard = equate_repeats(&mut patterns, guard, false)?;
+                let [pattern] = patterns;
                 let body = within(mids, success, &failure, whole);
                 let kind = if last {
                     MatchKind::ClauseSome

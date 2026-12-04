@@ -1,26 +1,32 @@
-//! `E-PATTERN-REPEAT`: a name written twice among the binders of one
-//! pattern, one arm's patterns, or one lambda's parameters
-//! (docs/proposals/equality-patterns.md, stage 1).
+//! A name written twice among the binders of one pattern, one arm's
+//! patterns, or one lambda's parameters (docs/proposals/equality-patterns.md).
 //!
-//! Where a pattern can't fail (`let`, a lambda, a `for` generator without
-//! `some`, a `match induct` case) the error is permanent. In an arm it is
-//! for now (D3948): a repeat there will mean "these parts are equal", and
-//! until then the error finds existing code where the second name hides
-//! the first. Names bound outside the arm (a header's parameters, an
+//! In an arm (a `match` arm, a definition's arm, a clause lambda's arm, a
+//! `some p in xs` generator) a repeat means "these parts are equal": the
+//! first occurrence binds, each later one becomes a hidden binder, and the
+//! arm's condition starts with the equations, so it is the guard written
+//! by hand (§2.1). Where a pattern can't fail (`let`, a lambda, a `for`
+//! generator without `some`, a `match induct` case) it is
+//! `E-PATTERN-REPEAT` (D3948), as it is, for now, in an arm with a named
+//! condition, an absurd arm, or inside one alternative of an or-pattern
+//! (§2.5, §2.8). Names bound outside the arm (a header's parameters, an
 //! enclosing `let` or `match`) are not counted (D3947): they stay hidden,
 //! which `L-SHADOW` reports.
 
 use crate::Diagnostic;
-use crate::ast::{Name, Pattern};
+use crate::ast::{BinOp, Expr, Guard, Name, Pattern, REPEAT_PREFIX, Repeat};
 
 use super::{Lowering, Unsupported};
 
 /// Where the binders were written, which decides the message.
 #[derive(Clone, Copy)]
 pub(crate) enum RepeatPlace {
-    /// A `match` arm, a definition's arm, a clause lambda's arm, or a
-    /// `some p in xs` generator.
-    Arm,
+    /// An arm whose condition is named, `if h: c`.
+    NamedGuard,
+    /// An arm with an absurd pattern `()` and no body.
+    Absurd,
+    /// One alternative of an or-pattern.
+    Alternative,
     Let,
     Lambda,
     /// `p in xs` without `some`.
@@ -106,12 +112,27 @@ fn repeat_in<'p>(p: &'p Pattern, seen: &mut Vec<&'p Name>) -> Option<(&'p Name, 
 fn repeated(first: &Name, again: &Name, place: RepeatPlace) -> Unsupported {
     let x = &first.text;
     let (message, note) = match place {
-        RepeatPlace::Arm => (
-            format!("`{x}` is written twice in this arm's patterns"),
+        RepeatPlace::NamedGuard => (
+            format!("`{x}` is written twice in an arm whose condition is named"),
             format!(
-                "the second `{x}` would hide the first; if the parts may differ, give the second \
-                 its own name; to match only when they are equal, compare them in a condition, \
-                 as in `| Exactly c, Exactly c2 if c = c2 => …`"
+                "a repeat adds `{x} = {x}2` to the arm's condition, which the name would cover \
+                 only in part; write the equation into the named condition yourself, as in \
+                 `| ({x}, {x}2) if h: {x} = {x}2 ∧ … => …`"
+            ),
+        ),
+        RepeatPlace::Absurd => (
+            format!("`{x}` is written twice in an arm with no body"),
+            format!(
+                "the comparison would test nothing, as the arm has no values to match; give \
+                 the second `{x}` its own name"
+            ),
+        ),
+        RepeatPlace::Alternative => (
+            format!("`{x}` is written twice in one alternative of this or-pattern"),
+            format!(
+                "an arm has one condition, and the second `{x}` would exist in only one \
+                 alternative; give it its own name and compare in a condition, or split the \
+                 alternatives into arms of their own"
             ),
         ),
         RepeatPlace::Let => (
@@ -153,4 +174,159 @@ fn repeated(first: &Name, again: &Name, place: RepeatPlace) -> Unsupported {
             .with_label(first.span, "first written here")
             .with_note(note),
     ))
+}
+
+/// An arm's patterns with each later occurrence of a name renamed to a
+/// hidden binder, and the arm's condition: the equations "first = later",
+/// in the order written, then `guard`'s condition, joined with `&&`. The
+/// equations come first so the user's condition may assume them. `no_body`
+/// is an arm with no body: an absurd arm, or a `matches` arm.
+pub(crate) fn equate_repeats(
+    patterns: &mut [Pattern],
+    guard: Option<Guard>,
+    no_body: bool,
+) -> Lowering<Option<Guard>> {
+    let mut found = Found::default();
+    for pattern in patterns.iter_mut() {
+        found.walk(pattern)?;
+    }
+    let Some(repeat) = found.repeats.first() else {
+        return Ok(guard);
+    };
+    if no_body && patterns.iter().any(has_absurd) {
+        return Err(repeated(&repeat.first, &repeat.later, RepeatPlace::Absurd));
+    }
+    if guard.as_ref().is_some_and(|g| g.binder.is_some()) {
+        return Err(repeated(
+            &repeat.first,
+            &repeat.later,
+            RepeatPlace::NamedGuard,
+        ));
+    }
+    // Each equation is written at the later occurrence, so the editor reads
+    // its `first` as a reference to the first binder from there.
+    let equations = found.repeats.iter().map(|r| {
+        let at = r.later.span;
+        let first = Name {
+            text: r.first.text.clone(),
+            span: at,
+        };
+        Expr::Binary(
+            BinOp::Eq,
+            Box::new(Expr::Var(first)),
+            Box::new(Expr::Var(r.hidden.clone())),
+            at,
+        )
+    });
+    let user = guard.as_ref().map(|g| g.cond.clone());
+    let cond = equations
+        .chain(user)
+        .reduce(|a, b| {
+            let at = b.span();
+            Expr::Binary(BinOp::And, Box::new(a), Box::new(b), at)
+        })
+        .expect("at least one repeat");
+    let span = match &guard {
+        Some(g) => g.span,
+        None => repeat.later.span,
+    };
+    Ok(Some(Guard {
+        binder: None,
+        cond,
+        span,
+        repeats: found.repeats,
+    }))
+}
+
+/// Whether `p` has an absurd pattern `()` in it.
+fn has_absurd(p: &Pattern) -> bool {
+    match p {
+        Pattern::Absurd(_) => true,
+        Pattern::Ctor(_, args, _) => args.iter().any(has_absurd),
+        Pattern::Tuple(a, b, _) | Pattern::Cons(a, b, _) => has_absurd(a) || has_absurd(b),
+        Pattern::Named(_, p, _) => has_absurd(p),
+        Pattern::Prefix { rest, .. } => has_absurd(rest),
+        Pattern::Record { fields, .. } | Pattern::CtorFields { fields, .. } => {
+            fields.iter().any(|(_, p)| has_absurd(p))
+        }
+        Pattern::Or(alternatives, _) => alternatives.iter().any(has_absurd),
+        _ => false,
+    }
+}
+
+/// The names seen so far in one arm's patterns, and the repeats found.
+#[derive(Default, Clone)]
+struct Found {
+    seen: Vec<Name>,
+    repeats: Vec<Repeat>,
+}
+
+impl Found {
+    fn walk(&mut self, p: &mut Pattern) -> Lowering<()> {
+        match p {
+            Pattern::Var(name) => self.name(name),
+            Pattern::Ctor(_, args, _) => {
+                for arg in args {
+                    self.walk(arg)?;
+                }
+            }
+            Pattern::Tuple(a, b, _) | Pattern::Cons(a, b, _) => {
+                self.walk(a)?;
+                self.walk(b)?;
+            }
+            Pattern::Named(_, p, _) => self.walk(p)?,
+            Pattern::Prefix { rest, .. } => self.walk(rest)?,
+            Pattern::Record { fields, .. } | Pattern::CtorFields { fields, .. } => {
+                for (_, p) in fields {
+                    self.walk(p)?;
+                }
+            }
+            Pattern::Or(alternatives, _) => {
+                // A repeat inside one alternative is refused for now: the
+                // hidden binder would exist in that alternative only.
+                for alternative in alternatives.iter() {
+                    if let Some((first, again)) = repeat_in(alternative, &mut Vec::new()) {
+                        return Err(repeated(first, again, RepeatPlace::Alternative));
+                    }
+                }
+                // Each alternative binds the same names, so each renames
+                // the same later occurrences, to the same hidden binders.
+                let before = self.clone();
+                for (i, alternative) in alternatives.iter_mut().enumerate() {
+                    let mut each = before.clone();
+                    each.walk(alternative)?;
+                    if i == 0 {
+                        *self = each;
+                    }
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn name(&mut self, name: &mut Name) {
+        if name.text == "_" || name.text.starts_with('%') {
+            return;
+        }
+        let Some(first) = self.seen.iter().find(|s| s.text == name.text) else {
+            self.seen.push(name.clone());
+            return;
+        };
+        let k = 1 + self
+            .repeats
+            .iter()
+            .filter(|r| r.first.text == name.text)
+            .count();
+        let hidden = Name {
+            text: format!("{REPEAT_PREFIX}{k}.{}", name.text),
+            span: name.span,
+        };
+        self.repeats.push(Repeat {
+            first: first.clone(),
+            later: name.clone(),
+            hidden: hidden.clone(),
+        });
+        *name = hidden;
+    }
 }

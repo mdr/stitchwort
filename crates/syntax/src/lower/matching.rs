@@ -7,7 +7,7 @@ use crate::tree::{Element, Leaf, Node, NodeKind};
 
 use super::access::required;
 use super::decls::name;
-use super::repeats::{RepeatPlace, no_repeat, no_repeated_name};
+use super::repeats::{RepeatPlace, equate_repeats, no_repeated_name};
 use super::{Lower, Lowering, Unsupported};
 
 impl<'f> Lower<'f> {
@@ -90,7 +90,7 @@ impl<'f> Lower<'f> {
                 pattern => patterns.push(self.pattern(pattern)?),
             }
         }
-        no_repeat(&patterns, RepeatPlace::Arm)?;
+        let guard = equate_repeats(&mut patterns, guard, body.is_none())?;
         Ok((patterns, guard, body))
     }
 

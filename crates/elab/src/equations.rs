@@ -3145,6 +3145,14 @@ impl Elaborator {
                     .map(str::to_string)
                     .unwrap_or_else(|| cx.names[l].trim_end_matches('✝').to_string())
             };
+            // A repeated pattern name's later occurrence, `c✝` as in goals.
+            let base = match base
+                .strip_prefix('%')
+                .and_then(stitchwort_core::pretty::repeat_readable)
+            {
+                Some(shown) => shown,
+                None => base,
+            };
             let base = if base.is_empty() || base == "_" || base.starts_with('%') {
                 unnamed += 1;
                 format!("x{unnamed}")

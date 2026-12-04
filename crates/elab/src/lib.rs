@@ -5834,7 +5834,7 @@ impl Elaborator {
                     indexed = true;
                 }
             }
-            let mut arm = missing::Arm::through_guard(guard.span);
+            let mut arm = missing::Arm::through_guard(guard);
             arm.definite = !indexed;
             Tree::Missing {
                 columns: columns.to_vec(),
@@ -7308,13 +7308,10 @@ fn check_flat(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> {
                 return Ok(term);
             }
             let mut d = arm.diagnostic(*span);
-            if let Some(guard) = arm.guard {
-                d = d
-                    .with_label(guard, "this arm has a condition, so it covers nothing")
-                    .with_note(
-                        "an arm with `if` covers no case for sure: add an arm without `if` for \
-                         these values",
-                    );
+            if let Some(guard) = &arm.guard {
+                d = guard
+                    .label(d)
+                    .with_note(missing::GuardAt::note(std::slice::from_ref(guard)));
             }
             Err(d)
         }
@@ -7608,6 +7605,51 @@ fn guard_chain_missing<'t, 'a>(tree: &'t Tree<'a>) -> Option<&'t Tree<'a>> {
     }
 }
 
+/// `E-INSTANCE-NONE` for the condition a repeated name made: worded about
+/// the repeat, since the user wrote no `=` (docs/proposals/equality-patterns.md
+/// §2.4). The instance's own notes (functions can't be compared, ask for a
+/// type variable's instance) are kept.
+fn repeat_without_eq(e: Diagnostic, repeats: &[ast::Repeat]) -> Diagnostic {
+    let ty = e
+        .message
+        .split_once(" instance for ")
+        .map_or("its type", |(_, ty)| ty)
+        .to_string();
+    let first = &repeats[0];
+    let one_name = repeats.iter().all(|r| r.first.text == first.first.text);
+    let message = if one_name {
+        format!(
+            "`{}` is written twice in this arm, which compares the two, but {ty} has no `DecEq`",
+            first.first.text
+        )
+    } else {
+        let names: Vec<String> = repeats
+            .iter()
+            .map(|r| format!("`{}`", r.first.text))
+            .collect();
+        format!(
+            "{} are each written twice in this arm, which compares them, but {ty} has no `DecEq`",
+            names.join(", ")
+        )
+    };
+    let mut d = Diagnostic::error(e.code, message);
+    for r in repeats
+        .iter()
+        .take(if one_name { 1 } else { repeats.len() })
+    {
+        d = d
+            .with_label(
+                r.later.span,
+                format!("compared with the first `{}`", r.first.text),
+            )
+            .with_label(r.first.span, "first written here");
+    }
+    for note in e.notes {
+        d = d.with_note(note);
+    }
+    d.with_note("if these are different values, give the second its own name")
+}
+
 /// A guarded arm: `if c then <arm> else <the arms below it>`, checked as an
 /// `if` is (docs/proposals/pattern-guards.md §3.3). The condition sees the
 /// arm's pattern variables by the names written; the arms below don't.
@@ -7744,6 +7786,9 @@ fn check_guard<'a>(
         // The condition failed to elaborate as a pure expression: an operation
         // in it is refused here, where nothing can be sequenced.
         .map_err(|e| {
+            if !entered.get() && e.code == "E-INSTANCE-NONE" && !guard.repeats.is_empty() {
+                return repeat_without_eq(e, &guard.repeats);
+            }
             if entered.get() || e.code != "E-ABILITY" {
                 return e;
             }

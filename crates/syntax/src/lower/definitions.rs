@@ -9,7 +9,7 @@ use crate::tree::{Element, Leaf, Node, NodeKind};
 use super::access::{at_most, required};
 use super::decls::name;
 use super::header::{Param, check_duplicates, clause_match, lower_header, take_defaults};
-use super::repeats::{RepeatPlace, no_repeat};
+use super::repeats::equate_repeats;
 use super::{Lower, Lowering, Unsupported};
 
 /// Whether `element` is the token `tok`.
@@ -421,7 +421,7 @@ impl<'f> Lower<'f> {
             }
         }
         // The header's patterns are outside the arm, so not compared (D3947).
-        no_repeat(&patterns[header.len()..], RepeatPlace::Arm)?;
+        let guard = equate_repeats(&mut patterns[header.len()..], guard, rhs.is_none())?;
         super::matching::no_guard_without_body(guard.as_ref(), rhs.as_ref())?;
         Ok(Decl::Equation {
             name: name.clone(),
@@ -450,6 +450,7 @@ impl<'f> Lower<'f> {
             binder,
             span: start.span().to(cond.span()),
             cond,
+            repeats: Vec::new(),
         })
     }
 

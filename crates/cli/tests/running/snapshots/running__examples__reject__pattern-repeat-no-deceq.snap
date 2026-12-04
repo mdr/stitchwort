@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-INSTANCE-NONE] Error: `f` is written twice in this arm, which compares the two, but `Nat → Nat` has no `DecEq`
+    ╭─[ reject/pattern-repeat-no-deceq.sw:10:24 ]
+    │
+ 10 │   | MkPair f _, MkPair f _ => True
+    │            ┬           ┬  
+    │            ╰────────────── first written here
+    │                        │  
+    │                        ╰── compared with the first `f`
+    │ 
+    │ Note 1: functions can't be compared: there's no `==` on them
+    │ 
+    │ Note 2: if these are different values, give the second its own name
+────╯

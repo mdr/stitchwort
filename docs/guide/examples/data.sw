@@ -208,6 +208,19 @@ def share (total parts: Nat): Nat := match total, parts with
 test "a condition picks the arm" := share 12 4 == 3 ∧ share 12 0 == 12
 -- end guards
 
+-- begin repeats
+type Requirement = | AnyColour | Exactly (colour: Colour) | Clash
+
+def Requirement.merge: Requirement → Requirement → Requirement
+  | AnyColour, other => other
+  | other, AnyColour => other
+  | Exactly c, Exactly c => Exactly c
+  | _, _ => Clash
+
+test "the same colour" := (Exactly Red).merge (Exactly Red) == Exactly Red
+test "two colours clash" := (Exactly Red).merge (Exactly Blue) == Clash
+-- end repeats
+
 -- begin synonyms
 type Grid = List (List Nat)
 

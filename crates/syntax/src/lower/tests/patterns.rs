@@ -225,33 +225,109 @@ fn rejects_binding_in_or_patterns() {
     );
 }
 
-/// `E-PATTERN-REPEAT` (docs/proposals/equality-patterns.md, stage 1): an
-/// or-pattern's alternatives bind one set of names, so they count once,
-/// but a repeat inside one alternative, or of an alternative's name
-/// outside the or-pattern, is one. A header's parameters aren't counted
-/// (D3947).
+/// A name written twice in one arm's patterns (docs/proposals/equality-patterns.md
+/// §2.1): the later occurrence is renamed to a hidden binder and the arm's
+/// condition compares it with the first, before the user's condition. An
+/// or-pattern's alternatives bind one set of names, so they count once. A
+/// header's parameters aren't counted (D3947).
 #[test]
-fn rejects_a_name_repeated_in_one_arm() {
-    for text in [
-        "def f (o : Nat) : Nat := match o, o with\n  | (Inl x | Inr x), Some x => x\n",
-        "def f (o : Nat) : Nat := match o with\n  | Some ((x, x) | (x, _)) => x\n",
-        "def f (o : Nat) : Nat := match o with\n  | { name, age = name } => 0\n",
-        "def f (o : Nat) : Nat := match o, o with\n  | \"a\" ++ x, x => 0\n",
-        "def f (o : Nat) : Nat := match o with\n  | C [n := x] x => 0\n",
-        "def f (o : Nat) : Nat := o |> match\n  | (_x, _x) => 0\n",
+fn a_name_repeated_in_one_arm_compares() {
+    fn first_alt(e: &Expr) -> &Alt {
+        match e {
+            Expr::Match { alts, .. } => &alts[0],
+            Expr::Pipe(_, f) => first_alt(f),
+            Expr::Lam(_, body, _) => first_alt(body),
+            e => panic!("expected a match, got {e:?}"),
+        }
+    }
+    for (text, names) in [
+        (
+            "def f (o : Nat) : Nat := match o, o with\n  | (Inl x | Inr x), Some x => x\n",
+            &["x"][..],
+        ),
+        (
+            "def f (o : Nat) : Nat := match o with\n  | { name, age = name } => 0\n",
+            &["name"],
+        ),
+        (
+            "def f (o : Nat) : Nat := match o, o with\n  | \"a\" ++ x, x => 0\n",
+            &["x"],
+        ),
+        (
+            "def f (o : Nat) : Nat := match o with\n  | C [n := x] x => 0\n",
+            &["x"],
+        ),
+        (
+            "def f (o : Nat) : Nat := o |> match\n  | (_x, _x) => 0\n",
+            &["_x"],
+        ),
+        (
+            "def f (o : Nat) : Nat := match o with\n  | (a, a, a) if a > 0 => 0\n",
+            &["a", "a"],
+        ),
     ] {
-        let error = rhs_of(text).unwrap_err();
-        assert_eq!(error.code, "E-PATTERN-REPEAT", "{text}");
+        let rhs = rhs_of(text).unwrap_or_else(|e| panic!("{text}: {e:?}"));
+        let alt = first_alt(&rhs);
+        let guard = alt.guard.as_ref().expect("a condition");
+        let repeated: Vec<&str> = guard
+            .repeats
+            .iter()
+            .map(|r| r.first.text.as_str())
+            .collect();
+        assert_eq!(repeated, names, "{text}");
+        assert!(
+            guard
+                .repeats
+                .iter()
+                .all(|r| r.hidden.text.starts_with("%repeat")),
+            "{text}"
+        );
+    }
+    // Each later occurrence against the first, then the user's condition.
+    let rhs =
+        rhs_of("def f (o : Nat) : Nat := match o with\n  | (a, a, a) if a > 0 => 0\n").unwrap();
+    let guard = first_alt(&rhs).guard.as_ref().unwrap();
+    let Expr::Binary(BinOp::And, left, user, _) = &guard.cond else {
+        panic!("expected `&&`, got {:?}", guard.cond);
+    };
+    assert!(matches!(&**user, Expr::Binary(BinOp::Lt, ..)), "{user:?}");
+    let Expr::Binary(BinOp::And, second, third, _) = &**left else {
+        panic!("expected `&&`, got {left:?}");
+    };
+    for (eq, hidden) in [(second, "%repeat1.a"), (third, "%repeat2.a")] {
+        let Expr::Binary(BinOp::Eq, a, b, _) = &**eq else {
+            panic!("expected `=`, got {eq:?}");
+        };
+        assert!(matches!(&**a, Expr::Var(n) if n.text == "a"), "{a:?}");
+        assert!(matches!(&**b, Expr::Var(n) if n.text == hidden), "{b:?}");
     }
     for text in [
         "def f (o : Nat) : Nat := match o, o with\n  | (Inl x | Inr x), Some y => x\n",
         "def f (o : Nat) : Nat := match o, o with\n  | (_, _), _ => 0\n",
         "def f (x : Nat) : Nat := match x with\n  | Some x => x\n",
     ] {
-        assert!(rhs_of(text).is_ok(), "{text}");
+        let rhs = rhs_of(text).unwrap_or_else(|e| panic!("{text}: {e:?}"));
+        assert!(first_alt(&rhs).guard.is_none(), "{text}");
     }
     let module = parse("def f (x : Nat) : List Nat -> Nat\n  | [x, ..rest] => x\n");
     assert_eq!(module.decls.len(), 2);
+}
+
+/// The repeats refused for now (§2.5, §2.8): inside one alternative of an
+/// or-pattern, in an arm whose condition is named, and in an absurd arm.
+#[test]
+fn rejects_a_repeat_it_cannot_compare() {
+    for text in [
+        "def f (o : Nat) : Nat := match o with\n  | Some ((x, x) | (x, _)) => x\n",
+        "def f (o : Nat) : Nat := match o with\n  | (a, a) if h: a > 0 => 0\n",
+        "def f : (Nat, Nat, Void) -> Nat\n  | (a, a, ())\n",
+    ] {
+        let error = parse_module(SourceMap::new().add("test.sw", text), text)
+            .err()
+            .and_then(|mut e| (!e.is_empty()).then(|| e.remove(0)))
+            .unwrap_or_else(|| panic!("{text}: expected an error"));
+        assert_eq!(error.code, "E-PATTERN-REPEAT", "{text}");
+    }
 }
 
 #[test]

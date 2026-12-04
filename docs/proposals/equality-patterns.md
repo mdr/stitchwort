@@ -1,7 +1,7 @@
 # Equality patterns: a repeated name means "these parts are equal" (SW-5883)
 
-**Status:** design note, 4 December 2026, for Matt's decisions. Nothing is
-built. Builds on [non-linear-patterns.md](non-linear-patterns.md) (SW-5877,
+**Status:** design note, 4 December 2026. Stages 1 (SW-5887) and 2 (SW-5888)
+are built; D3947 and D3948 answered yes. Builds on [non-linear-patterns.md](non-linear-patterns.md) (SW-5877,
 "the research note" below), whose survey and repo counts are not repeated.
 D3946 (Matt, 4 Dec): yes, a repeated name means equality, designed first,
 then built on guards.

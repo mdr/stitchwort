@@ -88,6 +88,36 @@ fn a_file_to_a_file() {
     assert!(json.contains(r#""binder":{"name":"xs","file":0,"range":[0,7,0,9]}"#));
 }
 
+/// A name written twice in an arm's patterns compares the two
+/// (docs/proposals/equality-patterns.md): the later occurrence is a use of
+/// the first binder, so go to definition and rename reach the first.
+#[test]
+fn a_repeated_pattern_name_refers_to_the_first() {
+    let dir = project(
+        "repeat",
+        &[(
+            "one.sw",
+            "def same: (Nat, Nat) → Bool\n  | (a, a) => True\n  | _ => False\n",
+        )],
+    );
+    let output = stitchwort(&dir, &["check", "--index", "out.json", "one.sw"]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let json = std::fs::read_to_string(dir.join("out.json")).unwrap();
+    let first = r#""binder":{"name":"a","file":0,"range":[1,5,1,6]}"#;
+    assert!(
+        json.contains(&format!(r#"{{"file":0,"range":[1,5,1,6],{first}}}"#)),
+        "{json}"
+    );
+    assert!(
+        json.contains(&format!(r#"{{"file":0,"range":[1,8,1,9],{first}"#)),
+        "{json}"
+    );
+}
+
 #[test]
 fn errors_still_write_the_index_and_fail() {
     let files = [
