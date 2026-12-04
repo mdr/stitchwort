@@ -9,6 +9,7 @@ use crate::tree::{Element, Leaf, Node, NodeKind};
 use super::access::{at_most, required};
 use super::decls::name;
 use super::header::{Param, check_duplicates, clause_match, lower_header, take_defaults};
+use super::repeats::{RepeatPlace, no_repeat};
 use super::{Lower, Lowering, Unsupported};
 
 /// Whether `element` is the token `tok`.
@@ -419,6 +420,8 @@ impl<'f> Lower<'f> {
                 pattern => patterns.push(self.pattern(pattern)?),
             }
         }
+        // The header's patterns are outside the arm, so not compared (D3947).
+        no_repeat(&patterns[header.len()..], RepeatPlace::Arm)?;
         super::matching::no_guard_without_body(guard.as_ref(), rhs.as_ref())?;
         Ok(Decl::Equation {
             name: name.clone(),

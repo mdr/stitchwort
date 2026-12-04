@@ -1,0 +1,26 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PATTERN-REPEAT] Error: `a` is written twice in this arm's patterns
+   ╭─[ reject/pattern-repeat-nested.sw:7:9 ]
+   │
+ 7 │   | (a, a, a) => True
+   │      ┬  ┬  
+   │      ╰───── first written here
+   │         │  
+   │         ╰── written again here
+   │ 
+   │ Note: the second `a` would hide the first; if the parts may differ, give the second its own name; to match only when they are equal, compare them in a condition, as in `| Exactly c, Exactly c2 if c = c2 => …`
+───╯
+[E-PATTERN-REPEAT] Error: `x` is written twice in this arm's patterns
+    ╭─[ reject/pattern-repeat-nested.sw:11:14 ]
+    │
+ 11 │   | Some (x, x) => True
+    │           ┬  ┬  
+    │           ╰───── first written here
+    │              │  
+    │              ╰── written again here
+    │ 
+    │ Note: the second `x` would hide the first; if the parts may differ, give the second its own name; to match only when they are equal, compare them in a condition, as in `| Exactly c, Exactly c2 if c = c2 => …`
+────╯

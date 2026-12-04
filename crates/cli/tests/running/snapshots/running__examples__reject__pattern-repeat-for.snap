@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PATTERN-REPEAT] Error: `a` is written twice in this generator's pattern, but a `for` without `some` keeps every element
+   ╭─[ reject/pattern-repeat-for.sw:6:60 ]
+   │
+ 6 │ def doubles (pairs: List (Nat, Nat)): List Nat := [for (a, a) in pairs => a]
+   │                                                         ┬  ┬  
+   │                                                         ╰───── first written here
+   │                                                            │  
+   │                                                            ╰── written again here
+   │ 
+   │ Note: the second `a` would hide the first; give each its own name, and to keep only the elements whose parts are equal, add a condition after the generator, as in `(a, a2) in pairs if a = a2`
+───╯

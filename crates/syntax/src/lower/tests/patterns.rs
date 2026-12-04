@@ -225,6 +225,35 @@ fn rejects_binding_in_or_patterns() {
     );
 }
 
+/// `E-PATTERN-REPEAT` (docs/proposals/equality-patterns.md, stage 1): an
+/// or-pattern's alternatives bind one set of names, so they count once,
+/// but a repeat inside one alternative, or of an alternative's name
+/// outside the or-pattern, is one. A header's parameters aren't counted
+/// (D3947).
+#[test]
+fn rejects_a_name_repeated_in_one_arm() {
+    for text in [
+        "def f (o : Nat) : Nat := match o, o with\n  | (Inl x | Inr x), Some x => x\n",
+        "def f (o : Nat) : Nat := match o with\n  | Some ((x, x) | (x, _)) => x\n",
+        "def f (o : Nat) : Nat := match o with\n  | { name, age = name } => 0\n",
+        "def f (o : Nat) : Nat := match o, o with\n  | \"a\" ++ x, x => 0\n",
+        "def f (o : Nat) : Nat := match o with\n  | C [n := x] x => 0\n",
+        "def f (o : Nat) : Nat := o |> match\n  | (_x, _x) => 0\n",
+    ] {
+        let error = rhs_of(text).unwrap_err();
+        assert_eq!(error.code, "E-PATTERN-REPEAT", "{text}");
+    }
+    for text in [
+        "def f (o : Nat) : Nat := match o, o with\n  | (Inl x | Inr x), Some y => x\n",
+        "def f (o : Nat) : Nat := match o, o with\n  | (_, _), _ => 0\n",
+        "def f (x : Nat) : Nat := match x with\n  | Some x => x\n",
+    ] {
+        assert!(rhs_of(text).is_ok(), "{text}");
+    }
+    let module = parse("def f (x : Nat) : List Nat -> Nat\n  | [x, ..rest] => x\n");
+    assert_eq!(module.decls.len(), 2);
+}
+
 #[test]
 fn negative_number_patterns() {
     let module = parse("def f : Int -> Nat -> Option Int -> Nat\n  | (-1), 0, (Some (-20)) => 1\n");
@@ -251,7 +280,7 @@ fn negative_number_patterns() {
 #[test]
 fn parses_list_patterns() {
     let module = parse(
-        "def f : A -> B -> C -> D -> E -> Nat\n  | [], [a], [a, b], [Some x, (-1)], (xs, [y]) => a\n",
+        "def f : A -> B -> C -> D -> E -> Nat\n  | [], [a], [b, c], [Some x, (-1)], (xs, [y]) => a\n",
     );
     let Decl::Equation { patterns, .. } = &module.decls[1] else {
         panic!()

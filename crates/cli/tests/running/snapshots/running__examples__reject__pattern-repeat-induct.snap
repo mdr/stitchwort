@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PATTERN-REPEAT] Error: `a` is written twice in this case's binders
+    ╭─[ reject/pattern-repeat-induct.sw:13:13 ]
+    │
+ 13 │     | eq1 a a rest same below => ?
+    │           ┬ ┬  
+    │           ╰──── first written here
+    │             │  
+    │             ╰── written again here
+    │ 
+    │ Note: the second `a` would hide the first; each binder names a different part of the case, so give each its own name
+────╯

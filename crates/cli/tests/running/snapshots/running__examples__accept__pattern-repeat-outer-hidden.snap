@@ -1,0 +1,16 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-SHADOW] Hint: `x` hides the `x` bound by the enclosing parameter (see the second label); give it its own name
+   ╭─[ accept/pattern-repeat-outer-hidden.sw:9:6 ]
+   │
+ 8 │ def headPlusLength (x: Nat): List Nat → Nat
+   │                     ┬  
+   │                     ╰── the `x` it hides
+ 9 │   | [x, ..rest] => x + rest.length
+   │      ┬  
+   │      ╰── this pattern binds `x` again
+   │ 
+   │ Note: two things with one name in one scope read as one; renaming the inner (or the outer) one is the author's choice, so there is no quick fix (docs/syntax.md, "Lints")
+───╯
