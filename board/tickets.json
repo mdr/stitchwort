@@ -1,5 +1,5 @@
 {
-  "next": 5945,
+  "next": 5948,
   "tickets": [
     {
       "id": 47,
@@ -42005,7 +42005,7 @@
       "where": "SW-5905",
       "labels": [],
       "epic": "std-library",
-      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). After NT 3. Opus (hard).\n\nTell the AoC session (bridge AoC 2018) when this lands: it waits on it for day 4's termination.\n\n14:19 4 Dec: Opus (orchestrator's call: stage 5 is the explicit prime limit, sketch rates it medium-hard), est. 60 min.",
+      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). After NT 3. Opus (hard).\n\nTell the AoC session (bridge AoC 2018) when this lands: it waits on it for day 4's termination.\n\n14:19 4 Dec: Opus (orchestrator's call: stage 5 is the explicit prime limit, sketch rates it medium-hard), est. 60 min.\n\n14:33: lane done (94afe046a, 06a550d09; 14 min, est. 60). Statements as sketched, bound < p tightened to bound + 2 < p (allowed by the sketch, stronger). Waiting for the SW-5922 verifier to merge. Findings SW-5945 SW-5946 SW-5947.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42517,6 +42517,45 @@
       "labels": [],
       "epic": "diagnostics",
       "body": "From SW-5920 (Overmind). Sonnet, 15 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5945,
+      "title": "stitchwort fmt splits a calc's first term over three lines when the theorem header and ':= calc f (…) (…)' share a line",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5905 (Opus). Rust formatter bug (D3677 allows bug fixes); fix both formatters if shared. Sonnet, 20 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5946,
+      "title": "stitchwort test takes one target, unlike check: test --std … A.sw B.sw fails with 'unexpected argument'",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "dev-loop-speed",
+      "body": "From SW-5905 (Opus). DeepSeek, 15 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5947,
+      "title": "Proving guide, std section: arithmetic can't be used in Nat/Arith.sw (namespace cycle with Decidable); absurd cases there use Bool.falseNotTrue. Also: new std files need no registration; audit name is Std. + the theorem's own name",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "docs-tutorials",
+      "body": "From SW-5905 (Opus). Collected from SW-5903/5904/5905 friction. DeepSeek, 10 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
