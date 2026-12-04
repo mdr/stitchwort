@@ -1,7 +1,7 @@
 # Dot notation through a type alias's namespace (SW-5853)
 
-**Status:** design note, 4 December 2026, paper lane on Opus. Needs D3941 before any
-implementation. Builds on [alias-functions.md](alias-functions.md) (28 Oct 2026), which chose
+**Status:** D3941 accepted (Matt, 4 December 2026); S1 implemented (SW-5855). Design note,
+4 December 2026, paper lane on Opus. Builds on [alias-functions.md](alias-functions.md) (28 Oct 2026), which chose
 Lean's rule ("an alias's functions are found where the type mentions the alias") and listed
 the Kotlin/Swift rule as option (c1); this note proposes a narrow, type-checked form of (c1)
 as a **fallback** after Lean's rule fails.

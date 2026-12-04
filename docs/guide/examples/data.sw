@@ -214,6 +214,10 @@ type Grid = List (List Nat)
 def Grid.width (grid: Grid): Nat := grid.map .length |> .maximum |> .getOrElse 0
 
 test "a synonym is the type it names" := ([[1, 2, 3], [4]]: Grid).width == 3
+
+def rows: List (List Nat) := [[1, 2], [3]]
+
+test "found where the type doesn't say Grid" := rows.width == 2
 -- end synonyms
 
 -- begin option

@@ -517,9 +517,15 @@ type Grid = List (List Nat)
 def Grid.width (grid: Grid): Nat := grid.map .length |> .maximum |> .getOrElse 0
 
 test "a synonym is the type it names" := ([[1, 2, 3], [4]]: Grid).width == 3
+
+def rows: List (List Nat) := [[1, 2], [3]]
+
+test "found where the type doesn't say Grid" := rows.width == 2
 ```
 
-A synonym's functions are found by dot notation where the value's type mentions the synonym: a `grid: Grid` parameter, a value annotated as `Grid`, a function's `Grid` result, and anything worked out from those, such as each element in `grids.map (grid => grid.width)` with `grids: List Grid`. A value whose type never mentions `Grid` looks only in the namespace of what `Grid` stands for: `[[1, 2, 3]].width` and `rows.width` with a hand-written `rows: List (List Nat)` look in `List`, and the error says so. There, write `Grid.width rows`, or annotate the value as `Grid` where it's made, as the test above does. Where it does find `Grid`, `List`'s functions still work too (`grid.length`): the synonym's namespace is tried first, then what it stands for.
+A synonym's functions are found by dot notation where the value's type mentions the synonym: a `grid: Grid` parameter, a value annotated as `Grid`, a function's `Grid` result, and anything worked out from those, such as each element in `grids.map (grid => grid.width)` with `grids: List Grid`. Where it does find `Grid`, `List`'s functions still work too (`grid.length`): the synonym's namespace is tried first, then what it stands for.
+
+A value whose type is a `Grid` without saying so, such as `rows: List (List Nat)` or `grids.concat` (a generic list function's result never keeps the synonym), looks in `List` first, and when `List` has no `width`, among the synonyms the file can see, its own and those it imports: `Grid` fits, so `rows.width` is `Grid.width rows`. A synonym from the file's own namespace beats imported ones, and if two imported synonyms fit with a `width` each, the call is ambiguous and the error lists them; write the one you mean, `Grid.width rows`.
 
 A type mismatch names the type as you wrote it: `def g: Grid := 3` says it expected `Grid`, not `List (List Nat)` (`examples/reject/expected-type-as-written.sw`).
 

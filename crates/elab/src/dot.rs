@@ -497,28 +497,67 @@ fn dot_on_reading(
         None => (rterm, rty),
     };
     let start = view_start(cx, &rterm, &rty)?;
-    let (owner, f, key) = match find_or_block(cx, recv, field, start) {
+    // A test fact's reading is tried before the aliases' functions
+    // (docs/proposals/alias-dot-lookup.md §5), so an alias can't change
+    // which `.left` a fact means. The first look is quiet then: the error
+    // that is reported comes from the last.
+    let lookup = find_or_block_with(
+        cx,
+        recv,
+        field,
+        start.clone(),
+        through_reading,
+        !through_reading,
+    );
+    let (owner, f, key) = match lookup {
         Ok(Lookup::Found(owner, f, key)) => (owner, f, key),
         Ok(Lookup::Blocked(blocker, error)) => return Ok(Err((blocker, error))),
         // A field of a test fact is the field of what it reads as: `h.left`
         // is `h.read.left` (§6.6), once. If the reading has no such field
         // either, the error is the fact's own.
         Err(e) if through_reading && e.code == "E-UNKNOWN-FIELD" => {
+            let before = crate::undo::Snapshot::take(cx);
+            if let Some((term, ty)) = crate::reading::read_fact(cx, &rterm, &rty)? {
+                match dot_on_reading(cx, recv, field, args, term, ty, false) {
+                    Err(again) if again.code == "E-UNKNOWN-FIELD" => before.restore(cx),
+                    result => return result,
+                }
+            } else {
+                before.restore(cx);
+            }
+            let e = match find_or_block(cx, recv, field, start) {
+                Ok(Lookup::Found(owner, f, key)) => {
+                    return dot_found(cx, recv, field, args, rterm, rty, owner, f, key);
+                }
+                Ok(Lookup::Blocked(blocker, error)) => return Ok(Err((blocker, error))),
+                Err(e) if e.code != "E-UNKNOWN-FIELD" => return Err(e),
+                Err(e) => e,
+            };
             let waiting = crate::reading::waiting_note(&cx.g(), cx.e, &rty)?;
-            let e = match waiting {
+            return Err(match waiting {
                 Some(note) => e.with_note(note),
                 None => e,
-            };
-            let Some((term, ty)) = crate::reading::read_fact(cx, &rterm, &rty)? else {
-                return Err(e);
-            };
-            return match dot_on_reading(cx, recv, field, args, term, ty, false) {
-                Err(again) if again.code == "E-UNKNOWN-FIELD" => Err(e),
-                result => result,
-            };
+            });
         }
         Err(e) => return Err(e),
     };
+    dot_found(cx, recv, field, args, rterm, rty, owner, f, key)
+}
+
+/// [`dot_on_reading`] once `.field` is found to be `f`, in `owner`'s
+/// namespace.
+#[allow(clippy::too_many_arguments)]
+fn dot_found(
+    cx: &mut Ctx,
+    recv: &Expr,
+    field: &AstName,
+    args: &[Arg],
+    rterm: Term,
+    rty: Value,
+    owner: TyHead,
+    f: DefId,
+    key: String,
+) -> Result<std::result::Result<(Term, Value), (usize, Diagnostic)>> {
     cx.e.note_dot(field, f);
     note_left_out(cx, field, f, args)?;
     // A recursive call of a definition with `decreasing` passes its proof
@@ -966,7 +1005,7 @@ fn find(cx: &Ctx, recv: &Expr, field: &AstName, ty: Ty) -> Result<(TyHead, DefId
 /// misses and other namespaces it would list, which look through the whole
 /// scope (SW-4498: a chain of `.read`s spent most of its time on them).
 fn find_quietly(cx: &Ctx, recv: &Expr, field: &AstName, ty: Ty) -> Option<(TyHead, DefId)> {
-    match find_or_block_with(cx, recv, field, ty, true) {
+    match find_or_block_with(cx, recv, field, ty, true, true) {
         Ok(Lookup::Found(h, f, _)) => Some((h, f)),
         _ => None,
     }
@@ -974,17 +1013,19 @@ fn find_quietly(cx: &Ctx, recv: &Expr, field: &AstName, ty: Ty) -> Option<(TyHea
 
 /// [`find`], or where the view met an unknown first, that unknown.
 fn find_or_block(cx: &Ctx, recv: &Expr, field: &AstName, ty: Ty) -> Result<Lookup> {
-    find_or_block_with(cx, recv, field, ty, false)
+    find_or_block_with(cx, recv, field, ty, false, true)
 }
 
 /// [`find_or_block`], with a missing member's error left bare if `quiet`
-/// ([`find_quietly`]).
+/// ([`find_quietly`]), and the visible aliases' functions tried after the
+/// view if `aliases` ([`alias_fallback`]).
 fn find_or_block_with(
     cx: &Ctx,
     recv: &Expr,
     field: &AstName,
     ty: Ty,
     quiet: bool,
+    aliases: bool,
 ) -> Result<Lookup> {
     if let Some(target) = generator_target(cx, field) {
         let (owner, f, key) = target?;
@@ -1008,7 +1049,7 @@ fn find_or_block_with(
             return Err(d);
         }
     }
-    let result = find_in_view(cx, recv, field, ty, quiet);
+    let result = find_in_view(cx, recv, field, ty, quiet, aliases);
     if matches!(result, Ok(Lookup::Blocked(..)) | Err(_))
         && let Some(failed) = failed_receiver(cx, recv)
     {
@@ -1048,7 +1089,14 @@ fn failed_receiver(cx: &Ctx, recv: &Expr) -> Option<Diagnostic> {
 
 /// [`find_or_block`], once `recv` isn't an opaque definition's missing
 /// `.unfold`.
-fn find_in_view(cx: &Ctx, recv: &Expr, field: &AstName, mut ty: Ty, quiet: bool) -> Result<Lookup> {
+fn find_in_view(
+    cx: &Ctx,
+    recv: &Expr,
+    field: &AstName,
+    mut ty: Ty,
+    quiet: bool,
+    aliases: bool,
+) -> Result<Lookup> {
     let g = cx.g();
     let receiver_ty = ty.clone();
     let mut tried: Vec<TyHead> = Vec::new();
@@ -1277,8 +1325,30 @@ fn find_in_view(cx: &Ctx, recv: &Expr, field: &AstName, mut ty: Ty, quiet: bool)
                         Some(next) => ty = next,
                         None => return Err(blocked(cx, recv, field, &tried)),
                     },
-                    _ if quiet => return Err(Diagnostic::error("E-UNKNOWN-FIELD", "")),
-                    _ => return Err(unknown_member(cx, recv, field, &tried, receiver_ty)),
+                    _ => {
+                        let fallback = match aliases {
+                            true => alias_fallback(cx, field, &tried, &receiver_ty)?,
+                            false => Fallback::Nothing,
+                        };
+                        let bare = || Diagnostic::error("E-UNKNOWN-FIELD", "");
+                        return match fallback {
+                            Fallback::Found(alias, f, key) => {
+                                Ok(Lookup::Found(TyHead::Def(alias), f, key))
+                            }
+                            Fallback::Ambiguous(_) | Fallback::Unsettled(_) if quiet => Err(bare()),
+                            Fallback::Ambiguous(keys) => {
+                                Err(ambiguous_alias(cx, recv, field, &receiver_ty, &keys))
+                            }
+                            Fallback::Unsettled(blocker) => Ok(Lookup::Blocked(
+                                blocker,
+                                unknown_member(cx, recv, field, &tried, receiver_ty),
+                            )),
+                            Fallback::Nothing if quiet => Err(bare()),
+                            Fallback::Nothing => {
+                                Err(unknown_member(cx, recv, field, &tried, receiver_ty))
+                            }
+                        };
+                    }
                 }
             }
         }
@@ -1506,6 +1576,210 @@ fn blocked(cx: &Ctx, recv: &Expr, field: &AstName, tried: &[TyHead]) -> Diagnost
     .with_note(format!(
         "`{}` is stuck: its definition can't take a step while what it's applied to is unknown",
         scope::display(&namespace(cx, *last))
+    ))
+}
+
+/// What the functions of the type aliases a file can see give for `.f`,
+/// once the view has found nothing (D3941,
+/// docs/proposals/alias-dot-lookup.md §3).
+enum Fallback {
+    /// `A.f`: the alias, the function, and its name as shown.
+    Found(DefId, DefId, String),
+    /// Several fit: their names as shown, sorted.
+    Ambiguous(Vec<String>),
+    /// Some fit, but the receiver's type still has this unknown in it: the
+    /// call waits rather than choose an alias that would settle it.
+    Unsettled(usize),
+    Nothing,
+}
+
+/// `A.f` for `x.f` where `x`'s type doesn't mention the alias `A` but is
+/// `A` (`barcodes.concat.fewest` with `type Barcode = List Stripe`): the
+/// aliases visible by their short names, from this namespace or this
+/// file's imports, whose `f` takes a value of the alias first and whose
+/// parameter `x`'s type unifies with. One of this namespace's wins over
+/// imported ones; two left are ambiguous. The call it makes is the prefix
+/// form's, `A.f x`, so terms and hashes are as if that were written.
+fn alias_fallback(
+    cx: &Ctx,
+    field: &AstName,
+    tried: &[TyHead],
+    receiver_ty: &Ty,
+) -> Result<Fallback> {
+    if cx.e.unit.loading_prelude {
+        return Ok(Fallback::Nothing);
+    }
+    let g = cx.g();
+    let level = cx.level();
+    let suffix = format!(".{}", field.text);
+    let tried_namespaces: Vec<String> = tried.iter().map(|h| namespace(cx, *h)).collect();
+    // By name and head first, which needs no unification: a function `f`
+    // of an alias taking the alias first, which unfolds to a head the view
+    // has tried.
+    let mut candidates: Vec<(DefId, DefId, usize, String)> = Vec::new();
+    for key in cx.e.scope.keys() {
+        let Some(owner) = key.strip_suffix(&suffix) else {
+            continue;
+        };
+        if owner.contains('%')
+            || tried_namespaces.iter().any(|ns| ns == owner)
+            || cx.e.tables.helper_keys.contains_key(key)
+        {
+            continue;
+        }
+        let (Some((Global::Def(alias), _)), Some((Global::Def(f), _))) =
+            (cx.e.scope.get(owner), cx.e.scope.get(key))
+        else {
+            continue;
+        };
+        if !is_alias(&g, alias) {
+            continue;
+        }
+        let all = params(&g, f);
+        let Some(depth) = all.iter().position(|p| p.icit == Icit::Explicit) else {
+            continue;
+        };
+        let env: Vec<Value> = (0..depth).map(|j| Value::var(level + j)).collect();
+        let Ok(hs) = heads(&g, Ty::Term(all[depth].ty.clone(), env)) else {
+            continue;
+        };
+        if hs.first() == Some(&TyHead::Def(alias)) && hs.iter().any(|h| tried.contains(h)) {
+            candidates.push((alias, f, depth, owner.to_string()));
+        }
+    }
+    if candidates.is_empty() {
+        return Ok(Fallback::Nothing);
+    }
+    let receiver = match receiver_ty {
+        Ty::Value(value) => value.clone(),
+        Ty::Term(term, env) => eval(&g, env, term)?,
+    };
+    // Each that fits, with whether it is this namespace's.
+    let mut fits: Vec<(DefId, DefId, String, bool)> = Vec::new();
+    for (alias, f, depth, owner) in candidates {
+        if !takes_receiver(cx, f, depth, &receiver)? {
+            continue;
+        }
+        let own = match cx.e.resolve_short(scope::short(&owner), false) {
+            scope::Resolved::Found {
+                global: Global::Def(id),
+                level,
+                ..
+            } if id == alias => match level {
+                scope::Level::Module => true,
+                scope::Level::Import | scope::Level::Wildcard => false,
+                _ => continue,
+            },
+            _ => continue,
+        };
+        let shown = cx.e.shortest_written(&format!("{owner}{suffix}"));
+        fits.push((alias, f, shown, own));
+    }
+    if fits.is_empty() {
+        return Ok(Fallback::Nothing);
+    }
+    if let Some(blocker) = unsolved_in(cx, &receiver) {
+        return Ok(Fallback::Unsettled(blocker));
+    }
+    if fits.iter().any(|(.., own)| *own) {
+        fits.retain(|(.., own)| *own);
+    }
+    if fits.len() == 1 {
+        let (alias, f, shown, _) = fits.remove(0);
+        return Ok(Fallback::Found(alias, f, shown));
+    }
+    let mut names: Vec<String> = fits.into_iter().map(|(_, _, shown, _)| shown).collect();
+    names.sort();
+    Ok(Fallback::Ambiguous(names))
+}
+
+/// Whether `id` is a type alias: a definition of a type whose body is a
+/// type to unfold to, not a case tree, and not hidden (opaque).
+fn is_alias(g: &Ev, id: DefId) -> bool {
+    let def = g.def(id);
+    let mut ty = def.ty().strip_loc();
+    while let Term::Pi(_, _, _, cod, _) = ty {
+        ty = cod.strip_loc();
+    }
+    if !matches!(ty, Term::Sort(_)) {
+        return false;
+    }
+    stitchwort_core::value::body_seen(g, id).is_some_and(|body| {
+        let inner = Term::peel_lams_rc(body, def.arity());
+        !matches!(inner.strip_loc(), Term::Case(..) | Term::NumCase(..))
+    })
+}
+
+/// Whether `receiver` unifies with the type of `f`'s parameter at `depth`
+/// (its first explicit one), with unknowns for the parameters before it.
+/// What the comparison solved is taken back.
+fn takes_receiver(cx: &Ctx, f: DefId, depth: usize, receiver: &Value) -> Result<bool> {
+    let g = cx.g();
+    let all = params(&g, f);
+    let mark = cx.e.attempt.mark();
+    let result = (|| -> Result<bool> {
+        let mut env = Vec::with_capacity(depth);
+        for _ in 0..depth {
+            env.push(cx.eval(&cx.fresh_meta())?);
+        }
+        let param = eval(&g, &env, &all[depth].ty)?;
+        Ok(crate::unify::unify(&cx.u(), cx.level(), &param, receiver)?)
+    })();
+    cx.e.attempt.restore(mark);
+    match result {
+        Ok(fits) => Ok(fits),
+        Err(e) if crate::undo::fatal(&e) => Err(e),
+        Err(_) => Ok(false),
+    }
+}
+
+/// An unknown not yet solved in `value`, if there is one.
+fn unsolved_in(cx: &Ctx, value: &Value) -> Option<usize> {
+    let g = cx.g();
+    let term = crate::check::quote_folded(&g, cx.level(), value).ok()?;
+    term.subterms().find_map(|(t, _)| match t {
+        Term::Meta(m) if g.meta_solution(*m).is_none() => Some(*m),
+        _ => None,
+    })
+}
+
+/// `E-AMBIGUOUS`: the functions of several visible aliases fit a value
+/// whose type mentions none of them.
+fn ambiguous_alias(
+    cx: &Ctx,
+    recv: &Expr,
+    field: &AstName,
+    receiver_ty: &Ty,
+    names: &[String],
+) -> Diagnostic {
+    let g = cx.g();
+    let shown_names: Vec<String> = names.iter().map(|n| format!("`{n}`")).collect();
+    let ty = match receiver_ty {
+        Ty::Value(value) => Some(value.clone()),
+        Ty::Term(term, env) => eval(&g, env, term).ok(),
+    };
+    let what = match ty {
+        Some(ty) => format!("{} has type `{}`", shown(recv), cx.show(&ty)),
+        None => format!("{}'s type", shown(recv)),
+    };
+    let example = match recv {
+        Expr::Var(n) if written(n) => format!("`{} {}`", names[0], n.text),
+        _ => format!("`|> {}`", names[0]),
+    };
+    Diagnostic::error(
+        "E-AMBIGUOUS",
+        format!(
+            "`.{}` could mean {}",
+            field.text,
+            scope::or_list(&shown_names)
+        ),
+    )
+    .with_label(field.span, "the value's type is each of these aliases")
+    .with_note(format!(
+        "{what}, which names none of them, so `.{}` was looked up among the aliases this \
+         file sees; write the one you mean in full, e.g. {example}, or annotate the value \
+         with its alias",
+        field.text
     ))
 }
 
@@ -1977,7 +2251,7 @@ pub(crate) fn prefix_form<'a>(
             let (rterm, rty) = infer_receiver(cx, recv, field)?;
             let (rterm, rty) = insert(cx, rterm, rty)?;
             let start = view_start(cx, &rterm, &rty)?;
-            match find_or_block_with(cx, recv, field, start, true) {
+            match find_or_block_with(cx, recv, field, start, true, true) {
                 Ok(Lookup::Found(owner, f, _)) => Ok(Some((owner, f))),
                 Ok(Lookup::Blocked(_, error)) => Err(error),
                 Err(e) if crate::undo::fatal(&e) => Err(e),

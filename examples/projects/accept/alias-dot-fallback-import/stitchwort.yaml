@@ -1,0 +1,1 @@
+# A dot call finds an imported alias's function on a value whose type doesn't mention the alias (D3941).

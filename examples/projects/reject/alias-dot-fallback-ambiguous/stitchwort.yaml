@@ -1,0 +1,2 @@
+# expect-error: E-AMBIGUOUS
+# Two imported aliases of `List Stripe` both have `width`, and the value's type names neither.

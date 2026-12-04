@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AMBIGUOUS] Error: `.width` could mean `Barcode.width` or `Label.width`
+   ╭─[ alias-dot-fallback-ambiguous/src/use.sw:5:66 ]
+   │
+ 5 │ def joinedWidth (barcodes: List Barcode): Nat := barcodes.concat.width
+   │                                                                  ──┬──  
+   │                                                                    ╰──── the value's type is each of these aliases
+   │ 
+   │ Note: `barcodes.concat` has type `List Stripe`, which names none of them, so `.width` was looked up among the aliases this file sees; write the one you mean in full, e.g. `|> Barcode.width`, or annotate the value with its alias
+───╯
