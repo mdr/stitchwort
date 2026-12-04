@@ -2456,6 +2456,8 @@ impl Walk<'_> {
     /// parameter's type, a call's result type, an annotation, or the list
     /// or array it is built from.
     fn elem_type(&self, term: &Term, d: usize) -> std::result::Result<Option<Term>, Why> {
+        // One level a step into the term, as far as a list literal's length.
+        nesting(self.e)?;
         let registry = self.e.kernel.env.registry();
         let ty = match term {
             Term::Loc(_, t) => return self.elem_type(t, d),
@@ -2915,6 +2917,7 @@ impl Walk<'_> {
     /// does; for a method given its dictionary, the call that takes the
     /// field out. [`Self::cost_function`] has what each call of it costs.
     fn passed_cost(&self, arg: &Term, d: usize) -> std::result::Result<Option<Term>, Why> {
+        nesting(self.e)?;
         let (head, given) = spine(arg);
         let Term::Def(id) = head else {
             return Ok(None);
