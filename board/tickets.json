@@ -42770,15 +42770,17 @@
     {
       "id": 5961,
       "title": "Paper: survey every use of fuel in std, aoc, games, tools and examples; classify each (fuel derived from a real bound, structural device where a decreasing measure would do, interpreter/simulation of a possibly non-terminating process, arbitrary constant guess) and what happens when it runs out (proved unreachable, explicit failure, silent plausible-looking value); recommend when fuel is legitimate vs should be {Partial} or a decreasing measure, with counts and worst cases",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "paper",
       "labels": [],
       "epic": "proof-automation",
-      "body": "Matt, 4 Dec: 'how often have we resorted to arbitrary fuel to get around the fact that what we really want is total functions ... When is it cheating and we should use partial? When is it legitimate?' ~1,350 'fuel' mentions across ~110 files (rough grep). Opus paper lane, no builds or tests; docs/proposals/fuel.md. 60 min.",
+      "body": "Matt, 4 Dec: 'how often have we resorted to arbitrary fuel to get around the fact that what we really want is total functions ... When is it cheating and we should use partial? When is it legitimate?' ~1,350 'fuel' mentions across ~110 files (rough grep). Opus paper lane, no builds or tests; docs/proposals/fuel.md. 60 min.\n\n15:50: done (8f59f65b0, docs only). ~70 sites: 8 guessed constants, 7 silent fallbacks; {Partial} not used to dodge proofs. D3952 on the decisions page (rules); migration tickets wait for it. Model result: Opus, worked, 10 min (est. 60).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "8f59f65b0"
+      ]
     },
     {
       "id": 5962,
