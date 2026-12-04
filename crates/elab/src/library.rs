@@ -1263,20 +1263,32 @@ impl Elaborator {
     /// definition whose declaration names the method in full (inside a
     /// namespace the key is that namespace and the name).
     fn receiver_namespace(&self, index: &LibraryIndex, receiver: &Receiver<'_>) -> Option<String> {
-        match receiver {
-            Receiver::Type(head) => self.data_namespace(head),
-            Receiver::Dot(inner, field, applied) => {
-                let key = format!("{}.{field}", self.receiver_namespace(index, inner)?);
-                let file = &index.files[index.owner(&key)?];
-                let decl = file.module().decls.iter().find(|d| {
-                    matches!(d, Decl::Signature { name, .. }
-                        if key == name.text || key.ends_with(&format!(".{}", name.text)))
-                })?;
-                let head = crate::module::signature_result_head(decl, 1 + applied)?;
-                self.data_namespace(head)
+        // A chain `r.f.g` nests as long as it is written, so it is walked
+        // in a loop: down to its head, then each call's result type back up.
+        let mut calls = Vec::new();
+        let mut at = receiver;
+        let head = loop {
+            match at {
+                Receiver::Type(head) => break head,
+                Receiver::Dot(inner, field, applied) => {
+                    calls.push((*field, *applied));
+                    at = inner;
+                }
+                Receiver::Field(..) | Receiver::Call(..) => return None,
             }
-            Receiver::Field(..) | Receiver::Call(..) => None,
+        };
+        let mut namespace = self.data_namespace(head)?;
+        for (field, applied) in calls.into_iter().rev() {
+            let key = format!("{namespace}.{field}");
+            let file = &index.files[index.owner(&key)?];
+            let decl = file.module().decls.iter().find(|d| {
+                matches!(d, Decl::Signature { name, .. }
+                    if key == name.text || key.ends_with(&format!(".{}", name.text)))
+            })?;
+            let head = crate::module::signature_result_head(decl, 1 + applied)?;
+            namespace = self.data_namespace(head)?;
         }
+        Some(namespace)
     }
 
     /// The key of the data type `head` names, loaded or not: the namespace
