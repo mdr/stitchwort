@@ -43639,7 +43639,7 @@
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "From Overmind's 5d3ee086e cycle and its 20:57 measurement at c6a198ec0. Overmind bisecting the second part (88 commits). Then profile and fix, Opus.",
+      "body": "From Overmind's 5d3ee086e cycle and its 20:57 measurement at c6a198ec0. Overmind bisecting the second part (88 commits). Then profile and fix, Opus.\n\n21:09 Overmind: the later part is ab28ef09f, Merge SW-5937 (repeated-name sweep): check-closed-indexed steps +60.7 k (+4.1%), allocations +3.9%. Likely the repeated-name lowering (DecEq.decide with fall-through) costs more than the == it replaced in std List.indexOf/lookup/stripPrefix/removeFirst. Fix the lowering, not the code (readability over check speed). Earlier +6-9% before 6e62e4fe8 not bisected yet.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
