@@ -42666,15 +42666,18 @@
     {
       "id": 5953,
       "title": "Run time: a pure let used in a type loses sharing: let chosen := findTransformModulus … then Mod chosen.modulus arithmetic in an Array.tabulate lambda recomputes it at every Mod op (searchFrom 6,348 calls instead of 20; day 4 part 1 60 s instead of 1.7 s, part 2 E-RESOURCE)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "SW-5953",
       "labels": [],
       "epic": "performance",
-      "body": "From the AoC session, 4 Dec. Repro: git checkout fd5b064f5, stitchwort run --profile Aoc.Year2026.Day04.Periodicity.main on 3 lines of inputs/2026/day04.txt. Started once findTransformModulus stopped being {Partial}. Workaround in day 4 (pass chosen as a parameter). Reproduce first, under the user's conditions. Opus, 60 min.\n\n15:51 4 Dec: Opus, est. 60 min.\n\n16:55: lane done (ab4a2915b, 466bfe132; ~63 min, est. 60). Cause: operator dictionaries read back as normal forms, so a let's variable became its value. Merged; verifying incl. tools/fmt check --no-cache. Findings SW-5976 SW-5977 board: unknown epic \"tooling\" (see board/epics.json; one of: goal-as-written, record-eta, editor-playground, aoc-2020, aoc-older, parser-proofs, proof-automation, syntax-language, elaborator-kernel, diagnostics, std-library, docs-tutorials, test-infra, effects-native, performance, comparative-speed, aoc-common, proof-search, audit-fuzzing, dev-loop-speed, floats, whereabouts, board-grooming).\n\n16:55: lane done (ab4a2915b, 466bfe132; ~63 min, est. 60). Cause: operator dictionaries read back as normal forms, so a let's variable became its value. Merged; verifying incl. tools/fmt check --no-cache. Findings SW-5976 SW-5977 SW-5978.",
+      "body": "From the AoC session, 4 Dec. Repro: git checkout fd5b064f5, stitchwort run --profile Aoc.Year2026.Day04.Periodicity.main on 3 lines of inputs/2026/day04.txt. Started once findTransformModulus stopped being {Partial}. Workaround in day 4 (pass chosen as a parameter). Reproduce first, under the user's conditions. Opus, 60 min.\n\n15:51 4 Dec: Opus, est. 60 min.\n\n16:55: lane done (ab4a2915b, 466bfe132; ~63 min, est. 60). Cause: operator dictionaries read back as normal forms, so a let's variable became its value. Merged; verifying incl. tools/fmt check --no-cache. Findings SW-5976 SW-5977 board: unknown epic \"tooling\" (see board/epics.json; one of: goal-as-written, record-eta, editor-playground, aoc-2020, aoc-older, parser-proofs, proof-automation, syntax-language, elaborator-kernel, diagnostics, std-library, docs-tutorials, test-infra, effects-native, performance, comparative-speed, aoc-common, proof-search, audit-fuzzing, dev-loop-speed, floats, whereabouts, board-grooming).\n\n16:55: lane done (ab4a2915b, 466bfe132; ~63 min, est. 60). Cause: operator dictionaries read back as normal forms, so a let's variable became its value. Merged; verifying incl. tools/fmt check --no-cache. Findings SW-5976 SW-5977 SW-5978.\n\nVerified on main (all hash_stability, machine let tests, 4 examples, cost_audit: 33/33; tools/fmt check --no-cache 150 namespaces, 83 s) and pushed. Model result: Opus, worked, ~63 min (est. 60).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "ab4a2915b",
+        "466bfe132"
+      ]
     },
     {
       "id": 5954,
@@ -43021,7 +43024,7 @@
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "Overmind bench alone on 6e62e4fe8, 4 Dec 16:55; last pass da0d3dcc8 (2 Dec 20:24), range not bisected; log in Overmind scratchpad roll/bench-alone-6e62e4fe8.log. Profile first (std check with --profile / step counts by namespace), find the namespace or commit, then fix or explain. Candidates: SW-5953 (share_lets/zonk_let folding), today's std additions (Mod, number theory, time lemmas). Opus, 60 min.",
+      "body": "Overmind bench alone on 6e62e4fe8, 4 Dec 16:55; last pass da0d3dcc8 (2 Dec 20:24), range not bisected; log in Overmind scratchpad roll/bench-alone-6e62e4fe8.log. Profile first (std check with --profile / step counts by namespace), find the namespace or commit, then fix or explain. Candidates: SW-5953 (share_lets/zonk_let folding), today's std additions (Mod, number theory, time lemmas). Opus, 60 min.\n\nNot SW-5953: the bench ran on 6e62e4fe8, before it merged.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
