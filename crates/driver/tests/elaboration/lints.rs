@@ -260,6 +260,16 @@ fn the_value_lints_fix_to_what_they_say_and_check_again() {
             .as_slice(),
         ),
         (
+            "lint-or-fail.sw",
+            [
+                "xs |> .find (n => n > 9) |> .orFail \"no big number\"",
+                "Nat := o.orFail \"missing ${name}\"",
+                "Nat := xs.head.orFail (\"empty \" ++ \"list\")",
+                "Nat := r.orFail\n",
+            ]
+            .as_slice(),
+        ),
+        (
             "lint-nonempty-brackets.sw",
             [
                 "NonEmptyList Nat := [n]\n",
@@ -284,6 +294,13 @@ fn the_value_lints_fix_to_what_they_say_and_check_again() {
             assert!(fixed.contains(piece), "{name}: no `{piece}` in\n{fixed}");
         }
     }
+}
+
+#[test]
+fn or_fail_stays_quiet_where_the_match_is_not_orfail() {
+    let (path, text) = example("lint-or-fail-not-firing.sw");
+    let session = checked(&path, &text);
+    assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
 }
 
 #[test]

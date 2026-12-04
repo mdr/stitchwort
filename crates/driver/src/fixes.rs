@@ -412,10 +412,10 @@ fn lint_edits(
     data: Option<&str>,
 ) -> Option<Vec<Edit>> {
     use stitchwort_elab::lint::{
-        BOOL_COMPARE, INSERT_NEW, IS_EMPTY, NAMED_ARGUMENTS, OPTION_MAP, TO_SET,
+        BOOL_COMPARE, INSERT_NEW, IS_EMPTY, NAMED_ARGUMENTS, OPTION_MAP, OR_FAIL, TO_SET,
     };
     match code {
-        TO_SET | OPTION_MAP | BOOL_COMPARE | IS_EMPTY => {
+        TO_SET | OPTION_MAP | OR_FAIL | BOOL_COMPARE | IS_EMPTY => {
             lint_rewrite(text, code, from, to).map(|e| vec![e])
         }
         INSERT_NEW => insert_new(text, from, to).map(|e| vec![e]),
@@ -1567,9 +1567,9 @@ fn clause_arms(
 /// The edit for the lint `code` that reported `from..to` in `text`, or none
 /// if the text there isn't what the lint found (it has changed since).
 fn lint_rewrite(text: &str, code: &str, from: usize, to: usize) -> Option<Edit> {
-    use stitchwort_elab::lint::{BOOL_COMPARE, IS_EMPTY, OPTION_MAP, TO_SET};
+    use stitchwort_elab::lint::{BOOL_COMPARE, IS_EMPTY, OPTION_MAP, OR_FAIL, TO_SET};
     match code {
-        TO_SET | OPTION_MAP | BOOL_COMPARE | IS_EMPTY => {
+        TO_SET | OPTION_MAP | OR_FAIL | BOOL_COMPARE | IS_EMPTY => {
             // The span of an operand or a condition starts inside its
             // brackets: take the ones before it that close in it.
             let (from, to) = bracket_range(text, from, to)?;
@@ -1577,6 +1577,7 @@ fn lint_rewrite(text: &str, code: &str, from: usize, to: usize) -> Option<Edit> 
             let new_text = match code {
                 TO_SET => to_set(written)?,
                 OPTION_MAP => option_map(text, from, to)?,
+                OR_FAIL => or_fail(text, from, to)?,
                 BOOL_COMPARE => bool_compare(written)?,
                 _ => is_empty(written)?,
             };
@@ -1806,6 +1807,73 @@ fn option_map(text: &str, from: usize, to: usize) -> Option<String> {
         bracketed(receiver),
         x.text
     ))
+}
+
+/// `match o with | Some x => x | None => Fail.fail msg` as `o.orFail msg`,
+/// and `match r with | Ok x => x | Err e => Fail.fail e` as `r.orFail`: a
+/// subject that is not a plain name or a dot chain is piped, `s |> .orFail
+/// msg`, or put in brackets where a pipe would bind the wrong way.
+fn or_fail(text: &str, from: usize, to: usize) -> Option<String> {
+    use stitchwort_syntax::ast::{Expr, MatchKind, Pattern};
+    let (_, to) = bracket_range(text, from, to)?;
+    let written = text.get(from..to)?;
+    let line_start = text[..from].rfind('\n').map_or(0, |i| i + 1);
+    let pad: String = text[line_start..from].chars().map(|_| ' ').collect();
+    let padded = format!("{pad}{written}");
+    let mut sources = SourceMap::new();
+    let file = sources.add("fix", padded.clone());
+    let expr = stitchwort_syntax::parse_expression(file, &padded).ok()?;
+    let Expr::Match {
+        scrutinees,
+        alts,
+        kind: MatchKind::Match,
+        ..
+    } = &expr
+    else {
+        return None;
+    };
+    let [scrutinee] = &scrutinees[..] else {
+        return None;
+    };
+    let ctor = |a: &stitchwort_syntax::ast::Alt| match &a.patterns[..] {
+        [Pattern::Ctor(n, ..)] | [Pattern::Var(n)] => Some(n.text.clone()),
+        _ => None,
+    };
+    // The arm that fails: `None`'s, or `Err`'s.
+    let (failing, last) = alts.iter().enumerate().find_map(|(i, a)| {
+        let n = ctor(a)?;
+        (n.ends_with("None") || n.ends_with("Err")).then_some((a, i))
+    })?;
+    let is_result = ctor(failing)?.ends_with("Err");
+    let end = alts
+        .get(last + 1)
+        .map_or(padded.len(), |a| a.span.start as usize);
+    let body = failing.body.as_ref()?;
+    let Expr::App(f, arg) = body else {
+        return None;
+    };
+    let body_start = body.span().start as usize;
+    let body_text = padded.get(body_start..end)?.trim();
+    let message = body_text.get(f.span().end as usize - body_start..)?.trim();
+    let message = balanced(message)?;
+    let subject = padded
+        .get(scrutinee.expr.span().start as usize..alts.first()?.span.start as usize)?
+        .trim_end()
+        .strip_suffix("with")?
+        .trim();
+    let subject = balanced(subject)?;
+    let call = if is_result {
+        String::new()
+    } else if matches!(&**arg, Expr::Str(..) | Expr::Interpolated(..)) {
+        format!(" {message}")
+    } else {
+        format!(" {}", bracketed(message))
+    };
+    Some(match &scrutinee.expr {
+        _ if is_atom(subject) => format!("{subject}.orFail{call}"),
+        Expr::Pipe(..) | Expr::App(..) => format!("{subject} |> .orFail{call}"),
+        _ => format!("{}.orFail{call}", bracketed(subject)),
+    })
 }
 
 /// The fix "Allow `lint` on `name`" for a lint reported on line `line`
