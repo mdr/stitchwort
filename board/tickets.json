@@ -1,5 +1,5 @@
 {
-  "next": 5932,
+  "next": 5933,
   "tickets": [
     {
       "id": 47,
@@ -41970,7 +41970,7 @@
       "where": "SW-5903",
       "labels": [],
       "epic": "std-library",
-      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). After NT 1-2. Sonnet/Opus.\n\n13:27 4 Dec: Opus, est. 75 min.\n\n13:27: not started after all: three local build lanes running and load ~48. Next free slot.\n\n13:42 4 Dec: Opus, est. 75 min.",
+      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). After NT 1-2. Sonnet/Opus.\n\n13:27 4 Dec: Opus, est. 75 min.\n\n13:27: not started after all: three local build lanes running and load ~48. Next free slot.\n\n13:42 4 Dec: Opus, est. 75 min.\n\n13:57: lane done (a9f204acc, 5243caa3d; 13 min, est. 75). 8 statements identical to the sketch (checked). Fermat by permuting the nonzeros. Merged; verifying. Finding SW-5932.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -41978,12 +41978,12 @@
     {
       "id": 5904,
       "title": "NT 4: polynomials over a field and Lagrange's root bound; for odd prime p some g in [2, p) has g^((p-1)/2) = -1",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "SW-5904",
       "labels": [],
       "epic": "std-library",
-      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). After NT 3. Opus (hard).\n\nTell the AoC session (bridge AoC 2018) when this lands: it waits on it for day 4's termination.",
+      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). After NT 3. Opus (hard).\n\nTell the AoC session (bridge AoC 2018) when this lands: it waits on it for day 4's termination.\n\n13:57 4 Dec: Opus, est. 90 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42337,6 +42337,19 @@
       "labels": [],
       "epic": "docs-tutorials",
       "body": "Matt, 4 Dec: keep the feature tour and language guide up to date. Equality patterns already has guide 03-data.md 'A name written twice' and web/guide/52-repeated-names.sw (SW-5888). Sonnet, 30 min; examples checked.\n\nMatt, 4 Dec: the tour is the highlights, the interesting bits of Stitchwort, not a comprehensive encyclopedia. So no tour page for stepped ranges; alias lookup only if it's genuinely a highlight (lean no). Guide and syntax.md are the comprehensive places.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5932,
+      "title": "CommMul interface (or a commutativity law on Mul) so List.productPerm/productRemoveFirst lose their comm hypothesis; serves algebra on Mod (SW-5911) and the ring interface (SW-5871)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From SW-5903 (Opus). Design with SW-5871. Backlog.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
