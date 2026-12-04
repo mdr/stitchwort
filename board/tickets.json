@@ -41276,15 +41276,17 @@
     {
       "id": 5854,
       "title": "E-UNKNOWN-FIELD alias suggestion: match the alias by unification, not head type (on List Nat it suggested Barcode.score, a List Stripe, over Row.score; dot.rs:1706 elsewhere_taking); name the function as the file would write it; pipe suggestion's trailing … only when more arguments follow",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "SW-5854",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-5853 (docs/proposals/alias-dot-lookup.md). S0 (F1-F3), whatever D3941's answer. Sonnet, 15 min.\n\nFrom SW-5855: dot-alias-not-mentioned's note now suggests Code.numericPart for digits: List Int, which wouldn't check; suggest only an alias that fits, by the same unification test as dot.rs alias_fallback.\n\n11:20 4 Dec: Sonnet, est. 20 min.\n\n11:35: lane done (afa9bbeae, ~14 min, est. 20). F1 filters alias candidates by takes_receiver (skipped while the receiver has unknowns); F2 shortest_written; F3 … only when params follow. New reject example unknown-field-elsewhere-last-argument. Merged; verifier running. Finding SW-5878.",
+      "body": "From SW-5853 (docs/proposals/alias-dot-lookup.md). S0 (F1-F3), whatever D3941's answer. Sonnet, 15 min.\n\nFrom SW-5855: dot-alias-not-mentioned's note now suggests Code.numericPart for digits: List Int, which wouldn't check; suggest only an alias that fits, by the same unification test as dot.rs alias_fallback.\n\n11:20 4 Dec: Sonnet, est. 20 min.\n\n11:35: lane done (afa9bbeae, ~14 min, est. 20). F1 filters alias candidates by takes_receiver (skipped while the receiver has unknowns); F2 shortest_written; F3 … only when params follow. New reject example unknown-field-elsewhere-last-argument. Merged; verifier running. Finding SW-5878.\n\nVerified on main (unknown-field/dot-alias/suggest examples, example hashes, dot_prefix, readings) and pushed. Model result: Sonnet, worked, 14 min (est. 20).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "afa9bbeae"
+      ]
     },
     {
       "id": 5855,
