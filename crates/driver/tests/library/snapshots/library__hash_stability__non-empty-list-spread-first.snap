@@ -1,0 +1,6 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: "lines(session, d, f)"
+---
+Main.spreadFirst e13be7d0118e1dba4ff1095b0abd785ac343a94dd0b5ecf903e5fcea0e5e072e
+Main.guardedFirst 437954372a74e2861e8e2a83d900c9ae1bbb701781df1be726a6f835478ac88d

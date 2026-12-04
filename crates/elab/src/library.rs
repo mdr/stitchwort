@@ -301,6 +301,11 @@ impl LibraryIndex {
                         ranges.push(f);
                         continue;
                     }
+                    // Library files don't load it for a literal (`dependencies`).
+                    if matches!(&r, Ref::Name(name) if std::ptr::eq(*name, &*crate::module::PREPEND_LIST))
+                    {
+                        continue;
+                    }
                     scratch.note_library_use(&index, &r, &mut n);
                 }
             }
