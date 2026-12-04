@@ -7,14 +7,6 @@ namespace Aoc.Year2026.Day04.Periodicity.Proofs
 import Aoc.Year2026.Day04.Periodicity (IsPowerOfTwo, atRoots, inverseTransform, mirrored)
 import Std (Array, Eq, List, Mod, Nat)
 
-theorem tabulateSize ∀ (count: Nat) (f: Nat → a): (Array.tabulate count f).size = count :=
-  rewrite List.lengthMap (0 ..< count) f then List.lengthRange 0 count
-
-theorem tabulateGetOr ∀ (count: Nat) (f: Nat → a) (index: Nat) (fallback: a)
-    (below: index < count):
-    (Array.tabulate count f).getOr index fallback = f index :=
-  rewrite List.getOrMapRange f fallback count 0 index below
-
 theorem arrayExtGetOr ∀ (fallback: a) (first second: Array a)
     (sameSize: first.size = second.size)
     (same: ∀ (index: Nat) => index < first.size → first.getOr index fallback = second.getOr index fallback):
@@ -150,7 +142,7 @@ theorem spectrumIsDft ∀ [n: Nat]
   let mirror := mirrored size k
   calc (spectrum root size codes).getOr k Mod.zero
     _ = at 3 mirror * at 1 k - at 2 mirror * at 2 k - at 2 mirror * at 2 k + at 1 mirror * at 3 k :=
-      tabulateGetOr size _ k Mod.zero below
+      Array.getOrTabulate size _ k Mod.zero below
     _ = dft root (Array.tabulate size (correlated 3 1)) k
         - dft root (Array.tabulate size (correlated 2 2)) k
         - dft root (Array.tabulate size (correlated 2 2)) k
@@ -175,11 +167,11 @@ theorem isTabulatedDft ∀ [n: Nat]
     (same: ∀ (k: Nat) => k < size → transformed.getOr k Mod.zero = dft root values k):
     transformed = Array.tabulate values.size (dft root values) :=
   let tabulated := Array.tabulate size (dft root values)
-  let tabulatedSize: tabulated.size = size := tabulateSize size (dft root values)
+  let tabulatedSize: tabulated.size = size := Array.sizeTabulate size (dft root values)
   let equal: transformed = tabulated :=
     arrayExtGetOr Mod.zero transformed tabulated (Eq.trans transformedSize tabulatedSize.flipped) (k within =>
       let inRange: k < size := rewrite transformedSize at within then within
-      Eq.trans (same k inRange) (tabulateGetOr size (dft root values) k Mod.zero inRange).flipped)
+      Eq.trans (same k inRange) (Array.getOrTabulate size (dft root values) k Mod.zero inRange).flipped)
   rewrite sized then equal
 
 theorem spectrumCounts ∀ [n: Nat]
@@ -193,10 +185,10 @@ theorem spectrumCounts ∀ [n: Nat]
     (below: shift < codes.length):
     (inverseTransform root (spectrum root size codes)).getOr shift Mod.zero = Mod.ofNat (mismatchCount codes shift) :=
   let values := Array.tabulate size (combinedCorrelation codes size)
-  let sized: values.size = size := tabulateSize size (combinedCorrelation codes size)
+  let sized: values.size = size := Array.sizeTabulate size (combinedCorrelation codes size)
   let fits: codes.length ≤ size := arithmetic
   let asTransform: spectrum root size codes = Array.tabulate values.size (dft root values) :=
-    isTabulatedDft root values (spectrum root size codes) size sized (tabulateSize size _) (k inRange =>
+    isTabulatedDft root values (spectrum root size codes) size sized (Array.sizeTabulate size _) (k inRange =>
       spectrumIsDft root codes size powerOfTwo halfTurn fits k inRange)
   let shiftInRange: shift < size := arithmetic
   let back :=
@@ -211,5 +203,5 @@ theorem spectrumCounts ∀ [n: Nat]
       Eq.cong (transformed => (inverseTransform root transformed).getOr shift Mod.zero) asTransform
     _ = values.getOr shift Mod.zero := back
     _ = combinedCorrelation codes size shift :=
-      tabulateGetOr size (combinedCorrelation codes size) shift Mod.zero shiftInRange
+      Array.getOrTabulate size (combinedCorrelation codes size) shift Mod.zero shiftInRange
     _ = Mod.ofNat (mismatchCount codes shift) := combinedCorrelationCounts codes size wide shift below

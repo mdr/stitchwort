@@ -65,7 +65,7 @@ theorem countsFromSpectrum ∀ [n: Nat]
       = (0 ..< codes.length).map (mismatchCount codes) :=
   let longEnough: codes.length ≤ size := arithmetic [wide]
   let sized: (inverseTransform root (spectrum root size codes)).size = size :=
-    Eq.trans (inverseTransformSize root (spectrum root size codes)) (tabulateSize size _)
+    Eq.trans (inverseTransformSize root (spectrum root size codes)) (Array.sizeTabulate size _)
   let holds := (shift: Nat) (below: shift < codes.length) =>
     spectrumCounts root codes size prime powerOfTwo halfTurn invertible wide shift below
   countsReadBack codes (inverseTransform root (spectrum root size codes)) size sized longEnough holds fits

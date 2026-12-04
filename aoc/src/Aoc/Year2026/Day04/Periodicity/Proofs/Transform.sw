@@ -65,7 +65,7 @@ theorem foldKeepsSize ∀ (items: List b) (start: Array a) (step: Array a → b 
 theorem transformSize ∀ [n: Nat] (root: Mod n) (values: Array (Mod n)): (transform root values).size = values.size :=
   let levels := foldKeepsSize _ _ _ (array level =>
     foldKeepsSize _ array _ (before butterfly => Eq.trans (Array.sizeSet _ _ _) (Array.sizeSet _ _ _)))
-  Eq.trans levels (tabulateSize values.size _)
+  Eq.trans levels (Array.sizeTabulate values.size _)
 
 theorem inverseTransformSize ∀ [n: Nat]
     (root: Mod n)
