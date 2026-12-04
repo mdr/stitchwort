@@ -20,6 +20,9 @@ def NonEmptyList.cons (x: a) (rest: List a): NonEmptyList a := { head = x, tail 
 --| The elements as a plain `List`: `[xs.head, ..xs.tail]`. It is never empty ([`NonEmptyList.toListNotNil`]).
 def NonEmptyList.toList (xs: NonEmptyList a): List a := [xs.head, ..xs.tail]
 
+--| A non-empty list lists its elements: `NonEmptyList.toList`.
+instance NonEmptyList.instToList: ToList (NonEmptyList a) a := { toList = NonEmptyList.toList }
+
 --| The list as a `NonEmptyList`, where it is known not to be empty: `auto` finds
 --| the proof for a literal, in the `[x, ..rest]` arm of a match and after
 --| `if h: xs ≠ [] then`. The result is the list again ([`List.toNonEmptyToList`]).

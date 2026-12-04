@@ -71,6 +71,7 @@ pub const PRELUDE: &[&str] = &[
     "Mul",
     "Show",
     "Finite",
+    "ToList",
     "IO",
     "not",
 ];
