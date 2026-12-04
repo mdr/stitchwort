@@ -35,6 +35,11 @@ theorem Mod.invSome ∀ [n: Nat] (i j: Mod n) (h: Mod.inv i = Some j): i * j = M
       let found: Mod.ofInt (Nat.extendedGcd i.value (Mod.size n)).left = j := Option.someInjective h
       rewrite <- found then Mod.mulOfIntBezout i coprime.read
 
+--| The power of an inverse is the inverse of the power: if [`Mod.inv`] gives
+--| `y` for `x`, then `x ^ e * y ^ e = 1`.
+theorem Mod.powInvSome ∀ [n: Nat] (x y: Mod n) (h: Mod.inv x = Some y) (e: Nat): Mod.pow x e * Mod.pow y e = Mod.one :=
+  Mod.powInvMul x y (Mod.invSome x y h) e
+
 --| [`Mod.inv`] finds an inverse exactly when `i` and the size have no common
 --| factor.
 theorem Mod.invIsSome ∀ [n: Nat] (i: Mod n): (Mod.inv i).isSome = (Nat.gcd i.value (Mod.size n) == 1) :=
