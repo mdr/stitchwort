@@ -1,5 +1,5 @@
 {
-  "next": 5998,
+  "next": 6000,
   "tickets": [
     {
       "id": 47,
@@ -42447,15 +42447,17 @@
     {
       "id": 5937,
       "title": "Sweep: use repeated names where an arm's body tests two of its own pattern names (if x == y then A else B, e.g. List.stripPrefix, List.indexOf, List.lookup, eqTexts in examples, AoC Common Bits/Placement, Day10/Day19, DocDump.firstDifference) by splitting into a repeat arm and a general arm, where it reads better; fix proofs about them",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5937",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Matt, 4 Dec. After SW-5936. Different term (DecEq '=' instead of Bool '==', and an extra arm), so hashes and proofs about these move; migration cost doesn't count (D2303). Judge each site on readability; report the ones left. About 15 std/AoC sites plus ~15 examples. Sonnet, 45 min.\n\n18:54: lane started, Sonnet, est. 45 min.",
+      "body": "Matt, 4 Dec. After SW-5936. Different term (DecEq '=' instead of Bool '==', and an extra arm), so hashes and proofs about these move; migration cost doesn't count (D2303). Judge each site on readability; report the ones left. About 15 std/AoC sites plus ~15 examples. Sonnet, 45 min.\n\n18:54: lane started, Sonnet, est. 45 min.\n\nVerified on main (std files, Aoc.Common + Day21, tools/fmt check --no-cache, 13 examples, all hashes) and pushed. Model result: Sonnet, worked, 22 min (est. 45).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "027d1bab3"
+      ]
     },
     {
       "id": 5938,
@@ -43289,6 +43291,32 @@
       "labels": [],
       "epic": "diagnostics",
       "body": "AoC session, 4 Dec, f17276e59. Either the fallback search should confirm cheaply, or the warning should only fire when the result could differ. Opus, 40 min; pair with SW-5996.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5998,
+      "title": "guard-repeat hint: also fire on an arm body 'if x == y then A else B' (and x == p && …) testing two of the arm's own pattern names, not only on a guard",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From SW-5937 (Sonnet): every sweep site was found by grep. Sonnet, 30 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5999,
+      "title": "DecEq lemmas for proofs about repeat arms: DecEq.reflDecide (if p = p then a else b = a) and a match-friendly split, replacing verbose DecEq.decide record matches",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From SW-5937 (Sonnet): six such matches written in List/Take/Positions/SortLemmas proofs. Sonnet, 30 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
