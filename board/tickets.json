@@ -1,5 +1,5 @@
 {
-  "next": 5962,
+  "next": 5963,
   "tickets": [
     {
       "id": 47,
@@ -42419,7 +42419,7 @@
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "From SW-5894 (Opus). Orchestrator's call: the time stays at the language's meaning; the machine must match. Reproduce with SW-5894's cost_audit bumpFresh. Opus, 45 min. Relates to SW-5893.",
+      "body": "From SW-5894 (Opus). Orchestrator's call: the time stays at the language's meaning; the machine must match. Reproduce with SW-5894's cost_audit bumpFresh. Opus, 45 min. Relates to SW-5893.\n\nSW-5949 (4 Dec): the machine also copies the second of two pushes in (array.push 1, array.push 2) and the + form (pushTwo 50: 2 ArrayCopies; time and cost audit charge 1). Likely the same lending in crates/rt/src/borrow.rs. Also table.cells.set at the record's last use is charged a copy, pending a runtime check. Raise priority: the time now undercharges the machine in more shapes.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42617,7 +42617,7 @@
       "where": "SW-5949",
       "labels": [],
       "epic": "performance",
-      "body": "From SW-5908 (Opus). Fix in the analysis, which also fixes the time. Sonnet, 25 min. Before the SW-5909 pilot.\n\n14:46 4 Dec: Sonnet with SW-5950 and SW-5948's consume.rs/time.rs functions, est. 45 min.",
+      "body": "From SW-5908 (Opus). Fix in the analysis, which also fixes the time. Sonnet, 25 min. Before the SW-5909 pilot.\n\n14:46 4 Dec: Sonnet with SW-5950 and SW-5948's consume.rs/time.rs functions, est. 45 min.\n\n15:41: lane done (d1baafa6e, 65 min, est. 45). Merged; verifying. Machine copy gap added to SW-5935. Finding SW-5962.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42774,6 +42774,19 @@
       "labels": [],
       "epic": "proof-automation",
       "body": "Matt, 4 Dec: 'how often have we resorted to arbitrary fuel to get around the fact that what we really want is total functions ... When is it cheating and we should use partial? When is it legitimate?' ~1,350 'fuel' mentions across ~110 files (rough grep). Opus paper lane, no builds or tests; docs/proposals/fuel.md. 60 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5962,
+      "title": "W-ARRAY-COPY labels for uses inside a lifted helper point at the callee's first use of the parameter, not necessarily the use that holds the array; carry spans through lifted calls",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From SW-5949 (Sonnet). Sonnet, 30 min. Low.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
