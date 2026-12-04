@@ -23,19 +23,19 @@ finite sums, `(0 ..< n).sumBy f`, in `Mod n`: pulling out a constant, splitting 
 evens and odds or into halves, shifting the index round, and the roots-of-unity filter.
 std's sum lemmas that involve multiplication are almost all over `Nat`.
 
-**The change.** A small std interface, `CommRing`, for "numbers you can add, subtract and
+**The change.** A small std interface, `CommutativeRing`, for "numbers you can add, subtract and
 multiply, in any order": it joins the `Add`, `Sub`, `Neg` and `Mul` interfaces std already
 has, and adds the two laws they lack (multiplication commutes and distributes over
 addition), plus how to write a whole number and a power in the type. `algebra`'s soundness
 proof is written once over that interface, reusing today's normaliser unchanged, and
 `Int` and `Mod n` get instances. `Nat` keeps today's route (it has no negatives, so it isn't
 a ring). The sum lemmas that need only `+` are stated over `Add`, as std's already are;
-the ones that multiply are stated over `CommRing`, so they serve `Int` and `Mod n` alike.
+the ones that multiply are stated over `CommutativeRing`, so they serve `Int` and `Mod n` alike.
 
 **What it should do** (estimates). Users write `algebra` and `algebra [h]` as today, on
 `Mod n` goals with `+`, `*`, `-`, prefix `-`, `Mod.zero`, `Mod.one`, `Mod.ofNat k` and
 `Mod.pow x 3`, and on any type that later gets an instance, including inside generic code
-over `[auto ring: CommRing a]`. Each proof costs the kernel what an `Int` proof of the same
+over `[auto ring: CommutativeRing a]`. Each proof costs the kernel what an `Int` proof of the same
 shape costs today (well under 2 ms for day 4's goals; today's degree-4, two-atom example
 is 0.8 ms of kernel time, measured in SW-374). The first stage that unblocks day 4 is about
 two lanes, running partly in parallel; from past lanes, about an hour of agent time in all.
@@ -114,13 +114,13 @@ from `Ring.ZExpr.sound`. With hypotheses, `proveModWith` checks the same combina
   today's `algebra` (library, soundness, reader, conversions), was one lane, and SW-5902
   (15 `Mod` ring lemmas) took 37 minutes. So about 45 minutes of agent time.
 
-## 3. Option B: a `CommRing` interface, with `algebra` proved once over it
+## 3. Option B: a `CommutativeRing` interface, with `algebra` proved once over it
 
 **The interface** (sketch; names are for the lane to settle, but see §8):
 
 ```
 --| Numbers you can add, subtract and multiply, in any order (a commutative ring).
-interface CommRing (a: Type) = {
+interface CommutativeRing (a: Type) = {
   neg: Neg a,                    -- `+`, `-`, prefix `-`, through `Neg`'s parents
   mul: Mul a,                    -- `*`
   mulComm: ∀ (x y: a) => Mul.mul x y = Mul.mul y x,
@@ -145,13 +145,13 @@ Instances: `Int` (`ofNat = OfNat`, `pow` a plain recursion; std has no `Int.pow`
 and `Mod n` (`Mod.ofNat`, `Mod.pow`, and the laws already proved).
 
 **The library.** `Ring.sw`'s normal form and `poly` stay exactly as they are. A generic
-`Ring.Poly.evalIn [ring: CommRing a] (vars) p` gives a normal form its meaning in `a`: an
+`Ring.Poly.evalIn [ring: CommutativeRing a] (vars) p` gives a normal form its meaning in `a`: an
 `Int` coefficient `c` means `ofNat c` or `−ofNat |c|`. `Sound.sw`'s lemmas (`evalInsert`,
 `evalAdd`, `evalScale`, `evalMul`, `evalNeg`, `evalConst`, `evalSingle`) are re-proved over
 the interface, with `Int`'s laws replaced by the interface's and a handful of derived ring
 facts proved once (`x·0 = 0`, `(−x)·y = −(x·y)`, `ofNat` adds and multiplies). A syntax
 `Ring.RExpr` (atoms, `RNat e` for `ofNat` of a `Nat` side, `+`, `*`, `−`, negation,
-`RPow e k`) evaluates into `a`, and `Ring.prove [ring: CommRing a] env x y (ok: poly x = poly
+`RPow e k`) evaluates into `a`, and `Ring.prove [ring: CommutativeRing a] env x y (ok: poly x = poly
 y)` and `Ring.proveWith` replace `proveInt`/`proveIntWith`. The `Nat` route stays: a `Nat`
 side is still read as `NExpr` and means `OfNat` of its value, now through the `Int`
 instance.
@@ -160,7 +160,7 @@ instance.
   and any type with an instance. Generic code works too:
 
   ```
-  theorem sumMulLeft ∀ [auto ring: CommRing c] (xs: List a) (k: c) (f: a → c):
+  theorem sumMulLeft ∀ [auto ring: CommutativeRing c] (xs: List a) (k: c) (f: a → c):
       xs.sumBy (x => k * f x) = k * xs.sumBy f := match xs with
     | [] => …
     | [x, ..rest] => rewrite List.sumByCons rest x _, List.sumByCons rest x f, sumMulLeft rest k f then
@@ -168,7 +168,7 @@ instance.
   ```
 
 - **Errors.** The goal-shape message becomes "`algebra` proves an equation between numbers
-  of a commutative ring: `Nat`, `Int`, `Mod n`, or a type with a `CommRing` instance". A
+  of a commutative ring: `Nat`, `Int`, `Mod n`, or a type with a `CommutativeRing` instance". A
   type that has `+` and `*` but no instance gets a note naming the interface and the two
   laws to prove (`mulComm`, `mulAdd`). Differing sides show both normal forms, as today,
   with numerals in the type's own form (`Mod.ofNat 3`, or `3` where the type prints so).
@@ -182,14 +182,14 @@ instance.
   as today, so the same cost as an `Int` proof of that shape; checking that `evalIn` of the
   quoted sides converts with the goal adds a few instance projections per node (a few
   microseconds for a 20-node side). The generic soundness proof is checked once, with std.
-- **Sum lemmas.** Generic: over `Add` where only `+` is involved, over `CommRing` where they
+- **Sum lemmas.** Generic: over `Add` where only `+` is involved, over `CommutativeRing` where they
   multiply. One statement serves `Int`, `Mod n` and any later ring; the `Int` copy
   (`Int.sumByMulLeft`) becomes an instance of the generic lemma.
 - **Reuse.** `Ring.sw` whole (normal form, `poly`, `insert`, `cmp`, the variable numbering);
   `Sound.sw`'s structure, lemma by lemma, re-proved over the interface (a port: the
   arguments stay, the laws they cite change); the `Nat` half of `Sound.sw`. In `ring.rs`:
   the Rust normaliser, messages, counterexample search hook, hypotheses (flip, scale,
-  both-ways-round search); new: reading a goal's type as "has a `CommRing` instance" and the
+  both-ways-round search); new: reading a goal's type as "has a `CommutativeRing` instance" and the
   operations through the instance's fields rather than by `Int.add` and friends.
 - **Other types.** `Int` and `Mod n` now; any later commutative ring: Gaussian integers,
   polynomials over `Mod n` (day 4's `Mod.evalPoly` coefficients would be a natural first),
@@ -220,7 +220,7 @@ instance.
   unless the D question in §8 is answered "no interface": then A is the plan.
 - **C4, an improvement to B (adopted into it): reducing coefficients modulo a literal
   modulus.** In `Mod 3`, `x + x + x = Mod.zero` is true but not a polynomial identity. A
-  generic theorem `Ring.proveChar [ring: CommRing a] (m: Nat) (h: ofNat m = zero) …` accepts
+  generic theorem `Ring.proveChar [ring: CommutativeRing a] (m: Nat) (h: ofNat m = zero) …` accepts
   sides whose normal forms agree once coefficients are reduced mod `m`; for `Mod n` with `n`
   a literal, `h` is `Mod.ofNatEqZero`'s easy direction. It needs `m` to be a number, so it
   doesn't help day 4 (its modulus is chosen at run time); it is stage 4.
@@ -246,13 +246,13 @@ estimates from past lanes (§3).
 
 0. **Now, needing no decision: additive sum lemmas over `Add`** (SW-5981, part). Sonnet,
    in parallel with everything below. See §7 for the list.
-1. **`algebra` over `CommRing`, with `Int` and `Mod n` instances** (SW-5980).
-   - 1a (std; Sonnet or Opus): `CommRing` in `std/core` or `std/Ring` (wherever the load
+1. **`algebra` over `CommutativeRing`, with `Int` and `Mod n` instances** (SW-5980).
+   - 1a (std; Sonnet or Opus): `CommutativeRing` in `std/core` or `std/Ring` (wherever the load
      order allows `Int`'s instance; `core` has `Int`'s laws), derived facts, the instances,
      `Ring.RExpr`, generic `evalIn` and soundness, `Ring.prove`/`proveWith`, `flip`,
      `scale`, and `rfl` examples at `Mod n`. Fixes the theorem names first and hands them to
      1b. About 30-45 min.
-   - 1b (elaborator; Opus): `ring.rs` reads the goal's type, resolves its `CommRing`
+   - 1b (elaborator; Opus): `ring.rs` reads the goal's type, resolves its `CommutativeRing`
      instance, reads `Add.add`/`Mul.mul`/`Sub.sub`/`Neg.neg` at that type, `Add.zero`,
      `Mul.one`, the instance's `ofNat` (with a `Nat` side inside) and `pow` (literal
      exponent), and also the folded `Mod.add`, `Mod.mul`, `Mod.neg`, `Mod.sub`, `Mod.pow`,
@@ -261,7 +261,7 @@ estimates from past lanes (§3).
      Docs: syntax.md "algebra", the guide's proofs chapter, an accept example of each
      day-4 shape and a reject example of the literal-modulus note. About 45 min.
    The day-4 identities in the ticket are its acceptance tests.
-2. **Multiplicative and range sum lemmas over `CommRing`** (SW-5981, rest; §7). Sonnet, or
+2. **Multiplicative and range sum lemmas over `CommutativeRing`** (SW-5981, rest; §7). Sonnet, or
    Opus for the roots-of-unity filter. Can start as soon as 1a is merged (it needs the
    interface, not the tactic), and gets shorter once 1b is in.
 3. **`Int` through the generic path.** `algebra` at `Int` emits `Ring.prove` at the `Int`
@@ -277,8 +277,8 @@ estimates from past lanes (§3).
 **Can they start now without being redone?** Yes, in two parts.
 
 - **Additive lemmas, now, over `[auto add: Add c]`**, as std already states `sumByAdd`,
-  `sumBySwap` and `sumByPerm`. Nothing about them changes when `CommRing` arrives (every
-  `CommRing` is an `Add` through its parents), so nothing is redone. Already there:
+  `sumBySwap` and `sumByPerm`. Nothing about them changes when `CommutativeRing` arrives (every
+  `CommutativeRing` is an `Add` through its parents), so nothing is redone. Already there:
   linearity in `f + g` (`List.sumByAdd`), zeros (`sumByZero`), swapping a double sum
   (`sumBySwap`), halves (`sumByAppend` with `(0 ..< 2m) = (0 ..< m) ++ (m ..< 2m)`). To add,
   with `Nat`-only versions generalised in place where they exist:
@@ -291,28 +291,28 @@ estimates from past lanes (§3).
     `sumByPerm` and the fact that `j ↦ (j + s) % n` permutes `0 ..< n`;
   - a single nonzero term: if `f j = zero` for every `j ≠ i` in `0 ..< n` and `i < n`, then
     the sum is `f i` (generalises `sumByDistinctNonzero`'s idea from `Nat` to `Add`).
-- **Multiplicative lemmas, after stage 1a, over `[auto ring: CommRing c]`**: pulling a
+- **Multiplicative lemmas, after stage 1a, over `[auto ring: CommutativeRing c]`**: pulling a
   constant out on either side (`k * Σ f = Σ (k * f)`), negation and subtraction through a
   sum, the geometric sum `(ω − 1) · Σ_{j<n} ω^j = ω^n − 1`, and the roots-of-unity filter.
   The filter needs more than a ring: if `ω^n = 1` and `ω^k − 1` cancels (is not a zero
   divisor), then `Σ_{j<n} (ω^k)^j = 0`, and it is `ofNat n` when `ω^k = 1`. State it over
-  `CommRing` with the cancellation as a hypothesis; for `Mod p` with `p` prime,
+  `CommutativeRing` with the cancellation as a hypothesis; for `Mod p` with `p` prime,
   `Mod.mulCancelLeft` discharges it.
 - **If the AoC session can't wait for stage 1a**, the multiplicative lemmas can be stated
   over `Mod n` now and generalised later. The generalisation is mechanical (`Mod n` becomes
-  `c`, `[n: Nat]` becomes `[auto ring: CommRing c]`, `Mod.mulAdd` becomes the interface's
+  `c`, `[n: Nat]` becomes `[auto ring: CommutativeRing c]`, `Mod.mulAdd` becomes the interface's
   law) and each `Mod n` lemma becomes a one-line instance, so callers don't change. But 1a
   is about half an hour, so waiting for it is the cheaper path.
 
 ## 8. Decision for Matt
 
-**D????: add a public std interface `CommRing` (commutative rings), and make `algebra`
+**D????: add a public std interface `CommutativeRing` (commutative rings), and make `algebra`
 work for every type with an instance?** [rec: yes]
 
 - *The problem:* `algebra` works only on `Nat` and `Int`, so day 4's FFT proof in `Mod n`
   is unpacked into ring laws by hand, and std's sum lemmas that multiply exist only for
   `Nat` and `Int`.
-- *The change:* a `CommRing` interface on top of the existing `Add`, `Sub`, `Neg` and
+- *The change:* a `CommutativeRing` interface on top of the existing `Add`, `Sub`, `Neg` and
   `Mul` (two more laws, plus how the type writes whole numbers and powers), instances for
   `Int` and `Mod n`, and `algebra` proved once over it. The name avoids `Ring`, which is
   already std's namespace for `algebra`'s library, and says "commutative", which matters:
@@ -329,7 +329,7 @@ work for every type with an instance?** [rec: yes]
   built by `Mod.ofNat`, which is not arithmetic it knows. It must stop at the folded
   operation heads. The `Mod` instance's fields are named functions (`Mod.add`, not a
   lambda), which keeps that simple.
-- **Instance resolution with two parents.** `+` in generic code over `[auto ring: CommRing
+- **Instance resolution with two parents.** `+` in generic code over `[auto ring: CommutativeRing
   c]` must resolve to the `Add` inside the ring's `Neg`, and the `Mod n` instance's parents
   must be the global `Mod.instNeg`/`Mod.instMul` (interfaces.md §5.8's check). Stage 1a's
   first example should be exactly this.
