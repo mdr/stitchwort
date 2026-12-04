@@ -12,7 +12,9 @@
 #   file's own `namespace` alone (`check --exact`: not the namespaces under
 #   it, so a file in `Syntax` or `Fmt` takes seconds, not a whole project's
 #   check; SW-5592), from the project folder. Not docs/, examples that must
-#   fail (a `reject` or `goals` folder), or a file with no `namespace` line.
+#   fail (a `reject` or `goals` folder), std's core files (which every std
+#   check reads, and which `check --std` refuses as targets), or a file with
+#   no `namespace` line.
 # The check cache is on and STITCHWORT_JOBS is 2. Open holes pass: `check`
 # fails on them in a project whose stitchwort.yaml says `open-goals: error`
 # (aoc), so a failure with a "goals open" line and no "errors" line is let through.
@@ -48,6 +50,9 @@ pairs=$tmp/pairs   # "project folder TAB namespace" lines (no associative arrays
 for file in "$@"; do
   [ -f "$root/$file" ] || continue
   case $file in
+    # `check --std` refuses std's core files as targets (E-STD-TARGET); every
+    # std check reads them anyway (SW-6009).
+    "$std"/core/*) continue ;;
     "$std"/*) std_files+=("${file#"$std"/}"); continue ;;
     docs/* | */reject/* | */goals/* | examples/reject/* | examples/goals/*) continue ;;
     examples/accept/*.sw) examples+=("$file"); continue ;;
