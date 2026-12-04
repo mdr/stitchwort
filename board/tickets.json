@@ -41736,7 +41736,7 @@
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5883 (docs/proposals/equality-patterns.md). Waits for D3947/D3948. Opus, 35 min.",
+      "body": "From SW-5883 (docs/proposals/equality-patterns.md). Waits for D3947/D3948. Opus, 35 min.\n\n12:09 4 Dec: D3947 and D3948 accepted by Matt (12:08-12:09). Ready; next free build slot.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
