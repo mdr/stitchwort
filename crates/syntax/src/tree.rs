@@ -1099,6 +1099,28 @@ mod tests {
         }
     }
 
+    /// `a ⊇ b` is stored as `b ⊆ a`, like `a > b` as `b < a`, so its span
+    /// must cover both parts rather than run from `b` to the end of `a`.
+    #[test]
+    fn a_turned_round_subset_is_a_node() {
+        for text in [
+            "def x: Prop := a ∧ ¬(b ⊆ c) ∧ d ⊇ e\n",
+            "def x: Prop := a ∧ d ⊇ e ∧ f\n",
+            "def x: Prop := d ⊇ e\n",
+        ] {
+            let file = SourceMap::new().next_id();
+            let (module, errors, tree) = parse_module_and_tree(file, text, crate::DEFAULT_STACK);
+            assert!(errors.is_empty(), "{errors:?}");
+            let check = tree.check_spans(&module);
+            let misses: Vec<_> = check
+                .misses
+                .iter()
+                .map(|miss| (miss.what, &text[miss.span.range()]))
+                .collect();
+            assert!(misses.is_empty(), "{text}: {misses:?}");
+        }
+    }
+
     /// Each kind of span the parser makes up, in one file: all known, and
     /// every other span a node.
     #[test]
