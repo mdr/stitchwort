@@ -73,6 +73,60 @@ fn binders<'a>(mut p: &'a Pattern, in_or: bool, out: &mut Vec<Binder<'a>>) {
     }
 }
 
+/// Every variable `patterns` bind, and the positions of `a` and `b` among
+/// them, each bound exactly once.
+fn two_binders<'a>(
+    patterns: &'a [Pattern],
+    a: &Name,
+    b: &Name,
+) -> Option<(Vec<Binder<'a>>, usize, usize)> {
+    let mut all = Vec::new();
+    patterns.iter().for_each(|p| binders(p, false, &mut all));
+    let position = |n: &Name| {
+        let mut at = all
+            .iter()
+            .enumerate()
+            .filter(|(_, x)| x.name.text == n.text);
+        let first = at.next()?.0;
+        at.next().is_none().then_some(first)
+    };
+    let (i, j) = (position(a)?, position(b)?);
+    Some((all, i, j))
+}
+
+/// For an arm with no guard whose body is `if x == y then A else B`, `x`
+/// and `y` variables its own patterns bind: the two names in the order they
+/// are bound, with `A`. The later one must be writable as the earlier (not
+/// in an or-pattern, not a punned field).
+fn body_names<'a, 'b>(
+    patterns: &'a [Pattern],
+    guard: Option<&Guard>,
+    body: Option<&'b Expr>,
+    is_ctor: &dyn Fn(&str) -> bool,
+) -> Option<(&'a Name, &'a Name, &'b Expr)> {
+    let Expr::If {
+        binder: None,
+        cond,
+        then,
+        ..
+    } = body?
+    else {
+        return None;
+    };
+    let Expr::Binary(BinOp::EqEq, l, r, _) = &**cond else {
+        return None;
+    };
+    let (Expr::Var(x), Expr::Var(y)) = (&**l, &**r) else {
+        return None;
+    };
+    if guard.is_some() || x.text == y.text || is_ctor(&x.text) || is_ctor(&y.text) {
+        return None;
+    }
+    let (all, i, j) = two_binders(patterns, x, y)?;
+    let (i, j) = (i.min(j), i.max(j));
+    (!all[j].fixed).then_some((all[i].name, all[j].name, &**then))
+}
+
 /// The arm's guard when it begins with `a = b` for names the arm's own
 /// `patterns` bind, `a` first and each once, and `b` can be written `a`.
 /// `is_ctor` says which names are constructors, not variables. The use of
@@ -99,19 +153,8 @@ pub fn shape<'a>(
     if a.text == b.text || is_ctor(&a.text) || is_ctor(&b.text) {
         return None;
     }
-    let mut all = Vec::new();
-    patterns.iter().for_each(|p| binders(p, false, &mut all));
-    let position = |n: &Name| {
-        let mut at = all
-            .iter()
-            .enumerate()
-            .filter(|(_, x)| x.name.text == n.text);
-        let first = at.next()?;
-        at.next().is_none().then_some(first)
-    };
-    let (i, _) = position(a)?;
-    let (j, second) = position(b)?;
-    (i < j && !second.fixed).then_some(Shape {
+    let (all, i, j) = two_binders(patterns, a, b)?;
+    (i < j && !all[j].fixed).then_some(Shape {
         a: all[i].name,
         b: all[j].name,
         conjunct: Span {
@@ -203,6 +246,7 @@ impl Elaborator {
         found: &mut Vec<Diagnostic>,
     ) {
         let Some(shape) = shape(patterns, guard, &|n| self.is_ctor_name(n)) else {
+            self.body_repeat_in(patterns, guard, body, arm, found);
             return;
         };
         let b = shape.b.text.as_str();
@@ -232,6 +276,54 @@ impl Elaborator {
                  (docs/guide/03-data.md, \"A name written twice\"): write `{a}` in place of `{b}` \
                  in the pattern and leave `{a} = {b}` out of the guard; the quick fix does it, \
                  and the term is the same"
+            )),
+        );
+    }
+
+    /// The hint for an arm whose body is `if a == b then A else B`: an arm
+    /// `| (a, a) => A` before the general one says the same, though not as
+    /// the same term (`==` is a `Bool` test; the repeated name is the type's
+    /// `=`), so there is no fix.
+    fn body_repeat_in(
+        &self,
+        patterns: &[Pattern],
+        guard: Option<&Guard>,
+        body: Option<&Expr>,
+        arm: Span,
+        found: &mut Vec<Diagnostic>,
+    ) {
+        let Some((a, b, then)) = body_names(patterns, guard, body, &|n| self.is_ctor_name(n))
+        else {
+            return;
+        };
+        let second = b.text.as_str();
+        let uses_second = free_names_of(then).iter().any(|r| {
+            let (Ref::Name(n) | Ref::Dot(n, ..)) = r;
+            n.text.split('.').next() == Some(second)
+        });
+        if uses_second {
+            return;
+        }
+        let Some(Expr::If { cond, .. }) = body else {
+            return;
+        };
+        let span = Span {
+            end: cond.span().end,
+            ..arm
+        };
+        let (a, b) = (&a.text, &b.text);
+        found.push(
+            Diagnostic::hint(
+                GUARD_REPEAT,
+                "a body that tests two names the patterns bind for equality",
+            )
+            .with_label(span, format!("`{a} == {b}` is tested in the body"))
+            .with_note(format!(
+                "a name written twice in an arm's patterns means \"these parts are equal\" \
+                 (docs/guide/03-data.md, \"A name written twice\"): an arm `| (…{a}…{a}…) => …` \
+                 before this one, with the `then` branch as its body, handles the equal case \
+                 and this arm keeps the `else` branch. It is not offered as a fix: `==` is a \
+                 `Bool` test and the repeated name is the type's `=`, so the term changes"
             )),
         );
     }

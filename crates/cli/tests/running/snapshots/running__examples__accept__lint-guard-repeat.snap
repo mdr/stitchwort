@@ -52,3 +52,12 @@ try: write the name twice in the pattern
     │ Note: a name written twice in an arm's patterns means "these parts are equal" (docs/guide/03-data.md, "A name written twice"): write `n` in place of `m` in the pattern and leave `n = m` out of the guard; the quick fix does it, and the term is the same
 ────╯
 try: write the name twice in the pattern
+[L-GUARD-REPEAT] Hint: a body that tests two names the patterns bind for equality
+    ╭─[ accept/lint-guard-repeat.sw:31:3 ]
+    │
+ 31 │   | (a, b) => if a == b then a else b + 1
+    │   ──────────┬──────────  
+    │             ╰──────────── `a == b` is tested in the body
+    │ 
+    │ Note: a name written twice in an arm's patterns means "these parts are equal" (docs/guide/03-data.md, "A name written twice"): an arm `| (…a…a…) => …` before this one, with the `then` branch as its body, handles the equal case and this arm keeps the `else` branch. It is not offered as a fix: `==` is a `Bool` test and the repeated name is the type's `=`, so the term changes
+────╯
