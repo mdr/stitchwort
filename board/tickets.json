@@ -1,5 +1,5 @@
 {
-  "next": 6004,
+  "next": 6005,
   "tickets": [
     {
       "id": 47,
@@ -43359,7 +43359,7 @@
       "where": ".claude/worktrees/SW-6002",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "From the Fable review of SW-5987, 4 Dec: sound to merge with these. Opus, 60 min; Fable review of any kernel change.\n\n19:50: lane started, Opus, est. 60 min; Fable review if kernel code changes.",
+      "body": "From the Fable review of SW-5987, 4 Dec: sound to merge with these. Opus, 60 min; Fable review of any kernel change.\n\n19:50: lane started, Opus, est. 60 min; Fable review if kernel code changes.\n\n20:05: lane done (b67dbe1b6, 909f7d0a9; 15 min, est. 60). Item 2 not built: SW-6004. Fable review running.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -43373,6 +43373,19 @@
       "labels": [],
       "epic": "performance",
       "body": "From SW-5991 (Opus). May change hashes. Profile first. Opus, 45 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6004,
+      "title": "Nested folded calls on open terms cost 2^d since SW-5987 (big (big (… big y)) * 2: 878 steps at d=1 → 77,381 at d=8); design a per-run memo of stuck folded calls (both evaluators) before building",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "From SW-6002 (Opus): measured, design sketched (pointer-keyed memo; NativeFolded stuck branch and Outcome::Again write, Frame::Scrutinee and unforced_number_arg read; same in reference.rs). Risks: keys, lifetime across nested machines, transparency changes. Design note first (Opus), Fable review of the build.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
