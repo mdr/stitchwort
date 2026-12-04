@@ -48,7 +48,7 @@ use stitchwort_syntax::Diagnostic;
 use stitchwort_syntax::ast::RewriteRule;
 
 use super::{
-    Equation, Place, Reading, Replaced, Search, Shape, discharge, elaborate_rule, key,
+    Compare, Equation, Place, Reading, Replaced, Search, Shape, discharge, elaborate_rule, key,
     pending_metas, replace_occurrences, replace_occurrences_as,
 };
 use crate::check::{Ctx, Result};
@@ -107,6 +107,7 @@ pub(super) fn first(
             remaining,
             Mode::Complete,
             Reading::AsWritten,
+            Compare::Converting,
             false,
         )?;
         if let Some(replaced) = found {
@@ -125,6 +126,7 @@ pub(super) fn first(
         remaining,
         Mode::Complete,
         Reading::Folded,
+        Compare::Converting,
         false,
     )?;
     if let Some(replaced) = found {
@@ -147,6 +149,7 @@ pub(super) fn first(
             remaining,
             Mode::Complete,
             Reading::Folded,
+            Compare::Converting,
             true,
         )?;
         if let Some(replaced) = found {
@@ -188,6 +191,7 @@ pub(super) fn rescue(
             remaining,
             Mode::Rescue,
             reading,
+            Compare::Converting,
             false,
         )?;
         if found.is_some() {
@@ -224,25 +228,35 @@ pub(super) fn unconfirmed(
         true => &[Reading::AsWritten, Reading::Folded],
         false => &[Reading::Folded],
     };
+    // Each reading with every comparison bounded first: telling a near miss
+    // (`at 2 mirror * at 2 k` for `at 3 mirror * at 1 k`, where `at` reads
+    // a transform) from the left side can take computing both, which spent
+    // the whole budget before the occurrence shown was kept (SW-5996). A
+    // candidate that ran past its bound and so stays unreplaced is a copy
+    // like any other: the completeness check finds it if it can (and the
+    // unbounded search follows), and the warning covers it if it can't.
     for &reading in readings {
-        let (kept, outcome) = attempt(
-            cx,
-            rule,
-            place,
-            equation,
-            goal,
-            None,
-            remaining,
-            Mode::Unconfirmed,
-            reading,
-            false,
-        )?;
-        if let Some(replaced) = kept {
-            if reading == Reading::AsWritten {
-                crate::unfold_path::note_kept();
+        for compare in [Compare::Bounded, Compare::Converting] {
+            let (kept, outcome) = attempt(
+                cx,
+                rule,
+                place,
+                equation,
+                goal,
+                None,
+                remaining,
+                Mode::Unconfirmed,
+                reading,
+                compare,
+                false,
+            )?;
+            if let Some(replaced) = kept {
+                if reading == Reading::AsWritten {
+                    crate::unfold_path::note_kept();
+                }
+                let ran_out = matches!(outcome, Outcome::Unconfirmed);
+                return Ok(Some((replaced, ran_out || open)));
             }
-            let ran_out = matches!(outcome, Outcome::Unconfirmed);
-            return Ok(Some((replaced, ran_out || open)));
         }
     }
     Ok(None)
@@ -357,13 +371,14 @@ fn attempt(
     remaining: &mut u64,
     mode: Mode,
     reading: Reading,
+    compare: Compare,
     on_path: bool,
 ) -> Result<(Option<Replaced>, Outcome)> {
     let snapshot = Snapshot::take(cx);
     // A failed attempt costs the usual search nothing.
     let mut spare = *remaining;
     let tried = search(
-        cx, rule, place, equation, goal, unfolded, mode, reading, on_path, &mut spare,
+        cx, rule, place, equation, goal, unfolded, mode, reading, compare, on_path, &mut spare,
     );
     let (outcome, kept) = match tried {
         Ok((outcome @ (Outcome::Kept | Outcome::Unconfirmed), replaced)) => {
@@ -446,6 +461,7 @@ fn search(
     unfolded: Option<(&Value, &Term)>,
     mode: Mode,
     reading: Reading,
+    compare: Compare,
     on_path: bool,
     remaining: &mut u64,
 ) -> Result<(Outcome, Option<Replaced>)> {
@@ -474,6 +490,7 @@ fn search(
             Todays::After(value, term),
             mode,
             reading,
+            compare,
             on_path,
             remaining,
         )?;
@@ -496,6 +513,7 @@ fn search(
         Todays::Before(todays),
         mode,
         reading,
+        compare,
         on_path,
         remaining,
     )?;
@@ -586,6 +604,7 @@ fn search_with(
     todays: Todays,
     mode: Mode,
     reading: Reading,
+    compare: Compare,
     on_path: bool,
     remaining: &mut u64,
 ) -> Result<Option<(Outcome, Option<Replaced>)>> {
@@ -622,6 +641,7 @@ fn search_with(
             0,
             false,
             reading,
+            compare,
             remaining,
         )
     };
@@ -798,6 +818,7 @@ fn hidden_copy_in(
         0,
         false,
         Reading::Unfolded,
+        Compare::Converting,
         *remaining,
     )?;
     let moved = |l| Ok(Term::Var(level + 2 - 1 - l));

@@ -1,0 +1,16 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[GOAL] Goal: in `confirmed`
+    ╭─[ goals/rewrite-repeated-near-miss.sw:34:23 ]
+    │
+ 34 │   rewrite picked then ?
+    │                       ┬  
+    │                       ╰── xs: List Nat
+    │                           j: Nat
+    │                           b: Nat
+    │                           r: Nat
+    │                           picked: (xs.map double).getOr j 0 = b
+    │                           ⊢ b + copies xs j = r
+────╯

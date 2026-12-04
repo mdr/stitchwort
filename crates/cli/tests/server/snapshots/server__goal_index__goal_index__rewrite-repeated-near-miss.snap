@@ -1,0 +1,58 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: json
+---
+[
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "xs",
+          "type": "List Nat"
+        },
+        {
+          "name": "j",
+          "type": "Nat"
+        },
+        {
+          "name": "b",
+          "type": "Nat"
+        },
+        {
+          "name": "r",
+          "type": "Nat"
+        },
+        {
+          "name": "picked",
+          "type": "(xs.map double).getOr j 0 = b"
+        }
+      ],
+      "lemma": "theorem confirmedGoal1 (xs: List Nat) (j: Nat) (b: Nat) (r: Nat) (picked: (xs.map double).getOr j 0 = b): b + copies xs j = r := ?",
+      "target": "b + copies xs j = r"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "xs: List Nat\nj: Nat\nb: Nat\nr: Nat\npicked: (xs.map double).getOr j 0 = b\n⊢ b + copies xs j = r",
+        "range": [
+          33,
+          22,
+          33,
+          23
+        ]
+      }
+    ],
+    "message": "in `confirmed`",
+    "notes": [],
+    "range": [
+      33,
+      22,
+      33,
+      23
+    ],
+    "severity": "goal"
+  }
+]

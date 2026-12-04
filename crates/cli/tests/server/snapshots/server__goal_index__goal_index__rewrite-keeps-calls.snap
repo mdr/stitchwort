@@ -35,20 +35,20 @@ expression: json
         "file": 0,
         "message": "x: Nat\nk: Nat\nb: Nat\nsame: b = k\n⊢ depthAt k (grow 2 (Leaf x)) = k\n  computes to depthAt k (Node (Node (Leaf x) (Leaf x)) (Node (Leaf x) (Leaf x))) = k",
         "range": [
-          17,
-          20,
-          17,
-          21
+          16,
+          101,
+          16,
+          102
         ]
       }
     ],
     "message": "in `onTheGoal`",
     "notes": [],
     "range": [
-      17,
-      20,
-      17,
-      21
+      16,
+      101,
+      16,
+      102
     ],
     "severity": "goal"
   }
