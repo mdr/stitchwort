@@ -1,5 +1,5 @@
 {
-  "next": 5872,
+  "next": 5876,
   "tickets": [
     {
       "id": 47,
@@ -41490,12 +41490,12 @@
     {
       "id": 5870,
       "title": "Stepped ranges/slices: every n-th element from an offset (Python s[i::n], Rust step_by, F# r .. p .. n); design note: range step syntax vs List/Array functions, then build",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "scratchpad/sw-5870",
       "labels": [],
       "epic": "std-library",
-      "body": "From the AoC session (day 4 Reddit thread; it relays Matt's 'do now'), 4 Dec. Opus paper lane first (15 min), D question for the user-visible form.",
+      "body": "From the AoC session (day 4 Reddit thread; it relays Matt's 'do now'), 4 Dec. Opus paper lane first (15 min), D question for the user-visible form.\n\n11:11: note done (4 min, est. 15). Rec: library functions, no syntax (reaffirms ranges.md R6), D3944 on the page. Orchestrator's call: step 0 gives just the start (x % 0 = x makes membership unconditional; callers never prove p ≠ 0). Stages SW-5872 SW-5873 SW-5874; stage 4 is the AoC session's. Finding: no ∣ operator (noted only). Model result: Opus, worked, 4 min (est. 15).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -41509,6 +41509,58 @@
       "labels": [],
       "epic": "std-library",
       "body": "From the AoC session (Matt: backlog, don't start), 4 Dec. Motivation: day 4's Requirement (AnyColor identity, Clash absorbing, merge); NeilNjae's Haskell mconcat. Matt earlier deferred a commutative-ring interface.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5872,
+      "title": "Stepped ranges stage 1: List.stepRange a b p, stepRangeFrom, List.everyNth / Text.everyNth (step 0 = just the start), tests, main lemmas, guide + syntax.md",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From SW-5870 (docs/proposals/stepped-ranges.md). Sonnet, 45 min. Waits for D3944.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5873,
+      "title": "Stepped ranges stage 2: auto/arithmetic read x ∈ stepRange as its bounds; Array.everyNth with direct index reads",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From SW-5870 (docs/proposals/stepped-ranges.md). Sonnet, 45 min. After stage 1.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5874,
+      "title": "Stepped ranges stage 3: % p lemmas (everyNthMod, everyNthColumns, membership ↔ (x - a) % p = 0)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From SW-5870 (docs/proposals/stepped-ranges.md). Opus, 60 min. After stage 1, beside stage 2.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5875,
+      "title": "List.transpose doc: it cuts to the first row's width, so chunksOf p |> .transpose works only because the first chunk is longest",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "docs-tutorials",
+      "body": "From SW-5870 (docs/proposals/stepped-ranges.md). DeepSeek, 10 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
