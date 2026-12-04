@@ -39,6 +39,14 @@ theorem Decidable.toBoolOfNot ∀ [p: Prop] (d: Decidable p) (n: ¬p): Decidable
   | { holds = True, sound = s, complete = c } => Void.impossible (n (s byComputing))
   | { holds = False, sound = s, complete = c } => byComputing
 
+--| Double negation of a decided proposition: what `¬(n ≠ 3)` says about `n = 3`.
+-- In the core: a guarded arm's equations use it for a `¬Q` condition, and
+-- every guard counts it as a need, so in a library file it would load that
+-- file into every program with a guard or a repeated name.
+theorem Decidable.notNotOf ∀ [p: Prop] (d: Decidable p) (n: ¬¬p): p := match e: d.holds with
+  | True => d.sound e
+  | False => Void.impossible (n (Decidable.refute d e))
+
 --| The decision that `p` holds, from a proof of it, for a decision whose
 --| answer is known.
 def Decidable.yes [p: Prop] (h: p): Decidable p := { holds = True, sound = e => h, complete = x => byComputing }
