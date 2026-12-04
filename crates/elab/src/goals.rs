@@ -489,6 +489,12 @@ fn stated(
     if term.subterms().any(|(t, _)| redex(t)) {
         return None;
     }
+    // A hole's type left to inference (`(x => x) ?`) is a metavariable here,
+    // solved by now, and prints as `_`: no more of the statement as written
+    // than the goal's own print.
+    if term.subterms().any(|(t, _)| matches!(t, Term::Meta(_))) {
+        return None;
+    }
     Some(pretty::term_for_goal_in(g, scope, names, predicates, &term))
 }
 

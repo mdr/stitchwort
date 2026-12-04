@@ -1,0 +1,184 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: json
+---
+[
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "facts": [
+        "a = y"
+      ],
+      "hypotheses": [
+        {
+          "name": "p",
+          "type": "Nat → Nat → Prop"
+        },
+        {
+          "name": "a",
+          "type": "Nat"
+        },
+        {
+          "name": "y",
+          "type": "Nat"
+        }
+      ],
+      "lemma": "theorem pairsGoal1 (p: Nat → Nat → Prop) (a: Nat) (y: Nat) (h: a = y): p a y := ?",
+      "target": "p a y"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "p: Nat → Nat → Prop\na: Nat\ny: Nat\na = y\n⊢ p a y",
+        "range": [
+          11,
+          12,
+          11,
+          13
+        ]
+      }
+    ],
+    "message": "in `pairs`",
+    "notes": [],
+    "range": [
+      11,
+      12,
+      11,
+      13
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "facts": [
+        "a ≠ b"
+      ],
+      "hypotheses": [
+        {
+          "name": "p",
+          "type": "Nat → Nat → Prop"
+        },
+        {
+          "name": "a",
+          "type": "Nat"
+        },
+        {
+          "name": "b",
+          "type": "Nat"
+        }
+      ],
+      "lemma": "theorem pairsGoal2 (p: Nat → Nat → Prop) (a: Nat) (b: Nat) (h: a ≠ b): p a b := ?",
+      "target": "p a b"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "p: Nat → Nat → Prop\na: Nat\nb: Nat\na ≠ b\n⊢ p a b",
+        "range": [
+          12,
+          12,
+          12,
+          13
+        ]
+      }
+    ],
+    "message": "in `pairs`",
+    "notes": [],
+    "range": [
+      12,
+      12,
+      12,
+      13
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "facts": [
+        "(a == a✝¹ && a == a✝) = True"
+      ],
+      "hypotheses": [
+        {
+          "name": "p",
+          "type": "(Nat, Nat, Nat) → Prop"
+        },
+        {
+          "name": "a",
+          "type": "Nat"
+        }
+      ],
+      "target": "p (a, a✝¹, a✝)"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "p: (Nat, Nat, Nat) → Prop\na: Nat\n(a == a✝¹ && a == a✝) = True\n⊢ p (a, a✝¹, a✝)",
+        "range": [
+          15,
+          17,
+          15,
+          18
+        ]
+      }
+    ],
+    "message": "in `triples`",
+    "notes": [],
+    "range": [
+      15,
+      17,
+      15,
+      18
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "facts": [
+        "(a✝² == a✝¹ && a✝² == a✝) = False"
+      ],
+      "hypotheses": [
+        {
+          "name": "p",
+          "type": "(Nat, Nat, Nat) → Prop"
+        },
+        {
+          "name": "t",
+          "type": "(Nat, Nat, Nat)"
+        }
+      ],
+      "target": "p t"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "p: (Nat, Nat, Nat) → Prop\nt: (Nat, Nat, Nat)\n(a✝² == a✝¹ && a✝² == a✝) = False\n⊢ p t",
+        "range": [
+          16,
+          9,
+          16,
+          10
+        ]
+      }
+    ],
+    "message": "in `triples`",
+    "notes": [],
+    "range": [
+      16,
+      9,
+      16,
+      10
+    ],
+    "severity": "goal"
+  }
+]
