@@ -1,5 +1,5 @@
 {
-  "next": 6037,
+  "next": 6038,
   "tickets": [
     {
       "id": 47,
@@ -43826,6 +43826,19 @@
       "labels": [],
       "epic": "syntax-language",
       "body": "D3956 yes (Matt, 4 Dec 21:46, decisions page): spelling if c => x. Design: docs/proposals/collection-literals.md §5.4, §6, stage 1 (SW-6029). First check: parser if always needs else; whether comprehensions are inside a tools/fmt slice. Opus, est. 40 min.\n\n21:47 lane started (Opus, est. 40 min).",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6037,
+      "title": "Spreadable things: one rule for what .. (and comprehension sources) accept: a fixed set (List, NonEmptyList, Option), any type with a toList method, or an interface over the container type (Type 0, avoiding D168's Functor problem); short design note, then D question; covers D3958's ..opt",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "D3958 yes (Matt, 4 Dec 21:55, in chat): support ..opt; Matt asked whether a type class for iterable things should decide what spreads. Note first (Opus, ~30 min), in docs/proposals/collection-literals.md as a section; consider Set, Map (pairs), Array, Text, user types; ordering and cost of hidden conversions; proofs see T.toList e; same rule for comprehension sources (module.rs GENERATOR reads NonEmptyList through toList today). After SW-6036.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
