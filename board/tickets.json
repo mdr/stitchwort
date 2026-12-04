@@ -42821,12 +42821,12 @@
     {
       "id": 5964,
       "title": "std Float.Model.isqrtFrom: decreasing guess instead of fuel 64 with a silent fallback (Float.sqrt is defined by it)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "overmind:SW-5964",
       "labels": [],
       "epic": "std-library",
-      "body": "D3952 (Matt, 4 Dec): fuel rules, docs/proposals/fuel.md §4. Migration item 2 (rule 1). Std hashes change; re-record all hash_stability snapshots. Sonnet, 20 min.",
+      "body": "D3952 (Matt, 4 Dec): fuel rules, docs/proposals/fuel.md §4. Migration item 2 (rule 1). Std hashes change; re-record all hash_stability snapshots. Sonnet, 20 min.\n\n16:39 4 Dec: Overmind lane SW-5964 (with SW-5969) after its fmt-check/bench gap; Sonnet, est. 35 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42886,12 +42886,12 @@
     {
       "id": 5969,
       "title": "AoC 2020 day 19: main never checks rules.productive, the premise of the proof that the fuel is enough; Fail if not productive",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "overmind:SW-5964",
       "labels": [],
       "epic": "aoc-older",
-      "body": "D3952 (Matt, 4 Dec): fuel rules, docs/proposals/fuel.md §4. Migration item 9. Sonnet/DeepSeek, 15 min.",
+      "body": "D3952 (Matt, 4 Dec): fuel rules, docs/proposals/fuel.md §4. Migration item 9. Sonnet/DeepSeek, 15 min.\n\n16:39 4 Dec: Overmind lane SW-5964 (with SW-5969) after its fmt-check/bench gap; Sonnet, est. 35 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
