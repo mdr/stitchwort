@@ -41735,15 +41735,18 @@
     {
       "id": 5887,
       "title": "Equality patterns stage 1: detect a name repeated in one pattern; E-PATTERN-REPEAT everywhere (arms too, for one batch); rename offenders the checks find",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "SW-5887",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5883 (docs/proposals/equality-patterns.md). Waits for D3947/D3948. Opus, 35 min.\n\n12:09 4 Dec: D3947 and D3948 accepted by Matt (12:08-12:09). Ready; next free build slot.\n\n12:12 4 Dec: Opus, est. 35 min.\n\n12:37: lane done (67273dcdf, 9bb5c2f56; 24 min, est. 35). 13 sites renamed with _ (meaning kept); no tools/fmt grammar or acceptance change. Waiting for SW-5892's verifier to merge. Findings SW-5915 SW-5916 SW-5917 SW-5918.",
+      "body": "From SW-5883 (docs/proposals/equality-patterns.md). Waits for D3947/D3948. Opus, 35 min.\n\n12:09 4 Dec: D3947 and D3948 accepted by Matt (12:08-12:09). Ready; next free build slot.\n\n12:12 4 Dec: Opus, est. 35 min.\n\n12:37: lane done (67273dcdf, 9bb5c2f56; 24 min, est. 35). 13 sites renamed with _ (meaning kept); no tools/fmt grammar or acceptance change. Waiting for SW-5892's verifier to merge. Findings SW-5915 SW-5916 SW-5917 SW-5918.\n\nVerified on main (lowering 199, pattern-repeat and shadow examples, codes, prelude hash; AoC 2025 day 8 proofs and tools/fmt renamed namespaces check clean: 203/203) and pushed. Model result: Opus, worked, 24 min (est. 35).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "9bb5c2f56",
+        "67273dcdf"
+      ]
     },
     {
       "id": 5888,
@@ -41774,15 +41777,18 @@
     {
       "id": 5890,
       "title": "L-SHADOW misses a repeat inside one pattern ((a, a, a), let (a, a), ((a, a)) =>, (a, a) in ps); match induct accepts a repeated binder name silently",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-5883 (docs/proposals/equality-patterns.md). Findings 1-2; likely folded into stage 1. Sonnet, 15 min.",
+      "body": "From SW-5883 (docs/proposals/equality-patterns.md). Findings 1-2; likely folded into stage 1. Sonnet, 15 min.\n\nFolded into SW-5887.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "9bb5c2f56",
+        "67273dcdf"
+      ]
     },
     {
       "id": 5891,
