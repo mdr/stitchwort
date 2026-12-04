@@ -41239,11 +41239,11 @@
       "id": 5852,
       "title": "Lint L-UNUSED-IMPORT: a hint for a name in an import list nothing uses (import Std (…, Set, …) after the last Set use went), quick fix removes it from the list (or the import if it empties); same term, hashes kept. Decide what counts as a use: dot calls (.toSet resolves Set's namespace), instances, types only in signatures, re-exports",
       "status": "doing",
-      "agent": "Fable",
+      "agent": "Opus",
       "where": "SW-5852",
       "labels": [],
       "epic": "diagnostics",
-      "body": "Matt asked, via the AoC session, 4 Dec. Repro: aoc/src/Aoc/Year2026/Day04/Day04.sw had import Std (Bool, Char, Fail, IO, List, Nat, Set, Text); after .toSet |> .size became .unique.length nothing used Set, and stitchwort lint gave 0 hints. If something makes it hard (names used only through dot notation or instances), the lane says so. Siblings: L-UNUSED-PATTERN, L-UNUSED-ABILITY. Sonnet/Fable, 45 min. Backlog.\n\n09:27 4 Dec: Fable build lane (Matt asked), est. 45 min.",
+      "body": "Matt asked, via the AoC session, 4 Dec. Repro: aoc/src/Aoc/Year2026/Day04/Day04.sw had import Std (Bool, Char, Fail, IO, List, Nat, Set, Text); after .toSet |> .size became .unique.length nothing used Set, and stitchwort lint gave 0 hints. If something makes it hard (names used only through dot notation or instances), the lane says so. Siblings: L-UNUSED-PATTERN, L-UNUSED-ABILITY. Sonnet/Fable, 45 min. Backlog.\n\n09:27 4 Dec: Fable build lane (Matt asked), est. 45 min.\n\n09:35: Fable lane hit the weekly limit mid-work; its uncommitted work saved as WIP 717e43150 on the branch; continued on Opus (Matt asked), est. 40 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
