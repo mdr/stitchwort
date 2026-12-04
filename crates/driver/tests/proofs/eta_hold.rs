@@ -134,6 +134,7 @@ fn the_library_types_with_eta_by_shape() {
             "Ring.Env",
             "Ring.Mono",
             "Fail",
+            "Ring.REnv",
             "Emit"
         ]
     );
