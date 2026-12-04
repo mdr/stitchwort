@@ -82,18 +82,14 @@ theorem mismatchesTrue ∀ (barcode: Barcode): mismatches (barcode.map stripeCod
       let size := Nat.nextPowerOfTwo (2 * length - 1)
       let powerOfTwo := nextPowerOfTwoIs (2 * length - 1)
       let chosen := findTransformModulus size (192 * length) powerOfTwo
-      let found := findTransformModulusSuits size (192 * length) powerOfTwo
-      let reads := suitsReads chosen size (192 * length) found.left
+      let (suited, prime) := findTransformModulusSuits size (192 * length) powerOfTwo
+      let (above, halfTurn, invertible) := suitsReads chosen size (192 * length) suited
       let fits := (shift: Nat) =>
-        (arithmetic [mismatchCountAtMost stripes shift, lengths, reads.left]: mismatchCount codes shift
-          < chosen.modulus)
+        (arithmetic [mismatchCountAtMost stripes shift, lengths, above]: mismatchCount codes shift < chosen.modulus)
       let counts :=
-        countsFromSpectrum chosen.rootMod codes size found.right powerOfTwo reads.right.left reads.right.right
+        countsFromSpectrum chosen.rootMod codes size prime powerOfTwo halfTurn invertible
           (Nat.leNextPowerOfTwo (2 * length - 1))
           fits
-      let unfolded: mismatches codes
-        = ((inverseTransform chosen.rootMod (spectrum chosen.rootMod size codes)).toList.take length).map .value :=
-        byComputing
       calc mismatches codes
         _ = ((inverseTransform chosen.rootMod (spectrum chosen.rootMod size codes)).toList.take length).map .value :=
           byComputing
