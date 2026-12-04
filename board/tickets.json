@@ -42599,12 +42599,12 @@
     {
       "id": 5948,
       "title": "Recursion guard test lists 9 new functions from today's lanes: consume.rs judge/order/owned/tree/visit and time.rs type_value (SW-5894), lower/repeats.rs has_absurd/walk and lower/tests/patterns.rs first_alt (SW-5888). Guard or state each (Depth comment, nesting guard, or loop)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "SW-5949 (consume/time part), SW-5942 (lower part)",
       "labels": [],
       "epic": "test-infra",
-      "body": "Found by the SW-5922 verifier, 4 Dec. Lanes should run recursion::self_recursion_is_guarded_or_stated when adding recursive Rust functions (brief line). Sonnet, 30 min.\n\nlower/ part done in SW-5942 (e4dccb57f); consume.rs/time.rs part in SW-5949.",
+      "body": "Found by the SW-5922 verifier, 4 Dec. Lanes should run recursion::self_recursion_is_guarded_or_stated when adding recursive Rust functions (brief line). Sonnet, 30 min.\n\nlower/ part done in SW-5942 (e4dccb57f); consume.rs/time.rs part in SW-5949.\n\nAll 9 functions guarded (SW-5942, SW-5949) plus lint_guard_repeat binders (mine); recursion test green on main.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42612,25 +42612,27 @@
     {
       "id": 5949,
       "title": "W-ARRAY-COPY false positive: in (array.push 1, array.push 2) both pushes warn; the second is the last use and is in place (consume.rs last_use treats an earlier changing use as still holding the array)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "SW-5949",
       "labels": [],
       "epic": "performance",
-      "body": "From SW-5908 (Opus). Fix in the analysis, which also fixes the time. Sonnet, 25 min. Before the SW-5909 pilot.\n\n14:46 4 Dec: Sonnet with SW-5950 and SW-5948's consume.rs/time.rs functions, est. 45 min.\n\n15:41: lane done (d1baafa6e, 65 min, est. 45). Merged; verifying. Machine copy gap added to SW-5935. Finding SW-5962.",
+      "body": "From SW-5908 (Opus). Fix in the analysis, which also fixes the time. Sonnet, 25 min. Before the SW-5909 pilot.\n\n14:46 4 Dec: Sonnet with SW-5950 and SW-5948's consume.rs/time.rs functions, est. 45 min.\n\n15:41: lane done (d1baafa6e, 65 min, est. 45). Merged; verifying. Machine copy gap added to SW-5935. Finding SW-5962.\n\nVerified on main (cost_audit, array-copy examples, hashes; recursion test green after my binders loop) and pushed. Model result: Sonnet, worked, 65 min (est. 45).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "d1baafa6e"
+      ]
     },
     {
       "id": 5950,
       "title": "W-ARRAY-COPY: table.cells.set i 1 with table used later gives the not-owned reason, not the record one (match form gives record); and in a match arm the 'used again' label covers the definition header instead of the later use",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "SW-5949",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-5908 (Opus). Sonnet, 25 min. Pair with the false positive.",
+      "body": "From SW-5908 (Opus). Sonnet, 25 min. Pair with the false positive.\n\nVerified on main (cost_audit, array-copy examples, hashes; recursion test green after my binders loop) and pushed. Model result: Sonnet, worked, 65 min (est. 45).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
