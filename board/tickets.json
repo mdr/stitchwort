@@ -43162,12 +43162,12 @@
     {
       "id": 5989,
       "title": "rewrite writes its rewritten hypothesis computed rather than as written (rewrite same at big gives depthAt k (Node (Node …)) for grow 2; AoC day 4 sees transform.butterflies / findTransformModulus unfolded), and rewrite big on a goal with a huge side runs out (E-RESOURCE); write results as the source wrote them",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5989",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5986 (Opus); repro was scratchpad/sw-5986/probe/p2.sw (copied to scratchpad/sw-5989-repro). AoC session's day 4 workarounds simplify after. Opus, 45 min.",
+      "body": "From SW-5986 (Opus); repro was scratchpad/sw-5986/probe/p2.sw (copied to scratchpad/sw-5989-repro). AoC session's day 4 workarounds simplify after. Opus, 45 min.\n\n18:13: lane started, Opus, est. 45 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
