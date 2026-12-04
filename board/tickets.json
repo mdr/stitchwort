@@ -1,5 +1,5 @@
 {
-  "next": 5983,
+  "next": 5984,
   "tickets": [
     {
       "id": 47,
@@ -43064,6 +43064,19 @@
       "labels": [],
       "epic": "proof-automation",
       "body": "Paper lane for SW-5980 and SW-5981. Opus, 40 min. End state judged, not migration cost (D2303); D question for Matt if it adds a std interface.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5983,
+      "title": "Std lemmas for day 4's transform proof: Array.sizeTabulate, Array.getOrTabulate (i < n → (Array.tabulate n f).getOr i d = f i); Mod.ofNatSumBy (Mod.ofNat (xs.sumBy f) = xs.sumBy (x => Mod.ofNat (f x))); powers of an inverse (x * y = Mod.one → Mod.pow y e * Mod.pow x e = Mod.one)",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5983",
+      "labels": [],
+      "epic": "std-library",
+      "body": "AoC session, 4 Dec, with SW-5980/5981. Routine std proofs. Sonnet, 30 min.\n\n17:18: lane started, Sonnet, est. 30 min; Matt: AoC needs are the priority.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
