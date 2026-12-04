@@ -41755,15 +41755,18 @@
     {
       "id": 5888,
       "title": "Equality patterns stage 2: a repeat in an arm means equal (lowered to guard if c = c✝ via DecEq), c✝ display, messages, go-to-definition/rename, syntax.md, guide, feature-tour page",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "SW-5888",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5883 (docs/proposals/equality-patterns.md). After stage 1. Opus, 50 min.\n\n12:57 4 Dec: Opus, est. 50 min.\n\n13:42: lane done (621d1f396, 50 min, est. 50). Same term as the hand-written guard (kernel-checked by byComputing in the examples). Merged; verifying, recording hash snapshots for the new examples. Findings SW-5928 SW-5929 SW-5930.",
+      "body": "From SW-5883 (docs/proposals/equality-patterns.md). After stage 1. Opus, 50 min.\n\n12:57 4 Dec: Opus, est. 50 min.\n\n13:42: lane done (621d1f396, 50 min, est. 50). Same term as the hand-written guard (kernel-checked by byComputing in the examples). Merged; verifying, recording hash snapshots for the new examples. Findings SW-5928 SW-5929 SW-5930.\n\nVerified on main (lower, hash_stability incl. 4 new snapshots, pattern-repeat/guard/shadow examples, goals, codes, lsp navigation: 219/219) and pushed. Model result: Opus, worked, 50 min (est. 50).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "621d1f396",
+        "c20e89e27"
+      ]
     },
     {
       "id": 5889,
