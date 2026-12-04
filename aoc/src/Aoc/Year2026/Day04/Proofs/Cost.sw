@@ -34,29 +34,6 @@ theorem printableInTimeAtMost ∀ (requirements: List Requirement) (length: Nat)
     arithmetic
   arithmetic [exact, mergeFromTimeAtMost length (Array.replicate length AnyColor) 0 requirements]
 
---| `List.find` with a test that costs at most `k` on each element of the list: `k + 1` calls
---| per element, and one for `[]`.
-theorem findTimeAtMostOn ∀ (xs: List a) (p: a → Bool) (pTime: a → Nat) (k: Nat)
-    (most: ∀ (x ∈ xs) => pTime x ≤ k):
-    List.find.time xs p pTime ≤ (k + 1) * xs.length + 1 :=
-  match xs with
-    | [] => byComputing
-    | [x, ..rest] =>
-      let ih := findTimeAtMostOn rest p pTime k (y member => most y (Inr member))
-      let first := most x (Inl byComputing)
-      let spread: (k + 1) * (rest.length + 1) = (k + 1) * rest.length + k + 1 := algebra
-      match p x with
-        | True => arithmetic [first, spread]
-        | False => arithmetic [ih, first, spread]
-
-theorem lengthTimeAtMost ∀ (xs: List a): List.length.time xs ≤ 2 * xs.length + 2 := match xs with
-  | [] => byComputing
-  | [x, ..rest] => arithmetic [lengthTimeAtMost rest]
-
-theorem rangeFromTimeAtMost ∀ (count start: Nat): List.rangeFrom.time count start ≤ 2 * count + 2 := match count with
-  | Zero => byComputing
-  | Succ rest => arithmetic [rangeFromTimeAtMost rest (Succ start)]
-
 theorem requirementsTimeAtMost ∀ (barcode: Barcode):
     List.map.time barcode Stripe.requirement (stripe => Stripe.requirement.time stripe) ≤ 3 * barcode.length + 2 :=
   match barcode with
@@ -74,22 +51,19 @@ theorem fewestInstructionsTimeAtMost ∀ (barcode: Barcode):
   let tries: ∀ (length ∈ lengths) => printableIn.time requirements length ≤ 21 * n + 3 := length member =>
     let (_, below) := List.memRangeBounds length 1 (n + 1) member
     arithmetic [printableInTimeAtMost requirements length]
-  let found := findTimeAtMostOn lengths (printableIn requirements) (printableIn.time requirements) (21 * n + 3) tries
+  let found :=
+    List.findTimeAtMostOn lengths (printableIn requirements) (printableIn.time requirements) (21 * n + 3) tries
   let counted: lengths.length = n := arithmetic [List.lengthRange 1 (n + 1)]
   let foundN := rewrite counted at found then found
   let spread: (21 * n + 3 + 1) * n = 21 * (n * n) + 4 * n := algebra
-  let picked: Option.getOrElse.time (lengths.find (printableIn requirements)) 0 ≤ 2 :=
-    match lengths.find (printableIn requirements) with
-      | None => byComputing
-      | Some _ => byComputing
   arithmetic [
     foundN,
     counted,
     spread,
-    picked,
+    Option.getOrElseTimeIs (lengths.find (printableIn requirements)) 0,
     requirementsTimeAtMost barcode,
-    lengthTimeAtMost barcode,
-    rangeFromTimeAtMost n 1
+    List.lengthTimeIs barcode,
+    List.rangeFromTimeIs n 1
   ]
 
 theorem selfLeSquare ∀ (n: Nat): n ≤ n * n := match n with
