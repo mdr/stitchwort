@@ -177,7 +177,6 @@ theorem Mod.sumPowRootApart ∀ [n: Nat]
     | Succ Zero =>
       let odd: k = 2 * q + 1 := arithmetic [split, parity]
       rewrite odd then Mod.sumPowRootOdd w m q half
-    | Succ (Succ more) => Void.impossible (arithmetic [below, parity])
     | Zero =>
       let even: k = 2 * q := arithmetic [split, parity]
       match m with
