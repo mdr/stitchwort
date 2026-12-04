@@ -421,6 +421,50 @@ fn a_native_forces_again_an_argument_whose_kept_unfolding_was_taken_back() {
     );
 }
 
+/// A native kept as its call (`succ x + y`, `+` taking apart `succ x`,
+/// which computes to `Succ x`) reads back folded the same once the kept
+/// unfolding of its argument no longer fits: whether `succ x` takes a step
+/// at once is found by forcing it, not by what happens to be kept, so a
+/// goal reads back the same in a body checked fresh and one replayed
+/// (SW-6020).
+#[test]
+fn a_kept_native_reads_back_folded_the_same_after_its_argument_is_taken_back() {
+    let mut d = defs();
+    use stitchwort_core::native::{Native, register_nat, register_native_unpinned};
+    register_nat(&mut d.p.g, d.p.nat).expect("Nat");
+    register_native_unpinned(&mut d.p.g, d.p.add, Native::Add).expect("add");
+    let nat = d.p.nat;
+    let nat_ty = d.p.nat_ty();
+    let succ = define(
+        &mut d.p.g,
+        "succ",
+        arrow(nat_ty.clone(), nat_ty),
+        lam("n", Term::ctor(nat, 1, vec![v(0)])),
+    )
+    .expect("succ");
+    let g = &d.p.g;
+    let metas = Epoch(std::cell::Cell::new(1));
+    let ev = stitchwort_core::Ev {
+        metas: &metas,
+        ..g.ev()
+    };
+    let env = [Value::var(0), Value::var(1)];
+    let term = d.p.plus(app(Term::Def(succ), [v(1)]), v(0));
+    g.machine.glue.set(true);
+    let sum = eval(&ev, &env, &term).unwrap();
+    assert!(matches!(sum, Value::Call(..)), "kept as the call: {sum:?}");
+    let fresh = quote_folded(&ev, 2, &sum).unwrap();
+    // The kept unfolding of `succ x` may have used a solution that's gone.
+    metas.0.set(2);
+    let replayed = quote_folded(&ev, 2, &sum).unwrap();
+    g.machine.glue.set(false);
+    assert_eq!(format!("{fresh:?}"), format!("{replayed:?}"));
+    assert!(
+        format!("{fresh:?}").contains(&format!("{succ:?}")),
+        "written as the call: {fresh:?}"
+    );
+}
+
 /// `term` (with `level` variables) evaluated with gluing on and read back
 /// folded; checked convertible with its value without gluing.
 fn folded(g: &Kernel, level: usize, term: &Term) -> Term {
