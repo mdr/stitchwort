@@ -17,7 +17,7 @@
 //! is compiled away by the runtimes, so like a helper it adds only what it
 //! calls. A call of `g` with
 //! all its arguments adds `g.time` on them (made first, on demand), a
-//! native adds 1 (stage 4 gives natives the runtime's charges), and a
+//! kernel native adds 1, a runtime native adds its trusted time (below), and a
 //! member of `f`'s own group adds that member's `.time`, so the time
 //! functions form the same group, recurse where the originals do, and the
 //! kernel's termination check accepts them for the same reason. Each is
@@ -147,6 +147,20 @@
 //! applied to a representative `r`, under `same: q = Quot.mk r`, for every
 //! `r` ([`Elaborator::check_declared`]). So a declared time is a proved
 //! bound, and callers' times derived through it are bounds too.
+//!
+//! **Trusted times** (SW-5892, docs/proposals/array-costs.md stage 1). A
+//! definition the runtimes replace with a native (`Array.getOr`, and
+//! `Array`'s field `toList`: [`Elaborator::native_owner`]) costs what the
+//! native does, which its definition doesn't say. Std declares that cost
+//! with `@[nativeTime "f"]` on a definition taking `f`'s parameters
+//! ([`Elaborator::declare_native_time`]); a call of `f` is charged it, and
+//! its body isn't walked. It is trusted, not proved: the counter charges
+//! the same table and the audit checks callers against it. Building an
+//! `Array` from its list (its constructor) copies the list, so it costs
+//! the list's length plus 1, as the native `FromList` does; that needs
+//! the element type, read off a parameter's type, a call's result type
+//! or what the list is built from ([`Walk::elem_type`]), and a time is
+//! refused where it can't be found.
 //!
 //! **Not made** (`E-NO-TIME` when named, with the reason): theorems; a
 //! definition, or one it calls, whose result is a function taking a
@@ -1024,6 +1038,119 @@ impl Elaborator {
         // Read as one name, `f.time`, as a derived time is.
         self.tables.helper_keys.add(key);
         Ok(())
+    }
+
+    /// `@[nativeTime "f"]` on the definition `time`: `time` becomes
+    /// `f.time`, trusted rather than proved, for a definition `f` that the
+    /// runtimes replace with a native, whose cost isn't its definition's
+    /// (`Array.getOr` is O(1) on the machine, O(index) as a list). Only the
+    /// standard library may declare one, and only for a definition in
+    /// [`registry::RUNTIME_NATIVE_DEFS`](stitchwort_core::registry::RUNTIME_NATIVE_DEFS),
+    /// so no program can give its own function a cheap time; `time` takes
+    /// `f`'s parameters and returns a `Nat`. The counter charges the same
+    /// table (`reference::count_calls_charging`, [`Self::native_times`]),
+    /// and the cost audit checks the callers' times against it.
+    /// `E-ATTRIBUTE` if it can't be one.
+    pub(crate) fn declare_native_time(
+        &mut self,
+        time: DefId,
+        owner: &str,
+        at: Span,
+    ) -> std::result::Result<(), Diagnostic> {
+        let fail = |why: String| {
+            Diagnostic::error(
+                "E-ATTRIBUTE",
+                format!("this can't be `{owner}`'s trusted time"),
+            )
+            .with_label(at, format!("why: {why}"))
+            .with_note(
+                "`@[nativeTime \"f\"]` declares a definition the runtimes replace with a native \
+                 (an `Array` operation) to cost what the native does; a program's own times \
+                 are derived, or declared with a proof by `@[time \"f\"]` (docs/syntax.md, \
+                 \"Declared times\")",
+            )
+        };
+        if !self.unit.loading_prelude {
+            return Err(fail(
+                "only the standard library declares trusted times".into(),
+            ));
+        }
+        let id = match self.resolve(owner) {
+            crate::scope::Resolved::Found {
+                global: Global::Def(id),
+                rest,
+                ..
+            } if rest.is_empty() => id,
+            _ => return Err(fail(format!("`{owner}` isn't a definition in scope"))),
+        };
+        if !self.native_owner(id) {
+            return Err(fail(format!(
+                "`{owner}` isn't replaced by a native at run time, so its time is its definition's"
+            )));
+        }
+        if self.scope.get(&self.time_key(id, false)).is_some() || self.declared_time(id).is_some() {
+            return Err(fail(format!("`{owner}` has a time already")));
+        }
+        let wanted = with_codomain_after(
+            self.kernel.def(id).ty(),
+            self.kernel.def(id).arity(),
+            &self.nat().map_err(fail)?,
+        );
+        let g = &self.ev();
+        let expected =
+            stitchwort_core::value::eval(g, &[], &wanted).map_err(|d| fail(d.to_string()))?;
+        let stated = kernel::def_ty(g, time).map_err(|d| fail(d.to_string()))?;
+        if !stitchwort_core::value::conv(g, 0, &expected, &stated)
+            .map_err(|d| fail(d.to_string()))?
+        {
+            return Err(fail(format!(
+                "its type isn't `{owner}`'s parameters to `Nat`: `{}`",
+                stitchwort_core::pretty::term_for_message(g, &[], &wanted)
+            )));
+        }
+        self.tables
+            .declared_times
+            .insert(&self.session.owners, id, time);
+        let key = self.time_key(id, false);
+        self.scope.insert(&key, Global::Def(time), at, false);
+        self.tables.helper_keys.add(key);
+        Ok(())
+    }
+
+    /// The trusted times declared (`@[nativeTime]`, [`Self::declare_native_time`]):
+    /// each runtime native with its time function, for the counter to
+    /// charge (`reference::count_calls_charging`).
+    pub fn native_times(&self) -> Vec<(DefId, DefId)> {
+        let mut times: Vec<(DefId, DefId)> = (self.tables.declared_times.iter())
+            .filter(|(id, _)| self.native_owner(**id))
+            .map(|(id, time)| (*id, *time))
+            .collect();
+        times.sort_by_key(|(id, _)| id.0);
+        times
+    }
+
+    /// Whether `id` is a definition the runtimes replace with a native, so
+    /// that it may have a trusted time: one the registry binds
+    /// ([`registry::RUNTIME_NATIVE_DEFS`](stitchwort_core::registry::RUNTIME_NATIVE_DEFS)),
+    /// or `Array`'s field `toList`, whose native (`ToList`) copies the list
+    /// out. That field is a definition taking the record apart with a
+    /// `case`, not a projection, so it is recognised by that shape.
+    fn native_owner(&self, id: DefId) -> bool {
+        let registry = self.kernel.env.registry();
+        if registry.is_runtime_native(id) {
+            return true;
+        }
+        let def = self.kernel.def(id);
+        let Some(body) = def.computing_body() else {
+            return false;
+        };
+        let Term::Case(0, data, branches) = body.peel_lams(def.arity()).strip_loc() else {
+            return false;
+        };
+        registry.is_data(Builtin::Array, *data)
+            && def.arity() >= 1
+            && matches!(&**branches, [b] if b.names.len() == 1
+                && b.body.as_deref().is_some_and(|t| matches!(t.strip_loc(), Term::Var(0))))
     }
 
     /// Holds the declared time of `m` to its proof, the theorem `proof`,
@@ -1971,6 +2098,12 @@ impl Walk<'_> {
             }
             return Ok(Callee::Native);
         }
+        // A runtime native's trusted time: its definition isn't walked.
+        if let Some(time) = self.e.declared_time(id)
+            && self.e.native_owner(id)
+        {
+            return Ok(Callee::Time(time, Vec::new(), Vec::new()));
+        }
         if let Some(m) = self.group.iter().find(|m| m.id == id) {
             return Ok(Callee::Time(
                 m.time.unwrap(),
@@ -2213,7 +2346,20 @@ impl Walk<'_> {
     /// for none.
     fn cost(&self, term: &Term, d: usize) -> std::result::Result<Option<Term>, Why> {
         nesting(self.e)?;
+        let registry = self.e.kernel.env.registry();
         match term {
+            // An array's list, read out: the runtimes copy it.
+            Term::Proj(data, 0, t) if registry.is_data(Builtin::Array, *data) => {
+                let copy = self.array_copy(term, t, d)?;
+                Ok(self.plus(self.cost(t, d)?, Some(copy)))
+            }
+            // An array built from a list: the runtimes copy it in.
+            Term::Ctor(data, 0, args)
+                if registry.is_data(Builtin::Array, *data) && args.len() == 1 =>
+            {
+                let copy = self.array_copy(&args[0], &args[0], d)?;
+                Ok(self.plus(self.cost(&args[0], d)?, Some(copy)))
+            }
             Term::Loc(_, t) | Term::Ann(t, _) | Term::Proj(_, _, t) => self.cost(t, d),
             Term::Var(_)
             | Term::Def(_)
@@ -2277,6 +2423,102 @@ impl Walk<'_> {
             }
             Term::App(..) => self.app_cost(term, d, 0),
         }
+    }
+
+    /// What copying the list `list` between an array and its list costs,
+    /// `list.length + 1`, as the runtimes' `FromList` and `ToList` do
+    /// (`crates/rt/src/natives.rs`) and the counter charges. `typed` is
+    /// the array or list whose element type `List.length` is taken at.
+    fn array_copy(&self, list: &Term, typed: &Term, d: usize) -> std::result::Result<Term, Why> {
+        let registry = self.e.kernel.env.registry();
+        let length = registry
+            .def(Builtin::ListLength)
+            .ok_or("no `List.length`")?;
+        let elem = self.elem_type(typed, d)?.ok_or(
+            "it builds an array, or reads an array's `toList`, whose element type the time \
+             function can't name (a value matched out of data, or a `let`): the copy's cost \
+             needs it",
+        )?;
+        let call = Term::App(
+            Rc::new(Term::App(
+                Rc::new(Term::Def(length)),
+                Rc::new(elem),
+                Icit::Implicit,
+            )),
+            Rc::new(list.clone()),
+            Icit::Explicit,
+        );
+        Ok(self.plus(Some(call), Some(number(1))).unwrap())
+    }
+
+    /// The element type of `term`, an array or a list, at depth `d`, if it
+    /// can be read off without the types of the tree's own binders: from a
+    /// parameter's type, a call's result type, an annotation, or the list
+    /// or array it is built from.
+    fn elem_type(&self, term: &Term, d: usize) -> std::result::Result<Option<Term>, Why> {
+        let registry = self.e.kernel.env.registry();
+        let ty = match term {
+            Term::Loc(_, t) => return self.elem_type(t, d),
+            Term::Proj(data, 0, t) if registry.is_data(Builtin::Array, *data) => {
+                return self.elem_type(t, d);
+            }
+            Term::Ctor(data, 0, args)
+                if registry.is_data(Builtin::Array, *data) && args.len() == 1 =>
+            {
+                return self.elem_type(&args[0], d);
+            }
+            Term::Ctor(data, 1, args)
+                if Some(*data) == registry.data(Builtin::List) && args.len() == 2 =>
+            {
+                return self.elem_type(&args[1], d);
+            }
+            Term::Ann(_, ty) => (**ty).clone(),
+            Term::Var(ix) => match self.param(*ix, d) {
+                Some(k) => (self.m.params[k].2)
+                    .shift(&self.e.ev(), ix + 1, 0)
+                    .map_err(|e| e.to_string())?,
+                None => return Ok(None),
+            },
+            Term::App(..) => {
+                let (head, args) = spine(term);
+                let Term::Def(f) = head else {
+                    return Ok(None);
+                };
+                let mut ty = self.e.kernel.def(*f).ty().clone();
+                for (a, _) in args {
+                    let Term::Pi(_, _, _, cod, _) = ty.strip_loc() else {
+                        return Ok(None);
+                    };
+                    ty = cod
+                        .instantiate(&self.e.ev(), a)
+                        .map_err(|e| e.to_string())?;
+                }
+                ty
+            }
+            _ => return Ok(None),
+        };
+        // Read in a context of variables standing for themselves, deep
+        // enough for every variable `ty` may name, so a type that computes
+        // (`{e} List b` at the empty row is `List b`) is seen as it is.
+        let g = &self.e.ev();
+        let level = d + self.c + self.m.eta.len() + self.n + self.m.extra() + 1;
+        let env: Vec<stitchwort_core::value::Value> =
+            (0..level).map(stitchwort_core::value::Value::var).collect();
+        let value = stitchwort_core::value::eval(g, &env, &ty).map_err(|e| e.to_string())?;
+        let value = stitchwort_core::value::force(g, value).map_err(|e| e.to_string())?;
+        let stitchwort_core::value::Value::Data(data, args) = &value else {
+            return Ok(None);
+        };
+        if !(registry.is_data(Builtin::Array, *data) || Some(*data) == registry.data(Builtin::List))
+        {
+            return Ok(None);
+        }
+        let Some(elem) = args.first() else {
+            return Ok(None);
+        };
+        Ok(Some(
+            crate::check::quote_internal(g, level, elem).map_err(|e| e.to_string())?,
+        ))
     }
 
     fn costs<'t>(

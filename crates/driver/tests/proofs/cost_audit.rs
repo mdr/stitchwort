@@ -235,7 +235,10 @@ fn count(session: &mut Session, call: &str) -> (u64, String) {
     if let Some(unit) = unit {
         args.push((reference::eval(g, &[], &unit).unwrap(), Icit::Explicit));
     }
-    let (value, calls) = reference::count_calls(|| {
+    // The runtime natives' trusted times (`@[nativeTime]`) are charged as
+    // `f.time` charges them.
+    let times = session.elab.native_times();
+    let (value, calls) = reference::count_calls_charging(&times, || {
         args.into_iter()
             .try_fold(head, |f, (a, icit)| reference::apply_icit(g, f, a, icit))
     });
@@ -245,10 +248,13 @@ fn count(session: &mut Session, call: &str) -> (u64, String) {
         !matches!(value, Value::Neutral(..)),
         "`{call}` is stuck: {value:?}"
     );
-    let breakdown = (calls.by_def().into_iter())
+    let mut breakdown = (calls.by_def().into_iter())
         .map(|(id, n)| format!("{} {n}", g.def(id).name()))
-        .collect::<Vec<_>>()
-        .join(", ");
+        .collect::<Vec<_>>();
+    if calls.copied() > 0 {
+        breakdown.push(format!("array copies {}", calls.copied()));
+    }
+    let breakdown = breakdown.join(", ");
     (calls.total(), breakdown)
 }
 
@@ -1017,6 +1023,130 @@ fn constants_proofs_and_if_cost_what_the_runtime_does() {
             let (counted, breakdown) = count(session, &call);
             assert_eq!(counted, n, "{call}: {breakdown}");
         }
+    });
+}
+
+/// `Array`'s operations, charged their trusted times (`@[nativeTime]`,
+/// docs/proposals/array-costs.md stage 1) by both the derivation and the
+/// counter, and building an array from a list or reading its list back
+/// charged a copy, so callers' derived times count exactly.
+const ARRAY_SOURCE: &str = "namespace CostAuditArrays
+
+import Std (Array, List, Nat)
+
+def readEach: Array Nat → List Nat → Nat
+  | array, [] => 0
+  | array, [i, ..rest] => array.getOr i 0 + readEach array rest
+
+def setEach: Array Nat → List Nat → Array Nat
+  | array, [] => array
+  | array, [i, ..rest] => setEach (array.set i 1) rest
+
+def pushAll: Array Nat → List Nat → Array Nat
+  | array, [] => array
+  | array, [x, ..rest] => pushAll (array.push x) rest
+
+def popOnce (array: Array Nat): Nat := match array.pop with
+  | None => 0
+  | Some (rest, x) => x + rest.size
+
+def roundTrip (xs: List Nat): List Nat := xs.toArray.toList
+
+def sizes (xs: List Nat): Nat := (Array.replicate xs.length 0).size + xs.toArray.size
+
+def mapped (xs: List Nat): Array Nat := xs.toArray.map (x => x + 1)
+
+def doubles (n: Nat): Array Nat := Array.tabulate n (i => i * 2)
+
+def lookups (xs: List Nat): Nat := (xs.toArray.get 0).getOr 0 + xs.toArray.getOr 1 0
+";
+
+/// `n` numbers in an array.
+fn array(n: usize) -> String {
+    format!("({}.toArray)", numbers(n))
+}
+
+const ARRAYS: &[Pair] = &[
+    Pair {
+        f: "CostAuditArrays.readEach",
+        time: "CostAuditArrays.readEach.time",
+        args: |n| vec![array(n), numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditArrays.setEach",
+        time: "CostAuditArrays.setEach.time",
+        args: |n| vec![array(n), numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditArrays.pushAll",
+        time: "CostAuditArrays.pushAll.time",
+        args: |n| vec![array(n), numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditArrays.popOnce",
+        time: "CostAuditArrays.popOnce.time",
+        args: |n| vec![array(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditArrays.roundTrip",
+        time: "CostAuditArrays.roundTrip.time",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditArrays.sizes",
+        time: "CostAuditArrays.sizes.time",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditArrays.mapped",
+        time: "CostAuditArrays.mapped.time",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditArrays.doubles",
+        time: "CostAuditArrays.doubles.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditArrays.lookups",
+        time: "CostAuditArrays.lookups.time",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+];
+
+#[test]
+fn array_operations_cost_their_natives_times() {
+    with_pilot(Some(ARRAY_SOURCE), |session| {
+        for pair in ARRAYS {
+            for s in samples(session, pair) {
+                eprintln!(
+                    "{}: counted {}, claimed {} ({})",
+                    s.call, s.counted, s.claimed, s.breakdown
+                );
+            }
+        }
+        let mismatches = audit(session, ARRAYS);
+        assert!(mismatches.is_empty(), "{mismatches:#?}");
+        // Reads cost 1 wherever the index is; a change, a copy.
+        ensure_time(session, "Std.Array.getOr.time Std.Array.set.time");
+        let big = array(100);
+        assert_eq!(
+            time(session, &format!("Std.Array.getOr.time {big} 50 0")),
+            1
+        );
+        assert_eq!(
+            time(session, &format!("Std.Array.set.time {big} 50 7")),
+            101
+        );
     });
 }
 

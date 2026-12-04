@@ -43,16 +43,35 @@ def Array.empty: Array a := { toList = [] }
 --| `count` copies of `x`: how a table indexed by number starts, `Array.replicate (count := 10) 0`.
 def Array.replicate (count: Nat) (x: a): Array a := { toList = List.replicate count x }
 
+--| `Array.replicate`'s time, `Array.replicate.time`: `count + 1`, one step per element written, what the native that replaces it
+--| costs when a program runs, trusted rather than proved (docs/syntax.md,
+--| "Time functions").
+@[nativeTime "Array.replicate"]
+def Array.replicateTime (count: Nat) (x: a): Nat := count + 1
+
 --| The array of `f 0`, `f 1`, …, `f (count - 1)`.
 def Array.tabulate (count: Nat) (f: Nat → a): Array a := { toList = List.map (0 ..< count) f }
 
 --| The vector's elements as an array.
 def Vec.toArray (v: Vec a n): Array a := { toList = Vec.toList v }
 
+--| `array.toList`'s time, `Array.toList.time`: the length plus 1, a copy of
+--| the elements into a list, what the native that reads the field costs when
+--| a program runs, trusted rather than proved (docs/syntax.md, "Time
+--| functions").
+@[nativeTime "Array.toList"]
+def Array.toListTime (array: Array a): Nat := List.length array.toList + 1
+
 -- Reading
 
 --| The number of elements. O(1) when run.
 def Array.size (array: Array a): Nat := List.length array.toList
+
+--| `Array.size`'s time, `Array.size.time`: 1, what the native that replaces it
+--| costs when a program runs, trusted rather than proved (docs/syntax.md,
+--| "Time functions").
+@[nativeTime "Array.size"]
+def Array.sizeTime (array: Array a): Nat := 1
 
 --| Whether there are no elements.
 def Array.isEmpty (array: Array a): Bool := array.size == 0
@@ -60,14 +79,32 @@ def Array.isEmpty (array: Array a): Bool := array.size == 0
 --| The element at `index`, counting from 0, or `None` past the end. O(1) when run.
 def Array.get (array: Array a) (index: Nat): Option a := List.get array.toList index
 
+--| `Array.get`'s time, `Array.get.time`: 1, what the native that replaces it
+--| costs when a program runs, trusted rather than proved (docs/syntax.md,
+--| "Time functions").
+@[nativeTime "Array.get"]
+def Array.getTime (array: Array a) (index: Nat): Nat := 1
+
 --| The element at `index`, or `fallback` past the end. O(1) when run.
 def Array.getOr (array: Array a) (index: Nat) (fallback: a): a := List.getOr array.toList index fallback
+
+--| `Array.getOr`'s time, `Array.getOr.time`: 1, what the native that replaces it
+--| costs when a program runs, trusted rather than proved (docs/syntax.md,
+--| "Time functions").
+@[nativeTime "Array.getOr"]
+def Array.getOrTime (array: Array a) (index: Nat) (fallback: a): Nat := 1
 
 --| The element at an index in range, with the proof found by `auto` or passed
 --| by name: `array.getLt 2` when `array` is known to have more than 2
 --| elements. O(1) when run.
 def Array.getLt (array: Array a) (index: Nat) [auto ok: index < array.size]: a :=
   List.getLt array.toList index [ok := ok]
+
+--| `Array.getLt`'s time, `Array.getLt.time`: 1, what the native that replaces it
+--| costs when a program runs, trusted rather than proved (docs/syntax.md,
+--| "Time functions").
+@[nativeTime "Array.getLt"]
+def Array.getLtTime (array: Array a) (index: Nat) [auto ok: index < array.size]: Nat := 1
 
 --| The elements as a vector of the array's size.
 def Array.toVec (array: Array a): Vec a array.size := Vec.fromList array.toList
@@ -78,15 +115,42 @@ def Array.toVec (array: Array a): Vec a array.size := Vec.fromList array.toList
 --| unchanged. O(1) when run, in place when nothing else holds the array.
 def Array.set (array: Array a) (index: Nat) (value: a): Array a := { toList = List.set array.toList index value }
 
+--| `Array.set`'s time, `Array.set.time`: `array.size + 1`, a copy of the array: the native changes it in
+--| place when nothing else holds it and copies it otherwise, and until the
+--| time can tell the two apart (docs/proposals/array-costs.md §3, D3949)
+--| every change is charged the copy, what the native that replaces it
+--| costs when a program runs, trusted rather than proved (docs/syntax.md,
+--| "Time functions").
+@[nativeTime "Array.set"]
+def Array.setTime (array: Array a) (index: Nat) (value: a): Nat := array.size + 1
+
 --| The array with `value` added at the end. Amortised O(1) when run, in
 --| place when nothing else holds the array.
 def Array.push (array: Array a) (value: a): Array a := { toList = List.append array.toList [value] }
+
+--| `Array.push`'s time, `Array.push.time`: `array.size + 1`, a copy of the array: the native changes it in
+--| place when nothing else holds it and copies it otherwise, and until the
+--| time can tell the two apart (docs/proposals/array-costs.md §3, D3949)
+--| every change is charged the copy, what the native that replaces it
+--| costs when a program runs, trusted rather than proved (docs/syntax.md,
+--| "Time functions").
+@[nativeTime "Array.push"]
+def Array.pushTime (array: Array a) (value: a): Nat := array.size + 1
 
 --| The array without its last element, and that element; `None` if it is
 --| empty. O(1) when run, in place when nothing else holds the array.
 def Array.pop (array: Array a): Option (Array a, a) := match List.reverse array.toList with
   | [] => None
   | [x, ..rest] => Some ({ toList = List.reverse rest }, x)
+
+--| `Array.pop`'s time, `Array.pop.time`: `array.size + 1`, a copy of the array: the native changes it in
+--| place when nothing else holds it and copies it otherwise, and until the
+--| time can tell the two apart (docs/proposals/array-costs.md §3, D3949)
+--| every change is charged the copy, what the native that replaces it
+--| costs when a program runs, trusted rather than proved (docs/syntax.md,
+--| "Time functions").
+@[nativeTime "Array.pop"]
+def Array.popTime (array: Array a): Nat := array.size + 1
 
 --| The array with `f` applied to the element at `index`; past the end,
 --| unchanged. In place when nothing else holds the array.

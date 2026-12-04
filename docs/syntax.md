@@ -755,6 +755,7 @@ export type Drawing = { readonly type: string; readonly shapes: Shape[] };
 | `walk` (no argument) | a theorem `R … (() => f x…) post` in a walk family | the lemma every walk uses for a call of `f` in that family, one per function and family; for a two-run family, one per pair of functions, and a run it leaves open (a variable: "any parser") counts as every function, so `(fail, any)` and `(fail, bump)` overlap and the second is `E-WALK-LEMMA` (see [`byWalking`](#bywalking)) |
 | `walk.bind`, `walk.done`, `walk.weaken` (no argument) | a theorem about `() => j (p())`, `() => x`, or a weaker post | declares a walk family: its lemma for a bind, a value, and weakening a post (see [`byWalking`](#bywalking)) |
 | `time "f"` | a theorem `∀ … => T ≤ g …` | `g` is `f`'s time function, `f.time`: a bound, proved for every representative of a quotient `f` computes with (see [Declared times](#declared-times-time)) |
+| `nativeTime "f"` | a definition in the standard library | it is the trusted time of `f`, a definition the runtimes replace with a native (an `Array` operation): `f.time` is what the native costs, not proved (see [Time functions](#time-functions)) |
 | `allow "LINT"` | a definition, an exported definition or a theorem | the lint of that name doesn't report on it; `allow` may be written once per lint (see [Lints](#lints)) |
 | `tailrec` (no argument) | a definition, an exported definition or a local definition | every recursive call of it is a tail call, so it runs as a loop on every backend (see below) |
 | `js.unboxed` (no argument) | a record without parameters with exactly one field that has a property | its field's own JS form (`string` for a `Text`), instead of an object; in TypeScript, `type T = string` (see Microtypes) |
@@ -1883,9 +1884,32 @@ the runtimes charge (D3873):
 - Constructors, pattern matching, field access, literals, types and proofs
   cost nothing, and so does an argument passed for a proof parameter
   (`needsProof (double n) (Nat.leAddRight (double n) 1)` costs only the
-  first `double n`): proofs are erased.
-- A built-in that the runtime computes natively (today the number
-  operations: `+`, `*`, `/`, `%`, `==`, `<`, `≤`) counts as one call.
+  first `double n`): proofs are erased. The exception is an `Array`: building
+  one from its list (`{ toList = xs }`, which `xs.toArray` does) and reading
+  its list back (`array.toList`) copy the list, so each costs its length
+  plus 1.
+- A built-in that the kernel computes natively (the number operations:
+  `+`, `*`, `/`, `%`, `==`, `<`, `≤`) counts as one call.
+- **An `Array` operation costs what its native does** (SW-5892,
+  docs/proposals/array-costs.md). The runtimes replace `Array.size`, `get`,
+  `getOr`, `getLt`, `set`, `push`, `pop` and `replicate` with natives, so
+  their `f.time` is a **trusted time** declared next to them in
+  `std/Array/Array.sw` with `@[nativeTime "f"]`, not their list
+  definition's: `size`, `get`, `getOr` and `getLt` cost 1 wherever the
+  index is (`Array.getOr.time a 50 x = 1`, where the list definition would
+  give 53), and `replicate count x` costs `count + 1`. A change (`set`,
+  `push`, `pop`) costs `array.size + 1`, a copy: the native changes the
+  array in place when nothing else holds it and copies it otherwise, and
+  until the derivation can tell the two apart (D3949) every change is
+  charged the copy. The whole-array operations (`map`, `foldLeft`,
+  `tabulate`, …) are derived from their definitions as usual. A trusted
+  time is checked by the cost audit, not proved, and only the standard
+  library may declare one, for a definition the runtimes replace
+  (`E-ATTRIBUTE` elsewhere): a program's own times are derived, or
+  declared with a proof by `@[time]` (below). On `--js` an array is a
+  version array, where reading or changing an *older* version costs the
+  number of changes made since; the trusted times are the machine's and
+  native code's (`examples/accept/time-array-natives.sw`).
 - An `if` is a branch on its test, as a `match` on a `Bool` is: it costs
   its test plus the branch taken, and the `if` itself nothing. A comparison
   costs what computing it does, so `if n < 3 then a else b` is 1 (the native
@@ -1921,9 +1945,9 @@ theorem appendTimeIs ∀ (xs ys: List a): List.append.time xs ys = xs.length + 1
 - A bound is an ordinary theorem about it, exact (`= xs.length + 1`) or not
   (`≤`); a public bound hides its constants with `O`, below.
 - The count is calls, not seconds: it bounds running time up to the work
-  one call does, and `Text.append` is counted by its definition (a walk of
-  the left text) rather than what the runtime charges, until the natives get
-  their own costs.
+  one call does. `Text.append` is still counted by its definition (a walk of
+  the left text) rather than what the runtime charges, until the text
+  natives get trusted times as `Array`'s have (SW-5566).
 - **A function parameter** `f` gets a cost parameter, `fTime`, after all
   the original ones (stage 3): it takes `f`'s arguments and gives what one
   call of `f` costs, so a call `f x` costs `fTime x`. `twice (f: Nat → Nat)
