@@ -43035,12 +43035,12 @@
     {
       "id": 5980,
       "title": "algebra over Mod n (ideally any commutative ring): normalise +, *, -, negation, numerals and Mod.pow with literal exponents, with hypotheses as algebra [h]",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5980",
       "labels": [],
       "epic": "proof-automation",
-      "body": "AoC session, 4 Dec, for Matt's goal of finishing day 4's literature-solver correctness proof (FFT identities like (u + v·w)·x = u·x + v·w·x, a³b − 2a²b² + ab³ = ab(a−b)² in Mod n, today unpacked into Mod.mulAdd/addAssoc by hand). Design first (SW-design note): generic CommRing interface + reflective normaliser vs lifting Mod n goals to Int's existing normaliser through the quotient map. Opus.\n\nD3953 yes (Matt, 4 Dec): std interface CommutativeRing (Matt's name, not CommRing), algebra over every instance. Plan in docs/proposals/ring-algebra.md (SW-5982): stage 1a std interface + Int/Mod instances + generic soundness; stage 1b ring.rs reader.",
+      "body": "AoC session, 4 Dec, for Matt's goal of finishing day 4's literature-solver correctness proof (FFT identities like (u + v·w)·x = u·x + v·w·x, a³b − 2a²b² + ab³ = ab(a−b)² in Mod n, today unpacked into Mod.mulAdd/addAssoc by hand). Design first (SW-design note): generic CommRing interface + reflective normaliser vs lifting Mod n goals to Int's existing normaliser through the quotient map. Opus.\n\nD3953 yes (Matt, 4 Dec): std interface CommutativeRing (Matt's name, not CommRing), algebra over every instance. Plan in docs/proposals/ring-algebra.md (SW-5982): stage 1a std interface + Int/Mod instances + generic soundness; stage 1b ring.rs reader.\n\n17:31: lane started (stages 1a + 1b), Opus, est. 90 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
