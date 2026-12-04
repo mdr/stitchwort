@@ -1,5 +1,5 @@
 {
-  "next": 5986,
+  "next": 5987,
   "tickets": [
     {
       "id": 47,
@@ -43106,6 +43106,19 @@
       "labels": [],
       "epic": "dev-loop-speed",
       "body": "From SW-5935 (Opus). Sonnet or DeepSeek, 20 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5986,
+      "title": "arithmetic [wide] runs out of resources (E-RESOURCE 'a value was too large to write out') because it also reads an unlisted let fact in scope that mentions a large concrete term (day 4 Solver.sw countsFromSpectrum: let sized: (inverseTransform root (spectrum …)).size = size before let longEnough := arithmetic [wide]); expected: listed facts only, or unlisted large terms as atoms. Possibly same cause: rewrite unfolds transform.butterflies / findTransformModulus in goals that mention them",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "AoC session, 4 Dec; not blocking (workarounds). Repro patches are in the AoC session's scratchpad (unreadable as agent); ask it to push a branch or put them under /Users/Shared. Opus, 45 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
