@@ -1,5 +1,5 @@
 {
-  "next": 6003,
+  "next": 6004,
   "tickets": [
     {
       "id": 47,
@@ -43207,15 +43207,17 @@
     {
       "id": 5991,
       "title": "derive_cost::derived_instances_of_wide_constructors_stay_cheap fails: 16 constructors of 3 fields took 3,366,836 steps, over the 3 M cap (passed on cb1d68338, 17:16); suspect SW-5953 (share_lets/zonk_let folding), not bisected; maybe the same as SW-5979's std steps growth",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5991",
       "labels": [],
       "epic": "performance",
-      "body": "Overmind merge step on bcebe4900, 4 Dec 18:21. Bisect with the SW-5979 one; then profile and fix, not raise the cap. Opus, 45 min.\n\nOvermind bisect: first bad f1b2f5f81 (merge of SW-5953; change ab4a2915b). derive_cost 16×3: 2,689,784 → 3,366,836 (+25%), one step; records barely move. Fix: make SW-5953's share_lets / zonk_let in-context folding cheaper where no costly let can be involved (profile first), keeping day 4's sharing; not raise the cap. Next free slot, Opus.\n\n19:16: lane started, Opus, est. 45 min.",
+      "body": "Overmind merge step on bcebe4900, 4 Dec 18:21. Bisect with the SW-5979 one; then profile and fix, not raise the cap. Opus, 45 min.\n\nOvermind bisect: first bad f1b2f5f81 (merge of SW-5953; change ab4a2915b). derive_cost 16×3: 2,689,784 → 3,366,836 (+25%), one step; records barely move. Fix: make SW-5953's share_lets / zonk_let in-context folding cheaper where no costly let can be involved (profile first), keeping day 4's sharing; not raise the cap. Next free slot, Opus.\n\n19:16: lane started, Opus, est. 45 min.\n\nVerified on main (derive_cost 3/3, hashes, machine let tests, 4 examples, tools/fmt --no-cache) and pushed. Model result: Opus, worked, 29 min (est. 45).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "f15e96a30"
+      ]
     },
     {
       "id": 5992,
@@ -43358,6 +43360,19 @@
       "labels": [],
       "epic": "elaborator-kernel",
       "body": "From the Fable review of SW-5987, 4 Dec: sound to merge with these. Opus, 60 min; Fable review of any kernel change.\n\n19:50: lane started, Opus, est. 60 min; Fable review if kernel code changes.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6003,
+      "title": "zonk_let: the existing unfolded read-back of a costly let (~35 K steps per derived constructor, pre-SW-5953) could be gated like SW-5991's; and mark_of_type gives proof=false for an annotated proof term, so value_forms doesn't skip it (SW-4986)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "From SW-5991 (Opus). May change hashes. Profile first. Opus, 45 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
