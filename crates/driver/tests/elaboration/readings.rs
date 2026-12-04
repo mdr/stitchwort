@@ -319,7 +319,7 @@ theorem both [auto eq: DecEq a] (x y z: a) (h: (x == y && y == z) = True): x = z
 /// connective, which `Decidable.and` decides generically, isn't.
 #[test]
 fn a_decision_with_another_test_is_warned_about() {
-    let program = "import Std (Bool, Nat, Iff)
+    let program = "import Std (Bool, Nat)
 
 def Small (n: Nat): Prop := n < 10
 
@@ -356,7 +356,7 @@ theorem isSmallReads (n: Nat): isSmall n ↔ Small n := { forward = h => h, back
 /// order they were declared in (which is checking order).
 #[test]
 fn decision_warnings_come_in_path_order() {
-    let source = "import Std (Bool, Nat, Iff)
+    let source = "import Std (Bool, Nat)
 
 def Small (n: Nat): Prop := n < 10
 
