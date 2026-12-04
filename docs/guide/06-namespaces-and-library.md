@@ -267,7 +267,8 @@ test "numbers a step apart" := List.stepRange 1 10 3 == [1, 4, 7]
 test "every third element from index 1" := [0, 1, 2, 3, 4, 5, 6].everyNth 3 (from := 1) == [1, 4]
 test "every other letter" := "abcdefg".everyNth 2 == "aceg"
 
-theorem steppedMembership ∀ (x: Nat) (h: x ∈ List.stepRange 1 10 3): (x - 1) % 3 = 0 := (List.memStepRange x 1 10 3).forward h |>.right
+theorem steppedMembership ∀ (x: Nat) (h: x ∈ List.stepRange 1 10 3): (x - 1) % 3 = 0 :=
+  (List.memStepRange x 1 10 3).forward h |>.right
 ```
 
 On `Int` ends, `a ..< b` and `a ..= b` are lists of `Int`s (`Int.range a b`), chosen by the ends' type, with the same reading in proofs, the same two-comparison test, and the facts `Int.memRange` and `Int.lengthRange`. Both ends are then `Int`s: a `Nat` end is a type mismatch, turned into an `Int` with `.toInt`. A range of numerals alone takes its type from what's expected: with `x: Int`, `x in 0 ..< 3` and `x ∈ 0 ..< 3` are `Int` ranges, as is `0 ..< 3` where a `List Int` is expected, and otherwise it is a `Nat` range. Other types (`Char`, `Text`) don't have ranges yet.
