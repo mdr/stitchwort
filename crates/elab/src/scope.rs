@@ -157,7 +157,8 @@ pub struct Scope {
     /// The import items (by the span of the name each has in its file) that
     /// a name lookup has reached since the module's imports were added: the
     /// rest are `L-UNUSED-IMPORT`'s. Every lookup counts, whatever came of
-    /// it, so an item not in here was never a candidate for any name.
+    /// it, so an item not in here was never a candidate for any name; but
+    /// not one made only to print a name ([`Self::without_noting`]).
     used_imports: std::cell::RefCell<HashSet<Span>>,
     /// What `Std` declares at its root, and its aliases: short name to key.
     std_root: Logged<String, String>,
@@ -708,6 +709,16 @@ impl Scope {
 
     pub(crate) fn set_used_imports(&mut self, used: HashSet<Span>) {
         *self.used_imports.get_mut() = used;
+    }
+
+    /// Runs `f`, forgetting the lookups it notes: a lookup made only to
+    /// decide how to print a name (a hover's type, a message) is not a use
+    /// of an import, and the editor prints far more than `check` does.
+    fn without_noting<R>(&self, f: impl FnOnce() -> R) -> R {
+        let used = std::mem::take(&mut *self.used_imports.borrow_mut());
+        let result = f();
+        *self.used_imports.borrow_mut() = used;
+        result
     }
 
     /// Every key the default level (`Level::Default`) may find for the
@@ -3500,7 +3511,7 @@ impl Elaborator {
 /// them, from its namespace and the current file's imports.
 impl NameScope for Elaborator {
     fn names(&self, written: &str, declaration: Declaration) -> bool {
-        let (global, key, rest) = match self.resolve_any(written) {
+        let (global, key, rest) = match self.scope.without_noting(|| self.resolve_any(written)) {
             Resolved::Found {
                 global, key, rest, ..
             } => (global, key, rest),

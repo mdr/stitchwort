@@ -1170,3 +1170,29 @@ def firstGuard (event: Event): Option Nat := match event with
         assert!(!same("Clauses.firstGuard"));
     })
 }
+
+/// Printing a type for the editor (`xs`'s `List Nat`) looks its names up
+/// through the file's imports, but that is no use of them: the project the
+/// fixes run on, which has navigation on, finds the same unused imports as
+/// `stitchwort lint` (SW-5857).
+#[test]
+fn an_import_only_a_printed_type_names_is_still_unused() {
+    run(|| {
+        let source = "\
+namespace Unused
+
+import Std (List, Nat)
+
+def total (n: Nat): Nat :=
+  let xs := [n, 1]
+  xs.sum
+";
+        let mut live = project(&[("src/unused.sw", source)], CONFIG);
+        let report =
+            lint_fix::fix(&mut live, Selection::Named("unused-import"), &|_| true).expect("fixed");
+        assert!(report.clean(), "{report:?}");
+        assert_eq!(applied(&report), [("unused-import", None)], "{report:?}");
+        let text = &report.after["src/unused.sw"];
+        assert!(text.contains("import Std (Nat)\n"), "{text}");
+    })
+}
