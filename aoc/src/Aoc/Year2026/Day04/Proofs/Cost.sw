@@ -55,23 +55,26 @@ theorem fewestInstructionsTimeAtMost ∀ (barcode: Barcode):
   let n := barcode.length
   let requirements := barcode.map Stripe.requirement
   let sameLength: requirements.length = n := NonEmptyList.lengthMap barcode Stripe.requirement
-  let lengths := 1 ..= n
+  let lengths := 1 ..< n
   let tries: ∀ (length ∈ lengths) => printableIn.time requirements length ≤ 21 * n + 13 := length member =>
-    let (_, below) := List.memRangeBounds length 1 (n + 1) member
+    let (_, below) := List.memRangeBounds length 1 n member
     arithmetic [printableInTimeAtMost requirements length]
   let found :=
     List.findTimeAtMostOn lengths (printableIn requirements) (printableIn.time requirements) (21 * n + 13) tries
-  let counted: lengths.length = n := arithmetic [List.lengthRange 1 (n + 1)]
-  let foundN := rewrite counted at found then found
-  let spread: (21 * n + 13 + 1) * n = 21 * (n * n) + 14 * n := algebra
+  let counted: lengths.length = n - 1 := arithmetic [List.lengthRange 1 n]
+  let fewer: lengths.length ≤ n := arithmetic [counted]
+  let scaled := Nat.leMulRight lengths.length n (21 * n + 14) fewer
+  let turned: (21 * n + 13 + 1) * lengths.length = lengths.length * (21 * n + 14) := algebra
+  let spread: n * (21 * n + 14) = 21 * (n * n) + 14 * n := algebra
   arithmetic [
-    foundN,
-    counted,
+    found,
+    scaled,
+    turned,
     spread,
-    Option.getOrElseTimeIs (lengths.find (printableIn requirements)) 0,
+    Option.getOrElseTimeIs (lengths.find (printableIn requirements)) n,
     requirementsTimeAtMost barcode,
     NonEmptyList.lengthTimeIs barcode,
-    List.rangeFromTimeIs n 1
+    List.rangeFromTimeIs barcode.tail.length 1
   ]
 
 theorem selfLeSquare ∀ (n: Nat): n ≤ n * n := match n with

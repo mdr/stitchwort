@@ -58,7 +58,7 @@ def printableIn (requirements: NonEmptyList Requirement) (length: Nat): Bool :=
 
 def Barcode.fewestInstructions (barcode: Barcode): Nat :=
   let requirements := barcode.map .requirement
-  (1 ..= barcode.length).find (printableIn requirements) |> .getOrElse 0 -- never used: the whole barcode's length prints it
+  (1 ..< barcode.length).find (printableIn requirements) |> .getOrElse barcode.length
 
 def solvePart1: (barcodes: NonEmptyList Barcode) → Nat := .sumBy .fewestInstructions
 

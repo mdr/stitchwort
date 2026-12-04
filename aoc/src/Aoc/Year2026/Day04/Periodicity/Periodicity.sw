@@ -51,7 +51,7 @@ def fewestInstructions (barcode: Barcode): Nat := shortestPeriod barcode.length 
 --| The fewest instructions for a barcode of `length` stripes, from each shift's mismatch count.
 def shortestPeriod (length: Nat) (mismatchCounts: List Nat): Nat :=
   let goodShift := mismatchCounts.map (count => count == 0) |> Array.fromList
-  (1 ..= length).find (periodFits length goodShift) |> .getOrElse 0 -- never used: the whole length always fits
+  (1 ..< length).find (periodFits length goodShift) |> .getOrElse length
 
 --| Whether every multiple of `period` is a good shift.
 def periodFits (length: Nat) (goodShift: Array Bool) (period: Nat): Bool :=

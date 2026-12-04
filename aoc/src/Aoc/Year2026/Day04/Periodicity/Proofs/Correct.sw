@@ -69,13 +69,13 @@ theorem periodFitsAgrees ∀ (barcode: Barcode) (period: Nat)
 theorem shortestPeriodAgrees ∀ (barcode: Barcode):
     shortestPeriod barcode.length (trueMismatches barcode) = barcode.fewestInstructions :=
   Eq.cong
-    (found => Option.getOrElse found 0)
+    (found => Option.getOrElse found barcode.length)
     (List.findCongMem
-      (1 ..= barcode.length)
+      (1 ..< barcode.length)
       (periodFits barcode.length (goodShifts barcode))
       (printableIn (barcode.map .requirement))
       (period member =>
-        let (low, _) := (List.memRange period 1 (barcode.length + 1)).forward member
+        let (low, _) := (List.memRange period 1 barcode.length).forward member
         periodFitsAgrees barcode period arithmetic))
 
 theorem shortestPeriodCorrect ∀ (barcode: Barcode):

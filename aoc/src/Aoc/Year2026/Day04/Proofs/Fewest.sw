@@ -66,32 +66,44 @@ theorem printsItself ∀ (barcode: Barcode): CouldPrint (barcode.map .anyPaint).
   (stripe.anyPaint, (rewrite sameIndex, NonEmptyList.getMap barcode Stripe.anyPaint index, found), shows)
 
 --| The search's first printable length is printable, and any shorter instructions would make an
---| earlier length printable; a barcode's own stripes, as instructions, always print it, so the
---| search always finds a length.
+--| earlier length printable. With no shorter length printable, the barcode's own stripes, as
+--| instructions, print it.
 theorem fewestCorrect ∀ (barcode: Barcode): IsFewest barcode barcode.fewestInstructions :=
   let printable := printableIn (barcode.map .requirement)
-  match found: (1 ..= barcode.length).find printable with
+  let shorterPasses := (others: List Color) (otherCould: CouldPrint others barcode) =>
+    (printableIff barcode others.length (printsNeedInstructions others barcode otherCould)).backward (
+      others,
+      byComputing,
+      otherCould
+    )
+  match found: (1 ..< barcode.length).find printable with
     | Some count =>
-      let (passes, member) := List.findSome (1 ..= barcode.length) printable count found
-      let (low, high) := (List.memRange count 1 (barcode.length + 1)).forward member
+      let (passes, member) := List.findSome (1 ..< barcode.length) printable count found
+      let (low, high) := (List.memRange count 1 barcode.length).forward member
       (
         (printableIff barcode count arithmetic).forward passes,
         others otherCould =>
           if enough: count ≤ others.length then enough
           else
             let positive := printsNeedInstructions others barcode otherCould
-            let otherPasses := (printableIff barcode others.length positive).backward (others, byComputing, otherCould)
-            let fails :=
-              List.findRangeFirst printable (barcode.length + 1 - 1) 1 count found others.length arithmetic arithmetic
+            let fails := List.findRangeFirst printable _ 1 count found others.length arithmetic arithmetic
+            let otherPasses := shorterPasses others otherCould
             let clash: False = True := rewrite fails at otherPasses then otherPasses
             cases
       )
-    | None =>
-      let passes := (printableIff barcode barcode.length (NonEmptyList.lengthPos barcode)).backward (
-        (barcode.map .anyPaint).toList,
-        NonEmptyList.lengthMap barcode Stripe.anyPaint,
-        printsItself barcode
-      )
-      let member: barcode.length ∈ (1 ..= barcode.length) :=
-        (List.memRange _ 1 (barcode.length + 1)).backward (NonEmptyList.lengthPos barcode, arithmetic)
-      (List.findNoneNotMem (1 ..= barcode.length) printable barcode.length passes member found).impossible
+    | None => (
+      ((barcode.map .anyPaint).toList, NonEmptyList.lengthMap barcode Stripe.anyPaint, printsItself barcode),
+      others otherCould =>
+        if enough: barcode.length ≤ others.length then enough
+        else
+          let positive := printsNeedInstructions others barcode otherCould
+          let member: others.length ∈ (1 ..< barcode.length) :=
+            (List.memRange _ 1 barcode.length).backward (positive, arithmetic)
+          (List.findNoneNotMem
+            (1 ..< barcode.length)
+            printable
+            others.length
+            (shorterPasses others otherCould)
+            member
+            found).impossible
+    )
