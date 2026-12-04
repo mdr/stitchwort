@@ -1,18 +1,14 @@
 namespace Aoc.Year2026.Day04.Periodicity.Tests
-import Aoc.Year2026.Day04 (parseBarcodes)
+import Aoc.Year2026.Day04 (Barcode, parseBarcodes)
 import Aoc.Year2026.Day04.Periodicity (..)
 import Aoc.Year2026.Day04.Tests (example, inputBarcodes)
-import Std (Array, Fail, List, Mod, Nat, Result, Text)
-
-def residues (xs: List Nat): List Residue := xs.map Mod.ofNat
-
-def values (xs: List Residue): List Nat := xs.map .value
+import Std (Array, Fail, List, Mod, Nat, Text)
 
 def slowCorrelate (xs ys: List Nat): List Nat :=
   if xs.isEmpty then []
   else (0 ..< ys.length).map (shift => (0 ..< xs.length).sumBy (j => xs.getOr j 0 * ys.getOr (j + shift) 0))
 
-def slowTransform (root: Residue) (xs: List Residue): List Residue :=
+def slowTransform [n: Nat] (root: Mod n) (xs: List (Mod n)): List (Mod n) :=
   (0 ..< xs.length).map (k => xs.withIndex.map ((j, x) => x * Mod.pow root (j * k)) |> .sum)
 
 def slowGoodShift (codes: List Nat) (shift: Nat): Bool := (0 ..< codes.length - shift).all (j =>
@@ -20,51 +16,58 @@ def slowGoodShift (codes: List Nat) (shift: Nat): Bool := (0 ..< codes.length - 
   let b := codes.getOr (j + shift) 0
   a == 0 || b == 0 || a == b)
 
-def codesOf (line: Text): Result (List Nat) Text :=
-  Fail.toResult (() => parseBarcodes line |> .concat |> .map stripeCode)
+def barcodesOf (text: Text): List Barcode := Fail.toResult (() => parseBarcodes text) |> .getOrElse []
 
-def fewestBothWays (line: Text): Result (List Nat) Text := Fail.toResult (() =>
-  let barcode := parseBarcodes line |> .concat
-  [fewestInstructions barcode, Aoc.Year2026.Day04.Barcode.fewestInstructions barcode])
+def codesOf (line: Text): List Nat := barcodesOf line |> .concat |> .map stripeCode
 
-test "the root of unity has the order asked for" :=
-  Mod.pow (rootOfUnity 8) 8 == Mod.one ∧ Mod.pow (rootOfUnity 8) 4 ≠ Mod.one
+def fewestBothWays (line: Text): {Partial} List Nat :=
+  let barcode := barcodesOf line |> .concat
+  [fewestInstructions barcode, Aoc.Year2026.Day04.Barcode.fewestInstructions barcode]
+
+test "the modulus found suits, at every size" := (0 ..< 12).all (width =>
+  let size := Nat.pow 2 width
+  (findTransformModulus size 5000).suits size 5000)
+
+test "the modulus found is prime and just above the bound" :=
+  let chosen := findTransformModulus (size := 8) (bound := 1000)
+  Nat.isPrime chosen.modulus ∧ chosen.modulus % 8 == 1 ∧ 1000 < chosen.modulus ∧ chosen.modulus < 1100
 
 test "transform agrees with the direct sum" :=
-  let xs := residues [3, 1, 4, 1, 5, 9, 2, 6]
-  (transform (rootOfUnity 8) (Array.fromList xs)).toList == slowTransform (rootOfUnity 8) xs
+  let chosen := findTransformModulus (size := 8) (bound := 100)
+  let xs: List (Mod chosen.modulus) := [3, 1, 4, 1, 5, 9, 2, 6].map Mod.ofNat
+  (transform chosen.rootMod (Array.fromList xs)).toList == slowTransform chosen.rootMod xs
 
 test "the inverse transform undoes the transform" :=
-  let xs := Array.fromList (residues [3, 1, 4, 1, 5, 9, 2, 6])
-  (inverseTransform (rootOfUnity 8) (transform (rootOfUnity 8) xs)).toList == xs.toList
+  let chosen := findTransformModulus (size := 8) (bound := 100)
+  let xs: Array (Mod chosen.modulus) := Array.fromList ([3, 1, 4, 1, 5, 9, 2, 6].map Mod.ofNat)
+  (inverseTransform chosen.rootMod (transform chosen.rootMod xs)).toList == xs.toList
 
 test "correlate agrees with the slow way, at lengths that aren't powers of two" :=
   let xs := (0 ..< 37).map (i => i * i % 101)
   let ys := (0 ..< 23).map (i => i * 7 % 13)
-  values (correlate (residues xs) (residues ys)) == slowCorrelate xs ys
-    ∧ values (correlate (residues ys) (residues xs)) == slowCorrelate ys xs
+  correlate xs ys == slowCorrelate xs ys ∧ correlate ys xs == slowCorrelate ys xs
 
-test "correlate of nothing is nothing" := correlate [] (residues [1, 2]) == [] ∧ correlate (residues [1, 2]) [] == []
+test "correlate of nothing is nothing" := correlate [] [1, 2] == [] ∧ correlate [1, 2] [] == []
 
-test "correlate lines up shifts" := values (correlate (residues [1, 2]) (residues [1, 2, 3])) == [5, 8, 3]
+test "correlate lines up shifts" := correlate [1, 2] [1, 2, 3] == [5, 8, 3]
 
-test "a mismatch is zero exactly at the good shifts" := match codesOf "o??v???yr?g??bvb?\n" with
-  | Ok codes => mismatches codes |> .withIndex |> .all ((shift, score) => score.isZero == slowGoodShift codes shift)
-  | Err _ => False
+test "a mismatch is zero exactly at the good shifts" :=
+  let codes := codesOf "o??v???yr?g??bvb?\n"
+  mismatches codes |> .withIndex |> .all ((shift, score) => (score == 0) == slowGoodShift codes shift)
 
-test "r?g needs all three" := fewestBothWays "r?g\n" == Ok [3, 3]
+test "r?g needs all three" := fewestBothWays "r?g\n" == [3, 3]
 
 test "the puzzle's barcodes agree with the scan" := example.lines.all (line =>
   match fewestBothWays "${line}\n" with
-    | Ok [viaPeriods, viaScan] => viaPeriods == viaScan
+    | [viaPeriods, viaScan] => viaPeriods == viaScan
     | _ => False)
 
-test "all red then green, the scan's worst case" := fewestBothWays "${Text.repeat "r" 40}g\n" == Ok [41, 41]
+test "all red then green, the scan's worst case" := fewestBothWays "${Text.repeat "r" 40}g\n" == [41, 41]
 
 test "the joined example takes 16" :=
   fewestBothWays "rro??\n?g\n?g???\n??r?????\n??g?\n??\nyy?v?o\n???v\nb?g??\n?y??v?or\n????r?o\n??\n?????\n?r??v?r\n"
-    == Ok [16, 16]
+    == [16, 16]
 
-test "real input, part 1" := Fail.toResult (() => parseBarcodes inputBarcodes |> solvePart1) == Ok 7984
+test "real input, part 1" := solvePart1 (barcodesOf inputBarcodes) == 7984
 
-test "real input, part 2" := Fail.toResult (() => parseBarcodes inputBarcodes |> solvePart2) == Ok 1999
+test "real input, part 2" := solvePart2 (barcodesOf inputBarcodes) == 1999
