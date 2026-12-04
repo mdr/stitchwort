@@ -1,5 +1,5 @@
 {
-  "next": 5907,
+  "next": 5910,
   "tickets": [
     {
       "id": 47,
@@ -41827,7 +41827,7 @@
       "where": "",
       "labels": [],
       "epic": "goal-as-written",
-      "body": "From SW-5884 (docs/proposals/array-costs.md). Waits for D3949. Opus, 2 × 45 min.",
+      "body": "From SW-5884 (docs/proposals/array-costs.md). Waits for D3949. Opus, 2 × 45 min.\n\n12:19: from SW-5899: say how a callback's own parameter is owned (foldLeft callbacks in Day04 Transform.sw:23-35, 2018 Fabric.sw:25), else they're charged size + 1 per step (O(n²) bound for an O(n) fold). Keep each call's verdict and reason for the warning (consume-once stage 1, +10 min).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -41887,12 +41887,12 @@
     {
       "id": 5899,
       "title": "Research: read-many, consume-once (uniqueness/linear/ownership) for arrays and other performance-sensitive types in Stitchwort; literature, implementations, fit with proofs, cost model and D3949",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "scratchpad/sw-5899",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "Matt asked 4 Dec ~12:15: Fable paper lane. Not only arrays: other data types where performance matters. Fable, est. 30 min.",
+      "body": "Matt asked 4 Dec ~12:15: Fable paper lane. Not only arrays: other data types where performance matters. Fable, est. 30 min.\n\n12:19: note done (6 min, est. 30). Rec: elaborator-only warning built on D3949's last-use analysis; marker decided later from a pilot. D3950, D3951. Stages SW-5907 SW-5908 SW-5909. Model result: Fable, worked, 6 min (est. 30).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -41984,6 +41984,45 @@
       "labels": [],
       "epic": "std-library",
       "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). After NT 4-5. AoC session or a lane.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5907,
+      "title": "Copy note: shown from stitchwort test too, with total elements copied and the copying definition named (consume-once stage 0)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "From SW-5899 (docs/proposals/consume-once.md). Sonnet, 30 min. Overlaps SW-5896's first finding; do together.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5908,
+      "title": "Copy warning: where set/push/pop will copy, warn at the line naming what still holds the array; Array.copy for intended copies; callback summaries; guide, syntax.md (consume-once stage 2)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "From SW-5899 (docs/proposals/consume-once.md). Waits for D3950 and SW-5894 (last-use analysis). Opus, 45 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5909,
+      "title": "Copy warning pilot over every array-using namespace, incl. Graph.Costs, IndexTable.setAt, std's shared-constant tests (consume-once stage 3)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "From SW-5899 (docs/proposals/consume-once.md). After stage 2. Sonnet, 20 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
