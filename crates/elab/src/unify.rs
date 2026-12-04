@@ -407,6 +407,16 @@ fn on_pending(g: &Unifier<'_>, level: usize, v: &Value) -> Result<bool> {
     Ok(false)
 }
 
+/// Whether `v` is a call stuck on an unknown the queue still has to
+/// settle, in a comparison whose failing pairs may wait for it
+/// ([`unify_waiting`]): [`sets_aside`] would put the pair aside.
+fn stuck_on_pending(g: &Unifier<'_>, level: usize, v: &Value) -> Result<bool> {
+    if g.attempt.waiting.borrow().is_none() || g.attempt.pending.borrow().is_empty() {
+        return Ok(false);
+    }
+    on_pending(g, level, v)
+}
+
 /// Whether `m` is pending (`Attempt::pending`).
 fn pending(g: &Unifier<'_>, m: usize) -> bool {
     g.attempt.pending.borrow().contains(&m)
@@ -2727,9 +2737,20 @@ fn same_heads(
             // differ, the calls are put aside whole ([`run`]). A call
             // whose spine mentions an unknown, frozen or not and however
             // deep, may unfold once it's solved; only one stuck on an
-            // unknown `blocked` sees is put aside.
+            // unknown `blocked` sees is put aside, or, in a comparison that
+            // may wait ([`unify_waiting`]), on a placeholder the queue still
+            // has to fill: `Ord.compare.cost a b ≤ 11` against a cost that
+            // computes to `c + 2 ≤ 11`, which `≤` has taken to `c ≤ 9`, so
+            // the spines differ though the calls agree once it is filled
+            // (SW-5851).
             match spine_pairs(level, s1, s2) {
-                Some(pairs) if matches!(h1, Head::Def(_)) && (blocked(g, a)? || blocked(g, b)?) => {
+                Some(pairs)
+                    if matches!(h1, Head::Def(_))
+                        && (blocked(g, a)?
+                            || blocked(g, b)?
+                            || stuck_on_pending(g, level, a)?
+                            || stuck_on_pending(g, level, b)?) =>
+                {
                     let trail = g.store.meta_trail.borrow().len();
                     let same = nested(g, || run(g, pairs.into_iter().rev().collect()))?;
                     note_lossy(g, trail);
