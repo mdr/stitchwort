@@ -1,5 +1,5 @@
 {
-  "next": 6006,
+  "next": 6009,
   "tickets": [
     {
       "id": 47,
@@ -43281,7 +43281,7 @@
       "where": ".claude/worktrees/SW-5996",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5989 (Opus). Opus, 45 min.\n\nAoC 4 Dec (f17276e59): still E-RESOURCE in Day04/Periodicity/Proofs/Spectrum.sw spectrumIsDft: rewrite product 3 1 (left side at a mirror * at b k, at = (atRoots root size …).getOr i Mod.zero, atRoots wraps transform) fails 'too large to write out … while unfolding transform.butterflies'. Workaround combinationCong stays. Use this as the repro.\n\n19:24: lane SW-5996 (with SW-5997) started, Opus, est. 60 min.",
+      "body": "From SW-5989 (Opus). Opus, 45 min.\n\nAoC 4 Dec (f17276e59): still E-RESOURCE in Day04/Periodicity/Proofs/Spectrum.sw spectrumIsDft: rewrite product 3 1 (left side at a mirror * at b k, at = (atRoots root size …).getOr i Mod.zero, atRoots wraps transform) fails 'too large to write out … while unfolding transform.butterflies'. Workaround combinationCong stays. Use this as the repro.\n\n19:24: lane SW-5996 (with SW-5997) started, Opus, est. 60 min.\n\n20:11: lane done (77a5a9830, 46 min, est. 60). Plain rewrite in spectrumIsDft now checks (3 accurate warnings, goal too large); Spectrum.sw:258 and Butterflies warnings gone. Findings SW-6006 SW-6007 SW-6008.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -43294,7 +43294,7 @@
       "where": ".claude/worktrees/SW-5996",
       "labels": [],
       "epic": "diagnostics",
-      "body": "AoC session, 4 Dec, f17276e59. Either the fallback search should confirm cheaply, or the warning should only fire when the result could differ. Opus, 40 min; pair with SW-5996.\n\n19:24: lane SW-5996 (with SW-5997) started, Opus, est. 60 min.",
+      "body": "AoC session, 4 Dec, f17276e59. Either the fallback search should confirm cheaply, or the warning should only fire when the result could differ. Opus, 40 min; pair with SW-5996.\n\n19:24: lane SW-5996 (with SW-5997) started, Opus, est. 60 min.\n\n20:11: lane done (77a5a9830, 46 min, est. 60). Plain rewrite in spectrumIsDft now checks (3 accurate warnings, goal too large); Spectrum.sw:258 and Butterflies warnings gone. Findings SW-6006 SW-6007 SW-6008.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -43399,6 +43399,45 @@
       "labels": [],
       "epic": "elaborator-kernel",
       "body": "From the Fable review of SW-6002, 4 Dec: sound, low findings. Opus, 45 min; Fable review if kernel evaluation changes.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6006,
+      "title": "Dictionary search reads back a too-large goal (quote_folded) before rewrite starts: E-RESOURCE before rewrite's as-written fallback",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From SW-5996 (Opus): interfaces::find_ready_dictionaries → scanned falls back to quote_folded, computing calls that step at once; with pending obligations and a goal too large to read back, rewrite fails with E-RESOURCE before its own as-written fallback runs. Opus, 45 min. Repro:\n\n```\ndef spread (y: Nat): Nat :=\n  let a0 := y + 1\n  let a1 := a0 * a0\n  let a2 := a1 * a1\n  let a3 := a2 * a2\n  let a4 := a3 * a3\n  let a5 := a4 * a4\n  let a6 := a5 * a5\n  let a7 := a6 * a6\n  let a8 := a7 * a7\n  let a9 := a8 * a8\n  let a10 := a9 * a9\n  let a11 := a10 * a10\n  let a12 := a11 * a11\n  let a13 := a12 * a12\n  let a14 := a13 * a13\n  let a15 := a14 * a14\n  let a16 := a15 * a15\n  let a17 := a16 * a16\n  let a18 := a17 * a17\n  let a19 := a18 * a18\n  let a20 := a19 * a19\n  let a21 := a20 * a20\n  let a22 := a21 * a21\n  a22\n\ndef slow (x: Nat): Nat := (0 ..< 200).foldLeft x (acc _ => acc)\n\ntheorem nearMiss ∀ (a b c d r: Nat)\n    (product: ∀ (p: Nat) => slow p * slow b = r):\n    slow a * slow b + slow c * slow b + slow d * slow b + spread a = slow a * slow b + slow c * slow b + r + spread a :=\n  rewrite product d\n```\n",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6007,
+      "title": "rewrite's as-written round trip runs out unifying the motive with a goal from a doubling recursion (E-REWRITE-BUDGET); the let form is fine",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From SW-5996 (Opus): for a goal built from a doubling recursion (copies k x + copies k x at copies 15 …), unifying the motive's result with the goal in the as-written round trip spends the whole 1M budget: E-REWRITE-BUDGET (before and after SW-5996). The same goal built with lets is fine. Opus, 45 min. Repro:\n\n```\n-- A `rewrite` confirms its result cheaply where the goal computes to the same\n-- near miss many times over: `copies 15 (xs.getOr j 0)` computes to 2^15\n-- copies of `xs.getOr j 0`, which is not the rule's `(xs.map double).getOr j\n-- 0` but takes computing to tell apart. The check for copies of the left side\n-- hidden in calls compares that candidate once, not 2^15 times, and so\n-- doesn't run out of its budget and warn W-REWRITE-UNCONFIRMED (SW-5997).\nimport Std (List, Nat)\n\ndef double (x: Nat): Nat := x + x\n\ndef copies: Nat → Nat → Nat\n  | Zero, x => x\n  | Succ k, x => copies k x + copies k x\n\ntheorem confirmed ∀ (xs: List Nat) (j b r: Nat)\n    (picked: (xs.map double).getOr j 0 = b):\n    (xs.map double).getOr j 0 + copies 15 (xs.getOr j 0) = r :=\n  rewrite picked then ?\n```\n",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6008,
+      "title": "Trace for rewrite's fallback: cost and outcome per candidate comparison behind an env var; and a name filter for the goal-index test's snapshot updates",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "dev-loop-speed",
+      "body": "From SW-5996 (Opus) friction: 7 elab rebuilds for debug prints; goal-index update rewrites every goals snapshot. Sonnet, 40 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
