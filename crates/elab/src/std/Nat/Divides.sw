@@ -175,34 +175,6 @@ test "Nat.extendedGcd" :=
     ∧ (Nat.extendedGcd 7 0).gcd == 7
     ∧ (Nat.extendedGcd 0 0).gcd == 0
 
---| Whether some `k + 2` with `(k + 2) ^ 2 ≤ n` divides `n`, trying `d + 2`,
---| `d + 3`, ... in turn.
-def Nat.hasSmallDivisor (n d: Nat): Bool
-    decreasing n - d
-:=
-  if h: Nat.leq ((d + 2) * (d + 2)) n = True then
-    if n % (d + 2) == 0 then True
-    else Nat.hasSmallDivisor n (d + 1) [decreasing := arithmetic [Nat.leMulRight (d + 2) (d + 2) (d + 2) arithmetic]]
-  else False
-
---| Whether `n` is prime: at least 2, and with no divisor from 2 up to its
---| square root, by trial division (one step per candidate, so about `√n` steps).
---| `Nat.isPrime 0`, `Nat.isPrime 1` and `Nat.isPrime 4` are `False`; 2, 3, 5 and 998244353 are `True`.
-def Nat.isPrime (n: Nat): Bool := Nat.leq 2 n && !(Nat.hasSmallDivisor n 0)
-
-test "Nat.isPrime" :=
-  Nat.isPrime 2
-    ∧ Nat.isPrime 3
-    ∧ Nat.isPrime 5
-    ∧ Nat.isPrime 97
-    ∧ Nat.isPrime 998244353
-    ∧ !(Nat.isPrime 0)
-    ∧ !(Nat.isPrime 1)
-    ∧ !(Nat.isPrime 4)
-    ∧ !(Nat.isPrime 9)
-    ∧ !(Nat.isPrime 25)
-    ∧ !(Nat.isPrime 998244351)
-
 --| One step of Euclid's algorithm.
 theorem Nat.gcdStep∀ (a c: Nat): Nat.gcd a (Succ c) = Nat.gcd (Succ c) (a % Succ c) := rewrite Nat.gcd.unfold a (Succ c)
 
@@ -233,6 +205,61 @@ theorem Nat.gcdBezout ∀ (a b: Nat): ∃ (s: Int) => ∃ (t: Int) => s * a.toIn
       match Nat.gcdBezout (Succ c) (a % Succ c) [decreasing := Nat.modLt a (Succ c)] with
         | Witness s (Witness t h) =>
           rewrite Nat.gcdStep a c then Witness t (Witness (s - t * (a / Succ c).toInt) (algebra [h, t * divided]))
+
+--| One step of [`Nat.extendedGcd`], as a statement about its three fields.
+theorem Nat.extendedGcdStep ∀ (a c: Nat):
+    Nat.extendedGcd a (Succ c)
+      = {
+        gcd = (Nat.extendedGcd (Succ c) (a % Succ c)).gcd,
+        left = (Nat.extendedGcd (Succ c) (a % Succ c)).right,
+        right = (Nat.extendedGcd (Succ c) (a % Succ c)).left
+          - (a / Succ c).toInt * (Nat.extendedGcd (Succ c) (a % Succ c)).right
+      } :=
+  rewrite Nat.extendedGcd.unfold a (Succ c)
+
+--| The gcd [`Nat.extendedGcd`] reports is [`Nat.gcd`] (Mathlib's `Nat.xgcd` and
+--| `Nat.gcd` agree).
+theorem Nat.extendedGcdGcd ∀ (a b: Nat): (Nat.extendedGcd a b).gcd = Nat.gcd a b
+    decreasing b
+:=
+  match b with
+    | Zero => rewrite Nat.gcdZero a
+    | Succ c =>
+      rewrite Nat.extendedGcdStep a c, Nat.gcdStep a c then
+        Nat.extendedGcdGcd (Succ c) (a % Succ c) [decreasing := Nat.modLt a (Succ c)]
+
+--| Bézout's identity for [`Nat.extendedGcd`]'s own coefficients: `left * a +
+--| right * b` is the gcd (Mathlib's `Nat.gcd_eq_gcd_ab`).
+theorem Nat.extendedGcdBezout ∀ (a b: Nat):
+    (Nat.extendedGcd a b).left * a.toInt + (Nat.extendedGcd a b).right * b.toInt = (Nat.gcd a b).toInt
+    decreasing b
+:=
+  match b with
+    | Zero => rewrite Nat.gcdZero a then algebra
+    | Succ c =>
+      let divided := Eq.cong Nat.toInt (Nat.divModEq a (Succ c))
+      let h := Nat.extendedGcdBezout (Succ c) (a % Succ c) [decreasing := Nat.modLt a (Succ c)]
+      rewrite Nat.extendedGcdStep a c, Nat.gcdStep a c then
+        algebra [h, (Nat.extendedGcd (Succ c) (a % Succ c)).right * divided]
+
+--| A factorial is positive.
+theorem Nat.factorialPositive ∀ (n: Nat): 1 ≤ Nat.factorial n := match n with
+  | Zero => byComputing
+  | Succ m =>
+    rewrite Nat.factorialSucc m then
+      arithmetic [Nat.factorialPositive m, Nat.leMulRight 1 (Succ m) (Nat.factorial m) arithmetic]
+
+--| Every `k` from 1 to `n` divides `n!` (Mathlib's `Nat.dvd_factorial`).
+theorem Nat.dividesFactorial ∀ (k n: Nat) (positive: 1 ≤ k) (within: k ≤ n): Nat.divides k (Nat.factorial n) = True :=
+  match n with
+    | Zero => Void.impossible (arithmetic)
+    | Succ m =>
+      if same: k = Succ m then
+        rewrite same, Nat.factorialSucc m, Nat.mulComm (Succ m) (Nat.factorial m) then
+          Nat.dividesMul (Succ m) (Nat.factorial m)
+      else
+        let below: k ≤ m := arithmetic [same]
+        Nat.dividesMulLeft k (Nat.factorial m) (Succ m) (Nat.dividesFactorial k m positive below)
 
 --| `v * d + r` is `target`, for a remainder `r < d`, exactly when `target`
 --| leaves remainder `r` and quotient `v`: the test a program makes to undo
