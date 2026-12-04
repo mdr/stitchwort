@@ -41405,15 +41405,17 @@
     {
       "id": 5864,
       "title": "std: Mod Sub/Neg instances, Mod.pow (repeated squaring), Mod.inv, Nat.isPrime, Nat.nextPowerOfTwo, Nat.reverseBits (for AoC 2026 day 4's NTT)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "SW-5864",
       "labels": [],
       "epic": "std-library",
-      "body": "Requested by the AoC session for Matt (priority), 4 Dec. Implementation + ordinary lemmas only; no ring interface. Sonnet, est. 35 min.\n\n10:42: lane done (947aa2c21, 8 min, est. 35): Sub/Neg instances, Mod.pow, Mod.inv (extended Euclid, Option), Nat.extendedGcd/isPrime in Divides.sw, nextPowerOfTwo/reverseBits in Bits.sw; prelude +57/-0. Timings: Mod 998244353 mul ~40 ns native, pow 30-bit ~2 µs; --machine ~490 ns/mul. Reviewed; merges after the running verifier.",
+      "body": "Requested by the AoC session for Matt (priority), 4 Dec. Implementation + ordinary lemmas only; no ring interface. Sonnet, est. 35 min.\n\n10:42: lane done (947aa2c21, 8 min, est. 35): Sub/Neg instances, Mod.pow, Mod.inv (extended Euclid, Option), Nat.extendedGcd/isPrime in Divides.sw, nextPowerOfTwo/reverseBits in Bits.sw; prelude +57/-0. Timings: Mod 998244353 mul ~40 ns native, pow 30-bit ~2 µs; --machine ~490 ns/mul. Reviewed; merges after the running verifier.\n\nVerified on main (std tests 40/9/5, prelude + pinned hashes, mod-arith) and pushed. Model result: Sonnet, worked, 8 min (est. 35).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "947aa2c21"
+      ]
     },
     {
       "id": 5865,
