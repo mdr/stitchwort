@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: expected `else`, but found `,`
+   ╭─[ reject/list-guarded-item-then.sw:6:49 ]
+   │
+ 6 │ def items (c: Bool): List Nat := [1, if c then 2, 3]
+   │                                                 ┬  
+   │                                                 ╰── here
+   │ 
+   │ Note: an item that's there only when the condition holds is written with `=>`, not `then`: `[a, if c => x, b]`
+───╯

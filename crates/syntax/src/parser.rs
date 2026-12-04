@@ -283,6 +283,10 @@ struct Modes {
     /// expression `let`'s body follows it), so it doesn't start a sequence
     /// `a; b` (SW-888). A block resets it.
     let_value: Option<usize>,
+    /// The first token of the list item being read: an `if` there may be a
+    /// guarded item, `if c => x`, so its condition stops at a `=>` outside
+    /// brackets, as a guard's does. A nested `if` starts at another token.
+    item_start: Option<usize>,
     /// Whether the parser is in a top-level definition's body, where it
     /// recovers from syntax errors (docs/proposals/syntax-error-recovery.md
     /// §2.2): elsewhere, as in a header or a data type, an error still
@@ -3445,6 +3449,7 @@ impl<'t> Parser<'t> {
         // least as far as the line `if` is on (not the line its binder is
         // on, when a comment puts that on a later line).
         let indent = self.line_indent(self.pos - 1);
+        let item = self.modes.item_start == Some(start as usize);
         // `if h : P then …` binds a proof; `if c then …` tests a `Bool`.
         let binder =
             if matches!(self.peek(), Some(Tok::Lower(_))) && self.peek_at(1) == Some(&Tok::Colon) {
@@ -3454,9 +3459,24 @@ impl<'t> Parser<'t> {
             } else {
                 None
             };
-        self.expr()?;
+        if item {
+            let saved = self.modes.guard_start.replace(self.pos);
+            let cond = self.expr();
+            self.modes.guard_start = saved;
+            cond?;
+            if self.peek() == Some(&Tok::FatArrow) {
+                return self.guarded_item(start);
+            }
+        } else {
+            self.expr()?;
+        }
         let bool_test = self.peek() == Some(&Tok::Equals);
-        self.expect_keyword(Tok::KwThen, "`then`", indent)
+        let then = if item {
+            "`then`, or `=>` for an item that's there only when the condition holds"
+        } else {
+            "`then`"
+        };
+        self.expect_keyword(Tok::KwThen, then, indent)
             .map_err(|e| match binder {
                 Some(h) if bool_test => e
                     .with_note(format!(
@@ -3467,9 +3487,32 @@ impl<'t> Parser<'t> {
                 _ => e,
             })?;
         self.expr()?;
-        self.expect_keyword(Tok::KwElse, "`else`", indent)?;
+        self.expect_keyword(Tok::KwElse, "`else`", indent)
+            .map_err(|e| match item {
+                true => e
+                    .with_note(
+                        "an item that's there only when the condition holds is written with \
+                         `=>`, not `then`: `[a, if c => x, b]`",
+                    )
+                    .into(),
+                false => e,
+            })?;
         self.expr()?;
         self.node(start, NodeKind::If);
+        Ok(())
+    }
+
+    /// The `=>` and the item of a guarded item `if c => x` or `if c => ..xs`,
+    /// whose condition from the `if` at `start` was just read: a list item
+    /// there only when the condition holds
+    /// (docs/proposals/collection-literals.md §5.4). The item is an element
+    /// or a spread, not another guarded item, and there is no `else`: the
+    /// `if` expression already has one.
+    fn guarded_item(&mut self, start: u32) -> Result<()> {
+        self.node(start, NodeKind::Guard);
+        self.bump();
+        self.element_or_spread()?;
+        self.node(start, NodeKind::GuardedItem);
         Ok(())
     }
 
@@ -5350,16 +5393,61 @@ impl<'t> Parser<'t> {
         Ok(())
     }
 
-    /// An element, or a `..xs` spread (docs/proposals/list-spread.md): a
-    /// list joined in at that place. Whether it was a spread.
+    /// An element, a `..xs` spread (docs/proposals/list-spread.md): a
+    /// list joined in at that place, or a guarded item `if c => x`, which
+    /// is a spread of `[x]` or nothing. Whether it was a spread or guarded.
     fn list_expr_item(&mut self) -> Result<bool> {
-        let outer = std::mem::replace(&mut self.modes.in_list, true);
-        let item = self.list_expr_item_inner();
-        self.modes.in_list = outer;
-        item
+        let outer = self.modes;
+        self.modes.in_list = true;
+        self.modes.item_start = Some(self.pos);
+        let start = self.mark();
+        let marks = self.marks.len();
+        let item = self.element_or_spread();
+        self.modes.in_list = outer.in_list;
+        self.modes.item_start = outer.item_start;
+        let spread = item.map_err(|e| self.let_item(start, e))?;
+        Ok(spread
+            || self.marks[marks..]
+                .iter()
+                .any(|m| m.kind == NodeKind::GuardedItem && m.start == start))
     }
 
-    fn list_expr_item_inner(&mut self) -> Result<bool> {
+    /// The error for a list item that failed to parse, which `let` starts:
+    /// if a `,` or `=>` came before the `;` an expression `let` needs, it
+    /// was meant as a comprehension's `let`, which can't start an item.
+    #[cold]
+    fn let_item(&self, start: u32, e: Box<Diagnostic>) -> Box<Diagnostic> {
+        let start = start as usize;
+        if self.tokens.get(start).map(|t| &t.tok) != Some(&Tok::KwLet) {
+            return e;
+        }
+        let mut depth = 0i64;
+        for token in &self.tokens[start + 1..] {
+            match token.tok {
+                Tok::LBracket | Tok::LParen | Tok::LBrace => depth += 1,
+                Tok::RBracket | Tok::RParen | Tok::RBrace if depth == 0 => return e,
+                Tok::RBracket | Tok::RParen | Tok::RBrace => depth -= 1,
+                Tok::Semi if depth == 0 => return e,
+                Tok::Comma | Tok::FatArrow if depth == 0 => {
+                    return error(
+                        self.tokens[start].span,
+                        "a list item can't start with `let`",
+                    )
+                    .with_note(
+                        "an item there only when a condition holds starts with `if`: `[a, if c \
+                         => x]`; to name a value for an item, bind it before the list: `let y \
+                         := e; [a, if y > 0 => y]`",
+                    )
+                    .into();
+                }
+                _ => {}
+            }
+        }
+        e
+    }
+
+    /// An element, or a `..xs` spread. Whether it was a spread.
+    fn element_or_spread(&mut self) -> Result<bool> {
         if self.peek() != Some(&Tok::DotDot) {
             self.expr()?;
             return Ok(false);
@@ -5378,6 +5466,14 @@ impl<'t> Parser<'t> {
     /// with no spread.
     fn fact_list(&mut self) -> Result<()> {
         if let Some((dots, end)) = self.list_expr(self.mark())? {
+            if self.tokens[dots as usize].tok == Tok::KwIf {
+                let at = self.tokens[dots as usize]
+                    .span
+                    .to(self.tokens[end as usize - 1].span);
+                return Err(error(at, "a list of facts can't have a guarded item")
+                    .with_note("this list is the facts to use, one term each")
+                    .into());
+            }
             let at = self.tokens[dots as usize]
                 .span
                 .to(self.lowered_span((dots + 1, end)));

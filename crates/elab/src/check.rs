@@ -7296,11 +7296,19 @@ fn non_empty_literal(
         // The spreads are checked as a list's would be, so a mistake in
         // one is reported as it would be there.
         check_inner(cx, &Expr::List(items.to_vec(), span), &list_ty)?;
-        return Err(cx.mismatch(&expected, &list_ty).with_note(
+        let mut error = cx.mismatch(&expected, &list_ty).with_note(
             "every item here is a spread, and the lists spread may all be empty: a \
              `NonEmptyList` literal needs an item of its own, as in `[x, ..xs]`; for a list \
              known not to be empty, write `xs.toNonEmpty`",
-        ));
+        );
+        let guarded = |item: &Expr| matches!(item, Expr::Spread(list, _) if matches!(**list, Expr::If { .. }));
+        if items.iter().any(guarded) {
+            error = error.with_note(
+                "a guarded item, `if c => x`, counts as a spread here: when `c` is false it \
+                 is empty",
+            );
+        }
+        return Err(error);
     };
     // Checked in the order written, so a number literal in an early item
     // can wait for a later one to say the element type (K4). The

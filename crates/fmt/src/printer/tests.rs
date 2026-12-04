@@ -627,6 +627,26 @@ fn a_list_of_plain_values_fills_its_lines_and_any_other_list_has_one_item_a_line
 }
 
 #[test]
+fn a_guarded_list_item_prints_as_written_and_a_broken_list_has_one_item_a_line() {
+    // collection-literals.md §6: `if c => x` among the items, even of plain
+    // values, which would otherwise fill their lines.
+    let flat = "def xs (c: Bool) (ys: List Nat): List Nat := [1, if c => 2, if h: c => ..ys, 3]\n";
+    check(flat, flat);
+    let items: Vec<String> = (0..12)
+        .map(|k| format!("{}", 10_000_000_000u64 + k))
+        .collect();
+    let before = format!(
+        "def xs (c: Bool): List Nat := [{}, if c   =>  0]\n",
+        items.join(", ")
+    );
+    let after = format!(
+        "def xs (c: Bool): List Nat := [\n  {},\n  if c => 0\n]\n",
+        items.join(",\n  ")
+    );
+    check(&before, &after);
+}
+
+#[test]
 fn a_tuple_pattern_of_names_fills_its_lines_and_any_other_has_one_item_a_line() {
     // proof-tuples.md §5: names and `_` fill the line; a tuple with a
     // nested pattern is a comma bracket, one item a line.

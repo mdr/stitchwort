@@ -45,6 +45,7 @@ impl<'f> Lower<'f> {
             NamedArg => self.named_arg(node),
             List => self.list(node),
             Spread => self.spread(node),
+            GuardedItem => self.guarded_item(node),
             Comprehension => self.comprehension(node),
             Record => self.record(node),
             CtorFields => self.ctor_fields_expr(node),
@@ -234,6 +235,35 @@ impl<'f> Lower<'f> {
         let list = self.expr(list)?;
         let span = dots.span().to(list.span());
         Ok(Expr::Spread(Box::new(list), span))
+    }
+
+    /// `if c => x` in a list: the spread `..(if c then [x] else [])`, and
+    /// `if c => ..xs` the spread `..(if c then xs else [])`, the same terms
+    /// those spellings lower to (docs/proposals/collection-literals.md
+    /// §5.4). The pieces made up span the whole item.
+    #[inline(never)]
+    fn guarded_item(&self, node: Node<'f>) -> Lowering<Expr> {
+        let kind = NodeKind::GuardedItem;
+        let span = whole(node)?;
+        let guard = self.guard(required(
+            node.child(NodeKind::Guard),
+            kind,
+            "its condition",
+        )?)?;
+        let then = match required(node.after(&Tok::FatArrow), kind, "its item")? {
+            Element::Node(spread) if spread.kind() == NodeKind::Spread => {
+                self.expr(required(spread.after(&Tok::DotDot), kind, "its list")?)?
+            }
+            item => Expr::List(vec![self.expr(item)?], span),
+        };
+        let chosen = Expr::If {
+            binder: guard.binder,
+            cond: Box::new(guard.cond),
+            then: Box::new(then),
+            otherwise: Box::new(Expr::List(Vec::new(), span)),
+            span,
+        };
+        Ok(Expr::Spread(Box::new(chosen), span))
     }
 
     /// `{ x = e, y }` (a punned `y` is `y = y`), or an update
