@@ -42000,15 +42000,18 @@
     {
       "id": 5905,
       "title": "NT 5: Mod/PrimesOneMod.sw: x^(2^k) = -1 mod an odd prime p gives p ≡ 1 mod 2^(k+1); primes ≡ 1 mod 2^k above any bound, with an explicit limit (Nat.primeOneModPowTwoLimit)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "SW-5905",
       "labels": [],
       "epic": "std-library",
-      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). After NT 3. Opus (hard).\n\nTell the AoC session (bridge AoC 2018) when this lands: it waits on it for day 4's termination.\n\n14:19 4 Dec: Opus (orchestrator's call: stage 5 is the explicit prime limit, sketch rates it medium-hard), est. 60 min.\n\n14:33: lane done (94afe046a, 06a550d09; 14 min, est. 60). Statements as sketched, bound < p tightened to bound + 2 < p (allowed by the sketch, stronger). Waiting for the SW-5922 verifier to merge. Findings SW-5945 SW-5946 SW-5947.",
+      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). After NT 3. Opus (hard).\n\nTell the AoC session (bridge AoC 2018) when this lands: it waits on it for day 4's termination.\n\n14:19 4 Dec: Opus (orchestrator's call: stage 5 is the explicit prime limit, sketch rates it medium-hard), est. 60 min.\n\n14:33: lane done (94afe046a, 06a550d09; 14 min, est. 60). Statements as sketched, bound < p tightened to bound + 2 < p (allowed by the sketch, stronger). Waiting for the SW-5922 verifier to merge. Findings SW-5945 SW-5946 SW-5947.\n\nVerified on main (PrimesOneMod and Arith tests, prelude hash) and pushed. Model result: Opus, worked, 14 min (est. 60).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "94afe046a",
+        "06a550d09"
+      ]
     },
     {
       "id": 5906,
