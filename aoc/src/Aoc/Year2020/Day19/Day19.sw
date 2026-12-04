@@ -184,4 +184,4 @@ def Received.withLoops (received: Received): Received := { received |
 --| unmatched really doesn't match.
 def Received.requireProductive (received: Received): {Fail} () :=
   if received.rules.productive && received.withLoops.rules.productive then ()
-  else Fail.fail "a rule has no alternatives, or can come back to itself without reading a letter"
+  else Fail.fail "a rule has an empty alternative, or can come back to itself without reading a letter"

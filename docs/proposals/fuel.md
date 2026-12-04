@@ -340,7 +340,7 @@ than a fix. Alongside it, the `E-TERMINATION` note should offer
 1. **2024 day 17 part 2:** an explicit outcome in `outputFor` and a
    least-A theorem stated over halting runs. Already ticketed as SW-2150
    (onto the loop kit SW-2147, from enough-fuel.md); raise its priority.
-2. **`Float.Model.isqrtFrom` to `decreasing guess`.** Std, one function, a
+2. **`Float.Model.isqrtFrom` to `decreasing guess`** (done, SW-5964, 4 Dec). Std, one function, a
    removed silent arm; small Sonnet lane. Std hashes change.
 3. **2020 day 20:** fail when the arrangement doesn't use every tile
    (cheap), or prove completeness.

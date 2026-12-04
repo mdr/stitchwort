@@ -95,7 +95,7 @@ test "a rule that comes back to itself without reading isn't productive" :=
   (parsed "0: 0 | 1\n1: \"a\"\n\na").map (.rules.productive) == Ok False
 test "main refuses rules that aren't productive" :=
   (parsed "0: 0 | 1\n1: \"a\"\n\na").map (received => Fail.toResult (() => received.requireProductive))
-    == Ok (Err "a rule has no alternatives, or can come back to itself without reading a letter")
+    == Ok (Err "a rule has an empty alternative, or can come back to itself without reading a letter")
 test "main accepts the examples' rules" := [example1, example2].all (input =>
   (parsed input).map (received => Fail.toResult (() => received.requireProductive)) == Ok (Ok ()))
 test "such a rule still matches" := (parsed "0: 0 | 1\n1: \"a\"\n\na\naa").map .matchingCount == Ok 1
