@@ -36,19 +36,18 @@ def Stripe.requirement: Stripe → Requirement
   | Seen color => Exactly color
   | Unreadable => AnyColor
 
---| `ahead` is what the earlier rows require of the rest of this row; `behind` is this row so far,
---| merged with them, newest first.
-def Requirement.mergeRows (length column: Nat) (ahead behind: List Requirement): (stripes: List Requirement) → Bool
-  | [] => True
-  | [stripe, ..stripes] =>
-    match (ahead.head.getOrElse AnyColor).merge stripe with
-      | Clash => False
-      | merged =>
-        if column + 1 == length then Requirement.mergeRows length 0 (behind.reverseOnto [merged]) [] stripes
-        else Requirement.mergeRows length (column + 1) (ahead.drop 1) [merged, ..behind] stripes
-
 def Requirement.repeatsEvery (requirements: List Requirement) (length: Nat): Bool :=
-  Requirement.mergeRows length 0 [] [] requirements
+  -- `ahead` is what the earlier rows require of the rest of this row; `behind` is this row so far,
+  -- merged with them, newest first.
+  def mergeRows (column: Nat) (ahead behind: List Requirement): (stripes: List Requirement) → Bool
+    | [] => True
+    | [stripe, ..stripes] =>
+      match (ahead.head.getOrElse AnyColor).merge stripe with
+        | Clash => False
+        | merged =>
+          if column + 1 == length then mergeRows 0 (behind.reverseOnto [merged]) [] stripes
+          else mergeRows (column + 1) (ahead.drop 1) [merged, ..behind] stripes
+  mergeRows 0 [] [] requirements
 
 def Barcode.fewestInstructions (barcode: Barcode): Nat :=
   let requirements := barcode.map .requirement
