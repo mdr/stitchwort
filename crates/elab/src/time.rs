@@ -2542,6 +2542,7 @@ impl Walk<'_> {
         term: &Term,
         d: usize,
     ) -> std::result::Result<Option<stitchwort_core::value::Value>, Why> {
+        nesting(self.e)?;
         use stitchwort_core::value::{Value, eval, force};
         let g = &self.e.ev();
         let level = self.level(d);
