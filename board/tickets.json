@@ -1,5 +1,5 @@
 {
-  "next": 5919,
+  "next": 5920,
   "tickets": [
     {
       "id": 47,
@@ -42010,7 +42010,7 @@
       "where": "SW-5907",
       "labels": [],
       "epic": "performance",
-      "body": "From SW-5899 (docs/proposals/consume-once.md). Sonnet, 30 min. Overlaps SW-5896's first finding; do together.\n\n12:32 4 Dec: Sonnet, est. 30 min; with SW-5896's first finding.",
+      "body": "From SW-5899 (docs/proposals/consume-once.md). Sonnet, 30 min. Overlaps SW-5896's first finding; do together.\n\n12:32 4 Dec: Sonnet, est. 30 min; with SW-5896's first finding.\n\n12:48: lane done (b2a5a8c93, 30 min, est. 30). Merged; verifying incl. native. Finding SW-5919.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42154,6 +42154,19 @@
       "labels": [],
       "epic": "syntax-language",
       "body": "From SW-5887 (Opus). Not in the equality-patterns note. Sonnet, 20 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5919,
+      "title": "Copy note: name copies made through a native used as a function value (foldLeft … Array.push, NO_SITE) and the definition enclosing a copying lambda; count tests that fall back to the reference evaluator",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "From SW-5907 (Sonnet). Sonnet, 30 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
