@@ -1,5 +1,5 @@
 {
-  "next": 5920,
+  "next": 5922,
   "tickets": [
     {
       "id": 47,
@@ -42173,6 +42173,32 @@
       "labels": [],
       "epic": "performance",
       "body": "From SW-5907 (Sonnet). Sonnet, 30 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5920,
+      "title": "L-COMPOSE suggests a composition that doesn't compile when the lambda builds a proof (Function.compose's b must be a Type: E-UNIVERSE); no hint when the composed functions' types are propositions",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From the AoC session, 4 Dec. Repro: aoc/src/Aoc/Year2026/Day04/Periodicity/Proofs/Correct.sw, forward = holds => printable.backward (multiples.forward (fits.forward holds)) in an Iff record; also zero => free.forward (DecEq.sound zero). A Prop-level compose is a design call, not this ticket. Fails-before test. Sonnet, 20 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5921,
+      "title": "std: List.findCongMem (find counterpart of List.allCongMem) in List/Toolkit.sw",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From the AoC session, 4 Dec: proved locally in Day04/Periodicity/Proofs/Correct.sw (4 lines, allCongMem's pattern). Add to std; tell the AoC session to drop its local copy. Sonnet, 10 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
