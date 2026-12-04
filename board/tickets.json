@@ -40989,14 +40989,14 @@
     {
       "id": 5833,
       "title": "Playground: does the page fetch other days' cache files before the whole-project sweep reaches them? (SW-5823 fixed order of time functions only)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "scratchpad/sw-5833",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5823 (Fable). Fable paper, 20 min. Relevant to 5b stage 4.",
+      "body": "From SW-5823 (Fable). Fable paper, 20 min. Relevant to 5b stage 4.\n\n10:02 4 Dec: Opus paper lane, est. 20 min.",
       "created": "2026-12-03",
-      "updated": "2026-12-03",
+      "updated": "2026-12-04",
       "commits": []
     },
     {
