@@ -3,7 +3,6 @@ source: crates/driver/tests/library/hash_stability.rs
 expression: "lines(session, d, f)"
 ---
 Main.onNone ea9046ec34b2de5a6290e6f0228f1d2c55530d1720f58c2daaf984d57a153124
-Std.List.length.time d03df6ff3e01484b16edb6395925d409d23c9ffce7c14e7db27cf77f2e09c761
 Main.onNone.time f32c2071913bd65fb70e0aaae0c8217cfa4e06e118117c5446307466e089deec
 Main.onNoneBound e21030be55b7be6d0572bd2d5444d4c08edccd542f3fc67408165623203a8a8c
 Main.mapBound 7e4262ac3c657cac19a18256a8b7c1142890fad6a3a5c8fc33b5ff97cdd03c92
