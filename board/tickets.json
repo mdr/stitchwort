@@ -43048,12 +43048,12 @@
     {
       "id": 5981,
       "title": "Finite sums over a commutative ring (at least Mod n) for (0 ..< n).sumBy f: linearity (f + g, c * f, zeros), swapping a double sum, splitting 0 ..< 2m into evens/odds and halves, reindexing j ↦ (j + s) % n, single nonzero term; nice to have: roots-of-unity filter Σ_{j<N} w^{jk} = N if N ∣ k else 0 (N a power of two, w^{N/2} = −1)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5981",
       "labels": [],
       "epic": "std-library",
-      "body": "AoC session, 4 Dec, same goal as SW-5980. std's sumBy lemmas are almost all over Nat. Shape (generic vs Mod n) follows the SW-5980 design. Sonnet (routine) or Opus (filter).",
+      "body": "AoC session, 4 Dec, same goal as SW-5980. std's sumBy lemmas are almost all over Nat. Shape (generic vs Mod n) follows the SW-5980 design. Sonnet (routine) or Opus (filter).\n\n17:20: lane started over Mod n (orchestrator's call: AoC priority; generalising later is mechanical if SW-5982 picks an interface), Opus, est. 60 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
