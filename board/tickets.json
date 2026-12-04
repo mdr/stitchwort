@@ -43409,12 +43409,12 @@
     {
       "id": 6006,
       "title": "Dictionary search reads back a too-large goal (quote_folded) before rewrite starts: E-RESOURCE before rewrite's as-written fallback",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6006",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5996 (Opus): interfaces::find_ready_dictionaries → scanned falls back to quote_folded, computing calls that step at once; with pending obligations and a goal too large to read back, rewrite fails with E-RESOURCE before its own as-written fallback runs. Opus, 45 min. Repro:\n\n```\ndef spread (y: Nat): Nat :=\n  let a0 := y + 1\n  let a1 := a0 * a0\n  let a2 := a1 * a1\n  let a3 := a2 * a2\n  let a4 := a3 * a3\n  let a5 := a4 * a4\n  let a6 := a5 * a5\n  let a7 := a6 * a6\n  let a8 := a7 * a7\n  let a9 := a8 * a8\n  let a10 := a9 * a9\n  let a11 := a10 * a10\n  let a12 := a11 * a11\n  let a13 := a12 * a12\n  let a14 := a13 * a13\n  let a15 := a14 * a14\n  let a16 := a15 * a15\n  let a17 := a16 * a16\n  let a18 := a17 * a17\n  let a19 := a18 * a18\n  let a20 := a19 * a19\n  let a21 := a20 * a20\n  let a22 := a21 * a21\n  a22\n\ndef slow (x: Nat): Nat := (0 ..< 200).foldLeft x (acc _ => acc)\n\ntheorem nearMiss ∀ (a b c d r: Nat)\n    (product: ∀ (p: Nat) => slow p * slow b = r):\n    slow a * slow b + slow c * slow b + slow d * slow b + spread a = slow a * slow b + slow c * slow b + r + spread a :=\n  rewrite product d\n```\n",
+      "body": "From SW-5996 (Opus): interfaces::find_ready_dictionaries → scanned falls back to quote_folded, computing calls that step at once; with pending obligations and a goal too large to read back, rewrite fails with E-RESOURCE before its own as-written fallback runs. Opus, 45 min. Repro:\n\n```\ndef spread (y: Nat): Nat :=\n  let a0 := y + 1\n  let a1 := a0 * a0\n  let a2 := a1 * a1\n  let a3 := a2 * a2\n  let a4 := a3 * a3\n  let a5 := a4 * a4\n  let a6 := a5 * a5\n  let a7 := a6 * a6\n  let a8 := a7 * a7\n  let a9 := a8 * a8\n  let a10 := a9 * a9\n  let a11 := a10 * a10\n  let a12 := a11 * a11\n  let a13 := a12 * a12\n  let a14 := a13 * a13\n  let a15 := a14 * a14\n  let a16 := a15 * a15\n  let a17 := a16 * a16\n  let a18 := a17 * a17\n  let a19 := a18 * a18\n  let a20 := a19 * a19\n  let a21 := a20 * a20\n  let a22 := a21 * a21\n  a22\n\ndef slow (x: Nat): Nat := (0 ..< 200).foldLeft x (acc _ => acc)\n\ntheorem nearMiss ∀ (a b c d r: Nat)\n    (product: ∀ (p: Nat) => slow p * slow b = r):\n    slow a * slow b + slow c * slow b + slow d * slow b + spread a = slow a * slow b + slow c * slow b + r + spread a :=\n  rewrite product d\n```\n\n20:28: lane started, Opus, est. 45 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
