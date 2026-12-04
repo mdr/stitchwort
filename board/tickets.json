@@ -41959,7 +41959,7 @@
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). After NT 3. Opus (hard).",
+      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). After NT 3. Opus (hard).\n\nTell the AoC session (bridge AoC 2018) when this lands: it waits on it for day 4's termination.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -41972,7 +41972,7 @@
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). After NT 3. Opus (hard).",
+      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). After NT 3. Opus (hard).\n\nTell the AoC session (bridge AoC 2018) when this lands: it waits on it for day 4's termination.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -41980,12 +41980,12 @@
     {
       "id": 5906,
       "title": "Day 4 transform search: decreasing measure for searchFrom (NT 5) and rootFrom succeeding (NT 4); drop {Partial}",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). After NT 4-5. AoC session or a lane.",
+      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). After NT 4-5. AoC session or a lane.\n\n12:27 4 Dec: the AoC session takes this in its own session (no ticket tracking for its work, per its note of Matt's direction). Closed here; tell it when SW-5904/5905 (or their re-split) land.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
