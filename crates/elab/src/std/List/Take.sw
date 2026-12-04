@@ -228,10 +228,7 @@ theorem List.stripPrefixAppend ∀ [auto eq: DecEq a] (prefix rest: List a):
     List.stripPrefix (List.append prefix rest) prefix = Some rest :=
   match prefix with
     | [] => byComputing
-    | [p, ..ps] =>
-      match DecEq.decide p p with
-        | { holds = True, sound = _, complete = _ } => List.stripPrefixAppend ps rest
-        | { holds = False, sound = _, complete = refl } => Void.impossible (Bool.falseNotTrue (refl byComputing))
+    | [p, ..ps] => rewrite DecEq.reflDecide p then List.stripPrefixAppend ps rest
 
 --| `stripPrefix` is `startsWith`, then `drop`.
 theorem List.stripPrefixStartsWith ∀ [auto eq: DecEq a] (xs prefix: List a):
