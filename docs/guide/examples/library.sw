@@ -33,6 +33,15 @@ theorem inRange ∀ (x n: Nat) (h: x < n): x ∈ 0 ..< n := arithmetic
 theorem upTo ∀ (x n: Nat) (h: x ∈ 0 ..< n): x < n := arithmetic
 -- end ranges
 
+-- begin stepped-ranges
+test "numbers a step apart" := List.stepRange 1 10 3 == [1, 4, 7]
+test "every third element from index 1" := [0, 1, 2, 3, 4, 5, 6].everyNth 3 (from := 1) == [1, 4]
+test "every other letter" := "abcdefg".everyNth 2 == "aceg"
+
+theorem steppedMembership ∀ (x: Nat) (h: x ∈ List.stepRange 1 10 3): (x - 1) % 3 = 0 :=
+  (List.memStepRange x 1 10 3).forward h |>.right
+-- end stepped-ranges
+
 -- begin int-ranges
 def columns (left right: Int): List Int := left ..= right
 

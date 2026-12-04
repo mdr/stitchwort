@@ -836,8 +836,19 @@ def Text.repeat (text: Text) (count: Nat): Text := List.replicate count text.toL
 --| lists, `size = 0` gives the whole text as one chunk (none for an empty text).
 def Text.chunksOf (text: Text) (size: Nat): List Text := text.toList.chunksOf size |> .map Text.fromList
 
+--| Every `step`-th character, starting at index `from`: `"abcdefg".everyNth 3 (from := 1)` is
+--| `"be"`. As [`List.everyNth`] does for lists (Python's `text[from::step]`), step 0
+--| gives just the character at `from`, and an index past the end gives `""`. One
+--| pass over the text's characters.
+def Text.everyNth (text: Text) (step: Nat) (from: Nat := 0): Text :=
+  List.everyNth text.toList step (from := from) |> Text.fromList
+
 test "Text.repeat" := Text.repeat "ab" 3 == "ababab" ∧ Text.repeat "ab" 0 == "" ∧ Text.repeat "" 4 == ""
 test "Text.chunksOf" := Text.chunksOf "abcde" 2 == ["ab", "cd", "e"] ∧ Text.chunksOf "" 2 == []
+test "Text.everyNth" :=
+  "abcdefg".everyNth 3 == "adg" ∧ "abcdefg".everyNth 3 (from := 1) == "be" ∧ "abcde".everyNth 2 (from := 1) == "bd"
+test "Text.everyNth, step 0, past the end, empty" :=
+  "abcde".everyNth 0 (from := 2) == "c" ∧ "abc".everyNth 2 (from := 5) == "" ∧ "".everyNth 3 == ""
 test "Text.chunksOf zero" := Text.chunksOf "abc" 0 == ["abc"]
 test "Text.words" :=
   "a  b\tc\n d ".words == ["a", "b", "c", "d"] ∧ "".words == [] ∧ "  ".words == [] ∧ "ab".words == ["ab"]
