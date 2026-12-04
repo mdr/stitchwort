@@ -1,5 +1,5 @@
 {
-  "next": 6010,
+  "next": 6011,
   "tickets": [
     {
       "id": 47,
@@ -43227,7 +43227,7 @@
       "where": ".claude/worktrees/SW-5995",
       "labels": [],
       "epic": "test-infra",
-      "body": "From Overmind (SW-5964 lane). Box the large variant or allow it with a reason. DeepSeek or Sonnet, 15 min.\n\n19:50: lane SW-5995 (with SW-5992) started, Sonnet, est. 35 min.",
+      "body": "From Overmind (SW-5964 lane). Box the large variant or allow it with a reason. DeepSeek or Sonnet, 15 min.\n\n19:50: lane SW-5995 (with SW-5992) started, Sonnet, est. 35 min.\n\n20:25: lane done (762396ace, 35 min, est. 35). ⊢ _ was a display bug (stated() accepted a statement with a solved metavariable); Qualifier::Let boxed. Waits for merge.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -43268,7 +43268,7 @@
       "where": ".claude/worktrees/SW-5995",
       "labels": [],
       "epic": "test-infra",
-      "body": "From SW-5989 (Opus), seen on the main binary. Sonnet, 30 min.\n\n19:50: lane SW-5995 (with SW-5992) started, Sonnet, est. 35 min.",
+      "body": "From SW-5989 (Opus), seen on the main binary. Sonnet, 30 min.\n\n19:50: lane SW-5995 (with SW-5992) started, Sonnet, est. 35 min.\n\n20:25: lane done (762396ace, 35 min, est. 35). ⊢ _ was a display bug (stated() accepted a statement with a solved metavariable); Qualifier::Let boxed. Waits for merge.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -43451,6 +43451,19 @@
       "labels": [],
       "epic": "dev-loop-speed",
       "body": "From SW-5999 (Sonnet): forced a --no-verify commit. DeepSeek, 15 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6010,
+      "title": "Goal-index test: one test per goals example (or report every missing/stale snapshot at once), plus a check that every examples/goals/*.sw has a snapshot",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "test-infra",
+      "body": "From SW-5995 (Sonnet): insta stops at the first mismatch, one 35-165 s run per snapshot; a missing-snapshot check would have caught SW-5995 when the example landed. Sonnet, 40 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
