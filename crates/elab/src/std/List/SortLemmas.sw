@@ -1831,6 +1831,46 @@ theorem List.sumPerm ∀ [auto eq: DecEq a] [auto add: Add a] (xs ys: List a)
     List.sum xs = List.sum ys :=
   List.sumByPerm xs ys same (x => x)
 
+--| With `x` in the list, the product is `x` times the product of the rest,
+--| when multiplying commutes (`comm`: std's `Mul` doesn't say it does).
+theorem List.productRemoveFirst ∀ [auto eq: DecEq a] [auto mul: Mul a]
+    (comm: ∀ (x y: a) => x * y = y * x)
+    (ys: List a) (x: a)
+    (m: x ∈ ys):
+    List.product ys = x * List.product (ys.removeFirst x) :=
+  match ys, m with
+    | [], m => m.impossible
+    | [y, ..ys], m =>
+      match e: y == x with
+        | True => rewrite List.productCons y ys, e.read
+        | False =>
+          let later: x ∈ ys := match m with
+            | Inl same => (e.read same).impossible
+            | Inr rest => rest
+          let rest := List.product (ys.removeFirst x)
+          rewrite List.productCons y ys,
+              List.productCons y (ys.removeFirst x),
+              List.productRemoveFirst comm ys x later then
+            calc y * (x * rest)
+              _ = (y * x) * rest := Eq.flipped (mul.assoc y x rest)
+              _ = (x * y) * rest := Eq.cong (t => t * rest) (comm y x)
+              _ = x * (y * rest) := mul.assoc x y rest
+
+--| A product is the same in any order, when multiplying commutes (`comm`:
+--| std's `Mul` doesn't say it does; Lean's `List.Perm.prod_eq`).
+theorem List.productPerm ∀ [auto eq: DecEq a] [auto mul: Mul a]
+    (comm: ∀ (x y: a) => x * y = y * x) (xs ys: List a)
+    (same: List.Perm xs ys):
+    List.product xs = List.product ys :=
+  match xs, ys, same with
+    | [], [], same => byComputing
+    | [], [y, ..ys], same => Void.impossible (Nat.zeroNotSucc (List.length ys) (List.permLength [] [y, ..ys] same))
+    | [x, ..xs], ys, same =>
+      let found: x ∈ ys := List.memPerm [x, ..xs] ys same x (Inl byComputing)
+      rewrite List.productCons x xs,
+          List.productPerm comm xs (ys.removeFirst x) (List.permRemoveFirstOfCons x xs ys same),
+          List.productRemoveFirst comm ys x found
+
 theorem List.countPerm ∀ (xs ys: List a) (same: List.Perm xs ys) (p: a → Bool): List.count xs p = List.count ys p :=
   rewrite List.countOccurrences xs p, List.countOccurrences ys p then same p
 
