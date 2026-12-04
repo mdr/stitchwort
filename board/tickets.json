@@ -1,5 +1,5 @@
 {
-  "next": 5976,
+  "next": 5978,
   "tickets": [
     {
       "id": 47,
@@ -42671,7 +42671,7 @@
       "where": "SW-5953",
       "labels": [],
       "epic": "performance",
-      "body": "From the AoC session, 4 Dec. Repro: git checkout fd5b064f5, stitchwort run --profile Aoc.Year2026.Day04.Periodicity.main on 3 lines of inputs/2026/day04.txt. Started once findTransformModulus stopped being {Partial}. Workaround in day 4 (pass chosen as a parameter). Reproduce first, under the user's conditions. Opus, 60 min.\n\n15:51 4 Dec: Opus, est. 60 min.",
+      "body": "From the AoC session, 4 Dec. Repro: git checkout fd5b064f5, stitchwort run --profile Aoc.Year2026.Day04.Periodicity.main on 3 lines of inputs/2026/day04.txt. Started once findTransformModulus stopped being {Partial}. Workaround in day 4 (pass chosen as a parameter). Reproduce first, under the user's conditions. Opus, 60 min.\n\n15:51 4 Dec: Opus, est. 60 min.\n\n16:55: lane done (ab4a2915b, 466bfe132; ~63 min, est. 60). Cause: operator dictionaries read back as normal forms, so a let's variable became its value. Merged; verifying incl. tools/fmt check --no-cache. Findings SW-5976 SW-5977 board: unknown epic \"tooling\" (see board/epics.json; one of: goal-as-written, record-eta, editor-playground, aoc-2020, aoc-older, parser-proofs, proof-automation, syntax-language, elaborator-kernel, diagnostics, std-library, docs-tutorials, test-infra, effects-native, performance, comparative-speed, aoc-common, proof-search, audit-fuzzing, dev-loop-speed, floats, whereabouts, board-grooming).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42970,6 +42970,32 @@
       "labels": [],
       "epic": "diagnostics",
       "body": "From the AoC session, 4 Dec (cb1d68338). Repro: stitchwort lint Aoc.Year2026.Day04. Likely hint lists are elaborated under Scope::without_noting or outside the use-recording pass; check other tactic hint lists (simp/rewrite) too. Sonnet, 25 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5976,
+      "title": "Late-settled operator dictionaries (specialise_operators → projected, before zonking) may still recompute a let's value at run time: SW-5953's sharing fix covers only dictionaries found when the operator is elaborated",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "From SW-5953 (Opus): no case found yet takes this route; first find a repro (a let in an operator's type whose instance is solved later). Opus, 45 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5977,
+      "title": "192 * length unrolls into 192 nested additions in a value when length is a call rather than a variable: very large terms in metavariable solutions",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "From SW-5953 (Opus): it made a let's in-context and written forms differ. Look at Nat.mul evaluation on a neutral right operand. Opus, 40 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
