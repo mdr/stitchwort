@@ -44,6 +44,63 @@ in [../proposals/README.md](../proposals/README.md).
 
 ---
 
+## 4 Dec 2026
+
+### SW-5866 and SW-5867: `Nat.reverseBits` in one pass, `Mod.ofNat` without its run-time range test: day 4's transforms 31.0 s -> 13.4 s on the machine, 3.1 s -> 1.3 s native
+
+- **Problem.** `stitchwort run --profile Aoc.Year2026.Day04.Periodicity.main`
+  (18 transforms of 65,536 points; load 60 when profiled) spent 54.1 s in the
+  program: `Std.Mod.ofNat` 37.9% self (52.8M calls), `Std.Nat.pow` 18.7%
+  (125.5M calls) and `Std.Nat.reverseBits` 16.9% (16.5M calls, 35.5% total).
+  `reverseBits` recomputed `Nat.pow 2 width` at every level, so it was quadratic
+  in `width`. `Mod.ofNat` computed `x % Mod.size n` twice and ran
+  `Nat.leq (Succ r) size` at run time, only to build a range proof whose
+  `else` branch is unreachable; every `Mod.add`/`mul`/`neg`/`sub` goes through
+  it, and `sub` went through `neg` and `add`, so through it twice.
+- **Change.** (1) `Nat.reverseBits width n := Nat.reverseBitsOnto width n 0`,
+  with an accumulator (`acc * 2 + n % 2`), linear in `width`. `reverseBitsZero`
+  and `reverseBitsSucc` keep their statements; `reverseBitsSucc` is proved from
+  a new `reverseBitsOntoAcc` (the accumulator shifts the result by `2 ^ width`).
+  (2) `Mod.ofNat` binds `Mod.size n` once and gives the range proof as
+  `Nat.modLt`, a term with no run-time work, instead of deciding the comparison.
+  `valueOfNat` is now `byComputing`. (3) `Mod.sub i j := Mod.ofNat (i.value +
+  (Mod.size n - j.value))`: one wrap, not two. `Mod.subEq` (sub is add of neg)
+  replaces the definitional equality that `addNeg`, `subSelf` and `addSub` used;
+  `valueSub` is unchanged in statement.
+- **Why results stay the same.** `reverseBits` agrees with the old definition on
+  its in-file tests and `reverseBitsSucc` is proved; `ofNat`'s value is
+  `x % size` as before (`valueOfNat`), and `Mod.sub`'s value is the one
+  `valueSub` always stated. All Mod lemmas check; Mod's 40 in-file tests and
+  the 5 in `Nat/Bits.sw` pass; day 4's 25 tests pass; 2025 day 1 (uses Mod)
+  checks with `--no-cache`. Closed `byComputing` proofs about `Mod 1000000`
+  check as fast as before (2.5 s against 2.9 s for a three-theorem probe).
+  Hashes of the `Mod` and `Nat.reverseBits` definitions and their users moved
+  (63 prelude entries, the `mod-arith` and `unboxed-records` example snapshots):
+  expected migration.
+- **Measured** (this machine, load 12-17 for the after runs, `STITCHWORT_JOBS=2
+  nice -n 19`, one run each; the profile run under load 60, so profile seconds
+  are inflated):
+
+  | Day 4 `main` | before | after |
+  |---|---|---|
+  | `--machine` | 31.0 s | 13.4 s |
+  | native | 3.1 s | 1.3 s |
+  | profile, program time | 54.1 s | 10.3 s |
+  | profile, `Std.Nat.pow` calls | 125.5M | 0 |
+  | profile, `Std.Mod.ofNat` self | 20.5 s (37.9%) | not on the profile |
+
+  After the changes the profile is led by `List.foldLeft` (50.6%),
+  `Nat.reverseBitsOnto` (17.9%) and `List.rangeFrom` (15.0%); `Mod` operations
+  no longer appear (they cost under 1% each).
+- **Rejected.** A native for `Mod.ofNat` keyed by hash: not needed once the
+  proof stopped costing; `Mod.ofNat` is no longer dominant. A `Mod.add` that
+  avoids `%` (`if s < size then s else s - size`): needs its own range proof
+  and the remainder is no longer the cost. An intermediate step that only
+  bound the remainder once (18.2 s on the profile run at load 49) left `ofNat`
+  at 50% self, so the run-time `Nat.leq` was the cost.
+- Not run: `bench:aoc` (whole-suite).
+- Tickets: SW-5866, SW-5867.
+
 ## 3 Dec 2026
 
 ### SW-5749: the language server publishes a project's diagnostics before it indexes the library: first diagnostics on a playground revisit 5.6 s -> 2.5 s

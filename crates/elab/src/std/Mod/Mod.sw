@@ -6,9 +6,8 @@
 --| `Mod 0` has one value, 0, so that every `Mod n` has a zero: the numbers are
 --| those below `Mod.size n`, which is `n` except that `Mod.size 0` is 1.
 --|
---| The range proof is built by deciding the comparison, not by citing
---| [`Nat.modLt`]: for a closed number the decision is `byComputing`, so checking an `byComputing`
---| about a `Mod 1000000` doesn't unfold that lemma's induction.
+--| `Mod.ofNat` is the one place a value is wrapped: `add`, `mul`, `neg` and `sub` each do one
+--| `%` through it, and its range proof is [`Nat.modLt`], which costs nothing at run time.
 
 --| A number modulo n: its `value` is below `Mod.size n`, and `+` and `*` wrap around.
 type Mod (n: Nat) = { value: Nat, isLt: value < Mod.size n }
@@ -42,14 +41,10 @@ theorem Mod.ext ∀ (i j: Mod n) (e: i.value = j.value): i = j := match i, j wit
 
 --| `x` wrapped into range: `(Mod.ofNat 150: Mod 100)` is 50.
 def Mod.ofNat [n: Nat] (x: Nat): Mod n :=
-  if h: Nat.leq (Succ (x % Mod.size n)) (Mod.size n) = True then { value = x % Mod.size n, isLt = h }
-  else Void.absurd (h (Nat.modLt x (Mod.size n) [ok := Mod.sizeNeZero n]))
+  let size := Mod.size n
+  { value = x % size, isLt = Nat.modLt x size [ok := Mod.sizeNeZero n] }
 
-theorem Mod.valueOfNat ∀ [n: Nat] (x: Nat): (Mod.ofNat x: Mod n).value = x % Mod.size n :=
-  match Bool.decEq (Nat.leq (Succ (x % Mod.size n)) (Mod.size n)) True with
-    | { holds = True, sound = _, complete = _ } => byComputing
-    | { holds = False, sound = _, complete = c } =>
-      Void.impossible (Bool.falseNotTrue (c (Nat.modLt x (Mod.size n) [ok := Mod.sizeNeZero n])))
+theorem Mod.valueOfNat ∀ [n: Nat] (x: Nat): (Mod.ofNat x: Mod n).value = x % Mod.size n := byComputing
 
 --| `x` wrapped into range, Euclidean: `(Mod.ofInt (-1): Mod 100)` is 99.
 def Mod.ofInt [n: Nat] (x: Int): Mod n := Mod.ofNat (Int.modNat x (Mod.size n))
@@ -92,7 +87,7 @@ def Mod.neg (i: Mod n): Mod n := Mod.ofNat (Mod.size n - i.value)
 
 --| `i` minus `j`, wrapping: `Mod.sub 5 7` is 98 in `Mod 100`, where `Nat`'s `5 - 7` is 0.
 --| Written `i.sub j`.
-def Mod.sub (i j: Mod n): Mod n := Mod.add i (Mod.neg j)
+def Mod.sub (i j: Mod n): Mod n := Mod.ofNat (i.value + (Mod.size n - j.value))
 
 theorem Mod.valueAdd ∀ [n: Nat] (i j: Mod n): (Mod.add i j).value = (i.value + j.value) % Mod.size n :=
   Mod.valueOfNat (i.value + j.value)
@@ -104,16 +99,25 @@ theorem Mod.valueNeg ∀ [n: Nat] (i: Mod n): (Mod.neg i).value = (Mod.size n - 
   Mod.valueOfNat (Mod.size n - i.value)
 
 theorem Mod.valueSub ∀ [n: Nat] (i j: Mod n): (Mod.sub i j).value = (i.value + (Mod.size n - j.value)) % Mod.size n :=
-  calc (i.add j.neg).value
-    _ = (i.value + j.neg.value) % Mod.size n := Mod.valueAdd i (Mod.neg j)
-    _ = (i.value + ((Mod.size n - j.value) % Mod.size n)) % Mod.size n :=
-      Eq.cong (t => (i.value + t) % Mod.size n) (Mod.valueNeg j)
-    _ = (i.value + (Mod.size n - j.value)) % Mod.size n := Nat.addModMod i.value (Mod.size n - j.value) (Mod.size n)
+  Mod.valueOfNat (i.value + (Mod.size n - j.value))
 
---| `i + neg i` is 0, and subtracting a number from itself too.
-theorem Mod.addNeg ∀ [n: Nat] (i: Mod n): Mod.add i (Mod.neg i) = Mod.zero :=
+--| Subtracting is adding the negation.
+theorem Mod.subEq ∀ [n: Nat] (i j: Mod n): Mod.sub i j = Mod.add i (Mod.neg j) :=
   Mod.ext
-    (Mod.add i (Mod.neg i))
+    (Mod.sub i j)
+    (Mod.add i (Mod.neg j))
+    (calc (i.sub j).value
+      _ = (i.value + (Mod.size n - j.value)) % Mod.size n := Mod.valueSub i j
+      _ = (i.value + ((Mod.size n - j.value) % Mod.size n)) % Mod.size n :=
+        Eq.flipped (Nat.addModMod i.value (Mod.size n - j.value) (Mod.size n))
+      _ = (i.value + j.neg.value) % Mod.size n :=
+        Eq.cong (t => (i.value + t) % Mod.size n) (Eq.flipped (Mod.valueNeg j))
+      _ = (i.add j.neg).value := Eq.flipped (Mod.valueAdd i (Mod.neg j)))
+
+--| Subtracting a number from itself gives 0.
+theorem Mod.subSelf ∀ [n: Nat] (i: Mod n): Mod.sub i i = Mod.zero :=
+  Mod.ext
+    (Mod.sub i i)
     Mod.zero
     (calc (i.sub i).value
       _ = (i.value + (Mod.size n - i.value)) % Mod.size n := Mod.valueSub i i
@@ -121,7 +125,9 @@ theorem Mod.addNeg ∀ [n: Nat] (i: Mod n): Mod.add i (Mod.neg i) = Mod.zero :=
         Eq.cong (t => t % Mod.size n) (Nat.addSubCancel i.value (Mod.size n) (Nat.lessLe i.value (Mod.size n) i.isLt))
       _ = 0 := Nat.modSelf (Mod.size n))
 
-theorem Mod.subSelf ∀ [n: Nat] (i: Mod n): Mod.sub i i = Mod.zero := Mod.addNeg i
+--| `i + neg i` is 0.
+theorem Mod.addNeg ∀ [n: Nat] (i: Mod n): Mod.add i (Mod.neg i) = Mod.zero :=
+  Eq.trans (Eq.flipped (Mod.subEq i i)) (Mod.subSelf i)
 
 --| The number 0 modulo n.
 def Mod.zero [n: Nat]: Mod n := { value = 0, isLt = byComputing }
@@ -208,7 +214,9 @@ theorem Mod.addZero ∀ [n: Nat] (i: Mod n): Mod.add i Mod.zero = i := Eq.trans 
 
 --| Subtracting what was added gives back the start, wrapping or not.
 theorem Mod.addSub ∀ [n: Nat] (i j: Mod n): Mod.sub (Mod.add i j) j = i :=
-  Eq.trans (Mod.addAssoc i j (Mod.neg j)) (Eq.trans (Eq.cong (t => Mod.add i t) (Mod.addNeg j)) (Mod.addZero i))
+  Eq.trans
+    (Mod.subEq (Mod.add i j) j)
+    (Eq.trans (Mod.addAssoc i j (Mod.neg j)) (Eq.trans (Eq.cong (t => Mod.add i t) (Mod.addNeg j)) (Mod.addZero i)))
 
 --| `-` on numbers modulo n, wrapping around (`Mod.sub`): `(Mod.ofNat 5: Mod 100) - Mod.ofNat 7` is 98.
 instance Mod.instSub [n: Nat]: Sub (Mod n) := { add = Mod.instAdd, sub = Mod.sub, addSub = Mod.addSub }

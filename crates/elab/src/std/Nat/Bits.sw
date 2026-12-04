@@ -159,19 +159,35 @@ test "Nat.nextPowerOfTwo" :=
     ∧ Nat.nextPowerOfTwo 65536 == 65536
     ∧ Nat.nextPowerOfTwo 65537 == 131072
 
+--| The bits of `n` reversed onto the end of `acc`, one `width` step at a time: the
+--| accumulator form of `Nat.reverseBits`, linear in `width`.
+def Nat.reverseBitsOnto: (width: Nat) → (n: Nat) → (acc: Nat) → Nat
+  | Zero, _, acc => acc
+  | Succ width, n, acc => Nat.reverseBitsOnto width (n / 2) (acc * 2 + n % 2)
+
 --| The low `width` bits of `n` in reverse order, as a number below `2 ^ width`:
 --| the first bit becomes the last. `Nat.reverseBits 3 1` is 4 (`001` to `100`),
 --| `Nat.reverseBits 3 6` is 3 (`110` to `011`), and bits of `n` from `width` up are dropped.
 --| It is the reordering at the start of an in-place FFT.
-def Nat.reverseBits: (width: Nat) → (n: Nat) → Nat
-  | Zero, _ => 0
-  | Succ width, n => n % 2 * Nat.pow 2 width + Nat.reverseBits width (n / 2)
+def Nat.reverseBits (width n: Nat): Nat := Nat.reverseBitsOnto width n 0
 
 theorem Nat.reverseBitsZero ∀ (n: Nat): Nat.reverseBits 0 n = 0 := byComputing
 
+--| An accumulator only shifts the result up by `width` places.
+theorem Nat.reverseBitsOntoAcc ∀ (width n acc: Nat):
+    Nat.reverseBitsOnto width n acc = acc * Nat.pow 2 width + Nat.reverseBitsOnto width n 0 :=
+  match width with
+    | Zero => arithmetic
+    | Succ width =>
+      algebra [
+        Nat.reverseBitsOntoAcc width (n / 2) (acc * 2 + n % 2),
+        Nat.reverseBitsOntoAcc width (n / 2) (n % 2),
+        Nat.powSucc 2 width
+      ]
+
 theorem Nat.reverseBitsSucc ∀ (width n: Nat):
     Nat.reverseBits (Succ width) n = n % 2 * Nat.pow 2 width + Nat.reverseBits width (n / 2) :=
-  byComputing
+  arithmetic [Nat.reverseBitsOntoAcc width (n / 2) (n % 2)]
 
 test "Nat.reverseBits" :=
   Nat.reverseBits 3 1 == 4
