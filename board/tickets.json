@@ -1,5 +1,5 @@
 {
-  "next": 6018,
+  "next": 6022,
   "tickets": [
     {
       "id": 47,
@@ -43573,6 +43573,58 @@
       "labels": [],
       "epic": "elaborator-kernel",
       "body": "From SW-6006 (Opus): with a stuck native Nat +, the sum keeps what a glued call computes to, not the call, so r + spread a can't be displayed (⊢ …), read back as written, scanned for dictionaries or rewritten when the argument computes large. Where: value.rs run_native / native::run_partial Native::Add / nat_add::stuck. May change folded read-backs, goal displays and hashes. Kernel evaluator → Opus, Fable review. Est. 60 min. Repro (r + spread a = r := ? shows ⊢ …):\n\n```\ndef spread (y: Nat): Nat :=\n  let a0 := y + 1\n  let a1 := a0 * a0\n  let a2 := a1 * a1\n  let a3 := a2 * a2\n  let a4 := a3 * a3\n  let a5 := a4 * a4\n  let a6 := a5 * a5\n  let a7 := a6 * a6\n  let a8 := a7 * a7\n  let a9 := a8 * a8\n  let a10 := a9 * a9\n  let a11 := a10 * a10\n  let a12 := a11 * a11\n  let a13 := a12 * a12\n  let a14 := a13 * a13\n  let a15 := a14 * a14\n  let a16 := a15 * a15\n  let a17 := a16 * a16\n  let a18 := a17 * a17\n  let a19 := a18 * a18\n  let a20 := a19 * a19\n  let a21 := a20 * a20\n  let a22 := a21 * a21\n  a22\n\ndef slow (x: Nat): Nat := (0 ..< 200).foldLeft x (acc _ => acc)\ntheorem t ∀ (a b r: Nat): slow a + r = r := ?\n```\n\n20:40: lane started, Opus, est. 60 min; Fable review if kernel evaluation changes.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6018,
+      "title": "Bounded binders over a NonEmptyList: ∀ (x ∈ xs) => … (and ∃) accept a NonEmptyList xs, meaning NonEmptyList.Mem; then use it in std sumByCongMem and day 4's part1Correct",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "Matt's direction (relayed by the AoC session, 4 Dec): NonEmptyList as usable as List wherever it makes sense, no proofs routed through toList. Found converting AoC 2026 day 4 to NonEmptyList barcodes (ae123ef55). Workaround today: ∀ (x: a) => NonEmptyList.Mem x xs → …. Likely via a Membership-style interface rather than a List special case. User-visible: guide + syntax.md. Opus, 45 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6019,
+      "title": "NonEmptyList std parity: List's lemmas and cost (Time) lemmas for NonEmptyList's functions, a join/flatten of NonEmptyList of NonEmptyLists with its cost (replaces day 4's Barcode.join and its hand-proved flatMapTimeAtMost/joinTimeAtMost), ∈ and membership lemmas in NonEmptyList form",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "Matt's direction (relayed by the AoC session, 4 Dec): NonEmptyList as usable as List wherever it makes sense, no proofs routed through toList. Found converting AoC 2026 day 4 to NonEmptyList barcodes (ae123ef55). Map List's lemma files first and list the gaps; then fill in batches (each lemma proved over NonEmptyList, not via toList). Sonnet, in batches of ~45 min; first batch: join + membership + cost lemmas day 4 needs.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6020,
+      "title": "NonEmptyList.length computes to Succ xs.tail.length: rewrite can't find a pattern stated with xs.length (day 4 Correct.sw goodShiftAt) and arithmetic sees L * L as tail.length * (tail.length + 1), a different atom",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "Matt's direction (relayed by the AoC session, 4 Dec): NonEmptyList as usable as List wherever it makes sense, no proofs routed through toList. Found converting AoC 2026 day 4 to NonEmptyList barcodes (ae123ef55). Options: keep .length folded in goals and in arithmetic's atoms, or have arithmetic normalise Succ before taking a product as an atom. Day 4 workaround: squareBound and part2Shape in Proofs/Cost.sw. Opus, 60 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6021,
+      "title": "stitchwort check/test FILE on a path under the std dir reports spurious unknown names (doesn't load the rest of std): imply --std for such a path, or point the error at --std",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From the AoC session, 4 Dec (crates/elab/src/std/NonEmptyList/Time.sw). DeepSeek, 20 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
