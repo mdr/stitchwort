@@ -41789,12 +41789,12 @@
     {
       "id": 5892,
       "title": "Array costs stage 1: trusted native time entries (std-only, registry-bound natives); Array getOr/get/getLt/size/replicate at runtime cost, changes (set/push/pop) at size + 1; construction and toList charged; call-count audit cases; docs, snapshot",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "SW-5892",
       "labels": [],
       "epic": "goal-as-written",
-      "body": "From SW-5884 (docs/proposals/array-costs.md). Doesn't wait for D3949. Opus, 45 min.",
+      "body": "From SW-5884 (docs/proposals/array-costs.md). Doesn't wait for D3949. Opus, 45 min.\n\n11:55 4 Dec: Opus, est. 45 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
