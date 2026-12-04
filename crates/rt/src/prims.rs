@@ -520,7 +520,7 @@ pub fn eval(s: &Shapes, op: PrimOp, args: &[&Value]) -> Value {
             // code give these operations their array by value
             // ([`eval_owned`]); this is for a caller that has only
             // references.
-            eval_owned(s, op, args.iter().map(|v| (*v).clone()))
+            eval_owned(s, op, args.iter().map(|v| (*v).clone()), NO_SITE)
         }
         PrimOp::Array(a) => array(s, op, a, args),
         PrimOp::Effect(op) => {
@@ -834,28 +834,46 @@ fn text(s: &Shapes, op: PrimOp, t: TextNative, args: &[&Value]) -> Value {
 
 // ---------------------------------------------------------------- arrays
 
-/// Copies made by a consuming array native whose array was shared: how many,
-/// how many of those were large, and the largest. A copy is always right,
-/// but it is O(n) where an unshared array's change is O(1), so a run that
-/// makes many large ones says so at its end ([`array_copy_note`]).
+/// Copies made by a consuming array native whose array was shared. A copy is
+/// always right, but it is O(n) where an unshared array's change is O(1), so
+/// a run that makes many large ones says so at its end ([`array_copy_note`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ArrayCopies {
     pub count: u64,
+    /// The elements all the copies copied.
+    pub elements: u64,
     /// Copies of at least [`LARGE_COPY`] elements.
     pub large: u64,
     /// The most elements one copy copied.
     pub largest: u64,
 }
 
-/// A copy this long is worth a note when there are many of them.
+/// A copy this long counts as large (`ArrayCopies::large`).
 pub const LARGE_COPY: u64 = 1_000;
 
-/// How many large copies a run makes before its end says so.
+/// How many copies a run makes before its end says so (with
+/// [`NOTED_ELEMENTS`]).
 pub const NOTED_COPIES: u64 = 10;
+
+/// How many elements all a run's copies copy before its end says so: ten
+/// copies of [`LARGE_COPY`] elements, the least the note was once given
+/// for. Many copies of a few elements cost less than this.
+pub const NOTED_ELEMENTS: u64 = 10_000;
+
+/// The site of a copy made where the caller doesn't know its code: native
+/// code's frames aren't tracked.
+pub const NO_SITE: u32 = u32::MAX;
+
+/// What one site (the code of the definition whose `set`, `push` or `pop`
+/// copied) copied: how many copies, and how many elements.
+pub type SiteCopies = (u64, u64);
 
 thread_local! {
     static ARRAY_COPIES: std::cell::Cell<ArrayCopies> =
-        const { std::cell::Cell::new(ArrayCopies { count: 0, large: 0, largest: 0 }) };
+        const { std::cell::Cell::new(ArrayCopies { count: 0, elements: 0, large: 0, largest: 0 }) };
+    /// Only written on a copy, so a run that copies nothing never touches it.
+    static COPY_SITES: std::cell::RefCell<std::collections::BTreeMap<u32, SiteCopies>> =
+        const { std::cell::RefCell::new(std::collections::BTreeMap::new()) };
 }
 
 /// The copies counted on this thread since [`reset_array_copies`].
@@ -863,23 +881,53 @@ pub fn array_copies() -> ArrayCopies {
     ARRAY_COPIES.with(std::cell::Cell::get)
 }
 
-/// Starts the count again, as a run starts.
+/// The copies counted by site, the one that copied the most elements first.
+pub fn array_copy_sites() -> Vec<(u32, SiteCopies)> {
+    let mut sites: Vec<_> = COPY_SITES.with(|s| s.borrow().iter().map(|(k, v)| (*k, *v)).collect());
+    sites.sort_by_key(|&(site, (_, elements))| (std::cmp::Reverse(elements), site));
+    sites
+}
+
+/// Starts the count again, as a run (or a test) starts.
 pub fn reset_array_copies() {
     ARRAY_COPIES.with(|c| c.set(ArrayCopies::default()));
+    COPY_SITES.with(|s| s.borrow_mut().clear());
 }
 
 /// What a run that copied this much should be told, if anything: enough
-/// large copies that they may well be most of its time.
-pub fn array_copy_note(copies: ArrayCopies) -> Option<String> {
-    (copies.large >= NOTED_COPIES).then(|| {
-        format!(
-            "note: an array was copied {} times because something else still held it \
-             (the largest had {} elements); `set`, `push` and `pop` change an array in place \
-             only when nothing else holds it, so keep one version in use and pass it on \
-             (docs/proposals/arrays.md §6.1)",
-            copies.count, copies.largest
-        )
-    })
+/// copies that they may well be most of its time. `sites` are the copying
+/// definitions ([`array_copy_sites`]), `name` says what to call each; the
+/// three that copied the most are named.
+pub fn array_copy_note(
+    copies: ArrayCopies,
+    sites: &[(u32, SiteCopies)],
+    name: impl Fn(u32) -> Option<String>,
+) -> Option<String> {
+    if copies.count < NOTED_COPIES || copies.elements < NOTED_ELEMENTS {
+        return None;
+    }
+    let mut note = format!(
+        "note: an array was copied {} times ({} elements in all, the largest {}) because \
+         something else still held it",
+        copies.count, copies.elements, copies.largest
+    );
+    let named: Vec<String> = sites
+        .iter()
+        .take(3)
+        .map(|&(site, (count, elements))| {
+            let who = name(site).unwrap_or_else(|| "somewhere that isn't tracked".to_string());
+            format!("{who} ({count} copies, {elements} elements)")
+        })
+        .collect();
+    if !named.is_empty() {
+        note.push_str("; copied in ");
+        note.push_str(&named.join(", "));
+    }
+    note.push_str(
+        ". `set`, `push` and `pop` change an array in place only when nothing else holds it, \
+         so keep one version in use and pass it on (docs/proposals/arrays.md §6.1)",
+    );
+    Some(note)
 }
 
 fn array_of(op: PrimOp, v: &Value) -> &Rc<Vec<Value>> {
@@ -899,23 +947,29 @@ fn index_of(op: PrimOp, v: &Value) -> Option<usize> {
 }
 
 /// The buffer to change: the array's own if this is its only reference,
-/// otherwise a counted copy.
-fn unshared(items: &mut Rc<Vec<Value>>) -> &mut Vec<Value> {
+/// otherwise a counted copy, charged to `site`.
+fn unshared(items: &mut Rc<Vec<Value>>, site: u32) -> &mut Vec<Value> {
     if Rc::get_mut(items).is_none() {
         let len = items.len() as u64;
         crate::value_census::array(items.len());
         // An empty array (`Array.empty`, a constant every use shares) costs
         // nothing to copy.
-        ARRAY_COPIES.with(|c| {
-            if len == 0 {
-                return;
-            }
-            let mut n = c.get();
-            n.count += 1;
-            n.large += u64::from(len >= LARGE_COPY);
-            n.largest = n.largest.max(len);
-            c.set(n);
-        });
+        if len != 0 {
+            ARRAY_COPIES.with(|c| {
+                let mut n = c.get();
+                n.count += 1;
+                n.elements += len;
+                n.large += u64::from(len >= LARGE_COPY);
+                n.largest = n.largest.max(len);
+                c.set(n);
+            });
+            COPY_SITES.with(|s| {
+                let mut sites = s.borrow_mut();
+                let at = sites.entry(site).or_default();
+                at.0 += 1;
+                at.1 += len;
+            });
+        }
         *items = Rc::new((**items).clone());
     }
     Rc::get_mut(items).expect("a new buffer is unique")
@@ -1039,7 +1093,12 @@ fn array(s: &Shapes, op: PrimOp, a: ArrayNative, args: &[&Value]) -> Value {
 /// A native operation given its arguments by value: an array native that
 /// [consumes](ArrayNative::consumes) its array changes it in place when it
 /// was the array's last reference. Every other operation is [`eval`]'s.
-pub fn eval_owned(s: &Shapes, op: PrimOp, args: impl IntoIterator<Item = Value>) -> Value {
+pub fn eval_owned(
+    s: &Shapes,
+    op: PrimOp,
+    args: impl IntoIterator<Item = Value>,
+    site: u32,
+) -> Value {
     let mut args = args.into_iter();
     let PrimOp::Array(a) = op else {
         let args: smallvec::SmallVec<[Value; 4]> = args.collect();
@@ -1063,13 +1122,13 @@ pub fn eval_owned(s: &Shapes, op: PrimOp, args: impl IntoIterator<Item = Value>)
             let value = arg();
             // Past the end the array is unchanged, so it isn't copied.
             if let Some(i) = index_of(op, &index).filter(|i| *i < items.len()) {
-                unshared(&mut items)[i] = value;
+                unshared(&mut items, site)[i] = value;
             }
             Value::Array(items)
         }
         ArrayNative::Push => {
             let value = arg();
-            unshared(&mut items).push(value);
+            unshared(&mut items, site).push(value);
             crate::value_census::array_push();
             Value::Array(items)
         }
@@ -1077,7 +1136,7 @@ pub fn eval_owned(s: &Shapes, op: PrimOp, args: impl IntoIterator<Item = Value>)
             if items.is_empty() {
                 return Value::Tag(s.none);
             }
-            let last = unshared(&mut items).pop().expect("not empty");
+            let last = unshared(&mut items, site).pop().expect("not empty");
             some(s, Value::data(s.pair, [Value::Array(items), last]))
         }
         _ => unreachable!("only the consuming natives get here"),

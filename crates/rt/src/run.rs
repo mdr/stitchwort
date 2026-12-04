@@ -198,6 +198,11 @@ pub trait Executor {
     /// After the run stopped for recursing too deeply: which functions had
     /// the most pending calls, if known.
     fn depth_report(&self) -> Option<String>;
+    /// What to call the body `code` in a note, if known: the machine's
+    /// codes; native code doesn't track them.
+    fn code_name(&self, _code: u32) -> Option<String> {
+        None
+    }
     /// After the run stopped with [`ResourceError::Unreachable`]: the full
     /// name of the global whose body it stopped in, if known.
     fn unreachable_at(&self) -> Option<Rc<str>>;
@@ -230,6 +235,10 @@ impl<E: Executor + ?Sized> Executor for &mut E {
 
     fn depth_report(&self) -> Option<String> {
         (**self).depth_report()
+    }
+
+    fn code_name(&self, code: u32) -> Option<String> {
+        (**self).code_name(code)
     }
 
     fn unreachable_at(&self) -> Option<Rc<str>> {
@@ -343,11 +352,21 @@ fn run_on<E: Executor>(
     let result = result.map_err(|e| runner.explain(e));
     // On standard error, after the program's own output, so that it never
     // mixes with what the program prints.
-    if let Some(note) = crate::prims::array_copy_note(crate::prims::array_copies()) {
+    if let Some(note) = copy_note(&runner.m) {
         let _ = output.flush();
         eprintln!("{note}");
     }
     (result, runner.counts)
+}
+
+/// The array copy note for the copies counted since the run started, naming
+/// the definitions of `executor` that copied.
+pub fn copy_note(executor: &impl Executor) -> Option<String> {
+    crate::prims::array_copy_note(
+        crate::prims::array_copies(),
+        &crate::prims::array_copy_sites(),
+        |code| executor.code_name(code),
+    )
 }
 
 /// Computing the entry failed with `e`: the error, naming the function that

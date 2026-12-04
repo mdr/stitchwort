@@ -462,10 +462,10 @@ Nothing panics. `get array i` is an `Option`, `None` past the end; `getOr array 
 A run that makes many large copies says so when it ends:
 
 ```
-note: an array was copied 4000 times because something else still held it (the largest had 5000 elements); `set`, `push` and `pop` change an array in place only when nothing else holds it, so keep one version in use and pass it on (docs/proposals/arrays.md §6.1)
+note: an array was copied 4000 times (20000000 elements in all, the largest 5000) because something else still held it; copied in `Day.step` (4000 copies, 20000000 elements). `set`, `push` and `pop` change an array in place only when nothing else holds it, so keep one version in use and pass it on (docs/proposals/arrays.md §6.1)
 ```
 
-It appears after ten copies of a thousand elements or more. It means some loop is holding on to an old version of the array: look for a place that uses the array both before and after a `set`, such as comparing the new array with the old one, or a step that returns a pair containing both. The note never appears for an array that is changed in place, and a short array never triggers it.
+It appears after ten copies that add up to ten thousand elements or more, from `stitchwort run` and, once per test that makes them, from `stitchwort test` (a test whose result is cached doesn't run, so says nothing). It names the (up to three) definitions whose `set`, `push` or `pop` copied the most elements; native code and the machine name them, `--js` has no note. It means some loop is holding on to an old version of the array: look for a place that uses the array both before and after a `set`, such as comparing the new array with the old one, or a step that returns a pair containing both. The note never appears for an array that is changed in place, and a few small copies never trigger it.
 
 ### NonEmptyList
 

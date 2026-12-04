@@ -248,6 +248,20 @@ impl<'p> Machine<'p> {
         Some(self.program.globals[g].name.clone())
     }
 
+    /// What a copy note calls the body `code`: the global it is, or an
+    /// anonymous function.
+    pub fn code_name(&self, code: u32) -> Option<String> {
+        if code == prims::NO_SITE {
+            return None;
+        }
+        Some(body_name(
+            &self.image.global_code,
+            self.image.entry_code,
+            |g| &self.program.globals[g].name,
+            code,
+        ))
+    }
+
     pub fn depth_report(&self) -> Option<String> {
         crate::shared::depth_report(&self.st.deepest, &self.image.folds, |code| {
             body_name(
@@ -367,6 +381,10 @@ impl crate::run::Executor for Machine<'_> {
 
     fn depth_report(&self) -> Option<String> {
         Machine::depth_report(self)
+    }
+
+    fn code_name(&self, code: u32) -> Option<String> {
+        Machine::code_name(self, code)
     }
 
     fn unreachable_at(&self) -> Option<Rc<str>> {
@@ -644,7 +662,11 @@ impl State {
                 GlobalKind::Native(op) if op.consumes() => {
                     let at = self.regs.len() - n;
                     let args: SmallVec<[Value; 4]> = self.regs.drain(at..).collect();
-                    Ok(Some((prims::eval_owned(&program.shapes, *op, args), ret)))
+                    let site = self.frames.last().map_or(prims::NO_SITE, |f| f.code);
+                    Ok(Some((
+                        prims::eval_owned(&program.shapes, *op, args, site),
+                        ret,
+                    )))
                 }
                 GlobalKind::Native(op) => {
                     let at = self.regs.len() - n;
@@ -1156,6 +1178,7 @@ fn run(program: &Program, image: &Image, st: &mut State, mut pending: Pending) -
             }
         }
         let top = st.frames.last().expect("a frame to run");
+        let top_code = top.code;
         let code = &image.codes[top.code as usize];
         let base = top.base as usize;
         let mut pc = top.pc as usize;
@@ -1324,7 +1347,7 @@ fn run(program: &Program, image: &Image, st: &mut State, mut pending: Pending) -
                     // array operation has no number cost.
                     if op.consumes() {
                         let owned: SmallVec<[Value; 4]> = o.iter().map(|r| get!(*r)).collect();
-                        reg!(dst) = prims::eval_owned(s, op, owned);
+                        reg!(dst) = prims::eval_owned(s, op, owned, top_code);
                         continue;
                     }
                     // As much work as the definition's loop, charged first, so

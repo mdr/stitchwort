@@ -128,6 +128,19 @@ impl Outline {
         }
     }
 
+    /// What a copy note calls the body `code`, as the machine's.
+    pub fn code_name(&self, code: u32) -> Option<String> {
+        if code == crate::prims::NO_SITE {
+            return None;
+        }
+        Some(body_name(
+            &self.global_code,
+            self.entry_code,
+            |g| &self.globals[g].name,
+            code,
+        ))
+    }
+
     /// The depth note for `deepest` (`shared::deepest`), as the machine's.
     pub fn depth_report(&self, deepest: &[(u32, usize)]) -> Option<String> {
         crate::shared::depth_report(deepest, &self.folds, |code| {

@@ -1482,6 +1482,10 @@ impl crate::run::Executor for NativeExecutor {
         self.code.crossing().outline().depth_report(&self.deepest)
     }
 
+    fn code_name(&self, code: u32) -> Option<String> {
+        self.code.crossing().outline().code_name(code)
+    }
+
     fn unreachable_at(&self) -> Option<Rc<str>> {
         let outline = self.code.crossing().outline();
         let g = crate::shared::global_of_code(&outline.global_code, &outline.folds, self.reached?)?;
@@ -2015,6 +2019,7 @@ pub unsafe extern "C" fn sw_prim_owned(
     args: *mut Value,
     n: u64,
     dst: *mut Value,
+    site: u32,
 ) {
     // SAFETY: the caller's contract; each value is read out once, after
     // which the caller treats its slot as empty.
@@ -2023,7 +2028,7 @@ pub unsafe extern "C" fn sw_prim_owned(
         let (shapes, op) = shapes_and_op(context, op);
         crate::call_counts::hit_op(number, op, true);
         let owned = (0..n as usize).map(|i| args.add(i).read());
-        let v = crate::prims::eval_owned(shapes, op, owned.collect::<Vec<Value>>());
+        let v = crate::prims::eval_owned(shapes, op, owned.collect::<Vec<Value>>(), site);
         dst.write(v);
     }
 }
@@ -2586,6 +2591,7 @@ pub unsafe extern "C" fn sw_apply_prepare(
                         &program.shapes,
                         op,
                         std::mem::take(&mut all),
+                        crate::prims::NO_SITE,
                     ));
                 }
                 Kind::Native(op) if applicable_native(op) => {
