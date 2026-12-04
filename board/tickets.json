@@ -1,5 +1,5 @@
 {
-  "next": 5913,
+  "next": 5915,
   "tickets": [
     {
       "id": 47,
@@ -41805,7 +41805,7 @@
       "where": "SW-5892",
       "labels": [],
       "epic": "goal-as-written",
-      "body": "From SW-5884 (docs/proposals/array-costs.md). Doesn't wait for D3949. Opus, 45 min.\n\n11:55 4 Dec: Opus, est. 45 min.",
+      "body": "From SW-5884 (docs/proposals/array-costs.md). Doesn't wait for D3949. Opus, 45 min.\n\n11:55 4 Dec: Opus, est. 45 min.\n\n12:31: lane done (53970d892, 33 min, est. 45). Reviewed: @[nativeTime] defines f.time by a std definition (no axiom; kernel untouched), allowed only on RUNTIME_NATIVE_DEFS in std; counter charges the same. Merged (prelude snapshot conflict with SW-5873 resolved by hand); verifying. Findings SW-5913 SW-5914.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -41995,12 +41995,12 @@
     {
       "id": 5907,
       "title": "Copy note: shown from stitchwort test too, with total elements copied and the copying definition named (consume-once stage 0)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "SW-5907",
       "labels": [],
       "epic": "performance",
-      "body": "From SW-5899 (docs/proposals/consume-once.md). Sonnet, 30 min. Overlaps SW-5896's first finding; do together.",
+      "body": "From SW-5899 (docs/proposals/consume-once.md). Sonnet, 30 min. Overlaps SW-5896's first finding; do together.\n\n12:32 4 Dec: Sonnet, est. 30 min; with SW-5896's first finding.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42066,6 +42066,32 @@
       "labels": [],
       "epic": "std-library",
       "body": "From SW-5900 (docs/proposals/number-theory.md). Sonnet/Opus, 45 min; check whether decreasing could take an ∃.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5913,
+      "title": "Matching on an array record (match a with | { toList = xs }) costs nothing in the derivation and counter; check how the machine lowers it and charge it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "goal-as-written",
+      "body": "From SW-5892 (Opus). Sonnet, 20 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5914,
+      "title": "time derivation doesn't track its binders' types, so { toList = x } with x bound by match/let has no time (refused)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "goal-as-written",
+      "body": "From SW-5892 (Opus). Opus, 30 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
