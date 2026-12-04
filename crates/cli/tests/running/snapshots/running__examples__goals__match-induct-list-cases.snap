@@ -21,7 +21,7 @@ expression: output
    │           in `eq1`:
    │             k: Nat
    │             xs: List Nat
-   │             ⊢ countAbove k [] ≤ [].length
+   │             ⊢ 0 ≤ [].length
    │               computes to True = True
    │           in `eq2IfTrue x xs h1 ih`:
    │             k: Nat
@@ -29,5 +29,6 @@ expression: output
    │             xs: List Nat
    │             h1: k ≤ x
    │             ih: countAbove k xs ≤ xs.length
-   │             ⊢ countAbove k xs ≤ xs.length
+   │             ⊢ countAbove k xs < [x, ..xs].length
+   │               computes to countAbove k xs ≤ xs.length
 ───╯

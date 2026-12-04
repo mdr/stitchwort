@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[GOAL] Goal: in `keeps`
+    ╭─[ goals/native-sum-keeps-call.sw:32:49 ]
+    │
+ 32 │ theorem keeps ∀ (a r: Nat): r + spread a = r := ?
+    │                                                 ┬  
+    │                                                 ╰── a: Nat
+    │                                                     r: Nat
+    │                                                     ⊢ r + spread a = r
+────╯
+[GOAL] Goal: in `keepsLeft`
+    ╭─[ goals/native-sum-keeps-call.sw:34:53 ]
+    │
+ 34 │ theorem keepsLeft ∀ (a r: Nat): spread a + r = r := ?
+    │                                                     ┬  
+    │                                                     ╰── a: Nat
+    │                                                         r: Nat
+    │                                                         ⊢ spread a + r = r
+────╯
