@@ -41319,15 +41319,17 @@
     {
       "id": 5857,
       "title": "lint --fix sees fewer L-UNUSED-IMPORT hints than lint (Day03.Proofs: 7 vs 2; Parts' Nat gone after round 1); editor uses the same machinery; find why (import spans differ between checks?)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "SW-5857",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-5852 (Opus). Sonnet/Opus, 30 min.\n\n11:20 4 Dec: Opus, est. 30 min.\n\n11:49: lane done (7bd63bc7a, 28 min, est. 30). Cause: printing a type (hovers, messages) looked names up through imports and counted as a use; Scope::without_noting around names' resolve_any. Day03.Proofs: lint and --fix both 8. Merged; verifier running. Finding SW-5886.",
+      "body": "From SW-5852 (Opus). Sonnet/Opus, 30 min.\n\n11:20 4 Dec: Opus, est. 30 min.\n\n11:49: lane done (7bd63bc7a, 28 min, est. 30). Cause: printing a type (hovers, messages) looked names up through imports and counted as a use; Scope::without_noting around names' resolve_any. Day03.Proofs: lint and --fix both 8. Merged; verifier running. Finding SW-5886.\n\nVerified on main (lint_fix, lints, readings, lint- examples, lsp unused-import tests: 73/73) and pushed. Model result: Opus, worked, 28 min (est. 30).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "7bd63bc7a"
+      ]
     },
     {
       "id": 5858,
