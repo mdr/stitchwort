@@ -280,8 +280,12 @@ checks.
    theorem, or the out-of-fuel result is proved to *mean* something (2024
    day 6: "it loops"; 2020 day 7: "there's a cycle").
 3. **The process may not stop and we want to prove things about it: fuel
-   with an explicit give-up.** A VM, "run until stable" with no measure
-   (kind c). The result type says it gave up (`Option`, `Fail`, an
+   with an explicit give-up.** Only once we've tried, with real effort, to
+   prove that it stops (or that what we're waiting for happens) and
+   can't, or know it may not. A finite state space is the first thing to
+   try: by pigeonhole the run either finishes or repeats a state within
+   the number of states, so it is rule 2, as 2024 day 6 does. Left for
+   this rule: a VM running arbitrary programs, Collatz (kind c). The result type says it gave up (`Option`, `Fail`, an
    `OutOfFuel` outcome), and any theorem that depends on the cap says so
    in its statement or name. This is the poor relation of Lean's
    `partial_fixpoint` and Agda's `runFor` (§5), and the only way to get
