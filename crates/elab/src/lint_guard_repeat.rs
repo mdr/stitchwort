@@ -109,8 +109,8 @@ pub fn shape<'a>(
     let (i, _) = position(a)?;
     let (j, second) = position(b)?;
     (i < j && !second.fixed).then_some(Shape {
-        a: &all[i].name,
-        b: &all[j].name,
+        a: all[i].name,
+        b: all[j].name,
         conjunct: Span {
             end: b.span.end,
             ..a.span

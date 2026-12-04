@@ -1,0 +1,54 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-GUARD-REPEAT] Hint: a guard that compares two names the patterns bind
+    ╭─[ accept/lint-guard-repeat.sw:10:3 ]
+    │
+ 10 │   | (a, b) if a = b => a
+    │   ────────┬────────  
+    │           ╰────────── `b` is compared with `a` in the guard
+    │ 
+    │ Note: a name written twice in an arm's patterns means "these parts are equal" (docs/guide/03-data.md, "A name written twice"): write `a` in place of `b` in the pattern and leave `a = b` out of the guard; the quick fix does it, and the term is the same
+────╯
+try: write the name twice in the pattern
+[L-GUARD-REPEAT] Hint: a guard that compares two names the patterns bind
+    ╭─[ accept/lint-guard-repeat.sw:14:3 ]
+    │
+ 14 │   | (a, b) if a = b && a > 2 => a
+    │   ─────────────┬────────────  
+    │                ╰────────────── `b` is compared with `a` in the guard
+    │ 
+    │ Note: a name written twice in an arm's patterns means "these parts are equal" (docs/guide/03-data.md, "A name written twice"): write `a` in place of `b` in the pattern and leave `a = b` out of the guard; the quick fix does it, and the term is the same
+────╯
+try: write the name twice in the pattern
+[L-GUARD-REPEAT] Hint: a guard that compares two names the patterns bind
+    ╭─[ accept/lint-guard-repeat.sw:18:3 ]
+    │
+ 18 │   | (a, b) if a = b ∧ a < 5 => 1
+    │   ────────────┬────────────  
+    │               ╰────────────── `b` is compared with `a` in the guard
+    │ 
+    │ Note: a name written twice in an arm's patterns means "these parts are equal" (docs/guide/03-data.md, "A name written twice"): write `a` in place of `b` in the pattern and leave `a = b` out of the guard; the quick fix does it, and the term is the same
+────╯
+try: write the name twice in the pattern
+[L-GUARD-REPEAT] Hint: a guard that compares two names the patterns bind
+    ╭─[ accept/lint-guard-repeat.sw:21:77 ]
+    │
+ 21 │ def lambdas (ps: List (Pair Nat Nat)): List Nat := ps.filterMap (match some | (a, b) if a = b => 1)
+    │                                                                             ────────┬────────  
+    │                                                                                     ╰────────── `b` is compared with `a` in the guard
+    │ 
+    │ Note: a name written twice in an arm's patterns means "these parts are equal" (docs/guide/03-data.md, "A name written twice"): write `a` in place of `b` in the pattern and leave `a = b` out of the guard; the quick fix does it, and the term is the same
+────╯
+try: write the name twice in the pattern
+[L-GUARD-REPEAT] Hint: a guard that compares two names the patterns bind
+    ╭─[ accept/lint-guard-repeat.sw:24:3 ]
+    │
+ 24 │   | n, Some m if n = m => n
+    │   ──────────┬─────────  
+    │             ╰─────────── `m` is compared with `n` in the guard
+    │ 
+    │ Note: a name written twice in an arm's patterns means "these parts are equal" (docs/guide/03-data.md, "A name written twice"): write `n` in place of `m` in the pattern and leave `n = m` out of the guard; the quick fix does it, and the term is the same
+────╯
+try: write the name twice in the pattern
