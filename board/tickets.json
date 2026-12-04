@@ -43208,7 +43208,7 @@
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "Overmind merge step on bcebe4900, 4 Dec 18:21. Bisect with the SW-5979 one; then profile and fix, not raise the cap. Opus, 45 min.",
+      "body": "Overmind merge step on bcebe4900, 4 Dec 18:21. Bisect with the SW-5979 one; then profile and fix, not raise the cap. Opus, 45 min.\n\nOvermind bisect: first bad f1b2f5f81 (merge of SW-5953; change ab4a2915b). derive_cost 16×3: 2,689,784 → 3,366,836 (+25%), one step; records barely move. Fix: make SW-5953's share_lets / zonk_let in-context folding cheaper where no costly let can be involved (profile first), keeping day 4's sharing; not raise the cap. Next free slot, Opus.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
