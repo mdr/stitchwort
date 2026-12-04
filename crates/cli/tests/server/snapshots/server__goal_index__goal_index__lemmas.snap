@@ -2,7 +2,7 @@
 source: crates/cli/tests/server/goal_index.rs
 expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
 ---
-194 lemmas, 52 goals without one
+208 lemmas, 54 goals without one
 
 arm-as-written-computes goal 1: no lemma
 arm-as-written-computes goal 2: theorem stepsGoal2: f "" ≠ 0 ∨ "" = "" := ?
@@ -208,6 +208,10 @@ or-pattern-hole-per-alternative goal 1: theorem shortTextGoal1 (text: Text) (sam
 param-default-shown goal 1: theorem rangeGoalGoal1 (a: Nat) (b: Nat): range a b = [a, b, 1] := ?
 param-default-shown goal 2: theorem scaledGoalGoal1 (a: Nat): scaled a = a + a * 2 := ?
 param-default-shown goal 3: no lemma
+pattern-repeat goal 1: theorem pairsGoal1 (p: Nat → Nat → Prop) (a: Nat) (y: Nat) (h: a = y): p a y := ?
+pattern-repeat goal 2: theorem pairsGoal2 (p: Nat → Nat → Prop) (a: Nat) (b: Nat) (h: a ≠ b): p a b := ?
+pattern-repeat goal 3: no lemma
+pattern-repeat goal 4: no lemma
 proof-hole goal 1: theorem addZeroGoal1 (n: Nat): n + 0 = n := ?
 proof-tuple-unnamed-fields goal 1: no lemma
 prop-definition-folded goal 1: theorem topGoal1 (n: Nat): Small n := ?
@@ -227,7 +231,9 @@ record-update goal 3: theorem paidGoal1 (player: Player) (amount: Nat) (same: ({
 reify-return goal 1: no lemma
 reify-return goal 2: theorem toResultThenGoal2 (a: Type) (b: Type) (t: () → {Fail} a) (k: a → {Fail} b) (msg: Text): (Err msg: Result b Text) = Err msg := ?
 reify-return goal 3: no lemma
+rewrite-keeps-calls goal 1: theorem onTheGoalGoal1 (x: Nat) (k: Nat) (b: Nat) (same: b = k): depthAt k (grow 2 (Leaf x)) = k := ?
 rewrite-partial-unfold goal 1: no lemma
+rewrite-repeated-near-miss goal 1: theorem confirmedGoal1 (xs: List Nat) (j: Nat) (b: Nat) (r: Nat) (picked: (xs.map double).getOr j 0 = b): b + copies xs j = r := ?
 rewrite-repeatedly-then-goal goal 1: theorem leftGoal1 (xs: List Nat) (ys: List Nat): xs ++ ys = ys ++ xs := ?
 rewrite-steps goal 1: theorem rewriteStepsGoal1 (a: Nat) (b: Nat) (same: a = b): f (Succ b) = f (Succ b) := ?
 sections goal 1: no lemma
@@ -235,6 +241,16 @@ sections goal 2: theorem countBelowGoal1 (xs: List Nat) (n: Nat): xs.count (< n)
 set-map-membership goal 1: theorem shownGoal1 (x: Nat) (s: Set Nat [ord := Std.Nat.instOrd]) (m: Map Nat Text [ord := Std.Nat.instOrd]) (inSet: x ∈ s) (outSet: x ∉ s) (inMap: x ∈ m): x ∈ s ∧ x ∈ m := ?
 settle-from-expected-retried goal 1: theorem holedGoal1: double 0 = 0 := ?
 step-then-folded goal 1: theorem stepsAtOnceGoal1 (a: Nat) (b: Nat): (if True then concatenate a b else 0) = concatenate a b := ?
+subset goal 1: theorem writtenGoal1 (a: Set Nat [ord := Std.Nat.instOrd]) (b: Set Nat [ord := Std.Nat.instOrd]): a ⊆ b := ?
+subset goal 2: theorem boundedGoal1 (a: Set Nat [ord := Std.Nat.instOrd]) (b: Set Nat [ord := Std.Nat.instOrd]): a ⊆ b := ?
+subset goal 3: theorem longGoal1 (a: Set Nat [ord := Std.Nat.instOrd]) (b: Set Nat [ord := Std.Nat.instOrd]): a ⊆ b := ?
+subset goal 4: theorem supersetGoal1 (a: Set Nat [ord := Std.Nat.instOrd]) (b: Set Nat [ord := Std.Nat.instOrd]): b ⊆ a := ?
+subset goal 5: def listsGoal1 (xs: List Nat) (ys: List Nat): xs ⊆ ys := ?
+subset goal 6: theorem mixedGoal1 (xs: List Nat) (m: Map Nat Text [ord := Std.Nat.instOrd]): xs ⊆ m := ?
+subset goal 7: def hypothesisGoal1 (xs: List Nat) (ys: List Nat) (sub: xs ⊆ ys): xs ++ xs ⊆ ys := ?
+subset goal 8: theorem negatedGoal1 (xs: List Nat) (ys: List Nat): ¬(xs ⊆ ys) ∨ ys ⊆ xs := ?
+subset goal 9: theorem smallerGoal1 (xs: List Nat): ∀ (x ∈ xs) => x ≤ x := ?
+subset goal 10: theorem mentionsGoal1 (xs: List Nat): ∀ (x ∈ xs) => x ∈ [x] := ?
 sums-as-written goal 1: theorem plusOneGoal1 (x: Nat): x + 1 = 1 + x := ?
 sums-as-written goal 2: theorem plusThreeGoal1 (x: Nat) (y: Nat): x + 3 = y + (x + 2) := ?
 sums-as-written goal 3: theorem writtenGoal1 (n: Nat): Succ n = Succ (Succ n) := ?
