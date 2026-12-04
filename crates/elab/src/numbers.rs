@@ -1843,12 +1843,13 @@ fn probe_leaf(cx: &mut Ctx, g: &mut Group, i: usize) -> Result<Option<(Term, Val
 
 /// Step 4 of a group with a prefix `-` that nothing has decided: the first
 /// leaf with a number literal inside it (`-(up 1 2)`, which pass 1 skips)
-/// whose inferred type is not a number but has the instances the group's
-/// operators need decides it (SW-5844). Any other leaf's attempt is
+/// whose inferred type is a `Float`, or is not a number but has the
+/// instances the group's operators need, decides it (SW-5844, SW-5865,
+/// D3943). Any other leaf's attempt is
 /// undone, since inferring it may have made its literals `Nat` (`-(id 1)`),
-/// and the `-` makes the group an `Int` as before. A number leaf doesn't
-/// decide here, so a group on numbers keeps D732's order: `-(Float.ofInt 5)`
-/// alone is still an `Int` group.
+/// and the `-` makes the group an `Int` as before. An `Int` or `Nat`
+/// leaf doesn't decide here, so `-(id 4)` is still an `Int`: only an operand
+/// whose type is already `Float` decides, as `-(Float.ofInt 5)` does.
 fn minus_leaf_decides(cx: &mut Ctx, g: &mut Group) -> Result<Option<(Value, Decider)>> {
     if !g.generic(cx) {
         return Ok(None);
@@ -1875,9 +1876,13 @@ fn minus_leaf_decides(cx: &mut Ctx, g: &mut Group) -> Result<Option<(Value, Deci
                 continue;
             }
         };
-        let decides = matches!(classify(cx, &ty)?, Class::Other)
-            && quantity::quantity_of(cx, &ty)?.is_none()
-            && g.unsupported(cx, &ty)?.is_none();
+        let decides = match classify(cx, &ty)? {
+            Class::Other => {
+                quantity::quantity_of(cx, &ty)?.is_none() && g.unsupported(cx, &ty)?.is_none()
+            }
+            Class::Num(Kind::Float) => true,
+            _ => false,
+        };
         if decides {
             g.leaves[i].state = State::Inferred(term, ty.clone());
             return Ok(Some((ty, Decider::Leaf(i))));

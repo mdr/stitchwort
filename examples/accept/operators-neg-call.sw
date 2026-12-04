@@ -4,7 +4,7 @@
 -- arguments, not the group's, and don't make the group a number. A `-`
 -- with nothing else to say its type still makes an `Int`.
 
-import Std (Int, id)
+import Std (Float, Int, id)
 
 type Step = { dx: Int, dy: Int }
 
@@ -50,5 +50,11 @@ test "binary" := at 5 5 - at 1 2 == at 4 3
 -- doesn't decide before the `-` makes the group an `Int`, so `-(id 4)` is
 -- an `Int`, not a negative `Nat`.
 test "numbers" := -(Int.abs (-3)) == -3 ∧ -(id 4) == -4
+
+-- A call that returns a `Float` decides it (D3943): `-(Float.ofInt 5)` is
+-- a negative `Float`, with or without a typed operand beside it.
+def minusFive (x: Float): Bool := -(Float.ofInt 5) == x
+
+def minusFives: Bool := -(Float.ofInt 5) == -(Float.ofInt 5)
 
 theorem negatedCall: -(at 1 2) = Step.negate (at 1 2) := byComputing
