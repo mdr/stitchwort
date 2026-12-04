@@ -163,3 +163,69 @@ fn an_indexed_search_changes_its_tables_in_place() {
     assert_eq!(out, "Some 7499 5000");
     assert_eq!(copies.count, 2, "{copies:?}");
 }
+
+/// A fresh array changed at its last use is changed in place, whatever the
+/// shape around the change, as the time functions charge it (SW-5935): a
+/// function that only sets it, one that reads it first, and the second of
+/// two pushes on the same array (the first, with the array used after it,
+/// copies once).
+#[test]
+fn an_array_at_its_last_use_is_not_copied() {
+    let cases = [
+        (
+            "def v1 (array: Array Nat) (i: Nat): Array Nat := array.set i 7\n\n\
+             def main (): {IO} () := IO.print (Show.toText (v1 (Array.replicate (count := 50) 0) 3).size)\n",
+            "50",
+            0,
+        ),
+        (
+            "def bumpAt (array: Array Nat) (i: Nat): Array Nat := array.set i (array.getOr i 0 + 1)\n\n\
+             def main (): {IO} () := IO.print (Show.toText ((bumpAt (Array.replicate (count := 50) 0) 3).getOr 3 0))\n",
+            "1",
+            0,
+        ),
+        (
+            "def pushTwo (count: Nat): Nat :=\n  \
+             let array := Array.replicate count 0\n  \
+             let (first, second) := (array.push 1, array.push 2)\n  \
+             first.size + second.size\n\n\
+             def main (): {IO} () := IO.print (Show.toText (pushTwo 50))\n",
+            "102",
+            1,
+        ),
+        (
+            "def pushSum (count: Nat): Nat :=\n  \
+             let array := Array.replicate count 0\n  \
+             (array.push 1).size + (array.push 2).size\n\n\
+             def main (): {IO} () := IO.print (Show.toText (pushSum 50))\n",
+            "102",
+            1,
+        ),
+        (
+            "type Table = { cells: Array Nat, total: Nat }\n\n\
+             def Table.mark (table: Table) (i: Nat): Table :=\n  \
+             { cells = table.cells.set i 1, total = table.total + 1 }\n\n\
+             def main (): {IO} () :=\n  \
+             let table := Table.mark { cells = Array.replicate (count := 50) 0, total = 0 } 3\n  \
+             IO.print (Show.toText table.total)\n",
+            "1",
+            0,
+        ),
+    ];
+    let mut wrong = Vec::new();
+    for (source, expected, copies) in cases {
+        let (out, made) = run(source);
+        assert_eq!(out, expected, "{source}");
+        if made.count != copies {
+            wrong.push((
+                source.lines().next().unwrap_or_default().to_string(),
+                made.count,
+                copies,
+            ));
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "(first line, copies made, expected): {wrong:#?}"
+    );
+}
