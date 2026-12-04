@@ -41743,7 +41743,7 @@
       "where": "SW-5887",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5883 (docs/proposals/equality-patterns.md). Waits for D3947/D3948. Opus, 35 min.\n\n12:09 4 Dec: D3947 and D3948 accepted by Matt (12:08-12:09). Ready; next free build slot.\n\n12:12 4 Dec: Opus, est. 35 min.\n\n12:37: lane done (67273dcdf, 9bb5c2f56; 24 min, est. 35). 13 sites renamed with _ (meaning kept); no tools/fmt grammar or acceptance change. Waiting for SW-5892's verifier to merge. Findings SW-5915 SW-5916 SW-5917 SW-5918.\n\nVerified on main (lowering 199, pattern-repeat and shadow examples, codes, prelude hash; AoC 2025 day 8 proofs and tools/fmt renamed namespaces check clean: 203/203) and pushed. Model result: Opus, worked, 24 min (est. 35).",
+      "body": "From SW-5883 (docs/proposals/equality-patterns.md). Waits for D3947/D3948. Opus, 35 min.\n\n12:09 4 Dec: D3947 and D3948 accepted by Matt (12:08-12:09). Ready; next free build slot.\n\n12:12 4 Dec: Opus, est. 35 min.\n\n12:37: lane done (67273dcdf, 9bb5c2f56; 24 min, est. 35). 13 sites renamed with _ (meaning kept); no tools/fmt grammar or acceptance change. Waiting for SW-5892's verifier to merge. Findings SW-5915 SW-5916 SW-5917 SW-5918.\n\nVerified on main (lowering 199, pattern-repeat and shadow examples, codes, prelude hash; AoC 2025 day 8 proofs and tools/fmt renamed namespaces check clean: 203/203) and pushed. Model result: Opus, worked, 24 min (est. 35).\n\nOvermind 4 Dec: whole-AoC, roguelike, apps and tools/fmt check --no-cache all pass on a commit containing it.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": [
