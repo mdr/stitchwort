@@ -138,13 +138,22 @@ thread_local! {
     /// Whether a counted call to a native is computing now: what its
     /// definition calls is part of its one call.
     static IN_NATIVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// The trusted times the running count charges ([`count_calls_charging`]):
+    /// each definition's time function.
+    static NATIVE_TIMES: std::cell::RefCell<Vec<(DefId, DefId)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    /// What the running count charged for building an `Array` from its list
+    /// and reading the list back out ([`charge_array_copy`]).
+    static COPIED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
 /// The calls one evaluation made, in the unit of docs/proposals/cost-bounds.md
 /// §6.1: one per call of a definition, applied to all its arguments and
 /// computed. Constructors, `case`, `let`, projections and literals are free.
-/// A native counts as one call whatever its definition does (stage 4 gives
-/// natives their own charges), a lifted helper (`f.%match1`, any name with
+/// A kernel native counts as one call whatever its definition does, and a
+/// runtime native its trusted time ([`count_calls_charging`]); building an
+/// `Array` from its list, or reading the list out of one, costs the list's
+/// length plus 1 ([`Calls::copied`]). A lifted helper (`f.%match1`, any name with
 /// `.%`) is part of the call that reached it, a `decreasing` definition
 /// runs as written, one call per step ([`counted_body`]), and a definition with no
 /// parameters (a constant) is a value the runtimes compute once, so neither
@@ -154,12 +163,22 @@ thread_local! {
 #[derive(Debug, Default, Clone)]
 pub struct Calls {
     by_def: crate::collections::HashMap<DefId, u64>,
+    copied: u64,
 }
 
 impl Calls {
-    /// All the calls counted.
+    /// All the calls counted, with what building and reading arrays was
+    /// charged ([`Calls::copied`]).
     pub fn total(&self) -> u64 {
-        self.by_def.values().sum()
+        self.by_def.values().sum::<u64>() + self.copied
+    }
+
+    /// What building an `Array` from its list and reading the list back
+    /// out was charged: each copies the list, its length plus 1, as the
+    /// runtimes' `FromList` and `ToList` do (docs/proposals/array-costs.md
+    /// §2).
+    pub fn copied(&self) -> u64 {
+        self.copied
     }
 
     /// The calls of each definition counted, most first (ties by id).
@@ -175,12 +194,78 @@ impl Calls {
 /// running, the evaluator pays one thread-local read per full application.
 /// Counts don't nest: an inner `count_calls` takes over until it returns.
 pub fn count_calls<T>(f: impl FnOnce() -> T) -> (T, Calls) {
+    count_calls_charging(&[], f)
+}
+
+/// [`count_calls`], with each definition of `times` charged its trusted
+/// time (`@[nativeTime]`, the elaborator's `native_times`) instead of
+/// counting its call: the time function on the call's arguments, computed
+/// uncounted, as `f.time` derived through it charges, with nothing the
+/// definition calls counted.
+pub fn count_calls_charging<T>(times: &[(DefId, DefId)], f: impl FnOnce() -> T) -> (T, Calls) {
     let outer = CALLS.with(|c| c.replace(Some(Default::default())));
     let was_native = IN_NATIVE.with(|n| n.replace(false));
+    let outer_times = NATIVE_TIMES.with(|t| t.replace(times.to_vec()));
+    let outer_copied = COPIED.with(|c| c.replace(0));
     let out = f();
     let counted = CALLS.with(|c| c.replace(outer)).unwrap_or_default();
     IN_NATIVE.with(|n| n.set(was_native));
-    (out, Calls { by_def: counted })
+    NATIVE_TIMES.with(|t| t.replace(outer_times));
+    let copied = COPIED.with(|c| c.replace(outer_copied));
+    (
+        out,
+        Calls {
+            by_def: counted,
+            copied,
+        },
+    )
+}
+
+/// Whether a count is charging now: running, and not inside something
+/// uncounted.
+fn charging() -> bool {
+    counting() && !IN_NATIVE.with(|n| n.get())
+}
+
+/// Charges a copy of `list`, an `Array`'s list, if a count is charging and
+/// `d` is `Array`: its length plus 1, what the runtimes' `FromList` and
+/// `ToList` cost (`crates/rt/src/natives.rs`). The derived time functions
+/// charge the same where the body builds an array or reads its `toList`.
+fn charge_array_copy(g: &Ev, d: crate::term::DataId, list: &Value) -> Result<()> {
+    if !charging() || !g.env.registry().is_data(crate::registry::Builtin::Array, d) {
+        return Ok(());
+    }
+    let mut length = 0u64;
+    let mut value = force(g, list.clone())?;
+    loop {
+        match value {
+            Value::Ctor(_, 1, fields) if fields.len() == 2 => {
+                length += 1;
+                value = force(g, fields[1].clone())?;
+            }
+            Value::Chars(chars) => {
+                length += chars.as_slice().len() as u64;
+                break;
+            }
+            _ => break,
+        }
+    }
+    COPIED.with(|c| c.set(c.get() + length + 1));
+    Ok(())
+}
+
+/// The trusted time of `id` on `spine`, if the running count charges one.
+fn native_time(g: &Ev, id: DefId, spine: &[Elim]) -> Result<Option<u64>> {
+    let Some(time) = NATIVE_TIMES.with(|t| t.borrow().iter().find(|(f, _)| *f == id).map(|p| p.1))
+    else {
+        return Ok(None);
+    };
+    let value = in_type(|| apply_spine(g, eval(g, &[], &Term::Def(time))?, spine))?;
+    let n = in_type(|| native::as_nat_with(g, &value, force))?
+        .unwrap_or_else(|| panic!("a trusted time of `{}` isn't a number", g.def(id).name()));
+    Ok(Some(
+        u64::try_from(n).expect("a trusted time fits in a u64"),
+    ))
 }
 
 /// Counts a call of `id`, if a count is running and it is one ([`Calls`]).
@@ -451,8 +536,17 @@ pub fn eval(g: &Ev, env: &[Value], term: &Term) -> Result<Value> {
             None => Value::Neutral(Head::Meta(*m), Spine::new()),
         },
         Term::Data(d, args) => Value::Data(*d, in_type(|| eval_all(args))?.into()),
-        Term::Ctor(d, c, args) if plain() => Value::Ctor(*d, *c, eval_all(args)?.into()),
-        Term::Ctor(d, c, args) => native::ctor(g, *d, *c, eval_all(args)?),
+        Term::Ctor(d, c, args) => {
+            let fields = eval_all(args)?;
+            if let [list] = &fields[..] {
+                charge_array_copy(g, *d, list)?;
+            }
+            if plain() {
+                Value::Ctor(*d, *c, fields.into())
+            } else {
+                native::ctor(g, *d, *c, fields)
+            }
+        }
         Term::Nat(n) => nat(g, n),
         // A compact list is its expansion, built here in full: this evaluator
         // doesn't share the machine's rules for ranges.
@@ -549,7 +643,10 @@ pub fn eval(g: &Ev, env: &[Value], term: &Term) -> Result<Value> {
 /// field, or the projection stuck on an unknown.
 fn project(g: &Ev, d: crate::term::DataId, i: usize, value: Value) -> Result<Value> {
     Ok(match unfold_folded(g, force(g, value)?)? {
-        Value::Ctor(d2, 0, fields) if d2 == d => fields[i].clone(),
+        Value::Ctor(d2, 0, fields) if d2 == d => {
+            charge_array_copy(g, d, &fields[i])?;
+            fields[i].clone()
+        }
         Value::Neutral(head, mut spine) => {
             spine.push(Elim::Proj(d, i));
             Value::Neutral(head, spine)
@@ -735,6 +832,20 @@ fn unfold(g: &Ev, id: DefId, spine: Vec<Elim>) -> Result<Value> {
         && !crate::value::hidden(g, id)
         && !frozen
         && !folds(g, id);
+    if computes
+        && charging()
+        && let Some(charge) = native_time(g, id, &spine)?
+    {
+        CALLS.with(|c| {
+            if let Some(calls) = c.borrow_mut().as_mut() {
+                *calls.entry(id).or_insert(0) += charge;
+            }
+        });
+        IN_NATIVE.with(|n| n.set(true));
+        let out = unfold_uncounted(g, id, spine);
+        end_native(true);
+        return out;
+    }
     let native = computes && count_call(g, id);
     let out = unfold_uncounted(g, id, spine);
     end_native(native);

@@ -1,0 +1,14 @@
+---
+source: crates/cli/tests/running/examples.rs
+assertion_line: 957
+expression: output
+---
+[E-ATTRIBUTE] Error: this can't be `Array.getOr`'s trusted time
+   ╭─[ reject/time-native-outside-std.sw:9:3 ]
+   │
+ 9 │ @[nativeTime "Array.getOr"]
+   │   ────────────┬───────────  
+   │               ╰───────────── why: only the standard library declares trusted times
+   │ 
+   │ Note: `@[nativeTime "f"]` declares a definition the runtimes replace with a native (an `Array` operation) to cost what the native does; a program's own times are derived, or declared with a proof by `@[time "f"]` (docs/syntax.md, "Declared times")
+───╯

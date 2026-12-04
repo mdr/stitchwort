@@ -597,6 +597,21 @@ builtins! {
     FileOtherError = "OtherError": Ctor(Builtin::FileError),
 }
 
+/// The definitions the runtimes replace with natives of their own (bound by
+/// content hash in `crates/rt/src/natives.rs`), whose cost is the native's,
+/// not their definition's: only these may have a trusted time,
+/// `@[nativeTime]` (docs/proposals/array-costs.md §2).
+pub const RUNTIME_NATIVE_DEFS: &[Builtin] = &[
+    Builtin::ArraySize,
+    Builtin::ArrayGet,
+    Builtin::ArrayGetOr,
+    Builtin::ArrayGetLt,
+    Builtin::ArraySet,
+    Builtin::ArrayPush,
+    Builtin::ArrayPop,
+    Builtin::ArrayReplicate,
+];
+
 /// The built-in data types with a JavaScript boundary form of their own
 /// (DESIGN.md §12), not the tagged objects a data type crosses as: a codec
 /// written for them, which `js.*` attributes couldn't change, so none may be
@@ -755,6 +770,12 @@ impl Registry {
     /// file hasn't loaded.
     pub fn is_def(&self, b: Builtin, id: DefId) -> bool {
         self.loaded_def(b) == Some(id)
+    }
+
+    /// Whether the runtimes replace definition `id` with a native of their
+    /// own ([`RUNTIME_NATIVE_DEFS`]), so that it may have a trusted time.
+    pub fn is_runtime_native(&self, id: DefId) -> bool {
+        RUNTIME_NATIVE_DEFS.iter().any(|&b| self.is_def(b, id))
     }
 
     /// The built-in definition `id` is, if any.

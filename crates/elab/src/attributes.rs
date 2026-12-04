@@ -75,6 +75,13 @@ pub(crate) const READING: &str = "reading";
 /// derived because it computes with a quotient.
 pub(crate) const TIME: &str = "time";
 
+/// `@[nativeTime "f"]`: the definition is the trusted time of `f`, a
+/// definition the runtimes replace with a native (`Array.getOr`), so that
+/// `f.time` is what the native costs rather than what `f`'s definition
+/// would (`time.rs`, `Elaborator::declare_native_time`). Only in the
+/// standard library, and not proved: the audit checks it.
+pub(crate) const NATIVE_TIME: &str = "nativeTime";
+
 /// One attribute the compiler knows.
 pub(crate) struct Spec {
     pub(crate) name: &'static str,
@@ -121,6 +128,14 @@ pub(crate) const REGISTRY: &[Spec] = &[
         doc: "a theorem `∀ … => T ≤ g …`, where `T` is the time derived from the named \
               definition's body (on every representative of a quotient it computes with), \
               that makes `g` that definition's time, `f.time`: a bound, proved",
+    },
+    Spec {
+        name: NATIVE_TIME,
+        targets: &[Target::Definition],
+        argument: "DEFINITION",
+        doc: "in the standard library only: the definition, taking the named runtime native's \
+              parameters and returning a `Nat`, is that native's time, `f.time`, trusted rather \
+              than proved (an `Array` operation's cost on the machine)",
     },
     Spec {
         name: crate::walk::WALK,
@@ -206,6 +221,8 @@ pub(crate) struct DefinitionAttributes {
     pub(crate) reading: Option<Span>,
     /// `@[time "f"]`: the definition named, and where it is written.
     pub(crate) time: Option<(String, Span)>,
+    /// `@[nativeTime "f"]`: the native named, and where it is written.
+    pub(crate) native_time: Option<(String, Span)>,
     /// A walk attribute (`@[walk]`, `@[walk.bind]`, …) and where it is
     /// written, if there is one (`walk.rs`).
     pub(crate) walk: Option<(&'static str, Span)>,
@@ -418,6 +435,7 @@ impl Elaborator {
             tailrec: checked.get(TAILREC).map(|(a, _)| a.span),
             reading: checked.get(READING).map(|(a, _)| a.span),
             time: checked.get(TIME).map(|(a, arg)| (arg.to_string(), a.span)),
+            native_time: (checked.get(NATIVE_TIME)).map(|(a, arg)| (arg.to_string(), a.span)),
             walk: [
                 crate::walk::WALK,
                 crate::walk::WALK_BIND,

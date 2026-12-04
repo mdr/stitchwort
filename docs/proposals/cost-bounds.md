@@ -445,6 +445,18 @@ runtimes [measured by the audit's new shapes]:
   xs.length, proved". The pilot proves `revNaive.time ∈ O(n * n)`, `List.reverse.time
   ∈ O(n)` and `List.map.time ∈ O(n)` with a constant-cost function.
 
+**Stage 4, started (SW-5892): trusted times for the runtime natives** (D3873;
+docs/proposals/array-costs.md stage 1). `@[nativeTime "f"]` on a std definition makes
+it `f.time`, unproved, for a definition the runtimes replace with a native
+(`registry::RUNTIME_NATIVE_DEFS`; elsewhere `E-ATTRIBUTE`). `Walk::callee` charges the
+entry without walking the definition, and the counter charges the same table
+(`reference::count_calls_charging`), so the audit stays an equality. `Array`'s reads
+and `size` cost 1, `replicate count` costs `count + 1`, and `set`, `push` and `pop`
+cost `size + 1` until D3949 settles last-use charging; building an array from its
+list and reading `toList` cost the list's length plus 1 in both. Text and number
+entries (SW-5566, SW-5588) and the growth audit on the machine (§7 check 2) are still
+to come.
+
 ## 10. Questions for Matt
 
 **D3872: build cost bounds by deriving `f.time`, starting with the hand pilot?**
