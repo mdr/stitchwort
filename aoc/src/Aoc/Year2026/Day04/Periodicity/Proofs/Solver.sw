@@ -20,8 +20,6 @@ import Aoc.Year2026.Day04.Proofs (fewestUnique)
 import Aoc.Year2026.Day04.Spec (IsFewest)
 import Std (Array, Eq, List, Mod, Nat, NonEmptyList)
 
---| An array that holds each shift's mismatch count, as a residue, reads back as the counts, when
---| every count is below the modulus.
 theorem countsReadBack ∀ [n: Nat] (codes: NonEmptyList Nat)
     (transformed: Array (Mod n)) (size: Nat)
     (sized: transformed.size = size)
@@ -50,8 +48,6 @@ theorem countsReadBack ∀ [n: Nat] (codes: NonEmptyList Nat)
         (List.getOrMapRange (mismatchCount codes) 0 length 0 shift inRange).flipped
   List.extGetOr 0 _ _ (Eq.trans found expected.flipped) each
 
---| Read back from the spectrum, the first `codes.length` values are the mismatch counts, for any
---| prime modulus above every count, with a suitable root.
 theorem countsFromSpectrum ∀ [n: Nat]
     (root: Mod n)
     (codes: NonEmptyList Nat) (size: Nat)
@@ -70,7 +66,6 @@ theorem countsFromSpectrum ∀ [n: Nat]
     spectrumCounts root codes size prime powerOfTwo halfTurn invertible wide shift below
   countsReadBack codes (inverseTransform root (spectrum root size codes)) size sized longEnough holds fits
 
---| The transforms count each shift's mismatches exactly.
 theorem mismatchesTrue ∀ (barcode: Barcode): mismatches (barcode.map stripeCode) = trueMismatches barcode :=
   let codes := barcode.map stripeCode
   let length := codes.length

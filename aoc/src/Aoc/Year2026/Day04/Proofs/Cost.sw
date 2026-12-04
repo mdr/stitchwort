@@ -61,7 +61,6 @@ theorem barcodeShowsTimeAtMost ∀ (barcode: Barcode) (color: Color):
       stripeShowsTimeAtMost stripe color)
   ]
 
---| Checking some colours against the barcode, one at a time.
 theorem filterShowsTimeAtMost ∀ (colors: List Color) (barcode: Barcode):
     List.filter.time colors barcode.shows (Barcode.shows.time barcode)
       ≤ colors.length * (5 * barcode.length + 8) + 2 * colors.length + 1 :=
@@ -78,7 +77,6 @@ theorem colorsShape ∀ (time filterTime colors length: Nat)
     time ≤ 30 * length + 70 :=
   rewrite six at checked then arithmetic [exact, checked]
 
---| `colors` checks each of the six colours against the barcode.
 theorem colorsTimeAtMost ∀ (barcode: Barcode): Barcode.colors.time barcode ≤ 30 * barcode.length + 70 :=
   colorsShape
     (Barcode.colors.time barcode)
@@ -98,7 +96,6 @@ theorem possibleShape ∀ (time colorsTime lengthTime maxTime colors length: Nat
     time ≤ 30 * length + 80 :=
   arithmetic [exact, counting, choosing, few, checking]
 
---| `fewestPossible` counts the colours, then takes the larger of that count and 1.
 theorem fewestPossibleTimeAtMost ∀ (barcode: Barcode): Barcode.fewestPossible.time barcode ≤ 30 * barcode.length + 80 :=
   possibleShape
     (Barcode.fewestPossible.time barcode)
@@ -149,10 +146,8 @@ theorem selfLeSquare ∀ (n: Nat): n ≤ n * n := match n with
 theorem fewestInstructionsBound: Barcode.fewestInstructions.time ∈ O (n * n) where n := barcode.length :=
   Cost.ofLe _ _ 81 130 (barcode => arithmetic [fewestInstructionsTimeAtMost barcode, selfLeSquare barcode.length])
 
---| The stripes in all.
 def stripes (barcodes: List Barcode): Nat := barcodes.sumBy .length
 
---| Each barcode has a stripe, so there are no more barcodes than stripes.
 theorem barcodesAtMostStripes ∀ (barcodes: List Barcode): barcodes.length ≤ stripes barcodes := match barcodes with
   | [] => byComputing
   | [barcode, ..rest] =>
@@ -222,7 +217,6 @@ theorem part1AtMost ∀ (barcodes: NonEmptyList Barcode):
     arithmetic [fewestInstructionsTimeAtMost barcode])
   arithmetic [exact, steps, barcodesAtMostStripes barcodes.toList]
 
---| A bound over the stripes in all is one over the joined barcode's length, which is that many.
 theorem squareBound ∀ (time stripes length a b: Nat)
     (most: time ≤ 21 * (stripes * stripes) + a * stripes + b)
     (same: length = stripes):

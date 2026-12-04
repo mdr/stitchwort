@@ -20,7 +20,6 @@ def Barcode.parse (line: Text): {Fail} Barcode := match line.chars.map Stripe.fr
   | Some barcode => barcode
   | None => Fail.fail "a barcode has at least one stripe"
 
---| The barcodes one after another, as one barcode.
 def Barcode.join (barcodes: NonEmptyList Barcode): Barcode :=
   { head = barcodes.head.head, tail = barcodes.head.tail ++ barcodes.tail.flatMap .toList }
 
@@ -62,14 +61,12 @@ def Barcode.fewestInstructions (barcode: Barcode): Nat :=
   let requirements := barcode.map .requirement
   (barcode.fewestPossible ..< barcode.length).find (printableIn requirements) |> .getOrElse barcode.length
 
---| The colours the barcode shows.
 def Barcode.colors (barcode: Barcode): List Color := Finite.all.filter barcode.shows
 
 def Barcode.shows (barcode: Barcode) (color: Color): Bool := barcode.any (.shows color)
 
 def Stripe.shows (stripe: Stripe) (color: Color): Bool := stripe == Seen color
 
---| No fewer instructions could print the barcode: at least one, and one for each colour it shows.
 def Barcode.fewestPossible (barcode: Barcode): Nat := Nat.max 1 barcode.colors.length
 
 def solvePart1: (barcodes: NonEmptyList Barcode) → Nat := .sumBy .fewestInstructions

@@ -30,7 +30,6 @@ def inverseTransform [n: Nat] (root: Mod n) (values: Array (Mod n)): Array (Mod 
   let scale := inverse (Mod.ofNat values.size)
   transform (inverse root) values |> .map (value => value * scale)
 
---| The transform of `coefficients` padded with zeros to `size`, the order of `root`.
 def atRoots [n: Nat] (root: Mod n) (size: Nat) (coefficients: List (Mod n)): Array (Mod n) :=
   transform root (Array.fromList (coefficients.padRight size Mod.zero))
 

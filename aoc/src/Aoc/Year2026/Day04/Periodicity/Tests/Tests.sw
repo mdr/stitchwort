@@ -16,7 +16,6 @@ def slowGoodShift (codes: NonEmptyList Nat) (shift: Nat): Bool := (0 ..< codes.l
   let b := codes.getOr (j + shift) 0
   a == 0 || b == 0 || a == b)
 
---| The barcodes in `text`, which the tests write well formed.
 def barcodesOf (text: Text): NonEmptyList Barcode :=
   let unreadable: Barcode := { head = Stripe.Unreadable, tail = [] }
   Fail.toResult (() => parseBarcodes text) |> .getOrElse { head = unreadable, tail = [] }
