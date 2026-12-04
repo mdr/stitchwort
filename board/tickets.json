@@ -1,5 +1,5 @@
 {
-  "next": 6036,
+  "next": 6037,
   "tickets": [
     {
       "id": 47,
@@ -43734,7 +43734,7 @@
       "where": ".claude/worktrees/SW-6029",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Matt asked 4 Dec ~21:45: a Fable paper research lane. Builds on list-spread.md (D2309/D2325) and comprehensions.md (D3792). Fable, est. 30 min.\n\n21:32: note done (2c434a65e, 7 min, est. 30). D3956 on the decisions page (D3957 folded in as its spelling options); D3958, D3959 follow. Findings SW-6034 SW-6035. Model result: Fable, worked, 7 min (est. 30).\n\nD3956 answered yes (21:47, spelling if c => x); stage 1 is board: unknown epic \"language\" (see board/epics.json; one of: goal-as-written, record-eta, editor-playground, aoc-2020, aoc-older, parser-proofs, proof-automation, syntax-language, elaborator-kernel, diagnostics, std-library, docs-tutorials, test-infra, effects-native, performance, comparative-speed, aoc-common, proof-search, audit-fuzzing, dev-loop-speed, floats, whereabouts, board-grooming). D3958 next on the page.",
+      "body": "Matt asked 4 Dec ~21:45: a Fable paper research lane. Builds on list-spread.md (D2309/D2325) and comprehensions.md (D3792). Fable, est. 30 min.\n\n21:32: note done (2c434a65e, 7 min, est. 30). D3956 on the decisions page (D3957 folded in as its spelling options); D3958, D3959 follow. Findings SW-6034 SW-6035. Model result: Fable, worked, 7 min (est. 30).\n\nD3956 answered yes (21:47, spelling if c => x); stage 1 is board: unknown epic \"language\" (see board/epics.json; one of: goal-as-written, record-eta, editor-playground, aoc-2020, aoc-older, parser-proofs, proof-automation, syntax-language, elaborator-kernel, diagnostics, std-library, docs-tutorials, test-infra, effects-native, performance, comparative-speed, aoc-common, proof-search, audit-fuzzing, dev-loop-speed, floats, whereabouts, board-grooming). D3958 next on the page.\n\nD3956 answered yes (21:46, spelling if c => x); stage 1 is SW-6036. D3958 next on the page.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -43813,6 +43813,19 @@
       "labels": [],
       "epic": "diagnostics",
       "body": "From SW-6029 (Fable): relevant to Dart's ?x optional elements. DeepSeek, 15 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6036,
+      "title": "Conditional list items stage 1: [a, if c => x, b] lowered to [a, ..(if c then [x] else []), b]; parser, lowering, Rust formatter, errors, hover, docs/syntax.md, guide, tour example; tools/fmt refuses it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "D3956 yes (Matt, 4 Dec 21:46, decisions page): spelling if c => x. Design: docs/proposals/collection-literals.md §5.4, §6, stage 1 (SW-6029). First check: parser if always needs else; whether comprehensions are inside a tools/fmt slice. Opus, est. 40 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
