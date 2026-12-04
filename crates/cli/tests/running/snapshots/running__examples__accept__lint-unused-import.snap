@@ -1,0 +1,54 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-UNUSED-IMPORT] Hint: `Bool` is imported but not used
+   ╭─[ accept/lint-unused-import.sw:6:13 ]
+   │
+ 6 │ import Std (Bool, List, Nat, Set, Text)
+   │             ──┬─  
+   │               ╰─── nothing in this file uses `Bool`
+   │ 
+   │ Note: dot calls (`xs.toSet`), pipe sections (`|> .size`) and instances are found from types and need no import
+───╯
+try: remove the unused import
+[L-UNUSED-IMPORT] Hint: `Set` is imported but not used
+   ╭─[ accept/lint-unused-import.sw:6:30 ]
+   │
+ 6 │ import Std (Bool, List, Nat, Set, Text)
+   │                              ─┬─  
+   │                               ╰─── nothing in this file uses `Set`
+   │ 
+   │ Note: dot calls (`xs.toSet`), pipe sections (`|> .size`) and instances are found from types and need no import
+───╯
+try: remove the unused import
+[L-UNUSED-IMPORT] Hint: `Text` is imported but not used
+   ╭─[ accept/lint-unused-import.sw:6:35 ]
+   │
+ 6 │ import Std (Bool, List, Nat, Set, Text)
+   │                                   ──┬─  
+   │                                     ╰─── nothing in this file uses `Text`
+   │ 
+   │ Note: dot calls (`xs.toSet`), pipe sections (`|> .size`) and instances are found from types and need no import
+───╯
+try: remove the unused import
+[L-UNUSED-IMPORT] Hint: `Map` is imported but not used
+   ╭─[ accept/lint-unused-import.sw:7:13 ]
+   │
+ 7 │ import Std (Map)
+   │             ─┬─  
+   │              ╰─── nothing in this file uses `Map`
+   │ 
+   │ Note: dot calls (`xs.toSet`), pipe sections (`|> .size`) and instances are found from types and need no import
+───╯
+try: remove the unused import
+[L-UNUSED-IMPORT] Hint: `total` is imported but not used
+   ╭─[ accept/lint-unused-import.sw:8:18 ]
+   │
+ 8 │ import Std.List (sum as total, length)
+   │                  ──────┬─────  
+   │                        ╰─────── nothing in this file uses `total`
+   │ 
+   │ Note: dot calls (`xs.toSet`), pipe sections (`|> .size`) and instances are found from types and need no import
+───╯
+try: remove the unused import

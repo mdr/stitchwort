@@ -551,6 +551,63 @@ def used (t: Text): {Fail} Nat := Text.toNatOrFail t
     assert!(!stdout.contains("L-UNUSED-ABILITY"), "{stdout}");
 }
 
+/// SW-5852: `unused-import`'s fix takes out the names nothing looks up,
+/// and the whole `import` with its last one. It is a hint, so a plain
+/// `--fix` leaves it alone; `--fix=unused-import` applies it. A project
+/// namespace's `import` none of whose names is used is left: it is what
+/// makes the file depend on that namespace.
+#[test]
+fn an_unused_import_is_taken_out_of_its_list() {
+    let dir = scratch("unused-import");
+    std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
+    std::fs::create_dir_all(dir.join("src/Fixes")).unwrap();
+    std::fs::write(
+        dir.join("src/Fixes/Types.sw"),
+        "namespace Fixes.Types\n\nimport Std (Nat)\n\ndef two: Nat := 2\n",
+    )
+    .unwrap();
+    let source = "\
+namespace Fixes.Main
+
+import Std (Bool, List, Nat, Set, Text)
+import Std (Map)
+import Fixes.Types (two)
+
+def distinct (xs: List Nat): Nat := xs.toSet.size
+";
+    std::fs::write(dir.join("src/Fixes/Main.sw"), source).unwrap();
+    let out = stitchwort(&dir, &["lint", "--fix"]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success(),
+        "{stdout}{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(stdout.contains("nothing to write"), "{stdout}");
+    assert_eq!(read(&dir, "src/Fixes/Main.sw"), source);
+
+    let out = stitchwort(&dir, &["lint", "--fix=unused-import"]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success(),
+        "{stdout}{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let fixed = read(&dir, "src/Fixes/Main.sw");
+    assert!(
+        fixed.contains("\nimport Std (List, Nat)\nimport Fixes.Types (two)\n\ndef distinct"),
+        "{fixed}"
+    );
+    let out = stitchwort(&dir, &["lint"]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success(),
+        "{stdout}{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(!stdout.contains("L-UNUSED-IMPORT"), "{stdout}");
+}
+
 /// SW-5431: `compose` writes a lambda `x => g (f x)` as `g ∘ f`, and the
 /// deeper `x => h (g (f x))` as `h ∘ g ∘ f`. The two terms are convertible
 /// but not written alike, so the fix is a proved-equal class one: a plain

@@ -7,7 +7,6 @@
 -- `rewrite … at h`, a `then` with some other proof, and a bracketed second
 -- `rewrite` don't warn; nor does a `rewrite` that ends at a comma, where the
 -- `then byComputing` keeps the comma from starting another rule.
-import Std (Eq)
 
 theorem closed ∀ (a b: Nat) (h: a = b): a + 1 = b + 1 := rewrite h then byComputing
 

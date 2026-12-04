@@ -4,7 +4,7 @@
 -- (the editor shows them faded). The arm is still checked, and the proof is
 -- the same as without them.
 
-import Std (Bool, Void)
+import Std (Bool)
 
 type Move = | Rock | Paper | Scissors
 

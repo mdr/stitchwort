@@ -6,7 +6,7 @@
 -- computed goal finds (and perhaps more written differently) is it used;
 -- otherwise the `match` refines what it did before. (docs/syntax.md,
 -- "Generalised `match`"; docs/proposals/goal-as-written.md, stage 2.)
-import Std (Bool, Eq, List, Nat, Option, Or)
+import Std (Bool, List, Nat, Option)
 
 def chain (fuel: Nat) (lists: List (List Nat)): Nat := match fuel with
   | Zero => 0

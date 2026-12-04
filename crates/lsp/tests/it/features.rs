@@ -331,6 +331,51 @@ fn fix_all_applies_every_same_term_lint_fix_and_no_other() {
     });
 }
 
+/// SW-5852: an unused import's fix is offered as an action of its own, and
+/// fix-all leaves it out, so an import written before its first use isn't
+/// taken away on save.
+#[test]
+fn an_unused_import_is_fixed_by_its_own_action_not_on_save() {
+    big_stack(|| {
+        let text = "namespace Demo\n\nimport Std (Nat, Set)\n\ndef one: Nat := 1\n";
+        let mut s = Session::open(text);
+        let all = s.diagnostics.clone();
+        let unused: Vec<&Value> = (all.iter())
+            .filter(|d| d["code"] == "L-UNUSED-IMPORT")
+            .collect();
+        assert_eq!(unused.len(), 1, "{all:?}");
+        let range =
+            json!({"start": {"line": 0, "character": 0}, "end": {"line": 5, "character": 0}});
+        let on_save = s.request(
+            "textDocument/codeAction",
+            json!({"textDocument": {"uri": URI}, "range": range,
+                   "context": {"diagnostics": all, "only": ["source.fixAll"]}}),
+        );
+        assert!(on_save.is_null(), "{on_save}");
+        let actions = s.request(
+            "textDocument/codeAction",
+            json!({"textDocument": {"uri": URI}, "range": unused[0]["range"],
+                   "context": {"diagnostics": [unused[0]]}}),
+        );
+        let fix = (actions.as_array().unwrap().iter())
+            .find(|a| a["title"] == "Remove the unused import")
+            .unwrap_or_else(|| panic!("{actions}"));
+        let edits = fix["edit"]["documentChanges"][0]["edits"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{fix}"));
+        assert_eq!(edits.len(), 1, "{fix}");
+        assert_eq!(edits[0]["newText"], "");
+        assert_eq!(
+            edits[0]["range"]["start"],
+            json!({"line": 2, "character": 15})
+        );
+        assert_eq!(
+            edits[0]["range"]["end"],
+            json!({"line": 2, "character": 20})
+        );
+    });
+}
+
 /// The signature help at `line` and `character`.
 fn help_after(s: &mut Session, line: usize, character: usize) -> Value {
     s.request(

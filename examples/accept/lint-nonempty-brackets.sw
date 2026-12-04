@@ -3,7 +3,7 @@
 -- expected, is the list literal `[x]` (a list literal there builds one): the
 -- lint `nonempty-brackets` (a hint) says so, and its fix writes it, as the same
 -- term.
-import Std (List, Nat, Map, NonEmptyList)
+import Std (Nat, Map, NonEmptyList)
 
 def one (n: Nat): NonEmptyList Nat := NonEmptyList.singleton n
 

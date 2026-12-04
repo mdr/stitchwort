@@ -154,6 +154,11 @@ pub struct Scope {
     /// The names of imports that failed with an error of their own, so the
     /// uses of them aren't reported again as unknown.
     pub(crate) import_failed: HashSet<String>,
+    /// The import items (by the span of the name each has in its file) that
+    /// a name lookup has reached since the module's imports were added: the
+    /// rest are `L-UNUSED-IMPORT`'s. Every lookup counts, whatever came of
+    /// it, so an item not in here was never a candidate for any name.
+    used_imports: std::cell::RefCell<HashSet<Span>>,
     /// What `Std` declares at its root, and its aliases: short name to key.
     std_root: Logged<String, String>,
     /// The members of a type's, ability's or interface's own declaration:
@@ -221,6 +226,7 @@ pub(crate) struct SavedImports {
     extenders: Vec<BTreeSet<String>>,
     wildcard_failed: BTreeMap<usize, (String, Span)>,
     import_failed: HashSet<String>,
+    used: HashSet<Span>,
 }
 
 /// What the first component of a qualified name means, in order
@@ -548,6 +554,7 @@ impl Scope {
             extenders: std::mem::take(&mut self.extenders),
             wildcard_failed: std::mem::take(&mut self.wildcard_failed),
             import_failed: std::mem::take(&mut self.import_failed),
+            used: std::mem::take(self.used_imports.get_mut()),
         }
     }
 
@@ -559,6 +566,7 @@ impl Scope {
         self.extenders = saved.extenders;
         self.wildcard_failed = saved.wildcard_failed;
         self.import_failed = saved.import_failed;
+        *self.used_imports.get_mut() = saved.used;
     }
 
     pub fn is_namespace(&self, key: &str) -> bool {
@@ -667,6 +675,39 @@ impl Scope {
         self.extenders.clear();
         self.import_failed.clear();
         self.wildcard_failed.clear();
+        self.used_imports.get_mut().clear();
+    }
+
+    /// Notes that a name lookup reached the import item whose name in its
+    /// file is at `item`.
+    fn use_import(&self, item: Span) {
+        self.used_imports.borrow_mut().insert(item);
+    }
+
+    /// Whether a name lookup has reached the import item at `item`.
+    pub(crate) fn import_used(&self, item: Span) -> bool {
+        self.used_imports.borrow().contains(&item)
+    }
+
+    /// The registered import items of file `file` of the current module:
+    /// the span of each one's name there.
+    pub(crate) fn import_items(&self, file: usize) -> HashSet<Span> {
+        [&self.imports, &self.qualifiers]
+            .into_iter()
+            .filter_map(|table| table.get(file))
+            .flat_map(|names| names.values().flatten().map(|(_, span)| *span))
+            .collect()
+    }
+
+    /// The lookups noted so far, to put back with
+    /// [`Self::set_used_imports`]: what registering the imports looks up
+    /// along the way is not a use of one.
+    pub(crate) fn used_imports(&self) -> HashSet<Span> {
+        self.used_imports.borrow().clone()
+    }
+
+    pub(crate) fn set_used_imports(&mut self, used: HashSet<Span>) {
+        *self.used_imports.get_mut() = used;
     }
 
     /// Every key the default level (`Level::Default`) may find for the
@@ -802,6 +843,7 @@ impl Scope {
             extenders,
             wildcard_failed,
             import_failed,
+            used_imports,
             loading,
             core_only,
             log,
@@ -823,6 +865,7 @@ impl Scope {
                 extenders: extenders.clone(),
                 wildcard_failed: wildcard_failed.clone(),
                 import_failed: import_failed.clone(),
+                used: used_imports.borrow().clone(),
             },
             loading: *loading,
             core_only: *core_only,
@@ -832,7 +875,11 @@ impl Scope {
 
     /// Back to `m`; the tables are put back by the journal.
     pub(crate) fn rewind(&mut self, m: &Mark) {
+        // A lookup made since the mark stays noted: forgetting one could
+        // only call a used import unused.
+        let used = std::mem::take(self.used_imports.get_mut());
         self.restore_imports(m.imports.clone());
+        self.used_imports.get_mut().extend(used);
         self.loading = m.loading;
         self.core_only = m.core_only;
         self.log = m.log.clone();
@@ -856,6 +903,7 @@ impl Scope {
             extenders: _,
             wildcard_failed: _,
             import_failed: _,
+            used_imports: _,
             loading: _,
             core_only: _,
             log: _,
@@ -928,7 +976,7 @@ impl Elaborator {
     /// (`import Shop (Spec)`: `Shop.Spec`), without repeats.
     pub(crate) fn imported_namespaces(&self, first: &str) -> Vec<String> {
         let mut keys: Vec<String> = Vec::new();
-        for (key, _) in self
+        for (key, span) in self
             .scope
             .qualifiers
             .get(self.current_file())
@@ -936,6 +984,7 @@ impl Elaborator {
             .into_iter()
             .flatten()
         {
+            self.scope.use_import(*span);
             if !keys.contains(key) {
                 keys.push(key.clone());
             }
@@ -959,12 +1008,17 @@ impl Elaborator {
     /// The `import` items that bring `first` as a namespace here, as
     /// `import P (S)`, with their spans.
     fn qualifier_imports(&self, first: &str) -> Vec<(String, Span)> {
-        self.scope
+        let found = self
+            .scope
             .qualifiers
             .get(self.current_file())
             .and_then(|m| m.get(first))
             .cloned()
-            .unwrap_or_default()
+            .unwrap_or_default();
+        for (_, span) in &found {
+            self.scope.use_import(*span);
+        }
+        found
     }
 
     /// The current module's root, as a key prefix: `Std.` for the prelude,
@@ -1491,12 +1545,20 @@ impl Elaborator {
             }
             Level::Import => {
                 let imports = self.scope.imports.get(self.current_file());
-                for (key, _) in imports.and_then(|t| t.get(x)).into_iter().flatten() {
+                for (key, span) in imports.and_then(|t| t.get(x)).into_iter().flatten() {
+                    self.scope.use_import(*span);
                     found(key);
                 }
                 let renamed = self.scope.renamed.get(self.current_file());
                 for key in followed() {
                     let owner = parent(key).unwrap_or("");
+                    // The type's or ability's own import is what brings its
+                    // constructor or operation, under whatever name.
+                    for (k, span) in imports.into_iter().flat_map(|t| t.values().flatten()) {
+                        if k == owner {
+                            self.scope.use_import(*span);
+                        }
+                    }
                     let imported = imports
                         .and_then(|t| t.get(short(owner)))
                         .is_some_and(|v| v.iter().any(|(k, _)| k == owner));
@@ -2831,6 +2893,17 @@ impl Elaborator {
         own: bool,
         diagnostics: &mut Vec<Diagnostic>,
     ) {
+        let used = self.scope.used_imports();
+        self.add_imports_noting(imports, own, diagnostics);
+        self.scope.set_used_imports(used);
+    }
+
+    fn add_imports_noting(
+        &mut self,
+        imports: &[Import],
+        own: bool,
+        diagnostics: &mut Vec<Diagnostic>,
+    ) {
         for import in imports {
             let namespace = match self.import_namespace(&import.path) {
                 Some(namespace) => namespace,
@@ -3127,7 +3200,7 @@ impl Elaborator {
     /// The namespace an import's path names, resolved like a qualifier.
     /// Read without this file's imports, so import order never matters
     /// (docs/proposals/multi-file.md §4.5).
-    fn import_namespace(&self, path: &ast::Name) -> Option<String> {
+    pub(crate) fn import_namespace(&self, path: &ast::Name) -> Option<String> {
         import_target(&CheckingLevels(self, false), &path.text, self.root())
             .filter(|k| k == STD || self.scope.is_namespace(k))
     }

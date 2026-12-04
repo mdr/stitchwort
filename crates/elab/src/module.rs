@@ -779,6 +779,14 @@ impl Elaborator {
         // names may be missing for another reason.
         if !diagnostics.iter().any(|d| d.severity == Severity::Error) {
             diagnostics.extend(self.doc_link_warnings(files));
+            // After the doc links, which are read through the imports too.
+            // Not beside an open goal, whose filling may be what an import
+            // is for, nor in an interface pass, which skips the proofs.
+            if !diagnostics.iter().any(|d| d.severity == Severity::Goal)
+                && !namespace.is_some_and(|ns| self.interface_pass_of(ns))
+            {
+                diagnostics.extend(self.unused_imports(files));
+            }
         }
         // A body that didn't parse is reported by the parser, not here; it
         // stays until the two are merged, so that a counterexample found for

@@ -3,7 +3,7 @@
 -- `cases` introduces a goal's leading binders (docs/proposals/decide.md
 -- §6.1.1) when nothing proves the `Π` goal as it stands: a statement's
 -- variables may be bound after the colon as well as before it.
-import Std (Bool, Nat, Void)
+import Std (Bool, Void)
 
 def convex (plot vertical horizontal: Bool): Bool := plot ∧ ¬vertical ∧ ¬horizontal
 

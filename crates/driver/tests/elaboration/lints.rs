@@ -604,10 +604,12 @@ fn comprehension_fixes_write_the_comprehension_and_keep_every_hash() {
     assert!(found.iter().all(|d| d.code == "L-COMPREHENSION"));
     let fixed = with_fixes("lint-comprehension.sw", &text, &before);
     let after = checked(&path, &fixed);
-    assert!(
-        lints(&after).is_empty(),
-        "fixed, still has lints:\n{fixed}\n{:#?}",
-        lints(&after)
+    // `some p in xs` doesn't write the `Some` that used `Option`'s import.
+    let left: Vec<String> = (lints(&after).iter()).map(|d| d.message.clone()).collect();
+    assert_eq!(
+        left,
+        ["`Option` is imported but not used"],
+        "fixed, still has lints:\n{fixed}"
     );
     for piece in [
         "[for row in (0 ..< height), column in (0 ..< width) => (row, column)]",
@@ -665,4 +667,57 @@ def Event.plain: (event: Event) → Option Nat
         .collect();
     // Only the first has its name in the doc.
     assert_eq!(fixable, [10], "{found:#?}");
+}
+
+/// SW-5852: `unused-import` names each listed name nothing looks up, and
+/// its fixes take them out (the whole `import` with its last name) and keep
+/// every hash. Two fixes in one list share the comma between them, so they
+/// are applied a round at a time, as `stitchwort lint --fix` does.
+#[test]
+fn unused_import_fixes_take_the_names_out_and_keep_every_hash() {
+    let (path, text) = example("lint-unused-import.sw");
+    let before = checked(&path, &text);
+    let found: Vec<&str> = (lints(&before).iter())
+        .map(|d| &text[d.labels[0].span.start as usize..d.labels[0].span.end as usize])
+        .collect();
+    assert_eq!(found, ["Bool", "Set", "Text", "Map", "sum as total"]);
+    assert!(lints(&before).iter().all(|d| d.code == "L-UNUSED-IMPORT"));
+    let mut fixed = text.clone();
+    for _ in 0..4 {
+        let session = checked(&path, &fixed);
+        let mut edits: Vec<(usize, usize, String)> = Vec::new();
+        for d in lints(&session) {
+            let fix = (fixes_of(&session.sources, d).into_iter())
+                .find(|f| f.kind == FixKind::Lint)
+                .unwrap_or_else(|| panic!("no fix for {d:?}"));
+            for e in &fix.edits {
+                let from = offset_at(&fixed, e.range[0], e.range[1]);
+                let to = offset_at(&fixed, e.range[2], e.range[3]);
+                if edits.iter().all(|&(f, t, _)| to <= f || t <= from) {
+                    edits.push((from, to, e.new_text.clone()));
+                }
+            }
+        }
+        if edits.is_empty() {
+            break;
+        }
+        edits.sort_by_key(|e| std::cmp::Reverse(e.0));
+        for (from, to, new_text) in edits {
+            fixed.replace_range(from..to, &new_text);
+        }
+    }
+    assert!(
+        fixed.contains("\nimport Std (List, Nat)\nimport Std.List (length)\n\n-- Fires on"),
+        "{fixed}"
+    );
+    let after = checked(&path, &fixed);
+    assert!(lints(&after).is_empty(), "{fixed}\n{:#?}", lints(&after));
+    assert_eq!(hashes(&before, &text), hashes(&after, &fixed), "{fixed}");
+}
+
+#[test]
+fn unused_import_stays_quiet_where_each_name_is_used() {
+    let (path, text) = example("lint-unused-import-not-firing.sw");
+    let session = checked(&path, &text);
+    assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
 }

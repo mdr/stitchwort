@@ -2154,7 +2154,9 @@ impl Main {
             ];
             let same_term =
                 fixes::fix_class(code, text, at) == Some(stitchwort_elab::lint::FixClass::SameTerm);
-            if !same_term {
+            // An import is often written before its first use, so fixing
+            // on save would take it away again: that fix is asked for.
+            if !same_term || code == stitchwort_elab::lint::UNUSED_IMPORT {
                 continue;
             }
             let data = d.data.as_ref();

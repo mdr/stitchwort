@@ -6,7 +6,7 @@
 -- found as the goal shows it, that is used, with a warning that copies
 -- hidden inside calls weren't looked for. (docs/syntax.md, "rewrite" and
 -- "Generalised `match`"; docs/proposals/goal-as-written.md, stage 4.)
-import Std (Bool, Eq, Nat, Option, Void)
+import Std (Nat, Option)
 
 def step (n k: Nat): Nat := n * k + 1
 

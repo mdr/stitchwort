@@ -4,7 +4,7 @@
 -- and `match h:` treat alike (docs/proposals/bool-as-proposition.md §13).
 -- `decSmall` tests with another function, equal in what it computes but
 -- not the one `isSmallReads` is stated for, so it is warned about.
-import Std (Bool, Nat, Iff)
+import Std (Bool, Nat)
 
 def Small (n: Nat): Prop := n < 10
 
