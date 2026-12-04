@@ -235,6 +235,9 @@ the same in both modes. 107 checks, on both kernels.
   group has a prefix `-`; any other operand is left inferred, the `-` makes the group `Int`, and
   that operand's mismatch is reported as before. So no existing error message changed (§2.4
   expected some to). Every existing example and snapshot is unchanged.
+  *Amended by D3943 (4 Dec 2026):* a skipped operand with a literal inside whose inferred type is
+  already `Float` decides the group too (`-(Float.abs 1.5) == -(Float.abs 2.5)` is on `Float`, and
+  was an error); an `Int` or `Nat` one still doesn't, so `-(id 4)` is an `Int`.
 - **`*`, `/` and `%` on `Float`** are refused in 1a (`` `*` isn't defined on `Float` yet``), and
   `<` and `<=` go through `Ord`, which has no `Float` instance until 1b. So §2.4's rows `-1 * t`
   and `1.5 * n` are tested as `+`, and `-(Float.ofInt 5)` as `-(Float.abs 1.5)`.
