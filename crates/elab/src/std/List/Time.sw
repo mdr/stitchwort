@@ -20,6 +20,31 @@ theorem List.appendTimeIs ∀ (xs ys: List a): List.append.time xs ys = xs.lengt
   | [] => byComputing
   | [x, ..rest] => arithmetic [List.appendTimeIs rest ys]
 
+--| `List.length` makes one call per element, and one for `[]`.
+theorem List.lengthTimeIs ∀ (xs: List a): List.length.time xs = xs.length + 1 := match xs with
+  | [] => byComputing
+  | [x, ..rest] => arithmetic [List.lengthTimeIs rest]
+
+test "List.lengthTimeIs" :=
+  List.length.time ([]: List Nat) == 1 ∧ List.length.time [7] == 2 ∧ List.length.time [4, 5, 6] == 4
+
+--| `List.rangeFrom` makes one call per number, and one for the end.
+theorem List.rangeFromTimeIs ∀ (count start: Nat): List.rangeFrom.time count start = count + 1 := match count with
+  | Zero => byComputing
+  | Succ rest => arithmetic [List.rangeFromTimeIs rest (Succ start)]
+
+test "List.rangeFromTimeIs" :=
+  List.rangeFrom.time 0 3 == 1 ∧ List.rangeFrom.time 1 3 == 2 ∧ List.rangeFrom.time 5 0 == 6
+
+--| `List.range`, which `from ..< until` and (as `List.range from (last + 1)`)
+--| `from ..= last` stand for, makes two calls (itself and the subtraction)
+--| and then [`List.rangeFrom`]'s: one per number and one for the end.
+theorem List.rangeTimeIs ∀ (from until: Nat): List.range.time from until = until - from + 3 :=
+  let exact: List.range.time from until = List.rangeFrom.time (until - from) from + 2 := arithmetic
+  arithmetic [exact, List.rangeFromTimeIs (until - from) from]
+
+test "List.rangeTimeIs" := List.range.time 5 1 == 3 ∧ List.range.time 0 1 == 4 ∧ List.range.time 2 7 == 8
+
 --| `List.filterStep`, which keeps an element or not, is one call.
 theorem List.filterStepTimeIs ∀ (x: a) (rest: List a) (keep: Bool): List.filterStep.time x rest keep = 1 :=
   match keep with
@@ -307,6 +332,23 @@ theorem List.findTimeAtMost ∀ (xs: List a) (p: a → Bool) (pTime: a → Nat) 
       match p x with
         | True => arithmetic [most x, spread]
         | False => arithmetic [ih, most x, spread]
+
+--| [`List.findTimeAtMost`] for a test whose cost is bounded only on the
+--| list's members: `k + 1` calls per element, and one for `[]`.
+--|
+--| Proof idea: induction on `xs`, passing the bound on to the rest's members.
+theorem List.findTimeAtMostOn ∀ (xs: List a) (p: a → Bool) (pTime: a → Nat) (k: Nat)
+    (most: ∀ (x ∈ xs) => pTime x ≤ k):
+    List.find.time xs p pTime ≤ (k + 1) * xs.length + 1 :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] =>
+      let ih := List.findTimeAtMostOn rest p pTime k (y member => most y (Inr member))
+      let first := most x (Inl byComputing)
+      let spread: (k + 1) * (rest.length + 1) = (k + 1) * rest.length + k + 1 := algebra
+      match p x with
+        | True => arithmetic [first, spread]
+        | False => arithmetic [ih, first, spread]
 
 --| `List.find` with a test that costs `k` a call, the form for a test of fixed
 --| cost (`pTime := x => k`): at most `k + 1` calls per element, and one more.

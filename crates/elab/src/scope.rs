@@ -158,7 +158,7 @@ pub struct Scope {
     /// a name lookup has reached since the module's imports were added: the
     /// rest are `L-UNUSED-IMPORT`'s. Every lookup counts, whatever came of
     /// it, so an item not in here was never a candidate for any name; but
-    /// not one made only to print a name ([`Self::without_noting`]).
+    /// not one made under [`Self::without_noting`].
     used_imports: std::cell::RefCell<HashSet<Span>>,
     /// What `Std` declares at its root, and its aliases: short name to key.
     std_root: Logged<String, String>,
@@ -711,10 +711,11 @@ impl Scope {
         *self.used_imports.get_mut() = used;
     }
 
-    /// Runs `f`, forgetting the lookups it notes: a lookup made only to
-    /// decide how to print a name (a hover's type, a message) is not a use
-    /// of an import, and the editor prints far more than `check` does.
-    fn without_noting<R>(&self, f: impl FnOnce() -> R) -> R {
+    /// Runs `f`, forgetting the lookups it notes, for lookups that are no use
+    /// of an import: one made only to decide how to print a name (a hover's
+    /// type, a message; the editor prints far more than `check` does), or of
+    /// a name that a library declaration writes, not the file being checked.
+    pub(crate) fn without_noting<R>(&self, f: impl FnOnce() -> R) -> R {
         let used = std::mem::take(&mut *self.used_imports.borrow_mut());
         let result = f();
         *self.used_imports.borrow_mut() = used;
