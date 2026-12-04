@@ -40670,14 +40670,14 @@
     {
       "id": 5809,
       "title": "Stage 5b.3: the language server starts with part of the library (LiveProject::new_except loads all today); never elaborate against a partial library; replay the day when the rest lands",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "SW-5809",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5693 (docs/reviews/SW-5693-std-cache-split-sizing.md): a day needs 34-50% of std's check results; split saves 46-61% of std.cache.gz; est. first visit live at 10 Mbit/s 12.5-13.5 s (target 15). Opus/Fable, 60 min. After 5b.2.\n\nSW-5807: library now 137 files, day 3 list 74, day 1 53; rest replays with the day still loaded (no rewind needed).\n\nSW-5808: a session reading a partial bundle checks a lacking file itself (just a miss); the server must gate on LibraryBundle::lacking()/is_whole(). LibraryBundle lives in crates/driver/src/check_cache.rs.",
+      "body": "From SW-5693 (docs/reviews/SW-5693-std-cache-split-sizing.md): a day needs 34-50% of std's check results; split saves 46-61% of std.cache.gz; est. first visit live at 10 Mbit/s 12.5-13.5 s (target 15). Opus/Fable, 60 min. After 5b.2.\n\nSW-5807: library now 137 files, day 3 list 74, day 1 53; rest replays with the day still loaded (no rewind needed).\n\nSW-5808: a session reading a partial bundle checks a lacking file itself (just a miss); the server must gate on LibraryBundle::lacking()/is_whole(). LibraryBundle lives in crates/driver/src/check_cache.rs.\n\n09:57 4 Dec: Opus build lane, est. 60 min.",
       "created": "2026-12-03",
-      "updated": "2026-12-03",
+      "updated": "2026-12-04",
       "commits": []
     },
     {
@@ -41225,14 +41225,14 @@
     {
       "id": 5851,
       "title": "Ord.compare.cost passed where the key type is an alias (Location = Coords YDown) doesn't reduce to the derived %compare.time: Set.fromListTimeAtMostLength trees Ord.compare.cost 11 (a b => coordsCompareCostAtMost a b) fails 'expected Ord.compare.cost a b ≤ 11, but this has type Coords.%compare.time a b ≤ 11'; bare lemma fails on Coords YDown vs Location",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "SW-5851",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From the AoC session after SW-5821, 3 Dec. Works: Set.containsTimeAtMost trees key Ord.compare.cost 11 (other => …). Workaround: _ in place of Ord.compare.cost (day 3 Cost.sw line 156). Likely the queued .cost term (type annotation) not unfolded during the comparison, or alias not unfolded. Bug fix carries a test. Fable/Opus, 30 min.",
+      "body": "From the AoC session after SW-5821, 3 Dec. Works: Set.containsTimeAtMost trees key Ord.compare.cost 11 (other => …). Workaround: _ in place of Ord.compare.cost (day 3 Cost.sw line 156). Likely the queued .cost term (type annotation) not unfolded during the comparison, or alias not unfolded. Bug fix carries a test. Fable/Opus, 30 min.\n\n09:57 4 Dec: Opus build lane, est. 30 min.",
       "created": "2026-12-03",
-      "updated": "2026-12-03",
+      "updated": "2026-12-04",
       "commits": []
     },
     {
@@ -41251,12 +41251,12 @@
     {
       "id": 5853,
       "title": "Design: dot notation finds a function through a type alias that unfolds to the value's type (barcodes.concat.fewestInstructions where type Barcode = List Stripe and the result is List Stripe); one alias with the name: use it; several: ambiguity error listing them",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "scratchpad/sw-5853",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Matt's proposal via the AoC session, 4 Dec. Repro: aoc/src/Aoc/Year2026/Day04/Day04.sw, def Barcode.fewestInstructions (barcode: Barcode): Nat; barcodes: List Barcode; barcodes.concat.fewestInstructions → E-UNKNOWN-FIELD (List.concat's a := Stripe loses the alias). Today: Barcode.fewestInstructions barcodes.concat or (barcodes.concat: Barcode).fewestInstructions. Same term, hashes unchanged. Questions for the note: which aliases are visible (file, imports), determinism, interaction with record/new types (not aliases), method sections .f and pipes, LSP completion. Fable/Opus paper note in docs/proposals first, 25 min; then a build lane. Not urgent.",
+      "body": "Matt's proposal via the AoC session, 4 Dec. Repro: aoc/src/Aoc/Year2026/Day04/Day04.sw, def Barcode.fewestInstructions (barcode: Barcode): Nat; barcodes: List Barcode; barcodes.concat.fewestInstructions → E-UNKNOWN-FIELD (List.concat's a := Stripe loses the alias). Today: Barcode.fewestInstructions barcodes.concat or (barcodes.concat: Barcode).fewestInstructions. Same term, hashes unchanged. Questions for the note: which aliases are visible (file, imports), determinism, interaction with record/new types (not aliases), method sections .f and pipes, LSP completion. Fable/Opus paper note in docs/proposals first, 25 min; then a build lane. Not urgent.\n\n09:57 4 Dec: Opus paper lane (design note), est. 25 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
