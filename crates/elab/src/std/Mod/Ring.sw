@@ -267,6 +267,28 @@ theorem Mod.ofNatPow ∀ [n: Nat] (x e: Nat): (Mod.ofNat (Nat.pow x e): Mod n) =
       _ = (Mod.ofNat x).mul (Mod.pow (Mod.ofNat x) e) := Eq.cong (t => Mod.mul (Mod.ofNat x) t) (Mod.ofNatPow x e)
       _ = Mod.pow (Mod.ofNat x) (Succ e) := Eq.flipped (Mod.powSuccStep (Mod.ofNat x: Mod n) e)
 
+--| What adds to `j` to give 0 is `-j`.
+theorem Mod.eqNegOfAddEqZero ∀ [n: Nat] (i j: Mod n) (h: i + j = Mod.zero): i = -j := calc i
+  _ = i + Mod.zero := Eq.flipped (Mod.addZero i)
+  _ = i + (j + -j) := Eq.cong (t => i + t) (Mod.addNeg j).flipped
+  _ = (i + j) + -j := Eq.flipped (Mod.addAssoc i j (-j))
+  _ = Mod.zero + -j := Eq.cong (t => t + -j) h
+  _ = -j := Mod.zeroAdd (-j)
+
+--| `(i + 1) * (i - 1) = i * i - 1`, with the subtraction written as adding `-1`.
+theorem Mod.mulSelfSubOne ∀ [n: Nat] (i: Mod n): (i + Mod.one) * (i + -Mod.one) = i * i + -Mod.one := calc (i + Mod.one)
+  * (i + -Mod.one)
+  _ = i * (i + -Mod.one) + Mod.one * (i + -Mod.one) := Mod.addMul i Mod.one (i + -Mod.one)
+  _ = (i * i + i * -Mod.one) + (i + -Mod.one) :=
+    Eq.cong2 Mod.add (Mod.mulAdd i i (-Mod.one)) (Mod.oneMul (i + -Mod.one))
+  _ = (i * i + -i) + (i + -Mod.one) :=
+    Eq.cong (t => (i * i + t) + (i + -Mod.one)) (Eq.trans (Mod.mulNeg i Mod.one) (Eq.cong Mod.neg (Mod.mulOne i)))
+  _ = i * i + (-i + (i + -Mod.one)) := Mod.addAssoc (i * i) (-i) (i + -Mod.one)
+  _ = i * i + ((-i + i) + -Mod.one) := Eq.cong (t => i * i + t) (Mod.addAssoc (-i) i (-Mod.one)).flipped
+  _ = i * i + (Mod.zero + -Mod.one) :=
+    Eq.cong (t => i * i + (t + -Mod.one)) (Eq.trans (Mod.addComm (-i) i) (Mod.addNeg i))
+  _ = i * i + -Mod.one := Eq.cong (t => i * i + t) (Mod.zeroAdd (-Mod.one))
+
 test "mod: pow laws on a small modulus" :=
   Mod.pow (Mod.ofNat 3: Mod 100) 13 == Mod.pow (Mod.ofNat 3) 6 * Mod.pow (Mod.ofNat 3) 7
     ∧ Mod.pow (Mod.ofNat 3: Mod 100) 12 == Mod.pow (Mod.pow (Mod.ofNat 3) 3) 4
