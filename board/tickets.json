@@ -42830,15 +42830,19 @@
     {
       "id": 5964,
       "title": "std Float.Model.isqrtFrom: decreasing guess instead of fuel 64 with a silent fallback (Float.sqrt is defined by it)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "overmind:SW-5964",
       "labels": [],
       "epic": "std-library",
-      "body": "D3952 (Matt, 4 Dec): fuel rules, docs/proposals/fuel.md §4. Migration item 2 (rule 1). Std hashes change; re-record all hash_stability snapshots. Sonnet, 20 min.\n\n16:39 4 Dec: Overmind lane SW-5964 (with SW-5969) after its fmt-check/bench gap; Sonnet, est. 35 min.",
+      "body": "D3952 (Matt, 4 Dec): fuel rules, docs/proposals/fuel.md §4. Migration item 2 (rule 1). Std hashes change; re-record all hash_stability snapshots. Sonnet, 20 min.\n\n16:39 4 Dec: Overmind lane SW-5964 (with SW-5969) after its fmt-check/bench gap; Sonnet, est. 35 min.\n\nVerified on main (Float std check/tests, sqrt_rounds_like_the_hardware, pinned_hashes, prelude hash, Day19 check + 21 tests) and pushed. Fable review of the pin: sound (old fuel never ran out; 11 steps max). Model result: Sonnet (Overmind), worked after extension, ~70 min (est. 35).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "4d594b6f1",
+        "ccc5f646d",
+        "cf2833599"
+      ]
     },
     {
       "id": 5965,
@@ -42895,15 +42899,17 @@
     {
       "id": 5969,
       "title": "AoC 2020 day 19: main never checks rules.productive, the premise of the proof that the fuel is enough; Fail if not productive",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "overmind:SW-5964",
       "labels": [],
       "epic": "aoc-older",
-      "body": "D3952 (Matt, 4 Dec): fuel rules, docs/proposals/fuel.md §4. Migration item 9. Sonnet/DeepSeek, 15 min.\n\n16:39 4 Dec: Overmind lane SW-5964 (with SW-5969) after its fmt-check/bench gap; Sonnet, est. 35 min.",
+      "body": "D3952 (Matt, 4 Dec): fuel rules, docs/proposals/fuel.md §4. Migration item 9. Sonnet/DeepSeek, 15 min.\n\n16:39 4 Dec: Overmind lane SW-5964 (with SW-5969) after its fmt-check/bench gap; Sonnet, est. 35 min.\n\nVerified on main (Float std check/tests, sqrt_rounds_like_the_hardware, pinned_hashes, prelude hash, Day19 check + 21 tests) and pushed. Fable review of the pin: sound (old fuel never ran out; 11 steps max). Model result: Sonnet (Overmind), worked after extension, ~70 min (est. 35).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "10a7f83e1"
+      ]
     },
     {
       "id": 5970,
