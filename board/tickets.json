@@ -1,5 +1,5 @@
 {
-  "next": 5866,
+  "next": 5868,
   "tickets": [
     {
       "id": 47,
@@ -41426,6 +41426,32 @@
       "labels": [],
       "epic": "syntax-language",
       "body": "D3943 answered yes by Matt, 4 Dec 10:34. Follow-up to SW-5844. Sonnet, 15 min.\n\n10:49 4 Dec: Sonnet build lane, est. 15 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5866,
+      "title": "Nat.reverseBits is quadratic in width (recomputes Nat.pow 2 width per level): 34% of day 4's NTT, 161M Nat.pow calls; make it O(width) with an accumulator, same results",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "From the AoC session (Matt asked), 4 Dec, day 4 NTT profile. Sonnet.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5867,
+      "title": "Mod.ofNat is 39.5% self time of day 4's NTT (67.3M calls, ~260 ns each on the machine): every Mod.add/mul/sub/neg goes through it; find what it does at run time and cut it (add without %, sub without neg+add, natives, proof erasure), results unchanged (D3447)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "From the AoC session (Matt asked), 4 Dec, day 4 NTT profile. Profile first. Sonnet.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
