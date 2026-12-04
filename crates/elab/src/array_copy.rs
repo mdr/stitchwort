@@ -7,7 +7,8 @@
 //! a program means, only what it costs.
 
 use stitchwort_core::collections::HashSet;
-use stitchwort_core::{DefId, Term};
+use stitchwort_core::registry::Builtin;
+use stitchwort_core::{DataId, DefId, Term};
 use stitchwort_syntax::Diagnostic;
 
 use crate::Elaborator;
@@ -24,7 +25,10 @@ impl Elaborator {
         let mut seen = HashSet::default();
         let mut out = Vec::new();
         for v in self.consume_verdicts_of(id) {
-            if v.reason.in_place() || !seen.insert((v.site, v.callee)) {
+            // A record's function field: unknowable here, and a warning at it
+            // would be the same whether its callers share or not.
+            let unknowable = v.reason == Reason::FieldFunction;
+            if v.reason.in_place() || unknowable || !seen.insert((v.site, v.callee)) {
                 continue;
             }
             out.push(self.array_copy_warning(&v));
@@ -32,8 +36,12 @@ impl Elaborator {
         out
     }
 
-    /// Whether `id`'s body names a definition taking an array, the only
-    /// way it can change one: the analysis is skipped for every other.
+    /// Whether `id`'s body names a definition taking an array, or a value
+    /// that holds one (a record with an array field, `List (Array a)`): the
+    /// only way it can change one. The analysis is skipped for every other.
+    /// A record passed to a function that changes its array field copies at
+    /// the call when the caller still holds the record (`Table.mark` in
+    /// `array-copy-record-call.sw`), so such a call must be looked at.
     fn mentions_arrays(&self, id: DefId) -> bool {
         let def = self.kernel.def(id);
         let name = def.name();
@@ -48,9 +56,49 @@ impl Elaborator {
         }
         let mut asked = HashSet::default();
         body.subterms().any(|(t, _)| match t {
-            Term::Def(d) => asked.insert(*d) && self.array_param(*d).is_some(),
+            Term::Def(d) => asked.insert(*d) && self.takes_array(*d),
             _ => false,
         })
+    }
+
+    /// Whether a parameter of `id` that is kept at run time has a type that
+    /// holds an array.
+    fn takes_array(&self, id: DefId) -> bool {
+        if self.array_param(id).is_some() {
+            return true;
+        }
+        let mut ty = self.kernel.def(id).ty().strip_loc();
+        while let Term::Pi(_, _, dom, cod, mark) = ty {
+            if !mark.is_proof() && !dom.is_type_former_type() && self.holds_array(dom) {
+                return true;
+            }
+            ty = cod.strip_loc();
+        }
+        false
+    }
+
+    /// Whether the type `ty` names `Array`, directly or through the fields
+    /// of a data type it names, at any depth: a worklist over data types,
+    /// each looked at once, so recursive types end.
+    fn holds_array(&self, ty: &Term) -> bool {
+        let registry = self.kernel.env.registry();
+        let mut seen: HashSet<DataId> = HashSet::default();
+        let mut work: Vec<&Term> = vec![ty];
+        while let Some(t) = work.pop() {
+            for (sub, _) in t.subterms() {
+                let Term::Data(d, _) = sub else { continue };
+                if registry.is_data(Builtin::Array, *d) {
+                    return true;
+                }
+                if seen.insert(*d) {
+                    for ctor in self.kernel.env.data(*d).ctors() {
+                        let kept = ctor.fields.iter().zip(&ctor.field_erased);
+                        work.extend(kept.filter(|(_, erased)| !**erased).map(|((_, f), _)| f));
+                    }
+                }
+            }
+        }
+        false
     }
 
     fn array_copy_warning(&self, v: &Verdict) -> Diagnostic {
@@ -84,7 +132,7 @@ impl Elaborator {
                  may keep the array it passes",
                 "",
             ),
-            Reason::NotOwned | Reason::Fresh | Reason::LastUse => (
+            Reason::NotOwned | Reason::Fresh | Reason::LastUse | Reason::FieldFunction => (
                 "this definition doesn't own it: it may be shared elsewhere",
                 "",
             ),

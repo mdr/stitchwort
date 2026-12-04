@@ -1,0 +1,16 @@
+---
+source: crates/cli/tests/running/examples.rs
+assertion_line: 371
+expression: warnings
+---
+[W-ARRAY-COPY] Warning: this call of `Table.mark` copies the array it changes: it is a field of a record that is used again afterwards
+    ╭─[ accept/array-copy-record-call.sw:13:47 ]
+    │
+ 13 │ def markKeep (table: Table) (i: Nat): Nat := (table.mark i).total + table.total
+    │                                               ──────┬─────          ──┬──  
+    │                                                     ╰────────────────────── copies the whole array, O(size)
+    │                                                                       │    
+    │                                                                       ╰──── the record is used again here
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯
