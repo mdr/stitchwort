@@ -1,5 +1,5 @@
 {
-  "next": 6042,
+  "next": 6047,
   "tickets": [
     {
       "id": 47,
@@ -43900,6 +43900,71 @@
       "labels": [],
       "epic": "std-library",
       "body": "From SW-6020. Sonnet or DeepSeek, 10 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6042,
+      "title": "NonEmptyList literal with a spread before its head ([..xs, 1], [if c => 0, 1]) fails E-UNKNOWN-NAME 'needs the prelude's NonEmptyList.prependList' unless the file names prependList",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-6036 (Opus). Bug: reproduce first; non-empty-list-brackets.sw passes only because it names prependList. Sonnet, 20 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6043,
+      "title": "Hover on a guarded list item's if shows the spread it means (..(if c then [x] else [])), token-based like comprehension_hover.rs",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-6036. Sonnet, 30 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6044,
+      "title": "Conditional items stage 3: for … => item among other items ([a, for x in xs => f x, b]); lone vs mixed comprehension node, formatter layout, docs",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-6036: GuardedItem and lowering shaped for it. docs/proposals/collection-literals.md §7 stage 3. Opus, 30 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6045,
+      "title": "Nested guarded item [if c => if d => x]: inner d => x reads as a lambda ('expected then'); add a note",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From SW-6036. DeepSeek, 15 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6046,
+      "title": "docs/testing.md: new reject snapshots get an assertion_line header the others lack; and which wins, brief's 'only your snapshots' vs common rules' unfiltered snap:hashes; tools/fmt/NOTES.md: how to run the twin on one file",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "docs-tutorials",
+      "body": "From SW-6036 friction. DeepSeek, 15 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
