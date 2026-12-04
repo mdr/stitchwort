@@ -510,6 +510,22 @@ theorem applyTwiceTime ∀ (f fTime: Nat → Nat) (n: Nat): applyTwice.time f n 
   byComputing
 -- end time-higher-order
 
+-- begin time-local
+def weighted (weight: Nat) (xs: List Nat): Nat :=
+  def go (total: Nat): (rest: List Nat) → Nat
+    | [] => total
+    | [x, ..rest] => go (total + x * weight) rest
+  go 0 xs
+
+theorem goTime ∀ (weight total: Nat) (rest: List Nat): weighted.go.time weight total rest = 3 * rest.length + 1 :=
+  match rest with
+    | [] => byComputing
+    | [x, ..rest] => arithmetic [goTime weight (total + x * weight) rest]
+
+theorem weightedTime ∀ (weight: Nat) (xs: List Nat): weighted.time weight xs = 3 * xs.length + 2 :=
+  arithmetic [goTime weight 0 xs]
+-- end time-local
+
 -- begin time-bound
 def sumAll: (xs: List Nat) → Nat
   | [] => 0
