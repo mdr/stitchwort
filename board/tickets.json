@@ -1,5 +1,5 @@
 {
-  "next": 5886,
+  "next": 5887,
   "tickets": [
     {
       "id": 47,
@@ -41324,7 +41324,7 @@
       "where": "SW-5857",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-5852 (Opus). Sonnet/Opus, 30 min.\n\n11:20 4 Dec: Opus, est. 30 min.",
+      "body": "From SW-5852 (Opus). Sonnet/Opus, 30 min.\n\n11:20 4 Dec: Opus, est. 30 min.\n\n11:49: lane done (7bd63bc7a, 28 min, est. 30). Cause: printing a type (hovers, messages) looked names up through imports and counted as a use; Scope::without_noting around names' resolve_any. Day03.Proofs: lint and --fix both 8. Merged; verifier running. Finding SW-5886.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -41704,6 +41704,19 @@
       "labels": [],
       "epic": "std-library",
       "body": "From the AoC session, 4 Dec. After the Array cost table lands. Sonnet, 15 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5886,
+      "title": "Audit: Elaborator::visible_names and the qualified-member listing (scope.rs ~3629, ~3720) look names up through imports; if either runs during a check they would mark imports used, as the printer did (SW-5857)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From SW-5857 (Opus). Unverified whether either runs during a check. Sonnet, 20 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
