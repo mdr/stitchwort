@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-FIELD] Error: `List` has no field or function `total`
+    ╭─[ reject/unknown-field-elsewhere-last-argument.sw:12:45 ]
+    │
+ 12 │ def grand (counts: List Nat): Nat := counts.total
+    │                                             ──┬──  
+    │                                               ╰──── looked in `List`
+    │ 
+    │ Note 1: did you mean `toBag`?
+    │ 
+    │ Note 2: `Report.total` takes a `List` first: write `Report.total counts`
+────╯
