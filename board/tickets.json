@@ -1,5 +1,5 @@
 {
-  "next": 5963,
+  "next": 5972,
   "tickets": [
     {
       "id": 47,
@@ -8389,9 +8389,9 @@
         "impact:low"
       ],
       "epic": "aoc-older",
-      "body": "From docs/proposals/enough-fuel.md. Stage 4, after SW-2147; beside SW-2149. audit:touched -- Aoc.Year2024.Day17. 50 min.\n\nAudit note (22 Nov): Audit 22 Nov: waits on the loop kit, SW-2147 (no Loop.run in std); Day17/Proofs/Run.sw:64 still has runMoreFuel.\n\nTriage (D3799, 2026-11-29): Blocked on SW-2147 (loop kit). Size M. Evidence: Year2024/Day17/Proofs/Run.sw:64 still has runMoreFuel; no Loop.run in std",
+      "body": "From docs/proposals/enough-fuel.md. Stage 4, after SW-2147; beside SW-2149. audit:touched -- Aoc.Year2024.Day17. 50 min.\n\nAudit note (22 Nov): Audit 22 Nov: waits on the loop kit, SW-2147 (no Loop.run in std); Day17/Proofs/Run.sw:64 still has runMoreFuel.\n\nTriage (D3799, 2026-11-29): Blocked on SW-2147 (loop kit). Size M. Evidence: Year2024/Day17/Proofs/Run.sw:64 still has runMoreFuel; no Loop.run in std\n\nD3952 (4 Dec): raised priority. fuel.md ranks 2024 day 17 part 2 worst: guessed fuel, running out silently [], and part2Least/part2Complete hold only within the fuel without saying so.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-04",
       "commits": []
     },
     {
@@ -42775,7 +42775,7 @@
       "where": "paper",
       "labels": [],
       "epic": "proof-automation",
-      "body": "Matt, 4 Dec: 'how often have we resorted to arbitrary fuel to get around the fact that what we really want is total functions ... When is it cheating and we should use partial? When is it legitimate?' ~1,350 'fuel' mentions across ~110 files (rough grep). Opus paper lane, no builds or tests; docs/proposals/fuel.md. 60 min.\n\n15:50: done (8f59f65b0, docs only). ~70 sites: 8 guessed constants, 7 silent fallbacks; {Partial} not used to dodge proofs. D3952 on the decisions page (rules); migration tickets wait for it. Model result: Opus, worked, 10 min (est. 60).",
+      "body": "Matt, 4 Dec: 'how often have we resorted to arbitrary fuel to get around the fact that what we really want is total functions ... When is it cheating and we should use partial? When is it legitimate?' ~1,350 'fuel' mentions across ~110 files (rough grep). Opus paper lane, no builds or tests; docs/proposals/fuel.md. 60 min.\n\n15:50: done (8f59f65b0, docs only). ~70 sites: 8 guessed constants, 7 silent fallbacks; {Partial} not used to dodge proofs. D3952 on the decisions page (rules); migration tickets wait for it. Model result: Opus, worked, 10 min (est. 60).\n\nD3952 yes (Matt, 16:40). Migrations filed: SW-5963 SW-5964 SW-5965 SW-5966 SW-5967 SW-5968 SW-5969 SW-5970 SW-5971; SW-2150 raised.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": [
@@ -42791,6 +42791,123 @@
       "labels": [],
       "epic": "diagnostics",
       "body": "From SW-5949 (Sonnet). Sonnet, 30 min. Low.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5963,
+      "title": "Fuel rules into the docs: reword E-TERMINATION's note (crates/core/src/termination.rs:1161-1164) to offer decreasing first and drop 'or returning a default'; the five rules in the proving guide and the guide's recursion chapter (docs/guide/07-recursion.md), checked examples",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "docs-tutorials",
+      "body": "D3952 (Matt, 4 Dec): fuel rules, docs/proposals/fuel.md §4. Migration item 6. Sonnet, 30 min. First, so lanes after it read the rules.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5964,
+      "title": "std Float.Model.isqrtFrom: decreasing guess instead of fuel 64 with a silent fallback (Float.sqrt is defined by it)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "D3952 (Matt, 4 Dec): fuel rules, docs/proposals/fuel.md §4. Migration item 2 (rule 1). Std hashes change; re-record all hash_stability snapshots. Sonnet, 20 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5965,
+      "title": "AoC 2020 day 20: rowsFrom/rowAfter silently truncate the image when fuel runs out or neighbours cycle; fail when the arrangement doesn't use every tile, or prove completeness",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "aoc-older",
+      "body": "D3952 (Matt, 4 Dec): fuel rules, docs/proposals/fuel.md §4. Migration item 3 (rule 5 → explicit failure). Sonnet, 25 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5966,
+      "title": "AoC 2021 day 18: steps := 1000 runs out as 'no numbers to add'; give running out its own error naming the cap (rule 3), and look for a measure for snailfish reduction (rule 1)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "aoc-older",
+      "body": "D3952 (Matt, 4 Dec): fuel rules, docs/proposals/fuel.md §4. Migration item 4. Error now; the measure only if it's quick (stop at 15 min). Sonnet, 25 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5967,
+      "title": "AoC 2024 day 15 Warehouse.gather: running out looks the same as a wall; prove the 2n + 1 bound (rule 2) or make running out a distinct failure",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "aoc-older",
+      "body": "D3952 (Matt, 4 Dec): fuel rules, docs/proposals/fuel.md §4. Migration item 5. Sonnet, 30 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5968,
+      "title": "AoC 2021 day 11 (sync) and 2020 day 11 (settle): replace the guessed caps (syncLimit 10000, roundLimit 1000) with the finite-state argument, as 2024 day 6 does: fuel = number of states or cycle detection, with a proof that running out (a repeated state) means 'never syncs' / 'never settles' (rule 2)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "aoc-older",
+      "body": "D3952 (Matt, 4 Dec): fuel rules, docs/proposals/fuel.md §4. Added by Matt in discussion: a finite state space is rule 2 by pigeonhole. Relates to SW-2149 (loop kit): do this with or instead of it. Opus to judge the proof shape; 60 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5969,
+      "title": "AoC 2020 day 19: main never checks rules.productive, the premise of the proof that the fuel is enough; Fail if not productive",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "aoc-older",
+      "body": "D3952 (Matt, 4 Dec): fuel rules, docs/proposals/fuel.md §4. Migration item 9. Sonnet/DeepSeek, 15 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5970,
+      "title": "L-ARBITRARY-FUEL hint: literal fuel with a non-failing fallback (fuel.md §4.3), with an allow attribute",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "D3952 (Matt, 4 Dec): fuel rules, docs/proposals/fuel.md §4. Migration item 10: after the migrations above land. Sonnet, 40 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5971,
+      "title": "bench/compare/pidigits silently returns fewer digits if 6 × count + 100 terms are too few: prove enough or fail",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "comparative-speed",
+      "body": "D3952 (Matt, 4 Dec): fuel rules, docs/proposals/fuel.md §4. Low. DeepSeek, 15 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
