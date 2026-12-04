@@ -1,5 +1,5 @@
 {
-  "next": 5883,
+  "next": 5884,
   "tickets": [
     {
       "id": 47,
@@ -41665,6 +41665,19 @@
       "labels": [],
       "epic": "diagnostics",
       "body": "From SW-5877 (docs/proposals/non-linear-patterns.md). Finding 5; moot if D3945 is yes. Sonnet, 15 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5883,
+      "title": "Design note: a repeated name in a pattern means the parts are equal (D3946 yes): lowering to a guard (if x = y), same term and facts as the hand-written form, coverage, typo hazard, cost, scope (match, clause lambdas, def clauses), relation to D3945",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "scratchpad/sw-5883",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "Matt answered D3946 yes, 4 Dec 11:44: Opus design note, then build on guards. Builds on docs/proposals/non-linear-patterns.md. Opus paper lane, est. 30 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
