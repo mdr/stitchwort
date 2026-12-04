@@ -1852,7 +1852,7 @@ mod tests {
     fn rejects_tabs_and_unknown_characters() {
         assert_eq!(tokens("\tx"), Err("E-PARSE"));
         assert_eq!(tokens("a λ b"), Err("E-PARSE"));
-        assert_eq!(tokens("a ⊆ b"), Err("E-PARSE"));
+        assert_eq!(tokens("a ⊛ b"), Err("E-PARSE"));
         assert_eq!(tokens("a # b"), Err("E-PARSE"));
         assert_eq!(
             tokens("a; b"),

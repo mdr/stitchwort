@@ -446,11 +446,11 @@ fn an_interpolation_is_never_broken() {
 fn a_long_pattern_breaks_like_a_call() {
     // S22: the continuation is at +4 from the `|`, as a header's
     // parameters are, so it never lines up with a body at +2.
-    let (a, b) = (long(50), long(50));
+    let (a, b) = (long(50), long(50).replacen('l', "m", 1));
     check(
-        &format!("def f (p: Nat): Nat := match p with\n  | Pair {a} (Pair {b} (Pair k k)) => 1\n"),
+        &format!("def f (p: Nat): Nat := match p with\n  | Pair {a} (Pair {b} (Pair k j)) => 1\n"),
         &format!(
-            "def f (p: Nat): Nat := match p with\n  | Pair {a}\n      (Pair {b} (Pair k k)) => 1\n"
+            "def f (p: Nat): Nat := match p with\n  | Pair {a}\n      (Pair {b} (Pair k j)) => 1\n"
         ),
     );
 }
