@@ -1,5 +1,5 @@
 {
-  "next": 6025,
+  "next": 6026,
   "tickets": [
     {
       "id": 47,
@@ -43600,7 +43600,7 @@
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "Matt's direction (relayed by the AoC session, 4 Dec): NonEmptyList as usable as List wherever it makes sense, no proofs routed through toList. Found converting AoC 2026 day 4 to NonEmptyList barcodes (ae123ef55). Map List's lemma files first and list the gaps; then fill in batches (each lemma proved over NonEmptyList, not via toList). Sonnet, in batches of ~45 min; first batch: join + membership + cost lemmas day 4 needs.",
+      "body": "Matt's direction (relayed by the AoC session, 4 Dec): NonEmptyList as usable as List wherever it makes sense, no proofs routed through toList. Found converting AoC 2026 day 4 to NonEmptyList barcodes (ae123ef55). Map List's lemma files first and list the gaps; then fill in batches (each lemma proved over NonEmptyList, not via toList). Sonnet, in batches of ~45 min; first batch: join + membership + cost lemmas day 4 needs.\n\nAoC session (4 Dec ~21:20): added NonEmptyList.flatten with flattenToList, lengthFlatten, flattenTimeAtMost, flatMapToListTimeAtMost (replaces day 4's Barcode.join); don't redo.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -43666,6 +43666,19 @@
       "labels": [],
       "epic": "performance",
       "body": "From SW-6011 (Opus). Not seen in the repo. Sonnet, 20 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6025,
+      "title": "Lint hint: a match on an Option whose None arm only calls Fail.fail msg and whose Some x arm returns x suggests .orFail msg, with a quick fix (same for Result with Result.orFail)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "Matt's request, relayed by the AoC session 4 Dec. Example (AoC 2026 day 4's parser): match line.chars.map Stripe.fromLetter |> .nonEmpty with | Some barcode => barcode | None => Fail.fail \"…\" → line.chars.map Stripe.fromLetter |> .nonEmpty |> .orFail \"…\". Option.orFail at std/Fail/Fail.sw:33. Fix only when same term (or the hint without a fix otherwise; say which). Sonnet, 30 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
