@@ -1,5 +1,5 @@
 {
-  "next": 6056,
+  "next": 6057,
   "tickets": [
     {
       "id": 47,
@@ -44091,6 +44091,19 @@
       "labels": [],
       "epic": "diagnostics",
       "body": "From SW-6037 stage 1. DeepSeek, 15 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6056,
+      "title": "Regression: search_match::a_pattern_starting_with_an_auto_binder_finds_the_instance_lemma: [auto eq: DecEq ?a] → (x: ?a) → (x == x) = True now falls to the relaxed tier, not filtered",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-search",
+      "body": "Overmind rolling check at de797a78b (23:15, 4 Dec); reproduced on main 23:20. Range ec4b42293..de797a78b: suspects e6ffe14ab (SW-6022, notNotOf into core, search.sw no longer loads std/Decidable) and b915d99d0 (SW-6017 kept native calls). Read the tier code first, then test at each suspect merge's parents. Fix, keeping the test as is. Sonnet, 25 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
