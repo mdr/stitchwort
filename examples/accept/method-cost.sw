@@ -118,3 +118,32 @@ test "a comparison of two spots" := spotCost { x = 1, y = 2 } { x = 1, y = 3 } !
 type Peg = { hole: Nat }
 
 test "a comparison of two pegs" := Ord.compare.cost ({ hole = 1 }: Peg) { hole = 2 } != 0
+
+-- Passed to a lemma whose bound on it is a constant, where nothing says
+-- the lemma's type first (a `let` or a fact): the bound's `≤` takes the
+-- comparison's own `+ 2` off both sides, so the two `≤` calls differ
+-- until the cost is filled in, and wait for it (SW-5851). Through a type
+-- alias for the key too.
+type Spots = List Spot
+type Place = Spot
+
+theorem fromListAtMost ∀ (spots: Spots):
+    Set.fromList.time spots Ord.compare.cost
+      ≤ ((3 * Nat.log2 (spots.length + 1) + 3) * (11 + 35) + 8) * spots.length + 6 :=
+  let bound := Set.fromListTimeAtMostLength spots Ord.compare.cost 11 (a b => Spot.compareCostAtMost a b)
+  bound
+
+theorem placesAtMost ∀ (places: List Place):
+    Set.fromList.time places Ord.compare.cost
+      ≤ ((3 * Nat.log2 (places.length + 1) + 3) * (11 + 35) + 8) * places.length + 6 :=
+  arithmetic [Set.fromListTimeAtMostLength places Ord.compare.cost 11 (a b => Spot.compareCostAtMost a b)]
+
+theorem placesAtMostApplied ∀ (places: List Place):
+    Set.fromList.time places (a b => Ord.compare.cost a b)
+      ≤ ((3 * Nat.log2 (places.length + 1) + 3) * (11 + 35) + 8) * places.length + 6 :=
+  arithmetic [Set.fromListTimeAtMostLength places (a b => Ord.compare.cost a b) 11 (a b => Spot.compareCostAtMost a b)]
+
+theorem placesAtMostBare ∀ (places: List Place):
+    Set.fromList.time places Ord.compare.cost
+      ≤ ((3 * Nat.log2 (places.length + 1) + 3) * (11 + 35) + 8) * places.length + 6 :=
+  arithmetic [Set.fromListTimeAtMostLength places Ord.compare.cost 11 Spot.compareCostAtMost]
