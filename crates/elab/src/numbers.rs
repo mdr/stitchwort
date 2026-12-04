@@ -1245,7 +1245,11 @@ fn group_with(
         );
     }
 
-    // 4. Minus signs: an otherwise undecided group is an `Int`.
+    // 4. Minus signs: an otherwise undecided group is an `Int`, unless a
+    // leaf with a literal inside it, which pass 1 left, says otherwise.
+    if g.minus.is_some() && decided.is_none() {
+        decided = minus_leaf_decides(cx, &mut g)?;
+    }
     if let Some(span) = g.minus {
         match &decided {
             None => decided = Some((num_type(cx, Kind::Int)?, Decider::Minus(span))),
@@ -1835,6 +1839,58 @@ fn probe_leaf(cx: &mut Ctx, g: &mut Group, i: usize) -> Result<Option<(Term, Val
             Ok(None)
         }
     }
+}
+
+/// Step 4 of a group with a prefix `-` that nothing has decided: the first
+/// leaf with a number literal inside it (`-(up 1 2)`, which pass 1 skips)
+/// whose inferred type is not a number but has the instances the group's
+/// operators need decides it (SW-5844). Any other leaf's attempt is
+/// undone, since inferring it may have made its literals `Nat` (`-(id 1)`),
+/// and the `-` makes the group an `Int` as before. A number leaf doesn't
+/// decide here, so a group on numbers keeps D732's order: `-(Float.ofInt 5)`
+/// alone is still an `Int` group.
+fn minus_leaf_decides(cx: &mut Ctx, g: &mut Group) -> Result<Option<(Value, Decider)>> {
+    if !g.generic(cx) {
+        return Ok(None);
+    }
+    for i in 0..g.leaves.len() {
+        let leaf = &g.leaves[i];
+        if leaf.bare
+            || !matches!(leaf.state, State::Waiting)
+            || g.waits(i)
+            || !has_number(leaf.expr)
+            || hopeless(leaf.expr)
+        {
+            continue;
+        }
+        let snapshot = crate::undo::Snapshot::take(cx);
+        // A leaf that can't be inferred is checked against the `Int` as
+        // before, which may go better.
+        let (term, ty) = match speculate(cx, g.leaves[i].expr, g.leaves[i].passed) {
+            Ok(Ok(found)) => found,
+            Ok(Err(_)) => continue,
+            Err(e) if crate::undo::fatal(&e) || snapshot.drafted_since(cx) => return Err(e),
+            Err(_) => {
+                snapshot.restore(cx);
+                continue;
+            }
+        };
+        let decides = matches!(classify(cx, &ty)?, Class::Other)
+            && quantity::quantity_of(cx, &ty)?.is_none()
+            && g.unsupported(cx, &ty)?.is_none();
+        if decides {
+            g.leaves[i].state = State::Inferred(term, ty.clone());
+            return Ok(Some((ty, Decider::Leaf(i))));
+        }
+        if snapshot.drafted_since(cx) {
+            // Its drafts can't be taken back: it stays inferred, as pass 1
+            // leaves the leaves it tries.
+            g.leaves[i].state = State::Inferred(term, ty);
+        } else {
+            snapshot.restore(cx);
+        }
+    }
+    Ok(None)
 }
 
 /// Infers `expr`, or `Ok(Err(…))` if it can't be inferred, undoing whatever

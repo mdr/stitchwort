@@ -46,7 +46,7 @@ test "step then the opposite step returns" :=
 test "arithmetic" :=
   up 1 2 + up 3 (-4) == up 4 (-2)
     ∧ up 1 2 - up 3 (-4) == up (-2) 6
-    ∧ -(up 1 2: Coords YUp) == up (-1) (-2)
+    ∧ -(up 1 2) == up (-1) (-2)
     ∧ (up 1 2).times (-3) == up (-3) (-6)
     ∧ up 5 5 + Coords.zero == up 5 5
 test "Manhattan length and distance" :=
