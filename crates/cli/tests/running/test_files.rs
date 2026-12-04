@@ -96,3 +96,36 @@ fn a_file_outside_a_project_stays_file_mode() {
     assert!(output.status.success(), "{stderr}");
     assert!(stdout.contains("alone"), "{stdout}");
 }
+
+/// A test that keeps an array while changing it copies it every time; the
+/// run says so on standard error, naming the test and the definition whose
+/// `set` copied (SW-5907).
+#[test]
+fn a_test_that_copies_an_array_says_which_definition_did() {
+    let dir = work_dir("array-copies");
+    let path = dir.join("shared.sw");
+    std::fs::write(
+        &path,
+        "namespace Shared\n\nimport Std (Array)\n\n\
+         def sharing: (n: Nat) → (array: Array Nat) → Nat → Nat\n  \
+         | Zero, array, acc => acc\n  \
+         | Succ k, array, acc =>\n    \
+         let changed := array.set k 1\n    \
+         sharing k array (acc + changed.getOr k 0)\n\n\
+         test \"keeps the old array\" := sharing 50 (Array.replicate (count := 1000) 0) 0 == 50\n",
+    )
+    .expect("write");
+    let output = test(&dir, &["shared.sw"]);
+    let stderr = text(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    assert!(
+        stderr.contains(
+            "test \"keeps the old array\": note: an array was copied 50 times (50000 elements"
+        ),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains("`Shared.sharing` (50 copies, 50000 elements)"),
+        "{stderr}"
+    );
+}

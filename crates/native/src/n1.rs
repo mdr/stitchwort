@@ -2757,7 +2757,7 @@ impl Helpers {
             empty_cell: declare("sw_empty_cell", &[I64, I64], &[])?,
             drop_reuse: declare("sw_drop_reuse", &[p, p], &[])?,
             prim: declare("sw_prim", &[p, I32, p, I64, p], &[])?,
-            prim_owned: declare("sw_prim_owned", &[p, I32, p, I64, p], &[])?,
+            prim_owned: declare("sw_prim_owned", &[p, I32, p, I64, p, I32], &[])?,
             test: declare("sw_test", &[p, I32, p, I64], &[I64])?,
             nat_pred: declare("sw_nat_pred", &[p, p], &[])?,
             num_switch: declare("sw_num_switch", &[p, I32, p], &[I64])?,
@@ -5002,7 +5002,9 @@ impl Gen<'_, '_> {
         let out = self.temp_address(values.len() * VALUE_SIZE);
         let op = self.i32const(self.numbering.op(op));
         let n = self.iconst(values.len() as u64);
-        self.call_helper(self.helpers.prim_owned, &[self.ctx, op, from, n, out]);
+        // The body the call is in, for the array copy note.
+        let site = self.i32const(self.code_index);
+        self.call_helper(self.helpers.prim_owned, &[self.ctx, op, from, n, out, site]);
         let v = self.load(Loc::Mem(out, 0));
         self.assign(pc, dst, v);
         self.b.ins().jump(after, &[]);

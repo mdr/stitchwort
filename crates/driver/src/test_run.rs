@@ -654,6 +654,7 @@ impl Session {
                         stopped: None,
                     };
                 }
+                stitchwort_rt::reset_array_copies();
                 let on_native = match (&lowered, &mut native) {
                     (Some(lowered), Some(native)) => {
                         match native.run(lowered, test.def, partial.then_some(limits)) {
@@ -675,6 +676,7 @@ impl Session {
                     }
                     _ => None,
                 };
+                let ran_native = on_native.is_some();
                 let on_machine = on_native.or_else(|| {
                     let lowered = lowered.as_ref()?;
                     let machine = machine.get_or_insert_with(|| {
@@ -684,6 +686,21 @@ impl Session {
                 });
                 let outcome =
                     on_machine.unwrap_or_else(|| self.run_on_reference(test.def, partial));
+                // Per test, so the note says which test shares an array.
+                let note = match (&machine, &native) {
+                    (_, Some(native)) if ran_native => {
+                        stitchwort_rt::run::copy_note(&native.executor)
+                    }
+                    (Some(machine), _) => stitchwort_rt::run::copy_note(machine),
+                    _ => stitchwort_rt::array_copy_note(
+                        stitchwort_rt::array_copies(),
+                        &stitchwort_rt::array_copy_sites(),
+                        |_| None,
+                    ),
+                };
+                if let Some(note) = note {
+                    eprintln!("test \"{}\": {note}", test.name);
+                }
                 cache.verify_result(test, &key, &modes, outcome);
                 cache.put(&unit, &key, &modes, outcome);
                 TestResult {
