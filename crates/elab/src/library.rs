@@ -40,7 +40,7 @@ use stitchwort_syntax::{
     Diagnostic, FileId, Severity, SourceMap, Span, parse_module_recovering, parse_module_within,
 };
 
-use crate::module::{ModuleState, Ref, decl_refs, declared_names, expr_refs};
+use crate::module::{ModuleState, Receiver, Ref, decl_refs, declared_names, expr_refs};
 use crate::project::{SourceUnit, grouped};
 use crate::scope::{self, Resolved};
 use crate::state::Unit;
@@ -1213,8 +1213,7 @@ impl Elaborator {
             Ref::Dot(n, field, receiver) => {
                 if let Some(namespace) = receiver
                     .as_ref()
-                    .and_then(|r| r.written())
-                    .and_then(|head| self.data_namespace(head))
+                    .and_then(|r| self.receiver_namespace(index, r))
                 {
                     // The receiver's type is the data type `T`, whose dot
                     // calls mean `T.field` and nothing else.
@@ -1251,6 +1250,32 @@ impl Elaborator {
             if !index.dot_targets(&field).is_empty() {
                 needs.dots.insert(field);
             }
+        }
+    }
+
+    /// The key of the data type a dot call's receiver has, where the
+    /// declarations say: its written type's head, or, for a dot call
+    /// `r.f` itself, the head of the written result type of the library
+    /// definition `T.f` (`T` the data type of `r`). That is what lets
+    /// `text.toList.everyNth` name `List.everyNth`'s file alone, as
+    /// `List.everyNth text.toList` does, not every file with an `everyNth`
+    /// (whose speculative edges could close a cycle: SW-5897). Only for a
+    /// definition whose declaration names the method in full (inside a
+    /// namespace the key is that namespace and the name).
+    fn receiver_namespace(&self, index: &LibraryIndex, receiver: &Receiver<'_>) -> Option<String> {
+        match receiver {
+            Receiver::Type(head) => self.data_namespace(head),
+            Receiver::Dot(inner, field, applied) => {
+                let key = format!("{}.{field}", self.receiver_namespace(index, inner)?);
+                let file = &index.files[index.owner(&key)?];
+                let decl = file.module().decls.iter().find(|d| {
+                    matches!(d, Decl::Signature { name, .. }
+                        if key == name.text || key.ends_with(&format!(".{}", name.text)))
+                })?;
+                let head = crate::module::signature_result_head(decl, 1 + applied)?;
+                self.data_namespace(head)
+            }
+            Receiver::Field(..) | Receiver::Call(..) => None,
         }
     }
 

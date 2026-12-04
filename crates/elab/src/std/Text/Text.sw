@@ -841,7 +841,7 @@ def Text.chunksOf (text: Text) (size: Nat): List Text := text.toList.chunksOf si
 --| gives just the character at `from`, and an index past the end gives `""`. One
 --| pass over the text's characters.
 def Text.everyNth (text: Text) (step: Nat) (from: Nat := 0): Text :=
-  List.everyNth text.toList step (from := from) |> Text.fromList
+  text.toList.everyNth step (from := from) |> Text.fromList
 
 test "Text.repeat" := Text.repeat "ab" 3 == "ababab" ∧ Text.repeat "ab" 0 == "" ∧ Text.repeat "" 4 == ""
 test "Text.chunksOf" := Text.chunksOf "abcde" 2 == ["ab", "cd", "e"] ∧ Text.chunksOf "" 2 == []
