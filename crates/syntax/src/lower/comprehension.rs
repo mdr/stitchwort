@@ -39,7 +39,7 @@ enum Qualifier {
         some: Option<Span>,
     },
     Guard(Guard),
-    Let(Stmt),
+    Let(Box<Stmt>),
 }
 
 /// Where the alternative a generator's `some` adds has its body: the end of
@@ -60,7 +60,7 @@ impl<'f> Lower<'f> {
             qualifiers.push(match child.kind() {
                 NodeKind::Generator => self.generator(child)?,
                 NodeKind::Guard => Qualifier::Guard(self.guard(child)?),
-                NodeKind::Let => Qualifier::Let(self.let_line(child)?),
+                NodeKind::Let => Qualifier::Let(Box::new(self.let_line(child)?)),
                 _ => break,
             });
         }
@@ -228,7 +228,7 @@ fn within(mids: Vec<Qualifier>, success: Expr, failure: &Expr, whole: Span) -> E
     mids.into_iter()
         .rev()
         .fold(success, |rest, qualifier| match qualifier {
-            Qualifier::Let(stmt) => bind_let(stmt, rest),
+            Qualifier::Let(stmt) => bind_let(*stmt, rest),
             Qualifier::Guard(guard) => Expr::If {
                 binder: guard.binder,
                 cond: Box::new(guard.cond),

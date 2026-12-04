@@ -1,0 +1,591 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: json
+---
+[
+  {
+    "code": "GOAL",
+    "counterexample": {
+      "bindings": [
+        {
+          "name": "a",
+          "value": "{ items = Map.fromList [(0, ())] }"
+        },
+        {
+          "name": "b",
+          "value": "{ items = Map.fromList [] }"
+        },
+        {
+          "name": "x",
+          "value": "0"
+        }
+      ],
+      "types": [],
+      "verdict": "false"
+    },
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "a",
+          "type": "Set Nat [ord := Std.Nat.instOrd]"
+        },
+        {
+          "name": "b",
+          "type": "Set Nat [ord := Std.Nat.instOrd]"
+        }
+      ],
+      "lemma": "theorem writtenGoal1 (a: Set Nat [ord := Std.Nat.instOrd]) (b: Set Nat [ord := Std.Nat.instOrd]): a ⊆ b := ?",
+      "target": "a ⊆ b"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "a: Set Nat [ord := Std.Nat.instOrd]\nb: Set Nat [ord := Std.Nat.instOrd]\n⊢ a ⊆ b",
+        "range": [
+          5,
+          43,
+          5,
+          44
+        ]
+      }
+    ],
+    "message": "in `written`",
+    "notes": [
+      "this statement is false; a counterexample:\n  a = { items = Map.fromList [(0, ())] }\n  b = { items = Map.fromList [] }\n  x = 0\n`x ∈ a` holds\n`x ∈ b` is false:\n  left:  False\n  right: True"
+    ],
+    "range": [
+      5,
+      43,
+      5,
+      44
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "counterexample": {
+      "bindings": [
+        {
+          "name": "a",
+          "value": "{ items = Map.fromList [(0, ())] }"
+        },
+        {
+          "name": "b",
+          "value": "{ items = Map.fromList [] }"
+        },
+        {
+          "name": "x",
+          "value": "0"
+        }
+      ],
+      "types": [],
+      "verdict": "false"
+    },
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "a",
+          "type": "Set Nat [ord := Std.Nat.instOrd]"
+        },
+        {
+          "name": "b",
+          "type": "Set Nat [ord := Std.Nat.instOrd]"
+        }
+      ],
+      "lemma": "theorem boundedGoal1 (a: Set Nat [ord := Std.Nat.instOrd]) (b: Set Nat [ord := Std.Nat.instOrd]): a ⊆ b := ?",
+      "target": "a ⊆ b"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "a: Set Nat [ord := Std.Nat.instOrd]\nb: Set Nat [ord := Std.Nat.instOrd]\n⊢ a ⊆ b",
+        "range": [
+          7,
+          56,
+          7,
+          57
+        ]
+      }
+    ],
+    "message": "in `bounded`",
+    "notes": [
+      "this statement is false; a counterexample:\n  a = { items = Map.fromList [(0, ())] }\n  b = { items = Map.fromList [] }\n  x = 0\n`x ∈ a` holds\n`x ∈ b` is false:\n  left:  False\n  right: True"
+    ],
+    "range": [
+      7,
+      56,
+      7,
+      57
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "L-BOUNDED-FORALL",
+    "file": 0,
+    "fixes": [
+      {
+        "applicability": "certain",
+        "edits": [
+          {
+            "range": [
+              9,
+              33,
+              9,
+              41
+            ],
+            "replacement": "(x ∈ a)"
+          },
+          {
+            "range": [
+              9,
+              44,
+              9,
+              52
+            ],
+            "replacement": ""
+          }
+        ],
+        "title": "Write ∀ (x ∈ c)"
+      }
+    ],
+    "labels": [
+      {
+        "file": 0,
+        "message": "`(x ∈ c)` says this shorter",
+        "range": [
+          9,
+          31,
+          9,
+          58
+        ]
+      }
+    ],
+    "message": "write `∀ (x: T) => x ∈ c → P` as `∀ (x ∈ c) => P`",
+    "notes": [
+      "the same term: `∀ (x ∈ c) => P` is `∀ (x: T) => x ∈ c → P`, and the goal prints it that way too (docs/syntax.md, \"Logic notation\"); the quick fix \"Write ∀ (x ∈ c)\" does it"
+    ],
+    "range": [
+      9,
+      31,
+      9,
+      58
+    ],
+    "severity": "hint"
+  },
+  {
+    "code": "GOAL",
+    "counterexample": {
+      "bindings": [
+        {
+          "name": "a",
+          "value": "{ items = Map.fromList [(0, ())] }"
+        },
+        {
+          "name": "b",
+          "value": "{ items = Map.fromList [] }"
+        },
+        {
+          "name": "x",
+          "value": "0"
+        }
+      ],
+      "types": [],
+      "verdict": "false"
+    },
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "a",
+          "type": "Set Nat [ord := Std.Nat.instOrd]"
+        },
+        {
+          "name": "b",
+          "type": "Set Nat [ord := Std.Nat.instOrd]"
+        }
+      ],
+      "lemma": "theorem longGoal1 (a: Set Nat [ord := Std.Nat.instOrd]) (b: Set Nat [ord := Std.Nat.instOrd]): a ⊆ b := ?",
+      "target": "a ⊆ b"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "a: Set Nat [ord := Std.Nat.instOrd]\nb: Set Nat [ord := Std.Nat.instOrd]\n⊢ a ⊆ b",
+        "range": [
+          9,
+          62,
+          9,
+          63
+        ]
+      }
+    ],
+    "message": "in `long`",
+    "notes": [
+      "this statement is false; a counterexample:\n  a = { items = Map.fromList [(0, ())] }\n  b = { items = Map.fromList [] }\n  x = 0\n`x ∈ a` holds\n`x ∈ b` is false:\n  left:  False\n  right: True"
+    ],
+    "range": [
+      9,
+      62,
+      9,
+      63
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "counterexample": {
+      "bindings": [
+        {
+          "name": "a",
+          "value": "{ items = Map.fromList [] }"
+        },
+        {
+          "name": "b",
+          "value": "{ items = Map.fromList [(0, ())] }"
+        },
+        {
+          "name": "x",
+          "value": "0"
+        }
+      ],
+      "types": [],
+      "verdict": "false"
+    },
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "a",
+          "type": "Set Nat [ord := Std.Nat.instOrd]"
+        },
+        {
+          "name": "b",
+          "type": "Set Nat [ord := Std.Nat.instOrd]"
+        }
+      ],
+      "lemma": "theorem supersetGoal1 (a: Set Nat [ord := Std.Nat.instOrd]) (b: Set Nat [ord := Std.Nat.instOrd]): b ⊆ a := ?",
+      "target": "b ⊆ a"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "a: Set Nat [ord := Std.Nat.instOrd]\nb: Set Nat [ord := Std.Nat.instOrd]\n⊢ b ⊆ a",
+        "range": [
+          12,
+          44,
+          12,
+          45
+        ]
+      }
+    ],
+    "message": "in `superset`",
+    "notes": [
+      "this statement is false; a counterexample:\n  a = { items = Map.fromList [] }\n  b = { items = Map.fromList [(0, ())] }\n  x = 0\n`x ∈ b` holds\n`x ∈ a` is false:\n  left:  False\n  right: True"
+    ],
+    "range": [
+      12,
+      44,
+      12,
+      45
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "counterexample": {
+      "bindings": [
+        {
+          "name": "xs",
+          "value": "[0]"
+        },
+        {
+          "name": "ys",
+          "value": "[]"
+        },
+        {
+          "name": "x",
+          "value": "0"
+        }
+      ],
+      "types": [],
+      "verdict": "false"
+    },
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "xs",
+          "type": "List Nat"
+        },
+        {
+          "name": "ys",
+          "type": "List Nat"
+        }
+      ],
+      "lemma": "def listsGoal1 (xs: List Nat) (ys: List Nat): xs ⊆ ys := ?",
+      "target": "xs ⊆ ys"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "xs: List Nat\nys: List Nat\n⊢ xs ⊆ ys",
+        "range": [
+          15,
+          46,
+          15,
+          47
+        ]
+      }
+    ],
+    "message": "in `lists`",
+    "notes": [
+      "this statement is false; a counterexample:\n  xs = [0]\n  ys = []\n  x = 0\n`x ∈ xs` holds\n`x ∈ ys` is false"
+    ],
+    "range": [
+      15,
+      46,
+      15,
+      47
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "counterexample": {
+      "bindings": [
+        {
+          "name": "xs",
+          "value": "[0]"
+        },
+        {
+          "name": "m",
+          "value": "Map.fromList []"
+        },
+        {
+          "name": "x",
+          "value": "0"
+        }
+      ],
+      "types": [],
+      "verdict": "false"
+    },
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "xs",
+          "type": "List Nat"
+        },
+        {
+          "name": "m",
+          "type": "Map Nat Text [ord := Std.Nat.instOrd]"
+        }
+      ],
+      "lemma": "theorem mixedGoal1 (xs: List Nat) (m: Map Nat Text [ord := Std.Nat.instOrd]): xs ⊆ m := ?",
+      "target": "xs ⊆ m"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "xs: List Nat\nm: Map Nat Text [ord := Std.Nat.instOrd]\n⊢ xs ⊆ m",
+        "range": [
+          17,
+          60,
+          17,
+          61
+        ]
+      }
+    ],
+    "message": "in `mixed`",
+    "notes": [
+      "this statement is false; a counterexample:\n  xs = [0]\n  m = Map.fromList []\n  x = 0\n`x ∈ xs` holds\n`x ∈ m` is false:\n  left:  False\n  right: True"
+    ],
+    "range": [
+      17,
+      60,
+      17,
+      61
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "xs",
+          "type": "List Nat"
+        },
+        {
+          "name": "ys",
+          "type": "List Nat"
+        },
+        {
+          "name": "sub",
+          "type": "xs ⊆ ys"
+        }
+      ],
+      "lemma": "def hypothesisGoal1 (xs: List Nat) (ys: List Nat) (sub: xs ⊆ ys): xs ++ xs ⊆ ys := ?",
+      "target": "xs ++ xs ⊆ ys"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "xs: List Nat\nys: List Nat\nsub: xs ⊆ ys\n⊢ xs ++ xs ⊆ ys",
+        "range": [
+          20,
+          72,
+          20,
+          73
+        ]
+      }
+    ],
+    "message": "in `hypothesis`",
+    "notes": [],
+    "range": [
+      20,
+      72,
+      20,
+      73
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "counterexample": {
+      "bindings": [
+        {
+          "name": "xs",
+          "value": "[]"
+        },
+        {
+          "name": "ys",
+          "value": "[0]"
+        }
+      ],
+      "types": [],
+      "verdict": "false"
+    },
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "xs",
+          "type": "List Nat"
+        },
+        {
+          "name": "ys",
+          "type": "List Nat"
+        }
+      ],
+      "lemma": "theorem negatedGoal1 (xs: List Nat) (ys: List Nat): ¬(xs ⊆ ys) ∨ ys ⊆ xs := ?",
+      "target": "¬(xs ⊆ ys) ∨ ys ⊆ xs"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "xs: List Nat\nys: List Nat\n⊢ ¬(xs ⊆ ys) ∨ ys ⊆ xs",
+        "range": [
+          22,
+          61,
+          22,
+          62
+        ]
+      }
+    ],
+    "message": "in `negated`",
+    "notes": [
+      "this statement is false; a counterexample:\n  xs = []\n  ys = [0]\n`¬(xs ⊆ ys) ∨ ys ⊆ xs` is false"
+    ],
+    "range": [
+      22,
+      61,
+      22,
+      62
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "xs",
+          "type": "List Nat"
+        }
+      ],
+      "lemma": "theorem smallerGoal1 (xs: List Nat): ∀ (x ∈ xs) => x ≤ x := ?",
+      "target": "∀ (x ∈ xs) => x ≤ x"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "xs: List Nat\n⊢ ∀ (x ∈ xs) => x ≤ x",
+        "range": [
+          26,
+          57,
+          26,
+          58
+        ]
+      }
+    ],
+    "message": "in `smaller`",
+    "notes": [],
+    "range": [
+      26,
+      57,
+      26,
+      58
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "xs",
+          "type": "List Nat"
+        }
+      ],
+      "lemma": "theorem mentionsGoal1 (xs: List Nat): ∀ (x ∈ xs) => x ∈ [x] := ?",
+      "target": "∀ (x ∈ xs) => x ∈ [x]"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "xs: List Nat\n⊢ ∀ (x ∈ xs) => x ∈ [x]",
+        "range": [
+          28,
+          60,
+          28,
+          61
+        ]
+      }
+    ],
+    "message": "in `mentions`",
+    "notes": [],
+    "range": [
+      28,
+      60,
+      28,
+      61
+    ],
+    "severity": "goal"
+  }
+]
