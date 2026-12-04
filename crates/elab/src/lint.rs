@@ -175,6 +175,7 @@ pub const UNUSED_PATTERN: &str = "L-UNUSED-PATTERN";
 pub const BOUNDED_FORALL: &str = "L-BOUNDED-FORALL";
 pub const UNUSED_ABILITY: &str = "L-UNUSED-ABILITY";
 pub const UNUSED_IMPORT: &str = "L-UNUSED-IMPORT";
+pub const GUARD_REPEAT: &str = "L-GUARD-REPEAT";
 
 /// Every lint.
 pub const LINTS: &[Lint] = &[
@@ -493,6 +494,18 @@ pub const LINTS: &[Lint] = &[
         fix: Some("Write `_`"),
         doc: "a name a pattern binds (a match arm's, a lambda's, a `let`'s, a record's, or inside \
               a parameter's tuple) that nothing uses is written `_`",
+    },
+    Lint {
+        name: "guard-repeat",
+        code: GUARD_REPEAT,
+        level: Level::Hint,
+        class: FixClass::SameTerm,
+        looks: "definitions' and theorems' bodies, and tests",
+        fix: Some("Write the name twice in the pattern"),
+        doc: "an arm's guard that begins with `a = b` for two names the arm's own patterns bind, \
+              `a` first, is a name written twice in the pattern, `(a, a)`; not a `==`, a named \
+              guard, a `b` still used elsewhere in the arm, or a name bound outside the arm or \
+              inside an or-pattern",
     },
     Lint {
         name: "bounded-forall",
@@ -2119,6 +2132,15 @@ pub fn fix_data_of<'a>(code: &str, mut labels: impl Iterator<Item = &'a str>) ->
             }
             .to_string(),
         );
+    }
+    if code == GUARD_REPEAT {
+        // `a b`: the label reads "`b` is compared with `a` in the guard".
+        let first = labels.next()?;
+        let (b, rest) = first
+            .strip_prefix('`')?
+            .split_once("` is compared with `")?;
+        let a = rest.split_once('`')?.0;
+        return Some(format!("{a} {b}"));
     }
     if code == UNUSED_PATTERN {
         // The text written in the name's place: `_`, or `name = _` for a

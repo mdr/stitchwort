@@ -14,6 +14,7 @@ def Requirement.merge: Requirement → Requirement → Requirement
   | Exactly c, Exactly c => Exactly c
   | _, _ => Clash
 
+@[allow "guard-repeat"]
 def Requirement.mergeByHand: Requirement → Requirement → Requirement
   | AnyColor, other => other
   | Exactly c, Exactly c2 if c = c2 => Exactly c

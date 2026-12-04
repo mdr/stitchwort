@@ -1,0 +1,235 @@
+//! `L-GUARD-REPEAT`: an arm's guard that begins by comparing two names the
+//! arm's own patterns bind, `| (a, b) if a = b => …`, where writing the
+//! name twice in the pattern, `| (a, a) => …`, says the same
+//! (docs/proposals/equality-patterns.md). The lowering of a repeated name
+//! is that guard, with the equation first, so the fix is the same term.
+//!
+//! It stays quiet where the rewrite would not read the same: a guard that
+//! is named, one on an arm with repeats of its own, a `==` (a `Bool`
+//! test, another term), `b = a` with `b` bound first (the equation would
+//! turn round), a name bound outside the arm or inside an or-pattern, a
+//! name the pattern binds twice, a field punned (`{ b }`), a constructor
+//! named alone, and a `b` the rest of the guard or the body still uses
+//! (it would be unbound once the pattern has no `b`).
+
+use stitchwort_syntax::ast::{Alt, BinOp, Decl, Expr, Guard, Name, Pattern};
+use stitchwort_syntax::{Diagnostic, Span};
+
+use crate::lint::GUARD_REPEAT;
+use crate::module::{Ref, free_names_of};
+use crate::proof_chain::sub_expressions;
+use crate::scope::Resolved;
+use crate::{Elaborator, Global};
+
+/// What the lint and its fix need of one arm.
+pub struct Shape<'a> {
+    /// The name written in the guard's left side, bound first.
+    pub a: &'a Name,
+    /// The name written in the guard's right side, whose binder goes.
+    pub b: &'a Name,
+    /// The conjunct `a = b`.
+    pub conjunct: Span,
+    /// What follows it (`∧ rest`), if anything.
+    pub rest: Option<&'a Expr>,
+    /// The guard, from the `if`.
+    pub guard: Span,
+}
+
+/// One variable an arm's patterns bind, in reading order.
+struct Binder<'a> {
+    name: &'a Name,
+    /// Where the fix can't write another name: a punned record field, or
+    /// anything inside an or-pattern.
+    fixed: bool,
+}
+
+fn binders<'a>(p: &'a Pattern, in_or: bool, out: &mut Vec<Binder<'a>>) {
+    match p {
+        Pattern::Var(name) => out.push(Binder { name, fixed: in_or }),
+        Pattern::TextRest(name) => out.push(Binder { name, fixed: true }),
+        Pattern::Ctor(_, args, _) => args.iter().for_each(|p| binders(p, in_or, out)),
+        Pattern::Tuple(a, b, _) | Pattern::Cons(a, b, _) => {
+            binders(a, in_or, out);
+            binders(b, in_or, out);
+        }
+        Pattern::Named(_, p, _) => binders(p, in_or, out),
+        Pattern::Prefix { rest, .. } => binders(rest, in_or, out),
+        Pattern::Record { fields, .. } | Pattern::CtorFields { fields, .. } => {
+            for (field, p) in fields {
+                match p {
+                    Pattern::Var(name) => out.push(Binder {
+                        name,
+                        fixed: in_or || field.span == name.span,
+                    }),
+                    p => binders(p, in_or, out),
+                }
+            }
+        }
+        Pattern::Or(alternatives, _) => alternatives.iter().for_each(|p| binders(p, true, out)),
+        _ => {}
+    }
+}
+
+/// The arm's guard when it begins with `a = b` for names the arm's own
+/// `patterns` bind, `a` first and each once, and `b` can be written `a`.
+/// `is_ctor` says which names are constructors, not variables. The use of
+/// `b` after the fix is the caller's to check.
+pub fn shape<'a>(
+    patterns: &'a [Pattern],
+    guard: Option<&'a Guard>,
+    is_ctor: &dyn Fn(&str) -> bool,
+) -> Option<Shape<'a>> {
+    let guard = guard?;
+    if guard.binder.is_some() || !guard.repeats.is_empty() {
+        return None;
+    }
+    let (eq, rest) = match &guard.cond {
+        Expr::Binary(BinOp::And, l, r, _) => (&**l, Some(&**r)),
+        e => (e, None),
+    };
+    let Expr::Binary(BinOp::Eq, l, r, _) = eq else {
+        return None;
+    };
+    let (Expr::Var(a), Expr::Var(b)) = (&**l, &**r) else {
+        return None;
+    };
+    if a.text == b.text || is_ctor(&a.text) || is_ctor(&b.text) {
+        return None;
+    }
+    let mut all = Vec::new();
+    patterns.iter().for_each(|p| binders(p, false, &mut all));
+    let position = |n: &Name| {
+        let mut at = all
+            .iter()
+            .enumerate()
+            .filter(|(_, x)| x.name.text == n.text);
+        let first = at.next()?;
+        at.next().is_none().then_some(first)
+    };
+    let (i, _) = position(a)?;
+    let (j, second) = position(b)?;
+    (i < j && !second.fixed).then_some(Shape {
+        a: &all[i].name,
+        b: &all[j].name,
+        conjunct: Span {
+            end: b.span.end,
+            ..a.span
+        },
+        rest,
+        guard: guard.span,
+    })
+}
+
+impl Elaborator {
+    fn is_ctor_name(&self, name: &str) -> bool {
+        matches!(
+            self.resolve(name),
+            Resolved::Found { global: Global::Ctor(..), rest, .. } if rest.is_empty()
+        )
+    }
+
+    /// The `L-GUARD-REPEAT` hints of the equations of one definition.
+    pub(crate) fn guard_repeats(&self, equations: &[Decl]) -> Vec<Diagnostic> {
+        let mut found = Vec::new();
+        let mut exprs: Vec<&Expr> = Vec::new();
+        for eq in equations {
+            let Decl::Equation {
+                patterns,
+                guard,
+                rhs,
+                arm,
+                span,
+                ..
+            } = eq
+            else {
+                continue;
+            };
+            if let Some(k) = arm {
+                let own = patterns.get(*k..).unwrap_or(&[]);
+                self.guard_repeat_in(own, guard.as_ref(), rhs.as_ref(), *span, &mut found);
+            }
+            exprs.extend(guard.iter().map(|g| &g.cond));
+            exprs.extend(rhs.iter());
+        }
+        self.guard_repeats_in_exprs(exprs, &mut found);
+        found
+    }
+
+    /// The `L-GUARD-REPEAT` hints of a test's expression.
+    pub(crate) fn guard_repeats_expr(&self, expr: &Expr) -> Vec<Diagnostic> {
+        let mut found = Vec::new();
+        self.guard_repeats_in_exprs(vec![expr], &mut found);
+        found
+    }
+
+    fn guard_repeats_in_exprs(&self, exprs: Vec<&Expr>, found: &mut Vec<Diagnostic>) {
+        let mut stack = exprs;
+        let mut subs: Vec<&Expr> = Vec::new();
+        while let Some(expr) = stack.pop() {
+            match expr {
+                Expr::Match { alts, .. } => {
+                    for Alt {
+                        patterns,
+                        guard,
+                        body,
+                        span,
+                    } in alts
+                    {
+                        self.guard_repeat_in(patterns, guard.as_ref(), body.as_ref(), *span, found);
+                    }
+                }
+                Expr::LocalDefs { defs, .. } => {
+                    for def in defs {
+                        found.extend(self.guard_repeats(&def.equations));
+                    }
+                }
+                _ => {}
+            }
+            subs.clear();
+            sub_expressions(expr, &mut subs);
+            stack.extend(subs.drain(..).rev());
+        }
+    }
+
+    fn guard_repeat_in(
+        &self,
+        patterns: &[Pattern],
+        guard: Option<&Guard>,
+        body: Option<&Expr>,
+        arm: Span,
+        found: &mut Vec<Diagnostic>,
+    ) {
+        let Some(shape) = shape(patterns, guard, &|n| self.is_ctor_name(n)) else {
+            return;
+        };
+        let b = shape.b.text.as_str();
+        let uses_b = |e: &Expr| {
+            free_names_of(e).iter().any(|r| {
+                let (Ref::Name(n) | Ref::Dot(n, ..)) = r;
+                n.text.split('.').next() == Some(b)
+            })
+        };
+        if shape.rest.is_some_and(uses_b) || body.is_some_and(uses_b) {
+            return;
+        }
+        // The fix reads the arm from its `|` to the end of its guard.
+        let span = Span {
+            end: shape.guard.end,
+            ..arm
+        };
+        let (a, b) = (&shape.a.text, &shape.b.text);
+        found.push(
+            Diagnostic::hint(
+                GUARD_REPEAT,
+                "a guard that compares two names the patterns bind",
+            )
+            .with_label(span, format!("`{b}` is compared with `{a}` in the guard"))
+            .with_note(format!(
+                "a name written twice in an arm's patterns means \"these parts are equal\" \
+                 (docs/guide/03-data.md, \"A name written twice\"): write `{a}` in place of `{b}` \
+                 in the pattern and leave `{a} = {b}` out of the guard; the quick fix does it, \
+                 and the term is the same"
+            )),
+        );
+    }
+}

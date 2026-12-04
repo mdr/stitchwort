@@ -1,0 +1,5 @@
+# L-GUARD-REPEAT: A guard that compares two names the pattern binds
+
+A hint: an arm's guard begins with `a = b`, where `a` and `b` are both variables this arm's own patterns bind, as in `| (a, b) if a = b => …`. Writing the name twice, `| (a, a) => …`, asks for the same thing: the compiler turns the second `a` into a hidden name and puts the equation at the front of the arm's condition. It covers `match` arms, a definition's arms and clause lambdas. `lint --fix=guard-repeat` writes `a` where `b` was and takes `a = b` out of the guard (the `if` goes too when that was all of it); the term is the same, so no hash moves.
+
+It stays quiet where the rewrite wouldn't read the same: `a == b` (a `Bool` test, another term), `b = a` with `b` bound first (the equation would turn round), a named guard `if h:`, an arm that repeats a name already, names bound outside the arm or inside an or-pattern, a punned record field, and a `b` that the rest of the guard or the body still uses (it would have no binder left).

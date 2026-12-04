@@ -9,6 +9,7 @@ def positivePair: (Nat, Nat) → Bool
   | (a, a) if 0 < a => True
   | _ => False
 
+@[allow "guard-repeat"]
 def positivePairByHand: (Nat, Nat) → Bool
   | (a, b) if a = b && 0 < a => True
   | _ => False

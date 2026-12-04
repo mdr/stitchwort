@@ -2871,6 +2871,7 @@ impl Elaborator {
                     if self.lints_on() {
                         lints.extend(self.shadowing_expr(expr));
                         lints.extend(self.unused_patterns_expr(expr));
+                        lints.extend(self.guard_repeats_expr(expr));
                     }
                     diagnostics.extend(lints.into_iter().map(|d| (item.position, d)));
                 }

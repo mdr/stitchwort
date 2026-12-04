@@ -11,6 +11,7 @@ def countPairs: List Nat → Nat
   | [_, ..rest] => countPairs rest
 
 -- The same test written as a proposition: `x = y` decided.
+@[allow "guard-repeat"]
 def countSame: List Nat → Nat
   | [] => 0
   | [x, y, ..rest] if x = y => 1 + countSame rest
