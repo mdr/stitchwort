@@ -2021,6 +2021,22 @@ impl Elaborator {
             let names = &self.unit.module.names;
             let mut add = |r: Ref<'_>, in_header: bool| {
                 let mut namespace = None;
+                // `f.unfold`, with `f` a declaration that has a member
+                // `unfold` (its equation, say): exactly that member, not
+                // every `.unfold` of the module.
+                if let Ref::Dot(n, field, Some(Receiver::Call(owner, 0))) = &r
+                    && let Some(global) = self.member_of_name(&owner.text, field)
+                {
+                    if let Global::Unchecked(j) = global {
+                        deps.push(Dep {
+                            item: j,
+                            span: n.span,
+                            in_header,
+                            speculative: None,
+                        });
+                    }
+                    return;
+                }
                 let (n, mut fields) = match r {
                     Ref::Name(n) => (n, Vec::new()),
                     Ref::Dot(n, field, receiver) => {
@@ -2353,6 +2369,23 @@ impl Elaborator {
     /// or the library): the namespace a dot call on a value of that type
     /// looks in. `None` for anything else (a synonym, say), which dot calls
     /// may unfold.
+    /// What `owner.field` names, where `owner` is written as a name that
+    /// isn't local and `field` is a member declared under it (`f.unfold`,
+    /// an equation the module declares for `f`): that member, which the
+    /// elaborator reads the field as. `None` where `owner` doesn't resolve
+    /// to one declaration or has no such member, so the field may be a dot
+    /// call on its value.
+    fn member_of_name(&self, owner: &str, field: &str) -> Option<Global> {
+        let crate::scope::Resolved::Found { key, rest, .. } = self.resolve(owner) else {
+            return None;
+        };
+        let member = match rest.is_empty() {
+            true => format!("{key}.{field}"),
+            false => format!("{key}.{}.{field}", rest.join(".")),
+        };
+        self.scope.entry(&member).map(|(_, global, _)| global)
+    }
+
     fn dot_namespace(&self, head: &ast::Name) -> Option<String> {
         match self.resolve(&head.text) {
             crate::scope::Resolved::Found {
