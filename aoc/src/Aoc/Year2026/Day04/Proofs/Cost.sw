@@ -12,7 +12,7 @@ import Std.Cost (O)
 theorem mergeTimeAtMost ∀ (first second: Requirement): Requirement.merge.time first second ≤ 5 := cases first, second
 
 theorem mergeFromTimeAtMost ∀ (length: Nat) (instructions: Array Requirement) (index: Nat) (stripes: List Requirement):
-    mergeFrom.time length instructions index stripes ≤ 20 * stripes.length + 1 :=
+    printableIn.mergeFrom.time length instructions index stripes ≤ 20 * stripes.length + 1 :=
   match stripes with
     | [] => byComputing
     | [stripe, ..rest] =>
@@ -29,7 +29,7 @@ theorem printableInTimeAtMost ∀ (requirements: List Requirement) (length: Nat)
     printableIn.time requirements length ≤ length + 20 * requirements.length + 3 :=
   let exact: printableIn.time requirements length
     = Array.replicate.time length AnyColor
-      + mergeFrom.time length (Array.replicate length AnyColor) 0 requirements
+      + printableIn.mergeFrom.time length (Array.replicate length AnyColor) 0 requirements
       + 1 :=
     arithmetic
   arithmetic [exact, mergeFromTimeAtMost length (Array.replicate length AnyColor) 0 requirements]
