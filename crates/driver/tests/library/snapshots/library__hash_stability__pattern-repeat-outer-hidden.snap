@@ -1,0 +1,8 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: "lines(session, d, f)"
+---
+Main.headPlusLength 495caef1f1519e33d9e2e18f3451a38fa0bfc11d783987dbeec702771f5b873b
+Main.headPlusLength.eq1 027368a70d1bbd21e471ea2cc6da84dfe6cf9137d37e42fd3b882dab888e1653
+Main.headPlusLength.eq2 35f265b3cbacd3f6362272d5dbe8f5b16b9bcbe4e3bd3e0a712f6de171c7affa
+Main.test "the arm's x is the head" 9e597d42b489a6ec70613a2b19faccecc5322f98f872285767047cada1033dac
