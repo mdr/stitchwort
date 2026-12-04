@@ -292,14 +292,9 @@ def Float.Model.isqrtFrom (n guess: Nat): Nat
 
 --| The largest `r` with `r * r <= n`, for `n` positive: Newton's method from
 --| the power of two just above the root.
--- The `match` hands back the root unchanged; without it `byComputing` runs
--- out of depth on `root * root` for a large root (SW-5987, cause not yet
--- known). Remove it when SW-5987 is fixed.
 def Float.Model.isqrt (n: Nat): Nat :=
   let start: Nat := Float.Model.pow2 (Nat.divFuel (Float.Model.bitLength n + 1) (Float.Model.bitLength n + 1) 2)
-  match Float.Model.isqrtFrom n start with
-    | Zero => Zero
-    | Succ below => Succ below
+  Float.Model.isqrtFrom n start
 
 --| `sqrt x`, IEEE 754's correctly rounded square root: the NaN for the NaN
 --| and for any negative number but `-0.0` (which is its own root), `x` for

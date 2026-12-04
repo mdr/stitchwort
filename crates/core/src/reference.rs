@@ -1020,6 +1020,13 @@ fn unfold_uncounted(g: &Ev, id: DefId, spine: Vec<Elim>) -> Result<Value> {
     if let Some(value) = crate::float::run(g, id, &spine, force)? {
         return Ok(value);
     }
+    // A folded argument that computes to a number is read as that number,
+    // by the native and by the case tree after it, as the machine does
+    // (`value::unforced_number_arg`).
+    let spine = match g.env.builtins().native(id).filter(|_| !plain()) {
+        Some(op) if op.arity() == spine.len() => folded_numbers_read(g, op, spine)?,
+        _ => spine,
+    };
     if let Some(op) = g.env.builtins().native(id).filter(|_| !plain())
         && op.arity() == spine.len()
     {
@@ -1072,6 +1079,41 @@ fn unfold_uncounted(g: &Ev, id: DefId, spine: Vec<Elim>) -> Result<Value> {
         }
     }
     Ok(Value::Neutral(Head::Def(id), spine.into()))
+}
+
+/// `spine`, the arguments of native `op`, with each folded call
+/// ([`is_folded`]) that computes to a number replaced by that number,
+/// looking at them in [`native::run`]'s order and stopping where it stops:
+/// at an argument whose head is no number. A metavariable stops it too,
+/// solved or not, as the machine leaves those to the native.
+fn folded_numbers_read(g: &Ev, op: native::Native, mut spine: Vec<Elim>) -> Result<Vec<Elim>> {
+    if !spine
+        .iter()
+        .all(|e| matches!(e, Elim::App(_, Icit::Explicit)))
+    {
+        return Ok(spine);
+    }
+    for elim in spine.iter_mut().take(op.arity()) {
+        let Elim::App(arg, _) = elim else {
+            unreachable!("checked above")
+        };
+        if matches!(arg, Value::Neutral(Head::Meta(_), _)) {
+            break;
+        }
+        let head = force(g, arg.clone())?;
+        if native::number_head(g, &head) {
+            continue;
+        }
+        if !is_folded(g, &head) {
+            break;
+        }
+        let unfolded = force(g, unfold_folded(g, head)?)?;
+        if !native::number_head(g, &unfolded) {
+            break;
+        }
+        *elim = Elim::App(unfolded, Icit::Explicit);
+    }
+    Ok(spine)
 }
 
 /// Definition `id`'s body, unless it's opaque and hidden now
