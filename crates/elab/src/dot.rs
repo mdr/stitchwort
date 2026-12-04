@@ -1820,8 +1820,8 @@ fn unknown_member(
     near.sort();
     // A function that exists elsewhere is the better explanation (its own
     // note below), so a meaning-based guess would only be noise.
-    let explained =
-        elsewhere_taking(cx, field, tried).is_some() || in_scope_taking(cx, field, tried).is_some();
+    let explained = elsewhere_taking(cx, field, tried, &receiver_ty).is_some()
+        || in_scope_taking(cx, field, tried).is_some();
     let meant = if explained {
         Vec::new()
     } else {
@@ -1893,10 +1893,16 @@ fn unknown_member(
     {
         d = d.with_note(note);
     }
-    if let Some((full, param_heads)) = elsewhere_taking(cx, field, tried) {
+    if let Some(Elsewhere {
+        full,
+        param_heads,
+        more,
+    }) = elsewhere_taking(cx, field, tried, &receiver_ty)
+    {
+        let rest = if more { " …" } else { "" };
         let call = match recv {
-            Expr::Var(n) if written(n) => format!("`{full} {} …`", n.text),
-            _ => format!("`|> {full} …`"),
+            Expr::Var(n) if written(n) => format!("`{full} {}{rest}`", n.text),
+            _ => format!("`|> {full}{rest}`"),
         };
         let alias = unmentioned_alias(cx, &param_heads, tried, receiver_ty);
         d = d.with_note(match alias {
@@ -1972,17 +1978,39 @@ fn apply_first(cx: &Ctx, recv: &Expr, field: &AstName, ty: Ty) -> Result<Option<
     )))
 }
 
+/// A function found in another namespace, for a suggestion.
+struct Elsewhere {
+    /// The name as this file would write it.
+    full: String,
+    /// The heads of the first explicit parameter's type.
+    param_heads: Vec<TyHead>,
+    /// Whether explicit parameters follow the receiver's.
+    more: bool,
+}
+
 /// A definition `U.field` in another namespace whose first explicit
 /// parameter's type has one of `tried` as a head, so `x |> U.field` would
-/// take the receiver: `Text.joinWith` for `.joinWith` on a `List`. The
-/// first such name in order, as written in messages, with the heads of that
-/// parameter's type.
-fn elsewhere_taking(cx: &Ctx, field: &AstName, tried: &[TyHead]) -> Option<(String, Vec<TyHead>)> {
+/// take the receiver: `Text.joinWith` for `.joinWith` on a `List`. Where
+/// that parameter is an alias, it must also unify with the receiver's type
+/// (as in [`alias_fallback`]), else the suggestion wouldn't check. The
+/// first such name in order, as written in messages.
+fn elsewhere_taking(
+    cx: &Ctx,
+    field: &AstName,
+    tried: &[TyHead],
+    receiver_ty: &Ty,
+) -> Option<Elsewhere> {
     let suffix = format!(".{}", field.text);
     let tried_namespaces: Vec<String> = tried.iter().map(|h| namespace(cx, *h)).collect();
     let g = cx.g();
     let level = cx.level();
-    let mut found: Vec<(String, Vec<TyHead>)> =
+    let receiver = match receiver_ty {
+        Ty::Value(value) => value.clone(),
+        Ty::Term(term, env) => eval(&g, env, term).ok()?,
+    };
+    // With the receiver's type still unknown, what fits can't be told.
+    let settled = unsolved_in(cx, &receiver).is_none();
+    let mut found: Vec<(String, Elsewhere)> =
         cx.e.scope
             .keys()
             .filter_map(|key| {
@@ -2000,14 +2028,30 @@ fn elsewhere_taking(cx: &Ctx, field: &AstName, tried: &[TyHead]) -> Option<(Stri
                 let depth = all.iter().position(|p| p.icit == Icit::Explicit)?;
                 let env: Vec<Value> = (0..depth).map(|j| Value::var(level + j)).collect();
                 let hs = heads(&g, Ty::Term(all[depth].ty.clone(), env)).ok()?;
-                hs.iter()
-                    .any(|h| tried.contains(h))
-                    .then(|| (scope::display(key).to_string(), hs))
+                if !hs.iter().any(|h| tried.contains(h)) {
+                    return None;
+                }
+                if let Some(&TyHead::Def(alias)) = hs.first()
+                    && settled
+                    && is_alias(&g, alias)
+                    && !takes_receiver(cx, f, depth, &receiver).ok()?
+                {
+                    return None;
+                }
+                let more = all[depth + 1..].iter().any(|p| p.icit == Icit::Explicit);
+                Some((
+                    scope::display(key).to_string(),
+                    Elsewhere {
+                        full: cx.e.shortest_written(key),
+                        param_heads: hs,
+                        more,
+                    },
+                ))
             })
             .collect();
     found.sort_by(|a, b| a.0.cmp(&b.0));
     found.dedup_by(|a, b| a.0 == b.0);
-    found.into_iter().next()
+    found.into_iter().next().map(|(_, e)| e)
 }
 
 /// When the function found elsewhere takes an alias (the first of
