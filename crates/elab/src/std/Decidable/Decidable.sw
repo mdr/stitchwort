@@ -1,11 +1,6 @@
 --| What `Decidable.holds` says about the decision, and [`DecEq.sound`].
 -- These were in the core (docs/proposals/prelude-slim.md stage 3).
 
---| Double negation of a decided proposition: what `¬(n ≠ 3)` says about `n = 3`.
-theorem Decidable.notNotOf ∀ [p: Prop] (d: Decidable p) (n: ¬¬p): p := match e: d.holds with
-  | True => d.sound e
-  | False => Void.impossible (n (Decidable.refute d e))
-
 --| `x == y` says `x = y`.
 theorem DecEq.sound ∀ [auto decEq: DecEq a] [x y: a] (h: (x == y) = True): x = y := (DecEq.decide x y).sound h
 
