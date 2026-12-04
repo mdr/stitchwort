@@ -56,3 +56,13 @@ def repeatsToo (p: Pair Nat (Pair Nat Nat)): Nat := match p with
 def header (a b: Nat): Nat := match a with
   | 0 if a = b => 1
   | _ => 0
+
+-- An `if x == y` body the hint leaves alone: one side bound outside the arm,
+-- a field, a constant, and the equal branch using the later name.
+def bodyOutside (n: Nat) (p: Pair Nat Nat): Nat := match p with | (a, b) => if n == b then a else b + 1
+
+def bodyField (p: Pair Nat Nat): Nat := match p with | (a, b) => if a == p.fst then a else b + 1
+
+def bodyConstant (p: Pair Nat Nat): Nat := match p with | (a, b) => if a == 0 then b else b + 1
+
+def bodyUsesSecond (p: Pair Nat Nat): Nat := match p with | (a, b) => if a == b then b else a + 1

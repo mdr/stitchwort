@@ -510,7 +510,9 @@ pub const LINTS: &[Lint] = &[
         doc: "an arm's guard that begins with `a = b` for two names the arm's own patterns bind, \
               `a` first, is a name written twice in the pattern, `(a, a)`; not a `==`, a named \
               guard, a `b` still used elsewhere in the arm, or a name bound outside the arm or \
-              inside an or-pattern",
+              inside an or-pattern. Also an arm with no guard whose body is `if a == b then A else B` for two \
+              such names, `A` not using the later one: a hint with no fix (the repeated name is \
+              the type's `=`, not a `Bool` test, so the term would change)",
     },
     Lint {
         name: "bounded-forall",

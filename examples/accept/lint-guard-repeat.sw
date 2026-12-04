@@ -23,3 +23,8 @@ def lambdas (ps: List (Pair Nat Nat)): List Nat := ps.filterMap (match some | (a
 def spread: Nat -> Option Nat -> Nat
   | n, Some m if n = m => n
   | _, _ => 0
+
+-- A body that tests two of the arm's names with `==` gets the hint too, with
+-- no fix: an arm `| (a, a) => 1` before this one says it, but as the type's
+-- `=`, not a `Bool` test, so the term would change.
+def bodyTest (p: Pair Nat Nat): Nat := match p with | (a, b) => if a == b then a else b + 1
