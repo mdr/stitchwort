@@ -1,5 +1,5 @@
 {
-  "next": 5974,
+  "next": 5975,
   "tickets": [
     {
       "id": 47,
@@ -42697,7 +42697,7 @@
       "where": "overmind:SW-5955",
       "labels": [],
       "epic": "std-library",
-      "body": "From the AoC session, 4 Dec: local in aoc/src/Aoc/Year2026/Day04/Proofs/Cost.sw (7a3fc1ab7), loose ≤ 2n + 2 bounds there; exact ones belong in std. Don't edit the AoC file; tell the AoC session when pushed. Sonnet, 30 min.\n\n15:26 4 Dec: Overmind lane SW-5955 (with SW-5960), Sonnet, est. 40 min.",
+      "body": "From the AoC session, 4 Dec: local in aoc/src/Aoc/Year2026/Day04/Proofs/Cost.sw (7a3fc1ab7), loose ≤ 2n + 2 bounds there; exact ones belong in std. Don't edit the AoC file; tell the AoC session when pushed. Sonnet, 30 min.\n\n15:26 4 Dec: Overmind lane SW-5955 (with SW-5960), Sonnet, est. 40 min.\n\n16:26: Overmind lane done (lane/SW-5955, 58 min, est. 40). Waiting for the SW-5963 verifier to merge.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42764,7 +42764,7 @@
       "where": "overmind:SW-5955",
       "labels": [],
       "epic": "diagnostics",
-      "body": "Found by the 4 Dec batch verifier (INSTA run); snapshots left as committed, so the two examples fail on main. Reproduce, read the recent commits before bisecting. Sonnet, 30 min.\n\n15:26 4 Dec: Overmind lane SW-5955 (with SW-5960), Sonnet, est. 40 min.",
+      "body": "Found by the 4 Dec batch verifier (INSTA run); snapshots left as committed, so the two examples fail on main. Reproduce, read the recent commits before bisecting. Sonnet, 30 min.\n\n15:26 4 Dec: Overmind lane SW-5955 (with SW-5960), Sonnet, est. 40 min.\n\n16:26: Overmind lane done (lane/SW-5955, 58 min, est. 40). Waiting for the SW-5963 verifier to merge.\n\nDecision (lane's, accepted): Set hint was the code's fault (receiver_namespace marked the checked file's import used; now under Scope::without_noting); Void hint was right, Void dropped from cases-binders. Finding SW-5974.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42936,6 +42936,19 @@
       "labels": [],
       "epic": "diagnostics",
       "body": "From SW-5956 (Opus). Sonnet, 20 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5974,
+      "title": "Loader receiver_namespace resolves a library method's result-type head (e.g. List.toSet's Set) by what the name means in the checked file, so a user type named Set would be picked; resolve it in the library file's scope",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5960 (Overmind, Sonnet), read from code; its probe with a user type Set still checked, no failing case yet. Pair with SW-5926 (speculative loader edges). Opus, 30 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
