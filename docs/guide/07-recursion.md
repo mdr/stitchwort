@@ -87,7 +87,7 @@ def halvings (n: Nat): Nat := if n ≤ 1 then 0 else 1 + halvings (n / 2)
    │
    │ Note 1: however the recursive calls are repeated, some argument must get smaller (a part of a pattern-matched constructor); an argument passed on unchanged, or rebuilt from its own pattern, is no smaller
    │
-   │ Note 2: non-terminating definitions are rejected unless they're partial: `{Partial}` in the result type. A depth limit keeps it total and provable: an extra `fuel: Nat` argument that decreases on each call, failing (or returning a default) when it runs out
+   │ Note 2: non-terminating definitions are rejected. In order of preference: a `decreasing` measure; a `fuel: Nat` argument computed from a real bound, with a proof it is enough; fuel that fails explicitly when it runs out; `{Partial}` in the result type only for a process meant to go on indefinitely or whose termination can't be proved
 ───╯
 1 error: in `halvings`
 ```
@@ -248,7 +248,7 @@ test "building streams" :=
   powers.take 5 == [1, 2, 4, 8, 16] ∧ fibs.take 8 == [0, 1, 1, 2, 3, 5, 8, 13] ∧ sevens.take 3 == [7, 7, 7]
 ```
 
-The natural way to read a stream is to look at `s.head` and recurse on `s.tail`, as over a list. The `fuel` and `count` parameters are what shrink:
+The natural way to read a stream is to look at `s.head` and recurse on `s.tail`, as over a list. The `fuel` and `count` parameters are what shrink (`firstWhere` gives up with `None` when its fuel runs out, as the [rule on fuel](#fuel-and-when-to-use-it) asks):
 
 <!-- snippet: streams.sw#head-tail -->
 ```stitchwort
@@ -379,5 +379,68 @@ steps: [7, 16, 111]
 A caller whose type doesn't say `Partial` gets `E-PARTIAL`, which names the callback. `List.filter`, `List.find`, `List.any`, the folds and the other list functions whose callback type has an `{e}` take partial callbacks in the same way. A callback whose type has no `{e}`, such as `List.sortBy`'s comparison, must finish, and giving it a partial one is a type mismatch that says so.
 
 `Partial` keeps the rest of the program honest: a function whose type doesn't say `Partial` is known to finish, which is what proofs about it rely on.
+
+## Fuel, and when to use it
+
+Fuel is an extra `Nat` argument that goes down at each call, so the recursion ends whatever else it does. It is the last resort, not the first: it adds an argument, an arm for running out, and often a proof that there was enough. Choose in this order (the reasoning and the survey behind it are in [fuel.md](../proposals/fuel.md)):
+
+1. **A measure the values show: `decreasing`.** If what shrinks is in the code's own values, say so and the compiler checks it, with no extra argument and no arm for running out. Newton's square root is such a case: while the guess is too big, the next guess is smaller.
+
+<!-- snippet: fuel.sw#newton -->
+```stitchwort
+-- Newton's method for the integer square root: while `guess * guess > n`,
+-- the next guess is smaller, so the guess itself is the measure.
+def isqrtFrom (n guess: Nat): Nat
+    decreasing guess
+:=
+  let next := (guess + n / guess) / 2
+  if next < guess then isqrtFrom n next else guess
+
+def isqrt (n: Nat): Nat := if n ≤ 1 then n else isqrtFrom n n
+
+test "newton" := isqrt 0 == 0 ∧ isqrt 99 == 9 ∧ isqrt 100 == 10 ∧ isqrt 1000000 == 1000
+```
+
+2. **A bound from the input that `decreasing` can't see: fuel computed from it, with a proof that it is enough** (or that running out means something). A walk over a finite set of states either finishes or repeats a state within as many steps as there are states, so that count is the fuel, and running out means "it loops". 2024 day 6's guard patrol does exactly this:
+
+<!-- snippet: ../../../aoc/src/Aoc/Year2024/Day06/Day06.sw@Sightlines.loopsFrom,Lab.loopsWith -->
+```stitchwort
+def Sightlines.loopsFrom (sightlines: Sightlines) (guard: Guard) (seen: Set Guard): (budget: Nat) → Bool
+  | Zero => True
+  | Succ budget =>
+    match sightlines.nextTurn guard with
+      | None => False
+      | Some next => next ∈ seen || sightlines.loopsFrom next (seen.insert next) budget
+
+def Lab.loopsWith (lab: Lab) (sightlines: Sightlines): Bool :=
+  sightlines.loopsFrom lab.startGuard (Set.singleton lab.startGuard) lab.stateCount
+```
+
+3. **A process that may not stop, where you want to prove things about it anyway: fuel that fails explicitly.** The result type says it gave up (`Option`, `Fail`, or an outcome of your own), so the caller can't mistake running out for an answer, and any theorem that depends on the cap says so. Never return a made-up value of the answer's own type. `firstWhere` in the streams section above is this rule too:
+
+<!-- snippet: fuel.sw#machine -->
+```stitchwort
+-- A machine with no known reason to stop (Collatz). Running out of fuel is a
+-- result the caller has to handle, not a made-up answer.
+def collatzWithin (fuel n: Nat): Option Nat := match fuel with
+  | Zero => None
+  | Succ fuel => if n ≤ 1 then Some 0 else (collatzWithin fuel (if n % 2 == 0 then n / 2 else 3 * n + 1)).map (+ 1)
+
+test "a machine with fuel" := collatzWithin 100 6 == Some 8 ∧ collatzWithin 5 6 == None
+```
+
+4. **`{Partial}`, only when it is needed:** a loop meant to go on indefinitely (a game loop, reading lines until the input ends), or one whose termination you can't prove. No fuel, no cap to justify, and everything that calls it says `Partial` too. `sumLines` from [chapter 8](08-abilities.md) reads until the input ends:
+
+<!-- snippet: sum-lines.sw@sumLines -->
+```stitchwort
+def sumLines (total: Nat): {IO, Fail, Partial} Nat := match IO.readLine() with
+  | None => total
+  | Some line =>
+    let number := line.toNatOrFail
+    IO.print "total so far ${total + number}"
+    sumLines (total + number)
+```
+
+5. **Never an arbitrary constant with a silent fallback.** A guessed cap (`1000` steps, then return what you have) hides a wrong answer. If you must guess, give up explicitly (rule 3), name the constant and say why it was chosen, and have the message name it ("no sync within 10000 steps").
 
 More: [syntax.md, `decreasing`](../syntax.md#decreasing), [`Partial`](../syntax.md#partial), and the design notes [well-founded-recursion.md](../proposals/well-founded-recursion.md), [mutual-recursion.md](../proposals/mutual-recursion.md) and [partial.md](../proposals/partial.md).

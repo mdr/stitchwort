@@ -1158,10 +1158,10 @@ fn no_descent(
              own pattern, is no smaller",
         )
         .with_generic_note(
-            "non-terminating definitions are rejected unless they're partial: `{Partial}` in the \
-             result type. A depth limit keeps it total and provable: an extra `fuel: Nat` \
-             argument that decreases on each call, failing (or returning a default) when it runs \
-             out",
+            "non-terminating definitions are rejected. In order of preference: a `decreasing` \
+             measure; a `fuel: Nat` argument computed from a real bound, with a proof it is \
+             enough; fuel that fails explicitly when it runs out; `{Partial}` in the result type \
+             only for a process meant to go on indefinitely or whose termination can't be proved",
         )
 }
 

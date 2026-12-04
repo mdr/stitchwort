@@ -1389,9 +1389,21 @@ Each was run on the example named; the output is quoted, shortened.
     ╰── this recursive call might not terminate: the 1st argument, `predecessor n`, isn't seen as smaller
   ```
   (`examples/reject/non-structural.sw`.) When the recursion follows a value
-  that isn't a part of an argument (halving a number, walking a graph), a
-  depth limit makes it total and provable: an extra `fuel: Nat` argument,
-  decreased at each call, failing (or returning a default) when it runs out.
+  that isn't a part of an argument (halving a number, walking a graph),
+  choose in this order ([fuel.md](proposals/fuel.md) §4, the guide's
+  "Fuel, and when to use it"):
+  1. `decreasing` when the measure is in the code's own values (no fuel,
+     no out-of-fuel arm, an `unfold` equation for proofs);
+  2. fuel computed from a real bound of the input (the number of states,
+     cells or characters left), with a theorem that it is enough, or that
+     running out means something ("it loops");
+  3. fuel with an explicit give-up (`Option`, `Fail`, an `OutOfFuel`
+     outcome), only after trying to prove termination; theorems that
+     depend on the cap say so; never a value of the answer's own type;
+  4. `{Partial}`, only for a process meant to go on indefinitely or whose
+     termination can't be proved;
+  5. never an arbitrary constant with a silent fallback.
+
   **`E-DECREASING`** is the same with
   `decreasing`: the message shows the goal (`n - step < n`) and what's in
   scope; give `[decreasing := …]` or guard with `if … then`
