@@ -41962,12 +41962,12 @@
     {
       "id": 5903,
       "title": "NT 3: Mod/Field.sw: Mod p is a field for prime p (Mod.inv = Some for nonzero, no zero divisors); Fermat's little theorem (Mod.powPrimeSubOne); Mod.powGcd (no multiplicative order)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "SW-5903",
       "labels": [],
       "epic": "std-library",
-      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). After NT 1-2. Sonnet/Opus.\n\n13:27 4 Dec: Opus, est. 75 min.\n\n13:27: not started after all: three local build lanes running and load ~48. Next free slot.",
+      "body": "Number theory for day 4's transform search (AoC session, Matt approved 4 Dec). After NT 1-2. Sonnet/Opus.\n\n13:27 4 Dec: Opus, est. 75 min.\n\n13:27: not started after all: three local build lanes running and load ~48. Next free slot.\n\n13:42 4 Dec: Opus, est. 75 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
