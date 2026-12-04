@@ -1,5 +1,5 @@
 {
-  "next": 6017,
+  "next": 6018,
   "tickets": [
     {
       "id": 47,
@@ -43409,12 +43409,12 @@
     {
       "id": 6006,
       "title": "Dictionary search reads back a too-large goal (quote_folded) before rewrite starts: E-RESOURCE before rewrite's as-written fallback",
-      "status": "doing",
-      "agent": "Opus",
-      "where": ".claude/worktrees/SW-6006",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5996 (Opus): interfaces::find_ready_dictionaries → scanned falls back to quote_folded, computing calls that step at once; with pending obligations and a goal too large to read back, rewrite fails with E-RESOURCE before its own as-written fallback runs. Opus, 45 min. Repro:\n\n```\ndef spread (y: Nat): Nat :=\n  let a0 := y + 1\n  let a1 := a0 * a0\n  let a2 := a1 * a1\n  let a3 := a2 * a2\n  let a4 := a3 * a3\n  let a5 := a4 * a4\n  let a6 := a5 * a5\n  let a7 := a6 * a6\n  let a8 := a7 * a7\n  let a9 := a8 * a8\n  let a10 := a9 * a9\n  let a11 := a10 * a10\n  let a12 := a11 * a11\n  let a13 := a12 * a12\n  let a14 := a13 * a13\n  let a15 := a14 * a14\n  let a16 := a15 * a15\n  let a17 := a16 * a16\n  let a18 := a17 * a17\n  let a19 := a18 * a18\n  let a20 := a19 * a19\n  let a21 := a20 * a20\n  let a22 := a21 * a21\n  a22\n\ndef slow (x: Nat): Nat := (0 ..< 200).foldLeft x (acc _ => acc)\n\ntheorem nearMiss ∀ (a b c d r: Nat)\n    (product: ∀ (p: Nat) => slow p * slow b = r):\n    slow a * slow b + slow c * slow b + slow d * slow b + spread a = slow a * slow b + slow c * slow b + r + spread a :=\n  rewrite product d\n```\n\n20:28: lane started, Opus, est. 45 min.",
+      "body": "From SW-5996 (Opus): interfaces::find_ready_dictionaries → scanned falls back to quote_folded, computing calls that step at once; with pending obligations and a goal too large to read back, rewrite fails with E-RESOURCE before its own as-written fallback runs. Opus, 45 min. Repro:\n\n```\ndef spread (y: Nat): Nat :=\n  let a0 := y + 1\n  let a1 := a0 * a0\n  let a2 := a1 * a1\n  let a3 := a2 * a2\n  let a4 := a3 * a3\n  let a5 := a4 * a4\n  let a6 := a5 * a5\n  let a7 := a6 * a6\n  let a8 := a7 * a7\n  let a9 := a8 * a8\n  let a10 := a9 * a9\n  let a11 := a10 * a10\n  let a12 := a11 * a11\n  let a13 := a12 * a12\n  let a14 := a13 * a13\n  let a15 := a14 * a14\n  let a16 := a15 * a15\n  let a17 := a16 * a16\n  let a18 := a17 * a17\n  let a19 := a18 * a18\n  let a20 := a19 * a19\n  let a21 := a20 * a20\n  let a22 := a21 * a21\n  a22\n\ndef slow (x: Nat): Nat := (0 ..< 200).foldLeft x (acc _ => acc)\n\ntheorem nearMiss ∀ (a b c d r: Nat)\n    (product: ∀ (p: Nat) => slow p * slow b = r):\n    slow a * slow b + slow c * slow b + slow d * slow b + spread a = slow a * slow b + slow c * slow b + r + spread a :=\n  rewrite product d\n```\n\n20:28: lane started, Opus, est. 45 min.\n\n20:39: lane stopped without a fix (12 min). The dictionary scan already falls back to as-written; the goal itself can't be read back as written because native Nat + keeps the unfolding (blocked on SW-6017). After SW-6017: apply this patch (interfaces.rs scanned_if_fits in find_ready_dictionaries) and use the repro above as the accept example.\n\n```diff\ndiff --git a/crates/elab/src/interfaces.rs b/crates/elab/src/interfaces.rs\nindex 5fdbbc1da..5e2aba233 100644\n--- a/crates/elab/src/interfaces.rs\n+++ b/crates/elab/src/interfaces.rs\n@@ -30,6 +30,7 @@ use std::rc::Rc;\n use stitchwort_core::ProofMark;\n \n use crate::kernel;\n+use stitchwort_core::budget::ResourceError;\n use stitchwort_core::value::{ELIDED, Head, conv, force, quote_at_most, unfold_folded};\n use stitchwort_core::{DataId, DefId, Icit, Name, Term, Value, pretty};\n use stitchwort_syntax::ast::{self, Decl};\n@@ -1462,6 +1463,32 @@ pub(crate) fn scanned(cx: &Ctx, v: &Value) -> Result<Term> {\n     }\n }\n \n+/// [`scanned`], or `None` where `v` is too large to read back even with\n+/// its calls written as calls: a goal whose stuck arithmetic holds what a\n+/// call computed to (`… + spread a`, `+` native on `Nat`), where the\n+/// value has no call left to write (SW-6006). The size reports the failed\n+/// read-backs noted are put back as they were, since nothing ran out.\n+fn scanned_if_fits(cx: &Ctx, v: &Value) -> Result<Option<Term>> {\n+    let g = cx.g();\n+    if let Some(term) = quote_at_most(&g, cx.level(), v, SCAN_LIMIT)? {\n+        return Ok(Some(term));\n+    }\n+    let budget = &g.machine.budget;\n+    let ran_out_in = budget.take_ran_out_in();\n+    budget.set_ran_out_in(ran_out_in);\n+    let too_large = budget.take_too_large();\n+    budget.set_too_large(too_large);\n+    match crate::check::quote_folded(&g, cx.level(), v) {\n+        Ok(term) => Ok(Some(term)),\n+        Err(ResourceError::Size(_)) if budget.exhausted().is_none() => {\n+            budget.set_ran_out_in(ran_out_in);\n+            budget.set_too_large(too_large);\n+            Ok(None)\n+        }\n+        Err(e) => Err(e.into()),\n+    }\n+}\n+\n /// `v` with the solutions of its unknowns substituted, computed again: a\n /// definition left folded because it was stuck on an unknown that's solved\n /// now takes its step. Read back as written, not as its normal form: a\n@@ -1820,7 +1847,9 @@ pub(crate) fn find_ready_dictionaries(\n     {\n         return Ok(None);\n     }\n-    let term = scanned(cx, ty)?;\n+    let Some(term) = scanned_if_fits(cx, ty)? else {\n+        return Ok(None);\n+    };\n     let mut stale = stuck_term(cx, &term);\n     let zonked = cx.e.zonk_keeping(&term, cx.level(), &|_| true)?;\n     let mut keep = Vec::new();\n```",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -43548,6 +43548,19 @@
       "labels": [],
       "epic": "performance",
       "body": "From the SW-5909 consume-once pilot (docs/reviews/SW-5909-consume-once-pilot.md has the repro). Waits on D3951. Sonnet, 30 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6017,
+      "title": "A stuck native Nat + keeps a glued call's unfolding instead of the call (r + spread a: goal shows ⊢ …, can't be read back as written, scanned or rewritten)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "From SW-6006 (Opus): with a stuck native Nat +, the sum keeps what a glued call computes to, not the call, so r + spread a can't be displayed (⊢ …), read back as written, scanned for dictionaries or rewritten when the argument computes large. Where: value.rs run_native / native::run_partial Native::Add / nat_add::stuck. May change folded read-backs, goal displays and hashes. Kernel evaluator → Opus, Fable review. Est. 60 min. Repro (r + spread a = r := ? shows ⊢ …):\n\n```\ndef spread (y: Nat): Nat :=\n  let a0 := y + 1\n  let a1 := a0 * a0\n  let a2 := a1 * a1\n  let a3 := a2 * a2\n  let a4 := a3 * a3\n  let a5 := a4 * a4\n  let a6 := a5 * a5\n  let a7 := a6 * a6\n  let a8 := a7 * a7\n  let a9 := a8 * a8\n  let a10 := a9 * a9\n  let a11 := a10 * a10\n  let a12 := a11 * a11\n  let a13 := a12 * a12\n  let a14 := a13 * a13\n  let a15 := a14 * a14\n  let a16 := a15 * a15\n  let a17 := a16 * a16\n  let a18 := a17 * a17\n  let a19 := a18 * a18\n  let a20 := a19 * a19\n  let a21 := a20 * a20\n  let a22 := a21 * a21\n  a22\n\ndef slow (x: Nat): Nat := (0 ..< 200).foldLeft x (acc _ => acc)\ntheorem t ∀ (a b r: Nat): slow a + r = r := ?\n```\n",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
