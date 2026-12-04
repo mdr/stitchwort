@@ -1,5 +1,5 @@
 {
-  "next": 6005,
+  "next": 6006,
   "tickets": [
     {
       "id": 47,
@@ -43386,6 +43386,19 @@
       "labels": [],
       "epic": "elaborator-kernel",
       "body": "From SW-6002 (Opus): measured, design sketched (pointer-keyed memo; NativeFolded stuck branch and Outcome::Again write, Frame::Scrutinee and unforced_number_arg read; same in reference.rs). Risks: keys, lifetime across nested machines, transparency changes. Design note first (Opus), Fable review of the build.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6005,
+      "title": "SW-6002 review follow-ups: core unit test with a hand-made Metas store for a kept unfolding gone stale (solved metavariable head, and Neutral(Def f,[?m]) with ?m solved, which still diverges from the reference); a goal/message snapshot pinning decreasing-native-open's read-back forms; write the forced value into the spine (value.rs:2655) to avoid double forcing; docs/core.md:435 'in both evaluators' wording",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "From the Fable review of SW-6002, 4 Dec: sound, low findings. Opus, 45 min; Fable review if kernel evaluation changes.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
