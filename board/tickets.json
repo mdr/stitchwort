@@ -42703,12 +42703,12 @@
     {
       "id": 5956,
       "title": "A local def has no time function: printableIn.mergeFrom.time gives E-UNKNOWN-FIELD ('Function has no field time'), also by full name; printableIn.time.unfold doesn't exist",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "SW-5956",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From the AoC session, 4 Dec: had to lift mergeFrom to the top level to state day 4's scan cost. Design: how local defs' time functions are named and reached. Opus, 45 min.",
+      "body": "From the AoC session, 4 Dec: had to lift mergeFrom to the top level to state day 4's scan cost. Design: how local defs' time functions are named and reached. Opus, 45 min.\n\n15:43 4 Dec: prioritised (Matt, via the AoC session: wants mergeFrom local again). Opus, est. 50 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
