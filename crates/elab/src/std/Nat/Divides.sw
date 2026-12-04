@@ -149,9 +149,62 @@ def Nat.gcd (a b: Nat): Nat
 test "Nat.gcd" :=
   Nat.gcd 12 18 == 6 ∧ Nat.gcd 18 12 == 6 ∧ Nat.gcd 7 0 == 7 ∧ Nat.gcd 0 7 == 7 ∧ Nat.gcd 0 0 == 0 ∧ Nat.gcd 17 5 == 1
 
+--| The result of the extended Euclidean algorithm on `a` and `b`: `gcd` is
+--| their greatest common divisor, and `left * a + right * b = gcd` (Bezout's
+--| identity, with `Int` coefficients).
+type Nat.Bezout = { gcd: Nat, left: Int, right: Int }
+
+--| Euclid's algorithm that also tracks the coefficients of Bezout's identity:
+--| `(Nat.extendedGcd 3 7)` has gcd 1 and `left * 3 + right * 7 = 1` for
+--| `left = -2`, `right = 1`. Its `gcd` is [`Nat.gcd`]. Same steps as `Nat.gcd`: one per
+--| remainder, so about 2 * log₂ of the smaller number at most.
+def Nat.extendedGcd (a b: Nat): Nat.Bezout
+    decreasing b
+:=
+  match b with
+    | Zero => { gcd = a, left = 1, right = 0 }
+    | Succ c =>
+      let next := Nat.extendedGcd (Succ c) (a % Succ c) [decreasing := Nat.modLt a (Succ c)]
+      { gcd = next.gcd, left = next.right, right = next.left - (a / Succ c).toInt * next.right }
+
+test "Nat.extendedGcd" :=
+  (Nat.extendedGcd 3 7).gcd == 1
+    ∧ (Nat.extendedGcd 3 7).left * 3 + (Nat.extendedGcd 3 7).right * 7 == 1
+    ∧ (Nat.extendedGcd 12 18).gcd == 6
+    ∧ (Nat.extendedGcd 12 18).left * 12 + (Nat.extendedGcd 12 18).right * 18 == 6
+    ∧ (Nat.extendedGcd 7 0).gcd == 7
+    ∧ (Nat.extendedGcd 0 0).gcd == 0
+
+--| Whether some `k + 2` with `(k + 2) ^ 2 ≤ n` divides `n`, trying `d + 2`,
+--| `d + 3`, ... in turn.
+def Nat.hasSmallDivisor (n d: Nat): Bool
+    decreasing n - d
+:=
+  if h: Nat.leq ((d + 2) * (d + 2)) n = True then
+    if n % (d + 2) == 0 then True
+    else Nat.hasSmallDivisor n (d + 1) [decreasing := arithmetic [Nat.leMulRight (d + 2) (d + 2) (d + 2) arithmetic]]
+  else False
+
+--| Whether `n` is prime: at least 2, and with no divisor from 2 up to its
+--| square root, by trial division (one step per candidate, so about `√n` steps).
+--| `Nat.isPrime 0`, `Nat.isPrime 1` and `Nat.isPrime 4` are `False`; 2, 3, 5 and 998244353 are `True`.
+def Nat.isPrime (n: Nat): Bool := Nat.leq 2 n && !(Nat.hasSmallDivisor n 0)
+
+test "Nat.isPrime" :=
+  Nat.isPrime 2
+    ∧ Nat.isPrime 3
+    ∧ Nat.isPrime 5
+    ∧ Nat.isPrime 97
+    ∧ Nat.isPrime 998244353
+    ∧ !(Nat.isPrime 0)
+    ∧ !(Nat.isPrime 1)
+    ∧ !(Nat.isPrime 4)
+    ∧ !(Nat.isPrime 9)
+    ∧ !(Nat.isPrime 25)
+    ∧ !(Nat.isPrime 998244351)
+
 --| One step of Euclid's algorithm.
-theorem Nat.gcdStep ∀ (a c: Nat): Nat.gcd a (Succ c) = Nat.gcd (Succ c) (a % Succ c) :=
-  rewrite Nat.gcd.unfold a (Succ c)
+theorem Nat.gcdStep∀ (a c: Nat): Nat.gcd a (Succ c) = Nat.gcd (Succ c) (a % Succ c) := rewrite Nat.gcd.unfold a (Succ c)
 
 theorem Nat.gcdZero ∀ (a: Nat): Nat.gcd a 0 = a := rewrite Nat.gcd.unfold a 0
 

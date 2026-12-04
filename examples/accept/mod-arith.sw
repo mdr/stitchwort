@@ -1,5 +1,5 @@
--- `Mod n`: numbers that wrap around, as on a clock. `+` and `*` come from the
--- `Add` and `Mul` instances; `Mod.sub` and `Mod.neg` are named functions.
+-- `Mod n`: numbers that wrap around, as on a clock. `+`, `-` and `*` come from
+-- the `Add`, `Sub` and `Mul` instances, prefix `-` from `Neg`.
 import Std (IO, Int, List, Mod, Fin)
 
 -- A dial numbered 0 to 99 that starts at 50 (Advent of Code 2025, day 1),

@@ -204,6 +204,18 @@ instance Mod.instAdd [n: Nat]: Add (Mod n) :=
 instance Mod.instMul [n: Nat]: Mul (Mod n) :=
   { one = Mod.one, mul = Mod.mul, oneMul = Mod.oneMul, mulOne = Mod.mulOne, assoc = Mod.mulAssoc }
 
+theorem Mod.addZero ∀ [n: Nat] (i: Mod n): Mod.add i Mod.zero = i := Eq.trans (Mod.addComm i Mod.zero) (Mod.zeroAdd i)
+
+--| Subtracting what was added gives back the start, wrapping or not.
+theorem Mod.addSub ∀ [n: Nat] (i j: Mod n): Mod.sub (Mod.add i j) j = i :=
+  Eq.trans (Mod.addAssoc i j (Mod.neg j)) (Eq.trans (Eq.cong (t => Mod.add i t) (Mod.addNeg j)) (Mod.addZero i))
+
+--| `-` on numbers modulo n, wrapping around (`Mod.sub`): `(Mod.ofNat 5: Mod 100) - Mod.ofNat 7` is 98.
+instance Mod.instSub [n: Nat]: Sub (Mod n) := { add = Mod.instAdd, sub = Mod.sub, addSub = Mod.addSub }
+
+--| Prefix `-` on numbers modulo n, wrapping around (`Mod.neg`).
+instance Mod.instNeg [n: Nat]: Neg (Mod n) := { sub = Mod.instSub, neg = Mod.neg, addNeg = Mod.addNeg }
+
 --| The number itself: `"${(Mod.ofNat 50: Mod 100)}"` is `50`.
 instance Mod.instShow: Show (Mod n) := Show.fromText (i => Nat.toText i.value)
 
@@ -368,6 +380,31 @@ theorem Mod.negAddNat ∀ [n: Nat] (i: Mod n) (k: Nat): Mod.neg (i.addNat k) = (
     Eq.flipped (Mod.ofIntAdd (Int.neg i.toInt) (Int.neg k.toInt))
   _ = (Mod.neg i).subNat k := Eq.cong (j => Mod.subNat j k) (Mod.negOfInt i).flipped
 
+-- Powers and inverses.
+
+--| `base` to the power `exponent`, by repeated squaring: one squaring per bit of
+--| the exponent, each reduced mod n, so a 30-bit exponent is about 60
+--| multiplications of small numbers, never a huge intermediate as `Nat.pow` would
+--| build. `Mod.pow x 0` is 1.
+def Mod.pow [n: Nat] (base: Mod n) (exponent: Nat): Mod n
+    decreasing exponent
+:=
+  if some: Nat.leq exponent 0 = False then
+    let half := Mod.pow (Mod.mul base base) (exponent / 2) [decreasing := Nat.halfLess exponent some]
+    if exponent % 2 == 1 then Mod.mul base half else half
+  else Mod.one
+
+theorem Mod.powZero ∀ [n: Nat] (base: Mod n): Mod.pow base 0 = Mod.one := rewrite Mod.pow.unfold base 0
+
+--| The multiplicative inverse, if there is one: `Mod.inv i` is `Some j` with
+--| `i * j = 1` exactly when `i` and `n` have no common factor, so every nonzero
+--| number has one when `n` is prime, and `None` otherwise (`Mod.inv (2: Mod 17)` is
+--| `Some 9`; 2 has none in `Mod 4`). By the extended Euclidean algorithm
+--| ([`Nat.extendedGcd`]), which works for any n and takes O(log n) steps.
+def Mod.inv [n: Nat] (i: Mod n): Option (Mod n) :=
+  let bezout := Nat.extendedGcd i.value (Mod.size n)
+  if bezout.gcd == 1 then Some (Mod.ofInt bezout.left) else None
+
 test "mod: ofNat wraps" := (Mod.ofNat 150: Mod 100).value == 50
 test "mod: ofInt wraps below zero" := (Mod.ofInt (-1): Mod 100).value == 99
 test "mod: ofInt wraps far below zero" := (Mod.ofInt (-205): Mod 100).value == 95
@@ -394,3 +431,23 @@ test "mod: subNat then addNat" := (((Mod.ofNat 3: Mod 100).subNat 250).addNat 25
 test "mod: neg is a mirror" :=
   Mod.neg ((Mod.ofNat 10: Mod 100).subNat 30) == (Mod.neg (Mod.ofNat 10: Mod 100)).addNat 30
 test "mod: neg (neg i)" := Mod.neg (Mod.neg (Mod.ofNat 30: Mod 100)) == Mod.ofNat 30
+test "mod: - wraps" := (Mod.ofNat 5: Mod 100) - Mod.ofNat 7 == Mod.ofNat 98
+test "mod: - exact" := (Mod.ofNat 50: Mod 100) - Mod.ofNat 7 == Mod.ofNat 43
+test "mod: prefix -" := -(Mod.ofNat 30: Mod 100) == Mod.ofNat 70 ∧ -(Mod.ofNat 0: Mod 100) == Mod.ofNat 0
+test "mod: - in a prime field" := (Mod.ofNat 3: Mod 998244353) - Mod.ofNat 5 == Mod.ofNat 998244351
+test "mod: pow" := Mod.pow (Mod.ofNat 3: Mod 100) 4 == Mod.ofNat 81 ∧ Mod.pow (Mod.ofNat 3: Mod 100) 5 == Mod.ofNat 43
+test "mod: pow 0 and 1" :=
+  Mod.pow (Mod.ofNat 7: Mod 100) 0 == Mod.ofNat 1 ∧ Mod.pow (Mod.ofNat 7: Mod 100) 1 == Mod.ofNat 7
+test "mod: pow in Mod 1" := Mod.pow (Mod.ofNat 0: Mod 1) 5 == Mod.ofNat 0
+test "mod: pow, Fermat" := Mod.pow (Mod.ofNat 3: Mod 998244353) 998244352 == Mod.ofNat 1
+test "mod: pow, 3 is a non-residue" := Mod.pow (Mod.ofNat 3: Mod 998244353) ((998244353 - 1) / 2) ≠ Mod.ofNat 1
+test "mod: pow, 2 ^ 30" := Mod.pow (Mod.ofNat 2: Mod 998244353) 30 == Mod.ofNat (1073741824 % 998244353)
+test "mod: inv" := Mod.inv (Mod.ofNat 2: Mod 17) == Some (Mod.ofNat 9)
+test "mod: inv times self is one" :=
+  (match Mod.inv (Mod.ofNat 12345: Mod 998244353) with
+    | None => False
+    | Some j => j * Mod.ofNat 12345 == Mod.ofNat 1)
+test "mod: inv of 2 mod 998244353" := Mod.inv (Mod.ofNat 2: Mod 998244353) == Some (Mod.ofNat 499122177)
+test "mod: inv of 0 and of non-coprime" :=
+  Mod.inv (Mod.ofNat 0: Mod 17) == None ∧ Mod.inv (Mod.ofNat 2: Mod 4) == None ∧ Mod.inv (Mod.ofNat 6: Mod 15) == None
+test "mod: inv in a composite modulus" := Mod.inv (Mod.ofNat 7: Mod 15) == Some (Mod.ofNat 13)
