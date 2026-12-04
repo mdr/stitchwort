@@ -1,5 +1,5 @@
 {
-  "next": 6029,
+  "next": 6030,
   "tickets": [
     {
       "id": 47,
@@ -43720,6 +43720,19 @@
       "labels": [],
       "epic": "elaborator-kernel",
       "body": "From SW-6017 (Opus). Opus, 40 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6029,
+      "title": "Research: Dart-style collection literals for Stitchwort (collection if/else, for, spread, null-aware ?x elements) and comparable features elsewhere; options, consequences for proofs, formatters, patterns, Map/Set literals; docs/proposals/collection-literals.md",
+      "status": "doing",
+      "agent": "Fable",
+      "where": ".claude/worktrees/SW-6029",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "Matt asked 4 Dec ~21:45: a Fable paper research lane. Builds on list-spread.md (D2309/D2325) and comprehensions.md (D3792). Fable, est. 30 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
