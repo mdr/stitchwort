@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-REWRITE-UNCONFIRMED] Warning: `rewrite` rewrote where the rule's left side is shown, without checking for copies of it hidden inside calls
+    ╭─[ accept/rewrite-near-miss-bounded.sw:49:11 ]
+    │
+ 49 │   rewrite product 3000 3000
+    │           ────────┬────────  
+    │                   ╰────────── rewritten where it is shown
+    │ 
+    │ Note 1: the goal is too large once its calls are computed, so the usual search, over what it computes to, couldn't run
+    │ 
+    │ Note 2: a copy left inside a call (or an unknown of the rule solved differently) shows up as an error in a later step; the proof itself is checked in full
+    │ 
+    │ Note 3: to let the full search run, make the large argument a variable: state a lemma for any `n`
+────╯

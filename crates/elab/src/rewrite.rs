@@ -735,6 +735,9 @@ struct Stats {
     syntactic: u64,
     /// Comparisons by type and conversion.
     conversions: u64,
+    /// Candidates the same as one already found not to be an occurrence,
+    /// and so not compared again ([`Search::rejected`]).
+    cache_hits: u64,
     /// Occurrences replaced.
     matched: u64,
 }
@@ -746,6 +749,7 @@ impl Stats {
         self.bound += other.bound;
         self.syntactic += other.syntactic;
         self.conversions += other.conversions;
+        self.cache_hits += other.cache_hits;
         self.matched += other.matched;
     }
 }
@@ -754,10 +758,9 @@ fn report(span: Span, rules: usize, stats: &Stats, steps: u64) {
     if !crate::metrics::env_on("STITCHWORT_REWRITE_METRICS") {
         return;
     }
-    // There is no conversion cache to hit: every comparison computes afresh.
     eprintln!(
         "rewrite-metrics: at={}..{} rules={rules} visited={} keyed={} bound={} syntactic={} \
-         conversions={} matched={} steps={steps} cache_hits=0",
+         conversions={} matched={} steps={steps} cache_hits={}",
         span.start,
         span.end,
         stats.visited,
@@ -765,7 +768,8 @@ fn report(span: Span, rules: usize, stats: &Stats, steps: u64) {
         stats.bound,
         stats.syntactic,
         stats.conversions,
-        stats.matched
+        stats.matched,
+        stats.cache_hits
     );
 }
 
@@ -1594,6 +1598,7 @@ fn replace_occurrences(
         recent,
         by_instances,
         Reading::Unfolded,
+        Compare::Converting,
         remaining,
     )
 }
@@ -1660,8 +1665,28 @@ impl Reading {
     }
 }
 
+/// How a search compares a candidate with the rule's left side.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Compare {
+    /// The same term, or failing that equal once computed (unified), with
+    /// what is left of the search's budget.
+    Converting,
+    /// As [`Compare::Converting`], but a candidate whose comparison takes
+    /// more than [`BOUNDED_COMPARISON`] steps is taken as not an occurrence,
+    /// rather than ending the search: for a goal whose calls are too large
+    /// to compute ([`as_written::unconfirmed`]), where a near miss written
+    /// as a call (`at 2 mirror * at 2 k` for `at 3 mirror * at 1 k`, `at`
+    /// reading a transform) is told apart only by computing both.
+    Bounded,
+}
+
+/// The steps one comparison may take under [`Compare::Bounded`]: a tenth
+/// of [`UNCONFIRMED_BUDGET`], so that a few near misses leave room for the
+/// occurrence and the checks after it.
+const BOUNDED_COMPARISON: u64 = UNCONFIRMED_BUDGET / 10;
+
 /// [`replace_occurrences`], over the goal and the left side read back as
-/// `reading` says.
+/// `reading` says, comparing candidates as `compare` says.
 #[allow(clippy::too_many_arguments)]
 fn replace_occurrences_as(
     cx: &mut Ctx,
@@ -1673,6 +1698,7 @@ fn replace_occurrences_as(
     recent: usize,
     by_instances: bool,
     reading: Reading,
+    compare: Compare,
     remaining: &mut u64,
 ) -> Result<Replaced> {
     // A decision's test, replaced where the decision is, takes the
@@ -1700,6 +1726,7 @@ fn replace_occurrences_as(
         recent,
         by_instances,
         reading,
+        compare,
         first,
         remaining,
     ) {
@@ -1718,6 +1745,7 @@ fn replace_occurrences_as(
             recent,
             by_instances,
             reading,
+            compare,
             carrying,
             &mut again,
         ) {
@@ -1787,6 +1815,7 @@ fn replace_occurrences_carrying(
     recent: usize,
     by_instances: bool,
     reading: Reading,
+    compare: Compare,
     carrying: Carrying,
     remaining: &mut u64,
 ) -> Result<Replaced> {
@@ -1812,6 +1841,7 @@ fn replace_occurrences_carrying(
         recent,
         by_instances,
         reading,
+        compare,
         *remaining,
     )?;
     search.carry = carried.map(|(carry, equation)| (carry, level, equation, carrying));
@@ -1991,6 +2021,8 @@ struct Search<'a, 'e> {
     /// ([`as_written`]), a candidate is also compared by the arguments of
     /// calls of the same definition, which solves the rule's unknowns.
     reading: Reading,
+    /// How a candidate not the same as the left side is compared.
+    compare: Compare,
     /// Metavariables from this index on were made for the rule.
     rule_metas: usize,
     /// The rule's unknowns that stand for proofs of its premises
@@ -2024,7 +2056,22 @@ struct Search<'a, 'e> {
     /// gives them ([`Search::note_positions`]). Held, not pointed to, so an
     /// entry can't be taken for a later term at the same address.
     positions: RefCell<Vec<(Rc<Term>, Value)>>,
+    /// Candidates found not to be an occurrence since the last match, each
+    /// in the goal's own context. A goal read back unfolded repeats a
+    /// definition's body wherever it is called, and so the same near miss
+    /// (`codes.getOr j 0`, in each `(powers codes size e).getOr j Mod.zero`
+    /// unfolded) thousands of times: compared once, it would otherwise
+    /// spend the search's budget on the same comparison (SW-5997). The
+    /// comparison depends only on the candidate, the left side and the
+    /// unknowns, which a rejection leaves as they were and a match may
+    /// change, so a match empties the list. At most
+    /// [`REJECTED_REMEMBERED`] are kept.
+    rejected: RefCell<Vec<Term>>,
 }
+
+/// The most candidates [`Search::rejected`] remembers: each new candidate
+/// is compared with all of them, by syntax.
+const REJECTED_REMEMBERED: usize = 64;
 
 impl<'a, 'e> Search<'a, 'e> {
     #[allow(clippy::too_many_arguments)]
@@ -2038,6 +2085,7 @@ impl<'a, 'e> Search<'a, 'e> {
         recent: usize,
         by_instances: bool,
         reading: Reading,
+        compare: Compare,
         remaining: u64,
     ) -> Result<Self> {
         let kcx = kernel_context(cx)?;
@@ -2061,6 +2109,7 @@ impl<'a, 'e> Search<'a, 'e> {
             recent,
             by_instances,
             reading,
+            compare,
             rule_metas: equation.rule_metas,
             premise_metas,
             remaining: Cell::new(remaining),
@@ -2071,6 +2120,7 @@ impl<'a, 'e> Search<'a, 'e> {
             carried: Cell::new(false),
             refreshed: RefCell::new(None),
             positions: RefCell::new(Vec::new()),
+            rejected: RefCell::new(Vec::new()),
         })
     }
 }
@@ -2376,10 +2426,27 @@ impl Search<'_, '_> {
             self.stats.borrow_mut().syntactic += 1;
             return Ok(Some(candidate));
         }
-        self.stats.borrow_mut().conversions += 1;
         let position = self.position_type(t);
+        // A lambda's comparison also depends on the type of its position.
+        let remembered = position.is_none();
+        if remembered
+            && (self.rejected.borrow().iter()).any(|r| crate::matching::same(r, &candidate))
+        {
+            self.stats.borrow_mut().cache_hits += 1;
+            return Ok(None);
+        }
+        self.stats.borrow_mut().conversions += 1;
         let snapshot = Snapshot::take(cx);
-        let mut remaining = self.remaining.get();
+        let before = self.remaining.get();
+        // Bounded, a comparison gets at most its share; the rest stays.
+        let (mut remaining, kept) = match self.compare {
+            Compare::Converting => (before, 0),
+            Compare::Bounded => (
+                before.min(BOUNDED_COMPARISON),
+                before.saturating_sub(BOUNDED_COMPARISON),
+            ),
+        };
+        let bounded = kept > 0;
         let outcome = g
             .machine
             .budget
@@ -2458,7 +2525,13 @@ impl Search<'_, '_> {
                         crate::lift::Failure::Mismatch,
                     )?)
             });
-        self.remaining.set(remaining);
+        self.remaining.set(remaining + kept);
+        // A comparison past its share is a candidate left unreplaced: as a
+        // copy hidden in a call is, for the completeness check to find.
+        let outcome = match outcome {
+            Ok(None) if bounded => Ok(Some(false)),
+            outcome => outcome,
+        };
         match outcome {
             Ok(Some(true)) => {
                 // One way: nothing but the rule's own metavariables.
@@ -2473,10 +2546,15 @@ impl Search<'_, '_> {
                 let solved = self.reading.quote(cx, self.lhs)?;
                 *self.lhs_term.borrow_mut() = solved;
                 self.refreshed.take();
+                self.rejected.borrow_mut().clear();
                 Ok(Some(candidate))
             }
             Ok(Some(false)) => {
                 snapshot.restore(cx);
+                let mut rejected = self.rejected.borrow_mut();
+                if remembered && rejected.len() < REJECTED_REMEMBERED {
+                    rejected.push(candidate);
+                }
                 Ok(None)
             }
             Ok(None) => {

@@ -1370,7 +1370,14 @@ Each was run on the example named; the output is quoted, shortened.
     makes a later step fail (the body, an arm) with its own error, never
     makes a wrong proof check (`examples/accept/as-written-unconfirmed.sw`,
     `examples/reject/as-written-unconfirmed-copy.sw`). To get the full
-    search back, make the large argument a variable.
+    search back, make the large argument a variable. A near miss the goal
+    repeats (the same call, computed, wherever a definition's body is
+    copied) is compared once, so it doesn't use up the budget
+    (`examples/goals/rewrite-repeated-near-miss.sw`); and where the goal is
+    too large, a near miss shown beside the occurrence (`at 3001 * at 2999`
+    for `at 3000 * at 3000`) gets a bounded share of the budget, past which
+    it is left like a copy inside a call
+    (`examples/accept/rewrite-near-miss-bounded.sw`).
 - **`E-AUTO-NONE`, `E-AUTO-FALSE`, `E-AUTO-STUCK`**: no decision procedure
   (or one not yet checked, `examples/reject/auto-waiting.sw`); the
   proposition is false (`examples/reject/auto-membership-absent.sw`); it's
