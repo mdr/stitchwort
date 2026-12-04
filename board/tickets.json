@@ -43636,15 +43636,17 @@
     {
       "id": 6022,
       "title": "Bench regression: check-closed-* allocations +10.7% and check-closed-indexed steps +13.9% (allocations +17%), not undone by SW-5991; grew in two parts (before 6e62e4fe8, and 6e62e4fe8..5d3ee086e)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6022",
       "labels": [],
       "epic": "performance",
-      "body": "From Overmind's 5d3ee086e cycle and its 20:57 measurement at c6a198ec0. Overmind bisecting the second part (88 commits). Then profile and fix, Opus.\n\n21:09 Overmind: the later part is ab28ef09f, Merge SW-5937 (repeated-name sweep): check-closed-indexed steps +60.7 k (+4.1%), allocations +3.9%. Likely the repeated-name lowering (DecEq.decide with fall-through) costs more than the == it replaced in std List.indexOf/lookup/stripPrefix/removeFirst. Fix the lowering, not the code (readability over check speed). Earlier +6-9% before 6e62e4fe8 not bisected yet.\n\n21:10: lane started, Opus, est. 45 min (profile first).\n\n21:26: lane done (8782348b0, 15 min, est. 45). Cause: Decidable.notNotOf (a guard lemma) lived in std/Decidable, so the sweep's first guard in List/Toolkit made every list-using program load it; moved into core. check-closed-indexed 1,536,703 → 1,476,007. Remaining +3.8% is the older, pre-6e62e4fe8 part. Findings SW-6030 SW-6031.",
+      "body": "From Overmind's 5d3ee086e cycle and its 20:57 measurement at c6a198ec0. Overmind bisecting the second part (88 commits). Then profile and fix, Opus.\n\n21:09 Overmind: the later part is ab28ef09f, Merge SW-5937 (repeated-name sweep): check-closed-indexed steps +60.7 k (+4.1%), allocations +3.9%. Likely the repeated-name lowering (DecEq.decide with fall-through) costs more than the == it replaced in std List.indexOf/lookup/stripPrefix/removeFirst. Fix the lowering, not the code (readability over check speed). Earlier +6-9% before 6e62e4fe8 not bisected yet.\n\n21:10: lane started, Opus, est. 45 min (profile first).\n\n21:26: lane done (8782348b0, 15 min, est. 45). Cause: Decidable.notNotOf (a guard lemma) lived in std/Decidable, so the sweep's first guard in List/Toolkit made every list-using program load it; moved into core. check-closed-indexed 1,536,703 → 1,476,007. Remaining +3.8% is the older, pre-6e62e4fe8 part. Findings SW-6030 SW-6031.\n\nVerified on main (repeat examples, hashes, warning and hash pins, Aoc.Common) and pushed. Remaining +3.8% is the older part, Overmind bisecting. Model result: Opus, worked, 15 min (est. 45).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "8782348b0"
+      ]
     },
     {
       "id": 6023,
