@@ -1,5 +1,5 @@
 {
-  "next": 5984,
+  "next": 5986,
   "tickets": [
     {
       "id": 47,
@@ -42419,7 +42419,7 @@
       "where": ".claude/worktrees/SW-5935",
       "labels": [],
       "epic": "performance",
-      "body": "From SW-5894 (Opus). Orchestrator's call: the time stays at the language's meaning; the machine must match. Reproduce with SW-5894's cost_audit bumpFresh. Opus, 45 min. Relates to SW-5893.\n\nSW-5949 (4 Dec): the machine also copies the second of two pushes in (array.push 1, array.push 2) and the + form (pushTwo 50: 2 ArrayCopies; time and cost audit charge 1). Likely the same lending in crates/rt/src/borrow.rs. Also table.cells.set at the record's last use is charged a copy, pending a runtime check. Raise priority: the time now undercharges the machine in more shapes.\n\n17:02: lane started, Opus, est. 50 min.",
+      "body": "From SW-5894 (Opus). Orchestrator's call: the time stays at the language's meaning; the machine must match. Reproduce with SW-5894's cost_audit bumpFresh. Opus, 45 min. Relates to SW-5893.\n\nSW-5949 (4 Dec): the machine also copies the second of two pushes in (array.push 1, array.push 2) and the + form (pushTwo 50: 2 ArrayCopies; time and cost audit charge 1). Likely the same lending in crates/rt/src/borrow.rs. Also table.cells.set at the record's last use is charged a copy, pending a runtime check. Raise priority: the time now undercharges the machine in more shapes.\n\n17:02: lane started, Opus, est. 50 min.\n\n17:21: lane done (d07a89914, 18 min, est. 50). Cause: code.rs let case counted the let's own slot live while compiling its value, so an inlined let on the same slot copied at its last read. Merged; verifying. Findings SW-5984 SW-5985.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -43080,6 +43080,32 @@
       "labels": [],
       "epic": "std-library",
       "body": "AoC session, 4 Dec, with SW-5980/5981. Routine std proofs. Sonnet, 30 min.\n\n17:18: lane started, Sonnet, est. 30 min; Matt: AoC needs are the priority.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5984,
+      "title": "Time over-charges a record's array field set at the record's last use ({ cells = table.cells.set i 1, total = … }: time charges a copy, the machine makes none since SW-5935); fix the elaborator's last-use analysis (consume) to match",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "From SW-5935 (Opus): its Table.mark probe makes 0 ArrayCopies; check against SW-5949's exact shape first. Opus, 40 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5985,
+      "title": "run: a --copies flag that always prints the ArrayCopies count (today shown only past 10 copies / 10,000 elements)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "dev-loop-speed",
+      "body": "From SW-5935 (Opus). Sonnet or DeepSeek, 20 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
