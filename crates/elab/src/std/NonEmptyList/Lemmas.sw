@@ -342,3 +342,17 @@ theorem NonEmptyList.getOrMapLt ∀ (xs: NonEmptyList a) (index: Nat) (fallback:
     (below: index < xs.length) (f: a → b):
     (xs.map f).getOr index other = f (xs.getOr index fallback) :=
   List.getOrMapLt xs.toList index fallback other below f
+
+theorem NonEmptyList.flattenToList ∀ (xss: NonEmptyList (NonEmptyList a)):
+    xss.flatten.toList = xss.toList.flatMap NonEmptyList.toList :=
+  byComputing
+
+--| A flattened list is as long as its lists put together.
+theorem NonEmptyList.lengthFlatten ∀ (xss: NonEmptyList (NonEmptyList a)):
+    xss.flatten.length = xss.sumBy NonEmptyList.length :=
+  let rest := xss.tail.flatMap NonEmptyList.toList
+  arithmetic [
+    List.lengthAppend xss.head.tail rest,
+    List.lengthFlatMap NonEmptyList.toList xss.tail,
+    List.sumByCons xss.tail xss.head NonEmptyList.length
+  ]

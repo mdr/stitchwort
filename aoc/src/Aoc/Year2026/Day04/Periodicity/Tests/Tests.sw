@@ -20,10 +20,10 @@ def barcodesOf (text: Text): NonEmptyList Barcode :=
   let unreadable: Barcode := { head = Stripe.Unreadable, tail = [] }
   Fail.toResult (() => parseBarcodes text) |> .getOrElse { head = unreadable, tail = [] }
 
-def codesOf (line: Text): NonEmptyList Nat := Barcode.join (barcodesOf line) |> .map stripeCode
+def codesOf (line: Text): NonEmptyList Nat := (barcodesOf line).flatten |> .map stripeCode
 
 def fewestBothWays (line: Text): List Nat :=
-  let barcode := Barcode.join (barcodesOf line)
+  let barcode := (barcodesOf line).flatten
   [fewestInstructions barcode, Aoc.Year2026.Day04.Barcode.fewestInstructions barcode]
 
 test "the modulus found suits, at every size" := (0 ..< 12).all (width =>

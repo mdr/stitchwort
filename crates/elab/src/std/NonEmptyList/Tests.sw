@@ -122,3 +122,7 @@ test "List.toNonEmpty, List.nonEmpty" :=
   ([1, 2, 3].toNonEmpty).toList == [1, 2, 3]
     ∧ ([1, 2, 3].nonEmpty == Some { head = 1, tail = [2, 3] })
     ∧ (([]: List Nat).nonEmpty == None)
+
+test "NonEmptyList.flatten" :=
+  let xss: NonEmptyList (NonEmptyList Nat) := { head = { head = 1, tail = [2] }, tail = [{ head = 3, tail = [] }] }
+  xss.flatten.toList == [1, 2, 3]
