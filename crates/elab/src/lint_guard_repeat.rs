@@ -43,15 +43,18 @@ struct Binder<'a> {
     fixed: bool,
 }
 
-fn binders<'a>(p: &'a Pattern, in_or: bool, out: &mut Vec<Binder<'a>>) {
+// Depth: the recursion follows the pattern's written nesting, bounded by
+// `Lower::node_pattern`'s stack guard; the right spine of a list or tuple,
+// whose length has no such bound, is a loop.
+fn binders<'a>(mut p: &'a Pattern, in_or: bool, out: &mut Vec<Binder<'a>>) {
+    while let Pattern::Tuple(a, b, _) | Pattern::Cons(a, b, _) = p {
+        binders(a, in_or, out);
+        p = b;
+    }
     match p {
         Pattern::Var(name) => out.push(Binder { name, fixed: in_or }),
         Pattern::TextRest(name) => out.push(Binder { name, fixed: true }),
         Pattern::Ctor(_, args, _) => args.iter().for_each(|p| binders(p, in_or, out)),
-        Pattern::Tuple(a, b, _) | Pattern::Cons(a, b, _) => {
-            binders(a, in_or, out);
-            binders(b, in_or, out);
-        }
         Pattern::Named(_, p, _) => binders(p, in_or, out),
         Pattern::Prefix { rest, .. } => binders(rest, in_or, out),
         Pattern::Record { fields, .. } | Pattern::CtorFields { fields, .. } => {
