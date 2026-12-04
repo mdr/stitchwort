@@ -10,6 +10,7 @@ Decidable
 Char
 Division
 ListOptionPair
+ToList
 Result
 Ordering
 Helpers

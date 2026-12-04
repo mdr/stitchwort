@@ -41,6 +41,9 @@ def Set.isEmpty (set: Set k [ord := o]): Bool := Map.isEmpty set.items
 --| The keys, in order, each once; a key is in it exactly when the set contains it ([`Set.memToList`]).
 def Set.toList (set: Set k [ord := o]): List k := Map.keys set.items
 
+--| A set lists its elements in order: `Set.toList`.
+instance Set.instToList: ToList (Set k [ord := o]) k := { toList = Set.toList }
+
 --| `set.contains key` reads as `key` being one of the set's keys, `key ∈ set.toList`:
 --| a fact `set.contains key = True` is taken apart as that, and built from it. (`key ∈ set`
 --| is this fact itself, so it can't be the reading; [`Set.memToList`] is the same statement

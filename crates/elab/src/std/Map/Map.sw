@@ -58,6 +58,9 @@ def List.toMap [auto ord: Ord k] (items: List (k, v)): Map k v := Map.fromList i
 --| The entries, in key order ([`Map.toListSorted`]), each key once ([`Map.keysDistinct`]).
 def Map.toList (m: Map k v [ord := o]): List (k, v) := Quot.lift Map.Raw.toList (a b same => same) m.raw
 
+--| A map lists its entries as `(key, value)` pairs in key order: `Map.toList`.
+instance Map.instToList: ToList (Map k v [ord := o]) (k, v) := { toList = Map.toList }
+
 --| The value at `key`, if there is one, in O(log n) comparisons ([`Map.getTimeAtMost`]).
 def Map.get [auto ord: Ord k] (m: Map k v) (key: k): Option v :=
   Quot.lift (Map.Raw.get key) (a b same => Map.Raw.getRespects key a b same) m.raw

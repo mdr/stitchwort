@@ -38,6 +38,9 @@ def List.toArray (xs: List a): Array a := { toList = xs }
 --| The array of a list's elements, in order: `Array.fromList xs` is `xs.toArray`.
 def Array.fromList (xs: List a): Array a := { toList = xs }
 
+--| An array lists its elements in order: its `toList` field.
+instance Array.instToList: ToList (Array a) a := { toList = Array.toList }
+
 --| The array with no elements.
 def Array.empty: Array a := { toList = [] }
 

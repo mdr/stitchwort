@@ -77,6 +77,9 @@ def Vec.toList: (xs: Vec a n) → List a
   | VNil => []
   | VCons x xs => [x, ..Vec.toList xs]
 
+--| A vector lists its elements: `Vec.toList`.
+instance Vec.instToList: ToList (Vec a n) a := { toList = Vec.toList }
+
 --| A list as a vector of its length, given the length: each `VCons`'s length
 --| `n` is a number already computed.
 -- (Building `VCons x (fromList xs)` against the type `Vec a (List.length (Cons

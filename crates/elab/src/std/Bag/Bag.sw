@@ -126,6 +126,9 @@ def Bag.isEmpty (bag: Bag k [ord := o]): Bool := bag.counts.isEmpty
 def Bag.toList (bag: Bag k [ord := o]): List k :=
   bag.counts.toList.flatMap (entry => List.replicate entry.snd entry.fst)
 
+--| A bag lists its items, each repeated as often as it is held: `Bag.toList`.
+instance Bag.instToList: ToList (Bag k [ord := o]) k := { toList = Bag.toList }
+
 --| The distinct items, each once. Its `size` is the number of distinct items.
 def Bag.toSet (bag: Bag k [ord := o]): Set k [ord := o] := bag.counts.keySet
 

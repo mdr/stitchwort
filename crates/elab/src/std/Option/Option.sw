@@ -152,6 +152,9 @@ def Option.toList: (option: Option a) → List a
   | None => []
   | Some x => [x]
 
+--| An option lists its value, if any: `Option.toList`.
+instance Option.instToList: ToList (Option a) a := { toList = Option.toList }
+
 --| Removes one layer of option: `Some (Some 3)` becomes `Some 3`, and a `None` at either layer
 --| becomes `None`. It is `flatMap id`: `(Some (Some 3)).flatten` is `Some 3`.
 def Option.flatten: (nested: Option (Option a)) → Option a
