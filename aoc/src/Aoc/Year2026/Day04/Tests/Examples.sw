@@ -14,6 +14,7 @@ test "o??v???y takes 5" := tryFewest "o??v???y" == Ok 5
 test "??bg?v?? takes 4" := tryFewest "??bg?v??" == Ok 4
 test "??b????? takes 1" := tryFewest "??b?????" == Ok 1
 test "??? takes 1" := tryFewest "???" == Ok 1
+test "rgb takes 3, with no shorter length left to try" := tryFewest "rgb" == Ok 3
 test "the example takes 16 in all" := trySolve1 example == Ok 16
 test "a letter that isn't a colour fails" := !(trySolve1 "rx\n").isOk
 test "an empty barcode fails" := !(trySolve1 "rg\n\nb\n").isOk
