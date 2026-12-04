@@ -11,7 +11,10 @@
 //! made in a declaration that is rewound and checked again stays noted, so
 //! a recheck can only find fewer unused names, never more. A dot call (`xs.toSet`), a pipe
 //! section and an instance are found from types, never through an import,
-//! so they don't count: that is the case the lint is for.
+//! so they don't count: that is the case the lint is for. Nor does a lookup
+//! made only to print a name (a type in a message, or the editor's hovers,
+//! which `check` doesn't make), so the editor and `lint --fix` find what
+//! `lint` does.
 //!
 //! Left alone (docs/syntax.md, "Lints"): `import N (..)`; an item that
 //! didn't register (an error, a repeat, a constructor listed beside its
