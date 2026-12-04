@@ -1,5 +1,5 @@
 {
-  "next": 5936,
+  "next": 5938,
   "tickets": [
     {
       "id": 47,
@@ -42392,6 +42392,32 @@
       "labels": [],
       "epic": "performance",
       "body": "From SW-5894 (Opus). Orchestrator's call: the time stays at the language's meaning; the machine must match. Reproduce with SW-5894's cost_audit bumpFresh. Opus, 45 min. Relates to SW-5893.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5936,
+      "title": "Lint hint: an arm guard comparing two names bound in the same arm's patterns (| (a, b) if a = b => …) suggests writing the name twice; --fix rewrites it (same term, D3946). Leave examples that test guards themselves",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "Matt, 4 Dec: 'could this be a hint ... that you could actually unify them?' Only DecEq '=' guards are the same term; '==' (Bool) guards differ, so hint on '=' only, or on '==' with a note. Wording orchestrator's. Sonnet, 30 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5937,
+      "title": "Sweep: use repeated names where an arm's body tests two of its own pattern names (if x == y then A else B, e.g. List.stripPrefix, List.indexOf, List.lookup, eqTexts in examples, AoC Common Bits/Placement, Day10/Day19, DocDump.firstDifference) by splitting into a repeat arm and a general arm, where it reads better; fix proofs about them",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "Matt, 4 Dec. After SW-5936. Different term (DecEq '=' instead of Bool '==', and an extra arm), so hashes and proofs about these move; migration cost doesn't count (D2303). Judge each site on readability; report the ones left. About 15 std/AoC sites plus ~15 examples. Sonnet, 45 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
