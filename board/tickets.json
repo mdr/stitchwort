@@ -1,5 +1,5 @@
 {
-  "next": 6059,
+  "next": 6060,
   "tickets": [
     {
       "id": 47,
@@ -44135,6 +44135,19 @@
       "labels": [],
       "epic": "editor-playground",
       "body": "From SW-5994: JS changes unexercised. Sonnet, 20 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6059,
+      "title": "Regression: a recursion through a native over a glued call (1 + outer k x) now takes four frames per level, not three (SW-6017's GluedNative frame), so such recursions hit the depth limit at 3/4 the depth; nat_add_rule::a_read_counts_its_forcing_against_the_depth_limit_on_its_own fails (outer 1000 alone is 4000 frames > 3000)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "Overmind rolling check de797a78b (23:41, 4 Dec); reproduced on main 7c9a4eb2e (23:50). Options: don't count the GluedNative frame against the limit (it holds no recursion of its own), fold it into the existing frame, or the known-stuck lazy natives of SW-6032. Keep the test's limits as they are. Fable review noted the frame count (SW-6017 review finding 6). Opus, 30 min. First on 5 Dec with SW-6056.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
