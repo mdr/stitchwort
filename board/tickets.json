@@ -1,5 +1,5 @@
 {
-  "next": 6023,
+  "next": 6024,
   "tickets": [
     {
       "id": 47,
@@ -43312,15 +43312,17 @@
     {
       "id": 5998,
       "title": "guard-repeat hint: also fire on an arm body 'if x == y then A else B' (and x == p && …) testing two of the arm's own pattern names, not only on a guard",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5998",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-5937 (Sonnet): every sweep site was found by grep. Sonnet, 30 min.\n\n20:40: lane started, Sonnet, est. 30 min.",
+      "body": "From SW-5937 (Sonnet): every sweep site was found by grep. Sonnet, 30 min.\n\n20:40: lane started, Sonnet, est. 30 min.\n\nVerified on main (example snapshot re-recorded: the lane formatted the example after recording) and pushed. Model result: Sonnet, needed fixes (stale example snapshot after fmt), 17 min (est. 30).",
       "created": "2026-12-04",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "bd003ed0c"
+      ]
     },
     {
       "id": 5999,
@@ -43638,6 +43640,19 @@
       "labels": [],
       "epic": "performance",
       "body": "From Overmind's 5d3ee086e cycle and its 20:57 measurement at c6a198ec0. Overmind bisecting the second part (88 commits). Then profile and fix, Opus.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6023,
+      "title": "lint --fix FILE on a file outside a project says 'no stitchwort.yaml' though its own note says to pass a path",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From SW-5998 (Sonnet). DeepSeek, 15 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
