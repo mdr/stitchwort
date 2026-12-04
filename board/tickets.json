@@ -43606,12 +43606,12 @@
     {
       "id": 6020,
       "title": "NonEmptyList.length computes to Succ xs.tail.length: rewrite can't find a pattern stated with xs.length (day 4 Correct.sw goodShiftAt) and arithmetic sees L * L as tail.length * (tail.length + 1), a different atom",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6020",
       "labels": [],
       "epic": "proof-automation",
-      "body": "Matt's direction (relayed by the AoC session, 4 Dec): NonEmptyList as usable as List wherever it makes sense, no proofs routed through toList. Found converting AoC 2026 day 4 to NonEmptyList barcodes (ae123ef55). Options: keep .length folded in goals and in arithmetic's atoms, or have arithmetic normalise Succ before taking a product as an atom. Day 4 workaround: squareBound and part2Shape in Proofs/Cost.sw. Opus, 60 min.",
+      "body": "Matt's direction (relayed by the AoC session, 4 Dec): NonEmptyList as usable as List wherever it makes sense, no proofs routed through toList. Found converting AoC 2026 day 4 to NonEmptyList barcodes (ae123ef55). Options: keep .length folded in goals and in arithmetic's atoms, or have arithmetic normalise Succ before taking a product as an atom. Day 4 workaround: squareBound and part2Shape in Proofs/Cost.sw. Opus, 60 min.\n\n20:58: lane started, Opus, est. 60 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
