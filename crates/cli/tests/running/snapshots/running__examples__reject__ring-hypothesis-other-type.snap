@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ALGEBRA] Error: `algebra` takes equations between `Mod 7`s, and this is `x = y`
+   ╭─[ reject/ring-hypothesis-other-type.sw:6:83 ]
+   │
+ 6 │ theorem otherType ∀ (a b: Mod 7) (x y: Nat) (h: x = y): a + b = b + a := algebra [h]
+   │                                                                                   ┬  
+   │                                                                                   ╰── not an equation of the goal's type
+   │ 
+   │ Note: each hypothesis of `algebra [h1, h2]` proves `l = r` between `Mod 7`s, like the goal
+───╯

@@ -1,0 +1,21 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ALGEBRA] Error: `algebra` can't prove `(a.pow 65).mul a = a.pow 66`
+   ╭─[ reject/ring-pow-too-large.sw:6:76 ]
+   │
+ 6 │ theorem tooLarge ∀ [n: Nat] (a: Mod n): Mod.pow a 65 * a = Mod.pow a 66 := algebra
+   │                                                                            ───┬───  
+   │                                                                               ╰───── the two sides are different polynomials
+   │ 
+   │ Note 1: left:  a.pow 65 * a
+   │ 
+   │ Note 2: right: a.pow 66
+   │ 
+   │ Note 3: the left side has `a.pow 65 * a` more and `a.pow 66` less
+   │ 
+   │ Note 4: `a.pow 65` is an unknown to `algebra`: a power is multiplied out only when its exponent is a number, at most 64
+   │ 
+   │ Note 5: `a.pow 66` is an unknown to `algebra`: a power is multiplied out only when its exponent is a number, at most 64
+───╯

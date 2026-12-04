@@ -162,7 +162,9 @@ fn ring_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     let mut reader = Reader::default();
     if sort == Sort::Ring {
         let Some(generic) = &lib.generic else {
-            return Err(not_equation(cx));
+            return Err(not_equation(cx).with_note(
+                "in a library file, `algebra` at this type needs `Std.Ring.prove` loaded (std/Ring/Generic.sw)",
+            ));
         };
         match ring_instance(cx, generic, &goal_ty)? {
             Some(dict) => {
@@ -1194,6 +1196,9 @@ struct Reader {
     ints: usize,
     /// The ring, when the goal is in one ([`Sort::Ring`]).
     ring: Option<RingAt>,
+    /// A method of the ring's interfaces was met at a dictionary that isn't
+    /// the ring's own, so it was left as an atom.
+    other_dict: bool,
 }
 
 /// The largest exponent `algebra` multiplies out: a power is a product of
@@ -1254,6 +1259,9 @@ impl Reader {
         if let Some(r) = self.ring_op(cx, lib, value)? {
             return Ok(r);
         }
+        if let Some(r) = self.unfold_ring_call(cx, lib, value)? {
+            return Ok(r);
+        }
         let forced = force(&cx.g(), value.clone())?;
         if let Value::Neutral(Head::Meta(_), _) = forced {
             return Ok(Err(Unknown));
@@ -1269,6 +1277,35 @@ impl Reader {
             forced
         };
         Ok(Ok(R::Atom(self.atom(cx, lib, Sort::Ring, atom)?)))
+    }
+
+    /// A call of the user's own function, unfolded once and read if its body
+    /// starts with one of the ring's operations (`double x` for
+    /// `def double x := x + x`). `Mod`'s own functions are never unfolded
+    /// (each is a record), nor are the operations themselves, whose
+    /// failure to read has a reason (another dictionary, an exponent too
+    /// large).
+    fn unfold_ring_call(
+        &mut self,
+        cx: &Ctx,
+        lib: &Lib,
+        value: &Value,
+    ) -> Result<Option<std::result::Result<R, Unknown>>> {
+        let Value::Call(id, spine, _) = value else {
+            return Ok(None);
+        };
+        if stitchwort_core::value::is_call_field(spine) {
+            return Ok(None);
+        }
+        let g = cx.g();
+        if lib.generic().op(*id).is_some() || g.def(*id).path().starts_with("Std.Mod.") {
+            return Ok(None);
+        }
+        let unfolded = stitchwort_core::value::unfold_once(&g, *id, spine.clone())?;
+        match def_args(&unfolded) {
+            Some((head, _)) if lib.generic().op(head).is_some() => self.ring_op(cx, lib, &unfolded),
+            _ => Ok(None),
+        }
     }
 
     /// `value` read as one of the ring's operations, if it is one with its
@@ -1292,6 +1329,7 @@ impl Reader {
         if let Some(which) = op.dict
             && !ring.is_dict(cx, which, &args[1])?
         {
+            self.other_dict = true;
             return Ok(None);
         }
         let operands = &args[op.leading..];
@@ -1704,6 +1742,11 @@ fn different(
             cx.show(&atom.value),
             atom.unsupported.unwrap_or_default()
         ));
+    }
+    if sort == Sort::Ring && reader.other_dict {
+        d = d.with_note(
+            "the goal has `+`, `*` or other operations at an instance that isn't the one inside the type's `CommutativeRing` instance, so `algebra` reads them as unknowns; make the `CommutativeRing` instance's `Add` and `Mul` the type's own",
+        );
     }
     let subtraction = |a: &&Atom| a.unsupported == Some(SUBTRACTION);
     if sort == Sort::Nat && reader.atoms.iter().any(|a| subtraction(&a)) {

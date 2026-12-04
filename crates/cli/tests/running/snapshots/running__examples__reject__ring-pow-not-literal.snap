@@ -1,0 +1,21 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ALGEBRA] Error: `algebra` can't prove `a.pow (k + 1) = a.mul (a.pow k)`
+   ╭─[ reject/ring-pow-not-literal.sw:6:91 ]
+   │
+ 6 │ theorem notLiteral ∀ [n: Nat] (a: Mod n) (k: Nat): Mod.pow a (k + 1) = a * Mod.pow a k := algebra
+   │                                                                                           ───┬───  
+   │                                                                                              ╰───── the two sides are different polynomials
+   │ 
+   │ Note 1: left:  a.pow (k + 1)
+   │ 
+   │ Note 2: right: a * a.pow k
+   │ 
+   │ Note 3: the left side has `a.pow (k + 1)` more and `a * a.pow k` less
+   │ 
+   │ Note 4: `a.pow (k + 1)` is an unknown to `algebra`: a power is multiplied out only when its exponent is a number, at most 64
+   │ 
+   │ Note 5: `a.pow k` is an unknown to `algebra`: a power is multiplied out only when its exponent is a number, at most 64
+───╯
