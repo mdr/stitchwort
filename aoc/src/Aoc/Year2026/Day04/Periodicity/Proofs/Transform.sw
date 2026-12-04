@@ -27,7 +27,13 @@ theorem transformIsDft ∀ [n: Nat]
     (halfTurn: HalfTurn root values.size) (k: Nat)
     (below: k < values.size):
     (transform root values).getOr k Mod.zero = dft root values k :=
-  ?
+  let (width, sizeIs) := powerOfTwo
+  let widthIs: Nat.log2 values.size = width := rewrite sizeIs then log2Pow width
+  let reordered := Array.tabulate values.size (index => values.getOr (Nat.reverseBits width index) Mod.zero)
+  let holds :=
+    levelsHold root values width width 0 reordered sizeIs halfTurn arithmetic (initialHolds root values width)
+  let allLevels := rewrite (arithmetic: 0 + width = width) at holds then holds
+  rewrite transformFold root values, widthIs then finalIsDft root values width _ sizeIs allLevels k below
 
 --| Transforming back, with the inverse root and divided by the size, gives the values again.
 theorem inverseTransformDft ∀ [n: Nat]
