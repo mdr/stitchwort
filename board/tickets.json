@@ -1,5 +1,5 @@
 {
-  "next": 6022,
+  "next": 6023,
   "tickets": [
     {
       "id": 47,
@@ -43625,6 +43625,19 @@
       "labels": [],
       "epic": "diagnostics",
       "body": "From the AoC session, 4 Dec (crates/elab/src/std/NonEmptyList/Time.sw). DeepSeek, 20 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6022,
+      "title": "Bench regression: check-closed-* allocations +10.7% and check-closed-indexed steps +13.9% (allocations +17%), not undone by SW-5991; grew in two parts (before 6e62e4fe8, and 6e62e4fe8..5d3ee086e)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "From Overmind's 5d3ee086e cycle and its 20:57 measurement at c6a198ec0. Overmind bisecting the second part (88 commits). Then profile and fix, Opus.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
