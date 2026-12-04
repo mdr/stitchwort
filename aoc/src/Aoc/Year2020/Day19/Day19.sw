@@ -11,9 +11,10 @@
 --| every way a rule can match a start of it, as what is left after each,
 --| so a rule that can repeat is no special case. `fuel` bounds the depth of
 --| rules within rules; `Rules.enough` is enough for the puzzle's rules
---| (`Rules.productive` says when). The proofs, that the parser reads the
---| puzzle's format and that a message matches exactly when the puzzle says
---| it does, are in `Aoc.Year2020.Day19.Proofs` (Proofs/), and the tests in
+--| (`Rules.productive` says when, and `main` refuses rules that aren't).
+--| The proofs, that the parser reads the puzzle's format and that a message
+--| matches exactly when the puzzle says it does, are in
+--| `Aoc.Year2020.Day19.Proofs` (Proofs/), and the tests in
 --| `Aoc.Year2020.Day19.Tests` (Tests/); `run` checks neither.
 
 namespace Aoc.Year2020.Day19
@@ -21,6 +22,7 @@ import Std (Char, Fail, IO, List, Map, Nat, Option, Parse, Text)
 
 def main(): {IO, Fail} () :=
   let received := parseReceived IO.readAll()
+  received.requireProductive
   IO.print "Part 1: ${received.matchingCount}"
   IO.print "Part 2: ${received.withLoops.matchingCount}"
 
@@ -176,3 +178,10 @@ def Received.withLoops (received: Received): Received := { received |
     ]
   }
 }
+
+--| Fails unless the rules are productive, both as given and with part 2's
+--| loops: only then is [`Rules.enough`] enough fuel, so that a message left
+--| unmatched really doesn't match.
+def Received.requireProductive (received: Received): {Fail} () :=
+  if received.rules.productive && received.withLoops.rules.productive then ()
+  else Fail.fail "a rule has no alternatives, or can come back to itself without reading a letter"
