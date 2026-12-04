@@ -1,5 +1,5 @@
 {
-  "next": 5989,
+  "next": 5991,
   "tickets": [
     {
       "id": 47,
@@ -43155,6 +43155,32 @@
       "labels": [],
       "epic": "diagnostics",
       "body": "From SW-5964 (Overmind). Sonnet, 30 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5989,
+      "title": "rewrite writes its rewritten hypothesis computed rather than as written (rewrite same at big gives depthAt k (Node (Node …)) for grow 2; AoC day 4 sees transform.butterflies / findTransformModulus unfolded), and rewrite big on a goal with a huge side runs out (E-RESOURCE); write results as the source wrote them",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From SW-5986 (Opus); repro was scratchpad/sw-5986/probe/p2.sw (copied to scratchpad/sw-5989-repro). AoC session's day 4 workarounds simplify after. Opus, 45 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5990,
+      "title": "arithmetic: cache atoms too large to write out within one call (each such fact costs a failed 2,000,000-node attempt, ~1 s)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "From SW-5986 (Opus). Sonnet, 30 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
