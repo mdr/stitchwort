@@ -41134,15 +41134,17 @@
     {
       "id": 5844,
       "title": "Prefix - on a call whose declared result type is a non-number with Neg (-(up 1 2) where up returns Coords YUp) is read as Int: E-TYPE-MISMATCH 'this - makes it an Int'; works with a type ascription",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "SW-5844",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From the AoC session, 3 Dec (SW-5539 stage 2 bug). Repro: aoc/src/Aoc/Common/Tests/Plane.sw, def up (x y: Int): Coords YUp := { x, y }; test -(up 1 2) == up (-1) (-2). Workaround in 5bd271d42: -(up 1 2: Coords YUp). Suspect the stage 1 'undecided - group waits for a number type' rule deciding from syntax / sibling literals before inferring the operand. Expected: -e uses e's type's Neg when known, as + does. Bug fix carries a test. Opus/Fable, 30 min. Queued: Matt travelling, no new lanes (3 Dec).\n\n10:04 4 Dec: Opus build lane, est. 30 min.\n\n10:24: lane done (f07b37152, 20 min, est. 30): numbers.rs group_with skipped literal-bearing operands then defaulted to Int; new step minus_leaf_decides lets a non-number operand with the needed instances decide; narrowed to keep D732 (Float). Plane test annotation dropped. D3943 (Float too) on the decisions page. Merged; verifier running.",
+      "body": "From the AoC session, 3 Dec (SW-5539 stage 2 bug). Repro: aoc/src/Aoc/Common/Tests/Plane.sw, def up (x y: Int): Coords YUp := { x, y }; test -(up 1 2) == up (-1) (-2). Workaround in 5bd271d42: -(up 1 2: Coords YUp). Suspect the stage 1 'undecided - group waits for a number type' rule deciding from syntax / sibling literals before inferring the operand. Expected: -e uses e's type's Neg when known, as + does. Bug fix carries a test. Opus/Fable, 30 min. Queued: Matt travelling, no new lanes (3 Dec).\n\n10:04 4 Dec: Opus build lane, est. 30 min.\n\n10:24: lane done (f07b37152, 20 min, est. 30): numbers.rs group_with skipped literal-bearing operands then defaulted to Int; new step minus_leaf_decides lets a non-number operand with the needed instances decide; narrowed to keep D732 (Float). Plane test annotation dropped. D3943 (Float too) on the decisions page. Merged; verifier running.\n\nVerified on main: operator/float-minus/negative/int-neg examples, prelude hash, Aoc.Common.Tests 100/100 no cache. Model result: Opus, worked, 20 min (est. 30). Push waits for SW-5852's fix.",
       "created": "2026-12-03",
       "updated": "2026-12-04",
-      "commits": []
+      "commits": [
+        "f07b37152"
+      ]
     },
     {
       "id": 5845,
