@@ -4161,16 +4161,6 @@ pub(crate) enum CtorSlot<'a> {
     Named(&'a str),
 }
 
-impl<'a> Receiver<'a> {
-    /// The written type's head, when that is all there is to know.
-    pub(crate) fn written(&self) -> Option<&'a ast::Name> {
-        match self {
-            Receiver::Type(head) => Some(head),
-            Receiver::Field(..) | Receiver::Dot(..) | Receiver::Call(..) => None,
-        }
-    }
-}
-
 /// A reference no declaration can have: a `rewrite` is here, or another
 /// proof that may be `arithmetic`'s (a `cases`, or a recursive call of a
 /// definition with `decreasing` that gives no proof). A program's module
@@ -4382,7 +4372,7 @@ fn field_head<'i>(
 /// none of the parameters passed stands for. Not for one with parameter
 /// defaults, since a default fills a parameter no argument is written for,
 /// nor for a synonym, which is a type.
-fn signature_result_head(decl: &Decl, applied: usize) -> Option<&ast::Name> {
+pub(crate) fn signature_result_head(decl: &Decl, applied: usize) -> Option<&ast::Name> {
     let Decl::Signature {
         ty,
         synonym: false,
