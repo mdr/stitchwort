@@ -2365,10 +2365,6 @@ impl Elaborator {
         signature_result_head(items[j].decl, applied)
     }
 
-    /// The key of the data type `head` names, if it is one (of this module
-    /// or the library): the namespace a dot call on a value of that type
-    /// looks in. `None` for anything else (a synonym, say), which dot calls
-    /// may unfold.
     /// What `owner.field` names, where `owner` is written as a name that
     /// isn't local and `field` is a member declared under it (`f.unfold`,
     /// an equation the module declares for `f`): that member, which the
@@ -2386,6 +2382,10 @@ impl Elaborator {
         self.scope.entry(&member).map(|(_, global, _)| global)
     }
 
+    /// The key of the data type `head` names, if it is one (of this module
+    /// or the library): the namespace a dot call on a value of that type
+    /// looks in. `None` for anything else (a synonym, say), which dot calls
+    /// may unfold.
     fn dot_namespace(&self, head: &ast::Name) -> Option<String> {
         match self.resolve(&head.text) {
             crate::scope::Resolved::Found {
