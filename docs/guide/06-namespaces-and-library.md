@@ -259,6 +259,17 @@ theorem upTo ∀ (x n: Nat) (h: x ∈ 0 ..< n): x < n := arithmetic
 
 In a proof, `arithmetic` and `auto` read `x ∈ a ..< b` (and `..=`) as the two bounds `a ≤ x` and `x < b`, and prove such a membership from them, as the two theorems above do. A membership in a list written out, `x ∈ [1, 2, 3]`, they read as one case per element. `List.memRange` says the same as a lemma, `x ∈ a ..< b ↔ a ≤ x < b`, and `List.lengthRange` gives the length. As a `Bool`, `x in a ..< b` is two comparisons, however long the range (`List.inRange`; `List.inRangeIff` and `List.containsRange` tie it to the membership and to `contains`). A range is never written in brackets: `[0 ..< n]` is a list holding one list, which is almost never meant, so it gets the warning `W-RANGE-IN-BRACKETS` (write `[(0 ..< n)]` if the nesting is). `[2..n]`, as in Haskell, is a syntax error that says to write `2 ..= n` for a range or `[2, ..n]` for a spread.
 
+There is no syntax for a step. `List.stepRange from until step` gives the numbers `from`, `from + step`, … below `until`, built directly (the cost is the count, not a filter over the whole range), and `xs.everyNth step (from := r)` keeps every `step`-th element of a list from index `r`, as Python's `xs[r::step]` does; `text.everyNth` does the same for characters. A step that doesn't divide the gap stops at the last number below the end, and an offset past the end gives `[]`. A step of 0 gives just the first number or element, so `List.memStepRange`, `x ∈ List.stepRange a b p ↔ a ≤ x < b ∧ (x - a) % p = 0`, holds for every step. `List.lengthStepRange` gives the length, `List.everyNthIndex` reads an element of `everyNth` as an element of the list (index `r + i * p`), and `List.everyNthRange` says `(a ..< b).everyNth p` is `List.stepRange a b p`.
+
+<!-- snippet: library.sw#stepped-ranges -->
+```stitchwort
+test "numbers a step apart" := List.stepRange 1 10 3 == [1, 4, 7]
+test "every third element from index 1" := [0, 1, 2, 3, 4, 5, 6].everyNth 3 (from := 1) == [1, 4]
+test "every other letter" := "abcdefg".everyNth 2 == "aceg"
+
+theorem steppedMembership ∀ (x: Nat) (h: x ∈ List.stepRange 1 10 3): (x - 1) % 3 = 0 := (List.memStepRange x 1 10 3).forward h |>.right
+```
+
 On `Int` ends, `a ..< b` and `a ..= b` are lists of `Int`s (`Int.range a b`), chosen by the ends' type, with the same reading in proofs, the same two-comparison test, and the facts `Int.memRange` and `Int.lengthRange`. Both ends are then `Int`s: a `Nat` end is a type mismatch, turned into an `Int` with `.toInt`. A range of numerals alone takes its type from what's expected: with `x: Int`, `x in 0 ..< 3` and `x ∈ 0 ..< 3` are `Int` ranges, as is `0 ..< 3` where a `List Int` is expected, and otherwise it is a `Nat` range. Other types (`Char`, `Text`) don't have ranges yet.
 
 <!-- snippet: library.sw#int-ranges -->

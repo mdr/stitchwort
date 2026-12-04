@@ -2972,6 +2972,8 @@ The lint `range` suggests the range for a written `List.range a b` and `List.ran
 
 Goals, hovers and messages print `List.range a b` as `a ..< b`, and `List.range a (b + 1)` as `a ..= b`; they are the same term, so `0 ..< n + 1` written by hand prints as `0 ..= n`. A goal where the range has been taken apart by computation (a numeral start, `2 ..< n + 3`) shows what it computes to (`List.rangeFrom`), as any call does. The facts proofs use are `List.memRange` (`x ∈ a ..< b ↔ a ≤ x < b`), `List.lengthRange` and `List.rangeAppend`.
 
+A step has no syntax: `List.stepRange from until step` is the numbers `from, from + step, …` below `until` (`List.stepRange 1 10 3` is `[1, 4, 7]`; step 0 gives just `[from]`), and `xs.everyNth step (from := r)` is every `step`-th element from index `r`, Python's `xs[r::step]` (`Text.everyNth` likewise; step 0 gives just the element at `r`). Facts: `List.memStepRange` (`x ∈ List.stepRange a b p ↔ a ≤ x < b ∧ (x - a) % p = 0`, for every `p`), `List.lengthStepRange`, `List.stepRangeOne`, `List.getStepRange`, `List.everyNthIndex` and `List.everyNthRange`. `arithmetic` and `auto` don't read `x ∈ List.stepRange …` yet (SW-5873). docs/proposals/stepped-ranges.md.
+
 Examples: `examples/accept/ranges.sw`, `examples/accept/ranges-omega.sw`, `examples/accept/ranges-pipes.sw`, `examples/accept/range-in-brackets.sw`, `examples/reject/range-*.sw`.
 
 ### List comprehensions
