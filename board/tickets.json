@@ -1,5 +1,5 @@
 {
-  "next": 5953,
+  "next": 5955,
   "tickets": [
     {
       "id": 47,
@@ -42628,6 +42628,32 @@
       "labels": [],
       "epic": "performance",
       "body": "From SW-5908 (Opus). Decide whether tests should warn. Sonnet, 15 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5953,
+      "title": "Run time: a pure let used in a type loses sharing: let chosen := findTransformModulus … then Mod chosen.modulus arithmetic in an Array.tabulate lambda recomputes it at every Mod op (searchFrom 6,348 calls instead of 20; day 4 part 1 60 s instead of 1.7 s, part 2 E-RESOURCE)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "From the AoC session, 4 Dec. Repro: git checkout fd5b064f5, stitchwort run --profile Aoc.Year2026.Day04.Periodicity.main on 3 lines of inputs/2026/day04.txt. Started once findTransformModulus stopped being {Partial}. Workaround in day 4 (pass chosen as a parameter). Reproduce first, under the user's conditions. Opus, 60 min.",
+      "created": "2026-12-04",
+      "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 5954,
+      "title": ".unfold resolves too loosely and fakes mutual recursion: rewrite rootFrom.unfold in rootFromFound gives E-DECREASING ('.unfold might mean …searchFrom.unfold, so they are checked together'), even written in full (Aoc.Year2026.Day04.Periodicity.rootFrom.unfold), though the note says the full name settles it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "From the AoC session, 4 Dec. Workaround: day 4 moved the root search to Periodicity.Roots. Repro from the commit before b8c94a99b. Opus, 45 min.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
