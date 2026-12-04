@@ -42225,7 +42225,7 @@
       "where": "overmind:SW-5922",
       "labels": [],
       "epic": "test-infra",
-      "body": "From Overmind's rolling check of 6e4a40db1, 4 Dec 13:18. crates/core/tests/it/recursion.rs:707. Sonnet, 20 min.\n\n13:25 4 Dec: Overmind lane (SW-5922 then SW-5920), est. 40 min.",
+      "body": "From Overmind's rolling check of 6e4a40db1, 4 Dec 13:18. crates/core/tests/it/recursion.rs:707. Sonnet, 20 min.\n\n13:25 4 Dec: Overmind lane (SW-5922 then SW-5920), est. 40 min.\n\nOvermind 4 Dec: recursion-guard test now also lists library.rs receiver_namespace (SW-5897); check the lane covers it at merge.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
@@ -42251,7 +42251,7 @@
       "where": "",
       "labels": [],
       "epic": "test-infra",
-      "body": "From Overmind's rolling check of 6e4a40db1, 4 Dec 13:18. Std growth plus load. Profile first. Sonnet/Opus, 30 min.",
+      "body": "From Overmind's rolling check of 6e4a40db1, 4 Dec 13:18. Std growth plus load. Profile first. Sonnet/Opus, 30 min.\n\nOvermind 4 Dec dde8a07dd: lsp the_editor_carries_over_an_earlier_builds_entries also timed out at 300 s (223 s on c4447629b, 279 s on 6e4a40db1) under load; same shape, add it here.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
       "commits": []
