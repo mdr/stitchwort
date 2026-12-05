@@ -1,6 +1,5 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-assertion_line: 434
 expression: "lines(session, d, f)"
 ---
 data Main.Log 81059c4c5dcce55d38b91d239bd3d30e0cf21e8686fe7ecd2e6d51d19ebdfe22
@@ -52,5 +51,7 @@ Main.Grid.positionsWhere 321621914451f9c735d30a66434e36b44cc618c1ba2f61acbee7b3f
 Main.parseGrid ec2ef11453626bd38af9fcb8c943adc0d525a7e1fe1af4229584daacf9f395b5
 Main.viaPipeMethod 41be09aba1d19abf01d24af387158d9fc7dc9294118d41c137a0a1b6b8a27bd8
 Main.viaDotOnCall 41be09aba1d19abf01d24af387158d9fc7dc9294118d41c137a0a1b6b8a27bd8
+Main.searching 2ff0921feff82bd2832ad4dbad69ee3db3181169ae5be85d4a24174f97fdb883
+Main.viaNamedAfterLet 630ab33d82d04c46c30a2d20c8456648e266806bcbfaefe917ad3ee3d57dd319
 Main.main 1c6df5407b84eb9af74272689d08dc2665be9eefd8d41c9d41af1c6a31f4f68f
 Main.test "the pure rows still give their values" 6beeacf3b42a36630a5d980f60e42fc7a378492ebf910df2b19cd34d1a65131a

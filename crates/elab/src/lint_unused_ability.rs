@@ -209,7 +209,7 @@ impl Elaborator {
                 // whatever made it may have been run where it was bound.
                 None => {
                     if bound.contains(name.text.as_str()) {
-                        effects.unknown = !args.is_empty();
+                        effects.unknown |= !args.is_empty();
                     } else if let Some((_, ty)) = params
                         .iter()
                         .find(|(param, _)| *param == name.text.as_str())
@@ -223,7 +223,7 @@ impl Elaborator {
                         // signature parameter is one the declaration binds
                         // itself (an equation's pattern variable): a value on
                         // its own, a callee when called.
-                        effects.unknown = !args.is_empty();
+                        effects.unknown |= !args.is_empty();
                     }
                 }
             },
