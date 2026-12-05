@@ -657,3 +657,206 @@ theorem NonEmptyList.mapReverseOnto ∀ (acc: NonEmptyList a) (ys: List a) (f: a
 --| `map` and `reverse` commute.
 theorem NonEmptyList.mapReverse ∀ (xs: NonEmptyList a) (f: a → b): xs.reverse.map f = (xs.map f).reverse :=
   NonEmptyList.mapReverseOnto { head = xs.head, tail = [] } xs.tail f
+
+--| `reverse` again, `append`, and the lemmas stated by going through `List`'s.
+
+--| Reversing twice gives the list back.
+theorem NonEmptyList.reverseReverse ∀ (xs: NonEmptyList a): xs.reverse.reverse = xs :=
+  NonEmptyList.toListInjective xs.reverse.reverse xs
+    (Eq.trans
+      (Eq.trans (NonEmptyList.reverseToList xs.reverse) (Eq.cong List.reverse (NonEmptyList.reverseToList xs)))
+      (List.reverseReverse xs.toList))
+
+--| Reversing an `append` appends the reverses, in the opposite order.
+theorem NonEmptyList.reverseAppend ∀ (xs ys: NonEmptyList a): (xs.append ys).reverse = ys.reverse.append xs.reverse :=
+  NonEmptyList.toListInjective
+    (xs.append ys).reverse
+    (ys.reverse.append xs.reverse)
+    (calc (xs.append ys).reverse.toList
+      _ = List.reverse (xs.append ys).toList := NonEmptyList.reverseToList (xs.append ys)
+      _ = List.reverse (List.append xs.toList ys.toList) := Eq.cong List.reverse (NonEmptyList.appendToList xs ys)
+      _ = List.append (List.reverse ys.toList) (List.reverse xs.toList) := List.reverseAppend xs.toList ys.toList
+      _ = List.append ys.reverse.toList (List.reverse xs.toList) :=
+        Eq.cong (l => List.append l (List.reverse xs.toList)) (NonEmptyList.reverseToList ys).flipped
+      _ = List.append ys.reverse.toList xs.reverse.toList :=
+        Eq.cong (l => List.append ys.reverse.toList l) (NonEmptyList.reverseToList xs).flipped
+      _ = (ys.reverse.append xs.reverse).toList := (NonEmptyList.appendToList ys.reverse xs.reverse).flipped)
+
+--| `any` and `all` over `append`, `map` and `filter`.
+
+--| `append` has a member that passes if either list does.
+theorem NonEmptyList.anyAppend ∀ (xs ys: NonEmptyList a) (p: a → Bool): (xs.append ys).any p = (xs.any p ∨ ys.any p) :=
+  calc (xs.append ys).any p
+    _ = List.any (xs.append ys).toList p := NonEmptyList.anyToList (xs.append ys) p
+    _ = List.any (List.append xs.toList ys.toList) p := Eq.cong (l => List.any l p) (NonEmptyList.appendToList xs ys)
+    _ = (List.any xs.toList p ∨ List.any ys.toList p) := List.anyAppend xs.toList ys.toList p
+    _ = (xs.any p ∨ List.any ys.toList p) :=
+      Eq.cong (b => b ∨ List.any ys.toList p) (NonEmptyList.anyToList xs p).flipped
+    _ = (xs.any p ∨ ys.any p) := Eq.cong (b => xs.any p ∨ b) (NonEmptyList.anyToList ys p).flipped
+
+--| Every element of `append` passes if every element of both lists does, and only then.
+theorem NonEmptyList.allAppend ∀ (xs ys: NonEmptyList a) (p: a → Bool): (xs.append ys).all p = (xs.all p ∧ ys.all p) :=
+  calc (xs.append ys).all p
+    _ = List.all (xs.append ys).toList p := NonEmptyList.allToList (xs.append ys) p
+    _ = List.all (List.append xs.toList ys.toList) p := Eq.cong (l => List.all l p) (NonEmptyList.appendToList xs ys)
+    _ = (List.all xs.toList p ∧ List.all ys.toList p) := List.allAppendBool xs.toList ys.toList p
+    _ = (xs.all p ∧ List.all ys.toList p) :=
+      Eq.cong (b => b ∧ List.all ys.toList p) (NonEmptyList.allToList xs p).flipped
+    _ = (xs.all p ∧ ys.all p) := Eq.cong (b => xs.all p ∧ b) (NonEmptyList.allToList ys p).flipped
+
+--| `all` over a mapped list tests the composition.
+theorem NonEmptyList.allMap ∀ (xs: NonEmptyList a) (f: a → b) (p: b → Bool): (xs.map f).all p = xs.all (x => p (f x)) :=
+  match p (f xs.head) with
+    | True => List.allMapBool xs.tail p f
+    | False => byComputing
+
+--| Dropping the elements that fail `q`, when only elements that pass `q` can pass `p`, doesn't change `any p`.
+theorem NonEmptyList.anyFilter ∀ (xs: NonEmptyList a) (p q: a → Bool)
+    (h: ∀ (x: a) => p x = True → q x = True):
+    List.any (xs.filter q) p = xs.any p :=
+  calc List.any (xs.filter q) p
+    _ = List.any (List.filter xs.toList q) p := Eq.cong (l => List.any l p) (NonEmptyList.filterToList xs q)
+    _ = List.any xs.toList p := List.anyFilter xs.toList p q h
+    _ = xs.any p := (NonEmptyList.anyToList xs p).flipped
+
+--| Counting and filtering.
+
+--| `append` adds the counts.
+theorem NonEmptyList.countAppend ∀ (xs ys: NonEmptyList a) (p: a → Bool):
+    (xs.append ys).count p = xs.count p + ys.count p :=
+  calc (xs.append ys).count p
+    _ = List.count (xs.append ys).toList p := NonEmptyList.countToList (xs.append ys) p
+    _ = List.count (List.append xs.toList ys.toList) p :=
+      Eq.cong (l => List.count l p) (NonEmptyList.appendToList xs ys)
+    _ = List.count xs.toList p + List.count ys.toList p := List.countAppend xs.toList ys.toList p
+    _ = xs.count p + List.count ys.toList p :=
+      Eq.cong (n => n + List.count ys.toList p) (NonEmptyList.countToList xs p).flipped
+    _ = xs.count p + ys.count p := Eq.cong (n => xs.count p + n) (NonEmptyList.countToList ys p).flipped
+
+--| Filtering twice is filtering once by both tests.
+theorem NonEmptyList.filterFilter ∀ (xs: NonEmptyList a) (p q: a → Bool):
+    List.filter (xs.filter p) q = xs.filter (x => p x ∧ q x) :=
+  calc List.filter (xs.filter p) q
+    _ = List.filter (List.filter xs.toList p) q := Eq.cong (l => List.filter l q) (NonEmptyList.filterToList xs p)
+    _ = List.filter xs.toList (x => p x ∧ q x) := List.filterFilter p q xs.toList
+    _ = xs.filter (x => p x ∧ q x) := (NonEmptyList.filterToList xs (x => p x ∧ q x)).flipped
+
+--| Indexing `append`, and `zip`.
+
+--| An index of `append` is the first list's element, else the second's, counting on from the end of the first.
+theorem NonEmptyList.getAppend ∀ (xs ys: NonEmptyList a) (k: Nat):
+    (xs.append ys).get k = Option.orElse (xs.get k) (ys.get (k - xs.length)) :=
+  match k with
+    | Zero => byComputing
+    | Succ k =>
+      Eq.trans
+        (List.getAppend xs.tail ys.toList k)
+        (Eq.cong
+          (o => Option.orElse (List.get xs.tail k) o)
+          (NonEmptyList.getToList ys (k - List.length xs.tail)).flipped)
+
+--| `zip` has the pairs where both lists have an element.
+theorem NonEmptyList.getZip ∀ (xs: NonEmptyList a) (ys: NonEmptyList b) (k: Nat):
+    (xs.zip ys).get k = Option.map2 MkPair (xs.get k) (ys.get k) :=
+  match k with
+    | Zero => byComputing
+    | Succ k => List.getZip xs.tail ys.tail k
+
+--| `zip` is as long as the shorter list.
+theorem NonEmptyList.lengthZip ∀ (xs: NonEmptyList a) (ys: NonEmptyList b):
+    (xs.zip ys).length = Nat.min xs.length ys.length :=
+  arithmetic [List.lengthZip xs.tail ys.tail]
+
+--| Each half of a pair in `zip` is a member of its list.
+theorem NonEmptyList.memZip ∀ (xs: NonEmptyList a) (ys: NonEmptyList b) (pair: (a, b))
+    (m: pair ∈ xs.zip ys):
+    (pair.fst ∈ xs) ∧ (pair.snd ∈ ys) :=
+  match m with
+    | Inl same => (Inl (Eq.cong (q => q.fst) same), Inl (Eq.cong (q => q.snd) same))
+    | Inr inTail =>
+      let (left, right) := List.memZip pair xs.tail ys.tail inTail
+      (Inr left, Inr right)
+
+--| Membership of `flatten` and `sort`, and `maxBy` and `minBy`.
+
+--| A member of a flattened list is a member of one of its lists, and conversely.
+--| Proof: `flatten` is `flatMap toList` on `toList` ([`NonEmptyList.flattenToList`]), so `List.memFlatMap` applies,
+--| and each membership moves between a `NonEmptyList` and its `toList` by [`NonEmptyList.memToList`].
+theorem NonEmptyList.memFlatten ∀ (x: a) (xss: NonEmptyList (NonEmptyList a)):
+    NonEmptyList.Mem x xss.flatten ↔ ∃ (xs ∈ xss) => NonEmptyList.Mem x xs :=
+  {
+    forward = m =>
+      let inFlat: x ∈ xss.toList.flatMap NonEmptyList.toList :=
+        J (l e => x ∈ l) ((NonEmptyList.memToList x xss.flatten).forward m) (NonEmptyList.flattenToList xss)
+      Exists.elim ((List.memFlatMap NonEmptyList.toList x xss.toList).forward inFlat) (xs found =>
+        Witness xs
+          (Both
+            ((NonEmptyList.memToList xs xss).backward found.left)
+            ((NonEmptyList.memToList x xs).backward found.right))),
+    backward = found =>
+      let inFlat: x ∈ xss.toList.flatMap NonEmptyList.toList :=
+        (List.memFlatMap NonEmptyList.toList x xss.toList).backward
+          (Exists.elim found (xs both =>
+            Witness xs
+              (Both
+                ((NonEmptyList.memToList xs xss).forward both.left)
+                ((NonEmptyList.memToList x xs).forward both.right))))
+      (NonEmptyList.memToList x xss.flatten).backward (J (l e => x ∈ l) inFlat (NonEmptyList.flattenToList xss).flipped)
+  }
+
+--| A flattened list's sum is the sum of its lists' sums.
+theorem NonEmptyList.sumByFlatten ∀ (xss: NonEmptyList (NonEmptyList a)) (f: a → Nat):
+    xss.flatten.sumBy f = xss.sumBy (xs => xs.sumBy f) :=
+  let same: List.sumBy xss.tail (xs => List.sumBy xs.toList f) = List.sumBy xss.tail (xs => xs.sumBy f) :=
+    List.sumByCong xss.tail (xs => List.sumBy xs.toList f) (xs => xs.sumBy f) (xs =>
+      (NonEmptyList.sumByToList xs f).flipped)
+  arithmetic [
+    NonEmptyList.sumByHead xss.flatten f,
+    NonEmptyList.sumByHead xss (xs => xs.sumBy f),
+    NonEmptyList.sumByHead xss.head f,
+    List.sumByAppend xss.head.tail (xss.tail.flatMap NonEmptyList.toList) f,
+    List.sumByFlatMap xss.tail f NonEmptyList.toList,
+    same
+  ]
+
+--| Sorting keeps the members: a member of the sorted list is a member of the original, and conversely.
+theorem NonEmptyList.memSort ∀ [auto ord: Ord a] (x: a) (xs: NonEmptyList a):
+    NonEmptyList.Mem x xs.sort ↔ NonEmptyList.Mem x xs :=
+  {
+    forward = m =>
+      (NonEmptyList.memToList x xs).backward
+        (List.memPerm xs.sort.toList xs.toList
+          (NonEmptyList.sortPerm xs)
+          x
+          ((NonEmptyList.memToList x xs.sort).forward m)),
+    backward = m =>
+      (NonEmptyList.memToList x xs.sort).backward
+        (List.memPerm xs.toList xs.sort.toList
+          (List.permSym xs.sort.toList xs.toList (NonEmptyList.sortPerm xs))
+          x
+          ((NonEmptyList.memToList x xs).forward m))
+  }
+
+--| `maxBy` returns one of the elements.
+theorem NonEmptyList.maxByMem ∀ [auto ord: Ord b] (xs: NonEmptyList a) (f: a → b): xs.maxBy f ∈ xs :=
+  (NonEmptyList.memToList (xs.maxBy f) xs).backward
+    (List.maxBySome xs.toList f (xs.maxBy f) (NonEmptyList.maxByToList xs f)).left
+
+--| No element's key is above the key of `maxBy`'s result.
+theorem NonEmptyList.maxByLe ∀ [auto ord: Ord b] (xs: NonEmptyList a) (f: a → b) (x: a)
+    (m: x ∈ xs):
+    f x <= f (xs.maxBy f) :=
+  (List.maxBySome xs.toList f (xs.maxBy f) (NonEmptyList.maxByToList xs f)).right x
+    ((NonEmptyList.memToList x xs).forward m)
+
+--| `minBy` returns one of the elements.
+theorem NonEmptyList.minByMem ∀ [auto ord: Ord b] (xs: NonEmptyList a) (f: a → b): xs.minBy f ∈ xs :=
+  (NonEmptyList.memToList (xs.minBy f) xs).backward
+    (List.minBySome xs.toList f (xs.minBy f) (NonEmptyList.minByToList xs f)).left
+
+--| No element's key is below the key of `minBy`'s result.
+theorem NonEmptyList.minByLe ∀ [auto ord: Ord b] (xs: NonEmptyList a) (f: a → b) (x: a)
+    (m: x ∈ xs):
+    f (xs.minBy f) <= f x :=
+  (List.minBySome xs.toList f (xs.minBy f) (NonEmptyList.minByToList xs f)).right x
+    ((NonEmptyList.memToList x xs).forward m)

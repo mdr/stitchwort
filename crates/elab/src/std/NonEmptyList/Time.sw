@@ -119,3 +119,8 @@ theorem NonEmptyList.reverseOntoTimeIs ∀ (acc: NonEmptyList a) (ys: List a):
 --| `NonEmptyList.reverse` takes time linear in its length.
 theorem NonEmptyList.reverseTimeIs ∀ (xs: NonEmptyList a): NonEmptyList.reverse.time xs = 3 * xs.length + 1 :=
   arithmetic [NonEmptyList.reverseOntoTimeIs { head = xs.head, tail = [] } xs.tail]
+
+--| `NonEmptyList.map` is linear in the list's length plus what its function costs in all, whatever
+--| that cost is.
+theorem NonEmptyList.mapTimeBound: NonEmptyList.map.time ∈ Cost.O (xs.sumBy fTime + n) where n := xs.length :=
+  Cost.ofLe _ _ 1 3 (args => arithmetic [NonEmptyList.mapTimeIs args.fst args.snd.fst args.snd.snd])
