@@ -44292,12 +44292,12 @@
     {
       "id": 6070,
       "title": "NonEmptyList.Mem and contains defined directly (the head, or a member of the tail) rather than through toList, with containsMem/containsReadsFalse and sumByCongMem proved directly (Matt's direction: no proofs routed through toList)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "From SW-6018's report, 5 Dec. Hashes change. Sonnet, 40 min.",
+      "body": "From SW-6018's report, 5 Dec. Hashes change. Sonnet, 40 min.\n\n10:28 Sent to Overmind's standing lane (Sonnet, est. 40 min).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
