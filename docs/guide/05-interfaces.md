@@ -191,10 +191,9 @@ type Hand = { cards: List Card }
 instance Hand.instContents: Contents Hand Card := { contents = hand => hand.cards }
 
 instance Contents.instOption: Contents (Option a) a := {
-  contents =
-    match
-      | Some x => [x]
-      | None => []
+  contents = match
+    | Some x => [x]
+    | None => []
 }
 
 def howMany [auto contents: Contents c item] (container: c): Nat := (Contents.contents container).length

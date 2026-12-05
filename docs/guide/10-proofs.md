@@ -593,12 +593,13 @@ theorem countAboveLe ∀ (k: Nat) (xs: List Nat): countAbove k xs ≤ xs.length 
    │                                ys: List Nat
    │                                h: k ≤ y
    │                                ih: countAbove k ys ≤ ys.length
-   │                                ⊢ countAbove k ys ≤ ys.length
+   │                                ⊢ countAbove k ys < [y, ..ys].length
+   │                                  computes to countAbove k ys ≤ ys.length
 ───╯
 1 goal open
 ```
 
-The names after the case bind its variables, then the condition it was taken under, then the induction hypotheses. Here `ih` is the statement for the tail `ys`. In the true branch the goal, once computed, is the same statement, so `ih` is the proof; in the false branch `arithmetic` closes the goal from `ih`. Without `match induct`, the same proof is a function by cases on `xs` that also splits on the `if`.
+The names after the case bind its variables, then the condition it was taken under, then the induction hypotheses. Here `ih` is the statement for the tail `ys`. The goal (`⊢`) shows the statement this case has to prove, as written, and the `computes to` line below it shows what that reduces to. In the true branch the computed goal is the same statement as `ih`, so `ih` is the proof; in the false branch `arithmetic` closes the goal from `ih`. Without `match induct`, the same proof is a function by cases on `xs` that also splits on the `if`.
 
 A recursive call can also sit inside a `match` that isn't the function's last step, as in `ok && (match step owed x with | None => False | Some still => stands still rest)`. Its induction hypothesis then holds only in that alternative, so it takes the alternative's variables and the fact that picked it: `ih: (still: Nat) → step owed x = Some still → …`. In the proof, the same `match hs: step owed x with` gives you `still`, and `ih still byComputing` is the statement for it.
 
@@ -701,7 +702,8 @@ theorem countBigAtMost ∀ (xs: List Nat): countBig xs ≤ xs.length := match in
    │                              rest: List Nat
    │                              big: 4 ≤ x
    │                              ih: countBig rest ≤ rest.length
-   │                              ⊢ countBig rest ≤ rest.length
+   │                              ⊢ 1 + countBig rest ≤ [x, ..rest].length
+   │                                computes to countBig rest ≤ rest.length
 ───╯
 1 goal open
 ```
