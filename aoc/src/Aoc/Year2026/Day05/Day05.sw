@@ -1,5 +1,5 @@
 namespace Aoc.Year2026.Day05
-import Std (Exists, Fail, IO, List, Nat, Parse, Set, Text)
+import Std (Fail, Graph, IO, List, Nat, Parse, Text)
 
 def main(): {IO, Fail} () :=
   let buttons := IO.readAll() |> parseButtons
@@ -52,46 +52,7 @@ def solvePart1 (buttons: List Button): Nat := reachable buttons (value := 0) (pr
 
 def displayLimit: Nat := 10000
 
-def findFresh (buttons: List Button) (known frontier: Set Nat): Set Nat :=
-  frontier.flatMap (value => buttons.map (.press value)) |> .filter (< displayLimit) |> .difference known
+def buttonGraph (buttons: List Button): Graph Nat :=
+  Graph.fromEdges (value => buttons.map (button => (button.press value, 1))) (0 ..< displayLimit)
 
-def unseen (known: Set Nat): Nat := (0 ..< displayLimit).count (value => value ∉ known)
-
-def explore (buttons: List Button) (known frontier: Set Nat): Set Nat
-    decreasing unseen known
-:=
-  let found := findFresh buttons known frontier
-  if empty: found.isEmpty then known
-  else explore buttons (known.union found) found [decreasing := unseenShrinks buttons known frontier empty]
-
-def solvePart2 (buttons: List Button): Nat :=
-  let start := Set.singleton 0
-  explore buttons (known := start) (frontier := start) |> .sum
-
-theorem unseenShrinks ∀ (buttons: List Button) (known frontier: Set Nat)
-    (empty: (findFresh buttons known frontier).isEmpty = False):
-    unseen (known.union (findFresh buttons known frontier)) < unseen known :=
-  Exists.elim (Set.memOfNotEmpty (findFresh buttons known frontier) empty) (value isFound =>
-    unseenShrinksWith buttons known frontier value isFound)
-
-theorem unseenShrinksWith ∀ (buttons: List Button) (known frontier: Set Nat) (value: Nat)
-    (isFound: value ∈ findFresh buttons known frontier):
-    unseen (known.union (findFresh buttons known frontier)) < unseen known :=
-  let found := findFresh buttons known frontier
-  let candidates := frontier.flatMap (value => buttons.map (.press value))
-  let (onScreen, new) := (Set.containsDifferenceIff (candidates.filter (< displayLimit)) value known).forward isFound
-  let (_, small) := (Set.containsFilterIff candidates value (< displayLimit)).forward onScreen
-  List.countLtMem
-    (0 ..< displayLimit)
-    (other => other ∉ known.union found)
-    (other => other ∉ known)
-    (other _ notAfter =>
-      match before: known.contains other with
-        | True =>
-          let after: other ∈ known.union found := Set.containsUnionLeft known found other before
-          rewrite after at notAfter then cases
-        | False => byComputing)
-    value
-    ((List.memRange value 0 displayLimit).backward (arithmetic, arithmetic [small]))
-    (rewrite new)
-    (rewrite Set.containsUnionRight known found value isFound)
+def solvePart2 (buttons: List Button): Nat := (buttonGraph buttons).reachable [0] |> .sum
