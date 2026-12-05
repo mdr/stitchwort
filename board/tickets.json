@@ -1,5 +1,5 @@
 {
-  "next": 6071,
+  "next": 6072,
   "tickets": [
     {
       "id": 47,
@@ -44298,6 +44298,19 @@
       "labels": [],
       "epic": "std-library",
       "body": "From SW-6018's report, 5 Dec. Hashes change. Sonnet, 40 min.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6071,
+      "title": "std: Text.stripPrefixChars [first, ..] [char, ..] = None when the first characters differ (2020 day 20's local stripDifferent; day 19 works around its absence)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From SW-6062 (Overmind lane), 5 Dec. DeepSeek, 15 min; replace day 20's local copy.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
