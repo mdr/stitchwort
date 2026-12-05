@@ -1705,7 +1705,7 @@ theorem Float.Theory.finiteOf ∀ (a: Nat)
       ]
     | Inr c =>
       arithmetic [
-        Float.lowBound a v na c,
+        Float.lowBound a v na c.read,
         c,
         (rewrite c: Float.Model.magnitude a = a),
         Nat.equalFalse (Float.Model.magnitude a) 9218868437227405312 ia
@@ -1818,12 +1818,12 @@ theorem Float.Theory.validTo ∀ (r s: Nat) (e: r = s) (h: Float.isValid s = Tru
 theorem Float.Theory.keyRefl ∀ (x: Int): Int.leq x x = True := match x with | OfNat n | NegSucc n => Nat.leRefl n
 
 theorem Float.Theory.keySet ∀ (a: Nat)
-    (c: Nat.leq 9223372036854775808 a = True):
+    (c: 9223372036854775808 ≤ a):
     Float.Theory.key a = NegSucc (a - 9223372036854775808) :=
   rewrite c
 
-theorem Float.Theory.keyClear ∀ (a: Nat) (c: Nat.leq 9223372036854775808 a = False): Float.Theory.key a = OfNat a :=
-  rewrite c
+theorem Float.Theory.keyClear ∀ (a: Nat) (c: a < 9223372036854775808): Float.Theory.key a = OfNat a :=
+  rewrite c.leqFalse
 
 --| Every valid pattern's key is at most the NaN's.
 theorem Float.Theory.keyLeNaN ∀ (a: Nat)
@@ -1846,12 +1846,12 @@ theorem Float.Theory.keyLeNaN ∀ (a: Nat)
         (Float.Theory.key 9221120237041090560)
         (OfNat a)
         (OfNat 9221120237041090560)
-        (Float.Theory.keyClear a c)
+        (Float.Theory.keyClear a c.read)
         byComputing
         (Float.Theory.orCase
           (Float.Theory.boolCases (Nat.equal a 9221120237041090560))
           (e => (arithmetic [e]: Nat.leq a 9221120237041090560 = True))
-          (e => (arithmetic [Float.lowBound a v e c]: Nat.leq a 9221120237041090560 = True))))
+          (e => (arithmetic [Float.lowBound a v e c.read]: Nat.leq a 9221120237041090560 = True))))
 
 --| A finite pattern's key is below +infinity's.
 theorem Float.Theory.keyLeInf ∀ (a: Nat)
@@ -1874,7 +1874,7 @@ theorem Float.Theory.keyLeInf ∀ (a: Nat)
         (OfNat 9218868437227405312)
         (OfNat a)
         (OfNat 9218868437227405312)
-        (Float.Theory.keyClear a c)
+        (Float.Theory.keyClear a c.read)
         byComputing
         (arithmetic [fin, (rewrite c: Float.Model.magnitude a = a)]: Nat.leq a 9218868437227405312 = True))
 
@@ -2000,9 +2000,9 @@ theorem Float.Theory.addBitsValid ∀ (a b: Nat)
 --| never moves down the total order.
 theorem Float.Theory.addFinMono ∀ (a b: Nat)
     (fa: Float.Theory.FiniteBits a)
-    (sb: Nat.leq 9223372036854775808 b = False):
+    (sb: b < 9223372036854775808):
     Int.leq (Float.Theory.key a) (Float.Theory.key (Float.Theory.addFin a b)) = True :=
-  let ub: Float.Model.units b = OfNat (Float.Theory.magUnits b) := rewrite sb
+  let ub: Float.Model.units b = OfNat (Float.Theory.magUnits b) := rewrite sb.leqFalse
   let sum: Float.Theory.addFin a b
     = Float.Theory.finWith
       (Int.add (Float.Model.units a) (OfNat (Float.Theory.magUnits b)))
@@ -2013,7 +2013,7 @@ theorem Float.Theory.addFinMono ∀ (a b: Nat)
       (Float.Model.signBit a ∧ Float.Model.signBit b)
       (Float.Model.signBit a ∧ False)
       (Eq.cong (k => Int.add (Float.Model.units a) k) ub)
-      (Eq.cong (z => Float.Model.signBit a ∧ z) sb)
+      (Eq.cong (z => Float.Model.signBit a ∧ z) sb.leqFalse)
   let self: Float.Theory.roundKey (Float.Model.units a) 1 (-1074) (Float.Model.signBit a) = Float.Theory.key a :=
     Eq.cong Float.Theory.key (Float.Theory.roundRatioUnitsBits a fa)
   Float.Theory.keyTo a
@@ -2097,7 +2097,7 @@ theorem Float.Theory.addFinMono ∀ (a b: Nat)
 theorem Float.Theory.addBitsMono ∀ (a b: Nat)
     (va: Float.isValid a = True)
     (vb: Float.isValid b = True)
-    (sb: Nat.leq 9223372036854775808 b = False):
+    (sb: b < 9223372036854775808):
     Int.leq (Float.Theory.key a) (Float.Theory.key (Float.Model.addBits a b)) = True :=
   Float.Theory.orCase
     (Float.Theory.boolCases (Float.Model.isNaN a ∨ Float.Model.isNaN b))
@@ -2141,7 +2141,10 @@ theorem Float.Theory.addBitsMono ∀ (a b: Nat)
               (ib =>
                 let binf: b = 9218868437227405312 :=
                   Nat.equalSound b 9218868437227405312
-                    (J (y w => Nat.equal (if y then b - 9223372036854775808 else b) 9218868437227405312 = True) ib sb)
+                    (J
+                      (y w => Nat.equal (if y then b - 9223372036854775808 else b) 9218868437227405312 = True)
+                      ib
+                      sb.leqFalse)
                 Float.Theory.keyTo a
                   (Float.Theory.addRest a b)
                   9218868437227405312
@@ -2360,7 +2363,7 @@ theorem Float.addMonotoneRight ∀ (s d: Float) (h: 0.0 <= d): s <= s + d := mat
   | { bits = a, valid = p }, { bits = b, valid = q } =>
     J
       (y w => Int.leq (Float.Theory.key a) (Float.Theory.key y) = True)
-      (Float.Theory.addBitsMono a b p q (Float.Theory.signClear b h))
+      (Float.Theory.addBitsMono a b p q (Float.Theory.signClear b h).read)
       (Eq.flipped (Float.Theory.ofBitsBits (Float.Model.addBits a b) (Float.Theory.addBitsValid a b p q)))
 
 test "Float.addMonotoneRight" :=
@@ -3021,8 +3024,8 @@ theorem Float.Theory.unitsMonoKey ∀ (a c: Nat)
   rewrite Float.Theory.unitsMag a, Float.Theory.unitsMag c then
     match sa: Nat.leq 9223372036854775808 a, sc: Nat.leq 9223372036854775808 c with
       | False, False =>
-        let ka: Float.Theory.key a = OfNat a := Float.Theory.keyClear a sa
-        let kc: Float.Theory.key c = OfNat c := Float.Theory.keyClear c sc
+        let ka: Float.Theory.key a = OfNat a := Float.Theory.keyClear a sa.read
+        let kc: Float.Theory.key c = OfNat c := Float.Theory.keyClear c sc.read
         let le: a ≤ c := arithmetic [h, ka, kc]
         (arithmetic [Float.Theory.magUnitsLe a c le]: Int.leq
           (OfNat (Float.Theory.magUnits a))
@@ -3085,7 +3088,7 @@ theorem Float.Theory.signClearUp ∀ (a c: Nat)
     Nat.leq 9223372036854775808 c = False :=
   match sc: Nat.leq 9223372036854775808 c with
     | False => byComputing
-    | True => Void.impossible (arithmetic [h, Float.Theory.keyClear a sa, Float.Theory.keySet c sc])
+    | True => Void.impossible (arithmetic [h, Float.Theory.keyClear a sa.read, Float.Theory.keySet c sc])
 
 --| `x / y` on any two doubles, known or not: their bits' quotient.
 theorem Float.Theory.divOfBits ∀ (x y: Float): x / y = Float.ofBits (Float.Model.divBits x.bits y.bits) :=
@@ -3105,7 +3108,7 @@ theorem Float.Theory.positiveDivisor ∀ (s z: Bool) (u: Int) (den: Nat)
 theorem Float.Theory.divPosBits ∀ (a b: Nat)
     (fa: Float.Theory.FiniteBits a)
     (fb: Float.Theory.FiniteBits b)
-    (sb: Nat.leq 9223372036854775808 b = False)
+    (sb: b < 9223372036854775808)
     (zb: Float.Model.isZero b = False):
     Float.Model.divBits a b
       = Float.Model.roundRatio
@@ -3140,9 +3143,9 @@ theorem Float.Theory.divPosBits ∀ (a b: Nat)
 --| A NaN or infinite dividend over a positive finite double is itself.
 theorem Float.Theory.divSpecialBits ∀ (a b: Nat)
     (va: Float.isValid a = True)
-    (special: Nat.leq 9218868437227405312 (Float.Model.magnitude a) = True)
+    (special: 9218868437227405312 ≤ Float.Model.magnitude a)
     (fb: Float.Theory.FiniteBits b)
-    (sb: Nat.leq 9223372036854775808 b = False):
+    (sb: b < 9223372036854775808):
     Float.Model.divBits a b = a :=
   let sign: Bool := Bool.xor (Float.Model.signBit a) (Float.Model.signBit b)
   let atInfinity: Nat := if Float.Model.isInfinite b then 9221120237041090560 else Float.Model.infinityBits sign
@@ -3173,7 +3176,7 @@ theorem Float.Theory.divSpecialBits ∀ (a b: Nat)
             (a - 9223372036854775808)
             9218868437227405312
             = True)
-        | False => (arithmetic [Float.lowBound a va n c, special]: Nat.equal a 9218868437227405312 = True)
+        | False => (arithmetic [Float.lowBound a va n c.read, special]: Nat.equal a 9218868437227405312 = True)
       calc Float.Model.divBits a b
         _ = (if Float.Model.isInfinite a then atInfinity else finiteA) :=
           Float.Theory.ifFalse
@@ -3190,7 +3193,7 @@ theorem Float.Theory.divSpecialBits ∀ (a b: Nat)
             (Float.Theory.finiteNotInfinite b fb)
         _ = Float.Model.infinityBits (Float.Model.signBit a) :=
           Eq.cong Float.Model.infinityBits
-            (rewrite sb, Float.Theory.xorFalse (Float.Model.signBit a): sign = Float.Model.signBit a)
+            (rewrite sb.leqFalse, Float.Theory.xorFalse (Float.Model.signBit a): sign = Float.Model.signBit a)
         _ = a := Float.Theory.infinityOfBits a ia)
 
 --| A rounding's key is at most +infinity's.
@@ -3219,7 +3222,7 @@ theorem Float.Theory.keyAboveNegInf ∀ (r: Nat)
 theorem Float.Theory.specialAbove ∀ (a c: Nat)
     (fa: Float.Theory.FiniteBits a)
     (vc: Float.isValid c = True)
-    (special: Nat.leq 9218868437227405312 (Float.Model.magnitude c) = True)
+    (special: 9218868437227405312 ≤ Float.Model.magnitude c)
     (h: Int.leq (Float.Theory.key a) (Float.Theory.key c) = True):
     Int.leq (OfNat 9218868437227405312) (Float.Theory.key c) = True :=
   match sc: Nat.leq 9223372036854775808 c with
@@ -3233,16 +3236,16 @@ theorem Float.Theory.specialAbove ∀ (a c: Nat)
 --| A NaN or infinite pattern below a finite one is -infinity.
 theorem Float.Theory.specialBelow ∀ (a c: Nat)
     (va: Float.isValid a = True)
-    (special: Nat.leq 9218868437227405312 (Float.Model.magnitude a) = True)
+    (special: 9218868437227405312 ≤ Float.Model.magnitude a)
     (fc: Float.Theory.FiniteBits c)
     (h: Int.leq (Float.Theory.key a) (Float.Theory.key c) = True):
     Int.leq (Float.Theory.key a) (NegSucc 9218868437227405312) = True :=
   match sa: Nat.leq 9223372036854775808 a with
     | True => arithmetic [special]
     | False =>
-      let ka: Float.Theory.key a = OfNat a := Float.Theory.keyClear a sa
+      let ka: Float.Theory.key a = OfNat a := Float.Theory.keyClear a sa.read
       match sc: Nat.leq 9223372036854775808 c with
-        | False => Void.impossible (arithmetic [h, ka, Float.Theory.keyClear c sc, special, fc])
+        | False => Void.impossible (arithmetic [h, ka, Float.Theory.keyClear c sc.read, special, fc])
 
 theorem Float.Theory.leqTrans ∀ (a b c: Int) (x: Int.leq a b = True) (y: Int.leq b c = True): Int.leq a c = True :=
   arithmetic [x, y]
@@ -3254,7 +3257,7 @@ theorem Float.Theory.positiveSignClear ∀ (d: Float) (pos: 0.0 < d): Nat.leq 92
 --| A positive double isn't a zero.
 theorem Float.Theory.positiveNotZero ∀ (d: Float) (pos: 0.0 < d): Float.Model.isZero d.bits = False :=
   let sb: Nat.leq 9223372036854775808 d.bits = False := Float.Theory.positiveSignClear d pos
-  let kb: Float.Theory.key d.bits = OfNat d.bits := Float.Theory.keyClear d.bits sb
+  let kb: Float.Theory.key d.bits = OfNat d.bits := Float.Theory.keyClear d.bits sb.read
   let mb: Float.Model.magnitude d.bits = d.bits := rewrite sb
   (arithmetic [pos, kb, mb]: Nat.equal (Float.Model.magnitude d.bits) 0 = False)
 
@@ -3277,7 +3280,7 @@ theorem Float.Theory.quotientBits ∀ (x d: Float)
     Float.Theory.divPosBits a b
       (Float.Theory.finiteBits x fx)
       (Float.Theory.finiteBits d fd)
-      (Float.Theory.positiveSignClear d pos)
+      (Float.Theory.positiveSignClear d pos).read
       (Float.Theory.positiveNotZero d pos)
   let pd: 0 < den := Float.Theory.natAbsPos (Float.Model.units b) (Float.Theory.unitsPositive d pos)
   calc (x / d).bits
@@ -3310,12 +3313,12 @@ theorem Float.Theory.quotientKeyFinite ∀ (x d: Float)
 theorem Float.Theory.quotientSpecial ∀ (x d: Float)
     (pos: 0.0 < d)
     (fd: Float.isFinite d = True)
-    (special: Nat.leq 9218868437227405312 (Float.Model.magnitude x.bits) = True):
+    (special: 9218868437227405312 ≤ Float.Model.magnitude x.bits):
     (x / d).bits = x.bits :=
   let e: Float.Model.divBits x.bits d.bits = x.bits :=
     Float.Theory.divSpecialBits x.bits d.bits x.valid special
       (Float.Theory.finiteBits d fd)
-      (Float.Theory.positiveSignClear d pos)
+      (Float.Theory.positiveSignClear d pos).read
   calc (x / d).bits
     _ = (Float.ofBits (Float.Model.divBits x.bits d.bits)).bits := Eq.cong (.bits) (Float.Theory.divOfBits x d)
     _ = Float.Model.divBits x.bits d.bits :=
@@ -3326,7 +3329,7 @@ theorem Float.Theory.quotientSpecial ∀ (x d: Float)
 
 theorem Float.Theory.specialOf ∀ (x: Float)
     (nf: Float.isFinite x = False):
-    Nat.leq 9218868437227405312 (Float.Model.magnitude x.bits) = True :=
+    9218868437227405312 ≤ Float.Model.magnitude x.bits :=
   match c: Nat.leq 9218868437227405312 (Float.Model.magnitude x.bits) with | True => byComputing
 
 --| Dividing by a positive finite double never moves down the total order:
@@ -4039,7 +4042,7 @@ theorem Float.Theory.magUnitsSmall ∀ (q: Nat) (h: q ≤ 9007199254740992): Flo
 def Float.Theory.doubleBits (m: Nat): Nat := if Nat.leq 4503599627370496 m then m + 4503599627370496 else m + m
 
 theorem Float.Theory.magUnitsDoubleHigh ∀ (m: Nat)
-    (c: Nat.leq 4503599627370496 m = True):
+    (c: 4503599627370496 ≤ m):
     Float.Theory.magUnits (Float.Theory.doubleBits m) = Float.Theory.magUnits m + Float.Theory.magUnits m :=
   let e: Nat := Nat.divFuel m m 4503599627370496
   let low: e * 4503599627370496 ≤ m := Nat.divFuelLe m m 4503599627370496
@@ -4836,10 +4839,10 @@ theorem Float.remAbsLt ∀ (x y: Float)
 
 theorem Float.Theory.signSetOf ∀ (b: Nat)
     (h: Int.leq (Float.Theory.key b) (NegSucc 0) = True):
-    Nat.leq 9223372036854775808 b = True :=
+    9223372036854775808 ≤ b :=
   Float.Theory.orCase (Float.Theory.boolCases (Nat.leq 9223372036854775808 b)) (c => c) (c =>
     Void.impossible
-      (Float.Theory.intLeLessAbsurd (Float.Theory.key b) (NegSucc 0) h (arithmetic [Float.Theory.keyClear b c])))
+      (Float.Theory.intLeLessAbsurd (Float.Theory.key b) (NegSucc 0) h (arithmetic [Float.Theory.keyClear b c.read])))
 
 --| The key of `x % y` for finite `x` and finite nonzero `y`: a rounding of
 --| a whole number of units with `x`'s sign.
@@ -4960,7 +4963,7 @@ theorem Float.Theory.negPositive ∀ (y: Float)
   let bits: (-y).bits = y.bits + 9223372036854775808 :=
     Eq.trans
       (Float.Theory.negBits y (Float.Theory.finiteNotNaN y.bits (Float.Theory.finiteBits y fy)))
-      (Float.flipLow y.bits (Float.Theory.positiveSignClear y pos))
+      (Float.flipLow y.bits (Float.Theory.positiveSignClear y pos).read)
   Both bits
     (J
       (b w => Float.Theory.FiniteBits b ∧ (Float.Model.units b = Int.neg (OfNat (Float.Theory.magUnits y.bits))))
@@ -4974,12 +4977,12 @@ theorem Float.Theory.belowOf ∀ (a b: Nat) (c: Nat.leq a b = False): b < a := a
 theorem Float.Theory.lessToLe ∀ (a: Nat) (h: a < 9007199254740992): a ≤ 9007199254740992 := arithmetic [h]
 
 theorem Float.Theory.subSignedLe ∀ (u v: Nat)
-    (c: Nat.leq v u = True):
+    (c: v ≤ u):
     Int.signed False (u - v) = Int.add (OfNat u) (Int.neg (OfNat v)) :=
   arithmetic [c]
 
 theorem Float.Theory.subSignedGt ∀ (u v: Nat)
-    (c: Nat.leq v u = False):
+    (c: u < v):
     Int.signed True (v - u) = Int.add (OfNat u) (Int.neg (OfNat v)) :=
   arithmetic [c]
 
@@ -5131,7 +5134,10 @@ theorem Float.Theory.sterbenzUnits ∀ (ma mb: Nat) (z: Bool)
           (Float.Theory.subAddBack v u (Float.Theory.leOfLeqFalse u v c))
           (Float.Theory.subLeSelf v u)
           (Float.Theory.subLeOf v u h2)
-      J (n w => Float.Model.units (Float.Model.roundRatio n 1 (-1074) z) = n) ex.right (Float.Theory.subSignedGt u v c))
+      J
+        (n w => Float.Model.units (Float.Model.roundRatio n 1 (-1074) z) = n)
+        ex.right
+        (Float.Theory.subSignedGt u v c.read))
 
 --| Sterbenz's lemma: for positive finite `x` and `y` within a factor of two
 --| of each other (`x <= y + y` and `y <= x + x`), `x - y` is exact.
@@ -5190,7 +5196,7 @@ theorem Float.Theory.overflowAbsurd ∀ (o x b: Nat) (eb: b = x * 1) (h1: 1 * o 
   arithmetic [eb, h1, h2]
 
 theorem Float.Theory.atInfinity ∀ (r: Nat)
-    (c: Nat.leq 9218868437227405312 r = True)
+    (c: 9218868437227405312 ≤ r)
     (b: r ≤ 9218868437227405312):
     r = 9218868437227405312 :=
   arithmetic [c, b]
@@ -5807,7 +5813,7 @@ theorem Float.Theory.roundTenthsWhole ∀ (y: Float) (n: Int)
           (J (u k => u ≠ OfNat 0) (Float.Theory.mulNonzero n p byComputing nz) d.right.flipped))
 
 theorem Float.Theory.absBelowBits ∀ (x b: Float)
-    (sb: Nat.leq 9223372036854775808 b.bits = False)
+    (sb: b.bits < 9223372036854775808)
     (small: Float.abs x < b):
     Float.Model.magnitude x.bits < b.bits :=
   let kb: Float.orderKey b = OfNat b.bits := Float.Theory.keyClear b.bits sb
@@ -5827,11 +5833,11 @@ theorem Float.Theory.tenfoldBelowNeg ∀ (g: Int)
 --| units) is finite, with fewer than `bound × 2^1074` units either way.
 theorem Float.Theory.absBelowUnitsOf ∀ (x b: Float) (bound: Nat)
     (fb: Float.Theory.FiniteBits b.bits)
-    (sb: Nat.leq 9223372036854775808 b.bits = False)
+    (sb: b.bits < 9223372036854775808)
     (ub: Float.Theory.magUnits b.bits = Float.Model.pow2 1074 * bound)
     (small: Float.abs x < b):
     Float.Theory.FiniteBits x.bits ∧ (Int.natAbs (Float.Model.units x.bits) < Float.Model.pow2 1074 * bound) :=
-  let mb: Float.Model.magnitude b.bits = b.bits := rewrite sb
+  let mb: Float.Model.magnitude b.bits = b.bits := rewrite sb.leqFalse
   let below: Float.Model.magnitude x.bits < b.bits := Float.Theory.absBelowBits x b sb small
   Both
     (Nat.lessTrans
@@ -6051,7 +6057,7 @@ theorem Float.finiteBetween ∀ (lo x hi: Float)
         (arithmetic [m, k, ka, rl.left, c]: Float.Model.magnitude x.bits < 9218868437227405312)
       | False =>
         let m: Float.Model.magnitude x.bits = x.bits := rewrite c
-        let k: Float.Theory.key x.bits = OfNat x.bits := Float.Theory.keyClear x.bits c
+        let k: Float.Theory.key x.bits = OfNat x.bits := Float.Theory.keyClear x.bits c.read
         (arithmetic [m, k, kb, rh.right]: Float.Model.magnitude x.bits < 9218868437227405312))
 
 test "Float.finiteBetween" := Float.isFinite (0.5 * 0.7) ∧ ¬Float.isFinite Float.infinity
@@ -6760,11 +6766,11 @@ theorem Float.Theory.absBelowOf ∀ (x b c: Float)
       let ks := Float.Theory.keySet x.bits c2
       let low: Nat.leq 9223372036854775808 (x.bits - 9223372036854775808) = False :=
         arithmetic [kl, kn, ks, Float.Theory.bitsBelow x]
-      arithmetic [kl, kn, ks, kb, Float.Theory.keyClear (x.bits - 9223372036854775808) low, Float.Theory.absKey x]
+      arithmetic [kl, kn, ks, kb, Float.Theory.keyClear (x.bits - 9223372036854775808) low.read, Float.Theory.absKey x]
     | False =>
       let kh: Int.leq (Float.Theory.key x.bits) (Float.Theory.key b.bits) = True := hi
       let m: Float.Model.magnitude x.bits = x.bits := rewrite c2
-      arithmetic [kh, kb, Float.Theory.keyClear x.bits c2, m, Float.Theory.absKey x]
+      arithmetic [kh, kb, Float.Theory.keyClear x.bits c2.read, m, Float.Theory.absKey x]
 
 test "Float.Theory.absBelowOf" := Float.abs (-359.5) < 562949953421312.0 ∧ Float.abs 3600.0 < 9007199254740992.0
 

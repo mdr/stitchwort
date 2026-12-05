@@ -355,7 +355,7 @@ theorem Omega.minCases ∀ (t a b: Nat)
     (kl: (a ≤ b) ∧ ((t = a) ∧ Unit) → Void) (kr: (b < a) ∧ ((t = b) ∧ Unit) → Void):
     Void :=
   Bool.inspect (Nat.leq a b) (x => Void) (e => kl (Both e (Both (Eq.trans h (Nat.minLeft a b e)) Trivial))) (e =>
-    kr (Both e.read (Both (Eq.trans h (Nat.minRight a b e)) Trivial)))
+    kr (Both e.read (Both (Eq.trans h (Nat.minRight a b e.read)) Trivial)))
 
 theorem Omega.neCases ∀ (a b: Nat) (h: a ≠ b) (kl: (a < b) ∧ Unit → Void) (kr: (b < a) ∧ Unit → Void): Void :=
   Bool.inspect (Nat.leq (Succ a) b) (x => Void) (e => kl (Both e Trivial)) (e =>

@@ -52,7 +52,7 @@ def Nat.bitLength (n: Nat): Nat
 theorem Nat.bitLengthZero ∀ (n: Nat) (none: n ≤ 0): Nat.bitLength n = 0 := rewrite Nat.bitLength.unfold n, none
 
 theorem Nat.bitLengthSome ∀ (n: Nat) (some: 0 < n): Nat.bitLength n = Succ (Nat.bitLength (n / 2)) :=
-  rewrite Nat.bitLength.unfold n, Nat.leqFalseOfLess 0 n some
+  rewrite Nat.bitLength.unfold n, some.leqFalse
 
 --| A number is below 2 to its own bit length.
 theorem Nat.ltPowBitLength ∀ (n: Nat): n < Nat.pow 2 (Nat.bitLength n)
@@ -91,8 +91,7 @@ theorem Nat.bitLengthLeOfLt ∀ (n k: Nat) (h: n < Nat.pow 2 k): Nat.bitLength n
 theorem Nat.powBitLengthLe ∀ (n: Nat) (positive: 0 < n): Nat.pow 2 (Nat.bitLength n - 1) ≤ n
     decreasing n
 :=
-  let some := Nat.leqFalseOfLess 0 n positive
-  rewrite Nat.bitLengthSome n some.read then
+  rewrite Nat.bitLengthSome n positive then
     match half: Nat.leq (n / 2) 0 with
       | True => rewrite Nat.bitLengthZero (n / 2) half then arithmetic
       | False =>
@@ -391,7 +390,7 @@ def Nat.xor (m n: Nat): Nat
 theorem Nat.xorZero ∀ (m n: Nat) (none: m + n ≤ 0): Nat.xor m n = 0 := rewrite Nat.xor.unfold m n, none
 
 theorem Nat.xorSome ∀ (m n: Nat) (some: 0 < m + n): Nat.xor m n = (m + n) % 2 + Nat.xor (m / 2) (n / 2) * 2 :=
-  rewrite Nat.xor.unfold m n, Nat.leqFalseOfLess 0 (m + n) some
+  rewrite Nat.xor.unfold m n, some.leqFalse
 
 --| The lowest bit, and the rest.
 theorem Nat.xorMod ∀ (m n: Nat): Nat.xor m n % 2 = (m + n) % 2 := match some: Nat.leq (m + n) 0 with
@@ -486,7 +485,7 @@ def Nat.and (m n: Nat): Nat
 theorem Nat.andZero ∀ (m n: Nat) (none: m + n ≤ 0): Nat.and m n = 0 := rewrite Nat.and.unfold m n, none
 
 theorem Nat.andSome ∀ (m n: Nat) (some: 0 < m + n): Nat.and m n = m * n % 2 + Nat.and (m / 2) (n / 2) * 2 :=
-  rewrite Nat.and.unfold m n, Nat.leqFalseOfLess 0 (m + n) some
+  rewrite Nat.and.unfold m n, some.leqFalse
 
 theorem Nat.andMod ∀ (m n: Nat): Nat.and m n % 2 = m * n % 2 := match some: Nat.leq (m + n) 0 with
   | False =>
@@ -520,7 +519,7 @@ theorem Nat.orZero ∀ (m n: Nat) (none: m + n ≤ 0): Nat.or m n = 0 := rewrite
 theorem Nat.orSome ∀ (m n: Nat)
     (some: 0 < m + n):
     Nat.or m n = (m % 2 + n % 2 + m % 2 * (n % 2)) % 2 + Nat.or (m / 2) (n / 2) * 2 :=
-  rewrite Nat.or.unfold m n, Nat.leqFalseOfLess 0 (m + n) some
+  rewrite Nat.or.unfold m n, some.leqFalse
 
 theorem Nat.orMod ∀ (m n: Nat): Nat.or m n % 2 = (m % 2 + n % 2 + m % 2 * (n % 2)) % 2 :=
   match some: Nat.leq (m + n) 0 with

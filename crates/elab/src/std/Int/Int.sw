@@ -186,9 +186,7 @@ theorem Int.toNatSubNatNat ∀ (s q: Nat): Int.toNat (Int.subNatNat (s + q) q) =
 --| `d` is added to `x`, hence not for any multiple of `d`.
 --| A negative remainder: `m - n` for `m <= n` is as far below 0 as `n - m` is
 --| above, so `-(m+1)` is `n - m` on the dial of size `n + 1`.
-theorem Int.modNatSubNatNatLe ∀ (m n: Nat)
-    (h: Nat.leq m n = True):
-    Int.modNat (Int.subNatNat n m) (Succ n) = n - m % Succ n :=
+theorem Int.modNatSubNatNatLe ∀ (m n: Nat) (h: m ≤ n): Int.modNat (Int.subNatNat n m) (Succ n) = n - m % Succ n :=
   calc (Int.subNatNatFrom n m (m - n)).modNat (Succ n)
     _ = (n - m) % Succ n := Eq.cong (k => Int.modNat (Int.subNatNatFrom n m k) (Succ n)) (Nat.subEqZero m n h)
     _ = n - m := Nat.modSmall (n - m) (Succ n) (Nat.subLe n m)

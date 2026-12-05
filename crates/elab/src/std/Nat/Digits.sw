@@ -47,7 +47,7 @@ theorem Nat.digitsAccSmall ∀ (n: Nat) (acc: List Nat) (h: n ≤ 9): Nat.digits
 theorem Nat.digitsAccBig ∀ (n: Nat) (acc: List Nat)
     (h: 9 < n):
     Nat.digitsAcc n acc = Nat.digitsAcc (n / 10) [n % 10, ..acc] :=
-  rewrite Nat.digitsAcc.unfold n acc, Nat.leqFalseOfLess 9 n h
+  rewrite Nat.digitsAcc.unfold n acc, h.leqFalse
 
 theorem Nat.digitsAccNonEmpty ∀ (n: Nat) (acc: List Nat): 1 ≤ List.length (Nat.digitsAcc n acc)
     decreasing n

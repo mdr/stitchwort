@@ -91,7 +91,7 @@ theorem windowZero ∀ (from to c s: Nat): windowSum from to 0 c s = 0 := match 
 
 --| One step of `window`, for each place `s` can be: below `bLo`, in `bLo..bHi`, above `bHi`.
 theorem windowBelow ∀ (from to d bLo bHi c s: Nat)
-    (no: Nat.leq from (s * d) = False)
+    (no: s * d < from)
     (hs: Succ s ≤ bLo)
     (ih: windowSum from to d c (Succ s) = d * Nat.span (Nat.max (Succ s) bLo) (Nat.min (Succ s + c) (Succ bHi))):
     windowSum from to d (Succ c) s = d * Nat.span (Nat.max s bLo) (Nat.min (s + Succ c) (Succ bHi)) :=
@@ -133,7 +133,7 @@ theorem windowIn ∀ (from to d bLo bHi c s: Nat)
 
 theorem windowAbove ∀ (from to d bLo bHi c s: Nat)
     (low: from ≤ s * d)
-    (no: Nat.leq (s * d) to = False)
+    (no: to < s * d)
     (hs: Succ bHi ≤ s)
     (ih: windowSum from to d c (Succ s) = d * Nat.span (Nat.max (Succ s) bLo) (Nat.min (Succ s + c) (Succ bHi))):
     windowSum from to d (Succ c) s = d * Nat.span (Nat.max s bLo) (Nat.min (s + Succ c) (Succ bHi)) :=
@@ -159,9 +159,9 @@ theorem windowAbove ∀ (from to d bLo bHi c s: Nat)
 --| `c` numbers from `s` are `d` times the sum of the run cut down to `bLo..bHi`.
 theorem window ∀ (from to d bLo bHi: Nat)
     (yesA: ∀ (b: Nat) => bLo ≤ b → from ≤ b * d)
-    (noA: ∀ (b: Nat) => Nat.leq bLo b = False → Nat.leq from (b * d) = False)
+    (noA: ∀ (b: Nat) => b < bLo → b * d < from)
     (yesB: ∀ (b: Nat) => b ≤ bHi → b * d ≤ to)
-    (noB: ∀ (b: Nat) => Nat.leq b bHi = False → Nat.leq (b * d) to = False) (c s: Nat):
+    (noB: ∀ (b: Nat) => bHi < b → to < b * d) (c s: Nat):
     windowSum from to d c s = d * Nat.span (Nat.max s bLo) (Nat.min (s + c) (Succ bHi)) :=
   match c with
     | Zero => rewrite Nat.spanEmpty (Nat.max s bLo) (Nat.min (s + 0) (Succ bHi)) arithmetic then algebra
@@ -176,12 +176,12 @@ theorem window ∀ (from to d bLo bHi: Nat)
         | True, False =>
           windowAbove from to d bLo bHi c s
             (yesA s hA)
-            (noB s hB)
+            (noB s hB.read)
             arithmetic
             (window from to d bLo bHi yesA noA yesB noB c (Succ s))
         | False, _ =>
           windowBelow from to d bLo bHi c s
-            (noA s hA)
+            (noA s hA.read)
             arithmetic
             (window from to d bLo bHi yesA noA yesB noB c (Succ s))
 

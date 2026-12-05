@@ -130,7 +130,7 @@ theorem Float.highBound ∀ (n: Nat)
 theorem Float.lowBound ∀ (n: Nat)
     (v: Float.isValid n = True)
     (e: Nat.equal n 9221120237041090560 = False)
-    (hk: Nat.leq 9223372036854775808 n = False):
+    (hk: n < 9223372036854775808):
     n ≤ 9218868437227405312 :=
   let v2: ((Nat.leq n 9218868437227405312 ∨ Nat.equal n 9221120237041090560)
     ∨ (Nat.leq 9223372036854775808 n ∧ Nat.leq n 18442240474082181120))
@@ -143,10 +143,8 @@ theorem Float.lowBound ∀ (n: Nat)
 theorem Float.flipHigh ∀ (m: Nat) (h: 9223372036854775808 ≤ m): Float.flipSignBits m = m - 9223372036854775808 :=
   Eq.cong (b => if b then m - 9223372036854775808 else m + 9223372036854775808) h
 
-theorem Float.flipLow ∀ (m: Nat)
-    (h: Nat.leq 9223372036854775808 m = False):
-    Float.flipSignBits m = m + 9223372036854775808 :=
-  Eq.cong (b => if b then m - 9223372036854775808 else m + 9223372036854775808) h
+theorem Float.flipLow ∀ (m: Nat) (h: m < 9223372036854775808): Float.flipSignBits m = m + 9223372036854775808 :=
+  Eq.cong (b => if b then m - 9223372036854775808 else m + 9223372036854775808) h.leqFalse
 
 --| Flipping the sign of a valid pattern other than the NaN gives a valid
 --| pattern, and not the NaN; flipping it twice gives it back.
@@ -157,7 +155,7 @@ theorem Float.flipValidFrom ∀ (n: Nat)
     Float.isValid (if b then n - 9223372036854775808 else n + 9223372036854775808) = True :=
   match b with
     | True => Float.validLow (n - 9223372036854775808) (arithmetic [Float.highBound n v hk])
-    | False => Float.validHigh (n + 9223372036854775808) arithmetic (arithmetic [Float.lowBound n v e hk])
+    | False => Float.validHigh (n + 9223372036854775808) arithmetic (arithmetic [Float.lowBound n v e hk.read])
 
 theorem Float.flipValid ∀ (n: Nat)
     (v: Float.isValid n = True)
