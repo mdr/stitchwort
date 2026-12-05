@@ -365,3 +365,222 @@ fn comparing_a_counted_list_counts_it_only_as_needed() {
 }
 
 // test-alloc: global allocator is stitchwort_bench::alloc::Counting, which wraps mimalloc.
+
+// Lazy natives (docs/proposals/lazy-natives.md, SW-6074, SW-6110): a native
+// such as `<` over a definition that takes work to compute runs as soon as it
+// has its arguments, which computes the definition even where the statement
+// only mentions it. These are the note's probes as step budgets. The budget
+// is what the lazy design should meet; the probes that miss it today are
+// ignored, with the count measured on main (5 Dec 2026) beside each.
+
+/// The most evaluation steps one operation of a probe may take, so a probe
+/// that misses its budget fails in seconds instead of running on.
+const PROBE_CAP: u64 = 400_000_000;
+
+/// What the probes use from the library. The library's definitions are
+/// elaborated the first time a program names them, which took 63 million
+/// steps for `Set` alone, so a probe loads this first and counts only its own
+/// program.
+const WARM_UP: &str = "import Std (Exists, Graph, List, Nat, Set)\n\n\
+    def warm1 (k: Set Nat): Nat := (k.filter (< 3)).union k |> .sum\n\n\
+    def warm2: Graph Nat := Graph.fromNeighbours (v => [v]) (0 ..< 3)\n\n\
+    def warm3: Nat := (warm2.reachable [0]).sum\n\n\
+    theorem warm4 ∀ (s: Set Nat): Set.sum s = List.sum s.toList :=\n  \
+    Std.Eq.trans (Set.sumByToList s (k => k)) (Std.Eq.flipped (List.sumIsSumBy s.toList))\n\n\
+    def warm5 (k: Set Nat): Nat := (0 ..< 3).count (value => value ∉ k)\n";
+
+/// The steps checking `program` takes after [`WARM_UP`], or what stopped it.
+/// The program is checked under `PROBE_CAP` steps.
+fn probe_steps(program: &str) -> Result<u64, String> {
+    let program = program.to_string();
+    with_stack(STACK, move || {
+        let mut session = Session::for_stack(STACK);
+        session.elab.options.limits.work = PROBE_CAP;
+        if let Err(ds) = session.load("warm.sw", WARM_UP) {
+            let shown: String = ds
+                .iter()
+                .map(|d| render(&session.sources, d, false))
+                .collect();
+            panic!("the warm-up didn't check:\n{shown}");
+        }
+        let before = session.elab.ev().machine.budget.total_work();
+        let loaded = session.load("work.sw", &program);
+        let steps = session.elab.ev().machine.budget.total_work() - before;
+        match loaded {
+            Ok(_) => Ok(steps),
+            Err(ds) => Err(format!(
+                "after {steps} steps: {}",
+                ds.iter()
+                    .map(|d| render(&session.sources, d, false))
+                    .collect::<String>()
+            )),
+        }
+    })
+}
+
+/// Checks `program` and asserts it took fewer than `budget` steps.
+fn assert_steps_under(name: &str, program: &str, budget: u64) {
+    match probe_steps(program) {
+        Ok(steps) => {
+            println!("{name}: {steps} steps (budget {budget})");
+            assert!(steps < budget, "{name}: {steps} steps, budget {budget}");
+        }
+        Err(why) => panic!("{name} didn't check within {PROBE_CAP} steps, {why}"),
+    }
+}
+
+/// A count over 10,000 values, as day 5's measure of how much is left to
+/// find, and a set that grows.
+const UNSEEN: &str = "import Std (Exists, Graph, List, Nat, Set)\n\n\
+    def limit: Nat := 10000\n\n\
+    def unseen (known: Set Nat): Nat := (0 ..< limit).count (value => value ∉ known)\n\n\
+    def grow (known: Set Nat): Set Nat := known.filter (< limit)\n\n";
+
+fn unseen_program(theorems: &str) -> String {
+    format!("{UNSEEN}{theorems}\n")
+}
+
+/// a1: a hypothesis of exactly the statement's type is the proof. With an
+/// ordinary definition in place of `<` the same theorem takes 397 steps.
+///
+/// Main: 23.6 M steps; the experiment patch: 4,373.
+#[test]
+#[ignore = "lazy natives: SW-6111"]
+fn a_comparison_of_counts_is_a_hypothesis_without_counting() {
+    assert_steps_under(
+        "a1",
+        &unseen_program(
+            "theorem a1 ∀ (known: Set Nat) (h: unseen (known.union (grow known)) < unseen known):\n    \
+             unseen (known.union (grow known)) < unseen known :=\n  h",
+        ),
+        100_000,
+    );
+}
+
+/// a8: the native itself, `Nat.leq 1 (unseen known) = True`.
+///
+/// Main: 17.6 M steps; the experiment patch: 3,296.
+#[test]
+#[ignore = "lazy natives: SW-6111"]
+fn nat_leq_over_a_count_is_a_hypothesis_without_counting() {
+    assert_steps_under(
+        "a8",
+        &unseen_program(
+            "theorem a8 ∀ (known: Set Nat) (h: Nat.leq 1 (unseen known) = True):\n    \
+             Nat.leq 1 (unseen known) = True :=\n  h",
+        ),
+        100_000,
+    );
+}
+
+/// a9: the shape `decreasing` generates, `measure x < k`: the call is under
+/// the `Succ` of `Nat.leq (Succ (unseen known)) k`, which is not itself a
+/// call (the note's section 1, correction 2).
+///
+/// Main: 11.9 M steps; the experiment patch: 11.7 M, unchanged, as the
+/// note's correction 2 says.
+#[test]
+#[ignore = "lazy natives: SW-6111"]
+fn a_count_below_a_bound_is_a_hypothesis_without_counting() {
+    assert_steps_under(
+        "a9",
+        &unseen_program(
+            "theorem a9 ∀ (known: Set Nat) (k: Nat) (h: unseen known < k): unseen known < k := h",
+        ),
+        100_000,
+    );
+}
+
+/// A `decreasing` definition whose measure is the 10,000-count, with the
+/// obligation taken from a hypothesis: checking the recursion computes the
+/// measure in the kernel for each recursive call (the diagnosis's site 4).
+///
+/// Main: 220 M steps; the experiment patch: 95 M.
+#[test]
+#[ignore = "lazy natives: SW-6111"]
+fn a_decreasing_measure_is_not_computed_by_checking_the_recursion() {
+    assert_steps_under(
+        "decreasing",
+        &unseen_program(
+            "def explore (known: Set Nat) (next: Set Nat → Set Nat)\n    \
+             (shrinks: ∀ (s: Set Nat) => unseen (next s) < unseen s): Nat\n    \
+             decreasing unseen known\n:=\n  \
+             if known.contains 0 then 0\n  \
+             else explore (next known) next shrinks [decreasing := shrinks known]",
+        ),
+        100_000,
+    );
+}
+
+/// a4: a `match` on an ∃ under a goal `unseen … < unseen …` (it ran out of
+/// resources on main for day 5).
+///
+/// Main: 39.4 M steps; the experiment patch: 7,004.
+#[test]
+#[ignore = "lazy natives: SW-6111"]
+fn matching_on_an_exists_under_a_count_comparison_does_not_count() {
+    assert_steps_under(
+        "a4",
+        &unseen_program(
+            "theorem a4 ∀ (known: Set Nat) (e: ∃ (v: Nat) => v ∈ known)\n    \
+             (h: ∀ (v: Nat) (m: v ∈ known) => unseen (known.union (grow known)) < unseen known):\n    \
+             unseen (known.union (grow known)) < unseen known :=\n  \
+             match e with\n    | Witness v m => h v m",
+        ),
+        100_000,
+    );
+}
+
+/// a3: the same through `Exists.elim`; one more place in the unifier forces
+/// the comparison (3.9 M under the experiment).
+///
+/// Main: 39.6 M steps; the experiment patch: 3.9 M.
+#[test]
+#[ignore = "lazy natives: SW-6111"]
+fn exists_elim_under_a_count_comparison_does_not_count() {
+    assert_steps_under(
+        "a3",
+        &unseen_program(
+            "theorem a3 ∀ (known: Set Nat) (e: ∃ (v: Nat) => v ∈ known)\n    \
+             (h: ∀ (v: Nat) (m: v ∈ known) => unseen (known.union (grow known)) < unseen known):\n    \
+             unseen (known.union (grow known)) < unseen known :=\n  \
+             Exists.elim e (v m => h v m)",
+        ),
+        100_000,
+    );
+}
+
+/// Day 5's step in a std-only program: a graph over 10,000 vertices from
+/// `Graph.fromNeighbours`, and a theorem about its `reachable` set whose
+/// proof only unfolds `total` once. The `<` in the filter that keeps edges
+/// onto listed vertices (`List.memRange`) must not run the search.
+///
+/// Main: out of resources at 400 M steps (`PROBE_CAP`), and the same under
+/// the experiment patch.
+#[test]
+#[ignore = "lazy natives: SW-6111"]
+fn unfolding_a_definition_over_a_reachable_set_does_not_search() {
+    assert_steps_under(
+        "graph",
+        &unseen_program(
+            "def chain: Graph Nat := Graph.fromNeighbours (v => [v + 1, v * 2]) (0 ..< limit)\n\n\
+             def total: Nat := (chain.reachable [0]).sum\n\n\
+             theorem totalIsListSum: total = ((chain.reachable [0]).toList).sum :=\n  \
+             Std.Eq.trans (byComputing: total = Set.sumBy (chain.reachable [0]) (k => k))\n    \
+             (Std.Eq.trans (Set.sumByToList (chain.reachable [0]) (k => k))\n      \
+             (Std.Eq.flipped (List.sumIsSumBy ((chain.reachable [0]).toList))))",
+        ),
+        1_000_000,
+    );
+}
+
+/// The probes' shared definitions on their own, so each probe's count can be
+/// read against what its setup costs.
+#[test]
+fn the_count_probes_setup_is_cheap() {
+    assert_steps_under(
+        "setup",
+        &unseen_program("theorem unit: 1 = 1 := byComputing"),
+        100_000,
+    );
+}
