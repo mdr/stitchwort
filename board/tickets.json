@@ -1,5 +1,5 @@
 {
-  "next": 6109,
+  "next": 6110,
   "tickets": [
     {
       "id": 47,
@@ -44852,6 +44852,19 @@
       "labels": [],
       "epic": "elaborator-kernel",
       "body": "From SW-6103, 5 Dec. Sonnet.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6109,
+      "title": "Bench: every check-closed-* program ~+345% steps (check-closed-indexed 1.48 M → 6.2 M), peak heap 4.9 → 17.3 MB, between 971fb5841 and 136d9168a (5 Dec); suspect a std file newly loaded by closed-value checks",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "Overmind 15:17, 5 Dec. D3975 (Matt, 5 Dec): Overmind bisects (compute only, 60 min stop); fix waits for Matt's go-ahead on lanes.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
