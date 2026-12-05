@@ -339,12 +339,17 @@ fn in_limits_the_search_to_a_namespace() {
 
 /// A pattern may begin with an `[auto]` binder (SW-2553): it matches a
 /// lemma's instance argument instead of stopping the match, and finds what
-/// the same pattern without the binder does.
+/// the same pattern without the binder does. A search sees only the library
+/// files the session loaded (`stitchwort search` loads them all), so the
+/// file uses `DecEq.refl` to load its file, `std/Decidable` (SW-6056).
 #[test]
 fn a_pattern_starting_with_an_auto_binder_finds_the_instance_lemma() {
+    let source = format!(
+        "{SOURCE}\ntheorem loadsDecidable (n: Nat): n = n := Std.DecEq.sound (Std.DecEq.refl n)\n"
+    );
     let found = |query: &str| {
         with_session(STACK, Session::for_stack, |session| {
-            session.load("search.sw", SOURCE).expect("the file checks");
+            session.load("search.sw", &source).expect("the file checks");
             let report = session
                 .search(query, &Options::default(), &Scope::File)
                 .unwrap_or_else(|d| panic!("{query}: {} {}", d.code, d.message));
