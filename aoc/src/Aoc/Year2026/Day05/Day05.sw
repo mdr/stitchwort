@@ -31,11 +31,9 @@ def Button.press (button: Button) (value: Nat): Nat := match button with
   | Append digits => value * Nat.pow 10 digits.digits.length + digits
   | Times factor => value * factor
   | DivideBy divisor => value / divisor
-  | Replace pattern replacement => value.toText.splitOn pattern.toText |> .joinWith replacement.toText |> readDecimal
+  | Replace pattern replacement => value.digits.replace pattern.digits replacement.digits |> .toList |> Nat.fromDigits
   | Octal => octal value
   | Backspace => value / 10
-
-def readDecimal (text: Text): Nat := text.toList.map (.toNat - '0'.toNat) |> Nat.fromDigits
 
 --| `n`'s octal digits reinterpreted as decimal.
 def octal (n: Nat): Nat

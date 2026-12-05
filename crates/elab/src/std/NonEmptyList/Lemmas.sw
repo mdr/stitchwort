@@ -356,3 +356,10 @@ theorem NonEmptyList.lengthFlatten ∀ (xss: NonEmptyList (NonEmptyList a)):
     List.lengthFlatMap NonEmptyList.toList xss.tail,
     List.sumByCons xss.tail xss.head NonEmptyList.length
   ]
+
+theorem NonEmptyList.replaceToList ∀ [auto eq: DecEq a] (xs pattern replacement: NonEmptyList a):
+    (xs.replace pattern replacement).toList = xs.toList.replace pattern.toList replacement.toList :=
+  rewrite List.replace.unfold xs.toList pattern.toList replacement.toList then
+    match starts: xs.toList.startsWith pattern.toList with
+      | True => byComputing
+      | False => byComputing
