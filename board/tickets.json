@@ -1,5 +1,5 @@
 {
-  "next": 6076,
+  "next": 6078,
   "tickets": [
     {
       "id": 47,
@@ -44374,6 +44374,32 @@
       "commits": [
         "4dafd6c2a"
       ]
+    },
+    {
+      "id": 6076,
+      "title": "Tooling: task test:one -- NAME with a bare name builds every test target in the workspace; refuse a filter with no package(...)/binary(...), or default it, and say so in CLAUDE.md's test:one lines",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "test-infra",
+      "body": "From SW-5736's report, 5 Dec (cost ~5 min, and is exactly the build lanes must not run). DeepSeek, 15 min.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6077,
+      "title": "Hover on ∪/∩ records no note_operator for the function the operator became (as ++ does), so hover can't show Set.union; same for + through interfaces",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5736, 5 Dec. Sonnet, 20 min.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
     }
   ]
 }
