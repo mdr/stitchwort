@@ -1,5 +1,5 @@
 {
-  "next": 6120,
+  "next": 6122,
   "tickets": [
     {
       "id": 47,
@@ -44894,7 +44894,7 @@
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "docs/proposals/lazy-natives.md §7 stage 1; D3963/D3964. Opus 90 min + Fable review 25 min. After stage 0.\n\n21:42 Started: Opus, est. 90 min, Fable review before merge. Stage 0 findings in the brief (graph probe not fixed by the experiment patch; correction 2 confirmed).",
+      "body": "docs/proposals/lazy-natives.md §7 stage 1; D3963/D3964. Opus 90 min + Fable review 25 min. After stage 0.\n\n21:42 Started: Opus, est. 90 min, Fable review before merge. Stage 0 findings in the brief (graph probe not fixed by the experiment patch; correction 2 confirmed).\n\n22:22 Stage 1 built (3dffc5679): a8 under budget, SW-6059 depth test passes, 573 std hashes change, 30 snapshots. Graph probe: not a native problem (byComputing same_unglued on closed sides + unifier forced_rules). Orchestrator's call: fold stage 2 (compare_lazily one-liner) into this branch before the Fable review; lane also measures the real day 5 part2Sum repro (buttons variable, not closed).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
@@ -45005,7 +45005,35 @@
       "where": "",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-6117, 5 Dec. Sonnet, 20 min.",
+      "body": "From SW-6117, 5 Dec. Sonnet, 20 min.\n\nNote: commit 25cfe2dd6 names SW-6119 in its first line by mistake; it is SW-6120 (day 5 part 1 onto InfiniteGraph), not this ticket.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6120,
+      "title": "InfiniteGraph stage 2: AoC 2026 day 5 part 1 on InfiniteGraph.fromNeighbours … reachableWithin (steps := 3); part1Correct unchanged; reachable/memReachable removed (done by the AoC session)",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "aoc-common",
+      "body": "AoC session, 5 Dec ~22:40: 25cfe2dd6 (its first line says SW-6119 by mistake; SW-6119 is unrelated). Day 5 checks, 11 tests, audit 22/22, answers unchanged (19096, 40829482).",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": [
+        "25cfe2dd6"
+      ]
+    },
+    {
+      "id": 6121,
+      "title": "L-PROOF-CHAIN fires on nested Iff.trans, but calc can't chain ↔ (E-PARSE: expected =, <=, <, >= or > after _). Either let calc take ↔ steps (AoC session's preference; user-visible syntax) or don't fire on Iff.trans. Repro: aoc/src/Aoc/Year2026/Day05/Proofs/Part1.sw",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From the AoC session, 5 Dec. Opus if calc gains ↔ (syntax + formatter sync); Sonnet if the lint narrows.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
