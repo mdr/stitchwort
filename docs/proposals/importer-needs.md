@@ -362,6 +362,26 @@ programs (`STITCHWORT_JOBS=2`):
    or simpler, the count of commits whose std diff adds a line starting `def `, `theorem `,
    `type ` or `instance `. Sizes D3978.
 
+### Results (orchestrator, 5 Dec 2026, release CLI at 8cee059d7, `STITCHWORT_JOBS=2`, measured)
+
+| | P1 (`[1,2,3].length`) | P2 (adds an `arithmetic` theorem) |
+|---|---|---|
+| 1. warm wall, peak RSS | 0.06 s, 58 MB | 0.05 s, 53 MB |
+| 1. warm `std/Int`+`std/Omega` rows | 5 rows, 11.4 ms | 4 rows, 11.1 ms |
+| 2. `--no-cache` wall, peak RSS | 1.12 s, 163 MB | 0.87 s, 169 MB |
+| 2. `--no-cache` `std/Int`+`std/Omega` rows | 400.9 ms | 402.8 ms |
+| 3. warm, `STITCHWORT_LOAD_PROOFS=0` | 0.06 s, 58 MB | 0.05 s, 52 MB |
+
+4. Last 7 days of `main`: 159 non-merge commits touched std; 126 of them add a line starting
+`def`, `theorem`, `type`, `instance` or `lemma`, so by §8 they'd make every std entry miss
+(about 18 a day).
+
+Reading: P1 still loads Int and Omega after SW-6109, via other List files (`List/Count.sw`,
+`List/Append.sw` use `arithmetic`). Warm, they cost about 11 ms of a 60 ms run; cold, about
+400 ms of 1.1 s. `STITCHWORT_LOAD_PROOFS=0` saves nothing measurable on these small programs.
+So the warm saving from stages 1-3 is small for small programs, and cold fills, frequent here
+(item 4), are where the time goes: D3978 is the larger win.
+
 ## 10. Tickets to file
 
 Stages, in order:
