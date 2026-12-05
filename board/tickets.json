@@ -44955,15 +44955,17 @@
     {
       "id": 6116,
       "title": "Infinite graphs: revise docs/proposals/infinite-graphs.md for D3965's InfiniteGraph wrapper type (finite Graph keeps its shape); restate D3967-D3969 for it; build stages ready to start",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "aoc-common",
-      "body": "Matt 5 Dec ~21:35: 'Are you happy to start work on the infinite graphs capability that AoC needs?' (greenlight). D3965 answered: InfiniteGraph wrapper. Opus paper lane, est. 25 min; then build lanes.\n\n21:32 Started: Opus paper lane, est. 25 min.",
+      "body": "Matt 5 Dec ~21:35: 'Are you happy to start work on the infinite graphs capability that AoC needs?' (greenlight). D3965 answered: InfiniteGraph wrapper. Opus paper lane, est. 25 min; then build lanes.\n\n21:32 Started: Opus paper lane, est. 25 min.\n\nNote revised (InfiniteGraph record of edges, builders fromNeighbours/fromEdges/fromMoves/toInfinite, methods reachableWithin/breadthFirstWithin/reachableAtMost; Graph unchanged, shared engine). D3980 replaces D3968; D3967 restated. Stage 1 (Opus 60) waits for D3980 + D3967. Expect Graph/Search.sw rehash in stage 1. Model result: Opus, worked, 4 min (est. 25).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
-      "commits": []
+      "commits": [
+        "3c6d8fd32"
+      ]
     }
   ]
 }
