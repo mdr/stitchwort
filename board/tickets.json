@@ -1,5 +1,5 @@
 {
-  "next": 6060,
+  "next": 6061,
   "tickets": [
     {
       "id": 47,
@@ -44150,6 +44150,19 @@
       "body": "Overmind rolling check de797a78b (23:41, 4 Dec); reproduced on main 7c9a4eb2e (23:50). Options: don't count the GluedNative frame against the limit (it holds no recursion of its own), fold it into the existing frame, or the known-stuck lazy natives of SW-6032. Keep the test's limits as they are. Fable review noted the frame count (SW-6017 review finding 6). Opus, 30 min. First on 5 Dec with SW-6056.",
       "created": "2026-12-04",
       "updated": "2026-12-04",
+      "commits": []
+    },
+    {
+      "id": 6060,
+      "title": "reject/library-name: SW-5999's DecEq.split makes split ambiguous with Text.split; the note now suggests import Std.DecEq (split) for a text example: rank the suggestion by the call's types (or rename DecEq.split), then re-record; also re-record reject/attribute-unknown (nativeTime now listed)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "Overmind rolling check 337899b08 merge step (00:18, 5 Dec): examples::rejected_examples_fail_for_the_expected_reason, 2 snapshots. Look before re-recording. Sonnet, 25 min. Morning queue after SW-6059, SW-6056.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
       "commits": []
     }
   ]
