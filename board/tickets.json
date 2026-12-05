@@ -39755,15 +39755,17 @@
     {
       "id": 5740,
       "title": "Set operators stage 6 (design): ∖ and ∅ as a third lawful interface; Bag's union, intersection and subset",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5731 (docs/proposals/set-operators.md §9; D3930-D3932 accepted by Matt 3 Dec 11:53). Opus/Fable paper, 20 min.\n\n13:20 Opus paper lane started (est. 20 min).",
+      "body": "From SW-5731 (docs/proposals/set-operators.md §9; D3930-D3932 accepted by Matt 3 Dec 11:53). Opus/Fable paper, 20 min.\n\n13:20 Opus paper lane started (est. 20 min).\n\nMerged: docs/proposals/set-difference.md. D3971-D3973 on the decisions page. Model result: Opus, worked, 5 min (est. 20).",
       "created": "2026-12-03",
       "updated": "2026-12-05",
-      "commits": []
+      "commits": [
+        "34780c6d6"
+      ]
     },
     {
       "id": 5741,
