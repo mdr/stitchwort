@@ -44859,15 +44859,17 @@
     {
       "id": 6109,
       "title": "Bench: every check-closed-* program ~+345% steps (check-closed-indexed 1.48 M → 6.2 M), peak heap 4.9 → 17.3 MB, between 971fb5841 and 136d9168a (5 Dec); suspect a std file newly loaded by closed-value checks",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "Overmind 15:17, 5 Dec. D3975 (Matt, 5 Dec): Overmind bisects (compute only, 60 min stop); fix waits for Matt's go-ahead on lanes.",
+      "body": "Overmind 15:17, 5 Dec. D3975 (Matt, 5 Dec): Overmind bisects (compute only, 60 min stop); fix waits for Matt's go-ahead on lanes.\n\nCause (Overmind bisect, 2 min, no builds): 12084472d's List.replace proved its decreasing step with arithmetic, so List importers loaded Int + Omega. Fixed by the orchestrator (6ab15fbaa): List.lengthDropLe and Nat.leRefl prove both steps. Verified: List/NonEmptyList std, AoC 2026 d5 uncached, hashes (only replace and dependents), check_work step tests.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
-      "commits": []
+      "commits": [
+        "6ab15fbaa"
+      ]
     },
     {
       "id": 6110,
