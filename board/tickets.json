@@ -1,5 +1,5 @@
 {
-  "next": 6091,
+  "next": 6096,
   "tickets": [
     {
       "id": 47,
@@ -44586,12 +44586,77 @@
     {
       "id": 6090,
       "title": "SW-6060 regressions (Overmind, 1a5ef7bb7): reject/function-equations-computed-rewrite.sw now checks (expects E-REWRITE-NOTHING for rewrite size.eq1); projects/reject/import-namespace-item-alone note now picks Std.Map.Spec over Std.Args.Spec",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "diagnostics",
-      "body": "Overmind 12:53, 5 Dec. Suspect the body-kind narrowing in scope.rs (e435d4be3). Fix or revert. Resume the SW-6060 lane's context. Sonnet, 20 min.",
+      "body": "Overmind 12:53, 5 Dec. Suspect the body-kind narrowing in scope.rs (e435d4be3). Fix or revert. Resume the SW-6060 lane's context. Sonnet, 20 min.\n\n12:57 Overmind standing lane (Sonnet, est. 20 min), from 5a5ce2ccd.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6091,
+      "title": "NonEmptyList: no time lemmas for get/getOr/take/drop/flatMap/filterMap/findMap/sum/product/foldRight/all (from SW-6079)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From SW-6079 (Overmind), 5 Dec. Sonnet.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6092,
+      "title": "Cost model: docs/syntax.md says field access costs nothing, but NonEmptyList xs.head/xs.tail seem to count (toList.time is 3); fix the doc or the model (from SW-6079)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "From SW-6079 (Overmind), 5 Dec. Sonnet.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6093,
+      "title": "A std function that stops being List.f xs.toList silently loses List's @[reading]s; only an example caught it (SW-6079). Warn, or check readings exist for both (from SW-6079)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From SW-6079 (Overmind), 5 Dec. Sonnet.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6094,
+      "title": "arithmetic can use a fact stated with if p h then … else False but an equivalent match broke it (AoC 2021 d16, SW-6079)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From SW-6079 (Overmind), 5 Dec. Sonnet.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6095,
+      "title": "Tool: list the dependents of a std definition (method calls grep can't find); SW-6079's brief missed Stream.cycle* and 2021 d16",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "dev-loop-speed",
+      "body": "From SW-6079 (Overmind), 5 Dec. Sonnet.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
