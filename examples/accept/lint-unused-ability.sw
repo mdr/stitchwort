@@ -87,6 +87,17 @@ def viaPipeMethod (t: Text): {Fail} List Nat := parseGrid t |> .positionsWhere (
 -- Not: the same call without a pipe, a dot call on a call's result.
 def viaDotOnCall (t: Text): {Fail} List Nat := (parseGrid t).positionsWhere (== 1)
 
+-- Not: a call with named arguments, then a name bound by a `let` (SW-6063).
+-- The walk can't follow the named call, and seeing the bound name afterwards
+-- must not forget that.
+def searching (grid: Grid) (known: List Nat): (rounds: Nat) -> {Fail} List Nat
+  | Zero => Fail.fail "no"
+  | Succ _ => known
+
+def viaNamedAfterLet (grid: Grid): {Fail} Nat :=
+  let start := [0]
+  searching grid (known := start) (rounds := 3) |> .length
+
 -- Not: `main`'s row is the runner's, so the lint leaves it alone.
 def main(): {Fail, IO} () := IO.print "unused-ability"
 
