@@ -139,12 +139,8 @@ theorem fewestInstructionsTimeAtMost ∀ (barcode: Barcode):
     fewestPossibleTimeAtMost barcode
   ]
 
-theorem selfLeSquare ∀ (n: Nat): n ≤ n * n := match n with
-  | Zero => byComputing
-  | Succ m => Nat.leMulPos (Succ m) (Succ m) arithmetic
-
 theorem fewestInstructionsBound: Barcode.fewestInstructions.time ∈ O (n * n) where n := barcode.length :=
-  Cost.ofLe _ _ 81 130 (barcode => arithmetic [fewestInstructionsTimeAtMost barcode, selfLeSquare barcode.length])
+  Cost.ofLe _ _ 81 130 (barcode => arithmetic [fewestInstructionsTimeAtMost barcode, Nat.leSquare barcode.length])
 
 def stripes (barcodes: List Barcode): Nat := barcodes.sumBy .length
 
@@ -195,7 +191,7 @@ theorem squareBound ∀ (time stripes length a b: Nat)
     (most: time ≤ 21 * (stripes * stripes) + a * stripes + b)
     (same: length = stripes):
     time ≤ (21 + a) * (length * length) + b :=
-  let scaled: stripes * a ≤ stripes * stripes * a := Nat.leMulRight stripes (stripes * stripes) a (selfLeSquare stripes)
+  let scaled: stripes * a ≤ stripes * stripes * a := Nat.leMulRight stripes (stripes * stripes) a (Nat.leSquare stripes)
   let spread: (21 + a) * (stripes * stripes) = 21 * (stripes * stripes) + stripes * stripes * a := algebra
   let turned: a * stripes = stripes * a := algebra
   rewrite same then arithmetic [most, scaled, spread, turned]

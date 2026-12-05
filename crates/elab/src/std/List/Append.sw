@@ -288,6 +288,16 @@ theorem List.anyAppend ∀ (xs ys: List a) (p: a → Bool):
         | True => byComputing
         | False => List.anyAppend xs ys p
 
+--| `List.all` of two lists joined: both lists pass.
+theorem List.allAppendBool ∀ (xs ys: List a) (p: a → Bool):
+    List.all (List.append xs ys) p = (List.all xs p ∧ List.all ys p) :=
+  match xs with
+    | [] => byComputing
+    | [x, ..xs] =>
+      match e: p x with
+        | True => List.allAppendBool xs ys p
+        | False => byComputing
+
 theorem List.anyAppendExample: List.any (List.append [1, 2] [3]) (x => x == 3) = (False ∨ True) := byComputing
 
 theorem List.lengthZero ∀ (xs: List a) (h: List.length xs = 0): xs = [] := match xs with | [] => byComputing

@@ -374,6 +374,14 @@ theorem List.lengthZipWith ∀ (f: a → b → c) (xs: List a) (ys: List b):
     | [x, ..xs], [] => byComputing
     | [x, ..xs], [y, ..ys] => rewrite List.lengthZipWith f xs ys, Nat.minSucc (List.length xs) (List.length ys)
 
+--| A `zip` is as long as the shorter of the two lists.
+theorem List.lengthZip ∀ (xs: List a) (ys: List b):
+    List.length (List.zip xs ys) = Nat.min (List.length xs) (List.length ys) :=
+  match xs, ys with
+    | [], ys => byComputing
+    | [x, ..xs], [] => byComputing
+    | [x, ..xs], [y, ..ys] => rewrite List.lengthZip xs ys, Nat.minSucc (List.length xs) (List.length ys)
+
 --| Zipping appended lists, when the first parts have the same length, is
 --| appending what the parts zip to.
 theorem List.zipWithAppend ∀ (f: a → b → c) (xs2: List a) (ys2: List b) (xs: List a) (ys: List b)
