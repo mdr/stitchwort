@@ -18,7 +18,30 @@ import { EditorState, StateField, StateEffect, RangeSetBuilder, Prec } from "@co
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { indentUnit } from "@codemirror/language";
 import { lintGutter, setDiagnostics } from "@codemirror/lint";
+import { nameBefore } from "../../../editors/vscode/unicodeInput.js";
 import { LSPClient, LSPPlugin, languageServerExtensions, jumpToDefinition, formatDocument } from "@codemirror/lsp-client";
+
+/**
+ * If the caret follows a `\name` of the symbol table (editors/vscode/unicodeSymbols.json),
+ * replaces the name with its symbol followed by `after` and returns true. It is one
+ * "input.type" transaction, so undo takes it back with the typing before it.
+ */
+function expandSymbol(view, after) {
+  const { state } = view;
+  const sel = state.selection.main;
+  if (state.readOnly || !sel.empty) return false;
+  const line = state.doc.lineAt(sel.head);
+  const hit = nameBefore(line.text.slice(0, sel.head - line.from));
+  if (!hit) return false;
+  const insert = hit.symbol + after;
+  const from = line.from + hit.start;
+  view.dispatch({
+    changes: { from, to: sel.head, insert },
+    selection: { anchor: from + insert.length },
+    userEvent: "input.type",
+  });
+  return true;
+}
 
 /** How long after the last change the editor sends it to the server (SW-5568). */
 const SYNC_DELAY_MS = 30;
@@ -617,8 +640,12 @@ export class Editor {
           { key: "Escape", run: () => { if (!this.std) return false; this.goBack(); return true; } },
           { key: "F12", run: jumpToDefinition, preventDefault: true },
           // Two spaces, as typing: undo takes it back with the text typed before it.
-          { key: "Tab", run: (view) => { view.dispatch({ ...view.state.replaceSelection("  "), userEvent: "input.type" }); return true; } },
+          // After `\name` of the symbol table, Tab types the symbol instead.
+          { key: "Tab", run: (view) => expandSymbol(view, "") || (view.dispatch({ ...view.state.replaceSelection("  "), userEvent: "input.type" }), true) },
         ])),
+        // A space after `\name` types the symbol and then the space.
+        EditorView.inputHandler.of((view, from, to, text) =>
+          text === " " && from === to && expandSymbol(view, " ")),
         keymap.of([...defaultKeymap, ...historyKeymap]),
         EditorView.domEventHandlers({
           // Shift+Alt+F by its key's place (`code`): on a Mac Option+F types a character
