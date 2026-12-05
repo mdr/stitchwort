@@ -485,6 +485,18 @@ impl LibraryIndex {
         }
     }
 
+    /// Whether `key` is a definition (`Some(true)`) rather than a theorem
+    /// or another kind of name (`Some(false)`); `None` if the index doesn't
+    /// know it.
+    pub fn is_definition(&self, key: &str) -> Option<bool> {
+        let file = &self.files[self.owner(key)?];
+        let name = file.names.iter().find(|n| n.key == key)?;
+        let theorem = file.module().decls.iter().any(|decl| {
+            matches!(decl, Decl::Signature { name: n, theorem: true, .. } if n.span == name.span)
+        });
+        Some(name.kind == PendingKind::Def && !theorem)
+    }
+
     /// Whether `key` is a name generated for a data type's field (or for one
     /// of those), which a bare unknown name shouldn't suggest (SW-3445).
     pub fn is_accessor(&self, key: &str) -> bool {

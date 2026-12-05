@@ -1,0 +1,14 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `split`
+   ╭─[ reject/library-name-theorem.sw:4:50 ]
+   │
+ 4 │ theorem sameOrNot ∀ (x y: Nat): x = y ∨ x ≠ y := split x y
+   │                                                  ──┬──  
+   │                                                    ╰──── not in scope
+   │ 
+   │ Note: the library has `Std.DecEq.split`: write it in full, or `import Std.DecEq (split)`
+───╯
+try: add `import Std.DecEq (split)`
