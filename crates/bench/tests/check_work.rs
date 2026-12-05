@@ -366,12 +366,13 @@ fn comparing_a_counted_list_counts_it_only_as_needed() {
 
 // test-alloc: global allocator is stitchwort_bench::alloc::Counting, which wraps mimalloc.
 
-// Lazy natives (docs/proposals/lazy-natives.md, SW-6074, SW-6110): a native
-// such as `<` over a definition that takes work to compute runs as soon as it
-// has its arguments, which computes the definition even where the statement
-// only mentions it. These are the note's probes as step budgets. The budget
-// is what the lazy design should meet; the probes that miss it today are
-// ignored, with the count measured on main (5 Dec 2026) beside each.
+// Lazy natives (docs/proposals/lazy-natives.md, SW-6074, SW-6110, SW-6111):
+// a native such as `<` over a definition that takes work to compute ran as
+// soon as it had its arguments, which computed the definition even where the
+// statement only mentions it; now it waits as a glued call. These are the
+// note's probes as step budgets. The budget is what the lazy design should
+// meet; the probes that miss it are ignored, naming what they wait for, with
+// the counts measured (5 Dec 2026) beside each.
 
 /// The most evaluation steps one operation of a probe may take, so a probe
 /// that misses its budget fails in seconds instead of running on.
@@ -443,9 +444,11 @@ fn unseen_program(theorems: &str) -> String {
 /// a1: a hypothesis of exactly the statement's type is the proof. With an
 /// ordinary definition in place of `<` the same theorem takes 397 steps.
 ///
-/// Main: 23.6 M steps; the experiment patch: 4,373.
+/// Main: 23.6 M steps; the experiment patch: 4,373; lazy natives (stage 1):
+/// 4.1 M, all in the unifier's `native::compare`, and 4,373 with stage 2's
+/// `compare_lazily` as well.
 #[test]
-#[ignore = "lazy natives: SW-6111"]
+#[ignore = "lazy natives stage 2, the unifier on compare_lazily: SW-6112"]
 fn a_comparison_of_counts_is_a_hypothesis_without_counting() {
     assert_steps_under(
         "a1",
@@ -459,9 +462,9 @@ fn a_comparison_of_counts_is_a_hypothesis_without_counting() {
 
 /// a8: the native itself, `Nat.leq 1 (unseen known) = True`.
 ///
-/// Main: 17.6 M steps; the experiment patch: 3,296.
+/// Main: 17.6 M steps; the experiment patch and lazy natives (stage 1):
+/// 3,296.
 #[test]
-#[ignore = "lazy natives: SW-6111"]
 fn nat_leq_over_a_count_is_a_hypothesis_without_counting() {
     assert_steps_under(
         "a8",
@@ -478,9 +481,10 @@ fn nat_leq_over_a_count_is_a_hypothesis_without_counting() {
 /// call (the note's section 1, correction 2).
 ///
 /// Main: 11.9 M steps; the experiment patch: 11.7 M, unchanged, as the
-/// note's correction 2 says.
+/// note's correction 2 says; lazy natives (stage 1): 4.1 M, in the
+/// unifier, and 3,405 with stage 2's `compare_lazily` as well.
 #[test]
-#[ignore = "lazy natives: SW-6111"]
+#[ignore = "lazy natives stage 2, the unifier on compare_lazily: SW-6112"]
 fn a_count_below_a_bound_is_a_hypothesis_without_counting() {
     assert_steps_under(
         "a9",
@@ -495,9 +499,15 @@ fn a_count_below_a_bound_is_a_hypothesis_without_counting() {
 /// obligation taken from a hypothesis: checking the recursion computes the
 /// measure in the kernel for each recursive call (the diagnosis's site 4).
 ///
-/// Main: 220 M steps; the experiment patch: 95 M.
+/// Main: 220 M steps; the experiment patch: 95 M; lazy natives (stage 1):
+/// 61 M, 57 M with stage 2 as well. What is left is conversion between
+/// `Nat.leq (Succ (unseen x)) (Succ k)` (from `h: unseen x < Succ k`) and
+/// `Nat.leq (unseen x) k`: two calls of the native with different
+/// arguments are both run, and the native reads each number in full,
+/// `unseen x` included, before taking off the shared `Succ`
+/// (docs/proposals/lazy-natives.md, finding 3).
 #[test]
-#[ignore = "lazy natives: SW-6111"]
+#[ignore = "lazy natives: the kernel's check of decreasing code (the note's site 4)"]
 fn a_decreasing_measure_is_not_computed_by_checking_the_recursion() {
     assert_steps_under(
         "decreasing",
@@ -515,9 +525,11 @@ fn a_decreasing_measure_is_not_computed_by_checking_the_recursion() {
 /// a4: a `match` on an ∃ under a goal `unseen … < unseen …` (it ran out of
 /// resources on main for day 5).
 ///
-/// Main: 39.4 M steps; the experiment patch: 7,004.
+/// Main: 39.4 M steps; the experiment patch: 7,004; lazy natives (stage 1):
+/// 6.2 M, and 7,004 with stage 2's `compare_lazily` as well, so stage 3
+/// may not be needed for it.
 #[test]
-#[ignore = "lazy natives: SW-6111"]
+#[ignore = "lazy natives stage 2, the unifier on compare_lazily: SW-6112"]
 fn matching_on_an_exists_under_a_count_comparison_does_not_count() {
     assert_steps_under(
         "a4",
@@ -534,9 +546,10 @@ fn matching_on_an_exists_under_a_count_comparison_does_not_count() {
 /// a3: the same through `Exists.elim`; one more place in the unifier forces
 /// the comparison (3.9 M under the experiment).
 ///
-/// Main: 39.6 M steps; the experiment patch: 3.9 M.
+/// Main: 39.6 M steps; the experiment patch: 3.9 M; lazy natives (stage 1):
+/// 8.4 M, and 7,561 with stage 2's `compare_lazily` as well.
 #[test]
-#[ignore = "lazy natives: SW-6111"]
+#[ignore = "lazy natives stage 2, the unifier on compare_lazily: SW-6112"]
 fn exists_elim_under_a_count_comparison_does_not_count() {
     assert_steps_under(
         "a3",
@@ -556,9 +569,14 @@ fn exists_elim_under_a_count_comparison_does_not_count() {
 /// onto listed vertices (`List.memRange`) must not run the search.
 ///
 /// Main: out of resources at 400 M steps (`PROBE_CAP`), and the same under
-/// the experiment patch.
+/// the experiment patch and lazy natives (stage 1). Neither place that
+/// runs the search is a native: `byComputing` on two closed sides compares
+/// them evaluated unglued (`same_unglued` in the elaborator's `check.rs`),
+/// which runs the search by design; and checking `Std.Eq.trans`'s
+/// arguments, the unifier forces two values it couldn't match by their
+/// parts (`forced_rules` in `unify.rs`, from `unifies_with_instances`).
 #[test]
-#[ignore = "lazy natives: SW-6111"]
+#[ignore = "not lazy natives: byComputing on closed sides, and the unifier (SW-6111)"]
 fn unfolding_a_definition_over_a_reachable_set_does_not_search() {
     assert_steps_under(
         "graph",

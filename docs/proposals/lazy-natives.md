@@ -339,6 +339,21 @@ Named tests, one command at a time:
 
 Stages 2 and 3 are independent of each other and both need stage 1.
 
+**Stage 1 as built (SW-6111, measured).** The rule looks at every number
+argument, not only those the native would reach (§2's reading, simplified:
+a call after a stuck argument also makes the native lazy, which only
+delays). A native's call that a call unfolds to shares that call's frame
+(`Frame::UnfoldedNative`), so `1 + outer k x` takes two frames a level
+(SW-6059). Probes with stage 1 alone, then with stage 2's one-line
+`compare_lazily` added as an experiment: `a8` 3,296 (passes); `a1` 4.1 M →
+4,373; `a9` 4.1 M → 3,405; `a3` 8.4 M → 7,561; `a4` 6.2 M → 7,004 (so stage
+3 may not be needed for `a4`); the `decreasing` probe 61 M → 57 M (site 4:
+conversion runs two calls of `Nat.leq` whose arguments differ by a shared
+`Succ`, and the native reads both numbers in full first, finding 3); the
+graph probe is not a native at all (`byComputing` on closed sides compares
+them unglued, and the unifier's `forced_rules` forces two values while
+checking `Std.Eq.trans`'s arguments).
+
 ## 8. Questions for Matt
 
 **D3963: build lazy natives as designed here? [rec: yes]**

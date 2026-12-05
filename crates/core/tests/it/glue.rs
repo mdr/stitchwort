@@ -304,8 +304,19 @@ fn a_native_stopped_on_a_stuck_argument_leaves_the_calls_after_it_unforced() {
     let third = eval(&g.ev(), &[], &app(Term::Def(d.double), [d.p.num(7)])).unwrap();
     assert!(matches!(second, Value::Call(..)) && matches!(third, Value::Call(..)));
     let stuck = Value::var(0);
-    // `mul x (double 5)`: the second argument is a call the native must not
-    // force once `x` isn't a number.
+    // Glued, `mul x (double 5)` is the native's own call, which forces
+    // nothing until it is forced (`value::lazy_native`).
+    let f = eval(&g.ev(), &[], &Term::Def(mul)).unwrap();
+    let f = apply(&g.ev(), f, stuck.clone()).unwrap();
+    let result = apply(&g.ev(), f, second.clone()).unwrap();
+    assert!(
+        matches!(result, Value::Call(id, _, _) if id == mul) && unforced(&result),
+        "{result:?}"
+    );
+    assert!(unforced(&second), "{second:?}");
+    // Run, as unglued or once forced: the second argument is a call the
+    // native must not force once `x` isn't a number.
+    g.machine.glue.set(false);
     let f = eval(&g.ev(), &[], &Term::Def(mul)).unwrap();
     let f = apply(&g.ev(), f, stuck.clone()).unwrap();
     let result = apply(&g.ev(), f, second.clone()).unwrap();
