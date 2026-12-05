@@ -356,3 +356,239 @@ theorem NonEmptyList.lengthFlatten ∀ (xss: NonEmptyList (NonEmptyList a)):
     List.lengthFlatMap NonEmptyList.toList xss.tail,
     List.sumByCons xss.tail xss.head NonEmptyList.length
   ]
+
+--| Direct lemmas, as `List`'s: length, membership, `map`, folds, `any` and `all`, stated and proved on the
+--| `NonEmptyList` (by cases on the head and the `List` lemma for the tail), not through `toList`.
+
+--| `append` adds the lengths.
+theorem NonEmptyList.lengthAppend ∀ (xs ys: NonEmptyList a): (xs.append ys).length = xs.length + ys.length :=
+  arithmetic [List.lengthAppend xs.tail ys.toList]
+
+--| `appendList` adds the list's length.
+theorem NonEmptyList.lengthAppendList ∀ (xs: NonEmptyList a) (ys: List a):
+    (xs.appendList ys).length = xs.length + List.length ys :=
+  arithmetic [List.lengthAppend xs.tail ys]
+
+--| `reverseOnto` adds the lengths of its two parts.
+theorem NonEmptyList.lengthReverseOnto ∀ (acc: NonEmptyList a) (ys: List a):
+    (NonEmptyList.reverseOnto acc ys).length = acc.length + List.length ys :=
+  match ys with
+    | [] => byComputing
+    | [y, ..rest] => arithmetic [NonEmptyList.lengthReverseOnto { head = y, tail = [acc.head, ..acc.tail] } rest]
+
+--| Reversing keeps the length.
+theorem NonEmptyList.lengthReverse ∀ (xs: NonEmptyList a): xs.reverse.length = xs.length :=
+  arithmetic [NonEmptyList.lengthReverseOnto { head = xs.head, tail = [] } xs.tail]
+
+--| `zipWith` is as long as the shorter list.
+theorem NonEmptyList.lengthZipWith ∀ (xs: NonEmptyList a) (ys: NonEmptyList b) (f: a → b → c):
+    (xs.zipWith ys f).length = Nat.min xs.length ys.length :=
+  arithmetic [List.lengthZipWith f xs.tail ys.tail]
+
+--| `filter` keeps at most as many elements as there are.
+theorem NonEmptyList.lengthFilterLe ∀ (xs: NonEmptyList a) (p: a → Bool): List.length (xs.filter p) ≤ xs.length :=
+  List.lengthFilterLe xs.toList p
+
+--| Membership of `append`, `appendList`, `reverse` and `filter`.
+
+--| A member of `append` is a member of one of the two lists, and conversely.
+theorem NonEmptyList.memAppend ∀ (x: a) (xs ys: NonEmptyList a):
+    NonEmptyList.Mem x (xs.append ys) ↔ (NonEmptyList.Mem x xs ∨ NonEmptyList.Mem x ys) :=
+  {
+    forward = m =>
+      match m with
+        | Inl same => Inl (Inl same)
+        | Inr inTail =>
+          match List.memAppend x xs.tail ys.toList inTail with
+            | Inl left => Inl (Inr left)
+            | Inr right => Inr right,
+    backward = m =>
+      match m with
+        | Inl (Inl same) => Inl same
+        | Inl (Inr left) => Inr (List.memAppendLeft x xs.tail ys.toList left)
+        | Inr right => Inr (List.memAppendRight x xs.tail ys.toList right)
+  }
+
+--| A member of `appendList` is a member of the `NonEmptyList` or of the plain list, and conversely.
+theorem NonEmptyList.memAppendList ∀ (x: a) (xs: NonEmptyList a) (ys: List a):
+    NonEmptyList.Mem x (xs.appendList ys) ↔ (NonEmptyList.Mem x xs ∨ x ∈ ys) :=
+  {
+    forward = m =>
+      match m with
+        | Inl same => Inl (Inl same)
+        | Inr inTail =>
+          match List.memAppend x xs.tail ys inTail with
+            | Inl left => Inl (Inr left)
+            | Inr right => Inr right,
+    backward = m =>
+      match m with
+        | Inl (Inl same) => Inl same
+        | Inl (Inr left) => Inr (List.memAppendLeft x xs.tail ys left)
+        | Inr right => Inr (List.memAppendRight x xs.tail ys right)
+  }
+
+--| Every element of `acc` and of `ys` is in the result, and nothing else is.
+theorem NonEmptyList.memReverseOnto ∀ (x: a) (acc: NonEmptyList a) (ys: List a):
+    NonEmptyList.Mem x (NonEmptyList.reverseOnto acc ys) ↔ (x ∈ ys ∨ NonEmptyList.Mem x acc) :=
+  match ys with
+    | [] => {
+      forward = m => Inr m,
+      backward = m =>
+        match m with
+          | Inl none => none.impossible
+          | Inr inAcc => inAcc
+    }
+    | [y, ..rest] => {
+      forward = m =>
+        match (NonEmptyList.memReverseOnto x { head = y, tail = [acc.head, ..acc.tail] } rest).forward m with
+          | Inl inRest => Inl (Inr inRest)
+          | Inr (Inl same) => Inl (Inl same)
+          | Inr (Inr inAcc) => Inr inAcc,
+      backward = m =>
+        (NonEmptyList.memReverseOnto x { head = y, tail = [acc.head, ..acc.tail] } rest).backward
+          (match m with
+            | Inl (Inl same) => Inr (Inl same)
+            | Inl (Inr inRest) => Inl inRest
+            | Inr inAcc => Inr (Inr inAcc))
+    }
+
+--| `reverse` has the same members.
+theorem NonEmptyList.memReverse ∀ (x: a) (xs: NonEmptyList a): NonEmptyList.Mem x xs.reverse ↔ NonEmptyList.Mem x xs :=
+  {
+    forward = m =>
+      match (NonEmptyList.memReverseOnto x { head = xs.head, tail = [] } xs.tail).forward m with
+        | Inl inTail => Inr inTail
+        | Inr (Inl same) => Inl same
+        | Inr (Inr none) => none.impossible,
+    backward = m =>
+      (NonEmptyList.memReverseOnto x { head = xs.head, tail = [] } xs.tail).backward
+        (match m with
+          | Inl same => Inr (Inl same)
+          | Inr inTail => Inl inTail)
+  }
+
+--| A member of a filtered list is a member of the original that passes the test.
+theorem NonEmptyList.memFilter ∀ (xs: NonEmptyList a) (p: a → Bool) (x: a)
+    (m: x ∈ xs.filter p):
+    NonEmptyList.Mem x xs ∧ p x = True :=
+  let (inList, holds) := List.memFilter xs.toList p m
+  (inList, holds)
+
+--| A member that passes the test is in the filtered list.
+theorem NonEmptyList.memFilterIntro ∀ (xs: NonEmptyList a) (p: a → Bool) (x: a)
+    (m: NonEmptyList.Mem x xs)
+    (holds: p x = True):
+    x ∈ xs.filter p :=
+  List.memFilterIntro xs.toList p m holds
+
+--| A member of a mapped list is the image of a member.
+theorem NonEmptyList.memMapElim ∀ (xs: NonEmptyList a) (f: a → b) (y: b)
+    (m: NonEmptyList.Mem y (xs.map f)):
+    ∃ (x ∈ xs.toList) => f x = y :=
+  let (x, member, same) := List.memMapElim f y xs.toList m
+  (x, member, same)
+
+--| `map`.
+
+--| Mapping twice maps the composition once (map fusion).
+theorem NonEmptyList.mapMap ∀ (xs: NonEmptyList a) (f: b → c) (g: a → b): (xs.map g).map f = xs.map (x => f (g x)) :=
+  rewrite List.mapMap xs.tail f g
+
+--| `map` distributes over `append`.
+theorem NonEmptyList.mapAppend ∀ (xs ys: NonEmptyList a) (f: a → b):
+    (xs.append ys).map f = (xs.map f).append (ys.map f) :=
+  rewrite List.mapAppend xs.tail ys.toList f
+
+--| Folds and sums.
+
+--| A left fold starts from the head, then folds the tail.
+theorem NonEmptyList.foldLeftHead ∀ (xs: NonEmptyList a) (z: b) (f: b → a → b):
+    xs.foldLeft z f = List.foldLeft xs.tail (f z xs.head) f :=
+  byComputing
+
+--| Folding a mapped list folds the original with the map inside the step.
+theorem NonEmptyList.foldLeftMap ∀ (xs: NonEmptyList a) (z: c) (f: c → b → c) (g: a → b):
+    (xs.map g).foldLeft z f = xs.foldLeft z (acc x => f acc (g x)) :=
+  List.foldLeftMap xs.tail (f z (g xs.head)) f g
+
+--| Folding an `append` folds the second list from the first one's result.
+theorem NonEmptyList.foldLeftAppend ∀ (xs ys: NonEmptyList a) (z: b) (f: b → a → b):
+    (xs.append ys).foldLeft z f = ys.foldLeft (xs.foldLeft z f) f :=
+  List.foldLeftAppend xs.tail (f z xs.head) ys.toList f
+
+--| The sum of `f` is its value on the head plus the sum over the tail ([`List.sumByCons`]).
+theorem NonEmptyList.sumByHead ∀ (xs: NonEmptyList a) (f: a → Nat): xs.sumBy f = f xs.head + List.sumBy xs.tail f :=
+  List.sumByCons xs.tail xs.head f
+
+--| `append` adds the sums.
+theorem NonEmptyList.sumByAppend ∀ (xs ys: NonEmptyList a) (f: a → Nat):
+    (xs.append ys).sumBy f = xs.sumBy f + ys.sumBy f :=
+  arithmetic [
+    NonEmptyList.sumByHead (xs.append ys) f,
+    NonEmptyList.sumByHead xs f,
+    NonEmptyList.sumByHead ys f,
+    List.sumByAppend xs.tail ys.toList f,
+    List.sumByCons ys.tail ys.head f
+  ]
+
+--| Summing a mapped list sums the composition.
+theorem NonEmptyList.sumByMap ∀ (xs: NonEmptyList a) (g: a → b) (f: b → Nat):
+    (xs.map g).sumBy f = xs.sumBy (x => f (g x)) :=
+  arithmetic [NonEmptyList.sumByHead (xs.map g) f, NonEmptyList.sumByHead xs (x => f (g x)), List.sumByMap xs.tail f g]
+
+--| `any` and `all`, in terms of members.
+
+--| Every member of a list that passes `all` satisfies the test.
+theorem NonEmptyList.allMember ∀ (xs: NonEmptyList a) (p: a → Bool)
+    (all: xs.all p = True) (x: a)
+    (member: NonEmptyList.Mem x xs):
+    p x = True :=
+  List.allMember p xs.toList all x member
+
+--| A member that satisfies the test makes `any` true.
+theorem NonEmptyList.anyOfMem ∀ (xs: NonEmptyList a) (p: a → Bool) (x: a)
+    (member: NonEmptyList.Mem x xs)
+    (holds: p x = True):
+    xs.any p = True :=
+  List.anyOfMem xs.toList p x holds member
+
+--| If every member satisfies the test, `all` is true.
+theorem NonEmptyList.allOfMem ∀ (xs: NonEmptyList a) (p: a → Bool)
+    (every: ∀ (x: a) => NonEmptyList.Mem x xs → p x = True):
+    xs.all p = True :=
+  List.allOfAll p xs.toList (List.allOfMem (x => p x = True) xs.toList every)
+
+--| `any` over a mapped list tests the composition.
+theorem NonEmptyList.anyMap ∀ (xs: NonEmptyList a) (f: a → b) (p: b → Bool): (xs.map f).any p = xs.any (x => p (f x)) :=
+  List.anyMap xs.toList p f
+
+--| `reverse` with `map` and sums.
+
+--| `reverseOnto` adds the sums of its two parts.
+theorem NonEmptyList.sumByReverseOnto ∀ (acc: NonEmptyList a) (ys: List a) (f: a → Nat):
+    (NonEmptyList.reverseOnto acc ys).sumBy f = acc.sumBy f + List.sumBy ys f :=
+  match ys with
+    | [] => arithmetic
+    | [y, ..rest] =>
+      arithmetic [
+        NonEmptyList.sumByReverseOnto { head = y, tail = [acc.head, ..acc.tail] } rest f,
+        NonEmptyList.sumByHead acc f,
+        NonEmptyList.sumByHead { head = y, tail = [acc.head, ..acc.tail] } f,
+        List.sumByCons rest y f,
+        List.sumByCons acc.tail acc.head f
+      ]
+
+--| Reversing keeps the sum.
+theorem NonEmptyList.sumByReverse ∀ (xs: NonEmptyList a) (f: a → Nat): xs.reverse.sumBy f = xs.sumBy f :=
+  arithmetic [NonEmptyList.sumByReverseOnto { head = xs.head, tail = [] } xs.tail f, NonEmptyList.sumByHead xs f]
+
+--| `map` goes through `reverseOnto`.
+theorem NonEmptyList.mapReverseOnto ∀ (acc: NonEmptyList a) (ys: List a) (f: a → b):
+    (NonEmptyList.reverseOnto acc ys).map f = NonEmptyList.reverseOnto (acc.map f) (List.map ys f) :=
+  match ys with
+    | [] => byComputing
+    | [y, ..rest] => NonEmptyList.mapReverseOnto { head = y, tail = [acc.head, ..acc.tail] } rest f
+
+--| `map` and `reverse` commute.
+theorem NonEmptyList.mapReverse ∀ (xs: NonEmptyList a) (f: a → b): xs.reverse.map f = (xs.map f).reverse :=
+  NonEmptyList.mapReverseOnto { head = xs.head, tail = [] } xs.tail f

@@ -130,6 +130,11 @@ theorem Nat.mulEqZero ∀ (m n: Nat) (h: m * n = 0): (m = 0) ∨ (n = 0) := matc
 --| A square is 0 only for 0.
 theorem Nat.mulSelfZero ∀ (n: Nat) (h: n * n = 0): n = 0 := match Nat.mulEqZero n n h with | Inl z | Inr z => z
 
+--| A number is at most its square.
+theorem Nat.leSquare ∀ (n: Nat): n ≤ n * n := match n with
+  | Zero => byComputing
+  | Succ m => Nat.leMulPos (Succ m) (Succ m) arithmetic
+
 --| A square is 1 only for 1.
 theorem Nat.mulSelfOne ∀ (n: Nat) (square: n * n = 1): n = 1 := match n with
   | 1 => byComputing

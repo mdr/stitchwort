@@ -126,3 +126,6 @@ test "List.toNonEmpty, List.nonEmpty" :=
 test "NonEmptyList.flatten" :=
   let xss: NonEmptyList (NonEmptyList Nat) := { head = { head = 1, tail = [2] }, tail = [{ head = 3, tail = [] }] }
   xss.flatten.toList == [1, 2, 3]
+
+test "NonEmptyList.reverseTimeIs" :=
+  NonEmptyList.reverse.time { head = 7, tail = [] } == 4 ∧ NonEmptyList.reverse.time { head = 4, tail = [5, 6] } == 10
