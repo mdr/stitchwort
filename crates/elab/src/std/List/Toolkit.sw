@@ -454,6 +454,31 @@ def List.stripPrefixBy (xs prefix: List a) (same: a → a → Bool): Option (Lis
   | [], [_, .._] => None
   | [x, ..rest], [p, ..ps] => if same p x then List.stripPrefixBy rest ps same else None
 
+--| `xs` with each occurrence of `pattern` replaced by `replacement`, found
+--| left to right without overlapping: `[1, 0, 1].replace [1] [8, 8]` is
+--| `[8, 8, 0, 8, 8]`. An empty `pattern` leaves `xs` as it is.
+def List.replace [auto eq: DecEq a] (xs pattern replacement: List a): List a
+    decreasing xs.length
+:=
+  match xs, pattern with
+    | [], _ => []
+    | _, [] => xs
+    | [x, ..rest], [_, ..others] =>
+      if xs.startsWith pattern then
+        replacement
+          ++ List.replace
+            (rest.drop others.length)
+            pattern
+            replacement
+            [decreasing := arithmetic [List.lengthDropLe rest others.length]]
+      else [x, ..List.replace rest pattern replacement]
+
+test "List.replace" :=
+  [1, 0, 1].replace [1] [8, 8] == [8, 8, 0, 8, 8]
+    ∧ [1, 1, 1].replace [1, 1] [2] == [2, 1]
+    ∧ [1, 2, 3].replace [4] [5] == [1, 2, 3]
+    ∧ [1, 2].replace [] [5] == [1, 2]
+    ∧ [1, 2, 1, 2].replace [1, 2] [] == []
 test "List.isEmpty" := List.isEmpty ([]: List Nat) ∧ ¬(List.isEmpty [3])
 test "List.startsWith" :=
   List.startsWith [1, 2, 3] [1, 2]

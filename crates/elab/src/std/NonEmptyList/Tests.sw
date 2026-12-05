@@ -126,3 +126,7 @@ test "List.toNonEmpty, List.nonEmpty" :=
 test "NonEmptyList.flatten" :=
   let xss: NonEmptyList (NonEmptyList Nat) := { head = { head = 1, tail = [2] }, tail = [{ head = 3, tail = [] }] }
   xss.flatten.toList == [1, 2, 3]
+
+test "NonEmptyList.replace" :=
+  let digits := (head: Nat) (tail: List Nat) => ({ head, tail }: NonEmptyList Nat)
+  (digits 1 [0, 1]).replace (digits 1 []) (digits 8 []) |> .toList == [8, 0, 8]

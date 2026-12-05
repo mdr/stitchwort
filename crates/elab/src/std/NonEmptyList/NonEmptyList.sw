@@ -146,6 +146,14 @@ def NonEmptyList.append (xs ys: NonEmptyList a): NonEmptyList a :=
 def NonEmptyList.appendList (xs: NonEmptyList a) (ys: List a): NonEmptyList a :=
   { head = xs.head, tail = List.append xs.tail ys }
 
+--| `xs` with each occurrence of `pattern` replaced by `replacement`, found
+--| left to right without overlapping, as [`List.replace`] does; never empty,
+--| since `replacement` isn't ([`NonEmptyList.replaceToList`]).
+def NonEmptyList.replace [auto eq: DecEq a] (xs pattern replacement: NonEmptyList a): NonEmptyList a :=
+  if xs.toList.startsWith pattern.toList then
+    replacement.appendList (List.replace (xs.tail.drop pattern.tail.length) pattern.toList replacement.toList)
+  else { head = xs.head, tail = List.replace xs.tail pattern.toList replacement.toList }
+
 --| The lists one after another ([`NonEmptyList.flattenToList`]):
 --| `{ head = [1, 2], tail = [[3]] }` flattens to `[1, 2, 3]`.
 def NonEmptyList.flatten (xss: NonEmptyList (NonEmptyList a)): NonEmptyList a :=
