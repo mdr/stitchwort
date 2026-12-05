@@ -44970,12 +44970,12 @@
     {
       "id": 6117,
       "title": "InfiniteGraph stage 1: the type, its spec (Walk, Reachable, ReachableWithin), builders fromNeighbours/fromEdges/toInfinite, step-limited reachableWithin/breadthFirstWithin with proofs, the shared engine, guide entry (docs/proposals/infinite-graphs.md §9 stage 1; D3965/D3967/D3980)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "aoc-common",
-      "body": "Matt 5 Dec: D3965 wrapper, D3967 step-limited and capped only, D3980 names but no moves/states terminology (vertices and edges; no fromMoves). Opus, est. 60 min.",
+      "body": "Matt 5 Dec: D3965 wrapper, D3967 step-limited and capped only, D3980 names but no moves/states terminology (vertices and edges; no fromMoves). Opus, est. 60 min.\n\nProgress (Opus lane, 5 Dec 21:57, ~15 min): done on lane/SW-6117. New std/InfiniteGraph/InfiniteGraph.sw: InfiniteGraph v {edges}; fromNeighbours, fromEdges, Graph.toInfinite, neighbours; Walk, Reachable, ReachableWithin, Edge; walkAppend, walkSnoc, walkFromNeighbours, reachableWithinMono, reachableIffWithin, walkReaches/reachesWalk, reachableIffReaches; breadthFirstWithin, reachableWithin (early stop on an empty level), WithinResult, breadthFromCorrect, breadthFirstWithinSteps, boundWithin, breadthFirstWithinShortest, reachableWithinIff; labelsOfWalk, walkOfLabels, reachableWithinLabels (the vertex/edge-language replacement for reachableWithinMoves: one edge per label, to follow label vertex). Search.sw engine generalised to an edge function below the spec (visitLevel, LevelState, levelClosed, levelKeeps, levelSources, levelStart); Graph's record and lemma statements unchanged. Guide ch. 6 'Graph and InfiniteGraph' section with a checked snippet; syntax.md lists no std graph types, so untouched. Tests: check --std InfiniteGraph and Graph/Search.sw; test --std both (4 tests pass); guide tests (3) pass; check Aoc.Year2024.Day18 passes; snap:hashes re-recorded prelude (29 Graph hashes changed, 62 added, 7 match helpers moved).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
