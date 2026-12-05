@@ -39724,12 +39724,12 @@
     {
       "id": 5738,
       "title": "Set operators stage 4: a subset lint and a sweep of the 32 long forms (∀ (x ∈ a) => x ∈ b) in std, aoc, tools",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5731 (docs/proposals/set-operators.md §9; D3930-D3932 accepted by Matt 3 Dec 11:53). DeepSeek, 30 min, after stage 1.",
+      "body": "From SW-5731 (docs/proposals/set-operators.md §9; D3930-D3932 accepted by Matt 3 Dec 11:53). DeepSeek, 30 min, after stage 1.\n\n12:13 DeepSeek started (est. 30 min).",
       "created": "2026-12-03",
       "updated": "2026-12-05",
       "commits": []
@@ -39737,12 +39737,12 @@
     {
       "id": 5739,
       "title": "Set operators stage 5: guide chapters, a feature-tour page, typing ⊆ ∪ ∩ in VS Code",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5731 (docs/proposals/set-operators.md §9; D3930-D3932 accepted by Matt 3 Dec 11:53). Sonnet, 30 min.",
+      "body": "From SW-5731 (docs/proposals/set-operators.md §9; D3930-D3932 accepted by Matt 3 Dec 11:53). Sonnet, 30 min.\n\n12:13 Sonnet lane started (est. 30 min).",
       "created": "2026-12-03",
       "updated": "2026-12-05",
       "commits": []
