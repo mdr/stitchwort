@@ -1,0 +1,64 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-SUBSET] Hint: write `∀ (x ∈ a) => x ∈ b` as `a ⊆ b`
+    ╭─[ accept/lint-subset.sw:11:41 ]
+    │
+ 11 │ def listList (xs ys: List Nat): Prop := ∀ (x ∈ xs) => x ∈ ys
+    │                                         ──────────┬─────────  
+    │                                                   ╰─────────── `a ⊆ b` says this shorter
+    │ 
+    │ Note: `a ⊆ b` is `∀ (x ∈ a) => x ∈ b`, the same term, so every hash is kept (docs/syntax.md, "Logic notation"); the quick fix "Write ⊆" does it
+────╯
+try: write ⊆
+[L-SUBSET] Hint: write `∀ (x ∈ a) => x ∈ b` as `a ⊆ b`
+    ╭─[ accept/lint-subset.sw:13:50 ]
+    │
+ 13 │ def listSet (xs: List Nat) (s: Set Nat): Prop := ∀ (x ∈ xs) => x ∈ s
+    │                                                  ─────────┬─────────  
+    │                                                           ╰─────────── `a ⊆ b` says this shorter
+    │ 
+    │ Note: `a ⊆ b` is `∀ (x ∈ a) => x ∈ b`, the same term, so every hash is kept (docs/syntax.md, "Logic notation"); the quick fix "Write ⊆" does it
+────╯
+try: write ⊆
+[L-SUBSET] Hint: write `∀ (x ∈ a) => x ∈ b` as `a ⊆ b`
+    ╭─[ accept/lint-subset.sw:15:50 ]
+    │
+ 15 │ def setList (s: Set Nat) (xs: List Nat): Prop := ∀ (k ∈ s) => k ∈ xs
+    │                                                  ─────────┬─────────  
+    │                                                           ╰─────────── `a ⊆ b` says this shorter
+    │ 
+    │ Note: `a ⊆ b` is `∀ (x ∈ a) => x ∈ b`, the same term, so every hash is kept (docs/syntax.md, "Logic notation"); the quick fix "Write ⊆" does it
+────╯
+try: write ⊆
+[L-SUBSET] Hint: write `∀ (x ∈ a) => x ∈ b` as `a ⊆ b`
+    ╭─[ accept/lint-subset.sw:17:51 ]
+    │
+ 17 │ def mapSet (m: Map Nat Nat) (s: Set Nat): Prop := ∀ (k ∈ m) => k ∈ s
+    │                                                   ─────────┬────────  
+    │                                                            ╰────────── `a ⊆ b` says this shorter
+    │ 
+    │ Note: `a ⊆ b` is `∀ (x ∈ a) => x ∈ b`, the same term, so every hash is kept (docs/syntax.md, "Logic notation"); the quick fix "Write ⊆" does it
+────╯
+try: write ⊆
+[L-SUBSET] Hint: write `∀ (x ∈ a) => x ∈ b` as `a ⊆ b`
+    ╭─[ accept/lint-subset.sw:19:36 ]
+    │
+ 19 │ def bagBag (a b: Bag Nat): Prop := ∀ (x ∈ a) => x ∈ b
+    │                                    ─────────┬────────  
+    │                                             ╰────────── `a ⊆ b` says this shorter
+    │ 
+    │ Note: `a ⊆ b` is `∀ (x ∈ a) => x ∈ b`, the same term, so every hash is kept (docs/syntax.md, "Logic notation"); the quick fix "Write ⊆" does it
+────╯
+try: write ⊆
+[L-SUBSET] Hint: write `∀ (x ∈ a) => x ∈ b` as `a ⊆ b`
+    ╭─[ accept/lint-subset.sw:21:37 ]
+    │
+ 21 │ def each (xs ys: List Nat): Prop := ∀ (x ∈ xs) => x ∈ ys
+    │                                     ──────────┬─────────  
+    │                                               ╰─────────── `a ⊆ b` says this shorter
+    │ 
+    │ Note: `a ⊆ b` is `∀ (x ∈ a) => x ∈ b`, the same term, so every hash is kept (docs/syntax.md, "Logic notation"); the quick fix "Write ⊆" does it
+────╯
+try: write ⊆

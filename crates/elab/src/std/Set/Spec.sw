@@ -439,7 +439,7 @@ theorem Set.isSubsetElim ∀ [auto ord: Ord k] (a b: Set k)
     (Eq.trans (Set.isSubsetToList a b).flipped h)
     ((Set.containsToList a key).forward inA)
 
-theorem Set.isSubsetIntro ∀ [auto ord: Ord k] [a b: Set k] (h: ∀ (key ∈ a) => key ∈ b): Set.isSubset a b = True :=
+theorem Set.isSubsetIntro ∀ [auto ord: Ord k] [a b: Set k] (h: a ⊆ b): Set.isSubset a b = True :=
   Eq.trans
     (Set.isSubsetToList a b)
     (Set.allEntriesIntro (key2 => key2 ∈ b) (Map.toList a.items) (key mem =>
@@ -452,7 +452,7 @@ test "set: isSubset, edge cases" :=
 
 --| `a.isSubset b` reads as "every key of `a` is in `b`".
 @[reading]
-theorem Set.isSubsetReads ∀ [auto ord: Ord k] (a b: Set k): Set.isSubset a b ↔ ∀ (key ∈ a) => key ∈ b :=
+theorem Set.isSubsetReads ∀ [auto ord: Ord k] (a b: Set k): Set.isSubset a b ↔ a ⊆ b :=
   { forward = Set.isSubsetElim a b, backward = Set.isSubsetIntro }
 
 --| Decides `a ⊆ b` on two sets by `a.isSubset b`, so `if h: a ⊆ b` names
@@ -845,7 +845,7 @@ theorem Set.differenceInsert ∀ [auto ord: Ord k] (a b: Set k) (key: k):
 
 --| Taking away a subset leaves the rest (Mathlib's `Finset.card_sdiff`).
 theorem Set.sizeDifferenceSubset ∀ [auto ord: Ord k] (a b: Set k)
-    (subset: ∀ (key ∈ b) => key ∈ a):
+    (subset: b ⊆ a):
     Set.size (Set.difference a b) + Set.size b = Set.size a :=
   Set.induction
     [p := t => (∀ ((key: k) ∈ t) => key ∈ a) → Set.size (Set.difference a t) + Set.size t = Set.size a]

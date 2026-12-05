@@ -217,7 +217,7 @@ theorem Mod.permMapMulNonzeros ∀ [p: Nat]
   let distinct: List.Distinct (Mod.nonzeros.map (x => i * x)) :=
     List.distinctMap Mod.nonzeros Mod.distinctNonzeros (x => i * x) (x y same =>
       Mod.mulCancelLeft prime i x y nonzero same)
-  let there: ∀ (y ∈ Mod.nonzeros.map (x => i * x)) => y ∈ Mod.nonzeros := y member =>
+  let there: Mod.nonzeros.map (x => i * x) ⊆ Mod.nonzeros := y member =>
     let (x, inNonzeros, same) := List.memMapElim (x => i * x) y Mod.nonzeros member
     (Mod.memNonzeros y).backward (zero =>
       match Mod.mulEqZero prime i x (Eq.trans same zero) with

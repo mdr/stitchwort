@@ -230,7 +230,7 @@ def Graph.unsettledIn [auto ord: Ord v] (universe: List v) (settled: Map v Nat):
 --| Settling more, including a vertex of `universe` not settled before,
 --| leaves fewer unsettled.
 theorem Graph.unsettledFewer ∀ [auto ord: Ord v] (universe: List v) (settled more: Map v Nat)
-    (grows: ∀ (vertex ∈ settled) => vertex ∈ more) (vertex: v)
+    (grows: settled ⊆ more) (vertex: v)
     (member: vertex ∈ universe)
     (fresh: settled.contains vertex = False)
     (now: vertex ∈ more):

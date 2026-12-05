@@ -433,6 +433,7 @@ fn lint_edits(
         stitchwort_elab::lint::UNUSED_PATTERN => unused_pattern(text, from, to, data?),
         stitchwort_elab::lint::GUARD_REPEAT => guard_repeat(text, from, to, data?),
         stitchwort_elab::lint::BOUNDED_FORALL => bounded_forall(text, from, to, data? == "typed"),
+        stitchwort_elab::lint::SUBSET => subset_edit(text, from, to).map(|e| vec![e]),
         stitchwort_elab::lint::UNUSED_ABILITY => unused_ability(text, from, to),
         stitchwort_elab::lint::UNUSED_IMPORT => unused_import(text, from, to),
         _ => clause_lambda(text, code, from, to),
@@ -938,6 +939,64 @@ fn membership_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
             format!("({membership})")
         } else {
             membership
+        },
+    })
+}
+
+/// The subset `a ⊆ b` for the written `∀ (x ∈ a) => x ∈ b` at `from..to`,
+/// the same term. An operand that binds more loosely than `⊆`, and the
+/// whole where an operator next to it binds tighter or a bracket around it
+/// is replaced too, get brackets. An operand keeps the layout it is
+/// written in, over several lines too: the formatter lays out the
+/// declaration after. `None` if the text there isn't one (it has changed
+/// since).
+fn subset_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
+    use stitchwort_syntax::ast::Expr;
+    let (start, end) = bracket_range(text, from, to)?;
+    let written = text.get(start..end)?;
+    let mut sources = SourceMap::new();
+    let file = sources.add("fix", written.to_string());
+    let expr = stitchwort_syntax::parse_expression(file, written).ok()?;
+    let mut inner = &expr;
+    while let Expr::Bracketed(e, _) = inner {
+        inner = e;
+    }
+    let fold = stitchwort_elab::lint::subset_fold(inner)?;
+    let operand = |e: &Expr| -> Option<String> {
+        let (a, b) = (e.span().start as usize, e.span().end as usize);
+        let (a, b) = bracket_range(written, a, b)?;
+        let t = written.get(a..b)?;
+        Some(if loose_in_range(e) {
+            format!("({t})")
+        } else {
+            t.to_string()
+        })
+    };
+    let subset = format!("{} ⊆ {}", operand(fold.left)?, operand(fold.right)?);
+    let before = text[..start].trim_end_matches(' ');
+    let after = text[end..].trim_start_matches(' ');
+    let tight_before =
+        !(before.ends_with("=>") || before.ends_with("->") || before.ends_with(":="))
+            && [
+                "=", "<", ">", "+", "-", "*", "/", "%", "|>", "≠", "≤", "≥", "!", "¬",
+            ]
+            .iter()
+            .any(|op| before.ends_with(op));
+    let tight_after =
+        !(after.starts_with("->") || after.starts_with("<->") || after.starts_with("||"))
+            && [
+                "=", "<", ">", "+", "-", "*", "/", "%", "|>", "!=", "≠", "≤", "≥",
+            ]
+            .iter()
+            .any(|op| after.starts_with(op));
+    // The brackets the range took in stand for the `⊆`'s own.
+    let wrapped = start != from || end != to;
+    Some(Edit {
+        range: span(text, start, end),
+        new_text: if tight_before || tight_after || wrapped {
+            format!("({subset})")
+        } else {
+            subset
         },
     })
 }

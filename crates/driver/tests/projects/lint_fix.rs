@@ -989,6 +989,47 @@ fn same_term_fixes_in_a_theorem_statement_are_applied() {
     })
 }
 
+const SUBSET_CASES: &str = "\
+namespace Subsets
+
+import Std (Nat, List, Set, Map)
+
+def grows (xs ys: List Nat): Prop := ∀ (x ∈ xs) => x ∈ ys
+
+def asked (wanted allowed: Set Nat): Prop := ∀ (k ∈ wanted) => k ∈ allowed
+
+def keys (m: Map Nat Nat) (s: Set Nat): Prop := ∀ (k ∈ m) => k ∈ s
+";
+
+/// `∀ (x ∈ a) => x ∈ b` is `a ⊆ b`, the same term (D3930), so the fix is
+/// applied and its trial proves every hash kept.
+#[test]
+fn subset_fixes_are_applied_and_keep_every_hash() {
+    run(|| {
+        let mut live = project(&[("src/subsets.sw", SUBSET_CASES)], CONFIG);
+        let before = hashes(&live);
+        let hints = live
+            .lint_findings()
+            .iter()
+            .filter(|f| f.lint.name == "subset")
+            .count();
+        assert_eq!(hints, 3);
+        let report =
+            lint_fix::fix(&mut live, Selection::Named("subset"), &|_| true).expect("fixed");
+        assert!(report.clean(), "{report:?}");
+        assert!(report.refused.is_empty(), "{report:?}");
+        assert!(report.skipped.is_empty(), "{report:?}");
+        let text = report
+            .after
+            .get("src/subsets.sw")
+            .map_or(SUBSET_CASES, |t| t.as_str());
+        assert!(text.contains(":= xs ⊆ ys"), "{text}");
+        assert!(text.contains(":= wanted ⊆ allowed"), "{text}");
+        assert!(text.contains(":= m ⊆ s"), "{text}");
+        assert_eq!(moved(&before, &hashes(&live)), Vec::<String>::new());
+    })
+}
+
 const MEMBERSHIP_CASES: &str = "\
 namespace MembershipCases
 

@@ -59,7 +59,7 @@ theorem List.findKeyDistinctExample: List.find [(1, "a"), (2, "b")] (y => y.fst 
 
 --| A key of part of the list is a key of the list.
 theorem List.memMapOfSub ∀ (key: a → k) (s xs: List a)
-    (sub: ∀ (y ∈ s) => y ∈ xs) (z: k)
+    (sub: s ⊆ xs) (z: k)
     (m: z ∈ List.map s key):
     z ∈ List.map xs key :=
   List.anyElim (y => key y = z) (z ∈ List.map xs key) s (List.memMapAny s key z m) (y inS e =>

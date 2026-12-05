@@ -1625,8 +1625,8 @@ theorem List.occurrencesOnce ∀ [auto eq: DecEq a] (xs: List a) (x: a) (p: a �
 theorem List.permOfSameMembers ∀ [auto eq: DecEq a] (xs ys: List a)
     (dx: List.Distinct xs)
     (dy: List.Distinct ys)
-    (there: ∀ (x ∈ xs) => x ∈ ys)
-    (back: ∀ (y ∈ ys) => y ∈ xs):
+    (there: xs ⊆ ys)
+    (back: ys ⊆ xs):
     List.Perm xs ys :=
   match xs, ys, dx with
     | [], [], dx => p => byComputing
@@ -1726,8 +1726,8 @@ theorem List.sortedEqOfMembers ∀ [auto eq: DecEq a] (le: a → a → Bool)
     (dy: List.Distinct ys)
     (sx: List.Sorted le xs)
     (sy: List.Sorted le ys)
-    (there: ∀ (x ∈ xs) => x ∈ ys)
-    (back: ∀ (y ∈ ys) => y ∈ xs):
+    (there: xs ⊆ ys)
+    (back: ys ⊆ xs):
     xs = ys :=
   List.sortedPermEq le trans antisymm xs ys sx sy (List.permOfSameMembers xs ys dx dy there back)
 

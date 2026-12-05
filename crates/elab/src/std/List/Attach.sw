@@ -12,7 +12,7 @@ type List.Member (a: Type) (xs: List a) = { value: a, isIn: List.Mem value xs }
 
 --| The elements of `rest`, a part of `whole`, as members of `whole`: `sub`
 --| says that what is in `rest` is in `whole`. One pass, structural.
-def List.attachFrom (whole: List a): (rest: List a) → (sub: ∀ (x ∈ rest) => x ∈ whole) → List (List.Member a whole)
+def List.attachFrom (whole: List a): (rest: List a) → (sub: rest ⊆ whole) → List (List.Member a whole)
   | [], _ => []
   | [x, ..xs], sub => [{ value = x, isIn = sub x (Inl byComputing) }, ..List.attachFrom whole xs (y h => sub y (Inr h))]
 
@@ -29,7 +29,7 @@ theorem List.attachExample: List.map (List.attach [3, 1, 2]) (e => e.value) = [3
 
 --| Dropping the proofs gives back the list.
 theorem List.attachFromValues ∀ (whole rest: List a)
-    (sub: ∀ (x ∈ rest) => x ∈ whole):
+    (sub: rest ⊆ whole):
     List.map (List.attachFrom whole rest sub) (e => e.value) = rest :=
   match rest with
     | [] => byComputing
@@ -41,7 +41,7 @@ theorem List.attachValues ∀ (xs: List a): List.map (List.attach xs) (e => e.va
 --| A sum over the attached list that only looks at the values is the sum over
 --| the list.
 theorem List.sumByAttachFrom ∀ [auto add: Add b] (whole rest: List a) (f: a → b)
-    (sub: ∀ (x ∈ rest) => x ∈ whole):
+    (sub: rest ⊆ whole):
     List.sumBy (List.attachFrom whole rest sub) (e => f e.value) = List.sumBy rest f :=
   Eq.trans
     (Eq.flipped (List.sumByMap (List.attachFrom whole rest sub) f .value))
