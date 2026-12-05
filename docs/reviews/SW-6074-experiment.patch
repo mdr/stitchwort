@@ -1,0 +1,49 @@
+diff --git a/crates/core/src/value.rs b/crates/core/src/value.rs
+index 00eef98fe..80276eed1 100644
+--- a/crates/core/src/value.rs
++++ b/crates/core/src/value.rs
+@@ -4356,6 +4356,9 @@ fn unfold_unless_float(
+     if let Some(op) = g.env.builtins().native(id)
+         && op.arity() == spine.len()
+     {
++        if glue && glues_native(g, &spine) && std::env::var_os("SW6074_LAZY").is_some() {
++            return Ok(Control::Return(Value::Call(id, spine, Rc::default())));
++        }
+         if glue && glues_native(g, &spine) {
+             let waiting = Frame::GluedNative {
+                 id,
+@@ -5600,6 +5603,21 @@ fn visit(
+     };
+     let value = if !mode.unfolds() {
+         match force_solved(g, value)? {
++            Value::Call(id, spine, unfolding)
++                if g.env.builtins().native(id).is_some()
++                    && unfolding.get(g).is_none()
++                    && std::env::var_os("SW6074_RB").is_some() =>
++            {
++                keep_call(level, depth, id, &spine, tasks);
++                return Ok(());
++            }
++            call @ Value::Call(id, _, _)
++                if g.env.builtins().native(id).is_some()
++                    && closed_value(&force(g, call.clone())?) =>
++            {
++                tasks.push(QuoteTask::Visit(level, force(g, call)?, depth));
++                return Ok(());
++            }
+             Value::Call(id, spine, _)
+                 if mode.keeps_every_call() || !matches_at_once(g, id, &spine)? =>
+             {
+diff --git a/crates/elab/src/unify.rs b/crates/elab/src/unify.rs
+index 25a9e4995..4ddbba54d 100644
+--- a/crates/elab/src/unify.rs
++++ b/crates/elab/src/unify.rs
+@@ -2361,7 +2361,7 @@ fn forced_rules(
+     // unify by solving `?x` with `2`, and `Succ (x + ?d)` and `Succ (Succ x)`
+     // by `plus_rule`.
+     if !is_meta(&a) && !is_meta(&b) && (native::nat_like(g, &a) || native::nat_like(g, &b)) {
+-        return native::compare(
++        return native::compare_lazily(
+             g,
+             &a,
+             &b,
