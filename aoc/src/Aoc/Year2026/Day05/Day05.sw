@@ -36,14 +36,13 @@ def Button.press (button: Button) (value: Nat): Nat := match button with
   | Times factor => value * factor
   | DivideBy divisor => value / divisor
   | Replace pattern replacement => value.digits.replace pattern.digits replacement.digits |> .toList |> Nat.fromDigits
-  | Octal => octal value
+  | Octal => reinterpretOctalAsDecimal value
   | Backspace => value / 10
 
---| `n`'s octal digits reinterpreted as decimal.
-def octal (n: Nat): Nat
+def reinterpretOctalAsDecimal (n: Nat): Nat
     decreasing n
 :=
-  if n < 8 then n else octal (n / 8) * 10 + n % 8
+  if n < 8 then n else reinterpretOctalAsDecimal (n / 8) * 10 + n % 8
 
 def reachable (buttons: List Button) (value: Nat): (presses: Nat) → List Nat
   | 0 => [value]
