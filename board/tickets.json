@@ -44987,15 +44987,17 @@
     {
       "id": 6118,
       "title": "InfiniteGraph stage 3: reachableAtMost (vertices cap, Option result) with reachableAtMostSome/None/OfBound and tests; 2024 day 15 onto it (pushGraph, moveWide, gather removed, part 2 theorems unchanged) (docs/proposals/infinite-graphs.md §9 stage 3)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "aoc-common",
-      "body": "After SW-6117. Sonnet, est. 45 min; escalate to Opus if the 2*boxes+1 bound needs a new invariant. Candidate for Overmind's lane slot (Matt 5 Dec: 'You can use Overmind for lanes work if you need').\n\n22:04 Sent to Overmind as its Sonnet lane (Matt allowed Overmind lanes), est. 45 min; branch lane/SW-6118 to be pushed.",
+      "body": "After SW-6117. Sonnet, est. 45 min; escalate to Opus if the 2*boxes+1 bound needs a new invariant. Candidate for Overmind's lane slot (Matt 5 Dec: 'You can use Overmind for lanes work if you need').\n\n22:04 Sent to Overmind as its Sonnet lane (Matt allowed Overmind lanes), est. 45 min; branch lane/SW-6118 to be pushed.\n\nMerged b19c9ed06 (Overmind lane, Sonnet, branch head fa55932ea). Verified: std InfiniteGraph 4/4, Day15 check + 34 tests, hash_stability + guide 21/21. Lane's agent edited with scripts against the Edit-tool rule (no damage found). Model result: Sonnet via Overmind, worked, 16 min (est. 45).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
-      "commits": []
+      "commits": [
+        "b19c9ed06"
+      ]
     },
     {
       "id": 6119,
