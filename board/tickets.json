@@ -44435,15 +44435,19 @@
     {
       "id": 6079,
       "title": "NonEmptyList functions on head and tail: filter, any, all, get/getOr, sortBy/sort, count, sumBy, folds, flatMap, filterMap, take, drop, findMap are List's applied to toList; define the ones worth it directly and reprove their lemmas (Matt: no proofs routed through toList)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "From SW-6070 (Overmind lane), 5 Dec. Survey first which are worth it; Sonnet, 45 min.\n\n11:28 Sent to Overmind's standing lane (Sonnet, est. 45 min), after SW-6070's push.",
+      "body": "From SW-6070 (Overmind lane), 5 Dec. Survey first which are worth it; Sonnet, 45 min.\n\n11:28 Sent to Overmind's standing lane (Sonnet, est. 45 min), after SW-6070's push.\n\nMerged and verified (NonEmptyList std tests 32/32, Stream, AoC 2026 d4 + 2021 d16 uncached, 2 examples, hashes incl. a_namespace_checked_alone, pins). Statements unchanged; cost bounds tightened only. Model result: Sonnet (Overmind), worked, 64 min (est. 45).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
-      "commits": []
+      "commits": [
+        "43b684565",
+        "c21e6086d",
+        "7d17c812f"
+      ]
     },
     {
       "id": 6080,
