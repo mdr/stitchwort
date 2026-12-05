@@ -1,5 +1,5 @@
 {
-  "next": 6119,
+  "next": 6120,
   "tickets": [
     {
       "id": 47,
@@ -44972,15 +44972,17 @@
     {
       "id": 6117,
       "title": "InfiniteGraph stage 1: the type, its spec (Walk, Reachable, ReachableWithin), builders fromNeighbours/fromEdges/toInfinite, step-limited reachableWithin/breadthFirstWithin with proofs, the shared engine, guide entry (docs/proposals/infinite-graphs.md §9 stage 1; D3965/D3967/D3980)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "aoc-common",
-      "body": "Matt 5 Dec: D3965 wrapper, D3967 step-limited and capped only, D3980 names but no moves/states terminology (vertices and edges; no fromMoves). Opus, est. 60 min.\n\n21:42 Started: Opus, est. 60 min. D3980 per Matt: vertices/edges terminology, no fromMoves.",
+      "body": "Matt 5 Dec: D3965 wrapper, D3967 step-limited and capped only, D3980 names but no moves/states terminology (vertices and edges; no fromMoves). Opus, est. 60 min.\n\n21:42 Started: Opus, est. 60 min. D3980 per Matt: vertices/edges terminology, no fromMoves.\n\nMerged edf8d1a37. Verified: std test InfiniteGraph 3/3, Graph/Search 1/1, hash_stability 18/18, guide tests 3/3. Name for Matt: reachableWithinLabels (labels/follow) replaces reachableWithinMoves. Findings: fmt splits long import lists one per line; note §9 still says fromMoves. Model result: Opus, worked, 15 min (est. 60).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
-      "commits": []
+      "commits": [
+        "edf8d1a37"
+      ]
     },
     {
       "id": 6118,
@@ -44991,6 +44993,19 @@
       "labels": [],
       "epic": "aoc-common",
       "body": "After SW-6117. Sonnet, est. 45 min; escalate to Opus if the 2*boxes+1 bound needs a new invariant. Candidate for Overmind's lane slot (Matt 5 Dec: 'You can use Overmind for lanes work if you need').",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6119,
+      "title": "stitchwort fmt splits a long import Std (...) list one name per line; wrap it instead (both formatters, per the formatter-sync rule), or lint two import lines",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-6117, 5 Dec. Sonnet, 20 min.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
