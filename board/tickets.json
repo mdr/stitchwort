@@ -44538,12 +44538,12 @@
     {
       "id": 6087,
       "title": "Playground: type \\cup, \\in, \\forall … in the editor (a <textarea> over a highlighted copy) and get the symbol on space/Tab, sharing one symbol table with the VS Code extension's \\name completion (SW-5739: editors/vscode/unicodeInput.js)",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "editor-playground",
-      "body": "Matt, 5 Dec ~12:30: 'Do we get \\cup \\in etc in playground too?' Not yet (logic-notation.md §5.3). Sonnet, 25 min; test the replacement logic with node --test; no GUI (don't open a browser as agent).",
+      "body": "Matt, 5 Dec ~12:30: 'Do we get \\cup \\in etc in playground too?' Not yet (logic-notation.md §5.3). Sonnet, 25 min; test the replacement logic with node --test; no GUI (don't open a browser as agent).\n\n12:18 Sonnet lane started (est. 25 min).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
