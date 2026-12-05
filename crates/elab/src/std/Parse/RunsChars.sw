@@ -111,6 +111,63 @@ theorem Parse.declinesText ∀ (expected: Text) (input: List Char)
     Parse.Declines (() => Parse.text expected) input :=
   state starts honest => rewrite starts, Parse.stripPrefixBySameChar input expected.toList, absent
 
+--| `between opening closing p`: `opening`, then what `p` read (with `closing`
+--| and `rest` after it), then `closing`; it gives `p`'s value.
+theorem Parse.runsBetween ∀ (opening closing: Text) (p: () → {Parse Char} a) (inside rest: List Char) (v: a)
+    (runsInside: Parse.Runs p inside (closing.toList ++ rest) v):
+    Parse.Runs (() => Parse.between opening closing p) (opening.toList ++ (inside ++ closing.toList)) rest v :=
+  Parse.runsBind
+    (() => Parse.text opening)
+    (u =>
+      let value := p()
+      Parse.text closing
+      value)
+    opening.toList
+    (inside ++ closing.toList)
+    (opening.toList ++ (inside ++ closing.toList))
+    rest
+    ()
+    v
+    byComputing
+    (Parse.runsText opening ((inside ++ closing.toList) ++ rest))
+    (Parse.runsBind p
+      (value =>
+        Parse.text closing
+        value)
+      inside
+      closing.toList
+      (inside ++ closing.toList)
+      rest
+      v
+      v
+      byComputing
+      runsInside
+      (Parse.runsBind
+        (() => Parse.text closing)
+        (u => v)
+        closing.toList
+        []
+        closing.toList
+        rest
+        ()
+        v
+        (List.appendNil closing.toList).flipped
+        (Parse.runsText closing rest)
+        (Parse.runsPure v rest)))
+
+--| `between` declines where `opening` does.
+theorem Parse.declinesBetween ∀ (opening closing: Text) (p: () → {Parse Char} a) (input: List Char)
+    (absent: Text.stripPrefixChars opening.toList input = None):
+    Parse.Declines (() => Parse.between opening closing p) input :=
+  Parse.declinesBind
+    (() => Parse.text opening)
+    (u =>
+      let value := p()
+      Parse.text closing
+      value)
+    input
+    (Parse.declinesText opening input absent)
+
 --| `nat` declines where the input doesn't start with a digit.
 theorem Parse.declinesNat ∀ (input: List Char)
     (stops: input.takeWhile Parse.isDigit = []):

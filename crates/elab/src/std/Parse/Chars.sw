@@ -680,11 +680,7 @@ def Parse.Tests.depthSum(): {Parse Char} Nat :=
     (nested depth =>
       Parse.oneOf [
         () => depth * Parse.nat(),
-        () =>
-          Parse.char '['
-          let items := Parse.sepBy (() => nested (depth + 1)) (() => Parse.char ',')
-          Parse.char ']'
-          items.sum
+        () => Parse.between "[" "]" (() => Parse.sepBy (() => nested (depth + 1)) (() => Parse.char ',')) |>.sum
       ])
     1
 
@@ -805,14 +801,7 @@ test "Parse: label, further in" :=
 
 --| Nested lists of numbers, summed: "[1,[2,[]],3]".
 def Parse.Tests.nestedSum(): {Parse Char} Nat := Parse.recursive (nested =>
-  Parse.oneOf [
-    Parse.nat,
-    () =>
-      Parse.char '['
-      let items := Parse.sepBy nested (() => Parse.char ',')
-      Parse.char ']'
-      items.sum
-  ])
+  Parse.oneOf [Parse.nat, () => Parse.between "[" "]" (() => Parse.sepBy nested (() => Parse.char ',')) |>.sum])
 
 test "Parse: recursive" := Parse.Tests.lineResult "[1,[2,[]],3]" Parse.Tests.nestedSum == Ok 6
 test "Parse: recursive, error" :=

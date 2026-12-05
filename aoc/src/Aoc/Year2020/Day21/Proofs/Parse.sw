@@ -31,25 +31,25 @@ theorem readsFood: Parse.Reads food FoodWritten :=
   Parse.readsThen
     (Parse.readsMany1 ingredient IngredientWritten readsIngredient)
     (ingredientsRead ingredients ingredientsWritten =>
-      Parse.readsThen (Parse.readsText "(contains ") (containsRead u contains =>
-        Parse.readsThen
+      Parse.readsThen
+        (Parse.readsBetween "(contains " ")"
+          (() => Parse.sepBy1 allergen (() => Parse.text ", ")) _
           (Parse.readsSepBy1 allergen
             (() => Parse.text ", ")
             AllergenWritten
             CommaWritten
             readsAllergen
-            (Parse.readsText ", "))
-          (allergensRead allergens allergensWritten =>
-            Parse.readsThen (Parse.readsChar ')') (closeRead u2 close =>
-              Parse.readsDone
-                { ingredients = ingredients.toList, allergens = allergens.toList }
-                (Witness ingredientsRead
-                  (Witness allergensRead
-                    (Both
-                      (rewrite contains, close)
-                      (Both
-                        (Witness ingredients (Both ingredientsWritten byComputing))
-                        (Witness allergens (Both allergensWritten byComputing))))))))))
+            (Parse.readsText ", ")))
+        (listRead allergens (Witness allergensRead (Both split allergensWritten)) =>
+          Parse.readsDone
+            { ingredients = ingredients.toList, allergens = allergens.toList }
+            (Witness ingredientsRead
+              (Witness allergensRead
+                (Both
+                  (rewrite split, List.appendNil ("(contains ".toList ++ (allergensRead ++ ")".toList)))
+                  (Both
+                    (Witness ingredients (Both ingredientsWritten byComputing))
+                    (Witness allergens (Both allergensWritten byComputing))))))))
 
 theorem readsFoodList: Parse.Reads foodList FoodListWritten :=
   Parse.readsThen (Parse.readsLines food FoodWritten readsFood) (foodsRead foods written =>

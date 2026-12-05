@@ -200,6 +200,22 @@ theorem Parse.readsBefore ∀ [inv: Parse.Invariant Char] (value: a) (suffix: Te
   Parse.readsWeaken (Parse.readsMap (() => Parse.text suffix) (u => value) _ (Parse.readsText suffix)) (read v h =>
     match h with | Witness u (Both same made) => Both same made)
 
+--| What `between opening closing p` reads: `opening`, then what `p` read,
+--| then `closing`, giving `p`'s value.
+def Parse.Enclosed (opening closing: Text) (spec: List Char → a → Prop) (read: List Char) (value: a): Prop :=
+  ∃ (middle: List Char) => read = opening.toList ++ (middle ++ closing.toList) ∧ spec middle value
+
+--| `between opening closing p` reads what [`Parse.Enclosed`] says, where `p`
+--| reads `spec`.
+theorem Parse.readsBetween ∀ [inv: Parse.Invariant Char] (opening closing: Text)
+    (p: () → {Parse Char} a) (spec: List Char → a → Prop)
+    (reads: Parse.ReadsIn inv p spec):
+    Parse.ReadsIn inv (() => Parse.between opening closing p) (Parse.Enclosed opening closing spec) :=
+  Parse.readsThen (Parse.readsText opening) (openRead u opened =>
+    Parse.readsThen reads (middle value holds =>
+      Parse.readsThen (Parse.readsText closing) (closeRead u2 closed =>
+        Parse.readsDone value (Witness middle (Both (rewrite opened, closed, List.appendNil closing.toList) holds)))))
+
 --| What `pick` tries: the first choice whose word comes next.
 def Parse.Picked (choices: List (Text, a)) (read: List Char) (choice: (Text, a)): Prop :=
   choice ∈ choices ∧ read = choice.fst.toList

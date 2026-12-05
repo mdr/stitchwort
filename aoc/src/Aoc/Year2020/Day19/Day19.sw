@@ -52,11 +52,7 @@ def letter(): {Parse Char} Char := Parse.satisfy "a letter" Char.isAsciiLowercas
 def sequence(): {Parse Char} List Nat := Parse.sepBy1 Parse.nat (() => Parse.char ' ') |> .toList
 
 def ruleBody(): {Parse Char} Rule := Parse.oneOf [
-  () =>
-    Parse.char '"'
-    let found := letter()
-    Parse.char '"'
-    Letter found,
+  () => Letter (Parse.between "\"" "\"" letter),
   () =>
     let sequences := Parse.sepBy1 sequence (() => Parse.text " | ")
     Alternatives sequences.toList

@@ -68,32 +68,20 @@ theorem runsInstruction ∀ (read: List Char) (item: Instruction)
               byComputing
               (Parse.declinesRuns (() => Parse.text "mask = ") _ (Parse.declinesText "mask = " _ byComputing))
               (Parse.runsBind
-                (() => Parse.text "mem[") _
-                "mem[".toList
-                (addressRead ++ "] = ".toList ++ valueRead) _
+                (() => Parse.between "mem[" "] = " Parse.nat) _
+                ("mem[".toList ++ (addressRead ++ "] = ".toList))
+                valueRead _
                 []
-                () _
-                byComputing
-                (Parse.runsText "mem[" _)
-                (Parse.runsBind Parse.nat _ addressRead
-                  ("] = ".toList ++ valueRead) _
-                  []
-                  (Parse.digitsValue addressRead) _
-                  byComputing
-                  (Parse.runsNat addressRead _ aSome aAll byComputing)
-                  (Parse.runsBind
-                    (() => Parse.text "] = ") _
-                    "] = ".toList
-                    valueRead _
-                    []
-                    () _
-                    byComputing
-                    (Parse.runsText "] = " _)
-                    (Parse.runsBind Parse.nat _ valueRead [] _ []
-                      (Parse.digitsValue valueRead) _
-                      (List.appendNil valueRead).flipped
-                      (Parse.runsNat valueRead [] vSome vAll byComputing)
-                      (Parse.runsPure (Write (Parse.digitsValue addressRead) (Parse.digitsValue valueRead)) [])))))
+                (Parse.digitsValue addressRead) _
+                (rewrite List.appendAssoc addressRead "] = ".toList valueRead)
+                (Parse.runsBetween "mem[" "] = " Parse.nat addressRead
+                  (valueRead ++ []) _
+                  (Parse.runsNat addressRead _ aSome aAll byComputing))
+                (Parse.runsBind Parse.nat _ valueRead [] _ []
+                  (Parse.digitsValue valueRead) _
+                  (List.appendNil valueRead).flipped
+                  (Parse.runsNat valueRead [] vSome vAll byComputing)
+                  (Parse.runsPure (Write (Parse.digitsValue addressRead) (Parse.digitsValue valueRead)) [])))
 
 theorem startsComplete ∀ (instructions: List Instruction)
     (starts: StartsWithMask instructions):

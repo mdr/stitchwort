@@ -86,9 +86,7 @@ def instruction(): {Parse Char} Instruction := match Parse.optional (() => Parse
     let bits := Parse.exactly 36 maskBit
     SetMask { bits }
   | None =>
-    Parse.text "mem["
-    let address := Parse.nat()
-    Parse.text "] = "
+    let address := Parse.between "mem[" "] = " Parse.nat
     let value := Parse.nat()
     Write address value
 
