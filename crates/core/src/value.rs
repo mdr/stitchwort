@@ -1430,58 +1430,84 @@ pub fn is_call_field(spine: &[Elim]) -> bool {
 /// `List.length (Cons x xs) + 1` is `Succ (Succ (List.length xs))`, while
 /// `xs.length * xs.length`, `i < xs.length` and `double 5 + 1` are written
 /// as the call, as an ordinary definition in the native's place would be.
-/// Natives nest as deeply as a sum is long, so they are walked with a
-/// list.
+///
+/// Calls looked through nest as deeply as the value does (`List.map f` of
+/// `List.map f` of … 200,000 deep, SW-5120), and so do natives and
+/// definitions taking turns (`f (f (… x + 1) + 1)`, SW-6111), so all of
+/// them are walked with one list rather than on the native stack, which
+/// each overflowed.
 pub fn matches_at_once(g: &Ev, id: DefId, spine: &Spine) -> Result<bool> {
-    let mut pending = vec![(id, spine.clone())];
-    while let Some((id, spine)) = pending.pop() {
-        if g.env.builtins().native(id).is_none() {
-            if !def_matches_at_once(g, id, &spine)? {
-                return Ok(false);
+    let mut work = vec![AtOnce::Look(id, spine.clone())];
+    while let Some(item) = work.pop() {
+        match item {
+            AtOnce::Look(id, spine) if g.env.builtins().native(id).is_some() => {
+                // Nothing is forced to find out what a call computes to:
+                // the answer must be the same in a body checked afresh and
+                // one replayed, whatever happens to be kept.
+                for elim in spine.iter() {
+                    if let Elim::App(arg, _) = elim
+                        && let Some((i, s)) = call_in_number(g, arg)?
+                    {
+                        work.push(AtOnce::Look(i, s));
+                    }
+                }
             }
-            continue;
-        }
-        // Nothing is forced to find out what a call computes to: the
-        // answer must be the same in a body checked afresh and one
-        // replayed, whatever happens to be kept, as `def_matches_at_once`'s
-        // is.
-        for elim in spine.iter() {
-            if let Elim::App(arg, _) = elim
-                && let Some(call) = call_in_number(g, arg)?
-            {
-                pending.push(call);
+            AtOnce::Look(id, spine) => {
+                let mut inner = Vec::new();
+                let Some(mut arg) = matched_arg(g, id, &spine)? else {
+                    return Ok(false);
+                };
+                loop {
+                    let Value::Call(i, s, _) = &arg else {
+                        if !steps_through(g, arg, inner)? {
+                            return Ok(false);
+                        }
+                        break;
+                    };
+                    // A native's call is forced only once it is known to
+                    // step at once itself, so that whether it does is never
+                    // found by computing it: everything its `Look` pushes
+                    // is done before its `Force`.
+                    if g.env.builtins().native(*i).is_some() {
+                        let look = AtOnce::Look(*i, s.clone());
+                        work.push(AtOnce::Force(arg, inner));
+                        work.push(look);
+                        break;
+                    }
+                    let Some(next) = matched_arg(g, *i, s)? else {
+                        return Ok(false);
+                    };
+                    inner.push(std::mem::replace(&mut arg, next));
+                }
+            }
+            AtOnce::Force(call, inner) => {
+                if !steps_through(g, force(g, call)?, inner)? {
+                    return Ok(false);
+                }
             }
         }
     }
     Ok(true)
 }
 
-/// [`matches_at_once`] for a call of a definition that isn't a native.
-fn def_matches_at_once(g: &Ev, id: DefId, spine: &Spine) -> Result<bool> {
-    // Calls looked through nest as deeply as the value does (`List.map f`
-    // of `List.map f` of … 200,000 deep, SW-5120), so they are walked with a
-    // list rather than on the native stack, which that overflowed. `inner`
-    // holds the calls met as matched arguments, outermost first; each is
-    // forced, innermost first, only once the one inside it matches at once.
-    let mut inner = Vec::new();
-    let Some(mut arg) = matched_arg(g, id, spine)? else {
-        return Ok(false);
-    };
-    while let Value::Call(i, s, _) = &arg {
-        // A native's call is forced only once it is known to step at once
-        // itself, so that whether it does is never found by computing it.
-        if g.env.builtins().native(*i).is_some() {
-            if !matches_at_once(g, *i, s)? {
-                return Ok(false);
-            }
-            arg = force(g, arg)?;
-            break;
-        }
-        let Some(next) = matched_arg(g, *i, s)? else {
-            return Ok(false);
-        };
-        inner.push(std::mem::replace(&mut arg, next));
-    }
+/// Work left for [`matches_at_once`]. Every item must succeed for the call
+/// to step at once, so the first that fails answers `false`.
+enum AtOnce {
+    /// Whether glued call `id spine` steps at once.
+    Look(DefId, Spine),
+    /// A native's call met as the matched argument of the calls in the
+    /// list (outermost first), whose own number calls were found to step
+    /// at once: forced, it and then each of those must be something a case
+    /// takes a step on ([`steps_through`]).
+    Force(Value, Vec<Value>),
+}
+
+/// Whether `arg`, the argument the innermost of `inner` matches on, is
+/// something a case steps on, and then each call of `inner`, forced
+/// innermost first, is too: `inner` holds the calls met as matched
+/// arguments, outermost first, and each is forced only once the one inside
+/// it is known to match at once.
+fn steps_through(g: &Ev, arg: Value, mut inner: Vec<Value>) -> Result<bool> {
     let steps = |arg: &Value| {
         matches!(
             arg,
@@ -4396,9 +4422,11 @@ fn is_unforced_native_call(g: &Ev, value: &Value) -> bool {
 /// Every number argument is looked at, not only those the native would
 /// reach before it stops on one that isn't a number (`mul x (double 5)`
 /// with `x` stuck is a call too): that only delays what nothing forces. The
-/// answer depends on how the arguments were built, never on what has been
-/// forced or kept, so a body checked afresh and one replayed get the same
-/// value. Without a call, `2 + 3` is `5` and `x + 1` is `Succ x` at once.
+/// answer depends on how the arguments were built, and on which unknowns
+/// are solved when it is evaluated (`?m + 1` is `Succ ?m` before `?m :=
+/// f x` and a call after), never on what has been forced or kept, so a
+/// body checked afresh and one replayed get the same value. Without a
+/// call, `2 + 3` is `5` and `x + 1` is `Succ x` at once.
 #[inline]
 fn lazy_native(g: &Ev, spine: &Spine) -> Result<bool> {
     if !g.machine.glue.get() || g.machine.erasure.program_running() {

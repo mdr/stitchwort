@@ -369,7 +369,17 @@ value. A call whose unfolding holds an unknown under `Succ`s
 or against a side with more `Succ`s, is always unfolded first. The one
 place a different solution can come out is the call-against-call
 shortcut, solving unknowns in the arguments, which the unifier already
-used for every other glued call. Measured:
+used for every other glued call: `Succ (f ?a)` against `Succ (f 3)` now
+solves `?a := 3` where `f` ignores its argument, so a later `?a =?= 4`
+fails where it used to succeed. Accepted as the orchestrator's call
+(SW-6111 review, F3): the same policy as every position that isn't a
+number (`Cons (f ?a) xs` against `Cons (f 3) xs`), and the kernel checks
+whatever is solved; pinned by
+`natives::a_call_under_succ_solves_unknowns_in_its_arguments` (driver,
+`elaboration`), where main left `?a` unsolved (`E-UNSOLVED`). The review
+also found the read-back's search for whether a call steps at once
+recursing through natives on the Rust stack (`f (f (… x + 1) + 1)`); it
+is one work list now. Measured:
 `a1` 4,373, `a9` 3,405, `a3` 7,561, `a4` 7,004 steps (all un-ignored).
 
 ## 8. Questions for Matt
