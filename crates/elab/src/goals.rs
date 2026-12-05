@@ -634,8 +634,25 @@ impl NameScope for GoalScope<'_> {
         if !closed(arg) || !earlier.iter().all(|t| closed(t)) {
             return false;
         }
+        let key = format!("{data:?} {param} {earlier:?} {arg:?}");
+        let world = (
+            self.e.ev().env.defs().len(),
+            self.e.tables.instances.len(),
+            self.e.unit.module.first_def,
+        );
+        {
+            let mut known = self.e.caches.default_dictionaries.borrow_mut();
+            if known.world != world {
+                known.answers.clear();
+                known.world = world;
+            }
+            if let Some(&same) = known.answers.get(&key) {
+                return same;
+            }
+        }
         let mut cx = Ctx::new(self.e, self.span);
         let mut same = false;
+        let mut settled = false;
         let _ = crate::undo::transaction(&mut cx, |cx| {
             let g = cx.g();
             let mut params = Vec::new();
@@ -647,8 +664,13 @@ impl NameScope for GoalScope<'_> {
             cx.e.solve_tree(&meta, true)?;
             let (found, given) = (cx.eval(&meta)?, cx.eval(arg)?);
             same = cx.unify(&found, &given)?;
+            settled = true;
             Ok(None::<()>)
         });
+        if settled {
+            let mut known = self.e.caches.default_dictionaries.borrow_mut();
+            known.answers.insert(key, same);
+        }
         same
     }
 

@@ -204,6 +204,10 @@ impl<K: Hash + Eq + Clone, V> Logged<K, V> {
         self.map.is_empty()
     }
 
+    pub(crate) fn len(&self) -> usize {
+        self.map.len()
+    }
+
     pub(crate) fn keys(&self) -> impl Iterator<Item = &K> {
         self.map.keys()
     }
