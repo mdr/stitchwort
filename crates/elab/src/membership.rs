@@ -168,6 +168,7 @@ pub(crate) fn infer_member(
     let int_range = int_range_of(cx, elem, container)?;
     let as_list = int_range.as_ref().unwrap_or(container);
     let kind = container_kind(cx, as_list).map_err(|e| range_note(cx, container, e))?;
+    cx.e.note_lint_collection(container.span());
     let container = as_list;
     let prop = match kind {
         Container::List | Container::IntList | Container::NewList => list_mem(op, elem, container),
@@ -204,6 +205,7 @@ pub(crate) fn check_member(
     let int_range = int_range_of(cx, elem, container)?;
     let as_list = int_range.as_ref().unwrap_or(container);
     let kind = container_kind(cx, as_list).map_err(|e| range_note(cx, container, e))?;
+    cx.e.note_lint_collection(container.span());
     let expr = match kind {
         // A written range, tested by two comparisons, not a walk of the
         // list (docs/proposals/ranges.md §9.2).

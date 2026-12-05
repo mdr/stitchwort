@@ -362,14 +362,14 @@ theorem List.memSplit ∀ (x: a) (xs: List a)
 --| [`List.pigeonhole`].
 theorem List.distinctLength ∀ [auto eq: DecEq a] (xs ys: List a)
     (h: List.Distinct xs)
-    (drawn: ∀ (x ∈ xs) => x ∈ ys):
+    (drawn: xs ⊆ ys):
     List.length xs ≤ List.length ys :=
   match xs, h with
     | [], d => Nat.zeroLe (List.length ys)
     | [x, ..rest], Both out d =>
       let others := ys.filter (y => Bool.not (y == x))
       let dropped: Bool.not (x == x) = False := rewrite DecEq.refl x
-      let drawnOthers: ∀ (y ∈ rest) => y ∈ others := y inRest =>
+      let drawnOthers: rest ⊆ others := y inRest =>
         List.memFilterIntro ys
           (y => Bool.not (y == x))
           (drawn y (Inr inRest))
@@ -393,7 +393,7 @@ theorem List.distinctLength ∀ [auto eq: DecEq a] (xs ys: List a)
 --| example ([`List.pigeonholeExample`]), `[1, 2, 1]` is drawn from `[1, 2]`
 --| and longer, so it repeats.
 theorem List.pigeonhole ∀ [auto eq: DecEq a] (xs ys: List a)
-    (drawn: ∀ (x ∈ xs) => x ∈ ys)
+    (drawn: xs ⊆ ys)
     (shorter: List.length ys < List.length xs):
     ¬List.Distinct xs :=
   d => arithmetic [List.distinctLength xs ys d drawn]
@@ -883,8 +883,8 @@ theorem List.minimumNone ∀ [auto ord: Ord a] (xs: List a)
 
 --| Lists with the same members have the same least member.
 theorem List.minimumSameMembers ∀ [auto ord: Ord a] (xs ys: List a)
-    (into: ∀ (v ∈ xs) => v ∈ ys)
-    (back: ∀ (v ∈ ys) => v ∈ xs):
+    (into: xs ⊆ ys)
+    (back: ys ⊆ xs):
     List.minimum xs = List.minimum ys :=
   match mx: List.minimum xs with
     | None =>
@@ -1476,8 +1476,8 @@ theorem List.maximumNone ∀ [auto ord: Ord a] (xs: List a)
 
 --| Lists with the same members have the same greatest member.
 theorem List.maximumSameMembers ∀ [auto ord: Ord a] (xs ys: List a)
-    (into: ∀ (v ∈ xs) => v ∈ ys)
-    (back: ∀ (v ∈ ys) => v ∈ xs):
+    (into: xs ⊆ ys)
+    (back: ys ⊆ xs):
     List.maximum xs = List.maximum ys :=
   match mx: List.maximum xs with
     | None =>

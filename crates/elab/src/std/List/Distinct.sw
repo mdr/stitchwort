@@ -250,7 +250,7 @@ theorem List.uniqueUnique ∀ [auto ord: Ord a] (xs: List a): List.unique (List.
 
 --| Appending elements the list has already doesn't change its `unique`.
 theorem List.uniqueAppendSeen ∀ [auto ord: Ord a] (xs ys: List a)
-    (sub: ∀ (y ∈ ys) => y ∈ xs):
+    (sub: ys ⊆ xs):
     List.unique (List.append xs ys) = List.unique xs :=
   rewrite List.uniqueUniqueDecEq (List.append xs ys), List.uniqueUniqueDecEq xs then
     List.uniqueFromAppendSeen [eq := ord.eq] [] xs ys (y m => Inr (sub y m))

@@ -177,6 +177,7 @@ pub const MEMBERSHIP: &str = "L-MEMBERSHIP";
 pub const MEMBERSHIP_LIST: &str = "L-MEMBERSHIP-LIST";
 pub const UNUSED_PATTERN: &str = "L-UNUSED-PATTERN";
 pub const BOUNDED_FORALL: &str = "L-BOUNDED-FORALL";
+pub const SUBSET: &str = "L-SUBSET";
 pub const UNUSED_ABILITY: &str = "L-UNUSED-ABILITY";
 pub const UNUSED_IMPORT: &str = "L-UNUSED-IMPORT";
 pub const GUARD_REPEAT: &str = "L-GUARD-REPEAT";
@@ -538,6 +539,18 @@ pub const LINTS: &[Lint] = &[
               elements have",
     },
     Lint {
+        name: "subset",
+        code: SUBSET,
+        level: Level::Hint,
+        class: FixClass::SameTerm,
+        looks: "`∀` expressions: statements, definitions' and theorems' bodies, and tests",
+        fix: Some("Write ⊆"),
+        doc: "`∀ (x ∈ a) => x ∈ b`, a bounded binder whose body is the same variable's \
+              membership in another collection, is `a ⊆ b`; the sides are anything `∈` takes, \
+              the same term (docs/syntax.md, \"Logic notation\"); not a binder after another of \
+              the same `∀`",
+    },
+    Lint {
         name: "unused-ability",
         code: UNUSED_ABILITY,
         level: Level::Hint,
@@ -802,6 +815,10 @@ pub(crate) struct LintFacts {
     /// The binders (their names' spans) of a `∀ (x: T) => x ∈ c → P` or an
     /// `∃` written the long way whose `T` is `c`'s element type.
     foldable: stitchwort_core::collections::HashSet<Span>,
+    /// The containers of memberships that elaborated as a list, a
+    /// non-empty list, a set, a map's keys or a bag: what `⊆` takes on a
+    /// side, recorded as each membership's container is read.
+    collections: stitchwort_core::collections::HashSet<Span>,
     /// The lambdas shaped as compositions that take or make a proof
     /// ([`note_composition`]).
     proof_compositions: stitchwort_core::collections::HashSet<Span>,
@@ -1006,6 +1023,14 @@ impl Elaborator {
     pub(crate) fn note_lint_foldable(&self, name: Span) {
         if self.recording_facts() {
             (self.goals.borrow_mut().lint_facts.foldable).insert(name);
+        }
+    }
+
+    /// The membership container written at `span` is a list, a non-empty
+    /// list, a set, a map's keys or a bag: a side `⊆` takes.
+    pub(crate) fn note_lint_collection(&self, span: Span) {
+        if self.recording_facts() {
+            (self.goals.borrow_mut().lint_facts.collections).insert(span);
         }
     }
 
@@ -1270,6 +1295,39 @@ impl Elaborator {
         )
     }
 
+    /// The subset hint at `expr`: a written `∀ (x ∈ a) => x ∈ b` whose
+    /// sides elaborated as collections, which `a ⊆ b` says shorter, as the
+    /// same term. `chained` holds the binders after the first of a `∀` run,
+    /// which the fix would have to keep as it folds the last into `⊆`.
+    fn subset_lint_at(
+        &self,
+        expr: &Expr,
+        chained: &stitchwort_core::collections::HashSet<*const Expr>,
+    ) -> Option<Diagnostic> {
+        if chained.contains(&(expr as *const Expr)) {
+            return None;
+        }
+        let fold = subset_fold(expr)?;
+        let (left, right) = {
+            let facts = self.goals.borrow();
+            (
+                facts.lint_facts.collections.contains(&fold.left.span()),
+                facts.lint_facts.collections.contains(&fold.right.span()),
+            )
+        };
+        if !(left && right) {
+            return None;
+        }
+        Some(
+            Diagnostic::hint(SUBSET, "write `∀ (x ∈ a) => x ∈ b` as `a ⊆ b`")
+                .with_label(fold.span, "`a ⊆ b` says this shorter")
+                .with_note(
+                    "`a ⊆ b` is `∀ (x ∈ a) => x ∈ b`, the same term, so every hash is kept \
+                     (docs/syntax.md, \"Logic notation\"); the quick fix \"Write ⊆\" does it",
+                ),
+        )
+    }
+
     /// The membership lints in a declaration's statement, which the other
     /// lints don't read.
     fn signature_membership(
@@ -1280,9 +1338,18 @@ impl Elaborator {
         let mut found = Vec::new();
         let mut stack: Vec<&Expr> = site.signature.into_iter().collect();
         let mut children = Vec::new();
+        // The binders after the first of the same `∀`, which no `a ⊆ b`
+        // replaces alone.
+        let mut chained = stitchwort_core::collections::HashSet::default();
         while let Some(expr) = stack.pop() {
             self.membership_at(expr, seen, &mut found);
             found.extend(self.bounded_forall_at(expr));
+            if let Expr::Pi { cod, span, .. } = expr
+                && matches!(&**cod, Expr::Pi { span: inner, .. } if inner == span)
+            {
+                chained.insert(&**cod as *const Expr);
+            }
+            found.extend(self.subset_lint_at(expr, &chained));
             children.clear();
             sub_expressions(expr, &mut children);
             stack.extend(children.iter().copied());
@@ -1622,6 +1689,9 @@ impl Elaborator {
         let mut receivers: stitchwort_core::collections::HashSet<*const Expr> = Default::default();
         let mut seen_members: stitchwort_core::collections::HashSet<*const Expr> =
             Default::default();
+        // The binders after the first of the same `∀`, which no `a ⊆ b`
+        // replaces alone.
+        let mut chained: stitchwort_core::collections::HashSet<*const Expr> = Default::default();
         // The functions `let p <- e` makes of the rest of a block, which
         // were never written as lambdas (`arrow_bind.rs`).
         let mut bind_rests: stitchwort_core::collections::HashSet<*const Expr> = Default::default();
@@ -1681,6 +1751,12 @@ impl Elaborator {
             }
             self.membership_at(expr, &mut seen_members, &mut found);
             found.extend(self.bounded_forall_at(expr));
+            if let Expr::Pi { cod, span, .. } = expr
+                && matches!(&**cod, Expr::Pi { span: inner, .. } if inner == span)
+            {
+                chained.insert(&**cod as *const Expr);
+            }
+            found.extend(self.subset_lint_at(expr, &chained));
             if site.theorem {
                 found.extend(take_apart(expr, &mut inner_calls));
             } else if let Expr::App(f, _) = expr {
@@ -2767,6 +2843,73 @@ pub fn bounded_fold(expr: &Expr) -> Option<BoundedFold<'_>> {
         range,
         rest,
         span,
+    })
+}
+
+/// A `∀ (x ∈ a) => x ∈ b` written with the bounded binder, whose body is
+/// the same variable's membership in another collection: what `a ⊆ b`
+/// writes shorter (D3930, docs/proposals/set-operators.md §2 P). Found in
+/// the syntax alone; the lint also asks that both sides elaborated as
+/// collections `⊆` takes.
+pub struct SubsetFold<'a> {
+    pub left: &'a Expr,
+    pub right: &'a Expr,
+    /// The whole `∀`, from its keyword.
+    pub span: Span,
+}
+
+pub fn subset_fold(expr: &Expr) -> Option<SubsetFold<'_>> {
+    let Expr::Pi {
+        name,
+        implicit: false,
+        auto: false,
+        dom,
+        cod,
+        span,
+    } = expr
+    else {
+        return None;
+    };
+    // Only a binder written `(x ∈ a)` (or a bare `x`), not `(x: T)`:
+    // `L-BOUNDED-FORALL` folds a written type first.
+    if !matches!(&**dom, Expr::Hole(h) if *h == name.span) {
+        return None;
+    }
+    // Not a function type's header parameter `(x: T): …`.
+    if name.span.start == span.start + 1 {
+        return None;
+    }
+    let Expr::Arrow(premise, rest) = &**cod else {
+        return None;
+    };
+    // The premise's variable is the binder's own: the binder is `(x ∈ a)`.
+    let Expr::Binary(BinOp::In, elem, left, _) = &**premise else {
+        return None;
+    };
+    let Expr::Var(var) = strip_brackets(elem) else {
+        return None;
+    };
+    if var.text != name.text || var.span != name.span {
+        return None;
+    }
+    // The body is the variable's own membership, written once, in a
+    // collection that doesn't mention it.
+    let Expr::Binary(BinOp::In, elem, right, _) = strip_brackets(rest) else {
+        return None;
+    };
+    let Expr::Var(var) = strip_brackets(elem) else {
+        return None;
+    };
+    if var.text != name.text || var.span == name.span {
+        return None;
+    }
+    if mentions_variable(left, &name.text) || mentions_variable(right, &name.text) {
+        return None;
+    }
+    Some(SubsetFold {
+        left,
+        right,
+        span: *span,
     })
 }
 
