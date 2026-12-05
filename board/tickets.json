@@ -1,5 +1,5 @@
 {
-  "next": 6078,
+  "next": 6079,
   "tickets": [
     {
       "id": 47,
@@ -44340,15 +44340,18 @@
     {
       "id": 6073,
       "title": "Types print an ordering argument only when it isn't the one instance search finds: Set Nat, not Set Nat [ord := Nat.instOrd], in inlay hints, hovers, goals and errors (Set, Map and any type taking an instance argument); keep it when it differs (Set Nat [ord := byDescending])",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "goal-as-written",
-      "body": "Matt, 5 Dec ~10:30, VS Code ghost type hint 'let found: Set Nat [ord := Nat.instOrd]': 'the [ord := ...] bit isn't helpful'. One printer rule; goal/hover snapshots will change. Sonnet, 35 min. Next Speedwell slot.\n\n10:38 Sonnet lane started (est. 35 min).",
+      "body": "Matt, 5 Dec ~10:30, VS Code ghost type hint 'let found: Set Nat [ord := Nat.instOrd]': 'the [ord := ...] bit isn't helpful'. One printer rule; goal/hover snapshots will change. Sonnet, 35 min. Next Speedwell slot.\n\n10:38 Sonnet lane started (est. 35 min).\n\nMerged and verified (6 examples, server goal index, hashes, pins). Cache keyed on closed terms, cleared when definitions/instances change; no measurable cost (measured, loaded machine). Model result: Sonnet, needed fixes (cache added on review), 36 min (est. 35). Follow-up SW-6078.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
-      "commits": []
+      "commits": [
+        "59760daf9",
+        "2e1f6e811"
+      ]
     },
     {
       "id": 6074,
@@ -44400,6 +44403,19 @@
       "labels": [],
       "epic": "editor-playground",
       "body": "From SW-5736, 5 Dec. Sonnet, 20 min.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6078,
+      "title": "Printers without a name scope still show default auto arguments (Set Nat [ord := Nat.instOrd]): Elaborator::show / cx.show (lib.rs ~1995), kernel and soundness messages, driver/doc.rs, shown.rs, reliance.rs; route them through the scope-based rule of SW-6073, and check the playground",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "goal-as-written",
+      "body": "From SW-6073's report, 5 Dec. Sonnet, 30 min.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
