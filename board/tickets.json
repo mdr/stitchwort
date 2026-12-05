@@ -1,5 +1,5 @@
 {
-  "next": 6118,
+  "next": 6119,
   "tickets": [
     {
       "id": 47,
@@ -44978,6 +44978,19 @@
       "labels": [],
       "epic": "aoc-common",
       "body": "Matt 5 Dec: D3965 wrapper, D3967 step-limited and capped only, D3980 names but no moves/states terminology (vertices and edges; no fromMoves). Opus, est. 60 min.\n\n21:42 Started: Opus, est. 60 min. D3980 per Matt: vertices/edges terminology, no fromMoves.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6118,
+      "title": "InfiniteGraph stage 3: reachableAtMost (vertices cap, Option result) with reachableAtMostSome/None/OfBound and tests; 2024 day 15 onto it (pushGraph, moveWide, gather removed, part 2 theorems unchanged) (docs/proposals/infinite-graphs.md §9 stage 3)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "aoc-common",
+      "body": "After SW-6117. Sonnet, est. 45 min; escalate to Opus if the 2*boxes+1 bound needs a new invariant. Candidate for Overmind's lane slot (Matt 5 Dec: 'You can use Overmind for lanes work if you need').",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
