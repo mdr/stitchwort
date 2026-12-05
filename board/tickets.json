@@ -44715,12 +44715,12 @@
     {
       "id": 6099,
       "title": "Pre-commit hook in a worktree checks .sw files against main's std, not the worktree's (SW-6096 forced --no-verify; SW-6066 lost 3 min to the same in checks): pass --std-dir for the worktree the hook runs in",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "dev-loop-speed",
-      "body": "From SW-6096, 5 Dec. Sonnet.",
+      "body": "From SW-6096, 5 Dec. Sonnet.\n\n13:37 Sonnet lane started (est. 20 min).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
