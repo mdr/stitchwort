@@ -744,7 +744,7 @@ theorem Set.sizePositive ∀ [auto ord: Ord k] (s: Set k) (key: k) (present: key
 
 --| A set that isn't empty has an element.
 theorem Set.memOfNotEmpty ∀ [auto ord: Ord k] (s: Set k) (notEmpty: s.isEmpty = False): ∃ (x: k) => x ∈ s :=
-  match found: Map.memOfNotEmpty s.items notEmpty with | Witness key member => Witness key member
+  Map.memOfNotEmpty s.items notEmpty
 
 --| A set with an element isn't empty.
 theorem Set.notEmptyOfMem ∀ [auto ord: Ord k] (s: Set k) (key: k) (present: key ∈ s): s.isEmpty = False :=

@@ -1489,7 +1489,7 @@ theorem Map.memOfNotEmpty ∀ [auto ord: Ord k] (m: Map k v) (notEmpty: m.isEmpt
   let sizeNotZero: Map.size m ≠ 0 := notEmpty.read
   match entries: Map.toList m with
     | [] =>
-      let zero: Map.size m = 0 := rewrite Map.sizeToList m, entries then byComputing
+      let zero: Map.size m = 0 := rewrite Map.sizeToList m, entries
       Void.impossible (sizeNotZero zero)
     | [(key, value), ..rest] =>
       Witness key (Map.containsOfMemToList m key (key, value) (rewrite entries then Inl byComputing) byComputing)
