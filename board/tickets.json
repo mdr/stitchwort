@@ -44113,14 +44113,14 @@
     {
       "id": 6056,
       "title": "Regression: search_match::a_pattern_starting_with_an_auto_binder_finds_the_instance_lemma: [auto eq: DecEq ?a] → (x: ?a) → (x == x) = True now falls to the relaxed tier, not filtered",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "proof-search",
-      "body": "Overmind rolling check at de797a78b (23:15, 4 Dec); reproduced on main 23:20. Range ec4b42293..de797a78b: suspects e6ffe14ab (SW-6022, notNotOf into core, search.sw no longer loads std/Decidable) and b915d99d0 (SW-6017 kept native calls). Read the tier code first, then test at each suspect merge's parents. Fix, keeping the test as is. Sonnet, 25 min.\n\nHeld for the overnight pause (Matt, 4 Dec 23:22); first in the queue tomorrow.",
+      "body": "Overmind rolling check at de797a78b (23:15, 4 Dec); reproduced on main 23:20. Range ec4b42293..de797a78b: suspects e6ffe14ab (SW-6022, notNotOf into core, search.sw no longer loads std/Decidable) and b915d99d0 (SW-6017 kept native calls). Read the tier code first, then test at each suspect merge's parents. Fix, keeping the test as is. Sonnet, 25 min.\n\nHeld for the overnight pause (Matt, 4 Dec 23:22); first in the queue tomorrow.\n\n11:58 Opus lane started (est. 35 min).",
       "created": "2026-12-04",
-      "updated": "2026-12-04",
+      "updated": "2026-12-05",
       "commits": []
     },
     {
@@ -44165,12 +44165,12 @@
     {
       "id": 6060,
       "title": "reject/library-name: SW-5999's DecEq.split makes split ambiguous with Text.split; the note now suggests import Std.DecEq (split) for a text example: rank the suggestion by the call's types (or rename DecEq.split), then re-record; also re-record reject/attribute-unknown (nativeTime now listed)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "diagnostics",
-      "body": "Overmind rolling check 337899b08 merge step (00:18, 5 Dec): examples::rejected_examples_fail_for_the_expected_reason, 2 snapshots. Look before re-recording. Sonnet, 25 min. Morning queue after SW-6059, SW-6056.",
+      "body": "Overmind rolling check 337899b08 merge step (00:18, 5 Dec): examples::rejected_examples_fail_for_the_expected_reason, 2 snapshots. Look before re-recording. Sonnet, 25 min. Morning queue after SW-6059, SW-6056.\n\n11:58 Sonnet lane started (est. 25 min).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
