@@ -15,9 +15,8 @@ type Button =
 
 def parseButtons (input: Text): {Fail} List Button := Parse.all input.trim (() => Parse.sepBy button Parse.spaces)
 
-def button(): {Parse Char} Button :=
-  Parse.char '['
-  let pressed := Parse.oneOf [
+def button(): {Parse Char} Button := Parse.between "[" "]" (() =>
+  Parse.oneOf [
     () => Parse.pick [("oct", Octal), ("bksp", Backspace)],
     () => Times (Parse.char '*'; Parse.nat()),
     () => DivideBy (Parse.char '/'; Parse.nat()),
@@ -26,9 +25,7 @@ def button(): {Parse Char} Button :=
       match Parse.optional (() => (Parse.text "->"; Parse.nat())) with
         | Some replacement => Replace digits replacement
         | None => Append digits
-  ]
-  Parse.char ']'
-  pressed
+  ])
 
 def Button.press (button: Button) (value: Nat): Nat := match button with
   | Append digits => value * Nat.pow 10 digits.digits.length + digits
