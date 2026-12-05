@@ -1,5 +1,5 @@
 {
-  "next": 6126,
+  "next": 6127,
   "tickets": [
     {
       "id": 47,
@@ -39760,7 +39760,7 @@
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5731 (docs/proposals/set-operators.md §9; D3930-D3932 accepted by Matt 3 Dec 11:53). Opus/Fable paper, 20 min.\n\n13:20 Opus paper lane started (est. 20 min).\n\nMerged: docs/proposals/set-difference.md. D3971-D3973 on the decisions page. Model result: Opus, worked, 5 min (est. 20).\n\nMatt 5 Dec 21:30 (decisions page): D3971 (∖ and ∅ for sets through a Difference interface): keep it on the backlog for now; not adopted, not rejected.\n\nMatt 5 Dec 21:30: D3973 (Bag's set operators): we should add it, but backlog until use cases or free time.",
+      "body": "From SW-5731 (docs/proposals/set-operators.md §9; D3930-D3932 accepted by Matt 3 Dec 11:53). Opus/Fable paper, 20 min.\n\n13:20 Opus paper lane started (est. 20 min).\n\nMerged: docs/proposals/set-difference.md. D3971-D3973 on the decisions page. Model result: Opus, worked, 5 min (est. 20).\n\nMatt 5 Dec 21:30 (decisions page): D3971 (∖ and ∅ for sets through a Difference interface): keep it on the backlog for now; not adopted, not rejected.\n\nMatt 5 Dec 21:30: D3973 (Bag's set operators): we should add it, but backlog until use cases or free time.\n\nMatt 5 Dec 22:54: D3972 (how ∖ groups) to the backlog too, with D3971.",
       "created": "2026-12-03",
       "updated": "2026-12-05",
       "commits": [
@@ -45089,7 +45089,20 @@
       "where": "",
       "labels": [],
       "epic": "aoc-common",
-      "body": "Matt 5 Dec 22:53: D3969 yes. Sonnet, est. 45 + 60 min. Overmind lane.",
+      "body": "Matt 5 Dec 22:53: D3969 yes. Sonnet, est. 45 + 60 min. Overmind lane.\n\n22:54 Sent to Overmind (Sonnet lane), est. 45+60 min.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6126,
+      "title": "Paper: path counting over acyclic graphs: survey the six hand-written path-counting/summing searches (2020 d10 adapters, trail ratings, towel designs, beam timelines, 2020 d7 bags inside bags, cave routes) and propose one std shape (memoised fold over a graph with a no-cycles proof, or a topological order) (D3970)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "aoc-common",
+      "body": "Matt 5 Dec 22:54: D3970 yes, backlog paper lane. From docs/proposals/infinite-graphs.md. Opus or Fable paper, ~40 min.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
