@@ -1,5 +1,5 @@
 {
-  "next": 6116,
+  "next": 6117,
   "tickets": [
     {
       "id": 47,
@@ -44951,6 +44951,19 @@
         "7e65a0df9",
         "0bc181483"
       ]
+    },
+    {
+      "id": 6116,
+      "title": "Infinite graphs: revise docs/proposals/infinite-graphs.md for D3965's InfiniteGraph wrapper type (finite Graph keeps its shape); restate D3967-D3969 for it; build stages ready to start",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "aoc-common",
+      "body": "Matt 5 Dec ~21:35: 'Are you happy to start work on the infinite graphs capability that AoC needs?' (greenlight). D3965 answered: InfiniteGraph wrapper. Opus paper lane, est. 25 min; then build lanes.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
     }
   ]
 }
