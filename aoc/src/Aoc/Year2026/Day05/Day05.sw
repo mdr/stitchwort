@@ -36,14 +36,13 @@ def Button.press (button: Button) (value: Nat): Nat := match button with
   | Times factor => value * factor
   | DivideBy divisor => value / divisor
   | Replace pattern replacement => value.digits.replace pattern.digits replacement.digits |> .toList |> Nat.fromDigits
-  | Octal => octal value
+  | Octal => reinterpretOctalAsDecimal value
   | Backspace => value / 10
 
---| `n`'s octal digits reinterpreted as decimal.
-def octal (n: Nat): Nat
+def reinterpretOctalAsDecimal (n: Nat): Nat
     decreasing n
 :=
-  if n < 8 then n else octal (n / 8) * 10 + n % 8
+  if n < 8 then n else reinterpretOctalAsDecimal (n / 8) * 10 + n % 8
 
 def reachable (buttons: List Button) (value: Nat): (presses: Nat) → List Nat
   | 0 => [value]
@@ -54,7 +53,7 @@ def solvePart1 (buttons: List Button): Nat := reachable buttons (value := 0) (pr
 def displayLimit: Nat := 10000
 
 --| A press that would show too many digits does nothing, so it finds nothing new.
-def fresh (buttons: List Button) (known frontier: Set Nat): Set Nat :=
+def findFresh (buttons: List Button) (known frontier: Set Nat): Set Nat :=
   frontier.flatMap (value => buttons.map (.press value)) |> .filter (< displayLimit) |> .difference known
 
 def unseen (known: Set Nat): Nat := (0 ..< displayLimit).count (value => value ∉ known)
@@ -62,7 +61,7 @@ def unseen (known: Set Nat): Nat := (0 ..< displayLimit).count (value => value �
 def explore (buttons: List Button) (known frontier: Set Nat): Set Nat
     decreasing unseen known
 :=
-  let found := fresh buttons known frontier
+  let found := findFresh buttons known frontier
   match first: found.min with
     | None => known
     | Some value =>
@@ -73,9 +72,9 @@ def solvePart2 (buttons: List Button): Nat :=
   explore buttons (known := start) (frontier := start) |> .sum
 
 theorem unseenShrinks ∀ (buttons: List Button) (known frontier: Set Nat) (value: Nat)
-    (first: (fresh buttons known frontier).min = Some value):
-    unseen (known.union (fresh buttons known frontier)) < unseen known :=
-  let found := fresh buttons known frontier
+    (first: (findFresh buttons known frontier).min = Some value):
+    unseen (known.union (findFresh buttons known frontier)) < unseen known :=
+  let found := findFresh buttons known frontier
   let candidates := frontier.flatMap (value => buttons.map (.press value))
   let isFound := Set.containsMin found value first
   let (onScreen, new) := (Set.containsDifferenceIff (candidates.filter (< displayLimit)) value known).forward isFound
