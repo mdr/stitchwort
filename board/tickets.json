@@ -44277,15 +44277,17 @@
     {
       "id": 6067,
       "title": "NonEmptyList parity, part 2: reverseReverse/reverseAppend (general reverseOnto lemma), anyAppend/allAppend/anyFilter/allMap/anyMember, memFlatten/sumByFlatten/memSort, maxBy/minBy membership and bounds, countAppend/filterFilter/getAppend/zip, mapTimeBound/findMapTimeAtMost/sort time; switch AoC 2026 day 4 selfLeSquare to Nat.leSquare",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "Ranked gap list from SW-6019 (5 Dec); map at scratchpad sw-6019/gaps.md (copy into the ticket body if kept). Sonnet, 45 min.\n\n13:20 Sonnet lane started (est. 45 min).",
+      "body": "Ranked gap list from SW-6019 (5 Dec); map at scratchpad sw-6019/gaps.md (copy into the ticket body if kept). Sonnet, 45 min.\n\n13:20 Sonnet lane started (est. 45 min).\n\nMerged and verified (NonEmptyList + List.Append/Zip, NEL tests 32/32, AoC 2026 d4 uncached, hashes, pins). 22 lemmas stated on NonEmptyList; sort time left (SW-6105). Model result: Sonnet, worked, 17 min (est. 45).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
-      "commits": []
+      "commits": [
+        "cfe1f2a85"
+      ]
     },
     {
       "id": 6068,
