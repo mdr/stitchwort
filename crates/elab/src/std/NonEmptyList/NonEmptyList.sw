@@ -295,6 +295,70 @@ theorem NonEmptyList.containsReadsFalse ∀ [auto eq: DecEq a] (xs: NonEmptyList
         | False => byComputing
   }
 
+--| `xs.any p` is true exactly when some element passes: its reading, as `List.any`'s.
+@[reading]
+theorem NonEmptyList.anyReads ∀ (xs: NonEmptyList a) (p: a → Bool): xs.any p ↔ ∃ (x ∈ xs) => p x := {
+  forward = found =>
+    match (Bool.orReads (p xs.head) (List.any xs.tail p)).forward found with
+      | Inl atHead => Witness xs.head (Both (Inl byComputing) atHead)
+      | Inr inTail => Exists.elim ((List.anyReads xs.tail p).forward inTail) (x there =>
+        Witness x (Both (Inr there.left) there.right)),
+  backward = found =>
+    (Bool.orReads (p xs.head) (List.any xs.tail p)).backward
+      (match found with
+        | Witness x (Both (Inl same) passes) => Inl (rewrite same then passes)
+        | Witness x (Both (Inr inTail) passes) =>
+          Inr ((List.anyReads xs.tail p).backward (Witness x (Both inTail passes))))
+}
+
+--| `xs.any p` is false exactly when no element passes.
+@[reading]
+theorem NonEmptyList.anyReadsFalse ∀ (xs: NonEmptyList a) (p: a → Bool): xs.any p = False ↔ ∀ (x ∈ xs) => p x = False :=
+  {
+    forward = none x member =>
+      let (atHead, inTail) := (Bool.orReadsFalse (p xs.head) (List.any xs.tail p)).forward none
+      match member with
+        | Inl same => rewrite <- same then atHead
+        | Inr there => (List.anyReadsFalse xs.tail p).forward inTail x there,
+    backward = every =>
+      (Bool.orReadsFalse (p xs.head) (List.any xs.tail p)).backward (
+        every xs.head (Inl byComputing),
+        (List.anyReadsFalse xs.tail p).backward (x there => every x (Inr there))
+      )
+  }
+
+--| `xs.all p` is true exactly when every element passes: its reading, as `List.all`'s.
+@[reading]
+theorem NonEmptyList.allReads ∀ (xs: NonEmptyList a) (p: a → Bool): xs.all p ↔ ∀ (x ∈ xs) => p x := {
+  forward = holds x member =>
+    let (atHead, inTail) := (Bool.andReads (p xs.head) (List.all xs.tail p)).forward holds
+    match member with
+      | Inl same => rewrite <- same then atHead
+      | Inr there => (List.allReads xs.tail p).forward inTail x there,
+  backward = every =>
+    (Bool.andReads (p xs.head) (List.all xs.tail p)).backward (
+      every xs.head (Inl byComputing),
+      (List.allReads xs.tail p).backward (x there => every x (Inr there))
+    )
+}
+
+--| `xs.all p` is false exactly when some element fails.
+@[reading]
+theorem NonEmptyList.allReadsFalse ∀ (xs: NonEmptyList a) (p: a → Bool): xs.all p = False ↔ ∃ (x ∈ xs) => p x = False :=
+  {
+    forward = failed =>
+      match (Bool.andReadsFalse (p xs.head) (List.all xs.tail p)).forward failed with
+        | Inl atHead => Witness xs.head (Both (Inl byComputing) atHead)
+        | Inr inTail => Exists.elim ((List.allReadsFalse xs.tail p).forward inTail) (x there =>
+          Witness x (Both (Inr there.left) there.right)),
+    backward = found =>
+      (Bool.andReadsFalse (p xs.head) (List.all xs.tail p)).backward
+        (match found with
+          | Witness x (Both (Inl same) fails) => Inl (rewrite same then fails)
+          | Witness x (Both (Inr inTail) fails) =>
+            Inr ((List.allReadsFalse xs.tail p).backward (Witness x (Both inTail fails))))
+  }
+
 --| Decides `x ∈ xs` from the element type's `DecEq`, so `x ∈ xs` is a
 --| `Bool` where one is expected (`if x ∈ seen`) and `if h: x ∈ xs` names the
 --| proof: `x` is the first element, or one of the rest.
