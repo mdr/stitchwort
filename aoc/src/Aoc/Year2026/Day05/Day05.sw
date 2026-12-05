@@ -53,6 +53,6 @@ def solvePart1 (buttons: List Button): Nat := reachable buttons (value := 0) (pr
 def displayLimit: Nat := 10000
 
 def buttonGraph (buttons: List Button): Graph Nat :=
-  Graph.fromEdges (value => buttons.map (button => (button.press value, 1))) (0 ..< displayLimit)
+  Graph.fromSteps (value => buttons.map (.press value)) (0 ..< displayLimit)
 
 def solvePart2 (buttons: List Button): Nat := (buttonGraph buttons).reachable [0] |> .sum

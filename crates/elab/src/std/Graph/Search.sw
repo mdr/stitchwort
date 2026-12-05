@@ -57,6 +57,36 @@ theorem Graph.fromEdgesEdge ∀ [auto ord: Ord s] (edges: s → List (s, Nat)) (
       List.memFilterIntro (edges state) _ inEdges ((Set.containsFromListIff states next).backward listed)
   }
 
+--| A graph from each state's next states, each step costing 1, keeping only
+--| the steps onto `states` as [`Graph.fromEdges`] does
+--| ([`Graph.fromStepsEdge`]). For `Graph.reachable` and `Graph.breadthFirst`,
+--| which count steps rather than costs.
+def Graph.fromSteps [auto ord: Ord s] (steps: s → List s) (states: List s): Graph s :=
+  Graph.fromEdges (state => (steps state).map (next => (next, 1))) states
+
+--| The edges of `Graph.fromSteps steps states` out of a state are the steps
+--| of `steps` onto a listed state, each costing 1.
+theorem Graph.fromStepsEdge ∀ [auto ord: Ord s] (steps: s → List s) (states: List s) (state next: s) (weight: Nat):
+    ((next, weight) ∈ (Graph.fromSteps steps states).edges state)
+      ↔ ((next ∈ steps state) ∧ (weight = 1) ∧ (next ∈ states)) :=
+  let edges := Graph.fromEdgesEdge (state => (steps state).map (next => (next, 1))) states state next weight
+  {
+    forward = edge =>
+      let (Both mapped listed) := edges.forward edge
+      let Witness step (Both member same) := List.memMapElim (next => (next, 1)) (next, weight) (steps state) mapped
+      let sameNext: step = next := Eq.cong Pair.fst same
+      let sameWeight: 1 = weight := Eq.cong Pair.snd same
+      (rewrite <- sameNext then member, (rewrite <- sameWeight), listed),
+    backward = (member, isOne, listed) =>
+      edges.backward (Both (rewrite isOne then List.memMap (steps state) next member (next => (next, 1))) listed)
+  }
+
+test "Graph.fromSteps" :=
+  let graph := Graph.fromSteps (n => [n + 1, n * 3]) (0 ..< 10)
+  graph.edges 2 == [(3, 1), (6, 1)]
+    ∧ graph.edges 4 == [(5, 1)]
+    ∧ (graph.reachable [1]).toList == [1, 2, 3, 4, 5, 6, 7, 8, 9]
+
 -- Walks
 
 --| Edges followed from `start`, each one of the edges of the state before
