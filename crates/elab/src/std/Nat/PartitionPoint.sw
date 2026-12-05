@@ -25,7 +25,7 @@ test "low for an empty range" := Nat.partitionPoint 5 5 (n => n < 7) == 5
 
 --| One step of the search: a halving while the range is not empty.
 theorem Nat.partitionPointSplit ∀ (low high: Nat) (p: Nat → Bool)
-    (apart: Nat.leq (Succ low) high = True):
+    (apart: low < high):
     Nat.partitionPoint low high p
       = (if p ((low + high) / 2) then Nat.partitionPoint ((low + high) / 2 + 1) high p
          else Nat.partitionPoint low ((low + high) / 2) p) :=
@@ -34,7 +34,7 @@ theorem Nat.partitionPointSplit ∀ (low high: Nat) (p: Nat → Bool)
 
 --| The search ends at `low` once the range is empty.
 theorem Nat.partitionPointDone ∀ (low high: Nat) (p: Nat → Bool)
-    (close: Nat.leq (Succ low) high = False):
+    (close: high ≤ low):
     Nat.partitionPoint low high p = low :=
   rewrite Nat.partitionPoint.unfold low high p then
     Decidable.elimEq _ _ _ _ (isApart => cases) (notApart => byComputing)
@@ -80,7 +80,7 @@ theorem Nat.partitionPointBounds ∀ (low high: Nat) (p: Nat → Bool)
                     | Inr fails => Inr fails
                     | Inl last => Inr (rewrite last then held))))
     | False =>
-      rewrite Nat.partitionPointDone low high p apart then
+      rewrite Nat.partitionPointDone low high p apart.read then
         Both (Nat.leRefl low) (Both ordered (Both (Inl byComputing) (Inl (arithmetic [ordered, apart]))))
 
 --| When `p` holds up to some point and fails after it, the answer is that

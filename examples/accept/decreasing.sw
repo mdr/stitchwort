@@ -20,8 +20,7 @@ import Std (IO, List, Nat)
 def digitsOnto (n: Nat) (acc: List Nat): List Nat
     decreasing n
 :=
-  if big: Nat.leq n 9 = False then digitsOnto (n / 10) [n % 10, ..acc] [decreasing := Nat.divTenLess n big]
-  else [n, ..acc]
+  if big: 9 < n then digitsOnto (n / 10) [n % 10, ..acc] [decreasing := Nat.divTenLess n big] else [n, ..acc]
 
 def digits (n: Nat): List Nat := digitsOnto n []
 
@@ -34,7 +33,7 @@ theorem digitsByRfl: digits 1234 = [1, 2, 3, 4] := byComputing
 -- The equation the compiler proves, with `digitsOnto` itself in the
 -- recursive call.
 theorem digitsOntoStep ∀ (n: Nat) (acc: List Nat):
-    digitsOnto n acc = (if big: Nat.leq n 9 = False then digitsOnto (n / 10) [n % 10, ..acc] else [n, ..acc]) :=
+    digitsOnto n acc = (if big: 9 < n then digitsOnto (n / 10) [n % 10, ..acc] else [n, ..acc]) :=
   digitsOnto.unfold n acc
 
 -- Euclid's algorithm: `a % b < b` when `b != 0`.
@@ -60,7 +59,7 @@ def sumDigits (n: Nat): Nat
 :=
   match e: Nat.leq n 9 with
     | True => n
-    | False => n % 10 + sumDigits (n / 10) [decreasing := Nat.divTenLess n e]
+    | False => n % 10 + sumDigits (n / 10) [decreasing := Nat.divTenLess n e.read]
 
 test "sum of digits" := sumDigits 1234 == 10
 

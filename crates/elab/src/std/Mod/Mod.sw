@@ -456,11 +456,11 @@ theorem Mod.ofNatAdd ∀ [n: Nat] (x y: Nat): (Mod.ofNat (x + y): Mod n) = Mod.o
 --| One step of the repeated squaring, for a positive exponent.
 theorem Mod.powHalves ∀ [n: Nat]
     (base: Mod n) (e: Nat)
-    (some: Nat.leq e 0 = False):
+    (some: 0 < e):
     Mod.pow base e
       = (if e % 2 == 1 then Mod.mul base (Mod.pow (Mod.mul base base) (e / 2))
          else Mod.pow (Mod.mul base base) (e / 2)) :=
-  rewrite Mod.pow.unfold base e, some
+  rewrite Mod.pow.unfold base e, Nat.leqFalseOfLess 0 e some
 
 --| An even power is a power of the square.
 theorem Mod.powEven ∀ [n: Nat]
@@ -470,7 +470,7 @@ theorem Mod.powEven ∀ [n: Nat]
   match some: Nat.leq e 0 with
     | True =>
       rewrite (arithmetic [some.read]: e = 0) then Eq.trans (Mod.powZero base) (Mod.powZero (Mod.mul base base)).flipped
-    | False => rewrite Mod.powHalves base e some, even
+    | False => rewrite Mod.powHalves base e some.read, even
 
 --| An odd power is the base times a power of the square.
 theorem Mod.powOdd ∀ [n: Nat]
@@ -479,7 +479,7 @@ theorem Mod.powOdd ∀ [n: Nat]
     Mod.pow base e = Mod.mul base (Mod.pow (Mod.mul base base) (e / 2)) :=
   match some: Nat.leq e 0 with
     | True => Void.impossible (arithmetic [odd, some.read])
-    | False => rewrite Mod.powHalves base e some, odd
+    | False => rewrite Mod.powHalves base e some.read, odd
 
 --| [`Mod.powSucc`] with the exponent written `Succ e`.
 -- By strong induction on `e`. An even `e` makes `Succ e` odd, and both sides
@@ -505,7 +505,7 @@ theorem Mod.powSuccStep ∀ [n: Nat] (base: Mod n) (e: Nat): Mod.pow base (Succ 
       let shape: Succ e = Succ (e / 2) * 2 + 0 := arithmetic [split, one]
       let even: Succ e % 2 = 0 := Nat.modUnique (Succ e) 2 (Succ (e / 2)) 0 byComputing shape
       let halved: Succ e / 2 = Succ (e / 2) := Nat.divUnique (Succ e) 2 (Succ (e / 2)) 0 byComputing shape
-      let some: Nat.leq e 0 = False := Nat.leqFalseOfLess 0 e (arithmetic [split, one])
+      let some: 0 < e := arithmetic [split, one]
       let step := Mod.powSuccStep (Mod.mul base base) (e / 2)
       calc Mod.pow base (Succ e)
         _ = Mod.pow (base.mul base) (Succ e / 2) := Mod.powEven base (Succ e) even

@@ -30,19 +30,17 @@ test "Nat.isPrime" :=
 --| `p` is prime: at least 2, and divisible only by 1 and itself.
 def Nat.Prime (p: Nat): Prop := 2 ≤ p ∧ ∀ (d: Nat) => Nat.divides d p → d = 1 ∨ d = p
 
-theorem Nat.hasSmallDivisorFalse ∀ (n d: Nat)
-    (outside: Nat.leq ((d + 2) * (d + 2)) n = False):
-    Nat.hasSmallDivisor n d = False :=
-  rewrite Nat.hasSmallDivisor.unfold n d, outside
+theorem Nat.hasSmallDivisorFalse ∀ (n d: Nat) (outside: n < (d + 2) * (d + 2)): Nat.hasSmallDivisor n d = False :=
+  rewrite Nat.hasSmallDivisor.unfold n d, Nat.leqFalseOfLess n ((d + 2) * (d + 2)) outside
 
 theorem Nat.hasSmallDivisorHit ∀ (n d: Nat)
-    (within: Nat.leq ((d + 2) * (d + 2)) n = True)
+    (within: (d + 2) * (d + 2) ≤ n)
     (hit: (n % (d + 2) == 0) = True):
     Nat.hasSmallDivisor n d = True :=
   rewrite Nat.hasSmallDivisor.unfold n d, within, hit
 
 theorem Nat.hasSmallDivisorMiss ∀ (n d: Nat)
-    (within: Nat.leq ((d + 2) * (d + 2)) n = True)
+    (within: (d + 2) * (d + 2) ≤ n)
     (miss: (n % (d + 2) == 0) = False):
     Nat.hasSmallDivisor n d = Nat.hasSmallDivisor n (d + 1) :=
   rewrite Nat.hasSmallDivisor.unfold n d, within, miss
@@ -53,7 +51,7 @@ theorem Nat.hasSmallDivisorSound ∀ (n d: Nat)
     decreasing n - d
 :=
   match within: Nat.leq ((d + 2) * (d + 2)) n with
-    | False => Void.impossible (Bool.falseNotTrue (Eq.trans (Nat.hasSmallDivisorFalse n d within).flipped found))
+    | False => Void.impossible (Bool.falseNotTrue (Eq.trans (Nat.hasSmallDivisorFalse n d within.read).flipped found))
     | True =>
       match hit: (n % (d + 2) == 0) with
         | True => (d + 2, Nat.leRefl (d + 2), within.read, Eq.trans (Nat.dividesMod (d + 2) n) hit)
