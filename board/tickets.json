@@ -1,5 +1,5 @@
 {
-  "next": 6062,
+  "next": 6063,
   "tickets": [
     {
       "id": 47,
@@ -44174,6 +44174,19 @@
       "labels": [],
       "epic": "std-library",
       "body": "Matt's request via the AoC session, 5 Dec ~00:30. AoC 2026 day 5's octal shows the < form checks first time (e859a2642). Results and hashes may change. Sonnet sweep, est. 30 min; lint hint as a follow-up if the pattern recurs. Not tonight (pause).\n\nAoC session, 5 Dec: explicit [decreasing := …] proofs are often unnecessary: day 5's octal (if n < 8 then n else octal (n / 8) * 10 + n % 8) checks with just the measure; the checker proves n / 8 < n from the guard (eab6ee433). In the same sweep, drop explicit decreasing proofs the checker finds itself (Nat.digitsAcc's Nat.divTenLess, and Nat.divTenLess if unused), in std and aoc.\n\n09:30 Sonnet lane started (est. 30 min).",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6062,
+      "title": "Back-port Parse.between (971fb5841) to hand-rolled opening/parser/closing sites in aoc/, games/rogue and std (2021 day 18 pairs, 2018 day 4, 2020 day 18 brackets; grep char '[', char '(', Parse.text \"…(\", |> Parse.before \")\"); where proofs read the parser (2020 day 18 Proofs/Complete.sw) add Parse.Reads lemmas for between or leave alone; lint hint if the pattern recurs",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "aoc-common",
+      "body": "Matt's request via the AoC session, 5 Dec ~09:30. Sonnet, est. 40 min. Results/hashes may change.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
