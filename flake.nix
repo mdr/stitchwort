@@ -284,14 +284,19 @@
             pname = "stitchwort-playground-editor";
             version = "0";
             src = lib.fileset.toSource {
-              root = ./web/editor;
+              # The root is the repository's, since the editor bundles the symbol
+              # table and replacement it shares with the VS Code extension.
+              root = ./.;
               fileset = lib.fileset.unions [
                 ./web/editor/package.json
                 ./web/editor/package-lock.json
                 ./web/editor/src
                 ./web/editor/build.sh
+                ./editors/vscode/unicodeInput.js
+                ./editors/vscode/unicodeSymbols.json
               ];
             };
+            sourceRoot = "source/web/editor";
             npmDepsHash = "sha256-tw21Ehe84oBhAJ1zV4nQ2FOw/tvWa9aPp06UENn/AmM=";
             dontNpmBuild = true;
             nativeBuildInputs = [ pkgs.esbuild ];
