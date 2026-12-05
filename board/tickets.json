@@ -39693,15 +39693,18 @@
     {
       "id": 5736,
       "title": "Set operators stage 2: ∪ and ∩ via lawful Union and Intersect interfaces in std/Set, Set instances, elaboration beside ++, printer, Map/List error notes",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5731 (docs/proposals/set-operators.md §9; D3930-D3932 accepted by Matt 3 Dec 11:53). After stage 1 (shared lexer/parser tables). Fable/Opus, 50 min.\n\nMatt, 5 Dec ~10:10: 'Let's get this stream of work back on the queue please.' Stage 2 first (Opus, ~50 min), then stages 3-5 in order; stage 6 design after.\n\n10:15 Opus lane started (est. 50 min).",
+      "body": "From SW-5731 (docs/proposals/set-operators.md §9; D3930-D3932 accepted by Matt 3 Dec 11:53). After stage 1 (shared lexer/parser tables). Fable/Opus, 50 min.\n\nMatt, 5 Dec ~10:10: 'Let's get this stream of work back on the queue please.' Stage 2 first (Opus, ~50 min), then stages 3-5 in order; stage 6 design after.\n\n10:15 Opus lane started (est. 50 min).\n\nMerged and verified (40 tests: new examples, reject pins, all hashes incl. union_hashes_as_the_call, pins; Set/Bool std check; guide example 30/30). One-parameter interfaces kept (multi-parameter interfaces can't have a parent; ∈ closed to built-ins), recorded in the proposal. Model result: Opus, worked, 36 min (est. 50). Findings SW-6076, SW-6077. Stage 3 next (SW-5737).",
       "created": "2026-12-03",
       "updated": "2026-12-05",
-      "commits": []
+      "commits": [
+        "8adec4490",
+        "87526ef12"
+      ]
     },
     {
       "id": 5737,
