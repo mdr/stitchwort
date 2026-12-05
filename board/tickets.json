@@ -44337,12 +44337,12 @@
     {
       "id": 6073,
       "title": "Types print an ordering argument only when it isn't the one instance search finds: Set Nat, not Set Nat [ord := Nat.instOrd], in inlay hints, hovers, goals and errors (Set, Map and any type taking an instance argument); keep it when it differs (Set Nat [ord := byDescending])",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "goal-as-written",
-      "body": "Matt, 5 Dec ~10:30, VS Code ghost type hint 'let found: Set Nat [ord := Nat.instOrd]': 'the [ord := ...] bit isn't helpful'. One printer rule; goal/hover snapshots will change. Sonnet, 35 min. Next Speedwell slot.",
+      "body": "Matt, 5 Dec ~10:30, VS Code ghost type hint 'let found: Set Nat [ord := Nat.instOrd]': 'the [ord := ...] bit isn't helpful'. One printer rule; goal/hover snapshots will change. Sonnet, 35 min. Next Speedwell slot.\n\n10:38 Sonnet lane started (est. 35 min).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
