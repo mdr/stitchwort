@@ -3,8 +3,8 @@
 //!
 //! It's the proposition `∀ (x ∈ a) => x ∈ b`, built as that expression and
 //! elaborated, so the term (and hash) is the long form's and each `∈`
-//! follows `membership`'s rules: either side is a list, a set, a map (its
-//! keys) or a bag, and the two needn't be the same kind.
+//! follows `membership`'s rules: either side is a list, a non-empty list,
+//! a set, a map (its keys) or a bag, and the two needn't be the same kind.
 //!
 //! Where a `Bool` is expected it's the test: `a.isSubset b` on two sets,
 //! and otherwise `a.all (x => x ∈ b)` with a list or a set on the left.
@@ -100,7 +100,9 @@ fn sides(cx: &mut Ctx, a: &Expr, b: &Expr) -> Result<(Container, Container)> {
     let side = |cx: &mut Ctx, e: &Expr| {
         container_kind(cx, e).map_err(|mut error| {
             if error.code == "E-TYPE-MISMATCH" {
-                error.message = "`⊆` needs a list, a set, a map or a bag on each side".to_string();
+                error.message =
+                    "`⊆` needs a list, a non-empty list, a set, a map or a bag on each side"
+                        .to_string();
                 error.notes = vec![
                     "`a ⊆ b` says that every member of `a` is a member of `b`: it is `∀ (x ∈ a) \
                      => x ∈ b`"

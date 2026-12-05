@@ -32,7 +32,7 @@ def NonEmptyList.sumBy [auto add: Add b] (xs: NonEmptyList a) (f: a → {e} b): 
 
 --| Sums over the same elements agree when the functions agree on each.
 theorem NonEmptyList.sumByCongMem ∀ [auto add: Add b] (xs: NonEmptyList a) (f g: a → b)
-    (agree: ∀ (x: a) => NonEmptyList.Mem x xs → f x = g x):
+    (agree: ∀ (x ∈ xs) => f x = g x):
     xs.sumBy f = xs.sumBy g :=
   List.sumByCongMem xs.toList f g agree
 
@@ -250,6 +250,17 @@ theorem NonEmptyList.containsMem ∀ [auto eq: DecEq a] (xs: NonEmptyList a) (x:
 theorem NonEmptyList.containsReadsFalse ∀ [auto eq: DecEq a] (xs: NonEmptyList a) (x: a):
     (xs.contains x = False) ↔ ¬(NonEmptyList.Mem x xs) :=
   List.containsReadsFalse xs.toList x
+
+--| Decides `x ∈ xs` from the element type's `DecEq`, so `x ∈ xs` is a
+--| `Bool` where one is expected (`if x ∈ seen`) and `if h: x ∈ xs` names the
+--| proof: `x` is the first element, or one of the rest.
+-- Its type spells out `NonEmptyList.Mem`: `∈` there would make the type
+-- mention the instance itself.
+instance NonEmptyList.decMem [auto eq: DecEq a] (x: a) (xs: NonEmptyList a): Decidable (NonEmptyList.Mem x xs) :=
+  Decidable.or (eq.decide xs.head x) (List.decMem x xs.tail)
+
+test "NonEmptyList.decMem" :=
+  2 ∈ NonEmptyList.cons 1 [2, 3] ∧ 1 ∈ NonEmptyList.singleton 1 ∧ 4 ∉ NonEmptyList.cons 1 [2, 3]
 
 theorem NonEmptyList.compareToList ∀ [auto ord: Ord a] (xs ys: NonEmptyList a):
     Ord.compare xs ys = Ord.compare xs.toList ys.toList :=

@@ -1244,7 +1244,7 @@ theorem hasSquareRoot: ∃ (n: Nat) => n * n = 49 := Witness 7 byComputing
 def unseen (seen xs: List Nat): List Nat := xs.filter (x => x ∉ seen)
 ```
 
-- `x in xs` (or `x ∈ xs`) says `x` is in the list `xs`; `x !in xs` (`x ∉ xs`) says it isn't. On a `Set`, or the keys of a `Map`, it works the same way. As a condition, membership is decided like `<=`: `xs.filter (x => x !in seen)` keeps what hasn't been seen.
+- `x in xs` (or `x ∈ xs`) says `x` is in the list `xs`; `x !in xs` (`x ∉ xs`) says it isn't. On a `NonEmptyList`, a `Set`, or the keys of a `Map`, it works the same way. As a condition, membership is decided like `<=`: `xs.filter (x => x !in seen)` keeps what hasn't been seen.
 - `p <-> q` (`p ↔ q`) says each implies the other. A proof is a record of the two directions, `forward` and `backward`.
 - `exists (n: Nat) => P` (`∃ (n: Nat) => P`) says some `n` makes `P` true. A proof is a `Witness`: the value, and a proof that it works.
 
@@ -1274,7 +1274,7 @@ theorem belowTop ∀ (n: Nat): ∀ (i ∈ 0 ..< n) => i < n := i inRange => arit
 theorem bigOne: ∃ (n ∈ [4, 9]) => n ≥ 5 := (9, Inr (Inl byComputing), arithmetic)
 ```
 
-They are shorthand: `∀ (x ∈ xs) => P` is `∀ (x: _) => x ∈ xs → P`, and `∃ (x ∈ xs) => P` is `∃ (x: _) => x ∈ xs ∧ P`, the same statements with the same hashes. So a proof of the `∀` takes the element and then the proof that it is in the collection (`i inRange => …`), and a proof of the `∃` is a tuple of the element, its membership and the rest. The variable's type is the collection's element type; where nothing fixes it, write it inside: `∀ ((n: Int) ∈ [1, 2, 3]) => …`. The collection may be a list, a range, a set, a map (its keys) or a bag, as for `x ∈ c`. Several binders nest left to right, so a later one can range over an earlier one, `∀ (row ∈ grid) (cell ∈ row) => cell < 10`, and `(a b ∈ xs)` is `(a ∈ xs) (b ∈ xs)`.
+They are shorthand: `∀ (x ∈ xs) => P` is `∀ (x: _) => x ∈ xs → P`, and `∃ (x ∈ xs) => P` is `∃ (x: _) => x ∈ xs ∧ P`, the same statements with the same hashes. So a proof of the `∀` takes the element and then the proof that it is in the collection (`i inRange => …`), and a proof of the `∃` is a tuple of the element, its membership and the rest. The variable's type is the collection's element type; where nothing fixes it, write it inside: `∀ ((n: Int) ∈ [1, 2, 3]) => …`. The collection may be a list, a `NonEmptyList`, a range, a set, a map (its keys) or a bag, as for `x ∈ c`. Several binders nest left to right, so a later one can range over an earlier one, `∀ (row ∈ grid) (cell ∈ row) => cell < 10`, and `(a b ∈ xs)` is `(a ∈ xs) (b ∈ xs)`.
 
 "Everything in `a` is in `b`" has its own symbol: `a ⊆ b` is `∀ (x ∈ a) => x ∈ b`, the same statement again, and `a ⊇ b` is `b ⊆ a`. So a proof of one is a function of a member and its membership, and a hypothesis `sub: a ⊆ b` is used by applying it, `sub x member`. As a condition it is a test, like `∈`:
 

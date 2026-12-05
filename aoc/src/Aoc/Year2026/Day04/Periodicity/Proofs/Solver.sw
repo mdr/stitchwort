@@ -95,7 +95,7 @@ theorem fewestInstructionsCorrect ∀ (barcode: Barcode): IsFewest barcode (fewe
   rewrite <- same at correct then correct
 
 theorem part1Correct ∀ (barcodes: NonEmptyList Barcode) (counts: Barcode → Nat)
-    (fewest: ∀ (barcode: Barcode) => NonEmptyList.Mem barcode barcodes → IsFewest barcode (counts barcode)):
+    (fewest: ∀ (barcode ∈ barcodes) => IsFewest barcode (counts barcode)):
     solvePart1 barcodes = barcodes.sumBy counts :=
   NonEmptyList.sumByCongMem barcodes _ counts (barcode member =>
     fewestUnique (fewestInstructionsCorrect barcode) (fewest barcode member))

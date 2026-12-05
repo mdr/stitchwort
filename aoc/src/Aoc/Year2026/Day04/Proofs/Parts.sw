@@ -23,7 +23,7 @@ theorem fewestUnique ∀ [barcode: Barcode] [first second: Nat]
   arithmetic
 
 theorem part1Correct ∀ (barcodes: NonEmptyList Barcode) (counts: Barcode → Nat)
-    (fewest: ∀ (barcode: Barcode) => NonEmptyList.Mem barcode barcodes → IsFewest barcode (counts barcode)):
+    (fewest: ∀ (barcode ∈ barcodes) => IsFewest barcode (counts barcode)):
     solvePart1 barcodes = barcodes.sumBy counts :=
   NonEmptyList.sumByCongMem barcodes _ counts (barcode member =>
     fewestUnique (fewestCorrect barcode) (fewest barcode member))
