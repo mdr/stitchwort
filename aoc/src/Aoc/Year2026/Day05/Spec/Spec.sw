@@ -3,7 +3,7 @@
 --| screen where a press that would show more than four digits does nothing.
 --|
 --| The proofs (Proofs/) show that `solvePart1` gives the sum of the distinct values reachable within
---| three presses, and link part 2's button sequences to walks in its graph.
+--| three presses, and `solvePart2` the sum of the distinct values reachable on the screen.
 
 namespace Aoc.Year2026.Day05.Spec
 import Aoc.Year2026.Day05 (..)
