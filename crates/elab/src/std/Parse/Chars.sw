@@ -83,6 +83,15 @@ def Parse.token (parser: () → {Parse Char} a): {Parse Char} a :=
   Parse.spaces()
   value
 
+--| Reads `opening`, then `parser`, then `closing`, and gives what `parser`
+--| read: Parsec's `between`. `Parse.between "[" "]" Parse.nat` reads `[42]`
+--| as 42; a missing bracket fails with "expected '['" or "expected ']'".
+def Parse.between (opening closing: Text) (parser: () → {Parse Char} a): {Parse Char} a :=
+  Parse.text opening
+  let value := parser()
+  Parse.text closing
+  value
+
 --| Reads `suffix`, else "expected 'suffix'", then gives `value`: Lean's
 --| `value <* string suffix`. Meant for `|>`, which runs its left side first
 --| (docs/syntax.md, "Effectful code"), so the value's own parsers have read
@@ -474,6 +483,9 @@ test "Parse: before" :=
     == Ok (12, 3)
 test "Parse: before, error" :=
   Parse.Tests.lineResult "12]" (() => Parse.nat() |> Parse.before ")") == Err "column 3: expected ')', got ']'"
+test "Parse: between" := Parse.Tests.lineResult "[42]" (() => Parse.between "[" "]" Parse.nat) == Ok 42
+test "Parse: between, error" :=
+  Parse.Tests.lineResult "[42)" (() => Parse.between "[" "]" Parse.nat) == Err "column 4: expected ']', got ')'"
 test "Parse: newline" :=
   Parse.Tests.lineResult "1\n2" (() => (Parse.sepBy1 Parse.nat Parse.newline).toList) == Ok [1, 2]
 test "Parse: newline, CRLF" :=
