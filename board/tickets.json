@@ -1,5 +1,5 @@
 {
-  "next": 6084,
+  "next": 6085,
   "tickets": [
     {
       "id": 47,
@@ -44484,6 +44484,19 @@
       "labels": [],
       "epic": "test-infra",
       "body": "From SW-6074's Fable note, 5 Dec. Sonnet, 40 min.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6084,
+      "title": "Std Graph: vertices, not states (Matt's decision): rename the states field, the listed field's statement, fromEdges/fromSteps' states arguments, …State…/…states… names, the type parameter s → v, doc comments and module doc; update docs/guide/06, dense-distances.md if live, syntax.md; AoC and roguelike call sites (.states, named arguments); 'states' stays where application code means a puzzle's states",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "Matt via the AoC session, 5 Dec ~12:00: 'It's a bit weird to me that our graph library uses edges and states rather than edges and vertices.' Hashes change (fine). Wait for the AoC session's Graph.fromSteps push. DeepSeek, 30 min.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
