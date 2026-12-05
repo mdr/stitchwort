@@ -88,6 +88,74 @@ instance Set.instIntersect: Intersect (Set k [ord := o]) := {
   intersectAbsorbs = Set.intersectAbsorbs
 }
 
+--| A union holds exactly what either set holds, written with `∪`.
+theorem Set.memUnion ∀ (a b: Set k [ord := o]) (key: k): (key ∈ a ∪ b) ↔ ((key ∈ a) ∨ (key ∈ b)) :=
+  Set.containsUnionIff a key b
+
+--| An intersection holds exactly what both sets hold, written with `∩`.
+theorem Set.memIntersect ∀ (a b: Set k [ord := o]) (key: k): (key ∈ a ∩ b) ↔ ((key ∈ a) ∧ (key ∈ b)) :=
+  Set.containsIntersectIff a key b
+
+--| Every set is a subset of itself.
+theorem Set.subsetRefl ∀ (a: Set k [ord := o]): a ⊆ a := key held => held
+
+--| A subset of a subset is a subset.
+theorem Set.subsetTrans ∀ (a b c: Set k [ord := o]) (ab: a ⊆ b) (bc: b ⊆ c): a ⊆ c := key held => bc key (ab key held)
+
+--| Sets that are subsets of each other are equal.
+theorem Set.subsetAntisymm ∀ (a b: Set k [ord := o]) (ab: a ⊆ b) (ba: b ⊆ a): a = b :=
+  Set.extIff a b (key => { forward = ab key, backward = ba key })
+
+--| A set is a subset of its union with any set.
+theorem Set.subsetUnionLeft ∀ (a b: Set k [ord := o]): a ⊆ a ∪ b := key held =>
+  (Set.memUnion a b key).backward (Inl held)
+
+--| A set is a subset of any union it is the right side of.
+theorem Set.subsetUnionRight ∀ (a b: Set k [ord := o]): b ⊆ a ∪ b := key held =>
+  (Set.memUnion a b key).backward (Inr held)
+
+--| An intersection is a subset of its left set.
+theorem Set.intersectSubsetLeft ∀ (a b: Set k [ord := o]): a ∩ b ⊆ a := key held =>
+  ((Set.memIntersect a b key).forward held).left
+
+--| An intersection is a subset of its right set.
+theorem Set.intersectSubsetRight ∀ (a b: Set k [ord := o]): a ∩ b ⊆ b := key held =>
+  ((Set.memIntersect a b key).forward held).right
+
+--| A union is inside a set when both sides are.
+theorem Set.unionSubset ∀ (a b c: Set k [ord := o]) (ac: a ⊆ c) (bc: b ⊆ c): a ∪ b ⊆ c := key held =>
+  match (Set.memUnion a b key).forward held with
+    | Inl inA => ac key inA
+    | Inr inB => bc key inB
+
+--| A set inside both sets is inside their intersection.
+theorem Set.subsetIntersect ∀ (a b c: Set k [ord := o]) (ca: c ⊆ a) (cb: c ⊆ b): c ⊆ a ∩ b := key held =>
+  (Set.memIntersect a b key).backward (Both (ca key held) (cb key held))
+
+--| `a` is inside `b` exactly when joining them gives `b`.
+theorem Set.subsetIffUnion ∀ (a b: Set k [ord := o]): (a ⊆ b) ↔ (a ∪ b = b) := {
+  forward = ab => Set.subsetAntisymm (a ∪ b) b (Set.unionSubset a b b ab (Set.subsetRefl b)) (Set.subsetUnionRight a b),
+  backward = eq => key held => rewrite eq at (Set.subsetUnionLeft a b key held)
+}
+
+--| `a` is inside `b` exactly when their intersection is `a`.
+theorem Set.subsetIffIntersect ∀ (a b: Set k [ord := o]): (a ⊆ b) ↔ (a ∩ b = a) := {
+  forward = ab =>
+    Set.subsetAntisymm (a ∩ b) a (Set.intersectSubsetLeft a b) (Set.subsetIntersect a b a (Set.subsetRefl a) ab),
+  backward = eq => key held => Set.intersectSubsetRight a b key (rewrite eq.flipped at held)
+}
+
+--| A union's left element can be moved past another: `a ∪ (b ∪ c)` is `b ∪ (a ∪ c)`, for any `Union`.
+theorem Union.unionLeftComm ∀ [auto u: Union s] (a b c: s):
+    Union.union a (Union.union b c) = Union.union b (Union.union a c) :=
+  Eq.trans
+    (Union.unionAssoc a b c).flipped
+    (Eq.trans (Eq.cong (x => Union.union x c) (Union.unionComm a b)) (Union.unionAssoc b a c))
+
+--| An intersection of a thing with itself is itself, for any `Intersect`.
+theorem Intersect.intersectSelf ∀ [auto i: Intersect s] (a: s): Intersect.intersect a a = a :=
+  Eq.trans (Eq.cong (x => Intersect.intersect a x) (Union.unionSelf a).flipped) (Intersect.intersectAbsorbs a a)
+
 test "set: union and intersect through the interfaces" :=
   Union.union (Set.fromList [1, 2]) (Set.fromList [2, 3]) == Set.fromList [1, 2, 3]
     ∧ Intersect.intersect (Set.fromList [1, 2]) (Set.fromList [2, 3]) == Set.fromList [2]
