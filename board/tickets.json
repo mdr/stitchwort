@@ -1,5 +1,5 @@
 {
-  "next": 6074,
+  "next": 6075,
   "tickets": [
     {
       "id": 47,
@@ -44341,6 +44341,19 @@
       "labels": [],
       "epic": "goal-as-written",
       "body": "Matt, 5 Dec ~10:30, VS Code ghost type hint 'let found: Set Nat [ord := Nat.instOrd]': 'the [ord := ...] bit isn't helpful'. One printer rule; goal/hover snapshots will change. Sonnet, 35 min. Next Speedwell slot.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6074,
+      "title": "Checker perf: AoC 2026 day 5's explore evaluates its decreasing measure unseen (a count over 0..<10000) in full, over 250M steps, 58 s of a 58 s uncached day check; find the comparison that unfolds it (decreasing obligation vs unseenShrinks' statement: let found vs findFresh …, or the measure's unfolding) and make it compare lazily / syntactically first",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "Matt via the AoC session, 5 Dec ~10:35. Repro: STITCHWORT_JOBS=2 stitchwort check --no-cache Aoc.Year2026.Day05 from aoc/ (main 65531b264+): 'still checking explore: over 250,000,000 evaluation steps … unfolding unseen'. Test: a small example with a decreasing measure counting over a large range, checked under a step budget. Measured 58.1 s at load 19. Opus, 45 min. Profile first (profile-before-optimising). Next Speedwell slot after SW-6073.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
