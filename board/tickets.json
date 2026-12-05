@@ -44879,7 +44879,7 @@
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "docs/proposals/lazy-natives.md §7 stage 0; D3963/D3964 yes (Matt, 5 Dec 16:51). Sonnet, 30 min.\n\n16:54 Sonnet lane started (est. 30 min); Matt greenlit the lazy-natives stream (5 Dec).\n\n16:59 Not started: Matt paused new lanes and Overmind work (5 Dec ~17:00). Worktree kept.",
+      "body": "docs/proposals/lazy-natives.md §7 stage 0; D3963/D3964 yes (Matt, 5 Dec 16:51). Sonnet, 30 min.\n\n16:54 Sonnet lane started (est. 30 min); Matt greenlit the lazy-natives stream (5 Dec).\n\n16:59 Not started: Matt paused new lanes and Overmind work (5 Dec ~17:00). Worktree kept.\n\n21:19 Acceptance case from the AoC session (5 Dec): day 5 part 2's proof (aoc/src/Aoc/Year2026/Day05/Proofs/Part2.sw, uncommitted on Speedwell) is blocked here. Repro: theorem part2Sum ∀ (buttons: List Button): solvePart2 buttons = ((buttonGraph buttons).reachable [0]).toList.sum := let reached := (buttonGraph buttons).reachable [0]; calc solvePart2 buttons _ = reached.sumBy (key => key) := byComputing _ = reached.toList.sumBy (key => key) := Set.sumByToList reached (key => key) _ = reached.toList.sum := (List.sumIsSumBy reached.toList).flipped -- 'over 250,000,000 evaluation steps … unfolding displayLimit'; part2Members passes 4,000,000,000 steps. Cause: the < in Graph.fromNeighbours's filter (via List.memRange/fromEdges) forces the search over 0 ..< 10000. Stages 0-3 should take part2Sum as a probe/acceptance test.\n\n21:20 Started: Sonnet lane, est. 30 min. Matt 5 Dec: D3979 'yes, start A' (lazy natives now, for day 5 part 2's proof).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
