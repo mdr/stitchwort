@@ -408,7 +408,8 @@ theorem Stream.cycleTakeWithin ∀ (xs: NonEmptyList a) (r: Nat)
   match r with
     | Zero => rewrite Stream.takeZero (Stream.cycle xs)
     | Succ k =>
-      let atK := List.getOrOfGet xs.toList k xs.head ((Stream.cycle xs).at k) (Stream.cycleAtLt xs k arithmetic)
+      let found := (NonEmptyList.getToList xs k).flipped.trans (Stream.cycleAtLt xs k arithmetic)
+      let atK := List.getOrOfGet xs.toList k xs.head ((Stream.cycle xs).at k) found
       calc (Stream.cycle xs).take (Succ k)
         _ = (Stream.cycle xs).take k ++ [(Stream.cycle xs).at k] := Stream.takeSuccLast (Stream.cycle xs) k
         _ = xs.toList.take k ++ [(Stream.cycle xs).at k] := rewrite Stream.cycleTakeWithin xs k arithmetic

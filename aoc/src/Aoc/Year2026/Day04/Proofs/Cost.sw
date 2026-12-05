@@ -57,7 +57,7 @@ theorem stripeShowsTimeAtMost ∀ (stripe: Stripe) (color: Color): Stripe.shows.
 theorem barcodeShowsTimeAtMost ∀ (barcode: Barcode) (color: Color):
     Barcode.shows.time barcode color ≤ 5 * barcode.length + 8 :=
   arithmetic [
-    List.anyTimeAtMost barcode.toList (.shows color) (stripe => Stripe.shows.time stripe color) 4 (stripe =>
+    NonEmptyList.anyTimeAtMost barcode (.shows color) (stripe => Stripe.shows.time stripe color) 4 (stripe =>
       stripeShowsTimeAtMost stripe color)
   ]
 
@@ -186,7 +186,7 @@ theorem part1AtMost ∀ (barcodes: NonEmptyList Barcode):
       ≤ 21 * (stripes barcodes.toList * stripes barcodes.toList) + 193 * stripes barcodes.toList + 8 :=
   let step := (acc: Nat) (barcode: Barcode) => acc + barcode.fewestInstructions
   let stepTime := (acc: Nat) (barcode: Barcode) => Barcode.fewestInstructions.time barcode + 2
-  let exact: solvePart1.time barcodes = List.foldLeft.time barcodes.toList 0 step stepTime + 7 := arithmetic
+  let exact: solvePart1.time barcodes = List.foldLeft.time barcodes.toList 0 step stepTime + 4 := arithmetic
   let steps := barcodeFoldTimeAtMost barcodes.toList 0 step stepTime (acc barcode =>
     arithmetic [fewestInstructionsTimeAtMost barcode])
   arithmetic [exact, steps, barcodesAtMostStripes barcodes.toList]

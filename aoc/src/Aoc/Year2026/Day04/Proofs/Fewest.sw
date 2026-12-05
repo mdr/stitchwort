@@ -62,7 +62,14 @@ theorem printsItself ∀ (barcode: Barcode): CouldPrint (barcode.map .anyPaint).
   let shows: stripe = Seen stripe.anyPaint ∨ stripe = Unreadable := match stripe with
     | Seen color => Inl byComputing
     | Unreadable => Inr byComputing
-  (stripe.anyPaint, (rewrite sameIndex, NonEmptyList.getMap barcode Stripe.anyPaint index, found), shows)
+  (
+    stripe.anyPaint,
+    (rewrite sameIndex,
+        <- NonEmptyList.getToList (barcode.map Stripe.anyPaint) index,
+        NonEmptyList.getMap barcode Stripe.anyPaint index,
+        found),
+    shows
+  )
 
 theorem printsEveryColor ∀ (instructions: List Color) (barcode: Barcode)
     (could: CouldPrint instructions barcode):
@@ -78,7 +85,7 @@ theorem printsEveryColor ∀ (instructions: List Color) (barcode: Barcode)
           ((List.anyIff barcode.toList (.shows color)).forward shown)
       let (index, found) := List.getOfMem barcode.toList stripe inBarcode
       let seen: stripe = Seen color := DecEq.sound (same: (stripe == Seen color) = True)
-      let (painted, atColumn, paints) := could index stripe found
+      let (painted, atColumn, paints) := could index stripe ((NonEmptyList.getToList barcode index).trans found)
       let colorOf := (stripe: Stripe) =>
         match stripe with
           | Seen seenColor => seenColor
