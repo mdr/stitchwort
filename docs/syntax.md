@@ -1307,7 +1307,7 @@ call gives it as `[decreasing := proof]`.
 def digitsOnto (n: Nat) (acc: List Nat): List Nat
     decreasing n
 :=
-  if big: Nat.leq n 9 = False
+  if big: 9 < n
   then digitsOnto (n / 10) ([n % 10, ..acc]) [decreasing := Nat.divTenLess n big]
   else [n, ..acc]
 

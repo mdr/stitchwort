@@ -49,11 +49,10 @@ def Nat.bitLength (n: Nat): Nat
 :=
   if n ≤ 0 then 0 else Succ (Nat.bitLength (n / 2))
 
-theorem Nat.bitLengthZero ∀ (n: Nat) (none: Nat.leq n 0 = True): Nat.bitLength n = 0 :=
-  rewrite Nat.bitLength.unfold n, none
+theorem Nat.bitLengthZero ∀ (n: Nat) (none: n ≤ 0): Nat.bitLength n = 0 := rewrite Nat.bitLength.unfold n, none
 
-theorem Nat.bitLengthSome ∀ (n: Nat) (some: Nat.leq n 0 = False): Nat.bitLength n = Succ (Nat.bitLength (n / 2)) :=
-  rewrite Nat.bitLength.unfold n, some
+theorem Nat.bitLengthSome ∀ (n: Nat) (some: 0 < n): Nat.bitLength n = Succ (Nat.bitLength (n / 2)) :=
+  rewrite Nat.bitLength.unfold n, Nat.leqFalseOfLess 0 n some
 
 --| A number is below 2 to its own bit length.
 theorem Nat.ltPowBitLength ∀ (n: Nat): n < Nat.pow 2 (Nat.bitLength n)
@@ -62,7 +61,7 @@ theorem Nat.ltPowBitLength ∀ (n: Nat): n < Nat.pow 2 (Nat.bitLength n)
   match some: Nat.leq n 0 with
     | True => rewrite Nat.bitLengthZero n some, (arithmetic: n = 0)
     | False =>
-      rewrite Nat.bitLengthSome n some then
+      rewrite Nat.bitLengthSome n some.read then
         arithmetic [
           Nat.ltPowBitLength (n / 2),
           Nat.powSucc 2 (Nat.bitLength (n / 2)),
@@ -80,7 +79,7 @@ theorem Nat.bitLengthLeOfLt ∀ (n k: Nat) (h: n < Nat.pow 2 k): Nat.bitLength n
       match k with
         | Zero => arithmetic [h, Nat.leqFalse n 0 some]
         | Succ k =>
-          rewrite Nat.bitLengthSome n some then
+          rewrite Nat.bitLengthSome n some.read then
             arithmetic [
               Nat.bitLengthLeOfLt
                 (n / 2)
@@ -93,12 +92,12 @@ theorem Nat.powBitLengthLe ∀ (n: Nat) (positive: 0 < n): Nat.pow 2 (Nat.bitLen
     decreasing n
 :=
   let some := Nat.leqFalseOfLess 0 n positive
-  rewrite Nat.bitLengthSome n some then
+  rewrite Nat.bitLengthSome n some.read then
     match half: Nat.leq (n / 2) 0 with
       | True => rewrite Nat.bitLengthZero (n / 2) half then arithmetic
       | False =>
         let below := Nat.powBitLengthLe (n / 2) (Nat.leqFalse (n / 2) 0 half)
-        let split := Nat.bitLengthSome (n / 2) half
+        let split := Nat.bitLengthSome (n / 2) half.read
         let step := Nat.powSucc 2 (Nat.bitLength (n / 2 / 2))
         rewrite split at below then rewrite split then arithmetic [below, step, Nat.divModEq n 2]
 
@@ -389,22 +388,20 @@ def Nat.xor (m n: Nat): Nat
 :=
   if m + n ≤ 0 then 0 else (m + n) % 2 + Nat.xor (m / 2) (n / 2) * 2
 
-theorem Nat.xorZero ∀ (m n: Nat) (none: Nat.leq (m + n) 0 = True): Nat.xor m n = 0 := rewrite Nat.xor.unfold m n, none
+theorem Nat.xorZero ∀ (m n: Nat) (none: m + n ≤ 0): Nat.xor m n = 0 := rewrite Nat.xor.unfold m n, none
 
-theorem Nat.xorSome ∀ (m n: Nat)
-    (some: Nat.leq (m + n) 0 = False):
-    Nat.xor m n = (m + n) % 2 + Nat.xor (m / 2) (n / 2) * 2 :=
-  rewrite Nat.xor.unfold m n, some
+theorem Nat.xorSome ∀ (m n: Nat) (some: 0 < m + n): Nat.xor m n = (m + n) % 2 + Nat.xor (m / 2) (n / 2) * 2 :=
+  rewrite Nat.xor.unfold m n, Nat.leqFalseOfLess 0 (m + n) some
 
 --| The lowest bit, and the rest.
 theorem Nat.xorMod ∀ (m n: Nat): Nat.xor m n % 2 = (m + n) % 2 := match some: Nat.leq (m + n) 0 with
   | False =>
-    rewrite Nat.xorSome m n some, Nat.modAddMul ((m + n) % 2) (Nat.xor (m / 2) (n / 2)) 2 then Nat.modMod (m + n) 2
+    rewrite Nat.xorSome m n some.read, Nat.modAddMul ((m + n) % 2) (Nat.xor (m / 2) (n / 2)) 2 then Nat.modMod (m + n) 2
   | True => rewrite Nat.xorZero m n some, (arithmetic: m + n = 0)
 
 theorem Nat.xorDiv ∀ (m n: Nat): Nat.xor m n / 2 = Nat.xor (m / 2) (n / 2) := match some: Nat.leq (m + n) 0 with
   | False =>
-    rewrite Nat.xorSome m n some,
+    rewrite Nat.xorSome m n some.read,
         Nat.divAddMul ((m + n) % 2) (Nat.xor (m / 2) (n / 2)) 2,
         Nat.divSmall ((m + n) % 2) 2 (Nat.modLess (m + n) 2 (Nat.succNotZero 1))
   | True => rewrite Nat.xorZero m n some, (arithmetic: m = 0), (arithmetic: n = 0)
@@ -486,21 +483,19 @@ def Nat.and (m n: Nat): Nat
 :=
   if m + n ≤ 0 then 0 else m * n % 2 + Nat.and (m / 2) (n / 2) * 2
 
-theorem Nat.andZero ∀ (m n: Nat) (none: Nat.leq (m + n) 0 = True): Nat.and m n = 0 := rewrite Nat.and.unfold m n, none
+theorem Nat.andZero ∀ (m n: Nat) (none: m + n ≤ 0): Nat.and m n = 0 := rewrite Nat.and.unfold m n, none
 
-theorem Nat.andSome ∀ (m n: Nat)
-    (some: Nat.leq (m + n) 0 = False):
-    Nat.and m n = m * n % 2 + Nat.and (m / 2) (n / 2) * 2 :=
-  rewrite Nat.and.unfold m n, some
+theorem Nat.andSome ∀ (m n: Nat) (some: 0 < m + n): Nat.and m n = m * n % 2 + Nat.and (m / 2) (n / 2) * 2 :=
+  rewrite Nat.and.unfold m n, Nat.leqFalseOfLess 0 (m + n) some
 
 theorem Nat.andMod ∀ (m n: Nat): Nat.and m n % 2 = m * n % 2 := match some: Nat.leq (m + n) 0 with
   | False =>
-    rewrite Nat.andSome m n some, Nat.modAddMul (m * n % 2) (Nat.and (m / 2) (n / 2)) 2 then Nat.modMod (m * n) 2
+    rewrite Nat.andSome m n some.read, Nat.modAddMul (m * n % 2) (Nat.and (m / 2) (n / 2)) 2 then Nat.modMod (m * n) 2
   | True => rewrite Nat.andZero m n some, (arithmetic: m = 0)
 
 theorem Nat.andDiv ∀ (m n: Nat): Nat.and m n / 2 = Nat.and (m / 2) (n / 2) := match some: Nat.leq (m + n) 0 with
   | False =>
-    rewrite Nat.andSome m n some,
+    rewrite Nat.andSome m n some.read,
         Nat.divAddMul (m * n % 2) (Nat.and (m / 2) (n / 2)) 2,
         Nat.divSmall (m * n % 2) 2 (Nat.modLess (m * n) 2 (Nat.succNotZero 1))
   | True => rewrite Nat.andZero m n some, (arithmetic: m = 0), (arithmetic: n = 0)
@@ -520,23 +515,24 @@ def Nat.or (m n: Nat): Nat
 :=
   if m + n ≤ 0 then 0 else (m % 2 + n % 2 + m % 2 * (n % 2)) % 2 + Nat.or (m / 2) (n / 2) * 2
 
-theorem Nat.orZero ∀ (m n: Nat) (none: Nat.leq (m + n) 0 = True): Nat.or m n = 0 := rewrite Nat.or.unfold m n, none
+theorem Nat.orZero ∀ (m n: Nat) (none: m + n ≤ 0): Nat.or m n = 0 := rewrite Nat.or.unfold m n, none
 
 theorem Nat.orSome ∀ (m n: Nat)
-    (some: Nat.leq (m + n) 0 = False):
+    (some: 0 < m + n):
     Nat.or m n = (m % 2 + n % 2 + m % 2 * (n % 2)) % 2 + Nat.or (m / 2) (n / 2) * 2 :=
-  rewrite Nat.or.unfold m n, some
+  rewrite Nat.or.unfold m n, Nat.leqFalseOfLess 0 (m + n) some
 
 theorem Nat.orMod ∀ (m n: Nat): Nat.or m n % 2 = (m % 2 + n % 2 + m % 2 * (n % 2)) % 2 :=
   match some: Nat.leq (m + n) 0 with
     | False =>
-      rewrite Nat.orSome m n some, Nat.modAddMul ((m % 2 + n % 2 + m % 2 * (n % 2)) % 2) (Nat.or (m / 2) (n / 2)) 2 then
+      rewrite Nat.orSome m n some.read,
+          Nat.modAddMul ((m % 2 + n % 2 + m % 2 * (n % 2)) % 2) (Nat.or (m / 2) (n / 2)) 2 then
         Nat.modMod (m % 2 + n % 2 + m % 2 * (n % 2)) 2
     | True => rewrite Nat.orZero m n some, (arithmetic: m = 0), (arithmetic: n = 0)
 
 theorem Nat.orDiv ∀ (m n: Nat): Nat.or m n / 2 = Nat.or (m / 2) (n / 2) := match some: Nat.leq (m + n) 0 with
   | False =>
-    rewrite Nat.orSome m n some,
+    rewrite Nat.orSome m n some.read,
         Nat.divAddMul ((m % 2 + n % 2 + m % 2 * (n % 2)) % 2) (Nat.or (m / 2) (n / 2)) 2,
         Nat.divSmall
           ((m % 2 + n % 2 + m % 2 * (n % 2)) % 2)
@@ -870,7 +866,8 @@ theorem Nat.andLeRight ∀ (m n: Nat): Nat.and m n ≤ n
   match some: Nat.leq (m + n) 0 with
     | True => rewrite Nat.andZero m n some then arithmetic
     | False =>
-      rewrite Nat.andSome m n some then arithmetic [Nat.andLeRight (m / 2) (n / 2), Nat.divModEq n 2, Nat.lowBitAnd m n]
+      rewrite Nat.andSome m n some.read then
+        arithmetic [Nat.andLeRight (m / 2) (n / 2), Nat.divModEq n 2, Nat.lowBitAnd m n]
 
 --| An `and` is at most its left argument.
 theorem Nat.andLeLeft ∀ (m n: Nat): Nat.and m n ≤ m
@@ -879,7 +876,7 @@ theorem Nat.andLeLeft ∀ (m n: Nat): Nat.and m n ≤ m
   match some: Nat.leq (m + n) 0 with
     | True => rewrite Nat.andZero m n some then arithmetic
     | False =>
-      rewrite Nat.andSome m n some then
+      rewrite Nat.andSome m n some.read then
         arithmetic [Nat.andLeLeft (m / 2) (n / 2), Nat.divModEq m 2, Nat.lowBitAndLeft m n]
 
 --| Two numbers below `2 ^ k` have an `or` below `2 ^ k`.

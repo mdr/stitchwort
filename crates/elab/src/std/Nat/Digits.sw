@@ -3,7 +3,7 @@
 -- This file was the prelude's digit block.
 
 --| `n / 10 < n` once `n` has two digits.
-theorem Nat.divTenLess ∀ (n: Nat) (h: Nat.leq n 9 = False): Succ (n / 10) ≤ n := match n with
+theorem Nat.divTenLess ∀ (n: Nat) (h: 9 < n): Succ (n / 10) ≤ n := match n with
   | Succ n =>
     Nat.divLeOfLtMul
       (Succ n)
@@ -41,20 +41,20 @@ theorem Nat.fromDigitsCons ∀ (d: Nat) (ds: List Nat):
   Nat.fromDigitsFrom d ds
 
 --| One step of `Nat.digitsAcc`, for a number with one digit and for one with more.
-theorem Nat.digitsAccSmall ∀ (n: Nat) (acc: List Nat) (h: Nat.leq n 9 = True): Nat.digitsAcc n acc = [n, ..acc] :=
+theorem Nat.digitsAccSmall ∀ (n: Nat) (acc: List Nat) (h: n ≤ 9): Nat.digitsAcc n acc = [n, ..acc] :=
   rewrite Nat.digitsAcc.unfold n acc, h
 
 theorem Nat.digitsAccBig ∀ (n: Nat) (acc: List Nat)
-    (h: Nat.leq n 9 = False):
+    (h: 9 < n):
     Nat.digitsAcc n acc = Nat.digitsAcc (n / 10) [n % 10, ..acc] :=
-  rewrite Nat.digitsAcc.unfold n acc, h
+  rewrite Nat.digitsAcc.unfold n acc, Nat.leqFalseOfLess 9 n h
 
 theorem Nat.digitsAccNonEmpty ∀ (n: Nat) (acc: List Nat): 1 ≤ List.length (Nat.digitsAcc n acc)
     decreasing n
 :=
   match e: Nat.leq n 9 with
     | True => rewrite Nat.digitsAccSmall n acc e
-    | False => rewrite Nat.digitsAccBig n acc e then Nat.digitsAccNonEmpty (n / 10) [n % 10, ..acc]
+    | False => rewrite Nat.digitsAccBig n acc e.read then Nat.digitsAccNonEmpty (n / 10) [n % 10, ..acc]
 
 theorem Nat.digitsAccNotNil ∀ (n: Nat) (acc: List Nat): Nat.digitsAcc n acc ≠ [] := nil =>
   let same := Nat.digitsAccNonEmpty n acc
@@ -100,7 +100,7 @@ theorem Nat.digitsAccBound ∀ (n: Nat) (acc: List Nat):
           algebra
           (Nat.leMulRight (Succ n) 10 (Nat.pow 10 (List.length acc)) e)
     | False =>
-      rewrite Nat.digitsAccBig n acc e then
+      rewrite Nat.digitsAccBig n acc e.read then
         Nat.leTrans
           (Succ n * Nat.pow 10 (List.length acc))
           ((Succ (n / 10) * 10) * Nat.pow 10 (List.length acc))
@@ -223,14 +223,14 @@ theorem Nat.digitsAccAppend ∀ (n: Nat) (acc: List Nat): Nat.digitsAcc n acc = 
       Eq.trans (Nat.digitsAccSmall n acc e) (Eq.flipped (Eq.cong (l => List.append l acc) (Nat.digitsAccSmall n [] e)))
     | False =>
       calc n.digitsAcc acc
-        _ = (n / 10).digitsAcc [n % 10, ..acc] := Nat.digitsAccBig n acc e
+        _ = (n / 10).digitsAcc [n % 10, ..acc] := Nat.digitsAccBig n acc e.read
         _ = (n / 10).digitsAcc [] ++ [n % 10, ..acc] := Nat.digitsAccAppend (n / 10) [n % 10, ..acc]
         _ = n.digitsAcc [] ++ acc :=
           Eq.flipped
             (Eq.trans
               (Eq.cong
                 (l => List.append l acc)
-                (Eq.trans (Nat.digitsAccBig n [] e) (Nat.digitsAccAppend (n / 10) [n % 10])))
+                (Eq.trans (Nat.digitsAccBig n [] e.read) (Nat.digitsAccAppend (n / 10) [n % 10])))
               (List.appendAssoc (Nat.digitsAcc (n / 10) []) [n % 10] acc))
 
 theorem Nat.digitsAccDigits ∀ (n: Nat) (acc: List Nat) (ha: Nat.Digits acc): Nat.Digits (Nat.digitsAcc n acc)
@@ -239,7 +239,7 @@ theorem Nat.digitsAccDigits ∀ (n: Nat) (acc: List Nat) (ha: Nat.Digits acc): N
   match e: Nat.leq n 9 with
     | True => rewrite Nat.digitsAccSmall n acc e then Both e ha
     | False =>
-      rewrite Nat.digitsAccBig n acc e then Nat.digitsAccDigits (n / 10) [n % 10, ..acc] (Both (Nat.modLt n 10) ha)
+      rewrite Nat.digitsAccBig n acc e.read then Nat.digitsAccDigits (n / 10) [n % 10, ..acc] (Both (Nat.modLt n 10) ha)
 
 theorem Nat.digitsDigits ∀ (n: Nat): Nat.Digits (Nat.digits n).toList :=
   Nat.digitsAs n (l => Nat.Digits l) (Nat.digitsAccDigits n [] Trivial)
@@ -255,7 +255,8 @@ theorem Nat.fromDigitsAcc ∀ (n: Nat) (acc: List Nat):
     | True => Eq.trans (Eq.cong Nat.fromDigits (Nat.digitsAccSmall n acc e)) (Nat.fromDigitsCons n acc)
     | False =>
       calc Nat.fromDigits (n.digitsAcc acc)
-        _ = Nat.fromDigits ((n / 10).digitsAcc [n % 10, ..acc]) := Eq.cong Nat.fromDigits (Nat.digitsAccBig n acc e)
+        _ = Nat.fromDigits ((n / 10).digitsAcc [n % 10, ..acc]) :=
+          Eq.cong Nat.fromDigits (Nat.digitsAccBig n acc e.read)
         _ = n / 10 * (Nat.pow 10 (List.length acc) * 10) + Nat.fromDigits [n % 10, ..acc] :=
           Nat.fromDigitsAcc (n / 10) [n % 10, ..acc]
         _ = n / 10 * (Nat.pow 10 (List.length acc) * 10)
@@ -278,7 +279,7 @@ theorem Nat.digitsAccHead ∀ (n: Nat) (acc: List Nat) (hn: 1 ≤ n): 1 ≤ List
   match e: Nat.leq n 9 with
     | True => rewrite Nat.digitsAccSmall n acc e then hn
     | False =>
-      rewrite Nat.digitsAccBig n acc e then
+      rewrite Nat.digitsAccBig n acc e.read then
         Nat.digitsAccHead (n / 10) [n % 10, ..acc] (Nat.leDivOfMulLe 1 n 10 (e.read))
 
 theorem Nat.digitsHead ∀ (n: Nat) (hn: 1 ≤ n): 1 ≤ List.headOr (Nat.digits n).toList 0 :=
@@ -481,10 +482,9 @@ theorem Nat.fromDigitsNil: Nat.fromDigits [] = 0 := byComputing
 theorem Nat.digitsRoundTrip: Nat.fromDigits (Nat.digits 9876543210).toList = 9876543210 := byComputing
 
 --| Digit characters read back as their digits.
-theorem Char.digitValueChar ∀ (d: Nat) (h: Nat.leq d 9 = True): Char.digitValue (Nat.digitChar d) = Some d :=
-  match d with
-    | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 => byComputing
-    | Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ d))))))))) => cases
+theorem Char.digitValueChar ∀ (d: Nat) (h: d ≤ 9): Char.digitValue (Nat.digitChar d) = Some d := match d with
+  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 => byComputing
+  | Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ d))))))))) => cases
 
 theorem Char.digitsOntoValues ∀ (f n: Nat) (acc: List Char)
     (h: n < f):
@@ -494,13 +494,13 @@ theorem Char.digitsOntoValues ∀ (f n: Nat) (acc: List Char)
       match e: Nat.leq n 9 with
         | True => rewrite Nat.digitsAccSmall n (List.filterMap acc Char.digitValue) e, Char.digitValueChar n e
         | False =>
-          rewrite Nat.digitsAccBig n (List.filterMap acc Char.digitValue) e then
+          rewrite Nat.digitsAccBig n (List.filterMap acc Char.digitValue) e.read then
             calc List.filterMap (Nat.digitsOnto f (n / 10) [Nat.digitChar (n % 10), ..acc]) Char.digitValue
               _ = Nat.digitsAcc (n / 10) (List.filterMap [Nat.digitChar (n % 10), ..acc] Char.digitValue) :=
                 Char.digitsOntoValues f
                   (n / 10)
                   [Nat.digitChar (n % 10), ..acc]
-                  (Nat.leTrans (Succ (n / 10)) n f (Nat.divTenLess n e) h)
+                  (Nat.leTrans (Succ (n / 10)) n f (Nat.divTenLess n e.read) h)
               _ = Nat.digitsAcc (n / 10) [n % 10, ..List.filterMap acc Char.digitValue] :=
                 rewrite Char.digitValueChar (n % 10) (Nat.modLt n 10)
 
@@ -521,8 +521,8 @@ theorem Char.digitsOntoMap ∀ (f n: Nat) (acc: List Nat)
       match e: Nat.leq n 9 with
         | True => rewrite Nat.digitsAccSmall n acc e
         | False =>
-          rewrite Nat.digitsAccBig n acc e then
-            Char.digitsOntoMap f (n / 10) [n % 10, ..acc] (Nat.leTrans (Succ (n / 10)) n f (Nat.divTenLess n e) h)
+          rewrite Nat.digitsAccBig n acc e.read then
+            Char.digitsOntoMap f (n / 10) [n % 10, ..acc] (Nat.leTrans (Succ (n / 10)) n f (Nat.divTenLess n e.read) h)
 
 theorem Char.toTextMap ∀ (n: Nat): Text.toList (Nat.toText n) = List.map (Nat.digits n).toList Nat.digitChar :=
   Nat.digitsAs n

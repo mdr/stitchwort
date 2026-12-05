@@ -506,7 +506,7 @@ def digitsGo (n: Nat) (acc: List Nat) (a: AccLt n): List Nat :=
   match a with
     | AccIntro below =>
       if e: Nat.leq n 9 = False
-      then digitsGo (n / 10) (Cons (n % 10) acc) (below (n / 10) (Nat.divTenLess n e))
+      then digitsGo (n / 10) (Cons (n % 10) acc) (below (n / 10) (Nat.divTenLess n e.read))
       else Cons n acc
 
 def digits (n: Nat): List Nat := digitsGo n Nil (accFuel (Succ n) n (Nat.leRefl n))
