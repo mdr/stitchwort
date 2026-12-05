@@ -246,6 +246,9 @@ test "set: show" := "${Set.fromList ["b", "a"]}" == "Set.fromList [\"a\", \"b\"]
 def Set.map [auto ord: Ord j] (set: Set k [ord := o]) (f: k → j): Set j :=
   Set.foldLeft set Set.empty (acc key => Set.insert acc (f key))
 
+--| The set of every value `f` gives for some key ([`Set.containsFlatMap`]).
+def Set.flatMap [auto ord: Ord j] (set: Set k [ord := o]) (f: k → List j): Set j := set.toList.flatMap f |> .toSet
+
 --| Whether some key satisfies `p`.
 def Set.any (set: Set k [ord := o]) (p: k → Bool): Bool := Set.foldLeft set False (acc key => acc ∨ p key)
 
@@ -256,6 +259,11 @@ def Set.count (set: Set k [ord := o]) (p: k → Bool): Nat := Set.foldLeft set 0
 --| without converting the set to a list first.
 def Set.sumBy (set: Set k [ord := o]) (f: k → Nat): Nat := Set.foldLeft set 0 (acc key => acc + f key)
 
+--| The keys added up: 0 for the empty set.
+def Set.sum (set: Set Nat): Nat := set.sumBy (key => key)
+
+test "set: flatMap" := (Set.fromList [1, 2]).flatMap (x => [x, x * 10]) |> .toList == [1, 2, 10, 20]
+test "set: sum" := Set.example.sum == Set.example.toList.sum ∧ (Set.empty: Set Nat).sum == 0
 test "set: map merges and reorders" := Set.toList (Set.map Set.example (x => 10 - x / 2)) == [9, 10]
 test "set: any" :=
   Set.any Set.example (> 2) ∧ Bool.not (Set.any Set.example (> 3)) ∧ Bool.not (Set.any (Set.empty: Set Nat) (x => True))
