@@ -126,7 +126,12 @@ patch folder here, not from upstream docs. Costs and the limits' reasons:
   is `verbose` in `flake.nix`, so prek shows the skip warning (it hides a
   passing hook's output otherwise).
 - `dev/hooks/stitchwort-check` on the staged `.sw` files (SW-5578): `stitchwort
-  check` with the same binary lookup and the check cache, `STITCHWORT_JOBS=2`.
+  check` with the same binary lookup and the check cache, `STITCHWORT_JOBS=2`. It always reads
+  this checkout's own `crates/elab/src/std` (`STITCHWORT_STD_DIR`), even with
+  the main checkout's binary, so a staged std change and the files that use it
+  check together (SW-6099); the binary is this checkout's own if built, else
+  main's, as above (no mtime comparison). The script is read from the
+  checkout, so existing worktrees pick the fix up without `nix develop`.
   A std file is checked with `--std`; an `examples/accept/*.sw` file by itself;
   any other file in a project (aoc, tools/fmt, games/rogue, an
   `examples/projects/accept` project, ...) by its own `namespace` alone, from
