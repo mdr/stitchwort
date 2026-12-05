@@ -1,5 +1,5 @@
 {
-  "next": 6086,
+  "next": 6087,
   "tickets": [
     {
       "id": 47,
@@ -44512,6 +44512,19 @@
       "labels": [],
       "epic": "std-library",
       "body": "Matt via the AoC session, 5 Dec ~12:10. After SW-6084 (states → vertices) lands, since it touches std/Graph. Motivating example: AoC 2026 day 5 part 1 (everything within three presses, unbounded values) as Graph.reachableWithin (value => buttons.map (.press value)) [0] (steps := 3) |> .sum. Opus paper lane, 30 min. Implementation waits for Matt's decisions.\n\nMatt, 5 Dec ~12:15: survey our AoC solutions so the design (finite and infinite) fits as many of them as possible. Scope added: catalogue every graph-shaped search in aoc/ (and games/rogue): hand-rolled BFS/DFS/Dijkstra/flood fill/reachability/fixpoints over neighbours, which use std Graph today, which could, and what each needs (weights, targets, step limits, infinite vertices, grids, state spaces); the design is judged by how many it covers and how their proofs would read. Est. now 50 min.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6086,
+      "title": "Search tests over a small file see only the library files that file happens to load, so they break when std's load needs change (SW-6056); give tests a public way to load one library file (library::load_libraries is pub(crate); load_all_libraries costs ~40 s without a check cache)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "test-infra",
+      "body": "From SW-6056, 5 Dec. Sonnet, 25 min.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
