@@ -44496,7 +44496,7 @@
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "Matt via the AoC session, 5 Dec ~12:00: 'It's a bit weird to me that our graph library uses edges and states rather than edges and vertices.' Hashes change (fine). Wait for the AoC session's Graph.fromSteps push. DeepSeek, 30 min.",
+      "body": "Matt via the AoC session, 5 Dec ~12:00: 'It's a bit weird to me that our graph library uses edges and states rather than edges and vertices.' Hashes change (fine). Wait for the AoC session's Graph.fromSteps push. DeepSeek, 30 min.\n\nAddition (Matt via AoC session, ~12:05): rename Graph.fromSteps → Graph.fromNeighbours and Graph.fromStepsEdge → Graph.fromNeighboursEdge; first argument neighbours: v → List v (vertices one edge away, each edge costing 1). British spelling (cf. 2021 day 12 neighbourTable). Call sites: AoC 2026 day 5 buttonGraph, 2020 day 7, docs/guide/06. Waits for the AoC session's fromSteps push.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
