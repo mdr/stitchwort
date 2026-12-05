@@ -6,7 +6,7 @@ import Std (List, Nat)
 theorem memReachable ∀ (buttons: List Button) (start value presses: Nat):
     value ∈ reachable buttons start presses
       ↔ ∃ (sequence: List Button) => sequence.length ≤ presses
-        ∧ (∀ (button ∈ sequence) => button ∈ buttons)
+        ∧ sequence ⊆ buttons
         ∧ showsAfter start sequence = value :=
   match presses with
     | 0 => {
