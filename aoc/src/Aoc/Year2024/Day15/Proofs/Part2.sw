@@ -1,5 +1,6 @@
---| Part 2's move: `gather` collects a group of boxes that move only into
---| free cells (`gatherOk`), so a blocked move moves nothing
+--| Part 2's move: the search for the cells a push must empty never reaches
+--| its limit (`pushCellsFound`), and the boxes it pushes move only into free
+--| cells (`pushedOk`), so a blocked move moves nothing
 --| (`blockedMovesNothing`), with nothing overlapping before a move nothing
 --| overlaps after it (`moveWideSeparate`), which makes every box whole
 --| (`wholeOfSeparate`), and no box moves onto one that stays, so the number
@@ -10,7 +11,25 @@ import Aoc.Common (Direction, Offset)
 import Aoc.Common.Proofs (offsetExt, offsetStepComm, offsetStepInjective, offsetStepOpposite)
 import Aoc.Year2024.Day15 (..)
 import Aoc.Year2024.Day15.Spec (..)
-import Std (And, Bool, DecEq, Decidable, Eq, Exists, Iff, Int, List, Map, Nat, Not, Option, Or, Set, Void)
+import Std (
+  And,
+  Bool,
+  DecEq,
+  Decidable,
+  Eq,
+  Exists,
+  Iff,
+  InfiniteGraph,
+  Int,
+  List,
+  Map,
+  Nat,
+  Not,
+  Option,
+  Or,
+  Set,
+  Void
+)
 
 --| A cell a box covers after a step is one it moves into, or one of its own.
 theorem frontOrOwn ∀ (box: Cell) (direction: Direction) (cell: Cell)
@@ -40,19 +59,6 @@ def GroupOk (warehouse: Warehouse) (direction: Direction) (group: Set Cell): Pro
   ∀ (box: Cell) => box ∈ group
     → (box ∈ warehouse.boxes) ∧ (∀ (cell: Cell) => cell ∈ frontOf box direction → Clear warehouse group cell)
 
---| `gather`'s invariant: every cell a box of `group` moves into is free, or
---| still to be looked at in `pending`.
-def GatherInvariant (warehouse: Warehouse) (direction: Direction) (group: Set Cell) (pending: List Cell): Prop :=
-  ∀ (box: Cell) => box ∈ group
-    → (box ∈ warehouse.boxes)
-      ∧ (∀ (cell: Cell) => cell ∈ frontOf box direction → (cell ∈ pending) ∨ (Clear warehouse group cell))
-
-theorem clearMono ∀ (warehouse: Warehouse) (group larger: Set Cell) (cell: Cell)
-    (clear: Clear warehouse group cell)
-    (grows: ∀ (box: Cell) => box ∈ group → box ∈ larger):
-    Clear warehouse larger cell :=
-  Both clear.left (box boxed covers => grows box (And.right clear box boxed covers))
-
 --| `boxesAt` finds every box covering a cell, and nothing else.
 theorem coversInBoxesAt ∀ (warehouse: Warehouse) (box cell: Cell)
     (boxed: box ∈ warehouse.boxes)
@@ -75,91 +81,126 @@ theorem inBoxesAtCovers ∀ (warehouse: Warehouse) (box cell: Cell)
           | Inr (Inl atLeft) => Inr (Inl (rewrite <- atLeft then offsetStepOpposite cell Left))
           | Inr (Inr none) => none.impossible)
 
---| What `gather` returns holds the group it started with, its boxes move
---| only into free cells, and the cells it was asked to look at are free.
-theorem gatherOk ∀ (warehouse: Warehouse) (direction: Direction) (fuel: Nat) (group: Set Cell)
-    (pending: List Cell) (result: Set Cell)
-    (h: warehouse.gather direction group pending fuel = Some result)
-    (invariant: GatherInvariant warehouse direction group pending):
-    (∀ (box: Cell) => box ∈ group → box ∈ result)
-      ∧ ((GroupOk warehouse direction result) ∧ (∀ (cell: Cell) => cell ∈ pending → Clear warehouse result cell)) :=
-  match fuel, pending, h with
-    | fuel, [], found =>
-      rewrite <- Option.someInjective found then
-        Both
-          (box held => held)
-          (Both
-            (box held =>
-              Both (invariant box held).left (cell front =>
-                match And.right (invariant box held) cell front with
-                  | Inl none => none.impossible
-                  | Inr clear => clear))
-            (cell none => none.impossible))
-    | Zero, [cell, ..rest], found => (Option.noneNotSome result found).impossible
-    | Succ fuel, [cell, ..rest], gathered =>
-      match wall: warehouse.walls.contains cell with
-        | False =>
-          let found := warehouse.boxesAt cell |> .filter (box => box ∉ group)
-          let larger := found.foldLeft group Set.insert
-          let pending := found.flatMap (box => frontOf box direction) ++ rest
-          let grows: ∀ (box: Cell) => box ∈ group → box ∈ larger := box held =>
-            Iff.backward (Set.containsFoldInsertMap (x => x) found group box) (Inl held)
-          let newOrOld: ∀ (box: Cell) => box ∈ larger → (box ∈ group) ∨ (box ∈ found) := box held =>
-            match Iff.forward (Set.containsFoldInsertMap (x => x) found group box) held with
-              | Inl old => Inl old
-              | Inr (Witness x (Both member same)) => Inr (rewrite <- same then member)
-          let cellClear: Clear warehouse larger cell := Both wall (box boxed covers =>
-            match held: group.contains box with
-              | True => grows box held
-              | False =>
-                Iff.backward
-                  (Set.containsFoldInsertMap (x => x) found group box)
-                  (Inr
-                    (Witness box
-                      (Both
-                        (List.memFilterIntro
-                          (warehouse.boxesAt cell)
-                          (other => other ∉ group)
-                          (coversInBoxesAt warehouse box cell boxed covers)
-                          (rewrite held))
-                        byComputing))))
-          let invariantAfter: GatherInvariant warehouse direction larger pending := box held =>
-            match newOrOld box held with
-              | Inl old => Both (invariant box old).left (front inFront =>
-                match And.right (invariant box old) front inFront with
-                  | Inl (Inl isCell) => Inr (rewrite <- isCell then cellClear)
-                  | Inl (Inr inRest) =>
-                    Inl (List.memAppendRight front (found.flatMap (box => frontOf box direction)) rest inRest)
-                  | Inr clear => Inr (clearMono warehouse group larger front clear grows))
-              | Inr isFound =>
-                Both
-                  (And.left
-                    (inBoxesAtCovers warehouse box cell
-                      (And.left (List.memFilter (warehouse.boxesAt cell) (other => other ∉ group) isFound))))
-                  (front inFront =>
-                    Inl
-                      (List.memAppendLeft front
-                        (found.flatMap (box => frontOf box direction))
-                        rest
-                        (List.memFlatMapIntro (box => frontOf box direction) box front found isFound inFront)))
-          let after := gatherOk warehouse direction fuel larger pending result gathered invariantAfter
-          Both
-            (box held => And.left after box (grows box held))
-            (Both after.right.left (front member =>
-              match member with
-                | Inl isCell => rewrite <- isCell then clearMono warehouse larger result cell cellClear after.left
-                | Inr inRest =>
-                  And.right after.right front
-                    (List.memAppendRight front (found.flatMap (box => frontOf box direction)) rest inRest)))
+--| The cells the search from the robot's next cell finds are never more
+--| than its limit: each is that cell, or one a box moves into, and a box
+--| moves into at most two cells.
+theorem pushCellsFound ∀ (warehouse: Warehouse) (direction: Direction):
+    ∃ (cells: Set Cell) => (warehouse.pushGraph direction).reachableAtMost
+      [warehouse.robot.step direction]
+      (2 * warehouse.boxes.size + 1)
+      = Some cells :=
+  let next := warehouse.robot.step direction
+  let fronts := warehouse.boxes.toList.flatMap (box => frontOf box direction)
+  let few: ∀ (box: Cell) => (frontOf box direction).length ≤ 2 := box =>
+    List.lengthFilterLe (cellsOf (box.step direction)) (cell => cell ∉ cellsOf box)
+  InfiniteGraph.reachableAtMostOfBound
+    (warehouse.pushGraph direction)
+    [next]
+    (2 * warehouse.boxes.size + 1)
+    [next, ..fronts]
+    (arithmetic [
+      List.lengthFlatMapLe warehouse.boxes.toList (box => frontOf box direction) 2 (box member => few box),
+      Set.sizeToList warehouse.boxes
+    ])
+    (cell (source, path, member, walked) =>
+      let atSource: source ∈ [next, ..fronts] := match member with
+        | Inl same => Inl same
+        | Inr none => none.impossible
+      InfiniteGraph.walkKeeps
+        (warehouse.pushGraph direction)
+        (found => found ∈ [next, ..fronts])
+        (from listed to weight edge => Inr (pushEdgeFront warehouse direction from to weight edge))
+        source
+        path
+        cell
+        walked
+        atSource)
 
---| The group a move gathers: its boxes move only into free cells, and the
---| robot's next cell is free.
-theorem gatherStart ∀ (warehouse: Warehouse) (direction: Direction) (fuel: Nat) (group: Set Cell)
-    (gathered: warehouse.gather direction Set.empty [warehouse.robot.step direction] fuel = Some group):
+--| An edge of the push graph leads to a cell some box moves into: the cell
+--| it leaves is no wall, so the edge goes to the front of a box covering it,
+--| which is one of the boxes.
+theorem pushEdgeFront ∀ (warehouse: Warehouse) (direction: Direction) (from to: Cell) (weight: Nat)
+    (edge: (to, weight) ∈ (warehouse.pushGraph direction).edges from):
+    to ∈ warehouse.boxes.toList.flatMap (box => frontOf box direction) :=
+  let (Both neighbour isOne) := (InfiniteGraph.walkFromNeighbours _ from to weight).forward edge
+  match wall: warehouse.walls.contains from with
+    | False =>
+      List.anyElim
+        (box => to ∈ frontOf box direction)
+        (to ∈ warehouse.boxes.toList.flatMap (box => frontOf box direction))
+        (warehouse.boxesAt from)
+        (List.memFlatMapElim (box => frontOf box direction) to (warehouse.boxesAt from) neighbour)
+        (box found front =>
+          let boxed := (inBoxesAtCovers warehouse box from found).left
+          List.memFlatMapIntro
+            (box => frontOf box direction)
+            box
+            to
+            warehouse.boxes.toList
+            ((Set.memToList warehouse.boxes box).backward boxed)
+            front)
+
+--| What `pushedBoxes` returns: its boxes move only into free cells, and the
+--| robot's next cell is free. The cells found are closed under the push
+--| graph's edges and none is a wall, and every box covering one is pushed.
+theorem pushedOk ∀ (warehouse: Warehouse) (direction: Direction) (group: Set Cell)
+    (pushed: warehouse.pushedBoxes direction = Some group):
     (GroupOk warehouse direction group) ∧ (Clear warehouse group (warehouse.robot.step direction)) :=
-  let after :=
-    gatherOk warehouse direction fuel Set.empty [warehouse.robot.step direction] group gathered (box held => cases)
-  Both after.right.left (And.right after.right (warehouse.robot.step direction) (Inl byComputing))
+  let next := warehouse.robot.step direction
+  let graph := warehouse.pushGraph direction
+  let (cells, found) := pushCellsFound warehouse direction
+  let reached := InfiniteGraph.reachableAtMostSome graph [next] (2 * warehouse.boxes.size + 1) cells found
+  match walled: cells.toList.any (cell => cell ∈ warehouse.walls) with
+    | True => (Option.noneNotSome group (rewrite found, walled at pushed then pushed)).impossible
+    | False =>
+      let same: (cells.toList.flatMap warehouse.boxesAt).toSet = group :=
+        Option.someInjective (rewrite found, walled at pushed then pushed)
+      let clear: ∀ (cell: Cell) => cell ∈ cells → Clear warehouse group cell := cell held =>
+        Both
+          (Bool.falseOfNotTrue _ (wall =>
+            Bool.trueNotFalse
+              (Eq.trans
+                (Eq.flipped
+                  (List.anyOfMem cells.toList
+                    (other => other ∈ warehouse.walls)
+                    cell
+                    wall
+                    ((Set.memToList cells cell).backward held)))
+                walled)))
+          (box boxed covers =>
+            rewrite <- same then
+              (Set.containsFromListIff (cells.toList.flatMap warehouse.boxesAt) box).backward
+                (List.memFlatMapIntro warehouse.boxesAt cell box cells.toList
+                  ((Set.memToList cells cell).backward held)
+                  (coversInBoxesAt warehouse box cell boxed covers)))
+      let ok: GroupOk warehouse direction group := box held =>
+        let listed: box ∈ cells.toList.flatMap warehouse.boxesAt :=
+          (Set.containsFromListIff (cells.toList.flatMap warehouse.boxesAt) box).forward
+            (rewrite <- same at held then held)
+        List.anyElim
+          (cell => box ∈ warehouse.boxesAt cell)
+          ((box ∈ warehouse.boxes) ∧ (∀ (front: Cell) => front ∈ frontOf box direction → Clear warehouse group front))
+          cells.toList
+          (List.memFlatMapElim warehouse.boxesAt box cells.toList listed)
+          (cell member covering =>
+            let held := (Set.memToList cells cell).forward member
+            Both (inBoxesAtCovers warehouse box cell covering).left (front inFront =>
+              let open: warehouse.walls.contains cell = False := (clear cell held).left
+              let neighbour: front ∈ warehouse.boxesAt cell |> .flatMap (other => frontOf other direction) :=
+                List.memFlatMapIntro
+                  (other => frontOf other direction)
+                  box
+                  front
+                  (warehouse.boxesAt cell)
+                  covering
+                  inFront
+              let edge: (front, 1) ∈ graph.edges cell :=
+                (InfiniteGraph.walkFromNeighbours _ cell front 1).backward
+                  (Both (rewrite open then neighbour) byComputing)
+              clear front
+                ((reached front).backward
+                  (InfiniteGraph.reachableEdge graph [next] cell ((reached cell).forward held) front 1 edge))))
+      Both ok (clear next ((reached next).backward (InfiniteGraph.reachableSource graph [next] next (Inl byComputing))))
 
 --| With nothing overlapping, a box covering a cell of another box is that
 --| box.
@@ -214,12 +255,10 @@ theorem blockedMovesNothing ∀ (warehouse: Warehouse) (direction: Direction)
     (separate: WideSeparate warehouse)
     (blocked: Blocked warehouse direction):
     warehouse.moveWide direction = warehouse :=
-  match gathered: warehouse.gather direction Set.empty
-    [warehouse.robot.step direction]
-    (2 * warehouse.boxes.size + 1) with
+  match pushed: warehouse.pushedBoxes direction with
     | None => byComputing
     | Some group =>
-      let start := gatherStart warehouse direction (2 * warehouse.boxes.size + 1) group gathered
+      let start := pushedOk warehouse direction group pushed
       let ok := start.left
       let closed: Closed warehouse direction (box => box ∈ group) :=
         Both
@@ -263,12 +302,10 @@ theorem stayedElim ∀ (warehouse: Warehouse) (group: Set Cell) (position: Cell)
 theorem moveWideCount ∀ (warehouse: Warehouse) (direction: Direction)
     (separate: WideSeparate warehouse):
     boxCount (warehouse.moveWide direction) = boxCount warehouse :=
-  match gathered: warehouse.gather direction Set.empty
-    [warehouse.robot.step direction]
-    (2 * warehouse.boxes.size + 1) with
+  match pushed: warehouse.pushedBoxes direction with
     | None => byComputing
     | Some group =>
-      let ok := And.left (gatherStart warehouse direction (2 * warehouse.boxes.size + 1) group gathered)
+      let ok := And.left (pushedOk warehouse direction group pushed)
       let moved := group.map (.step direction)
       let stayed := warehouse.boxes.difference group
       let apart: ∀ (position: Cell) => position ∈ stayed → moved.contains position = False := position inStayed =>
@@ -300,13 +337,11 @@ theorem coversRight ∀ (box: Cell): Covers box (box.step Right) := Inr (Inl byC
 theorem moveWideSeparate ∀ (warehouse: Warehouse) (direction: Direction)
     (separate: WideSeparate warehouse):
     WideSeparate (warehouse.moveWide direction) :=
-  match gathered: warehouse.gather direction Set.empty
-    [warehouse.robot.step direction]
-    (2 * warehouse.boxes.size + 1) with
+  match pushed: warehouse.pushedBoxes direction with
     | None => separate
     | Some group =>
       let next := warehouse.robot.step direction
-      let start := gatherStart warehouse direction (2 * warehouse.boxes.size + 1) group gathered
+      let start := pushedOk warehouse direction group pushed
       let ok := start.left
       let clearNext := start.right
       let offWalls := separate.left
@@ -456,8 +491,7 @@ theorem wholeOfSeparate ∀ (warehouse: Warehouse) (separate: WideSeparate wareh
 --| A move in the wide warehouse never moves a wall.
 theorem moveWideWalls ∀ (warehouse: Warehouse) (direction: Direction):
     (warehouse.moveWide direction).walls = warehouse.walls :=
-  match warehouse.gather direction Set.empty [warehouse.robot.step direction] (2 * warehouse.boxes.size + 1) with
-    | Some _ | None => byComputing
+  match warehouse.pushedBoxes direction with | Some _ | None => byComputing
 
 --| After every move: the walls are where they were, nothing overlaps if
 --| nothing did at the start (so the robot is never on a wall or a box), and

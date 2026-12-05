@@ -13,7 +13,7 @@
 
 namespace Aoc.Year2024.Day15
 import Aoc.Common (Direction, Offset, cells, positionsWhere)
-import Std (Fail, IO, Int, List, Nat, Option, Parse, Set, Text)
+import Std (Fail, IO, InfiniteGraph, Int, List, Nat, Option, Parse, Set, Text)
 import Std.Parse (grid, lines, many1, pick, section)
 
 def main(): {IO, Fail} () :=
@@ -116,27 +116,29 @@ def Warehouse.boxesAt (warehouse: Warehouse) (cell: Cell): List Cell :=
 def frontOf (box: Cell) (direction: Direction): List Cell :=
   cellsOf (box.step direction) |> .filter (cell => cell ∉ cellsOf box)
 
---| The boxes that move with `group` when the cells in `pending` must be
---| emptied: `None` if one of those cells is a wall, or after `fuel` cells.
-def Warehouse.gather (warehouse: Warehouse) (direction: Direction) (group: Set Cell):
-    (pending: List Cell) → (fuel: Nat) → Option (Set Cell)
-  | [], fuel => Some group
-  | [cell, ..rest], Zero => None
-  | [cell, ..rest], Succ fuel =>
-    if cell ∈ warehouse.walls then None
-    else
-      let found := warehouse.boxesAt cell |> .filter (box => box ∉ group)
-      warehouse.gather direction
-        (found.foldLeft group Set.insert)
-        (found.flatMap (box => frontOf box direction) ++ rest)
-        fuel
+--| The cells a push in `direction` must empty, as a graph: a cell covered by
+--| a box leads to the cells that box moves into, and a wall leads nowhere.
+def Warehouse.pushGraph (warehouse: Warehouse) (direction: Direction): InfiniteGraph Cell :=
+  InfiniteGraph.fromNeighbours (cell =>
+    if cell ∈ warehouse.walls then [] else warehouse.boxesAt cell |> .flatMap (box => frontOf box direction))
+
+--| The boxes the robot pushes in `direction`: `None` if the robot, or a box
+--| it pushes, would move into a wall. The cells to empty are those reachable
+--| from the robot's next cell, at most one for the robot and two for each
+--| box, so the limit on the search is never what gives `None`.
+def Warehouse.pushedBoxes (warehouse: Warehouse) (direction: Direction): Option (Set Cell) :=
+  let next := warehouse.robot.step direction
+  match (warehouse.pushGraph direction).reachableAtMost [next] (vertices := 2 * warehouse.boxes.size + 1) with
+    | Some cells =>
+      if cells.toList.any (cell => cell ∈ warehouse.walls) then None
+      else Some (cells.toList.flatMap warehouse.boxesAt |> .toSet)
+    | None => None
 
 --| One attempted move in the wide warehouse: the boxes the robot pushes,
 --| and those they push in turn, move one step, unless one would hit a wall.
---| Each box adds at most two cells to empty, so the fuel is enough.
 def Warehouse.moveWide (warehouse: Warehouse) (direction: Direction): Warehouse :=
   let next := warehouse.robot.step direction
-  match warehouse.gather direction Set.empty [next] (2 * warehouse.boxes.size + 1) with
+  match warehouse.pushedBoxes direction with
     | Some group =>
       let moved := group.map (.step direction)
       { warehouse | boxes = warehouse.boxes.difference group |> .union moved, robot = next }

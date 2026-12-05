@@ -7,7 +7,8 @@
 --| the line (`pushBlocked`), else the robot steps forward and each box of
 --| the line moves one step (`pushMoves`).
 --|
---| Part 2 (Part2.sw, Widen.sw): a blocked move moves nothing
+--| Part 2 (Part2.sw, Widen.sw): the search for the cells a push must empty
+--| never reaches its limit (`pushCellsFound`), a blocked move moves nothing
 --| (`blockedMovesNothing`), walls never move (`moveAllWideWalls`), and from
 --| a widened warehouse where nothing overlaps, after every move the robot
 --| is on no wall or box, every box is whole (`part2Whole`), and the number

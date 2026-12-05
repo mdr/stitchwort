@@ -523,7 +523,7 @@ test "zipWith needs equal lengths" := (Vec.zipWith row row (a b => a + b)).toLis
 
 A `Graph v` is each vertex's edges, with their costs, and a list of its vertices: Dijkstra's `Graph.distances` and breadth-first `Graph.breadthFirst` find shortest paths, both proved, and `Graph.reachable` gives the set of vertices reachable from some sources. `Graph.fromEdges` builds one with nothing to prove, and `Graph.fromNeighbours` one from each vertex's neighbours at a cost of 1 each. For vertices that can be numbered densely, such as a grid's positions row by row, `graph.distances (index := …) sources` keeps the search's costs in arrays rather than maps, about twice as fast, with a `Graph.Index` that numbers them and proves two facts about its numbers.
 
-The vertex list is what lets those searches end. When the vertices have no bound, such as the values a calculator can show, use an `InfiniteGraph v`: each vertex's edges and nothing else, built with `InfiniteGraph.fromNeighbours` or `InfiniteGraph.fromEdges`, or from a finite graph with `graph.toInfinite`. Its searches end at a number of steps you give: `graph.reachableWithin sources (steps := n)` is the set of vertices at most `n` edges from the sources, and `graph.breadthFirstWithin sources (steps := n)` the fewest edges to each. `InfiniteGraph.reachableWithinIff` proves the first is exactly what `graph.ReachableWithin sources n` says: some walk of at most `n` edges ends there.
+The vertex list is what lets those searches end. When the vertices have no bound, such as the values a calculator can show, use an `InfiniteGraph v`: each vertex's edges and nothing else, built with `InfiniteGraph.fromNeighbours` or `InfiniteGraph.fromEdges`, or from a finite graph with `graph.toInfinite`. Its searches end at a number of steps you give: `graph.reachableWithin sources (steps := n)` is the set of vertices at most `n` edges from the sources, and `graph.breadthFirstWithin sources (steps := n)` the fewest edges to each. `InfiniteGraph.reachableWithinIff` proves the first is exactly what `graph.ReachableWithin sources n` says: some walk of at most `n` edges ends there. When what bounds the search is how many vertices it can meet, rather than how far they are, `graph.reachableAtMost sources (vertices := n)` gives `Some` of every reachable vertex if there are at most `n`, and `None` if there are more (`InfiniteGraph.reachableAtMostSome` and `InfiniteGraph.reachableAtMostNone`); if you can list every reachable vertex in `n` places, `InfiniteGraph.reachableAtMostOfBound` proves it gives `Some`.
 
 <!-- snippet: library.sw#graphs -->
 ```stitchwort
@@ -532,6 +532,12 @@ def presses: InfiniteGraph Nat := InfiniteGraph.fromNeighbours (value => [value 
 
 test "within two presses" := (presses.reachableWithin [0] (steps := 2)).toList == [0, 1, 2, 3]
 test "fewest presses" := (presses.breadthFirstWithin [1] (steps := 2)).get 9 == Some 2
+
+-- Halving and counting down from 4 meets five values in all.
+def halving: InfiniteGraph Nat := InfiniteGraph.fromNeighbours (n => if n == 0 then [] else [n / 2, n - 1])
+
+test "all of them" := (halving.reachableAtMost [4] (vertices := 5)).map .toList == Some [0, 1, 2, 3, 4]
+test "too many" := (halving.reachableAtMost [4] (vertices := 4)).isNone
 
 -- A finite graph lists its vertices, so a search needs no limit.
 def ring: Graph Nat := Graph.fromNeighbours (n => [(n + 1) % 5]) (0 ..< 5)
