@@ -44874,15 +44874,17 @@
     {
       "id": 6110,
       "title": "Lazy natives stage 0: the note's probes (a1, a8, a9, a 10,000-count decreasing measure, a4, a3) as step-budget tests beside checking_does_not_compute_unneeded_values in crates/bench/tests/check_work.rs; expensive ones marked expected to fail; a9's count on main confirms or refutes §1's correction 2",
-      "status": "next",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "docs/proposals/lazy-natives.md §7 stage 0; D3963/D3964 yes (Matt, 5 Dec 16:51). Sonnet, 30 min.\n\n16:54 Sonnet lane started (est. 30 min); Matt greenlit the lazy-natives stream (5 Dec).\n\n16:59 Not started: Matt paused new lanes and Overmind work (5 Dec ~17:00). Worktree kept.\n\n21:19 Acceptance case from the AoC session (5 Dec): day 5 part 2's proof (aoc/src/Aoc/Year2026/Day05/Proofs/Part2.sw, uncommitted on Speedwell) is blocked here. Repro: theorem part2Sum ∀ (buttons: List Button): solvePart2 buttons = ((buttonGraph buttons).reachable [0]).toList.sum := let reached := (buttonGraph buttons).reachable [0]; calc solvePart2 buttons _ = reached.sumBy (key => key) := byComputing _ = reached.toList.sumBy (key => key) := Set.sumByToList reached (key => key) _ = reached.toList.sum := (List.sumIsSumBy reached.toList).flipped -- 'over 250,000,000 evaluation steps … unfolding displayLimit'; part2Members passes 4,000,000,000 steps. Cause: the < in Graph.fromNeighbours's filter (via List.memRange/fromEdges) forces the search over 0 ..< 10000. Stages 0-3 should take part2Sum as a probe/acceptance test.\n\n21:20 Started: Sonnet lane, est. 30 min. Matt 5 Dec: D3979 'yes, start A' (lazy natives now, for day 5 part 2's proof).",
+      "body": "docs/proposals/lazy-natives.md §7 stage 0; D3963/D3964 yes (Matt, 5 Dec 16:51). Sonnet, 30 min.\n\n16:54 Sonnet lane started (est. 30 min); Matt greenlit the lazy-natives stream (5 Dec).\n\n16:59 Not started: Matt paused new lanes and Overmind work (5 Dec ~17:00). Worktree kept.\n\n21:19 Acceptance case from the AoC session (5 Dec): day 5 part 2's proof (aoc/src/Aoc/Year2026/Day05/Proofs/Part2.sw, uncommitted on Speedwell) is blocked here. Repro: theorem part2Sum ∀ (buttons: List Button): solvePart2 buttons = ((buttonGraph buttons).reachable [0]).toList.sum := let reached := (buttonGraph buttons).reachable [0]; calc solvePart2 buttons _ = reached.sumBy (key => key) := byComputing _ = reached.toList.sumBy (key => key) := Set.sumByToList reached (key => key) _ = reached.toList.sum := (List.sumIsSumBy reached.toList).flipped -- 'over 250,000,000 evaluation steps … unfolding displayLimit'; part2Members passes 4,000,000,000 steps. Cause: the < in Graph.fromNeighbours's filter (via List.memRange/fromEdges) forces the search over 0 ..< 10000. Stages 0-3 should take part2Sum as a probe/acceptance test.\n\n21:20 Started: Sonnet lane, est. 30 min. Matt 5 Dec: D3979 'yes, start A' (lazy natives now, for day 5 part 2's proof).\n\nMerged 8607eacd6. 7 probes (ignored until their stage), setup test passes; verifier: check_work 9 passed, 7 skipped. Correction 2 confirmed; graph probe not fixed by the experiment patch. Model result: Sonnet, worked, 20 min (est. 30).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
-      "commits": []
+      "commits": [
+        "8607eacd6"
+      ]
     },
     {
       "id": 6111,
@@ -44892,7 +44894,7 @@
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "docs/proposals/lazy-natives.md §7 stage 1; D3963/D3964. Opus 90 min + Fable review 25 min. After stage 0.",
+      "body": "docs/proposals/lazy-natives.md §7 stage 1; D3963/D3964. Opus 90 min + Fable review 25 min. After stage 0.\n\n21:42 Started: Opus, est. 90 min, Fable review before merge. Stage 0 findings in the brief (graph probe not fixed by the experiment patch; correction 2 confirmed).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
@@ -44975,7 +44977,7 @@
       "where": "",
       "labels": [],
       "epic": "aoc-common",
-      "body": "Matt 5 Dec: D3965 wrapper, D3967 step-limited and capped only, D3980 names but no moves/states terminology (vertices and edges; no fromMoves). Opus, est. 60 min.",
+      "body": "Matt 5 Dec: D3965 wrapper, D3967 step-limited and capped only, D3980 names but no moves/states terminology (vertices and edges; no fromMoves). Opus, est. 60 min.\n\n21:42 Started: Opus, est. 60 min. D3980 per Matt: vertices/edges terminology, no fromMoves.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
