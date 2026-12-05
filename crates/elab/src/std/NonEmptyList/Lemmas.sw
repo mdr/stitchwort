@@ -222,32 +222,26 @@ theorem NonEmptyList.allCons ∀ (xs: NonEmptyList a) (p: a → Bool): xs.all p 
 
 --| Membership.
 
-theorem NonEmptyList.headMem ∀ (xs: NonEmptyList a): NonEmptyList.Mem xs.head xs := Inl byComputing
+theorem NonEmptyList.headMem ∀ (xs: NonEmptyList a): xs.head ∈ xs := Inl byComputing
 
-theorem NonEmptyList.tailMem ∀ (xs: NonEmptyList a) (x: a) (m: x ∈ xs.tail): NonEmptyList.Mem x xs := Inr m
+theorem NonEmptyList.tailMem ∀ (xs: NonEmptyList a) (x: a) (m: x ∈ xs.tail): x ∈ xs := Inr m
 
-theorem NonEmptyList.lastMem ∀ (xs: NonEmptyList a): NonEmptyList.Mem xs.last xs :=
+theorem NonEmptyList.lastMem ∀ (xs: NonEmptyList a): xs.last ∈ xs :=
   List.lastMem xs.toList xs.last (NonEmptyList.lastToList xs)
 
-theorem NonEmptyList.mapMem ∀ (xs: NonEmptyList a) (f: a → b) (x: a)
-    (m: NonEmptyList.Mem x xs):
-    NonEmptyList.Mem (f x) (xs.map f) :=
+theorem NonEmptyList.mapMem ∀ (xs: NonEmptyList a) (f: a → b) (x: a) (m: x ∈ xs): f x ∈ xs.map f :=
   List.memMap xs.toList x m f
 
-theorem NonEmptyList.maximumMem ∀ [auto ord: Ord a] (xs: NonEmptyList a): NonEmptyList.Mem xs.maximum xs :=
+theorem NonEmptyList.maximumMem ∀ [auto ord: Ord a] (xs: NonEmptyList a): xs.maximum ∈ xs :=
   (List.maximumSome xs.toList xs.maximum (NonEmptyList.maximumToList xs)).left
 
-theorem NonEmptyList.maximumLe ∀ [auto ord: Ord a] (xs: NonEmptyList a) (x: a)
-    (m: NonEmptyList.Mem x xs):
-    x <= xs.maximum :=
+theorem NonEmptyList.maximumLe ∀ [auto ord: Ord a] (xs: NonEmptyList a) (x: a) (m: x ∈ xs): x <= xs.maximum :=
   (List.maximumSome xs.toList xs.maximum (NonEmptyList.maximumToList xs)).right x m
 
-theorem NonEmptyList.minimumMem ∀ [auto ord: Ord a] (xs: NonEmptyList a): NonEmptyList.Mem xs.minimum xs :=
+theorem NonEmptyList.minimumMem ∀ [auto ord: Ord a] (xs: NonEmptyList a): xs.minimum ∈ xs :=
   (List.minimumSome xs.toList xs.minimum (NonEmptyList.minimumToList xs)).left
 
-theorem NonEmptyList.minimumLe ∀ [auto ord: Ord a] (xs: NonEmptyList a) (x: a)
-    (m: NonEmptyList.Mem x xs):
-    xs.minimum <= x :=
+theorem NonEmptyList.minimumLe ∀ [auto ord: Ord a] (xs: NonEmptyList a) (x: a) (m: x ∈ xs): xs.minimum <= x :=
   (List.minimumSome xs.toList xs.minimum (NonEmptyList.minimumToList xs)).right x m
 
 theorem NonEmptyList.filterToList ∀ (xs: NonEmptyList a) (p: a → Bool): xs.filter p = List.filter xs.toList p :=

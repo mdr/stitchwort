@@ -3,10 +3,13 @@
 //!
 //! It's a proposition, chosen by the type of `c`:
 //! - on a list, `List.Mem x c` (element first, D1199);
+//! - on a `NonEmptyList`, `NonEmptyList.Mem x c`, its own (SW-6018), so a
+//!   bounded binder over one (`∀ (x ∈ c)`) needs no `toList`;
 //! - on a `Set`, a `Map` or a `Bag`, `c.contains x = True`.
 //!
 //! Where a `Bool` is expected it's decided, as `a <= b` is: on a list by
-//! `List.decMem` (an instance, so `if h: x in xs` works too), and on a set,
+//! `List.decMem` (an instance, so `if h: x in xs` works too; on a
+//! `NonEmptyList`, `NonEmptyList.decMem`), and on a set,
 //! a map or a bag it's `c.contains x` itself. `x !in c` is parsed as `!(x in c)`,
 //! so it follows `!`'s two readings.
 //!
@@ -37,6 +40,8 @@ pub(crate) enum Container {
     /// A list of a `new` type, as a range over one is (`List.inRange` is
     /// `Nat`'s, so a written range of these is tested by walking it).
     NewList,
+    /// A `NonEmptyList`.
+    NonEmpty,
     /// A `Set`, a `Map` (its keys) or a `Bag`.
     Keys(Keyed),
 }
@@ -110,6 +115,7 @@ fn element_type(cx: &mut Ctx, container: &Expr, ty: &Value) -> Option<bool> {
         let named =
             |name: &str| matches!(cx.e.named(name), Some((Global::Data(found), _)) if *found == d);
         if !(reg.is_data(Builtin::List, d)
+            || reg.loaded_data(Builtin::NonEmptyList) == Some(d)
             || reg.loaded_data(Builtin::Map) == Some(d)
             || named("Std.Set")
             || named("Std.Bag"))
@@ -142,7 +148,7 @@ fn range_note(cx: &Ctx, container: &Expr, error: Diagnostic) -> Diagnostic {
             .any(|(_, r, _)| *r == range);
     if bounded {
         error.with_note(
-            "in a bounded binder `(x ∈ c)`, `c` is what `x` ranges over: a list, a set, a map or a bag",
+            "in a bounded binder `(x ∈ c)`, `c` is what `x` ranges over: a list, a non-empty list, a set, a map or a bag",
         )
     } else {
         error
@@ -165,6 +171,7 @@ pub(crate) fn infer_member(
     let container = as_list;
     let prop = match kind {
         Container::List | Container::IntList | Container::NewList => list_mem(op, elem, container),
+        Container::NonEmpty => non_empty_mem(op, elem, container),
         Container::Keys(_) => keys_prop(op, elem, container),
     };
     infer(cx, &prop).map_err(|e| range_note(cx, container, e))
@@ -207,6 +214,8 @@ pub(crate) fn check_member(
             }
         }
         Container::List | Container::IntList | Container::NewList => list_mem(op, elem, as_list),
+        // A `Bool` expected decides it by `NonEmptyList.decMem`, as a list's.
+        Container::NonEmpty => non_empty_mem(op, elem, container),
         Container::Keys(_) if is_bool(cx, expected)? => contains(op, elem, container),
         Container::Keys(_) => keys_prop(op, elem, container),
     };
@@ -315,6 +324,8 @@ pub(crate) fn container_kind(cx: &mut Ctx, container: &Expr) -> Result<Container
                     }
                     _ => Some(Container::List),
                 }
+            } else if g.env.registry().loaded_data(Builtin::NonEmptyList) == Some(*d) {
+                Some(Container::NonEmpty)
             } else if g.env.registry().loaded_data(Builtin::Map) == Some(*d) {
                 Some(Container::Keys(Keyed::Map))
             } else if matches!(cx.e.named("Std.Set"), Some((Global::Data(set), _)) if set == d) {
@@ -337,18 +348,18 @@ pub(crate) fn container_kind(cx: &mut Ctx, container: &Expr) -> Result<Container
         Some(kind) => Ok(kind),
         None => Err(Diagnostic::error(
             "E-TYPE-MISMATCH",
-            "`in` needs a list, a set, a map or a bag on its right",
+            "`in` needs a list, a non-empty list, a set, a map or a bag on its right",
         )
         .with_label(
             container.span(),
             match shown {
                 Some(ty) => format!("this is a `{ty}`"),
-                None => "this isn't a list, a set, a map or a bag".to_string(),
+                None => "this isn't a list, a non-empty list, a set, a map or a bag".to_string(),
             },
         )
         .with_note(
-            "`x in xs` is `List.Mem x xs` on a list, and `s.contains x = True` on a set, a map \
-             (its keys) or a bag",
+            "`x in xs` is `List.Mem x xs` on a list (`NonEmptyList.Mem x xs` on a non-empty one), \
+             and `s.contains x = True` on a set, a map (its keys) or a bag",
         )),
     }
 }
@@ -382,6 +393,11 @@ fn app(f: Expr, a: &Expr) -> Expr {
 /// `Std.List.Mem elem container`, its head at the operator.
 fn list_mem(op: Span, elem: &Expr, container: &Expr) -> Expr {
     app(app(var(LIST_MEM, op), elem), container)
+}
+
+/// `Std.NonEmptyList.Mem elem container`, its head at the operator.
+fn non_empty_mem(op: Span, elem: &Expr, container: &Expr) -> Expr {
+    app(app(var(NON_EMPTY_MEM, op), elem), container)
 }
 
 /// The bounds and kind of `container` when it is written as a range
@@ -473,3 +489,7 @@ pub(crate) const LIST_MEM: &str = "Std.List.Mem";
 
 /// The instance that decides it.
 pub(crate) const LIST_DEC_MEM: &str = "Std.List.decMem";
+
+/// The proposition `x in xs` is on a `NonEmptyList`, decided by
+/// `NonEmptyList.decMem` in the same file.
+pub(crate) const NON_EMPTY_MEM: &str = "Std.NonEmptyList.Mem";
