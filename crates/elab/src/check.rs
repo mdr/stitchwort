@@ -1631,11 +1631,42 @@ impl<'e> Ctx<'e> {
     }
 
     /// Whether the declaration body being checked is a proof (its type is a
-    /// proposition) or a value, when that is easy to see. Error path only.
+    /// proposition) or a value, when the head of its written type shows it.
+    /// Error path only, so nothing is evaluated: a large or opaque type must
+    /// not be forced just to word a note.
     pub(crate) fn body_wants_proof(&self) -> Option<bool> {
         let (_, goal) = self.goal.as_ref()?;
-        let value = self.eval(goal).ok()?;
-        crate::omega::is_prop(self, &value).ok()?
+        let g = self.g();
+        let mut head: &Term = goal;
+        loop {
+            match head {
+                Term::Loc(_, inner) | Term::Ann(inner, _) => head = inner,
+                Term::Pi(_, _, _, cod, _) => head = cod,
+                Term::App(function, _, _) => head = function,
+                _ => break,
+            }
+        }
+        match head {
+            Term::Eq(..) => Some(true),
+            Term::Data(d, _) => match g.data(*d).sort() {
+                Sort::Prop => Some(true),
+                Sort::Type(0) => Some(false),
+                Sort::Type(_) => None,
+            },
+            // A predicate such as `x ≠ y`, or a name for a type of data.
+            Term::Def(id) => {
+                let mut result = g.def(*id).ty().strip_loc();
+                while let Term::Pi(_, _, _, cod, _) = result {
+                    result = cod.strip_loc();
+                }
+                match result {
+                    Term::Sort(Sort::Prop) => Some(true),
+                    Term::Sort(Sort::Type(0)) => Some(false),
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
     }
 
     pub(crate) fn show_term(&self, term: &Term) -> String {

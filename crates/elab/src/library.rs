@@ -60,6 +60,15 @@ pub enum PendingKind {
     Other,
 }
 
+/// Whether a library name is something a value body means, something a proof
+/// body means, or neither (a type, a type synonym, a constructor).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BodyRole {
+    Definition,
+    Theorem,
+    Other,
+}
+
 /// One name a file declares.
 #[derive(Clone, Debug)]
 pub struct IndexedName {
@@ -485,16 +494,30 @@ impl LibraryIndex {
         }
     }
 
-    /// Whether `key` is a definition (`Some(true)`) rather than a theorem
-    /// or another kind of name (`Some(false)`); `None` if the index doesn't
-    /// know it.
-    pub fn is_definition(&self, key: &str) -> Option<bool> {
+    /// What `key` declares, as far as telling a wanted value from a wanted
+    /// proof goes; `None` if the index doesn't know it.
+    pub fn body_role(&self, key: &str) -> Option<BodyRole> {
         let file = &self.files[self.owner(key)?];
         let name = file.names.iter().find(|n| n.key == key)?;
-        let theorem = file.module().decls.iter().any(|decl| {
-            matches!(decl, Decl::Signature { name: n, theorem: true, .. } if n.span == name.span)
+        if name.kind != PendingKind::Def {
+            return Some(BodyRole::Other);
+        }
+        // A name with no signature of its own, such as a record's field, is
+        // a definition.
+        let signature = file.module().decls.iter().find_map(|decl| match decl {
+            Decl::Signature {
+                name: n,
+                theorem,
+                synonym,
+                ..
+            } if n.span == name.span => Some((*theorem, *synonym)),
+            _ => None,
         });
-        Some(name.kind == PendingKind::Def && !theorem)
+        Some(match signature {
+            Some((true, _)) => BodyRole::Theorem,
+            Some((_, true)) => BodyRole::Other,
+            _ => BodyRole::Definition,
+        })
     }
 
     /// Whether `key` is a name generated for a data type's field (or for one

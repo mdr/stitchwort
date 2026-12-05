@@ -28,6 +28,7 @@ use stitchwort_core::{DataId, DefId};
 use stitchwort_syntax::ast::{self, Import};
 use stitchwort_syntax::{Diagnostic, Span};
 
+use crate::library::BodyRole;
 use crate::state::{Logged, LoggedSet, Logs, Parts};
 use crate::{Elaborator, Global, Result, error};
 
@@ -2737,17 +2738,29 @@ impl Elaborator {
             // Where the call stands tells a definition from a theorem: a
             // proof is wanted in a theorem's body, a value in a definition's
             // (`split ',' line` is `Text.split`, not the theorem
-            // `DecEq.split`). Only when that leaves some candidate.
+            // `DecEq.split`). Only among definitions and theorems: a type
+            // could be meant in either, so its presence leaves the list
+            // whole. And only when that leaves some candidate.
             if let Some(proof) = proof
                 && let Some(index) = self.library_index()
             {
-                let fits: Vec<&String> = keys
+                let wanted = if proof {
+                    BodyRole::Theorem
+                } else {
+                    BodyRole::Definition
+                };
+                let roles: Vec<Option<BodyRole>> =
+                    keys.iter().map(|k| index.body_role(k)).collect();
+                if roles
                     .iter()
-                    .copied()
-                    .filter(|k| index.is_definition(k).is_some_and(|d| d != proof))
-                    .collect();
-                if !fits.is_empty() {
-                    keys = fits;
+                    .all(|r| matches!(r, Some(BodyRole::Definition | BodyRole::Theorem)))
+                    && roles.contains(&Some(wanted))
+                {
+                    keys = keys
+                        .into_iter()
+                        .zip(roles)
+                        .filter_map(|(k, r)| (r == Some(wanted)).then_some(k))
+                        .collect();
                 }
             }
             // A call's arguments tell apart the library names of different
