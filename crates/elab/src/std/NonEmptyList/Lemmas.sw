@@ -860,3 +860,88 @@ theorem NonEmptyList.minByLe ∀ [auto ord: Ord b] (xs: NonEmptyList a) (f: a �
     f (xs.minBy f) <= f x :=
   (List.minBySome xs.toList f (xs.minBy f) (NonEmptyList.minByToList xs f)).right x
     ((NonEmptyList.memToList x xs).forward m)
+
+--| Taking, dropping, indexing, `map` and `zipWith`.
+
+--| A member of the first `n` elements is a member of the list.
+theorem NonEmptyList.memTake ∀ (xs: NonEmptyList a) (x: a) (n: Nat) (m: x ∈ xs.take n): NonEmptyList.Mem x xs :=
+  match n, m with
+    | Zero, m => m.impossible
+    | Succ n, Inl same => Inl same
+    | Succ n, Inr inTail => Inr (List.memTake xs.tail x n inTail)
+
+--| A member of what is left after dropping `n` elements is a member of the list.
+theorem NonEmptyList.memDrop ∀ (xs: NonEmptyList a) (x: a) (n: Nat) (m: x ∈ xs.drop n): NonEmptyList.Mem x xs :=
+  match n with
+    | Zero => (NonEmptyList.memToList x xs).backward m
+    | Succ n => Inr (List.memDrop xs.tail x n m)
+
+--| `withIndex` pairs `x` with `i` exactly when `x` is element `i`.
+theorem NonEmptyList.memWithIndex ∀ (xs: NonEmptyList a) (i: Nat) (x: a):
+    NonEmptyList.Mem (i, x) xs.withIndex ↔ xs.get i = Some x :=
+  {
+    forward = m =>
+      let inList: (i, x) ∈ List.withIndex xs.toList :=
+        J (l e => (i, x) ∈ l) ((NonEmptyList.memToList (i, x) xs.withIndex).forward m) (NonEmptyList.withIndexToList xs)
+      Eq.trans (NonEmptyList.getToList xs i) ((List.memWithIndex xs.toList i x).forward inList),
+    backward = found =>
+      let inList: (i, x) ∈ List.withIndex xs.toList :=
+        (List.memWithIndex xs.toList i x).backward (Eq.trans (NonEmptyList.getToList xs i).flipped found)
+      (NonEmptyList.memToList (i, x) xs.withIndex).backward
+        (J (l e => (i, x) ∈ l) inList (NonEmptyList.withIndexToList xs).flipped)
+  }
+
+--| Mapping with the identity changes nothing.
+theorem NonEmptyList.mapId ∀ (xs: NonEmptyList a): xs.map (x => x) = xs := rewrite List.mapId xs.tail
+
+--| Mapping over zipped lists is zipping with `f` followed by the map.
+theorem NonEmptyList.mapZipWith ∀ (xs: NonEmptyList a) (ys: NonEmptyList b) (f: a → b → c) (g: c → d):
+    (xs.zipWith ys f).map g = xs.zipWith ys (x y => g (f x y)) :=
+  rewrite List.mapZipWith f g xs.tail ys.tail
+
+--| Maximum and minimum of `append`.
+
+--| The largest of two lists put together is the larger of their largest elements.
+--| Proof: `≤` both ways by antisymmetry. The left side is a member of one list, so is at most that list's maximum,
+--| which is at most the right side; the right side is one of the two maxima, a member of the append.
+theorem NonEmptyList.maximumAppend ∀ [auto ord: Ord a] (xs ys: NonEmptyList a):
+    (xs.append ys).maximum = Ord.max xs.maximum ys.maximum :=
+  Ord.leAntisymm _ _
+    (match (NonEmptyList.memAppend (xs.append ys).maximum xs ys).forward (NonEmptyList.maximumMem (xs.append ys)) with
+      | Inl inXs => Ord.leTrans _ _ _ (NonEmptyList.maximumLe xs _ inXs) (Ord.leMaxLeft xs.maximum ys.maximum)
+      | Inr inYs => Ord.leTrans _ _ _ (NonEmptyList.maximumLe ys _ inYs) (Ord.leMaxRight xs.maximum ys.maximum))
+    (match Ord.maxEither xs.maximum ys.maximum with
+      | Inl isXs =>
+        rewrite isXs then
+          NonEmptyList.maximumLe
+            (xs.append ys)
+            xs.maximum
+            ((NonEmptyList.memAppend xs.maximum xs ys).backward (Inl (NonEmptyList.maximumMem xs)))
+      | Inr isYs =>
+        rewrite isYs then
+          NonEmptyList.maximumLe
+            (xs.append ys)
+            ys.maximum
+            ((NonEmptyList.memAppend ys.maximum xs ys).backward (Inr (NonEmptyList.maximumMem ys))))
+
+--| The smallest of two lists put together is the smaller of their smallest elements.
+--| Proof: as [`NonEmptyList.maximumAppend`], with the order reversed.
+theorem NonEmptyList.minimumAppend ∀ [auto ord: Ord a] (xs ys: NonEmptyList a):
+    (xs.append ys).minimum = Ord.min xs.minimum ys.minimum :=
+  Ord.leAntisymm _ _
+    (match Ord.minEither xs.minimum ys.minimum with
+      | Inl isXs =>
+        rewrite isXs then
+          NonEmptyList.minimumLe
+            (xs.append ys)
+            xs.minimum
+            ((NonEmptyList.memAppend xs.minimum xs ys).backward (Inl (NonEmptyList.minimumMem xs)))
+      | Inr isYs =>
+        rewrite isYs then
+          NonEmptyList.minimumLe
+            (xs.append ys)
+            ys.minimum
+            ((NonEmptyList.memAppend ys.minimum xs ys).backward (Inr (NonEmptyList.minimumMem ys))))
+    (match (NonEmptyList.memAppend (xs.append ys).minimum xs ys).forward (NonEmptyList.minimumMem (xs.append ys)) with
+      | Inl inXs => Ord.leTrans _ _ _ (Ord.minLeLeft xs.minimum ys.minimum) (NonEmptyList.minimumLe xs _ inXs)
+      | Inr inYs => Ord.leTrans _ _ _ (Ord.minLeRight xs.minimum ys.minimum) (NonEmptyList.minimumLe ys _ inYs))
