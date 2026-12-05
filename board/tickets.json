@@ -44756,12 +44756,12 @@
     {
       "id": 6102,
       "title": "Rejected-examples sweep missed function-equations-computed-rewrite for ~19 h: SW-5989's lane and verifier didn't run it, and Overmind reported a pass at de797a78b that wasn't one (the test stops at the first mismatch, and earlier snapshot failures masked later examples). Make rejected_examples report every mismatch, not the first",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "test-infra",
-      "body": "From SW-6098, 5 Dec. Sonnet, 20 min.",
+      "body": "From SW-6098, 5 Dec. Sonnet, 20 min.\n\n13:42 Sonnet lane started (est. 20 min).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
@@ -44769,12 +44769,12 @@
     {
       "id": 6103,
       "title": "Rewrite result depends on session state: function-equations-computed-rewrite.sw was rejected in the examples harness's shared sessions (par_map_sessions + example_session; full pass at de797a78b and ec4b42293) but checks with a fresh CLI check on the same code (SW-6098 built 73055f994). Reproduce both ways, find what loaded state changes rewrite/as_written's choice, make it deterministic",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "Overmind 13:45, 5 Dec (inference from examples.rs ~592, not reproduced); SW-6098 report. Independent of D3974: same file must give the same answer. Opus, 40 min.",
+      "body": "Overmind 13:45, 5 Dec (inference from examples.rs ~592, not reproduced); SW-6098 report. Independent of D3974: same file must give the same answer. Opus, 40 min.\n\n13:42 Opus lane started (est. 40 min).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
