@@ -10,7 +10,7 @@
 
 namespace Aoc.Year2024.Day12
 import Aoc.Common (Direction, Position, directions)
-import Std (Bool, Char, DecEq, Fail, IO, List, Map, Nat, Option, Parse, Set, Text, Void)
+import Std (Bool, Char, Fail, Graph, IO, List, Map, Nat, Option, Parse, Text)
 
 def main(): {IO, Fail} () :=
   let garden := parseGarden IO.readAll()
@@ -53,52 +53,20 @@ def Garden.sameAcross (garden: Garden) (position: Position) (direction: Directio
 def Garden.neighboursGrowing (garden: Garden) (plant: Char) (position: Position): List Position :=
   directions.filterMap position.step |> .filter (next => garden.plantAt next == Some plant)
 
---| How many positions the fill has still to visit: it gets smaller each time
---| the fill takes a plot.
-def Garden.unvisited (garden: Garden) (visited: Set Position): Nat :=
-  garden.positions.count (position => position ∉ visited)
-
 --| A position growing a plant is on the list.
 theorem Garden.positionsComplete ∀ (garden: Garden) (position: Position) (plant: Char)
     (grows: garden.plantAt position = Some plant):
     position ∈ garden.positions :=
   Map.memKeysOfContains garden.plots position (Map.containsOfGet garden.plots position plant grows)
 
---| Taking a plot not yet visited leaves fewer to visit.
-theorem Garden.unvisitedInsert ∀ (garden: Garden) (visited: Set Position) (position: Position) (plant: Char)
-    (grows: garden.plantAt position = Some plant)
-    (fresh: visited.contains position = False):
-    garden.unvisited (visited.insert position) < garden.unvisited visited :=
-  List.countLtMem garden.positions
-    (other => other ∉ visited.insert position)
-    (other => other ∉ visited)
-    (other member kept =>
-      match same: visited.contains other with
-        | True => rewrite Set.containsInsertMono visited position other same at kept then kept
-        | False => byComputing)
-    position
-    (garden.positionsComplete position plant grows)
-    (rewrite fresh)
-    (rewrite Set.containsInsert position visited)
+--| The plots touching `position` that grow its plant; none off the map.
+def Garden.sameNeighbours (garden: Garden) (position: Position): List Position := match garden.plantAt position with
+  | Some plant => garden.neighboursGrowing plant position
+  | None => []
 
---| The plots growing `plant` reachable from the stack, joined to `members`:
---| a depth-first flood fill. `visited` has the members, for quick lookup.
-def Garden.fill (garden: Garden) (plant: Char) (stack: List Position) (visited: Set Position) (members: List Position):
-    List Position
-    decreasing (garden.unvisited visited, stack.length)
-:=
-  match stack with
-    | [] => members
-    | [position, ..rest] =>
-      if fresh: visited.contains position = False then
-        if grows: garden.plantAt position = Some plant then
-          garden.fill plant
-            (garden.neighboursGrowing plant position ++ rest)
-            (visited.insert position)
-            [position, ..members]
-            [decreasing := Nat.LexLess.First (garden.unvisitedInsert visited position plant grows fresh)]
-        else garden.fill plant rest visited members
-      else garden.fill plant rest visited members
+--| The plots, each with an edge to every plot touching it that grows the same
+--| plant: its connected components are the regions.
+def Garden.plotGraph (garden: Garden): Graph Position := Graph.fromNeighbours garden.sameNeighbours garden.positions
 
 --| A region: the plots joined to each other, growing one plant, each listed
 --| once.
@@ -106,19 +74,12 @@ type Region = { plots: List Position }
 
 --| The region containing `start`: the plots joined to it.
 def Garden.regionOf (garden: Garden) (start: Position): Region := match garden.plantAt start with
-  | Some plant => { plots = garden.fill plant [start] Set.empty [] }
+  | Some _ => { plots = (garden.plotGraph.reachable [start]).toList }
   | None => { plots = [] }
 
---| The regions, each once, from the positions not yet in a region.
-def Garden.regionsFrom (garden: Garden): (starts: List Position) → (seen: Set Position) → List Region
-  | [], seen => []
-  | [start, ..rest], seen =>
-    if start ∈ seen then garden.regionsFrom rest seen
-    else
-      let region := garden.regionOf start
-      [region, ..garden.regionsFrom rest (region.plots.foldLeft seen Set.insert)]
-
-def Garden.regions (garden: Garden): List Region := garden.regionsFrom garden.positions Set.empty
+--| The regions, each once, in the order of their first plot.
+def Garden.regions (garden: Garden): List Region :=
+  garden.plotGraph.components |> .map (component => { plots = component.toList })
 
 --| A plot's sides with a fence: those not facing the same plant.
 def Garden.fences (garden: Garden) (position: Position): Nat :=

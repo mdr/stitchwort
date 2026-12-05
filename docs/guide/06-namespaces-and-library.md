@@ -521,7 +521,7 @@ test "zipWith needs equal lengths" := (Vec.zipWith row row (a b => a + b)).toLis
 
 ### Graph and InfiniteGraph
 
-A `Graph v` is each vertex's edges, with their costs, and a list of its vertices: Dijkstra's `Graph.distances` and breadth-first `Graph.breadthFirst` find shortest paths, both proved, and `Graph.reachable` gives the set of vertices reachable from some sources. `Graph.fromEdges` builds one with nothing to prove, and `Graph.fromNeighbours` one from each vertex's neighbours at a cost of 1 each. For vertices that can be numbered densely, such as a grid's positions row by row, `graph.distances (index := …) sources` keeps the search's costs in arrays rather than maps, about twice as fast, with a `Graph.Index` that numbers them and proves two facts about its numbers.
+A `Graph v` is each vertex's edges, with their costs, and a list of its vertices: Dijkstra's `Graph.distances` and breadth-first `Graph.breadthFirst` find shortest paths, both proved, and `Graph.reachable` gives the set of vertices reachable from some sources. `Graph.fromEdges` builds one with nothing to prove, and `Graph.fromNeighbours` one from each vertex's neighbours at a cost of 1 each. When every edge goes both ways, `graph.components` lists the connected components, each a set of vertices, with every vertex in exactly one (`Graph.componentsOnce`) and each component the vertices reachable from any one of its own (`Graph.componentsClass`). For vertices that can be numbered densely, such as a grid's positions row by row, `graph.distances (index := …) sources` keeps the search's costs in arrays rather than maps, about twice as fast, with a `Graph.Index` that numbers them and proves two facts about its numbers.
 
 The vertex list is what lets those searches end. When the vertices have no bound, such as the values a calculator can show, use an `InfiniteGraph v`: each vertex's edges and nothing else, built with `InfiniteGraph.fromNeighbours` or `InfiniteGraph.fromEdges`, or from a finite graph with `graph.toInfinite`; `graph.restrictTo vertices` goes the other way, keeping the edges onto `vertices` as a finite `Graph`. Its searches end at a number of steps you give: `graph.reachableWithin sources (steps := n)` is the set of vertices at most `n` edges from the sources, and `graph.breadthFirstWithin sources (steps := n)` the fewest edges to each. `InfiniteGraph.reachableWithinIff` proves the first is exactly what `graph.ReachableWithin sources n` says: some walk of at most `n` edges ends there. When what bounds the search is how many vertices it can meet, rather than how far they are, `graph.reachableAtMost sources (vertices := n)` gives `Some` of every reachable vertex if there are at most `n`, and `None` if there are more (`InfiniteGraph.reachableAtMostSome` and `InfiniteGraph.reachableAtMostNone`); if you can list every reachable vertex in `n` places, `InfiniteGraph.reachableAtMostOfBound` proves it gives `Some`.
 
@@ -544,6 +544,11 @@ def ring: Graph Nat := Graph.fromNeighbours (n => [(n + 1) % 5]) (0 ..< 5)
 
 test "around the ring" := (ring.reachable [3]).toList == [0, 1, 2, 3, 4]
 test "or within a limit" := (ring.toInfinite.reachableWithin [3] (steps := 1)).toList == [3, 4]
+
+-- Roads that go both ways, 0-1-2 and 3-4: the connected components.
+def roads: Graph Nat := Graph.fromNeighbours (n => [n + 1, n - 1].filter (m => m / 3 == n / 3 && m != n)) (0 ..< 5)
+
+test "two islands" := roads.components.map .toList == [[0, 1, 2], [3, 4]]
 
 -- The calculator on a screen showing 0 to 9: the presses that stay on it.
 test "on a small screen" := ((presses.restrictTo (0 ..< 10)).reachable [0]).toList == [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]

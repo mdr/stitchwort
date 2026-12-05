@@ -14,7 +14,9 @@
 --|
 --| [`Graph.fromEdges`] builds a graph from an edge function and a list of
 --| vertices with nothing to prove, and [`Graph.reachable`] returns the vertices
---| reachable from some sources, whatever the edges cost.
+--| reachable from some sources, whatever the edges cost. For a graph whose
+--| edges each go both ways, [`Graph.components`] lists its connected
+--| components.
 --|
 --| Both searches end without fuel because every edge leads to one of the
 --| graph's listed `vertices`: each round settles one more of them, or shrinks
