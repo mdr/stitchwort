@@ -44205,15 +44205,17 @@
     {
       "id": 6063,
       "title": "L-UNUSED-ABILITY false positive: says Fail is never performed when a call on the left of |> (or a call with named arguments) performs it (AoC 2026 day 5 solvePart2: explore … (known := start) … |> .toList |> .sum; removing {Fail} gives E-ABILITY)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From the AoC session, 5 Dec ~10:00 (aoc c17a9a049). Bug: reproduce first with the smallest case (pipe vs named args), fix, test failing before. Sonnet, 25 min. Next free slot (AoC priority).\n\n10:15 Sonnet lane started (est. 25 min).",
+      "body": "From the AoC session, 5 Dec ~10:00 (aoc c17a9a049). Bug: reproduce first with the smallest case (pipe vs named args), fix, test failing before. Sonnet, 25 min. Next free slot (AoC priority).\n\n10:15 Sonnet lane started (est. 25 min).\n\nMerged and verified (lint example, hashes, pins). Model result: Sonnet, worked, 14 min (est. 25). Follow-up SW-6072.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
-      "commits": []
+      "commits": [
+        "e914c6fbe"
+      ]
     },
     {
       "id": 6064,
