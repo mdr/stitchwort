@@ -84,7 +84,7 @@ def Holders.of (holders: Holders) (colour: Colour): List Colour := match holders
 --| Bags and the bags that hold them, each step out costing 1.
 def Rules.graph (rules: Rules): Graph Colour :=
   let holders := rules.holders
-  Graph.fromSteps holders.of (rules.all.map .colour)
+  Graph.fromNeighbours holders.of (rules.all.map .colour)
 
 --| The colours that can eventually contain a bag of `colour`.
 def Rules.outside (rules: Rules) (colour: Colour): Set Colour :=

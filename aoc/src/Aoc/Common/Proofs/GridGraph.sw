@@ -49,17 +49,17 @@ theorem stepEdgeIntro ∀ (enter: Position → Option Nat) (from next: Position)
 
 --| A walk is a path through the positions it enters, and costs what
 --| entering them costs...
-theorem walkPath ∀ (enter: Position → Option Nat) (states: List Position)
-    (complete: ∀ (position: Position) (cost: Nat) => enter position = Some cost → position ∈ states)
+theorem walkPath ∀ (enter: Position → Option Nat) (vertices: List Position)
+    (complete: ∀ (position: Position) (cost: Nat) => enter position = Some cost → position ∈ vertices)
     (start: Position) (path: List (Position, Nat))
-    (finish: Position) (walked: (stepGraph enter states complete).Walk start path finish):
+    (finish: Position) (walked: (stepGraph enter vertices complete).Walk start path finish):
     isPath (canEnter enter) start (path.map Pair.fst) finish = True
       ∧ Graph.cost path = (path.map Pair.fst).sumBy (enterCost enter) :=
   match path, walked with
     | [], walked => Both (rewrite walked then DecEq.refl finish) byComputing
     | [(next, weight), ..rest], (Both edge later) =>
       let (Both near found) := stepEdgeElim enter start next weight edge
-      let (Both restPath restCost) := walkPath enter states complete next rest finish later
+      let (Both restPath restCost) := walkPath enter vertices complete next rest finish later
       let entered: enterCost enter next = weight := rewrite found
       Both
         (Both near (Both (rewrite found) restPath))
@@ -72,11 +72,11 @@ theorem walkPath ∀ (enter: Position → Option Nat) (states: List Position)
 
 --| ...and a path is a walk, each step costing what entering its position
 --| costs...
-theorem pathWalk ∀ (enter: Position → Option Nat) (states: List Position)
-    (complete: ∀ (position: Position) (cost: Nat) => enter position = Some cost → position ∈ states)
+theorem pathWalk ∀ (enter: Position → Option Nat) (vertices: List Position)
+    (complete: ∀ (position: Position) (cost: Nat) => enter position = Some cost → position ∈ vertices)
     (start: Position) (steps: List Position) (finish: Position)
     (path: isPath (canEnter enter) start steps finish = True):
-    (stepGraph enter states complete).Walk start (steps.map (next => (next, enterCost enter next))) finish :=
+    (stepGraph enter vertices complete).Walk start (steps.map (next => (next, enterCost enter next))) finish :=
   match steps with
     | [] => path.read
     | [next, ..rest] =>
@@ -84,7 +84,9 @@ theorem pathWalk ∀ (enter: Position → Option Nat) (states: List Position)
       let rest2 := path.right
       match found: enter next with
         | Some cost =>
-          Both (stepEdgeIntro enter start next cost near found) (pathWalk enter states complete next rest finish rest2)
+          Both
+            (stepEdgeIntro enter start next cost near found)
+            (pathWalk enter vertices complete next rest finish rest2)
 
 --| ...costing the sum of what entering its positions costs.
 theorem pathWalkCost ∀ (enter: Position → Option Nat) (steps: List Position):

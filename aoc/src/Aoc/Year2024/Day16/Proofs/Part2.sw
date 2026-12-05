@@ -102,7 +102,7 @@ theorem movesWalkBack ∀ (maze: Maze):
               (arithmetic [
                 Graph.costAppend path [(reindeer, way.points)],
                 Graph.costCons reindeer way.points [],
-                Graph.costNil [s := Reindeer],
+                Graph.costNil [v := Reindeer],
                 scoreCons way rest
               ])))
 

@@ -9,16 +9,16 @@ import Std (Bool, Eq, Exists, Graph, List, Nat, Option, Void)
 
 --| The graph whose edges step from a position to each neighbour that can
 --| be entered, costing `enter next` (`None`: it can't be entered). The
---| search's `states` must list every position that can be entered
+--| graph's `vertices` must list every position that can be entered
 --| (`complete`); they are what makes the search end. `Grid.graph` and
 --| `boxGraph` give them.
-def stepGraph (enter: Position → Option Nat) (states: List Position)
-    (complete: ∀ (position: Position) (cost: Nat) => enter position = Some cost → position ∈ states):
+def stepGraph (enter: Position → Option Nat) (vertices: List Position)
+    (complete: ∀ (position: Position) (cost: Nat) => enter position = Some cost → position ∈ vertices):
     Graph Position :=
   {
     edges = position => stepEdges enter position,
-    states,
-    listed = position next weight edge => stepEdgesListed enter states complete position next weight edge
+    vertices,
+    listed = position next weight edge => stepEdgesListed enter vertices complete position next weight edge
   }
 
 --| A step to each neighbour that can be entered, with its cost.
@@ -26,12 +26,12 @@ def stepEdges (enter: Position → Option Nat) (position: Position): List (Posit
   position.neighbours.filterMap (next => enter next |> .map (cost => (next, cost)))
 
 --| Each step leads to a position that can be entered, so to one of the
---| states.
-theorem stepEdgesListed ∀ (enter: Position → Option Nat) (states: List Position)
-    (complete: ∀ (position: Position) (cost: Nat) => enter position = Some cost → position ∈ states)
+--| vertices.
+theorem stepEdgesListed ∀ (enter: Position → Option Nat) (vertices: List Position)
+    (complete: ∀ (position: Position) (cost: Nat) => enter position = Some cost → position ∈ vertices)
     (position next: Position) (weight: Nat)
     (edge: (next, weight) ∈ stepEdges enter position):
-    next ∈ states :=
+    next ∈ vertices :=
   Exists.elim
     (List.anyMember _ position.neighbours
       (List.memFilterMapElim
@@ -85,7 +85,7 @@ theorem memPositionsOfWithin ∀ (height width: Nat) (position: Position)
 
 --| The graph of rows of cells: entering a position costs `enter` of it and
 --| its cell (`None`: it can't be entered); off the rows, nothing can be
---| entered. Its `states` are every cell's position, computed when the graph
+--| entered. Its `vertices` are every cell's position, computed when the graph
 --| is built: build it once.
 def cellsGraph (rows: List (List a)) (enter: Position → a → Option Nat): Graph Position :=
   stepGraph (cellsEnter rows enter) ((cells rows).map Pair.fst) (position c found =>

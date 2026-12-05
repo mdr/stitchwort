@@ -172,7 +172,7 @@ theorem Maze.movesListed ∀ (maze: Maze) (backwards: Bool) (reindeer next: Rein
 --| tiles; `backwards` follows each move the other way.
 def Maze.graph (maze: Maze) (backwards: Bool): Graph Reindeer := {
   edges = maze.moves backwards,
-  states = maze.reindeer,
+  vertices = maze.reindeer,
   listed = reindeer next weight edge => maze.movesListed backwards reindeer next weight edge
 }
 
