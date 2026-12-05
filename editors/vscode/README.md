@@ -22,6 +22,7 @@ Syntax colouring for `.sw` files, and a thin client for the language server
   `List.length`) its type colour; constructors, fields and locals their own.
   `docs/proposals/vscode-colours.md` has the table for each default theme.
 - `?` goal holes are highlighted; the language server shows each hole's goal on hover, in the diagnostic, and in the Goals panel.
+- **Typing symbols:** `\` and a name offers the symbol (`\subseteq` ⊆, `\supseteq` ⊇, `\cup` ∪, `\cap` ∩, `\in` ∈, `\forall` ∀, `\exists` ∃, `\to` →, `\and`, `\or`, `\neg`, `\le`, `\ge`, `\ne`, `\iff`, `\notin`); accepting it replaces the backslash and name (`unicodeInput.js`).
 - **From the server**, through the standard protocol: diagnostics as you type,
   go to definition, find references, hover, the outline, completion (locals,
   names in scope, members after a `.`, and library names that add their

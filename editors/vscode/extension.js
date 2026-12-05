@@ -17,6 +17,7 @@ const typeSearch = require('./typeSearch');
 const fs = require('fs');
 const path = require('path');
 const rebuild = require('./rebuild');
+const unicodeInput = require('./unicodeInput');
 
 /** @type {LanguageClient | undefined} */
 let client;
@@ -431,6 +432,7 @@ function openGoalsFor(document) {
 
 function activate(context) {
   context.subscriptions.push(
+    unicodeInput.register(vscode),
     vscode.commands.registerCommand('stitchwort.showGoals', openGoalPanel),
     vscode.commands.registerCommand('stitchwort.restartServer', restartServer),
     vscode.window.onDidChangeTextEditorSelection(scheduleGoal),
