@@ -8,7 +8,7 @@ def main(): {IO, Fail} () :=
 type Button =
   | Append (digits: Nat)
   | Times (factor: Nat)
-  | DividedBy (divisor: Nat)
+  | DivideBy (divisor: Nat)
   | Replace (pattern: Nat) (replacement: Nat)
   | Octal
   | Backspace
@@ -20,7 +20,7 @@ def button(): {Parse Char} Button :=
   let pressed := Parse.oneOf [
     () => Parse.pick [("oct", Octal), ("bksp", Backspace)],
     () => Times (Parse.char '*'; Parse.nat()),
-    () => DividedBy (Parse.char '/'; Parse.nat()),
+    () => DivideBy (Parse.char '/'; Parse.nat()),
     () =>
       let digits := Parse.nat()
       match Parse.optional (() => (Parse.text "->"; Parse.nat())) with
@@ -33,7 +33,7 @@ def button(): {Parse Char} Button :=
 def Button.press (button: Button) (value: Nat): Nat := match button with
   | Append digits => value * Nat.pow 10 digits.digits.length + digits
   | Times factor => value * factor
-  | DividedBy divisor => value / divisor
+  | DivideBy divisor => value / divisor
   | Replace pattern replacement => value.toText.splitOn pattern.toText |> .joinWith replacement.toText |> readDecimal
   | Octal => octal value
   | Backspace => value / 10
