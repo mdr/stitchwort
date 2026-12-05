@@ -1,5 +1,5 @@
 {
-  "next": 6063,
+  "next": 6064,
   "tickets": [
     {
       "id": 47,
@@ -44187,6 +44187,19 @@
       "labels": [],
       "epic": "aoc-common",
       "body": "Matt's request via the AoC session, 5 Dec ~09:30. Sonnet, est. 40 min. Results/hashes may change.\n\n09:32 Sent to Overmind's standing build lane (Sonnet, est. 40 min).",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6063,
+      "title": "L-UNUSED-ABILITY false positive: says Fail is never performed when a call on the left of |> (or a call with named arguments) performs it (AoC 2026 day 5 solvePart2: explore … (known := start) … |> .toList |> .sum; removing {Fail} gives E-ABILITY)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From the AoC session, 5 Dec ~10:00 (aoc c17a9a049). Bug: reproduce first with the smallest case (pipe vs named args), fix, test failing before. Sonnet, 25 min. Next free slot (AoC priority).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
