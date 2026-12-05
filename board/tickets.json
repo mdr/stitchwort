@@ -1,5 +1,5 @@
 {
-  "next": 6099,
+  "next": 6102,
   "tickets": [
     {
       "id": 47,
@@ -44708,6 +44708,45 @@
       "labels": [],
       "epic": "goal-as-written",
       "body": "Overmind 13:25, 5 Dec: SW-6060's narrowing never reached for this file; window de797a78b..5a5ce2ccd masked by earlier snapshot failures. Possibly an acceptance change (a rewrite that should report nothing to replace). Opus, 35 min: confirm by reading/instrumenting before any bisect; decide with function-equations.md §7.3 whether the rejection should stand (if it's a design question, a D question).\n\n13:24 Opus lane started (est. 35 min).",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6099,
+      "title": "Pre-commit hook in a worktree checks .sw files against main's std, not the worktree's (SW-6096 forced --no-verify; SW-6066 lost 3 min to the same in checks): pass --std-dir for the worktree the hook runs in",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "dev-loop-speed",
+      "body": "From SW-6096, 5 Dec. Sonnet.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6100,
+      "title": "Float.Model.signBit as 2^63 ≤ b, so Float/Theory's sign-bit lemmas (signClear, wholeSignClear, signClearUp, positiveSignClear) and their ~10 consumers read ≤/< (from SW-6096)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From SW-6096, 5 Dec. Sonnet.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6101,
+      "title": "rewrite with a < fact: let rewrite use a < b as Nat.leq b a = False directly (today needs .leqFalse); and a Nat.inspect giving ≤/< facts from a match on Nat.leq (from SW-6096)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From SW-6096, 5 Dec. Sonnet.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
