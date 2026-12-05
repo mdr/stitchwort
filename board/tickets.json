@@ -1,5 +1,5 @@
 {
-  "next": 6114,
+  "next": 6115,
   "tickets": [
     {
       "id": 47,
@@ -44919,6 +44919,19 @@
       "labels": [],
       "epic": "performance",
       "body": "lazy-natives.md §7 stage 3. Opus, 45 min. After stage 1; independent of stage 2.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6114,
+      "title": "Guard: a test that a program importing only Std (List, Nat) loads no std/Int or std/Omega unit (the check-closed bench's program), so an arithmetic proof in an early std file fails a named test instead of a +345% bench step; second time after SW-6022 (SW-6109)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "From SW-6109, 5 Dec. Sonnet, 20 min.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
