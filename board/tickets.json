@@ -1,5 +1,5 @@
 {
-  "next": 6096,
+  "next": 6097,
   "tickets": [
     {
       "id": 47,
@@ -44657,6 +44657,19 @@
       "labels": [],
       "epic": "dev-loop-speed",
       "body": "From SW-6079 (Overmind), 5 Dec. Sonnet.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6096,
+      "title": "Std sweep: the ~100 remaining Nat.leq … = True/False hypotheses (Int, Float, List/Filter, Omega, Text, Bool; ~12 aoc proof files) to ≤/< form, plus a Nat.ltIffLeqFalse rewrite helper so = False proofs can rewrite with a < fact (from SW-6066)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From SW-6066, 5 Dec. Sonnet, 45 min; statements checked one by one at merge.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
