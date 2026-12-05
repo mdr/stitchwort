@@ -354,6 +354,24 @@ graph probe is not a native at all (`byComputing` on closed sides compares
 them unglued, and the unifier's `forced_rules` forces two values while
 checking `Std.Eq.trans`'s arguments).
 
+**Stage 2 as built (SW-6112, folded into SW-6111's branch).** The
+unifier's number comparison is `compare_lazily`. It never hides an unknown
+that `compare` would have solved: an unknown is a base that isn't a call,
+so it reaches `assign` or `same` as it does under `compare`. `compare_lazily`
+keeps a call unforced only in two places: handed to `same` against another
+base with no `Succ`s left on either side, where the unifier compares it as
+any call (an unknown on the other side is solved with the call, which
+equals its unfolding; two calls of one definition by their arguments, D483,
+and otherwise unfolded); or left inside the other side handed to `assign`,
+whose solution then holds the call instead of its unfolding, the same
+value. A call whose unfolding holds an unknown under `Succ`s
+(`f x` ↦ `Succ ?m` against `3`) is unfolded, since a call against a number,
+or against a side with more `Succ`s, is always unfolded first. The one
+place a different solution can come out is the call-against-call
+shortcut, solving unknowns in the arguments, which the unifier already
+used for every other glued call. Measured:
+`a1` 4,373, `a9` 3,405, `a3` 7,561, `a4` 7,004 steps (all un-ignored).
+
 ## 8. Questions for Matt
 
 **D3963: build lazy natives as designed here? [rec: yes]**

@@ -2361,7 +2361,7 @@ fn forced_rules(
     // unify by solving `?x` with `2`, and `Succ (x + ?d)` and `Succ (Succ x)`
     // by `plus_rule`.
     if !is_meta(&a) && !is_meta(&b) && (native::nat_like(g, &a) || native::nat_like(g, &b)) {
-        return native::compare(
+        return native::compare_lazily(
             g,
             &a,
             &b,

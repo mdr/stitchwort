@@ -445,10 +445,9 @@ fn unseen_program(theorems: &str) -> String {
 /// ordinary definition in place of `<` the same theorem takes 397 steps.
 ///
 /// Main: 23.6 M steps; the experiment patch: 4,373; lazy natives (stage 1):
-/// 4.1 M, all in the unifier's `native::compare`, and 4,373 with stage 2's
-/// `compare_lazily` as well.
+/// 4.1 M, all in the unifier's `native::compare`; with the unifier on
+/// `compare_lazily` (stage 2): 4,373.
 #[test]
-#[ignore = "lazy natives stage 2, the unifier on compare_lazily: SW-6112"]
 fn a_comparison_of_counts_is_a_hypothesis_without_counting() {
     assert_steps_under(
         "a1",
@@ -482,9 +481,8 @@ fn nat_leq_over_a_count_is_a_hypothesis_without_counting() {
 ///
 /// Main: 11.9 M steps; the experiment patch: 11.7 M, unchanged, as the
 /// note's correction 2 says; lazy natives (stage 1): 4.1 M, in the
-/// unifier, and 3,405 with stage 2's `compare_lazily` as well.
+/// unifier; with stage 2: 3,405.
 #[test]
-#[ignore = "lazy natives stage 2, the unifier on compare_lazily: SW-6112"]
 fn a_count_below_a_bound_is_a_hypothesis_without_counting() {
     assert_steps_under(
         "a9",
@@ -500,7 +498,7 @@ fn a_count_below_a_bound_is_a_hypothesis_without_counting() {
 /// measure in the kernel for each recursive call (the diagnosis's site 4).
 ///
 /// Main: 220 M steps; the experiment patch: 95 M; lazy natives (stage 1):
-/// 61 M, 57 M with stage 2 as well. What is left is conversion between
+/// 61 M; with stage 2: 57 M. What is left is conversion between
 /// `Nat.leq (Succ (unseen x)) (Succ k)` (from `h: unseen x < Succ k`) and
 /// `Nat.leq (unseen x) k`: two calls of the native with different
 /// arguments are both run, and the native reads each number in full,
@@ -526,10 +524,8 @@ fn a_decreasing_measure_is_not_computed_by_checking_the_recursion() {
 /// resources on main for day 5).
 ///
 /// Main: 39.4 M steps; the experiment patch: 7,004; lazy natives (stage 1):
-/// 6.2 M, and 7,004 with stage 2's `compare_lazily` as well, so stage 3
-/// may not be needed for it.
+/// 6.2 M; with stage 2: 7,004.
 #[test]
-#[ignore = "lazy natives stage 2, the unifier on compare_lazily: SW-6112"]
 fn matching_on_an_exists_under_a_count_comparison_does_not_count() {
     assert_steps_under(
         "a4",
@@ -547,9 +543,8 @@ fn matching_on_an_exists_under_a_count_comparison_does_not_count() {
 /// the comparison (3.9 M under the experiment).
 ///
 /// Main: 39.6 M steps; the experiment patch: 3.9 M; lazy natives (stage 1):
-/// 8.4 M, and 7,561 with stage 2's `compare_lazily` as well.
+/// 8.4 M; with stage 2: 7,561.
 #[test]
-#[ignore = "lazy natives stage 2, the unifier on compare_lazily: SW-6112"]
 fn exists_elim_under_a_count_comparison_does_not_count() {
     assert_steps_under(
         "a3",
