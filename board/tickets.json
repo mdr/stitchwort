@@ -44558,12 +44558,12 @@
     {
       "id": 6088,
       "title": "Guide drift: 10-proofs.md's two goal outputs (errors/induct.sw, errors/guard-induct.sw) now show the goal as written plus 'computes to' (SW-5994), and 05-interfaces.md's interfaces.sw#determined snippet no longer matches the formatted example; guide::the_guide_quotes_its_examples_and_the_compiler fails",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "docs-tutorials",
-      "body": "Found by SW-5739's verifier, 5 Dec. Update the quoted blocks and any prose that reads the old goal. Sonnet, 10 min, no build (main's binary).",
+      "body": "Found by SW-5739's verifier, 5 Dec. Update the quoted blocks and any prose that reads the old goal. Sonnet, 10 min, no build (main's binary).\n\n12:24 Sonnet lane started (est. 10 min).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
