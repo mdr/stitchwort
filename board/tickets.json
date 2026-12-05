@@ -1,5 +1,5 @@
 {
-  "next": 6106,
+  "next": 6109,
   "tickets": [
     {
       "id": 47,
@@ -44780,7 +44780,7 @@
       "where": "",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "Overmind 13:45, 5 Dec (inference from examples.rs ~592, not reproduced); SW-6098 report. Independent of D3974: same file must give the same answer. Opus, 40 min.\n\n13:42 Opus lane started (est. 40 min).",
+      "body": "Overmind 13:45, 5 Dec (inference from examples.rs ~592, not reproduced); SW-6098 report. Independent of D3974: same file must give the same answer. Opus, 40 min.\n\n13:42 Opus lane started (est. 40 min).\n\nOpus 13:42-13:54: not a determinism bug. Quick-tier example sweeps sample 1 in 4 per day (share() → daily_tier_sample_by, FNV-1a(name)+day % 4); the example was outside 4 Dec's sample (day 20791 → 3), first sampled 5 Dec. Fresh CLI, harness alone and one shared session all accept it. Fixed a real leak found on the way: unfold_path::without left its thread switch off after a panic (9622ad2eb, with a test). Model result: Opus, worked, 12 min (est. 40).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
@@ -44807,6 +44807,45 @@
       "labels": [],
       "epic": "std-library",
       "body": "From SW-6067, 5 Dec. Sonnet.\n\n13:43 Sonnet lane started (est. 35 min).",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6106,
+      "title": "List.sortTimeAtMost for the Ord form of sort (only sortBy/sortOn have time lemmas); then NonEmptyList.sort's (from SW-6105)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From SW-6105, 5 Dec. Sonnet, 20 min.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6107,
+      "title": "Overmind rolling reports: state each run's EXAMPLES_SEED (quick-tier sweeps test 1 in 4 examples a day), so a 'full pass' says which examples it covered; consider running a commit's affected examples unsampled (from SW-6103)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "test-infra",
+      "body": "From SW-6103, 5 Dec. Sonnet.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6108,
+      "title": "Audit the elaborator's thread_local! switches for set-then-restore code that leaks after a panic, as unfold_path::without did (fixed in SW-6103)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "From SW-6103, 5 Dec. Sonnet.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
