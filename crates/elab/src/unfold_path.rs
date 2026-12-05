@@ -71,12 +71,19 @@ pub(crate) fn note_kept() {
     KEPT.with(|k| k.set(k.get() + 1));
 }
 
-/// `f` with the step off, as before it existed.
+/// `f` with the step off, as before it existed. The switch is put back even
+/// if `f` panics: a test sweep or the command line catches the panic and
+/// goes on checking other files on the same thread, which must not find the
+/// step still off.
 pub(crate) fn without<T>(f: impl FnOnce() -> T) -> T {
-    let was = OFF.with(|o| o.replace(true));
-    let out = f();
-    OFF.with(|o| o.set(was));
-    out
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            OFF.with(|o| o.set(self.0));
+        }
+    }
+    let _restore = Restore(OFF.with(|o| o.replace(true)));
+    f()
 }
 
 /// `once`, and if it fails after a result of the step was kept during it,
@@ -329,5 +336,19 @@ fn marked(t: &Term) -> Option<&Term> {
     match t {
         Term::Ann(e, ty) if matches!(**ty, Term::Meta(OCCURRENCE)) => Some(e),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{enabled, without};
+
+    /// A panic inside [`without`] leaves the step on for whatever the thread
+    /// checks next (SW-6103).
+    #[test]
+    fn the_step_is_back_on_after_a_panic_inside_without() {
+        let caught = std::panic::catch_unwind(|| without(|| panic!("inside")));
+        assert!(caught.is_err());
+        assert!(enabled());
     }
 }
