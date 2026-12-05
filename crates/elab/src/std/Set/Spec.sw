@@ -742,6 +742,18 @@ theorem Set.sizePositive ∀ [auto ord: Ord k] (s: Set k) (key: k) (present: key
     | [] => Void.impossible (rewrite c at ((Set.memToList s key).backward present: key ∈ Set.toList s))
     | [first, ..rest] => rewrite Set.sizeToList s, c then arithmetic
 
+--| A set that isn't empty has an element.
+theorem Set.memOfNotEmpty ∀ [auto ord: Ord k] (s: Set k) (notEmpty: s.isEmpty = False): ∃ (x: k) => x ∈ s :=
+  match found: Map.memOfNotEmpty s.items notEmpty with | Witness key member => Witness key member
+
+--| A set with an element isn't empty.
+theorem Set.notEmptyOfMem ∀ [auto ord: Ord k] (s: Set k) (key: k) (present: key ∈ s): s.isEmpty = False :=
+  match empty: s.isEmpty with
+    | False => byComputing
+    | True =>
+      let zero: Set.size s = 0 := empty.read
+      Void.impossible (arithmetic [Set.sizePositive s key present])
+
 theorem Set.unionEmpty ∀ [auto ord: Ord k] (a: Set k): Set.union a Set.empty = a :=
   Set.ext (Set.union a Set.empty) a (key => rewrite Set.containsUnion a key Set.empty then Bool.orFalse (key ∈ a))
 
