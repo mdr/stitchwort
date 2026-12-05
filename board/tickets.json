@@ -1,5 +1,5 @@
 {
-  "next": 6075,
+  "next": 6076,
   "tickets": [
     {
       "id": 47,
@@ -44356,6 +44356,19 @@
       "labels": [],
       "epic": "performance",
       "body": "Matt via the AoC session, 5 Dec ~10:35. Repro: STITCHWORT_JOBS=2 stitchwort check --no-cache Aoc.Year2026.Day05 from aoc/ (main 65531b264+): 'still checking explore: over 250,000,000 evaluation steps … unfolding unseen'. Test: a small example with a decreasing measure counting over a large range, checked under a step budget. Measured 58.1 s at load 19. Opus, 45 min. Profile first (profile-before-optimising). Next Speedwell slot after SW-6073.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6075,
+      "title": "std: Set.isEmpty s = False gives a member (∃ (x ∈ s), plus a form returning the witness, e.g. Set.memOfNotEmpty) and Map's twin, so code can test .isEmpty and still prove a measure shrinks (AoC 2026 day 5's explore uses .min only for the witness)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "Matt, 5 Dec ~10:40: 'yes' (asked whether day 5 needs .min for the decreasing proof). DeepSeek, 15 min; then the AoC session switches day 5 to if empty: found.isEmpty.\n\n10:36 DeepSeek started (est. 15 min).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
