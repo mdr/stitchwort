@@ -1,7 +1,7 @@
 namespace Aoc.Year2026.Day05.Proofs
 import Aoc.Year2026.Day05 (..)
 import Aoc.Year2026.Day05.Spec (..)
-import Std (Decidable, Graph, List, Nat, Set)
+import Std (Decidable, Graph, Iff, List, Nat, Set)
 
 -- The lemmas below take the screen's limit as a variable, not `displayLimit`: with the number itself,
 -- checking them makes the checker compute every comparison with it (SW-6074).
@@ -105,10 +105,11 @@ theorem part2Sum ∀ (buttons: List Button):
     _ = reached.toList.sumBy (key => key) := Set.sumByToList reached (key => key)
     _ = reached.toList.sum := Std.Eq.flipped (List.sumIsSumBy reached.toList)
 
-theorem part2Members ∀ (buttons: List Button) (value: Nat):
-    value ∈ (((buttonGraph buttons).restrictTo (0 ..< displayLimit)).reachable [0]).toList
-      ↔ ReachableOnScreen buttons value :=
-  let graph := (buttonGraph buttons).restrictTo (0 ..< displayLimit)
+theorem membersBelow ∀ (limit: Nat) (buttons: List Button) (value: Nat):
+    value ∈ ((graphBelow limit buttons).reachable [0]).toList
+      ↔ ∃ (sequence: List Button) => sequence ⊆ buttons
+        ∧ sequence.foldLeft 0 (value button => pressBelow limit button value) = value :=
+  let graph := graphBelow limit buttons
   let reached := graph.reachable [0]
   let listed: (value ∈ reached.toList) ↔ (value ∈ reached) := Set.memToList reached value
   let found: (value ∈ reached) ↔ graph.Reachable [0] value := Graph.reachableIff graph [0] value
@@ -118,16 +119,26 @@ theorem part2Members ∀ (buttons: List Button) (value: Nat):
       let zero: 0 = source := match isSource with
         | Inl same => same
         | Inr none => none.impossible
-      let fromZero: (graphBelow displayLimit buttons).Walk 0 path value := rewrite <- zero at walked then walked
-      let (sequence, allOffered, shows) := walkPresses displayLimit buttons 0 path value fromZero
-      (sequence, allOffered, rewrite showsOnScreenBelow 0 sequence then shows),
+      walkPresses limit buttons 0 path value (rewrite <- zero at walked then walked),
     backward = (sequence, allOffered, shows) =>
-      let (path, walked) :=
-        pressesWalk displayLimit buttons 0 sequence value allOffered
-          (rewrite <- showsOnScreenBelow 0 sequence then shows)
-      let reachable: graph.Reachable [0] value := Witness 0 (Witness path (Both (Inl byComputing) walked))
-      listed.backward (found.backward reachable)
+      let (path, walked) := pressesWalk limit buttons 0 sequence value allOffered shows
+      listed.backward (found.backward (Witness 0 (Witness path (Both (Inl byComputing) walked))))
   }
+
+theorem onScreenBelow ∀ (buttons: List Button) (value: Nat):
+    (∃ (sequence: List Button) => sequence ⊆ buttons
+      ∧ sequence.foldLeft 0 (value button => pressBelow displayLimit button value) = value)
+      ↔ ReachableOnScreen buttons value :=
+  {
+    forward = (sequence, allOffered, shows) => (sequence, allOffered, rewrite showsOnScreenBelow 0 sequence then shows),
+    backward = (sequence, allOffered, shows) =>
+      (sequence, allOffered, rewrite <- showsOnScreenBelow 0 sequence then shows)
+  }
+
+theorem part2Members ∀ (buttons: List Button) (value: Nat):
+    value ∈ (((buttonGraph buttons).restrictTo (0 ..< displayLimit)).reachable [0]).toList
+      ↔ ReachableOnScreen buttons value :=
+  Iff.trans (membersBelow displayLimit buttons value) (onScreenBelow buttons value)
 
 theorem part2Correct ∀ (buttons: List Button):
     ∃ (values: List Nat) => List.Distinct values
