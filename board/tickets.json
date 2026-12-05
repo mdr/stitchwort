@@ -44799,12 +44799,12 @@
     {
       "id": 6105,
       "title": "NonEmptyList part 3: sortBy/sort time bound (needs a List.toNonEmpty.time lemma and a first buildRuns step bridge), memTake/memDrop, memWithIndex, mapId, mapZipWith, maximumAppend (SW-6019 gap map; from SW-6067)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "From SW-6067, 5 Dec. Sonnet.",
+      "body": "From SW-6067, 5 Dec. Sonnet.\n\n13:43 Sonnet lane started (est. 35 min).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
