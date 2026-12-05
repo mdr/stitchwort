@@ -1299,9 +1299,7 @@ theorem insideBoth ∀ (a b: Set Nat): a ∩ b ⊆ a ∪ b :=
   Set.subsetTrans (a ∩ b) a (a ∪ b) (Set.intersectSubsetLeft a b) (Set.subsetUnionLeft a b)
 
 theorem unionGrows ∀ (a b c: Set Nat) (ab: a ⊆ b): a ∪ c ⊆ b ∪ c :=
-  Set.unionSubset a c (b ∪ c)
-    (Set.subsetTrans a b (b ∪ c) ab (Set.subsetUnionLeft b c))
-    (Set.subsetUnionRight b c)
+  Set.unionSubset a c (b ∪ c) (Set.subsetTrans a b (b ∪ c) ab (Set.subsetUnionLeft b c)) (Set.subsetUnionRight b c)
 ```
 
 Write `∀` for a hypothesis that is about every value, as `all` and `comm` are. A theorem's own variables go before the colon, either in brackets (`theorem zeroPlus (n: Nat): 0 + n = n`) or after `∀` (`theorem zeroPlusAll ∀ (n: Nat): 0 + n = n`); the two state the same thing. A `∀` after the colon gets the warning `L-THEOREM-BINDERS`, and the editor's quick fix moves its variables before the colon. Goals and messages show a function type whose result is plainly a statement with `∀`, however it was written ([the syntax reference](../syntax.md#logic-notation-in--and-exists) says when).
