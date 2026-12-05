@@ -1,5 +1,6 @@
 -- Chapter 6: a tour of the standard library.
 import Std (Array, Bag, Each, Either, Int, List, Map, NonEmptyList, Nat, Option, Result, Set, Text, Vec)
+import Std (Graph, InfiniteGraph)
 import Std.Each (each)
 
 -- begin lists
@@ -193,3 +194,17 @@ def withMove (board: Array Nat) (i: Nat): (Array Nat, Array Nat) := (board, boar
 
 test "a copy leaves the original as it was" := withMove [0, 0].toArray 1 == ([0, 0].toArray, [0, 1].toArray)
 -- end array-copy
+
+-- begin graphs
+-- Values a calculator shows after button presses, from 0: unbounded, so no vertex list.
+def presses: InfiniteGraph Nat := InfiniteGraph.fromNeighbours (value => [value + 1, value * 3])
+
+test "within two presses" := (presses.reachableWithin [0] (steps := 2)).toList == [0, 1, 2, 3]
+test "fewest presses" := (presses.breadthFirstWithin [1] (steps := 2)).get 9 == Some 2
+
+-- A finite graph lists its vertices, so a search needs no limit.
+def ring: Graph Nat := Graph.fromNeighbours (n => [(n + 1) % 5]) (0 ..< 5)
+
+test "around the ring" := (ring.reachable [3]).toList == [0, 1, 2, 3, 4]
+test "or within a limit" := (ring.toInfinite.reachableWithin [3] (steps := 1)).toList == [3, 4]
+-- end graphs

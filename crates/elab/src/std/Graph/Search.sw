@@ -18,7 +18,8 @@
 --|
 --| Both searches end without fuel because every edge leads to one of the
 --| graph's listed `vertices`: each round settles one more of them, or shrinks
---| the queue.
+--| the queue. A graph with no such list, whose vertices may be infinitely
+--| many, is an `InfiniteGraph`, searched within a number of steps instead.
 
 --| A graph for a shortest-path search: each vertex's edges, with their costs,
 --| and a list of vertices that every edge leads to.
@@ -1588,10 +1589,18 @@ theorem Graph.visitCovers ∀ [auto ord: Ord v] (depth: Nat) (edges: List (v, Na
             | Inr later =>
               Graph.visitCovers depth rest (settled.insert target depth) [target, ..next] vertex weight later
 
+--| One level of a breadth-first search over each vertex's `edges`: the edges
+--| out of the frontier, visited. It needs no list of vertices, so it serves
+--| both `Graph.breadthFirst` and the step-limited
+--| [`InfiniteGraph.breadthFirstWithin`].
+def Graph.visitLevel [auto ord: Ord v] (edges: v → List (v, Nat)) (depth: Nat) (frontier: List v) (settled: Map v Nat):
+    (Map v Nat, List v) :=
+  Graph.visitEdges depth (frontier.flatMap edges) settled []
+
 --| One level of the search: the edges out of the frontier, visited.
 def Graph.visitFrontier [auto ord: Ord v] (graph: Graph v) (depth: Nat) (frontier: List v) (settled: Map v Nat):
     (Map v Nat, List v) :=
-  Graph.visitEdges depth (frontier.flatMap graph.edges) settled []
+  Graph.visitLevel graph.edges depth frontier settled
 
 --| A frontier visited with vertices added leaves fewer unsettled.
 theorem Graph.visitFewer ∀ [auto ord: Ord v] (graph: Graph v) (depth: Nat) (frontier: List v) (settled more: Map v Nat)
@@ -1664,20 +1673,30 @@ theorem Graph.breadthStep ∀ [auto ord: Ord v] (graph: Graph v) (depth: Nat) (s
         byComputing :=
   rewrite Graph.breadthFrom.unfold graph depth settled frontier (more, [first, ..rest]) found
 
---| What holds at each level of the search, for a `reach` that holds at the sources for 0 and along every edge for one more.
---| Every settled vertex is reached for its cost, at most `depth`; the frontier
---| is exactly the vertices settled at `depth`; each edge out of a vertex settled
---| below it leads to one settled for one more at most; and each source is
---| settled at 0.
-def Graph.BreadthState [auto ord: Ord v] (graph: Graph v) (sources: List v) (reach: v → Nat → Prop) (depth: Nat)
+--| What holds at each level of a breadth-first search over each vertex's
+--| `edges`, for a `reach` that holds at the sources for 0 and along every
+--| edge for one more. Every settled vertex is reached for its cost, at most
+--| `depth`; the frontier is exactly the vertices settled at `depth`; each
+--| edge out of a vertex settled below it leads to one settled for one more
+--| at most; and each source is settled at 0. It needs no list of vertices,
+--| so it serves both [`Graph.BreadthState`] and
+--| [`InfiniteGraph.breadthFirstWithin`].
+def Graph.LevelState [auto ord: Ord v] (edges: v → List (v, Nat)) (sources: List v) (reach: v → Nat → Prop) (depth: Nat)
     (settled: Map v Nat) (frontier: List v):
     Prop :=
   (∀ (vertex: v) (cost: Nat) => settled.get vertex = Some cost → (reach vertex cost) ∧ (cost ≤ depth))
     ∧ ((∀ (vertex: v) => (vertex ∈ frontier) ↔ (settled.get vertex = Some depth))
       ∧ ((∀ (vertex: v) (cost: Nat) => settled.get vertex = Some cost
         → cost < depth
-        → ∀ (next: v) (weight: Nat) => (next, weight) ∈ graph.edges vertex → Graph.Bound settled (cost + 1) next)
+        → ∀ (next: v) (weight: Nat) => (next, weight) ∈ edges vertex → Graph.Bound settled (cost + 1) next)
         ∧ (∀ (source ∈ sources) => Graph.Bound settled 0 source)))
+
+--| What holds at each level of the search: [`Graph.LevelState`] over the
+--| graph's edges.
+def Graph.BreadthState [auto ord: Ord v] (graph: Graph v) (sources: List v) (reach: v → Nat → Prop) (depth: Nat)
+    (settled: Map v Nat) (frontier: List v):
+    Prop :=
+  Graph.LevelState graph.edges sources reach depth settled frontier
 
 --| A bound survives visiting.
 theorem Graph.visitBound ∀ [auto ord: Ord v] (depth: Nat) (edges: List (v, Nat)) (settled: Map v Nat) (next: List v)
@@ -1699,6 +1718,31 @@ def Graph.StepResult [auto ord: Ord v] (graph: Graph v) (sources: List (v, Nat))
         → ∀ (next: v) (weight: Nat) => (next, weight) ∈ graph.edges vertex → Graph.Bound result (cost + 1) next))
 
 --| Each edge out of the frontier leads to a vertex settled for one more at
+--| most, after visiting it: [`Graph.frontierClosed`] for any edge function.
+theorem Graph.levelClosed ∀ [auto ord: Ord v] (edges: v → List (v, Nat)) (sources: List v) (reach: v → Nat → Prop)
+    (depth: Nat) (settled: Map v Nat) (frontier: List v)
+    (invariant: Graph.LevelState edges sources reach depth settled frontier) (vertex: v)
+    (inFrontier: vertex ∈ frontier)
+    (next: v) (weight: Nat)
+    (edge: (next, weight) ∈ edges vertex):
+    Graph.Bound (Graph.visitLevel edges (depth + 1) frontier settled).fst (depth + 1) next :=
+  let (Both settledReach rest) := invariant
+  let outgoing := frontier.flatMap edges
+  let covered :=
+    Graph.visitCovers
+      (depth + 1)
+      outgoing
+      settled
+      []
+      next
+      weight
+      (List.memFlatMapIntro edges vertex (next, weight) frontier inFrontier edge)
+  Exists.elim (Map.getOfContains _ next covered) (cost got =>
+    match Graph.visitNew (depth + 1) outgoing settled [] next cost got with
+      | Inl old => Witness cost (Both got (arithmetic [(settledReach next cost old).right]))
+      | Inr (Both costs others) => Witness cost (Both got (arithmetic [costs])))
+
+--| Each edge out of the frontier leads to a vertex settled for one more at
 --| most, after visiting it.
 theorem Graph.frontierClosed ∀ [auto ord: Ord v] (graph: Graph v) (sources: List v) (reach: v → Nat → Prop) (depth: Nat)
     (settled: Map v Nat) (frontier: List v)
@@ -1707,21 +1751,7 @@ theorem Graph.frontierClosed ∀ [auto ord: Ord v] (graph: Graph v) (sources: Li
     (next: v) (weight: Nat)
     (edge: (next, weight) ∈ graph.edges vertex):
     Graph.Bound (graph.visitFrontier (depth + 1) frontier settled).fst (depth + 1) next :=
-  let (Both settledReach rest) := invariant
-  let edges := frontier.flatMap graph.edges
-  let covered :=
-    Graph.visitCovers
-      (depth + 1)
-      edges
-      settled
-      []
-      next
-      weight
-      (List.memFlatMapIntro graph.edges vertex (next, weight) frontier inFrontier edge)
-  Exists.elim (Map.getOfContains _ next covered) (cost got =>
-    match Graph.visitNew (depth + 1) edges settled [] next cost got with
-      | Inl old => Witness cost (Both got (arithmetic [(settledReach next cost old).right]))
-      | Inr (Both costs others) => Witness cost (Both got (arithmetic [costs])))
+  Graph.levelClosed graph.edges sources reach depth settled frontier invariant vertex inFrontier next weight edge
 
 --| With no next frontier, the search state is the search result.
 theorem Graph.breadthDoneCorrect ∀ [auto ord: Ord v] (graph: Graph v) (sources: List v) (reach: v → Nat → Prop)
@@ -1762,27 +1792,28 @@ theorem Graph.breadthDoneCorrect ∀ [auto ord: Ord v] (graph: Graph v) (sources
             Graph.frontierClosed graph sources reach depth settled frontier invariant vertex inFrontier next weight
                 edge))
 
---| One level keeps the search state.
-theorem Graph.breadthKeeps ∀ [auto ord: Ord v] (graph: Graph v) (sources: List v) (reach: v → Nat → Prop)
+--| One level keeps the search state: [`Graph.breadthKeeps`] for any edge
+--| function.
+theorem Graph.levelKeeps ∀ [auto ord: Ord v] (edges: v → List (v, Nat)) (sources: List v) (reach: v → Nat → Prop)
     (edgesReach: ∀ (vertex: v) (cost: Nat) => reach vertex cost
-      → ∀ (next: v) (weight: Nat) => (next, weight) ∈ graph.edges vertex → reach next (cost + 1)) (depth: Nat)
+      → ∀ (next: v) (weight: Nat) => (next, weight) ∈ edges vertex → reach next (cost + 1)) (depth: Nat)
     (settled: Map v Nat) (frontier: List v) (more: Map v Nat) (nextFrontier: List v)
-    (found: graph.visitFrontier (depth + 1) frontier settled = (more, nextFrontier))
-    (invariant: Graph.BreadthState graph sources reach depth settled frontier):
-    Graph.BreadthState graph sources reach (depth + 1) more nextFrontier :=
+    (found: Graph.visitLevel edges (depth + 1) frontier settled = (more, nextFrontier))
+    (invariant: Graph.LevelState edges sources reach depth settled frontier):
+    Graph.LevelState edges sources reach (depth + 1) more nextFrontier :=
   let (Both settledReach (Both atFrontier (Both closedBelow sourcesBound))) := invariant
-  let edges := frontier.flatMap graph.edges
-  let moreIs: (Graph.visitEdges (depth + 1) edges settled []).fst = more := Eq.cong Pair.fst found
-  let nextIs: (Graph.visitEdges (depth + 1) edges settled []).snd = nextFrontier := Eq.cong Pair.snd found
+  let outgoing := frontier.flatMap edges
+  let moreIs: (Graph.visitEdges (depth + 1) outgoing settled []).fst = more := Eq.cong Pair.fst found
+  let nextIs: (Graph.visitEdges (depth + 1) outgoing settled []).snd = nextFrontier := Eq.cong Pair.snd found
   let grows: ∀ (cost: Nat) (vertex: v) => Graph.Bound settled cost vertex → Graph.Bound more cost vertex :=
-    cost vertex bound => rewrite <- moreIs then Graph.visitBound (depth + 1) edges settled [] cost vertex bound
+    cost vertex bound => rewrite <- moreIs then Graph.visitBound (depth + 1) outgoing settled [] cost vertex bound
   -- What is settled now was settled before, or is new at `depth + 1` and
   -- on the next frontier.
   let origin: ∀ (vertex: v) (cost: Nat) => more.get vertex = Some cost
     → (settled.get vertex = Some cost)
-      ∨ ((cost = depth + 1) ∧ ((vertex ∈ nextFrontier) ∧ (Exists Nat (weight => (vertex, weight) ∈ edges)))) :=
+      ∨ ((cost = depth + 1) ∧ ((vertex ∈ nextFrontier) ∧ (Exists Nat (weight => (vertex, weight) ∈ outgoing)))) :=
     vertex cost got =>
-      rewrite <- nextIs then Graph.visitNew (depth + 1) edges settled [] vertex cost (rewrite moreIs then got)
+      rewrite <- nextIs then Graph.visitNew (depth + 1) outgoing settled [] vertex cost (rewrite moreIs then got)
   Both
     (vertex cost got =>
       match origin vertex cost got with
@@ -1791,10 +1822,10 @@ theorem Graph.breadthKeeps ∀ [auto ord: Ord v] (graph: Graph v) (sources: List
           Both reached (arithmetic [below])
         | Inr (Both costs (Both listed (Witness weight edge))) =>
           List.anyElim
-            (from => (vertex, weight) ∈ graph.edges from)
+            (from => (vertex, weight) ∈ edges from)
             ((reach vertex cost) ∧ (cost ≤ depth + 1))
             frontier
-            (List.memFlatMapElim graph.edges (vertex, weight) frontier edge)
+            (List.memFlatMapElim edges (vertex, weight) frontier edge)
             (from inFrontier fromEdge =>
               let fromGot := (atFrontier from).forward inFrontier
               let reached := edgesReach from depth (settledReach from depth fromGot).left vertex weight fromEdge
@@ -1803,7 +1834,7 @@ theorem Graph.breadthKeeps ∀ [auto ord: Ord v] (graph: Graph v) (sources: List
       (vertex =>
         {
           forward = listed =>
-            match Graph.visitAdded (depth + 1) edges settled [] vertex (rewrite nextIs then listed) with
+            match Graph.visitAdded (depth + 1) outgoing settled [] vertex (rewrite nextIs then listed) with
               | Inl none => none.impossible
               | Inr (Both fresh (Both got others)) => rewrite <- moreIs then got,
           backward = got =>
@@ -1821,9 +1852,19 @@ theorem Graph.breadthKeeps ∀ [auto ord: Ord v] (graph: Graph v) (sources: List
                 let atDepth: cost = depth := arithmetic [below, lower]
                 let inFrontier := (atFrontier vertex).backward (rewrite <- atDepth then old)
                 rewrite atDepth, <- moreIs then
-                  Graph.frontierClosed graph sources reach depth settled frontier invariant vertex inFrontier next
-                      weight edge)
+                  Graph.levelClosed edges sources reach depth settled frontier invariant vertex inFrontier next weight
+                      edge)
         (source member => grows 0 source (sourcesBound source member))))
+
+--| One level keeps the search state.
+theorem Graph.breadthKeeps ∀ [auto ord: Ord v] (graph: Graph v) (sources: List v) (reach: v → Nat → Prop)
+    (edgesReach: ∀ (vertex: v) (cost: Nat) => reach vertex cost
+      → ∀ (next: v) (weight: Nat) => (next, weight) ∈ graph.edges vertex → reach next (cost + 1)) (depth: Nat)
+    (settled: Map v Nat) (frontier: List v) (more: Map v Nat) (nextFrontier: List v)
+    (found: graph.visitFrontier (depth + 1) frontier settled = (more, nextFrontier))
+    (invariant: Graph.BreadthState graph sources reach depth settled frontier):
+    Graph.BreadthState graph sources reach (depth + 1) more nextFrontier :=
+  Graph.levelKeeps graph.edges sources reach edgesReach depth settled frontier more nextFrontier found invariant
 
 --| The search returns what `SearchResult` says, from any search state.
 theorem Graph.breadthFromCorrect ∀ [auto ord: Ord v] (graph: Graph v) (sources: List v) (reach: v → Nat → Prop)
@@ -1856,17 +1897,19 @@ theorem Graph.breadthFromCorrect ∀ [auto ord: Ord v] (graph: Graph v) (sources
             invariant)
           [decreasing := Graph.visitFewer graph (depth + 1) frontier settled more first rest found]
 
---| Breadth-first search returns what `StepResult` says, whatever its edges
---| cost, for any `reach` that holds at each source for 0 and one more along
---| each edge.
-theorem Graph.breadthFirstSteps ∀ [auto ord: Ord v] (graph: Graph v) (sources: List v) (reach: v → Nat → Prop)
-    (sourcesReach: ∀ (source ∈ sources) => reach source 0)
-    (edgesReach: ∀ (vertex: v) (cost: Nat) => reach vertex cost
-      → ∀ (next: v) (weight: Nat) => (next, weight) ∈ graph.edges vertex → reach next (cost + 1)):
-    Graph.StepResult graph (sources.map (source => (source, 0))) reach (graph.breadthFirst sources) :=
-  let edges := sources.map (source => (source, 0))
-  let start := Graph.visitEdges 0 edges Map.empty []
-  let fromSource: ∀ (vertex: v) (weight: Nat) => (vertex, weight) ∈ edges → vertex ∈ sources := vertex weight member =>
+--| The sources settled at 0, and the first frontier: where a breadth-first
+--| search starts.
+def Graph.levelSources [auto ord: Ord v] (sources: List v): (Map v Nat, List v) :=
+  Graph.visitEdges 0 (sources.map (source => (source, 0))) Map.empty []
+
+--| A breadth-first search over any `edges` starts in its level state, for a
+--| `reach` that holds at each source for 0.
+theorem Graph.levelStart ∀ [auto ord: Ord v] (edges: v → List (v, Nat)) (sources: List v)
+    (reach: v → Nat → Prop) (sourcesReach: ∀ (source ∈ sources) => reach source 0):
+    Graph.LevelState edges sources reach 0 (Graph.levelSources sources).fst (Graph.levelSources sources).snd :=
+  let starts := sources.map (source => (source, 0))
+  let start := Graph.levelSources sources
+  let fromSource: ∀ (vertex: v) (weight: Nat) => (vertex, weight) ∈ starts → vertex ∈ sources := vertex weight member =>
     List.anyElim
       (source => (source, 0) = (vertex, weight))
       (vertex ∈ sources)
@@ -1876,33 +1919,42 @@ theorem Graph.breadthFirstSteps ∀ [auto ord: Ord v] (graph: Graph v) (sources:
   let origin: ∀ (vertex: v) (cost: Nat) => start.fst.get vertex = Some cost
     → (cost = 0) ∧ ((vertex ∈ start.snd) ∧ (vertex ∈ sources)) :=
     vertex cost got =>
-      match Graph.visitNew 0 edges Map.empty [] vertex cost got with
+      match Graph.visitNew 0 starts Map.empty [] vertex cost got with
         | Inl none => (Option.noneNotSome cost none).impossible
         | Inr (Both costs (Both listed (Witness weight edge))) =>
           Both costs (Both listed (fromSource vertex weight edge))
-  let initial: Graph.BreadthState graph sources reach 0 start.fst start.snd :=
-    Both
-      (vertex cost got =>
-        let (Both costs (Both listed inSources)) := origin vertex cost got
-        rewrite costs then Both (sourcesReach vertex inSources) (Nat.leRefl 0))
-      (Both
-        (vertex =>
-          {
-            forward = listed =>
-              match Graph.visitAdded 0 edges Map.empty [] vertex listed with
-                | Inl none => none.impossible
-                | Inr (Both fresh (Both got others)) => got,
-            backward = got => And.left (origin vertex 0 got).right
-          })
-        (Both (vertex cost got below => Void.impossible (arithmetic [below])) (source member =>
-          let covered :=
-            Graph.visitCovers 0 edges Map.empty [] source 0 (List.memMap sources source member (other => (other, 0)))
-          Exists.elim (Map.getOfContains _ source covered) (cost got =>
-            Witness cost (Both got (arithmetic [(origin source cost got).left]))))))
+  Both
+    (vertex cost got =>
+      let (Both costs (Both listed inSources)) := origin vertex cost got
+      rewrite costs then Both (sourcesReach vertex inSources) (Nat.leRefl 0))
+    (Both
+      (vertex =>
+        {
+          forward = listed =>
+            match Graph.visitAdded 0 starts Map.empty [] vertex listed with
+              | Inl none => none.impossible
+              | Inr (Both fresh (Both got others)) => got,
+          backward = got => And.left (origin vertex 0 got).right
+        })
+      (Both (vertex cost got below => Void.impossible (arithmetic [below])) (source member =>
+        let covered :=
+          Graph.visitCovers 0 starts Map.empty [] source 0 (List.memMap sources source member (other => (other, 0)))
+        Exists.elim (Map.getOfContains _ source covered) (cost got =>
+          Witness cost (Both got (arithmetic [(origin source cost got).left]))))))
+
+--| Breadth-first search returns what `StepResult` says, whatever its edges
+--| cost, for any `reach` that holds at each source for 0 and one more along
+--| each edge.
+theorem Graph.breadthFirstSteps ∀ [auto ord: Ord v] (graph: Graph v) (sources: List v) (reach: v → Nat → Prop)
+    (sourcesReach: ∀ (source ∈ sources) => reach source 0)
+    (edgesReach: ∀ (vertex: v) (cost: Nat) => reach vertex cost
+      → ∀ (next: v) (weight: Nat) => (next, weight) ∈ graph.edges vertex → reach next (cost + 1)):
+    Graph.StepResult graph (sources.map (source => (source, 0))) reach (graph.breadthFirst sources) :=
+  let start := Graph.levelSources sources
   Graph.breadthFromCorrect graph sources reach edgesReach 0 start.fst start.snd
     (graph.visitFrontier (0 + 1) start.snd start.fst)
     byComputing
-    initial
+    (Graph.levelStart graph.edges sources reach sourcesReach)
 
 --| Breadth-first search returns what `SearchResult` says, for a graph whose
 --| edges each cost 1 and any `reach` that holds at each source for 0 and
