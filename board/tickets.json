@@ -44181,12 +44181,12 @@
     {
       "id": 6062,
       "title": "Back-port Parse.between (971fb5841) to hand-rolled opening/parser/closing sites in aoc/, games/rogue and std (2021 day 18 pairs, 2018 day 4, 2020 day 18 brackets; grep char '[', char '(', Parse.text \"…(\", |> Parse.before \")\"); where proofs read the parser (2020 day 18 Proofs/Complete.sw) add Parse.Reads lemmas for between or leave alone; lint hint if the pattern recurs",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "aoc-common",
-      "body": "Matt's request via the AoC session, 5 Dec ~09:30. Sonnet, est. 40 min. Results/hashes may change.",
+      "body": "Matt's request via the AoC session, 5 Dec ~09:30. Sonnet, est. 40 min. Results/hashes may change.\n\n09:32 Sent to Overmind's standing build lane (Sonnet, est. 40 min).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
