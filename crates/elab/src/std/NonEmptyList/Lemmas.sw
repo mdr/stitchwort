@@ -222,27 +222,46 @@ theorem NonEmptyList.allCons ∀ (xs: NonEmptyList a) (p: a → Bool): xs.all p 
 
 --| Membership.
 
+--| Membership of a `NonEmptyList` is membership of its elements as a list.
+theorem NonEmptyList.memToList ∀ (x: a) (xs: NonEmptyList a): NonEmptyList.Mem x xs ↔ x ∈ xs.toList :=
+  { forward = member => member, backward = member => member }
+
 theorem NonEmptyList.headMem ∀ (xs: NonEmptyList a): xs.head ∈ xs := Inl byComputing
 
 theorem NonEmptyList.tailMem ∀ (xs: NonEmptyList a) (x: a) (m: x ∈ xs.tail): x ∈ xs := Inr m
 
-theorem NonEmptyList.lastMem ∀ (xs: NonEmptyList a): xs.last ∈ xs :=
-  List.lastMem xs.toList xs.last (NonEmptyList.lastToList xs)
+--| The last of `x` followed by `rest` is one of them.
+theorem NonEmptyList.lastFromMem ∀ (x: a) (rest: List a):
+    NonEmptyList.Mem (NonEmptyList.lastFrom x rest) { head = x, tail = rest } :=
+  match rest with
+    | [] => Inl byComputing
+    | [y, ..ys] => Inr ((NonEmptyList.memToList _ { head = y, tail = ys }).forward (NonEmptyList.lastFromMem y ys))
 
-theorem NonEmptyList.mapMem ∀ (xs: NonEmptyList a) (f: a → b) (x: a) (m: x ∈ xs): f x ∈ xs.map f :=
-  List.memMap xs.toList x m f
+theorem NonEmptyList.lastMem ∀ (xs: NonEmptyList a): xs.last ∈ xs := NonEmptyList.lastFromMem xs.head xs.tail
+
+theorem NonEmptyList.mapMem ∀ (xs: NonEmptyList a) (f: a → b) (x: a) (m: x ∈ xs): f x ∈ xs.map f := match m with
+  | Inl same => Inl (Eq.cong f same)
+  | Inr inTail => Inr (List.memMap xs.tail x inTail f)
 
 theorem NonEmptyList.maximumMem ∀ [auto ord: Ord a] (xs: NonEmptyList a): xs.maximum ∈ xs :=
-  (List.maximumSome xs.toList xs.maximum (NonEmptyList.maximumToList xs)).left
+  match List.foldMaxMember xs.tail xs.head with
+    | Inl isHead => Inl isHead.flipped
+    | Inr inTail => Inr inTail
 
 theorem NonEmptyList.maximumLe ∀ [auto ord: Ord a] (xs: NonEmptyList a) (x: a) (m: x ∈ xs): x <= xs.maximum :=
-  (List.maximumSome xs.toList xs.maximum (NonEmptyList.maximumToList xs)).right x m
+  match m with
+    | Inl isHead => rewrite Eq.flipped isHead then List.foldMaxGeStart xs.tail xs.head
+    | Inr inTail => List.foldMaxGeMember xs.tail xs.head x inTail
 
 theorem NonEmptyList.minimumMem ∀ [auto ord: Ord a] (xs: NonEmptyList a): xs.minimum ∈ xs :=
-  (List.minimumSome xs.toList xs.minimum (NonEmptyList.minimumToList xs)).left
+  match List.foldMinMember xs.tail xs.head with
+    | Inl isHead => Inl isHead.flipped
+    | Inr inTail => Inr inTail
 
 theorem NonEmptyList.minimumLe ∀ [auto ord: Ord a] (xs: NonEmptyList a) (x: a) (m: x ∈ xs): xs.minimum <= x :=
-  (List.minimumSome xs.toList xs.minimum (NonEmptyList.minimumToList xs)).right x m
+  match m with
+    | Inl isHead => rewrite Eq.flipped isHead then List.foldMinLeStart xs.tail xs.head
+    | Inr inTail => List.foldMinLeMember xs.tail xs.head x inTail
 
 theorem NonEmptyList.filterToList ∀ (xs: NonEmptyList a) (p: a → Bool): xs.filter p = List.filter xs.toList p :=
   byComputing
@@ -281,27 +300,25 @@ theorem NonEmptyList.joinWithToList ∀ (texts: NonEmptyList Text) (separator: T
 
 --| The smallest key `xs.minimumOf f` is at most the key of every element.
 theorem NonEmptyList.minimumOfLe ∀ [auto ord: Ord b] (xs: NonEmptyList a) (f: a → b) (x: a)
-    (m: x ∈ xs.toList):
+    (m: x ∈ xs):
     xs.minimumOf f <= f x :=
   NonEmptyList.minimumLe (xs.map f) (f x) (NonEmptyList.mapMem xs f x m)
 
 --| The largest key `xs.maximumOf f` is at least the key of every element.
 theorem NonEmptyList.maximumOfGe ∀ [auto ord: Ord b] (xs: NonEmptyList a) (f: a → b) (x: a)
-    (m: x ∈ xs.toList):
+    (m: x ∈ xs):
     f x <= xs.maximumOf f :=
   NonEmptyList.maximumLe (xs.map f) (f x) (NonEmptyList.mapMem xs f x m)
 
 --| The smallest key `xs.minimumOf f` is the key of some element.
 theorem NonEmptyList.minimumOfAttained ∀ [auto ord: Ord b] (xs: NonEmptyList a) (f: a → b):
-    ∃ (x ∈ xs.toList) => f x = xs.minimumOf f :=
-  let (x, member, same) := List.memMapElim f (xs.minimumOf f) xs.toList (NonEmptyList.minimumMem (xs.map f))
-  (x, member, same)
+    ∃ (x ∈ xs) => f x = xs.minimumOf f :=
+  NonEmptyList.memMapElim xs f (xs.minimumOf f) (NonEmptyList.minimumMem (xs.map f))
 
 --| The largest key `xs.maximumOf f` is the key of some element.
 theorem NonEmptyList.maximumOfAttained ∀ [auto ord: Ord b] (xs: NonEmptyList a) (f: a → b):
-    ∃ (x ∈ xs.toList) => f x = xs.maximumOf f :=
-  let (x, member, same) := List.memMapElim f (xs.maximumOf f) xs.toList (NonEmptyList.maximumMem (xs.map f))
-  (x, member, same)
+    ∃ (x ∈ xs) => f x = xs.maximumOf f :=
+  NonEmptyList.memMapElim xs f (xs.maximumOf f) (NonEmptyList.maximumMem (xs.map f))
 
 --| `List`'s indexing lemmas, stated for a `NonEmptyList` itself.
 
@@ -485,9 +502,12 @@ theorem NonEmptyList.memFilterIntro ∀ (xs: NonEmptyList a) (p: a → Bool) (x:
 --| A member of a mapped list is the image of a member.
 theorem NonEmptyList.memMapElim ∀ (xs: NonEmptyList a) (f: a → b) (y: b)
     (m: NonEmptyList.Mem y (xs.map f)):
-    ∃ (x ∈ xs.toList) => f x = y :=
-  let (x, member, same) := List.memMapElim f y xs.toList m
-  (x, member, same)
+    ∃ (x ∈ xs) => f x = y :=
+  match m with
+    | Inl same => (xs.head, NonEmptyList.headMem xs, same)
+    | Inr inTail =>
+      let (x, member, same) := List.memMapElim f y xs.tail inTail
+      (x, NonEmptyList.tailMem xs x member, same)
 
 --| `map`.
 
