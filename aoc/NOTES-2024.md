@@ -4538,6 +4538,12 @@ Not proved:
 - That the parsed warehouse is `Separate`: parsing isn't proved, as on
   other days. Each position gets one tile, so it holds by construction.
 
+Since SW-6118, `gather` is gone: part 2's cells to empty are a search of
+`Warehouse.pushGraph` with `InfiniteGraph.reachableAtMost`, the limit is
+proved never reached (`pushCellsFound`), and `pushedOk` replaces
+`gatherOk`. The second item above no longer needs a pigeonhole over
+visited cells.
+
 ### 1. Std.Parse: none
 
 `section (() => many1 tile)` then `lines (() => many1 move) |> .concat`

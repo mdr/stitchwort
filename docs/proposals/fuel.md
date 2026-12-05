@@ -348,7 +348,8 @@ than a fix. Alongside it, the `E-TERMINATION` note should offer
    for snailfish reduction, or the 2026 day 4 pattern if termination can
    be proved; that is research, so only the error now.
 5. **2024 day 15 `gather`:** prove the `2n + 1` bound, or make running out
-   a failure distinct from a wall.
+   a failure distinct from a wall. Done (SW-6118): the day searches with
+   `InfiniteGraph.reachableAtMost`, and `pushCellsFound` proves the bound.
 6. **E-TERMINATION note and proving guide** (§3), plus a line in the
    guide's recursion chapter giving these rules.
 7. **The loop kit, SW-2147, then SW-2149** (2020 day 11, 2021 day 11):

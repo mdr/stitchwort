@@ -187,6 +187,18 @@ theorem List.lengthFlatMapConst ∀ (xs: List a) (f: a → List b) (n: Nat)
           rewrite h x (Inl byComputing), List.lengthFlatMapConst rest f n (y m => h y (Inr m))
         _ = List.length [x, ..rest] * n := byComputing
 
+--| If every list a `flatMap` joins has at most `n` elements, the result has
+--| at most `xs.length * n`.
+theorem List.lengthFlatMapLe ∀ (xs: List a) (f: a → List b) (n: Nat)
+    (h: ∀ (x ∈ xs) => List.length (f x) ≤ n):
+    List.length (List.flatMap xs f) ≤ List.length xs * n :=
+  match xs with
+    | [] => arithmetic
+    | [x, ..rest] =>
+      let tail := List.lengthFlatMapLe rest f n (y member => h y (Inr member))
+      let longer: List.length [x, ..rest] * n = n + List.length rest * n := byComputing
+      arithmetic [List.lengthAppend (f x) (List.flatMap rest f), h x (Inl byComputing), tail, longer]
+
 theorem List.lengthFlatMapExample: List.length (List.flatMap [1, 2, 3] (n => List.replicate n n)) = 6 := byComputing
 
 --| Counting over a `flatMap` adds up the counts over each list it joins.

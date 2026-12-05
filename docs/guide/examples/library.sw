@@ -202,6 +202,12 @@ def presses: InfiniteGraph Nat := InfiniteGraph.fromNeighbours (value => [value 
 test "within two presses" := (presses.reachableWithin [0] (steps := 2)).toList == [0, 1, 2, 3]
 test "fewest presses" := (presses.breadthFirstWithin [1] (steps := 2)).get 9 == Some 2
 
+-- Halving and counting down from 4 meets five values in all.
+def halving: InfiniteGraph Nat := InfiniteGraph.fromNeighbours (n => if n == 0 then [] else [n / 2, n - 1])
+
+test "all of them" := (halving.reachableAtMost [4] (vertices := 5)).map .toList == Some [0, 1, 2, 3, 4]
+test "too many" := (halving.reachableAtMost [4] (vertices := 4)).isNone
+
 -- A finite graph lists its vertices, so a search needs no limit.
 def ring: Graph Nat := Graph.fromNeighbours (n => [(n + 1) % 5]) (0 ..< 5)
 

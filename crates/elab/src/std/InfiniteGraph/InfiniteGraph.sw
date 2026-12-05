@@ -10,8 +10,10 @@
 --| With no list of vertices, a search can't end by running out of them, so
 --| the searches here end by a limit the caller gives: at most `steps` edges
 --| from the sources ([`InfiniteGraph.breadthFirstWithin`],
---| [`InfiniteGraph.reachableWithin`]). They share the breadth-first engine
---| of `Graph.breadthFirst` (`Graph.visitLevel`, `Graph.LevelState`).
+--| [`InfiniteGraph.reachableWithin`]), or at most a number of vertices
+--| reached, giving `None` past it ([`InfiniteGraph.reachableAtMost`]). They
+--| share the breadth-first engine of `Graph.breadthFirst`
+--| (`Graph.visitLevel`, `Graph.LevelState`).
 
 import Relation.ReachesOf (Head, Refl)
 
@@ -78,6 +80,32 @@ theorem InfiniteGraph.walkSnoc ∀ (graph: InfiniteGraph v) (start: v) (path: Li
     (edge: (next, weight) ∈ graph.edges middle):
     graph.Walk start (path ++ [(next, weight)]) next :=
   InfiniteGraph.walkAppend graph [(next, weight)] next start path middle walked (Both edge byComputing)
+
+--| A source is reachable.
+theorem InfiniteGraph.reachableSource ∀ (graph: InfiniteGraph v) (sources: List v) (source: v)
+    (member: source ∈ sources):
+    graph.Reachable sources source :=
+  (source, [], member, byComputing)
+
+--| An edge out of a reachable vertex leads to a reachable one.
+theorem InfiniteGraph.reachableEdge ∀ (graph: InfiniteGraph v) (sources: List v) (vertex: v)
+    (reachable: graph.Reachable sources vertex) (next: v) (weight: Nat)
+    (edge: (next, weight) ∈ graph.edges vertex):
+    graph.Reachable sources next :=
+  let (source, path, member, walked) := reachable
+  (source, path ++ [(next, weight)], member, InfiniteGraph.walkSnoc graph source path vertex walked next weight edge)
+
+--| What holds at a walk's start, and carries along every edge, holds at its
+--| end.
+theorem InfiniteGraph.walkKeeps ∀ (graph: InfiniteGraph v) (holds: v → Prop)
+    (along: ∀ (vertex: v) => holds vertex
+      → ∀ (next: v) (weight: Nat) => (next, weight) ∈ graph.edges vertex → holds next) (start: v) (path: List (v, Nat))
+    (finish: v) (walked: graph.Walk start path finish) (atStart: holds start):
+    holds finish :=
+  match path, walked with
+    | [], walked => rewrite <- walked then atStart
+    | [(next, weight), ..rest], (Both edge later) =>
+      InfiniteGraph.walkKeeps graph holds along next rest finish later (along start atStart next weight edge)
 
 --| The edges of `InfiniteGraph.fromNeighbours neighbours` out of a vertex
 --| are its neighbours, each costing 1.
@@ -431,3 +459,241 @@ theorem InfiniteGraph.reachableWithinIff ∀ [auto ord: Ord v] (graph: InfiniteG
       let (Witness count (Both got le)) := complete source path vertex member walked short
       Eq.trans (Map.containsKeySet result vertex) (Map.containsOfGet _ vertex count got)
   }
+
+-- Search up to a number of vertices
+
+--| Settling more vertices, or finding no more of them, brings
+--| [`InfiniteGraph.atMostFrom`] closer to its end.
+theorem InfiniteGraph.atMostLess ∀ (cap size more: Nat) (first: v) (rest next: List v)
+    (small: Nat.leq size cap = True)
+    (grew: more = size + next.length):
+    Nat.LexLess (cap + 1 - more) next.length (cap + 1 - size) (List.length [first, ..rest]) :=
+  match next with
+    | [] =>
+      let same: more = size := arithmetic [grew]
+      Nat.LexLess.Second (rewrite same) (arithmetic)
+    | [other, ..others] => Nat.LexLess.First (arithmetic [small, grew])
+
+--| Breadth-first search that gives up once more than `cap` vertices are
+--| settled: `frontier` holds the vertices settled at `depth`. `None` when it
+--| gave up, and otherwise everything settled once a level finds nothing new.
+@[tailrec]
+def InfiniteGraph.atMostFrom [auto ord: Ord v] (graph: InfiniteGraph v) (cap depth: Nat)
+    (settled: Map v Nat) (frontier: List v):
+    Option (Map v Nat)
+    decreasing (cap + 1 - settled.size, frontier.length)
+:=
+  match small: Nat.leq settled.size cap with
+    | False => None
+    | True =>
+      match frontier with
+        | [] => Some settled
+        | [first, ..rest] =>
+          match found: Graph.visitLevel graph.edges (depth + 1) [first, ..rest] settled with
+            | (more, next) =>
+              graph.atMostFrom cap
+                (depth + 1)
+                more
+                next
+                [decreasing := InfiniteGraph.atMostLess cap settled.size more.size first rest next small
+                  (Graph.visitLevelSize graph.edges (depth + 1) [first, ..rest] settled more next found)]
+
+--| The vertices reachable from the `sources` (the sources themselves
+--| included), whatever the edges cost, if there are at most `vertices` of
+--| them, and `None` if there are more: [`InfiniteGraph.reachableAtMostSome`]
+--| and [`InfiniteGraph.reachableAtMostNone`] say so. A caller who can list
+--| every reachable vertex in `vertices` places knows the result is `Some`
+--| ([`InfiniteGraph.reachableAtMostOfBound`]). The search gives up at the
+--| end of the first level that passes the limit, so it ends even when
+--| infinitely many vertices are reachable. It does a map lookup, and at most
+--| one insert, per edge out of each vertex it expands.
+def InfiniteGraph.reachableAtMost [auto ord: Ord v] (graph: InfiniteGraph v) (sources: List v) (vertices: Nat):
+    Option (Set v) :=
+  let start := Graph.levelSources sources
+  match graph.atMostFrom vertices 0 start.fst start.snd with
+    | Some found => Some found.keySet
+    | None => None
+
+test "InfiniteGraph.reachableAtMost" :=
+  let halving := InfiniteGraph.fromNeighbours (n => if n == 0 then [] else [n / 2, n - 1])
+  let counting := InfiniteGraph.fromNeighbours (n => [n + 1])
+  (halving.reachableAtMost [4] (vertices := 5)).map Set.toList == Some [0, 1, 2, 3, 4]
+    ∧ (halving.reachableAtMost [4] (vertices := 4)).map Set.toList == None
+    ∧ (counting.reachableAtMost [0] (vertices := 100)).map Set.toList == None
+    ∧ (counting.reachableAtMost [] (vertices := 0)).map Set.toList == Some []
+    ∧ (halving.reachableAtMost [0, 0] (vertices := 1)).map Set.toList == Some [0]
+    ∧ (halving.reachableAtMost [0, 1] (vertices := 1)).map Set.toList == None
+
+--| What [`InfiniteGraph.atMostFrom`] returns, for a `reach`: when it
+--| finishes, at most `cap` vertices, each reached, with the sources among
+--| them and every edge out of one leading to another; when it gives up, more
+--| than `cap` vertices, each reached.
+def InfiniteGraph.AtMostResult [auto ord: Ord v] (graph: InfiniteGraph v) (sources: List v)
+    (reach: v → Prop) (cap: Nat):
+    (result: Option (Map v Nat)) → Prop
+  | Some found =>
+    (found.size ≤ cap)
+      ∧ ((∀ (vertex: v) (count: Nat) => found.get vertex = Some count → reach vertex)
+        ∧ ((∀ (source ∈ sources) => Graph.Bound found 0 source)
+          ∧ (∀ (vertex: v) (count: Nat) => found.get vertex = Some count
+            → ∀ (next: v) (weight: Nat) => (next, weight) ∈ graph.edges vertex → Graph.Bound found (count + 1) next)))
+  | None =>
+    ∃ (settled: Map v Nat) => (cap < settled.size)
+      ∧ (∀ (vertex: v) (count: Nat) => settled.get vertex = Some count → reach vertex)
+
+--| The search from any level state returns what `AtMostResult` says. The
+--| level state is kept from level to level; once the frontier is empty,
+--| every settled vertex is below the depth, so its edges are covered.
+theorem InfiniteGraph.atMostFromCorrect ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (sources: List v) (reach: v → Prop)
+    (edgesReach: ∀ (vertex: v) => reach vertex
+      → ∀ (next: v) (weight: Nat) => (next, weight) ∈ graph.edges vertex → reach next) (cap depth: Nat)
+    (settled: Map v Nat) (frontier: List v)
+    (invariant: Graph.LevelState graph.edges sources (vertex count => reach vertex) depth settled frontier):
+    InfiniteGraph.AtMostResult graph sources reach cap (graph.atMostFrom cap depth settled frontier)
+    decreasing (cap + 1 - settled.size, frontier.length)
+:=
+  rewrite InfiniteGraph.atMostFrom.unfold graph cap depth settled frontier then
+    match small: Nat.leq settled.size cap with
+      | False =>
+        let (Both settledReach others) := invariant
+        let over: cap < settled.size := arithmetic [small]
+        Witness settled (Both over (vertex count got => (settledReach vertex count got).left))
+      | True =>
+        match frontier with
+          | [] =>
+            let (Both settledReach (Both atFrontier (Both closedBelow sourcesBound))) := invariant
+            let fits: settled.size ≤ cap := arithmetic [small]
+            (
+              fits,
+              vertex count got => (settledReach vertex count got).left,
+              sourcesBound,
+              vertex count got next weight edge =>
+                if lower: count < depth then closedBelow vertex count got lower next weight edge
+                else
+                  let atDepth: count = depth := arithmetic [(settledReach vertex count got).right, lower]
+                  Void.impossible ((atFrontier vertex).backward (rewrite <- atDepth then got))
+            )
+          | [first, ..rest] =>
+            match found: Graph.visitLevel graph.edges (depth + 1) [first, ..rest] settled with
+              | (more, next) =>
+                let kept :=
+                  Graph.levelKeeps graph.edges sources
+                    (vertex count => reach vertex)
+                    (vertex count reached next weight edge => edgesReach vertex reached next weight edge)
+                    depth
+                    settled
+                    [first, ..rest]
+                    more
+                    next
+                    found
+                    invariant
+                InfiniteGraph.atMostFromCorrect graph sources reach edgesReach cap
+                  (depth + 1)
+                  more
+                  next
+                  kept
+                  [decreasing := InfiniteGraph.atMostLess cap settled.size more.size first rest next small
+                    (Graph.visitLevelSize graph.edges (depth + 1) [first, ..rest] settled more next found)]
+
+--| [`InfiniteGraph.reachableAtMost`]'s search returns what `AtMostResult`
+--| says, with reaching taken as [`InfiniteGraph.Reachable`].
+theorem InfiniteGraph.atMostSearch ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (sources: List v) (vertices: Nat):
+    InfiniteGraph.AtMostResult graph sources
+      (graph.Reachable sources)
+      vertices
+      (graph.atMostFrom vertices 0 (Graph.levelSources sources).fst (Graph.levelSources sources).snd) :=
+  InfiniteGraph.atMostFromCorrect graph sources
+    (graph.Reachable sources)
+    (InfiniteGraph.reachableEdge graph sources)
+    vertices
+    0
+    (Graph.levelSources sources).fst
+    (Graph.levelSources sources).snd
+    (Graph.levelStart graph.edges sources
+      (vertex count => graph.Reachable sources vertex)
+      (InfiniteGraph.reachableSource graph sources))
+
+--| When `InfiniteGraph.reachableAtMost` returns a set, it holds exactly the
+--| vertices a walk from a source ends at. Each is reached as it is settled,
+--| and the finished search is closed under edges, so no walk leaves it.
+theorem InfiniteGraph.reachableAtMostSome ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (sources: List v)
+    (vertices: Nat) (set: Set v)
+    (returned: graph.reachableAtMost sources vertices = Some set) (vertex: v):
+    (vertex ∈ set) ↔ graph.Reachable sources vertex :=
+  let correct := InfiniteGraph.atMostSearch graph sources vertices
+  match graph.atMostFrom vertices 0 (Graph.levelSources sources).fst (Graph.levelSources sources).snd with
+    | Some found =>
+      let same: found.keySet = set := Option.someInjective returned
+      let (Both fits (Both reached (Both sourcesBound closed))) := correct
+      {
+        forward = there =>
+          let (Witness count got) :=
+            Map.getOfContains _ vertex
+              (Eq.trans (Eq.flipped (Map.containsKeySet found vertex)) (rewrite <- same at there then there))
+          reached vertex count got,
+        backward = (source, path, member, walked) =>
+          let along :=
+            InfiniteGraph.boundWithin graph found path.length
+              (from count got short next weight edge => closed from count got next weight edge)
+              source
+              0
+              (sourcesBound source member)
+              path
+              vertex
+              walked
+              (arithmetic)
+          let (Witness count (Both got le)) := along
+          rewrite <- same then Eq.trans (Map.containsKeySet found vertex) (Map.containsOfGet found vertex count got)
+      }
+
+--| A set `InfiniteGraph.reachableAtMost` returns has at most `vertices`
+--| vertices.
+theorem InfiniteGraph.reachableAtMostSize ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (sources: List v)
+    (vertices: Nat) (set: Set v)
+    (returned: graph.reachableAtMost sources vertices = Some set):
+    set.size ≤ vertices :=
+  let correct := InfiniteGraph.atMostSearch graph sources vertices
+  match graph.atMostFrom vertices 0 (Graph.levelSources sources).fst (Graph.levelSources sources).snd with
+    | Some found =>
+      let same: found.keySet = set := Option.someInjective returned
+      let (Both fits others) := correct
+      let fewer := List.distinctLength set.toList found.keys (Set.toListDistinct set) (vertex member =>
+        let there: vertex ∈ set := (Set.memToList set vertex).forward member
+        (Map.memKeys found vertex).backward
+          (Eq.trans (Eq.flipped (Map.containsKeySet found vertex)) (rewrite <- same at there then there)))
+      arithmetic [fewer, fits, Set.sizeToList set, Map.lengthKeys found]
+
+--| When `InfiniteGraph.reachableAtMost` returns `None`, more than `vertices`
+--| different vertices are reachable.
+theorem InfiniteGraph.reachableAtMostNone ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (sources: List v) (vertices: Nat)
+    (gaveUp: graph.reachableAtMost sources vertices = None):
+    ∃ (reached: List v) => (List.Distinct reached)
+      ∧ (vertices < reached.length)
+      ∧ (∀ (vertex ∈ reached) => graph.Reachable sources vertex) :=
+  let correct := InfiniteGraph.atMostSearch graph sources vertices
+  match graph.atMostFrom vertices 0 (Graph.levelSources sources).fst (Graph.levelSources sources).snd with
+    | None =>
+      let (settled, over, reached) := correct
+      (
+        settled.keys,
+        Map.keysDistinct settled,
+        rewrite Map.lengthKeys settled then over,
+        vertex member =>
+          let (Witness count got) := Map.getOfContains settled vertex ((Map.memKeys settled vertex).forward member)
+          reached vertex count got
+      )
+
+--| When every reachable vertex is on a list of at most `vertices` places,
+--| `InfiniteGraph.reachableAtMost` returns a set: giving up would find more
+--| distinct reachable vertices than the list has places.
+theorem InfiniteGraph.reachableAtMostOfBound ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (sources: List v)
+    (vertices: Nat) (listed: List v)
+    (short: listed.length ≤ vertices)
+    (covers: ∀ (vertex: v) => graph.Reachable sources vertex → vertex ∈ listed):
+    ∃ (set: Set v) => graph.reachableAtMost sources vertices = Some set :=
+  match returned: graph.reachableAtMost sources vertices with
+    | Some set => Witness set byComputing
+    | None =>
+      let (reached, distinct, more, reachable) := InfiniteGraph.reachableAtMostNone graph sources vertices returned
+      let fits := List.distinctLength reached listed distinct (vertex member => covers vertex (reachable vertex member))
+      Void.impossible (arithmetic [fits, more, short])

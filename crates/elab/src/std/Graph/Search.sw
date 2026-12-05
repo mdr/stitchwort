@@ -19,7 +19,8 @@
 --| Both searches end without fuel because every edge leads to one of the
 --| graph's listed `vertices`: each round settles one more of them, or shrinks
 --| the queue. A graph with no such list, whose vertices may be infinitely
---| many, is an `InfiniteGraph`, searched within a number of steps instead.
+--| many, is an `InfiniteGraph`, searched within a number of steps or up to a
+--| number of vertices instead.
 
 --| A graph for a shortest-path search: each vertex's edges, with their costs,
 --| and a list of vertices that every edge leads to.
@@ -1474,8 +1475,23 @@ theorem Graph.visitGrows ∀ [auto ord: Ord v] (depth: Nat) (edges: List (v, Nat
             cost
             (Map.getInsertKeeps settled target depth there vertex cost got)
 
+--| Visiting edges lengthens the list by as many vertices as it settles.
+theorem Graph.visitSize ∀ [auto ord: Ord v] (depth: Nat) (edges: List (v, Nat)) (settled: Map v Nat) (next: List v):
+    (Graph.visitEdges depth edges settled next).fst.size + next.length
+      = settled.size + (Graph.visitEdges depth edges settled next).snd.length :=
+  match edges with
+    | [] => byComputing
+    | [(target, weight), ..rest] =>
+      match there: settled.contains target with
+        | True => Graph.visitSize depth rest settled next
+        | False =>
+          let after := Graph.visitSize depth rest (settled.insert target depth) [target, ..next]
+          let inserted: (settled.insert target depth).size = settled.size + 1 :=
+            rewrite Map.sizeInsert settled target depth, there
+          arithmetic [after, inserted]
+
 --| Visiting edges keeps what was on the list on it.
-theorem Graph.visitListed ∀ [auto ord: Ord v] (depth: Nat) (edges: List (v, Nat)) (settled: Map v Nat)
+theorem Graph.visitListed∀ [auto ord: Ord v] (depth: Nat) (edges: List (v, Nat)) (settled: Map v Nat)
     (next: List v) (vertex: v)
     (member: vertex ∈ next):
     vertex ∈ (Graph.visitEdges depth edges settled next).snd :=
@@ -1596,6 +1612,16 @@ theorem Graph.visitCovers ∀ [auto ord: Ord v] (depth: Nat) (edges: List (v, Na
 def Graph.visitLevel [auto ord: Ord v] (edges: v → List (v, Nat)) (depth: Nat) (frontier: List v) (settled: Map v Nat):
     (Map v Nat, List v) :=
   Graph.visitEdges depth (frontier.flatMap edges) settled []
+
+--| A level settles exactly as many new vertices as the next frontier has.
+theorem Graph.visitLevelSize ∀ [auto ord: Ord v] (edges: v → List (v, Nat)) (depth: Nat) (frontier: List v)
+    (settled more: Map v Nat) (next: List v)
+    (found: Graph.visitLevel edges depth frontier settled = (more, next)):
+    more.size = settled.size + next.length :=
+  let visited := Graph.visitSize depth (frontier.flatMap edges) settled []
+  let moreIs: (Graph.visitEdges depth (frontier.flatMap edges) settled []).fst = more := Eq.cong Pair.fst found
+  let nextIs: (Graph.visitEdges depth (frontier.flatMap edges) settled []).snd = next := Eq.cong Pair.snd found
+  arithmetic [rewrite moreIs, nextIs at visited then visited]
 
 --| One level of the search: the edges out of the frontier, visited.
 def Graph.visitFrontier [auto ord: Ord v] (graph: Graph v) (depth: Nat) (frontier: List v) (settled: Map v Nat):
