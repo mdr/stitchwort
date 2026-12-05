@@ -124,3 +124,27 @@ theorem NonEmptyList.reverseTimeIs ∀ (xs: NonEmptyList a): NonEmptyList.revers
 --| that cost is.
 theorem NonEmptyList.mapTimeBound: NonEmptyList.map.time ∈ Cost.O (xs.sumBy fTime + n) where n := xs.length :=
   Cost.ofLe _ _ 1 3 (args => arithmetic [NonEmptyList.mapTimeIs args.fst args.snd.fst args.snd.snd])
+
+--| `List.toNonEmpty` is one call, for any proof that the list is not empty.
+theorem List.toNonEmptyTimeIs ∀ (xs: List a) (nonEmpty: xs ≠ []): List.toNonEmpty.time xs [nonEmpty := nonEmpty] = 1 :=
+  match xs with
+    | [] => Void.impossible (nonEmpty byComputing)
+    | [x, ..rest] => byComputing
+
+--| `NonEmptyList.sortBy` is `List.sortBy` on `toList` and 5 more calls: `toList`, the conversion back and
+--| their own.
+theorem NonEmptyList.sortByTimeIs ∀ (xs: NonEmptyList a) (cmp: a → a → Ordering) (cmpTime: a → a → Nat):
+    NonEmptyList.sortBy.time xs cmp cmpTime = List.sortBy.time xs.toList cmp cmpTime + 5 :=
+  arithmetic [List.toNonEmptyTimeIs (List.sortBy xs.toList cmp) (NonEmptyList.sortByNotNil xs cmp)]
+
+--| `NonEmptyList.sortBy` makes at most `8 * (k + 2) * n * (n.log2 + 1) + 9` calls on a list of `n` elements when
+--| each comparison takes at most `k`: [`List.sortByTimeAtMost`] on `toList`, with 5 more calls for the
+--| conversions.
+theorem NonEmptyList.sortByTimeAtMost ∀ (xs: NonEmptyList a) (cmp: a → a → Ordering) (cmpTime: a → a → Nat) (k: Nat)
+    (most: ∀ (x y: a) => cmpTime x y ≤ k):
+    NonEmptyList.sortBy.time xs cmp cmpTime ≤ 8 * (k + 2) * xs.length * (xs.length.log2 + 1) + 9 :=
+  arithmetic [
+    NonEmptyList.sortByTimeIs xs cmp cmpTime,
+    List.sortByTimeAtMost xs.toList cmp cmpTime k most,
+    NonEmptyList.lengthToList xs
+  ]
