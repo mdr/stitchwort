@@ -1,5 +1,5 @@
 {
-  "next": 6125,
+  "next": 6126,
   "tickets": [
     {
       "id": 47,
@@ -45080,6 +45080,19 @@
       "commits": [
         "9ce60feed"
       ]
+    },
+    {
+      "id": 6125,
+      "title": "InfiniteGraph stage 4 (D3969 yes): Graph.components (each connected component once, proved on the shared spec), then 2024 day 12 onto it with its fill on Graph.reachable (docs/proposals/infinite-graphs.md §9 stage 4)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "aoc-common",
+      "body": "Matt 5 Dec 22:53: D3969 yes. Sonnet, est. 45 + 60 min. Overmind lane.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
     }
   ]
 }
