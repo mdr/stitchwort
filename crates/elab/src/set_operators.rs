@@ -15,8 +15,8 @@
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{Head, force};
 use stitchwort_core::{Term, Value};
-use stitchwort_syntax::Diagnostic;
 use stitchwort_syntax::ast::{BinOp, Expr};
+use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::Ctx;
 use crate::check::{Result, check, infer, insert};
@@ -29,12 +29,13 @@ fn through(op: BinOp) -> (&'static str, &'static str) {
     }
 }
 
-/// `a op b`, `op` being `∪` or `∩`, against `expected` if given.
+/// `a op b` (all of it written at `at`), `op` being `∪` or `∩`, against `expected` if given.
 pub(crate) fn elaborate(
     cx: &mut Ctx,
     op: BinOp,
     a: &Expr,
     b: &Expr,
+    at: Span,
     expected: Option<&Value>,
 ) -> Result<(Term, Value)> {
     let symbol = op.symbol();
@@ -81,6 +82,10 @@ pub(crate) fn elaborate(
     };
     let term = crate::interfaces::method_call(cx, interface, field, &ty, vec![a, b])
         .map_err(|e| no_instance_note(cx, op, &ty, e))?;
+    // Where the instance is known, the term is its function applied.
+    if let (Term::Def(id), _) = term.spine() {
+        cx.e.note_operator(at, *id);
+    }
     Ok((term, ty))
 }
 

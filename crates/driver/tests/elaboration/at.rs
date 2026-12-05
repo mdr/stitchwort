@@ -372,6 +372,10 @@ def words (a: Text) (b: Text): Text := a ++ b
 def applied (xs: List Nat): Nat := xs |> Std.List.length
 
 def intLess (a: Int) (b: Int): Prop := a < b
+
+def unioned (a: Std.Set Nat) (b: Std.Set Nat): Std.Set Nat := a ∪ b
+
+def common (a: Std.Set Nat) (b: Std.Set Nat): Std.Set Nat := a ∩ b
 ";
 
 /// The hover on the first `needle` of the operators' source, shifted by
@@ -671,6 +675,16 @@ fn hover_on_an_append_shows_the_append_of_its_type() {
     assert!(hover.contains("Std.List.append"), "{hover}");
     let hover = operator_hover("++ b", 0);
     assert!(hover.contains("Std.Text.append"), "{hover}");
+}
+
+/// `∪` and `∩` show the instance's function, as `++` shows its append
+/// (SW-6077).
+#[test]
+fn hover_on_a_set_operator_shows_the_function_it_calls() {
+    let hover = operator_hover("∪ b", 0);
+    assert!(hover.contains("Std.Set.union"), "{hover}");
+    let hover = operator_hover("∩ b", 0);
+    assert!(hover.contains("Std.Set.intersect"), "{hover}");
 }
 
 /// `|>` shows the function it applies, with its type.
