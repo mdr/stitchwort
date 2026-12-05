@@ -44258,12 +44258,12 @@
     {
       "id": 6066,
       "title": "Std: move the …Zero/…Some/…Small/…Big lemma statements in Nat.Bits, Nat.Digits, Nat.Prime, Nat.PartitionPoint, Mod from Nat.leq … = True/False hypotheses to ≤/< form with their match callers; update docs/syntax.md:1311, cost_audit.rs:359, rt lower.rs:509 snippets of the old digitsAcc guard",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "Follow-up to SW-6061 (5 Dec). Sonnet, 40 min.",
+      "body": "Follow-up to SW-6061 (5 Dec). Sonnet, 40 min.\n\n12:43 Sonnet lane started (est. 40 min).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
@@ -44409,12 +44409,12 @@
     {
       "id": 6077,
       "title": "Hover on ∪/∩ records no note_operator for the function the operator became (as ++ does), so hover can't show Set.union; same for + through interfaces",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5736, 5 Dec. Sonnet, 20 min.",
+      "body": "From SW-5736, 5 Dec. Sonnet, 20 min.\n\n12:43 Sonnet lane started (est. 20 min).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
