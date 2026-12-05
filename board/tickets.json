@@ -44987,12 +44987,12 @@
     {
       "id": 6118,
       "title": "InfiniteGraph stage 3: reachableAtMost (vertices cap, Option result) with reachableAtMostSome/None/OfBound and tests; 2024 day 15 onto it (pushGraph, moveWide, gather removed, part 2 theorems unchanged) (docs/proposals/infinite-graphs.md §9 stage 3)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "aoc-common",
-      "body": "After SW-6117. Sonnet, est. 45 min; escalate to Opus if the 2*boxes+1 bound needs a new invariant. Candidate for Overmind's lane slot (Matt 5 Dec: 'You can use Overmind for lanes work if you need').",
+      "body": "After SW-6117. Sonnet, est. 45 min; escalate to Opus if the 2*boxes+1 bound needs a new invariant. Candidate for Overmind's lane slot (Matt 5 Dec: 'You can use Overmind for lanes work if you need').\n\n22:04 Sent to Overmind as its Sonnet lane (Matt allowed Overmind lanes), est. 45 min; branch lane/SW-6118 to be pushed.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
