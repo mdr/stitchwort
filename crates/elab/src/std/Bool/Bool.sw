@@ -19,6 +19,14 @@ theorem Bool.andAssoc ∀ (a b c: Bool): ((a ∧ b) ∧ c) = (a ∧ (b ∧ c)) :
 
 theorem Bool.andComm ∀ (a b: Bool): (a ∧ b) = (b ∧ a) := match a, b with | True | False, True | False => byComputing
 
+--| A boolean `||` itself is itself, and each of `||` and `&&` absorbs the
+--| other: `a || (a && b)` and `a && (a || b)` are both `a`.
+theorem Bool.orSelf ∀ (a: Bool): (a ∨ a) = a := match a with | True | False => byComputing
+
+theorem Bool.orAndSelf ∀ (a b: Bool): (a ∨ (a ∧ b)) = a := match a with | True | False => byComputing
+
+theorem Bool.andOrSelf ∀ (a b: Bool): (a ∧ (a ∨ b)) = a := match a with | True | False => byComputing
+
 --| `&&` from its sides and back; `not a || b` as "a implies b"; two booleans
 --| are equal when each implies the other.
 theorem Bool.andIntro ∀ [a b: Bool] (ha: a = True) (hb: b = True): (a ∧ b) = True := match e: a with | True => hb

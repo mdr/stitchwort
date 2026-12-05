@@ -1085,6 +1085,10 @@ pub enum BinOp {
     /// `a ⊆ b`: every member of `a` is a member of `b`, the proposition
     /// `∀ (x ∈ a) => x ∈ b` (D3930). `a ⊇ b` is parsed as `b ⊆ a`.
     Subset,
+    /// `a ∪ b`: `Union.union a b`, through the `Union` interface (D3931).
+    Union,
+    /// `a ∩ b`: `Intersect.intersect a b`, through `Intersect` (D3931).
+    Intersect,
 }
 
 impl Expr {
@@ -1124,6 +1128,8 @@ impl BinOp {
             BinOp::Mod => "%",
             BinOp::In => "in",
             BinOp::Subset => "⊆",
+            BinOp::Union => "∪",
+            BinOp::Intersect => "∩",
         }
     }
 }

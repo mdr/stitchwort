@@ -938,6 +938,8 @@ impl<'t> Parser<'t> {
             | Tok::NotIn
             | Tok::Subset
             | Tok::Superset
+            | Tok::Union
+            | Tok::Intersect
             | Tok::KwExists
             | Tok::KwForall => {
                 match self
@@ -979,6 +981,8 @@ impl<'t> Parser<'t> {
                 | Tok::NotIn
                 | Tok::Subset
                 | Tok::Superset
+                | Tok::Union
+                | Tok::Intersect
         )
     }
 
@@ -4796,13 +4800,40 @@ impl<'t> Parser<'t> {
     fn append_expr(&mut self) -> Result<()> {
         self.deeper()?;
         let start = self.mark();
-        self.add_expr()?;
+        self.union_expr()?;
         if self.peek() != Some(&Tok::PlusPlus) {
             return Ok(());
         }
         self.bump();
         self.append_expr()?;
         self.node(start, NodeKind::Binary);
+        Ok(())
+    }
+
+    /// `∪`: left-associative, binding more tightly than `++` and more
+    /// loosely than `∩` and `+`, so `x ∈ a ∪ b ∩ c` is `x ∈ (a ∪ (b ∩ c))`
+    /// and `s.insert x ∪ t` reads as it looks (D3931).
+    fn union_expr(&mut self) -> Result<()> {
+        let start = self.mark();
+        self.intersect_expr()?;
+        while self.peek() == Some(&Tok::Union) {
+            self.bump();
+            self.intersect_expr()?;
+            self.node(start, NodeKind::Binary);
+        }
+        Ok(())
+    }
+
+    /// `∩`: left-associative, between `∪` and `+`, as `&&` binds more
+    /// tightly than `||`.
+    fn intersect_expr(&mut self) -> Result<()> {
+        let start = self.mark();
+        self.add_expr()?;
+        while self.peek() == Some(&Tok::Intersect) {
+            self.bump();
+            self.add_expr()?;
+            self.node(start, NodeKind::Binary);
+        }
         Ok(())
     }
 
@@ -5802,6 +5833,8 @@ fn describe(tok: &Tok) -> String {
         Tok::NotIn => "`!in`".into(),
         Tok::Subset => "`⊆`".into(),
         Tok::Superset => "`⊇`".into(),
+        Tok::Union => "`∪`".into(),
+        Tok::Intersect => "`∩`".into(),
         Tok::Iff => "`<->`".into(),
         Tok::Compose => "`<<`".into(),
         Tok::ComposeForward => "`>>`".into(),

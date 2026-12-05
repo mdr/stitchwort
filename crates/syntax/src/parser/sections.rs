@@ -78,7 +78,9 @@ impl Parser<'_> {
             Tok::Star | Tok::Slash | Tok::Percent | Tok::Compose | Tok::ComposeForward => {
                 self.unary()?
             }
-            Tok::PlusPlus => self.add_expr()?,
+            Tok::PlusPlus => self.union_expr()?,
+            Tok::Union => self.intersect_expr()?,
+            Tok::Intersect => self.add_expr()?,
             Tok::AndAnd | Tok::OrOr | Tok::Iff => self.cmp_expr()?,
             _ => self.append_expr()?,
         }
@@ -105,6 +107,9 @@ impl Parser<'_> {
                 self.unary()
             }
             Tok::AndAnd => self.cmp_expr(),
+            // `(∪ a ∪ b)` needs brackets, as `(+ 1 + 2)` does.
+            Tok::Union => self.intersect_expr(),
+            Tok::Intersect => self.add_expr(),
             Tok::OrOr => {
                 // `a && b && c`, grouping to the right.
                 let mut starts = vec![self.mark()];

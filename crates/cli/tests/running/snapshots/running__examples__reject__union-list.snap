@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-INSTANCE-NONE] Error: no `Union` instance for `List Nat`
+   ╭─[ reject/union-list.sw:4:45 ]
+   │
+ 4 │ def everyone (xs ys: List Nat): List Nat := xs ∪ ys
+   │                                             ───┬───  
+   │                                                ╰───── this needs `Std.Union (List Nat)`
+   │ 
+   │ Note: a list has no `Union` instance: `xs ++ ys` and `ys ++ xs` are different lists, and `∪` promises the order doesn't matter; join lists with `++`, or make them sets (`xs.toSet ∪ ys.toSet`)
+───╯

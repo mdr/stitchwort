@@ -97,6 +97,10 @@ pub enum Tok {
     Subset,
     /// `⊇`: `a ⊇ b` is `b ⊆ a`.
     Superset,
+    /// `∪`: `a ∪ b` is `Union.union a b` (D3931). No ASCII spelling.
+    Union,
+    /// `∩`: `a ∩ b` is `Intersect.intersect a b` (D3931). No ASCII spelling.
+    Intersect,
     /// `<->` (or `↔`): `p <-> q` is `Iff p q` (D1202).
     Iff,
     /// `<<` (or `∘`): `g << f` is `Function.compose g f`, `g` after `f`.
@@ -1467,6 +1471,8 @@ fn unicode_alias(ch: char) -> Option<Tok> {
         // `UNICODE_ALIASES`.
         '⊆' => Tok::Subset,
         '⊇' => Tok::Superset,
+        '∪' => Tok::Union,
+        '∩' => Tok::Intersect,
         _ => return None,
     })
 }
@@ -1495,8 +1501,6 @@ const UNSUPPORTED: &[(char, &str)] = &[
     ),
     ('⊈', "write `¬(a ⊆ b)`"),
     ('⊉', "write `¬(a ⊇ b)`"),
-    ('∪', "write `Set.union a b`, or `a.union b`"),
-    ('∩', "write `Set.intersect a b`, or `a.intersect b`"),
     ('∖', "write `Set.difference a b`, or `a.difference b`"),
     ('∅', "write `Set.empty` or `[]`"),
     ('⊥', "write `Void`"),
@@ -1936,7 +1940,7 @@ mod tests {
     fn subset_tokens() {
         let lower = |s: &str| Tok::Lower(s.into());
         assert_eq!(
-            tokens("a ⊆ b a⊇b"),
+            tokens("a ⊆ b a⊇b a∪b ∩ c"),
             Ok(vec![
                 lower("a"),
                 Tok::Subset,
@@ -1944,10 +1948,15 @@ mod tests {
                 lower("a"),
                 Tok::Superset,
                 lower("b"),
+                lower("a"),
+                Tok::Union,
+                lower("b"),
+                Tok::Intersect,
+                lower("c"),
             ])
         );
         // They have no ASCII spelling, so the alias table leaves them out.
-        assert!(UNICODE_ALIASES.iter().all(|(c, _)| !"⊆⊇".contains(*c)));
+        assert!(UNICODE_ALIASES.iter().all(|(c, _)| !"⊆⊇∪∩".contains(*c)));
     }
 
     #[test]
@@ -2016,7 +2025,7 @@ mod tests {
             d.notes.join(" ")
         };
         assert!(note("⇒").contains("`=>`"));
-        assert!(note("∪").contains("`Set.union a b`"));
+        assert!(note("∖").contains("`Set.difference a b`"));
         assert!(note("⊂").contains("`a ⊆ b ∧ a ≠ b`"));
         assert!(note("≡").contains("write `=`"));
         // A symbol the table doesn't name lists the aliases.

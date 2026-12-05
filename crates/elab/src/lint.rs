@@ -2343,7 +2343,9 @@ pub fn method_section_of(expr: &Expr) -> Option<(Vec<&str>, bool)> {
         | BinOp::Div
         | BinOp::Mod
         | BinOp::In
-        | BinOp::Subset,
+        | BinOp::Subset
+        | BinOp::Union
+        | BinOp::Intersect,
         l,
         _,
         _,

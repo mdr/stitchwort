@@ -149,6 +149,20 @@ fn subset_is_a_comparison_that_does_not_chain() {
 }
 
 #[test]
+fn union_and_intersect_sit_between_append_and_plus() {
+    // D3931: `∩` tighter than `∪`, both left-associative, tighter than
+    // `++` and `∈`, looser than `+`.
+    assert_eq!(
+        sexp("def f: Prop := x ∈ a ∪ b ∩ c ∪ d ++ e ∩ f + g"),
+        "(Def def f (ResultType : Prop) (Body := (Membership x ∈ (Binary (Binary (Binary a ∪ (Binary b ∩ c)) ∪ d) ++ (Binary e ∩ (Binary f + g))))))"
+    );
+    assert_eq!(
+        sexp("def f: Prop := a ∪ b ⊆ c ∩ d ∧ (∪ e) = (f ∩)"),
+        "(Def def f (ResultType : Prop) (Body := (Binary (Binary (Binary a ∪ b) ⊆ (Binary c ∩ d)) ∧ (Binary (OperatorSection ( ∪ e )) = (OperatorSection ( f ∩ ))))))"
+    );
+}
+
+#[test]
 fn pipes_associate_left() {
     assert_eq!(
         sexp("def f: Nat := xs |> f |> g"),

@@ -153,10 +153,12 @@ fn level(tok: &Tok) -> Option<u8> {
         AndAnd => 3,
         Equals | EqEq | NotEq | Lt | Le | Gt | Ge => 4,
         PlusPlus => 5,
-        Plus | Minus => 6,
-        Star | Slash | Percent => 7,
-        PipeGt => 8,
-        Compose | ComposeForward => 9,
+        Union => 6,
+        Intersect => 7,
+        Plus | Minus => 8,
+        Star | Slash | Percent => 9,
+        PipeGt => 10,
+        Compose | ComposeForward => 11,
         _ => return None,
     })
 }

@@ -470,6 +470,20 @@ fn subset_is_spaced_as_a_comparison() {
 }
 
 #[test]
+fn union_and_intersect_are_spaced_as_operators() {
+    // D3931: a space each side, and no brackets added where they bind
+    // tighter than `++` and `∈`.
+    check(
+        "theorem t (a b c: Set Nat) (x: Nat): x∈a∪b∩c ∧ a∩b  ⊆ a ++ b := ?\n",
+        "theorem t ∀ (a b c: Set Nat) (x: Nat): x ∈ a ∪ b ∩ c ∧ a ∩ b ⊆ a ++ b := ?\n",
+    );
+    check(
+        "def f (xs: List (Set Nat)): Set Nat := xs.foldLeft Set.empty (∪)\n",
+        "def f (xs: List (Set Nat)): Set Nat := xs.foldLeft Set.empty (∪)\n",
+    );
+}
+
+#[test]
 fn a_bounded_binder_prints_as_a_parameter() {
     // S28, with bounded binders (D3841, D3842): spaced as a parameter,
     // `∈` or `in` as written, and a long range breaks as a long type does.

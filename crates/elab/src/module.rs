@@ -4306,6 +4306,16 @@ pub(crate) static MEMBERSHIP: std::sync::LazyLock<[ast::Name; 2]> =
         })
     });
 
+/// What `a ∪ b` and `a ∩ b` refer to, written nowhere: their interfaces,
+/// whose library file holds `Set`'s instances too.
+pub(crate) static SET_OPERATORS: std::sync::LazyLock<[ast::Name; 2]> =
+    std::sync::LazyLock::new(|| {
+        ["Std.Union", "Std.Intersect"].map(|text| ast::Name {
+            text: text.to_string(),
+            span: Span::NOWHERE,
+        })
+    });
+
 /// What `a ..< b` and `a ..= b` refer to, written nowhere: the range on
 /// `Nat` and on `Int`, since which it is depends on the ends' type.
 pub(crate) static RANGE: std::sync::LazyLock<[ast::Name; 2]> = std::sync::LazyLock::new(|| {
@@ -4779,6 +4789,11 @@ fn names_and_proofs(work: Vec<Work<'_>>) -> Vec<Ref<'_>> {
                     out.push(Ref::Dot(&MEMBERSHIP[0], "isSubset".to_string(), None));
                     out.push(Ref::Dot(&MEMBERSHIP[0], "all".to_string(), None));
                 }
+                then(&mut stack, vec![Work::Expr(a), Work::Expr(b)]);
+            }
+            Expr::Binary(op @ (BinOp::Union | BinOp::Intersect), a, b, _) => {
+                let i = usize::from(*op == BinOp::Intersect);
+                out.push(Ref::Name(&SET_OPERATORS[i]));
                 then(&mut stack, vec![Work::Expr(a), Work::Expr(b)]);
             }
             Expr::Binary(BinOp::Range | BinOp::RangeThrough, a, b, _) => {

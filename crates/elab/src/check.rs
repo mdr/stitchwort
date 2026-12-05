@@ -3255,6 +3255,9 @@ pub(crate) fn infer_value(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
         // `x in c`: a proposition, by the type of `c`.
         Expr::Binary(BinOp::In, a, b, op) => crate::membership::infer_member(cx, *op, a, b),
         Expr::Binary(BinOp::Subset, a, b, op) => crate::subset::infer_subset(cx, *op, a, b),
+        Expr::Binary(op @ (BinOp::Union | BinOp::Intersect), a, b, _) => {
+            crate::set_operators::elaborate(cx, *op, a, b, None)
+        }
         // Arithmetic and comparisons: typed a group at a time.
         Expr::Binary(..) => crate::numbers::group(cx, expr, None),
         Expr::If { .. } => infer_if(cx, expr),
@@ -7749,6 +7752,9 @@ fn check_value_against(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Valu
         }
         (Expr::Binary(BinOp::Subset, a, b, op), _) => {
             crate::subset::check_subset(cx, *op, a, b, &expected)
+        }
+        (Expr::Binary(op @ (BinOp::Union | BinOp::Intersect), a, b, _), _) => {
+            Ok(crate::set_operators::elaborate(cx, *op, a, b, Some(&expected))?.0)
         }
         (Expr::Binary(op, ..), _) if crate::numbers::is_arith(*op) => {
             Ok(crate::numbers::group(cx, expr, Some(&expected))?.0)

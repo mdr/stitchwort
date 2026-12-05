@@ -849,6 +849,10 @@ enum Prec {
     Range,
     /// `a ++ b`: looser than `+`, grouping to the right.
     Append,
+    /// `a ∪ b`, then `a ∩ b`: between `++` and `+`, grouping to the left
+    /// (D3931).
+    Union,
+    Intersect,
     Add,
     /// `*`, `/`, `%`: tighter than `+`, looser than composition.
     Mul,
@@ -1970,7 +1974,9 @@ impl<'g> Printer<'g> {
             let (left, right) = match prec {
                 Prec::Add => (Prec::Add, Prec::Mul),
                 Prec::Mul => (Prec::Mul, Prec::Neg),
-                Prec::Append => (Prec::Add, Prec::Append),
+                Prec::Append => (Prec::Union, Prec::Append),
+                Prec::Union => (Prec::Union, Prec::Intersect),
+                Prec::Intersect => (Prec::Intersect, Prec::Add),
                 _ => (Prec::Add, Prec::Add),
             };
             let lhs = self.print(names, lhs, left);
@@ -2515,7 +2521,13 @@ impl<'g> Printer<'g> {
             return Some(("++", Prec::Append, lhs, rhs));
         }
         let path = &self.g.def(id).path;
+        // `∪` and `∩` have no ASCII form (D3932): JavaScript keeps the call.
+        let sets = !self.ascii.get() && !self.calls.get();
         let (op, prec, field) = match path.strip_prefix("Std.")? {
+            "Set.union" | "Union.union" if sets => ("∪", Prec::Union, false),
+            "Union.%union" if sets => ("∪", Prec::Union, true),
+            "Set.intersect" | "Intersect.intersect" if sets => ("∩", Prec::Intersect, false),
+            "Intersect.%intersect" if sets => ("∩", Prec::Intersect, true),
             "Add.add" => ("+", Prec::Add, false),
             "Add.%add" => ("+", Prec::Add, true),
             "Sub.sub" => ("-", Prec::Add, false),

@@ -118,6 +118,7 @@ mod rows;
 mod saturate;
 mod scope;
 pub mod search;
+mod set_operators;
 mod shared;
 pub mod shown;
 mod state;

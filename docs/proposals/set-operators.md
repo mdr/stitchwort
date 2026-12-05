@@ -22,6 +22,29 @@ note left open now known:
   character past ASCII that `Tok.unicodeAlias` doesn't list (`tools/fmt/src/Syntax/Lexer.sw`,
   `item`).
 
+**Stage 2 (`∪`, `∩`) is built** (SW-5736), as §3 C and §4.1 describe: `Union` and `Intersect`
+in `std/Set/Operators.sw` with `Set`'s instances and laws, the operators elaborated in
+`crates/elab/src/set_operators.rs` through the dictionary as `+` is, so on sets `a ∪ b` is the
+term `Set.union a b` (`hash_stability::union_hashes_as_the_call`). Two things this note left
+open:
+
+- **The interfaces keep one parameter**, though since SW-6037 an interface may take further
+  type parameters that the first determines, so `interface Union (s: Type) (item: Type)` could
+  now carry a member law. It was not done, for two reasons. An interface with determined
+  parameters can't have a superclass (`interfaces.rs`, "can't have a superclass"), so
+  `Intersect` could no longer have `Union` as its parent, and its absorption laws, which
+  mention both operations, would need `Union` asked for separately at every use. And `∈` is
+  still closed to the four built-in containers (§1), so a member law would have to go through
+  a membership field of the interface's own (`mem: item → s → Prop`), which `x ∈ s` on a
+  user's type wouldn't mean; the law would tie `∪` to that field, not to `∈`. The member facts
+  stay each type's lemmas (`Set.containsUnionIff`), as §3 says. Revisit with `∈` through an
+  interface (§10).
+- **The laws' names on `Set`** are `Set.unionAssoc`, `Set.unionComm`, `Set.unionSelf`,
+  `Set.intersectAssoc`, `Set.intersectComm`, `Set.unionAbsorbs` and `Set.intersectAbsorbs`,
+  proved by `Set.ext` and the `Bool` lemmas (`Bool.orSelf`, `Bool.orAndSelf`, `Bool.andOrSelf`
+  are new in `std/Bool/Bool.sw`). `tools/fmt` refuses a file with either symbol, unchanged:
+  `Tok.unicodeAlias` doesn't list them.
+
 Related notes: [logic-notation.md](logic-notation.md) (`∈`, D1200 to D1211, which refused
 these symbols), [subtraction.md](subtraction.md) (the lawful-operator precedent, D3883),
 [bool-as-proposition.md](bool-as-proposition.md) (a test as a proposition, readings).
