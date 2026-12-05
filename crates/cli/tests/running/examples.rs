@@ -24,7 +24,7 @@ use crate::common;
 
 use stitchwort_cli::driver::{
     Cache, Outcome, Session, Tier, daily_tier_sample_by, daily_tier_sample_by_at, par_map_labelled,
-    par_map_sessions, tier,
+    par_map_labelled_caught, par_map_sessions, par_map_sessions_caught, raise_all, tier,
 };
 use stitchwort_cli::project::{DiskFiles, Target};
 use stitchwort_cli::render::{render, with_repeated_generic_notes_cut};
@@ -263,6 +263,15 @@ fn rendered(sources: &SourceMap, diagnostics: &[Diagnostic]) -> String {
         .collect()
 }
 
+/// The text of a caught panic's payload.
+fn panic_text(payload: &(dyn std::any::Any + Send)) -> String {
+    payload
+        .downcast_ref::<String>()
+        .cloned()
+        .or_else(|| payload.downcast_ref::<&str>().map(|s| s.to_string()))
+        .unwrap_or_else(|| "(a panic with no message)".to_string())
+}
+
 fn snapshot_name(example: &Example) -> String {
     example.name.trim_end_matches(".sw").replace('/', "__")
 }
@@ -368,7 +377,16 @@ fn accepted_examples_check() {
     for (example, (failed, warnings)) in all.iter().zip(results) {
         failures.extend(failed);
         if let Some(warnings) = warnings {
-            insta::assert_snapshot!(snapshot_name(example), warnings);
+            // A mismatch is collected, not raised, so the ones after it show.
+            let name = snapshot_name(example);
+            let checked = std::panic::catch_unwind(|| insta::assert_snapshot!(name, warnings));
+            if let Err(payload) = checked {
+                failures.push(format!(
+                    "{}: warnings differ: {}",
+                    example.name,
+                    panic_text(&*payload)
+                ));
+            }
         }
     }
     assert!(
@@ -543,7 +561,7 @@ fn goal_examples_report_their_goals() {
     if !filtering() {
         assert!(!all.is_empty());
     }
-    par_map_sessions(
+    let results = par_map_sessions_caught(
         STACK,
         &all,
         |example| example.name.clone(),
@@ -560,6 +578,7 @@ fn goal_examples_report_their_goals() {
             insta::assert_snapshot!(snapshot_name(example), output);
         },
     );
+    raise_all("goal examples", results);
 }
 
 #[test]
@@ -568,7 +587,7 @@ fn goal_projects_report_their_goals() {
     if !filtering() {
         assert!(!all.is_empty());
     }
-    par_map_labelled(
+    let results = par_map_labelled_caught(
         STACK,
         &all,
         |(name, _)| format!("projects/goals/{name}"),
@@ -585,17 +604,19 @@ fn goal_projects_report_their_goals() {
             insta::assert_snapshot!(format!("projects__goals__{name}"), output);
         },
     );
+    raise_all("goal projects", results);
 }
 
 #[test]
 fn rejected_examples_fail_for_the_expected_reason() {
-    par_map_sessions(
+    let results = par_map_sessions_caught(
         STACK,
         &examples("reject"),
         |example| example.name.clone(),
         example_session,
         |session, example| assert_rejected_with(session, example, true),
     );
+    raise_all("rejected examples", results);
 }
 
 #[test]
@@ -603,7 +624,7 @@ fn soundness_examples_fail_for_the_expected_reason() {
     // Every test evaluation starts is checked to start above its values'
     // variables (SW-4914).
     stitchwort_core::value::check_levels::set(true);
-    par_map_sessions(
+    let results = par_map_sessions_caught(
         STACK,
         &examples("soundness"),
         |example| example.name.clone(),
@@ -622,6 +643,7 @@ fn soundness_examples_fail_for_the_expected_reason() {
             }
         },
     );
+    raise_all("soundness examples", results);
 }
 
 /// The project folders under `examples/projects/<dir>/`, sorted.
@@ -741,7 +763,7 @@ fn rejected_projects_fail_for_the_expected_reason() {
     if !filtering() {
         assert!(!all.is_empty());
     }
-    par_map_labelled(
+    let results = par_map_labelled_caught(
         STACK,
         &all,
         |(name, _)| name.clone(),
@@ -772,6 +794,7 @@ fn rejected_projects_fail_for_the_expected_reason() {
             }
         },
     );
+    raise_all("rejected projects", results);
 }
 
 /// The reject examples whose messages may print an unknown as `?N`: none

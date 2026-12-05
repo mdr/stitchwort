@@ -156,14 +156,27 @@ pub fn par_map_labelled<T: Sync, R: Send>(
     label: impl Fn(&T) -> String + Sync,
     f: impl Fn(&T) -> R + Sync,
 ) -> Vec<R> {
+    raise_first(par_map_labelled_caught(stack, items, label, f))
+}
+
+/// [`par_map_labelled`], but an item that panics gives `Err` with the
+/// message "`<label> panicked: <message>`" instead of ending the sweep, so a
+/// test can report every failure at once ([`raise_all`]).
+#[doc(hidden)]
+pub fn par_map_labelled_caught<T: Sync, R: Send>(
+    stack: usize,
+    items: &[T],
+    label: impl Fn(&T) -> String + Sync,
+    f: impl Fn(&T) -> R + Sync,
+) -> Vec<Result<R, String>> {
     par_map_with(
         stack,
         items,
         || (),
         |(), item| {
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(item))).unwrap_or_else(
-                |payload| panic!("{} panicked: {}", label(item), panic_message(&*payload)),
-            )
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(item))).map_err(|payload| {
+                format!("{} panicked: {}", label(item), panic_message(&*payload))
+            })
         },
     )
 }
@@ -182,6 +195,20 @@ pub fn par_map_sessions<T: Sync, R: Send>(
     make: impl Fn(usize) -> Session + Sync,
     f: impl Fn(&mut Session, &T) -> R + Sync,
 ) -> Vec<R> {
+    raise_first(par_map_sessions_caught(stack, items, label, make, f))
+}
+
+/// [`par_map_sessions`], but an item that panics gives `Err` with the
+/// message "`<label> panicked: <message>`" instead of ending the sweep
+/// ([`par_map_labelled_caught`]). The panicked item's session is dropped.
+#[doc(hidden)]
+pub fn par_map_sessions_caught<T: Sync, R: Send>(
+    stack: usize,
+    items: &[T],
+    label: impl Fn(&T) -> String + Sync,
+    make: impl Fn(usize) -> Session + Sync,
+    f: impl Fn(&mut Session, &T) -> R + Sync,
+) -> Vec<Result<R, String>> {
     par_map_with(
         stack,
         items,
@@ -193,12 +220,48 @@ pub fn par_map_sessions<T: Sync, R: Send>(
                 (session, mark)
             });
             session.rewind_fresh(mark);
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(session, item)))
-                .unwrap_or_else(|payload| {
-                    panic!("{} panicked: {}", label(item), panic_message(&*payload))
-                })
+            let result =
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(session, item)));
+            result.map_err(|payload| {
+                // A panic may leave the session half-updated.
+                *kept = None;
+                format!("{} panicked: {}", label(item), panic_message(&*payload))
+            })
         },
     )
+}
+
+/// The values of a `*_caught` sweep, or a panic with the first (earliest
+/// item's) message.
+fn raise_first<R>(results: Vec<Result<R, String>>) -> Vec<R> {
+    results
+        .into_iter()
+        .map(|r| r.unwrap_or_else(|message| panic!("{message}")))
+        .collect()
+}
+
+/// Ends a test with every message of a `*_caught` sweep that failed, in item
+/// order, so one known failure doesn't hide the ones after it (SW-6102);
+/// `what` heads the list.
+#[doc(hidden)]
+pub fn raise_all<R>(what: &str, results: Vec<Result<R, String>>) -> Vec<R> {
+    let (values, failures): (Vec<R>, Vec<String>) =
+        results
+            .into_iter()
+            .fold((vec![], vec![]), |(mut ok, mut bad), r| {
+                match r {
+                    Ok(v) => ok.push(v),
+                    Err(message) => bad.push(message),
+                }
+                (ok, bad)
+            });
+    assert!(
+        failures.is_empty(),
+        "{what}: {} failed:\n\n{}",
+        failures.len(),
+        failures.join("\n\n---\n\n")
+    );
+    values
 }
 
 /// The text of a panic's payload.
