@@ -39709,15 +39709,17 @@
     {
       "id": 5737,
       "title": "Set operators stage 3: std lemmas stated with ⊆ ∪ ∩",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5731 (docs/proposals/set-operators.md §9; D3930-D3932 accepted by Matt 3 Dec 11:53). Sonnet, 30 min, after stage 2.\n\n11:34 Sonnet lane started (est. 30 min).",
+      "body": "From SW-5731 (docs/proposals/set-operators.md §9; D3930-D3932 accepted by Matt 3 Dec 11:53). Sonnet, 30 min, after stage 2.\n\n11:34 Sonnet lane started (est. 30 min).\n\nMerged and verified (Set std check, 2024 day 23, prelude hashes, pins). Model result: Sonnet, worked, 17 min (est. 30).",
       "created": "2026-12-03",
       "updated": "2026-12-05",
-      "commits": []
+      "commits": [
+        "a2b8fa3c2"
+      ]
     },
     {
       "id": 5738,
