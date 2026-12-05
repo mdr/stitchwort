@@ -130,3 +130,6 @@ test "NonEmptyList.flatten" :=
 test "NonEmptyList.replace" :=
   let digits := (head: Nat) (tail: List Nat) => ({ head, tail }: NonEmptyList Nat)
   (digits 1 [0, 1]).replace (digits 1 []) (digits 8 []) |> .toList == [8, 0, 8]
+
+test "NonEmptyList.reverseTimeIs" :=
+  NonEmptyList.reverse.time { head = 7, tail = [] } == 4 ∧ NonEmptyList.reverse.time { head = 4, tail = [5, 6] } == 10

@@ -116,6 +116,14 @@ def NonEmptyList.map (xs: NonEmptyList a) (f: a → {e} b): {e} NonEmptyList b :
   let first := f xs.head
   { head = first, tail = List.map xs.tail f }
 
+--| `map` agrees when the functions agree on the members.
+theorem NonEmptyList.mapCongMem ∀ (xs: NonEmptyList a) (f g: a → b)
+    (agree: ∀ (x: a) => NonEmptyList.Mem x xs → f x = g x):
+    xs.map f = xs.map g :=
+  let headSame := agree xs.head (Inl byComputing)
+  let tailSame := List.mapCongMem xs.tail f g (x m => agree x (Inr m))
+  rewrite headSame, tailSame
+
 --| `f` on every element, joined ([`NonEmptyList.flatMapToList`]). `f` may
 --| perform abilities, which run in list order.
 def NonEmptyList.flatMap (xs: NonEmptyList a) (f: a → {e} List b): {e} List b := List.flatMap xs.toList f
