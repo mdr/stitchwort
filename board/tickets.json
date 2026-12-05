@@ -44894,7 +44894,7 @@
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "docs/proposals/lazy-natives.md §7 stage 1; D3963/D3964. Opus 90 min + Fable review 25 min. After stage 0.\n\n21:42 Started: Opus, est. 90 min, Fable review before merge. Stage 0 findings in the brief (graph probe not fixed by the experiment patch; correction 2 confirmed).\n\n22:22 Stage 1 built (3dffc5679): a8 under budget, SW-6059 depth test passes, 573 std hashes change, 30 snapshots. Graph probe: not a native problem (byComputing same_unglued on closed sides + unifier forced_rules). Orchestrator's call: fold stage 2 (compare_lazily one-liner) into this branch before the Fable review; lane also measures the real day 5 part2Sum repro (buttons variable, not closed).\n\n22:39 Stage 2 folded in (66d92762a): a1 4,373, a9 3,405, a3 7,561, a4 7,004 (all un-ignored); decreasing 57M and graph probe stay ignored. Real day 5 part2Sum: cost was a third site (dictionary scan, SW-6122), not natives; restatement Std.Eq.flipped (…) unblocks it on main (~15 s). Next: Fable review of stages 1+2.\n\n22:39 Fable review started (paper, est. 30 min).",
+      "body": "docs/proposals/lazy-natives.md §7 stage 1; D3963/D3964. Opus 90 min + Fable review 25 min. After stage 0.\n\n21:42 Started: Opus, est. 90 min, Fable review before merge. Stage 0 findings in the brief (graph probe not fixed by the experiment patch; correction 2 confirmed).\n\n22:22 Stage 1 built (3dffc5679): a8 under budget, SW-6059 depth test passes, 573 std hashes change, 30 snapshots. Graph probe: not a native problem (byComputing same_unglued on closed sides + unifier forced_rules). Orchestrator's call: fold stage 2 (compare_lazily one-liner) into this branch before the Fable review; lane also measures the real day 5 part2Sum repro (buttons variable, not closed).\n\n22:39 Stage 2 folded in (66d92762a): a1 4,373, a9 3,405, a3 7,561, a4 7,004 (all un-ignored); decreasing 57M and graph probe stay ignored. Real day 5 part2Sum: cost was a third site (dictionary scan, SW-6122), not natives; restatement Std.Eq.flipped (…) unblocks it on main (~15 s). Next: Fable review of stages 1+2.\n\n22:39 Fable review started (paper, est. 30 min).\n\n22:47 Fable review: merge after fixes. F1 (must): unguarded Rust recursion def_matches_at_once ↔ matches_at_once can overflow on deep definition/native alternation. F2 doc (solved unknowns), F3 accepted (orchestrator's call: number positions now guess from call arguments like elsewhere), F4 tests. Kernel acceptance unchanged by reading. Fix lane (Opus, 45 min) started on the branch. Follow-up: paper sweep for unforced readers of native results outside value/native/unify.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
@@ -45074,10 +45074,12 @@
       "where": "",
       "labels": [],
       "epic": "aoc-common",
-      "body": "AoC session, 5 Dec ~23:00: full part 2 proof checks (part2Correct included) after the Std.Eq.flipped restatement (SW-6122 workaround); part2Members alone >4B steps in a 7-min cap. Theorem text in the lane brief. Opus, est. 30 min.",
+      "body": "AoC session, 5 Dec ~23:00: full part 2 proof checks (part2Correct included) after the Std.Eq.flipped restatement (SW-6122 workaround); part2Members alone >4B steps in a 7-min cap. Theorem text in the lane brief. Opus, est. 30 min.\n\nAoC session 5 Dec ~23:15: day 5 part 2 fully proved and pushed (9ce60feed, part2Members + part2Correct); uncached day check 143 s, audit 25/25. This ticket continues: make part2Members cheap (site + restatement on main's Proofs/Part2.sw).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
-      "commits": []
+      "commits": [
+        "9ce60feed"
+      ]
     }
   ]
 }
