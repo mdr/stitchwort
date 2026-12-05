@@ -44491,12 +44491,12 @@
     {
       "id": 6084,
       "title": "Std Graph: vertices, not states (Matt's decision): rename the states field, the listed field's statement, fromEdges/fromSteps' states arguments, …State…/…states… names, the type parameter s → v, doc comments and module doc; update docs/guide/06, dense-distances.md if live, syntax.md; AoC and roguelike call sites (.states, named arguments); 'states' stays where application code means a puzzle's states",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "Matt via the AoC session, 5 Dec ~12:00: 'It's a bit weird to me that our graph library uses edges and states rather than edges and vertices.' Hashes change (fine). Wait for the AoC session's Graph.fromSteps push. DeepSeek, 30 min.\n\nAddition (Matt via AoC session, ~12:05): rename Graph.fromSteps → Graph.fromNeighbours and Graph.fromStepsEdge → Graph.fromNeighboursEdge; first argument neighbours: v → List v (vertices one edge away, each edge costing 1). British spelling (cf. 2021 day 12 neighbourTable). Call sites: AoC 2026 day 5 buttonGraph, 2020 day 7, docs/guide/06. Waits for the AoC session's fromSteps push.",
+      "body": "Matt via the AoC session, 5 Dec ~12:00: 'It's a bit weird to me that our graph library uses edges and states rather than edges and vertices.' Hashes change (fine). Wait for the AoC session's Graph.fromSteps push. DeepSeek, 30 min.\n\nAddition (Matt via AoC session, ~12:05): rename Graph.fromSteps → Graph.fromNeighbours and Graph.fromStepsEdge → Graph.fromNeighboursEdge; first argument neighbours: v → List v (vertices one edge away, each edge costing 1). British spelling (cf. 2021 day 12 neighbourTable). Call sites: AoC 2026 day 5 buttonGraph, 2020 day 7, docs/guide/06. Waits for the AoC session's fromSteps push.\n\n11:52 DeepSeek started (est. 30 min).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
