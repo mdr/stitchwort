@@ -43603,15 +43603,17 @@
     {
       "id": 6019,
       "title": "NonEmptyList std parity: List's lemmas and cost (Time) lemmas for NonEmptyList's functions, a join/flatten of NonEmptyList of NonEmptyLists with its cost (replaces day 4's Barcode.join and its hand-proved flatMapTimeAtMost/joinTimeAtMost), ∈ and membership lemmas in NonEmptyList form",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "Matt's direction (relayed by the AoC session, 4 Dec): NonEmptyList as usable as List wherever it makes sense, no proofs routed through toList. Found converting AoC 2026 day 4 to NonEmptyList barcodes (ae123ef55). Map List's lemma files first and list the gaps; then fill in batches (each lemma proved over NonEmptyList, not via toList). Sonnet, in batches of ~45 min; first batch: join + membership + cost lemmas day 4 needs.\n\nAoC session (4 Dec ~21:20): added NonEmptyList.flatten with flattenToList, lengthFlatten, flattenTimeAtMost, flatMapToListTimeAtMost (replaces day 4's Barcode.join); don't redo.\n\n09:30 Sonnet lane started: map gaps first, fill the cheap ones (est. 45 min).",
+      "body": "Matt's direction (relayed by the AoC session, 4 Dec): NonEmptyList as usable as List wherever it makes sense, no proofs routed through toList. Found converting AoC 2026 day 4 to NonEmptyList barcodes (ae123ef55). Map List's lemma files first and list the gaps; then fill in batches (each lemma proved over NonEmptyList, not via toList). Sonnet, in batches of ~45 min; first batch: join + membership + cost lemmas day 4 needs.\n\nAoC session (4 Dec ~21:20): added NonEmptyList.flatten with flattenToList, lengthFlatten, flattenTimeAtMost, flatMapToListTimeAtMost (replaces day 4's Barcode.join); don't redo.\n\n09:30 Sonnet lane started: map gaps first, fill the cheap ones (est. 45 min).\n\nMerged and verified on main (NonEmptyList + touched Nat namespaces, hashes, pins). Model result: Sonnet, worked, 20 min (est. 45). Gaps left: SW-6067; map docs/reviews/SW-6019-nonemptylist-gaps.md.",
       "created": "2026-12-04",
       "updated": "2026-12-05",
-      "commits": []
+      "commits": [
+        "25f9a4a0d"
+      ]
     },
     {
       "id": 6020,
@@ -43906,14 +43908,14 @@
     {
       "id": 6041,
       "title": "std: Nat.leSquare (n ≤ n * n), from AoC 2026 day 4's selfLeSquare",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "From SW-6020. Sonnet or DeepSeek, 10 min.",
+      "body": "From SW-6020. Sonnet or DeepSeek, 10 min.\n\nDone in SW-6019 (Nat.leSquare in Nat/Divides.sw; day 4 switch in SW-6067).",
       "created": "2026-12-04",
-      "updated": "2026-12-04",
+      "updated": "2026-12-05",
       "commits": []
     },
     {
@@ -44168,15 +44170,17 @@
     {
       "id": 6061,
       "title": "Std tidy: write guards with < / ≤ instead of Nat.leq … = True/False (e.g. Nat.digitsAcc: if small: n < 10 then [n, ..acc] else …, decreasing by Nat.divLt n 10 arithmetic byComputing, maybe retiring Nat.divTenLess); sweep std and aoc (130 lines match today); consider a lint hint",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "Matt's request via the AoC session, 5 Dec ~00:30. AoC 2026 day 5's octal shows the < form checks first time (e859a2642). Results and hashes may change. Sonnet sweep, est. 30 min; lint hint as a follow-up if the pattern recurs. Not tonight (pause).\n\nAoC session, 5 Dec: explicit [decreasing := …] proofs are often unnecessary: day 5's octal (if n < 8 then n else octal (n / 8) * 10 + n % 8) checks with just the measure; the checker proves n / 8 < n from the guard (eab6ee433). In the same sweep, drop explicit decreasing proofs the checker finds itself (Nat.digitsAcc's Nat.divTenLess, and Nat.divTenLess if unused), in std and aoc.\n\n09:30 Sonnet lane started (est. 30 min).",
+      "body": "Matt's request via the AoC session, 5 Dec ~00:30. AoC 2026 day 5's octal shows the < form checks first time (e859a2642). Results and hashes may change. Sonnet sweep, est. 30 min; lint hint as a follow-up if the pattern recurs. Not tonight (pause).\n\nAoC session, 5 Dec: explicit [decreasing := …] proofs are often unnecessary: day 5's octal (if n < 8 then n else octal (n / 8) * 10 + n % 8) checks with just the measure; the checker proves n / 8 < n from the guard (eab6ee433). In the same sweep, drop explicit decreasing proofs the checker finds itself (Nat.digitsAcc's Nat.divTenLess, and Nat.divTenLess if unused), in std and aoc.\n\n09:30 Sonnet lane started (est. 30 min).\n\nMerged and verified (7 AoC days, 10 std namespaces, hashes, pins). Model result: Sonnet, worked, 23 min (est. 30). Follow-ups SW-6064 (lint), SW-6065 (redundant decreasing hint), SW-6066 (lemma statements and snippets).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
-      "commits": []
+      "commits": [
+        "81568d628"
+      ]
     },
     {
       "id": 6062,
