@@ -40,7 +40,7 @@ def Button.press (button: Button) (value: Nat): Nat := match button with
 
 def readDecimal (text: Text): Nat := text.toList.map (.toNat - '0'.toNat) |> Nat.fromDigits
 
---| The decimal number whose digits are `n`'s octal digits.
+--| `n` written in octal, read back as decimal: 123 is 173 in octal, so `octal 123` is 173.
 def octal (n: Nat): Nat
     decreasing n
 :=
