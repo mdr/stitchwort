@@ -866,7 +866,7 @@ theorem Set.sizeDifferenceSubset ∀ [auto ord: Ord k] (a b: Set k)
     subset
 
 --| A subset is no larger (Mathlib's `Finset.card_le_card`).
-theorem Set.sizeSubset ∀ [auto ord: Ord k] (a b: Set k) (subset: ∀ (key ∈ b) => key ∈ a): Set.size b ≤ Set.size a :=
+theorem Set.sizeSubset ∀ [auto ord: Ord k] (a b: Set k) (subset: b ⊆ a): Set.size b ≤ Set.size a :=
   arithmetic [Set.sizeDifferenceSubset a b subset]
 
 --| An intersection is no larger than either side (Mathlib's
