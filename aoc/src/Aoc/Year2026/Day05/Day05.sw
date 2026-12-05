@@ -1,5 +1,5 @@
 namespace Aoc.Year2026.Day05
-import Std (Fail, Graph, IO, List, Nat, Parse, Text)
+import Std (Fail, Graph, InfiniteGraph, IO, List, Nat, Parse, Text)
 
 def main(): {IO, Fail} () :=
   let buttons := IO.readAll() |> parseButtons
@@ -44,11 +44,8 @@ def reinterpretOctalAsDecimal (n: Nat): Nat
 :=
   if n < 8 then n else reinterpretOctalAsDecimal (n / 8) * 10 + n % 8
 
-def reachable (buttons: List Button) (value: Nat): (presses: Nat) → List Nat
-  | 0 => [value]
-  | Succ fewer => [value, ..buttons.flatMap (button => reachable buttons (button.press value) fewer)]
-
-def solvePart1 (buttons: List Button): Nat := reachable buttons (value := 0) (presses := 3) |> .unique |> .sum
+def solvePart1 (buttons: List Button): Nat :=
+  InfiniteGraph.fromNeighbours (value => buttons.map (.press value)) |> .reachableWithin [0] (steps := 3) |> .sum
 
 def displayLimit: Nat := 10000
 
