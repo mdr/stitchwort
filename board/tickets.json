@@ -1,5 +1,5 @@
 {
-  "next": 6128,
+  "next": 6129,
   "tickets": [
     {
       "id": 47,
@@ -44161,7 +44161,7 @@
     {
       "id": 6059,
       "title": "Regression: a recursion through a native over a glued call (1 + outer k x) now takes four frames per level, not three (SW-6017's GluedNative frame), so such recursions hit the depth limit at 3/4 the depth; nat_add_rule::a_read_counts_its_forcing_against_the_depth_limit_on_its_own fails (outer 1000 alone is 4000 frames > 3000)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
@@ -44889,20 +44889,22 @@
     {
       "id": 6111,
       "title": "Lazy natives stage 1: the rule (§2) and read-back as written (§3) in value.rs; Frame::GluedNative removed; docs/core.md Glued calls rewritten; hashes re-recorded; fixes SW-6059's test. Fable reviews before merge",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "docs/proposals/lazy-natives.md §7 stage 1; D3963/D3964. Opus 90 min + Fable review 25 min. After stage 0.\n\n21:42 Started: Opus, est. 90 min, Fable review before merge. Stage 0 findings in the brief (graph probe not fixed by the experiment patch; correction 2 confirmed).\n\n22:22 Stage 1 built (3dffc5679): a8 under budget, SW-6059 depth test passes, 573 std hashes change, 30 snapshots. Graph probe: not a native problem (byComputing same_unglued on closed sides + unifier forced_rules). Orchestrator's call: fold stage 2 (compare_lazily one-liner) into this branch before the Fable review; lane also measures the real day 5 part2Sum repro (buttons variable, not closed).\n\n22:39 Stage 2 folded in (66d92762a): a1 4,373, a9 3,405, a3 7,561, a4 7,004 (all un-ignored); decreasing 57M and graph probe stay ignored. Real day 5 part2Sum: cost was a third site (dictionary scan, SW-6122), not natives; restatement Std.Eq.flipped (…) unblocks it on main (~15 s). Next: Fable review of stages 1+2.\n\n22:39 Fable review started (paper, est. 30 min).\n\n22:47 Fable review: merge after fixes. F1 (must): unguarded Rust recursion def_matches_at_once ↔ matches_at_once can overflow on deep definition/native alternation. F2 doc (solved unknowns), F3 accepted (orchestrator's call: number positions now guess from call arguments like elsewhere), F4 tests. Kernel acceptance unchanged by reading. Fix lane (Opus, 45 min) started on the branch. Follow-up: paper sweep for unforced readers of native results outside value/native/unify.",
+      "body": "docs/proposals/lazy-natives.md §7 stage 1; D3963/D3964. Opus 90 min + Fable review 25 min. After stage 0.\n\n21:42 Started: Opus, est. 90 min, Fable review before merge. Stage 0 findings in the brief (graph probe not fixed by the experiment patch; correction 2 confirmed).\n\n22:22 Stage 1 built (3dffc5679): a8 under budget, SW-6059 depth test passes, 573 std hashes change, 30 snapshots. Graph probe: not a native problem (byComputing same_unglued on closed sides + unifier forced_rules). Orchestrator's call: fold stage 2 (compare_lazily one-liner) into this branch before the Fable review; lane also measures the real day 5 part2Sum repro (buttons variable, not closed).\n\n22:39 Stage 2 folded in (66d92762a): a1 4,373, a9 3,405, a3 7,561, a4 7,004 (all un-ignored); decreasing 57M and graph probe stay ignored. Real day 5 part2Sum: cost was a third site (dictionary scan, SW-6122), not natives; restatement Std.Eq.flipped (…) unblocks it on main (~15 s). Next: Fable review of stages 1+2.\n\n22:39 Fable review started (paper, est. 30 min).\n\n22:47 Fable review: merge after fixes. F1 (must): unguarded Rust recursion def_matches_at_once ↔ matches_at_once can overflow on deep definition/native alternation. F2 doc (solved unknowns), F3 accepted (orchestrator's call: number positions now guess from call arguments like elsewhere), F4 tests. Kernel acceptance unchanged by reading. Fix lane (Opus, 45 min) started on the branch. Follow-up: paper sweep for unforced readers of native results outside value/native/unify.\n\nMerged c7c6d79cf (stages 1+2 + Fable review fixes: F1 one work list, crash test before/after; F2 doc; F3 accepted; F4 tests). Prelude re-recorded on merged tree (conflict with InfiniteGraph). Verified: hash_stability 18/18; glue/natives/nat_add_rule/soundness/check_work 78/78. Review: docs/reviews/SW-6111-lazy-natives-review.md. Remaining: SW-6113 (match generalisation, goal side) not needed for day 5; SW-6123 decreasing site 4; paper sweep for unforced readers of native results outside value/native/unify (review's unverified item). Model result: Opus, worked, 45+16+15 min (est. 90+30+45).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
-      "commits": []
+      "commits": [
+        "c7c6d79cf"
+      ]
     },
     {
       "id": 6112,
       "title": "Lazy natives stage 2: unifier on compare_lazily; the Exists.elim site (a3 under 100,000 steps)",
-      "status": "next",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
@@ -44920,7 +44922,7 @@
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "lazy-natives.md §7 stage 3. Opus, 45 min. After stage 1; independent of stage 2.",
+      "body": "lazy-natives.md §7 stage 3. Opus, 45 min. After stage 1; independent of stage 2.\n\nAfter SW-6111: probe a4 already under budget with stage 2; day 5 didn't need this (SW-6124 found its site is the scrutinee read-back, SW-6127). Re-evaluate before building.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
@@ -45117,6 +45119,19 @@
       "labels": [],
       "epic": "elaborator-kernel",
       "body": "From SW-6124 (Opus, sample: pure_let → check_match_named → check_match_once → generalised → generalised_now → normals → quote_at_most → visit → force_now). Repro: the original part2Members (before 9ce60feed's follow-up restatement), forward half alone. Not fixed by lazy natives stage 3 (that's the goal side). Opus, 45 min; consider one fix for both sites with SW-6122.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6128,
+      "title": "Paper: sweep for readers that assume a native's result over glued calls is computed (match a closed True/number without force), outside value.rs/native.rs/unify.rs, after lazy natives (Fable review's unverified item)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "From the SW-6111 Fable review. Opus paper, 30 min.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
