@@ -350,7 +350,8 @@ so. The VS Code extension should offer a way to type them (I did not check what 
   value to state its laws (`(a ∖ b) ∩ b` is empty), so the two come together as a third
   interface over `Intersect`, with Mathlib's two laws (§3). subtraction.md §2 C already
   ruled out `-` for difference. Worth doing once the first three are in use; `aoc/` has
-  about 7 `.difference` calls and 58 `Set.empty`s.
+  about 7 `.difference` calls and 58 `Set.empty`s. Designed in
+  [set-difference.md](set-difference.md) (SW-5740, D3971-D3973), with `Bag`'s operators.
 - **`⊈`**: write `¬(a ⊆ b)`.
 
 ## 5. Tooling
@@ -457,7 +458,7 @@ parser tables, so they run one after the other; 3 follows 1 and 2; 4 and 5 follo
 | 3 | Std lemmas stated with the operators: `Set.subsetRefl`, `subsetTrans`, `subsetAntisymm` (to `a = b`), `subsetUnionLeft`/`Right`, `intersectSubsetLeft`/`Right`, `unionSubset`, `subsetIntersect`, `subsetIffUnion` (`a ⊆ b ↔ a ∪ b = b`), `sizeSubset` restated; generic `Union.unionLeftComm` and `Intersect.intersectSelf`. | Sonnet | 30 min | `check --std` of `Set/Spec.sw` and the new file |
 | 4 | The `subset` lint with its quick fix, and a sweep of the 32 long-form statements and the `Set.union`/`Set.intersect` calls in statements, in std and `tools/`; `aoc/` is the AoC session's to adopt. | DeepSeek | 30 min | the lint's accept example; `check --std` of each std file touched; hash snapshots compared (terms unchanged expected) |
 | 5 | Guide chapters 5 and 10, a feature-tour page, and a way to type the symbols in the VS Code extension. | Sonnet | 30 min | the guide's examples for those chapters, by name |
-| 6 | Design ticket: `∖` and `∅` as a third lawful interface (§4.3), and `Bag`'s union and intersection. | Opus (short note) | 20 min | paper |
+| 6 | Design ticket: `∖` and `∅` as a third lawful interface (§4.3), and `Bag`'s union and intersection. Written: [set-difference.md](set-difference.md) (SW-5740), with its own stages. | Opus (short note) | 20 min | paper |
 
 ## 10. Not covered
 
