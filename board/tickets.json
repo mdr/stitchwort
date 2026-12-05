@@ -39693,12 +39693,12 @@
     {
       "id": 5736,
       "title": "Set operators stage 2: ∪ and ∩ via lawful Union and Intersect interfaces in std/Set, Set instances, elaboration beside ++, printer, Map/List error notes",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5731 (docs/proposals/set-operators.md §9; D3930-D3932 accepted by Matt 3 Dec 11:53). After stage 1 (shared lexer/parser tables). Fable/Opus, 50 min.\n\nMatt, 5 Dec ~10:10: 'Let's get this stream of work back on the queue please.' Stage 2 first (Opus, ~50 min), then stages 3-5 in order; stage 6 design after.",
+      "body": "From SW-5731 (docs/proposals/set-operators.md §9; D3930-D3932 accepted by Matt 3 Dec 11:53). After stage 1 (shared lexer/parser tables). Fable/Opus, 50 min.\n\nMatt, 5 Dec ~10:10: 'Let's get this stream of work back on the queue please.' Stage 2 first (Opus, ~50 min), then stages 3-5 in order; stage 6 design after.\n\n10:15 Opus lane started (est. 50 min).",
       "created": "2026-12-03",
       "updated": "2026-12-05",
       "commits": []
@@ -44201,12 +44201,12 @@
     {
       "id": 6063,
       "title": "L-UNUSED-ABILITY false positive: says Fail is never performed when a call on the left of |> (or a call with named arguments) performs it (AoC 2026 day 5 solvePart2: explore … (known := start) … |> .toList |> .sum; removing {Fail} gives E-ABILITY)",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From the AoC session, 5 Dec ~10:00 (aoc c17a9a049). Bug: reproduce first with the smallest case (pipe vs named args), fix, test failing before. Sonnet, 25 min. Next free slot (AoC priority).",
+      "body": "From the AoC session, 5 Dec ~10:00 (aoc c17a9a049). Bug: reproduce first with the smallest case (pipe vs named args), fix, test failing before. Sonnet, 25 min. Next free slot (AoC priority).\n\n10:15 Sonnet lane started (est. 25 min).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
