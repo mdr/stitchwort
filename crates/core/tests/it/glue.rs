@@ -304,8 +304,19 @@ fn a_native_stopped_on_a_stuck_argument_leaves_the_calls_after_it_unforced() {
     let third = eval(&g.ev(), &[], &app(Term::Def(d.double), [d.p.num(7)])).unwrap();
     assert!(matches!(second, Value::Call(..)) && matches!(third, Value::Call(..)));
     let stuck = Value::var(0);
-    // `mul x (double 5)`: the second argument is a call the native must not
-    // force once `x` isn't a number.
+    // Glued, `mul x (double 5)` is the native's own call, which forces
+    // nothing until it is forced (`value::lazy_native`).
+    let f = eval(&g.ev(), &[], &Term::Def(mul)).unwrap();
+    let f = apply(&g.ev(), f, stuck.clone()).unwrap();
+    let result = apply(&g.ev(), f, second.clone()).unwrap();
+    assert!(
+        matches!(result, Value::Call(id, _, _) if id == mul) && unforced(&result),
+        "{result:?}"
+    );
+    assert!(unforced(&second), "{second:?}");
+    // Run, as unglued or once forced: the second argument is a call the
+    // native must not force once `x` isn't a number.
+    g.machine.glue.set(false);
     let f = eval(&g.ev(), &[], &Term::Def(mul)).unwrap();
     let f = apply(&g.ev(), f, stuck.clone()).unwrap();
     let result = apply(&g.ev(), f, second.clone()).unwrap();
@@ -540,6 +551,46 @@ fn calls_matched_through_nest_deeper_than_the_stack() {
             }
             g.machine.glue.set(true);
             let on = eval(&g.ev(), &[], &term).unwrap();
+            let written = quote_folded(&g.ev(), 0, &on).unwrap();
+            g.machine.glue.set(false);
+            assert!(!mentions(&written, d.is_zero), "{written:?}");
+        })
+        .unwrap()
+        .join();
+    assert!(ran.is_ok());
+}
+
+/// SW-6111: the same through a native between each pair of definitions:
+/// `isZero (isZero (… 0) + 1) + 1)`, 40,000 deep, each `+ 1` a native's
+/// call since its argument is a call (`value::lazy_native`). Whether the
+/// outer `isZero` matches at once asks whether the native's call does,
+/// which asks whether the `isZero` inside it does, and so on; that search
+/// recursed two Rust frames a level and overflowed this 4 MB stack, ending
+/// the process (the value a tail loop `go k acc = … go k' (f (acc + 1))`
+/// returns has this shape, all unforced).
+#[test]
+fn calls_matched_through_natives_nest_deeper_than_the_stack() {
+    let ran = std::thread::Builder::new()
+        .stack_size(4 * 1024 * 1024)
+        .spawn(|| {
+            let mut d = defs();
+            use stitchwort_core::native::{Native, register_nat, register_native_unpinned};
+            register_nat(&mut d.p.g, d.p.nat).expect("Nat");
+            register_native_unpinned(&mut d.p.g, d.p.add, Native::Add).expect("add");
+            let g = &d.p.g;
+            let mut term = Term::Ctor(d.p.nat, 0, vec![]);
+            for _ in 0..40_000 {
+                term = app(Term::Def(d.is_zero), [d.p.plus(term, d.p.num(1))]);
+            }
+            g.machine.glue.set(true);
+            let on = eval(&g.ev(), &[], &term).unwrap();
+            let Value::Call(_, spine, _) = &on else {
+                panic!("a call: {on:?}");
+            };
+            assert!(
+                matches!(&spine[0], Elim::App(Value::Call(id, _, _), _) if *id == d.p.add),
+                "a native's call under the outer isZero"
+            );
             let written = quote_folded(&g.ev(), 0, &on).unwrap();
             g.machine.glue.set(false);
             assert!(!mentions(&written, d.is_zero), "{written:?}");
@@ -832,4 +883,217 @@ fn a_second_registration_is_refused_by_name() {
         e.message
     );
     assert!(!e.message.contains("Nat.mul"), "{}", e.message);
+}
+
+/// `defs()` with the numbers and `Nat.add` native.
+fn defs_with_add() -> Defs {
+    let mut d = defs();
+    use stitchwort_core::native::{Native, register_nat, register_native_unpinned};
+    register_nat(&mut d.p.g, d.p.nat).expect("Nat");
+    register_native_unpinned(&mut d.p.g, d.p.add, Native::Add).expect("add");
+    d
+}
+
+/// `term` evaluated glued, with one variable in scope.
+fn glued(g: &Kernel, term: &Term) -> Value {
+    g.machine.glue.set(true);
+    let value = eval(&g.ev(), &[Value::var(0)], term).unwrap();
+    g.machine.glue.set(false);
+    value
+}
+
+/// Whether `value` is a call of `id`.
+fn call_of(value: &Value, id: DefId) -> bool {
+    matches!(value, Value::Call(i, _, _) if *i == id)
+}
+
+/// A native is a call when reading its numbers comes to a call, not only
+/// when one is an argument: under a `Succ` (`Succ (double x) + 1`) or as
+/// the base of a sum (`(2 + double x) + 1`, the form `compare_lazily`
+/// builds). Over a number or a variable it runs at once.
+#[test]
+fn a_native_is_lazy_for_a_call_under_succ_or_a_sums_base() {
+    let d = defs_with_add();
+    let g = &d.p.g;
+    let double_x = app(Term::Def(d.double), [v(0)]);
+    let under_succ =
+        d.p.plus(Term::ctor(d.p.nat, 1, vec![double_x.clone()]), d.p.num(1));
+    let value = glued(g, &under_succ);
+    assert!(call_of(&value, d.p.add) && unforced(&value), "{value:?}");
+    // A sum whose base is a call is made by hand: evaluation never builds
+    // one.
+    let call = glued(g, &double_x);
+    assert!(call_of(&call, d.double));
+    let sum = Value::NatAdd(std::rc::Rc::new(2u32.into()), call.into());
+    g.machine.glue.set(true);
+    let add = eval(&g.ev(), &[], &Term::Def(d.p.add)).unwrap();
+    let add = apply(&g.ev(), add, sum).unwrap();
+    let one = eval(&g.ev(), &[], &d.p.num(1)).unwrap();
+    let value = apply(&g.ev(), add, one).unwrap();
+    g.machine.glue.set(false);
+    assert!(call_of(&value, d.p.add) && unforced(&value), "{value:?}");
+    // No call: the native runs.
+    let value = glued(g, &d.p.plus(v(0), d.p.num(1)));
+    assert!(!matches!(value, Value::Call(..)), "{value:?}");
+}
+
+/// A native's call steps at once when the calls its numbers come to do
+/// (`double 1 + 1`), and not when one doesn't (`double x + 1`); neither is
+/// found by forcing it.
+#[test]
+fn a_natives_call_matches_at_once_when_its_number_calls_do() {
+    use stitchwort_core::value::matches_at_once;
+    let d = defs_with_add();
+    let g = &d.p.g;
+    for (arg, steps) in [(d.p.num(1), true), (v(0), false)] {
+        let value = glued(g, &d.p.plus(app(Term::Def(d.double), [arg]), d.p.num(1)));
+        let Value::Call(id, spine, _) = &value else {
+            panic!("a call: {value:?}");
+        };
+        assert_eq!(*id, d.p.add);
+        g.machine.glue.set(true);
+        let answer = matches_at_once(&g.ev(), *id, spine).unwrap();
+        g.machine.glue.set(false);
+        assert_eq!(answer, steps, "{value:?}");
+        assert!(unforced(&value), "not forced to find out: {value:?}");
+    }
+}
+
+/// A definition matching on a native's call that doesn't step at once
+/// (`isZero (double x + 1)`) doesn't step at once either, and the native's
+/// call is left unforced: written as the calls, as `isZero (double x)`
+/// would be.
+#[test]
+fn a_definition_on_a_natives_call_that_doesnt_step_is_left_unforced() {
+    use stitchwort_core::value::matches_at_once;
+    let d = defs_with_add();
+    let g = &d.p.g;
+    let native = glued(g, &d.p.plus(app(Term::Def(d.double), [v(0)]), d.p.num(1)));
+    assert!(call_of(&native, d.p.add));
+    g.machine.glue.set(true);
+    let is_zero = eval(&g.ev(), &[], &Term::Def(d.is_zero)).unwrap();
+    let call = apply(&g.ev(), is_zero, native.clone()).unwrap();
+    let Value::Call(id, spine, _) = &call else {
+        panic!("a call: {call:?}");
+    };
+    let answer = matches_at_once(&g.ev(), *id, spine).unwrap();
+    let written = quote_folded(&g.ev(), 1, &call).unwrap();
+    g.machine.glue.set(false);
+    assert!(!answer);
+    assert!(unforced(&native), "{native:?}");
+    assert!(
+        mentions(&written, d.is_zero) && mentions(&written, d.p.add),
+        "{written:?}"
+    );
+}
+
+/// `sel b y = case b of Zero -> y; Succ _ -> y`.
+fn define_sel(d: &mut Defs) -> DefId {
+    let nat = d.p.nat;
+    let nat_ty = d.p.nat_ty();
+    define(
+        &mut d.p.g,
+        "sel",
+        arrow(nat_ty.clone(), arrow(nat_ty.clone(), nat_ty)),
+        lam(
+            "b",
+            lam("y", case(1, nat, vec![(vec![], v(0)), (vec!["m"], v(1))])),
+        ),
+    )
+    .expect("sel")
+}
+
+/// A call that unfolds to a native's call (`sel 0 (double 2 + 1)`) runs the
+/// native in the call's frame (`Frame::UnfoldedNative`), and both calls
+/// keep what it computed: the native's call held here is forced too, to
+/// the same value, without running anything again.
+#[test]
+fn a_call_unfolding_to_a_natives_call_keeps_both_unfoldings() {
+    use stitchwort_core::native::as_nat;
+    let mut d = defs_with_add();
+    let sel = define_sel(&mut d);
+    let g = &d.p.g;
+    let native = glued(
+        g,
+        &d.p.plus(app(Term::Def(d.double), [d.p.num(2)]), d.p.num(1)),
+    );
+    assert!(call_of(&native, d.p.add) && unforced(&native));
+    g.machine.glue.set(true);
+    let f = eval(&g.ev(), &[], &Term::Def(sel)).unwrap();
+    let zero = eval(&g.ev(), &[], &d.p.num(0)).unwrap();
+    let f = apply(&g.ev(), f, zero).unwrap();
+    let call = apply(&g.ev(), f, native.clone()).unwrap();
+    assert!(call_of(&call, sel) && unforced(&call));
+    let outer = force(&g.ev(), call.clone()).unwrap();
+    assert!(!unforced(&call), "the outer call keeps it: {call:?}");
+    assert!(!unforced(&native), "the native's call keeps it: {native:?}");
+    let before = stitchwort_core::value::machine_runs();
+    let inner = force(&g.ev(), native).unwrap();
+    assert_eq!(
+        stitchwort_core::value::machine_runs(),
+        before,
+        "kept, not run again"
+    );
+    g.machine.glue.set(false);
+    assert_eq!(format!("{outer:?}"), format!("{inner:?}"));
+    let n = as_nat(&g.ev(), &inner).unwrap();
+    assert_eq!(n.map(|n| n.to_string()), Some("5".into()));
+}
+
+/// SW-6059: a recursion through a native, `outer (Succ k) x = 1 + outer k
+/// x`, takes two frames a level forced glued (the call and the native's
+/// run share one, then the native's argument), so the frame limit still
+/// stops it: with 1,000 frames, 400 levels fit and 600 don't.
+#[test]
+fn a_recursion_through_a_native_still_meets_the_frame_limit() {
+    use stitchwort_core::budget::Limits;
+    use stitchwort_core::native::as_nat;
+    let mut d = defs_with_add();
+    let nat = d.p.nat;
+    let nat_ty = d.p.nat_ty();
+    let outer = declare(
+        &mut d.p.g,
+        "outer",
+        arrow(nat_ty.clone(), arrow(nat_ty.clone(), nat_ty)),
+    );
+    let body = lam(
+        "k",
+        lam(
+            "x",
+            case(
+                1,
+                nat,
+                vec![
+                    (vec![], v(0)),
+                    (
+                        vec!["j"],
+                        d.p.plus(d.p.num(1), app(Term::Def(outer), [v(0), v(1)])),
+                    ),
+                ],
+            ),
+        ),
+    );
+    stitchwort_core::check::define_def(&mut d.p.g, outer, &body).expect("outer");
+    let g = &d.p.g;
+    let run = |levels: usize| {
+        let lit = Term::Nat(std::rc::Rc::new(levels.into()));
+        let term = app(Term::Def(outer), [lit, d.p.num(0)]);
+        let saved = g.machine.budget.start(Limits {
+            frames: 1_000,
+            ..Limits::default()
+        });
+        g.machine.glue.set(true);
+        let result = eval(&g.ev(), &[], &term).and_then(|call| force(&g.ev(), call));
+        g.machine.glue.set(false);
+        g.machine.budget.restore(saved);
+        result
+    };
+    let fits = run(400).expect("400 levels fit in 1,000 frames");
+    let n = as_nat(&g.ev(), &fits).unwrap();
+    assert_eq!(n.map(|n| n.to_string()), Some("400".into()));
+    assert_eq!(
+        run(600).err(),
+        Some(stitchwort_core::budget::ResourceError::Depth),
+        "600 levels need 1,200 frames"
+    );
 }

@@ -632,3 +632,26 @@ fn natives_agree_with_one_step_of_their_definitions_on_big_numbers() {
         }
     }
 }
+
+/// Documented behaviour (SW-6111 review, F3): `f a + 1` is a native's call
+/// once `f a` is a glued call, so unifying it with `f 3 + 1` compares the
+/// two calls of `f` by their arguments first and solves `a := 3`, as it
+/// would in any other position (`Cons (f a) xs` against `Cons (f 3) xs`),
+/// even though `f` ignores its argument. Before lazy natives both sides
+/// ran to `1` and `a` was left unsolved (`E-UNSOLVED`).
+#[test]
+fn a_call_under_succ_solves_unknowns_in_its_arguments() {
+    let source = "\
+def f (n: Nat): Nat := 0
+
+def whichA [a: Nat] (h: f a + 1 = f 3 + 1): Nat := a
+
+def picked: Nat := whichA byComputing
+
+theorem pickedIsThree: picked = 3 := byComputing
+";
+    let mut session = Session::new();
+    if let Err(errors) = session.load("test.sw", source) {
+        panic!("{errors:#?}");
+    }
+}

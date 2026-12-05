@@ -339,6 +339,49 @@ Named tests, one command at a time:
 
 Stages 2 and 3 are independent of each other and both need stage 1.
 
+**Stage 1 as built (SW-6111, measured).** The rule looks at every number
+argument, not only those the native would reach (§2's reading, simplified:
+a call after a stuck argument also makes the native lazy, which only
+delays). A native's call that a call unfolds to shares that call's frame
+(`Frame::UnfoldedNative`), so `1 + outer k x` takes two frames a level
+(SW-6059). Probes with stage 1 alone, then with stage 2's one-line
+`compare_lazily` added as an experiment: `a8` 3,296 (passes); `a1` 4.1 M →
+4,373; `a9` 4.1 M → 3,405; `a3` 8.4 M → 7,561; `a4` 6.2 M → 7,004 (so stage
+3 may not be needed for `a4`); the `decreasing` probe 61 M → 57 M (site 4:
+conversion runs two calls of `Nat.leq` whose arguments differ by a shared
+`Succ`, and the native reads both numbers in full first, finding 3); the
+graph probe is not a native at all (`byComputing` on closed sides compares
+them unglued, and the unifier's `forced_rules` forces two values while
+checking `Std.Eq.trans`'s arguments).
+
+**Stage 2 as built (SW-6112, folded into SW-6111's branch).** The
+unifier's number comparison is `compare_lazily`. It never hides an unknown
+that `compare` would have solved: an unknown is a base that isn't a call,
+so it reaches `assign` or `same` as it does under `compare`. `compare_lazily`
+keeps a call unforced only in two places: handed to `same` against another
+base with no `Succ`s left on either side, where the unifier compares it as
+any call (an unknown on the other side is solved with the call, which
+equals its unfolding; two calls of one definition by their arguments, D483,
+and otherwise unfolded); or left inside the other side handed to `assign`,
+whose solution then holds the call instead of its unfolding, the same
+value. A call whose unfolding holds an unknown under `Succ`s
+(`f x` ↦ `Succ ?m` against `3`) is unfolded, since a call against a number,
+or against a side with more `Succ`s, is always unfolded first. The one
+place a different solution can come out is the call-against-call
+shortcut, solving unknowns in the arguments, which the unifier already
+used for every other glued call: `Succ (f ?a)` against `Succ (f 3)` now
+solves `?a := 3` where `f` ignores its argument, so a later `?a =?= 4`
+fails where it used to succeed. Accepted as the orchestrator's call
+(SW-6111 review, F3): the same policy as every position that isn't a
+number (`Cons (f ?a) xs` against `Cons (f 3) xs`), and the kernel checks
+whatever is solved; pinned by
+`natives::a_call_under_succ_solves_unknowns_in_its_arguments` (driver,
+`elaboration`), where main left `?a` unsolved (`E-UNSOLVED`). The review
+also found the read-back's search for whether a call steps at once
+recursing through natives on the Rust stack (`f (f (… x + 1) + 1)`); it
+is one work list now. Measured:
+`a1` 4,373, `a9` 3,405, `a3` 7,561, `a4` 7,004 steps (all un-ignored).
+
 ## 8. Questions for Matt
 
 **D3963: build lazy natives as designed here? [rec: yes]**
