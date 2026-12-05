@@ -49,7 +49,7 @@ def Nat.iterateUntilStable [auto eq: DecEq a] (x: a) (step: a → a) (measure: a
     a
     decreasing measure x
 :=
-  if h: step x = x then x else Nat.iterateUntilStable (step x) step measure shrinks [decreasing := shrinks x h]
+  if h: step x = x then x else Nat.iterateUntilStable (step x) step measure shrinks
 
 --| A value `step` leaves alone is already the answer.
 theorem Nat.iterateUntilStableStable ∀ [auto eq: DecEq a] (x: a) (step: a → a) (measure: a → Nat)
@@ -88,4 +88,4 @@ theorem Nat.iterateUntilStableFixed ∀ [auto eq: DecEq a] (x: a) (step: a → a
   if same: step x = x then rewrite Nat.iterateUntilStableStable x step measure shrinks same then same
   else
     rewrite Nat.iterateUntilStableStep x step measure shrinks same then
-      Nat.iterateUntilStableFixed (step x) step measure shrinks [decreasing := shrinks x same]
+      Nat.iterateUntilStableFixed (step x) step measure shrinks

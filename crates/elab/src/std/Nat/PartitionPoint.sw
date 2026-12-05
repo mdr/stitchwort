@@ -15,8 +15,7 @@ def Nat.partitionPoint (low high: Nat) (p: Nat → Bool): Nat
 :=
   if apart: low < high then
     let middle := (low + high) / 2
-    if p middle then Nat.partitionPoint (middle + 1) high p [decreasing := arithmetic [apart]]
-    else Nat.partitionPoint low middle p [decreasing := arithmetic [apart]]
+    if p middle then Nat.partitionPoint (middle + 1) high p else Nat.partitionPoint low middle p
   else low
 
 test "the first number at which the test fails" := Nat.partitionPoint 0 10 (n => n < 7) == 7
@@ -57,7 +56,7 @@ theorem Nat.partitionPointBounds ∀ (low high: Nat) (p: Nat → Bool)
         match held: p middle with
           | True =>
             let (Both above (Both below (Both before after))) :=
-              Nat.partitionPointBounds (middle + 1) high p (arithmetic [apart]) [decreasing := arithmetic [apart]]
+              Nat.partitionPointBounds (middle + 1) high p (arithmetic [apart])
             let found := Nat.partitionPoint (middle + 1) high p
             Both
               (arithmetic [above])
@@ -71,7 +70,7 @@ theorem Nat.partitionPointBounds ∀ (low high: Nat) (p: Nat → Bool)
                   after))
           | False =>
             let (Both above (Both below (Both before after))) :=
-              Nat.partitionPointBounds low middle p (arithmetic [apart]) [decreasing := arithmetic [apart]]
+              Nat.partitionPointBounds low middle p (arithmetic [apart])
             let found := Nat.partitionPoint low middle p
             Both above
               (Both

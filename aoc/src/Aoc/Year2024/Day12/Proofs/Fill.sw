@@ -139,7 +139,6 @@ theorem fillCorrect ∀ (garden: Garden) (plant: Char) (start: Position) (stack:
           let result :=
             fillCorrect garden plant start rest visited members
               (popKeeps garden plant start position rest visited members state (Inl isMember))
-              [decreasing := Nat.LexLess.Second byComputing (arithmetic)]
           let (Both distinct (Both sound (Both closed (Both kept fromStack)))) := result
           rewrite Garden.fill.eq2.ifFalse garden plant visited members position rest taken then
             Both distinct
@@ -179,7 +178,6 @@ theorem fillCorrect ∀ (garden: Garden) (plant: Char) (start: Position) (stack:
               let result :=
                 fillCorrect garden plant start rest visited members
                   (popKeeps garden plant start position rest visited members state (Inr other))
-                  [decreasing := Nat.LexLess.Second byComputing (arithmetic)]
               let (Both distinct (Both sound (Both closed (Both kept fromStack)))) := result
               rewrite Garden.fill.eq2.ifTrue.ifFalse garden plant visited members position rest fresh other then
                 Both distinct

@@ -260,12 +260,10 @@ theorem largestFromAnswers ∀ (network: Network) (clique candidates best: Set C
               (cliqueInsert network clique candidate cliqueOk candidateLinked candidateNeighbours)
               (candidatesNarrowed network clique candidates candidate others candidatesOk othersAre)
               bestOk
-              [decreasing := arithmetic [withinOthers, fewer]]
           let restOk: Answers network clique others withIt (network.links.largestFrom clique others withIt) :=
             largestFromAnswers network clique others withIt cliqueOk
               (key held => candidatesOk key (othersElim candidates candidate others othersAre key held).left)
               withItOk.left
-              [decreasing := arithmetic [fewer]]
           rewrite largestStep network.links clique candidates best (arithmetic [fits]) candidate others found then
             Both restOk.left
               (Both (arithmetic [withItOk.right.left, restOk.right.left]) (other otherOk inside within =>

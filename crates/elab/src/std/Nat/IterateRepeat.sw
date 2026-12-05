@@ -39,9 +39,8 @@ theorem Nat.iterateRepeats ∀ (f: a → a) (x: a) (first second: Nat)
         _ = Nat.iterate (n - second) f (Nat.iterate second f x) := Nat.iterateAdd f second (n - second) x
         _ = Nat.iterate (n - second) f (Nat.iterate first f x) := rewrite same
         _ = Nat.iterate back f x := Eq.flipped (Nat.iterateAdd f first (n - second) x)
-      Exists.elim
-        (Nat.iterateRepeats f x first second earlier same back [decreasing := arithmetic [earlier, late]])
-        (m both => Witness m (Both both.left (Eq.trans shifted both.right)))
+      Exists.elim (Nat.iterateRepeats f x first second earlier same back) (m both =>
+        Witness m (Both both.left (Eq.trans shifted both.right)))
 
 --| A partial step iterated: a state repeated at `first` and a later
 --| `second`, and not stopped by `second`, never stops.

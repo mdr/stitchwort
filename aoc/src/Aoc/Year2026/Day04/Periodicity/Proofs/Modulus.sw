@@ -36,7 +36,7 @@ theorem rootFromSuits ∀ (modulus size bound base: Nat) (chosen: TransformModul
         | False =>
           let onward: rootFrom modulus size bound (base + 1) = Some chosen :=
             rewrite rootFrom.unfold modulus size bound base, within, fits at found then found
-          rootFromSuits modulus size bound (base + 1) chosen onward [decreasing := arithmetic]
+          rootFromSuits modulus size bound (base + 1) chosen onward
 
 --| What the search from any multiple returns is prime and suits.
 theorem searchFromSuits ∀ (size bound: Nat)
@@ -58,7 +58,7 @@ theorem searchFromSuits ∀ (size bound: Nat)
     | None =>
       let (stillAhead, notPast) := primeStillAhead size bound multiple powerOfTwo ahead tried
       rewrite searchFrom.eq.none size bound powerOfTwo multiple ahead tried then
-        searchFromSuits size bound powerOfTwo (multiple + 1) stillAhead [decreasing := arithmetic [notPast]]
+        searchFromSuits size bound powerOfTwo (multiple + 1) stillAhead
 
 theorem findTransformModulusSuits ∀ (size bound: Nat)
     (powerOfTwo: IsPowerOfTwo size):
