@@ -1,6 +1,6 @@
 --| Day 12 proved, for every map: the program's regions are the map's
 --| regions, each plot in exactly one (`regionsAreRegions`, `inOneRegion`,
---| Regions.sw, from the flood fill's `regionOfIsRegion`, Fill.sw); and both
+--| Regions.sw, as the components of the graph of plots, Fill.sw); and both
 --| parts are the spec's total price over them, by perimeter
 --| (`part1Correct`, through `perimeterCorrect`, Fences.sw) and by sides
 --| (`part2Correct`, through `sidesCorrect`, Sides.sw, and

@@ -93,8 +93,8 @@ theorem touchesSymmetric ∀ (garden: Garden) (plot other: Position)
       (orthogonalIntro other plot (orthogonalSymmetric plot other (orthogonalElim plot other across)))
       (growSameIntro garden other plot plant both.right both.left))
 
---| The neighbours a fill pushes are exactly the plots touching `plot` that
---| grow `plant`.
+--| The neighbours growing `plant` are exactly the plots touching `plot` that
+--| grow it.
 theorem memNeighboursGrowing ∀ (garden: Garden) (plant: Char) (plot other: Position):
     other ∈ garden.neighboursGrowing plant plot ↔ (Orthogonal plot other) ∧ (garden.plantAt other = Some plant) :=
   {
@@ -116,7 +116,7 @@ theorem memNeighboursGrowing ∀ (garden: Garden) (plant: Char) (plot other: Pos
           (rewrite And.right has then DecEq.refl (Some plant)))
   }
 
---| A plot touching one that grows `plant` is a neighbour the fill pushes.
+--| A plot touching one that grows `plant` is among its neighbours growing it.
 theorem touchingGrowing ∀ (garden: Garden) (plant: Char) (plot other: Position)
     (grows: garden.plantAt plot = Some plant)
     (touching: touches garden plot other = True):
@@ -127,7 +127,7 @@ theorem touchingGrowing ∀ (garden: Garden) (plant: Char) (plot other: Position
     (memNeighboursGrowing garden plant plot other).backward
       (Both (orthogonalElim plot other across) (rewrite <- plantSame then And.right both)))
 
---| A neighbour the fill pushes from a plot growing `plant` touches it.
+--| A neighbour growing `plant` of a plot growing it touches the plot.
 theorem growingTouches ∀ (garden: Garden) (plant: Char) (plot other: Position)
     (grows: garden.plantAt plot = Some plant)
     (member: other ∈ garden.neighboursGrowing plant plot):
