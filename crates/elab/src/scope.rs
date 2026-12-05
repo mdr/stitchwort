@@ -973,6 +973,16 @@ impl Logs for Scope {
     }
 }
 
+/// What a call tells about its head when the head is an unknown name.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct CallSite {
+    /// How many arguments it writes, when every one is positional.
+    pub argc: Option<usize>,
+    /// Whether the body around it wants a proof (`Some(true)`) or a value
+    /// (`Some(false)`), when that is easy to see.
+    pub proof: Option<bool>,
+}
+
 impl Elaborator {
     /// Whether `first` is a library namespace usable as a qualifier here
     /// without being a default name: inside the library itself, or because
@@ -2133,15 +2143,15 @@ impl Elaborator {
     /// Why `name` doesn't name one declaration: it's ambiguous, followed by
     /// something its declaration doesn't have, or unknown.
     pub(crate) fn not_found(&self, name: &ast::Name) -> Diagnostic {
-        self.not_found_in_call(name, None)
+        self.not_found_in_call(name, CallSite::default())
     }
 
     /// [`Self::not_found`], with how many arguments the call around `name`
     /// writes when every one is positional ([`Self::unknown`]).
-    fn not_found_in_call(&self, name: &ast::Name, argc: Option<usize>) -> Diagnostic {
-        match self.resolve_exact_in_call(name, argc) {
+    fn not_found_in_call(&self, name: &ast::Name, call: CallSite) -> Diagnostic {
+        match self.resolve_exact_in_call(name, call) {
             Err(d) => d,
-            Ok(_) => self.unknown(name, argc),
+            Ok(_) => self.unknown_in_call(name, call),
         }
     }
 
@@ -2156,9 +2166,9 @@ impl Elaborator {
         &self,
         name: &ast::Name,
         locals: &[String],
-        argc: Option<usize>,
+        call: CallSite,
     ) -> Diagnostic {
-        let d = self.not_found_in_call(name, argc);
+        let d = self.not_found_in_call(name, call);
         // A note already says something better about this name (where the
         // library has it, how to import it, another language's word): a
         // spelling guess would be noise on top.
@@ -2194,7 +2204,7 @@ impl Elaborator {
     /// The meaning of `name`, which must name a declaration exactly: an
     /// error if it's unknown, ambiguous, or followed by field accesses.
     pub(crate) fn resolve_exact(&self, name: &ast::Name) -> Result<(Global, Span, String)> {
-        self.resolve_exact_in_call(name, None)
+        self.resolve_exact_in_call(name, CallSite::default())
     }
 
     /// [`Self::resolve_exact`], with the call's positional argument count
@@ -2202,7 +2212,7 @@ impl Elaborator {
     fn resolve_exact_in_call(
         &self,
         name: &ast::Name,
-        argc: Option<usize>,
+        call: CallSite,
     ) -> Result<(Global, Span, String)> {
         match self.resolve(&name.text) {
             Resolved::Found {
@@ -2232,7 +2242,7 @@ impl Elaborator {
                 Ok((*global, *span, ctor_key.to_string()))
             }
             Resolved::Ambiguous(keys, level) => Err(self.ambiguous(name, &keys, level)),
-            Resolved::Missing => Err(self.unknown(name, argc)),
+            Resolved::Missing => Err(self.unknown_in_call(name, call)),
         }
     }
 
@@ -2446,6 +2456,12 @@ impl Elaborator {
     /// name writes, when every one is positional: enough to tell apart
     /// library names of different arities (SW-3978).
     pub(crate) fn unknown(&self, name: &ast::Name, argc: Option<usize>) -> Diagnostic {
+        self.unknown_in_call(name, CallSite { argc, proof: None })
+    }
+
+    /// [`Self::unknown`], with what the call site tells about the name.
+    fn unknown_in_call(&self, name: &ast::Name, call: CallSite) -> Diagnostic {
+        let CallSite { argc, proof } = call;
         if let Resolved::Found { global, key, .. } = self.resolve_any(&name.text)
             && !self.unit.loading_prelude
             && self.is_internal(global)
@@ -2718,6 +2734,22 @@ impl Elaborator {
                 })
                 .collect();
             keys.sort_by_key(|k| self.written_in_full(k));
+            // Where the call stands tells a definition from a theorem: a
+            // proof is wanted in a theorem's body, a value in a definition's
+            // (`split ',' line` is `Text.split`, not the theorem
+            // `DecEq.split`). Only when that leaves some candidate.
+            if let Some(proof) = proof
+                && let Some(index) = self.library_index()
+            {
+                let fits: Vec<&String> = keys
+                    .iter()
+                    .copied()
+                    .filter(|k| index.is_definition(k).is_some_and(|d| d != proof))
+                    .collect();
+                if !fits.is_empty() {
+                    keys = fits;
+                }
+            }
             // A call's arguments tell apart the library names of different
             // arities (`print "hi"` fits `IO.print`, not `Std.Doc.print`,
             // which wants a document and a width): keep only the ones that

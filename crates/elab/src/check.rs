@@ -1630,6 +1630,14 @@ impl<'e> Ctx<'e> {
         same.then(|| goal.clone())
     }
 
+    /// Whether the declaration body being checked is a proof (its type is a
+    /// proposition) or a value, when that is easy to see. Error path only.
+    pub(crate) fn body_wants_proof(&self) -> Option<bool> {
+        let (_, goal) = self.goal.as_ref()?;
+        let value = self.eval(goal).ok()?;
+        crate::omega::is_prop(self, &value).ok()?
+    }
+
     pub(crate) fn show_term(&self, term: &Term) -> String {
         pretty::term_for_message_in(&self.g(), self.e, &self.shown_names(false), term)
     }
@@ -3747,9 +3755,14 @@ fn infer_app_with(cx: &mut Ctx, head: &Expr, args: &[Arg], fill: bool) -> Result
     }
     cx.e.note_name(name);
     match cx.e.named(&name.text) {
-        None => Err(cx
-            .e
-            .not_found_with(name, &cx.scope_names(), call_argument_count(args))),
+        None => Err(cx.e.not_found_with(
+            name,
+            &cx.scope_names(),
+            crate::scope::CallSite {
+                argc: call_argument_count(args),
+                proof: cx.body_wants_proof(),
+            },
+        )),
         Some((Global::Def(id), _)) => {
             let head = (Term::Def(*id), crate::kernel::def_ty(&cx.g(), *id)?);
             apply_named_head(cx, head, args, fill, name.span).map_err(|e| {
