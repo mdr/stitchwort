@@ -2,7 +2,7 @@
 source: crates/cli/tests/server/goal_index.rs
 expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
 ---
-213 lemmas, 54 goals without one
+216 lemmas, 54 goals without one
 
 arm-as-written-computes goal 1: no lemma
 arm-as-written-computes goal 2: theorem stepsGoal2: f "" ≠ 0 ∨ "" = "" := ?
@@ -71,6 +71,9 @@ arm-as-written-text goal 14: no lemma
 arm-as-written-text goal 15: theorem charactersGoal2 (p: List Char → Prop) (l: List Char): p l := ?
 auto-argument-hole-beside-match goal 1: def withDraftGoal1 (k: Nat) (hk: k ≠ 5): Nat := ?
 auto-argument-hole-beside-match goal 2: def inArmGoal1 (hk: 3 ≠ 5): Nat := ?
+auto-argument-printed-when-not-default goal 1: theorem usualGoal1 (a: Set Nat) (m: Map Nat Text): a = a := ?
+auto-argument-printed-when-not-default goal 2: theorem customGoal1 (a: Set Nat [ord := descending]): a = a := ?
+auto-argument-printed-when-not-default goal 3: theorem genericGoal1 (k: Type) (o: Ord k) (a: Set k [ord := o]): a = a := ?
 beside-error goal 1: theorem zeroMulGoal1: 0 * 0 = 0 * 0 := ?
 bool-constant-branches goal 1: theorem orFalseGoal1 (b: Bool): b = (if b then True else False) := ?
 bool-constant-branches goal 2: theorem allTwoGoal1 (b: Bool) (c: Bool): [b, c].all (x => x) = b := ?
@@ -79,10 +82,10 @@ bool-constant-branches goal 4: theorem besideBoolGoal1 (k: Nat) (b: Bool): (k <=
 bool-facts-printed-bare goal 1: theorem shownGoal1 (a: Bool) (b: Bool) (n: Nat) (xs: List Nat) (h1: a) (h2: (a && b) = True) (h3: xs.any (x => x <= n)) (h4: a = False) (h5: ¬a) (h6: a ∧ b) (h7: (a = True) = (b = True)): b := ?
 bounded-quantifiers goal 1: theorem listBoundedGoal1 (xs: List Nat): ∀ (x ∈ xs) => x ≤ x := ?
 bounded-quantifiers goal 2: theorem listLongGoal1 (xs: List Nat): ∀ (x ∈ xs) => x ≤ x := ?
-bounded-quantifiers goal 3: theorem setBoundedGoal1 (s: Set Nat [ord := Std.Nat.instOrd]): ∀ (x ∈ s) => x ≤ x := ?
-bounded-quantifiers goal 4: theorem setLongGoal1 (s: Set Nat [ord := Std.Nat.instOrd]): ∀ (x ∈ s) => x ≤ x := ?
-bounded-quantifiers goal 5: theorem mapBoundedGoal1 (m: Map Nat Text [ord := Std.Nat.instOrd]): ∀ (k ∈ m) => k ≤ k := ?
-bounded-quantifiers goal 6: theorem mapLongGoal1 (m: Map Nat Text [ord := Std.Nat.instOrd]): ∀ (k ∈ m) => k ≤ k := ?
+bounded-quantifiers goal 3: theorem setBoundedGoal1 (s: Set Nat): ∀ (x ∈ s) => x ≤ x := ?
+bounded-quantifiers goal 4: theorem setLongGoal1 (s: Set Nat): ∀ (x ∈ s) => x ≤ x := ?
+bounded-quantifiers goal 5: theorem mapBoundedGoal1 (m: Map Nat Text): ∀ (k ∈ m) => k ≤ k := ?
+bounded-quantifiers goal 6: theorem mapLongGoal1 (m: Map Nat Text): ∀ (k ∈ m) => k ≤ k := ?
 bounded-quantifiers goal 7: theorem existsBoundedGoal1 (xs: List Nat): ∃ (x ∈ xs) => x ≤ x := ?
 bounded-quantifiers goal 8: theorem existsLongGoal1 (xs: List Nat): ∃ (x ∈ xs) => x ≤ x := ?
 bounded-quantifiers goal 9: theorem nestedGoal1 (grid: List (List Nat)): ∀ (row ∈ grid) (cell ∈ row) => cell ≤ cell := ?
@@ -243,15 +246,15 @@ rewrite-repeatedly-then-goal goal 1: theorem leftGoal1 (xs: List Nat) (ys: List 
 rewrite-steps goal 1: theorem rewriteStepsGoal1 (a: Nat) (b: Nat) (same: a = b): f (Succ b) = f (Succ b) := ?
 sections goal 1: no lemma
 sections goal 2: theorem countBelowGoal1 (xs: List Nat) (n: Nat): xs.count (< n) ≤ xs.length := ?
-set-map-membership goal 1: theorem shownGoal1 (x: Nat) (s: Set Nat [ord := Std.Nat.instOrd]) (m: Map Nat Text [ord := Std.Nat.instOrd]) (inSet: x ∈ s) (outSet: x ∉ s) (inMap: x ∈ m): x ∈ s ∧ x ∈ m := ?
+set-map-membership goal 1: theorem shownGoal1 (x: Nat) (s: Set Nat) (m: Map Nat Text) (inSet: x ∈ s) (outSet: x ∉ s) (inMap: x ∈ m): x ∈ s ∧ x ∈ m := ?
 settle-from-expected-retried goal 1: theorem holedGoal1: double 0 = 0 := ?
 step-then-folded goal 1: theorem stepsAtOnceGoal1 (a: Nat) (b: Nat): (if True then concatenate a b else 0) = concatenate a b := ?
-subset goal 1: theorem writtenGoal1 (a: Set Nat [ord := Std.Nat.instOrd]) (b: Set Nat [ord := Std.Nat.instOrd]): a ⊆ b := ?
-subset goal 2: theorem boundedGoal1 (a: Set Nat [ord := Std.Nat.instOrd]) (b: Set Nat [ord := Std.Nat.instOrd]): a ⊆ b := ?
-subset goal 3: theorem longGoal1 (a: Set Nat [ord := Std.Nat.instOrd]) (b: Set Nat [ord := Std.Nat.instOrd]): a ⊆ b := ?
-subset goal 4: theorem supersetGoal1 (a: Set Nat [ord := Std.Nat.instOrd]) (b: Set Nat [ord := Std.Nat.instOrd]): b ⊆ a := ?
+subset goal 1: theorem writtenGoal1 (a: Set Nat) (b: Set Nat): a ⊆ b := ?
+subset goal 2: theorem boundedGoal1 (a: Set Nat) (b: Set Nat): a ⊆ b := ?
+subset goal 3: theorem longGoal1 (a: Set Nat) (b: Set Nat): a ⊆ b := ?
+subset goal 4: theorem supersetGoal1 (a: Set Nat) (b: Set Nat): b ⊆ a := ?
 subset goal 5: def listsGoal1 (xs: List Nat) (ys: List Nat): xs ⊆ ys := ?
-subset goal 6: theorem mixedGoal1 (xs: List Nat) (m: Map Nat Text [ord := Std.Nat.instOrd]): xs ⊆ m := ?
+subset goal 6: theorem mixedGoal1 (xs: List Nat) (m: Map Nat Text): xs ⊆ m := ?
 subset goal 7: def hypothesisGoal1 (xs: List Nat) (ys: List Nat) (sub: xs ⊆ ys): xs ++ xs ⊆ ys := ?
 subset goal 8: theorem negatedGoal1 (xs: List Nat) (ys: List Nat): ¬(xs ⊆ ys) ∨ ys ⊆ xs := ?
 subset goal 9: theorem smallerGoal1 (xs: List Nat): ∀ (x ∈ xs) => x ≤ x := ?

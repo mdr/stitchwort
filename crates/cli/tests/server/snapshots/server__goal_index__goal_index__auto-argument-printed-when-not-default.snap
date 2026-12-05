@@ -1,0 +1,126 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: json
+---
+[
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "a",
+          "type": "Set Nat"
+        },
+        {
+          "name": "m",
+          "type": "Map Nat Text"
+        }
+      ],
+      "lemma": "theorem usualGoal1 (a: Set Nat) (m: Map Nat Text): a = a := ?",
+      "target": "a = a"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "a: Set Nat\nm: Map Nat Text\n⊢ a = a",
+        "range": [
+          12,
+          57,
+          12,
+          58
+        ]
+      }
+    ],
+    "message": "in `usual`",
+    "notes": [],
+    "range": [
+      12,
+      57,
+      12,
+      58
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "a",
+          "type": "Set Nat [ord := descending]"
+        }
+      ],
+      "lemma": "theorem customGoal1 (a: Set Nat [ord := descending]): a = a := ?",
+      "target": "a = a"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "a: Set Nat [ord := descending]\n⊢ a = a",
+        "range": [
+          14,
+          60,
+          14,
+          61
+        ]
+      }
+    ],
+    "message": "in `custom`",
+    "notes": [],
+    "range": [
+      14,
+      60,
+      14,
+      61
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "k",
+          "type": "Type"
+        },
+        {
+          "name": "o",
+          "type": "Ord k"
+        },
+        {
+          "name": "a",
+          "type": "Set k [ord := o]"
+        }
+      ],
+      "lemma": "theorem genericGoal1 (k: Type) (o: Ord k) (a: Set k [ord := o]): a = a := ?",
+      "target": "a = a"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "k: Type\no: Ord k\na: Set k [ord := o]\n⊢ a = a",
+        "range": [
+          16,
+          50,
+          16,
+          51
+        ]
+      }
+    ],
+    "message": "in `generic`",
+    "notes": [],
+    "range": [
+      16,
+      50,
+      16,
+      51
+    ],
+    "severity": "goal"
+  }
+]

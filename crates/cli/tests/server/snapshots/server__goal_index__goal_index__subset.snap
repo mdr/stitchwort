@@ -29,20 +29,20 @@ expression: json
       "hypotheses": [
         {
           "name": "a",
-          "type": "Set Nat [ord := Std.Nat.instOrd]"
+          "type": "Set Nat"
         },
         {
           "name": "b",
-          "type": "Set Nat [ord := Std.Nat.instOrd]"
+          "type": "Set Nat"
         }
       ],
-      "lemma": "theorem writtenGoal1 (a: Set Nat [ord := Std.Nat.instOrd]) (b: Set Nat [ord := Std.Nat.instOrd]): a ⊆ b := ?",
+      "lemma": "theorem writtenGoal1 (a: Set Nat) (b: Set Nat): a ⊆ b := ?",
       "target": "a ⊆ b"
     },
     "labels": [
       {
         "file": 0,
-        "message": "a: Set Nat [ord := Std.Nat.instOrd]\nb: Set Nat [ord := Std.Nat.instOrd]\n⊢ a ⊆ b",
+        "message": "a: Set Nat\nb: Set Nat\n⊢ a ⊆ b",
         "range": [
           5,
           43,
@@ -89,20 +89,20 @@ expression: json
       "hypotheses": [
         {
           "name": "a",
-          "type": "Set Nat [ord := Std.Nat.instOrd]"
+          "type": "Set Nat"
         },
         {
           "name": "b",
-          "type": "Set Nat [ord := Std.Nat.instOrd]"
+          "type": "Set Nat"
         }
       ],
-      "lemma": "theorem boundedGoal1 (a: Set Nat [ord := Std.Nat.instOrd]) (b: Set Nat [ord := Std.Nat.instOrd]): a ⊆ b := ?",
+      "lemma": "theorem boundedGoal1 (a: Set Nat) (b: Set Nat): a ⊆ b := ?",
       "target": "a ⊆ b"
     },
     "labels": [
       {
         "file": 0,
-        "message": "a: Set Nat [ord := Std.Nat.instOrd]\nb: Set Nat [ord := Std.Nat.instOrd]\n⊢ a ⊆ b",
+        "message": "a: Set Nat\nb: Set Nat\n⊢ a ⊆ b",
         "range": [
           7,
           56,
@@ -202,20 +202,20 @@ expression: json
       "hypotheses": [
         {
           "name": "a",
-          "type": "Set Nat [ord := Std.Nat.instOrd]"
+          "type": "Set Nat"
         },
         {
           "name": "b",
-          "type": "Set Nat [ord := Std.Nat.instOrd]"
+          "type": "Set Nat"
         }
       ],
-      "lemma": "theorem longGoal1 (a: Set Nat [ord := Std.Nat.instOrd]) (b: Set Nat [ord := Std.Nat.instOrd]): a ⊆ b := ?",
+      "lemma": "theorem longGoal1 (a: Set Nat) (b: Set Nat): a ⊆ b := ?",
       "target": "a ⊆ b"
     },
     "labels": [
       {
         "file": 0,
-        "message": "a: Set Nat [ord := Std.Nat.instOrd]\nb: Set Nat [ord := Std.Nat.instOrd]\n⊢ a ⊆ b",
+        "message": "a: Set Nat\nb: Set Nat\n⊢ a ⊆ b",
         "range": [
           9,
           62,
@@ -262,20 +262,20 @@ expression: json
       "hypotheses": [
         {
           "name": "a",
-          "type": "Set Nat [ord := Std.Nat.instOrd]"
+          "type": "Set Nat"
         },
         {
           "name": "b",
-          "type": "Set Nat [ord := Std.Nat.instOrd]"
+          "type": "Set Nat"
         }
       ],
-      "lemma": "theorem supersetGoal1 (a: Set Nat [ord := Std.Nat.instOrd]) (b: Set Nat [ord := Std.Nat.instOrd]): b ⊆ a := ?",
+      "lemma": "theorem supersetGoal1 (a: Set Nat) (b: Set Nat): b ⊆ a := ?",
       "target": "b ⊆ a"
     },
     "labels": [
       {
         "file": 0,
-        "message": "a: Set Nat [ord := Std.Nat.instOrd]\nb: Set Nat [ord := Std.Nat.instOrd]\n⊢ b ⊆ a",
+        "message": "a: Set Nat\nb: Set Nat\n⊢ b ⊆ a",
         "range": [
           12,
           44,
@@ -386,16 +386,16 @@ expression: json
         },
         {
           "name": "m",
-          "type": "Map Nat Text [ord := Std.Nat.instOrd]"
+          "type": "Map Nat Text"
         }
       ],
-      "lemma": "theorem mixedGoal1 (xs: List Nat) (m: Map Nat Text [ord := Std.Nat.instOrd]): xs ⊆ m := ?",
+      "lemma": "theorem mixedGoal1 (xs: List Nat) (m: Map Nat Text): xs ⊆ m := ?",
       "target": "xs ⊆ m"
     },
     "labels": [
       {
         "file": 0,
-        "message": "xs: List Nat\nm: Map Nat Text [ord := Std.Nat.instOrd]\n⊢ xs ⊆ m",
+        "message": "xs: List Nat\nm: Map Nat Text\n⊢ xs ⊆ m",
         "range": [
           17,
           60,

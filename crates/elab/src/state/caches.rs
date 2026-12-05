@@ -70,6 +70,14 @@ pub(crate) struct Caches {
     /// Last-use summaries and verdicts of array changes (`crate::consume`),
     /// worked out from final definitions' bodies on demand.
     pub(crate) consume: RefCell<crate::consume::Table>,
+    /// Whether a printed `auto` argument is the instance search's own
+    /// choice (`NameScope::is_default_dictionary`), keyed by the closed terms
+    /// asked about, with the world it was worked out in: the number of
+    /// definitions and of registered instances, and where the current
+    /// module's own begin. A different world (a later instance, another
+    /// unit) empties it, as does `clear` and a rewind. A failed search is
+    /// not kept.
+    pub(crate) default_dictionaries: RefCell<DefaultDictionaries>,
 }
 
 /// What a rewind mark keeps of [`Caches`]: nothing (see the module's
@@ -91,7 +99,9 @@ impl Caches {
             time_methods,
             cost_wanted,
             consume,
+            default_dictionaries,
         } = self;
+        *default_dictionaries.get_mut() = Default::default();
         cost_wanted.get_mut().clear();
         *consume.get_mut() = Default::default();
         cong_candidates.get_mut().clear();
@@ -134,7 +144,9 @@ impl Caches {
             time_methods,
             cost_wanted,
             consume,
+            default_dictionaries,
         } = self;
+        *default_dictionaries.get_mut() = Default::default();
         cost_wanted.get_mut().clear();
         *consume.get_mut() = Default::default();
         cong_candidates.get_mut().clear();
@@ -146,4 +158,11 @@ impl Caches {
         *decision_order.get_mut() = None;
         performs.get_mut().retain(|(id, ..), _| id.0 < defs);
     }
+}
+
+/// [`Caches::default_dictionaries`]: the world the answers are for, and them.
+#[derive(Default)]
+pub(crate) struct DefaultDictionaries {
+    pub(crate) world: (usize, usize, usize),
+    pub(crate) answers: HashMap<String, bool>,
 }

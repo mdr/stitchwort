@@ -8,8 +8,8 @@ expression: output
  10 │   ?
     │   ┬  
     │   ╰── x: Nat
-    │       s: Set Nat [ord := Std.Nat.instOrd]
-    │       m: Map Nat Text [ord := Std.Nat.instOrd]
+    │       s: Set Nat
+    │       m: Map Nat Text
     │       inSet: x ∈ s
     │       outSet: x ∉ s
     │       inMap: x ∈ m

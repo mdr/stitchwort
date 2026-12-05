@@ -15,11 +15,11 @@ expression: json
         },
         {
           "name": "s",
-          "type": "Set Nat [ord := Std.Nat.instOrd]"
+          "type": "Set Nat"
         },
         {
           "name": "m",
-          "type": "Map Nat Text [ord := Std.Nat.instOrd]"
+          "type": "Map Nat Text"
         },
         {
           "name": "inSet",
@@ -34,13 +34,13 @@ expression: json
           "type": "x ∈ m"
         }
       ],
-      "lemma": "theorem shownGoal1 (x: Nat) (s: Set Nat [ord := Std.Nat.instOrd]) (m: Map Nat Text [ord := Std.Nat.instOrd]) (inSet: x ∈ s) (outSet: x ∉ s) (inMap: x ∈ m): x ∈ s ∧ x ∈ m := ?",
+      "lemma": "theorem shownGoal1 (x: Nat) (s: Set Nat) (m: Map Nat Text) (inSet: x ∈ s) (outSet: x ∉ s) (inMap: x ∈ m): x ∈ s ∧ x ∈ m := ?",
       "target": "x ∈ s ∧ x ∈ m"
     },
     "labels": [
       {
         "file": 0,
-        "message": "x: Nat\ns: Set Nat [ord := Std.Nat.instOrd]\nm: Map Nat Text [ord := Std.Nat.instOrd]\ninSet: x ∈ s\noutSet: x ∉ s\ninMap: x ∈ m\n⊢ x ∈ s ∧ x ∈ m",
+        "message": "x: Nat\ns: Set Nat\nm: Map Nat Text\ninSet: x ∈ s\noutSet: x ∉ s\ninMap: x ∈ m\n⊢ x ∈ s ∧ x ∈ m",
         "range": [
           9,
           2,

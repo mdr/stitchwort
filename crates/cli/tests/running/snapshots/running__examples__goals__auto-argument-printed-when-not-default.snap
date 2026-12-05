@@ -1,0 +1,31 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[GOAL] Goal: in `usual`
+    ╭─[ goals/auto-argument-printed-when-not-default.sw:13:58 ]
+    │
+ 13 │ theorem usual ∀ (a: Set Nat) (m: Map Nat Text): a = a := ?
+    │                                                          ┬  
+    │                                                          ╰── a: Set Nat
+    │                                                              m: Map Nat Text
+    │                                                              ⊢ a = a
+────╯
+[GOAL] Goal: in `custom`
+    ╭─[ goals/auto-argument-printed-when-not-default.sw:15:61 ]
+    │
+ 15 │ theorem custom ∀ (a: Set Nat [ord := descending]): a = a := ?
+    │                                                             ┬  
+    │                                                             ╰── a: Set Nat [ord := descending]
+    │                                                                 ⊢ a = a
+────╯
+[GOAL] Goal: in `generic`
+    ╭─[ goals/auto-argument-printed-when-not-default.sw:17:51 ]
+    │
+ 17 │ theorem generic ∀ (a: Set k [ord := o]): a = a := ?
+    │                                                   ┬  
+    │                                                   ╰── k: Type
+    │                                                       o: Ord k
+    │                                                       a: Set k [ord := o]
+    │                                                       ⊢ a = a
+────╯

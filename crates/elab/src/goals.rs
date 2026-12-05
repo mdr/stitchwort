@@ -555,6 +555,20 @@ impl NameScope for EqDecider<'_> {
         }
         .eq_decision(ty)
     }
+
+    fn is_default_dictionary(
+        &self,
+        data: stitchwort_core::DataId,
+        param: usize,
+        earlier: &[&Term],
+        arg: &Term,
+    ) -> bool {
+        GoalScope {
+            e: self.0,
+            span: self.1,
+        }
+        .is_default_dictionary(data, param, earlier, arg)
+    }
 }
 
 impl Elaborator {
@@ -594,6 +608,70 @@ impl NameScope for GoalScope<'_> {
 
     fn ctor_name(&self, d: stitchwort_core::DataId, c: usize) -> Option<String> {
         self.e.ctor_qualified(d, c)
+    }
+
+    /// Whether `arg` is what instance search finds for `data`'s `auto`
+    /// parameter `param` given the `earlier` arguments, for ones that mention
+    /// no variable: the search `a == b` and an omitted argument make
+    /// (`solve_tree` on a fresh placeholder), compared with `arg` by
+    /// unification. Everything the search did is undone. Asking the search,
+    /// not a table of registered instances, keeps "the default" the one the
+    /// elaborator would pick.
+    fn is_default_dictionary(
+        &self,
+        data: stitchwort_core::DataId,
+        param: usize,
+        earlier: &[&Term],
+        arg: &Term,
+    ) -> bool {
+        let closed = |ty: &Term| {
+            ty.subterms().all(|(t, binders)| match t {
+                Term::Var(i) | Term::Case(i, ..) | Term::NumCase(i, ..) => *i < binders,
+                Term::Meta(_) => false,
+                _ => true,
+            })
+        };
+        if !closed(arg) || !earlier.iter().all(|t| closed(t)) {
+            return false;
+        }
+        let key = format!("{data:?} {param} {earlier:?} {arg:?}");
+        let world = (
+            self.e.ev().env.defs().len(),
+            self.e.tables.instances.len(),
+            self.e.unit.module.first_def,
+        );
+        {
+            let mut known = self.e.caches.default_dictionaries.borrow_mut();
+            if known.world != world {
+                known.answers.clear();
+                known.world = world;
+            }
+            if let Some(&same) = known.answers.get(&key) {
+                return same;
+            }
+        }
+        let mut cx = Ctx::new(self.e, self.span);
+        let mut same = false;
+        let mut settled = false;
+        let _ = crate::undo::transaction(&mut cx, |cx| {
+            let g = cx.g();
+            let mut params = Vec::new();
+            for t in earlier {
+                params.push(cx.eval(t)?);
+            }
+            let ty = stitchwort_core::value::eval(&g, &params, &g.data(data).params()[param].1)?;
+            let meta = crate::check::implicit_arg(cx, Icit::Auto, &ty);
+            cx.e.solve_tree(&meta, true)?;
+            let (found, given) = (cx.eval(&meta)?, cx.eval(arg)?);
+            same = cx.unify(&found, &given)?;
+            settled = true;
+            Ok(None::<()>)
+        });
+        if settled {
+            let mut known = self.e.caches.default_dictionaries.borrow_mut();
+            known.answers.insert(key, same);
+        }
+        same
     }
 
     /// What `a == b` decides `a = b` by, for a `ty` that mentions no
