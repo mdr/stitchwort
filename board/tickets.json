@@ -43590,15 +43590,18 @@
     {
       "id": 6018,
       "title": "Bounded binders over a NonEmptyList: ∀ (x ∈ xs) => … (and ∃) accept a NonEmptyList xs, meaning NonEmptyList.Mem; then use it in std sumByCongMem and day 4's part1Correct",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Matt's direction (relayed by the AoC session, 4 Dec): NonEmptyList as usable as List wherever it makes sense, no proofs routed through toList. Found converting AoC 2026 day 4 to NonEmptyList barcodes (ae123ef55). Workaround today: ∀ (x: a) => NonEmptyList.Mem x xs → …. Likely via a Membership-style interface rather than a List special case. User-visible: guide + syntax.md. Opus, 45 min.\n\n09:30 Opus lane started (est. 45 min).",
+      "body": "Matt's direction (relayed by the AoC session, 4 Dec): NonEmptyList as usable as List wherever it makes sense, no proofs routed through toList. Found converting AoC 2026 day 4 to NonEmptyList barcodes (ae123ef55). Workaround today: ∀ (x: a) => NonEmptyList.Mem x xs → …. Likely via a Membership-style interface rather than a List special case. User-visible: guide + syntax.md. Opus, 45 min.\n\n09:30 Opus lane started (est. 45 min).\n\nMerged and verified (39 tests: new example, 5 reject messages, hashes; NonEmptyList std tests 32/32; day 4). Model result: Opus, worked, 26 min (est. 45). Follow-ups SW-6069, SW-6070.",
       "created": "2026-12-04",
       "updated": "2026-12-05",
-      "commits": []
+      "commits": [
+        "418db7e73",
+        "45bce409a"
+      ]
     },
     {
       "id": 6019,
