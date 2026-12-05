@@ -34,7 +34,11 @@ def NonEmptyList.sumBy [auto add: Add b] (xs: NonEmptyList a) (f: a → {e} b): 
 theorem NonEmptyList.sumByCongMem ∀ [auto add: Add b] (xs: NonEmptyList a) (f g: a → b)
     (agree: ∀ (x ∈ xs) => f x = g x):
     xs.sumBy f = xs.sumBy g :=
-  List.sumByCongMem xs.toList f g agree
+  let headSame := agree xs.head (Inl byComputing)
+  let tailSame :=
+    List.foldLeftCongMem xs.tail (Add.zero + g xs.head) (acc x => acc + f x) (acc x => acc + g x) (acc x m =>
+      Eq.cong (value => acc + value) (agree x (Inr m)))
+  Eq.trans (Eq.cong (value => List.foldLeft xs.tail (Add.zero + value) (acc x => acc + f x)) headSame) tailSame
 
 --| The sum of the elements ([`NonEmptyList.sumToList`]).
 def NonEmptyList.sum [auto add: Add a] (xs: NonEmptyList a): a := List.sum xs.toList
@@ -226,7 +230,7 @@ def NonEmptyList.sortBy (xs: NonEmptyList a) (cmp: a → a → Ordering): NonEmp
 def NonEmptyList.sort [auto ord: Ord a] (xs: NonEmptyList a): NonEmptyList a := NonEmptyList.sortBy xs Ord.compare
 
 --| Whether `x` is one of the elements, by its `DecEq` ([`NonEmptyList.containsToList`]).
-def NonEmptyList.contains [auto eq: DecEq a] (xs: NonEmptyList a) (x: a): Bool := x ∈ xs.toList
+def NonEmptyList.contains [auto eq: DecEq a] (xs: NonEmptyList a) (x: a): Bool := xs.head == x || xs.tail.contains x
 
 --| Whether `p` holds for some element ([`NonEmptyList.anyToList`]).
 def NonEmptyList.any (xs: NonEmptyList a) (p: a → {e} Bool): {e} Bool := List.any xs.toList p
@@ -234,22 +238,39 @@ def NonEmptyList.any (xs: NonEmptyList a) (p: a → {e} Bool): {e} Bool := List.
 --| Whether `p` holds for every element ([`NonEmptyList.allToList`]).
 def NonEmptyList.all (xs: NonEmptyList a) (p: a → {e} Bool): {e} Bool := List.all xs.toList p
 
---| `x` is one of the elements, as a proposition (what `x ∈ xs.toList` says).
+--| `x` is one of the elements, as a proposition: the first, or one of the rest.
+--| It is what `x ∈ xs.toList` says ([`NonEmptyList.memToList`]).
 @[noReceiver]
-def NonEmptyList.Mem (x: a) (xs: NonEmptyList a): Prop := x ∈ xs.toList
+def NonEmptyList.Mem (x: a) (xs: NonEmptyList a): Prop := xs.head = x ∨ x ∈ xs.tail
 
 --| `xs.contains x` is `True` exactly when `x` is one of the elements: its
 --| reading, as `List.contains`'s.
 @[reading]
 theorem NonEmptyList.containsMem ∀ [auto eq: DecEq a] (xs: NonEmptyList a) (x: a):
     (xs.contains x = True) ↔ NonEmptyList.Mem x xs :=
-  List.memContains xs.toList x
+  {
+    forward = found =>
+      match (Bool.orReads (xs.head == x) (xs.tail.contains x)).forward found with
+        | Inl same => Inl (Decidable.sound (DecEq.decide xs.head x) same)
+        | Inr inTail => Inr ((List.memContains xs.tail x).forward inTail),
+    backward = member =>
+      (Bool.orReads (xs.head == x) (xs.tail.contains x)).backward
+        (match member with
+          | Inl same => Inl (Decidable.complete (DecEq.decide xs.head x) same)
+          | Inr inTail => Inr ((List.memContains xs.tail x).backward inTail))
+  }
 
 --| `xs.contains x` is `False` exactly when `x` is not an element.
 @[reading]
 theorem NonEmptyList.containsReadsFalse ∀ [auto eq: DecEq a] (xs: NonEmptyList a) (x: a):
     (xs.contains x = False) ↔ ¬(NonEmptyList.Mem x xs) :=
-  List.containsReadsFalse xs.toList x
+  {
+    forward = h member => Bool.falseNotTrue (Eq.trans h.flipped ((NonEmptyList.containsMem xs x).backward member)),
+    backward = no =>
+      match found: xs.contains x with
+        | True => Void.impossible (no ((NonEmptyList.containsMem xs x).forward found))
+        | False => byComputing
+  }
 
 --| Decides `x ∈ xs` from the element type's `DecEq`, so `x ∈ xs` is a
 --| `Bool` where one is expected (`if x ∈ seen`) and `if h: x ∈ xs` names the
