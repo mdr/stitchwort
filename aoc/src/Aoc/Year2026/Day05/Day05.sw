@@ -52,7 +52,6 @@ def solvePart1 (buttons: List Button): Nat := reachable buttons (value := 0) (pr
 
 def displayLimit: Nat := 10000
 
---| A press that would show too many digits does nothing, so it finds nothing new.
 def findFresh (buttons: List Button) (known frontier: Set Nat): Set Nat :=
   frontier.flatMap (value => buttons.map (.press value)) |> .filter (< displayLimit) |> .difference known
 
