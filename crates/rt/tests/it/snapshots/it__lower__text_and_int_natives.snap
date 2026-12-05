@@ -1,6 +1,7 @@
 ---
 source: crates/rt/tests/it/lower.rs
-expression: "ir(r#\"\nimport Std (Nat, Text, Int)\ndef signed (t: Text): Int :=\n  match Text.toInt t with\n    | Some n => n * -3 + 7\n    | None => 0\n\ndef main(): {IO} () :=\n  let parts := Text.split \"12,-5,x\" ','\n  IO.print (Text.join (parts.map (t => Int.toText (signed t))) ' ')\n  IO.print (if Text.length \"abc\" == 3 && \"a\" < \"b\" then \"yes\" else \"no\")\n\"#)"
+assertion_line: 394
+expression: "ir(r#\"\nimport Std (Nat, Text, Int)\ndef signed (t: Text): Int :=\n  match Text.toInt t with\n    | Some n => n * -3 + 7\n    | None => 0\n\ndef main(): {IO} () :=\n  let parts := Text.splitList \"12,-5,x\" ','\n  IO.print (Text.join (parts.map (t => Int.toText (signed t))) ' ')\n  IO.print (if Text.length \"abc\" == 3 && \"a\" < \"b\" then \"yes\" else \"no\")\n\"#)"
 ---
 fn Std.Bool.not(v0) {1 slots} =
   if v0 then
@@ -29,12 +30,6 @@ fn Std.Decidable.not(v0) {1 slots} =
     False
   else
     True
-fn Std.Ordering.index(v0) {1 slots} =
-  match v0: Ordering {
-    Less => 0
-    Equal => 1
-    Greater => 2
-  }
 fn Std.Ordering.decEq(v0, v1) {2 slots} =
   match v0: Ordering {
     Less =>
