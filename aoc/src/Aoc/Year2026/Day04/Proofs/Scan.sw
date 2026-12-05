@@ -107,11 +107,18 @@ theorem printableInTrue ∀ (requirements: NonEmptyList Requirement) (length: Na
   {
     forward = holds =>
       let (paint, _, fits) := fromStart.forward holds
-      (paint, offset requirement found => rewrite <- zeroPlus offset then fits offset requirement found),
+      (
+        paint,
+        offset requirement found =>
+          rewrite <- zeroPlus offset then
+            fits offset requirement ((NonEmptyList.getToList requirements offset).flipped.trans found)
+      ),
     backward = (paint, fits) =>
       fromStart.backward (
         paint,
         column _ => rewrite anything column then byComputing,
-        offset requirement found => rewrite zeroPlus offset then fits offset requirement found
+        offset requirement found =>
+          rewrite zeroPlus offset then
+            fits offset requirement ((NonEmptyList.getToList requirements offset).trans found)
       )
   }

@@ -60,8 +60,13 @@ theorem List.nonEmptyOrEmpty ∀ (group: Option (NonEmptyList a)): List.nonEmpty
 
 --| The `List` twins.
 
+--| The count is the head's, 1 if it passes, plus the tail's ([`List.countCons`]).
+theorem NonEmptyList.countHead ∀ (xs: NonEmptyList a) (p: a → Bool):
+    xs.count p = Bool.toNat (p xs.head) + List.count xs.tail p :=
+  match p xs.head with | True | False => arithmetic
+
 theorem NonEmptyList.countToList ∀ (xs: NonEmptyList a) (p: a → Bool): xs.count p = List.count xs.toList p :=
-  byComputing
+  Eq.trans (NonEmptyList.countHead xs p) (List.countCons xs.tail xs.head p).flipped
 
 theorem NonEmptyList.sumByToList ∀ [auto add: Add b] (xs: NonEmptyList a) (f: a → b):
     xs.sumBy f = List.sumBy xs.toList f :=
@@ -78,7 +83,7 @@ theorem NonEmptyList.foldLeftToList ∀ (xs: NonEmptyList a) (initial: b) (f: b 
 
 theorem NonEmptyList.foldRightToList ∀ (xs: NonEmptyList a) (initial: b) (f: a → b → b):
     xs.foldRight initial f = List.foldRight xs.toList initial f :=
-  byComputing
+  (List.foldRightCons xs.tail xs.head initial f).flipped
 
 theorem NonEmptyList.reduceSingleton ∀ (x: a) (f: a → a → a): (NonEmptyList.singleton x).reduce f = x := byComputing
 
@@ -96,11 +101,11 @@ theorem NonEmptyList.lastToList ∀ (xs: NonEmptyList a): List.last xs.toList = 
   NonEmptyList.lastFromToList xs.head xs.tail
 
 theorem NonEmptyList.getToList ∀ (xs: NonEmptyList a) (index: Nat): xs.get index = List.get xs.toList index :=
-  byComputing
+  match index with | Zero | Succ _ => byComputing
 
 theorem NonEmptyList.getOrToList ∀ (xs: NonEmptyList a) (index: Nat) (fallback: a):
     xs.getOr index fallback = List.getOr xs.toList index fallback :=
-  byComputing
+  match index with | Zero | Succ _ => byComputing
 
 theorem NonEmptyList.maximumToList ∀ [auto ord: Ord a] (xs: NonEmptyList a): List.maximum xs.toList = Some xs.maximum :=
   byComputing
@@ -271,10 +276,10 @@ theorem NonEmptyList.filterMapToList ∀ (xs: NonEmptyList a) (f: a → Option b
   byComputing
 
 theorem NonEmptyList.takeToList ∀ (xs: NonEmptyList a) (count: Nat): xs.take count = List.take xs.toList count :=
-  byComputing
+  match count with | Zero | Succ _ => byComputing
 
 theorem NonEmptyList.dropToList ∀ (xs: NonEmptyList a) (count: Nat): xs.drop count = List.drop xs.toList count :=
-  byComputing
+  match count with | Zero | Succ _ => byComputing
 
 theorem NonEmptyList.dedupAdjacentToList ∀ [auto eq: DecEq a] (xs: NonEmptyList a):
     xs.dedupAdjacent.toList = List.dedupAdjacent xs.toList :=
@@ -327,32 +332,44 @@ theorem NonEmptyList.lengthMap ∀ (xs: NonEmptyList a) (f: a → b): (xs.map f)
 
 theorem NonEmptyList.getMap ∀ (xs: NonEmptyList a) (f: a → b) (index: Nat):
     (xs.map f).get index = Option.map (xs.get index) f :=
-  List.getMap xs.toList f index
+  match index with
+    | Zero => byComputing
+    | Succ i => List.getMap xs.tail f i
 
 --| An index with an element is below the length.
 theorem NonEmptyList.getSomeLt ∀ (xs: NonEmptyList a) (index: Nat) (x: a)
     (found: xs.get index = Some x):
     index < xs.length :=
-  List.getSomeLt xs.toList index x found
+  match index with
+    | Zero => NonEmptyList.lengthPos xs
+    | Succ i => arithmetic [List.getSomeLt xs.tail i x found]
 
 theorem NonEmptyList.getOrOfGet ∀ (xs: NonEmptyList a) (index: Nat) (fallback x: a)
     (found: xs.get index = Some x):
     xs.getOr index fallback = x :=
-  List.getOrOfGet xs.toList index fallback x found
+  match index with
+    | Zero => Option.someInjective found
+    | Succ i => List.getOrOfGet xs.tail i fallback x found
 
 theorem NonEmptyList.getOfGetOr ∀ (xs: NonEmptyList a) (index: Nat) (fallback: a)
     (below: index < xs.length):
     xs.get index = Some (xs.getOr index fallback) :=
-  List.getOfGetOr xs.toList index fallback below
+  match index with
+    | Zero => byComputing
+    | Succ i => List.getOfGetOr xs.tail i fallback (arithmetic [below])
 
 theorem NonEmptyList.getOrMap ∀ (xs: NonEmptyList a) (index: Nat) (fallback: a) (f: a → b):
     (xs.map f).getOr index (f fallback) = f (xs.getOr index fallback) :=
-  List.getOrMap xs.toList index fallback f
+  match index with
+    | Zero => byComputing
+    | Succ i => List.getOrMap xs.tail i fallback f
 
 theorem NonEmptyList.getOrMapLt ∀ (xs: NonEmptyList a) (index: Nat) (fallback: a) (other: b)
     (below: index < xs.length) (f: a → b):
     (xs.map f).getOr index other = f (xs.getOr index fallback) :=
-  List.getOrMapLt xs.toList index fallback other below f
+  match index with
+    | Zero => byComputing
+    | Succ i => List.getOrMapLt xs.tail i fallback other (arithmetic [below]) f
 
 theorem NonEmptyList.flattenToList ∀ (xss: NonEmptyList (NonEmptyList a)):
     xss.flatten.toList = xss.toList.flatMap NonEmptyList.toList :=
@@ -405,7 +422,7 @@ theorem NonEmptyList.lengthZipWith ∀ (xs: NonEmptyList a) (ys: NonEmptyList b)
 
 --| `filter` keeps at most as many elements as there are.
 theorem NonEmptyList.lengthFilterLe ∀ (xs: NonEmptyList a) (p: a → Bool): List.length (xs.filter p) ≤ xs.length :=
-  List.lengthFilterLe xs.toList p
+  match first: p xs.head with | True | False => arithmetic [List.lengthFilterLe xs.tail p]
 
 --| Membership of `append`, `appendList`, `reverse` and `filter`.
 
@@ -489,15 +506,31 @@ theorem NonEmptyList.memReverse ∀ (x: a) (xs: NonEmptyList a): NonEmptyList.Me
 theorem NonEmptyList.memFilter ∀ (xs: NonEmptyList a) (p: a → Bool) (x: a)
     (m: x ∈ xs.filter p):
     NonEmptyList.Mem x xs ∧ p x = True :=
-  let (inList, holds) := List.memFilter xs.toList p m
-  (inList, holds)
+  match first: p xs.head with
+    | True =>
+      match m with
+        | Inl same => (Inl same, rewrite <- same then first)
+        | Inr inTail =>
+          let (member, holds) := List.memFilter xs.tail p inTail
+          (Inr member, holds)
+    | False =>
+      let (member, holds) := List.memFilter xs.tail p m
+      (Inr member, holds)
 
 --| A member that passes the test is in the filtered list.
 theorem NonEmptyList.memFilterIntro ∀ (xs: NonEmptyList a) (p: a → Bool) (x: a)
     (m: NonEmptyList.Mem x xs)
     (holds: p x = True):
     x ∈ xs.filter p :=
-  List.memFilterIntro xs.toList p m holds
+  match first: p xs.head with
+    | True =>
+      match m with
+        | Inl same => Inl same
+        | Inr inTail => Inr (List.memFilterIntro xs.tail p inTail holds)
+    | False =>
+      match m with
+        | Inl same => Void.impossible (Bool.falseNotTrue (Eq.trans first.flipped (rewrite same then holds)))
+        | Inr inTail => List.memFilterIntro xs.tail p inTail holds
 
 --| A member of a mapped list is the image of a member.
 theorem NonEmptyList.memMapElim ∀ (xs: NonEmptyList a) (f: a → b) (y: b)
@@ -564,24 +597,35 @@ theorem NonEmptyList.allMember ∀ (xs: NonEmptyList a) (p: a → Bool)
     (all: xs.all p = True) (x: a)
     (member: NonEmptyList.Mem x xs):
     p x = True :=
-  List.allMember p xs.toList all x member
+  let (headPasses, tailPasses) := (Bool.andReads (p xs.head) (List.all xs.tail p)).forward all
+  match member with
+    | Inl same => rewrite <- same then headPasses
+    | Inr inTail => List.allMember p xs.tail tailPasses x inTail
 
 --| A member that satisfies the test makes `any` true.
 theorem NonEmptyList.anyOfMem ∀ (xs: NonEmptyList a) (p: a → Bool) (x: a)
     (member: NonEmptyList.Mem x xs)
     (holds: p x = True):
     xs.any p = True :=
-  List.anyOfMem xs.toList p x holds member
+  (Bool.orReads (p xs.head) (List.any xs.tail p)).backward
+    (match member with
+      | Inl same => Inl (rewrite same then holds)
+      | Inr inTail => Inr (List.anyOfMem xs.tail p x holds inTail))
 
 --| If every member satisfies the test, `all` is true.
 theorem NonEmptyList.allOfMem ∀ (xs: NonEmptyList a) (p: a → Bool)
     (every: ∀ (x: a) => NonEmptyList.Mem x xs → p x = True):
     xs.all p = True :=
-  List.allOfAll p xs.toList (List.allOfMem (x => p x = True) xs.toList every)
+  (Bool.andReads (p xs.head) (List.all xs.tail p)).backward (
+    every xs.head (NonEmptyList.headMem xs),
+    List.allOfAll p xs.tail (List.allOfMem (x => p x = True) xs.tail (x inTail => every x (Inr inTail)))
+  )
 
 --| `any` over a mapped list tests the composition.
 theorem NonEmptyList.anyMap ∀ (xs: NonEmptyList a) (f: a → b) (p: b → Bool): (xs.map f).any p = xs.any (x => p (f x)) :=
-  List.anyMap xs.toList p f
+  match p (f xs.head) with
+    | True => byComputing
+    | False => List.anyMap xs.tail p f
 
 --| `reverse` with `map` and sums.
 

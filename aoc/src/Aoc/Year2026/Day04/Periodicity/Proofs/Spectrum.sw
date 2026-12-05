@@ -187,7 +187,8 @@ theorem powersWithin ∀ [n: Nat] (codes: NonEmptyList Nat) (size exponent index
       = Mod.pow (Mod.ofNat (codes.getOr index 0)) exponent :=
   let mapped := codes.map (code => (Mod.ofNat (Nat.pow code exponent): Mod n))
   calc (powers codes size exponent: Array (Mod n)).getOr index Mod.zero
-    _ = mapped.getOr index Mod.zero := List.getOrPadRight mapped.toList Mod.zero size index
+    _ = mapped.getOr index Mod.zero :=
+      rewrite NonEmptyList.getOrToList mapped index Mod.zero then List.getOrPadRight mapped.toList Mod.zero size index
     _ = Mod.ofNat (Nat.pow (codes.getOr index 0) exponent) :=
       NonEmptyList.getOrMapLt codes index 0 Mod.zero within (code => (Mod.ofNat (Nat.pow code exponent): Mod n))
     _ = Mod.pow (Mod.ofNat (codes.getOr index 0)) exponent := Mod.ofNatPow (codes.getOr index 0) exponent

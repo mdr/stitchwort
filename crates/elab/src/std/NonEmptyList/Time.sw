@@ -1,6 +1,5 @@
---| How many calls `NonEmptyList.map`, `length`, `toList`, `sumBy` and `flatten` make
---| (docs/syntax.md, "Time functions"), in a pure use: as their `List` twins
---| (List/Time.sw), with the first element handled on its own.
+--| How many calls `NonEmptyList`'s functions make (docs/syntax.md, "Time functions"), in a pure use:
+--| as their `List` twins (List/Time.sw), with the first element handled on its own.
 -- A file of its own, so that programs that never name a time function
 -- don't make these.
 
@@ -16,9 +15,10 @@ theorem NonEmptyList.lengthTimeIs ∀ (xs: NonEmptyList a): NonEmptyList.length.
 
 theorem NonEmptyList.toListTimeIs ∀ (xs: NonEmptyList a): NonEmptyList.toList.time xs = 3 := byComputing
 
---| `NonEmptyList.sumBy` is `List.sumBy` on `toList`.
+--| `NonEmptyList.sumBy` calls `f` and `+` on the first element, then folds the rest from that sum: one call
+--| more than `List.sumBy` on `toList`, not counting that `toList`.
 theorem NonEmptyList.sumByTimeIs ∀ (xs: NonEmptyList a) (f fTime: a → Nat) (addTime: Nat → Nat → Nat):
-    NonEmptyList.sumBy.time xs f fTime addTime = List.sumBy.time xs.toList f fTime addTime + 4 :=
+    NonEmptyList.sumBy.time xs f fTime addTime = List.sumBy.time xs.toList f fTime addTime + 1 :=
   byComputing
 
 --| Flattening plain lists of `NonEmptyList`s copies each list's elements once, with a few calls per
@@ -58,32 +58,56 @@ theorem NonEmptyList.appendListTimeIs ∀ (xs: NonEmptyList a) (ys: List a):
     NonEmptyList.appendList.time xs ys = xs.length + 3 :=
   arithmetic [List.appendTimeIs xs.tail ys]
 
---| `NonEmptyList.filter` is `List.filter` on `toList`.
+--| `NonEmptyList.filter` calls `p` once per element, and itself and its step once per element, as
+--| `List.filter` does, plus one call for the end of the tail.
 theorem NonEmptyList.filterTimeIs ∀ (xs: NonEmptyList a) (p: a → Bool) (pTime: a → Nat):
-    NonEmptyList.filter.time xs p pTime = xs.sumBy pTime + 2 * xs.length + 5 :=
-  arithmetic [List.filterTimeIs xs.toList p pTime, List.sumByCons xs.tail xs.head pTime]
+    NonEmptyList.filter.time xs p pTime = xs.sumBy pTime + 2 * xs.length + 4 :=
+  arithmetic [
+    List.filterTimeIs xs.tail p pTime,
+    List.filterStepTimeIs xs.head (xs.tail.filter p) (p xs.head),
+    NonEmptyList.sumByHead xs pTime
+  ]
 
 --| `NonEmptyList.foldLeft` makes at most `k + 1` calls per element when each step takes at most `k`.
 theorem NonEmptyList.foldLeftTimeAtMost ∀ (xs: NonEmptyList a) (initial: b) (f: b → a → b) (fTime: b → a → Nat) (k: Nat)
     (most: ∀ (acc: b) (x: a) => fTime acc x ≤ k):
-    NonEmptyList.foldLeft.time xs initial f fTime ≤ (k + 1) * xs.length + 5 :=
-  arithmetic [List.foldLeftTimeAtMost xs.toList initial f fTime k most]
+    NonEmptyList.foldLeft.time xs initial f fTime ≤ (k + 1) * xs.length + 3 :=
+  arithmetic [
+    List.foldLeftTimeAtMost xs.tail (f initial xs.head) f fTime k most,
+    most initial xs.head,
+    Nat.mulSucc (k + 1) xs.tail.length
+  ]
 
 --| `NonEmptyList.count` makes at most `k + 4` calls per element when each test takes at most `k`.
 theorem NonEmptyList.countTimeAtMost ∀ (xs: NonEmptyList a) (p: a → Bool) (pTime: a → Nat) (k: Nat)
     (most: ∀ (x: a) => pTime x ≤ k):
-    NonEmptyList.count.time xs p pTime ≤ (k + 4) * xs.length + 6 :=
-  arithmetic [List.countTimeAtMost xs.toList p pTime k most]
+    NonEmptyList.count.time xs p pTime ≤ (k + 4) * xs.length + 4 :=
+  arithmetic [
+    List.countTimeAtMost xs.tail p pTime k most,
+    most xs.head,
+    Nat.succIfTimeAtMost (List.count xs.tail p) (p xs.head),
+    Nat.mulSucc (k + 4) xs.tail.length
+  ]
 
 --| `NonEmptyList.sumBy` makes at most `k + j + 2` calls per element when `f` takes at most `k` and each addition at most `j`.
 theorem NonEmptyList.sumByTimeAtMost ∀ (xs: NonEmptyList a) (f fTime: a → Nat) (addTime: Nat → Nat → Nat) (k j: Nat)
     (most: ∀ (x: a) => fTime x ≤ k)
     (mostAdd: ∀ (acc y: Nat) => addTime acc y ≤ j):
-    NonEmptyList.sumBy.time xs f fTime addTime ≤ (k + j + 2) * xs.length + 7 :=
+    NonEmptyList.sumBy.time xs f fTime addTime ≤ (k + j + 2) * xs.length + 4 :=
   arithmetic [
     NonEmptyList.sumByTimeIs xs f fTime addTime,
     List.sumByTimeAtMost xs.toList f fTime addTime k j most mostAdd
   ]
+
+--| `NonEmptyList.any` makes at most `k + 1` calls per element when each test takes at most `k`, as
+--| `List.any` does.
+theorem NonEmptyList.anyTimeAtMost ∀ (xs: NonEmptyList a) (p: a → Bool) (pTime: a → Nat) (k: Nat)
+    (most: ∀ (x: a) => pTime x ≤ k):
+    NonEmptyList.any.time xs p pTime ≤ (k + 1) * xs.length + 3 :=
+  let rest := List.anyTimeAtMost xs.tail p pTime k most
+  match p xs.head with
+    | True => arithmetic [most xs.head, Nat.mulSucc (k + 1) xs.tail.length]
+    | False => arithmetic [rest, most xs.head, Nat.mulSucc (k + 1) xs.tail.length]
 
 --| `NonEmptyList.reverseOnto` makes a few calls per element moved.
 theorem NonEmptyList.reverseOntoTimeIs ∀ (acc: NonEmptyList a) (ys: List a):
