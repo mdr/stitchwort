@@ -44,7 +44,7 @@ def readDecimal (text: Text): Nat := text.toList.map (.toNat - '0'.toNat) |> Nat
 def octal (n: Nat): Nat
     decreasing n
 :=
-  if n < 8 then n else octal (n / 8) [decreasing := Nat.divLt n 8 arithmetic byComputing] * 10 + n % 8
+  if n < 8 then n else octal (n / 8) * 10 + n % 8
 
 def reachable (buttons: List Button) (value: Nat): (presses: Nat) → List Nat
   | 0 => [value]
