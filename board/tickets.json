@@ -1,5 +1,5 @@
 {
-  "next": 6089,
+  "next": 6090,
   "tickets": [
     {
       "id": 47,
@@ -44515,15 +44515,17 @@
     {
       "id": 6085,
       "title": "Design note: possibly infinite graphs in std (docs/proposals/): an infinite layer (a neighbours function, finitely many neighbours each) sharing Walk/Reachable with the finite Graph; total step-limited operations (reachableWithin, breadthFirstWithin), {Partial} or fuelled target searches, restriction to a finite Graph; migration of existing users; alternatives; D questions",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "Matt via the AoC session, 5 Dec ~12:10. After SW-6084 (states → vertices) lands, since it touches std/Graph. Motivating example: AoC 2026 day 5 part 1 (everything within three presses, unbounded values) as Graph.reachableWithin (value => buttons.map (.press value)) [0] (steps := 3) |> .sum. Opus paper lane, 30 min. Implementation waits for Matt's decisions.\n\nMatt, 5 Dec ~12:15: survey our AoC solutions so the design (finite and infinite) fits as many of them as possible. Scope added: catalogue every graph-shaped search in aoc/ (and games/rogue): hand-rolled BFS/DFS/Dijkstra/flood fill/reachability/fixpoints over neighbours, which use std Graph today, which could, and what each needs (weights, targets, step limits, infinite vertices, grids, state spaces); the design is judged by how many it covers and how their proofs would read. Est. now 50 min.\n\n12:13 Opus paper lane started (est. 50 min), after SW-6084 merged locally.",
+      "body": "Matt via the AoC session, 5 Dec ~12:10. After SW-6084 (states → vertices) lands, since it touches std/Graph. Motivating example: AoC 2026 day 5 part 1 (everything within three presses, unbounded values) as Graph.reachableWithin (value => buttons.map (.press value)) [0] (steps := 3) |> .sum. Opus paper lane, 30 min. Implementation waits for Matt's decisions.\n\nMatt, 5 Dec ~12:15: survey our AoC solutions so the design (finite and infinite) fits as many of them as possible. Scope added: catalogue every graph-shaped search in aoc/ (and games/rogue): hand-rolled BFS/DFS/Dijkstra/flood fill/reachability/fixpoints over neighbours, which use std Graph today, which could, and what each needs (weights, targets, step limits, infinite vertices, grids, state spaces); the design is judged by how many it covers and how their proofs would read. Est. now 50 min.\n\n12:13 Opus paper lane started (est. 50 min), after SW-6084 merged locally.\n\nMerged: docs/proposals/infinite-graphs.md. Survey 29 searches (7 on Graph, 22 hand-written); design serves 13. D3965-D3970 on the decisions page. Model result: Opus, worked, 9 min (est. 50).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
-      "commits": []
+      "commits": [
+        "6a89cccd2"
+      ]
     },
     {
       "id": 6086,
@@ -44541,15 +44543,17 @@
     {
       "id": 6087,
       "title": "Playground: type \\cup, \\in, \\forall … in the editor (a <textarea> over a highlighted copy) and get the symbol on space/Tab, sharing one symbol table with the VS Code extension's \\name completion (SW-5739: editors/vscode/unicodeInput.js)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "editor-playground",
-      "body": "Matt, 5 Dec ~12:30: 'Do we get \\cup \\in etc in playground too?' Not yet (logic-notation.md §5.3). Sonnet, 25 min; test the replacement logic with node --test; no GUI (don't open a browser as agent).\n\n12:18 Sonnet lane started (est. 25 min).",
+      "body": "Matt, 5 Dec ~12:30: 'Do we get \\cup \\in etc in playground too?' Not yet (logic-notation.md §5.3). Sonnet, 25 min; test the replacement logic with node --test; no GUI (don't open a browser as agent).\n\n12:18 Sonnet lane started (est. 25 min).\n\nMerged. Editor is CodeMirror 6 (not a textarea). node tests 8/8; nix build .#editor passed in lane. Untested in a browser. Model result: Sonnet, worked, 2 min (est. 25).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
-      "commits": []
+      "commits": [
+        "8c0ab3f27"
+      ]
     },
     {
       "id": 6088,
@@ -44560,6 +44564,19 @@
       "labels": [],
       "epic": "docs-tutorials",
       "body": "Found by SW-5739's verifier, 5 Dec. Update the quoted blocks and any prose that reads the old goal. Sonnet, 10 min, no build (main's binary).",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6089,
+      "title": "Move AoC 2024 day 10 part 1 onto Graph.reachable (from the SW-6085 survey)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "aoc-common",
+      "body": "SW-6085 §1. Sonnet, 30 min.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
