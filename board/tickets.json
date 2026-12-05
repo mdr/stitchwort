@@ -44506,12 +44506,12 @@
     {
       "id": 6085,
       "title": "Design note: possibly infinite graphs in std (docs/proposals/): an infinite layer (a neighbours function, finitely many neighbours each) sharing Walk/Reachable with the finite Graph; total step-limited operations (reachableWithin, breadthFirstWithin), {Partial} or fuelled target searches, restriction to a finite Graph; migration of existing users; alternatives; D questions",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "Matt via the AoC session, 5 Dec ~12:10. After SW-6084 (states → vertices) lands, since it touches std/Graph. Motivating example: AoC 2026 day 5 part 1 (everything within three presses, unbounded values) as Graph.reachableWithin (value => buttons.map (.press value)) [0] (steps := 3) |> .sum. Opus paper lane, 30 min. Implementation waits for Matt's decisions.\n\nMatt, 5 Dec ~12:15: survey our AoC solutions so the design (finite and infinite) fits as many of them as possible. Scope added: catalogue every graph-shaped search in aoc/ (and games/rogue): hand-rolled BFS/DFS/Dijkstra/flood fill/reachability/fixpoints over neighbours, which use std Graph today, which could, and what each needs (weights, targets, step limits, infinite vertices, grids, state spaces); the design is judged by how many it covers and how their proofs would read. Est. now 50 min.",
+      "body": "Matt via the AoC session, 5 Dec ~12:10. After SW-6084 (states → vertices) lands, since it touches std/Graph. Motivating example: AoC 2026 day 5 part 1 (everything within three presses, unbounded values) as Graph.reachableWithin (value => buttons.map (.press value)) [0] (steps := 3) |> .sum. Opus paper lane, 30 min. Implementation waits for Matt's decisions.\n\nMatt, 5 Dec ~12:15: survey our AoC solutions so the design (finite and infinite) fits as many of them as possible. Scope added: catalogue every graph-shaped search in aoc/ (and games/rogue): hand-rolled BFS/DFS/Dijkstra/flood fill/reachability/fixpoints over neighbours, which use std Graph today, which could, and what each needs (weights, targets, step limits, infinite vertices, grids, state spaces); the design is judged by how many it covers and how their proofs would read. Est. now 50 min.\n\n12:13 Opus paper lane started (est. 50 min), after SW-6084 merged locally.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
