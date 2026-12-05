@@ -7,8 +7,8 @@ expression: output
    │
  6 │ theorem written ∀ (a b: Set Nat): a ⊆ b := ?
    │                                            ┬  
-   │                                            ╰── a: Set Nat [ord := Std.Nat.instOrd]
-   │                                                b: Set Nat [ord := Std.Nat.instOrd]
+   │                                            ╰── a: Set Nat
+   │                                                b: Set Nat
    │                                                ⊢ a ⊆ b
    │ 
    │ Note: this statement is false; a counterexample:
@@ -25,8 +25,8 @@ expression: output
    │
  8 │ theorem bounded ∀ (a b: Set Nat): ∀ (x ∈ a) => x ∈ b := ?
    │                                                         ┬  
-   │                                                         ╰── a: Set Nat [ord := Std.Nat.instOrd]
-   │                                                             b: Set Nat [ord := Std.Nat.instOrd]
+   │                                                         ╰── a: Set Nat
+   │                                                             b: Set Nat
    │                                                             ⊢ a ⊆ b
    │ 
    │ Note: this statement is false; a counterexample:
@@ -53,8 +53,8 @@ try: write ∀ (x ∈ c)
     │
  10 │ theorem long ∀ (a b: Set Nat): ∀ (x: Nat) => x ∈ a → x ∈ b := ?
     │                                                               ┬  
-    │                                                               ╰── a: Set Nat [ord := Std.Nat.instOrd]
-    │                                                                   b: Set Nat [ord := Std.Nat.instOrd]
+    │                                                               ╰── a: Set Nat
+    │                                                                   b: Set Nat
     │                                                                   ⊢ a ⊆ b
     │ 
     │ Note: this statement is false; a counterexample:
@@ -71,8 +71,8 @@ try: write ∀ (x ∈ c)
     │
  13 │ theorem superset ∀ (a b: Set Nat): a ⊇ b := ?
     │                                             ┬  
-    │                                             ╰── a: Set Nat [ord := Std.Nat.instOrd]
-    │                                                 b: Set Nat [ord := Std.Nat.instOrd]
+    │                                             ╰── a: Set Nat
+    │                                                 b: Set Nat
     │                                                 ⊢ b ⊆ a
     │ 
     │ Note: this statement is false; a counterexample:
@@ -106,7 +106,7 @@ try: write ∀ (x ∈ c)
  18 │ theorem mixed ∀ (xs: List Nat) (m: Map Nat Text): xs ⊆ m := ?
     │                                                             ┬  
     │                                                             ╰── xs: List Nat
-    │                                                                 m: Map Nat Text [ord := Std.Nat.instOrd]
+    │                                                                 m: Map Nat Text
     │                                                                 ⊢ xs ⊆ m
     │ 
     │ Note: this statement is false; a counterexample:

@@ -136,16 +136,16 @@ expression: json
       "hypotheses": [
         {
           "name": "s",
-          "type": "Set Nat [ord := Std.Nat.instOrd]"
+          "type": "Set Nat"
         }
       ],
-      "lemma": "theorem setBoundedGoal1 (s: Set Nat [ord := Std.Nat.instOrd]): ∀ (x ∈ s) => x ≤ x := ?",
+      "lemma": "theorem setBoundedGoal1 (s: Set Nat): ∀ (x ∈ s) => x ≤ x := ?",
       "target": "∀ (x ∈ s) => x ≤ x"
     },
     "labels": [
       {
         "file": 0,
-        "message": "s: Set Nat [ord := Std.Nat.instOrd]\n⊢ ∀ (x ∈ s) => x ≤ x",
+        "message": "s: Set Nat\n⊢ ∀ (x ∈ s) => x ≤ x",
         "range": [
           11,
           57,
@@ -225,16 +225,16 @@ expression: json
       "hypotheses": [
         {
           "name": "s",
-          "type": "Set Nat [ord := Std.Nat.instOrd]"
+          "type": "Set Nat"
         }
       ],
-      "lemma": "theorem setLongGoal1 (s: Set Nat [ord := Std.Nat.instOrd]): ∀ (x ∈ s) => x ≤ x := ?",
+      "lemma": "theorem setLongGoal1 (s: Set Nat): ∀ (x ∈ s) => x ≤ x := ?",
       "target": "∀ (x ∈ s) => x ≤ x"
     },
     "labels": [
       {
         "file": 0,
-        "message": "s: Set Nat [ord := Std.Nat.instOrd]\n⊢ ∀ (x ∈ s) => x ≤ x",
+        "message": "s: Set Nat\n⊢ ∀ (x ∈ s) => x ≤ x",
         "range": [
           13,
           63,
@@ -261,16 +261,16 @@ expression: json
       "hypotheses": [
         {
           "name": "m",
-          "type": "Map Nat Text [ord := Std.Nat.instOrd]"
+          "type": "Map Nat Text"
         }
       ],
-      "lemma": "theorem mapBoundedGoal1 (m: Map Nat Text [ord := Std.Nat.instOrd]): ∀ (k ∈ m) => k ≤ k := ?",
+      "lemma": "theorem mapBoundedGoal1 (m: Map Nat Text): ∀ (k ∈ m) => k ≤ k := ?",
       "target": "∀ (k ∈ m) => k ≤ k"
     },
     "labels": [
       {
         "file": 0,
-        "message": "m: Map Nat Text [ord := Std.Nat.instOrd]\n⊢ ∀ (k ∈ m) => k ≤ k",
+        "message": "m: Map Nat Text\n⊢ ∀ (k ∈ m) => k ≤ k",
         "range": [
           15,
           62,
@@ -350,16 +350,16 @@ expression: json
       "hypotheses": [
         {
           "name": "m",
-          "type": "Map Nat Text [ord := Std.Nat.instOrd]"
+          "type": "Map Nat Text"
         }
       ],
-      "lemma": "theorem mapLongGoal1 (m: Map Nat Text [ord := Std.Nat.instOrd]): ∀ (k ∈ m) => k ≤ k := ?",
+      "lemma": "theorem mapLongGoal1 (m: Map Nat Text): ∀ (k ∈ m) => k ≤ k := ?",
       "target": "∀ (k ∈ m) => k ≤ k"
     },
     "labels": [
       {
         "file": 0,
-        "message": "m: Map Nat Text [ord := Std.Nat.instOrd]\n⊢ ∀ (k ∈ m) => k ≤ k",
+        "message": "m: Map Nat Text\n⊢ ∀ (k ∈ m) => k ≤ k",
         "range": [
           17,
           68,

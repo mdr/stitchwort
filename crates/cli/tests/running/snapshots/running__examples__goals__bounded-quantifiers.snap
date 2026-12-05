@@ -1,6 +1,5 @@
 ---
 source: crates/cli/tests/running/examples.rs
-assertion_line: 560
 expression: output
 ---
 [GOAL] Goal: in `listBounded`
@@ -34,7 +33,7 @@ try: write ∀ (x ∈ c)
     │
  12 │ theorem setBounded ∀ (s: Set Nat): ∀ (x ∈ s) => x ≤ x := ?
     │                                                          ┬  
-    │                                                          ╰── s: Set Nat [ord := Std.Nat.instOrd]
+    │                                                          ╰── s: Set Nat
     │                                                              ⊢ ∀ (x ∈ s) => x ≤ x
 ────╯
 [L-BOUNDED-FORALL] Hint: write `∀ (x: T) => x ∈ c → P` as `∀ (x ∈ c) => P`
@@ -52,7 +51,7 @@ try: write ∀ (x ∈ c)
     │
  14 │ theorem setLong ∀ (s: Set Nat): ∀ (x: Nat) => x ∈ s → x ≤ x := ?
     │                                                                ┬  
-    │                                                                ╰── s: Set Nat [ord := Std.Nat.instOrd]
+    │                                                                ╰── s: Set Nat
     │                                                                    ⊢ ∀ (x ∈ s) => x ≤ x
 ────╯
 [GOAL] Goal: in `mapBounded`
@@ -60,7 +59,7 @@ try: write ∀ (x ∈ c)
     │
  16 │ theorem mapBounded ∀ (m: Map Nat Text): ∀ (k ∈ m) => k ≤ k := ?
     │                                                               ┬  
-    │                                                               ╰── m: Map Nat Text [ord := Std.Nat.instOrd]
+    │                                                               ╰── m: Map Nat Text
     │                                                                   ⊢ ∀ (k ∈ m) => k ≤ k
 ────╯
 [L-BOUNDED-FORALL] Hint: write `∀ (x: T) => x ∈ c → P` as `∀ (x ∈ c) => P`
@@ -78,7 +77,7 @@ try: write ∀ (x ∈ c)
     │
  18 │ theorem mapLong ∀ (m: Map Nat Text): ∀ (k: Nat) => k ∈ m → k ≤ k := ?
     │                                                                     ┬  
-    │                                                                     ╰── m: Map Nat Text [ord := Std.Nat.instOrd]
+    │                                                                     ╰── m: Map Nat Text
     │                                                                         ⊢ ∀ (k ∈ m) => k ≤ k
 ────╯
 [GOAL] Goal: in `existsBounded`

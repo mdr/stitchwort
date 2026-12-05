@@ -3568,6 +3568,20 @@ impl NameScope for Elaborator {
         }
         .eq_decision(ty)
     }
+
+    fn is_default_dictionary(
+        &self,
+        data: stitchwort_core::DataId,
+        param: usize,
+        earlier: &[&stitchwort_core::Term],
+        arg: &stitchwort_core::Term,
+    ) -> bool {
+        crate::goals::GoalScope {
+            e: self,
+            span: Span::NOWHERE,
+        }
+        .is_default_dictionary(data, param, earlier, arg)
+    }
 }
 
 impl Elaborator {

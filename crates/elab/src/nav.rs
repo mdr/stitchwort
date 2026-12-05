@@ -921,8 +921,14 @@ impl Elaborator {
     /// can't be printed (a later metavariable may reuse the number of one
     /// in them, with a different solution).
     pub(crate) fn drop_local_types_since(&self, len: usize) {
-        if let Some(nav) = &self.present.nav {
-            nav.borrow_mut().pending.truncate(len);
+        // Not borrowable while the navigation index prints types
+        // ([`Self::navigation_index_within`] holds it): nothing noted a type
+        // meanwhile, and a search made then (a printed type asking which
+        // instance is the default) is undone through here.
+        if let Some(nav) = &self.present.nav
+            && let Ok(mut nav) = nav.try_borrow_mut()
+        {
+            nav.pending.truncate(len);
         }
     }
 

@@ -74,6 +74,21 @@ pub trait NameScope {
         None
     }
 
+    /// Whether `arg`, the `param`th argument of data type `data`, an `auto`
+    /// parameter, is the instance that instance search finds for it given
+    /// the `earlier` arguments (`Nat.instOrd` for `Set Nat`'s `ord`), so a
+    /// printed type can leave it out. False where that can't be told (an
+    /// argument that mentions a variable, no search available).
+    fn is_default_dictionary(
+        &self,
+        _data: DataId,
+        _param: usize,
+        _earlier: &[&Term],
+        _arg: &Term,
+    ) -> bool {
+        false
+    }
+
     /// If `projection` is an interface's own projection of a field
     /// (`Ord.%compare`, taking the dictionary first), the field's method
     /// (`Ord.compare`, taking it as an `auto` argument) and the name that
@@ -1290,7 +1305,14 @@ impl<'g> Printer<'g> {
                 let mut text = self.data_name(names, *d);
                 for (k, arg) in args.iter().enumerate() {
                     text.push(' ');
-                    if data.auto_params.get(k) == Some(&true) {
+                    let default = data.auto_params.get(k) == Some(&true)
+                        && self.scope.is_some_and(|scope| {
+                            let earlier: Vec<&Term> = args[..k].iter().map(|a| &**a).collect();
+                            scope.is_default_dictionary(*d, k, &earlier, arg)
+                        });
+                    if default {
+                        text.pop();
+                    } else if data.auto_params.get(k) == Some(&true) {
                         let shown = self.print(names, arg, Prec::Arrow);
                         text.push_str(&format!("[{} := {shown}]", data.params[k].0));
                     } else {
