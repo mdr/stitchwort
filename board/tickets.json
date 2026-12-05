@@ -44113,15 +44113,17 @@
     {
       "id": 6056,
       "title": "Regression: search_match::a_pattern_starting_with_an_auto_binder_finds_the_instance_lemma: [auto eq: DecEq ?a] → (x: ?a) → (x == x) = True now falls to the relaxed tier, not filtered",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "proof-search",
-      "body": "Overmind rolling check at de797a78b (23:15, 4 Dec); reproduced on main 23:20. Range ec4b42293..de797a78b: suspects e6ffe14ab (SW-6022, notNotOf into core, search.sw no longer loads std/Decidable) and b915d99d0 (SW-6017 kept native calls). Read the tier code first, then test at each suspect merge's parents. Fix, keeping the test as is. Sonnet, 25 min.\n\nHeld for the overnight pause (Matt, 4 Dec 23:22); first in the queue tomorrow.\n\n11:58 Opus lane started (est. 35 min).",
+      "body": "Overmind rolling check at de797a78b (23:15, 4 Dec); reproduced on main 23:20. Range ec4b42293..de797a78b: suspects e6ffe14ab (SW-6022, notNotOf into core, search.sw no longer loads std/Decidable) and b915d99d0 (SW-6017 kept native calls). Read the tier code first, then test at each suspect merge's parents. Fix, keeping the test as is. Sonnet, 25 min.\n\nHeld for the overnight pause (Matt, 4 Dec 23:22); first in the queue tomorrow.\n\n11:58 Opus lane started (est. 35 min).\n\nMerged and verified (search_match:: 31/31). Test-only: the test loaded std/Decidable by accident until SW-6022. Model result: Opus, worked, 11 min (est. 35). Follow-up SW-6086.",
       "created": "2026-12-04",
       "updated": "2026-12-05",
-      "commits": []
+      "commits": [
+        "dd44756c5"
+      ]
     },
     {
       "id": 6057,
@@ -44165,15 +44167,17 @@
     {
       "id": 6060,
       "title": "reject/library-name: SW-5999's DecEq.split makes split ambiguous with Text.split; the note now suggests import Std.DecEq (split) for a text example: rank the suggestion by the call's types (or rename DecEq.split), then re-record; also re-record reject/attribute-unknown (nativeTime now listed)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "diagnostics",
-      "body": "Overmind rolling check 337899b08 merge step (00:18, 5 Dec): examples::rejected_examples_fail_for_the_expected_reason, 2 snapshots. Look before re-recording. Sonnet, 25 min. Morning queue after SW-6059, SW-6056.\n\n11:58 Sonnet lane started (est. 25 min).",
+      "body": "Overmind rolling check 337899b08 merge step (00:18, 5 Dec): examples::rejected_examples_fail_for_the_expected_reason, 2 snapshots. Look before re-recording. Sonnet, 25 min. Morning queue after SW-6059, SW-6056.\n\n11:58 Sonnet lane started (est. 25 min).\n\nMerged and verified (5 reject examples, hashes, pins). Narrows by body kind (def body → defs, theorem body → theorems), not argument types. Model result: Sonnet, worked, 12 min (est. 25).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
-      "commits": []
+      "commits": [
+        "e435d4be3"
+      ]
     },
     {
       "id": 6061,
@@ -44493,15 +44497,17 @@
     {
       "id": 6084,
       "title": "Std Graph: vertices, not states (Matt's decision): rename the states field, the listed field's statement, fromEdges/fromSteps' states arguments, …State…/…states… names, the type parameter s → v, doc comments and module doc; update docs/guide/06, dense-distances.md if live, syntax.md; AoC and roguelike call sites (.states, named arguments); 'states' stays where application code means a puzzle's states",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "Matt via the AoC session, 5 Dec ~12:00: 'It's a bit weird to me that our graph library uses edges and states rather than edges and vertices.' Hashes change (fine). Wait for the AoC session's Graph.fromSteps push. DeepSeek, 30 min.\n\nAddition (Matt via AoC session, ~12:05): rename Graph.fromSteps → Graph.fromNeighbours and Graph.fromStepsEdge → Graph.fromNeighboursEdge; first argument neighbours: v → List v (vertices one edge away, each edge costing 1). British spelling (cf. 2021 day 12 neighbourTable). Call sites: AoC 2026 day 5 buttonGraph, 2020 day 7, docs/guide/06. Waits for the AoC session's fromSteps push.\n\n11:52 DeepSeek started (est. 30 min).",
+      "body": "Matt via the AoC session, 5 Dec ~12:00: 'It's a bit weird to me that our graph library uses edges and states rather than edges and vertices.' Hashes change (fine). Wait for the AoC session's Graph.fromSteps push. DeepSeek, 30 min.\n\nAddition (Matt via AoC session, ~12:05): rename Graph.fromSteps → Graph.fromNeighbours and Graph.fromStepsEdge → Graph.fromNeighboursEdge; first argument neighbours: v → List v (vertices one edge away, each edge costing 1). British spelling (cf. 2021 day 12 neighbourTable). Call sites: AoC 2026 day 5 buttonGraph, 2020 day 7, docs/guide/06. Waits for the AoC session's fromSteps push.\n\n11:52 DeepSeek started (est. 30 min).\n\nMerged and verified (Graph std check, 6 AoC namespaces uncached, hashes, pins). Kept SearchState/BreadthState/breadthStep (search rounds, not vertices); Walk's steps → path. Review: dropped DeepSeek's board commit. Model result: DeepSeek, worked, 15 min (est. 30).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
-      "commits": []
+      "commits": [
+        "5690b3b13"
+      ]
     },
     {
       "id": 6085,
