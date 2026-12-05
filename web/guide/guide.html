@@ -76,6 +76,11 @@
   <pre data-src="52-repeated-names.sw"></pre>
 </section>
 
+<section data-slug="set-operators" data-title="Set operators: ∪ ∩ ⊆">
+  <p><code>a ∪ b</code> and <code>a ∩ b</code> are the union and intersection of two sets, and <code>a ⊆ b</code> says every member of <code>a</code> is in <code>b</code> (<code>⊇</code> is the other way round). They work in code and in statements: <code>if asked ⊆ allowed</code> runs the test, and a theorem can say <code>a ∪ c ⊆ b ∪ c</code> and be proved from the library's lemmas about them. Your own type gets <code>∪</code> by an instance of <code>Union</code>, which also carries the laws the operator promises (order and grouping don't matter), so a generic lemma about unions holds for it too. In VS Code, type <code>\cup</code>, <code>\cap</code>, <code>\subseteq</code> or <code>\supseteq</code>.</p>
+  <pre data-src="53-set-operators.sw"></pre>
+</section>
+
 <section data-slug="text-patterns" data-title="Matching words">
   <p>A text in quotes is a pattern: <code>| "go" =&gt; …</code> matches exactly that word, so a table of commands or keywords reads as a table, and the compiler warns about a word listed twice. On a <code>List Char</code> the same literal matches its characters, which is what a hand-written lexer looks at. The match reads one character at a time, so a long table never compares whole texts. There are always more words, so the last case is <code>_</code>; without one, the compiler says which words it doesn't cover. A pattern can also fix just the start: <code>"--" ++ name</code> matches any text beginning with <code>--</code> and names the rest.</p>
   <pre data-src="40-text-patterns.sw"></pre>

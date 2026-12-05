@@ -491,6 +491,14 @@ def refused (allowed: List Nat) (requests: List (List Nat)): List (List Nat) :=
 test "refused" := refused [1, 2, 3] [[1], [2, 5], [3, 1]] == [[2, 5]]
 -- end subset
 
+-- begin setops
+theorem insideBoth ∀ (a b: Set Nat): a ∩ b ⊆ a ∪ b :=
+  Set.subsetTrans (a ∩ b) a (a ∪ b) (Set.intersectSubsetLeft a b) (Set.subsetUnionLeft a b)
+
+theorem unionGrows ∀ (a b c: Set Nat) (ab: a ⊆ b): a ∪ c ⊆ b ∪ c :=
+  Set.unionSubset a c (b ∪ c) (Set.subsetTrans a b (b ∪ c) ab (Set.subsetUnionLeft b c)) (Set.subsetUnionRight b c)
+-- end setops
+
 test "unseen" := unseen [1, 2] [1, 2, 3] == [3]
 
 -- begin literal-arms
