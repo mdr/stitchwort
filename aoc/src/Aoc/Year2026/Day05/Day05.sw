@@ -48,19 +48,47 @@ def reachable (buttons: List Button) (value: Nat): (presses: Nat) → List Nat
 
 def solvePart1 (buttons: List Button): Nat := reachable buttons (value := 0) (presses := 3) |> .unique |> .sum
 
-def Button.pressOnScreen (button: Button) (value: Nat): Nat :=
-  let pressed := button.press value
-  if pressed < 10000 then pressed else value
+--| How many values the four-digit screen can show.
+def screenValues: Nat := 10000
 
---| Fails after `rounds` rounds that each find a new value.
-def explore (buttons: List Button) (known frontier: Set Nat): (rounds: Nat) → {Fail} Set Nat
-  | Zero => Fail.fail "the search didn't finish"
-  | Succ rounds =>
-    if frontier.isEmpty then known
-    else
-      let fresh := frontier.toList.flatMap (value => buttons.map (.pressOnScreen value)) |> .toSet |> .difference known
-      explore buttons (known.union fresh) fresh rounds
+--| A press that would show too many digits does nothing, so it finds nothing new.
+def fresh (buttons: List Button) (known frontier: Set Nat): Set Nat :=
+  frontier.flatMap (value => buttons.map (.press value)) |> .filter (< screenValues) |> .difference known
 
-def solvePart2 (buttons: List Button): {Fail} Nat :=
+def unseen (known: Set Nat): Nat := (0 ..< screenValues).count (value => value ∉ known)
+
+def explore (buttons: List Button) (known frontier: Set Nat): Set Nat
+    decreasing unseen known
+:=
+  let found := fresh buttons known frontier
+  match first: found.min with
+    | None => known
+    | Some value =>
+      explore buttons (known.union found) found [decreasing := unseenShrinks buttons known frontier value first]
+
+def solvePart2 (buttons: List Button): Nat :=
   let start := Set.singleton 0
-  explore buttons (known := start) (frontier := start) (rounds := 10001) |> .toList |> .sum
+  explore buttons (known := start) (frontier := start) |> .sum
+
+theorem unseenShrinks ∀ (buttons: List Button) (known frontier: Set Nat) (value: Nat)
+    (first: (fresh buttons known frontier).min = Some value):
+    unseen (known.union (fresh buttons known frontier)) < unseen known :=
+  let found := fresh buttons known frontier
+  let candidates := frontier.flatMap (value => buttons.map (.press value))
+  let isFound := Set.containsMin found value first
+  let (onScreen, new) := (Set.containsDifferenceIff (candidates.filter (< screenValues)) value known).forward isFound
+  let (_, small) := (Set.containsFilterIff candidates value (< screenValues)).forward onScreen
+  List.countLtMem
+    (0 ..< screenValues)
+    (other => other ∉ known.union found)
+    (other => other ∉ known)
+    (other _ notAfter =>
+      match before: known.contains other with
+        | True =>
+          let after: other ∈ known.union found := Set.containsUnionLeft known found other before
+          rewrite after at notAfter then cases
+        | False => byComputing)
+    value
+    ((List.memRange value 0 screenValues).backward (arithmetic, arithmetic [small]))
+    (rewrite new)
+    (rewrite Set.containsUnionRight known found value isFound)
