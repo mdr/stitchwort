@@ -45063,7 +45063,7 @@
       "where": "",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "From SW-6111. Opus, 45 min.",
+      "body": "From SW-6111. Opus, 45 min.\n\nExperiment patch kept at docs/reviews/patches/SW-6123-site4-peel-experiment.patch (scratch copy removed).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []

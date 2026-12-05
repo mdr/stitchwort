@@ -1,0 +1,59 @@
+diff --git a/crates/core/src/value.rs b/crates/core/src/value.rs
+index c9b08811e..83dc099fa 100644
+--- a/crates/core/src/value.rs
++++ b/crates/core/src/value.rs
+@@ -4363,6 +4363,41 @@ fn unfold_unless_float(
+         && op.arity() == spine.len()
+     {
+         if glue && lazy_native(g, &spine)? {
++            let mut spine = spine;
++            if matches!(op, native::Native::Leq | native::Native::Sub | native::Native::EqNat) {
++                let peel = |v: &Value| -> Result<(BigUint, Option<Value>)> {
++                    let mut k = BigUint::default();
++                    let mut v = force_solved(g, v.clone())?;
++                    loop {
++                        v = match v {
++                            Value::Nat(n) => return Ok((k + &*n, None)),
++                            Value::NatAdd(n, base) => {
++                                k += &*n;
++                                force_solved(g, (*base).clone())?
++                            }
++                            Value::Ctor(d, 1, fields)
++                                if Some(d) == g.env.builtins().nat && fields.len() == 1 =>
++                            {
++                                k += 1u32;
++                                force_solved(g, fields[0].clone())?
++                            }
++                            other => return Ok((k, Some(other))),
++                        };
++                    }
++                };
++                if let (Some(Elim::App(a, _)), Some(Elim::App(b, _))) = (spine.first(), spine.get(1)) {
++                    let (k1, b1) = peel(a)?;
++                    let (k2, b2) = peel(b)?;
++                    let shared = k1.clone().min(k2.clone());
++                    if shared != BigUint::default() {
++                        spine = vec![
++                            Elim::App(native::from_view(k1 - &shared, b1), Icit::Explicit),
++                            Elim::App(native::from_view(k2 - &shared, b2), Icit::Explicit),
++                        ]
++                        .into();
++                    }
++                }
++            }
+             return Ok(Control::Return(Value::Call(id, spine, Rc::default())));
+         }
+         return from_native(g, stack, id, spine, 0);
+diff --git a/crates/elab/src/unify.rs b/crates/elab/src/unify.rs
+index 25a9e4995..4ddbba54d 100644
+--- a/crates/elab/src/unify.rs
++++ b/crates/elab/src/unify.rs
+@@ -2361,7 +2361,7 @@ fn forced_rules(
+     // unify by solving `?x` with `2`, and `Succ (x + ?d)` and `Succ (Succ x)`
+     // by `plus_rule`.
+     if !is_meta(&a) && !is_meta(&b) && (native::nat_like(g, &a) || native::nat_like(g, &b)) {
+-        return native::compare(
++        return native::compare_lazily(
+             g,
+             &a,
+             &b,
