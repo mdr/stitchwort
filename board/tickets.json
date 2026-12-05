@@ -1,5 +1,5 @@
 {
-  "next": 6079,
+  "next": 6081,
   "tickets": [
     {
       "id": 47,
@@ -44416,6 +44416,32 @@
       "labels": [],
       "epic": "goal-as-written",
       "body": "From SW-6073's report, 5 Dec. Sonnet, 30 min.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6079,
+      "title": "NonEmptyList functions on head and tail: filter, any, all, get/getOr, sortBy/sort, count, sumBy, folds, flatMap, filterMap, take, drop, findMap are List's applied to toList; define the ones worth it directly and reprove their lemmas (Matt: no proofs routed through toList)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From SW-6070 (Overmind lane), 5 Dec. Survey first which are worth it; Sonnet, 45 min.\n\n11:28 Sent to Overmind's standing lane (Sonnet, est. 45 min), after SW-6070's push.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6080,
+      "title": "Docs: docs/proposals/non-empty-lists.md §9 still plans 'state NonEmptyList facts through toList', the opposite of Matt's direction (4 Dec); update the note; and Aoc.Common.Proofs.Plane boxAroundContains/boxAroundMinimal can say ∈ points",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From SW-6070, 5 Dec. DeepSeek, 15 min (aoc part: tell the AoC session).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
