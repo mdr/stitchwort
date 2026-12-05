@@ -44363,15 +44363,17 @@
     {
       "id": 6075,
       "title": "std: Set.isEmpty s = False gives a member (∃ (x ∈ s), plus a form returning the witness, e.g. Set.memOfNotEmpty) and Map's twin, so code can test .isEmpty and still prove a measure shrinks (AoC 2026 day 5's explore uses .min only for the witness)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "Matt, 5 Dec ~10:40: 'yes' (asked whether day 5 needs .min for the decreasing proof). DeepSeek, 15 min; then the AoC session switches day 5 to if empty: found.isEmpty.\n\n10:36 DeepSeek started (est. 15 min).",
+      "body": "Matt, 5 Dec ~10:40: 'yes' (asked whether day 5 needs .min for the decreasing proof). DeepSeek, 15 min; then the AoC session switches day 5 to if empty: found.isEmpty.\n\n10:36 DeepSeek started (est. 15 min).\n\nMerged and verified (Set, Map std check; prelude snapshot). Review: dropped Set.memOfNotEmptyExample (demo, not API). Model result: DeepSeek, needed fixes (example theorem removed), 10 min (est. 15).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
-      "commits": []
+      "commits": [
+        "4dafd6c2a"
+      ]
     }
   ]
 }
