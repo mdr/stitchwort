@@ -14,19 +14,22 @@ type Button =
   | Octal
   | Backspace
 
-def parseButtons (input: Text): {Fail} List Button := Parse.all input.trim (() => Parse.sepBy button Parse.spaces)
+def parseButtons (input: Text): {Fail} List Button := Parse.all input.trim (() => Parse.sepBy parseButton Parse.spaces)
 
-def button(): {Parse Char} Button := Parse.between "[" "]" (() =>
-  Parse.oneOf [
-    () => Parse.pick [("oct", Octal), ("bksp", Backspace)],
-    () => Times (Parse.char '*'; Parse.nat()),
-    () => DivideBy (Parse.char '/'; Parse.nat()),
-    () =>
-      let digits := Parse.nat()
-      match Parse.optional (() => (Parse.text "->"; Parse.nat())) with
-        | Some replacement => Replace digits replacement
-        | None => Append digits
-  ])
+def parseButton(): {Parse Char} Button := Parse.between "[" "]" (() =>
+  Parse.oneOf [parseOctal, parseBackspace, parseTimes, parseDivideBy, parseReplace, parseAppend])
+
+def parseOctal(): {Parse Char} Button := (Parse.text "oct"; Octal)
+
+def parseBackspace(): {Parse Char} Button := (Parse.text "bksp"; Backspace)
+
+def parseTimes(): {Parse Char} Button := Times (Parse.char '*'; Parse.nat())
+
+def parseDivideBy(): {Parse Char} Button := DivideBy (Parse.char '/'; Parse.nat())
+
+def parseReplace(): {Parse Char} Button := Replace Parse.nat() (Parse.text "->"; Parse.nat())
+
+def parseAppend(): {Parse Char} Button := Append Parse.nat()
 
 def Button.press (button: Button) (value: Nat): Nat := match button with
   | Append digits => value * Nat.pow 10 digits.digits.length + digits
