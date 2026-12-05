@@ -1,5 +1,5 @@
 {
-  "next": 6090,
+  "next": 6091,
   "tickets": [
     {
       "id": 47,
@@ -44579,6 +44579,19 @@
       "labels": [],
       "epic": "aoc-common",
       "body": "SW-6085 §1. Sonnet, 30 min.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6090,
+      "title": "SW-6060 regressions (Overmind, 1a5ef7bb7): reject/function-equations-computed-rewrite.sw now checks (expects E-REWRITE-NOTHING for rewrite size.eq1); projects/reject/import-namespace-item-alone note now picks Std.Map.Spec over Std.Args.Spec",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "Overmind 12:53, 5 Dec. Suspect the body-kind narrowing in scope.rs (e435d4be3). Fix or revert. Resume the SW-6060 lane's context. Sonnet, 20 min.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
