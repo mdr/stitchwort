@@ -1,5 +1,5 @@
 {
-  "next": 6127,
+  "next": 6128,
   "tickets": [
     {
       "id": 47,
@@ -45048,7 +45048,7 @@
       "where": "",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-6111 (Opus, sample: dot::prefix_form → infer → finish_application → found_dictionaries → interfaces::find_ready_dictionaries → force_now). Workaround: Std.Eq.flipped (List.sumIsSumBy …). Repro: day 5 part2Sum calc step 3. Opus, 45 min.",
+      "body": "Found by SW-6111 (Opus, sample: dot::prefix_form → infer → finish_application → found_dictionaries → interfaces::find_ready_dictionaries → force_now). Workaround: Std.Eq.flipped (List.sumIsSumBy …). Repro: day 5 part2Sum calc step 3. Opus, 45 min.\n\nSibling: SW-6127 (match generalisation, same quote_at_most size-only cap). Consider fixing both together.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
@@ -45069,12 +45069,12 @@
     {
       "id": 6124,
       "title": "Find the site: AoC 2026 day 5 part2Members checks but takes over 4,000,000,000 steps ('unfolding displayLimit' / 'Button.press'); find which step and checker site computes the search, and a restatement or fix",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "aoc-common",
-      "body": "AoC session, 5 Dec ~23:00: full part 2 proof checks (part2Correct included) after the Std.Eq.flipped restatement (SW-6122 workaround); part2Members alone >4B steps in a 7-min cap. Theorem text in the lane brief. Opus, est. 30 min.\n\nAoC session 5 Dec ~23:15: day 5 part 2 fully proved and pushed (9ce60feed, part2Members + part2Correct); uncached day check 143 s, audit 25/25. This ticket continues: make part2Members cheap (site + restatement on main's Proofs/Part2.sw).",
+      "body": "AoC session, 5 Dec ~23:00: full part 2 proof checks (part2Correct included) after the Std.Eq.flipped restatement (SW-6122 workaround); part2Members alone >4B steps in a 7-min cap. Theorem text in the lane brief. Opus, est. 30 min.\n\nAoC session 5 Dec ~23:15: day 5 part 2 fully proved and pushed (9ce60feed, part2Members + part2Correct); uncached day check 143 s, audit 25/25. This ticket continues: make part2Members cheap (site + restatement on main's Proofs/Part2.sw).\n\nSite: match generalisation's normals → quote_at_most (size cap only) on pattern lets whose scrutinee mentions displayLimit; filed SW-6127. Restatement (lemmas over a variable limit, bridge once): uncached day 5 Proofs check 17 s (was 143 s); patch sent to the AoC session (it owns aoc/). Model result: Opus, worked, 14 min (est. 30).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": [
@@ -45103,6 +45103,19 @@
       "labels": [],
       "epic": "aoc-common",
       "body": "Matt 5 Dec 22:54: D3970 yes, backlog paper lane. From docs/proposals/infinite-graphs.md. Opus or Fable paper, ~40 min.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6127,
+      "title": "Match generalisation computes a scrutinee's normal form in full: matching.rs normals (~2662) → quote_at_most (size cap, no step cap) on a scrutinee mentioning an expensive definition (AoC 2026 day 5 part2Members: >2,000,000,000 steps). Fix: skip the read-back when the scrutinee is a proof (proof irrelevance, rule I), or cap quote_at_most by steps. Same root as SW-6122 (quote_at_most has no step cap)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "From SW-6124 (Opus, sample: pure_let → check_match_named → check_match_once → generalised → generalised_now → normals → quote_at_most → visit → force_now). Repro: the original part2Members (before 9ce60feed's follow-up restatement), forward half alone. Not fixed by lazy natives stage 3 (that's the goal side). Opus, 45 min; consider one fix for both sites with SW-6122.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
