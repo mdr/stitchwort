@@ -213,4 +213,7 @@ def ring: Graph Nat := Graph.fromNeighbours (n => [(n + 1) % 5]) (0 ..< 5)
 
 test "around the ring" := (ring.reachable [3]).toList == [0, 1, 2, 3, 4]
 test "or within a limit" := (ring.toInfinite.reachableWithin [3] (steps := 1)).toList == [3, 4]
+
+-- The calculator on a screen showing 0 to 9: the presses that stay on it.
+test "on a small screen" := ((presses.restrictTo (0 ..< 10)).reachable [0]).toList == [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
 -- end graphs
