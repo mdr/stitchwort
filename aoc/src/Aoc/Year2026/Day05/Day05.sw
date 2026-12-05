@@ -1,5 +1,5 @@
 namespace Aoc.Year2026.Day05
-import Std (Fail, IO, List, Nat, Parse, Set, Text)
+import Std (Exists, Fail, IO, List, Nat, Parse, Set, Text)
 
 def main(): {IO, Fail} () :=
   let buttons := IO.readAll() |> parseButtons
@@ -61,21 +61,24 @@ def explore (buttons: List Button) (known frontier: Set Nat): Set Nat
     decreasing unseen known
 :=
   let found := findFresh buttons known frontier
-  match first: found.min with
-    | None => known
-    | Some value =>
-      explore buttons (known.union found) found [decreasing := unseenShrinks buttons known frontier value first]
+  if empty: found.isEmpty then known
+  else explore buttons (known.union found) found [decreasing := unseenShrinks buttons known frontier empty]
 
 def solvePart2 (buttons: List Button): Nat :=
   let start := Set.singleton 0
   explore buttons (known := start) (frontier := start) |> .sum
 
-theorem unseenShrinks ∀ (buttons: List Button) (known frontier: Set Nat) (value: Nat)
-    (first: (findFresh buttons known frontier).min = Some value):
+theorem unseenShrinks ∀ (buttons: List Button) (known frontier: Set Nat)
+    (empty: (findFresh buttons known frontier).isEmpty = False):
+    unseen (known.union (findFresh buttons known frontier)) < unseen known :=
+  Exists.elim (Set.memOfNotEmpty (findFresh buttons known frontier) empty) (value isFound =>
+    unseenShrinksWith buttons known frontier value isFound)
+
+theorem unseenShrinksWith ∀ (buttons: List Button) (known frontier: Set Nat) (value: Nat)
+    (isFound: value ∈ findFresh buttons known frontier):
     unseen (known.union (findFresh buttons known frontier)) < unseen known :=
   let found := findFresh buttons known frontier
   let candidates := frontier.flatMap (value => buttons.map (.press value))
-  let isFound := Set.containsMin found value first
   let (onScreen, new) := (Set.containsDifferenceIff (candidates.filter (< displayLimit)) value known).forward isFound
   let (_, small) := (Set.containsFilterIff candidates value (< displayLimit)).forward onScreen
   List.countLtMem
