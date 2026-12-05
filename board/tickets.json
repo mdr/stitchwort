@@ -1,5 +1,5 @@
 {
-  "next": 6115,
+  "next": 6116,
   "tickets": [
     {
       "id": 47,
@@ -44932,6 +44932,19 @@
       "labels": [],
       "epic": "performance",
       "body": "From SW-6109, 5 Dec. Sonnet, 20 min.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6115,
+      "title": "Paper: load only what an importer needs from cached std (statements, not the dependencies of proofs), so a tactic like arithmetic in an early std file costs importers nothing; plus cold-start caching and what the check-closed bench should measure",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "Matt greenlit 5 Dec ~17:40 after SW-6109 (List.replace's arithmetic pulled Int+Omega into every List importer; 4.5x on bench, invisible with a warm cache: 0.05 s either way). Opus paper lane, est. 35 min. Note: docs/proposals/importer-needs.md.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
