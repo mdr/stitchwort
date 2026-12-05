@@ -1,5 +1,5 @@
 {
-  "next": 6104,
+  "next": 6106,
   "tickets": [
     {
       "id": 47,
@@ -44775,6 +44775,32 @@
       "labels": [],
       "epic": "elaborator-kernel",
       "body": "Overmind 13:45, 5 Dec (inference from examples.rs ~592, not reproduced); SW-6098 report. Independent of D3974: same file must give the same answer. Opus, 40 min.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6104,
+      "title": "List: Bool-valued all lemmas named inconsistently with the Prop List.All ones (allMap/allAppend are about List.All; allMapBool, allAppendBool about all); tidy the names (from SW-6067)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From SW-6067, 5 Dec. Sonnet.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6105,
+      "title": "NonEmptyList part 3: sortBy/sort time bound (needs a List.toNonEmpty.time lemma and a first buildRuns step bridge), memTake/memDrop, memWithIndex, mapId, mapZipWith, maximumAppend (SW-6019 gap map; from SW-6067)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From SW-6067, 5 Dec. Sonnet.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
