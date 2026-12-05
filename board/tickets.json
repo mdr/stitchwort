@@ -1,5 +1,5 @@
 {
-  "next": 6129,
+  "next": 6130,
   "tickets": [
     {
       "id": 47,
@@ -44894,7 +44894,7 @@
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "docs/proposals/lazy-natives.md §7 stage 1; D3963/D3964. Opus 90 min + Fable review 25 min. After stage 0.\n\n21:42 Started: Opus, est. 90 min, Fable review before merge. Stage 0 findings in the brief (graph probe not fixed by the experiment patch; correction 2 confirmed).\n\n22:22 Stage 1 built (3dffc5679): a8 under budget, SW-6059 depth test passes, 573 std hashes change, 30 snapshots. Graph probe: not a native problem (byComputing same_unglued on closed sides + unifier forced_rules). Orchestrator's call: fold stage 2 (compare_lazily one-liner) into this branch before the Fable review; lane also measures the real day 5 part2Sum repro (buttons variable, not closed).\n\n22:39 Stage 2 folded in (66d92762a): a1 4,373, a9 3,405, a3 7,561, a4 7,004 (all un-ignored); decreasing 57M and graph probe stay ignored. Real day 5 part2Sum: cost was a third site (dictionary scan, SW-6122), not natives; restatement Std.Eq.flipped (…) unblocks it on main (~15 s). Next: Fable review of stages 1+2.\n\n22:39 Fable review started (paper, est. 30 min).\n\n22:47 Fable review: merge after fixes. F1 (must): unguarded Rust recursion def_matches_at_once ↔ matches_at_once can overflow on deep definition/native alternation. F2 doc (solved unknowns), F3 accepted (orchestrator's call: number positions now guess from call arguments like elsewhere), F4 tests. Kernel acceptance unchanged by reading. Fix lane (Opus, 45 min) started on the branch. Follow-up: paper sweep for unforced readers of native results outside value/native/unify.\n\nMerged c7c6d79cf (stages 1+2 + Fable review fixes: F1 one work list, crash test before/after; F2 doc; F3 accepted; F4 tests). Prelude re-recorded on merged tree (conflict with InfiniteGraph). Verified: hash_stability 18/18; glue/natives/nat_add_rule/soundness/check_work 78/78. Review: docs/reviews/SW-6111-lazy-natives-review.md. Remaining: SW-6113 (match generalisation, goal side) not needed for day 5; SW-6123 decreasing site 4; paper sweep for unforced readers of native results outside value/native/unify (review's unverified item). Model result: Opus, worked, 45+16+15 min (est. 90+30+45).",
+      "body": "docs/proposals/lazy-natives.md §7 stage 1; D3963/D3964. Opus 90 min + Fable review 25 min. After stage 0.\n\n21:42 Started: Opus, est. 90 min, Fable review before merge. Stage 0 findings in the brief (graph probe not fixed by the experiment patch; correction 2 confirmed).\n\n22:22 Stage 1 built (3dffc5679): a8 under budget, SW-6059 depth test passes, 573 std hashes change, 30 snapshots. Graph probe: not a native problem (byComputing same_unglued on closed sides + unifier forced_rules). Orchestrator's call: fold stage 2 (compare_lazily one-liner) into this branch before the Fable review; lane also measures the real day 5 part2Sum repro (buttons variable, not closed).\n\n22:39 Stage 2 folded in (66d92762a): a1 4,373, a9 3,405, a3 7,561, a4 7,004 (all un-ignored); decreasing 57M and graph probe stay ignored. Real day 5 part2Sum: cost was a third site (dictionary scan, SW-6122), not natives; restatement Std.Eq.flipped (…) unblocks it on main (~15 s). Next: Fable review of stages 1+2.\n\n22:39 Fable review started (paper, est. 30 min).\n\n22:47 Fable review: merge after fixes. F1 (must): unguarded Rust recursion def_matches_at_once ↔ matches_at_once can overflow on deep definition/native alternation. F2 doc (solved unknowns), F3 accepted (orchestrator's call: number positions now guess from call arguments like elsewhere), F4 tests. Kernel acceptance unchanged by reading. Fix lane (Opus, 45 min) started on the branch. Follow-up: paper sweep for unforced readers of native results outside value/native/unify.\n\nMerged c7c6d79cf (stages 1+2 + Fable review fixes: F1 one work list, crash test before/after; F2 doc; F3 accepted; F4 tests). Prelude re-recorded on merged tree (conflict with InfiniteGraph). Verified: hash_stability 18/18; glue/natives/nat_add_rule/soundness/check_work 78/78. Review: docs/reviews/SW-6111-lazy-natives-review.md. Remaining: SW-6113 (match generalisation, goal side) not needed for day 5; SW-6123 decreasing site 4; paper sweep for unforced readers of native results outside value/native/unify (review's unverified item). Model result: Opus, worked, 45+16+15 min (est. 90+30+45).\n\nFollow-up: SW-6129 (computes-to display no longer reduces through natives; guide test fails on main).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": [
@@ -45132,6 +45132,19 @@
       "labels": [],
       "epic": "elaborator-kernel",
       "body": "From the SW-6111 Fable review. Opus paper, 30 min.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6129,
+      "title": "Goal display regression from lazy natives: the 'computes to' line no longer reduces through number natives. Guide 10-proofs.md:597 and :706 (errors/induct.sw, errors/guard-induct.sw) now show 'computes to countAbove k ys < Succ ys.length' and '1 + countBig rest ≤ Succ rest.length' where they showed 'countAbove k ys ≤ ys.length' / 'countBig rest ≤ rest.length' (the guide's prose says the computed goal is ih's statement). The computes-to read-back should force lazy native calls (display only). Guide test the_guide_quotes_its_examples_and_the_compiler fails on main until fixed",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "Found by the SW-6125 merge's guide check, 5 Dec ~23:40; cause SW-6111 (lazy natives). Not a soundness issue. Opus, 30 min. Test: the guide test; consider a goal-display unit test.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
