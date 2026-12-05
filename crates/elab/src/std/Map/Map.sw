@@ -1484,6 +1484,16 @@ theorem Map.getOfContains ∀ [auto ord: Ord k] (m: Map k v) (key: k)
     Exists v (value => Map.get m key = Some value) :=
   match found: Map.get m key with | Some value => Witness value byComputing
 
+--| A map that isn't empty has a key.
+theorem Map.memOfNotEmpty ∀ [auto ord: Ord k] (m: Map k v) (notEmpty: m.isEmpty = False): ∃ (key: k) => key ∈ m :=
+  let sizeNotZero: Map.size m ≠ 0 := notEmpty.read
+  match entries: Map.toList m with
+    | [] =>
+      let zero: Map.size m = 0 := rewrite Map.sizeToList m, entries then byComputing
+      Void.impossible (sizeNotZero zero)
+    | [(key, value), ..rest] =>
+      Witness key (Map.containsOfMemToList m key (key, value) (rewrite entries then Inl byComputing) byComputing)
+
 --| A key just inserted is there.
 theorem Map.containsInsertSame ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v): key ∈ Map.insert m key value :=
   rewrite Map.getInsert key value m
