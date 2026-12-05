@@ -44887,12 +44887,12 @@
     {
       "id": 6111,
       "title": "Lazy natives stage 1: the rule (§2) and read-back as written (§3) in value.rs; Frame::GluedNative removed; docs/core.md Glued calls rewritten; hashes re-recorded; fixes SW-6059's test. Fable reviews before merge",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "docs/proposals/lazy-natives.md §7 stage 1; D3963/D3964. Opus 90 min + Fable review 25 min. After stage 0.",
+      "body": "docs/proposals/lazy-natives.md §7 stage 1; D3963/D3964. Opus 90 min + Fable review 25 min. After stage 0.\n\n22:25 stage 1 done (Opus, 43 min, est. 90), commit 3dffc5679 (fmt clean): lazy_native in value.rs (every number argument read through Succs/sum bases, solved unknowns followed, no call forced); matches_at_once's native branch structural; Frame::GluedNative gone; new Frame::UnfoldedNative shares a call's frame with the native's call it unfolds to, so 1 + outer k x is two frames a level and SW-6059's test passes. core.md Glued calls rewritten. Probes: a8 3,296 (un-ignored); a1 4.1M, a9 4.1M, a3 8.4M, a4 6.2M, all under budget with stage 2's compare_lazily added (4,373 / 3,405 / 7,561 / 7,004), relabelled SW-6112; decreasing 61M (site 4: peeling shared Succs of leq/sub/eqNat at build time takes it to 26M, 22M with compare_lazily; rest unlocated); graph probe not natives (byComputing same_unglued on closed sides + unifier forced_rules). Tests: glue:: + self_recursion (23 pass), nat_add_rule:: (18 pass incl. the depth test), natives:: (15 pass), soundness examples (pass), pinned_hashes:: (5 pass), check_work (a8 + 9 others pass). snap:hashes: 30 snapshots, 573 prelude declarations. Fable review next.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
