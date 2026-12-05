@@ -15,6 +15,8 @@
 #   fail (a `reject` or `goals` folder), std's core files (which every std
 #   check reads, and which `check --std` refuses as targets), or a file with
 #   no `namespace` line.
+# Std is always this checkout's own (STITCHWORT_STD_DIR), also when the binary
+# is main's (SW-6099).
 # The check cache is on and STITCHWORT_JOBS is 2. Open holes pass: `check`
 # fails on them in a project whose stitchwort.yaml says `open-goals: error`
 # (aoc), so a failure with a "goals open" line and no "errors" line is let through.
@@ -40,6 +42,12 @@ fi
 budget=${HOOK_BUDGET:-90}
 export STITCHWORT_JOBS=2
 std=crates/elab/src/std
+# Every check reads this checkout's own std, whichever binary runs: a binary
+# found in the main checkout (find-stitchwort.sh) otherwise reads main's std,
+# and a std edit staged here, used by a staged project file, is then refused
+# with unknown-name errors (SW-6099). Project checks have no --std-dir of
+# their own; the environment variable reaches all jobs.
+export STITCHWORT_STD_DIR="$root/$std"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
