@@ -1,5 +1,5 @@
 -- Chapter 5: interfaces, instances, and what every type gets for free.
-import Std (Int, List, Nat, Ord, Show, Text)
+import Std (Eq, Int, List, Nat, Ord, Set, Show, Text, Union)
 
 -- begin derived
 type Suit = | Clubs | Diamonds | Hearts | Spades
@@ -179,3 +179,24 @@ def bounce [auto neg: Neg a] (start step: a): a := start + step + -step
 
 test "bounce" := bounce from to == from ∧ bounce (2: Int) 5 == 2
 -- end neg
+
+-- begin union
+def warm: Set Text := ["red", "orange", "yellow"].toSet
+def bright: Set Text := ["yellow", "white"].toSet
+
+test "union and intersection" :=
+  warm ∪ bright == ["orange", "red", "white", "yellow"].toSet ∧ warm ∩ bright == ["yellow"].toSet
+
+type Palette = { colours: Set Text }
+
+def Palette.of (colours: Set Text): Palette := { colours = colours }
+
+instance Palette.instUnion: Union Palette := {
+  union = a b => Palette.of (a.colours ∪ b.colours),
+  unionAssoc = a b c => Eq.cong Palette.of (Set.unionAssoc a.colours b.colours c.colours),
+  unionComm = a b => Eq.cong Palette.of (Set.unionComm a.colours b.colours),
+  unionSelf = match | { colours = c } => Eq.cong Palette.of (Set.unionSelf c)
+}
+
+test "a palette of both" := (Palette.of warm ∪ Palette.of bright).colours.size == 4
+-- end union

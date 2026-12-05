@@ -812,7 +812,14 @@ fn loose_in_range(e: &stitchwort_syntax::ast::Expr) -> bool {
     !match e {
         Expr::Binary(op, ..) => matches!(
             op,
-            BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div | BinOp::Mod | BinOp::Append
+            BinOp::Add
+                | BinOp::Sub
+                | BinOp::Mul
+                | BinOp::Div
+                | BinOp::Mod
+                | BinOp::Append
+                | BinOp::Union
+                | BinOp::Intersect
         ),
         Expr::Var(_)
         | Expr::Num(..)

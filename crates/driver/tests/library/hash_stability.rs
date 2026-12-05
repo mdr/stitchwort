@@ -628,6 +628,33 @@ def f (xs: List Nat) (s: Set Nat): Bool := xs.all (x => s.contains x)
     assert_eq!(lines, own_lines(long));
 }
 
+/// `a ∪ b` and `a ∩ b` on sets are `Set.union a b` and `Set.intersect a b`
+/// (D3931): the `Set` instances' functions applied, not the interface
+/// methods, so each declaration hashes as the calls, whether the type is
+/// given or comes from the other side, in a section, and under `∈` and `⊆`.
+#[test]
+fn union_hashes_as_the_call() {
+    let sugar = "import Std (Set)
+def a (s t: Set Nat): Set Nat := s ∪ t
+def b (s t u: Set Nat): Set Nat := s ∪ t ∩ u ∪ u
+theorem c ∀ (s t: Set Nat) (x: Nat) (h: x ∈ s ∩ t): x ∈ s := (Set.containsIntersectIff s x t).forward h |>.left
+def d (s: Set Nat): Set Nat := Set.empty ∪ s
+def e (ss: List (Set Nat)): Set Nat := ss.foldLeft Set.empty (∪)
+def f (s t: Set Text): Prop := s ⊆ s ∪ t
+";
+    let long = "import Std (Set)
+def a (s t: Set Nat): Set Nat := Set.union s t
+def b (s t u: Set Nat): Set Nat := Set.union (Set.union s (Set.intersect t u)) u
+theorem c ∀ (s t: Set Nat) (x: Nat) (h: x ∈ Set.intersect s t): x ∈ s := (Set.containsIntersectIff s x t).forward h |>.left
+def d (s: Set Nat): Set Nat := Set.union Set.empty s
+def e (ss: List (Set Nat)): Set Nat := ss.foldLeft Set.empty (l r => Set.union l r)
+def f (s t: Set Text): Prop := s ⊆ Set.union s t
+";
+    let lines = own_lines(sugar);
+    assert_eq!(lines.lines().count(), 6, "{lines}");
+    assert_eq!(lines, own_lines(long));
+}
+
 /// A group `(a b: T)` is shorthand for `(a: T) (b: T)` (D3679): wherever
 /// it's written, its declarations hash as the split form's, also when a `_`
 /// or an implicit argument in `T` comes out differently for each name.

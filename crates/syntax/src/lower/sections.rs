@@ -45,6 +45,8 @@ pub(crate) fn is_operator(tok: &Tok) -> bool {
             | Tok::NotIn
             | Tok::Subset
             | Tok::Superset
+            | Tok::Union
+            | Tok::Intersect
             | Tok::Iff
             | Tok::Compose
             | Tok::ComposeForward
@@ -90,6 +92,8 @@ pub(crate) fn operation(tok: &Tok, at: Span, lhs: Expr, rhs: Expr) -> Expr {
         Tok::NotIn => prefix_op(true, at, plain(BinOp::In, lhs, rhs)),
         Tok::Subset => plain(BinOp::Subset, lhs, rhs),
         Tok::Superset => binary(BinOp::Subset, true, at, lhs, rhs),
+        Tok::Union => plain(BinOp::Union, lhs, rhs),
+        Tok::Intersect => plain(BinOp::Intersect, lhs, rhs),
         Tok::Iff => {
             let iff = var("Std.Iff", at);
             Expr::App(

@@ -4765,10 +4765,10 @@ fn comp_compound(
             }
             Expr::Field(Box::new(receiver), name.clone(), NodeId::fresh())
         }
-        Expr::Binary(BinOp::Append, a, b, at) => {
+        Expr::Binary(op @ (BinOp::Append | BinOp::Union | BinOp::Intersect), a, b, at) => {
             let a = run_first(cx, a, row, &mut bound)?;
             let b = run_first(cx, b, row, &mut bound)?;
-            Expr::Binary(BinOp::Append, Box::new(a), Box::new(b), *at)
+            Expr::Binary(*op, Box::new(a), Box::new(b), *at)
         }
         // `x in c`: the element runs first, then the container. It isn't
         // arithmetic or a comparison, so as a group it would be one leaf,

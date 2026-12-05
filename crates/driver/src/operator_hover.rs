@@ -104,6 +104,14 @@ fn operator_of(tok: &Tok) -> Option<Operator> {
              b`; where a `Bool` is expected, the test `a.isSubset b` or `a.all (x => x ∈ b)`.",
         ),
         Tok::Superset => (&[], "`a ⊇ b` is written for `b ⊆ a`."),
+        Tok::Union => (
+            &["union"],
+            "`a ∪ b`: `Union.union a b`, the union (`Set.union` on sets).",
+        ),
+        Tok::Intersect => (
+            &["intersect"],
+            "`a ∩ b`: `Intersect.intersect a b`, the intersection (`Set.intersect` on sets).",
+        ),
         Tok::Iff => (
             &[],
             "`p <-> q` (`p ↔ q`): `Iff p q`, each implies the other.",

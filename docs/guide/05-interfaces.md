@@ -296,4 +296,30 @@ test "bounce" := bounce from to == from ∧ bounce (2: Int) 5 == 2
 
 `/` and `%` are for numbers only.
 
-The library's interfaces are `DecEq` (`==`), `Ord` (order), `Show` (text), `Add` (`+`), `Sub` (`-`), `Neg` (`-x`), `Mul` (`*`) and `Finite` (every value). More: [syntax.md, Interfaces](../syntax.md#interfaces), and the design note [interfaces.md](../proposals/interfaces.md).
+`∪` and `∩`, a union and an intersection, go through `Union` and `Intersect`. Their laws say that the order and grouping don't matter, that joining a thing with itself changes nothing, and that each operation undoes what the other adds: `a ∪ (a ∩ b)` and `a ∩ (a ∪ b)` are both `a`. `Set` has instances, so on sets `a ∪ b` is just `Set.union a b`. A type of your own gets the operator with an instance, here proved from `Set`'s laws (`Eq.cong Palette.of` turns an equation between sets into one between palettes):
+
+<!-- snippet: interfaces.sw#union -->
+```stitchwort
+def warm: Set Text := ["red", "orange", "yellow"].toSet
+def bright: Set Text := ["yellow", "white"].toSet
+
+test "union and intersection" :=
+  warm ∪ bright == ["orange", "red", "white", "yellow"].toSet ∧ warm ∩ bright == ["yellow"].toSet
+
+type Palette = { colours: Set Text }
+
+def Palette.of (colours: Set Text): Palette := { colours = colours }
+
+instance Palette.instUnion: Union Palette := {
+  union = a b => Palette.of (a.colours ∪ b.colours),
+  unionAssoc = a b c => Eq.cong Palette.of (Set.unionAssoc a.colours b.colours c.colours),
+  unionComm = a b => Eq.cong Palette.of (Set.unionComm a.colours b.colours),
+  unionSelf = match | { colours = c } => Eq.cong Palette.of (Set.unionSelf c)
+}
+
+test "a palette of both" := (Palette.of warm ∪ Palette.of bright).colours.size == 4
+```
+
+`Map` has no instance: `Map.union` keeps the first map's value where both maps have a key, so the order would matter, and `m1 ∪ m2` is an error that says so. Lists have none either, since `xs ++ ys` and `ys ++ xs` are different lists. The symbols have no ASCII spelling: in ASCII, call the function, `a.union b`.
+
+The library's interfaces are `DecEq` (`==`), `Ord` (order), `Show` (text), `Add` (`+`), `Sub` (`-`), `Neg` (`-x`), `Mul` (`*`), `Union` (`∪`), `Intersect` (`∩`) and `Finite` (every value). More: [syntax.md, Interfaces](../syntax.md#interfaces), and the design note [interfaces.md](../proposals/interfaces.md).
