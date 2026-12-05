@@ -1,5 +1,5 @@
 {
-  "next": 6097,
+  "next": 6098,
   "tickets": [
     {
       "id": 47,
@@ -44258,15 +44258,17 @@
     {
       "id": 6066,
       "title": "Std: move the …Zero/…Some/…Small/…Big lemma statements in Nat.Bits, Nat.Digits, Nat.Prime, Nat.PartitionPoint, Mod from Nat.leq … = True/False hypotheses to ≤/< form with their match callers; update docs/syntax.md:1311, cost_audit.rs:359, rt lower.rs:509 snippets of the old digitsAcc guard",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "Follow-up to SW-6061 (5 Dec). Sonnet, 40 min.\n\n12:43 Sonnet lane started (est. 40 min).",
+      "body": "Follow-up to SW-6061 (5 Dec). Sonnet, 40 min.\n\n12:43 Sonnet lane started (est. 40 min).\n\nMerged and verified (5 std namespaces, AoC 2024 d11, decreasing example, hashes, pins, time tests). 17 statements checked by the orchestrator: each new hypothesis equivalent to the old. Model result: Sonnet, worked, 15 min (est. 40). Follow-up SW-6096.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
-      "commits": []
+      "commits": [
+        "ffcb0b344"
+      ]
     },
     {
       "id": 6067,
@@ -44409,15 +44411,17 @@
     {
       "id": 6077,
       "title": "Hover on ∪/∩ records no note_operator for the function the operator became (as ++ does), so hover can't show Set.union; same for + through interfaces",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5736, 5 Dec. Sonnet, 20 min.\n\n12:43 Sonnet lane started (est. 20 min).",
+      "body": "From SW-5736, 5 Dec. Sonnet, 20 min.\n\n12:43 Sonnet lane started (est. 20 min).\n\nMerged and verified (3 hover tests). ⊆/⊇ in subset.rs not covered; late-resolved dictionaries in specialise_operators may lose the note (SW-6097). Model result: Sonnet, worked, 29 min (est. 20).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
-      "commits": []
+      "commits": [
+        "8845d5399"
+      ]
     },
     {
       "id": 6078,
@@ -44674,6 +44678,19 @@
       "labels": [],
       "epic": "std-library",
       "body": "From SW-6066, 5 Dec. Sonnet, 45 min; statements checked one by one at merge.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6097,
+      "title": "Hover: ⊆/⊇ (subset.rs) and operators whose dictionary is resolved late in specialise_operators may record no note_operator; check and fix like SW-6077",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-6077, 5 Dec. Sonnet, 20 min.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
