@@ -1,5 +1,5 @@
 {
-  "next": 6124,
+  "next": 6125,
   "tickets": [
     {
       "id": 47,
@@ -44894,7 +44894,7 @@
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "docs/proposals/lazy-natives.md §7 stage 1; D3963/D3964. Opus 90 min + Fable review 25 min. After stage 0.\n\n21:42 Started: Opus, est. 90 min, Fable review before merge. Stage 0 findings in the brief (graph probe not fixed by the experiment patch; correction 2 confirmed).\n\n22:22 Stage 1 built (3dffc5679): a8 under budget, SW-6059 depth test passes, 573 std hashes change, 30 snapshots. Graph probe: not a native problem (byComputing same_unglued on closed sides + unifier forced_rules). Orchestrator's call: fold stage 2 (compare_lazily one-liner) into this branch before the Fable review; lane also measures the real day 5 part2Sum repro (buttons variable, not closed).\n\n22:39 Stage 2 folded in (66d92762a): a1 4,373, a9 3,405, a3 7,561, a4 7,004 (all un-ignored); decreasing 57M and graph probe stay ignored. Real day 5 part2Sum: cost was a third site (dictionary scan, SW-6122), not natives; restatement Std.Eq.flipped (…) unblocks it on main (~15 s). Next: Fable review of stages 1+2.",
+      "body": "docs/proposals/lazy-natives.md §7 stage 1; D3963/D3964. Opus 90 min + Fable review 25 min. After stage 0.\n\n21:42 Started: Opus, est. 90 min, Fable review before merge. Stage 0 findings in the brief (graph probe not fixed by the experiment patch; correction 2 confirmed).\n\n22:22 Stage 1 built (3dffc5679): a8 under budget, SW-6059 depth test passes, 573 std hashes change, 30 snapshots. Graph probe: not a native problem (byComputing same_unglued on closed sides + unifier forced_rules). Orchestrator's call: fold stage 2 (compare_lazily one-liner) into this branch before the Fable review; lane also measures the real day 5 part2Sum repro (buttons variable, not closed).\n\n22:39 Stage 2 folded in (66d92762a): a1 4,373, a9 3,405, a3 7,561, a4 7,004 (all un-ignored); decreasing 57M and graph probe stay ignored. Real day 5 part2Sum: cost was a third site (dictionary scan, SW-6122), not natives; restatement Std.Eq.flipped (…) unblocks it on main (~15 s). Next: Fable review of stages 1+2.\n\n22:39 Fable review started (paper, est. 30 min).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
@@ -45062,6 +45062,19 @@
       "labels": [],
       "epic": "elaborator-kernel",
       "body": "From SW-6111. Opus, 45 min.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6124,
+      "title": "Find the site: AoC 2026 day 5 part2Members checks but takes over 4,000,000,000 steps ('unfolding displayLimit' / 'Button.press'); find which step and checker site computes the search, and a restatement or fix",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "aoc-common",
+      "body": "AoC session, 5 Dec ~23:00: full part 2 proof checks (part2Correct included) after the Std.Eq.flipped restatement (SW-6122 workaround); part2Members alone >4B steps in a 7-min cap. Theorem text in the lane brief. Opus, est. 30 min.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
