@@ -44960,7 +44960,7 @@
       "where": "",
       "labels": [],
       "epic": "aoc-common",
-      "body": "Matt 5 Dec ~21:35: 'Are you happy to start work on the infinite graphs capability that AoC needs?' (greenlight). D3965 answered: InfiniteGraph wrapper. Opus paper lane, est. 25 min; then build lanes.",
+      "body": "Matt 5 Dec ~21:35: 'Are you happy to start work on the infinite graphs capability that AoC needs?' (greenlight). D3965 answered: InfiniteGraph wrapper. Opus paper lane, est. 25 min; then build lanes.\n\n21:32 Started: Opus paper lane, est. 25 min.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
