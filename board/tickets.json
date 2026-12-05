@@ -1,5 +1,5 @@
 {
-  "next": 6081,
+  "next": 6084,
   "tickets": [
     {
       "id": 47,
@@ -44364,7 +44364,7 @@
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "Matt via the AoC session, 5 Dec ~10:35. Repro: STITCHWORT_JOBS=2 stitchwort check --no-cache Aoc.Year2026.Day05 from aoc/ (main 65531b264+): 'still checking explore: over 250,000,000 evaluation steps … unfolding unseen'. Test: a small example with a decreasing measure counting over a large range, checked under a step budget. Measured 58.1 s at load 19. Opus, 45 min. Profile first (profile-before-optimising). Next Speedwell slot after SW-6073.\n\nSecond symptom (Matt via the AoC session, 5 Dec ~11:05), probably the same cause: destructuring an ∃ with a match in a theorem whose goal mentions unseen runs out of resources. Day 5 with the found.isEmpty switch (not committed): unseenShrinks taking (empty: (findFresh buttons known frontier).isEmpty = False), body `let found := findFresh …; …; let Witness value isFound := Set.memOfNotEmpty found empty; …` gives E-RESOURCE \"a value was too large to write out (over 2,000,000 parts) … while generalising this match … the value being written out was a call of Nat.LessThan … unfolding Aoc.Year2026.Day05.Button.press\". Generalising the match over the goal computes the goal instead of abstracting it syntactically. Workaround in use: Exists.elim (Set.memOfNotEmpty …) (value isFound => unseenShrinksWith … value isFound). Wanted: match generalisation, like the decreasing check, doesn't reduce the goal's terms. Test: a match on an ∃ in a theorem whose goal contains an expensive definition, under a step budget.\n\n11:12 Opus lane started at once (Matt via AoC session: 'prioritize immediately, ahead of everything else'; blocks the day 5 part 2 proof). Est. 45 min.\n\n11:41 Opus diagnosis (28 min, stopped at milestone as asked: deep): natives (Nat.leq under <) force glued arguments; 4 forcing sites incl. the kernel's decreasing check (73M of 89M steps). docs/reviews/SW-6074-diagnosis.md + experiment patch. Next: Fable design note (lazy natives over glued calls; kernel checks decreasing with gluing), then D questions. Model result: Opus, stopped (deep, diagnosis only), 28 min (est. 45).\n\n11:42 Day 5 no longer needs it (AoC session rewrote part 2 on Graph.reachable, b99e61a7c, at Matt's request). Fable note continues at normal priority (general problem: any native over an expensive definition); reproducers bbc3f3795 + probe a1.",
+      "body": "Matt via the AoC session, 5 Dec ~10:35. Repro: STITCHWORT_JOBS=2 stitchwort check --no-cache Aoc.Year2026.Day05 from aoc/ (main 65531b264+): 'still checking explore: over 250,000,000 evaluation steps … unfolding unseen'. Test: a small example with a decreasing measure counting over a large range, checked under a step budget. Measured 58.1 s at load 19. Opus, 45 min. Profile first (profile-before-optimising). Next Speedwell slot after SW-6073.\n\nSecond symptom (Matt via the AoC session, 5 Dec ~11:05), probably the same cause: destructuring an ∃ with a match in a theorem whose goal mentions unseen runs out of resources. Day 5 with the found.isEmpty switch (not committed): unseenShrinks taking (empty: (findFresh buttons known frontier).isEmpty = False), body `let found := findFresh …; …; let Witness value isFound := Set.memOfNotEmpty found empty; …` gives E-RESOURCE \"a value was too large to write out (over 2,000,000 parts) … while generalising this match … the value being written out was a call of Nat.LessThan … unfolding Aoc.Year2026.Day05.Button.press\". Generalising the match over the goal computes the goal instead of abstracting it syntactically. Workaround in use: Exists.elim (Set.memOfNotEmpty …) (value isFound => unseenShrinksWith … value isFound). Wanted: match generalisation, like the decreasing check, doesn't reduce the goal's terms. Test: a match on an ∃ in a theorem whose goal contains an expensive definition, under a step budget.\n\n11:12 Opus lane started at once (Matt via AoC session: 'prioritize immediately, ahead of everything else'; blocks the day 5 part 2 proof). Est. 45 min.\n\n11:41 Opus diagnosis (28 min, stopped at milestone as asked: deep): natives (Nat.leq under <) force glued arguments; 4 forcing sites incl. the kernel's decreasing check (73M of 89M steps). docs/reviews/SW-6074-diagnosis.md + experiment patch. Next: Fable design note (lazy natives over glued calls; kernel checks decreasing with gluing), then D questions. Model result: Opus, stopped (deep, diagnosis only), 28 min (est. 45).\n\n11:42 Day 5 no longer needs it (AoC session rewrote part 2 on Graph.reachable, b99e61a7c, at Matt's request). Fable note continues at normal priority (general problem: any native over an expensive definition); reproducers bbc3f3795 + probe a1.\n\n11:48 Fable design note merged: docs/proposals/lazy-natives.md (17763eb62). D3963 (build it) and D3964 (show arithmetic over a call as written) on the decisions page. Correction from Fable: the kernel already glues bodies (admit_group); the eager native sits under a Succ. Model result: Fable, worked, 6 min (est. 40).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
@@ -44445,6 +44445,45 @@
       "labels": [],
       "epic": "std-library",
       "body": "From SW-6070, 5 Dec. DeepSeek, 15 min (aoc part: tell the AoC session).",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6081,
+      "title": "Profile unseenShrinksWith at bbc3f3795 (AoC 2026 day 5, old): 28M steps but 15-45 s of elaboration; find where the time goes beyond steps",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "From SW-6074 (diagnosis and Fable note), 5 Dec. Opus, 30 min; reproducer in git.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6082,
+      "title": "Natives read more than their definitions: Nat.leq, Nat.sub and EqNat read both numbers in full (as_nat_with, view) before the case tree could answer from the heads (leq (Succ m) Zero = False)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "From SW-6074's Fable note §9, 5 Dec. Fold into lazy-natives stage 1 if D3963 is yes; else Opus 30 min.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6083,
+      "title": "Examples suite: a way to state a step budget per example (glued-kept-types.md Not done); today budgets live in crates/bench/tests/check_work.rs",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "test-infra",
+      "body": "From SW-6074's Fable note, 5 Dec. Sonnet, 40 min.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
