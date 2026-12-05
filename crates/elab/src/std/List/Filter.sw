@@ -1344,7 +1344,7 @@ theorem List.anyEqIff ∀ [auto eq: DecEq a] (x: a) (xs: List a): List.any xs (=
   backward = m => List.anyOfMem xs (== x) x (DecEq.refl x) m
 }
 
-theorem List.allIffExample: List.All (x => Nat.leq 1 x = True) [1, 2, 3] :=
+theorem List.allIffExample: List.All (x => 1 ≤ x) [1, 2, 3] :=
   (List.allIff [1, 2, 3] (x => Nat.leq 1 x)).forward byComputing
 
 --| `any` is whether `find` finds something.

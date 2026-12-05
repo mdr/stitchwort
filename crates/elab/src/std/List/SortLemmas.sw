@@ -127,9 +127,9 @@ theorem Nat.sumBetweenCorrect ∀ (first last: Nat): Nat.sumBetween first last =
         _ = (first ..= last).sum := Eq.cong (t => List.sum (List.rangeFrom (t - first) first)) (Nat.addOne last).flipped
     | False =>
       calc Nat.sumBetween first last
-        _ = (first + last) * 0 / 2 := rewrite Nat.addOneSubEqZero last first h
+        _ = (first + last) * 0 / 2 := rewrite Nat.addOneSubEqZero last first h.read
         _ = 0 := rewrite Nat.mulZero (first + last)
-        _ = (first ..= last).sum := rewrite Nat.addOneSubEqZero last first h
+        _ = (first ..= last).sum := rewrite Nat.addOneSubEqZero last first h.read
 
 --| How many pairs `List.pairs` makes: n(n - 1)/2. One step of the count:
 --| `x` is paired with the n others, and p is the number of pairs among those.
@@ -1527,7 +1527,7 @@ theorem List.memMapOfOccurrences ∀ [auto eq: DecEq k] (xs: List a) (key: a →
           let none: xs.any (z => key z == key x) = False := rewrite n at List.anyOccurrences xs (z => key z == key x)
           (none.read y inXs).read e
         | Succ c =>
-          let one: Nat.leq (Succ (List.occurrences xs (z => key z == key x))) 1 = True :=
+          let one: Succ (List.occurrences xs (z => key z == key x)) ≤ 1 :=
             Eq.trans
               (Eq.flipped
                 (Eq.cong
@@ -1538,9 +1538,7 @@ theorem List.memMapOfOccurrences ∀ [auto eq: DecEq k] (xs: List a) (key: a →
                     ((DecEq.decide (key x) (key x)).complete byComputing))))
               h
           Bool.falseNotTrue
-            (Eq.trans
-              (byComputing: False = Nat.leq (Succ (Succ c)) 1)
-              (Eq.subst (m => Nat.leq (Succ m) 1 = True) n one)))
+            (Eq.trans (byComputing: False = Nat.leq (Succ (Succ c)) 1) (Eq.subst (m => Succ m ≤ 1) n one)))
 
 --| When at most one element has any key, the keys are distinct.
 theorem List.distinctOfOccurrences ∀ [auto eq: DecEq k] (xs: List a) (key: a → k)

@@ -31,7 +31,7 @@ test "Nat.isPrime" :=
 def Nat.Prime (p: Nat): Prop := 2 ≤ p ∧ ∀ (d: Nat) => Nat.divides d p → d = 1 ∨ d = p
 
 theorem Nat.hasSmallDivisorFalse ∀ (n d: Nat) (outside: n < (d + 2) * (d + 2)): Nat.hasSmallDivisor n d = False :=
-  rewrite Nat.hasSmallDivisor.unfold n d, Nat.leqFalseOfLess n ((d + 2) * (d + 2)) outside
+  rewrite Nat.hasSmallDivisor.unfold n d, outside.leqFalse
 
 theorem Nat.hasSmallDivisorHit ∀ (n d: Nat)
     (within: (d + 2) * (d + 2) ≤ n)

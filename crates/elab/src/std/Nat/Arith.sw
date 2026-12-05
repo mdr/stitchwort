@@ -282,8 +282,8 @@ theorem Nat.addOneSub ∀ (n m: Nat) (h: m ≤ n): n + 1 - m = n - m + 1 := calc
   _ = Succ (n - m) := Nat.subSuccRight m (Succ n) h
   _ = Succ (n - m) := Eq.flipped (Nat.addOne (n - m))
 
-theorem Nat.addOneSubEqZero ∀ (n m: Nat) (h: Nat.leq m n = False): n + 1 - m = 0 :=
-  Eq.trans (Eq.cong (t => t - m) (Nat.addOne n)) (Nat.subEqZero (Succ n) m h.read)
+theorem Nat.addOneSubEqZero ∀ (n m: Nat) (h: n < m): n + 1 - m = 0 :=
+  Eq.trans (Eq.cong (t => t - m) (Nat.addOne n)) (Nat.subEqZero (Succ n) m h)
 
 theorem Nat.succSub ∀ (t: Nat): Succ t - t = 1 := match t with
   | Zero => byComputing
@@ -426,19 +426,23 @@ theorem Nat.leqFalseOfLess ∀ (a b: Nat) (h: a < b): Nat.leq b a = False :=
     (t => Void.impossible (Nat.lessIrrefl a (Nat.leTrans (Succ a) b a h t)))
     (f => byComputing)
 
+--| `h.leqFalse`: from `a < b`, the test `b <= a` is `False`, so a proof about a
+--| definition that branches on `b <= a` can `rewrite h.leqFalse`.
+theorem Nat.LessThan.leqFalse ∀ [a b: Nat] (h: a < b): Nat.leq b a = False := Nat.leqFalseOfLess a b h
+
 --| `lo <= x <= hi`, by cases on where `x` is.
 theorem Nat.betweenYes ∀ (lo hi x: Nat) (h1: lo ≤ x) (h2: x ≤ hi): (lo ≤ x ≤ hi) = True :=
   J (c q => Bool.ifThenElse c (u => Nat.leq x hi) (u => False) = True) h2 h1.flipped
 
-theorem Nat.betweenBelow ∀ (lo hi x: Nat) (h: Nat.leq lo x = False): (lo ≤ x ≤ hi) = False :=
-  J (c q => Bool.ifThenElse c (u => Nat.leq x hi) (u => False) = False) byComputing h.flipped
+theorem Nat.betweenBelow ∀ (lo hi x: Nat) (h: x < lo): (lo ≤ x ≤ hi) = False :=
+  J (c q => Bool.ifThenElse c (u => Nat.leq x hi) (u => False) = False) byComputing h.leqFalse.flipped
 
-theorem Nat.betweenAbove ∀ (lo hi x: Nat) (h1: lo ≤ x) (h2: Nat.leq x hi = False): (lo ≤ x ≤ hi) = False :=
-  J (c q => Bool.ifThenElse c (u => Nat.leq x hi) (u => False) = False) h2 h1.flipped
+theorem Nat.betweenAbove ∀ (lo hi x: Nat) (h1: lo ≤ x) (h2: hi < x): (lo ≤ x ≤ hi) = False :=
+  J (c q => Bool.ifThenElse c (u => Nat.leq x hi) (u => False) = False) h2.leqFalse h1.flipped
 
-theorem Nat.betweenOver ∀ (lo hi x: Nat) (h: Nat.leq x hi = False): (lo ≤ x ≤ hi) = False :=
+theorem Nat.betweenOver ∀ (lo hi x: Nat) (h: hi < x): (lo ≤ x ≤ hi) = False :=
   Bool.inspect (Nat.leq lo x) (c => (lo ≤ x ≤ hi) = False) (t => Nat.betweenAbove lo hi x t h) (f =>
-    Nat.betweenBelow lo hi x f)
+    Nat.betweenBelow lo hi x f.read)
 
 --| `lo <= x <= hi` once `lo <= x` is known.
 theorem Nat.betweenFrom ∀ (lo hi x: Nat) (h: lo ≤ x): (lo ≤ x ≤ hi) = Nat.leq x hi :=
@@ -450,7 +454,7 @@ theorem Nat.betweenLo ∀ (lo hi x: Nat) (h: (lo ≤ x ≤ hi) = True): lo ≤ x
 
 theorem Nat.betweenHi ∀ (lo hi x: Nat) (h: (lo ≤ x ≤ hi) = True): x ≤ hi :=
   Bool.inspect (Nat.leq x hi) (c => c = True) (t => byComputing) (f =>
-    Void.impossible (Bool.falseNotTrue (Eq.trans (Nat.betweenOver lo hi x f).flipped h)))
+    Void.impossible (Bool.falseNotTrue (Eq.trans (Nat.betweenOver lo hi x f.read).flipped h)))
 
 --| Rounding up and down: with `d = Succ m`, `lo <= b * d` exactly when
 --| `(lo + d - 1) / d <= b`, and `b * d <= hi` exactly when `b <= hi / d`.
@@ -491,21 +495,14 @@ theorem Nat.roundUpGe ∀ (lo m b: Nat) (h: (lo + Succ m - 1) / Succ m ≤ b): l
         (Eq.cong (t => t / Succ m) (Nat.roundUpArg lo m))
         h))
 
-theorem Nat.roundUpNo ∀ (lo m b: Nat)
-    (h: Nat.leq ((lo + Succ m - 1) / Succ m) b = False):
-    Nat.leq lo (b * Succ m) = False :=
-  Bool.inspect
-    (Nat.leq lo (b * Succ m))
-    (c => c = False)
-    (t => Void.impossible (Bool.falseNotTrue (Eq.trans h.flipped (Nat.roundUpLe lo m b t))))
-    (f => byComputing)
+theorem Nat.roundUpNo ∀ (lo m b: Nat) (h: b < (lo + Succ m - 1) / Succ m): b * Succ m < lo :=
+  match c: Nat.leq lo (b * Succ m) with
+    | True => Void.impossible (Bool.falseNotTrue (Eq.trans h.leqFalse.flipped (Nat.roundUpLe lo m b c)))
+    | False => c.read
 
-theorem Nat.roundDownNo ∀ (hi m b: Nat) (h: Nat.leq b (hi / Succ m) = False): Nat.leq (b * Succ m) hi = False :=
-  Bool.inspect
-    (Nat.leq (b * Succ m) hi)
-    (c => c = False)
-    (t => Void.impossible (Bool.falseNotTrue (Eq.trans h.flipped (Nat.leDivOfMulLe b hi (Succ m) t))))
-    (f => byComputing)
+theorem Nat.roundDownNo ∀ (hi m b: Nat) (h: hi / Succ m < b): hi < b * Succ m := match c: Nat.leq (b * Succ m) hi with
+  | True => Void.impossible (Bool.falseNotTrue (Eq.trans h.leqFalse.flipped (Nat.leDivOfMulLe b hi (Succ m) c)))
+  | False => c.read
 
 --| Division rounding up: `Nat.ceilDiv 7 2 = 4`. For `divisor != 0` it is the
 --| smallest `b` with `n <= b * divisor` ([`Nat.ceilDivLe`], [`Nat.leMulOfCeilDivLe`]),
@@ -655,8 +652,8 @@ def Nat.max (m n: Nat): Nat := if Nat.leq m n then n else m
 theorem Nat.minLeft ∀ (m n: Nat) (h: m ≤ n): Nat.min m n = m :=
   J (b q => Bool.ifThenElse b (u => m) (u => n) = m) byComputing h.flipped
 
-theorem Nat.minRight ∀ (m n: Nat) (h: Nat.leq m n = False): Nat.min m n = n :=
-  J (b q => Bool.ifThenElse b (u => m) (u => n) = n) byComputing h.flipped
+theorem Nat.minRight ∀ (m n: Nat) (h: n < m): Nat.min m n = n :=
+  J (b q => Bool.ifThenElse b (u => m) (u => n) = n) byComputing h.leqFalse.flipped
 
 --| The maximum is the left number when the right is at most it.
 theorem Nat.maxLeft ∀ (m n: Nat) (h: n ≤ m): Nat.max m n = m :=
@@ -678,12 +675,12 @@ theorem Nat.leMaxRight ∀ (m n: Nat): n ≤ Nat.max m n :=
 theorem Nat.maxLe ∀ (m n c: Nat) (hm: m ≤ c) (hn: n ≤ c): Nat.max m n ≤ c :=
   Bool.inspect (Nat.leq m n) (b => Bool.ifThenElse b (u => n) (u => m) ≤ c) (t => hn) (f => hm)
 
-theorem Nat.leqMaxAbove ∀ (x a b: Nat) (h: Nat.leq x a = False): Nat.leq x (Nat.max a b) = Nat.leq x b :=
+theorem Nat.leqMaxAbove ∀ (x a b: Nat) (h: a < x): Nat.leq x (Nat.max a b) = Nat.leq x b :=
   Bool.inspect
     (Nat.leq a b)
     (c => Nat.leq x (Bool.ifThenElse c (u => b) (u => a)) = Nat.leq x b)
     (t => byComputing)
-    (f => Eq.trans h (Eq.flipped (Nat.leqFalseOfLess b x (Nat.lessTrans b a x f.read h.read))))
+    (f => Eq.trans h.leqFalse (Eq.flipped (Nat.leqFalseOfLess b x (Nat.lessTrans b a x f.read h))))
 
 theorem Nat.minLeLeft ∀ (m n: Nat): Nat.min m n ≤ m :=
   Bool.inspect (Nat.leq m n) (c => Bool.ifThenElse c (u => m) (u => n) ≤ m) (t => Nat.leRefl m) (f =>

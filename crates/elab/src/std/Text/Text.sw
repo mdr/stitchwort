@@ -939,7 +939,7 @@ theorem Text.lengthNeZeroOfNotEmpty ∀ (text: Text) (filled: text.isEmpty = Fal
 
 --| An ASCII character is one byte.
 theorem Char.utf8LengthAscii ∀ (char: Char) (ascii: char.toNat < 128): (Char.utf8 char).length = 1 :=
-  let leq: Nat.leq char.toNat 127 = True := arithmetic [ascii]
+  let leq: char.toNat ≤ 127 := arithmetic [ascii]
   rewrite leq
 
 --| A character has some bytes.

@@ -131,7 +131,8 @@ theorem mergedContains ∀ (a r: Range) (id: Nat)
     Range.contains { from = a.from, to = Nat.max a.to r.to } id = (a.contains id ∨ r.contains id) :=
   match t: Nat.leq a.from id, i: Nat.leq id a.to with
     | True, True => arithmetic
-    | True, False => Eq.trans (Nat.leqMaxAbove id a.to r.to i) (Eq.flipped (Nat.betweenFrom r.from r.to id arithmetic))
+    | True, False =>
+      Eq.trans (Nat.leqMaxAbove id a.to r.to i.read) (Eq.flipped (Nat.betweenFrom r.from r.to id arithmetic))
     | False, _ => Eq.flipped (Nat.betweenBelow r.from r.to id arithmetic)
 
 theorem absorbCovers ∀ (r: Range) (id: Nat) (merged: List Range)

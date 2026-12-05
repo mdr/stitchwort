@@ -121,7 +121,7 @@ theorem List.filterNoneExample ∀ (xs: List Nat): List.filter (List.map xs Succ
 
 theorem List.filterAllExample ∀ (xs: List Nat): List.filter (List.map xs Succ) (n => Nat.leq 1 n) = List.map xs Succ :=
   List.filterAll (n => Nat.leq 1 n) (List.map xs Succ) (n m =>
-    List.anyElim (x => Succ x = n) (Nat.leq 1 n = True) xs (List.memMapAny xs Succ n m) (x inXs e => rewrite <- e))
+    List.anyElim (x => Succ x = n) (1 ≤ n) xs (List.memMapAny xs Succ n m) (x inXs e => rewrite <- e))
 
 --| A list's `flatMap`: an element of `f x` for an `x` of the list is in it.
 theorem List.memFlatMapIntro ∀ (f: a → List b) (x: a) (y: b) (xs: List a)

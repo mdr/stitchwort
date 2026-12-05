@@ -460,7 +460,7 @@ theorem Mod.powHalves ∀ [n: Nat]
     Mod.pow base e
       = (if e % 2 == 1 then Mod.mul base (Mod.pow (Mod.mul base base) (e / 2))
          else Mod.pow (Mod.mul base base) (e / 2)) :=
-  rewrite Mod.pow.unfold base e, Nat.leqFalseOfLess 0 e some
+  rewrite Mod.pow.unfold base e, some.leqFalse
 
 --| An even power is a power of the square.
 theorem Mod.powEven ∀ [n: Nat]
