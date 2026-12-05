@@ -39760,7 +39760,7 @@
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5731 (docs/proposals/set-operators.md §9; D3930-D3932 accepted by Matt 3 Dec 11:53). Opus/Fable paper, 20 min.\n\n13:20 Opus paper lane started (est. 20 min).\n\nMerged: docs/proposals/set-difference.md. D3971-D3973 on the decisions page. Model result: Opus, worked, 5 min (est. 20).\n\nMatt 5 Dec 21:30 (decisions page): D3971 (∖ and ∅ for sets through a Difference interface): keep it on the backlog for now; not adopted, not rejected.",
+      "body": "From SW-5731 (docs/proposals/set-operators.md §9; D3930-D3932 accepted by Matt 3 Dec 11:53). Opus/Fable paper, 20 min.\n\n13:20 Opus paper lane started (est. 20 min).\n\nMerged: docs/proposals/set-difference.md. D3971-D3973 on the decisions page. Model result: Opus, worked, 5 min (est. 20).\n\nMatt 5 Dec 21:30 (decisions page): D3971 (∖ and ∅ for sets through a Difference interface): keep it on the backlog for now; not adopted, not rejected.\n\nMatt 5 Dec 21:30: D3973 (Bag's set operators): we should add it, but backlog until use cases or free time.",
       "created": "2026-12-03",
       "updated": "2026-12-05",
       "commits": [
