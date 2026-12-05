@@ -45087,15 +45087,17 @@
     {
       "id": 6125,
       "title": "InfiniteGraph stage 4 (D3969 yes): Graph.components (each connected component once, proved on the shared spec), then 2024 day 12 onto it with its fill on Graph.reachable (docs/proposals/infinite-graphs.md §9 stage 4)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "aoc-common",
-      "body": "Matt 5 Dec 22:53: D3969 yes. Sonnet, est. 45 + 60 min. Overmind lane.\n\n22:54 Sent to Overmind (Sonnet lane), est. 45+60 min.",
+      "body": "Matt 5 Dec 22:53: D3969 yes. Sonnet, est. 45 + 60 min. Overmind lane.\n\n22:54 Sent to Overmind (Sonnet lane), est. 45+60 min.\n\nMerged 2a898ef91 (Overmind lane, Sonnet). Verified: hash_stability 18/18 (prelude re-recorded on merged tree), std Components 1/1, Day12 check + 33 tests; guide quote test fails from SW-6111, not this lane (SW-6129). Model result: Sonnet via Overmind, worked, 15 min (est. 105).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
-      "commits": []
+      "commits": [
+        "2a898ef91"
+      ]
     },
     {
       "id": 6126,
