@@ -45074,11 +45074,12 @@
       "where": "",
       "labels": [],
       "epic": "aoc-common",
-      "body": "AoC session, 5 Dec ~23:00: full part 2 proof checks (part2Correct included) after the Std.Eq.flipped restatement (SW-6122 workaround); part2Members alone >4B steps in a 7-min cap. Theorem text in the lane brief. Opus, est. 30 min.\n\nAoC session 5 Dec ~23:15: day 5 part 2 fully proved and pushed (9ce60feed, part2Members + part2Correct); uncached day check 143 s, audit 25/25. This ticket continues: make part2Members cheap (site + restatement on main's Proofs/Part2.sw).\n\nSite: match generalisation's normals → quote_at_most (size cap only) on pattern lets whose scrutinee mentions displayLimit; filed SW-6127. Restatement (lemmas over a variable limit, bridge once): uncached day 5 Proofs check 17 s (was 143 s); patch sent to the AoC session (it owns aoc/). Model result: Opus, worked, 14 min (est. 30).",
+      "body": "AoC session, 5 Dec ~23:00: full part 2 proof checks (part2Correct included) after the Std.Eq.flipped restatement (SW-6122 workaround); part2Members alone >4B steps in a 7-min cap. Theorem text in the lane brief. Opus, est. 30 min.\n\nAoC session 5 Dec ~23:15: day 5 part 2 fully proved and pushed (9ce60feed, part2Members + part2Correct); uncached day check 143 s, audit 25/25. This ticket continues: make part2Members cheap (site + restatement on main's Proofs/Part2.sw).\n\nSite: match generalisation's normals → quote_at_most (size cap only) on pattern lets whose scrutinee mentions displayLimit; filed SW-6127. Restatement (lemmas over a variable limit, bridge once): uncached day 5 Proofs check 17 s (was 143 s); patch sent to the AoC session (it owns aoc/). Model result: Opus, worked, 14 min (est. 30).\n\nAoC session applied the restatement: 25f9bc88d; uncached Day05.Proofs 14.8 s, audit 27/27.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": [
-        "9ce60feed"
+        "9ce60feed",
+        "25f9bc88d"
       ]
     },
     {
