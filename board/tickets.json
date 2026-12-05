@@ -43590,27 +43590,27 @@
     {
       "id": 6018,
       "title": "Bounded binders over a NonEmptyList: ∀ (x ∈ xs) => … (and ∃) accept a NonEmptyList xs, meaning NonEmptyList.Mem; then use it in std sumByCongMem and day 4's part1Correct",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Matt's direction (relayed by the AoC session, 4 Dec): NonEmptyList as usable as List wherever it makes sense, no proofs routed through toList. Found converting AoC 2026 day 4 to NonEmptyList barcodes (ae123ef55). Workaround today: ∀ (x: a) => NonEmptyList.Mem x xs → …. Likely via a Membership-style interface rather than a List special case. User-visible: guide + syntax.md. Opus, 45 min.",
+      "body": "Matt's direction (relayed by the AoC session, 4 Dec): NonEmptyList as usable as List wherever it makes sense, no proofs routed through toList. Found converting AoC 2026 day 4 to NonEmptyList barcodes (ae123ef55). Workaround today: ∀ (x: a) => NonEmptyList.Mem x xs → …. Likely via a Membership-style interface rather than a List special case. User-visible: guide + syntax.md. Opus, 45 min.\n\n09:30 Opus lane started (est. 45 min).",
       "created": "2026-12-04",
-      "updated": "2026-12-04",
+      "updated": "2026-12-05",
       "commits": []
     },
     {
       "id": 6019,
       "title": "NonEmptyList std parity: List's lemmas and cost (Time) lemmas for NonEmptyList's functions, a join/flatten of NonEmptyList of NonEmptyLists with its cost (replaces day 4's Barcode.join and its hand-proved flatMapTimeAtMost/joinTimeAtMost), ∈ and membership lemmas in NonEmptyList form",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "Matt's direction (relayed by the AoC session, 4 Dec): NonEmptyList as usable as List wherever it makes sense, no proofs routed through toList. Found converting AoC 2026 day 4 to NonEmptyList barcodes (ae123ef55). Map List's lemma files first and list the gaps; then fill in batches (each lemma proved over NonEmptyList, not via toList). Sonnet, in batches of ~45 min; first batch: join + membership + cost lemmas day 4 needs.\n\nAoC session (4 Dec ~21:20): added NonEmptyList.flatten with flattenToList, lengthFlatten, flattenTimeAtMost, flatMapToListTimeAtMost (replaces day 4's Barcode.join); don't redo.",
+      "body": "Matt's direction (relayed by the AoC session, 4 Dec): NonEmptyList as usable as List wherever it makes sense, no proofs routed through toList. Found converting AoC 2026 day 4 to NonEmptyList barcodes (ae123ef55). Map List's lemma files first and list the gaps; then fill in batches (each lemma proved over NonEmptyList, not via toList). Sonnet, in batches of ~45 min; first batch: join + membership + cost lemmas day 4 needs.\n\nAoC session (4 Dec ~21:20): added NonEmptyList.flatten with flattenToList, lengthFlatten, flattenTimeAtMost, flatMapToListTimeAtMost (replaces day 4's Barcode.join); don't redo.\n\n09:30 Sonnet lane started: map gaps first, fill the cheap ones (est. 45 min).",
       "created": "2026-12-04",
-      "updated": "2026-12-04",
+      "updated": "2026-12-05",
       "commits": []
     },
     {
@@ -44168,12 +44168,12 @@
     {
       "id": 6061,
       "title": "Std tidy: write guards with < / ≤ instead of Nat.leq … = True/False (e.g. Nat.digitsAcc: if small: n < 10 then [n, ..acc] else …, decreasing by Nat.divLt n 10 arithmetic byComputing, maybe retiring Nat.divTenLess); sweep std and aoc (130 lines match today); consider a lint hint",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "Matt's request via the AoC session, 5 Dec ~00:30. AoC 2026 day 5's octal shows the < form checks first time (e859a2642). Results and hashes may change. Sonnet sweep, est. 30 min; lint hint as a follow-up if the pattern recurs. Not tonight (pause).\n\nAoC session, 5 Dec: explicit [decreasing := …] proofs are often unnecessary: day 5's octal (if n < 8 then n else octal (n / 8) * 10 + n % 8) checks with just the measure; the checker proves n / 8 < n from the guard (eab6ee433). In the same sweep, drop explicit decreasing proofs the checker finds itself (Nat.digitsAcc's Nat.divTenLess, and Nat.divTenLess if unused), in std and aoc.",
+      "body": "Matt's request via the AoC session, 5 Dec ~00:30. AoC 2026 day 5's octal shows the < form checks first time (e859a2642). Results and hashes may change. Sonnet sweep, est. 30 min; lint hint as a follow-up if the pattern recurs. Not tonight (pause).\n\nAoC session, 5 Dec: explicit [decreasing := …] proofs are often unnecessary: day 5's octal (if n < 8 then n else octal (n / 8) * 10 + n % 8) checks with just the measure; the checker proves n / 8 < n from the guard (eab6ee433). In the same sweep, drop explicit decreasing proofs the checker finds itself (Nat.digitsAcc's Nat.divTenLess, and Nat.divTenLess if unused), in std and aoc.\n\n09:30 Sonnet lane started (est. 30 min).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
