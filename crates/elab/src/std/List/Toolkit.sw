@@ -470,8 +470,8 @@ def List.replace [auto eq: DecEq a] (xs pattern replacement: List a): List a
             (rest.drop others.length)
             pattern
             replacement
-            [decreasing := arithmetic [List.lengthDropLe rest others.length]]
-      else [x, ..List.replace rest pattern replacement]
+            [decreasing := List.lengthDropLe rest others.length]
+      else [x, ..List.replace rest pattern replacement [decreasing := Nat.leRefl rest.length]]
 
 test "List.replace" :=
   [1, 0, 1].replace [1] [8, 8] == [8, 8, 0, 8, 8]
