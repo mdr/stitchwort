@@ -1,5 +1,5 @@
 {
-  "next": 6072,
+  "next": 6073,
   "tickets": [
     {
       "id": 47,
@@ -44311,6 +44311,19 @@
       "labels": [],
       "epic": "std-library",
       "body": "From SW-6062 (Overmind lane), 5 Dec. DeepSeek, 15 min; replace day 20's local copy.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
+    },
+    {
+      "id": 6072,
+      "title": "L-UNUSED-ABILITY: read the ability checker's own result (abilities each body performs) instead of a second syntactic walk that can drift (SW-6063's false positive was the walk resetting its unknown flag)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From SW-6063's report, 5 Dec. Opus or Sonnet, 40 min.",
       "created": "2026-12-05",
       "updated": "2026-12-05",
       "commits": []
