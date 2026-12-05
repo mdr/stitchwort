@@ -44801,15 +44801,17 @@
     {
       "id": 6105,
       "title": "NonEmptyList part 3: sortBy/sort time bound (needs a List.toNonEmpty.time lemma and a first buildRuns step bridge), memTake/memDrop, memWithIndex, mapId, mapZipWith, maximumAppend (SW-6019 gap map; from SW-6067)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "From SW-6067, 5 Dec. Sonnet.\n\n13:43 Sonnet lane started (est. 35 min).",
+      "body": "From SW-6067, 5 Dec. Sonnet.\n\n13:43 Sonnet lane started (est. 35 min).\n\nMerged and verified (NonEmptyList check + tests 32/32, hashes, pins). Model result: Sonnet, worked, 7 min (est. 35).",
       "created": "2026-12-05",
       "updated": "2026-12-05",
-      "commits": []
+      "commits": [
+        "674910664"
+      ]
     },
     {
       "id": 6106,
