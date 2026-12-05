@@ -39724,15 +39724,17 @@
     {
       "id": 5738,
       "title": "Set operators stage 4: a subset lint and a sweep of the 32 long forms (∀ (x ∈ a) => x ∈ b) in std, aoc, tools",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5731 (docs/proposals/set-operators.md §9; D3930-D3932 accepted by Matt 3 Dec 11:53). DeepSeek, 30 min, after stage 1.\n\n12:13 DeepSeek started (est. 30 min).",
+      "body": "From SW-5731 (docs/proposals/set-operators.md §9; D3930-D3932 accepted by Matt 3 Dec 11:53). DeepSeek, 30 min, after stage 1.\n\n12:13 DeepSeek started (est. 30 min).\n\nMerged and verified (lint-subset + lint-allow-unknown examples, lint_fix 3/3+, codes, hashes unchanged, pins, 8 std namespaces). 21 std statements now ⊆; tools/ had none. Model result: DeepSeek, worked, 62 min (est. 30).",
       "created": "2026-12-03",
       "updated": "2026-12-05",
-      "commits": []
+      "commits": [
+        "1686290b7"
+      ]
     },
     {
       "id": 5739,
