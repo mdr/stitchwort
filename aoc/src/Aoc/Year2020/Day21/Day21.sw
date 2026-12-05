@@ -55,9 +55,7 @@ def allergen(): {Parse Char} Allergen :=
 
 def food(): {Parse Char} Food :=
   let ingredients := Parse.many1 ingredient
-  Parse.text "(contains "
-  let allergens := Parse.sepBy1 allergen (() => Parse.text ", ")
-  Parse.char ')'
+  let allergens := Parse.between "(contains " ")" (() => Parse.sepBy1 allergen (() => Parse.text ", "))
   { ingredients = ingredients.toList, allergens = allergens.toList }
 
 def foodList(): {Parse Char} FoodList :=

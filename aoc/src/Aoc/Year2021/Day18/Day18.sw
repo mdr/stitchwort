@@ -24,7 +24,7 @@
 
 namespace Aoc.Year2021.Day18
 import Std (Fail, IO, List, Nat, Option, Parse, Text)
-import Std.Parse (char, nat)
+import Std.Parse (between, char, nat)
 
 def main(): {IO, Fail} () :=
   let numbers := parseNumbers IO.readAll()
@@ -131,16 +131,8 @@ def readNumbers (input: Text): {Fail} List Number :=
 --| a line of `n` characters can't nest deeper than `n`.
 def number: Nat → {Parse Char} Number
   | 0 => Regular (nat())
-  | Succ room => Parse.oneOf [
-    () => Regular (nat()),
-    () =>
-      char '['
-      let left := number room
-      char ','
-      let right := number room
-      char ']'
-      Pair left right
-  ]
+  | Succ room =>
+    Parse.oneOf [() => Regular (nat()), () => between "[" "]" (() => Pair (number room) (char ','; number room))]
 
 def checkNumbers (numbers: List Number): {Fail} List Number := match firstUnreduced numbers with
   | Some line => Fail.fail "line ${line + 1} isn't a reduced snailfish number"

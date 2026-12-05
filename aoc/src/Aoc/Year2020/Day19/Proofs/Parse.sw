@@ -28,10 +28,10 @@ theorem readsSequence: Parse.Reads sequence SequenceWritten :=
 theorem readsRuleBody: Parse.Reads ruleBody RuleWritten :=
   Parse.readsOneOf _ _
     (Both
-      (Parse.readsThen (Parse.readsChar '"') (openRead u opened =>
-        Parse.readsThen readsLetter (letterRead found (Both one lower) =>
-          Parse.readsThen (Parse.readsChar '"') (closeRead u2 closed =>
-            Parse.readsDone (Letter found) (Both (rewrite opened, one, closed) lower)))))
+      (Parse.readsThen
+        (Parse.readsBetween "\"" "\"" letter LetterWritten readsLetter)
+        (quotedRead found (Witness letterRead (Both split (Both one lower))) =>
+          Parse.readsDone (Letter found) (Both (rewrite split, one) lower)))
       (Both
         (Parse.readsThen
           (Parse.readsSepBy1 sequence (() => Parse.text " | ") SequenceWritten _ readsSequence (Parse.readsText " | "))

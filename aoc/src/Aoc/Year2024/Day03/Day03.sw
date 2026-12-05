@@ -10,7 +10,7 @@
 
 namespace Aoc.Year2024.Day03
 import Std (Bool, Fail, IO, List, Nat, Option, Parse, Text)
-import Std.Parse (before, char, findAll, natDigits, oneOf, pick, text)
+import Std.Parse (between, char, findAll, natDigits, oneOf, pick)
 
 def main(): {IO, Fail} () :=
   let instructions := parseInstructions IO.readAll()
@@ -25,7 +25,7 @@ def shortNumber(): {Parse Char} Nat := natDigits (atLeast := 1) (atMost := 3)
 
 --| "mul(44,46)", "do()" or "don't()", exactly: no spaces, no other brackets.
 def instruction(): {Parse Char} Instruction := oneOf [
-  () => Mul (text "mul("; shortNumber()) (char ','; shortNumber()) |> before ")",
+  () => between "mul(" ")" (() => Mul shortNumber() (char ','; shortNumber())),
   () => pick [("do()", Do), ("don't()", Dont)]
 ]
 

@@ -21,17 +21,19 @@ theorem readsInstruction: Parse.Reads instruction InstructionWritten :=
         Parse.readsDone
           (SetMask { bits })
           (Witness symbols (Both (rewrite maybe, List.appendNil symbols) (Both each count))))
-      | None => Parse.readsThen (Parse.readsText "mem[") (openRead u opened =>
-        Parse.readsThen Parse.readsNat (addressRead address addressDecimal =>
-          Parse.readsThen (Parse.readsText "] = ") (closeRead u closed =>
+      | None =>
+        Parse.readsThen
+          (Parse.readsBetween "mem[" "] = " Parse.nat _ Parse.readsNat)
+          (memRead address (Witness addressRead (Both split addressDecimal)) =>
             Parse.readsThen Parse.readsNat (valueRead value valueDecimal =>
               Parse.readsDone
                 (Write address value)
                 (Witness addressRead
                   (Witness valueRead
                     (Both
-                      (rewrite maybe, opened, closed, List.appendNil valueRead)
-                      (Both addressDecimal valueDecimal)))))))))
+                      (rewrite maybe, split, List.appendNil valueRead then
+                        List.appendAssoc ("mem[".toList ++ addressRead) "] = ".toList valueRead)
+                      (Both addressDecimal valueDecimal)))))))
 
 theorem startsWritten ∀ (instructions: List Instruction)
     (starts: startsWithMask instructions = True):

@@ -45,17 +45,18 @@ theorem readsOperand ∀ (strengthOf: Operator → Nat) (strength: Nat) (express
       (Parse.readsThen Parse.readsNat (numberRead value number =>
         Parse.readsDone (Number value) (Both (rewrite List.appendNil numberRead then number) (Both Trivial Trivial))))
       (Both
-        (Parse.readsThen (Parse.readsChar '(') (openRead u opened =>
-          Parse.readsThen readsExpression (innerRead inner (Both written (Both follows binds)) =>
-            Parse.readsThen (Parse.readsChar ')') (closeRead u2 closed =>
-              Parse.readsDone
-                (Parenthesised inner)
-                (Both
-                  (Witness innerRead
-                    (Both
-                      (rewrite opened, closed, List.appendNil [')'] then List.appendAssoc ['('] innerRead [')'])
-                      written))
-                  (Both follows Trivial))))))
+        (Parse.readsThen
+          (Parse.readsBetween "(" ")" expression (Level strengthOf 0) readsExpression)
+          (parenRead inner (Witness innerRead (Both split (Both written (Both follows binds)))) =>
+            Parse.readsDone
+              (Parenthesised inner)
+              (Both
+                (Witness innerRead
+                  (Both
+                    (rewrite split, List.appendNil ("(".toList ++ (innerRead ++ ")".toList)) then
+                      List.appendAssoc ['('] innerRead [')'])
+                    written))
+                (Both follows Trivial))))
         Trivial))
 
 theorem readsChain ∀ (strengthOf: Operator → Nat) (strength: Nat)

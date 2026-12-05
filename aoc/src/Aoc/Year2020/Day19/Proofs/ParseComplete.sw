@@ -131,10 +131,12 @@ theorem notSpace ∀ (char: Char) (stops: seqChar char = False): Text.sameChar '
       let same: ' ' = char := DecEq.sound (rewrite Text.sameCharEq ' ' char at e then e)
       cases
 
-theorem digitNotQuote ∀ (digit: Char) (isDigit: Parse.isDigit digit = True): (digit == '"') = False :=
-  match e: digit == '"' with
+theorem quoteNotDigit ∀ (digit: Char) (isDigit: Parse.isDigit digit = True): Text.sameChar '"' digit = False :=
+  match e: Text.sameChar '"' digit with
     | False => byComputing
-    | True => cases
+    | True =>
+      let same: '"' = digit := DecEq.sound (rewrite Text.sameCharEq '"' digit at e then e)
+      cases
 
 theorem runsRuleBody ∀ (read: List Char) (rule2: Rule)
     (written: RuleWritten read rule2) (after: List Char)
@@ -152,30 +154,13 @@ theorem runsRuleBody ∀ (read: List Char) (rule2: Rule)
           ['"', found, '"']
           after
           (Letter found)
-          (Parse.runsBind
-            (() => Parse.char '"') _
-            ['"']
-            [found, '"'] _
+          (Parse.runsMap
+            (() => Parse.between "\"" "\"" letter)
+            (quoted => Letter quoted)
+            ['"', found, '"']
             after
-            () _
-            byComputing
-            (Parse.runsChar '"' _)
-            (Parse.runsBind letter _
-              [found]
-              ['"'] _
-              after
-              found _
-              byComputing
-              (Parse.runsSatisfy _ _ found _ lower)
-              (Parse.runsBind
-                (() => Parse.char '"') _
-                ['"']
-                [] _
-                after
-                () _
-                (Eq.flipped (List.appendNil ['"']))
-                (Parse.runsChar '"' _)
-                (Parse.runsPure (Letter found) after))))
+            found
+            (Parse.runsBetween "\"" "\"" letter [found] after found (Parse.runsSatisfy _ _ found _ lower)))
       rewrite same then letterRuns
     | Alternatives sequences, Witness listed (Both written2 same) =>
       match listed with
@@ -189,9 +174,11 @@ theorem runsRuleBody ∀ (read: List Char) (rule2: Rule)
                 (Parse.runsOneOfNext _ _ [] read after _
                   (rewrite split then
                     Parse.declinesBind
-                      (() => Parse.char '"') _
+                      (() => Parse.between "\"" "\"" letter) _
                       ([digit, ..more] ++ after)
-                      (Parse.declinesChar '"' digit (more ++ after) (digitNotQuote digit isDigit)))
+                      (Parse.declinesBetween "\"" "\"" letter
+                        ([digit, ..more] ++ after)
+                        (rewrite quoteNotDigit digit isDigit)))
                   (Parse.runsMap
                     (() => Parse.sepBy1 sequence (() => Parse.text " | "))
                     (sequences2 => Alternatives sequences2.toList)

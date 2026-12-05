@@ -119,58 +119,46 @@ theorem runsTile ∀ (read: List Char) (tile2: Tile)
                 (rewrite idValue, rowsSame2)
                 (rewrite split then
                   Parse.runsBind
-                    (() => Parse.text "Tile ") _
-                    "Tile ".toList
-                    (idRead ++ [':'] ++ lineBreak ++ rowsRead) _
+                    (() => Parse.between "Tile " ":" Parse.nat) _
+                    ("Tile ".toList ++ (idRead ++ ":".toList))
+                    (lineBreak ++ rowsRead) _
                     after
-                    () _
-                    byComputing
-                    (Parse.runsText "Tile " _)
-                    (Parse.runsBind Parse.nat _ idRead
-                      ([':'] ++ lineBreak ++ rowsRead) _
-                      after
-                      (Parse.digitsValue idRead) _
-                      byComputing
-                      (Parse.runsNat idRead _ idSome idAll byComputing)
+                    (Parse.digitsValue idRead) _
+                    (rewrite List.appendAssoc idRead ":".toList (lineBreak ++ rowsRead))
+                    (Parse.runsBetween "Tile " ":" Parse.nat idRead
+                      ((lineBreak ++ rowsRead) ++ after) _
+                      (Parse.runsNat idRead _ idSome idAll byComputing))
+                    (Parse.runsBind Parse.newline _ lineBreak rowsRead _ after () _ byComputing
+                      (Parse.runsNewline lineBreak _ breakOk)
                       (Parse.runsBind
-                        (() => Parse.char ':') _
-                        [':']
-                        (lineBreak ++ rowsRead) _
+                        (() => Parse.lines pixelRow) _
+                        rowsRead
+                        [] _
                         after
-                        () _
-                        byComputing
-                        (Parse.runsChar ':' _)
-                        (Parse.runsBind Parse.newline _ lineBreak rowsRead _ after () _ byComputing
-                          (Parse.runsNewline lineBreak _ breakOk)
-                          (Parse.runsBind
-                            (() => Parse.lines pixelRow) _
-                            rowsRead
-                            [] _
-                            after
-                            (NonEmptyList.cons head tail) _
-                            (List.appendNil rowsRead).flipped
-                            (Parse.runsLinesOf pixelRow RowWritten
-                              (Parse.CannotStart pixelChar)
-                              after
-                              (read2 v after2 ok stops => runsRow read2 v ok after2 stops)
-                              (read2 after2 isBreak =>
-                                Parse.cannotStartAfterBreak pixelChar byComputing byComputing read2 after2 isBreak)
-                              (Parse.cannotStartAtLinesEnd pixelChar byComputing byComputing spaceNotPixel after end)
-                              (Parse.declinesLinesAtLinesEnd pixelRow pixelChar declinesRow byComputing byComputing
-                                  spaceNotPixel after end)
-                              rowsRead
-                              head
-                              tail
-                              rowsWritten2)
-                            (Parse.runsPure _ after))))))
+                        (NonEmptyList.cons head tail) _
+                        (List.appendNil rowsRead).flipped
+                        (Parse.runsLinesOf pixelRow RowWritten
+                          (Parse.CannotStart pixelChar)
+                          after
+                          (read2 v after2 ok stops => runsRow read2 v ok after2 stops)
+                          (read2 after2 isBreak =>
+                            Parse.cannotStartAfterBreak pixelChar byComputing byComputing read2 after2 isBreak)
+                          (Parse.cannotStartAtLinesEnd pixelChar byComputing byComputing spaceNotPixel after end)
+                          (Parse.declinesLinesAtLinesEnd pixelRow pixelChar declinesRow byComputing byComputing
+                              spaceNotPixel after end)
+                          rowsRead
+                          head
+                          tail
+                          rowsWritten2)
+                        (Parse.runsPure _ after))))
 
 theorem declinesTile ∀ (input: List Char)
     (stops: Parse.CannotStart (char => char == 'T') input):
     Parse.Declines tile input :=
   Parse.declinesBind
-    (() => Parse.text "Tile ") _
+    (() => Parse.between "Tile " ":" Parse.nat) _
     input
-    (Parse.declinesText "Tile " input
+    (Parse.declinesBetween "Tile " ":" Parse.nat input
       (match input with
         | [] => byComputing
         | [char, ..more] => stripDifferent 'T' ['i', 'l', 'e', ' '] char more (stops char more byComputing)))

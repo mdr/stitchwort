@@ -31,7 +31,7 @@ type Event =
 def parseRecords (input: Text): {Fail} List Record := Parse.eachLine input record
 
 --| One record, `[1518-11-01 00:05] falls asleep`.
-def record(): {Parse Char} Record := { time = (Parse.char '['; timestamp()), event = (Parse.text "] "; event()) }
+def record(): {Parse Char} Record := { time = Parse.between "[" "] " timestamp, event = event() }
 
 --| `1518-11-01 00:05`.
 def timestamp(): {Parse Char} Timestamp := {
@@ -44,7 +44,7 @@ def timestamp(): {Parse Char} Timestamp := {
 
 --| `Guard #10 begins shift`, `falls asleep` or `wakes up`.
 def event(): {Parse Char} Event := Parse.oneOf [
-  () => BeginsShift (GuardId (Parse.text "Guard #"; Parse.nat())) |> Parse.before " begins shift",
+  () => BeginsShift (GuardId (Parse.between "Guard #" " begins shift" Parse.nat)),
   () => Parse.pick [("falls asleep", FallsAsleep), ("wakes up", WakesUp)]
 ]
 

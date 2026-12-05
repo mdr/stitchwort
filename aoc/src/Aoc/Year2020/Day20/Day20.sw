@@ -88,9 +88,7 @@ def Jigsaw.rectangular (jigsaw: Jigsaw): Bool := jigsaw.tiles.all .image.isRecta
 -- The format
 
 def tile(): {Parse Char} Tile :=
-  Parse.text "Tile "
-  let id := Parse.nat()
-  Parse.char ':'
+  let id := Parse.between "Tile " ":" Parse.nat
   Parse.newline()
   let rows := Parse.lines pixelRow
   { id, image = { rows = rows.toList } }

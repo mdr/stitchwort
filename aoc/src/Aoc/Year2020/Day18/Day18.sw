@@ -66,11 +66,7 @@ def operand (expression: () → {Parse Char} Expression): {Parse Char} Expressio
   () =>
     let value := Parse.nat()
     Number value,
-  () =>
-    Parse.char '('
-    let inner := expression()
-    Parse.char ')'
-    Parenthesised inner
+  () => Parenthesised (Parse.between "(" ")" expression)
 ]
 
 def operator (operators: NonEmptyList Operator): {Parse Char} Operator :=

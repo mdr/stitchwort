@@ -109,13 +109,7 @@ theorem runsOperandNumber ∀ (self: () → {Parse Char} Expression) (read rest:
       (() =>
         let value := Parse.nat()
         Number value)
-      [
-        () =>
-          Parse.char '('
-          let inner := self()
-          Parse.char ')'
-          Parenthesised inner
-      ]
+      [() => Parenthesised (Parse.between "(" ")" self)]
       read
       rest
       (Number (Parse.digitsValue read))
@@ -139,61 +133,23 @@ theorem runsOperandParen ∀ (strengthOf: Operator → Nat) (self: () → {Parse
     (small: innerRead.length < limit):
     Parse.Runs (() => operand self) (['('] ++ (innerRead ++ [')'])) rest (Parenthesised inner) :=
   let paren: Parse.Runs
-    (() =>
-      Parse.char '('
-      let inner := self()
-      Parse.char ')'
-      Parenthesised inner)
+    (() => Parenthesised (Parse.between "(" ")" self))
     (['('] ++ (innerRead ++ [')']))
     rest
     (Parenthesised inner) :=
-    Parse.runsBind
-      (() => Parse.char '(')
-      (u =>
-        let inner := self()
-        Parse.char ')'
-        Parenthesised inner)
-      ['(']
-      (innerRead ++ [')'])
+    Parse.runsMap
+      (() => Parse.between "(" ")" self)
+      (found => Parenthesised found)
       (['('] ++ (innerRead ++ [')']))
       rest
-      ()
-      (Parenthesised inner)
-      byComputing
-      (Parse.runsChar '(' ((innerRead ++ [')']) ++ rest))
-      (Parse.runsBind self
-        (inner =>
-          Parse.char ')'
-          Parenthesised inner)
-        innerRead
-        [')']
-        (innerRead ++ [')'])
-        rest
-        inner
-        (Parenthesised inner)
-        byComputing
-        (selfRuns innerRead ([')'] ++ rest) inner written follows (stopClose strengthOf rest) small)
-        (Parse.runsBind
-          (() => Parse.char ')')
-          (u => Parenthesised inner)
-          [')']
-          []
-          [')']
-          rest
-          ()
-          (Parenthesised inner)
-          (Eq.flipped (List.appendNil [')']))
-          (Parse.runsChar ')' rest)
-          (Parse.runsPure (Parenthesised inner) rest)))
+      inner
+      (Parse.runsBetween "(" ")" self innerRead rest inner
+        (selfRuns innerRead ([')'] ++ rest) inner written follows (stopClose strengthOf rest) small))
   Parse.runsOneOfNext
     (() =>
       let value := Parse.nat()
       Number value)
-    (() =>
-      Parse.char '('
-      let inner := self()
-      Parse.char ')'
-      Parenthesised inner)
+    (() => Parenthesised (Parse.between "(" ")" self))
     []
     (['('] ++ (innerRead ++ [')']))
     rest
@@ -203,11 +159,7 @@ theorem runsOperandParen ∀ (strengthOf: Operator → Nat) (self: () → {Parse
       (['('] ++ (innerRead ++ [')']) ++ rest)
       (Parse.declinesNat (['('] ++ (innerRead ++ [')']) ++ rest) byComputing))
     (Parse.runsOneOfFirst
-      (() =>
-        Parse.char '('
-        let inner := self()
-        Parse.char ')'
-        Parenthesised inner)
+      (() => Parenthesised (Parse.between "(" ")" self))
       []
       (['('] ++ (innerRead ++ [')']))
       rest
