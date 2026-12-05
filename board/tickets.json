@@ -1,5 +1,5 @@
 {
-  "next": 6117,
+  "next": 6118,
   "tickets": [
     {
       "id": 47,
@@ -44887,7 +44887,7 @@
     {
       "id": 6111,
       "title": "Lazy natives stage 1: the rule (§2) and read-back as written (§3) in value.rs; Frame::GluedNative removed; docs/core.md Glued calls rewritten; hashes re-recorded; fixes SW-6059's test. Fable reviews before merge",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
@@ -44966,6 +44966,19 @@
       "commits": [
         "3c6d8fd32"
       ]
+    },
+    {
+      "id": 6117,
+      "title": "InfiniteGraph stage 1: the type, its spec (Walk, Reachable, ReachableWithin), builders fromNeighbours/fromEdges/toInfinite, step-limited reachableWithin/breadthFirstWithin with proofs, the shared engine, guide entry (docs/proposals/infinite-graphs.md §9 stage 1; D3965/D3967/D3980)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "aoc-common",
+      "body": "Matt 5 Dec: D3965 wrapper, D3967 step-limited and capped only, D3980 names but no moves/states terminology (vertices and edges; no fromMoves). Opus, est. 60 min.",
+      "created": "2026-12-05",
+      "updated": "2026-12-05",
+      "commits": []
     }
   ]
 }
