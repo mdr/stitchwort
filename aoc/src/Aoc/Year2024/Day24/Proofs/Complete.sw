@@ -65,7 +65,6 @@ theorem settleKeeps ∀ (wire: Wire) (values: Values) (waiting: List Gate)
           (fireAll values (waiting.filter (.ready values)))
           (waiting.filter (gate => ¬(gate.ready values)))
           (fireOntoKeeps values wire (waiting.filter (.ready values)) values there)
-          [decreasing := fewer]
 
 --| When the gates have settled, each gate either has put a value on its
 --| output or isn't ready: one of its inputs has no value.
@@ -104,12 +103,7 @@ theorem settleCovers ∀ (device: Device) (values: Values) (waiting: List Gate)
                       (List.memFilterIntro waiting _ member isReady))
                 | False => Inl (List.memFilterIntro waiting _ member (rewrite isReady)))
       rewrite settleMore values waiting fewer then
-        settleCovers device next
-          (waiting.filter (gate => ¬(gate.ready values)))
-          nextCovered
-          gate
-          wired
-          [decreasing := fewer]
+        settleCovers device next (waiting.filter (gate => ¬(gate.ready values))) nextCovered gate wired
 
 --| A key among the pairs is found by `Map.lookupLast`.
 theorem lookupLastFound ∀ [auto ord: Ord k] (key: k) (value: v) (pairs: List (k, v))

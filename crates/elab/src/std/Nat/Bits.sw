@@ -39,10 +39,6 @@ theorem Nat.shiftRightDiv ∀ (n count: Nat): Nat.shiftRight n count = n / Nat.p
   | Zero => rewrite Nat.shiftRightNone n then Eq.flipped (Nat.divOne n)
   | Succ count => rewrite Nat.shiftRightSucc n count, Nat.shiftRightDiv (n / 2) count then Nat.halfDivPow n count
 
---| Halving a positive number makes it smaller.
-theorem Nat.halfLess ∀ (n: Nat) (some: Nat.leq n 0 = False): n / 2 < n :=
-  Nat.divLt n 2 (Nat.leqFalse n 0 some) (arithmetic)
-
 --| The number of binary digits of `n`, 0 for 0: the number of halvings it takes
 --| to reach 0 ([`Nat.bitLengthSome`]). It is the smallest `k` with `n < 2 ^ k`
 --| ([`Nat.ltPowBitLength`], [`Nat.bitLengthLeOfLt`]), so `Nat.bitLength 255` is 8 and
@@ -51,7 +47,7 @@ theorem Nat.halfLess ∀ (n: Nat) (some: Nat.leq n 0 = False): n / 2 < n :=
 def Nat.bitLength (n: Nat): Nat
     decreasing n
 :=
-  if some: Nat.leq n 0 = False then Succ (Nat.bitLength (n / 2) [decreasing := Nat.halfLess n some]) else 0
+  if n ≤ 0 then 0 else Succ (Nat.bitLength (n / 2))
 
 theorem Nat.bitLengthZero ∀ (n: Nat) (none: Nat.leq n 0 = True): Nat.bitLength n = 0 :=
   rewrite Nat.bitLength.unfold n, none
@@ -68,7 +64,7 @@ theorem Nat.ltPowBitLength ∀ (n: Nat): n < Nat.pow 2 (Nat.bitLength n)
     | False =>
       rewrite Nat.bitLengthSome n some then
         arithmetic [
-          Nat.ltPowBitLength (n / 2) [decreasing := Nat.halfLess n some],
+          Nat.ltPowBitLength (n / 2),
           Nat.powSucc 2 (Nat.bitLength (n / 2)),
           Nat.divModEq n 2,
           Nat.modLess n 2 (Nat.succNotZero 1)
@@ -90,7 +86,6 @@ theorem Nat.bitLengthLeOfLt ∀ (n k: Nat) (h: n < Nat.pow 2 k): Nat.bitLength n
                 (n / 2)
                 k
                 (arithmetic [h, Nat.powSucc 2 k, Nat.divModEq n 2, Nat.modLess n 2 (Nat.succNotZero 1)])
-                [decreasing := Nat.halfLess n some]
             ]
 
 --| A positive number is at least 2 to one less than its bit length.
@@ -102,7 +97,7 @@ theorem Nat.powBitLengthLe ∀ (n: Nat) (positive: 0 < n): Nat.pow 2 (Nat.bitLen
     match half: Nat.leq (n / 2) 0 with
       | True => rewrite Nat.bitLengthZero (n / 2) half then arithmetic
       | False =>
-        let below := Nat.powBitLengthLe (n / 2) (Nat.leqFalse (n / 2) 0 half) [decreasing := Nat.halfLess n some]
+        let below := Nat.powBitLengthLe (n / 2) (Nat.leqFalse (n / 2) 0 half)
         let split := Nat.bitLengthSome (n / 2) half
         let step := Nat.powSucc 2 (Nat.bitLength (n / 2 / 2))
         rewrite split at below then rewrite split then arithmetic [below, step, Nat.divModEq n 2]
@@ -387,18 +382,12 @@ theorem Nat.testBitDiv ∀ (n i: Nat): Nat.testBit n i = (n / Nat.pow 2 i % 2 ==
 theorem Nat.testBitSucc ∀ (n i: Nat): Nat.testBit n (Succ i) = Nat.testBit (n / 2) i :=
   Eq.cong (shifted => shifted % 2 == 1) (Nat.shiftRightSucc n i)
 
---| Halving both numbers makes their sum smaller, unless both are 0.
-theorem Nat.halvesLess ∀ (m n: Nat) (some: Nat.leq (m + n) 0 = False): m / 2 + n / 2 < m + n :=
-  arithmetic [Nat.divMulLe m 2, Nat.divMulLe n 2, some]
-
 --| The bitwise exclusive or: each bit of `Nat.xor m n` is set when exactly
 --| one of `m` and `n` has it set ([`Nat.testBitXor`]).
 def Nat.xor (m n: Nat): Nat
     decreasing m + n
 :=
-  if some: Nat.leq (m + n) 0 = False then
-    (m + n) % 2 + Nat.xor (m / 2) (n / 2) [decreasing := Nat.halvesLess m n some] * 2
-  else 0
+  if m + n ≤ 0 then 0 else (m + n) % 2 + Nat.xor (m / 2) (n / 2) * 2
 
 theorem Nat.xorZero ∀ (m n: Nat) (none: Nat.leq (m + n) 0 = True): Nat.xor m n = 0 := rewrite Nat.xor.unfold m n, none
 
@@ -462,16 +451,12 @@ theorem Nat.eqOfTestBit ∀ (m n: Nat) (same: ∀ (i: Nat) => Nat.testBit m i = 
           (Nat.modLess m 2 (Nat.succNotZero 1))
           (Nat.modLess n 2 (Nat.succNotZero 1))
           (rewrite Nat.shiftRightNone m, Nat.shiftRightNone n at same 0)
-      let high :=
-        Nat.eqOfTestBit
-          (m / 2)
-          (n / 2)
-          (i =>
-            calc Nat.testBit (m / 2) i
-              _ = Nat.testBit m (Succ i) := (Nat.testBitSucc m i).flipped
-              _ = Nat.testBit n (Succ i) := same (Succ i)
-              _ = Nat.testBit (n / 2) i := Nat.testBitSucc n i)
-          [decreasing := Nat.halvesLess m n some]
+      let high := Nat.eqOfTestBit (m / 2) (n / 2) (i =>
+        calc Nat.testBit (m / 2) i
+          _ = Nat.testBit m (Succ i) := (Nat.testBitSucc m i).flipped
+          _ = Nat.testBit n (Succ i) := same (Succ i)
+          _ = Nat.testBit (n / 2) i := Nat.testBitSucc n i)
+
       arithmetic [Nat.divModEq m 2, Nat.divModEq n 2, low, high]
 
 theorem Nat.xorExample: Nat.xor 2024 43690 = 44354 := byComputing
@@ -499,9 +484,7 @@ theorem Nat.oddEither ∀ (m n: Nat): ((m % 2 + n % 2 + m % 2 * (n % 2)) % 2 == 
 def Nat.and (m n: Nat): Nat
     decreasing m + n
 :=
-  if some: Nat.leq (m + n) 0 = False then
-    m * n % 2 + Nat.and (m / 2) (n / 2) [decreasing := Nat.halvesLess m n some] * 2
-  else 0
+  if m + n ≤ 0 then 0 else m * n % 2 + Nat.and (m / 2) (n / 2) * 2
 
 theorem Nat.andZero ∀ (m n: Nat) (none: Nat.leq (m + n) 0 = True): Nat.and m n = 0 := rewrite Nat.and.unfold m n, none
 
@@ -535,9 +518,7 @@ theorem Nat.testBitAnd ∀ (i m n: Nat): Nat.testBit (Nat.and m n) i = (Nat.test
 def Nat.or (m n: Nat): Nat
     decreasing m + n
 :=
-  if some: Nat.leq (m + n) 0 = False then
-    (m % 2 + n % 2 + m % 2 * (n % 2)) % 2 + Nat.or (m / 2) (n / 2) [decreasing := Nat.halvesLess m n some] * 2
-  else 0
+  if m + n ≤ 0 then 0 else (m % 2 + n % 2 + m % 2 * (n % 2)) % 2 + Nat.or (m / 2) (n / 2) * 2
 
 theorem Nat.orZero ∀ (m n: Nat) (none: Nat.leq (m + n) 0 = True): Nat.or m n = 0 := rewrite Nat.or.unfold m n, none
 
@@ -889,12 +870,7 @@ theorem Nat.andLeRight ∀ (m n: Nat): Nat.and m n ≤ n
   match some: Nat.leq (m + n) 0 with
     | True => rewrite Nat.andZero m n some then arithmetic
     | False =>
-      rewrite Nat.andSome m n some then
-        arithmetic [
-          Nat.andLeRight (m / 2) (n / 2) [decreasing := Nat.halvesLess m n some],
-          Nat.divModEq n 2,
-          Nat.lowBitAnd m n
-        ]
+      rewrite Nat.andSome m n some then arithmetic [Nat.andLeRight (m / 2) (n / 2), Nat.divModEq n 2, Nat.lowBitAnd m n]
 
 --| An `and` is at most its left argument.
 theorem Nat.andLeLeft ∀ (m n: Nat): Nat.and m n ≤ m
@@ -904,11 +880,7 @@ theorem Nat.andLeLeft ∀ (m n: Nat): Nat.and m n ≤ m
     | True => rewrite Nat.andZero m n some then arithmetic
     | False =>
       rewrite Nat.andSome m n some then
-        arithmetic [
-          Nat.andLeLeft (m / 2) (n / 2) [decreasing := Nat.halvesLess m n some],
-          Nat.divModEq m 2,
-          Nat.lowBitAndLeft m n
-        ]
+        arithmetic [Nat.andLeLeft (m / 2) (n / 2), Nat.divModEq m 2, Nat.lowBitAndLeft m n]
 
 --| Two numbers below `2 ^ k` have an `or` below `2 ^ k`.
 theorem Nat.orBelow ∀ (k m n: Nat) (smallM: m < Nat.pow 2 k) (smallN: n < Nat.pow 2 k): Nat.or m n < Nat.pow 2 k :=

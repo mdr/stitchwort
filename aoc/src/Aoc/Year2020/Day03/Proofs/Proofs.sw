@@ -19,7 +19,7 @@ theorem repeatingAtMod ∀ (pattern: List Square)
     rewrite repeatingAt.eq.ifTrue pattern column within, Nat.modSmall column pattern.length within
   else
     rewrite repeatingAt.eq.ifFalse.ifTrue pattern column within nonEmpty,
-        repeatingAtMod pattern nonEmpty (column - pattern.length) [decreasing := arithmetic],
+        repeatingAtMod pattern nonEmpty (column - pattern.length),
         Nat.subModSelf column pattern.length arithmetic
 
 --| The program's lookup at the wrapped column is the repeating map's

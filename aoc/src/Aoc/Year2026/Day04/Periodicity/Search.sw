@@ -33,20 +33,19 @@ def rootCandidate (modulus size base: Nat): TransformModulus :=
 def rootFrom (modulus size bound base: Nat): Option TransformModulus
     decreasing modulus - base
 :=
-  if below: Nat.leq (base + 1) modulus = True then
+  if base < modulus then
     let candidate := rootCandidate modulus size base
-    if candidate.suits size bound then Some candidate
-    else rootFrom modulus size bound (base + 1) [decreasing := arithmetic]
+    if candidate.suits size bound then Some candidate else rootFrom modulus size bound (base + 1)
   else None
 
 theorem rootFromFound ∀ (modulus size bound base: Nat)
-    (within: Nat.leq (base + 1) modulus = True)
+    (within: base < modulus)
     (suited: (rootCandidate modulus size base).suits size bound = True):
     rootFrom modulus size bound base = Some (rootCandidate modulus size base) :=
   rewrite rootFrom.unfold modulus size bound base, within, suited
 
 theorem rootFromMissed ∀ (modulus size bound base: Nat)
-    (within: Nat.leq (base + 1) modulus = True)
+    (within: base < modulus)
     (missed: (rootCandidate modulus size base).suits size bound = False):
     rootFrom modulus size bound base = rootFrom modulus size bound (base + 1) :=
   rewrite rootFrom.unfold modulus size bound base, within, missed
@@ -59,7 +58,7 @@ theorem rootFromReaches ∀ (modulus size bound g base: Nat)
     rootFrom modulus size bound base ≠ None
     decreasing g - base
 :=
-  let within: Nat.leq (base + 1) modulus = True := arithmetic
+  let within: base < modulus := arithmetic
   match fits: (rootCandidate modulus size base).suits size bound with
     | True => rewrite rootFromFound modulus size bound base within fits then (none => cases)
     | False =>
@@ -68,7 +67,7 @@ theorem rootFromReaches ∀ (modulus size bound g base: Nat)
         cases
       else
         rewrite rootFromMissed modulus size bound base within fits then
-          rootFromReaches modulus size bound g (base + 1) inside arithmetic suited [decreasing := arithmetic]
+          rootFromReaches modulus size bound g (base + 1) inside arithmetic suited
 
 --| A power of two is 1 or even.
 theorem powerOfTwoOneOrEven ∀ (size: Nat) (powerOfTwo: IsPowerOfTwo size): size = 1 ∨ size = 2 * (size / 2) :=
@@ -150,7 +149,7 @@ def searchFrom (size bound: Nat)
     | Some chosen => chosen
     | None =>
       let (stillAhead, notPast) := primeStillAhead size bound multiple powerOfTwo ahead tried
-      searchFrom size bound powerOfTwo (multiple + 1) stillAhead [decreasing := arithmetic [notPast]]
+      searchFrom size bound powerOfTwo (multiple + 1) stillAhead
 
 --| How far the search can go: a prime `multiple * size + 1` above `bound` is certain to turn up
 --| before this multiple. The number is far too large to reach; it only shows the search ends.

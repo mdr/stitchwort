@@ -284,7 +284,7 @@ theorem List.everyNthFromRangeFrom ∀ (p n s: Nat):
         _ = [s, ..List.everyNthFrom (Succ k) (List.rangeFrom (m - k) (Succ s + k))] :=
           rewrite List.dropRangeFrom m (Succ s) k
         _ = [s, ..List.stepRangeFrom (List.stepCount (m - k) (Succ k)) (Succ s + k) (Succ k)] :=
-          rewrite List.everyNthFromRangeFrom (Succ k) (m - k) (Succ s + k) [decreasing := arithmetic]
+          rewrite List.everyNthFromRangeFrom (Succ k) (m - k) (Succ s + k)
         _ = List.stepRangeFrom (Succ (List.stepCount (m - k) (Succ k))) s (Succ k) :=
           Eq.cong (t => [s, ..List.stepRangeFrom (List.stepCount (m - k) (Succ k)) t (Succ k)]) arithmetic
         _ = List.stepRangeFrom (List.stepCount (Succ m) (Succ k)) s (Succ k) := rewrite List.stepCountSucc m k

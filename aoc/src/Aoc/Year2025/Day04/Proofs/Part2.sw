@@ -57,7 +57,7 @@ theorem settleRounds ∀ (grid: Grid)
       rewrite settleMore rows e, more then
         r c =>
           Eq.trans
-            (settleRounds grid next (fuel - 1) stillEnough [decreasing := e] r c)
+            (settleRounds grid next (fuel - 1) stillEnough r c)
             (roundsSame grid (fuel - 1) (rowsCells next) (grid.removeAccessible cells) (roundCells grid rows) r c)
     | False =>
       let none: accCount grid cells = 0 := arithmetic [removed, same, nextRolls, rowsRolls]

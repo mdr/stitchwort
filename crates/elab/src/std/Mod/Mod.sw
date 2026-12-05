@@ -397,10 +397,10 @@ theorem Mod.negAddNat ∀ [n: Nat] (i: Mod n) (k: Nat): Mod.neg (i.addNat k) = (
 def Mod.pow [n: Nat] (base: Mod n) (exponent: Nat): Mod n
     decreasing exponent
 :=
-  if some: Nat.leq exponent 0 = False then
-    let half := Mod.pow (Mod.mul base base) (exponent / 2) [decreasing := Nat.halfLess exponent some]
+  if exponent ≤ 0 then Mod.one
+  else
+    let half := Mod.pow (Mod.mul base base) (exponent / 2)
     if exponent % 2 == 1 then Mod.mul base half else half
-  else Mod.one
 
 theorem Mod.powZero ∀ [n: Nat] (base: Mod n): Mod.pow base 0 = Mod.one := rewrite Mod.pow.unfold base 0
 
@@ -506,7 +506,7 @@ theorem Mod.powSuccStep ∀ [n: Nat] (base: Mod n) (e: Nat): Mod.pow base (Succ 
       let even: Succ e % 2 = 0 := Nat.modUnique (Succ e) 2 (Succ (e / 2)) 0 byComputing shape
       let halved: Succ e / 2 = Succ (e / 2) := Nat.divUnique (Succ e) 2 (Succ (e / 2)) 0 byComputing shape
       let some: Nat.leq e 0 = False := Nat.leqFalseOfLess 0 e (arithmetic [split, one])
-      let step := Mod.powSuccStep (Mod.mul base base) (e / 2) [decreasing := Nat.halfLess e some]
+      let step := Mod.powSuccStep (Mod.mul base base) (e / 2)
       calc Mod.pow base (Succ e)
         _ = Mod.pow (base.mul base) (Succ e / 2) := Mod.powEven base (Succ e) even
         _ = Mod.pow (base.mul base) (Succ (e / 2)) := Eq.cong (t => Mod.pow (Mod.mul base base) t) halved

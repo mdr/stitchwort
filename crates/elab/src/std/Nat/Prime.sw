@@ -7,10 +7,7 @@
 def Nat.hasSmallDivisor (n d: Nat): Bool
     decreasing n - d
 :=
-  if h: Nat.leq ((d + 2) * (d + 2)) n = True then
-    if n % (d + 2) == 0 then True
-    else Nat.hasSmallDivisor n (d + 1) [decreasing := arithmetic [Nat.leMulRight (d + 2) (d + 2) (d + 2) arithmetic]]
-  else False
+  if (d + 2) * (d + 2) ≤ n then if n % (d + 2) == 0 then True else Nat.hasSmallDivisor n (d + 1) else False
 
 --| Whether `n` is prime: at least 2, and with no divisor from 2 up to its
 --| square root, by trial division (one step per candidate, so about `√n` steps).
@@ -62,10 +59,7 @@ theorem Nat.hasSmallDivisorSound ∀ (n d: Nat)
         | True => (d + 2, Nat.leRefl (d + 2), within.read, Eq.trans (Nat.dividesMod (d + 2) n) hit)
         | False =>
           let (j, above, square, divides) :=
-            Nat.hasSmallDivisorSound n
-              (d + 1)
-              (Eq.trans (Nat.hasSmallDivisorMiss n d within hit).flipped found)
-              [decreasing := arithmetic [Nat.leMulRight (d + 2) (d + 2) (d + 2) arithmetic, within.read]]
+            Nat.hasSmallDivisorSound n (d + 1) (Eq.trans (Nat.hasSmallDivisorMiss n d within hit).flipped found)
           (j, arithmetic [above], square, divides)
 
 --| A square at least `(d + 2)²` within `n`, from `j ≥ d + 2` with `j * j ≤ n`.

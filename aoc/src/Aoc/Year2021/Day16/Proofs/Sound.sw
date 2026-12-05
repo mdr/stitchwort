@@ -181,7 +181,7 @@ theorem readPacketsSound ∀ (wanted: Wanted) (reader: BitReader) (packets: List
                               | Some (more, left) =>
                                 let parts := somePairInjective read
                                 let groupsRead := readGroupsSome afterType groups after g
-                                let laterRead := readPacketsSound later after more left r [decreasing := shorter]
+                                let laterRead := readPacketsSound later after more left r
                                 let literal: typeCode = 4 := operatorTypeOfNone typeCode (arithmetic [typeRead.right]) o
                                 let typeField: afterVersion.unread = Nat.toBits 3 4 ++ afterType.unread :=
                                   Eq.trans typeRead.left
@@ -236,10 +236,7 @@ theorem readPacketsSound ∀ (wanted: Wanted) (reader: BitReader) (packets: List
                                                         subPackets
                                                         emptied
                                                         i
-                                                        [decreasing := shorter]
-                                                    let laterRead :=
-                                                      readPacketsSound later following more left r
-                                                        [decreasing := shorterAfter]
+                                                    let laterRead := readPacketsSound later following more left r
                                                     let exact: inside.bits = encodeAll subPackets :=
                                                       Eq.trans insideRead.left
                                                         (rewrite insideRead.right.right then
@@ -307,16 +304,8 @@ theorem readPacketsSound ∀ (wanted: Wanted) (reader: BitReader) (packets: List
                                                 let lengthType := BitReader.readBitSome afterType True afterBit b
                                                 let countRead := BitReader.readValue afterBit 11 count after l
                                                 let subsRead :=
-                                                  readPacketsSound
-                                                    (Packets count.value)
-                                                    after
-                                                    subPackets
-                                                    following
-                                                    i
-                                                    [decreasing := shorter]
-                                                let laterRead :=
-                                                  readPacketsSound later following more left r
-                                                    [decreasing := shorterAfter]
+                                                  readPacketsSound (Packets count.value) after subPackets following i
+                                                let laterRead := readPacketsSound later following more left r
                                                 let counted: subPackets.length = count.value := subsRead.right.right
                                                 let countField: afterBit.unread
                                                   = Nat.toBits 11 subPackets.length

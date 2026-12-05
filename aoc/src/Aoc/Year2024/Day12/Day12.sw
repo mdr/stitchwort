@@ -97,8 +97,8 @@ def Garden.fill (garden: Garden) (plant: Char) (stack: List Position) (visited: 
             (visited.insert position)
             [position, ..members]
             [decreasing := Nat.LexLess.First (garden.unvisitedInsert visited position plant grows fresh)]
-        else garden.fill plant rest visited members [decreasing := Nat.LexLess.Second byComputing (arithmetic)]
-      else garden.fill plant rest visited members [decreasing := Nat.LexLess.Second byComputing (arithmetic)]
+        else garden.fill plant rest visited members
+      else garden.fill plant rest visited members
 
 --| A region: the plots joined to each other, growing one plant, each listed
 --| once.

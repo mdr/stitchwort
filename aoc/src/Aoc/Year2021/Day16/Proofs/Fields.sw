@@ -85,7 +85,7 @@ theorem readGroupsSome ∀ (reader: BitReader) (groups: NonEmptyList Nat) (rest:
                     match g: readGroups after with
                       | Some (gs, others) =>
                         let parts := somePairInjective read
-                        match readGroupsSome after gs others g [decreasing := shorter] with
+                        match readGroupsSome after gs others g with
                           | Both split small =>
                             let first: (group < 16) = True := arithmetic [fits]
                             rewrite <- parts.left, <- parts.right then
