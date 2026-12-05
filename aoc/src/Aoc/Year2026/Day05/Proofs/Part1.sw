@@ -7,7 +7,7 @@ theorem part1Correct ∀ (buttons: List Button):
     ∃ (values: List Nat) => List.Distinct values
       ∧ (∀ (value: Nat) => value ∈ values ↔ ReachableWithin buttons 3 value)
       ∧ solvePart1 buttons = values.sum :=
-  let graph := InfiniteGraph.fromNeighbours (value => buttons.map (.press value))
+  let graph := buttonGraph buttons
   let reached := graph.reachableWithin [0] 3
   (
     reached.toList,

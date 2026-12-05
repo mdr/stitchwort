@@ -9,8 +9,7 @@ import Std (Decidable, Graph, List, Nat)
 def pressBelow (limit: Nat) (button: Button) (value: Nat): Nat :=
   if button.press value < limit then button.press value else value
 
-def graphBelow (limit: Nat) (buttons: List Button): Graph Nat :=
-  Graph.fromNeighbours (value => buttons.map (.press value)) (0 ..< limit)
+def graphBelow (limit: Nat) (buttons: List Button): Graph Nat := (buttonGraph buttons).restrictTo (0 ..< limit)
 
 theorem pressBelowFits ∀ (limit: Nat) (button: Button) (value: Nat)
     (fits: button.press value < limit):

@@ -36,6 +36,21 @@ def InfiniteGraph.fromNeighbours (neighbours: v → List v): InfiniteGraph v :=
 --| step-limited searches on a finite graph.
 def Graph.toInfinite (graph: Graph v): InfiniteGraph v := { edges = graph.edges }
 
+--| The finite graph of `graph`'s edges onto `vertices`, for the searches
+--| that need a vertex list ([`InfiniteGraph.restrictToEdge`]). As with
+--| [`Graph.fromEdges`], a vertex left off the list can still be searched
+--| from, but no edge leads to it.
+def InfiniteGraph.restrictTo [auto ord: Ord v] (graph: InfiniteGraph v) (vertices: List v): Graph v :=
+  Graph.fromEdges graph.edges vertices
+
+--| The edges of `graph.restrictTo vertices` out of a vertex are `graph`'s
+--| edges onto a listed vertex.
+theorem InfiniteGraph.restrictToEdge ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (vertices: List v)
+    (vertex next: v) (weight: Nat):
+    ((next, weight) ∈ (graph.restrictTo vertices).edges vertex)
+      ↔ (((next, weight) ∈ graph.edges vertex) ∧ (next ∈ vertices)) :=
+  Graph.fromEdgesEdge graph.edges vertices vertex next weight
+
 --| The vertices one edge away from `vertex`, in the order of its edges.
 def InfiniteGraph.neighbours (graph: InfiniteGraph v) (vertex: v): List v := (graph.edges vertex).map Pair.fst
 
@@ -47,8 +62,21 @@ test "InfiniteGraph builders" :=
     ∧ (InfiniteGraph.fromEdges (n => [(n + 3, 7)])).edges 1 == [(4, 7)]
     ∧ finite.toInfinite.neighbours 1 == [2]
     ∧ finite.toInfinite.neighbours 2 == []
+    ∧ (doubling.restrictTo (0 ..< 8)).edges 3 == [(4, 1), (6, 1)]
+    ∧ (doubling.restrictTo (0 ..< 8)).edges 5 == [(6, 1)]
 
 -- Walks
+
+--| A walk in `graph.restrictTo vertices` is a walk in `graph`.
+theorem InfiniteGraph.walkOfRestrictTo ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (vertices: List v) (start: v)
+    (path: List (v, Nat)) (finish: v) (walked: (graph.restrictTo vertices).Walk start path finish):
+    graph.Walk start path finish :=
+  match path with
+    | [] => walked
+    | [(next, weight), ..rest] =>
+      let (edge, onward) := walked
+      let (kept, _) := (InfiniteGraph.restrictToEdge graph vertices start next weight).forward edge
+      (kept, InfiniteGraph.walkOfRestrictTo graph vertices next rest finish onward)
 
 --| Edges followed from `start`, each one of the edges out of the vertex
 --| before it, ending at `finish`.
