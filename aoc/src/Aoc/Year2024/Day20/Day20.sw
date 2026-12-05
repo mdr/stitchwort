@@ -86,7 +86,7 @@ theorem Racetrack.edgeOnTrack ∀ (racetrack: Racetrack) (position next: Positio
 --| the same graph gives the times to the end.
 def Racetrack.graph (racetrack: Racetrack): Graph Position := {
   edges = racetrack.edges,
-  states = racetrack.track.toList,
+  vertices = racetrack.track.toList,
   listed = position next weight edge =>
     (Set.memToList racetrack.track next).backward (racetrack.edgeOnTrack position next weight edge)
 }

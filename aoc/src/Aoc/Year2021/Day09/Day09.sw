@@ -69,7 +69,7 @@ def HeightMap.basinSize (map: HeightMap) (graph: Graph Position) (low: Position)
   if map.isOpen low then (graph.breadthFirst [low]).size else 0
 
 --| Each low point's basin size.
--- The graph is built once: its `states` list, every location, is
+-- The graph is built once: its `vertices` list, every location, is
 -- computed when it is built.
 def HeightMap.basinSizes (map: HeightMap): List Nat :=
   let graph := map.graph
