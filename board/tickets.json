@@ -1,5 +1,5 @@
 {
-  "next": 6151,
+  "next": 6155,
   "tickets": [
     {
       "id": 47,
@@ -45443,12 +45443,64 @@
     {
       "id": 6150,
       "title": "Paper: a narrower cache stamp, so a std edit invalidates only entries that depend on it or could see a new name (D3978)",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "D3978 yes (Matt, 6 Dec): 'an edit to standard definition would invalidate only the cached definitions that depend on that definition. So a brand new unused function would not slow anything down.' importer-needs.md §8, §10 stage 5. Expected: 45 min.",
+      "body": "D3978 yes (Matt, 6 Dec): 'an edit to standard definition would invalidate only the cached definitions that depend on that definition. So a brand new unused function would not slow anything down.' importer-needs.md §8, §10 stage 5. Expected: 45 min.\n\nNote merged; D3989, D3990 on the page.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6151,
+      "title": "Cache: a namespace entry stores a dot field in its needs only if some std function has that name when written (library.rs:1289-1293)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "F1 from SW-6150 narrow-cache-stamp.md §11; fold into its stage 1 if D3989 yes.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6152,
+      "title": "instances_beside skips instances whose interface or type isn't a data type (library.rs:758-763): list any such instances; could be found only when their file happens to load",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "F2 from SW-6150 §11. Possible T2 issue (cache/loading changing an answer); a short check first.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6153,
+      "title": "Alias dot fallback scans every key in the name table per use (dot.rs:1661); index it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "F3 from SW-6150 §11; alias-dot-lookup.md §3 asked for this. Needed for stage 2 precision.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6154,
+      "title": "A core-only cache miss costs 0.43 s over warm, against core-cache.md's 0.1 s for the core: investigate",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "F4 from SW-6150 §11.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
