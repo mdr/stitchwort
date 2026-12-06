@@ -287,6 +287,16 @@ def List.head: (xs: List a) → Option a
   | [] => None
   | [x, .._] => Some x
 
+--| The element of a one-element list, and `None` for any other length
+--| ([`List.onlySome`], [`List.onlyNone`]). It reads a search that must find
+--| exactly one: `candidates |> .only |> .orFail "no single candidate"`. For the
+--| first of many use [`List.head`].
+def List.only: (xs: List a) → Option a
+  | [x] => Some x
+  | [] | [_, _, .._] => None
+
+test "List.only" := [7].only == Some 7 ∧ ([]: List Nat).only == None ∧ [1, 2].only == None ∧ [1, 2, 3].only == None
+
 --| All but the last element (`Nil` for an empty list or a one-element list),
 --| O(n); for all but the first `n`, use [`List.drop`].
 def List.init: (xs: List a) → List a
@@ -1465,6 +1475,30 @@ theorem List.countCongMem ∀ (xs: List a) (p1 p2: a → Bool)
 --| Two lists with the same head are equal only if their tails are.
 theorem List.consInjective ∀ (x: a) (ys zs: List a) (p: [x, ..ys] = [x, ..zs]): ys = zs :=
   Eq.cong (xs => List.drop xs 1) p
+
+--| `List.only` is `Some x` exactly for the list `[x]`.
+theorem List.onlySome ∀ (xs: List a) (x: a): List.only xs = Some x ↔ xs = [x] := {
+  forward = h =>
+    match xs, h with
+      | [], h => cases
+      | [y], h => rewrite Option.someInjective h
+      | [y, z, ..zs], h => cases,
+  backward = h => rewrite h
+}
+
+--| `List.only` is `None` exactly when the length isn't 1.
+theorem List.onlyNone ∀ (xs: List a): List.only xs = None ↔ List.length xs ≠ 1 := {
+  forward = h =>
+    match xs, h with
+      | [], h => same => Nat.zeroNotSucc 0 same
+      | [y], h => cases
+      | [y, z, ..zs], h => same => Nat.succNotZero zs.length (Nat.succInjective same),
+  backward = h =>
+    match xs, h with
+      | [], h => byComputing
+      | [y], h => Void.impossible (h byComputing)
+      | [y, z, ..zs], h => byComputing
+}
 
 --| Two equal non-empty lists have the same head: the complement of
 --| [`List.consInjective`], which gives the tails when the heads are the same.

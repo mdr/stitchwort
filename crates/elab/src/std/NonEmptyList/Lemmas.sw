@@ -100,6 +100,18 @@ theorem NonEmptyList.lastFromToList ∀ (x: a) (rest: List a):
 theorem NonEmptyList.lastToList ∀ (xs: NonEmptyList a): List.last xs.toList = Some xs.last :=
   NonEmptyList.lastFromToList xs.head xs.tail
 
+theorem NonEmptyList.onlyToList ∀ (xs: NonEmptyList a): xs.only = List.only xs.toList := match xs with
+  | { head = x, tail = [] } | { head = x, tail = [_, .._] } => byComputing
+
+--| A `NonEmptyList` has an only element `x` exactly when it is the singleton of `x`.
+theorem NonEmptyList.onlySome ∀ (xs: NonEmptyList a) (x: a): xs.only = Some x ↔ xs = NonEmptyList.singleton x := {
+  forward = h =>
+    match xs, h with
+      | { head = y, tail = [] }, h => rewrite Option.someInjective h
+      | { head = y, tail = [_, .._] }, h => cases,
+  backward = h => rewrite h
+}
+
 theorem NonEmptyList.getToList ∀ (xs: NonEmptyList a) (index: Nat): xs.get index = List.get xs.toList index :=
   match index with | Zero | Succ _ => byComputing
 

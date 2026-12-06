@@ -133,3 +133,6 @@ test "NonEmptyList.replace" :=
 
 test "NonEmptyList.reverseTimeIs" :=
   NonEmptyList.reverse.time { head = 7, tail = [] } == 4 ∧ NonEmptyList.reverse.time { head = 4, tail = [5, 6] } == 10
+
+test "NonEmptyList.only" :=
+  (NonEmptyList.singleton 7).only == Some 7 ∧ NonEmptyList.example.only == None ∧ (NonEmptyList.cons 1 [2]).only == None
