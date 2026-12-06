@@ -7700,6 +7700,14 @@ fn check_value_against(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Valu
     {
         cx.e.note_lint_non_empty_expected(expr.span());
     }
+    if let Value::Data(d, _) = &expected {
+        if crate::lint::non_empty_record(expr).is_some() && is_non_empty_list(cx, *d) {
+            cx.e.note_lint_non_empty_expected(expr.span());
+        }
+        if crate::lint::set_operator_parts(expr).is_some() && **g.data(*d).path() == *"Std.Set" {
+            cx.e.note_lint_set_expected(expr.span());
+        }
+    }
     match (expr, &expected) {
         (Expr::Unit(_), Value::Sort(_)) => unit_type(cx, &expected),
         // `()` where a proof of the proposition `Unit` is wanted is its one

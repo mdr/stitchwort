@@ -1,0 +1,54 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-SET-OPERATOR] Hint: write `a.union b` as `a ∪ b`
+   ╭─[ accept/lint-set-operators.sw:8:39 ]
+   │
+ 8 │ def joined (a b: Set Nat): Set Nat := a.union b
+   │                                       ────┬────  
+   │                                           ╰────── `a ∪ b` says this shorter
+   │ 
+   │ Note: on two sets `a ∪ b` is `Set.union a b`, the same term (D3931); the quick fix "Write ∪" does it
+───╯
+try: write ∪ or ∩
+[L-SET-OPERATOR] Hint: write `a.union b` as `a ∪ b`
+    ╭─[ accept/lint-set-operators.sw:10:43 ]
+    │
+ 10 │ def joinedCall (a b: Set Nat): Set Nat := Set.union a b
+    │                                           ──────┬──────  
+    │                                                 ╰──────── `a ∪ b` says this shorter
+    │ 
+    │ Note: on two sets `a ∪ b` is `Set.union a b`, the same term (D3931); the quick fix "Write ∪" does it
+────╯
+try: write ∪ or ∩
+[L-SET-OPERATOR] Hint: write `a.intersect b` as `a ∩ b`
+    ╭─[ accept/lint-set-operators.sw:12:39 ]
+    │
+ 12 │ def common (a b: Set Nat): Set Nat := a.intersect b
+    │                                       ──────┬──────  
+    │                                             ╰──────── `a ∩ b` says this shorter
+    │ 
+    │ Note: on two sets `a ∩ b` is `Set.intersect a b`, the same term (D3931); the quick fix "Write ∩" does it
+────╯
+try: write ∪ or ∩
+[L-SET-OPERATOR] Hint: write `a.intersect b` as `a ∩ b`
+    ╭─[ accept/lint-set-operators.sw:14:43 ]
+    │
+ 14 │ def commonCall (a b: Set Nat): Set Nat := Set.intersect a b
+    │                                           ────────┬────────  
+    │                                                   ╰────────── `a ∩ b` says this shorter
+    │ 
+    │ Note: on two sets `a ∩ b` is `Set.intersect a b`, the same term (D3931); the quick fix "Write ∩" does it
+────╯
+try: write ∪ or ∩
+[L-SET-OPERATOR] Hint: write `a.union b` as `a ∪ b`
+    ╭─[ accept/lint-set-operators.sw:16:47 ]
+    │
+ 16 │ def argument (a b: Set Nat): Nat := Set.size (a.union b)
+    │                                               ────┬────  
+    │                                                   ╰────── `a ∪ b` says this shorter
+    │ 
+    │ Note: on two sets `a ∪ b` is `Set.union a b`, the same term (D3931); the quick fix "Write ∪" does it
+────╯
+try: write ∪ or ∩

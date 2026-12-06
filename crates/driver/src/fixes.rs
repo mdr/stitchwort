@@ -427,6 +427,7 @@ fn lint_edits(
         stitchwort_elab::lint::NONEMPTY_BRACKETS => {
             nonempty_brackets(text, from, to).map(|e| vec![e])
         }
+        stitchwort_elab::lint::SET_OPERATOR => set_operator_edit(text, from, to).map(|e| vec![e]),
         stitchwort_elab::lint::MEMBERSHIP | stitchwort_elab::lint::MEMBERSHIP_LIST => {
             membership_edit(text, from, to).map(|e| vec![e])
         }
@@ -1120,6 +1121,54 @@ fn seam_tokens(text: &str) -> String {
         .collect()
 }
 
+/// `a ∪ b` or `a ∩ b` for the `union` or `intersect` call written at
+/// `from..to` (`a.union b`, `Set.union a b`). An operand that is more than a
+/// name, a call, a field or a literal keeps its brackets, and the whole gets
+/// them where an operator is next to it.
+fn set_operator_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
+    use stitchwort_syntax::ast::Expr;
+    let to = through_brackets(text, from, to)?;
+    let written = text.get(from..to)?;
+    let mut sources = SourceMap::new();
+    let file = sources.add("fix", written.to_string());
+    let expr = stitchwort_syntax::parse_expression(file, written).ok()?;
+    let call = stitchwort_elab::lint::set_operator_parts(&expr)?;
+    let operand = |e: &Expr| -> Option<String> {
+        let (a, b) = (e.span().start as usize, e.span().end as usize);
+        let (a, b) = bracket_range(written, a, b)?;
+        let t = written.get(a..b)?;
+        let plain = matches!(
+            e,
+            Expr::Var(_) | Expr::App(..) | Expr::Field(..) | Expr::Bracketed(..) | Expr::List(..)
+        );
+        Some(
+            if plain && !t.contains('\n') || t.starts_with('(') && t.ends_with(')') {
+                t.to_string()
+            } else {
+                format!("({t})")
+            },
+        )
+    };
+    let symbol = if call.union { "∪" } else { "∩" };
+    let joined = format!("{} {symbol} {}", operand(call.left)?, operand(call.right)?);
+    let before = text[..from].trim_end_matches(' ');
+    let after = text[to..].trim_start_matches(' ');
+    let next_to_operator = ["∪", "∩", "∈", "∉", "⊆", "++", "+", "-", "*", "/", "%", "="]
+        .iter()
+        .any(|op| before.ends_with(op) && !before.ends_with("=>") && !before.ends_with(":="))
+        || ["∪", "∩", "∈", "∉", "⊆", "++", "+", "-", "*", "/", "%", "="]
+            .iter()
+            .any(|op| after.starts_with(op) && !after.starts_with("=>"));
+    Some(Edit {
+        range: span(text, from, to),
+        new_text: if next_to_operator {
+            format!("({joined})")
+        } else {
+            joined
+        },
+    })
+}
+
 /// The list literal `[x]` for the call `NonEmptyList.singleton x` at
 /// `from..to`, with the argument as written (its brackets dropped, unless it
 /// is a pair, which they make).
@@ -1133,6 +1182,17 @@ fn nonempty_brackets(text: &str, from: usize, to: usize) -> Option<Edit> {
     let mut sources = SourceMap::new();
     let file = sources.add("fix", written.to_string());
     let expr = stitchwort_syntax::parse_expression(file, written).ok()?;
+    if let Some((head, items)) = stitchwort_elab::lint::non_empty_record(&expr) {
+        let source = |e: &Expr| written.get(e.span().start as usize..e.span().end as usize);
+        let mut parts = vec![source(head)?.trim()];
+        for item in items {
+            parts.push(source(item)?.trim());
+        }
+        return Some(Edit {
+            range: span(text, from, to),
+            new_text: format!("[{}]", parts.join(", ")),
+        });
+    }
     let Expr::App(head, arg) = &expr else {
         return None;
     };

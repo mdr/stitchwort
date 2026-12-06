@@ -1,0 +1,44 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-NONEMPTY-BRACKETS] Hint: write the record `{ head = x, tail = [..] }` as the list literal `[x, ..]`
+   ╭─[ accept/lint-nonempty-record.sw:9:39 ]
+   │
+ 9 │ def one (n: Nat): NonEmptyList Nat := { head = n, tail = [] }
+   │                                       ───────────┬───────────  
+   │                                                  ╰───────────── a `NonEmptyList` is expected here, so `[x, ..]` builds one
+   │ 
+   │ Note: a list literal where a `NonEmptyList` is expected is one (D2396), with the same head and tail: the same term; the quick fix "Write brackets" does it
+───╯
+try: write brackets
+[L-NONEMPTY-BRACKETS] Hint: write the record `{ head = x, tail = [..] }` as the list literal `[x, ..]`
+    ╭─[ accept/lint-nonempty-record.sw:11:41 ]
+    │
+ 11 │ def three (n: Nat): NonEmptyList Nat := { head = n, tail = [n + 1, n + 2] }
+    │                                         ─────────────────┬─────────────────  
+    │                                                          ╰─────────────────── a `NonEmptyList` is expected here, so `[x, ..]` builds one
+    │ 
+    │ Note: a list literal where a `NonEmptyList` is expected is one (D2396), with the same head and tail: the same term; the quick fix "Write brackets" does it
+────╯
+try: write brackets
+[L-NONEMPTY-BRACKETS] Hint: write the record `{ head = x, tail = [..] }` as the list literal `[x, ..]`
+    ╭─[ accept/lint-nonempty-record.sw:13:43 ]
+    │
+ 13 │ def swapped (n: Nat): NonEmptyList Nat := { tail = [n], head = n + 1 }
+    │                                           ──────────────┬─────────────  
+    │                                                         ╰─────────────── a `NonEmptyList` is expected here, so `[x, ..]` builds one
+    │ 
+    │ Note: a list literal where a `NonEmptyList` is expected is one (D2396), with the same head and tail: the same term; the quick fix "Write brackets" does it
+────╯
+try: write brackets
+[L-NONEMPTY-BRACKETS] Hint: write the record `{ head = x, tail = [..] }` as the list literal `[x, ..]`
+    ╭─[ accept/lint-nonempty-record.sw:15:59 ]
+    │
+ 15 │ def spread (n: Nat) (rest: List Nat): NonEmptyList Nat := { head = n, tail = [..rest, n] }
+    │                                                           ────────────────┬───────────────  
+    │                                                                           ╰───────────────── a `NonEmptyList` is expected here, so `[x, ..]` builds one
+    │ 
+    │ Note: a list literal where a `NonEmptyList` is expected is one (D2396), with the same head and tail: the same term; the quick fix "Write brackets" does it
+────╯
+try: write brackets
