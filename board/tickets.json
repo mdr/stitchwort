@@ -45638,15 +45638,17 @@
     {
       "id": 6162,
       "title": "Comprehension source of a type variable with no ToList dictionary: same note as SW-6156 (dot.rs through_to_list)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": "",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-6145/6156.",
+      "body": "From SW-6145/6156.\n\nModel result: DeepSeek, worked, ~20 min (est. 20).",
       "created": "2026-12-06",
       "updated": "2026-12-06",
-      "commits": []
+      "commits": [
+        "b6f8e8aaf"
+      ]
     },
     {
       "id": 6163,
