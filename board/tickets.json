@@ -45651,12 +45651,12 @@
     {
       "id": 6163,
       "title": "function_induct pin: weave.induct's else case is now ¬(a ≤ b), was (a <= b) = False, since SW-6146: intended? update pin or fix",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "Overmind cycle 6 (96d146bf5): stitchwort-driver proofs function_induct::calls_in_a_scrutinee_or_condition_get_hypotheses. Fails at 7630bde9d (SW-6146 merged), passed at 8b5212ed6. Expected: 25 min.",
+      "body": "Overmind cycle 6 (96d146bf5): stitchwort-driver proofs function_induct::calls_in_a_scrutinee_or_condition_get_hypotheses. Fails at 7630bde9d (SW-6146 merged), passed at 8b5212ed6. Expected: 25 min.\n\nLane (Opus, 6 Dec): cause: SW-6146's lifted proofs captured every variable in scope, including a plain if's condition proof `_`, so the if counted as using its proof and f.unfold/equations stated it as a decided proposition (¬(a ≤ b)) instead of the Bool test ((a <= b) = False); List.replace, Nat.partitionPoint etc. also gained a %plain. Fix: lift::proof_captures leaves `_` out (captured only if used). Pin unchanged; hash snapshots re-recorded (5 examples + prelude). Tests: function_induct:: (7 pass), hash_stability examples/prelude/rewriting_a_lifted_proof pass.\n",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
