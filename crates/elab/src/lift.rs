@@ -492,9 +492,24 @@ pub(crate) fn inside_proof<T>(
 /// argument, found by unification, stays as it is.
 pub(crate) fn auto_proof_arg(cx: &Ctx, icit: Icit, arg: Term, dom: &Value) -> Result<Term> {
     match icit {
-        Icit::Auto => lift_proof(cx, arg, dom),
+        Icit::Auto if !mentions_open_goal(cx, dom)? => lift_proof(cx, arg, dom),
         _ => Ok(arg),
     }
+}
+
+/// Whether `goal` mentions an open goal's metavariable, a `?` written
+/// earlier in the call (`apartFromFive ?` for `[auto ok: n ≠ 5]`): `auto`
+/// can't decide it until the goal is assumed, at the end of the body, so
+/// its obligation stays where it was written, waiting with the body's
+/// others, rather than in a theorem's draft.
+fn mentions_open_goal(cx: &Ctx, goal: &Value) -> Result<bool> {
+    if cx.e.pending_goals() == 0 {
+        return Ok(false);
+    }
+    let quoted = cx.quote_folded(goal)?;
+    Ok(quoted
+        .subterms()
+        .any(|(t, _)| matches!(t, Term::Meta(m) if cx.e.is_goal(*m))))
 }
 
 /// The variables in scope a lifted proof captures whatever it uses: every
