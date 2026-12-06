@@ -1,0 +1,119 @@
+--| The integer square root: `Nat.sqrt` rounds down, `Nat.isSquare` tells whether
+--| the root is exact. Defined by the binary search of `Nat.partitionPoint`
+--| (about `log2 n` squarings), and specified by `Nat.sqrtSquareLe` and
+--| `Nat.ltSqrtSucc`, which pin it down (`Nat.sqrtUnique`).
+-- A leaf file: it uses `arithmetic`, so nothing that loads early may import it.
+
+--| The numbers whose square is at most `n`: the search's test.
+def Nat.sqrtTest (n k: Nat): Bool := Nat.leq (k * k) n
+
+--| The greatest `r` with `r * r ≤ n`, rounded down: `Nat.sqrt 15` is 3 and
+--| `Nat.sqrt 16` is 4. It is the last number at which the test "its square is
+--| at most `n`" holds, found by halving `0` up to `n + 1`.
+def Nat.sqrt (n: Nat): Nat := Nat.partitionPoint 0 (n + 1) (Nat.sqrtTest n) - 1
+
+--| Whether `n` is a perfect square, `k * k` for some `k`: `Nat.isSquare 16` is
+--| `True` and `Nat.isSquare 17` is `False`.
+def Nat.isSquare (n: Nat): Bool := Nat.sqrt n * Nat.sqrt n == n
+
+test "Nat.sqrt of small numbers" :=
+  Nat.sqrt 0 == 0
+    ∧ Nat.sqrt 1 == 1
+    ∧ Nat.sqrt 2 == 1
+    ∧ Nat.sqrt 3 == 1
+    ∧ Nat.sqrt 4 == 2
+    ∧ Nat.sqrt 15 == 3
+    ∧ Nat.sqrt 16 == 4
+    ∧ Nat.sqrt 17 == 4
+test "Nat.sqrt of large numbers" :=
+  Nat.sqrt 1000000000000 == 1000000
+    ∧ Nat.sqrt 999999999999 == 999999
+    ∧ Nat.sqrt (Nat.pow 10 40) == Nat.pow 10 20
+    ∧ Nat.sqrt (Nat.pow 10 40 - 1) == Nat.pow 10 20 - 1
+test "Nat.isSquare" :=
+  Nat.isSquare 0
+    ∧ Nat.isSquare 1
+    ∧ Nat.isSquare 4
+    ∧ Nat.isSquare 16
+    ∧ Nat.isSquare 1000000000000
+    ∧ !(Nat.isSquare 2)
+    ∧ !(Nat.isSquare 3)
+    ∧ !(Nat.isSquare 15)
+    ∧ !(Nat.isSquare 17)
+    ∧ !(Nat.isSquare 999999999999)
+
+--| A smaller number has the smaller square.
+theorem Nat.squareMono ∀ (a b: Nat) (h: a ≤ b): a * a ≤ b * b :=
+  arithmetic [Nat.leMulRight a b a h, Nat.leMulRight a b b h]
+
+--| The search's test holds at 0.
+theorem Nat.sqrtTestZero ∀ (n: Nat): Nat.sqrtTest n 0 = True := byComputing
+
+--| The facts about the search's answer `found`: it is at least 1 (0 squared is
+--| at most `n`), the number before it passes the test, and it is `n + 1` or
+--| fails the test itself.
+theorem Nat.sqrtSearch ∀ (n: Nat):
+    (1 ≤ Nat.partitionPoint 0 (n + 1) (Nat.sqrtTest n))
+      ∧ (Nat.sqrtTest n (Nat.partitionPoint 0 (n + 1) (Nat.sqrtTest n) - 1) = True)
+      ∧ ((Nat.partitionPoint 0 (n + 1) (Nat.sqrtTest n) = n + 1)
+        ∨ (Nat.sqrtTest n (Nat.partitionPoint 0 (n + 1) (Nat.sqrtTest n)) = False)) :=
+  let (Both above (Both below (Both before after))) :=
+    Nat.partitionPointBounds 0 (n + 1) (Nat.sqrtTest n) (arithmetic [])
+  let found := Nat.partitionPoint 0 (n + 1) (Nat.sqrtTest n)
+  let positive: 1 ≤ found := match isOne: Nat.leq 1 found with
+    | True => isOne.read
+    | False =>
+      let zero: found = 0 := arithmetic [Nat.leqFalse 1 found isOne]
+      match after with
+        | Inl top => Void.impossible (arithmetic [top, zero])
+        | Inr fails =>
+          Void.impossible (Bool.falseNotTrue (Eq.trans (rewrite zero at fails).flipped (Nat.sqrtTestZero n)))
+  Both positive
+    (Both
+      (match before with
+        | Inl zero => Void.impossible (arithmetic [zero, positive])
+        | Inr holds => holds)
+      after)
+
+--| `Nat.sqrt` is one below the search's answer.
+theorem Nat.sqrtSucc ∀ (n: Nat): Nat.sqrt n + 1 = Nat.partitionPoint 0 (n + 1) (Nat.sqrtTest n) :=
+  arithmetic [(Nat.sqrtSearch n).left]
+
+--| The root's square is at most `n`.
+theorem Nat.sqrtSquareLe ∀ (n: Nat): Nat.sqrt n * Nat.sqrt n ≤ n := (Nat.sqrtSearch n).right.left.read
+
+--| `n` is below the square of the next number after the root.
+theorem Nat.ltSqrtSucc ∀ (n: Nat): n < (Nat.sqrt n + 1) * (Nat.sqrt n + 1) :=
+  rewrite Nat.sqrtSucc n then
+    match (Nat.sqrtSearch n).right.right with
+      | Inl top => rewrite top then arithmetic []
+      | Inr fails => Nat.leqFalse _ n fails
+
+--| Any `r` with `r * r ≤ n < (r + 1) * (r + 1)` is `Nat.sqrt n`: the two
+--| bounds leave room for only one root. A smaller `r` has `r + 1` at most the
+--| root, whose square is at most `n`; a larger one has the root plus one at
+--| most `r`, whose square is at most `n` too.
+theorem Nat.sqrtUnique ∀ (n r: Nat) (low: r * r ≤ n) (high: n < (r + 1) * (r + 1)): r = Nat.sqrt n :=
+  match smaller: Nat.leq (Succ r) (Nat.sqrt n) with
+    | True => Void.impossible (arithmetic [Nat.squareMono (r + 1) (Nat.sqrt n) smaller.read, Nat.sqrtSquareLe n, high])
+    | False =>
+      match larger: Nat.leq (Succ (Nat.sqrt n)) r with
+        | True => Void.impossible (arithmetic [Nat.squareMono (Nat.sqrt n + 1) r larger.read, Nat.ltSqrtSucc n, low])
+        | False => arithmetic [Nat.leqFalse (Succ r) (Nat.sqrt n) smaller, Nat.leqFalse (Succ (Nat.sqrt n)) r larger]
+
+--| The root of a square is the number squared.
+theorem Nat.sqrtMul ∀ (k: Nat): Nat.sqrt (k * k) = k :=
+  (Nat.sqrtUnique (k * k) k (Nat.leRefl (k * k)) (arithmetic [Nat.mulSucc k k])).flipped
+
+--| When `Nat.isSquare n` holds, `Nat.sqrt n` squares to `n`.
+theorem Nat.isSquareWitness ∀ (n: Nat) (square: Nat.isSquare n = True): Nat.sqrt n * Nat.sqrt n = n :=
+  Nat.equalSound _ _ (Eq.trans (Nat.eqIsEqual (Nat.sqrt n * Nat.sqrt n) n).flipped square)
+
+--| `Nat.isSquare` decides whether some `k` has `k * k = n`.
+theorem Nat.isSquareIff ∀ (n: Nat): Nat.isSquare n = True ↔ ∃ (k: Nat) => k * k = n := {
+  forward = square => Witness (Nat.sqrt n) (Nat.isSquareWitness n square),
+  backward = has =>
+    Exists.elim has (k root =>
+      let rooted: Nat.sqrt n = k := rewrite root.flipped then Nat.sqrtMul k
+      Eq.trans (Nat.eqIsEqual (Nat.sqrt n * Nat.sqrt n) n) (rewrite rooted, root then Nat.equalRefl n))
+}
