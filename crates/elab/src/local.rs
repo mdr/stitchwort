@@ -541,9 +541,11 @@ impl Elaborator {
             .map(|(i, d)| (d.meta, i))
             .collect();
         let frozen = |m: usize| self.attempt.store.meta_frozen(m);
-        // A candidate: a local definition, a `match` inside one, or one of
-        // the body's own `match`es not admitted already; finished except for
-        // frozen metavariables; referring to nothing pending.
+        // A candidate: a local definition, a `match` inside one, one of the
+        // body's own `match`es not admitted already, or a lifted proof (so a
+        // `match` in one, or one holding the proofs in its arms, can be);
+        // finished except for frozen metavariables; referring to nothing
+        // pending.
         let early = self.decl.preadmitted.borrow().numbered();
         let mut candidate = Vec::new();
         let mut pending = Vec::new();
@@ -559,7 +561,7 @@ impl Elaborator {
             top.push(d.in_body && !inside);
             let again = early.iter().any(|(_, span, _)| *span == d.span);
             let n = d.env.len();
-            let mut ok = d.local.is_some() || inside || (d.in_body && !again);
+            let mut ok = d.local.is_some() || inside || ((d.in_body || d.proof) && !again);
             // A local definition, and a `match` in one, unfinished but for
             // its rows: used by name, never drafted afresh, it isn't
             // admitted with rows set early.
@@ -653,6 +655,24 @@ impl Elaborator {
                 break;
             }
         }
+        // A lifted proof is admitted early only for a `match` that holds it
+        // (in its arms, or in a proof in them): the next attempt drafts the
+        // others afresh, and none inside a `match` admitted (`lift::lift_proof`).
+        let mut needed: Vec<bool> = drafts.iter().map(|d| !d.proof).collect();
+        let mut work: Vec<usize> = (0..drafts.len())
+            .filter(|&i| candidate[i] && needed[i])
+            .collect();
+        while let Some(i) = work.pop() {
+            for &j in &refers[i] {
+                if !needed[j] {
+                    needed[j] = true;
+                    work.push(j);
+                }
+            }
+        }
+        for (c, n) in candidate.iter_mut().zip(&needed) {
+            *c &= *n;
+        }
         let waiting: Vec<String> = drafts
             .iter()
             .zip(&pending)
@@ -713,7 +733,8 @@ impl Elaborator {
         let mut preadmitted = self.decl.preadmitted.borrow_mut();
         preadmitted.local_spans.extend(wholes);
         for (kept, r) in kept.into_iter().zip(resolved) {
-            // Only a lifted proof is left unresolved, and none is admitted early.
+            // Only a lifted proof is left unresolved (inlined). One admitted
+            // early isn't recorded: the next attempt drafts it afresh.
             let Some(r) = r else { continue };
             match kept {
                 Some(Ok(key)) => {

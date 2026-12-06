@@ -402,6 +402,8 @@ pub(crate) fn lift_proof(cx: &Ctx, proof: Term, goal: &Value) -> Result<Term> {
         || matches!(proof.strip_loc().spine().0, Term::Meta(m) if lifted(*m))
         || !lifts_proofs(cx)?
         || cx.mark_of_type(goal) != ProofMark::Proof
+        // In a `match` admitted early, with its proofs (`Elaborator::preadmit`).
+        || !cx.e.decl.preadmitted.borrow().elaborated_again(cx.span)
     {
         return Ok(proof);
     }
@@ -1305,8 +1307,11 @@ impl Elaborator {
     /// call). Meanwhile each such proof (and each proof it mentions) stands
     /// for itself, as written, and only those solutions are taken back
     /// after. Which proof doesn't matter to a motive or a goal (rule I). A
-    /// proof that can't stand for itself yet (it holds a `match` not lifted
-    /// yet, or an open goal) is left as it is.
+    /// proof holding an open goal can't stand for itself yet, and is left as
+    /// it is; one holding a `match` not lifted yet stands with the `match`
+    /// as its draft's call, and if a motive then can't be checked, the
+    /// attempt fails and the next has the `match` admitted early, with the
+    /// proofs in it (`Elaborator::preadmit`).
     fn check_motives_and_assume_goals(&mut self) -> Result<()> {
         let mut stood = Vec::new();
         let checked = (|| {
@@ -1315,7 +1320,10 @@ impl Elaborator {
                 let Some(d) = drafts.iter().find(|d| d.meta == m) else {
                     continue;
                 };
-                let proof = match self.proof_in_spine(d) {
+                // A `match` in the proof, drafted but not lifted yet, stays
+                // as its frozen metavariable's call; an open goal can't.
+                let keep = |m: usize| self.attempt.store.meta_frozen(m) && !self.is_goal(m);
+                let proof = match self.proof_in_spine(d, &keep) {
                     Ok(proof) => proof,
                     Err(e) if crate::undo::fatal(&e) => return Err(e),
                     Err(_) => continue,
@@ -1693,7 +1701,7 @@ impl Elaborator {
     /// solved with a variable, which mentions nothing. It stays where it was
     /// written instead, the term it was before lifting. Says whether it did.
     fn inline_proof(&self, d: &Draft, ordered: &[usize], joined: &HashSet<DefId>) -> Result<bool> {
-        let proof = self.proof_in_spine(d)?;
+        let proof = self.proof_in_spine(d, &|_| false)?;
         let rec = ordered
             .iter()
             .any(|&l| d.names[l].to_string() == crate::decreasing::REC);
@@ -1712,10 +1720,11 @@ impl Elaborator {
 
     /// A lifted proof's term as written, in its frozen metavariable's
     /// spine, as [`Self::parts`] puts a call's arguments: a proof's draft
-    /// adds no variables of its own.
-    fn proof_in_spine(&self, d: &Draft) -> Result<Term> {
+    /// adds no variables of its own. The unsolved metavariables `keep`
+    /// allows are left in place.
+    fn proof_in_spine(&self, d: &Draft, keep: &dyn Fn(usize) -> bool) -> Result<Term> {
         let base = d.base;
-        let proof = self.unrefine_call(d, &d.body, base, &|_| false)?;
+        let proof = self.unrefine_call(d, &d.body, base, keep)?;
         let spine = spine(&d.env[..base], &d.lets);
         let s = spine.len();
         replace(

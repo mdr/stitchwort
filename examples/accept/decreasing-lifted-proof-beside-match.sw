@@ -46,3 +46,20 @@ def stepDown (n: Nat): Nat
 theorem walkDownOf3: walkDown 3 = 2 := byComputing
 
 theorem stepDownOf3: stepDown 3 = 1 := byComputing
+
+-- The scrutinee's own `decreasing` proof holding a `match`: it stands for
+-- itself in the motive with that `match` as its draft's call.
+def downTo (n: Nat): Nat
+    decreasing n
+:=
+  match n with
+    | Zero => 0
+    | Succ k =>
+      match downTo k
+        [decreasing := (match k with
+          | Zero => arithmetic
+          | Succ _ => arithmetic)] with
+        | Zero => 1
+        | Succ m => m
+
+theorem downToOf3: downTo 3 = 1 := byComputing

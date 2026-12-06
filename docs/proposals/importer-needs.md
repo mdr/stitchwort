@@ -184,7 +184,8 @@ with a bare variable. A generalised `match` whose motive is checked at lifting
 (`check_motives_and_assume_goals`) may mention a lifted proof not declared yet (a recursive call in its
 scrutinee), and so may an open goal's hypotheses: there each proof a motive or a goal mentions
 stands for itself while the motives are checked and the goals assumed, taken back after (a
-proof that can't yet, holding a `match` not lifted yet or an open goal, is left alone). Since
+proof holding an open goal is left alone; a `match` in a proof a motive mentions is admitted
+early, with the proofs in its arms, as any `match` of the body is). Since
 whether a proof is lifted or inlined depends on what the proof mentions, rewriting a proof so
 that it starts or stops mentioning the owner, a `%rec` or an unfinished definition still moves
 the owner's hash, as does using a variable `lift::proof_captures` leaves out. Stage 2's source rule still counts such a proof's references as proof-only, so stage 3
