@@ -45180,12 +45180,12 @@
     {
       "id": 6132,
       "title": "Map.fromUndirectedEdges: neighbour sets from undirected edges, with its spec (AoC 2026 day 6)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "From SW-6131's note §4 (docs/proposals/undirected-graphs.md); needed under every option of D3982, so landed ahead of it. Expected: 35 min.",
+      "body": "From SW-6131's note §4 (docs/proposals/undirected-graphs.md); needed under every option of D3982, so landed ahead of it. Expected: 35 min.\n\nLane: Map.fromUndirectedEdges, Neighbour, Symmetric, Key theorems in Set/Set.sw and Set/Spec.sw; test passes; prelude hashes re-recorded.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
