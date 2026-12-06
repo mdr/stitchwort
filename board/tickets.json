@@ -46013,12 +46013,12 @@
     {
       "id": 6186,
       "title": "Vec brackets stage 3: L-VEC-BRACKETS hint (VCons x xs to [x, ..xs], same term) with quick fix, then a sweep of std and aoc/ (and guide 10-proofs.md:1360)",
-      "status": "next",
+      "status": "doing",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "D3995 yes, after stage 2. Lint Sonnet ~20 min; sweep by DeepSeek or Sonnet, per namespace checks. Folds in SW-6183 follow-ups where they fit.",
+      "body": "D3995 yes, after stage 2. Lint Sonnet ~20 min; sweep by DeepSeek or Sonnet, per namespace checks. Folds in SW-6183 follow-ups where they fit.\n\nBrief: also print Vec.append chains in brackets (from SW-6185); sweep leaves out aoc/src/Aoc/Year2026/Day06 (the AoC session is editing it).",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
