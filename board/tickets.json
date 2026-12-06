@@ -45848,8 +45848,8 @@
     {
       "id": 6175,
       "title": "Hover on a statement in a block shows the rest of the block's type, not the statement's: grid.toLayout.checkFits wiring square.side shows {Fail} LightId, should be {Fail} ()",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "editor-playground",
