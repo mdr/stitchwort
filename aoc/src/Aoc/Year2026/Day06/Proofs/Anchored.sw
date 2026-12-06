@@ -135,7 +135,6 @@ theorem findNone ∀ (xs: List a) (p: a → Bool) (none: xs.find p = None) (x: a
             | Inl same => rewrite <- same then holds
             | Inr later => findNone rest p none x later
 
---| The symmetry that undoes this one.
 def Symmetry.inverse (symmetry: Symmetry): Symmetry :=
   if symmetry.transposed then
     { transposed = True, rowsReversed = symmetry.columnsReversed, columnsReversed = symmetry.rowsReversed }

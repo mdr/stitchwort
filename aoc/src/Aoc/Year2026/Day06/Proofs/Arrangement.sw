@@ -54,7 +54,6 @@ theorem arrangesApply ∀ (wiring: Wiring) (side: Nat) (light: Position → Ligh
         (adjacentApply symmetry side position other inside otherInside)
   )
 
---| A light's neighbour is a light of the wiring.
 theorem neighbourIsVertex ∀ (wiring: Wiring) (vertex other: LightId)
     (near: other ∈ wiring.neighbours vertex):
     other ∈ wiring.vertices :=
@@ -80,7 +79,6 @@ theorem memNeighboursAt ∀ (wiring: Wiring) (side: Nat) (light: Position → Li
         rewrite <- at then (wired position next inside nextInside).backward adjacent)
   }
 
---| Lists with no repeats and the same members are as long as each other.
 theorem sameMembersLength ∀ [auto eq: DecEq a] (xs ys: List a)
     (distinct: List.Distinct xs)
     (otherDistinct: List.Distinct ys)

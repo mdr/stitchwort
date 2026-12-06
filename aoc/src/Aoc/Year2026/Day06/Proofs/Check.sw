@@ -54,7 +54,6 @@ theorem memArrangedCells ∀ (light: Position → LightId) (side: Nat) (position
     (position, found) ∈ cells (arrangedRows light side) ↔ InSquare side position ∧ light position = found :=
   Iff.trans (memCells (arrangedRows light side) position found) (cellAtArranged light side position found)
 
---| No light is in two of the arrangement's cells.
 theorem arrangedValuesDistinct ∀ (light: Position → LightId) (side: Nat)
     (injective: ∀ (position other: Position) => InSquare side position
       → InSquare side other

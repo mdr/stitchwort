@@ -33,14 +33,13 @@ type Wiring = UndirectedGraph LightId
 
 def Manual.toWiring (manual: Manual): Wiring := UndirectedGraph.fromEdges (manual.toList.flatMap .wires)
 
---| A light inside the grid has four neighbours; one on its border has fewer.
 def interiorDegree: Nat := 4
 
---| A light's neighbours that are on the border too: on the border, the one before it and the one after.
+--| For a light on the border: the one before it and the one after.
 def Wiring.borderNeighbours (wiring: Wiring) (light: LightId): List LightId :=
   (wiring.neighbours light).toList.filter (other => wiring.degree other < interiorDegree)
 
---| A corner light, and the neighbour below it: the other goes along the top.
+--| Its other neighbour goes along the top.
 type Corner = { light: LightId, below: LightId }
 
 def Wiring.getArbitraryCorner (wiring: Wiring): {Fail} Corner :=
@@ -50,10 +49,9 @@ def Wiring.getArbitraryCorner (wiring: Wiring): {Fail} Corner :=
 
 def unplaced (placed lights: Set LightId): List LightId := lights.toList.filter (∉ placed)
 
---| A square of lights with a middle one.
 type Square = { side: Nat, odd: side % 2 = 1 }
 
---| The middle row, which is also the middle column.
+--| Also the middle column.
 def Square.middle (square: Square): Fin square.side :=
   Fin.ofNatLt square.side (square.side / 2) (arithmetic [square.odd, Nat.divModEq square.side 2])
 
@@ -66,7 +64,7 @@ def Wiring.getSquare (wiring: Wiring): {Fail} Square :=
 
 type Row (side: Nat) = Vec LightId side
 
---| The lights in the square, row by row from the top.
+--| Rows from the top.
 type Grid (side: Nat) = Vec (Row side) side
 
 --| The next `steps` lights along the border, going on from `current` away from `before`.
@@ -97,16 +95,13 @@ def layOut (wiring: Wiring): (side: Nat) → {Fail} Grid side
     let top: Row (Succ last) := VCons corner.light (walkOn wiring corner.below corner.light last)
     VCons top (rowsBelow wiring top top.toList.toSet last)
 
---| Where each light goes.
 type Layout = BiMap Position LightId
 
 def placeLights (grid: Grid side): {Fail} Layout :=
   cells (grid.toList.map .toList) |> .toBiMap |> .orFail "a light is placed twice"
 
---| The positions next to `position` inside the square.
 def gridNeighbours (side: Nat) (position: Position): List Position := position.neighbours.filter (.within side side)
 
---| Whether the layout fills the square, and every light's wires go to exactly the lights next to it.
 def Layout.fitsWiring (layout: Layout) (wiring: Wiring) (side: Nat): Bool :=
   layout.size == side * side
     && layout.toList.all ((position, light) =>
@@ -125,7 +120,6 @@ def solvePart1 (manual: Manual): {Fail} LightId :=
 def Layout.positionOf (layout: Layout) (light: LightId): {Fail} Position :=
   layout.keyOf light |> .orFail "light ${light.value} isn't in the grid"
 
---| A light the manual says where to put, to orient the grid.
 type Anchor = { light: LightId, at: Coords YDown }
 
 def anchors: List Anchor := [
@@ -158,9 +152,8 @@ def Placement.place (placement: Placement) (position: Position): Coords YDown :=
 
 def sameCoords (coords other: Coords YDown): Bool := coords.x == other.x && coords.y == other.y
 
---| The placement in this orientation that puts every anchored position where it's anchored, if any:
---| the first anchor and the next at another position settle the spacing, which must be positive, and
---| the offset, and every anchor must then agree.
+--| The first anchor and the next at another position settle the spacing and offset; every anchor must
+--| then agree.
 def fitPlacement (anchored: List (Position, Coords YDown)) (orientation: Orientation): Option Placement :=
   match anchored with
     | [(first, firstAt), ..rest] =>

@@ -16,7 +16,6 @@ theorem vecToListGetBound ∀ (v: Vec a n) (index: Nat) (found: a) (got: v.toLis
     | VCons x rest, Zero => arithmetic
     | VCons x rest, Succ index => arithmetic [vecToListGetBound rest index found got]
 
---| The rows a grid is placed from.
 def gridRows (grid: Grid side): List (List LightId) := grid.toList.map Vec.toList
 
 theorem cellAtGrid ∀ (grid: Grid side) (row column: Fin side):
