@@ -12,6 +12,10 @@ test "four lights in a square have no middle" :=
   trySolve1 "1-2,3\n4-2,3\n" == Err "a square of side 2 has no middle light"
 test "three lights don't make a square" := trySolve1 "1-2\n2-3\n" == Err "3 lights don't make a square"
 
+--| Nine lights: a loop of four the border walk goes round twice, and a path of five wired to nothing on it.
+test "a border with nothing inside it fails" :=
+  trySolve1 "1-2,4\n3-2,4\n5-6\n6-7\n7-8\n8-9\n" == Err "no lights lie inside the ring"
+
 def exampleAnchors: List Anchor := [
   { light = LightId 1, at = { x = 11, y = 20 } },
   { light = LightId 2, at = { x = 10, y = 22 } },
