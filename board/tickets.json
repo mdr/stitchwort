@@ -45822,7 +45822,7 @@
     {
       "id": 6173,
       "title": "std: Vec.append, Vec.snoc, Vec.cast with lemmas (Lean/Agda/Rocq have them)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
@@ -45996,15 +45996,19 @@
     {
       "id": 6185,
       "title": "Vec brackets stage 2: Vec.append and Vec.cast with lemmas; spreads anywhere and several spreads in a Vec literal ([..u, x, ..v]); drop the not-yet refusal",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "docs/proposals/vec-literals.md stage 2 (D3993, D3994). Absorbs SW-6173 (Vec.append/snoc/cast). Opus, est. 45 min.",
+      "body": "docs/proposals/vec-literals.md stage 2 (D3993, D3994). Absorbs SW-6173 (Vec.append/snoc/cast). Opus, est. 45 min.\n\nOpus, 14 min (est. 45). Vec.append/snoc/cast + 9 lemmas; spreads anywhere lower to append chains (5 ByHand pairs); reordered lengths get E-VEC-LENGTH pointing to v.cast (Nat.addComm n m). Call: cast takes the vector first (L-RECEIVER-FIRST).",
       "created": "2026-12-06",
       "updated": "2026-12-06",
-      "commits": []
+      "commits": [
+        "f9a93c1bd",
+        "794bdd2a3",
+        "4c9dd9cb9"
+      ]
     },
     {
       "id": 6186,
