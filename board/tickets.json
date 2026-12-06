@@ -1,5 +1,5 @@
 {
-  "next": 6185,
+  "next": 6187,
   "tickets": [
     {
       "id": 47,
@@ -45827,7 +45827,7 @@
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "From SW-6172; useful whatever D3993 decides; stage 2 of vec-literals.md needs append and cast.",
+      "body": "From SW-6172; useful whatever D3993 decides; stage 2 of vec-literals.md needs append and cast.\n\nFolded into Vec brackets stage 2 (6 Dec).",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
@@ -45986,6 +45986,32 @@
       "labels": [],
       "epic": "goal-as-written",
       "body": "Found verifying SW-6181 (6 Dec 2026): INSTA_UPDATE on goal_index::goal_examples_in_the_index rewrote server__goal_index__goal_index__match-induct-list-cases.snap (reverted, not accepted). The note listing the arm's other alternatives (in eq1) now prints a computed 0 instead of countAbove k []. Likely today's lifting (SW-6146/6163) or SW-6161's as-written changes. Find the commit, decide whether as written should stay (goal-as-written: yes, probably), fix, keep the snapshot. Sonnet, est. 25 min.\n\nCulprit bb2eefb11 (SW-6129): accepted eq1's goal as computed 0 in the running snapshot but not the goal index. Orchestrator's call: restore as written (goal-as-written epic; SW-4449 added the form), keeping SW-6129's natives over stuck calls.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6185,
+      "title": "Vec brackets stage 2: Vec.append and Vec.cast with lemmas; spreads anywhere and several spreads in a Vec literal ([..u, x, ..v]); drop the not-yet refusal",
+      "status": "next",
+      "agent": "Opus",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "docs/proposals/vec-literals.md stage 2 (D3993, D3994). Absorbs SW-6173 (Vec.append/snoc/cast). Opus, est. 45 min.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6186,
+      "title": "Vec brackets stage 3: L-VEC-BRACKETS hint (VCons x xs to [x, ..xs], same term) with quick fix, then a sweep of std and aoc/ (and guide 10-proofs.md:1360)",
+      "status": "next",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "D3995 yes, after stage 2. Lint Sonnet ~20 min; sweep by DeepSeek or Sonnet, per namespace checks. Folds in SW-6183 follow-ups where they fit.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
