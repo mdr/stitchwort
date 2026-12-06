@@ -1,5 +1,5 @@
 {
-  "next": 6163,
+  "next": 6164,
   "tickets": [
     {
       "id": 47,
@@ -45644,6 +45644,19 @@
       "labels": [],
       "epic": "diagnostics",
       "body": "From SW-6145/6156.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6163,
+      "title": "function_induct pin: weave.induct's else case is now ¬(a ≤ b), was (a <= b) = False, since SW-6146: intended? update pin or fix",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "Overmind cycle 6 (96d146bf5): stitchwort-driver proofs function_induct::calls_in_a_scrutinee_or_condition_get_hypotheses. Fails at 7630bde9d (SW-6146 merged), passed at 8b5212ed6. Expected: 25 min.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
