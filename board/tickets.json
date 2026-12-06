@@ -45906,12 +45906,12 @@
     {
       "id": 6179,
       "title": "Regression: L-UNUSED-IMPORT says Exists is unused in crates/cli/tests/server/lsp.rs LOGIC_PROGRAM (used as Std.Exists.Witness and exists (n: Nat) => …); lsp::logic_operators_hover_and_find_references_as_their_definitions fails on main",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "editor-playground",
-      "body": "Found verifying SW-6175 (6 Dec 2026); fails on 90db38738 too, before SW-6175. Suspect today's proof lifting (SW-6146/6159/6165): the Exists use may sit in a lifted %proof theorem whose names the unused-import pass doesn't credit to the file. Find the culprit with git log, fix, keep the test. Sonnet, est. 20 min.",
+      "body": "Found verifying SW-6175 (6 Dec 2026); fails on 90db38738 too, before SW-6175. Suspect today's proof lifting (SW-6146/6159/6165): the Exists use may sit in a lifted %proof theorem whose names the unused-import pass doesn't credit to the file. Find the culprit with git log, fix, keep the test. Sonnet, est. 20 min.\n\nNot a lifting regression. Culprit: SW-5857 (7bd63bc7a, 4 Dec): the editor now shows L-UNUSED-IMPORT hints, and LOGIC_PROGRAM's import Std (Exists, Iff) was never used (sugar resolves by canonical name; Std.Exists.Witness is a qualified path). Fix: drop the import in the test, hover now prints Std.Iff (2a6f60bed). Lint is right; no new example.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
