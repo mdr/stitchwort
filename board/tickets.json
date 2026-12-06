@@ -45812,7 +45812,7 @@
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "D3992 yes (Matt, 6 Dec 2026): Opus paper lane. From day 6's VCons next (walkOn wiring current next fewer). Expected: 35 min.\n\nOpus, 5 min (est. 35). Paper docs/proposals/vec-literals.md; D3993-D3995 on the decisions page.\n\nD3993 yes (Matt, on the decisions page, 6 Dec 2026). D3994 and D3995 still open; stage 1 waits for D3994 and Matt's go-ahead (lanes paused).",
+      "body": "D3992 yes (Matt, 6 Dec 2026): Opus paper lane. From day 6's VCons next (walkOn wiring current next fewer). Expected: 35 min.\n\nOpus, 5 min (est. 35). Paper docs/proposals/vec-literals.md; D3993-D3995 on the decisions page.\n\nD3993 yes (Matt, on the decisions page, 6 Dec 2026). D3994 and D3995 still open; stage 1 waits for D3994 and Matt's go-ahead (lanes paused).\n\nD3994: special-case Vec, like NonEmptyList (Matt, on the decisions page, 6 Dec 2026). D3995 still open. Stage 1 ready; waits for Matt's go-ahead (lanes paused).",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": [
