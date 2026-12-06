@@ -5,7 +5,7 @@ namespace Aoc.Year2026.Day06.Proofs
 import Aoc.Year2026.Day06 (..)
 import Aoc.Common (Coords, Position, YDown, coordsExt)
 import Aoc.Common.Proofs (manhattanTimes, manhattanZeroOnly, positionExt)
-import Std (DecEq, Eq, Exists, Int, List, Nat, Option, Void)
+import Std (DecEq, Eq, Int, List, Nat, Option, Void)
 
 theorem findFound ∀ (xs: List a) (p: a → Bool) (y: a) (found: xs.find p = Some y): y ∈ xs ∧ p y = True := match xs with
   | [x, ..rest] =>

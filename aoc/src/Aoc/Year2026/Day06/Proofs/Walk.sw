@@ -6,7 +6,7 @@ import Aoc.Year2026.Day06 (..)
 import Aoc.Year2026.Day06.Spec (..)
 import Aoc.Common (Position)
 import Aoc.Common.Proofs (positionExt)
-import Std (DecEq, Eq, Exists, Fail, Iff, List, Nat, Set, Vec, Void)
+import Std (DecEq, Eq, Exists, Fail, List, Nat, Set, Vec, Void)
 
 --| Where the walk along the top came from on reaching `column`: below the corner at the start.
 def behindOnTop: (column: Nat) → Position
@@ -81,8 +81,8 @@ theorem nextAlongTop ∀ (wiring: Wiring) (side: Nat) (light: Position → Light
         ((memNeighboursAt wiring side light here other arranges hereInside).forward
           ((Set.memToList (wiring.neighbours (light here)) other).forward near))
         (position found =>
-          let (member, at) := found
-          let (adjacent, inside) := (memGridNeighbours side here position).forward member
+          let (neighbour, at) := found
+          let (adjacent, inside) := (memGridNeighbours side here position).forward neighbour
           let apart := (adjacentSteps here position).forward adjacent
           let (rowIn, columnIn) := inside
           if rowZero: position.row = 0 then

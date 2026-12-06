@@ -1,0 +1,346 @@
+--| Part 2: the code gives where the one placement that fits the anchors puts the light.
+
+namespace Aoc.Year2026.Day06.Proofs
+import Aoc.Year2026.Day06 (..)
+import Aoc.Year2026.Day06.Spec (..)
+import Aoc.Common (Coords, Position, YDown, coordsExt)
+import Std (BiMap, DecEq, Eq, Exists, Fail, List, Nat, Option, Result, Void)
+
+--| The code lays out a fitting arrangement turned by some symmetry of the square, and its check passes.
+theorem forcedLayout ∀ (wiring: Wiring) (side: Nat) (light: Position → LightId)
+    (arranges: Arranges wiring side light)
+    (wide: 3 ≤ side):
+    ∃ (symmetry: Symmetry) (grid: Grid side) (layout: Layout) => Fail.toResult (() => layOut wiring side) = Ok grid
+      ∧ Fail.toResult (() => placeLights grid) = Ok layout
+      ∧ layout.fitsWiring wiring side = True
+      ∧ (∀ (position: Position) (found: LightId) => layout.get position = Some found
+        ↔ InSquare side position ∧ light (symmetry.apply side position) = found) :=
+  Exists.elim (cornerFound wiring side light arranges wide) (corner foundBoth =>
+    let (found, isVertex, neighbours) := foundBoth
+    Exists.elim neighbours (other listed =>
+      Exists.elim (orientCorner wiring side light corner other arranges wide isVertex listed) (symmetry oriented =>
+        let (atTopLeft, atBelow) := oriented
+        let turned := (position: Position) => light (symmetry.apply side position)
+        let turnedArranges := arrangesApply wiring side light symmetry arranges
+        Exists.elim
+          (layOutForced wiring side turned corner turnedArranges wide found atTopLeft atBelow)
+          (grid laidOut =>
+            let (gridOk, gridRows) := laidOut
+            Exists.elim (placeForced wiring side turned grid turnedArranges gridRows) (layout placedBoth =>
+              let (placeOk, placedAt, size) := placedBoth
+              Witness symmetry
+                (Witness grid
+                  (Witness layout
+                    (Both gridOk
+                      (Both placeOk
+                        (Both (fitsForced wiring side turned layout turnedArranges placedAt size) placedAt))))))))))
+
+theorem lightOfFits ∀ (wiring: Wiring) (side: Nat) (layout: Layout) (position: Position)
+    (fits: Fits wiring side layout)
+    (inside: InSquare side position):
+    layout.get position = Some (lightOf layout position) :=
+  let (filled, _, _) := fits
+  Exists.elim
+    [goal := layout.get position = Some (lightOf layout position)]
+    ((filled position).backward inside)
+    (found isAt => rewrite lightOfAt layout position found isAt then isAt)
+
+--| Soundness: an answer from the code is where a valid placement that puts the anchors in place, on a
+--| layout fitting the wiring, puts the light.
+theorem part2Sound ∀ (manual: Manual) (anchors: List Anchor) (light: LightId) (coords: Coords YDown)
+    (solved: Fail.toResult (() => solvePart2 manual anchors light) = Ok coords):
+    ∃ (side: Nat) (layout: Layout) (placement: Placement) => Fits manual.toWiring side layout
+      ∧ placement.Valid
+      ∧ placement.Anchors layout anchors
+      ∧ (∃ (position: Position) => layout.keyOf light = Some position ∧ placement.place position = coords) :=
+  let wiring := manual.toWiring
+  Exists.elim
+    (solveWiring2Sound wiring anchors light coords (rewrite <- solvePart2Wiring manual anchors light then solved))
+    (reach rest =>
+      Exists.elim rest (side rest =>
+        Exists.elim rest (grid rest =>
+          Exists.elim rest (layout steps =>
+            let (reachOk, sideMade, placeOk, passes, laidOutOk) := steps
+            let (count, wide) := gridReachSound wiring reach reachOk
+            let fits :=
+              checkSound wiring side grid layout
+                (rewrite <- sideMade then wide)
+                (rewrite <- sideMade then count)
+                (placeLightsSound grid layout placeOk)
+                passes
+            Exists.elim (solveLaidOutSound layout anchors light coords laidOutOk) (placement rest =>
+              Exists.elim rest (position found =>
+                let (placed, member, lightAt, placedAt) := found
+                Exists.elim
+                  ((List.memFilterMap (fitPlacement (anchoredOn layout anchors)) placement orientations).forward member)
+                  (orientation both =>
+                    let (inOrientations, fitted) := both
+                    let (sameOrientation, positive, fitsAnchored) :=
+                      fitPlacementSound (anchoredOn layout anchors) orientation placement fitted
+                    let valid: placement.Valid :=
+                      Both (rewrite sameOrientation then orientationsWithin orientation inOrientations) arithmetic
+                    let anchoredRight: placement.Anchors layout anchors := anchor member =>
+                      Exists.elim (placed anchor member) (anchorPosition keyed =>
+                        let pairMember :=
+                          List.memMap anchors anchor member (anchor => (positionAt layout anchor.light, anchor.at))
+                        Witness anchorPosition
+                          (Both keyed
+                            (rewrite <- positionAtOf layout anchor.light anchorPosition keyed then
+                              fitsAnchored (positionAt layout anchor.light, anchor.at) pairMember)))
+                    Witness side
+                      (Witness layout
+                        (Witness placement
+                          (Both fits
+                            (Both valid (Both anchoredRight (Witness position (Both lightAt placedAt))))))))))))))
+
+--| A placement that puts the anchors in place with the anchors all at one position, or none, isn't
+--| the only one: spacing the lights one further apart around that position also does.
+theorem anotherPlacement ∀ (layout: Layout) (anchors: List Anchor) (placement: Placement) (center: Position)
+    (valid: placement.Valid) (anchored: placement.Anchors layout anchors)
+    (together: ∀ (anchor ∈ anchors) => layout.keyOf anchor.light = Some center):
+    ∃ (other: Placement) => other.Valid ∧ other.Anchors layout anchors ∧ other ≠ placement :=
+  match placement with
+    | { orientation, spacing, offset } =>
+      let (within, positive) := valid
+      let other: Placement :=
+        { orientation, spacing = spacing + 1, offset = offset - orientation.apply center.toCoords }
+      Witness other
+        (Both
+          (Both within arithmetic)
+          (Both
+            (anchor member =>
+              Exists.elim (anchored anchor member) (position both =>
+                let (keyed, placedAt) := both
+                let same: position = center := Option.someInjective (rewrite <- keyed then together anchor member)
+                Witness position (Both keyed (rewrite <- placedAt, same then coordsExt _ _ (algebra) (algebra)))))
+            (equal => arithmetic [Eq.cong Placement.spacing equal])))
+
+--| Where the code's layout, a fitting layout turned by `symmetry`, has a light the fitting one has.
+theorem codeKey ∀ (wiring: Wiring) (side: Nat) (layout code: Layout) (symmetry: Symmetry)
+    (found: LightId) (spot: Position)
+    (fits: Fits wiring side layout)
+    (codeAt: ∀ (position: Position) (light: LightId) => code.get position = Some light
+      ↔ InSquare side position ∧ lightOf layout (symmetry.apply side position) = light)
+    (keyed: layout.keyOf found = Some spot):
+    code.keyOf found = Some (symmetry.undo side spot) :=
+  let (filled, _, _) := fits
+  let at := (BiMap.getKeyOf layout spot found).backward keyed
+  let inside := (filled spot).forward (Witness found at)
+  (BiMap.getKeyOf code (symmetry.undo side spot) found).forward
+    ((codeAt (symmetry.undo side spot) found).backward
+      (Both
+        (undoInSquare symmetry side spot inside)
+        (rewrite applyUndo symmetry side spot inside then lightOfAt layout spot found at)))
+
+theorem keyedInSquare ∀ (wiring: Wiring) (side: Nat) (layout: Layout) (found: LightId) (spot: Position)
+    (fits: Fits wiring side layout)
+    (keyed: layout.keyOf found = Some spot):
+    InSquare side spot :=
+  let (filled, _, _) := fits
+  (filled spot).forward (Witness found ((BiMap.getKeyOf layout spot found).backward keyed))
+
+--| What the anchors and the turned layout give together, as the search sees them.
+def SearchSetting (wiring: Wiring) (side: Nat) (layout code: Layout) (symmetry: Symmetry)
+    (anchors: List Anchor) (placement: Placement):
+    Prop :=
+  Fits wiring side layout
+    ∧ (∀ (position: Position) (light: LightId) => code.get position = Some light
+      ↔ InSquare side position ∧ lightOf layout (symmetry.apply side position) = light)
+    ∧ placement.Valid
+    ∧ placement.Anchors layout anchors
+    ∧ (∀ (other: Placement) => other.Valid → other.Anchors layout anchors → other = placement)
+
+theorem anchorPair ∀ (wiring: Wiring) (side: Nat) (layout code: Layout) (symmetry: Symmetry) (anchors: List Anchor)
+    (anchor: Anchor) (spot: Position)
+    (fits: Fits wiring side layout)
+    (codeAt: ∀ (position: Position) (light: LightId) => code.get position = Some light
+      ↔ InSquare side position ∧ lightOf layout (symmetry.apply side position) = light)
+    (member: anchor ∈ anchors)
+    (keyed: layout.keyOf anchor.light = Some spot):
+    (symmetry.undo side spot, anchor.at) ∈ anchoredOn code anchors :=
+  rewrite <- positionAtOf code anchor.light
+        (symmetry.undo side spot)
+        (codeKey wiring side layout code symmetry anchor.light spot fits codeAt keyed) then
+    List.memMap anchors anchor member (anchor => (positionAt code anchor.light, anchor.at))
+
+--| The placement turned with the layout puts the code's anchored positions in place.
+theorem chosenFits ∀ (wiring: Wiring) (side: Nat) (layout code: Layout) (symmetry: Symmetry)
+    (anchors: List Anchor) (placement chosen: Placement)
+    (setting: SearchSetting wiring side layout code symmetry anchors placement)
+    (chosenPlace: ∀ (position: Position) => InSquare side position
+      → chosen.place position = placement.place (symmetry.apply side position)):
+    ∀ (pair ∈ anchoredOn code anchors) => chosen.place pair.fst = pair.snd :=
+  let (fits, codeAt, _, anchored, _) := setting
+  pair member =>
+    Exists.elim
+      (List.memMapElim (anchor => (positionAt code anchor.light, anchor.at)) pair anchors member)
+      (anchor both =>
+        Exists.elim (anchored anchor both.left) (spot spotBoth =>
+          let (keyed, placedAt) := spotBoth
+          let spotInside := keyedInSquare wiring side layout anchor.light spot fits keyed
+          let codeKeyed := codeKey wiring side layout code symmetry anchor.light spot fits codeAt keyed
+          rewrite <- both.right,
+              positionAtOf code anchor.light (symmetry.undo side spot) codeKeyed,
+              chosenPlace (symmetry.undo side spot) (undoInSquare symmetry side spot spotInside),
+              applyUndo symmetry side spot spotInside then
+            placedAt))
+
+--| With exactly one placement, the anchors are at two positions or more, so the search finds the
+--| turned placement in its orientation.
+theorem chosenFound ∀ (wiring: Wiring) (side: Nat) (layout code: Layout) (symmetry: Symmetry)
+    (anchors: List Anchor) (placement chosen: Placement)
+    (setting: SearchSetting wiring side layout code symmetry anchors placement) (chosenValid: chosen.Valid)
+    (chosenPlace: ∀ (position: Position) => InSquare side position
+      → chosen.place position = placement.place (symmetry.apply side position)):
+    fitPlacement (anchoredOn code anchors) chosen.orientation = Some chosen :=
+  let (fits, codeAt, valid, anchored, only) := setting
+  let fitsAnchored := chosenFits wiring side layout code symmetry anchors placement chosen setting chosenPlace
+  let notAlone := (center: Position) (together: ∀ (anchor ∈ anchors) => layout.keyOf anchor.light = Some center) =>
+    Exists.elim (anotherPlacement layout anchors placement center valid anchored together) (other otherFacts =>
+      let (otherValid, otherAnchored, differs) := otherFacts
+      differs (only other otherValid otherAnchored))
+  match listed: anchoredOn code anchors with
+    | [] =>
+      Void.impossible
+        (notAlone { row = 0, column = 0 } (anchor member =>
+          Exists.elim (anchored anchor member) (spot spotBoth =>
+            let pair := anchorPair wiring side layout code symmetry anchors anchor spot fits codeAt member spotBoth.left
+            Void.impossible (rewrite listed at pair then cases))))
+    | [(first, firstAt), ..rest] =>
+      match second: rest.find (((spot, _)) => spot != first) with
+        | Some (next, nextAt) =>
+          let made :=
+            fitPlacementComplete _ chosen first firstAt rest next nextAt listed second chosenValid.right fitsAnchored
+          rewrite listed at made then made
+        | None =>
+          Void.impossible
+            (notAlone (symmetry.apply side first) (anchor member =>
+              Exists.elim (anchored anchor member) (spot spotBoth =>
+                let (keyed, _) := spotBoth
+                let spotInside := keyedInSquare wiring side layout anchor.light spot fits keyed
+                let pair := anchorPair wiring side layout code symmetry anchors anchor spot fits codeAt member keyed
+                let inList: (symmetry.undo side spot, anchor.at) ∈ [(first, firstAt), ..rest] :=
+                  rewrite listed at pair then pair
+                let atFirst: symmetry.undo side spot = first := match inList with
+                  | Inl same => (Eq.cong Pair.fst same).flipped
+                  | Inr later =>
+                    DecEq.sound
+                      (findNone rest
+                        (((spot, _)) => spot != first)
+                        second
+                        (symmetry.undo side spot, anchor.at)
+                        later).read
+                rewrite <- atFirst, applyUndo symmetry side spot spotInside then keyed)))
+
+--| Any orientation the search finds a placement in is the turned placement's.
+theorem onlyChosen ∀ (wiring: Wiring) (side: Nat) (layout code: Layout) (symmetry: Symmetry)
+    (anchors: List Anchor) (placement chosen: Placement)
+    (setting: SearchSetting wiring side layout code symmetry anchors placement)
+    (wide: 2 ≤ side) (chosenValid: chosen.Valid)
+    (chosenPlace: ∀ (position: Position) => InSquare side position
+      → chosen.place position = placement.place (symmetry.apply side position)) (orientation: Orientation)
+    (member: orientation ∈ orientations) (other: Placement)
+    (gives: fitPlacement (anchoredOn code anchors) orientation = Some other):
+    orientation = chosen.orientation :=
+  let (fits, codeAt, valid, anchored, only) := setting
+  let (sameOrientation, otherPositive, otherFits) := fitPlacementSound (anchoredOn code anchors) orientation other gives
+  let otherValid: other.Valid := Both (rewrite sameOrientation then orientationsWithin orientation member) arithmetic
+  Exists.elim (transferPlacement other symmetry.inverse side) (back backFacts =>
+    let (backWithin, backSpacing, backPlace) := backFacts
+    let backValid: back.Valid := Both backWithin (rewrite backSpacing then otherValid.right)
+    let backAnchored: back.Anchors layout anchors := anchor anchorMember =>
+      Exists.elim (anchored anchor anchorMember) (spot spotBoth =>
+        let (keyed, _) := spotBoth
+        let spotInside := keyedInSquare wiring side layout anchor.light spot fits keyed
+        Witness spot
+          (Both keyed
+            (rewrite backPlace spot spotInside, <- undoIsInverse symmetry side spot spotInside then
+              otherFits
+                (symmetry.undo side spot, anchor.at)
+                (anchorPair wiring side layout code symmetry anchors anchor spot fits codeAt anchorMember keyed))))
+    let backSame := only back backValid backAnchored
+    let agree := (spot: Position) (spotInside: InSquare side spot) =>
+      let applied := applyInSquare symmetry side spot spotInside
+      calc other.place spot
+        _ = other.place (symmetry.inverse.apply side (symmetry.apply side spot)) :=
+          rewrite <- undoIsInverse symmetry side (symmetry.apply side spot) applied,
+              undoApply symmetry side spot spotInside
+        _ = back.place (symmetry.apply side spot) := (backPlace (symmetry.apply side spot) applied).flipped
+        _ = placement.place (symmetry.apply side spot) := rewrite backSame
+        _ = chosen.place spot := (chosenPlace spot spotInside).flipped
+    let same := placementDetermined other chosen side wide otherValid chosenValid agree
+    rewrite <- sameOrientation, same)
+
+--| Correctness: given a layout of the wiring as a square with a middle, and exactly one valid
+--| placement that puts the anchors in place, the code gives where that placement puts the light.
+theorem part2Correct ∀ (manual: Manual) (anchors: List Anchor) (light: LightId) (side: Nat) (layout: Layout)
+    (placement: Placement) (position: Position)
+    (grid: IsOddGrid manual.toWiring side layout)
+    (wide: 3 ≤ side)
+    (valid: placement.Valid) (anchored: placement.Anchors layout anchors)
+    (only: ∀ (other: Placement) => other.Valid → other.Anchors layout anchors → other = placement)
+    (lightAt: layout.keyOf light = Some position):
+    Fail.toResult (() => solvePart2 manual anchors light) = Ok (placement.place position) :=
+  let wiring := manual.toWiring
+  let (fits, odd) := grid
+  let arranges := fitsArranges wiring side layout fits
+  let reachOk := gridReachOk wiring side (vertexCount wiring side (lightOf layout) arranges) odd wide
+  let sideEq: sideFor (side / 2) = side := arithmetic [Nat.divModEq side 2]
+  let sideGiven: Fail.toResult (() => sideFor (gridReach wiring)) = Ok side :=
+    rewrite sideOk wiring (side / 2) reachOk, sideEq
+  Exists.elim (forcedLayout wiring side (lightOf layout) arranges wide) (symmetry rest =>
+    Exists.elim rest (codeGrid rest =>
+      Exists.elim rest (code steps =>
+        let (gridOk, placeOk, passes, codeAt) := steps
+        let setting: SearchSetting wiring side layout code symmetry anchors placement :=
+          Both fits (Both codeAt (Both valid (Both anchored only)))
+        let placedCode: ∀ (anchor ∈ anchors) => ∃ (spot: Position) => code.keyOf anchor.light = Some spot :=
+          anchor member =>
+            Exists.elim (anchored anchor member) (spot both =>
+              Witness
+                (symmetry.undo side spot)
+                (codeKey wiring side layout code symmetry anchor.light spot fits codeAt both.left))
+        Exists.elim (transferPlacement placement symmetry side) (chosen chosenFacts =>
+          let (chosenWithin, chosenSpacing, chosenPlace) := chosenFacts
+          let chosenValid: chosen.Valid := Both chosenWithin (rewrite chosenSpacing then valid.right)
+          let single: orientations.filterMap (fitPlacement (anchoredOn code anchors)) = [chosen] :=
+            filterMapSingle orientations
+              (fitPlacement (anchoredOn code anchors))
+              chosen.orientation
+              chosen
+              orientationsDistinct
+              (withinOrientations chosen.orientation chosenWithin)
+              (chosenFound wiring side layout code symmetry anchors placement chosen setting chosenValid chosenPlace)
+              (onlyChosen wiring side layout code symmetry anchors placement chosen setting arithmetic chosenValid
+                  chosenPlace)
+          let positionInside := keyedInSquare wiring side layout light position fits lightAt
+          let laidOut :=
+            solveLaidOutOk code anchors light chosen
+              (symmetry.undo side position)
+              placedCode
+              single
+              (codeKey wiring side layout code symmetry light position fits codeAt lightAt)
+          let steps2 := solveWiring2Steps wiring anchors light side codeGrid code sideGiven gridOk placeOk passes
+          calc Fail.toResult (() => solvePart2 manual anchors light)
+            _ = Fail.toResult (() => solveWiring2 wiring anchors light) := solvePart2Wiring manual anchors light
+            _ = Fail.toResult (() => solveLaidOut code anchors light) := steps2
+            _ = Ok (chosen.place (symmetry.undo side position)) := laidOut
+            _ = Ok (placement.place position) :=
+              rewrite chosenPlace (symmetry.undo side position) (undoInSquare symmetry side position positionInside),
+                  applyUndo symmetry side position positionInside))))
+
+--| Completeness: given a layout of the wiring as a square with a middle, a light of the wiring, and
+--| exactly one valid placement that puts the anchors in place, the code gives an answer.
+theorem part2Complete ∀ (manual: Manual) (anchors: List Anchor) (light: LightId) (side: Nat)
+    (layout: Layout) (placement: Placement)
+    (grid: IsOddGrid manual.toWiring side layout)
+    (wide: 3 ≤ side)
+    (valid: placement.Valid) (anchored: placement.Anchors layout anchors)
+    (only: ∀ (other: Placement) => other.Valid → other.Anchors layout anchors → other = placement)
+    (isLight: light ∈ manual.toWiring.vertices):
+    ∃ (coords: Coords YDown) => Fail.toResult (() => solvePart2 manual anchors light) = Ok coords :=
+  let ((_, placed, _), _) := grid
+  Exists.elim ((placed light).backward isLight) (position lightAt =>
+    Witness
+      (placement.place position)
+      (part2Correct manual anchors light side layout placement position grid wide valid anchored only lightAt))
