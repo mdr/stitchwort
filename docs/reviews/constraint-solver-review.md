@@ -105,3 +105,50 @@ variables not yet branched on, with no fuel; `link` as forward checking with
 either argument order, and `linkFully` for arc consistency; `is` as a pruning, so
 it can't leave a variable's values; a constraint on an undeclared variable never
 holds; each of the four wrong answers has a test.
+
+# Follow-up: performance (Fable, 6 Dec 2026)
+
+After the restructure, day 6 took 12.5 s (the prototype 1.5 s, `layOut` 0.45 s).
+
+**Diagnosis**, confirmed by the profile's counts: every pass, `allDifferent`
+removed every settled position from every unsettled light, again. The useful work
+is about 1.4 million removals (each settled position from each light, once); the
+solver did 16.65 million, about three quarters of the run. Smaller costs that
+matter once that goes: `KeepOnly`'s first use on a light scans its whole domain;
+`Store.value` on an `Excluding` variable with one candidate left computes a set
+difference each call; branching uses `KeepOnly (== value)`. Iterating the smaller
+set in `Remove` is only a constant factor.
+
+**Recommendation**, the standard design (Gecode's propagation conditions and
+advisors, Choco's `propagate(varIdx, mask)`, FaCiLe's wake-up events): tell each
+constraint which of its variables changed since it last ran, let it say which
+changes wake it (`WhenSettled`, `WhenNarrowed`), and run a queue, narrowest scope
+first, instead of passes. After branching, only the branched variable's watchers
+run. Constraints stay stateless values.
+
+**Proofs**: the law gains "for any changed set" and no new obligation; the changed
+set, `wake` and the order decide only how much is pruned. Soundness is the leaf
+check, unchanged. Completeness never needed a fixpoint: each pruning keeps every
+solution, branching tries every candidate. Termination is the pair (store size,
+queue size). Don't prove the queue reaches the passes' fixpoint; Gecode calls its
+order "a suggestion and not a requirement".
+
+**Rejected**: a worklist alone (`allDifferent` watches every light); per-constraint
+state (needs an invariant in each constraint's contract; add it when a
+matching-based `allDifferent` needs it); constraints returning successors;
+value-level deltas (AC-5); restoring "skip lights not yet narrowed" (the leak);
+sharing removed sets between lights, the only route to `layOut`'s speed, which
+shapes the store around one puzzle.
+
+**Estimates** (not measured): change sets 2–3 s; plus the queue 1.2–2 s; plus a
+set-based `Keep` pruning and `link` from a partner function 1–1.5 s.
+
+**Order**: change sets and queue together; then `Keep` with `link` from neighbours
+(also for `is` and branching); then turning `Excluding` into `Within` once most
+values are gone. Later: "done, don't wake me", per-constraint state, value deltas.
+
+Sources verified: [Gecode MPG](https://www.gecode.org/doc-latest/MPG.pdf)
+(propagation conditions, queues, advisors ch. 27); [Schulte and Stuckey, Efficient
+Constraint Propagation Engines](https://arxiv.org/abs/cs/0611009) (correctness, event
+sets §5, arity-ordered queues §6.2). From search snippets only: AC-5, FaCiLe's
+events, Choco's propagator API.
