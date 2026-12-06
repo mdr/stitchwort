@@ -45354,15 +45354,18 @@
     {
       "id": 6143,
       "title": "std_library: decision-procedure list misses List.decSubset; index misses .time/.unfold names (two failing driver tests)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "Found by SW-6137's verifier (6 Dec): stitchwort-driver binary library std_library::no_library_file_declares_a_decision_procedure (List.decSubset, from SW-5735 set operators, not in the expected core list: decide whether it belongs in the core per D58 or the list is stale) and std_library::the_index_holds_exactly_the_names_an_eager_load_makes ('declared but not in the index': Std.*.time and Std.*.unfold names, likely from the cost-bounds/function-equation work). Both slow tests (~80 s), probably failing since before today. Log: scratchpad verify-6137.log.",
+      "body": "Found by SW-6137's verifier (6 Dec): stitchwort-driver binary library std_library::no_library_file_declares_a_decision_procedure (List.decSubset, from SW-5735 set operators, not in the expected core list: decide whether it belongs in the core per D58 or the list is stale) and std_library::the_index_holds_exactly_the_names_an_eager_load_makes ('declared but not in the index': Std.*.time and Std.*.unfold names, likely from the cost-bounds/function-equation work). Both slow tests (~80 s), probably failing since before today. Log: scratchpad verify-6137.log.\n\nModel result: Sonnet, worked, 14 min (est. 30). Test-only: four decision procedures added to the D58 list (each decides a proposition about its own file's type); f.time/failTime/unfold skipped by the index test (made on demand, resolve as owner + field).",
       "created": "2026-12-06",
       "updated": "2026-12-06",
-      "commits": []
+      "commits": [
+        "1f6dd1f3c",
+        "2d3055c15"
+      ]
     },
     {
       "id": 6144,
