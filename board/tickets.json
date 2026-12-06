@@ -45599,12 +45599,12 @@
     {
       "id": 6159,
       "title": "Lift remaining proof arguments too: other auto proof args (index bounds) and non-tactic [h := …] proofs (importer-needs §3.2 \"Not yet\")",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "From SW-6146.",
+      "body": "From SW-6146.\n\nOpus lane, 6 Dec: done in 86dea354c, ~15 min (est. 50). Lifted now: every proof auto finds for an auto Prop parameter (index bounds, rem/% non-zero, decreasing on any call) and every [h := …] whose parameter is a Prop (tactic or plain term). decreasing_proof_arg replaced by lift::auto_proof_arg. 73 new %proof theorems in hash snapshots (std: Args.misuse, Array.readLt, ExitStatus.failure/success, List.chunksOf, Mod.ofNat, Nat.digits, Nat.gcd/extendedGcd %step, NonEmptyList.sortBy, Text.split); 423 hash lines moved (owners + cascade); none vanished; pins test passes. Not lifted: plain proof terms passed positionally; implicit Prop args found by unification.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
