@@ -43839,15 +43839,17 @@
     {
       "id": 6035,
       "title": "Check what [?x] parses to today (a hole applied to x?); if so, consider a warning",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-6029 (Fable): relevant to Dart's ?x optional elements. DeepSeek, 15 min.",
+      "body": "From SW-6029 (Fable): relevant to Dart's ?x optional elements. DeepSeek, 15 min.\n\nLane (Sonnet): before the change [?x] parsed to the hole ? applied to x; with x : Nat in a List Nat it checked as an open goal (x: Nat |- Nat -> Nat), a warning, exit 0; only audit failed. Now a parse error at a list item written ?name with no space: '? before an item doesn't make it optional', note pointing to [a, ..opt, b] (works today). Example list-question-item + snapshot. Narrowing: [?f] with f adjacent now errors where it was an open goal; [? x] and [?] unchanged.",
       "created": "2026-12-04",
       "updated": "2026-12-06",
-      "commits": []
+      "commits": [
+        "8e46a0ba3"
+      ]
     },
     {
       "id": 6036,
@@ -43985,15 +43987,17 @@
     {
       "id": 6045,
       "title": "Nested guarded item [if c => if d => x]: inner d => x reads as a lambda ('expected then'); add a note",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-6036. DeepSeek, 15 min.",
+      "body": "From SW-6036. DeepSeek, 15 min.\n\nLane (Sonnet, ~35 min): nested guarded item gets the error 'a guarded item's item can't be a guarded item', note 'put both conditions in one: [if c && d => x]'. Cause: the inner if is now read in item mode (item_start/guard_item_start), so its condition stops at => instead of reading d => x as a lambda; [if c => if d then x else y] still parses. The comma-qualifier form [if c, if d => x] is not implemented yet, so the note doesn't offer it. Example list-guarded-item-guarded + snapshot.",
       "created": "2026-12-04",
       "updated": "2026-12-06",
-      "commits": []
+      "commits": [
+        "8e46a0ba3"
+      ]
     },
     {
       "id": 6046,
