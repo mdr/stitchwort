@@ -1,5 +1,5 @@
 {
-  "next": 6143,
+  "next": 6144,
   "tickets": [
     {
       "id": 47,
@@ -45334,6 +45334,19 @@
       "labels": [],
       "epic": "std-library",
       "body": "D3986: written when a program needs it.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6143,
+      "title": "std_library: decision-procedure list misses List.decSubset; index misses .time/.unfold names (two failing driver tests)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "Found by SW-6137's verifier (6 Dec): stitchwort-driver binary library std_library::no_library_file_declares_a_decision_procedure (List.decSubset, from SW-5735 set operators, not in the expected core list: decide whether it belongs in the core per D58 or the list is stale) and std_library::the_index_holds_exactly_the_names_an_eager_load_makes ('declared but not in the index': Std.*.time and Std.*.unfold names, likely from the cost-bounds/function-equation work). Both slow tests (~80 s), probably failing since before today. Log: scratchpad verify-6137.log.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
