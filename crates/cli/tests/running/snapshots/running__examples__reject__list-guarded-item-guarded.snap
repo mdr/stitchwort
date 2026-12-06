@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: a guarded item's item can't be a guarded item
+   ╭─[ reject/list-guarded-item-guarded.sw:7:61 ]
+   │
+ 7 │ def some (c d: Bool) (x: Nat): List Nat := [0, if c => if d => x]
+   │                                                             ─┬  
+   │                                                              ╰── here
+   │ 
+   │ Note: put both conditions in one: `[if c && d => x]`
+───╯

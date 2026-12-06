@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: `?` before an item doesn't make it optional
+   ╭─[ reject/list-question-item.sw:6:46 ]
+   │
+ 6 │ def items (opt: Option Nat): List Nat := [0, ?opt]
+   │                                              ──┬─  
+   │                                                ╰─── here
+   │ 
+   │ Note: `?` is a hole, so `?x` would be a hole applied to `x`; to include an `Option` in a list when it holds a value, spread it: `[a, ..opt, b]`
+───╯
