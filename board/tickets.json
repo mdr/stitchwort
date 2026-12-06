@@ -1,5 +1,5 @@
 {
-  "next": 6144,
+  "next": 6146,
   "tickets": [
     {
       "id": 47,
@@ -45293,7 +45293,7 @@
     {
       "id": 6139,
       "title": "Example snapshots after lazy natives: review every goals and reject kind diff, fix display regressions, accept the rest with reasons",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [],
@@ -45301,7 +45301,10 @@
       "body": "SW-6129's merge verifier (6 Dec): goals kind (goals/subset: new L-SUBSET hint) and reject kind (arithmetic-rewrite-wrong-way shows rest.foldLeft (Add.zero + c); nested-data-auto-other-list shows q.size < Succ (...); param-default-shown note 'x + 4 * x' for '5 * x'; rewrite-waits-then-fails looks for c.size + 1 not Succ c.size plus a new note; union-map; possibly more, the sweep stops at the first mismatch per file). Log: scratchpad verify-6129.log. Expected: 45 min.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
-      "commits": []
+      "commits": [
+        "43d543b91",
+        "2d84f7e60"
+      ]
     },
     {
       "id": 6140,
@@ -45355,6 +45358,32 @@
       "labels": [],
       "epic": "std-library",
       "body": "Found by SW-6137's verifier (6 Dec): stitchwort-driver binary library std_library::no_library_file_declares_a_decision_procedure (List.decSubset, from SW-5735 set operators, not in the expected core list: decide whether it belongs in the core per D58 or the list is stale) and std_library::the_index_holds_exactly_the_names_an_eager_load_makes ('declared but not in the index': Std.*.time and Std.*.unfold names, likely from the cost-bounds/function-equation work). Both slow tests (~80 s), probably failing since before today. Log: scratchpad verify-6137.log.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6144,
+      "title": "folds_mul misses numbers behind a glued call: k 5 * x (or a defaulted factor) unfolds to x + 4 * x where 5 * x stays folded",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From SW-6139 (crates/core/src/native.rs, evaluation; predates lazy natives). Would restore 5 * x in reject/param-default-shown. Low priority; kernel-crate evaluation, so Opus + review.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6145,
+      "title": "E-AUTO-STUCK: add a computed-form note like E-REFL's (computing gives q.size ≤ helper items)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From SW-6139: after lazy natives the message shows the as-written goal only (D3964); a note would bring back what the old message showed.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
