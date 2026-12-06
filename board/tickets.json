@@ -1,5 +1,5 @@
 {
-  "next": 6133,
+  "next": 6136,
   "tickets": [
     {
       "id": 47,
@@ -42077,9 +42077,9 @@
       "where": ".claude/worktrees/SW-5909",
       "labels": [],
       "epic": "performance",
-      "body": "From SW-5899 (docs/proposals/consume-once.md). After stage 2. Sonnet, 20 min.\n\nD3951 not now; the pilot decides whether inference is enough (warning → error later).\n\n20:24: lane started, Opus (pilot also gathers D3951 evidence: what an error rule would refuse), est. 40 min. Matt 4 Dec ~20:30: consider whether this should be an error rather than a warning.\n\n20:37: lane done (f0633e48f, 11 min, est. 40). 23 sites, 4 warnings (2 right, 2 false), 4 silent copy shapes. D3951 on the decisions page. Findings SW-6011 SW-6012 SW-6013 SW-6014 SW-6015 SW-6016.\n\nMerged (report only). D3955 on the decisions page. Model result: Opus, worked, 11 min (est. 40).",
+      "body": "From SW-5899 (docs/proposals/consume-once.md). After stage 2. Sonnet, 20 min.\n\nD3951 not now; the pilot decides whether inference is enough (warning → error later).\n\n20:24: lane started, Opus (pilot also gathers D3951 evidence: what an error rule would refuse), est. 40 min. Matt 4 Dec ~20:30: consider whether this should be an error rather than a warning.\n\n20:37: lane done (f0633e48f, 11 min, est. 40). 23 sites, 4 warnings (2 right, 2 false), 4 silent copy shapes. D3951 on the decisions page. Findings SW-6011 SW-6012 SW-6013 SW-6014 SW-6015 SW-6016.\n\nMerged (report only). D3955 on the decisions page. Model result: Opus, worked, 11 min (est. 40).\n\nD3955 (Matt, 6 Dec): keep W-ARRAY-COPY a warning only, no opt-in error setting for now; the false/missed-case fixes (SW-6011..6015, SW-5984) stay on the backlog.",
       "created": "2026-12-04",
-      "updated": "2026-12-04",
+      "updated": "2026-12-06",
       "commits": [
         "f0633e48f"
       ]
@@ -43574,14 +43574,14 @@
     {
       "id": 6016,
       "title": "W-ARRAY-COPY: per-definition allow and a per-project level (warning | error), like check: open-goals",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "From the SW-5909 consume-once pilot (docs/reviews/SW-5909-consume-once-pilot.md has the repro). Waits on D3951. Sonnet, 30 min.",
+      "body": "From the SW-5909 consume-once pilot (docs/reviews/SW-5909-consume-once-pilot.md has the repro). Waits on D3951. Sonnet, 30 min.\n\nD3955 (Matt, 6 Dec): not wanted for now (warning only).",
       "created": "2026-12-04",
-      "updated": "2026-12-04",
+      "updated": "2026-12-06",
       "commits": []
     },
     {
@@ -45176,7 +45176,7 @@
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "Requested by the AoC 2018 session for Matt (6 Dec 2026), for AoC 2026 day 6: build from edges listed from one end, neighbours u : Set v, degree, spec v ∈ neighbours u ↔ edge listed either way. Paper lane: docs/proposals/undirected-graphs.md, D questions for the decisions page, plus a minimal API that could land at once without prejudging the design. Expected: 30 min.",
+      "body": "Requested by the AoC 2018 session for Matt (6 Dec 2026), for AoC 2026 day 6: build from edges listed from one end, neighbours u : Set v, degree, spec v ∈ neighbours u ↔ edge listed either way. Paper lane: docs/proposals/undirected-graphs.md, D questions for the decisions page, plus a minimal API that could land at once without prejudging the design. Expected: 30 min.\n\nD3982-D3984 answered yes (Matt, 6 Dec 09:05): UndirectedGraph wrapper type, the names as proposed (self-loop counts once in degree), unweighted.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
@@ -45196,6 +45196,45 @@
         "d91ecdadb",
         "61e9512a7"
       ]
+    },
+    {
+      "id": 6133,
+      "title": "UndirectedGraph: type, builders, neighbours/degree, toGraph, components without symmetry proof (D3982-D3984)",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "docs/proposals/undirected-graphs.md §3 and §7 item 2, as answered by D3982-D3984 (Matt, 6 Dec). Expected: 45 min.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6134,
+      "title": "2024 day 23 onto UndirectedGraph (its Links spec becomes neighboursFromEdges)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "aoc-older",
+      "body": "From docs/proposals/undirected-graphs.md §7 item 3; after the UndirectedGraph lane.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6135,
+      "title": "2025 day 8 part 1 onto UndirectedGraph.components, if it reads better than its label map",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "aoc-older",
+      "body": "From docs/proposals/undirected-graphs.md §7 item 3. Part 2 joins incrementally (union-find), not served by components.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
     }
   ]
 }
