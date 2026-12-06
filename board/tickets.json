@@ -45667,15 +45667,18 @@
     {
       "id": 6164,
       "title": "Test: an if whose condition proof only a lifted proof could use stays plain (no %plain for List.replace etc.), so its statement form can't drift unnoticed",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "From SW-6163.",
+      "body": "From SW-6163.\n\nModel result: Sonnet, worked (shown failing with the SW-6163 fix reverted), 14 min (est. 25).",
       "created": "2026-12-06",
       "updated": "2026-12-06",
-      "commits": []
+      "commits": [
+        "8524081d3",
+        "2ab0f3687"
+      ]
     }
   ]
 }
