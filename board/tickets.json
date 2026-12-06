@@ -45391,12 +45391,12 @@
     {
       "id": 6146,
       "title": "Importers need only statements, stage 1: proofs nested in definitions become sealed theorems (D3977)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "docs/proposals/importer-needs.md §3.2, §10 stage 1. D3976/D3977 yes (Matt, 6 Dec). Expected: 90 min.",
+      "body": "docs/proposals/importer-needs.md §3.2, §10 stage 1. D3976/D3977 yes (Matt, 6 Dec). Expected: 90 min.\n\nProgress (Opus lane, 6 Dec): lifting built (lift::lift_proof, Draft.proof; theorems owner.%proofN, sealed as every theorem). Lifted: decreasing arguments (auto or named) and tactic expressions proving propositions, in top-level computing bodies. Stays inline when the theorem can't stand alone (statement/captures mention the unfinished owner, captures %rec, or auto found a bare variable); recorded in importer-needs.md §3.2 'As built'. Decreasing examples, new example decreasing-lifted-proof, examples::soundness (all tier) pass; std List/Toolkit + Graph/Search and AoC 2025 Day02 check.\n\nDone (Opus lane, ~60 min of 90): lifted theorems also capture every proof hypothesis in scope and take the goal as written, so a proof rewrite moves only the theorem's hash (new test hash_stability::rewriting_a_lifted_proof_moves_only_its_theorem). Hash snapshots re-recorded (58 files). Tests: decreasing accepted/rejected/goal examples, examples::soundness (all tier), hash_stability (all 19 via snap:hashes); std List/Toolkit + Graph/Search, AoC 2025 Day02 check. Commits 0cf65f74a, a5b9c3802, 3edef8537. Needs Opus review (generates kernel terms).",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
