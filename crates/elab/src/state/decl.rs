@@ -153,6 +153,10 @@ pub(crate) struct Decl {
     /// place first, only after its application's expected type, so nested
     /// lambdas that fail aren't each checked twice per level (SW-2638).
     pub(crate) in_place_trial: Cell<usize>,
+    /// Above zero while the proof of a lifted proof is elaborated
+    /// (`lift::inside_proof`): the proofs `auto` finds and the tactics
+    /// inside it stay in it, not theorems of their own.
+    pub(crate) proof_depth: Cell<usize>,
     /// Set while asking whether an expression in a pure context performs
     /// anything besides calls whose result is in a bare row (`{e} b`, as
     /// `List.map`'s): those are elaborated as plain calls first, and the row
@@ -462,6 +466,7 @@ impl Decl {
             holes_retry_skipped,
             holds_put_off,
             in_place_trial,
+            proof_depth,
             bare_rows_pure,
             performs_memo,
             late_literals,
@@ -533,6 +538,7 @@ impl Decl {
             ("holes_retry_skipped", !holes_retry_skipped.get()),
             ("holds_put_off", !holds_put_off.get()),
             ("in_place_trial", in_place_trial.get() == 0),
+            ("proof_depth", proof_depth.get() == 0),
             ("bare_rows_pure", !bare_rows_pure.get()),
             ("performs_memo", performs_memo.borrow().is_empty()),
             ("late_literals", late_literals.get() == 0),
