@@ -29,6 +29,7 @@ fn recover_to_restores_the_modes() {
             rewrite_at: true,
             let_value: Some(0),
             item_start: Some(1),
+            guard_item_start: None,
             recover: true,
             section_head: Some(1),
             section_closed: Some(1),

@@ -287,6 +287,9 @@ struct Modes {
     /// guarded item, `if c => x`, so its condition stops at a `=>` outside
     /// brackets, as a guard's does. A nested `if` starts at another token.
     item_start: Option<usize>,
+    /// The first token of a guarded item's own item, so that `if c => if d
+    /// => x` can be told from `if c => if d then x else y`.
+    guard_item_start: Option<usize>,
     /// Whether the parser is in a top-level definition's body, where it
     /// recovers from syntax errors (docs/proposals/syntax-error-recovery.md
     /// §2.2): elsewhere, as in a header or a data type, an error still
@@ -3469,6 +3472,14 @@ impl<'t> Parser<'t> {
             self.modes.guard_start = saved;
             cond?;
             if self.peek() == Some(&Tok::FatArrow) {
+                if self.modes.guard_item_start == Some(start as usize) {
+                    return Err(error(
+                        self.here(),
+                        "a guarded item's item can't be a guarded item",
+                    )
+                    .with_note("put both conditions in one: `[if c && d => x]`")
+                    .into());
+                }
                 return self.guarded_item(start);
             }
         } else {
@@ -3524,7 +3535,12 @@ impl<'t> Parser<'t> {
                 )
                 .into());
         }
-        self.element_or_spread()?;
+        let saved = (self.modes.item_start, self.modes.guard_item_start);
+        self.modes.item_start = Some(self.pos);
+        self.modes.guard_item_start = Some(self.pos);
+        let item = self.element_or_spread();
+        (self.modes.item_start, self.modes.guard_item_start) = saved;
+        item?;
         self.node(start, NodeKind::GuardedItem);
         Ok(())
     }
@@ -5513,6 +5529,20 @@ impl<'t> Parser<'t> {
     /// An element, or a `..xs` spread. Whether it was a spread.
     fn element_or_spread(&mut self) -> Result<bool> {
         if self.peek() != Some(&Tok::DotDot) {
+            if self.peek() == Some(&Tok::Question)
+                && matches!(self.peek_at(1), Some(Tok::Lower(_) | Tok::Upper(_)))
+                && self.tokens[self.pos].span.end == self.tokens[self.pos + 1].span.start
+            {
+                let at = self.tokens[self.pos]
+                    .span
+                    .to(self.tokens[self.pos + 1].span);
+                return Err(error(at, "`?` before an item doesn't make it optional")
+                    .with_note(
+                        "`?` is a hole, so `?x` would be a hole applied to `x`; to include an \
+                         `Option` in a list when it holds a value, spread it: `[a, ..opt, b]`",
+                    )
+                    .into());
+            }
             self.expr()?;
             return Ok(false);
         }
