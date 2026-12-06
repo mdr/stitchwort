@@ -45778,7 +45778,7 @@
     {
       "id": 6170,
       "title": "Std lemmas from AoC 2026 day 6: List.find/findMap/filterMap facts, Distinct-list lengths, Vec.toList.get, rangeFrom map get",
-      "status": "next",
+      "status": "doing",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
