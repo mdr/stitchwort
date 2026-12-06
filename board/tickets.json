@@ -45919,7 +45919,7 @@
     {
       "id": 6180,
       "title": "Runtime: borrowed-parameter discipline panic (write over of lent register) in stitchwort run on a generic recursive search; --reference is right",
-      "status": "next",
+      "status": "doing",
       "agent": "Opus",
       "where": "",
       "labels": [],
