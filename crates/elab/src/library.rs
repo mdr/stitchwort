@@ -756,20 +756,36 @@ fn instances_beside(index: &LibraryIndex, scratch: &Elaborator) -> Result<(), St
             while let Expr::Pi { cod, .. } | Expr::Arrow(_, cod) = result {
                 result = cod;
             }
-            let Expr::App(interface, arg) = result else {
-                continue;
-            };
-            let (Some((i, fi)), Some((t, ft))) = (head_file(interface), head_file(arg)) else {
-                continue;
-            };
-            if f != fi && f != ft {
-                misplaced.push(format!(
-                    "the instance `{}` of `{i}` for `{t}` is declared in `{}`, but must be in \
-                     `{}` (which declares `{t}`) or in `{}` (which declares `{i}`): instance \
-                     search finds it only where its file is loaded",
-                    name.text, file.path, index.files[ft].path, index.files[fi].path
-                ));
+            // `I T₁ … Tₙ`: the interface and each type it is applied to,
+            // so an instance of a multi-parameter interface
+            // (`ToList (Array a) a`) is placed by its types, not by the
+            // last argument, which may be a variable.
+            let mut args = Vec::new();
+            let mut interface = result;
+            while let Expr::App(f, arg) = interface {
+                args.push(&**arg);
+                interface = f;
             }
+            args.reverse();
+            let Some((i, fi)) = head_file(interface) else {
+                continue;
+            };
+            let types: Vec<(String, usize)> = args.into_iter().filter_map(&head_file).collect();
+            if types.is_empty() || f == fi || types.iter().any(|(_, ft)| *ft == f) {
+                continue;
+            }
+            let (t, _) = &types[0];
+            let beside = types
+                .iter()
+                .map(|(t, ft)| format!("`{}` (which declares `{t}`)", index.files[*ft].path))
+                .collect::<Vec<_>>()
+                .join(" or ");
+            misplaced.push(format!(
+                "the instance `{}` of `{i}` for `{t}` is declared in `{}`, but must be in \
+                 {beside} or in `{}` (which declares `{i}`): instance search finds it only \
+                 where its file is loaded",
+                name.text, file.path, index.files[fi].path
+            ));
         }
     }
     if misplaced.is_empty() {

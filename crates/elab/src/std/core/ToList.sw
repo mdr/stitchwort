@@ -17,3 +17,13 @@ interface ToList (c: Type) (item: Type) = { toList: c → List item }
 
 --| A list lists itself, so code over `ToList` takes lists too.
 instance List.instToList: ToList (List a) a := { toList = xs => xs }
+
+--| The value as a one-element list, or the empty list.
+def Option.toList: (option: Option a) → List a
+  | None => []
+  | Some x => [x]
+
+--| An option lists its value, if any: `Option.toList`. Beside `ToList`, in the
+--| core, because `Option` is a core type: an instance elsewhere would be found
+--| only in a run that loaded its file (SW-6152).
+instance Option.instToList: ToList (Option a) a := { toList = Option.toList }
