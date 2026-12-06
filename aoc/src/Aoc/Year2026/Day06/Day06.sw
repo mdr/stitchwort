@@ -36,6 +36,10 @@ def Manual.toWiring (manual: Manual): Wiring := UndirectedGraph.fromEdges (manua
 --| A light inside the grid has four neighbours; one on its border has fewer.
 def interiorDegree: Nat := 4
 
+--| A light's neighbours that are on the border too: on the border, the one before it and the one after.
+def Wiring.borderNeighbours (wiring: Wiring) (light: LightId): List LightId :=
+  (wiring.neighbours light).toList.filter (other => wiring.degree other < interiorDegree)
+
 --| A corner light, and one of its two neighbours, to go along the top.
 type Corner = { light: LightId, alongTop: LightId }
 
@@ -48,9 +52,6 @@ def Wiring.getArbitraryCorner (wiring: Wiring): {Fail} Corner :=
     |> .orFail "no light has exactly two neighbours, so none is a corner"
 
 def unplaced (placed lights: Set LightId): List LightId := lights.toList.filter (light => light ∉ placed)
-
-def onlyOne (candidates: List LightId) (place: Position): {Fail} LightId :=
-  candidates.only |> .orFail "no single light could go at row ${place.row}, column ${place.column}"
 
 --| The side of the square the lights make, which must be odd for there to be a middle light.
 def gridSide (wiring: Wiring): {Fail} Nat :=
@@ -73,18 +74,21 @@ def ringPositions (side ring: Nat): List Position :=
 --| The lights of a square ring, clockwise from its top left corner.
 type Ring = List LightId
 
---| Walks the border from a corner: each next light is the one unplaced border neighbour of the last.
+--| The next `steps` lights along the border, going on from `current` away from `before`.
+def walkOn (wiring: Wiring) (before current: LightId): (steps: Nat) → {Fail} Ring
+  | 0 => []
+  | Succ fewer =>
+    let next :=
+      wiring.borderNeighbours current
+        |> .filter (other => other != before)
+        |> .only
+        |> .orFail "the border doesn't go on in one way from light ${current.value}"
+    [next, ..walkOn wiring current next fewer]
+
+def borderLength (side: Nat): Nat := 4 * (side - 1)
+
 def walkBorder (wiring: Wiring) (corner: Corner) (side: Nat): {Fail} Ring :=
-  let start := ([corner.alongTop, corner.light], [corner.light, corner.alongTop].toSet, corner.alongTop)
-  let (walkedBackwards, _, _) :=
-    (ringPositions side 0).drop 2
-      |> .foldLeft start ((walked, placed, previous) position =>
-        let next :=
-          unplaced placed (wiring.neighbours previous)
-            |> .filter (light => wiring.degree light < interiorDegree)
-            |> onlyOne position
-        ([next, ..walked], placed.insert next, next))
-  walkedBackwards.reverse
+  [corner.light, corner.alongTop, ..walkOn wiring corner.light corner.alongTop (borderLength side - 2)]
 
 --| The ring inside `outer`: each light on it has at most one unplaced neighbour, the one inward, and
 --| the two next to a corner share theirs.
