@@ -74,15 +74,15 @@ theorem anchoredSound ∀ (layout: Layout) (anchors: List Anchor) (anchored: Lis
 
 theorem orientationsWithin ∀ (orientation: Orientation)
     (member: orientation ∈ orientations):
-    orientation.quarters < fullTurn :=
-  (List.allReads orientations (.quarters < fullTurn)).forward byComputing orientation member
+    orientation.quarterRotations < fullTurn :=
+  (List.allReads orientations (.quarterRotations < fullTurn)).forward byComputing orientation member
 
 theorem withinOrientations ∀ (orientation: Orientation)
-    (within: orientation.quarters < fullTurn):
+    (within: orientation.quarterRotations < fullTurn):
     orientation ∈ orientations :=
   match orientation with
-    | { mirrored, quarters } =>
-      match mirrored, quarters with
+    | { mirrored, quarterRotations } =>
+      match mirrored, quarterRotations with
         | False, 0 => Inl byComputing
         | False, 1 => Inr (Inl byComputing)
         | False, 2 => Inr (Inr (Inl byComputing))

@@ -65,6 +65,10 @@ type Row (side: Nat) = Vec LightId side
 --| Rows from the top.
 type SquareGrid (side: Nat) = Vec (Row side) side
 
+def SquareGrid.rows (grid: SquareGrid side): List (List LightId) := grid.toList.map .toList
+
+def SquareGrid.lightAt (grid: SquareGrid side) (row column: Fin side): LightId := (grid.get row).get column
+
 def Wiring.discoverTopRow (wiring: Wiring): (side: Nat) → {Fail} Row side
   | 0 => VNil
   | Succ afterCorner =>
@@ -104,15 +108,15 @@ def layOut (wiring: Wiring) (side: Nat): {Fail} SquareGrid side := match side wi
 
 type Layout = BiMap Position LightId
 
-def placeLights (grid: SquareGrid side): {Fail} Layout :=
-  cells (grid.toList.map .toList) |> .toBiMap |> .orFail "a light is placed twice"
+def SquareGrid.toLayout (grid: SquareGrid side): {Fail} Layout :=
+  cells grid.rows |> .toBiMap |> .orFail "a light is placed twice"
 
 def gridNeighbours (side: Nat) (position: Position): List Position := position.neighbours.filter (.within side side)
 
 def Layout.fitsWiring (layout: Layout) (wiring: Wiring) (side: Nat): Bool :=
   layout.size == side * side
     && layout.toList.all ((position, light) =>
-      (wiring.neighbours light).toList == ((gridNeighbours side position).filterMap layout.get).toSet.toList)
+      wiring.neighbours light == ((gridNeighbours side position).filterMap layout.get).toSet)
 
 def Layout.checkFits (layout: Layout) (wiring: Wiring) (side: Nat): {Fail} () :=
   if layout.fitsWiring wiring side then () else Fail.fail "the wires don't make a grid"
@@ -121,8 +125,8 @@ def solvePart1 (manual: Manual): {Fail} LightId :=
   let wiring := manual.toWiring
   let square := wiring.getSquare
   let grid := layOut wiring square.side
-  (placeLights grid).checkFits wiring square.side
-  (grid.get square.middle).get square.middle
+  grid.toLayout.checkFits wiring square.side
+  grid.lightAt square.middle square.middle
 
 def Layout.positionOf (layout: Layout) (light: LightId): {Fail} Position :=
   layout.keyOf light |> .orFail "light ${light.value} isn't in the grid"
@@ -138,14 +142,14 @@ def anchors: List Anchor := [
 def fullTurn: Nat := 4
 
 --| One of the square's eight symmetries: a reflection in the diagonal or not, then quarter turns.
-type Orientation = { mirrored: Bool, quarters: Nat }
+type Orientation = { mirrored: Bool, quarterRotations: Nat }
 
 def orientations: List Orientation :=
-  [for mirrored in [False, True], quarters in 0 ..< fullTurn => { mirrored, quarters }]
+  [for mirrored in [False, True], quarterRotations in 0 ..< fullTurn => { mirrored, quarterRotations }]
 
 def Orientation.apply (orientation: Orientation) (coords: Coords YDown): Coords YDown :=
   let reflected := if orientation.mirrored then { x = coords.y, y = coords.x } else coords
-  reflected.turned orientation.quarters
+  reflected.turned orientation.quarterRotations
 
 --| Where a grid position goes on the airfield: oriented, spaced out, then moved.
 type Placement = {
@@ -178,7 +182,8 @@ def fitPlacement (anchored: List (Position, Coords YDown)) (orientation: Orienta
 def solvePart2 (manual: Manual) (anchors: List Anchor) (light: LightId): {Fail} Coords YDown :=
   let wiring := manual.toWiring
   let side := wiring.getSquare.side
-  let layout := placeLights (layOut wiring side)
+  let grid := layOut wiring side
+  let layout := grid.toLayout
   layout.checkFits wiring side
   let anchored := anchors.map (anchor => (layout.positionOf anchor.light, anchor.at))
   let placement :=

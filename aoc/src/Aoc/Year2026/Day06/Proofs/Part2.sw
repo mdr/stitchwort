@@ -12,7 +12,7 @@ theorem forcedLayout ∀ (wiring: Wiring) (side: Nat) (light: Position → Light
     (wide: 3 ≤ side):
     ∃ (symmetry: Symmetry) (grid: SquareGrid side) (layout: Layout) => Fail.toResult (() => layOut wiring side)
       = Ok grid
-      ∧ Fail.toResult (() => placeLights grid) = Ok layout
+      ∧ Fail.toResult (() => grid.toLayout) = Ok layout
       ∧ layout.fitsWiring wiring side = True
       ∧ (∀ (position: Position) (found: LightId) => layout.get position = Some found
         ↔ InSquare side position ∧ light (symmetry.apply side position) = found) :=
@@ -67,7 +67,7 @@ theorem part2Sound ∀ (manual: Manual) (anchors: List Anchor) (light: LightId) 
               checkSound wiring side grid layout
                 (rewrite <- sideMade then wide)
                 (rewrite <- sideMade then count)
-                (placeLightsSound grid layout placeOk)
+                (toLayoutSound grid layout placeOk)
                 passes
             Exists.elim (solveLaidOutSound layout anchors light coords laidOutOk) (placement rest =>
               Exists.elim rest (position found =>

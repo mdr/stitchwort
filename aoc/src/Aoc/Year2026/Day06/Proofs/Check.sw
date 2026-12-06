@@ -6,7 +6,7 @@ import Aoc.Year2026.Day06 (..)
 import Aoc.Year2026.Day06.Spec (..)
 import Aoc.Common (Position, cellAt, cells)
 import Aoc.Common.Proofs (cellPositionsDistinct, memCells)
-import Std (BiMap, DecEq, Exists, Fail, Iff, List, Nat, Option, Set, Vec, Void)
+import Std (BiMap, DecEq, Exists, Fail, Iff, List, Nat, Option, Set, Void)
 
 --| The arrangement's rows, top to bottom.
 def arrangedRows (light: Position → LightId) (side: Nat): List (List LightId) :=
@@ -71,8 +71,8 @@ theorem arrangedValuesDistinct ∀ (light: Position → LightId) (side: Nat)
 theorem placeForced ∀ (wiring: Wiring) (side: Nat) (light: Position → LightId)
     (grid: SquareGrid side)
     (arranges: Arranges wiring side light)
-    (rows: grid.toList.map Vec.toList = arrangedRows light side):
-    ∃ (layout: Layout) => Fail.toResult (() => placeLights grid) = Ok layout
+    (rows: grid.rows = arrangedRows light side):
+    ∃ (layout: Layout) => Fail.toResult (() => grid.toLayout) = Ok layout
       ∧ (∀ (position: Position) (found: LightId) => layout.get position = Some found
         ↔ InSquare side position ∧ light position = found)
       ∧ layout.size = side * side :=

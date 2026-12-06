@@ -14,9 +14,9 @@ def negateX (coords: Coords YDown): Coords YDown := { x = 0 - coords.x, y = coor
 
 def negateY (coords: Coords YDown): Coords YDown := { x = coords.x, y = 0 - coords.y }
 
-theorem turnedPlus ∀ (coords other: Coords YDown) (quarters: Nat):
-    (coords + other).turned quarters = coords.turned quarters + other.turned quarters :=
-  match quarters with
+theorem turnedPlus ∀ (coords other: Coords YDown) (quarterRotations: Nat):
+    (coords + other).turned quarterRotations = coords.turned quarterRotations + other.turned quarterRotations :=
+  match quarterRotations with
     | Zero => byComputing
     | Succ fewer =>
       calc (coords + other).turned (Succ fewer)
@@ -24,9 +24,9 @@ theorem turnedPlus ∀ (coords other: Coords YDown) (quarters: Nat):
           rewrite (coordsExt (coords + other).turnRight (coords.turnRight + other.turnRight) arithmetic arithmetic)
         _ = coords.turned (Succ fewer) + other.turned (Succ fewer) := turnedPlus coords.turnRight other.turnRight fewer
 
-theorem turnedTimes ∀ (coords: Coords YDown) (factor: Int) (quarters: Nat):
-    (coords.times factor).turned quarters = (coords.turned quarters).times factor :=
-  match quarters with
+theorem turnedTimes ∀ (coords: Coords YDown) (factor: Int) (quarterRotations: Nat):
+    (coords.times factor).turned quarterRotations = (coords.turned quarterRotations).times factor :=
+  match quarterRotations with
     | Zero => byComputing
     | Succ fewer =>
       calc (coords.times factor).turned (Succ fewer)
@@ -34,37 +34,37 @@ theorem turnedTimes ∀ (coords: Coords YDown) (factor: Int) (quarters: Nat):
           rewrite (coordsExt (coords.times factor).turnRight (coords.turnRight.times factor) (algebra) (algebra))
         _ = (coords.turned (Succ fewer)).times factor := turnedTimes coords.turnRight factor fewer
 
-theorem turnedManhattan ∀ (coords: Coords YDown) (quarters: Nat):
-    (coords.turned quarters).manhattan = coords.manhattan :=
-  match quarters with
+theorem turnedManhattan ∀ (coords: Coords YDown) (quarterRotations: Nat):
+    (coords.turned quarterRotations).manhattan = coords.manhattan :=
+  match quarterRotations with
     | Zero => byComputing
     | Succ fewer => rewrite turnedManhattan coords.turnRight fewer, manhattanTurnRight coords
 
 theorem applyPlus ∀ (orientation: Orientation) (coords other: Coords YDown):
     orientation.apply (coords + other) = orientation.apply coords + orientation.apply other :=
   match orientation with
-    | { mirrored, quarters } =>
+    | { mirrored, quarterRotations } =>
       match mirrored with
-        | False => turnedPlus coords other quarters
+        | False => turnedPlus coords other quarterRotations
         | True =>
           rewrite (coordsExt (swapAxes (coords + other)) (swapAxes coords + swapAxes other) arithmetic arithmetic) then
-            turnedPlus (swapAxes coords) (swapAxes other) quarters
+            turnedPlus (swapAxes coords) (swapAxes other) quarterRotations
 
 theorem applyTimes ∀ (orientation: Orientation) (coords: Coords YDown) (factor: Int):
     orientation.apply (coords.times factor) = (orientation.apply coords).times factor :=
   match orientation with
-    | { mirrored, quarters } =>
+    | { mirrored, quarterRotations } =>
       match mirrored with
-        | False => turnedTimes coords factor quarters
-        | True => turnedTimes (swapAxes coords) factor quarters
+        | False => turnedTimes coords factor quarterRotations
+        | True => turnedTimes (swapAxes coords) factor quarterRotations
 
 theorem applyManhattan ∀ (orientation: Orientation) (coords: Coords YDown):
     (orientation.apply coords).manhattan = coords.manhattan :=
   match orientation with
-    | { mirrored, quarters } =>
+    | { mirrored, quarterRotations } =>
       match mirrored with
-        | False => turnedManhattan coords quarters
-        | True => rewrite turnedManhattan (swapAxes coords) quarters then arithmetic
+        | False => turnedManhattan coords quarterRotations
+        | True => rewrite turnedManhattan (swapAxes coords) quarterRotations then arithmetic
 
 --| An orientation after a map of the plane is again an orientation.
 def ThroughOrientation (map: Coords YDown → Coords YDown): Prop :=
@@ -72,27 +72,27 @@ def ThroughOrientation (map: Coords YDown → Coords YDown): Prop :=
     = orientation.apply (map coords)
 
 theorem throughSwap: ThroughOrientation swapAxes := match
-  | { mirrored, quarters } => Witness { mirrored = !mirrored, quarters } (coords =>
+  | { mirrored, quarterRotations } => Witness { mirrored = !mirrored, quarterRotations } (coords =>
     match mirrored, coords with
       | False, { x, y } => byComputing
       | True, { x, y } => byComputing)
 
 theorem throughNegateX: ThroughOrientation negateX := match
-  | { mirrored, quarters } =>
+  | { mirrored, quarterRotations } =>
     match mirrored with
-      | False => Witness { mirrored = True, quarters = Succ quarters } (coords =>
+      | False => Witness { mirrored = True, quarterRotations = Succ quarterRotations } (coords =>
         rewrite (coordsExt (swapAxes coords).turnRight (negateX coords) arithmetic arithmetic))
-      | True => Witness { mirrored = False, quarters = 3 + quarters } (coords =>
-        rewrite Nat.iterateAdd Coords.turnRight 3 quarters coords,
+      | True => Witness { mirrored = False, quarterRotations = 3 + quarterRotations } (coords =>
+        rewrite Nat.iterateAdd Coords.turnRight 3 quarterRotations coords,
             (coordsExt coords.turnRight.turnRight.turnRight (swapAxes (negateX coords)) arithmetic arithmetic))
 
 theorem throughNegateY: ThroughOrientation negateY := match
-  | { mirrored, quarters } =>
+  | { mirrored, quarterRotations } =>
     match mirrored with
-      | False => Witness { mirrored = True, quarters = 3 + quarters } (coords =>
-        rewrite Nat.iterateAdd Coords.turnRight 3 quarters (swapAxes coords),
+      | False => Witness { mirrored = True, quarterRotations = 3 + quarterRotations } (coords =>
+        rewrite Nat.iterateAdd Coords.turnRight 3 quarterRotations (swapAxes coords),
             (coordsExt (swapAxes coords).turnRight.turnRight.turnRight (negateY coords) arithmetic arithmetic))
-      | True => Witness { mirrored = False, quarters = Succ quarters } (coords =>
+      | True => Witness { mirrored = False, quarterRotations = Succ quarterRotations } (coords =>
         rewrite (coordsExt coords.turnRight (swapAxes (negateY coords)) arithmetic arithmetic))
 
 theorem throughIf ∀ (chosen: Bool) (map: Coords YDown → Coords YDown)
@@ -138,19 +138,19 @@ theorem throughLinear ∀ (symmetry: Symmetry): ThroughOrientation symmetry.line
     (throughIf symmetry.columnsReversed negateX throughNegateX)
 
 theorem orientationWithin ∀ (orientation: Orientation):
-    ∃ (other: Orientation) => other.quarters < fullTurn
+    ∃ (other: Orientation) => other.quarterRotations < fullTurn
       ∧ ∀ (coords: Coords YDown) => other.apply coords = orientation.apply coords :=
   match orientation with
-    | { mirrored, quarters } =>
-      Witness { mirrored, quarters = quarters % 4 }
-        (Both (Nat.modLess quarters 4 arithmetic) (coords =>
+    | { mirrored, quarterRotations } =>
+      Witness { mirrored, quarterRotations = quarterRotations % 4 }
+        (Both (Nat.modLess quarterRotations 4 arithmetic) (coords =>
           match mirrored with
-            | False => (coordsTurnedMod coords quarters).flipped
-            | True => (coordsTurnedMod (swapAxes coords) quarters).flipped))
+            | False => (coordsTurnedMod coords quarterRotations).flipped
+            | True => (coordsTurnedMod (swapAxes coords) quarterRotations).flipped))
 
 --| A placement after a symmetry of the square is again a placement, with the same spacing.
 theorem transferPlacement ∀ (placement: Placement) (symmetry: Symmetry) (side: Nat):
-    ∃ (other: Placement) => other.orientation.quarters < fullTurn
+    ∃ (other: Placement) => other.orientation.quarterRotations < fullTurn
       ∧ other.spacing = placement.spacing
       ∧ ∀ (position: Position) => InSquare side position
         → other.place position = placement.place (symmetry.apply side position) :=
