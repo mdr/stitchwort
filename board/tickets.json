@@ -43839,14 +43839,14 @@
     {
       "id": 6035,
       "title": "Check what [?x] parses to today (a hole applied to x?); if so, consider a warning",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "diagnostics",
       "body": "From SW-6029 (Fable): relevant to Dart's ?x optional elements. DeepSeek, 15 min.",
       "created": "2026-12-04",
-      "updated": "2026-12-04",
+      "updated": "2026-12-06",
       "commits": []
     },
     {
@@ -43985,14 +43985,14 @@
     {
       "id": 6045,
       "title": "Nested guarded item [if c => if d => x]: inner d => x reads as a lambda ('expected then'); add a note",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "diagnostics",
       "body": "From SW-6036. DeepSeek, 15 min.",
       "created": "2026-12-04",
-      "updated": "2026-12-04",
+      "updated": "2026-12-06",
       "commits": []
     },
     {
