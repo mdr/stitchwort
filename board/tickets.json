@@ -1,5 +1,5 @@
 {
-  "next": 6187,
+  "next": 6188,
   "tickets": [
     {
       "id": 47,
@@ -45980,15 +45980,18 @@
     {
       "id": 6184,
       "title": "Goal index drift: match-induct-list-cases' other-alternative goal now shows 0 where it showed countAbove k [] (as written); goal index test fails on main",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "goal-as-written",
-      "body": "Found verifying SW-6181 (6 Dec 2026): INSTA_UPDATE on goal_index::goal_examples_in_the_index rewrote server__goal_index__goal_index__match-induct-list-cases.snap (reverted, not accepted). The note listing the arm's other alternatives (in eq1) now prints a computed 0 instead of countAbove k []. Likely today's lifting (SW-6146/6163) or SW-6161's as-written changes. Find the commit, decide whether as written should stay (goal-as-written: yes, probably), fix, keep the snapshot. Sonnet, est. 25 min.\n\nCulprit bb2eefb11 (SW-6129): accepted eq1's goal as computed 0 in the running snapshot but not the goal index. Orchestrator's call: restore as written (goal-as-written epic; SW-4449 added the form), keeping SW-6129's natives over stuck calls.",
+      "body": "Found verifying SW-6181 (6 Dec 2026): INSTA_UPDATE on goal_index::goal_examples_in_the_index rewrote server__goal_index__goal_index__match-induct-list-cases.snap (reverted, not accepted). The note listing the arm's other alternatives (in eq1) now prints a computed 0 instead of countAbove k []. Likely today's lifting (SW-6146/6163) or SW-6161's as-written changes. Find the commit, decide whether as written should stay (goal-as-written: yes, probably), fix, keep the snapshot. Sonnet, est. 25 min.\n\nCulprit bb2eefb11 (SW-6129): accepted eq1's goal as computed 0 in the running snapshot but not the goal index. Orchestrator's call: restore as written (goal-as-written epic; SW-4449 added the form), keeping SW-6129's natives over stuck calls.\n\nModel result: Sonnet, worked, 30 min (est. 25 + 25). Culprit SW-6111 (lazy natives), not SW-6129; print_goal now tries the statement as written before the value.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
-      "commits": []
+      "commits": [
+        "08ab64d98",
+        "f48d717a7"
+      ]
     },
     {
       "id": 6185,
@@ -46012,6 +46015,19 @@
       "labels": [],
       "epic": "syntax-language",
       "body": "D3995 yes, after stage 2. Lint Sonnet ~20 min; sweep by DeepSeek or Sonnet, per namespace checks. Folds in SW-6183 follow-ups where they fit.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6187,
+      "title": "After lazy natives (SW-6111) an arm value prints computed (countAbove k [] as 0) in its as-written read-back; goals now prefer the statement (SW-6184), but arms with no statement still show the computed form",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "goal-as-written",
+      "body": "From SW-6184. Find which part of SW-6111 computes the glued call away in the value; keep it glued if D3964 (arithmetic over a call as written) means it should be. Opus, est. 30 min.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
