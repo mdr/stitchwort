@@ -45331,15 +45331,17 @@
     {
       "id": 6141,
       "title": "x ∈ bimap in membership.rs",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "docs/proposals/bimap.md §8 item 2; after BiMap stage 1.",
+      "body": "docs/proposals/bimap.md §8 item 2; after BiMap stage 1.\n\nModel result: DeepSeek, worked (also extended the membership lint and ⊆ to bimaps, tested), 28 min (est. 30).",
       "created": "2026-12-06",
       "updated": "2026-12-06",
-      "commits": []
+      "commits": [
+        "ea9f909e5"
+      ]
     },
     {
       "id": 6142,
