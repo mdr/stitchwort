@@ -22,7 +22,7 @@ theorem nextBelow ∀ (wiring: Wiring) (side: Nat) (light: Position → LightId)
     (below: Succ row < side)
     (along: column < side)
     (placedLights: PlacedDownTo light side row placed):
-    unplaced placed (wiring.neighbours (light { row, column })) = [light { row = Succ row, column }] :=
+    (wiring.neighbours (light { row, column })).toList.filter (∉ placed) = [light { row = Succ row, column }] :=
   let (injective, _, _) := arranges
   let here: Position := { row, column }
   let next: Position := { row = Succ row, column }
@@ -137,10 +137,7 @@ theorem rowsBelowFrom ∀ (wiring: Wiring) (side: Nat) (light: Position → Ligh
   match count with
     | Zero => Witness VNil (Both byComputing byComputing)
     | Succ fewer =>
-      let underneath := (lightAbove: LightId) =>
-        unplaced placed (wiring.neighbours lightAbove)
-          |> .only
-          |> .orFail "light ${lightAbove.value} doesn't have one light under it"
+      let underneath := Wiring.discoverRow.lightBelow wiring placed
       let each: ∀ (column ∈ List.rangeFrom side 0) => Fail.toResult (() => underneath (light { row, column }))
         = Ok (light { row = Succ row, column }) :=
         column member =>
@@ -171,7 +168,7 @@ theorem rowsBelowFrom ∀ (wiring: Wiring) (side: Nat) (light: Position → Ligh
               Witness
                 (VCons next rest)
                 (Both
-                  (rewrite Fail.toResultThen (() => above.map underneath) (row =>
+                  (rewrite Fail.toResultThen (() => wiring.discoverRow above placed) (row =>
                         VCons row (rowsBelow wiring row (placed ∪ row.toList.toSet) fewer)),
                       nextOk,
                       Fail.toResultThen (() => rowsBelow wiring next (placed ∪ next.toList.toSet) fewer) (rows =>

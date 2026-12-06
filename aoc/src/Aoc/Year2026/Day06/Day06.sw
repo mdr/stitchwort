@@ -33,14 +33,13 @@ type Wiring = UndirectedGraph LightId
 
 def Manual.toWiring (manual: Manual): Wiring := UndirectedGraph.fromEdges (manual.toList.flatMap .wires)
 
---| A light inside the grid has four neighbours; one on its border has fewer.
 def interiorDegree: Nat := 4
 
---| A light's neighbours that are on the border too: on the border, the one before it and the one after.
+--| For a light on the border: the one before it and the one after.
 def Wiring.borderNeighbours (wiring: Wiring) (light: LightId): List LightId :=
   (wiring.neighbours light).toList.filter (other => wiring.degree other < interiorDegree)
 
---| A corner light, and the neighbour below it: the other goes along the top.
+--| Its other neighbour goes along the top.
 type Corner = { light: LightId, below: LightId }
 
 def Wiring.getArbitraryCorner (wiring: Wiring): {Fail} Corner :=
@@ -48,12 +47,9 @@ def Wiring.getArbitraryCorner (wiring: Wiring): {Fail} Corner :=
     (wiring.neighbours light).toList |> match some | [below, _] => { light, below })
     |> .orFail "no light has exactly two neighbours, so none is a corner"
 
-def unplaced (placed lights: Set LightId): List LightId := lights.toList.filter (∉ placed)
-
---| A square of lights with a middle one.
 type Square = { side: Nat, odd: side % 2 = 1 }
 
---| The middle row, which is also the middle column.
+--| Also the middle column.
 def Square.middle (square: Square): Fin square.side :=
   Fin.ofNatLt square.side (square.side / 2) (arithmetic [square.odd, Nat.divModEq square.side 2])
 
@@ -66,47 +62,53 @@ def Wiring.getSquare (wiring: Wiring): {Fail} Square :=
 
 type Row (side: Nat) = Vec LightId side
 
---| The lights in the square, row by row from the top.
+--| Rows from the top.
 type Grid (side: Nat) = Vec (Row side) side
 
---| The next `steps` lights along the border, going on from `current` away from `before`.
-def walkOn (wiring: Wiring) (before current: LightId): (steps: Nat) → {Fail} Vec LightId steps
+def Wiring.discoverTopRow (wiring: Wiring): (side: Nat) → {Fail} Row side
   | 0 => VNil
-  | Succ fewer =>
-    let next :=
-      wiring.borderNeighbours current
-        |> .filter (!= before)
-        |> .only
-        |> .orFail "the border doesn't go on in one way from light ${current.value}"
-    VCons next (walkOn wiring current next fewer)
-
---| The `count` rows under `above`: under each light, its one neighbour not yet placed.
-def rowsBelow (wiring: Wiring) (above: Row side) (placed: Set LightId): (count: Nat) → {Fail} Vec (Row side) count
-  | 0 => VNil
-  | Succ fewer =>
-    let row := above.map (light =>
-      unplaced placed (wiring.neighbours light)
-        |> .only
-        |> .orFail "light ${light.value} doesn't have one light under it")
-    VCons row (rowsBelow wiring row (placed ∪ row.toList.toSet) fewer)
-
-def layOut (wiring: Wiring): (side: Nat) → {Fail} Grid side
-  | 0 => VNil
-  | Succ last =>
+  | Succ afterCorner =>
     let corner := wiring.getArbitraryCorner
-    let top: Row (Succ last) := VCons corner.light (walkOn wiring corner.below corner.light last)
-    VCons top (rowsBelow wiring top top.toList.toSet last)
+    -- The next `steps` lights along the border after `current`.
+    def followBorder (awayFrom current: LightId): (steps: Nat) → {Fail} Vec LightId steps
+      | 0 => VNil
+      | Succ fewer =>
+        let next :=
+          wiring.borderNeighbours current
+            |> .filter (!= awayFrom)
+            |> .only
+            |> .orFail "the border doesn't go on in one way from light ${current.value}"
+        VCons next (followBorder (awayFrom := current) (current := next) (steps := fewer))
+    VCons corner.light (followBorder (awayFrom := corner.below) (current := corner.light) (steps := afterCorner))
 
---| Where each light goes.
+--| Under each light of `above`, its one neighbour not yet placed.
+def Wiring.discoverRow (wiring: Wiring) (above: Row side) (placed: Set LightId): {Fail} Row side :=
+  def lightBelow (light: LightId): {Fail} LightId :=
+    (wiring.neighbours light).toList.filter (∉ placed)
+      |> .only
+      |> .orFail "light ${light.value} doesn't have one light under it"
+  above.map lightBelow
+
+def rowsBelow (wiring: Wiring) (above: Row side) (placed: Set LightId):
+    (rowsToDiscover: Nat) → {Fail} Vec (Row side) rowsToDiscover
+  | 0 => VNil
+  | Succ fewer =>
+    let row := wiring.discoverRow above placed
+    VCons row (rowsBelow wiring row (placed ∪ row.toList.toSet) (rowsToDiscover := fewer))
+
+def layOut (wiring: Wiring) (side: Nat): {Fail} Grid side := match side with
+  | 0 => VNil
+  | Succ belowTop =>
+    let top := wiring.discoverTopRow side
+    VCons top (rowsBelow wiring top top.toList.toSet (rowsToDiscover := belowTop))
+
 type Layout = BiMap Position LightId
 
 def placeLights (grid: Grid side): {Fail} Layout :=
   cells (grid.toList.map .toList) |> .toBiMap |> .orFail "a light is placed twice"
 
---| The positions next to `position` inside the square.
 def gridNeighbours (side: Nat) (position: Position): List Position := position.neighbours.filter (.within side side)
 
---| Whether the layout fills the square, and every light's wires go to exactly the lights next to it.
 def Layout.fitsWiring (layout: Layout) (wiring: Wiring) (side: Nat): Bool :=
   layout.size == side * side
     && layout.toList.all ((position, light) =>
@@ -125,7 +127,6 @@ def solvePart1 (manual: Manual): {Fail} LightId :=
 def Layout.positionOf (layout: Layout) (light: LightId): {Fail} Position :=
   layout.keyOf light |> .orFail "light ${light.value} isn't in the grid"
 
---| A light the manual says where to put, to orient the grid.
 type Anchor = { light: LightId, at: Coords YDown }
 
 def anchors: List Anchor := [
@@ -158,9 +159,8 @@ def Placement.place (placement: Placement) (position: Position): Coords YDown :=
 
 def sameCoords (coords other: Coords YDown): Bool := coords.x == other.x && coords.y == other.y
 
---| The placement in this orientation that puts every anchored position where it's anchored, if any:
---| the first anchor and the next at another position settle the spacing, which must be positive, and
---| the offset, and every anchor must then agree.
+--| The first anchor and the next at another position settle the spacing and offset; every anchor must
+--| then agree.
 def fitPlacement (anchored: List (Position, Coords YDown)) (orientation: Orientation): Option Placement :=
   match anchored with
     | [(first, firstAt), ..rest] =>
