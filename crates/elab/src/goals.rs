@@ -2077,7 +2077,10 @@ impl Elaborator {
                         written_unless_same(g, &scope, &p.names, &predicates, named, &target)
                     })
                     .or_else(by_value),
-                None => by_value().or_else(by_statement),
+                // The statement first: the value has computed a call in a
+                // pattern's variables away (`countAbove k []` is `0`),
+                // where the statement still writes it.
+                None => by_statement().or_else(by_value),
             }
         } else {
             None
