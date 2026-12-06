@@ -458,9 +458,10 @@ fn own_lines(text: &str) -> String {
 
 /// A proof inside a computing definition is lifted to a theorem the
 /// definition mentions by its statement (docs/proposals/importer-needs.md
-/// §3.2), closed over every hypothesis in scope (`small` too, which no
-/// proof uses): proving a `decreasing` call another way, or a tactic
-/// argument another way, moves only the lifted theorems' own hashes.
+/// §3.2), closed over every variable in scope (`small` and `k` too, which only
+/// some proofs use): proving a `decreasing` call another way, or a tactic
+/// argument another way, with a proof that uses more of the variables in
+/// scope or fewer, moves only the lifted theorems' own hashes.
 #[test]
 fn rewriting_a_lifted_proof_moves_only_its_theorem() {
     let digits = |proof: &str, fits: &str| {
@@ -471,7 +472,7 @@ def digits (n: Nat) (acc: List Nat) (small: 0 < 1): List Nat
 :=
   if big: Nat.leq n 9 = False then digits (n / 10) [n % 10, ..acc] small [decreasing := {proof}] else [n, ..acc]
 def less (a b: Nat) (fits: b <= a): Nat := a - b
-def twoMore (n: Nat): Nat := less (n + 2) n ({fits})
+def twoMore (n k: Nat): Nat := less (n + 2) n ({fits})
 "
         )
     };
@@ -490,6 +491,14 @@ def twoMore (n: Nat): Nat := less (n + 2) n ({fits})
     assert!(first.contains("Main.twoMore.%proof1 "), "{first}");
     assert_ne!(first, second);
     assert_eq!(without_proofs(&first), without_proofs(&second));
+    // A proof of the same goal using `k`, which neither the goal nor any
+    // hypothesis mentions.
+    let third = own_lines(&digits(
+        "arithmetic",
+        "rewrite Nat.addComm n 2 then Nat.leAddRight n (2 + 0 * k)",
+    ));
+    assert_ne!(first, third);
+    assert_eq!(without_proofs(&first), without_proofs(&third));
 }
 
 /// The logic notation's two spellings (D1200): each Unicode symbol is the

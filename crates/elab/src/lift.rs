@@ -112,9 +112,9 @@ pub(crate) struct Draft {
     /// theorem of its own (`owner.%proof1`), so the owner's term mentions
     /// it by its statement alone (docs/proposals/importer-needs.md §3.2).
     pub proof: bool,
-    /// For a lifted proof: the hypotheses in scope it captures whether it
-    /// uses them or not ([`lift_proof`]), by level.
-    pub hypotheses: Vec<usize>,
+    /// For a lifted proof: the variables in scope it captures whether it
+    /// uses them or not ([`proof_captures`]), by level.
+    pub in_scope: Vec<usize>,
 }
 
 /// A lifted `match`'s helper's parameters that it matches, one for each
@@ -335,7 +335,7 @@ pub(crate) fn draft_with(
         columns,
         unfolding: None,
         proof: false,
-        hypotheses: Vec::new(),
+        in_scope: Vec::new(),
     });
     Ok(call)
 }
@@ -372,7 +372,7 @@ pub(crate) fn draft_unfolding(cx: &Ctx, goal: &Value, unfolding: Rc<[DefId]>) ->
         columns: None,
         unfolding: Some(unfolding),
         proof: false,
-        hypotheses: Vec::new(),
+        in_scope: Vec::new(),
     });
     Ok(call)
 }
@@ -382,9 +382,9 @@ pub(crate) fn draft_unfolding(cx: &Ctx, goal: &Value, unfolding: Rc<[DefId]>) ->
 /// ([`Draft::proof`]; docs/proposals/importer-needs.md §3.2), when it is
 /// written in a computing definition's own body and isn't a bare variable.
 /// Otherwise `proof` itself. The theorem is closed over the variables the
-/// proof and its statement use, like any helper, and over every hypothesis
-/// in scope ([`proof_hypotheses`]), so its statement doesn't depend on
-/// which of them the proof happens to use. So the owner's term, its hash
+/// proof and its statement use, like any helper, and over every variable in
+/// scope ([`proof_captures`]), so its statement doesn't depend on which of
+/// them the proof happens to use. So the owner's term, its hash
 /// and what an importer must load to read it see the statement only: by
 /// rules F and I nothing that checks the owner can tell the call from the
 /// proof, and a run erases both.
@@ -406,7 +406,7 @@ pub(crate) fn lift_proof(cx: &Ctx, proof: Term, goal: &Value) -> Result<Term> {
         return Ok(proof);
     }
     let quoted = cx.quote_folded(goal)?;
-    let hypotheses = proof_hypotheses(cx)?;
+    let in_scope = proof_captures(cx)?;
     let meta = cx.metas().new_meta(cx.span);
     cx.metas().freeze_meta(meta);
     let base = cx.level();
@@ -436,36 +436,39 @@ pub(crate) fn lift_proof(cx: &Ctx, proof: Term, goal: &Value) -> Result<Term> {
         columns: None,
         unfolding: None,
         proof: true,
-        hypotheses,
+        in_scope,
     });
     Ok(call)
 }
 
-/// The hypotheses in scope a lifted proof captures whatever it uses: the
-/// variables of `cx` bound to a proof (not `let`s, nor ones a case split
-/// replaced), except the compiler's own (`%found`, which is about `%rec`)
-/// and those whose type mentions a definition not finished yet (the owner),
-/// which would keep the proof from being lifted ([`Elaborator::inline_proof`]).
-fn proof_hypotheses(cx: &Ctx) -> Result<Vec<usize>> {
+/// The variables in scope a lifted proof captures whatever it uses: every
+/// variable of `cx` and `let` (not ones a case split replaced), except the
+/// compiler's own (`%rec`, `%found`) and those whose type or value mentions
+/// one of them or a definition not finished yet (the owner): capturing
+/// those would keep the proof from being lifted
+/// ([`Elaborator::inline_proof`]), so they are captured only if used.
+fn proof_captures(cx: &Ctx) -> Result<Vec<usize>> {
     let mut out = Vec::new();
     let level = cx.level();
+    // Whether `term`, under `depth` variables of the context, names a
+    // compiler variable or an unfinished definition.
+    let excluded = |term: &Term, depth: usize| {
+        term.subterms().any(|(t, under)| {
+            matches!(t, Term::Var(i) if *i >= under && *i - under < depth
+                && cx.names[depth - 1 - (*i - under)].to_string().starts_with('%'))
+        }) || defs(term).any(|p| cx.e.kernel.def(p).state() == State::Pending)
+    };
     for l in 0..level {
-        if !is_var(&cx.env[l], l)
-            || cx.lets.get(l).is_some_and(Option::is_some)
-            || cx.names[l].to_string().starts_with('%')
-            || cx.mark_of_type(&cx.types[l]) != ProofMark::Proof
+        let def = cx.lets.get(l).and_then(Option::as_ref);
+        if (def.is_none() && !is_var(&cx.env[l], l)) || cx.names[l].to_string().starts_with('%') {
+            continue;
+        }
+        if excluded(&cx.quote_folded(&cx.types[l])?, level)
+            || def.is_some_and(|d| excluded(&d.ty, l) || excluded(&d.value, l))
         {
             continue;
         }
-        let ty = cx.quote_folded(&cx.types[l])?;
-        let names_compiler_variable = ty.subterms().any(|(t, under)| {
-            matches!(t, Term::Var(i) if *i >= under && *i - under < level
-                && cx.names[level - 1 - (*i - under)].to_string().starts_with('%'))
-        });
-        let unfinished = defs(&ty).any(|p| cx.e.kernel.def(p).state() == State::Pending);
-        if !names_compiler_variable && !unfinished {
-            out.push(l);
-        }
+        out.push(l);
     }
     Ok(out)
 }
@@ -1284,49 +1287,117 @@ impl Elaborator {
             return Ok(Vec::new());
         }
         self.solve_obligations()?;
-        self.check_motives_later()?;
         // Before the helpers are made: a goal in one is then its call of
         // the assumption, which lifts like any other term.
-        self.assume_goals();
+        self.check_motives_and_assume_goals()?;
         let drafts = std::mem::take(&mut *self.attempt.drafts.borrow_mut());
         let early = self.decl.preadmitted.borrow().numbered();
         Ok(self.resolve_batch(owner, drafts, join, &early, reach)?.0)
     }
 
     /// The motive checks left for lifting ([`Draft::motive_later`]), now
-    /// that what the `match`es' alternatives worked out is known.
+    /// that what the `match`es' alternatives worked out is known, then the
+    /// open goals' assumptions.
     ///
-    /// A motive may mention a lifted proof not declared yet (a recursive
-    /// call's in a generalised scrutinee, `match down k with` in a
-    /// `decreasing` body, whose equation holds the call): for the checks,
-    /// each such proof stands for itself, as written, and is taken back
-    /// after. Which proof doesn't matter to a motive (rule I).
-    fn check_motives_later(&self) -> Result<()> {
-        let drafts = self.attempt.drafts.borrow();
-        if !drafts.iter().any(|d| d.proof) {
-            for d in drafts.iter().filter(|d| d.motive_later) {
-                crate::matching::check_motive_when_lifted(self, d)?;
-            }
-            return Ok(());
-        }
-        if !drafts.iter().any(|d| d.motive_later) {
-            return Ok(());
-        }
-        let mark = self.attempt.mark();
+    /// A motive, or an open goal's hypotheses, may mention a lifted proof
+    /// not declared yet (a recursive call's in a generalised scrutinee,
+    /// `match down k with` in a `decreasing` body, whose equation holds the
+    /// call). Meanwhile each such proof (and each proof it mentions) stands
+    /// for itself, as written, and only those solutions are taken back
+    /// after. Which proof doesn't matter to a motive or a goal (rule I). A
+    /// proof that can't stand for itself yet (it holds a `match` not lifted
+    /// yet, or an open goal) is left as it is.
+    fn check_motives_and_assume_goals(&mut self) -> Result<()> {
+        let mut stood = Vec::new();
         let checked = (|| {
-            for d in drafts.iter().filter(|d| d.proof) {
-                let proof = self.proof_in_spine(d)?;
+            let drafts = self.attempt.drafts.borrow();
+            for m in self.mentioned_proofs(&drafts)? {
+                let Some(d) = drafts.iter().find(|d| d.meta == m) else {
+                    continue;
+                };
+                let proof = match self.proof_in_spine(d) {
+                    Ok(proof) => proof,
+                    Err(e) if crate::undo::fatal(&e) => return Err(e),
+                    Err(_) => continue,
+                };
                 self.metas()
                     .solve_meta(d.meta, self.spine_lambdas(d, proof)?);
+                stood.push(d.meta);
             }
             for d in drafts.iter().filter(|d| d.motive_later) {
                 crate::matching::check_motive_when_lifted(self, d)?;
             }
             Ok(())
         })();
-        drop(drafts);
-        self.attempt.restore(mark);
+        if checked.is_ok() {
+            self.assume_goals();
+        }
+        if !stood.is_empty() {
+            self.metas().take_back(&stood);
+            // Folds worked out with the stand-ins in place (`around`).
+            self.decl.arounds.borrow_mut().clear();
+        }
         checked
+    }
+
+    /// The lifted proofs that the motives checked at lifting mention (in
+    /// their scrutinees, goals or the types in scope), or that the open
+    /// goals do (in their hypotheses or targets), and the lifted proofs
+    /// those mention in turn, by frozen metavariable.
+    fn mentioned_proofs(&self, drafts: &[Draft]) -> Result<BTreeSet<usize>> {
+        let proofs: HashSet<usize> = drafts.iter().filter(|d| d.proof).map(|d| d.meta).collect();
+        let mut found = BTreeSet::new();
+        let goals = self.goals.borrow().pending.clone();
+        if proofs.is_empty() || (goals.is_empty() && !drafts.iter().any(|d| d.motive_later)) {
+            return Ok(found);
+        }
+        let frozen = |m: usize| self.attempt.store.meta_frozen(m);
+        let g = &self.ev();
+        let note = |t: &Term, depth: usize, found: &mut BTreeSet<usize>| -> Result<()> {
+            match self.zonk_keeping(t, depth, &frozen) {
+                Ok(t) => {
+                    let mut ms = BTreeSet::new();
+                    metas(&t, &mut ms);
+                    found.extend(ms.into_iter().filter(|m| proofs.contains(m)));
+                    Ok(())
+                }
+                Err(e) if crate::undo::fatal(&e) => Err(e),
+                Err(_) => Ok(()),
+            }
+        };
+        for d in drafts.iter().filter(|d| d.motive_later) {
+            let n = d.env.len();
+            for t in &d.extra {
+                note(t, d.base, &mut found)?;
+            }
+            note(&d.goal, n, &mut found)?;
+            for ty in &d.types {
+                note(&quote_folded(g, n, ty)?, n, &mut found)?;
+            }
+        }
+        for p in goals
+            .iter()
+            .filter(|p| self.attempt.store.meta_solution(p.meta).is_none())
+        {
+            for v in p.applied.iter().map(|(_, ty, _)| ty).chain([&p.target]) {
+                note(&quote_folded(g, p.level, v)?, p.level, &mut found)?;
+            }
+        }
+        // A proof standing for itself needs the proofs in it to as well.
+        let mut work: Vec<usize> = found.iter().copied().collect();
+        while let Some(m) = work.pop() {
+            let Some(d) = drafts.iter().find(|d| d.meta == m) else {
+                continue;
+            };
+            let mut inner = BTreeSet::new();
+            note(&d.body, d.env.len(), &mut inner)?;
+            for m in inner {
+                if found.insert(m) {
+                    work.push(m);
+                }
+            }
+        }
+        Ok(found)
     }
 
     /// Resolves the drafts made while elaborating the type of the
@@ -1341,7 +1412,16 @@ impl Elaborator {
             return Ok(());
         }
         self.solve_obligations()?;
-        self.check_motives_later()?;
+        // A signature has no lifted proofs ([`lift_proof`]) to stand in.
+        for d in self
+            .attempt
+            .drafts
+            .borrow()
+            .iter()
+            .filter(|d| d.motive_later)
+        {
+            crate::matching::check_motive_when_lifted(self, d)?;
+        }
         let drafts = std::mem::take(&mut *self.attempt.drafts.borrow_mut());
         let mut counts: HashMap<String, usize> = HashMap::default();
         for prefix in match_prefixes(owner, &drafts).into_iter().flatten() {
@@ -2319,7 +2399,7 @@ impl Elaborator {
             for (i, d) in drafts.iter().enumerate() {
                 let n = d.env.len();
                 let calls = |m: usize| index.get(&m).map(|&j| (spines[j].len(), used[j].clone()));
-                let mut found: BTreeSet<usize> = d.hypotheses.iter().copied().collect();
+                let mut found: BTreeSet<usize> = d.in_scope.iter().copied().collect();
                 uses(&parts[i].0, n, &calls, &mut found);
                 uses(&parts[i].1, n, &calls, &mut found);
                 if let (lets, Some(plain)) = &passable[i] {

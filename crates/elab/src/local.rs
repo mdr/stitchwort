@@ -329,7 +329,7 @@ fn component(cx: &mut Ctx, defs: &[LocalDef], keys: &[String], members: &[usize]
             columns: None,
             unfolding: None,
             proof: false,
-            hypotheses: Vec::new(),
+            in_scope: Vec::new(),
         });
     }
     Ok(())
@@ -483,7 +483,7 @@ pub(crate) fn draft(
         columns: None,
         unfolding: None,
         proof: false,
-        hypotheses: Vec::new(),
+        in_scope: Vec::new(),
     });
     Ok(call)
 }

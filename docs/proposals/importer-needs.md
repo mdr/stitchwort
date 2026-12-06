@@ -151,9 +151,9 @@ it with the body's other helpers, declared as a theorem named `owner.%proofN` (n
 source position under the same prefix as the `match`es: `f.%step.%proof1` in a `decreasing`
 step, `twoMore.%proof1` in a plain definition). It is sealed as every theorem is (rule F; no
 opaque flag), so the owner's term mentions it by its interface hash. Its parameters are what
-the proof and its statement use, as for any helper, plus every proof hypothesis in scope
-whether used or not (`lift::proof_hypotheses`: not `let`s, the compiler's `%` variables, or
-hypotheses about an unfinished definition), and its statement is the goal as written (a
+the proof and its statement use, as for any helper, plus every variable and `let` in scope
+whether used or not (`lift::proof_captures`: not the compiler's `%` variables, nor ones whose
+type or value mentions one of them or an unfinished definition), and its statement is the goal as written (a
 tactic and a `[decreasing := …]` lemma give the same one). So the statement, and the owner's
 hash, depend on the context and the goal only: rewriting the proof moves only the theorem's
 own hash (`hash_stability::rewriting_a_lifted_proof_moves_only_its_theorem`). What is lifted, in the
@@ -181,8 +181,13 @@ recursive call's result: the outer call's `[decreasing := …]` in Ackermann's `
 (Succ k) j)`), since `%respects` and `%irrel` pass the step other `%rec`s, under which the
 proof as written checks but a statement fixed to one `%rec` doesn't; and for one `auto` solved
 with a bare variable. A generalised `match` whose motive is checked at lifting
-(`check_motives_later`) may mention a lifted proof not declared yet (a recursive call in its
-scrutinee): there each proof stands for itself during the check, taken back after. Stage 2's source rule still counts such a proof's references as proof-only, so stage 3
+(`check_motives_and_assume_goals`) may mention a lifted proof not declared yet (a recursive call in its
+scrutinee), and so may an open goal's hypotheses: there each proof a motive or a goal mentions
+stands for itself while the motives are checked and the goals assumed, taken back after (a
+proof that can't yet, holding a `match` not lifted yet or an open goal, is left alone). Since
+whether a proof is lifted or inlined depends on what the proof mentions, rewriting a proof so
+that it starts or stops mentioning the owner, a `%rec` or an unfinished definition still moves
+the owner's hash, as does using a variable `lift::proof_captures` leaves out. Stage 2's source rule still counts such a proof's references as proof-only, so stage 3
 must treat them as it treats any part-A dependency outside the interface closure (the "needs
 its full edges" flag).
 

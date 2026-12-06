@@ -264,6 +264,17 @@ impl MetaStore {
         self.meta_trail.borrow_mut().push((m, old));
     }
 
+    /// Takes back the solutions of `ms` alone, keeping every other solution
+    /// made since (on the trail, so an undo past this point puts back what
+    /// was there before, in order).
+    pub fn take_back(&self, ms: &[usize]) {
+        for &m in ms {
+            let old = self.metas.borrow_mut()[m].solution.take();
+            self.meta_trail.borrow_mut().push((m, old));
+        }
+        self.metas_taken_back();
+    }
+
     /// Records that metavariable solutions have been taken back (see
     /// [`MetaStore::meta_epoch`]).
     pub fn metas_taken_back(&self) {

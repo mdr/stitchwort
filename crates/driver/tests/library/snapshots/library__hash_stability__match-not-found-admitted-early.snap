@@ -2,9 +2,9 @@
 source: crates/driver/tests/library/hash_stability.rs
 expression: "lines(session, d, f)"
 ---
-Main.r 496bacd7e37f4b1ec5d97b338b038fb8523c73c12dd83b5e854bcd1d69788cdf
+Main.r 81f0519499a54be94b3c170f9d12e24e436ba0128eb7b1f7e8fe2a7877b99fc8
 Main.r.go.%match1 9bf96fefe674e8c0336821b7d1755c95097c2bbdfd2c9634f7f7ed72d349b3dd
 Main.r.go 0bf354c4ede77e25bfb90853c3d825ec0bf82fc9f32e3e7189e1bdb9558e41f8
-Main.r.%proof1 2307f5fa6c0813396e454496de34c715367edb5335c6ac6b24d1d5379bf81e91
+Main.r.%proof1 95e0585789fdd9c4e8a7019b2c70f42cec58649b3bacdb6b4c38e58786ae43ea
 Main.r.go.eq1 24b904e16bc1a4dc5b8df65382830f125002ec9eadcf741e6a9c067cc3281fb3
 Main.r.go.eq2 e0482eeb882484bc19d9bdee17ebded266a88865f85f354f0e1a0f80a5a9dabc
