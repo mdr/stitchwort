@@ -14,14 +14,14 @@ def unitY: Coords YDown := { x = 0, y = 1 }
 
 --| An orientation is fixed by where it sends the two unit steps.
 theorem orientationFromUnits ∀ (orientation other: Orientation)
-    (within: orientation.quarters < fullTurn)
-    (otherWithin: other.quarters < fullTurn)
+    (within: orientation.quarterRotations < fullTurn)
+    (otherWithin: other.quarterRotations < fullTurn)
     (sameX: orientation.apply unitX = other.apply unitX)
     (sameY: orientation.apply unitY = other.apply unitY):
     orientation = other :=
   match orientation, other with
-    | { mirrored, quarters }, { mirrored = otherMirrored, quarters = otherQuarters } =>
-      match quarters, otherQuarters with
+    | { mirrored, quarterRotations }, { mirrored = otherMirrored, quarterRotations = otherQuarterRotations } =>
+      match quarterRotations, otherQuarterRotations with
         | 0, 0 => cases
         | 0, 1 => cases
         | 0, 2 => cases

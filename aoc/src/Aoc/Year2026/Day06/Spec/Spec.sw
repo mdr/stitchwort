@@ -31,7 +31,8 @@ def IsOddGrid (wiring: Wiring) (side: Nat) (layout: Layout): Prop := Fits wiring
 def middle (side: Nat): Position := { row = side / 2, column = side / 2 }
 
 --| A real placement: one of the square's eight symmetries, and lights at least one apart.
-def Placement.Valid (placement: Placement): Prop := placement.orientation.quarters < fullTurn ∧ 1 ≤ placement.spacing
+def Placement.Valid (placement: Placement): Prop :=
+  placement.orientation.quarterRotations < fullTurn ∧ 1 ≤ placement.spacing
 
 --| The placement puts every anchor's light at its coordinates.
 def Placement.Anchors (placement: Placement) (layout: Layout) (anchors: List Anchor): Prop :=

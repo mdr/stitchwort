@@ -142,14 +142,14 @@ def anchors: List Anchor := [
 def fullTurn: Nat := 4
 
 --| One of the square's eight symmetries: a reflection in the diagonal or not, then quarter turns.
-type Orientation = { mirrored: Bool, quarters: Nat }
+type Orientation = { mirrored: Bool, quarterRotations: Nat }
 
 def orientations: List Orientation :=
-  [for mirrored in [False, True], quarters in 0 ..< fullTurn => { mirrored, quarters }]
+  [for mirrored in [False, True], quarterRotations in 0 ..< fullTurn => { mirrored, quarterRotations }]
 
 def Orientation.apply (orientation: Orientation) (coords: Coords YDown): Coords YDown :=
   let reflected := if orientation.mirrored then { x = coords.y, y = coords.x } else coords
-  reflected.turned orientation.quarters
+  reflected.turned orientation.quarterRotations
 
 --| Where a grid position goes on the airfield: oriented, spaced out, then moved.
 type Placement = {
