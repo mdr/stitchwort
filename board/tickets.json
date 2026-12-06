@@ -45689,12 +45689,12 @@
     {
       "id": 6165,
       "title": "Lifting: insert_until (and dot.rs:2586, defaults.rs:698) skip auto_proof_arg, so an auto proof before a named argument stays inline; plus don't lift auto proofs nested inside a proof that is itself lifted; plus run the declared-twice check over std and projects",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "N1-N3 from docs/reviews/SW-6159-lifted-proof-arguments-review.md. Expected: 40 min.",
+      "body": "N1-N3 from docs/reviews/SW-6159-lifted-proof-arguments-review.md. Expected: 40 min.\n\nProgress (lane): N1 insert_until now calls auto_proof_arg (probe: named.%proof1 was only q's, now p's %proof1 and q's %proof2); dot.rs receiver path and defaults.rs probed or not applicable, already lifted/no body proof. N2 lift::inside_proof depth count (Nat.gcd/extendedGcd lose %proof2, also chunksOfPositive, searchFrom, two examples). N3 duplicate check on prelude and projects. Hashes re-recorded; named tests pass.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
