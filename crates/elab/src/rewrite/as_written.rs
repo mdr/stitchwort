@@ -762,6 +762,25 @@ fn hidden_copy_in(
     // The left side first: where it is too large to read back, the check
     // can't be made, and the goal's unfolding, often as large, isn't built.
     let lhs_term = cx.quote_unfolded(&equation.lhs)?;
+    // A left side that is a native's call kept as written (`0 * xs.size +
+    // start`, over the glued call `xs.size`, docs/proposals/lazy-natives.md)
+    // and computes to the right side (`start`) changes nothing in a copy the
+    // usual search would replace, so what it leaves differs from that
+    // search's result only in how it is written: a visible `start`
+    // elsewhere in the goal is no hidden copy. The native used to run at
+    // once, so the left side *was* `start`, and the search as written
+    // replaced every `start` (SW-6136). The right side is read back no
+    // larger than the left side, which costs about as much.
+    if let Value::Call(id, ..) = &equation.lhs
+        && g.env.builtins().native(*id).is_some()
+    {
+        let cap = (lhs_term.subterms().count() as u64).max(1000);
+        if let Some(rhs_term) = quote_at_most(&g, cx.level(), &equation.rhs, cap)?
+            && same(&lhs_term, &rhs_term)
+        {
+            return Ok(false);
+        }
+    }
     // A variable can't be hidden inside a call: a definition is closed, so
     // its unfolding mentions a variable of the goal's only through the
     // arguments the call shows, where the search replaced it. So a motive
