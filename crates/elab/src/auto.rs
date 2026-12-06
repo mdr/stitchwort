@@ -459,6 +459,25 @@ fn decide_as_written(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Option<
     Ok(None)
 }
 
+/// A decision of `prop` from a procedure matched against it as written, its
+/// calls not yet computed, for [`decide`] where the computed form has no
+/// procedure that fits: `∀ x => x ∈ xs → x ∈ ys` over two literal lists
+/// computes to a `∀` over disjunctions, which `List.decSubset`'s statement (a
+/// `∀` over `List.Mem x xs → List.Mem x ys`, its lists unknowns) doesn't fit.
+fn decision_as_written(cx: &mut Ctx, prop: &Value, depth: usize) -> Result<Option<Term>> {
+    if !cx.g().machine.glue.get() || depth > MAX_DEPTH {
+        return Ok(None);
+    }
+    let decidable = decidable(cx)?;
+    for id in decision_procedures(cx, decidable)? {
+        if let Some(decision) = attempt(cx, |cx| instantiate(cx, id, decidable, prop, depth, true))?
+        {
+            return Ok(Some(decision));
+        }
+    }
+    Ok(None)
+}
+
 /// Lemmas that `auto` may apply to facts in scope, with the number of
 /// arguments before their one premise: `Nat.nonzeroOfSuccLe k d h` has two,
 /// and `Nat.toIntNeZero d ok` one. The arguments are found by unification,
@@ -1220,7 +1239,12 @@ pub fn decide(cx: &mut Ctx, prop: &Value, depth: usize) -> Result<Term> {
         None
     };
     let written = cx.quote_folded(prop);
-    let found = decide_from(cx, written, depth);
+    let mut found = decide_from(cx, written, depth);
+    if matches!(&found, Err(e) if e.code == "E-AUTO-NONE")
+        && let Some(term) = decision_as_written(cx, prop, depth)?
+    {
+        found = Ok(term);
+    }
     if let Some(unfolded) = unfolded {
         let folded = decided(cx, &found);
         if folded != unfolded {
@@ -1689,6 +1713,9 @@ fn instantiate(
         // `dq`), so read back it grows with each level of nesting.
         if mentioned.get(i).copied().unwrap_or(true) && !cx.unify(&value, &cx.eval(&found)?)? {
             return Ok(None);
+        }
+        if icit == Icit::Auto {
+            cx.e.solve_now(&found)?;
         }
         arg_terms[i].0 = found;
     }
