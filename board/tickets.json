@@ -1,5 +1,5 @@
 {
-  "next": 6172,
+  "next": 6173,
   "tickets": [
     {
       "id": 47,
@@ -45800,6 +45800,19 @@
       "labels": [],
       "epic": "syntax-language",
       "body": "From SW-6045.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6172,
+      "title": "Paper: Vec literals and patterns ([x, ..v] for Vec a n): other languages, length typing, a general literal interface",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "D3992 yes (Matt, 6 Dec 2026): Opus paper lane. From day 6's VCons next (walkOn wiring current next fewer). Expected: 35 min.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
