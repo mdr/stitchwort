@@ -14598,7 +14598,7 @@
     {
       "id": 3114,
       "title": "[Opus] Playground re-check design: don't replay namespaces an edit can't affect (non-linear session; replay is ~32% natively) and make the nav index incremental (answers rebuilds it twice, ~21%) (docs/reviews/SW-3071-profile.md options 2-3)",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-3114",
       "labels": [
@@ -14606,9 +14606,9 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Playground re-check design (needs design). Size L. Evidence: docs/reviews/SW-3071-profile.md options 2-3; still open\n\nMatt, 1 Dec 2026: go (playground should be nippy for people landing on it). Order: SW-3114's design (Opus paper lane, covering SW-1382 too) now; SW-1404 after SW-3061; SW-1382/SW-3114 implementation from the design.\n\nDesign: docs/proposals/incremental-recheck.md (a3f8181ac). Stages 0-5 (re-measure; edited day on top; nav per step; library files stay loaded = SW-1382; declarations kept before the change; in-memory replay + differential test; playground scope). Two decisions for Matt: background whole-project check in the playground (rec: open files and what they touch, full check on a button), and kernel re-check of replayed declarations (rec: yes). Findings: live.rs:5-13 doc stale (stage 1); playground sets no sweepQuietMs (one-line, now); SW-1404 may be partly done.\n\nD3845 (Matt, 1 Dec 2026): yes. The playground checks only the open files and what they import, with a 'check whole project' button; VS Code keeps its full background check. (Matt: 'Yeah, I think that's reasonable.') SW-3061 can fetch Aoc.Common's and the opened day's cache entries, not the whole project's.",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Playground re-check design (needs design). Size L. Evidence: docs/reviews/SW-3071-profile.md options 2-3; still open\n\nMatt, 1 Dec 2026: go (playground should be nippy for people landing on it). Order: SW-3114's design (Opus paper lane, covering SW-1382 too) now; SW-1404 after SW-3061; SW-1382/SW-3114 implementation from the design.\n\nDesign: docs/proposals/incremental-recheck.md (a3f8181ac). Stages 0-5 (re-measure; edited day on top; nav per step; library files stay loaded = SW-1382; declarations kept before the change; in-memory replay + differential test; playground scope). Two decisions for Matt: background whole-project check in the playground (rec: open files and what they touch, full check on a button), and kernel re-check of replayed declarations (rec: yes). Findings: live.rs:5-13 doc stale (stage 1); playground sets no sweepQuietMs (one-line, now); SW-1404 may be partly done.\n\nD3845 (Matt, 1 Dec 2026): yes. The playground checks only the open files and what they import, with a 'check whole project' button; VS Code keeps its full background check. (Matt: 'Yeah, I think that's reasonable.') SW-3061 can fetch Aoc.Common's and the opened day's cache entries, not the whole project's.\n\nBoard tidy 6 Dec: design merged; stage 5 done (SW-5433). Stages 0-4 of docs/proposals/incremental-recheck.md never filed; raised with Matt.",
       "created": "2026-11-13",
-      "updated": "2026-12-01",
+      "updated": "2026-12-06",
       "commits": []
     },
     {
@@ -32239,7 +32239,7 @@
     {
       "id": 5307,
       "title": "Microtypes round 2 (D3825): ergonomic newtype-style types for isolated IDs (Nat or Text, no arithmetic: keys, equality) and units with arithmetic (no mixing seconds/minutes, feet/inches); research paper revisiting docs/proposals/microtypes.md (D1064-D1070), SW-578, SW-3795",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -32247,9 +32247,9 @@
         "impact:high"
       ],
       "epic": "syntax-language",
-      "body": "Matt, 30 Nov 2026: 'I'm looking for ergonomic, new type style things that can do either just be isolated IDs or perhaps units, potentially with arithmetic. I think it's a really good, pragmatic, practical programming tool to have good ergonomics for this.' Fable paper lane.\n\nNote: docs/proposals/microtypes-2.md. D3828 (Matt, 30 Nov 2026: 'yes, new Nat'): type T = new B, a one-field record whose name is its constructor and pattern (GuardId 10, | GuardId n =>), .value out.\n\nD3829 (Matt, 30 Nov 2026: 'Yes, let's go with C'): literals are per type: constructor-only by default for new and quantity; the type's author can opt in to bare literals (spelling settled at build, e.g. 'with literals'), as Lean's OfNat. Variables never convert either way.\n\nD3830 (Matt, 30 Nov 2026: 'Yes, let's go with A'): ${g} and IO.print show the bare value (toText); containers and test output show the source form, GuardId 10 (toSource).\n",
+      "body": "Matt, 30 Nov 2026: 'I'm looking for ergonomic, new type style things that can do either just be isolated IDs or perhaps units, potentially with arithmetic. I think it's a really good, pragmatic, practical programming tool to have good ergonomics for this.' Fable paper lane.\n\nNote: docs/proposals/microtypes-2.md. D3828 (Matt, 30 Nov 2026: 'yes, new Nat'): type T = new B, a one-field record whose name is its constructor and pattern (GuardId 10, | GuardId n =>), .value out.\n\nD3829 (Matt, 30 Nov 2026: 'Yes, let's go with C'): literals are per type: constructor-only by default for new and quantity; the type's author can opt in to bare literals (spelling settled at build, e.g. 'with literals'), as Lean's OfNat. Variables never convert either way.\n\nD3830 (Matt, 30 Nov 2026: 'Yes, let's go with A'): ${g} and IO.print show the bare value (toText); containers and test output show the source form, GuardId 10 (toSource).\n\nBoard tidy 6 Dec: microtypes stages 1-3 done (SW-5322, SW-5337, SW-5339).",
       "created": "2026-11-30",
-      "updated": "2026-11-30",
+      "updated": "2026-12-06",
       "commits": []
     },
     {
@@ -32275,7 +32275,7 @@
     {
       "id": 5309,
       "title": "A lawful Monad interface (D3827): Functor/Monad (or Bind) over Type → Type with the laws as proof fields, instances with their proofs (Option, Result e, List, NonEmptyList, …), generic lemmas from the laws, and let p <- e dispatching through it; explore as a test of Stitchwort's dependent types; design paper first",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -32283,9 +32283,9 @@
         "impact:high"
       ],
       "epic": "std-library",
-      "body": "Matt, 30 Nov 2026: 'I'd quite like to explore a Monad interface that requires laws with proofs, partly as a test of Stitchwort's ability. Lawful interfaces are a key feature of programming language abstractions, and a dependently typed language's advantage is that we might be able to realistically prove those laws correct.' Follows SW-5291 (let <- hard-coded to Option/Result). Fable paper lane (end-state std core design).\n\nSW-6038 (4 Dec) built on this note's probes: docs/proposals/type-former-interfaces.md; D3961 asks whether to go ahead with its stages after ToList (D3960).\n\nD3961 yes (Matt, 4 Dec 22:31, page): go ahead with interfaces over type formers (Functor, Monad) per this note's stages, after SW-6037 (ToList). Status stays review until then.",
+      "body": "Matt, 30 Nov 2026: 'I'd quite like to explore a Monad interface that requires laws with proofs, partly as a test of Stitchwort's ability. Lawful interfaces are a key feature of programming language abstractions, and a dependently typed language's advantage is that we might be able to realistically prove those laws correct.' Follows SW-5291 (let <- hard-coded to Option/Result). Fable paper lane (end-state std core design).\n\nSW-6038 (4 Dec) built on this note's probes: docs/proposals/type-former-interfaces.md; D3961 asks whether to go ahead with its stages after ToList (D3960).\n\nD3961 yes (Matt, 4 Dec 22:31, page): go ahead with interfaces over type formers (Functor, Monad) per this note's stages, after SW-6037 (ToList). Status stays review until then.\n\nBoard tidy 6 Dec: design merged; D3961 yes after ToList (SW-6037 done 6 Dec). Build tickets not yet filed (waits for Matt).",
       "created": "2026-11-30",
-      "updated": "2026-12-04",
+      "updated": "2026-12-06",
       "commits": []
     },
     {
@@ -33826,7 +33826,7 @@
     {
       "id": 5393,
       "title": "Bounded quantifiers: ∀ (x ∈ xs) => P and ∃ (x ∈ xs) => P as sugar (D3840; reopens D1206)",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5393",
       "labels": [
@@ -33834,9 +33834,9 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Matt, 1 Dec 2026: 'Would/could we ever consider syntax sugar for theorems along the lines of ∀ (id: ContainerId) => id ∈ [a, b, c] -> ... as ∀ (id ∈ [a, b, c]) -> ... (either with explicit type annotation or without if it can be inferred and is obvious to a reader)'. D3840 (Matt): yes, reopening D1206 (docs/proposals/logic-notation.md: not now, because (e in xs) -> … already means an implication over an e in scope; the ∀ form avoids that). Stage 0: Opus design note docs/proposals/bounded-quantifiers.md; then build lanes.\n\nDesign note merged: docs/proposals/bounded-quantifiers.md. Open: D3841 (adopt, replacing D1206), D3842 (((x: T) ∈ c) spelling), D3843 (goals print the sugar + L-BOUNDED-FORALL + sweep), D3844 (stays after the colon). 5 stages listed in the note. Opus, 7 min (est. 25).\n\nD3841 (Matt, 1 Dec 2026): yes, adopt ∀ (x ∈ c) => P / ∃ (x ∈ c) => P as in the note, replacing D1206.\n\nD3842 (Matt, 1 Dec 2026): yes, the written type is ∀ ((x: T) ∈ c) ('the paren form is fine'). Stage 1 starts as SW-5397 (Opus).\n\nD3843 (Matt, 1 Dec 2026): yes: goals/hover/messages print the written-out form as ∀ (x ∈ c) => P / ∃ (x ∈ c) => P; L-BOUNDED-FORALL hint; sweep of std and aoc for single-variable shapes (stages 3 and 4).",
+      "body": "Matt, 1 Dec 2026: 'Would/could we ever consider syntax sugar for theorems along the lines of ∀ (id: ContainerId) => id ∈ [a, b, c] -> ... as ∀ (id ∈ [a, b, c]) -> ... (either with explicit type annotation or without if it can be inferred and is obvious to a reader)'. D3840 (Matt): yes, reopening D1206 (docs/proposals/logic-notation.md: not now, because (e in xs) -> … already means an implication over an e in scope; the ∀ form avoids that). Stage 0: Opus design note docs/proposals/bounded-quantifiers.md; then build lanes.\n\nDesign note merged: docs/proposals/bounded-quantifiers.md. Open: D3841 (adopt, replacing D1206), D3842 (((x: T) ∈ c) spelling), D3843 (goals print the sugar + L-BOUNDED-FORALL + sweep), D3844 (stays after the colon). 5 stages listed in the note. Opus, 7 min (est. 25).\n\nD3841 (Matt, 1 Dec 2026): yes, adopt ∀ (x ∈ c) => P / ∃ (x ∈ c) => P as in the note, replacing D1206.\n\nD3842 (Matt, 1 Dec 2026): yes, the written type is ∀ ((x: T) ∈ c) ('the paren form is fine'). Stage 1 starts as SW-5397 (Opus).\n\nD3843 (Matt, 1 Dec 2026): yes: goals/hover/messages print the written-out form as ∀ (x ∈ c) => P / ∃ (x ∈ c) => P; L-BOUNDED-FORALL hint; sweep of std and aoc for single-variable shapes (stages 3 and 4).\n\nBoard tidy 6 Dec: bounded quantifiers stages 1-4 done (SW-5397, SW-5403, SW-5404).",
       "created": "2026-12-01",
-      "updated": "2026-12-01",
+      "updated": "2026-12-06",
       "commits": [
         "8cd6b7bc9",
         "4e269e496"
@@ -34445,7 +34445,7 @@
     {
       "id": 5426,
       "title": "Reds on main (Overmind, f69a69f48): unguarded recursion in term_diff.rs wire_term/unwire_term; 2 unreachable arms in std/List/Filter.sw (123, 214); accept__cases-readings snapshot gains an L-BOUNDED-FORALL hint; extract float-order.js reordered; server search::what_closes_a_goal line 803 → 811",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5426",
       "labels": [
@@ -34456,7 +34456,7 @@
       "epic": "test-infra",
       "body": "Overmind's merge tests, 1 Dec 2026 (last green 96345c362): (1) stitchwort-core::it recursion::self_recursion_is_guarded_or_stated: crates/driver/src/live/term_diff.rs wire_term, unwire_term (SW-5348) need the stack guard or a stated bound. (2) stitchwort-driver::library std_library::the_library_has_no_unreachable_arms: std/List/Filter.sw:123, :214 (today's sweeps/lemmas; SW-5415 touched Filter.sw after). (5) stitchwort-cli::running examples::accepted_examples_check: accept__cases-readings gains an L-BOUNDED-FORALL hint at cases-readings.sw:17 (SW-5404): rewrite the example to the bounded form or re-record, whichever the example is about. (6) stitchwort-cli::extraction extract::generated_code_is_stable: float-order.js, same 1501 lines reordered (36 diff lines): find why the order changed (nondeterminism vs a real change from today's std). (7) stitchwort-cli::server search::what_closes_a_goal: a 'line' value 803 → 811 (live std moved; make it robust if it reads std line numbers, else re-record). Stale .snap.new files in crates/cli/tests/server/snapshots from 01:27 belong to (7).\n\nLane (Sonnet): all five reds fixed on lane/SW-5426: Depth reasons in term_diff.rs; two unreachable None arms dropped from List.maxAllByCount/minAllByCount (prelude hashes of those two move); what_closes_a_goal redacts the library's line numbers; cases-readings snapshot re-recorded (example keeps its after-colon form on purpose); float-order.js re-recorded (deterministic; first moved by 6da49aa00, SW-5343 Float.toSafeInt via flatMap). ~50 min.",
       "created": "2026-12-01",
-      "updated": "2026-12-01",
+      "updated": "2026-12-06",
       "commits": []
     },
     {
@@ -36182,7 +36182,7 @@
     {
       "id": 5517,
       "title": "build::fmt_answers_for_a_folder_of_files_under_run_and_built takes ~216 s on a quiet Overmind (the quick tier's slowest) and timed out at 300 s beside an Overmind lane (6d719aab7): find where the time goes and shorten it",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": "Overmind lane/SW-5517",
       "labels": [
@@ -36192,7 +36192,7 @@
       "epic": "test-infra",
       "body": "From Overmind's rolling check, 2 Dec 2026, during the D3866 trial: a lane beside the cycle (load mean 10, peak 16 on 8 cores) pushed it past its cap. Profile first (build of the self-hosted formatter under run and built?); keep what it checks. Don't just raise the cap.\n\nOvermind, 2 Dec 10:10: alone on an idle machine it passes in 48.6 s; ~216 s inside the full quick tier with nothing else running; >300 s with a lane building. So the test isn't slow by itself: it competes with the other build::/running:: tests (cc, linking). Look at what it shares (a per-test build of the self-hosted formatter?) and whether nextest should run it in a test group with fewer threads, or reuse one build.\n\nCause: cold check cache ~34 s + native codegen ~30 s + seven sequential 'run' calls ~3.6 s each (25 s). Test now runs the native build and all command lines in parallel after the machine build. Cold 97.8 -> 75 s beside another build test; warm 36.5 -> 14 s.\n\nModel result: Sonnet (Overmind), worked, 16 min (est. 40). Cause: three builds of tools/fmt in sequence on a cold cache; now the command lines and native build run at once after the machine build. Warm 36.5 → 14 s, cold 97 → 74 s (alone). Lowers wall time, not CPU.",
       "created": "2026-12-02",
-      "updated": "2026-12-02",
+      "updated": "2026-12-06",
       "commits": [
         "4c0c755b5",
         "cd77325be",
@@ -36585,7 +36585,7 @@
     {
       "id": 5539,
       "title": "A - operator on Mod n (design first: a Sub interface and how it relates to Nat's truncating and Int's -, or a narrower fix); today only Mod.sub, no Sub or Neg interface",
-      "status": "doing",
+      "status": "next",
       "agent": "Fable",
       "where": "SW-5539",
       "labels": [
@@ -36593,9 +36593,9 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "Matt, 2 Dec 2026 (via the AoC session): 'interesting to consider'. mstksg's day 2 part 1 used (next - prev - 1) + 1 in Finite 6. Needs a short design (Opus) before code.\n\n3 Dec, Matt via the AoC session: the design should also cover subtraction on Aoc.Common's Coords f (a proper group inverse, each field Int's -), not only Mod n. Day 3 (Year2026/Day03) has topRight.minus topLeft |> .turnRight; wants topRight - topLeft once - has an interface. Tell the AoC session when SW-5539 lands.\n\n09:18 3 Dec: Matt asked for a Fable design lane: docs/proposals/subtraction.md, est. 50 min, D base D3883.\n\n09:23 3 Dec: Fable design note docs/proposals/subtraction.md (lane/SW-5539, dd78d667f): rec lawful Sub over Add + Neg over Sub; D3883 (lawful?), D3884 (names), D3885 (prefix - now). D3883 on the decisions page. Model result: Fable, worked, 5 min (est. 50).\n\nD3883 (Matt, 3 Dec ~09:35): accepted, a lawful Sub over Add and Neg over Sub. D3884 (names) and D3885 (prefix -x now) on the decisions page.\n\nD3884 (Matt, 3 Dec ~09:36): names Sub and Neg. D3885: prefix -x through Neg, as stage 2. Stage 1 queued on Fable for the next free build slot.\n\n10:26 3 Dec: stage 1 (Sub, binary -) on Fable, est. 50 min.\n\n10:48 3 Dec: stage 1 merged (c6427807e); verifying. Calls: an undecided - group still waits for a number type (not built at an unknown type like +); guide passage in ch. 5. Stage 3 must reword syntax.md's Mod paragraph. Findings SW-5701 SW-5702 SW-5703. Model result: Fable, worked, 22 min (est. 50).\n\nStage 1 verified on main (operators tests incl. library+AoC lowering, prelude/projects/examples hashes, pinned hashes, examples filtered, Day01 proofs). Next: stage 2 (Neg + prefix -) on Fable.\n\n11:18 3 Dec: stage 2 (Neg, prefix -) on Fable, est. 35 min.\n\n11:42: stage 2 done (e60736052, 24 min, est. 35): Neg extends Sub, Int instance only, prefix -x through Neg.neg; prelude +8 lines, no hash moved. Merge after the SW-5704 verifier. Small finding: prefix - title in a numbers-only expression still says 'gives a Nat or an Int'.\n\nStage 2 verified on main (operators, pinned and prelude hashes, examples, Int.sw, AoC 2026 days 1-3). Model result: Fable, worked, 24 min (est. 35). Next: stage 3 (Mod instances).\n\n14:54: stage 4 done by the AoC session (51f3e1ba3): Coords.instSub/instNeg in Aoc.Common Plane (laws coordsPlusMinus, coordsPlusNegate); 2026 day 3 writes (topRight - topLeft).turnRight; Aoc.Common 100 tests, day 3 26 tests pass. Stage 3 (Mod instances) still to do.",
+      "body": "Matt, 2 Dec 2026 (via the AoC session): 'interesting to consider'. mstksg's day 2 part 1 used (next - prev - 1) + 1 in Finite 6. Needs a short design (Opus) before code.\n\n3 Dec, Matt via the AoC session: the design should also cover subtraction on Aoc.Common's Coords f (a proper group inverse, each field Int's -), not only Mod n. Day 3 (Year2026/Day03) has topRight.minus topLeft |> .turnRight; wants topRight - topLeft once - has an interface. Tell the AoC session when SW-5539 lands.\n\n09:18 3 Dec: Matt asked for a Fable design lane: docs/proposals/subtraction.md, est. 50 min, D base D3883.\n\n09:23 3 Dec: Fable design note docs/proposals/subtraction.md (lane/SW-5539, dd78d667f): rec lawful Sub over Add + Neg over Sub; D3883 (lawful?), D3884 (names), D3885 (prefix - now). D3883 on the decisions page. Model result: Fable, worked, 5 min (est. 50).\n\nD3883 (Matt, 3 Dec ~09:35): accepted, a lawful Sub over Add and Neg over Sub. D3884 (names) and D3885 (prefix -x now) on the decisions page.\n\nD3884 (Matt, 3 Dec ~09:36): names Sub and Neg. D3885: prefix -x through Neg, as stage 2. Stage 1 queued on Fable for the next free build slot.\n\n10:26 3 Dec: stage 1 (Sub, binary -) on Fable, est. 50 min.\n\n10:48 3 Dec: stage 1 merged (c6427807e); verifying. Calls: an undecided - group still waits for a number type (not built at an unknown type like +); guide passage in ch. 5. Stage 3 must reword syntax.md's Mod paragraph. Findings SW-5701 SW-5702 SW-5703. Model result: Fable, worked, 22 min (est. 50).\n\nStage 1 verified on main (operators tests incl. library+AoC lowering, prelude/projects/examples hashes, pinned hashes, examples filtered, Day01 proofs). Next: stage 2 (Neg + prefix -) on Fable.\n\n11:18 3 Dec: stage 2 (Neg, prefix -) on Fable, est. 35 min.\n\n11:42: stage 2 done (e60736052, 24 min, est. 35): Neg extends Sub, Int instance only, prefix -x through Neg.neg; prelude +8 lines, no hash moved. Merge after the SW-5704 verifier. Small finding: prefix - title in a numbers-only expression still says 'gives a Nat or an Int'.\n\nStage 2 verified on main (operators, pinned and prelude hashes, examples, Int.sw, AoC 2026 days 1-3). Model result: Fable, worked, 24 min (est. 35). Next: stage 3 (Mod instances).\n\n14:54: stage 4 done by the AoC session (51f3e1ba3): Coords.instSub/instNeg in Aoc.Common Plane (laws coordsPlusMinus, coordsPlusNegate); 2026 day 3 writes (topRight - topLeft).turnRight; Aoc.Common 100 tests, day 3 26 tests pass. Stage 3 (Mod instances) still to do.\n\nBoard tidy 6 Dec: stages 1, 2, 4 done; stage 3 (Mod instances) not started. Next after Vec brackets (Matt, 6 Dec).",
       "created": "2026-12-02",
-      "updated": "2026-12-03",
+      "updated": "2026-12-06",
       "commits": [
         "c6427807e",
         "e60736052",
@@ -37247,7 +37247,7 @@
     {
       "id": 5577,
       "title": "Playground: hovering a library function (List.length in 'List.length xs') shows no tooltip after SW-5559/SW-5574; browser test 'hovering a name shows its declaration and its documentation' times out waiting for the library function's tooltip (its first, user-name hover passes)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5577",
       "labels": [
@@ -37257,7 +37257,7 @@
       "epic": "editor-playground",
       "body": "Batch verifiers 2 Dec 2026 14:50 and 15:15 on main. Passed at 13:30 before SW-5559 (b124vro5h). Single-file playground session; library files replay from the shipped cache.\n\nModel result: Sonnet, worked (not a code bug: the browser test waited for 'Std.List.length', which SW-5559 shortened to 'List.length'; my brief misread the timeout as 'no tooltip'), 22 min (est. 35). Native test added.",
       "created": "2026-12-02",
-      "updated": "2026-12-02",
+      "updated": "2026-12-06",
       "commits": []
     },
     {
@@ -37742,7 +37742,7 @@
     {
       "id": 5606,
       "title": "AoC bounds L3: List.sortWith (merge sort) time ∈ O(n * (n.log2 + 1)), then sortOn/sortOnDescending through the Ord dictionary",
-      "status": "doing",
+      "status": "next",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5606",
       "labels": [
@@ -37750,9 +37750,9 @@
         "impact:high"
       ],
       "epic": "syntax-language",
-      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L3). Priority goal (Matt, 2 Dec 2026).\n\nMerged parts 1-2 (sortWith O(n log n)); part 3 (sortOn, sortOnDescending) waits for L1 (SW-5596), to be done by L1 or a follow-up. Model result: Opus, worked, 10 min (est. 90).",
+      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L3). Priority goal (Matt, 2 Dec 2026).\n\nMerged parts 1-2 (sortWith O(n log n)); part 3 (sortOn, sortOnDescending) waits for L1 (SW-5596), to be done by L1 or a follow-up. Model result: Opus, worked, 10 min (est. 90).\n\nBoard tidy 6 Dec: parts 1-2 merged; part 3 (sortOn, sortOnDescending) unblocked since SW-5596 is done; not started.",
       "created": "2026-12-02",
-      "updated": "2026-12-02",
+      "updated": "2026-12-06",
       "commits": [
         "05c04d5d5 b75560e88 48d550168 8847875a8"
       ]
@@ -38516,14 +38516,14 @@
     {
       "id": 5651,
       "title": "Playground proof cache: confirm day proofs replay, then a completeness gate, mismatch signal and replay test (docs/proposals/playground-proof-cache.md)",
-      "status": "doing",
+      "status": "next",
       "agent": "Fable",
       "where": "SW-5651",
       "labels": [],
       "epic": "editor-playground",
-      "body": "Found by SW-5647: since SW-5433 the cache build checks only days[0].open and its imports, so every day's proofs are checked in the browser on first open.\n\n3 Dec: Fable design, est. 40 min -> docs/proposals/playground-proof-cache.md\n\n09:43 3 Dec: Fable design merged. The original premise (no proofs shipped) looks wrong: the 2 Dec build has 79/81 Proofs namespaces (Chrome); SW-5647's lane probably saw a stale cache (key covers the namespace list; day 3 added this morning). Stages 0-3 Sonnet; stage 0 (confirm on a fresh build) after SW-5650. D3898 (build gate), D3899 (say 'replayed') on the decisions page. Model result: Fable, worked, 5 min (est. 40).\n\nD3898 (Matt, 3 Dec ~09:48): yes, the build fails on a missing entry, with an exceptions list. Stages 0-3 queued after SW-5650. D3899 (say 'replayed') not yet asked.",
+      "body": "Found by SW-5647: since SW-5433 the cache build checks only days[0].open and its imports, so every day's proofs are checked in the browser on first open.\n\n3 Dec: Fable design, est. 40 min -> docs/proposals/playground-proof-cache.md\n\n09:43 3 Dec: Fable design merged. The original premise (no proofs shipped) looks wrong: the 2 Dec build has 79/81 Proofs namespaces (Chrome); SW-5647's lane probably saw a stale cache (key covers the namespace list; day 3 added this morning). Stages 0-3 Sonnet; stage 0 (confirm on a fresh build) after SW-5650. D3898 (build gate), D3899 (say 'replayed') on the decisions page. Model result: Fable, worked, 5 min (est. 40).\n\nD3898 (Matt, 3 Dec ~09:48): yes, the build fails on a missing entry, with an exceptions list. Stages 0-3 queued after SW-5650. D3899 (say 'replayed') not yet asked.\n\nBoard tidy 6 Dec: design merged, D3898 yes; build stages 0-3 not started (SW-5650 done); D3899 not asked.",
       "created": "2026-12-03",
-      "updated": "2026-12-03",
+      "updated": "2026-12-06",
       "commits": [
         "521e55be7"
       ]
@@ -44390,14 +44390,14 @@
     {
       "id": 6074,
       "title": "Checker perf: AoC 2026 day 5's explore evaluates its decreasing measure unseen (a count over 0..<10000) in full, over 250M steps, 58 s of a 58 s uncached day check; find the comparison that unfolds it (decreasing obligation vs unseenShrinks' statement: let found vs findFresh …, or the measure's unfolding) and make it compare lazily / syntactically first",
-      "status": "doing",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "Matt via the AoC session, 5 Dec ~10:35. Repro: STITCHWORT_JOBS=2 stitchwort check --no-cache Aoc.Year2026.Day05 from aoc/ (main 65531b264+): 'still checking explore: over 250,000,000 evaluation steps … unfolding unseen'. Test: a small example with a decreasing measure counting over a large range, checked under a step budget. Measured 58.1 s at load 19. Opus, 45 min. Profile first (profile-before-optimising). Next Speedwell slot after SW-6073.\n\nSecond symptom (Matt via the AoC session, 5 Dec ~11:05), probably the same cause: destructuring an ∃ with a match in a theorem whose goal mentions unseen runs out of resources. Day 5 with the found.isEmpty switch (not committed): unseenShrinks taking (empty: (findFresh buttons known frontier).isEmpty = False), body `let found := findFresh …; …; let Witness value isFound := Set.memOfNotEmpty found empty; …` gives E-RESOURCE \"a value was too large to write out (over 2,000,000 parts) … while generalising this match … the value being written out was a call of Nat.LessThan … unfolding Aoc.Year2026.Day05.Button.press\". Generalising the match over the goal computes the goal instead of abstracting it syntactically. Workaround in use: Exists.elim (Set.memOfNotEmpty …) (value isFound => unseenShrinksWith … value isFound). Wanted: match generalisation, like the decreasing check, doesn't reduce the goal's terms. Test: a match on an ∃ in a theorem whose goal contains an expensive definition, under a step budget.\n\n11:12 Opus lane started at once (Matt via AoC session: 'prioritize immediately, ahead of everything else'; blocks the day 5 part 2 proof). Est. 45 min.\n\n11:41 Opus diagnosis (28 min, stopped at milestone as asked: deep): natives (Nat.leq under <) force glued arguments; 4 forcing sites incl. the kernel's decreasing check (73M of 89M steps). docs/reviews/SW-6074-diagnosis.md + experiment patch. Next: Fable design note (lazy natives over glued calls; kernel checks decreasing with gluing), then D questions. Model result: Opus, stopped (deep, diagnosis only), 28 min (est. 45).\n\n11:42 Day 5 no longer needs it (AoC session rewrote part 2 on Graph.reachable, b99e61a7c, at Matt's request). Fable note continues at normal priority (general problem: any native over an expensive definition); reproducers bbc3f3795 + probe a1.\n\n11:48 Fable design note merged: docs/proposals/lazy-natives.md (17763eb62). D3963 (build it) and D3964 (show arithmetic over a call as written) on the decisions page. Correction from Fable: the kernel already glues bodies (admit_group); the eager native sits under a Succ. Model result: Fable, worked, 6 min (est. 40).\n\nMatt 5 Dec 16:51 (decisions page): D3963 yes (build lazy natives, docs/proposals/lazy-natives.md: probes Sonnet → rule Opus + Fable review → unifier Opus → match generalisation Opus) and D3964 yes (arithmetic over a call shown as written). Lanes wait for Matt's go-ahead (quota hold, 5 Dec ~13:55). SW-6059 (depth-limit test) is folded into this work.",
+      "body": "Matt via the AoC session, 5 Dec ~10:35. Repro: STITCHWORT_JOBS=2 stitchwort check --no-cache Aoc.Year2026.Day05 from aoc/ (main 65531b264+): 'still checking explore: over 250,000,000 evaluation steps … unfolding unseen'. Test: a small example with a decreasing measure counting over a large range, checked under a step budget. Measured 58.1 s at load 19. Opus, 45 min. Profile first (profile-before-optimising). Next Speedwell slot after SW-6073.\n\nSecond symptom (Matt via the AoC session, 5 Dec ~11:05), probably the same cause: destructuring an ∃ with a match in a theorem whose goal mentions unseen runs out of resources. Day 5 with the found.isEmpty switch (not committed): unseenShrinks taking (empty: (findFresh buttons known frontier).isEmpty = False), body `let found := findFresh …; …; let Witness value isFound := Set.memOfNotEmpty found empty; …` gives E-RESOURCE \"a value was too large to write out (over 2,000,000 parts) … while generalising this match … the value being written out was a call of Nat.LessThan … unfolding Aoc.Year2026.Day05.Button.press\". Generalising the match over the goal computes the goal instead of abstracting it syntactically. Workaround in use: Exists.elim (Set.memOfNotEmpty …) (value isFound => unseenShrinksWith … value isFound). Wanted: match generalisation, like the decreasing check, doesn't reduce the goal's terms. Test: a match on an ∃ in a theorem whose goal contains an expensive definition, under a step budget.\n\n11:12 Opus lane started at once (Matt via AoC session: 'prioritize immediately, ahead of everything else'; blocks the day 5 part 2 proof). Est. 45 min.\n\n11:41 Opus diagnosis (28 min, stopped at milestone as asked: deep): natives (Nat.leq under <) force glued arguments; 4 forcing sites incl. the kernel's decreasing check (73M of 89M steps). docs/reviews/SW-6074-diagnosis.md + experiment patch. Next: Fable design note (lazy natives over glued calls; kernel checks decreasing with gluing), then D questions. Model result: Opus, stopped (deep, diagnosis only), 28 min (est. 45).\n\n11:42 Day 5 no longer needs it (AoC session rewrote part 2 on Graph.reachable, b99e61a7c, at Matt's request). Fable note continues at normal priority (general problem: any native over an expensive definition); reproducers bbc3f3795 + probe a1.\n\n11:48 Fable design note merged: docs/proposals/lazy-natives.md (17763eb62). D3963 (build it) and D3964 (show arithmetic over a call as written) on the decisions page. Correction from Fable: the kernel already glues bodies (admit_group); the eager native sits under a Succ. Model result: Fable, worked, 6 min (est. 40).\n\nMatt 5 Dec 16:51 (decisions page): D3963 yes (build lazy natives, docs/proposals/lazy-natives.md: probes Sonnet → rule Opus + Fable review → unifier Opus → match generalisation Opus) and D3964 yes (arithmetic over a call shown as written). Lanes wait for Matt's go-ahead (quota hold, 5 Dec ~13:55). SW-6059 (depth-limit test) is folded into this work.\n\nBoard tidy 6 Dec: stages 0-2 done (SW-6110..6112); stage 3 SW-6113 next.",
       "created": "2026-12-05",
-      "updated": "2026-12-05",
+      "updated": "2026-12-06",
       "commits": []
     },
     {
@@ -45440,12 +45440,12 @@
     {
       "id": 6147,
       "title": "Importers need only statements, stage 2: interface_edges in the library index; auto reach follows them",
-      "status": "doing",
+      "status": "next",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "docs/proposals/importer-needs.md §3.3, §10 stage 2. Expected: 60 min.",
+      "body": "docs/proposals/importer-needs.md §3.3, §10 stage 2. Expected: 60 min.\n\nBoard tidy 6 Dec: built, held before merge for D3991 (open); worktree .claude/worktrees/SW-6147 kept.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
