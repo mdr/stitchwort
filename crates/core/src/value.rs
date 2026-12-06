@@ -5680,6 +5680,49 @@ fn native_runs_shown(g: &Ev, id: DefId, spine: &Spine) -> Result<bool> {
     Ok(true)
 }
 
+/// Whether native `id`'s call over `spine` is read back as what it computes
+/// to, in a message as in a goal, though it doesn't step at once: every glued
+/// call its numbers come to ([`call_in_number`]) is a constant of an
+/// instance, a call whose arguments are all dictionaries or types, such as
+/// `Add.zero` for `Nat`, and computes to a number. Such a call comes from a
+/// library definition's unfolding (`[c, ..rest].sum` steps to
+/// `rest.foldLeft (Add.zero + c) Add.add`), never as written, so it is shown
+/// computed (`rest.foldLeft c Add.add`), where `double 5 + 1` stays the call.
+/// For printing only.
+fn native_over_instance_constants(g: &Ev, id: DefId, spine: &Spine) -> Result<bool> {
+    if g.env.builtins().native(id).is_none() {
+        return Ok(false);
+    }
+    let mut found = false;
+    for elim in spine.iter() {
+        let Elim::App(arg, _) = elim else {
+            return Ok(false);
+        };
+        let Some((i, s)) = call_in_number(g, arg)? else {
+            continue;
+        };
+        if g.env.builtins().native(i).is_some() || is_call_field(&s) {
+            return Ok(false);
+        }
+        for elim in s.iter() {
+            let Elim::App(v, _) = elim else {
+                return Ok(false);
+            };
+            let v = force_solved(g, v.clone())?;
+            let instance_or_type =
+                matches!(v, Value::Sort(_) | Value::Pi(..) | Value::Data(..)) || folded_call(g, &v);
+            if !instance_or_type {
+                return Ok(false);
+            }
+        }
+        if !matches!(force(g, Value::Call(i, s, Rc::default()))?, Value::Nat(_)) {
+            return Ok(false);
+        }
+        found = true;
+    }
+    Ok(found)
+}
+
 /// Push `id`'s call, with its arguments, to be read back as the call itself
 /// rather than as its unfolding.
 fn keep_call(level: usize, depth: usize, id: DefId, spine: &Spine, tasks: &mut Vec<QuoteTask>) {
@@ -5722,7 +5765,9 @@ fn visit(
                 if mode.keeps_every_call()
                     || !(matches_at_once(g, id, &spine)?
                         || mode == Readback::ShownComputed
-                            && native_runs_shown(g, id, &spine)?) =>
+                            && native_runs_shown(g, id, &spine)?
+                        || mode.for_display()
+                            && native_over_instance_constants(g, id, &spine)?) =>
             {
                 keep_call(level, depth, id, &spine, tasks);
                 return Ok(());

@@ -1,8 +1,8 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-AUTO-STUCK] Error: can't decide `q.size ≤ (helper 1 of Packet.size) items` here
+[E-AUTO-STUCK] Error: can't decide `q.size < Succ ((helper 1 of Packet.size) items)` here
     ╭─[ reject/nested-data-auto-other-list.sw:13:106 ]
     │
  13 │ theorem elsewhere (q: Packet) (items: List Packet) (others: List Packet) (h: List.Mem q others): Unit := memberSmaller q items

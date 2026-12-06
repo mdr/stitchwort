@@ -2,33 +2,37 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-REWRITE-NOTHING] Error: `rewrite` found no `Succ c.size` in the goal
+[E-REWRITE-NOTHING] Error: `rewrite` found no `c.size + 1` in the goal
     ╭─[ reject/rewrite-waits-then-fails.sw:11:26 ]
     │
  11 │   let f := c => (rewrite Nat.addComm c.size 1: c.size = c.size)
     │                          ──────────┬─────────  
-    │                                    ╰─────────── looking for `Succ c.size`
+    │                                    ╰─────────── looking for `c.size + 1`
     │ 
     │ Note 1: goal: `c.size = c.size`
     │ 
-    │ Note 2: the goal already holds by computing, so `byComputing` proves it without a `rewrite`
+    │ Note 2: the search compares what terms compute to: it looked for `Succ c.size`, what `c.size + 1` computes to, in what the goal computes to
     │ 
-    │ Note 3: occurrences are looked for by their outer function and compared by computing; one that uses a variable bound inside a function argument is rewritten through the congruence lemma of the call the function is passed to
+    │ Note 3: the goal already holds by computing, so `byComputing` proves it without a `rewrite`
     │ 
-    │ Note 4: to replace the right side by the left, write `rewrite <- …`
+    │ Note 4: occurrences are looked for by their outer function and compared by computing; one that uses a variable bound inside a function argument is rewritten through the congruence lemma of the call the function is passed to
+    │ 
+    │ Note 5: to replace the right side by the left, write `rewrite <- …`
 ────╯
-[E-REWRITE-NOTHING] Error: `rewrite` found no `Succ c.size` in the goal
+[E-REWRITE-NOTHING] Error: `rewrite` found no `c.size + 1` in the goal
     ╭─[ reject/rewrite-waits-then-fails.sw:15:33 ]
     │
  15 │   let f := (c: Box) => (rewrite Nat.addComm c.size 1: c.size = c.size)
     │                                 ──────────┬─────────  
-    │                                           ╰─────────── looking for `Succ c.size`
+    │                                           ╰─────────── looking for `c.size + 1`
     │ 
     │ Note 1: goal: `c.size = c.size`
     │ 
-    │ Note 2: the goal already holds by computing, so `byComputing` proves it without a `rewrite`
+    │ Note 2: the search compares what terms compute to: it looked for `Succ c.size`, what `c.size + 1` computes to, in what the goal computes to
     │ 
-    │ Note 3: (see the note above: "occurrences are looked for…")
+    │ Note 3: the goal already holds by computing, so `byComputing` proves it without a `rewrite`
     │ 
-    │ Note 4: (see the note above: "to replace the right…")
+    │ Note 4: (see the note above: "occurrences are looked for…")
+    │ 
+    │ Note 5: (see the note above: "to replace the right…")
 ────╯

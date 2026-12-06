@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-REFL] Error: `byComputing` can't prove this
@@ -71,7 +71,7 @@ expression: output
     │           left:  5
     │           right: 1
     │ 
-    │ Note 2: computing the left side gives `5 * x`
+    │ Note 2: computing the left side gives `x + 4 * x`
     │ 
     │ Note 3: (see the note above: "`byComputing` proves `a =…")
 ────╯

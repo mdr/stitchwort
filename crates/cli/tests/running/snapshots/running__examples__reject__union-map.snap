@@ -2,12 +2,12 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-INSTANCE-NONE] Error: no `Union` instance for `Map Text Nat [ord := Std.Text.instOrd]`
+[E-INSTANCE-NONE] Error: no `Union` instance for `Map Text Nat`
    ╭─[ reject/union-map.sw:7:49 ]
    │
  7 │ def prices (a b: Map Text Nat): Map Text Nat := a ∪ b
    │                                                 ──┬──  
-   │                                                   ╰──── this needs `Std.Union (Map Text Nat [ord := Std.Text.instOrd])`
+   │                                                   ╰──── this needs `Std.Union (Map Text Nat)`
    │ 
    │ Note: `Map.union` keeps the first map's value where both have a key, so the order matters and `∪` promises it doesn't: maps have no `Union` instance; write `a.union b`, or `a.unionWith b f` to combine the values, or `∪` on their `keySet`s
 ───╯
