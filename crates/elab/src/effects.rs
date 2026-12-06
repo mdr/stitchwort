@@ -3780,8 +3780,22 @@ fn in_place(cx: &Ctx, row: &Row, c: &Term, ty: &Value) -> Result<Option<Term>> {
 }
 
 /// An application or variable that performs operations, as a computation
-/// in `row`, with its result type.
+/// in `row`, with its result type. Its type is noted for hover, as
+/// [`crate::check::infer`] does for the other expressions: without it, the
+/// smallest expression found around a statement that performs is the
+/// whole block.
 pub fn comp_call(
+    cx: &mut Ctx,
+    expr: &Expr,
+    row: &Row,
+    expected: Option<&Value>,
+) -> Result<(Term, Value)> {
+    let (term, ty) = comp_call_inner(cx, expr, row, expected)?;
+    cx.e.note_expr(cx, expr.span(), &ty, false);
+    Ok((term, ty))
+}
+
+fn comp_call_inner(
     cx: &mut Ctx,
     expr: &Expr,
     row: &Row,

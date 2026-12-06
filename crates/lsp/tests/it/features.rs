@@ -2972,3 +2972,58 @@ fn hover_on_an_alias_resolved_call_shows_the_alias_function() {
         assert!(text.contains("Counts.total"), "{hover}");
     });
 }
+
+const SEQUENCED_CALL: &str = "namespace Demo
+
+import Std (Fail, Vec, BiMap)
+
+type Square = { side: Nat }
+
+type Grid (side: Nat) = Vec Nat side
+
+type Layout = BiMap Nat Nat
+
+def Grid.toLayout (grid: Grid side): {Fail} Layout := if grid.length = 0 then Fail.fail \"empty\" else BiMap.empty
+
+def Layout.checkFits (layout: Layout) (n: Nat) (side: Nat): {Fail} () :=
+  if layout.size = side then Fail.fail \"same\" else ()
+
+def Grid.pick (grid: Grid side) (a b: Nat): Nat := a + b
+
+def solve (n: Nat) (square: Square) (grid: Grid square.side): {Fail} Nat :=
+  let m := n + 1
+  grid.toLayout.checkFits m square.side
+  grid.pick m m
+";
+
+/// Hovering a call that is a statement of a block shows the call's own
+/// type, not the type of the rest of the block (SW-6175).
+#[test]
+fn hover_on_a_statement_call_shows_its_own_type() {
+    big_stack(|| {
+        let mut s = Session::open(SEQUENCED_CALL);
+        assert!(s.diagnostics.is_empty(), "{:?}", s.diagnostics);
+        let hover = hover_at(&mut s, SEQUENCED_CALL, ".checkFits");
+        let text = hover["contents"]["value"].as_str().unwrap_or_default();
+        assert!(text.contains("def Layout.checkFits"), "{hover}");
+        // Selecting the statement (or the call without its receiver) shows
+        // the call's own type, not the block's.
+        let statement = "grid.toLayout.checkFits m square.side";
+        let offset = SEQUENCED_CALL.find(statement).unwrap();
+        let before = &SEQUENCED_CALL[..offset];
+        let line = before.matches('\n').count();
+        let start = before.rsplit('\n').next().unwrap().chars().count();
+        let end = start + statement.chars().count();
+        for from in [start, start + "grid.toLayout.".len()] {
+            let hover = s.request(
+                "textDocument/hover",
+                json!({"textDocument": {"uri": URI},
+                       "position": {"line": line, "character": end - 3},
+                       "range": {"start": {"line": line, "character": from},
+                                 "end": {"line": line, "character": end}}}),
+            );
+            let text = hover["contents"]["value"].as_str().unwrap_or_default();
+            assert!(text.contains("()") && !text.contains("Nat"), "{hover}");
+        }
+    });
+}
