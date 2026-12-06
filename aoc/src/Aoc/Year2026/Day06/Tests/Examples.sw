@@ -36,3 +36,8 @@ test "a diagonal wire fails" :=
 --| Nine lights: a loop of four the border walk goes round twice, all but its corner wired to 5, then a path.
 test "a light on the border twice fails" :=
   trySolve1 "1-2,4\n3-2,4,5\n2-5\n4-5\n5-6\n6-7\n7-8\n8-9\n" == Err "a light is placed twice"
+
+--| Anchors all at one point would need the lights spaced 0 apart.
+test "anchors at a single point fail" :=
+  let together := exampleAnchors.map (anchor => { anchor | at = { x = 11, y = 20 } })
+  trySolve2 example together (LightId 7) == Err "no single orientation puts the anchors where they go"
