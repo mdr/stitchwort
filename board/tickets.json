@@ -1,5 +1,5 @@
 {
-  "next": 6161,
+  "next": 6162,
   "tickets": [
     {
       "id": 47,
@@ -45559,20 +45559,23 @@
     {
       "id": 6157,
       "title": "Decidable in std: byDecision on [1,2] ⊆ [1,2,3], and a pin test that every exempt Decidable instance is reachable (with SW-6158)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "From SW-6152.",
+      "body": "From SW-6152.\n\nModel result: Sonnet, worked, 23 min (est. 40, with 6158). auto::decide falls back to as-written matching on E-AUTO-NONE; auto arguments of found instances solved at once. Side effect: Std.List.countEqDistinct proof term moved.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
-      "commits": []
+      "commits": [
+        "16bd91ea6",
+        "0e3ee908d"
+      ]
     },
     {
       "id": 6158,
       "title": "Pin test: every exempt Decidable instance in std is reachable from its proposition's file (List.decMem, List.decSubset, Set.decSubset sit elsewhere)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
@@ -45580,7 +45583,10 @@
       "body": "From SW-6152; T2.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
-      "commits": []
+      "commits": [
+        "16bd91ea6",
+        "0e3ee908d"
+      ]
     },
     {
       "id": 6159,
@@ -45604,6 +45610,19 @@
       "labels": [],
       "epic": "diagnostics",
       "body": "From SW-6146; may predate it.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6161,
+      "title": "auto: try solve_now on [auto eq: DecEq a] arguments for other Decidable instances on literal lists (List.decDistinct, NonEmptyList.decMem); and decide_as_written blind spot when decide reaches a stuck verdict",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From SW-6157.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
