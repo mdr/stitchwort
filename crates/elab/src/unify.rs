@@ -4253,7 +4253,7 @@ fn rename(
     let budget = &g.machine.budget;
     let ran_out_in = budget.take_ran_out_in();
     budget.set_ran_out_in(ran_out_in);
-    match read(false) {
+    match read(g.attempt.calls_as_written.get()) {
         // A hypothesis's call that steps at once and computes to a huge
         // value (`q (grow 22 (Leaf x))`) would make the solution too large
         // to write: written as the call it is convertible, and small

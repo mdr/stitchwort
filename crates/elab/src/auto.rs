@@ -313,25 +313,15 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
     let shown = cx.show(&goal);
     match verdict(cx, &decision)? {
         Some(true) => from_yes(cx, &goal, decision),
-        Some(false) => {
-            let message = match not_in_list(cx, &goal)? {
-                Some(message) => message,
-                None => format!("`{}` is false", cx.show_as_written(&written)),
-            };
-            let message = match &cx.auto_call {
-                Some(call) => format!("{message}, so `{call}` can't be called"),
-                None => message,
-            };
-            Err(cx.error(
-                "E-AUTO-FALSE",
-                message,
-                "this needs a proof that can't exist",
-            ))
-        }
+        Some(false) => Err(false_goal(cx, &goal, &written)?),
         _ => {
-            if let Some(proof) = decide_as_written(cx, &goal, depth)? {
-                return Ok(proof);
-            }
+            // A goal decided false as written is still left to the steps
+            // below: a contradiction among the facts in scope proves it.
+            let false_as_written = match decide_as_written(cx, &goal, depth)? {
+                AsWritten::Yes(proof) => return Ok(proof),
+                AsWritten::No => true,
+                AsWritten::Unknown => false,
+            };
             if let Some(proof) = from_facts(cx, &goal)? {
                 return Ok(proof);
             }
@@ -356,6 +346,9 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
             if let Some(proof) = same_sides(cx, &goal)? {
                 return Ok(proof);
             }
+            if false_as_written {
+                return Err(false_goal(cx, &goal, &written)?);
+            }
             let mut error = cx
                 .error(
                     "E-AUTO-STUCK",
@@ -378,6 +371,24 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
             Err(cx.with_opaque_notes(error, &[&goal]))
         }
     }
+}
+
+/// `E-AUTO-FALSE` for `goal`, decided false; `written` is the goal before it
+/// was forced, for the message.
+fn false_goal(cx: &mut Ctx, goal: &Value, written: &Value) -> Result<Diagnostic> {
+    let message = match not_in_list(cx, goal)? {
+        Some(message) => message,
+        None => format!("`{}` is false", cx.show_as_written(written)),
+    };
+    let message = match &cx.auto_call {
+        Some(call) => format!("{message}, so `{call}` can't be called"),
+        None => message,
+    };
+    Ok(cx.error(
+        "E-AUTO-FALSE",
+        message,
+        "this needs a proof that can't exist",
+    ))
 }
 
 /// `byComputing` for an equation whose two sides are the same term, as
@@ -446,23 +457,96 @@ pub(crate) fn verdict(cx: &mut Ctx, decision: &Term) -> Result<Option<bool>> {
 /// matched against the goal as written, its calls not yet computed: the one
 /// for `Nat.pow (Succ b) e ≠ 0` decides `Nat.pow 2 (Succ k) ≠ 0`, which
 /// computes to `Nat.pow 2 k * 2 ≠ 0`, which it doesn't fit.
-fn decide_as_written(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Option<Term>> {
+///
+/// A procedure that fits but whose test is stuck is tried again with its
+/// parts matched as written too ([`Ctx::parts_as_written`]): `Decidable.and`
+/// fits `Nat.pow 2 (Succ k) ≠ 0 ∧ 1 < 2`, but its first part, decided as
+/// computed, is stuck. Only then, so no goal proved the first way changes
+/// its proof; and only that second try may find the goal false.
+fn decide_as_written(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<AsWritten> {
     if !cx.g().machine.glue.get() || depth > MAX_DEPTH {
-        return Ok(None);
+        return Ok(AsWritten::Unknown);
     }
     let decidable = decidable(cx)?;
-    for id in decision_procedures(cx, decidable)? {
+    let procedures = decision_procedures(cx, decidable)?;
+    let (found, stuck) = settled_as_written(
+        cx,
+        goal,
+        depth,
+        &procedures,
+        Some(&|holds| holds == Some(true)),
+    )?;
+    if let Some(decision) = found {
+        return from_yes(cx, goal, decision).map(AsWritten::Yes);
+    }
+    // Matching parts may solve unknowns, and an unknown of the goal's own (a
+    // `?` in the call) is the program's to solve, not this search's.
+    if stuck.is_empty() || interfaces::has_unsolved(cx, goal)? {
+        return Ok(AsWritten::Unknown);
+    }
+    let outer = std::mem::replace(&mut cx.parts_as_written, true);
+    let mut no = false;
+    let found = attempt(cx, |cx| {
+        let settled = |holds: Option<bool>| holds.is_some();
+        let Some(decision) = settled_as_written(cx, goal, depth, &stuck, Some(&settled))?.0 else {
+            return Ok(None);
+        };
+        if verdict(cx, &decision)? == Some(true) {
+            return Ok(Some(decision));
+        }
+        no = true;
+        Ok(None)
+    });
+    cx.parts_as_written = outer;
+    Ok(match found? {
+        Some(decision) => AsWritten::Yes(from_yes(cx, goal, decision)?),
+        None if no => AsWritten::No,
+        None => AsWritten::Unknown,
+    })
+}
+
+/// What [`decide_as_written`] found.
+enum AsWritten {
+    /// A proof.
+    Yes(Term),
+    /// That the goal is false.
+    No,
+    /// Nothing.
+    Unknown,
+}
+
+/// The first decision of `prop` from one of `procedures` matched against it
+/// as written whose verdict `accept` takes (any, with no `accept`, the
+/// verdict not run), and the procedures that fit but whose verdict it
+/// didn't take.
+fn settled_as_written(
+    cx: &mut Ctx,
+    prop: &Value,
+    depth: usize,
+    procedures: &[DefId],
+    accept: Option<&dyn Fn(Option<bool>) -> bool>,
+) -> Result<(Option<Term>, Vec<DefId>)> {
+    let decidable = decidable(cx)?;
+    let mut refused = Vec::new();
+    for &id in procedures {
         let found = attempt(cx, |cx| {
-            let Some(decision) = instantiate(cx, id, decidable, goal, depth, true)? else {
+            let Some(decision) = instantiate(cx, id, decidable, prop, depth, true)? else {
                 return Ok(None);
             };
-            Ok((verdict(cx, &decision)? == Some(true)).then_some(decision))
+            let Some(accept) = accept else {
+                return Ok(Some(decision));
+            };
+            if accept(verdict(cx, &decision)?) {
+                return Ok(Some(decision));
+            }
+            refused.push(id);
+            Ok(None)
         })?;
-        if let Some(decision) = found {
-            return from_yes(cx, goal, decision).map(Some);
+        if found.is_some() {
+            return Ok((found, refused));
         }
     }
-    Ok(None)
+    Ok((None, refused))
 }
 
 /// A decision of `prop` from a procedure matched against it as written, its
@@ -475,13 +559,8 @@ fn decision_as_written(cx: &mut Ctx, prop: &Value, depth: usize) -> Result<Optio
         return Ok(None);
     }
     let decidable = decidable(cx)?;
-    for id in decision_procedures(cx, decidable)? {
-        if let Some(decision) = attempt(cx, |cx| instantiate(cx, id, decidable, prop, depth, true))?
-        {
-            return Ok(Some(decision));
-        }
-    }
-    Ok(None)
+    let procedures = decision_procedures(cx, decidable)?;
+    Ok(settled_as_written(cx, prop, depth, &procedures, None)?.0)
 }
 
 /// Lemmas that `auto` may apply to facts in scope, with the number of
@@ -1251,6 +1330,22 @@ pub fn decide(cx: &mut Ctx, prop: &Value, depth: usize) -> Result<Term> {
     {
         found = Ok(term);
     }
+    // A part of a goal `auto` retries as written ([`decide_as_written`]):
+    // `Nat.pow 2 (Succ k) ≠ 0` in a conjunction computes to `Nat.pow 2 k * 2
+    // ≠ 0`, whose decision is stuck, while the one for the power as written
+    // settles.
+    if cx.parts_as_written
+        && depth <= MAX_DEPTH
+        && let Ok(term) = &found
+        && verdict(cx, term)?.is_none()
+    {
+        let decidable = decidable(cx)?;
+        let procedures = decision_procedures(cx, decidable)?;
+        let settled = |holds: Option<bool>| holds.is_some();
+        if let (Some(term), _) = settled_as_written(cx, prop, depth, &procedures, Some(&settled))? {
+            found = Ok(term);
+        }
+    }
     if let Some(unfolded) = unfolded {
         let folded = decided(cx, &found);
         if folded != unfolded {
@@ -1684,6 +1779,10 @@ fn instantiate(
     }
     let wanted = Value::Data(decidable, vec![prop.clone()].into());
     let fits = if as_written {
+        // Retrying parts as written, an unknown for a part (`p` of
+        // `Decidable.and`) holds it as written too.
+        let _calls =
+            crate::state::ScopedCell::set(&g.attempt.calls_as_written, cx.parts_as_written);
         crate::unify::unify_solving_arguments(g, cx.level(), &ty, &wanted)?
     } else {
         cx.unify(&ty, &wanted)?

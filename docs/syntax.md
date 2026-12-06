@@ -3741,7 +3741,7 @@ theorem enterIn: Enter ∈ keys := byDecision
 theorem small: 2 + 2 < 5 := byDecision
 ```
 
-A false one is `E-AUTO-FALSE` (`` `Digit0 = Enter ∨ Digit1 = Enter ∨ Void` is false ``); one whose procedure is stuck on a variable is `E-AUTO-STUCK`: split the variable with `cases`, which decides each case the same way, or check every value with `Finite.check` (`examples/accept/by-decision.sw`).
+A false one is `E-AUTO-FALSE` (`` `Digit0 = Enter ∨ Digit1 = Enter ∨ Void` is false ``); one whose procedure is stuck on a variable is `E-AUTO-STUCK`: split the variable with `cases`, which decides each case the same way, or check every value with `Finite.check` (`examples/accept/by-decision.sw`). Procedures are matched against what the goal computes to, and, where that decision is stuck, against the goal as written, its parts too: `Nat.pow 2 (Succ k)` computes to `Nat.pow 2 k * 2`, which `Nat.decPowSuccNotZero` doesn't fit, yet `auto` proves `Nat.pow 2 (Succ k) ≠ 0 ∧ 1 < 2`, and one with a false part is `E-AUTO-FALSE` (`examples/accept/auto-parts-as-written.sw`, `examples/reject/auto-parts-as-written-false.sw`).
 
 #### `Finite` and `Finite.check`
 
