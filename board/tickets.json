@@ -43966,12 +43966,12 @@
     {
       "id": 6044,
       "title": "Conditional items stage 3: for … => item among other items ([a, for x in xs => f x, b]); lone vs mixed comprehension node, formatter layout, docs",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-6036: GuardedItem and lowering shaped for it. docs/proposals/collection-literals.md §7 stage 3. Opus, 30 min.",
+      "body": "From SW-6036: GuardedItem and lowering shaped for it. docs/proposals/collection-literals.md §7 stage 3. Opus, 30 min.\n\n16:24 lane started (Opus, est. 30 min).\n\n16:50 done, commit a4c24cbd8. `[a, for x in xs => f x, b]` = `[a, ..[for x in xs => f x], b]` (same hash, 8 pairs in examples/accept/list-for-item.sw). GuardedItem node starting with `for`; a literal whose only item is a `for` (trailing comma or not) stays the Comprehension node, term unchanged (orchestrator's call taken by the lane). Refused with E-PARSE + note: guarded item as a for's result, `for` as a guarded item's item (stage 1 doesn't nest). Rust fmt prints as written; tools/fmt refuses (E-PARSE). Docs: syntax.md, guide ch. 4, tour 46.\n",
       "created": "2026-12-04",
       "updated": "2026-12-06",
       "commits": []
