@@ -1,10 +1,8 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
-Main.hasThree 004bd36def043f76ea04dd4a571de7e34373e11217091f52a69c555f2ad2949d
+Main.hasThree 2c15bc9767ce44aa289495333513559e059f911028a03547fc4c1f5b7209306d
 Main.hasThree.%match1 b578e5cc3b67003a32fd25b16a07f15b299bcc20e543866d180a399bac2ce3f1
-Main.hasThree.eq.true 41de9c787c0e6babf4df137006468ff6a369987ad26da75b2b02ba63fe6bce0c
-Main.hasThree.eq.false 1e2e44ae79f6285985c5f50c32ec4852b6d0f17e7f5423c7d7ddb75ad7067822
-Main.test "a list with a 3" b9178ccc8073519eca904f46573e850b1414da6e312ba54674c698cc2540660d
-Main.test "a list without one" ac38d2046ae62dd104a03631e4c4655af5ed23ec3c8d474d2dda4ac39a8c9580
+Main.test "a list with a 3" 81001cd03f7810dd1927467fc970883418637223cf25fabfbdbf9cab246cb4a3
+Main.test "a list without one" e34cb276e2193bc6b0ac82a85abc891b1329d5a0cd29a18859dae49dd8f21aac
