@@ -45,6 +45,10 @@ def Set.toList (set: Set k [ord := o]): List k := Map.keys set.items
 --| A set lists its elements in order: `Set.toList`.
 instance Set.instToList: ToList (Set k [ord := o]) k := { toList = Set.toList }
 
+--| The one element of a set that has exactly one, else `None` ([`Set.onlySome`]):
+--| `(a.difference b).only |> .orFail "no single survivor"`.
+def Set.only (set: Set k [ord := o]): Option k := List.only (Set.toList set)
+
 --| `set.contains key` reads as `key` being one of the set's keys, `key ∈ set.toList`:
 --| a fact `set.contains key = True` is taken apart as that, and built from it. (`key ∈ set`
 --| is this fact itself, so it can't be the reading; [`Set.memToList`] is the same statement

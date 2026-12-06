@@ -978,6 +978,51 @@ theorem List.memFilterMap ∀ (f: a → Option b) (y: b) (xs: List a):
     backward = found => Exists.elim found (x both => List.memFilterMapIntro f x y xs both.left both.right)
   }
 
+--| Where some element of the list gives `Some y`, `findMap` finds something:
+--| it needn't be `y`, since an earlier element may give another answer
+--| ([`List.memOfFindMap`] is the converse).
+theorem List.findMapOfMem ∀ (xs: List a) (f: a → Option b) (x: a) (y: b)
+    (member: x ∈ xs)
+    (gives: f x = Some y):
+    ∃ (z: b) => List.findMap xs f = Some z :=
+  let found := (List.memFilterMap f y xs).backward (Witness x (Both member gives))
+  match e: xs.filterMap f with | [z, ..zs] => Witness z (rewrite List.findMapIsHeadFilterMap xs f, e)
+
+--| A `filterMap` whose function gives nothing on any element is empty.
+theorem List.filterMapNone ∀ (xs: List a) (f: a → Option b)
+    (none: ∀ (x ∈ xs) => f x = None):
+    List.filterMap xs f = [] :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] => rewrite none x (Inl byComputing), List.filterMapNone rest f (other later => none other (Inr later))
+
+--| A list with no repeats, on which `f` gives something only at `chosen`, keeps
+--| only what `f` gives there: `xs.filterMap f = [kept]`.
+theorem List.filterMapOnly ∀ (xs: List a) (f: a → Option b) (chosen: a) (kept: b)
+    (distinct: List.Distinct xs)
+    (member: chosen ∈ xs)
+    (gives: f chosen = Some kept)
+    (only: ∀ (x ∈ xs) (y: b) => f x = Some y → x = chosen):
+    List.filterMap xs f = [kept] :=
+  match xs, distinct with
+    | [x, ..rest], Both out restDistinct =>
+      match given: f x with
+        | Some y =>
+          let same: x = chosen := only x (Inl byComputing) y given
+          let keptSame: y = kept := Option.someInjective (rewrite <- given, same then gives)
+          let restNone: List.filterMap rest f = [] := List.filterMapNone rest f (other later =>
+            match otherGiven: f other with
+              | None => byComputing
+              | Some z =>
+                let otherSame := only other (Inr later) z otherGiven
+                Void.impossible (out (rewrite same, <- otherSame then later)))
+          rewrite restNone, keptSame
+        | None =>
+          match member with
+            | Inl same => Void.impossible (rewrite <- same, given at gives then cases)
+            | Inr later => List.filterMapOnly rest f chosen kept restDistinct later gives (other inRest y otherGives =>
+              only other (Inr inRest) y otherGives)
+
 --| A `filterMap` whose function is "if `p x` then `Some (f x)` else `None`" is a `filter` then a `map`:
 --| the lowering of `[for x in xs, if p x => f x]`.
 theorem List.filterMapIf ∀ (xs: List a) (p: a → Bool) (f: a → b):

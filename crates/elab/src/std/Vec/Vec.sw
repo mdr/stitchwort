@@ -333,6 +333,21 @@ theorem Vec.getToList ∀ (v: Vec a n) (i: Fin n) (d: a): List.getOr (Vec.toList
     | VCons x xs, FZero => byComputing
     | VCons x xs, FSucc i => Vec.getToList xs i d
 
+--| Element `index` of the vector's list is the vector's `get` at that index.
+theorem Vec.toListGet ∀ (v: Vec a n) (index: Fin n):
+    List.get (Vec.toList v) (Fin.toNat index) = Some (Vec.get v index) :=
+  match v, index with
+    | VCons x rest, FZero => byComputing
+    | VCons x rest, FSucc later => Vec.toListGet rest later
+
+--| An index that finds an element of the vector's list is within the length.
+theorem Vec.toListGetBound ∀ (v: Vec a n) (index: Nat) (found: a)
+    (got: List.get (Vec.toList v) index = Some found):
+    index < n :=
+  match v, index with
+    | VCons x rest, Zero => arithmetic
+    | VCons x rest, Succ index => arithmetic [Vec.toListGetBound rest index found got]
+
 theorem Vec.getReplicate ∀ (x: a) (n: Nat) (i: Fin n): Vec.get (Vec.replicate n x) i = x := match i with
   | FZero => byComputing
   | FSucc [n := k] i => Vec.getReplicate x k i
