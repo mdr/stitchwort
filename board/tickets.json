@@ -1,5 +1,5 @@
 {
-  "next": 6178,
+  "next": 6179,
   "tickets": [
     {
       "id": 47,
@@ -45886,6 +45886,19 @@
       "labels": [],
       "epic": "std-library",
       "body": "Found reviewing SW-6176's prelude snapshot (6 Dec 2026). Names before line 189 of BiMap.sw kept their hashes; every name after moved, except instShow. Content addressing should make a definition's hash independent of unrelated neighbours. Reproduce on main with a trivial def inserted mid-file; find what is chained (a lifted-proof counter, a file-level context, early admission?); fix with a hash_stability test. Opus, est. 40 min.\n",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6178,
+      "title": "Selection hover: other effectful paths (comp_* in effects.rs that don't go through infer/check or comp_call) may not record their type, so a selection shows the enclosing block's type",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-6175 (6 Dec 2026): comp_call now notes its type for hover; the other comp_* paths weren't checked. Survey them, add a selection-hover test per form that lacked it (handle, if/match in a computation, pipes, let with effects), fix with note_expr. Also: hover tests should assert the session has no errors (a non-elaborating source gave a silent null hover). Sonnet, est. 25 min.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
