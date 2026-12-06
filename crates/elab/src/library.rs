@@ -311,7 +311,8 @@ impl LibraryIndex {
                         continue;
                     }
                     // Library files don't load it for a literal (`dependencies`).
-                    if matches!(&r, Ref::Name(name) if std::ptr::eq(*name, &*crate::module::PREPEND_LIST))
+                    if matches!(&r, Ref::Name(name) if std::ptr::eq(*name, &*crate::module::PREPEND_LIST)
+                        || std::ptr::eq(*name, &*crate::module::APPEND_LIST))
                     {
                         continue;
                     }

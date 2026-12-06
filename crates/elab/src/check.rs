@@ -7340,6 +7340,9 @@ fn non_empty_literal(
                 )
                 .with_note("write at least one item, or use a `List`"));
         }
+        if let Some(term) = spreads_around_non_empty(cx, items, span, non_empty, elem)? {
+            return Ok(term);
+        }
         // The spreads are checked as a list's would be, so a mistake in
         // one is reported as it would be there.
         check_inner(cx, &Expr::List(items.to_vec(), span), &list_ty)?;
@@ -7384,6 +7387,207 @@ fn non_empty_literal(
         .ok_or_else(|| missing_builtin(cx, Builtin::NonEmptyListPrependList))?;
     let prepend = Term::app_icit(Term::Def(prepend), cx.quote_folded(elem)?, Icit::Implicit);
     Ok(Term::app(Term::app(prepend, prefix), built))
+}
+
+/// The spread `..e` in a list literal of type `expected`, a `List elem`:
+/// `e` itself if it is such a list, as checked against it, and otherwise
+/// the list of its items through its type's `ToList` instance
+/// ([`to_list_by_instance`]): `..opt`, `..set`, `..nel`.
+fn spread(cx: &mut Ctx, e: &Expr, expected: &Value, elem: &Value) -> Result<Term> {
+    let before = crate::undo::Snapshot::take(cx);
+    let error = match check(cx, e, expected) {
+        Ok(term) => return Ok(term),
+        Err(error) if error.code == "E-TYPE-MISMATCH" => error,
+        Err(error) => return Err(error),
+    };
+    before.restore(cx);
+    let through = crate::undo::transaction(cx, |cx| match infer(cx, e) {
+        Ok((term, ty)) => to_list_by_instance(cx, term, &ty, elem),
+        Err(e) if crate::undo::fatal(&e) => Err(e),
+        Err(_) => Ok(None),
+    })?;
+    if let Some(term) = through {
+        return Ok(term);
+    }
+    let before = crate::undo::Snapshot::take(cx);
+    let ty = match infer(cx, e) {
+        Ok((_, ty)) => Some(force(&cx.g(), ty)?),
+        Err(e) if crate::undo::fatal(&e) => return Err(e),
+        Err(_) => None,
+    };
+    let note = match &ty {
+        Some(ty) => not_spread_note(cx, ty, &list_of(cx, elem)?)?,
+        None => None,
+    };
+    before.restore(cx);
+    if let Some(note) = note {
+        return Err(error.with_note(note));
+    }
+    let error = error.with_note(format!(
+        "after `..` comes a list, a `{}`, or a container whose type has a `ToList` instance \
+         (`Option`, `NonEmptyList`, `Array`, `Vec`, `Set`, `Bag`, `Map`), whose items are \
+         spread; to add an item to the list, write it without the `..`",
+        cx.show(expected)
+    ));
+    Err(match ty.as_ref().and_then(|ty| own_data(cx, ty)) {
+        Some(name) => error.with_note(format!(
+            "`{name}` spreads once it has an instance, such as `instance \
+             {name}.instToList: ToList {name} Item := {{ toList = … }}`"
+        )),
+        None => error,
+    })
+}
+
+/// The name of `ty`'s data type, if it is one declared outside the library:
+/// one a program may give an instance of a library interface.
+pub(crate) fn own_data(cx: &Ctx, ty: &Value) -> Option<String> {
+    let Value::Data(d, _) = ty else {
+        return None;
+    };
+    let key = cx.e.data_key(*d);
+    let library = key
+        .strip_prefix(crate::scope::STD)
+        .is_some_and(|rest| rest.starts_with('.'));
+    (!library).then(|| cx.g().data(*d).name().to_string())
+}
+
+/// `List elem`.
+fn list_of(cx: &Ctx, elem: &Value) -> Result<Value> {
+    Ok(Value::Data(
+        builtin_data(cx, Builtin::List)?,
+        vec![elem.clone()].into(),
+    ))
+}
+
+/// Why a container of type `ty` (forced) doesn't spread into, or isn't read
+/// by a comprehension as, a `wanted` (a `List`), where the general rule
+/// would mislead: a `Text`, which has no `ToList` instance on purpose, or a
+/// type that has one but lists items of another type. `None` otherwise.
+pub(crate) fn not_spread_note(cx: &mut Ctx, ty: &Value, wanted: &Value) -> Result<Option<String>> {
+    let Value::Data(d, _) = ty else {
+        return Ok(None);
+    };
+    if cx.g().env.registry().loaded_data(Builtin::Text) == Some(*d) {
+        return Ok(Some(
+            "a `Text` isn't taken as a list of its characters unasked: write `t.chars` for \
+             its `Char`s"
+                .to_string(),
+        ));
+    }
+    let Some(to_list) = crate::interfaces::library_interface(cx.e, "Std.ToList") else {
+        return Ok(None);
+    };
+    // A list of other items is the plain mismatch.
+    if *d == builtin_data(cx, Builtin::List)?
+        || !crate::interfaces::instance_ready(cx.e, to_list, *d)
+    {
+        return Ok(None);
+    }
+    Ok(Some(format!(
+        "a `{}` gives its items through its `ToList` instance, but they aren't the items of \
+         a `{}`",
+        cx.show(ty),
+        cx.show(wanted)
+    )))
+}
+
+/// `term`, of type `ty`, as the `List item` of its items, through `ty`'s
+/// `ToList` instance (docs/proposals/type-former-interfaces.md, "How this
+/// feeds SW-6037"): what a spread `..e` and a comprehension source read
+/// where `e` isn't a list. At a global instance this is the type's own
+/// function applied (`Set.toList [k] [o] e`, the term `e.toList` gives, so a
+/// spread costs no more than writing that); in generic code, `ToList.toList`
+/// with the dictionary in scope. `None`, with nothing done, where `ty` is a
+/// `List`, isn't known yet, or has no instance.
+pub(crate) fn to_list_by_instance(
+    cx: &mut Ctx,
+    term: Term,
+    ty: &Value,
+    item: &Value,
+) -> Result<Option<Term>> {
+    let Some(to_list) = crate::interfaces::library_interface(cx.e, "Std.ToList") else {
+        return Ok(None);
+    };
+    let list = builtin_data(cx, Builtin::List)?;
+    let has_instance = match force(&cx.g(), ty.clone())? {
+        Value::Data(d, _) if d == list => false,
+        Value::Data(d, _) => crate::interfaces::instance_ready(cx.e, to_list, d),
+        Value::Neutral(Head::Var(..), _) => crate::interfaces::local_dictionary(cx, to_list)?,
+        _ => false,
+    };
+    if !has_instance {
+        return Ok(None);
+    }
+    let params = [ty.clone(), item.clone()];
+    crate::undo::attempt(cx, |cx| {
+        crate::interfaces::method_call_at(cx, to_list, "toList", &params, vec![term])
+    })
+}
+
+/// The literal `items`, all spreads, against `NonEmptyList elem`, if one of
+/// them is a `NonEmptyList`: it is non-empty whatever the others are, so
+/// `[..xs, ..nel, ..ys]` is `NonEmptyList.prependList xs
+/// (NonEmptyList.appendList nel ys)`, the spreads around the first
+/// `NonEmptyList` checked as a list's. `None`, with nothing done, if none
+/// is one; a spread whose type isn't known yet isn't taken to be one.
+fn spreads_around_non_empty(
+    cx: &mut Ctx,
+    items: &[Expr],
+    span: Span,
+    non_empty: DataId,
+    elem: &Value,
+) -> Result<Option<Term>> {
+    let mut found = None;
+    for (i, item) in items.iter().enumerate() {
+        let Expr::Spread(e, _) = item else {
+            continue;
+        };
+        // Inferred only to look at the type, and undone: the item is
+        // checked again below, in order with the others.
+        let before = crate::undo::Snapshot::take(cx);
+        let is_non_empty = match infer(cx, e) {
+            Ok((_, ty)) => {
+                matches!(force(&cx.g(), ty), Ok(Value::Data(d, _)) if d == non_empty)
+            }
+            Err(e) if crate::undo::fatal(&e) => return Err(e),
+            Err(_) => false,
+        };
+        before.restore(cx);
+        if is_non_empty {
+            found = Some(i);
+            break;
+        }
+    }
+    let Some(k) = found else {
+        return Ok(None);
+    };
+    let Expr::Spread(nel, _) = &items[k] else {
+        unreachable!("found among the spreads")
+    };
+    let list_ty = Value::Data(builtin_data(cx, Builtin::List)?, vec![elem.clone()].into());
+    let expected = Value::Data(non_empty, vec![elem.clone()].into());
+    let elem_term = cx.quote_folded(elem)?;
+    let prefix = match k {
+        0 => None,
+        _ => Some(check_inner(
+            cx,
+            &Expr::List(items[..k].to_vec(), span),
+            &list_ty,
+        )?),
+    };
+    let mut term = check(cx, nel, &expected)?;
+    if k + 1 < items.len() {
+        let suffix = check_inner(cx, &Expr::List(items[k + 1..].to_vec(), span), &list_ty)?;
+        let append = builtin_def(cx, Builtin::NonEmptyListAppendList)?;
+        let append = Term::app_icit(Term::Def(append), elem_term.clone(), Icit::Implicit);
+        term = Term::app(Term::app(append, term), suffix);
+    }
+    if let Some(prefix) = prefix {
+        let prepend = builtin_def(cx, Builtin::NonEmptyListPrependList)?;
+        let prepend = Term::app_icit(Term::Def(prepend), elem_term, Icit::Implicit);
+        term = Term::app(Term::app(prepend, prefix), term);
+    }
+    Ok(Some(term))
 }
 
 /// A piece of a list literal: a run of items, or one `..xs`.
@@ -8392,16 +8596,7 @@ fn list_literal(
     let mut parts: Vec<ListPart> = Vec::new();
     for item in items {
         if let Expr::Spread(list_expr, _) = item {
-            let term = check(cx, list_expr, expected).map_err(|mut e| {
-                if e.code == "E-TYPE-MISMATCH" {
-                    e = e.with_note(format!(
-                        "after `..` comes a list, a `{}`; to add an item to the list, \
-                         write it without the `..`",
-                        cx.show(expected)
-                    ));
-                }
-                e
-            })?;
+            let term = spread(cx, list_expr, expected, &elem)?;
             parts.push(ListPart::Spread(term));
         } else {
             let term = check(cx, item, &elem)?;

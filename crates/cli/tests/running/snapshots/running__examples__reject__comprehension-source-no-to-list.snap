@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/comprehension-source-no-to-list.sw:4:47 ]
+   │
+ 4 │ def letters (t: Text): List Char := [for c in t => c]
+   │                                               ┬  
+   │                                               ╰── a comprehension reads from a list, but this has type `Text`
+   │ 
+   │ Note: a `Text` isn't taken as a list of its characters unasked: write `t.chars` for its `Char`s
+───╯

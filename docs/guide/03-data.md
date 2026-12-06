@@ -282,6 +282,18 @@ test "with it" := command True [] == ["build", "--verbose", "--done"]
 
 `if c => x` is exactly `..(if c then [x] else [])`, so proofs about it reason about an `if`, as they would about the long form; `x` is computed only when `c` holds. A comma ends the guarded item: in `[if c => x, y]`, `y` is always there, and `if c => ..[x, y]` puts both under the condition. There is no `else` (an `if c then x else y` item is the ordinary expression).
 
+`..` spreads more than lists: any container whose type has a `ToList` instance gives its items. An `Option` gives its value or nothing, a `NonEmptyList`, `Set`, `Array` or `Bag` its elements, and a `Map` its `(key, value)` pairs in key order:
+
+<!-- snippet: data.sw#spread-containers -->
+```stitchwort
+def run (output: Option Text) (files: List Text): List Text := ["run", ..output, ..files]
+
+test "with no output" := run None ["a.sw"] == ["run", "a.sw"]
+test "with one" := run (Some "out.js") ["a.sw"] == ["run", "out.js", "a.sw"]
+```
+
+A spread at a library type is that type's `toList`, as if `..output.toList` had been written. A `Text` doesn't spread (write `..t.chars`), and neither does a type of your own until you give it an instance, `instance Span.instToList: ToList Span Nat := { toList = s => s.low ..< s.high }`; the error says so. Where a `NonEmptyList` is expected, a literal with a `NonEmptyList` spread in it builds one, `[..rings, inner]`, since it can't be empty.
+
 Several patterns that give the same result are written in one arm with `|`. The alternatives may bind names, as long as every alternative binds the same ones (`| Cash amount | Voucher` is an error: `amount` would have no value for a `Voucher`):
 
 <!-- snippet: data.sw#or-patterns -->

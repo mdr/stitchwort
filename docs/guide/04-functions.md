@@ -403,7 +403,7 @@ test "a spread joins each result in" := bothEnds [(1, 3), (5, 8)] == [1, 3, 5, 8
 
 Between `for` and `=>` come the *qualifiers*, separated by commas. The first is always a generator:
 
-- `p in xs` takes each element of the list `xs`, taken apart by the pattern `p` as a lambda's parameter is. `xs` may also be a `NonEmptyList`, such as a group from `groupBy`: it is read as its `.toList`, and the result is still a `List`. A later generator's list may use the names of earlier ones: `[for a in 1 ..= n, b in a ..= n => (a, b)]`.
+- `p in xs` takes each element of the list `xs`, taken apart by the pattern `p` as a lambda's parameter is. `xs` may also be any container a spread takes (chapter 3): a `NonEmptyList` such as a group from `groupBy`, a `Set`, an `Option`, a `Map` (as `(key, value)` pairs) or a type with a `ToList` instance. It is read as its `.toList`, and the result is still a `List`. A later generator's list may use the names of earlier ones: `[for a in 1 ..= n, b in a ..= n => (a, b)]`.
 - `if c` keeps a combination only when `c` holds.
 - `let p := e` names a value for the qualifiers after it and the result.
 - `some p in xs` keeps only the elements the pattern `p` matches, as `match some` does. A pattern that may not match every element must say so with `some`: without it, the compiler stops with `E-FOR-REFUTABLE` and offers the fix that writes it. `some` on a pattern that matches everything gets the warning `W-MATCH-TOTAL`.

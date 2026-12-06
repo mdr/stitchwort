@@ -169,6 +169,7 @@ const LIBRARY: &[Builtin] = &[
     Builtin::FileOtherError,
     Builtin::NonEmptyList,
     Builtin::NonEmptyListPrependList,
+    Builtin::NonEmptyListAppendList,
     Builtin::ListAllReads,
     Builtin::ListAllReadsFalse,
     Builtin::ListAnyReads,
@@ -443,9 +444,12 @@ builtins! {
     // `NonEmptyList a` (std/NonEmptyList/Basics.sw): list literals and
     // list patterns build and match it where it is the expected type, and a
     // literal with spreads before its first item puts them in front with
-    // `prependList` (docs/proposals/non-empty-lists.md §7)
+    // `prependList` (docs/proposals/non-empty-lists.md §7); one of only
+    // spreads, one of them a `NonEmptyList`, adds those after it with
+    // `appendList` (SW-6037)
     NonEmptyList = "NonEmptyList": Data,
     NonEmptyListPrependList = "NonEmptyList.prependList": Def => "[a] prefix xs",
+    NonEmptyListAppendList = "NonEmptyList.appendList": Def => "[a] xs ys",
     Pair = "Pair": Data,
     MkPair = "MkPair": Ctor(Builtin::Pair),
     Fst = "Pair.fst": Def,
