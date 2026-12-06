@@ -1481,7 +1481,7 @@ theorem List.onlySome ∀ (xs: List a) (x: a): List.only xs = Some x ↔ xs = [x
   forward = h =>
     match xs, h with
       | [], h => cases
-      | [y], h => rewrite Option.someInjective h
+      | [y], h => rewrite (Eq.cong (.getOrElse y) h)
       | [y, z, ..zs], h => cases,
   backward = h => rewrite h
 }
