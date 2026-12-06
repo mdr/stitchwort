@@ -74,10 +74,7 @@ theorem checkedNeighbours ∀ (wiring: Wiring) (side: Nat) (layout: Layout) (pos
     (at: layout.get position = Some light):
     other ∈ wiring.neighbours light ↔ (∃ (next ∈ gridNeighbours side position) => layout.get next = Some other) :=
   let (_, allOk) := passes.read
-  let entry :=
-    (List.allReads layout.toList _).forward allOk
-      (position, light)
-      ((BiMap.memToList layout position light).backward at)
+  let entry := (BiMap.allReads layout _).forward allOk position light at
   let near := (gridNeighbours side position).filterMap layout.get
   let same: wiring.neighbours light = near.toSet := entry.read
   rewrite same then
