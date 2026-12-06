@@ -1,5 +1,5 @@
 {
-  "next": 6179,
+  "next": 6180,
   "tickets": [
     {
       "id": 47,
@@ -45899,6 +45899,19 @@
       "labels": [],
       "epic": "editor-playground",
       "body": "From SW-6175 (6 Dec 2026): comp_call now notes its type for hover; the other comp_* paths weren't checked. Survey them, add a selection-hover test per form that lacked it (handle, if/match in a computation, pipes, let with effects), fix with note_expr. Also: hover tests should assert the session has no errors (a non-elaborating source gave a silent null hover). Sonnet, est. 25 min.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6179,
+      "title": "Regression: L-UNUSED-IMPORT says Exists is unused in crates/cli/tests/server/lsp.rs LOGIC_PROGRAM (used as Std.Exists.Witness and exists (n: Nat) => …); lsp::logic_operators_hover_and_find_references_as_their_definitions fails on main",
+      "status": "next",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "Found verifying SW-6175 (6 Dec 2026); fails on 90db38738 too, before SW-6175. Suspect today's proof lifting (SW-6146/6159/6165): the Exists use may sit in a lifted %proof theorem whose names the unused-import pass doesn't credit to the file. Find the culprit with git log, fix, keep the test. Sonnet, est. 20 min.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
