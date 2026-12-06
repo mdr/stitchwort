@@ -4,7 +4,7 @@ namespace Aoc.Year2026.Day06.Proofs
 import Aoc.Year2026.Day06 (..)
 import Aoc.Year2026.Day06.Spec (..)
 import Aoc.Common (Coords, Position, YDown, coordsExt)
-import Std (BiMap, DecEq, Eq, Exists, Fail, List, Nat, Option, Result, Void)
+import Std (BiMap, DecEq, Eq, Exists, Fail, List, Nat, NonEmptyList, Option, Result, Void)
 
 --| The code lays out a fitting arrangement turned by some symmetry of the square, and its check passes.
 theorem forcedLayout ∀ (wiring: Wiring) (side: Nat) (light: Position → LightId)
@@ -48,7 +48,7 @@ theorem lightOfFits ∀ (wiring: Wiring) (side: Nat) (layout: Layout) (position:
 
 --| Soundness: an answer from the code is where a valid placement that puts the targets in place, on a
 --| layout fitting the wiring, puts the light.
-theorem part2Sound ∀ (manual: Manual) (targets: List LightTarget) (light: LightId) (coords: Coords YDown)
+theorem part2Sound ∀ (manual: Manual) (targets: NonEmptyList LightTarget) (light: LightId) (coords: Coords YDown)
     (solved: Fail.toResult (() => solvePart2 manual targets light) = Ok coords):
     ∃ (side: Nat) (layout: Layout) (placement: Placement) => Fits manual.toWiring side layout
       ∧ placement.Valid
@@ -83,7 +83,7 @@ theorem part2Sound ∀ (manual: Manual) (targets: List LightTarget) (light: Ligh
                       Both (rewrite sameOrientation then orientationsWithin orientation inOrientations) arithmetic
                     let landsRight: placement.LandsTargets layout targets := target member =>
                       Exists.elim (placed target member) (targetPosition keyed =>
-                        let pairMember := List.memMap targets target member (target =>
+                        let pairMember := List.memMap targets.toList target member (target =>
                           { position = positionAt layout target.light, at = target.at })
                         Witness targetPosition
                           (Both keyed
@@ -98,8 +98,8 @@ theorem part2Sound ∀ (manual: Manual) (targets: List LightTarget) (light: Ligh
 
 --| A placement that puts the targets in place with the targets all at one position, or none, isn't
 --| the only one: spacing the lights one further apart around that position also does.
-theorem anotherPlacement ∀ (layout: Layout) (targets: List LightTarget) (placement: Placement) (center: Position)
-    (valid: placement.Valid) (positionTargets: placement.LandsTargets layout targets)
+theorem anotherPlacement ∀ (layout: Layout) (targets: NonEmptyList LightTarget) (placement: Placement)
+    (center: Position) (valid: placement.Valid) (positionTargets: placement.LandsTargets layout targets)
     (together: ∀ (target ∈ targets) => layout.keyOf target.light = Some center):
     ∃ (other: Placement) => other.Valid ∧ other.LandsTargets layout targets ∧ other ≠ placement :=
   match placement with
@@ -144,7 +144,7 @@ theorem keyedInSquare ∀ (wiring: Wiring) (side: Nat) (layout: Layout) (found: 
 
 --| What the targets and the turned layout give together, as the search sees them.
 def SearchSetting (wiring: Wiring) (side: Nat) (layout code: Layout) (symmetry: Symmetry)
-    (targets: List LightTarget) (placement: Placement):
+    (targets: NonEmptyList LightTarget) (placement: Placement):
     Prop :=
   Fits wiring side layout
     ∧ (∀ (position: Position) (light: LightId) => code.get position = Some light
@@ -153,8 +153,8 @@ def SearchSetting (wiring: Wiring) (side: Nat) (layout code: Layout) (symmetry: 
     ∧ placement.LandsTargets layout targets
     ∧ (∀ (other: Placement) => other.Valid → other.LandsTargets layout targets → other = placement)
 
-theorem targetPair ∀ (wiring: Wiring) (side: Nat) (layout code: Layout) (symmetry: Symmetry) (targets: List LightTarget)
-    (target: LightTarget) (spot: Position)
+theorem targetPair ∀ (wiring: Wiring) (side: Nat) (layout code: Layout) (symmetry: Symmetry)
+    (targets: NonEmptyList LightTarget) (target: LightTarget) (spot: Position)
     (fits: Fits wiring side layout)
     (codeAt: ∀ (position: Position) (light: LightId) => code.get position = Some light
       ↔ InSquare side position ∧ lightOf layout (symmetry.apply side position) = light)
@@ -164,11 +164,11 @@ theorem targetPair ∀ (wiring: Wiring) (side: Nat) (layout code: Layout) (symme
   rewrite <- positionAtOf code target.light
         (symmetry.undo side spot)
         (codeKey wiring side layout code symmetry target.light spot fits codeAt keyed) then
-    List.memMap targets target member (target => { position = positionAt code target.light, at = target.at })
+    List.memMap targets.toList target member (target => { position = positionAt code target.light, at = target.at })
 
 --| The placement turned with the layout lands the code's positions on their targets.
 theorem chosenFits ∀ (wiring: Wiring) (side: Nat) (layout code: Layout) (symmetry: Symmetry)
-    (targets: List LightTarget) (placement chosen: Placement)
+    (targets: NonEmptyList LightTarget) (placement chosen: Placement)
     (setting: SearchSetting wiring side layout code symmetry targets placement)
     (chosenPlace: ∀ (position: Position) => InSquare side position
       → chosen.place position = placement.place (symmetry.apply side position)):
@@ -176,7 +176,10 @@ theorem chosenFits ∀ (wiring: Wiring) (side: Nat) (layout code: Layout) (symme
   let (fits, codeAt, _, positionTargets, _) := setting
   pair member =>
     Exists.elim
-      (List.memMapElim (target => { position = positionAt code target.light, at = target.at }) pair targets member)
+      (NonEmptyList.memMapElim targets
+        (target => { position = positionAt code target.light, at = target.at })
+        pair
+        member)
       (target both =>
         Exists.elim (positionTargets target both.left) (spot spotBoth =>
           let (keyed, placedAt) := spotBoth
@@ -191,7 +194,7 @@ theorem chosenFits ∀ (wiring: Wiring) (side: Nat) (layout code: Layout) (symme
 --| With exactly one placement, the targets are at two positions or more, so the search finds the
 --| turned placement in its orientation.
 theorem chosenFound ∀ (wiring: Wiring) (side: Nat) (layout code: Layout) (symmetry: Symmetry)
-    (targets: List LightTarget) (placement chosen: Placement)
+    (targets: NonEmptyList LightTarget) (placement chosen: Placement)
     (setting: SearchSetting wiring side layout code symmetry targets placement) (chosenValid: chosen.Valid)
     (chosenPlace: ∀ (position: Position) => InSquare side position
       → chosen.place position = placement.place (symmetry.apply side position)):
@@ -202,41 +205,34 @@ theorem chosenFound ∀ (wiring: Wiring) (side: Nat) (layout code: Layout) (symm
     Exists.elim (anotherPlacement layout targets placement center valid positionTargets together) (other otherFacts =>
       let (otherValid, otherLands, differs) := otherFacts
       differs (only other otherValid otherLands))
-  match listed: positionTargetsOn code targets with
-    | [] =>
+  let first: PositionTarget := { position = positionAt code targets.head.light, at = targets.head.at }
+  let rest := targets.tail.map (target => { position = positionAt code target.light, at = target.at })
+  let listed: positionTargetsOn code targets = [first, ..rest] := byComputing
+  match second: rest.find (.position != first.position) with
+    | Some next => fitPlacementComplete _ chosen first next rest listed second chosenValid.right landsPositionTargets
+    | None =>
       Void.impossible
-        (notAlone { row = 0, column = 0 } (target member =>
+        (notAlone (symmetry.apply side first.position) (target member =>
           Exists.elim (positionTargets target member) (spot spotBoth =>
-            let pair := targetPair wiring side layout code symmetry targets target spot fits codeAt member spotBoth.left
-            Void.impossible (rewrite listed at pair then cases))))
-    | [first, ..rest] =>
-      match second: rest.find (.position != first.position) with
-        | Some next =>
-          let made := fitPlacementComplete _ chosen first next rest listed second chosenValid.right landsPositionTargets
-          rewrite listed at made then made
-        | None =>
-          Void.impossible
-            (notAlone (symmetry.apply side first.position) (target member =>
-              Exists.elim (positionTargets target member) (spot spotBoth =>
-                let (keyed, _) := spotBoth
-                let spotInside := keyedInSquare wiring side layout target.light spot fits keyed
-                let pair := targetPair wiring side layout code symmetry targets target spot fits codeAt member keyed
-                let inList: { position = symmetry.undo side spot, at = target.at } ∈ [first, ..rest] :=
-                  rewrite listed at pair then pair
-                let atFirst: symmetry.undo side spot = first.position := match inList with
-                  | Inl same => (Eq.cong PositionTarget.position same).flipped
-                  | Inr later =>
-                    DecEq.sound
-                      (List.findNoneFails rest
-                        (.position != first.position)
-                        second
-                        { position = symmetry.undo side spot, at = target.at }
-                        later).read
-                rewrite <- atFirst, applyUndo symmetry side spot spotInside then keyed)))
+            let (keyed, _) := spotBoth
+            let spotInside := keyedInSquare wiring side layout target.light spot fits keyed
+            let pair := targetPair wiring side layout code symmetry targets target spot fits codeAt member keyed
+            let inList: { position = symmetry.undo side spot, at = target.at } ∈ [first, ..rest] :=
+              rewrite listed at pair then pair
+            let atFirst: symmetry.undo side spot = first.position := match inList with
+              | Inl same => (Eq.cong PositionTarget.position same).flipped
+              | Inr later =>
+                DecEq.sound
+                  (List.findNoneFails rest
+                    (.position != first.position)
+                    second
+                    { position = symmetry.undo side spot, at = target.at }
+                    later).read
+            rewrite <- atFirst, applyUndo symmetry side spot spotInside then keyed)))
 
 --| Any orientation the search finds a placement in is the turned placement's.
 theorem onlyChosen ∀ (wiring: Wiring) (side: Nat) (layout code: Layout) (symmetry: Symmetry)
-    (targets: List LightTarget) (placement chosen: Placement)
+    (targets: NonEmptyList LightTarget) (placement chosen: Placement)
     (setting: SearchSetting wiring side layout code symmetry targets placement)
     (wide: 2 ≤ side) (chosenValid: chosen.Valid)
     (chosenPlace: ∀ (position: Position) => InSquare side position
@@ -285,8 +281,8 @@ theorem squareSideOk ∀ (wiring: Wiring) (side: Nat)
 
 --| Correctness: given a layout of the wiring as a square with a middle, and exactly one valid
 --| placement that puts the targets in place, the code gives where that placement puts the light.
-theorem part2Correct ∀ (manual: Manual) (targets: List LightTarget) (light: LightId) (side: Nat) (layout: Layout)
-    (placement: Placement) (position: Position)
+theorem part2Correct ∀ (manual: Manual) (targets: NonEmptyList LightTarget) (light: LightId) (side: Nat)
+    (layout: Layout) (placement: Placement) (position: Position)
     (grid: IsOddGrid manual.toWiring side layout)
     (wide: 3 ≤ side)
     (valid: placement.Valid) (positionTargets: placement.LandsTargets layout targets)
@@ -340,7 +336,7 @@ theorem part2Correct ∀ (manual: Manual) (targets: List LightTarget) (light: Li
 
 --| Completeness: given a layout of the wiring as a square with a middle, a light of the wiring, and
 --| exactly one valid placement that puts the targets in place, the code gives an answer.
-theorem part2Complete ∀ (manual: Manual) (targets: List LightTarget) (light: LightId) (side: Nat)
+theorem part2Complete ∀ (manual: Manual) (targets: NonEmptyList LightTarget) (light: LightId) (side: Nat)
     (layout: Layout) (placement: Placement)
     (grid: IsOddGrid manual.toWiring side layout)
     (wide: 3 ≤ side)

@@ -6,7 +6,7 @@
 namespace Aoc.Year2026.Day06.Spec
 import Aoc.Year2026.Day06 (..)
 import Aoc.Common (Position)
-import Std (List)
+import Std (NonEmptyList)
 
 --| Positions next to each other: one step apart along a row or along a column.
 def Adjacent (position other: Position): Prop :=
@@ -35,6 +35,6 @@ def Placement.Valid (placement: Placement): Prop :=
   placement.orientation.quarterRotations < fullTurn ∧ 1 ≤ placement.spacing
 
 --| Every target's light lands at its coordinates.
-def Placement.LandsTargets (placement: Placement) (layout: Layout) (targets: List LightTarget): Prop :=
+def Placement.LandsTargets (placement: Placement) (layout: Layout) (targets: NonEmptyList LightTarget): Prop :=
   ∀ (target ∈ targets) => ∃ (position: Position) => layout.keyOf target.light = Some position
     ∧ placement.place position = target.at

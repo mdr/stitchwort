@@ -5,10 +5,10 @@ namespace Aoc.Year2026.Day06.Proofs
 import Aoc.Year2026.Day06 (..)
 import Aoc.Year2026.Day06.Spec (..)
 import Aoc.Common (Coords, Position, YDown)
-import Std (Exists, Fail, List, Option, Result)
+import Std (Exists, Fail, List, NonEmptyList, Option, Result)
 
 --| `solvePart2` after the grid is laid out and checked.
-def solveLaidOut (layout: Layout) (targets: List LightTarget) (light: LightId): {Fail} Coords YDown :=
+def solveLaidOut (layout: Layout) (targets: NonEmptyList LightTarget) (light: LightId): {Fail} Coords YDown :=
   let positionTargets := targets.map (target => { position = layout.positionOf target.light, at = target.at })
   let placement :=
     orientations.filterMap (fitPlacement positionTargets)
@@ -17,14 +17,14 @@ def solveLaidOut (layout: Layout) (targets: List LightTarget) (light: LightId): 
   placement.place (layout.positionOf light)
 
 --| `solvePart2` from the wiring on.
-def solveWiring2 (wiring: Wiring) (targets: List LightTarget) (light: LightId): {Fail} Coords YDown :=
+def solveWiring2 (wiring: Wiring) (targets: NonEmptyList LightTarget) (light: LightId): {Fail} Coords YDown :=
   let side := wiring.getSquare.side
   let grid := layOut wiring side
   let layout := grid.toLayout
   layout.checkFits wiring side
   solveLaidOut layout targets light
 
-theorem solvePart2Wiring ∀ (manual: Manual) (targets: List LightTarget) (light: LightId):
+theorem solvePart2Wiring ∀ (manual: Manual) (targets: NonEmptyList LightTarget) (light: LightId):
     Fail.toResult (() => solvePart2 manual targets light)
       = Fail.toResult (() => solveWiring2 manual.toWiring targets light) :=
   byComputing
@@ -34,7 +34,7 @@ theorem sideOk ∀ (wiring: Wiring) (square: Square)
     Fail.toResult (() => wiring.getSquare.side) = Ok square.side :=
   rewrite Fail.toResultThen (() => wiring.getSquare) .side, squareOk
 
-theorem solveWiring2Steps ∀ (wiring: Wiring) (targets: List LightTarget) (light: LightId) (side: Nat)
+theorem solveWiring2Steps ∀ (wiring: Wiring) (targets: NonEmptyList LightTarget) (light: LightId) (side: Nat)
     (grid: SquareGrid side) (layout: Layout)
     (sideGiven: Fail.toResult (() => wiring.getSquare.side) = Ok side)
     (gridOk: Fail.toResult (() => layOut wiring side) = Ok grid)
@@ -59,7 +59,7 @@ theorem solveWiring2Steps ∀ (wiring: Wiring) (targets: List LightTarget) (ligh
       Fail.toResultThen (() => layout.checkFits wiring side) (_ => solveLaidOut layout targets light),
       passes
 
-theorem solveWiring2Sound ∀ (wiring: Wiring) (targets: List LightTarget) (light: LightId) (coords: Coords YDown)
+theorem solveWiring2Sound ∀ (wiring: Wiring) (targets: NonEmptyList LightTarget) (light: LightId) (coords: Coords YDown)
     (solved: Fail.toResult (() => solveWiring2 wiring targets light) = Ok coords):
     ∃ (square: Square) (side: Nat) (grid: SquareGrid side) (layout: Layout) => Fail.toResult (() => wiring.getSquare)
       = Ok square
@@ -106,7 +106,7 @@ theorem solveWiring2Sound ∀ (wiring: Wiring) (targets: List LightTarget) (ligh
                                 (Both squareOk
                                   (Both (Result.okInjective sideMade) (Both placeOk (Both passes rest))))))))))))
 
-theorem solveLaidOutOk ∀ (layout: Layout) (targets: List LightTarget) (light: LightId)
+theorem solveLaidOutOk ∀ (layout: Layout) (targets: NonEmptyList LightTarget) (light: LightId)
     (placement: Placement) (position: Position)
     (placed: ∀ (target ∈ targets) => ∃ (position: Position) => layout.keyOf target.light = Some position)
     (chosen: orientations.filterMap (fitPlacement (positionTargetsOn layout targets)) = [placement])
@@ -127,7 +127,7 @@ theorem solveLaidOutOk ∀ (layout: Layout) (targets: List LightTarget) (light: 
       Fail.toResultThen (() => layout.positionOf light) (found => placement.place found),
       positionOfOk layout light position lightAt
 
-theorem solveLaidOutSound ∀ (layout: Layout) (targets: List LightTarget) (light: LightId) (coords: Coords YDown)
+theorem solveLaidOutSound ∀ (layout: Layout) (targets: NonEmptyList LightTarget) (light: LightId) (coords: Coords YDown)
     (solved: Fail.toResult (() => solveLaidOut layout targets light) = Ok coords):
     ∃ (placement: Placement) (position: Position) => (∀ (target ∈ targets) => ∃ (position: Position) => layout.keyOf
         target.light
