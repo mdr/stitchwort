@@ -64,6 +64,50 @@ expression: json
     "severity": "goal"
   },
   {
+    "code": "L-SUBSET",
+    "file": 0,
+    "fixes": [
+      {
+        "applicability": "certain",
+        "edits": [
+          {
+            "range": [
+              7,
+              34,
+              7,
+              52
+            ],
+            "replacement": "a ⊆ b"
+          }
+        ],
+        "title": "Write ⊆"
+      }
+    ],
+    "labels": [
+      {
+        "file": 0,
+        "message": "`a ⊆ b` says this shorter",
+        "range": [
+          7,
+          34,
+          7,
+          52
+        ]
+      }
+    ],
+    "message": "write `∀ (x ∈ a) => x ∈ b` as `a ⊆ b`",
+    "notes": [
+      "`a ⊆ b` is `∀ (x ∈ a) => x ∈ b`, the same term, so every hash is kept (docs/syntax.md, \"Logic notation\"); the quick fix \"Write ⊆\" does it"
+    ],
+    "range": [
+      7,
+      34,
+      7,
+      52
+    ],
+    "severity": "hint"
+  },
+  {
     "code": "GOAL",
     "counterexample": {
       "bindings": [

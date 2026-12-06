@@ -1,0 +1,92 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: json
+---
+[
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "n",
+          "type": "Nat"
+        },
+        {
+          "name": "x",
+          "type": "Nat"
+        },
+        {
+          "name": "y",
+          "type": "Nat"
+        },
+        {
+          "name": "v",
+          "type": "Vec Nat n"
+        }
+      ],
+      "lemma": "theorem twoMoreGoal1 (n: Nat) (x: Nat) (y: Nat) (v: Vec Nat n): [x, y, ..v] = [y, x, ..v] := ?",
+      "target": "[x, y, ..v] = [y, x, ..v]"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "n: Nat\nx: Nat\ny: Nat\nv: Vec Nat n\n⊢ [x, y, ..v] = [y, x, ..v]",
+        "range": [
+          4,
+          90,
+          4,
+          91
+        ]
+      }
+    ],
+    "message": "in `twoMore`",
+    "notes": [],
+    "range": [
+      4,
+      90,
+      4,
+      91
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "counterexample": {
+      "bindings": [],
+      "types": [],
+      "verdict": "false"
+    },
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [],
+      "lemma": "theorem closedGoal1: ([1, 2]: Vec Nat 2) = [2, 1] := ?",
+      "target": "[1, 2] = [2, 1]"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "⊢ [1, 2] = [2, 1]",
+        "range": [
+          6,
+          64,
+          6,
+          65
+        ]
+      }
+    ],
+    "message": "in `closed`",
+    "notes": [
+      "this statement is false:\n`[1, 2] = [2, 1]` is false:\n  left:  [1, 2]\n  right: [2, 1]\n  first difference at .VCons.x: 1 vs 2"
+    ],
+    "range": [
+      6,
+      64,
+      6,
+      65
+    ],
+    "severity": "goal"
+  }
+]

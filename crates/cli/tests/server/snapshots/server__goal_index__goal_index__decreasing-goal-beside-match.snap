@@ -1,0 +1,43 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: json
+---
+[
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "k",
+          "type": "Nat"
+        }
+      ],
+      "lemma": "theorem walkDownGoal1 (k: Nat): k < Succ k := ?",
+      "target": "k < Succ k",
+      "targetComputed": "k ≤ k"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "k: Nat\n⊢ k < Succ k\n  computes to k ≤ k",
+        "range": [
+          17,
+          46,
+          17,
+          47
+        ]
+      }
+    ],
+    "message": "in `walkDown`",
+    "notes": [],
+    "range": [
+      17,
+      46,
+      17,
+      47
+    ],
+    "severity": "goal"
+  }
+]
