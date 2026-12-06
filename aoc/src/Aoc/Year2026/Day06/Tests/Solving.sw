@@ -1,0 +1,58 @@
+--| Prototype: part 1's layout from the constraint solver in `Aoc.Common`, checked against `layOut`'s.
+
+namespace Aoc.Year2026.Day06.Tests
+import Aoc.Year2026.Day06 (..)
+import Aoc.Common (Constraint, Position, Problem)
+import Std (BiMap, Fail, IO, List, Map, Nat, Result, Set, Text)
+
+def gap (a b: Nat): Nat := if a > b then a - b else b - a
+
+--| Lights go where their wire count fits: a corner has two, a border position three, the inside
+--| four. Wired lights are next to each other, no two share a position, and the corner and the
+--| light below it are fixed, as `layOut` places them.
+def Wiring.layoutProblem (wiring: Wiring) (side: Nat): {Fail} Problem LightId Position :=
+  let corner := wiring.getArbitraryCorner
+  let positions := [for row in 0 ..< side, column in 0 ..< side => { row, column }]
+  def borders (position: Position): Nat :=
+    [position.row, position.column].count (index => index == 0 || index + 1 == side)
+  let byWires :=
+    [ for wires in 0 ..< interiorDegree + 1 =>
+      positions.filter (position => borders position + wires == interiorDegree) |> .toSet ]
+  let values := (light: LightId) => (byWires.get (wiring.degree light)).getOrElse Set.empty
+  let nextTo := (one other: Position) => gap one.row other.row + gap one.column other.column == 1
+  let lights := wiring.vertices.toList
+  let wires :=
+    [ for light in lights,
+          other in (wiring.neighbours light).toList,
+          if light.value < other.value =>
+      Constraint.link light other nextTo ]
+  {
+    variables = lights,
+    values,
+    constraints = [
+      Constraint.is corner.light { row = 0, column = 0 },
+      Constraint.is corner.below { row = 1, column = 0 },
+      ..wires,
+      Constraint.allDifferent lights
+    ]
+  }
+
+def solvedLayout (wiring: Wiring) (side: Nat): {Fail} Map LightId Position :=
+  (wiring.layoutProblem side).only |> .orFail "the solver didn't find exactly one layout"
+
+def agreesWithLayOut (input: Text): Result Bool Text := Fail.toResult (() =>
+  let wiring := (parseManual input).toWiring
+  let side := wiring.getSquare.side
+  let layout := (layOut wiring side).toLayout
+  let solved := solvedLayout wiring side
+  solved.size == layout.size && layout.toList.all ((position, light) => solved.get light == Some position))
+
+test "the solver lays out the example as layOut does" := agreesWithLayOut example == Ok True
+
+def solvingMain(): {IO, Fail} () :=
+  IO.print "solver agrees on the real input: ${agreesWithLayOut inputManual == Ok True}"
+
+def layOutMain(): {IO, Fail} () :=
+  let wiring := (parseManual inputManual).toWiring
+  let side := wiring.getSquare.side
+  IO.print "layOut placed ${(layOut wiring side).toLayout.size} lights"
