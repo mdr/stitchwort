@@ -1,5 +1,5 @@
 namespace Aoc.Year2026.Day06
-import Std (Fail, IO, List, Map, Nat, NonEmptyList, Parse, Set, Text, UndirectedGraph)
+import Std (BiMap, Fail, IO, List, Nat, NonEmptyList, Parse, Set, Text, UndirectedGraph)
 import Aoc.Common (Coords, Position, YDown)
 
 def main(): {IO, Fail} () :=
@@ -42,31 +42,27 @@ def Wiring.getArbitraryCorner (wiring: Wiring): {Fail} LightId :=
   wiring.vertices.toList.find (light => wiring.degree light == cornerDegree)
     |> .orFail "no light has exactly two neighbours, so none is a corner"
 
---| The lights placed so far, and where.
-type Layout = { lights: Map Position LightId, placed: Set LightId }
+--| Where each light placed so far is, looked up either way.
+type Layout = BiMap Position LightId
 
-def Layout.empty: Layout := { lights = Map.empty, placed = Set.empty }
+def Layout.place (layout: Layout) (position: Position) (light: LightId): {Fail} Layout :=
+  layout.insertNew position light
+    |> .orFail "row ${position.row}, column ${position.column} or light ${light.value} is already placed"
 
-def Layout.place (layout: Layout) (position: Position) (light: LightId): Layout :=
-  { lights = layout.lights.insert position light, placed = layout.placed.insert light }
-
-def Layout.fromPairs (pairs: List (Position, LightId)): Layout :=
-  pairs.foldLeft Layout.empty (layout (position, light) => layout.place position light)
+def Layout.fromPairs (pairs: List (Position, LightId)): {Fail} Layout :=
+  pairs.toBiMap |> .orFail "a position or light is placed twice"
 
 def Layout.at (layout: Layout) (position: Position): {Fail} LightId :=
-  layout.lights.get position |> .orFail "nothing is placed at row ${position.row}, column ${position.column}"
+  layout.get position |> .orFail "nothing is placed at row ${position.row}, column ${position.column}"
 
 def Layout.positionOf (layout: Layout) (light: LightId): {Fail} Position :=
-  layout.lights.toList.find ((_, placed) => placed == light)
-    |> .map Pair.fst
-    |> .orFail "light ${light.value} isn't in the grid"
+  layout.keyOf light |> .orFail "light ${light.value} isn't in the grid"
 
 def Layout.unplaced (layout: Layout) (lights: Set LightId): List LightId :=
-  lights.toList.filter (light => light ∉ layout.placed)
+  lights.toList.filter (not ∘ layout.containsValue)
 
-def onlyOne (candidates: List LightId) (place: Position): {Fail} LightId := match candidates with
-  | [light] => light
-  | _ => Fail.fail "${candidates.length} lights could go at row ${place.row}, column ${place.column}, not one"
+def onlyOne (candidates: List LightId) (place: Position): {Fail} LightId :=
+  candidates.only |> .orFail "no single light could go at row ${place.row}, column ${place.column}"
 
 --| The side of the square the lights make, which must be odd for there to be a middle light.
 def gridSide (wiring: Wiring): {Fail} Nat :=
@@ -178,7 +174,6 @@ def solvePart2 (manual: Manual) (anchors: List Anchor) (light: LightId): {Fail} 
   let anchored := anchors.map (anchor => (layout.positionOf anchor.light, anchor.at))
   let placement :=
     orientations.filterMap (fitPlacement anchored)
-      |> match
-        | [only] => only
-        | fits => Fail.fail "${fits.length} orientations put the anchors where they go, not one"
+      |> .only
+      |> .orFail "no single orientation puts the anchors where they go"
   placement.place (layout.positionOf light)
