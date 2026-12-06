@@ -1,5 +1,5 @@
 {
-  "next": 6166,
+  "next": 6167,
   "tickets": [
     {
       "id": 47,
@@ -45701,6 +45701,19 @@
         "4d3d955e8",
         "d0f37f304"
       ]
+    },
+    {
+      "id": 6166,
+      "title": "Conditional items stage 4: a conditional-item lint (..(if c then [x] else []) and the like → if c => x, same term) with quick fix; then rewrite the ~15 sites in aoc, games and std",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "docs/proposals/collection-literals.md §7 stage 4; never filed after D3956. Tools/fmt sites stay (D3959 later). Expected: 30 min.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
     }
   ]
 }
