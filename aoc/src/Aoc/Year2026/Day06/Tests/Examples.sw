@@ -41,3 +41,8 @@ test "a light under two lights fails" :=
 test "anchors at a single point fail" :=
   let together := exampleAnchors.map (anchor => { anchor | at = { x = 11, y = 20 } })
   trySolve2 example together (LightId 7) == Err "no single orientation puts the anchors where they go"
+
+--| The first anchor given twice: the spacing comes from the next anchor at another position.
+test "a repeated first anchor still places the grid" :=
+  let repeated := exampleAnchors.take 1 ++ exampleAnchors
+  trySolve2 example repeated (LightId 7) == Ok (12, 22)
