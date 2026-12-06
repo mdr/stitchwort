@@ -366,6 +366,12 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
                     "it involves values that aren't known here, and computing it doesn't settle it",
                 )
                 .with_generic_note("establish it first, with `if h: … then … else …`");
+            // What the goal computes to, where that isn't how it is shown
+            // (`E-REFL`'s "computing gives" note).
+            let computed = cx.show_unfolded(&goal);
+            if computed != shown {
+                error = error.with_note(format!("computing it gives `{computed}`"));
+            }
             if let Some(note) = hidden_name_note(&shown) {
                 error = error.with_note(note);
             }
