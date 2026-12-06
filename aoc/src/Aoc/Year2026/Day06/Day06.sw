@@ -163,20 +163,21 @@ def Placement.place (placement: Placement) (position: Position): Coords YDown :=
 
 def sameCoords (coords other: Coords YDown): Bool := coords.x == other.x && coords.y == other.y
 
---| The first target and the next at another position settle the spacing and offset; every target must
---| then agree.
-def fitPlacement (positionTargets: List (Position, Coords YDown)) (orientation: Orientation): Option Placement :=
-  match positionTargets with
-    | [(first, firstAt), ..rest] =>
-      match rest.find (((position, _)) => position != first) with
-        | Some (second, secondAt) =>
-          let oriented := orientation.apply first.toCoords
-          let spacing := (firstAt.distance secondAt / oriented.distance (orientation.apply second.toCoords)).toInt
-          let placement := { orientation, spacing, offset = firstAt - oriented.times spacing }
-          if 0 < spacing && positionTargets.all ((position, at) => sameCoords (placement.place position) at) then
-            Some placement
-          else None
-        | None => None
+type PositionTarget = { position: Position, at: Coords YDown }
+
+def Placement.lands (placement: Placement) (target: PositionTarget): Bool :=
+  sameCoords (placement.place target.position) target.at
+
+--| The placement in this orientation that lands every target, if there is one.
+def fitPlacement (targets: List PositionTarget) (orientation: Orientation): Option Placement :=
+  def turned (position: Position): Coords YDown := orientation.apply position.toCoords
+  -- The spacing is how far apart two targets are on the airfield over how far apart they are in the grid.
+  def through (first second: PositionTarget): Placement :=
+    let spacing := (first.at.distance second.at / (turned first.position).distance (turned second.position)).toInt
+    { orientation, spacing, offset = first.at - (turned first.position).times spacing }
+  def landsAll (placement: Placement): Bool := 0 < placement.spacing && targets.all placement.lands
+  match targets with
+    | [first, ..rest] => rest.find (.position != first.position) |> .map (through first) |> .filter landsAll
     | [] => None
 
 def solvePart2 (manual: Manual) (targets: List LightTarget) (light: LightId): {Fail} Coords YDown :=
@@ -185,7 +186,7 @@ def solvePart2 (manual: Manual) (targets: List LightTarget) (light: LightId): {F
   let grid := layOut wiring side
   let layout := grid.toLayout
   layout.checkFits wiring side
-  let positionTargets := targets.map (target => (layout.positionOf target.light, target.at))
+  let positionTargets := targets.map (target => { position = layout.positionOf target.light, at = target.at })
   let placement :=
     orientations.filterMap (fitPlacement positionTargets)
       |> .only

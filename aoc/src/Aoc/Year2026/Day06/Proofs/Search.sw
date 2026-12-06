@@ -9,7 +9,7 @@ import Std (Exists, Fail, List, Option, Result)
 
 --| `solvePart2` after the grid is laid out and checked.
 def solveLaidOut (layout: Layout) (targets: List LightTarget) (light: LightId): {Fail} Coords YDown :=
-  let positionTargets := targets.map (target => (layout.positionOf target.light, target.at))
+  let positionTargets := targets.map (target => { position = layout.positionOf target.light, at = target.at })
   let placement :=
     orientations.filterMap (fitPlacement positionTargets)
       |> .only
@@ -114,7 +114,7 @@ theorem solveLaidOutOk ∀ (layout: Layout) (targets: List LightTarget) (light: 
     Fail.toResult (() => solveLaidOut layout targets light) = Ok (placement.place position) :=
   let message := "no single orientation puts the lights at their targets"
   rewrite Fail.toResultThen
-        (() => targets.map (target => (layout.positionOf target.light, target.at)))
+        (() => targets.map (target => { position = layout.positionOf target.light, at = target.at }))
         (positionTargets =>
           let picked := orientations.filterMap (fitPlacement positionTargets) |> .only |> .orFail message
           picked.place (layout.positionOf light)),
@@ -137,7 +137,7 @@ theorem solveLaidOutSound ∀ (layout: Layout) (targets: List LightTarget) (ligh
       ∧ placement.place position = coords :=
   let message := "no single orientation puts the lights at their targets"
   Fail.thenEqOk
-    [t := () => targets.map (target => (layout.positionOf target.light, target.at))]
+    [t := () => targets.map (target => { position = layout.positionOf target.light, at = target.at })]
     [k := positionTargets =>
       let placement := orientations.filterMap (fitPlacement positionTargets) |> .only |> .orFail message
       placement.place (layout.positionOf light)]

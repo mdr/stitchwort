@@ -4,15 +4,15 @@
 namespace Aoc.Year2026.Day06.Proofs
 import Aoc.Year2026.Day06 (..)
 import Aoc.Year2026.Day06.Spec (..)
-import Aoc.Common (Coords, Position, YDown)
+import Aoc.Common (Position)
 import Aoc.Common.Proofs (positionExt)
 import Std (Exists, Fail, List, Nat, Option, Result, Void)
 
 --| Where a light is in a layout, or the origin if it isn't there.
 def positionAt (layout: Layout) (light: LightId): Position := (layout.keyOf light).getOrElse { row = 0, column = 0 }
 
-def positionTargetsOn (layout: Layout) (targets: List LightTarget): List (Position, Coords YDown) :=
-  targets.map (target => (positionAt layout target.light, target.at))
+def positionTargetsOn (layout: Layout) (targets: List LightTarget): List PositionTarget :=
+  targets.map (target => { position = positionAt layout target.light, at = target.at })
 
 theorem positionOfOk ∀ (layout: Layout) (light: LightId) (position: Position)
     (isAt: layout.keyOf light = Some position):
@@ -26,23 +26,23 @@ theorem positionAtOf ∀ (layout: Layout) (light: LightId) (position: Position)
 
 theorem positionTargetsOk ∀ (layout: Layout) (targets: List LightTarget)
     (placed: ∀ (target ∈ targets) => ∃ (position: Position) => layout.keyOf target.light = Some position):
-    Fail.toResult (() => targets.map (target => (layout.positionOf target.light, target.at)))
+    Fail.toResult (() => targets.map (target => { position = layout.positionOf target.light, at = target.at }))
       = Ok (positionTargetsOn layout targets) :=
   match targets with
     | [] => byComputing
     | [target, ..rest] => Exists.elim (placed target (Inl byComputing)) (position isAt =>
-      rewrite Fail.toResultThen (() => (layout.positionOf target.light, target.at)) (pair =>
-            [pair, ..rest.map (target => (layout.positionOf target.light, target.at))]),
-          Fail.toResultThen (() => layout.positionOf target.light) (found => (found, target.at)),
+      rewrite Fail.toResultThen (() => { position = layout.positionOf target.light, at = target.at }) (pair =>
+            [pair, ..rest.map (target => { position = layout.positionOf target.light, at = target.at })]),
+          Fail.toResultThen (() => layout.positionOf target.light) (found => { position = found, at = target.at }),
           positionOfOk layout target.light position isAt,
-          Fail.toResultThen (() => rest.map (target => (layout.positionOf target.light, target.at))) (more =>
-            [(position, target.at), ..more]),
+          Fail.toResultThen
+            (() => rest.map (target => { position = layout.positionOf target.light, at = target.at }))
+            (more => [{ position, at = target.at }, ..more]),
           positionTargetsOk layout rest (other member => placed other (Inr member)),
           positionAtOf layout target.light position isAt)
 
-theorem positionTargetsSound ∀ (layout: Layout)
-    (targets: List LightTarget) (positionTargets: List (Position, Coords YDown))
-    (read: Fail.toResult (() => targets.map (target => (layout.positionOf target.light, target.at)))
+theorem positionTargetsSound ∀ (layout: Layout) (targets: List LightTarget) (positionTargets: List PositionTarget)
+    (read: Fail.toResult (() => targets.map (target => { position = layout.positionOf target.light, at = target.at }))
       = Ok positionTargets):
     positionTargets = positionTargetsOn layout targets
       ∧ (∀ (target ∈ targets) => ∃ (position: Position) => layout.keyOf target.light = Some position) :=
@@ -50,25 +50,25 @@ theorem positionTargetsSound ∀ (layout: Layout)
     | [] => Both (Result.okInjective read).flipped (target member => cases)
     | [target, ..rest] =>
       Fail.thenEqOk
-        [t := () => (layout.positionOf target.light, target.at)]
-        [k := pair => [pair, ..rest.map (target => (layout.positionOf target.light, target.at))]]
+        [t := () => { position = layout.positionOf target.light, at = target.at }]
+        [k := pair => [pair, ..rest.map (target => { position = layout.positionOf target.light, at = target.at })]]
         read
         (pair pairOk restOk =>
           Fail.thenEqOk
             [t := () => layout.positionOf target.light]
-            [k := found => (found, target.at)]
+            [k := found => { position = found, at = target.at }]
             pairOk
             (position positionOk paired =>
               match keyed: layout.keyOf target.light with
                 | Some found =>
                   let foundSame: found = position := Result.okInjective positionOk
                   Fail.thenEqOk
-                    [t := () => rest.map (target => (layout.positionOf target.light, target.at))]
+                    [t := () => rest.map (target => { position = layout.positionOf target.light, at = target.at })]
                     [k := more => [pair, ..more]]
                     restOk
                     (more moreOk built =>
                       let (moreSame, morePlaced) := positionTargetsSound layout rest more moreOk
-                      let pairSame: pair = (position, target.at) := (Result.okInjective paired).flipped
+                      let pairSame: pair = { position, at = target.at } := (Result.okInjective paired).flipped
                       Both (rewrite <- Result.okInjective built, pairSame, moreSame, <- foundSame) (other member =>
                         match member with
                           | Inl same => rewrite <- same then Witness found keyed
