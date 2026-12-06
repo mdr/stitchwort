@@ -1,5 +1,5 @@
 {
-  "next": 6184,
+  "next": 6185,
   "tickets": [
     {
       "id": 47,
@@ -45970,6 +45970,19 @@
       "labels": [],
       "epic": "syntax-language",
       "body": "From SW-6181. Sonnet, est. 20 min.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6184,
+      "title": "Goal index drift: match-induct-list-cases' other-alternative goal now shows 0 where it showed countAbove k [] (as written); goal index test fails on main",
+      "status": "next",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [],
+      "epic": "goal-as-written",
+      "body": "Found verifying SW-6181 (6 Dec 2026): INSTA_UPDATE on goal_index::goal_examples_in_the_index rewrote server__goal_index__goal_index__match-induct-list-cases.snap (reverted, not accepted). The note listing the arm's other alternatives (in eq1) now prints a computed 0 instead of countAbove k []. Likely today's lifting (SW-6146/6163) or SW-6161's as-written changes. Find the commit, decide whether as written should stay (goal-as-written: yes, probably), fix, keep the snapshot. Sonnet, est. 25 min.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
