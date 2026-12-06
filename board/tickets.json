@@ -45599,8 +45599,8 @@
     {
       "id": 6159,
       "title": "Lift remaining proof arguments too: other auto proof args (index bounds) and non-tactic [h := …] proofs (importer-needs §3.2 \"Not yet\")",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "std-library",
@@ -45612,8 +45612,8 @@
     {
       "id": 6160,
       "title": "Goal display omits the scrutinee equation (walkDown k = Succ _) from a match on a recursive call (examples/goals/decreasing-goal-beside-match.sw)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "diagnostics",
