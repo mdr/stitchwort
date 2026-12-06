@@ -88,15 +88,15 @@ def outward (side ring: Nat) (position: Position): Position :=
   else { row = position.row, column = position.column - 1 }
 
 --| Walks the outer ring from a corner: each next light is the one unplaced border neighbour of the last.
-def walkBorder (wiring: Wiring) (layout: Layout) (previous: LightId):
-    (remainingRingPositions: List Position) → {Fail} Layout
-  | [] => layout
-  | [position, ..rest] =>
+def walkBorder (wiring: Wiring) (start: Layout) (first: LightId) (remainingRingPositions: List Position):
+    {Fail} Layout :=
+  let (walked, _) := remainingRingPositions.foldLeft (start, first) ((layout, previous) position =>
     let next :=
       layout.unplaced (wiring.neighbours previous)
         |> .filter (light => wiring.degree light < interiorDegree)
         |> onlyOne position
-    walkBorder wiring (layout.place position next) next rest
+    (layout.place position next, next))
+  walked
 
 def layOutBorder (wiring: Wiring) (side: Nat): {Fail} Layout :=
   let corner := wiring.getArbitraryCorner
@@ -107,19 +107,13 @@ def layOutBorder (wiring: Wiring) (side: Nat): {Fail} Layout :=
     | _, _ => Fail.fail "the corner has no neighbours"
 
 --| Fills a ring from the one outside it: each light there has one unplaced neighbour, the one inward.
-def fillRing (wiring: Wiring) (side ring: Nat) (layout: Layout): (remainingRingPositions: List Position) → {Fail} Layout
-  | [] => layout
-  | [position, ..rest] =>
+def fillRing (wiring: Wiring) (side: Nat) (outer: Layout) (ring: Nat): {Fail} Layout :=
+  (ringPositions side ring).foldLeft outer (layout position =>
     let outside := layout.at (outward side ring position)
-    let light := layout.unplaced (wiring.neighbours outside) |> onlyOne position
-    fillRing wiring side ring (layout.place position light) rest
-
-def fillRings (wiring: Wiring) (side: Nat) (layout: Layout): (rings: List Nat) → {Fail} Layout
-  | [] => layout
-  | [ring, ..rest] => fillRings wiring side (fillRing wiring side ring layout (ringPositions side ring)) rest
+    layout.place position (layout.unplaced (wiring.neighbours outside) |> onlyOne position))
 
 def layOut (wiring: Wiring) (side: Nat): {Fail} Layout :=
-  fillRings wiring side (layOutBorder wiring side) (1 ..< side / 2 + 1)
+  (1 ..< side / 2 + 1).foldLeft (layOutBorder wiring side) (fillRing wiring side)
 
 def solvePart1 (manual: Manual): {Fail} LightId :=
   let wiring := Wiring.fromManual manual
