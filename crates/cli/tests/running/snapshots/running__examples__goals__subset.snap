@@ -20,6 +20,16 @@ expression: output
    │         left:  False
    │         right: True
 ───╯
+[L-SUBSET] Hint: write `∀ (x ∈ a) => x ∈ b` as `a ⊆ b`
+   ╭─[ goals/subset.sw:8:35 ]
+   │
+ 8 │ theorem bounded ∀ (a b: Set Nat): ∀ (x ∈ a) => x ∈ b := ?
+   │                                   ─────────┬────────  
+   │                                            ╰────────── `a ⊆ b` says this shorter
+   │ 
+   │ Note: `a ⊆ b` is `∀ (x ∈ a) => x ∈ b`, the same term, so every hash is kept (docs/syntax.md, "Logic notation"); the quick fix "Write ⊆" does it
+───╯
+try: write ⊆
 [GOAL] Goal: in `bounded`
    ╭─[ goals/subset.sw:8:57 ]
    │

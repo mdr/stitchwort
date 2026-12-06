@@ -7,5 +7,5 @@ expression: output
    │
  9 │       | Cons x xs, ys => appendLength xs ys
    │                          ─────────┬────────  
-   │                                   ╰────────── expected `Succ (xs ++ ys).length = xs.length + ys.length + 1`, but this has type `(xs ++ ys).length = xs.length + ys.length`
+   │                                   ╰────────── expected `Succ (xs ++ ys).length = Succ xs.length + ys.length`, but this has type `(xs ++ ys).length = xs.length + ys.length`
 ───╯
