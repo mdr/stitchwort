@@ -1,5 +1,5 @@
 {
-  "next": 6164,
+  "next": 6165,
   "tickets": [
     {
       "id": 47,
@@ -45651,12 +45651,28 @@
     {
       "id": 6163,
       "title": "function_induct pin: weave.induct's else case is now ¬(a ≤ b), was (a <= b) = False, since SW-6146: intended? update pin or fix",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "Overmind cycle 6 (96d146bf5): stitchwort-driver proofs function_induct::calls_in_a_scrutinee_or_condition_get_hypotheses. Fails at 7630bde9d (SW-6146 merged), passed at 8b5212ed6. Expected: 25 min.",
+      "body": "Overmind cycle 6 (96d146bf5): stitchwort-driver proofs function_induct::calls_in_a_scrutinee_or_condition_get_hypotheses. Fails at 7630bde9d (SW-6146 merged), passed at 8b5212ed6. Expected: 25 min.\n\nOpus, 13 min (est. 25). Cause: SW-6146 F3 capture-everything took the plain if's _ binder, so ifs over recursive calls stopped being stated as Bool tests (¬(a ≤ b) for (a <= b) = False; List.replace, Nat.partitionPoint gained %plain). Fix: don't capture _; pin unchanged.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": [
+        "f5b7969d6",
+        "51d3f980c"
+      ]
+    },
+    {
+      "id": 6164,
+      "title": "Test: an if whose condition proof only a lifted proof could use stays plain (no %plain for List.replace etc.), so its statement form can't drift unnoticed",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From SW-6163.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
