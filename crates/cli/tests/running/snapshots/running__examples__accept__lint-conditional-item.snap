@@ -1,0 +1,54 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-CONDITIONAL-ITEM] Hint: an item that is there only when a condition holds: write `if c => x`
+   ╭─[ accept/lint-conditional-item.sw:8:50 ]
+   │
+ 8 │ def middle (c: Bool) (a b: Nat): List Nat := [a, ..(if c then [b + 1] else []), b]
+   │                                                  ──────────────┬─────────────  
+   │                                                                ╰─────────────── write `if c => x` in the list
+   │ 
+   │ Note: `[a, if c => x, b]` is `[a, ..(if c then [x] else []), b]`, the same term; the quick fix "Write `if c => x`" does it
+───╯
+try: write `if c => x`
+[L-CONDITIONAL-ITEM] Hint: an item that is there only when a condition holds: write `if c => x`
+    ╭─[ accept/lint-conditional-item.sw:10:47 ]
+    │
+ 10 │ def sum (c: Bool) (a b: Nat): List Nat := [a, ..(if c && a < b then [a + b] else [])]
+    │                                               ──────────────────┬──────────────────  
+    │                                                                 ╰──────────────────── write `if c => x` in the list
+    │ 
+    │ Note: `[a, if c => x, b]` is `[a, ..(if c then [x] else []), b]`, the same term; the quick fix "Write `if c => x`" does it
+────╯
+try: write `if c => x`
+[L-CONDITIONAL-ITEM] Hint: an item that is there only when a condition holds: write `if c => x`
+    ╭─[ accept/lint-conditional-item.sw:12:58 ]
+    │
+ 12 │ def after (c: Bool) (xs: List Nat) (n: Nat): List Nat := xs ++ (if c then [n] else [])
+    │                                                          ──────────────┬─────────────  
+    │                                                                        ╰─────────────── write `if c => x` in the list
+    │ 
+    │ Note: `[a, if c => x, b]` is `[a, ..(if c then [x] else []), b]`, the same term; the quick fix "Write `if c => x`" does it
+────╯
+try: write `if c => x`
+[L-CONDITIONAL-ITEM] Hint: an item that is there only when a condition holds: write `if c => x`
+    ╭─[ accept/lint-conditional-item.sw:14:67 ]
+    │
+ 14 │ def chain (c: Bool) (xs ys: List Nat) (n: Nat): List Nat := xs ++ ys ++ (if c then [n] else [])
+    │                                                                   ──────────────┬─────────────  
+    │                                                                                 ╰─────────────── write `if c => x` in the list
+    │ 
+    │ Note: `[a, if c => x, b]` is `[a, ..(if c then [x] else []), b]`, the same term; the quick fix "Write `if c => x`" does it
+────╯
+try: write `if c => x`
+[L-CONDITIONAL-ITEM] Hint: an item that is there only when a condition holds: write `if c => x`
+    ╭─[ accept/lint-conditional-item.sw:16:61 ]
+    │
+ 16 │ def spreadOnly (c: Bool) (xs: List Nat): List Nat := [..xs, ..(if c then [xs.length] else [])]
+    │                                                             ────────────────┬───────────────  
+    │                                                                             ╰───────────────── write `if c => x` in the list
+    │ 
+    │ Note: `[a, if c => x, b]` is `[a, ..(if c then [x] else []), b]`, the same term; the quick fix "Write `if c => x`" does it
+────╯
+try: write `if c => x`

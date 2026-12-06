@@ -183,6 +183,7 @@ pub const UNUSED_ABILITY: &str = "L-UNUSED-ABILITY";
 pub const UNUSED_IMPORT: &str = "L-UNUSED-IMPORT";
 pub const GUARD_REPEAT: &str = "L-GUARD-REPEAT";
 pub const OR_FAIL: &str = "L-OR-FAIL";
+pub const CONDITIONAL_ITEM: &str = "L-CONDITIONAL-ITEM";
 
 /// Every lint.
 pub const LINTS: &[Lint] = &[
@@ -586,6 +587,19 @@ pub const LINTS: &[Lint] = &[
               not a qualifier, and none of its constructors or operations is; a dot call, a \
               pipe and an instance need no import. Not `import N (..)`, a constructor imported \
               on its own, or the last names of a project namespace's `import`",
+    },
+    Lint {
+        name: "conditional-item",
+        code: CONDITIONAL_ITEM,
+        level: Level::Hint,
+        class: FixClass::SameTerm,
+        looks: "definitions' and theorems' bodies, and tests",
+        fix: Some("Write `if c => x`"),
+        doc: "`..(if c then [x] else [])` in a list literal, and `xs ++ (if c then [x] else [])` \
+              with a list that is not a literal, are the \
+              guarded item `if c => x`; the same term. Not an `else` that is not `[]`, a \
+              `then` of other than one item, an `if h: P` binder, or a `++` next to a list \
+              literal, which would be a different term",
     },
 ];
 
@@ -1478,6 +1492,32 @@ impl Elaborator {
                     && let Some(what) = self.list_conversion(&n.text)
                 {
                     found.push(to_set_diagnostic(what, n.span));
+                }
+            }
+            Expr::List(items, _) => {
+                for item in items {
+                    if let Expr::Spread(inner, span) = item
+                        && let Some(c) = conditional_parts(inner)
+                        && c.span != *span
+                    {
+                        found.push(conditional_item_diagnostic(*span));
+                    }
+                }
+            }
+            Expr::Binary(BinOp::Append, l, r, _) => {
+                // The conditional on the right only: `(if c then [x] else []) ++ ys`
+                // elaborates its left side without the list type expected, and
+                // `[if c => x, ..ys]` with it, which gives another term.
+                // A `++` chain whose last operand is conditional has a lint of
+                // its own, which this fix would overlap.
+                let skipped = match strip_brackets(l) {
+                    Expr::List(..) => true,
+                    Expr::Binary(BinOp::Append, _, last, _) => conditional_parts(last).is_some(),
+                    other => conditional_parts(other).is_some(),
+                };
+                let fits = conditional_parts(r).is_some() && !skipped;
+                if fits {
+                    found.push(conditional_item_diagnostic(l.span().to(r.span())));
                 }
             }
             Expr::Lam(..) => {
@@ -2433,6 +2473,57 @@ pub fn fix_data_of<'a>(code: &str, mut labels: impl Iterator<Item = &'a str>) ->
             .collect();
         items.join(" ")
     })
+}
+
+/// A conditional list written the long way, `if c then [x] else []`.
+pub struct ConditionalParts<'a> {
+    pub cond: &'a Expr,
+    pub item: &'a Expr,
+    /// The span of the `if`.
+    pub span: Span,
+}
+
+/// `expr` as `if c then [x] else []` (in brackets or not), where `x` is not
+/// a spread and the `if` has no proof binder: what `if c => x` lowers to.
+pub fn conditional_parts(expr: &Expr) -> Option<ConditionalParts<'_>> {
+    let Expr::If {
+        binder: None,
+        cond,
+        then,
+        otherwise,
+        span,
+    } = strip_brackets(expr)
+    else {
+        return None;
+    };
+    let Expr::List(items, _) = strip_brackets(then) else {
+        return None;
+    };
+    let [item] = items.as_slice() else {
+        return None;
+    };
+    if matches!(item, Expr::Spread(..))
+        || !matches!(strip_brackets(otherwise), Expr::List(e, _) if e.is_empty())
+    {
+        return None;
+    }
+    Some(ConditionalParts {
+        cond,
+        item,
+        span: *span,
+    })
+}
+
+fn conditional_item_diagnostic(span: Span) -> Diagnostic {
+    Diagnostic::hint(
+        CONDITIONAL_ITEM,
+        "an item that is there only when a condition holds: write `if c => x`",
+    )
+    .with_label(span, "write `if c => x` in the list")
+    .with_note(
+        "`[a, if c => x, b]` is `[a, ..(if c then [x] else []), b]`, the same term; the quick \
+         fix \"Write `if c => x`\" does it",
+    )
 }
 
 fn clause_lambda_diagnostic(code: &'static str, span: Span) -> Diagnostic {
