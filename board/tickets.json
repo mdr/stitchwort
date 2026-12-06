@@ -45222,15 +45222,18 @@
     {
       "id": 6134,
       "title": "2024 day 23 onto UndirectedGraph (its Links spec becomes neighboursFromEdges)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "aoc-older",
-      "body": "From docs/proposals/undirected-graphs.md §7 item 3; after the UndirectedGraph lane.",
+      "body": "From docs/proposals/undirected-graphs.md §7 item 3; after the UndirectedGraph lane.\n\nModel result: Sonnet, worked, 2 min (est. 30). Day 23 1149 → 1024 lines; Links proofs 223 → ~90; top statements unchanged.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
-      "commits": []
+      "commits": [
+        "fdfa769a9",
+        "5f52c0be6"
+      ]
     },
     {
       "id": 6135,
