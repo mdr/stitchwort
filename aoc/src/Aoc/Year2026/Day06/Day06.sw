@@ -1,6 +1,6 @@
 namespace Aoc.Year2026.Day06
 import Std (BiMap, Fail, Fin, IO, List, Nat, NonEmptyList, Parse, Set, Text, UndirectedGraph, Vec)
-import Aoc.Common (Coords, Position, YDown)
+import Aoc.Common (Coords, Position, YDown, cells)
 
 def main(): {IO, Fail} () :=
   let manual := IO.readAll() |> parseManual
@@ -101,9 +101,7 @@ def layOut (wiring: Wiring): (side: Nat) → {Fail} Grid side
 type Layout = BiMap Position LightId
 
 def placeLights (grid: Grid side): {Fail} Layout :=
-  [for (row, lights) in grid.toList.withIndex, (column, light) in lights.toList.withIndex => ({ row, column }, light)]
-    |> .toBiMap
-    |> .orFail "a light is placed twice"
+  cells (grid.toList.map .toList) |> .toBiMap |> .orFail "a light is placed twice"
 
 --| The positions next to `position` inside the square.
 def gridNeighbours (side: Nat) (position: Position): List Position := position.neighbours.filter (.within side side)
