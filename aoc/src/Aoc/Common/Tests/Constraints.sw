@@ -93,3 +93,22 @@ def queensFully (size: Nat): Problem Nat Nat := { queens size |
 }
 
 test "full links find the same placements" := (queensFully 8).solutions == (queens 8).solutions
+
+def steps (number: Nat): Set Nat := [number + 1, number - 1].filter (other => other != number && other < 3) |> .toSet
+
+test "neighbours links find the path" :=
+  ({ path |
+    constraints = [
+      Constraint.neighbours 0 1 steps,
+      Constraint.neighbours 1 2 steps,
+      Constraint.allDifferent [0, 1, 2],
+      Constraint.is 0 0
+    ]
+  }).solutions
+    == path.solutions
+
+test "neighbours must be neighbours both ways" :=
+  ({ below |
+    constraints = [Constraint.neighbours 0 1 (number => if number == 0 then [1].toSet else Set.empty)]
+  }).solutions
+    == []

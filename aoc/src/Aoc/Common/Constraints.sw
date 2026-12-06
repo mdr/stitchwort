@@ -19,9 +19,11 @@ type Domain (d: Type) [auto ordD: Ord d] =
   | Within (candidates: Set d)
   | Excluding (removed: Set d)
 
---| Candidates to rule out: those listed, or those `keep` rejects.
+--| Candidates to rule out: those listed, those not listed, or those `keep` rejects. `Keep` costs
+--| the size of `values`, `KeepOnly` the variable's candidate count.
 type Pruning (v d: Type) [auto ordD: Ord d] =
   | Remove (variable: v) (values: Set d)
+  | Keep (variable: v) (values: Set d)
   | KeepOnly (variable: v) (keep: d → Bool)
 
 --| Every variable's candidates. Constraints read it through `candidates`, `count` and `value`,
@@ -82,11 +84,17 @@ def Store.apply [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (prunin
     else if kept.size == before then Some store
     else
       Some { store | domains = store.domains.insert variable (Within kept), size = store.size - (before - kept.size) }
+  def admits (variable: v) (value: d): Bool := match store.domains.get variable with
+    | Some (Within candidates) => value ∈ candidates
+    | Some (Excluding removed) => value ∈ store.values variable && value ∉ removed
+    | None => value ∈ store.values variable
   match pruning with
+    | Keep variable values =>
+      if variable ∈ store.variables then narrowTo variable (values.filter (admits variable)) else Some store
     | KeepOnly variable keep =>
       if variable ∈ store.variables then narrowTo variable ((store.candidates variable).filter keep) else Some store
     | Remove variable values =>
-      if variable ∉ store.variables then Some store
+      if variable ∉ store.variables || !values.any (admits variable) then Some store
       else
         match store.domains.get variable with
           | Some (Within candidates) => narrowTo variable (candidates.difference values)
@@ -99,10 +107,10 @@ def Store.apply [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (prunin
             if newly.isEmpty then Some store
             else if removed.size + newly.size == all.size then None
             else
-              Some { store |
-                domains = store.domains.insert variable (Excluding (removed.union newly)),
-                size = store.size - newly.size
-              }
+              -- Once most values are ruled out, the few left are cheaper to keep than the many gone.
+              let gone := removed.union newly
+              let domain := if gone.size * 2 >= all.size then Within (all.difference gone) else Excluding gone
+              Some { store | domains = store.domains.insert variable domain, size = store.size - newly.size }
 
 --| The store after every pruning, with the variables they narrowed.
 def Store.applyAll [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (prunings: List (Pruning v d)):
@@ -135,6 +143,19 @@ def Constraint.link [auto ordV: Ord v] [auto ordD: Ord d] (first second: v) (rel
     let backward := (store.value second).map (other => KeepOnly first (one => related one other))
     [..forward.toList, ..backward.toList]
 }
+
+--| `first` and `second` are each among the other's neighbours. As `link` with that relation,
+--| but a settled value's neighbours are looked up, not found by scanning the other's candidates.
+def Constraint.neighbours [auto ordV: Ord v] [auto ordD: Ord d] (first second: v) (neighboursOf: d → Set d):
+    Constraint v d :=
+  def near (one other: d): Bool := other ∈ neighboursOf one && one ∈ neighboursOf other
+  def from (one: d): Set d := (neighboursOf one).filter (near one)
+  { Constraint.link first second near |
+    narrow = store _ =>
+      let forward := (store.value first).map (one => Keep second (from one))
+      let backward := (store.value second).map (other => Keep first (from other))
+      [..forward.toList, ..backward.toList]
+  }
 
 --| As `link`, with arc consistency: each keeps only the values related to one of the other's
 --| candidates, settled or not. It prunes more, at a cost of the product of the two counts.
@@ -177,7 +198,7 @@ def Constraint.is [auto ordV: Ord v] [auto ordD: Ord d] (variable: v) (value: d)
   scope = [variable],
   wake = WhenSettled,
   holds = assignment => assignment.get variable == Some value,
-  narrow = _ _ => [KeepOnly variable (candidate => candidate == value)]
+  narrow = _ _ => [Keep variable (Set.singleton value)]
 }
 
 --| A constraint's place in the queue: its scope's length, then its place in the problem, so
@@ -285,7 +306,7 @@ def Problem.search [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) 
             let filtered := (List.minBySome _ narrowed.count chosen picked).left
             let present := (Set.memToList pending chosen).forward (List.memFilter pending.toList _ filtered).left
             (narrowed.candidates chosen).toList.foldLeft [] (found value =>
-              match narrowed.apply (KeepOnly chosen (candidate => candidate == value)) with
+              match narrowed.apply (Keep chosen (Set.singleton value)) with
                 | None => found
                 | Some child =>
                   found

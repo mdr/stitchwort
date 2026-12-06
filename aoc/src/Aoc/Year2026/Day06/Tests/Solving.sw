@@ -5,8 +5,6 @@ import Aoc.Year2026.Day06 (..)
 import Aoc.Common (Constraint, Position, Problem)
 import Std (BiMap, Fail, IO, List, Map, Nat, Result, Set, Text)
 
-def gap (a b: Nat): Nat := if a > b then a - b else b - a
-
 --| Lights go where their wire count fits: a corner has two, a border position three, the inside
 --| four. Wired lights are next to each other, no two share a position, and the corner and the
 --| light below it are fixed, as `layOut` places them.
@@ -19,13 +17,12 @@ def Wiring.layoutProblem (wiring: Wiring) (side: Nat): {Fail} Problem LightId Po
     [ for wires in 0 ..< interiorDegree + 1 =>
       positions.filter (position => borders position + wires == interiorDegree) |> .toSet ]
   let values := (light: LightId) => (byWires.get (wiring.degree light)).getOrElse Set.empty
-  let nextTo := (one other: Position) => gap one.row other.row + gap one.column other.column == 1
   let lights := wiring.vertices.toList
   let wires :=
     [ for light in lights,
           other in (wiring.neighbours light).toList,
           if light.value < other.value =>
-      Constraint.link light other nextTo ]
+      Constraint.neighbours light other (position => (gridNeighbours side position).toSet) ]
   {
     variables = lights,
     values,
