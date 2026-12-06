@@ -34,7 +34,7 @@ try: add `import Std (Text)`
 - **Full names.** `Std.Text.toNat` always works.
 - **Syntax.** `+`, `==`, `++`, `if`, literals and `${…}` always mean the library's.
 
-`import N (a, b)` brings particular names into scope: `import Std.Fail (fail, need)` lets you write `fail` for `Fail.fail`. A constructor may be named too: beside its type, `import Turns (Move, Clockwise)`, it adds nothing, since importing the type already brings its constructors; alone, `import Turns (Counterclockwise)`, it imports just that constructor, and neither the type nor the type's other constructors. `import N (..)` brings every name declared directly in `N`, at a lower priority than the file's own names and named imports. Types outside the prelude, such as `Either`, `Map`, `Set`, `Bag`, `Vec`, `Array` and `Float`, need an import even for the type's name.
+`import N (a, b)` brings particular names into scope: `import Std.Fail (fail, need)` lets you write `fail` for `Fail.fail`. A constructor may be named too: beside its type, `import Turns (Move, Clockwise)`, it adds nothing, since importing the type already brings its constructors; alone, `import Turns (Counterclockwise)`, it imports just that constructor, and neither the type nor the type's other constructors. `import N (..)` brings every name declared directly in `N`, at a lower priority than the file's own names and named imports. Types outside the prelude, such as `Either`, `Map`, `Set`, `Bag`, `BiMap`, `Vec`, `Array` and `Float`, need an import even for the type's name.
 
 A short name means, first found: a local variable, the file's own declaration, a name imported by name, a name from an `(..)` import, the prelude. So a file can declare its own `length` or `Option` without a clash. "The file's own declaration" means anything its namespace declares, in whichever file: a `closerAhead` in a sibling file beats the one `import Lib (..)` brings, and no warning goes with it. A type mismatch on such a name says which name hid which. Two declarations of one name in a namespace, in any files, are an error at the second one (`E-DUPLICATE`) and nowhere else; a definition named like a constructor of a type in the same namespace is too, since a short name can't mean both. A type and its only constructor may share a name (`type Box = | Box (inner: Nat)`): written as a type, `Box` is the type, and the constructor in a value is `Box.Box`.
 
@@ -436,6 +436,24 @@ test "the same counts" := votes == ["tea", "tea", "coffee"].toBag
 ```
 
 A bag never holds a count of 0: taking the last `x` removes it, and taking an `x` the bag doesn't have leaves it as it was. So two bags with the same counts are equal however they were built (`Bag.ext`), and `isEmpty` means there is nothing in it. Each count is backed by a proof that it is at least 1, checked by the compiler and free when the program runs. The library proves what each operation does to the counts (`Bag.countAdd`, `Bag.countTake`, `Bag.countFromList`), that a list's bag holds the list's items (`Bag.toListPerm`), and that taking an item the bag holds makes it smaller (`Bag.sizeTakeLess`, `Bag.sizeTakeMostCommon`), so a loop that takes one item at a time ends by `decreasing bag.size` ([chapter 7](07-recursion.md)). Operations on two bags (`addAll`, `union`, `intersect`, `difference`) are planned.
+
+### BiMap
+
+`BiMap k v` is a one-to-one map: each key has at most one value and each value at most one key, and both lookups are fast. `bimap.get key` is the value of a key and `bimap.keyOf value` the key of a value (each `Option`), `contains` and `containsValue` ask whether one is bound, `size`, `isEmpty`, `toList` (the pairs in key order) and `toMap` (the forward `Map`) read it, and `inverse` turns the pairs round, so what works on keys works on values: removing by value is `bimap.inverse.remove value |> .inverse`. Adding is checked: `bimap.insertNew key value` is `None` when the key or the value is already bound (even to each other), as `set.insertNew` is for a set, and `BiMap.fromList pairs` (or `pairs.toBiMap`) is `None` when any key or value repeats. A program that knows a pair is fresh writes `.orFail "…"` on the result, which is then also the check that nothing is placed twice. `bimap.remove key` takes a pair out (the same bimap if the key isn't there), and `==` and `${…}` go by the pairs. `BiMap` is an abstract type (`docs/syntax.md`, "Abstract types"), a forward `Map`, a backward `Map` and a proof, erased when the program runs, that they agree, so a proof about one uses the library's lemmas (`BiMap.getKeyOf`, `BiMap.getInjective`, `BiMap.insertNewNone`, `BiMap.getFromList`):
+
+<!-- snippet: library.sw#bimap -->
+```stitchwort
+def seats: BiMap Text Nat := (BiMap.fromList [("ada", 1), ("grace", 2)]).getOrElse BiMap.empty
+
+test "both ways" := seats.get "ada" == Some 1 ∧ seats.keyOf 2 == Some "grace"
+test "turned round" := seats.inverse.get 2 == Some "grace"
+test "a taken seat" := !(seats.insertNew "alan" 1).isSome
+test "a free seat" := (seats.insertNew "alan" 3).map (m => m.size) == Some 3
+test "a repeated seat" := !(BiMap.fromList [("ada", 1), ("grace", 1)]).isSome
+test "removed" := (seats.remove "ada").get "ada" == None ∧ (seats.remove "ada").keyOf 1 == None
+```
+
+A replacing `insert`, which drops the old pair of the key and of the value, is planned.
 
 ### Array
 

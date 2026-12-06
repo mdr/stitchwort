@@ -1,5 +1,5 @@
 -- Chapter 6: a tour of the standard library.
-import Std (Array, Bag, Each, Either, Int, List, Map, NonEmptyList, Nat, Option, Result, Set, Text, Vec)
+import Std (Array, Bag, BiMap, Each, Either, Int, List, Map, NonEmptyList, Nat, Option, Result, Set, Text, Vec)
 import Std (Graph, InfiniteGraph, UndirectedGraph)
 import Std.Each (each)
 
@@ -153,6 +153,17 @@ test "take one" := (votes.take "tea").count "tea" == 1
 test "taken down to nothing" := (["tea"].toBag.take "tea") == Bag.empty
 test "the same counts" := votes == ["tea", "tea", "coffee"].toBag
 -- end bag
+
+-- begin bimap
+def seats: BiMap Text Nat := (BiMap.fromList [("ada", 1), ("grace", 2)]).getOrElse BiMap.empty
+
+test "both ways" := seats.get "ada" == Some 1 ∧ seats.keyOf 2 == Some "grace"
+test "turned round" := seats.inverse.get 2 == Some "grace"
+test "a taken seat" := !(seats.insertNew "alan" 1).isSome
+test "a free seat" := (seats.insertNew "alan" 3).map (m => m.size) == Some 3
+test "a repeated seat" := !(BiMap.fromList [("ada", 1), ("grace", 1)]).isSome
+test "removed" := (seats.remove "ada").get "ada" == None ∧ (seats.remove "ada").keyOf 1 == None
+-- end bimap
 
 -- begin nonempty
 def groupAnswers: NonEmptyList (Set Char) := [['a', 'b', 'c'].toSet, ['b', 'c'].toSet, ['c', 'd'].toSet]
