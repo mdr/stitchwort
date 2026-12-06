@@ -2,13 +2,13 @@
 source: crates/driver/tests/library/hash_stability.rs
 expression: "lines(session, d, f)"
 ---
-Main.repeatsWith d699fa7c4a88a0e76f11f15aa7751026ff2421929d369d6a20fbe83033b9d2e1
-Main.repeatsAny 16366266fc62745a13afcd50f0275802b07a3c025556fae7a139f3f384a6d375
-Main.test "1212 repeats a block of two" 24086e942aedf6d2730e602fd57aff3d7ce9587eb7adbc2715a9f4d27c8287ec
-Main.test "1212 is not a block of three" c2255f3fb8ff976bd5490584786fccb3a5a8191549b559b842627874b4e76439
-Main.test "block length zero never repeats" 752b6f60ae08523b4c2462b1ae12e1d427aa5a3e5ca88d0658bdb4a449f40f88
-Main.test "111 repeats a block of one" 3d3f68ed98ee2fb561421a58d64762bc6e6ec6df7fde5cefc85e62307607aa3e
-Main.test "12341234 repeats a block of four" 02ad061452817b8de439e714ada8381ae29d65edf32bafcccf539c9dbcf0dc55
-Main.test "123123123 is found" 3dee1a2308b32220d077194d3f078b4ff5cda0fe3f8d9a10869f47e0d27c1147
-Main.test "1213 repeats nothing" fc3c9a6c881e6b82d0bdd74b58af151040fe9923c7a0d645eae1834b25feaf4f
-Main.test "a repeat is its block, repeated" 78048095e75edb40e7e020db79e66cf3b2ffe58af65c70c7d0b6e5254e0ec19e
+Main.repeatsWith f941a8e9e36e98d51f8b7b901413ed5f6b175890a21e14d5c6f6956693f1fbc0
+Main.repeatsAny 42a46a8de88eb11f4cc62c9e5dca374aa37eb06c4a177ef43f33c00ada6f96a8
+Main.test "1212 repeats a block of two" 59f48ee34a94cd62d62562058e32374c5c1a1d20ea76a6f8786b45e63e2c3f0c
+Main.test "1212 is not a block of three" 441c96a6ded0121096c994eae37ba2fbf60c61522aee6e5723d8a410c9e1c180
+Main.test "block length zero never repeats" 9f04ce65335e85cff930e0818d720ed90843346813e7b9c85aa65af6388eb851
+Main.test "111 repeats a block of one" fa88ebf9c7e0f3f95bf9f6d2bf8a3d6406d679cb2467df45bc18dda19d0215ec
+Main.test "12341234 repeats a block of four" a51706d075e73d97ebe1d45793573f21c984971862d473b079845ca87dcbb7a6
+Main.test "123123123 is found" 5964ccc0c849be2d645bfd408ff38e7d3f0f72e644965dc3c7b408c38a852350
+Main.test "1213 repeats nothing" 19110634100baab4ba4cab9372ea34550db4ff5efb9b4fef5bf051489ae03b2a
+Main.test "a repeat is its block, repeated" 17a7481b2522769644c106aefd14f8decb5a11a69cc2d11724f5b8769109bbad

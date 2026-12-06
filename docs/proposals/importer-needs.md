@@ -150,7 +150,13 @@ as it drafts a lifted `match` (`lift::lift_proof`, a `Draft` with `proof` set), 
 it with the body's other helpers, declared as a theorem named `owner.%proofN` (numbered by
 source position under the same prefix as the `match`es: `f.%step.%proof1` in a `decreasing`
 step, `twoMore.%proof1` in a plain definition). It is sealed as every theorem is (rule F; no
-opaque flag), so the owner's term mentions it by its interface hash. What is lifted, in the
+opaque flag), so the owner's term mentions it by its interface hash. Its parameters are what
+the proof and its statement use, as for any helper, plus every proof hypothesis in scope
+whether used or not (`lift::proof_hypotheses`: not `let`s, the compiler's `%` variables, or
+hypotheses about an unfinished definition), and its statement is the goal as written (a
+tactic and a `[decreasing := …]` lemma give the same one). So the statement, and the owner's
+hash, depend on the context and the goal only: rewriting the proof moves only the theorem's
+own hash (`hash_stability::rewriting_a_lifted_proof_moves_only_its_theorem`). What is lifted, in the
 body of a top-level definition whose result isn't erased, outside local definitions (whose
 own theorems are sealed already):
 
