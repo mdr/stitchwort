@@ -156,7 +156,13 @@ fn the_index_holds_exactly_the_names_an_eager_load_makes() {
         // declares (not the compiler's `%` names, nor a definition's local
         // helpers `f.go`) is promised. A candidate shared-field accessor is
         // declared only if its field is shared (docs/proposals/variant-fields.md
-        // §12.1): `Exists.value` isn't (data out of a proof).
+        // §12.1): `Exists.value` isn't (data out of a proof). Nor are a
+        // function's times and unfolding lemmas (`f.time`, `f.failTime`,
+        // `f.unfold`) promised: the compiler makes them on demand (a time is
+        // derived at its first use; `f.unfold` comes with an opaque or
+        // `decreasing` definition), so which exist depends on what loaded.
+        // A written `f.time` or `f.unfold` still resolves as `f` followed by a
+        // field, and loads `f`'s file.
         let keys: BTreeSet<String> = session.elab.scope_keys().into_iter().collect();
         let promised: BTreeSet<String> = index.names().map(|(k, _)| k.to_string()).collect();
         let candidates: BTreeSet<&str> = index.candidates().collect();
@@ -169,9 +175,9 @@ fn the_index_holds_exactly_the_names_an_eager_load_makes() {
         let unpromised: Vec<&String> = keys
             .difference(&promised)
             .filter(|k| {
-                !k.rsplit('.')
-                    .next()
-                    .is_some_and(|last| last.starts_with('%'))
+                !k.rsplit('.').next().is_some_and(|last| {
+                    last.starts_with('%') || ["time", "failTime", "unfold"].contains(&last)
+                })
             })
             .collect();
         assert!(
@@ -886,7 +892,12 @@ fn no_library_file_declares_a_decision_procedure() {
         // `List.LeHead`, declared beside them in std/List/Sort.sw. And
         // `NonEmptyList.decEq`, which decides equality of `NonEmptyList`s: an
         // equation between them needs std/NonEmptyList/Basics.sw loaded. And
-        // `Bag.decEq` (SW-5501), likewise for bags and std/Bag/Bag.sw.
+        // `Bag.decEq` (SW-5501), likewise for bags and std/Bag/Bag.sw. And
+        // `List.decSubset` (SW-5735), which decides `∀ x => List.Mem x xs →
+        // List.Mem x ys`, declared beside `List.Mem` in std/List/Toolkit.sw
+        // as `List.decMem` is; `Set.decSubset` (std/Set/Spec.sw),
+        // `NonEmptyList.decMem` and `BiMap.decEq` (SW-6140), each deciding a
+        // proposition about its own file's type.
         // The compiler's own `%` names (a derived equality's `T.%decide`) are
         // no file's declaration, and `auto` takes them only as instances.
         let procedures: Vec<String> = session
@@ -904,6 +915,7 @@ fn no_library_file_declares_a_decision_procedure() {
             [
                 "Std.Nat.decPowSuccNotZero",
                 "Std.List.decMem",
+                "Std.List.decSubset",
                 "Std.List.decDistinct",
                 "Std.List.decLeHead",
                 "Std.List.decSorted",
@@ -912,8 +924,11 @@ fn no_library_file_declares_a_decision_procedure() {
                 "Std.Float.decEq",
                 "Std.Float.decLessEq",
                 "Std.Float.decLessThan",
+                "Std.NonEmptyList.decMem",
                 "Std.Map.decEq",
                 "Std.Set.decEq",
+                "Std.Set.decSubset",
+                "Std.BiMap.decEq",
                 "Std.Bag.decEq"
             ],
             "every `Decidable` procedure stays in the core (D58), so `auto` never \
