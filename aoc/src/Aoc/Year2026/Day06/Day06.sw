@@ -1,5 +1,5 @@
 namespace Aoc.Year2026.Day06
-import Std (Fail, IO, List, Map, NonEmptyList, Parse, Set, Text)
+import Std (Fail, IO, List, Map, Nat, NonEmptyList, Parse, Set, Text)
 import Aoc.Common (Position)
 
 def main(): {IO, Fail} () :=
@@ -30,7 +30,8 @@ def Instruction.wires (instruction: Instruction): List (LightId, LightId) :=
 --| Every light's neighbours, each wire counted from both ends.
 type Wiring = { connections: Map LightId (Set LightId) }
 
-def Wiring.fromManual (manual: Manual): Wiring := { connections = fromUndirectedEdges (manual.toList.flatMap .wires) }
+def Wiring.fromManual (manual: Manual): Wiring :=
+  { connections = Map.fromUndirectedEdges (manual.toList.flatMap .wires) }
 
 def Wiring.lights (wiring: Wiring): List LightId := wiring.connections.keys
 
@@ -64,7 +65,7 @@ def onlyOne (candidates: List LightId) (place: Position): {Fail} LightId := matc
 --| The side of the square the lights make, which must be odd for there to be a middle light.
 def gridSide (wiring: Wiring): {Fail} Nat :=
   let count := wiring.lights.length
-  let side := sqrt count
+  let side := count.sqrt
   if side * side != count then Fail.fail "${count} lights don't make a square"
   else if side % 2 == 0 then Fail.fail "a square of side ${side} has no middle light"
   else if side == 1 then Fail.fail "there is only one light"
