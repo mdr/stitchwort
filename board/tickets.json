@@ -45386,7 +45386,7 @@
     {
       "id": 6145,
       "title": "E-AUTO-STUCK: add a computed-form note like E-REFL's (computing gives q.size ≤ helper items)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
@@ -45546,7 +45546,7 @@
     {
       "id": 6156,
       "title": "Spread of a type variable with no ToList dictionary in scope: note suggesting [auto d: ToList c a]",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
