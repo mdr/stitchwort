@@ -1,6 +1,6 @@
 namespace Aoc.Year2026.Day06.Tests
 import Aoc.Year2026.Day06 (..)
-import Std (Fail, List, Result, Text)
+import Std (Fail, NonEmptyList, Result, Text)
 import Aoc.Common (Coords, YDown)
 
 def example: Text := "7-8\n6-9,8\n1-4,6\n5-7,6,2\n9-2,4\n3-1\n8-3\n"
@@ -16,15 +16,16 @@ test "three lights don't make a square" := trySolve1 "1-2\n2-3\n" == Err "3 ligh
 test "a light with nothing under it fails" :=
   trySolve1 "1-2,4\n3-2,4\n5-6\n6-7\n7-8\n8-9\n" == Err "light 4 doesn't have one light under it"
 
-def exampleTargets: List LightTarget := [
+def exampleTargets: NonEmptyList LightTarget := [
   { light = LightId 1, at = { x = 11, y = 20 } },
   { light = LightId 2, at = { x = 10, y = 22 } },
   { light = LightId 3, at = { x = 12, y = 20 } }
 ]
 
-def trySolve2 (input: Text) (targets: List LightTarget) (light: LightId): Result (Int, Int) Text := Fail.toResult (() =>
-  let found := parseManual input |> solvePart2 (targets := targets) (light := light)
-  (found.x, found.y))
+def trySolve2 (input: Text) (targets: NonEmptyList LightTarget) (light: LightId): Result (Int, Int) Text :=
+  Fail.toResult (() =>
+    let found := parseManual input |> solvePart2 (targets := targets) (light := light)
+    (found.x, found.y))
 
 test "the example puts light 7 at 12,22" := trySolve2 example exampleTargets (LightId 7) == Ok (12, 22)
 test "the example puts its lights at their targets" := trySolve2 example exampleTargets (LightId 2) == Ok (10, 22)
@@ -44,5 +45,5 @@ test "targets at a single point fail" :=
 
 --| The first target given twice: the spacing comes from the next target at another position.
 test "a repeated first target still places the grid" :=
-  let repeated := exampleTargets.take 1 ++ exampleTargets
+  let repeated: NonEmptyList LightTarget := { head = exampleTargets.head, tail = exampleTargets.toList }
   trySolve2 example repeated (LightId 7) == Ok (12, 22)

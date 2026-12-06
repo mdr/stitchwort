@@ -133,7 +133,7 @@ def Layout.positionOf (layout: Layout) (light: LightId): {Fail} Position :=
 
 type LightTarget = { light: LightId, at: Coords YDown }
 
-def targets: List LightTarget := [
+def targets: NonEmptyList LightTarget := [
   { light = LightId 1, at = { x = 47, y = 30 } },
   { light = LightId 2, at = { x = 29, y = 59 } },
   { light = LightId 3, at = { x = 56, y = 35 } }
@@ -169,18 +169,16 @@ def Placement.lands (placement: Placement) (target: PositionTarget): Bool :=
   sameCoords (placement.place target.position) target.at
 
 --| The placement in this orientation that lands every target, if there is one.
-def fitPlacement (targets: List PositionTarget) (orientation: Orientation): Option Placement :=
+def fitPlacement (targets: NonEmptyList PositionTarget) (orientation: Orientation): Option Placement :=
   def turned (position: Position): Coords YDown := orientation.apply position.toCoords
   -- The spacing is how far apart two targets are on the airfield over how far apart they are in the grid.
   def through (first second: PositionTarget): Placement :=
     let spacing := (first.at.distance second.at / (turned first.position).distance (turned second.position)).toInt
     { orientation, spacing, offset = first.at - (turned first.position).times spacing }
   def landsAll (placement: Placement): Bool := 0 < placement.spacing && targets.all placement.lands
-  match targets with
-    | [first, ..rest] => rest.find (.position != first.position) |> .map (through first) |> .filter landsAll
-    | [] => None
+  targets.tail.find (.position != targets.head.position) |> .map (through targets.head) |> .filter landsAll
 
-def solvePart2 (manual: Manual) (targets: List LightTarget) (light: LightId): {Fail} Coords YDown :=
+def solvePart2 (manual: Manual) (targets: NonEmptyList LightTarget) (light: LightId): {Fail} Coords YDown :=
   let wiring := manual.toWiring
   let side := wiring.getSquare.side
   let grid := layOut wiring side

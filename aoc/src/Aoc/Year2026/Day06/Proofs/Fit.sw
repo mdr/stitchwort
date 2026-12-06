@@ -5,13 +5,13 @@ namespace Aoc.Year2026.Day06.Proofs
 import Aoc.Year2026.Day06 (..)
 import Aoc.Common (Coords, Position, YDown, coordsExt)
 import Aoc.Common.Proofs (manhattanTimes, manhattanZeroOnly, positionExt)
-import Std (DecEq, Eq, Int, List, Nat, Option, Void)
+import Std (DecEq, Eq, Int, List, Nat, NonEmptyList, Option, Void)
 
 theorem sameCoordsEq ∀ (coords other: Coords YDown) (same: sameCoords coords other = True): coords = other :=
   let (sameX, sameY) := same.read
   coordsExt coords other sameX.read sameY.read
 
-theorem fitPlacementSound ∀ (targets: List PositionTarget) (orientation: Orientation) (placement: Placement)
+theorem fitPlacementSound ∀ (targets: NonEmptyList PositionTarget) (orientation: Orientation) (placement: Placement)
     (fitted: fitPlacement targets orientation = Some placement):
     placement.orientation = orientation
       ∧ 0 < placement.spacing
@@ -45,7 +45,7 @@ theorem toCoordsApart ∀ (position other: Position)
 
 --| A placement that lands every target, when a later target is at another position than the
 --| first, is the one `fitPlacement` gives in its orientation.
-theorem fitPlacementComplete ∀ (targets: List PositionTarget) (placement: Placement)
+theorem fitPlacementComplete ∀ (targets: NonEmptyList PositionTarget) (placement: Placement)
     (first next: PositionTarget) (rest: List PositionTarget)
     (listed: targets = [first, ..rest])
     (second: rest.find (other => other.position != first.position) = Some next)
