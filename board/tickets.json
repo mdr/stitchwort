@@ -45708,15 +45708,18 @@
     {
       "id": 6166,
       "title": "Conditional items stage 4: a conditional-item lint (..(if c then [x] else []) and the like → if c => x, same term) with quick fix; then rewrite the ~15 sites in aoc, games and std",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "docs/proposals/collection-literals.md §7 stage 4; never filed after D3956. Tools/fmt sites stay (D3959 later). Expected: 30 min.",
+      "body": "docs/proposals/collection-literals.md §7 stage 4; never filed after D3956. Tools/fmt sites stay (D3959 later). Expected: 30 min.\n\nModel result: Sonnet, worked, 34 min (est. 35). No aoc/games/std site fires: the 15 counted were other shapes (Text joins, inverted conditions, left-hand ++); only tools/fmt has lintable sites (D3959 later).",
       "created": "2026-12-06",
       "updated": "2026-12-06",
-      "commits": []
+      "commits": [
+        "c439a97f5",
+        "91149ba26"
+      ]
     },
     {
       "id": 6167,
