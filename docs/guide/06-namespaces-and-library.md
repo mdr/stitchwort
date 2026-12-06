@@ -552,7 +552,6 @@ test "two islands" := roads.components.map .toList == [[0, 1, 2], [3, 4]]
 
 -- The calculator on a screen showing 0 to 9: the presses that stay on it.
 test "on a small screen" := ((presses.restrictTo (0 ..< 10)).reachable [0]).toList == [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
-
 -- Links that go both ways, each listed once from either end: no symmetry to prove.
 def links: UndirectedGraph Nat := UndirectedGraph.fromEdges [(1, 2), (3, 2), (4, 5)]
 
