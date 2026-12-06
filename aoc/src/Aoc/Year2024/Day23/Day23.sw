@@ -10,7 +10,7 @@
 --| `Aoc.Year2024.Day23.Tests` (Tests/); `run` checks neither.
 
 namespace Aoc.Year2024.Day23
-import Std (Bool, Char, Eq, Fail, IO, List, Map, Nat, Parse, Set, Text)
+import Std (Bool, Char, Eq, Fail, IO, List, Nat, Parse, Set, Text, UndirectedGraph)
 import Std.Parse (lines, satisfy, text)
 
 def main(): {IO, Fail} () :=
@@ -26,10 +26,6 @@ def Computer.mightBeChief (computer: Computer): Bool := computer.name.startsWith
 
 --| A connection between two computers.
 type Connection = { one: Computer, other: Computer }
-
---| The same connection read from the other end: "Connections aren't
---| directional".
-def Connection.reverse (connection: Connection): Connection := { one = connection.other, other = connection.one }
 
 --| A set of computers: a LAN party, or a set of three to count.
 type Party = { members: Set Computer }
@@ -61,19 +57,15 @@ def connection(): {Parse Char} Connection :=
 
 def parseNetwork (input: Text): {Fail} Network := { connections = Parse.all input (() => lines connection |> .toList) }
 
---| Each computer's neighbours.
-def Links: Type := Map Computer (Set Computer)
+--| Each computer's neighbours: the network as an undirected graph, since
+--| "Connections aren't directional".
+def Links: Type := UndirectedGraph Computer
 
---| Each connection, both ways round.
-def Network.bothWays (network: Network): List Connection :=
-  network.connections.flatMap (connection => [connection, connection.reverse])
+--| Each connection as a pair of its ends, for `UndirectedGraph.fromEdges`.
+def Network.edges (network: Network): List (Computer, Computer) :=
+  network.connections.map (connection => (connection.one, connection.other))
 
-def Network.links (network: Network): Links :=
-  network.bothWays
-    |> .groupBy Connection.one
-    |> .map (connections => connections.map Connection.other |> .toList |> .toSet)
-
-def Links.neighbours (links: Links) (computer: Computer): Set Computer := links.getOr computer Set.empty
+def Network.links (network: Network): Links := UndirectedGraph.fromEdges network.edges
 
 --| The parties of `first`, one of its neighbours, and a neighbour of both.
 def Links.setsWith (links: Links) (first: Computer): List Party :=
@@ -84,7 +76,7 @@ def Links.setsWith (links: Links) (first: Computer): List Party :=
 
 --| Every set of three different computers, each connected to the other two.
 def Links.setsOfThree (links: Links): Set Party :=
-  links.keySet.toList.flatMap links.setsWith |> .toSet |> .filter (.size == 3)
+  links.vertices.toList.flatMap links.setsWith |> .toSet |> .filter (.size == 3)
 
 def solvePart1 (network: Network): Nat := network.links.setsOfThree |> .filter .mightHaveChief |> .size
 
@@ -109,6 +101,6 @@ def Links.largestFrom (links: Links) (clique candidates best: Set Computer): Set
         links.largestFrom clique others withIt
 
 --| The largest set of computers that are all connected to each other.
-def Links.largestClique (links: Links): Party := { members = links.largestFrom Set.empty links.keySet Set.empty }
+def Links.largestClique (links: Links): Party := { members = links.largestFrom Set.empty links.vertices Set.empty }
 
 def solvePart2 (network: Network): Text := network.links.largestClique |> .password

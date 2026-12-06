@@ -1,138 +1,47 @@
 --| The program's links are the puzzle's connections: `other` is a neighbour
 --| of `one` exactly when the map connects them (`linkedIff`), either way
 --| round, and the computers with neighbours are the computers on the map
---| (`hasLinksIff`).
+--| (`hasLinksIff`). Std's `UndirectedGraph.neighboursFromEdges` does the
+--| graph half; what is left is the map's own `connected` against the edge list.
 
 namespace Aoc.Year2024.Day23.Proofs
 import Aoc.Year2024.Day23 (..)
 import Aoc.Year2024.Day23.Spec (..)
-import Std (And, Bool, DecEq, Eq, Exists, Iff, List, Map, Option, Or, Set, Void)
+import Std (And, Bool, DecEq, Eq, Exists, Iff, List, Option, Or, Pair, Set, UndirectedGraph)
 
---| The connections, both ways round, that start at `one`, found by the key
---| test `Map.groupBy` uses.
-def startingAt (network: Network) (one: Computer): List Connection :=
-  network.bothWays.filter ((pair: Connection) => Map.Spec.sameKey one pair.one)
-
-theorem neighboursGet ∀ (links: Links) (one: Computer): links.neighbours one = (links.get one).getOrElse Set.empty :=
-  byComputing
-
---| A computer's neighbours are the far ends of the connections starting at
---| it.
-theorem neighboursStartingAt ∀ (network: Network) (one other: Computer):
-    (network.links.neighbours one).contains other
-      = ((startingAt network one).map Connection.other |> .any (x => Map.Spec.sameKey other x)) :=
-  rewrite neighboursGet network.links one,
-      Map.getMap (Map.groupBy network.bothWays Connection.one) one (pairs =>
-        pairs.map Connection.other |> .toList |> .toSet),
-      Map.getGroupBy Connection.one one network.bothWays then
-    match network.bothWays.filter ((pair: Connection) => Map.Spec.sameKey one pair.one) with
-      | [] => byComputing
-      | [first, ..rest] => Set.containsFromList other ([first, ..rest] |> .map Connection.other)
-
---| The program's neighbours are the connections both ways round.
-theorem neighboursIff ∀ (network: Network) (one other: Computer):
-    (other ∈ network.links.neighbours one) ↔ ({ one = one, other = other } ∈ network.bothWays) :=
+--| The network's edges, read either way, are the map's connections.
+theorem edgesIff ∀ (network: Network) (one other: Computer):
+    (((one, other) ∈ network.edges) ∨ ((other, one) ∈ network.edges)) ↔ (connected network one other = True) :=
   {
-    forward = held =>
-      let found: ((startingAt network one).map Connection.other).any (x => Map.Spec.sameKey other x) = True :=
-        rewrite <- neighboursStartingAt network one other then held
-      let Witness x (Both member same) := found
-      List.anyElim
-        (pair => Connection.other pair = x)
-        ({ one = one, other = other } ∈ network.bothWays)
-        (startingAt network one)
-        (List.memMapAny (startingAt network one) Connection.other x member)
-        (pair kept far =>
+    forward = match
+      | Inl listed =>
+        Exists.elim (List.memMapElim (c => (c.one, c.other)) (one, other) network.connections listed) (pair both =>
           match pair with
             | { one = start, other = end } =>
-              let (Both inBoth starts) :=
-                List.memFilter network.bothWays ((pair: Connection) => Map.Spec.sameKey one pair.one) kept
-              rewrite Map.Spec.sameKeySound one start starts, Map.Spec.sameKeySound other x same, <- far then inBoth),
-    backward = inBoth =>
-      rewrite neighboursStartingAt network one other then
-        Witness other
-          (Both
-            (List.memMap
-              (startingAt network one)
-              ({ one = one, other = other })
-              (List.memFilterIntro network.bothWays
-                ((pair: Connection) => Map.Spec.sameKey one pair.one)
-                inBoth
-                (sameKeyRefl one))
-              Connection.other)
-            (sameKeyRefl other))
-  }
-
---| The connections both ways round are the map's, read either way.
-theorem bothWaysIff ∀ (network: Network) (one other: Computer):
-    ({ one = one, other = other } ∈ network.bothWays) ↔ (connected network one other = True) :=
-  {
-    forward = inBoth =>
-      List.anyElim
-        ((pair: Connection) => ({ one = one, other = other }) ∈ [pair, pair.reverse])
-        (connected network one other = True)
-        network.connections
-        (List.memFlatMapElim
-          ((pair: Connection) => [pair, pair.reverse])
-          ({ one = one, other = other })
-          network.connections
-          inBoth)
-        (pair listed made =>
+              let startIs: start = one := Eq.cong Pair.fst both.right
+              let endIs: end = other := Eq.cong Pair.snd both.right
+              Witness { one = start, other = end }
+                (Both both.left (Inl (rewrite startIs, endIs then DecEq.refl ({ one = one, other = other })))))
+      | Inr listed =>
+        Exists.elim (List.memMapElim (c => (c.one, c.other)) (other, one) network.connections listed) (pair both =>
           match pair with
             | { one = start, other = end } =>
-              match made with
-                | Inl same =>
-                  Witness { one = one, other = other }
-                    (Both (rewrite same at listed) (Inl (DecEq.refl ({ one = one, other = other }))))
-                | Inr (Inl swapped) =>
-                  Witness { one = other, other = one }
-                    (Both
-                      (rewrite Eq.cong Connection.other swapped, Eq.cong Connection.one swapped at listed)
-                      (Inr (DecEq.refl ({ one = other, other = one }))))
-                | Inr (Inr none) => none.impossible),
+              let startIs: start = other := Eq.cong Pair.fst both.right
+              let endIs: end = one := Eq.cong Pair.snd both.right
+              Witness { one = start, other = end }
+                (Both both.left (Inr (rewrite startIs, endIs then DecEq.refl ({ one = other, other = one }))))),
     backward = joined =>
       let Witness pair (Both listed matches) := joined
+      let mapped := List.memMap network.connections pair listed (c => (c.one, c.other))
       match matches with
-        | Inl same =>
-          List.memFlatMapIntro
-            ((pair: Connection) => [pair, pair.reverse])
-            ({ one = one, other = other })
-            ({ one = one, other = other })
-            network.connections
-            (rewrite <- same.read then listed)
-            (Inl byComputing)
-        | Inr swapped =>
-          List.memFlatMapIntro
-            ((pair: Connection) => [pair, pair.reverse])
-            ({ one = other, other = one })
-            ({ one = one, other = other })
-            network.connections
-            (rewrite <- swapped.read then listed)
-            (Inr (Inl byComputing))
+        | Inl same => Inl (rewrite same.read at mapped)
+        | Inr swapped => Inr (rewrite swapped.read at mapped)
   }
 
 --| `other` is a neighbour of `one` exactly when the map connects them.
 theorem linkedIff ∀ (network: Network) (one other: Computer):
     (other ∈ network.links.neighbours one) ↔ (connected network one other = True) :=
-  {
-    forward = held => (bothWaysIff network one other).forward ((neighboursIff network one other).forward held),
-    backward = joined => (neighboursIff network one other).backward ((bothWaysIff network one other).backward joined)
-  }
-
---| "Connections aren't directional".
-theorem connectedSymmetric ∀ (network: Network) (one other: Computer)
-    (joined: connected network one other = True):
-    connected network other one = True :=
-  let Witness pair (Both listed matches) := joined
-  match matches with
-    | Inl same => Witness pair (Both listed (Inr same))
-    | Inr swapped => Witness pair (Both listed (Inl swapped))
-
-theorem linkedSymmetric ∀ (network: Network) (one other: Computer)
-    (held: other ∈ network.links.neighbours one):
-    one ∈ network.links.neighbours other :=
-  (linkedIff network other one).backward
-    (connectedSymmetric network one other ((linkedIff network one other).forward held))
+  Iff.trans (UndirectedGraph.neighboursFromEdges network.edges one other) (edgesIff network one other)
 
 --| A computer in a connection is on the map.
 theorem connectedComputer ∀ (network: Network) (one other: Computer)
@@ -180,44 +89,15 @@ theorem computerConnected ∀ (network: Network) (computer: Computer)
                   (Both listed (Inr (rewrite second then DecEq.refl ({ one = start, other = computer })))))
             | Inr (Inr none) => none.impossible)
 
---| A computer with a neighbour has an entry in the links.
-theorem hasLinksOfLinked ∀ (network: Network) (one other: Computer)
-    (held: other ∈ network.links.neighbours one):
-    one ∈ network.links.keySet :=
-  rewrite Map.containsKeySet network.links one then
-    match found: Map.get network.links one with | Some set => byComputing
-
 --| The computers with links are the computers on the map.
 theorem hasLinksIff ∀ (network: Network) (computer: Computer):
-    (computer ∈ network.links.keySet) ↔ (computer ∈ computers network) :=
+    (computer ∈ network.links.vertices) ↔ (computer ∈ computers network) :=
   {
     forward = keyed =>
-      match found: Map.get network.links computer with
-        | None =>
-          Void.impossible (Bool.falseNotTrue (rewrite Map.containsKeySet network.links computer, found at keyed))
-        | Some set =>
-          List.anyTrueElim
-            (startingAt network computer)
-            (pair => True)
-            (computer ∈ computers network)
-            (match starting: network.bothWays.filter ((pair: Connection) => Map.Spec.sameKey computer pair.one) with
-              | [] =>
-                Void.impossible
-                  (Option.noneNotSome set
-                    (rewrite Map.getMap (Map.groupBy network.bothWays Connection.one) computer (pairs =>
-                          pairs.map Connection.other |> .toList |> .toSet),
-                        Map.getGroupBy Connection.one computer network.bothWays,
-                        starting at found))
-              | [first, ..rest] => byComputing)
-            (pair kept unused =>
-              match pair with
-                | { one = start, other = end } =>
-                  let (Both inBoth starts) :=
-                    List.memFilter network.bothWays ((pair: Connection) => Map.Spec.sameKey computer pair.one) kept
-                  connectedComputer network computer end
-                    ((bothWaysIff network computer end).forward
-                      (rewrite <- Map.Spec.sameKeySound computer start starts at inBoth))),
+      Exists.elim ((UndirectedGraph.verticesFromEdges network.edges computer).forward keyed) (other listed =>
+        connectedComputer network computer other ((edgesIff network computer other).forward listed)),
     backward = onMap =>
       Exists.elim (computerConnected network computer onMap) (other joined =>
-        hasLinksOfLinked network computer other ((linkedIff network computer other).backward joined))
+        (UndirectedGraph.verticesFromEdges network.edges computer).backward
+          (Witness other ((edgesIff network computer other).backward joined)))
   }
