@@ -44,6 +44,10 @@ def interiorDegree: Nat := 4
 
 def cornerDegree: Nat := 2
 
+def Wiring.getArbitraryCorner (wiring: Wiring): {Fail} LightId :=
+  wiring.lights.find (light => wiring.degree light == cornerDegree)
+    |> .orFail "no light has exactly two neighbours, so none is a corner"
+
 --| The lights placed so far, and where.
 type Layout = { lights: Map Position LightId, placed: Set LightId }
 
@@ -51,6 +55,9 @@ def Layout.empty: Layout := { lights = Map.empty, placed = Set.empty }
 
 def Layout.place (layout: Layout) (position: Position) (light: LightId): Layout :=
   { lights = layout.lights.insert position light, placed = layout.placed.insert light }
+
+def Layout.fromPairs (pairs: List (Position, LightId)): Layout :=
+  pairs.foldLeft Layout.empty (layout (position, light) => layout.place position light)
 
 def Layout.at (layout: Layout) (position: Position): {Fail} LightId :=
   layout.lights.get position |> .orFail "nothing is placed at row ${position.row}, column ${position.column}"
@@ -89,7 +96,8 @@ def outward (side ring: Nat) (position: Position): Position :=
   else { row = position.row, column = position.column - 1 }
 
 --| Walks the outer ring from a corner: each next light is the one unplaced border neighbour of the last.
-def walkBorder (wiring: Wiring) (layout: Layout) (previous: LightId): (positions: List Position) → {Fail} Layout
+def walkBorder (wiring: Wiring) (layout: Layout) (previous: LightId):
+    (remainingRingPositions: List Position) → {Fail} Layout
   | [] => layout
   | [position, ..rest] =>
     let next :=
@@ -99,16 +107,15 @@ def walkBorder (wiring: Wiring) (layout: Layout) (previous: LightId): (positions
     walkBorder wiring (layout.place position next) next rest
 
 def layOutBorder (wiring: Wiring) (side: Nat): {Fail} Layout :=
-  let corner :=
-    wiring.lights.find (light => wiring.degree light == cornerDegree)
-      |> .orFail "no light has exactly two neighbours, so none is a corner"
+  let corner := wiring.getArbitraryCorner
   match ringPositions side 0, (wiring.neighbours corner).toList with
     | [cornerPosition, alongTop, ..rest], [first, .._] =>
-      walkBorder wiring (Layout.empty.place cornerPosition corner |> .place alongTop first) first rest
+      let start := Layout.fromPairs [(cornerPosition, corner), (alongTop, first)]
+      walkBorder wiring start first rest
     | _, _ => Fail.fail "the corner has no neighbours"
 
 --| Fills a ring from the one outside it: each light there has one unplaced neighbour, the one inward.
-def fillRing (wiring: Wiring) (side ring: Nat) (layout: Layout): (positions: List Position) → {Fail} Layout
+def fillRing (wiring: Wiring) (side ring: Nat) (layout: Layout): (remainingRingPositions: List Position) → {Fail} Layout
   | [] => layout
   | [position, ..rest] =>
     let outside := layout.at (outward side ring position)
