@@ -9,6 +9,7 @@ def scores: List Nat := [7, 3, 9, 3, 5]
 test "map and filter" := (scores.filter (n => n > 4)).map (n => n * 10) == [70, 90, 50]
 test "folds" := scores.foldLeft 0 (total n => total + n) == scores.sum
 test "searching" := scores.find (n => n > 7) == Some 9 ∧ scores.findIndex (n => n == 9) == Some 2
+test "exactly one" := scores.filter (n => n > 8) |> .only == Some 9 ∧ scores.only == None
 test "sorting and dedup" := scores.sort.dedupAdjacent == [3, 5, 7, 9]
 test "slicing" := scores.take 2 == [7, 3] ∧ scores.drop 3 == [3, 5]
 test "zipping" := List.zipWith [1, 2, 3] [4, 5, 6] (a b => a * b) == [4, 10, 18]

@@ -76,6 +76,12 @@ def NonEmptyList.lastFrom (x: a): (xs: List a) → a
   | [] => x
   | [y, ..ys] => NonEmptyList.lastFrom y ys
 
+--| The element when there is exactly one, else `None` ([`NonEmptyList.onlyToList`],
+--| [`NonEmptyList.onlySome`]); the twin of [`List.only`].
+def NonEmptyList.only (xs: NonEmptyList a): Option a := match xs.tail with
+  | [] => Some xs.head
+  | [_, .._] => None
+
 --| All but the last element (empty for one element).
 def NonEmptyList.init (xs: NonEmptyList a): List a := List.init xs.toList
 
