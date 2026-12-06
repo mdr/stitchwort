@@ -1,5 +1,5 @@
 {
-  "next": 6139,
+  "next": 6140,
   "tickets": [
     {
       "id": 47,
@@ -45278,6 +45278,19 @@
       "labels": [],
       "epic": "std-library",
       "body": "AoC session for Matt, 6 Dec: an injective map kept as two Maps with a consistency proof field; day 6's Layout (Position ↔ LightId). Paper lane: docs/proposals/bimap.md with API, spec lemmas, D questions (names; insert semantics on a key/value clash: checked Option vs replacing, or both). Expected: 20 min.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6139,
+      "title": "Example snapshots after lazy natives: review every goals and reject kind diff, fix display regressions, accept the rest with reasons",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "SW-6129's merge verifier (6 Dec): goals kind (goals/subset: new L-SUBSET hint) and reject kind (arithmetic-rewrite-wrong-way shows rest.foldLeft (Add.zero + c); nested-data-auto-other-list shows q.size < Succ (...); param-default-shown note 'x + 4 * x' for '5 * x'; rewrite-waits-then-fails looks for c.size + 1 not Succ c.size plus a new note; union-map; possibly more, the sweep stops at the first mismatch per file). Log: scratchpad verify-6129.log. Expected: 45 min.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
