@@ -45783,7 +45783,7 @@
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "From the AoC 2018 session, 6 Dec (Matt asked). Proved in aoc/src/Aoc/Year2026/Day06/Proofs/ (41c99966a): findFound, findNone (Fit/Anchored); findMapFound, findMapSucceeds (Forcing); filterMapAllNone, filterMapSingle (Anchored); sameMembersLength (Arrangement), coveredBySameLength (Sound); vecToListGet, vecToListGetBound (Sound); getMapRangeFrom (Check). Search std for existing ones first; std names and placement the orchestrator's call; full API docs. Std side only: the AoC session switches its day's proofs afterwards. Sonnet, est. 25 min.",
+      "body": "From the AoC 2018 session, 6 Dec (Matt asked). Proved in aoc/src/Aoc/Year2026/Day06/Proofs/ (41c99966a): findFound, findNone (Fit/Anchored); findMapFound, findMapSucceeds (Forcing); filterMapAllNone, filterMapSingle (Anchored); sameMembersLength (Arrangement), coveredBySameLength (Sound); vecToListGet, vecToListGetBound (Sound); getMapRangeFrom (Check). Search std for existing ones first; std names and placement the orchestrator's call; full API docs. Std side only: the AoC session switches its day's proofs afterwards. Sonnet, est. 25 min.\n\nAlso (AoC session for Matt, 6 Dec): add Vec.toSet [auto ord: Ord k] (v: Vec k n): Set k := v.toList.toSet, with a Vec.toSetToList lemma (byComputing), mirroring NonEmptyList/Sets.sw; place it where Set is in scope for Vec. Day 6 writes row.toList.toSet (Day06.sw:89, :96).",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
