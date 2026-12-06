@@ -45667,12 +45667,12 @@
     {
       "id": 6164,
       "title": "Test: an if whose condition proof only a lifted proof could use stays plain (no %plain for List.replace etc.), so its statement form can't drift unnoticed",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "From SW-6163.",
+      "body": "From SW-6163.\n\nTest function_equations::a_plain_if_stays_a_bool_test_and_makes_no_plain_form (proofs binary): countDown.eq2.ifFalse premise is (a <= b) = False, no %plain for it, List.replace or Nat.partitionPoint. Fails with proof_captures capturing _ again (premise becomes ¬(a ≤ b)); passes with SW-6163's fix.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
