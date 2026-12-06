@@ -1,0 +1,10 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.seats 46e44002ed8a6518d93858be0f75c8ae3c060030c9390a6a5649d4250fa3aee7
+Main.test "all and any over pairs" 5b07e67c462e6f2ac0e497735d6987dde0288948036024c25ac0e26ce2eefca8
+Main.seatsPositive fd991258db15137be3b81d14820c590b8081ec2ec43edb65de7b56c379877887
+Main.seatsPositive.%match1 e2c9ea44cd299aa7c30c738f5113ad6ca18a7542e1bbbe1bfd0e6103640c327d
+Main.someoneInTwo e27303da6ddb6128f6bfce6ffad48c7509abb4af372ee5bf80c5839c8bef851d
+Main.someoneInTwo.%match1 6c077e6b6f387c51c628030631b2dfb39910886d8f28814fa9006c45b3905607
