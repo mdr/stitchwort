@@ -45935,12 +45935,12 @@
     {
       "id": 6181,
       "title": "Vec brackets stage 1: [a, b], [x, ..v] build a Vec where one is expected; [] and [x, ..xs] match; goals and missing cases print brackets; if/for items and non-Vec spreads refused",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "D3993 yes, D3994 special-case Vec like NonEmptyList (Matt, 6 Dec 2026). docs/proposals/vec-literals.md stage 1. Expected: 50 min.",
+      "body": "D3993 yes, D3994 special-case Vec like NonEmptyList (Matt, 6 Dec 2026). docs/proposals/vec-literals.md stage 1. Expected: 50 min.\n\nLane (Opus, 6 Dec): built as staged. Brackets build Vec via ctor_app (same terms; 5 ByHand hash pairs equal), [] / [p, ..q] patterns are VNil/VCons, goals and missing cases print brackets. E-VEC-LENGTH, E-VEC-LITERAL (guarded, for, non-Vec spread, non-final spread). Guide 06 Vec section, syntax.md, tour 32. Tests: new examples, non-empty/list-spread/comprehension/vec examples, test:hashes vec, guide + codes tests: all pass. ~95 min (est. 50).\n",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
