@@ -45222,8 +45222,8 @@
     {
       "id": 6134,
       "title": "2024 day 23 onto UndirectedGraph (its Links spec becomes neighboursFromEdges)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "aoc-older",
@@ -45235,8 +45235,8 @@
     {
       "id": 6135,
       "title": "2025 day 8 part 1 onto UndirectedGraph.components, if it reads better than its label map",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "aoc-older",
