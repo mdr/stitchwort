@@ -1,5 +1,5 @@
 {
-  "next": 6140,
+  "next": 6143,
   "tickets": [
     {
       "id": 47,
@@ -45295,6 +45295,45 @@
       "labels": [],
       "epic": "diagnostics",
       "body": "SW-6129's merge verifier (6 Dec): goals kind (goals/subset: new L-SUBSET hint) and reject kind (arithmetic-rewrite-wrong-way shows rest.foldLeft (Add.zero + c); nested-data-auto-other-list shows q.size < Succ (...); param-default-shown note 'x + 4 * x' for '5 * x'; rewrite-waits-then-fails looks for c.size + 1 not Succ c.size plus a new note; union-map; possibly more, the sweep stops at the first mismatch per file). Log: scratchpad verify-6129.log. Expected: 45 min.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6140,
+      "title": "BiMap stage 1: std type, insertNew, lookups both ways, fromList, spec lemmas (D3986-D3988)",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "docs/proposals/bimap.md §3, §6 step 2, as answered by D3986-D3988 (Matt, 6 Dec 10:02). Probe two Ord instance params first. Expected: 30 min.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6141,
+      "title": "x ∈ bimap in membership.rs",
+      "status": "backlog",
+      "agent": "DeepSeek",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "docs/proposals/bimap.md §8 item 2; after BiMap stage 1.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6142,
+      "title": "Replacing BiMap.insert (drops stale pairs), with its first user",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "D3986: written when a program needs it.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
