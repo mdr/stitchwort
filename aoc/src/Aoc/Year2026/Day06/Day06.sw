@@ -72,13 +72,13 @@ def ringPositions (side ring: Nat): List Position :=
   top ++ right ++ bottom ++ left
 
 --| The lights of a square ring, clockwise from its top left corner.
-type Ring = List LightId
+type Ring = NonEmptyList LightId
 
 def borderLength (side: Nat): Nat := 4 * (side - 1)
 
 def walkBorder (wiring: Wiring) (corner: Corner) (side: Nat): {Fail} Ring :=
   --| The next `steps` lights along the border, going on from `current` away from `before`.
-  def walkOn (before current: LightId): (steps: Nat) → {Fail} Ring
+  def walkOn (before current: LightId): (steps: Nat) → {Fail} List LightId
     | 0 => []
     | Succ fewer =>
       let next :=
@@ -91,8 +91,11 @@ def walkBorder (wiring: Wiring) (corner: Corner) (side: Nat): {Fail} Ring :=
 
 --| The ring inside `outer`: each light on it has at most one unplaced neighbour, the one inward, and
 --| the two next to a corner share theirs.
-def Ring.inward (outer: Ring) (wiring: Wiring) (placed: Set LightId): Ring :=
-  outer.flatMap (light => unplaced placed (wiring.neighbours light)) |> .unique
+def Ring.inward (outer: Ring) (wiring: Wiring) (placed: Set LightId): {Fail} Ring :=
+  outer.flatMap (light => unplaced placed (wiring.neighbours light))
+    |> .unique
+    |> .nonEmpty
+    |> .orFail "no lights lie inside the ring"
 
 --| The rings from the border in to the middle.
 def layOut (wiring: Wiring) (side: Nat): {Fail} NonEmptyList Ring :=
@@ -109,7 +112,7 @@ def solvePart1 (manual: Manual): {Fail} LightId :=
 
 def positionsOf (rings: NonEmptyList Ring) (side: Nat): Map LightId Position :=
   [ for (ring, lights) in rings.toList.withIndex,
-        (position, light) in (ringPositions side ring).zip lights =>
+        (position, light) in (ringPositions side ring).zip lights.toList =>
     (light, position) ].toMap
 
 def positionOf (positions: Map LightId Position) (light: LightId): {Fail} Position :=
