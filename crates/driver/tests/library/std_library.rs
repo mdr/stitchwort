@@ -314,6 +314,39 @@ fn an_instance_away_from_its_type_and_interface_is_refused() {
     assert!(error.contains("`Nat.instTame`"), "{error}");
 }
 
+/// The rule looks at every type an interface is applied to, not only the
+/// last: `ToList (Libo a) a` ends in a variable (SW-6152).
+#[test]
+fn an_instance_of_a_two_parameter_interface_is_placed_by_its_types() {
+    let build = |files: &[(&str, &str)]| LibraryIndex::build(prelude(), files, STACK).err();
+    let ty = "type Libo (a: Type) = | MkLibo (x: a)\n";
+    let interface = "interface Tame2 (c: Type) (item: Type) = {\n  tame: c → item\n}\n";
+    let instance = "instance Libo.instTame2: Tame2 (Libo a) a := { tame = l => l.x }\n";
+    let error = build(&[("A.sw", ty), ("B.sw", interface), ("C.sw", instance)])
+        .expect("an instance in a third file is refused");
+    assert!(
+        error.contains("`Libo.instTame2` of `Std.Tame2`") && error.contains("declared in `C.sw`"),
+        "{error}"
+    );
+    assert_eq!(
+        build(&[("A.sw", &format!("{ty}{instance}")), ("B.sw", interface)]),
+        None
+    );
+    assert_eq!(
+        build(&[("A.sw", ty), ("B.sw", &format!("{interface}{instance}"))]),
+        None
+    );
+}
+
+/// A program that spreads an `Option` elaborates the same whatever else
+/// loaded: `Option`'s `ToList` instance is in the core, not in a file
+/// that only a use of an `Option` function loads (SW-6152).
+#[test]
+fn spreading_an_option_needs_no_other_library_file() {
+    let program = "def f (o: Option Nat): List Nat := [..o]\ntest \"f\" := f (Some 3) == [3]\n";
+    assert_eq!(std_loaded_by(program), Vec::<String>::new());
+}
+
 // ------------------------------------------------------------------ loading
 
 const A: &str = "def Nat.libTwice (n: Nat): Nat := n + n\n\
