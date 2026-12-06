@@ -103,7 +103,7 @@ def layOut (wiring: Wiring) (side: Nat): {Fail} NonEmptyList Ring :=
   let start: (NonEmptyList Ring, Set LightId) := ([border], border.toSet)
   let (rings, _) := (1 ..< side / 2 + 1).foldLeft start ((rings, placed) _ =>
     let inner := rings.last.inward wiring placed
-    (rings.appendList [inner], placed ∪ inner.toSet))
+    ([..rings, inner], placed ∪ inner.toSet))
   rings
 
 --| Where each light goes: each ring's lights at its positions, in order.
