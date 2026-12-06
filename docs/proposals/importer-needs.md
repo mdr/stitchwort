@@ -176,7 +176,10 @@ its own: `Nat.gcd`'s `[decreasing := Nat.modLt a (Succ c)]` holds the `Succ c �
 finds for `Nat.modLt` (`lift::inside_proof`, a depth count on the declaration's state, SW-6165).
 A proposition is told as the tactics' goals are, by the type's proof mark (`Ctx::mark_of_type`):
 an argument whose parameter type isn't known to be one yet (it still holds an unsolved
-metavariable, say) stays inline. Not lifted: a plain proof term passed positionally (`less (n + 2) n
+metavariable, say) stays inline, and so does an `auto` argument whose statement mentions an open
+goal (`apartFromFive ?` for `[auto ok: n ≠ 5]`): `auto` can't decide it until the goal is
+assumed, so it waits with the body's other obligations as before (`lift::mentions_open_goal`,
+SW-6169). Not lifted: a plain proof term passed positionally (`less (n + 2) n
 (Nat.leAddRight n 2)`), and an implicit parameter's argument found by unification; §3.3 counts
 their references as interface, which is only conservative. The SW-6159 example is
 `examples/accept/lifted-proof-arguments.sw`.
