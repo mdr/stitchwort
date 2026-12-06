@@ -328,6 +328,8 @@ fn component(cx: &mut Ctx, defs: &[LocalDef], keys: &[String], members: &[usize]
             motive_later: false,
             columns: None,
             unfolding: None,
+            proof: false,
+            in_scope: Vec::new(),
         });
     }
     Ok(())
@@ -480,6 +482,8 @@ pub(crate) fn draft(
         motive_later: false,
         columns: None,
         unfolding: None,
+        proof: false,
+        in_scope: Vec::new(),
     });
     Ok(call)
 }
@@ -537,9 +541,11 @@ impl Elaborator {
             .map(|(i, d)| (d.meta, i))
             .collect();
         let frozen = |m: usize| self.attempt.store.meta_frozen(m);
-        // A candidate: a local definition, a `match` inside one, or one of
-        // the body's own `match`es not admitted already; finished except for
-        // frozen metavariables; referring to nothing pending.
+        // A candidate: a local definition, a `match` inside one, one of the
+        // body's own `match`es not admitted already, or a lifted proof (so a
+        // `match` in one, or one holding the proofs in its arms, can be);
+        // finished except for frozen metavariables; referring to nothing
+        // pending.
         let early = self.decl.preadmitted.borrow().numbered();
         let mut candidate = Vec::new();
         let mut pending = Vec::new();
@@ -553,9 +559,9 @@ impl Elaborator {
                 .iter()
                 .any(|o| o.local.as_ref().is_some_and(|l| within(l.whole, d.span)));
             top.push(d.in_body && !inside);
-            let again = early.iter().any(|(_, span, _)| *span == d.span);
+            let again = early.iter().any(|(_, span, _, _)| *span == d.span);
             let n = d.env.len();
-            let mut ok = d.local.is_some() || inside || (d.in_body && !again);
+            let mut ok = d.local.is_some() || inside || ((d.in_body || d.proof) && !again);
             // A local definition, and a `match` in one, unfinished but for
             // its rows: used by name, never drafted afresh, it isn't
             // admitted with rows set early.
@@ -649,6 +655,24 @@ impl Elaborator {
                 break;
             }
         }
+        // A lifted proof is admitted early only for a `match` that holds it
+        // (in its arms, or in a proof in them): the next attempt drafts the
+        // others afresh, and none inside a `match` admitted (`lift::lift_proof`).
+        let mut needed: Vec<bool> = drafts.iter().map(|d| !d.proof).collect();
+        let mut work: Vec<usize> = (0..drafts.len())
+            .filter(|&i| candidate[i] && needed[i])
+            .collect();
+        while let Some(i) = work.pop() {
+            for &j in &refers[i] {
+                if !needed[j] {
+                    needed[j] = true;
+                    work.push(j);
+                }
+            }
+        }
+        for (c, n) in candidate.iter_mut().zip(&needed) {
+            *c &= *n;
+        }
         let waiting: Vec<String> = drafts
             .iter()
             .zip(&pending)
@@ -658,12 +682,18 @@ impl Elaborator {
         let mut left = MatchesLeft::default();
         let mut others = early;
         for (i, d) in drafts.iter().enumerate() {
-            // One admitted already, met since in another context and so
-            // drafted afresh, is ranked once, by the number it was given.
-            if candidate[i] || !top[i] || others.iter().any(|(_, span, _)| *span == d.span) {
+            // A lifted proof left (one admitted early isn't met again) is
+            // ranked with those chosen.
+            if !candidate[i] && d.proof {
+                others.push((owner.to_string(), d.span, None, true));
                 continue;
             }
-            others.push((owner.to_string(), d.span, None));
+            // One admitted already, met since in another context and so
+            // drafted afresh, is ranked once, by the number it was given.
+            if candidate[i] || !top[i] || others.iter().any(|(_, span, ..)| *span == d.span) {
+                continue;
+            }
+            others.push((owner.to_string(), d.span, None, false));
             if pending[i] || refers[i].iter().any(|&j| pending[j]) {
                 left.call_owner = true;
             } else {
@@ -677,13 +707,13 @@ impl Elaborator {
             .filter_map(|(d, ok)| ok.then_some(d))
             .unzip();
         // What each chosen draft is kept by: a local definition by its key,
-        // one of the body's `match`es by its span.
+        // one of the body's `match`es or a lifted proof by its span.
         let kept: Vec<Option<std::result::Result<String, Span>>> = chosen
             .iter()
             .zip(&top)
             .map(|(d, &top)| match &d.local {
                 Some(l) => Some(Ok(l.key.clone())),
-                None if top => Some(Err(d.span)),
+                None if top || d.proof => Some(Err(d.span)),
                 None => None,
             })
             .collect();
@@ -709,17 +739,24 @@ impl Elaborator {
         let mut preadmitted = self.decl.preadmitted.borrow_mut();
         preadmitted.local_spans.extend(wholes);
         for (kept, r) in kept.into_iter().zip(resolved) {
+            // Only a lifted proof is left unresolved (inlined).
+            let Some(r) = r else { continue };
             match kept {
                 Some(Ok(key)) => {
                     preadmitted.locals.insert(key, r);
                 }
                 Some(Err(span)) => {
-                    let number = r
-                        .key
-                        .rsplit_once("%match")
-                        .and_then(|(_, n)| n.parse().ok())
-                        .expect("a `match`'s key ends in its number");
-                    preadmitted.matches.push(PreadmittedMatch {
+                    let (list, number) = match r.key.rsplit_once("%proof") {
+                        Some((_, n)) => (&mut preadmitted.proofs, n),
+                        None => (
+                            &mut preadmitted.matches,
+                            r.key.rsplit_once("%match").map_or("", |(_, n)| n),
+                        ),
+                    };
+                    let number = number
+                        .parse()
+                        .expect("a `match`'s or proof's key ends in its number");
+                    list.push(PreadmittedMatch {
                         owner: owner.to_string(),
                         span,
                         number,

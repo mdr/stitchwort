@@ -145,6 +145,53 @@ the hashes of `List.replace` and `NonEmptyList.replace`, `6ab15fbaa`).
 **Cost.** More declarations (one per nested proof) and every definition with a nested proof
 changes hash once (migration, doesn't count, D2303).
 
+**As built (stage 1, SW-6146).** The elaborator drafts the lifted proof where it is written,
+as it drafts a lifted `match` (`lift::lift_proof`, a `Draft` with `proof` set), and resolves
+it with the body's other helpers, declared as a theorem named `owner.%proofN` (numbered by
+source position under the same prefix as the `match`es: `f.%step.%proof1` in a `decreasing`
+step, `twoMore.%proof1` in a plain definition). It is sealed as every theorem is (rule F; no
+opaque flag), so the owner's term mentions it by its interface hash. Its parameters are what
+the proof and its statement use, as for any helper, plus every variable and `let` in scope
+whether used or not (`lift::proof_captures`: not the compiler's `%` variables, nor ones whose
+type or value mentions one of them or an unfinished definition), and its statement is the goal as written (a
+tactic and a `[decreasing := …]` lemma give the same one). So the statement, and the owner's
+hash, depend on the context and the goal only: rewriting the proof moves only the theorem's
+own hash (`hash_stability::rewriting_a_lifted_proof_moves_only_its_theorem`). What is lifted, in the
+body of a top-level definition whose result isn't erased, outside local definitions (whose
+own theorems are sealed already):
+
+- a recursive call's `decreasing` argument, found by `auto` or given as `[decreasing := …]`
+  (`Ctx::decreasing_proof_arg`, at the three places an `auto` argument is inserted and at a
+  named argument);
+- every tactic expression whose goal is a proposition: `arithmetic`, `rewrite`, `cases`,
+  `byFacts`, `algebra` and `walk` (not `byComputing`, whose term is `Refl` and mentions
+  nothing).
+
+Not yet: other `auto` proof arguments (an index's bound, say) and `[h := …]` arguments that
+aren't tactics; §3.3 counts their references as interface, which is only conservative.
+
+One deviation from §3.2: a proof whose theorem can't be declared on its own stays where it
+was written, the term it was before (`Elaborator::inline_proof`). That is when its statement,
+what it captures or the proof itself mentions a definition not finished yet, most often the
+owner: `less (f k + 1) (f k) arithmetic` in `f`'s own body, or a proof using a `let r := g k`
+of `g`'s body, which the theorem would re-create. A theorem can't name an unfinished
+definition, and putting it in the owner's group would put its proof back into the group's
+hash. The same for a proof that captures a `decreasing` step's `%rec` (a statement about a
+recursive call's result: the outer call's `[decreasing := …]` in Ackermann's `ack k (ack
+(Succ k) j)`), since `%respects` and `%irrel` pass the step other `%rec`s, under which the
+proof as written checks but a statement fixed to one `%rec` doesn't; and for one `auto` solved
+with a bare variable. A generalised `match` whose motive is checked at lifting
+(`check_motives_and_assume_goals`) may mention a lifted proof not declared yet (a recursive call in its
+scrutinee), and so may an open goal's hypotheses: there each proof a motive or a goal mentions
+stands for itself while the motives are checked and the goals assumed, taken back after (a
+proof holding an open goal is left alone; a `match` in a proof a motive mentions is admitted
+early, with the proofs in its arms, as any `match` of the body is). Since
+whether a proof is lifted or inlined depends on what the proof mentions, rewriting a proof so
+that it starts or stops mentioning the owner, a `%rec` or an unfinished definition still moves
+the owner's hash, as does using a variable `lift::proof_captures` leaves out. Stage 2's source rule still counts such a proof's references as proof-only, so stage 3
+must treat them as it treats any part-A dependency outside the interface closure (the "needs
+its full edges" flag).
+
 ### 3.3 Interface needs, from the source
 
 **The change.** The index keeps `edges` (all references, for keys and for elaborating a file)

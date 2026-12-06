@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[GOAL] Goal: in `walkDown`
+    ╭─[ goals/decreasing-goal-beside-match.sw:18:47 ]
+    │
+ 18 │         | Succ _ => walkDown k [decreasing := ?]
+    │                                               ┬  
+    │                                               ╰── k: Nat
+    │                                                   ⊢ k < Succ k
+    │                                                     computes to k ≤ k
+────╯

@@ -4871,7 +4871,7 @@ fn settle_from_expected(
                 let call = call_name(cx, &term);
                 let meta = supplied_arg(cx, icit, &dom, supply, call);
                 note_origin(cx, &meta, &x, &term, Some((icit, &dom)));
-                meta
+                cx.decreasing_proof_arg(&term, icit, meta, &dom)?
             }
         };
         let value = cx.eval(&arg)?;
@@ -5074,6 +5074,7 @@ fn named_arg(
         unreachable!("insert_until stops at the named implicit parameter");
     };
     let value = check(cx, value, &dom)?;
+    let value = cx.decreasing_proof_arg(&term, icit, value, &dom)?;
     ty = cod.apply_lazy(&cx.g(), || eval(&cx.g(), &cx.env, &value))?;
     term = Term::app_icit(term, value, icit);
     Ok((term, ty))
@@ -6839,6 +6840,7 @@ fn insert_with(
         let call = call_name(cx, &term);
         let meta = supplied_arg(cx, icit, &dom, supply, call);
         note_origin(cx, &meta, &x, &term, Some((icit, &dom)));
+        let meta = cx.decreasing_proof_arg(&term, icit, meta, &dom)?;
         let value = cx.eval(&meta)?;
         term = Term::app_icit(term, meta, icit);
         ty = cod.apply(&cx.g(), value)?;
@@ -7642,7 +7644,9 @@ fn check_special(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Special>
     }
     // Before forcing: a walk reads its family off the goal as written.
     if let Expr::Walk(..) = expr {
-        return crate::walk::check_walk(cx, expr, expected).map(Special::Done);
+        return crate::walk::check_walk(cx, expr, expected)
+            .and_then(|t| crate::lift::lift_proof(cx, t, expected))
+            .map(Special::Done);
     }
     if let Expr::Interpolated(text, _) = expr {
         let term = check_inner(cx, text, expected)?;
@@ -8020,11 +8024,16 @@ fn check_value_against(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Valu
         (Expr::Reify { .. }, _) => crate::reify::check_reify(cx, expr, &expected),
         (Expr::Induct { .. }, _) => crate::induct_match::check_induct(cx, expr, &expected),
         (Expr::Calc { .. }, _) => crate::calc::check_calc(cx, expr, &expected),
-        (Expr::Rewrite { .. }, _) => crate::rewrite::check_rewrite(cx, expr, &expected),
-        (Expr::Omega { .. }, _) => crate::omega::check_omega(cx, expr, &expected),
-        (Expr::Cases { .. }, _) => crate::cases::check_cases(cx, expr, &expected),
-        (Expr::Facts(..), _) => crate::facts::check_facts(cx, expr, &expected),
-        (Expr::Ring { .. }, _) => crate::ring::check_ring(cx, expr, &expected),
+        (Expr::Rewrite { .. }, _) => crate::rewrite::check_rewrite(cx, expr, &expected)
+            .and_then(|t| crate::lift::lift_proof(cx, t, named)),
+        (Expr::Omega { .. }, _) => crate::omega::check_omega(cx, expr, &expected)
+            .and_then(|t| crate::lift::lift_proof(cx, t, named)),
+        (Expr::Cases { .. }, _) => crate::cases::check_cases(cx, expr, &expected)
+            .and_then(|t| crate::lift::lift_proof(cx, t, named)),
+        (Expr::Facts(..), _) => crate::facts::check_facts(cx, expr, &expected)
+            .and_then(|t| crate::lift::lift_proof(cx, t, named)),
+        (Expr::Ring { .. }, _) => crate::ring::check_ring(cx, expr, &expected)
+            .and_then(|t| crate::lift::lift_proof(cx, t, named)),
         (
             Expr::If {
                 binder,

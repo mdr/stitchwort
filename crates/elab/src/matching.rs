@@ -3131,6 +3131,8 @@ fn motive_draft(
         motive_later: false,
         columns: None,
         unfolding: None,
+        proof: false,
+        in_scope: Vec::new(),
     }
 }
 
@@ -3222,6 +3224,8 @@ pub(crate) fn check_motive_when_lifted(e: &crate::Elaborator, d: &Draft) -> Resu
         motive_later: false,
         columns: None,
         unfolding: None,
+        proof: false,
+        in_scope: Vec::new(),
     };
     let ty = e.lifted_type(&draft)?;
     motive_holds(e, &ty, d.span)

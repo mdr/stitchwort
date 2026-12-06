@@ -431,7 +431,23 @@ fn examples() {
             } else {
                 format!("extract-{stem}")
             };
-            insta::assert_snapshot!(name, lines(session, d, f));
+            let lines = lines(session, d, f);
+            // No helper is made twice under one name: a `match` or lifted proof
+            // admitted early keeps its name when the body is retried. (Tests
+            // all hash under `Main.test`.)
+            let mut names: Vec<&str> = lines
+                .lines()
+                .filter_map(|l| l.split_whitespace().next())
+                .filter(|n| n.contains(".%"))
+                .collect();
+            names.sort_unstable();
+            let twice: Vec<&str> = names
+                .windows(2)
+                .filter(|w| w[0] == w[1])
+                .map(|w| w[0])
+                .collect();
+            assert!(twice.is_empty(), "{name}: declared twice: {twice:?}");
+            insta::assert_snapshot!(name, lines);
             1
         },
     )
@@ -454,6 +470,51 @@ fn own_lines(text: &str) -> String {
         panic!("doesn't load: {errors:#?}");
     }
     lines(&session, d, f)
+}
+
+/// A proof inside a computing definition is lifted to a theorem the
+/// definition mentions by its statement (docs/proposals/importer-needs.md
+/// §3.2), closed over every variable in scope (`small` and `k` too, which only
+/// some proofs use): proving a `decreasing` call another way, or a tactic
+/// argument another way, with a proof that uses more of the variables in
+/// scope or fewer, moves only the lifted theorems' own hashes.
+#[test]
+fn rewriting_a_lifted_proof_moves_only_its_theorem() {
+    let digits = |proof: &str, fits: &str| {
+        format!(
+            "import Std (List, Nat)
+def digits (n: Nat) (acc: List Nat) (small: 0 < 1): List Nat
+    decreasing n
+:=
+  if big: Nat.leq n 9 = False then digits (n / 10) [n % 10, ..acc] small [decreasing := {proof}] else [n, ..acc]
+def less (a b: Nat) (fits: b <= a): Nat := a - b
+def twoMore (n k: Nat): Nat := less (n + 2) n ({fits})
+"
+        )
+    };
+    let without_proofs = |text: &str| {
+        (text.lines())
+            .filter(|l| !l.contains(".%proof"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let first = own_lines(&digits("arithmetic", "arithmetic"));
+    let second = own_lines(&digits(
+        "Nat.divTenLess n (Nat.leqFalse n 9 big)",
+        "rewrite Nat.addComm n 2, Nat.leAddRight n 2",
+    ));
+    assert!(first.contains("Main.digits.%step.%proof1 "), "{first}");
+    assert!(first.contains("Main.twoMore.%proof1 "), "{first}");
+    assert_ne!(first, second);
+    assert_eq!(without_proofs(&first), without_proofs(&second));
+    // A proof of the same goal using `k`, which neither the goal nor any
+    // hypothesis mentions.
+    let third = own_lines(&digits(
+        "arithmetic",
+        "rewrite Nat.addComm n 2 then Nat.leAddRight n (2 + 0 * k)",
+    ));
+    assert_ne!(first, third);
+    assert_eq!(without_proofs(&first), without_proofs(&third));
 }
 
 /// The logic notation's two spellings (D1200): each Unicode symbol is the
@@ -748,13 +809,16 @@ fn matches_admitted_early_keep_source_order() {
     // Declared in that order: the owner, then the `match` admitted early.
     assert_eq!(paths[..2], ["Main.r", "Main.r.%match2"], "{found}");
     paths.sort_unstable();
+    // `rewrite h 1` is a proof in a computing body, lifted to a theorem
+    // numbered apart from the `match`es (docs/proposals/importer-needs.md §3.2).
     assert_eq!(
         paths,
         [
             "Main.r",
             "Main.r.%match1",
             "Main.r.%match2",
-            "Main.r.%match3"
+            "Main.r.%match3",
+            "Main.r.%proof1"
         ],
         "{found}"
     );
