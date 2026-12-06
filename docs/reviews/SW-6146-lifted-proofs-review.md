@@ -257,3 +257,99 @@ covers the cases but not this consequence. Add a sentence to the note.
 No questions for Matt. The fixes keep the design. F3's choice between
 capturing more and narrowing the claim is an implementation call:
 capturing more is recommended.
+
+## Re-review of f5909c458 (6 Dec 2026)
+
+Checked: the diff of `f5909c458` against F1–F6; `MetaStore::take_back`;
+`proof_captures`; `mentioned_proofs`; probes p1–p9 rerun with the lane's
+release binary (built 12:19, after the commit), plus two new probes (p10,
+p11); the two new example files; `hash_stability::rewriting_a_lifted_proof_moves_only_its_theorem`
+(passes).
+
+**Probes.** p1 and p5 (F1) are now `checked`. p7 (F2) is checked
+assuming its goal, and `audit` lists the 7 declarations that rely on it, as
+on `main`. p2–p4, p6 and p9 are unchanged and agree with `main`; p8 fails
+only on my own wrong theorem, as on `main`. The new
+`examples/accept/decreasing-lifted-proof-beside-match.sw` and
+`examples/goals/decreasing-goal-beside-match.sw` check as intended.
+
+**`take_back` (trail, epoch, exit paths): sound.** It pushes `(m, old)`
+for each taken-back solution instead of shrinking the trail, so:
+
+- a later `restore` to a mark before the stand-ins pops the take-back and
+  then the original solve, in order, leaving `m` unsolved;
+- a restore to a mark between the two never happens, since no mark taken
+  inside the closure outlives it;
+- the trail only grows, so the trail-length tests (`unify.rs`, `closing.rs`,
+  `check.rs:2591`) see a change, which is the conservative answer, and no
+  cache keyed by trail length can meet the same length with different
+  solutions;
+- `metas_taken_back` bumps the epoch, so glued unfoldings that used a
+  stand-in are recomputed;
+- `arounds` is cleared too.
+
+On every exit path, `stood` holds exactly the metas solved so far (a meta
+is pushed only after `solve_meta`, and `spine_lambdas` runs before it), and
+`take_back` runs whether the closure returned `Ok` or `Err`. A failed
+`proof_in_spine` that isn't fatal skips that proof; a fatal one propagates
+after the take-back. Only the stand-ins are undone now, so F5 is gone.
+`assume_goals` now runs with the stand-ins in place: an assumption's type
+may then hold a proof written inline where it would later hold the
+theorem's call. By rule I that is the same type, and the kernel checks
+it.
+
+**`proof_captures`: sound for acceptance.** These are skipped:
+
+- the compiler's `%` variables;
+- variables whose quoted type mentions one, or a pending definition;
+- `let`s whose type or value does (both quoted at depth `l`, which is the
+  right context);
+- variables a case split replaced.
+
+So nothing captured forces a proof inline that wasn't inline before. One
+effect is about hashes only: a variable or `let` whose type mentions a
+`match` helper that ends up joined to the owner's group (a recursive
+`match`) passes this test, because it's still a meta at draft time. Once
+captured, it makes every proof in its scope inline (`inline_proof` sees
+the joined helper in the type). The result is the same as before, only
+the owner's hash covers those proofs. That is F6's documented caveat,
+nothing more. The capture can't refuse anything either: a captured
+variable's type must already be solved for the owner's own term to zonk.
+
+**`mentioned_proofs`: right, but its fallback is incomplete (R1 below).**
+It collects the proofs the motive-later drafts mention (their `extra`, goal
+and the types in scope), plus those the pending goals mention, then closes
+over the proofs those proofs mention. It zonks with `keep = frozen`, and
+non-fatal errors are ignored, so the worst a miss can do is the old
+failure.
+
+**R1 (medium, reproduced): F1 remains where the scrutinee's own proof
+holds a `match`.** p10:
+
+```
+match walkDown k [decreasing := (match k with | Zero => arithmetic | Succ j => arithmetic)] with
+  | Zero => 1
+  | Succ m => m
+```
+
+- lane: `E-MATCH-MOTIVE … there is no definition to lift it into`;
+- `main`: `checked`.
+
+The motive mentions that proof, `proof_in_spine` can't zonk it (the inner
+`match` isn't lifted), so it's "left alone", and then
+`check_motive_when_lifted` fails on it. `main` accepts the same motive
+with the inline proof's `match` metavariable in it, so the check copes
+with a frozen metavariable there.
+
+Fix (S): build the stand-in by zonking with `keep = meta_frozen`, as
+`mentioned_proofs` already does. The stand-in then carries the inner
+`match`'s frozen metavariable, which is exactly `main`'s situation. Leave
+a proof alone only for an open goal. Add p10 to
+`examples/accept/decreasing-lifted-proof-beside-match.sw`.
+
+**F3:** fixed. The test's third proof uses `k` and moves only the
+theorem's hash. **F4, F5:** fixed (above). **F6:** documented in
+importer-needs.md.
+
+**Verdict: merge after fixes: R1** (with p10 added to the accept
+example). Nothing else blocks.
