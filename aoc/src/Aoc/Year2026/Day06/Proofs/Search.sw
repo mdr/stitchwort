@@ -19,7 +19,8 @@ def solveLaidOut (layout: Layout) (anchors: List Anchor) (light: LightId): {Fail
 --| `solvePart2` from the wiring on.
 def solveWiring2 (wiring: Wiring) (anchors: List Anchor) (light: LightId): {Fail} Coords YDown :=
   let side := wiring.getSquare.side
-  let layout := placeLights (layOut wiring side)
+  let grid := layOut wiring side
+  let layout := grid.toLayout
   layout.checkFits wiring side
   solveLaidOut layout anchors light
 
@@ -37,19 +38,23 @@ theorem solveWiring2Steps ∀ (wiring: Wiring) (anchors: List Anchor) (light: Li
     (grid: SquareGrid side) (layout: Layout)
     (sideGiven: Fail.toResult (() => wiring.getSquare.side) = Ok side)
     (gridOk: Fail.toResult (() => layOut wiring side) = Ok grid)
-    (placeOk: Fail.toResult (() => placeLights grid) = Ok layout)
+    (placeOk: Fail.toResult (() => grid.toLayout) = Ok layout)
     (passes: layout.fitsWiring wiring side = True):
     Fail.toResult (() => solveWiring2 wiring anchors light) = Fail.toResult (() => solveLaidOut layout anchors light) :=
   rewrite Fail.toResultThen (() => wiring.getSquare.side) (side =>
-        let made := placeLights (layOut wiring side)
+        let laid := layOut wiring side
+        let made := laid.toLayout
         made.checkFits wiring side
         solveLaidOut made anchors light),
       sideGiven,
-      Fail.toResultThen (() => placeLights (layOut wiring side)) (placed =>
+      Fail.toResultThen (() => layOut wiring side) (laid =>
+        let made := laid.toLayout
+        made.checkFits wiring side
+        solveLaidOut made anchors light),
+      gridOk,
+      Fail.toResultThen (() => grid.toLayout) (placed =>
         placed.checkFits wiring side
         solveLaidOut placed anchors light),
-      Fail.toResultThen (() => layOut wiring side) (laid => placeLights laid),
-      gridOk,
       placeOk,
       Fail.toResultThen (() => layout.checkFits wiring side) (_ => solveLaidOut layout anchors light),
       passes
@@ -59,30 +64,34 @@ theorem solveWiring2Sound ∀ (wiring: Wiring) (anchors: List Anchor) (light: Li
     ∃ (square: Square) (side: Nat) (grid: SquareGrid side) (layout: Layout) => Fail.toResult (() => wiring.getSquare)
       = Ok square
       ∧ square.side = side
-      ∧ Fail.toResult (() => placeLights grid) = Ok layout
+      ∧ Fail.toResult (() => grid.toLayout) = Ok layout
       ∧ layout.fitsWiring wiring side = True
       ∧ Fail.toResult (() => solveLaidOut layout anchors light) = Ok coords :=
   Fail.thenEqOk
     [t := () => wiring.getSquare.side]
     [k := side =>
-      let layout := placeLights (layOut wiring side)
-      layout.checkFits wiring side
-      solveLaidOut layout anchors light]
+      let laid := layOut wiring side
+      let made := laid.toLayout
+      made.checkFits wiring side
+      solveLaidOut made anchors light]
     solved
     (side sideGiven afterSide =>
       Fail.thenEqOk [t := () => wiring.getSquare] [k := .side] sideGiven (square squareOk sideMade =>
         Fail.thenEqOk
-          [t := () => placeLights (layOut wiring side)]
-          [k := placed =>
-            placed.checkFits wiring side
-            solveLaidOut placed anchors light]
+          [t := () => layOut wiring side]
+          [k := laid =>
+            let made := laid.toLayout
+            made.checkFits wiring side
+            solveLaidOut made anchors light]
           afterSide
-          (layout layoutOk afterLayout =>
+          (grid gridOk afterGrid =>
             Fail.thenEqOk
-              [t := () => layOut wiring side]
-              [k := laid => placeLights laid]
-              layoutOk
-              (grid gridOk placeOk =>
+              [t := () => grid.toLayout]
+              [k := placed =>
+                placed.checkFits wiring side
+                solveLaidOut placed anchors light]
+              afterGrid
+              (layout placeOk afterLayout =>
                 Fail.thenEqOk
                   [t := () => layout.checkFits wiring side]
                   [k := _ => solveLaidOut layout anchors light]

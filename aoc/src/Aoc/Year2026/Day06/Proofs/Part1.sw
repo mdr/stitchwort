@@ -53,12 +53,12 @@ theorem getSquareOk ∀ (wiring: Wiring) (side: Nat)
 theorem gridGet ∀ (light: Position → LightId) (side: Nat)
     (grid: SquareGrid side)
     (row column: Fin side)
-    (rows: grid.toList.map Vec.toList = arrangedRows light side):
+    (rows: grid.rows = arrangedRows light side):
     (grid.get row).get column = light { row = row.toNat, column = column.toNat } :=
   let lights := grid.get row
   let lightsList: lights.toList = rowOf light side row.toNat := calc lights.toList
     _ = (List.getOr grid.toList row.toNat lights).toList := rewrite Vec.getToList grid row lights
-    _ = List.getOr (grid.toList.map Vec.toList) row.toNat lights.toList :=
+    _ = List.getOr (grid.rows) row.toNat lights.toList :=
       (List.getOrMap grid.toList row.toNat lights Vec.toList).flipped
     _ = rowOf light side row.toNat :=
       rewrite rows,
@@ -84,7 +84,7 @@ theorem middleToNat ∀ (square: Square): square.middle.toNat = square.side / 2 
 def solveWiring (wiring: Wiring): {Fail} LightId :=
   let square := wiring.getSquare
   let grid := layOut wiring square.side
-  (placeLights grid).checkFits wiring square.side
+  grid.toLayout.checkFits wiring square.side
   (grid.get square.middle).get square.middle
 
 theorem solvePart1Wiring ∀ (manual: Manual):
@@ -120,16 +120,16 @@ theorem solveWithSquare ∀ (wiring: Wiring) (square: Square) (light: Position �
                 _ = light (middle side) := rewrite applyMiddle symmetry side square.odd
               rewrite Fail.toResultThen (() => wiring.getSquare) (made =>
                     let laid := layOut wiring made.side
-                    (placeLights laid).checkFits wiring made.side
+                    laid.toLayout.checkFits wiring made.side
                     (laid.get made.middle).get made.middle),
                   squareOk,
                   Fail.toResultThen (() => layOut wiring side) (grid =>
-                    (placeLights grid).checkFits wiring side
+                    grid.toLayout.checkFits wiring side
                     (grid.get middleIndex).get middleIndex),
                   gridOk,
-                  Fail.toResultThen (() => (placeLights grid).checkFits wiring side) (_ =>
+                  Fail.toResultThen (() => grid.toLayout.checkFits wiring side) (_ =>
                     (grid.get middleIndex).get middleIndex),
-                  Fail.toResultThen (() => placeLights grid) (.checkFits wiring side),
+                  Fail.toResultThen (() => grid.toLayout) (.checkFits wiring side),
                   placeOk,
                   fits,
                   atMiddle)))))
@@ -190,7 +190,7 @@ theorem part1Sound ∀ (manual: Manual) (light: LightId)
     [t := () => wiring.getSquare]
     [k := square =>
       let grid := layOut wiring square.side
-      (placeLights grid).checkFits wiring square.side
+      grid.toLayout.checkFits wiring square.side
       (grid.get square.middle).get square.middle]
     (rewrite <- solvePart1Wiring manual then solved)
     (square squareOk afterSquare =>
@@ -199,36 +199,32 @@ theorem part1Sound ∀ (manual: Manual) (light: LightId)
       Fail.thenEqOk
         [t := () => layOut wiring side]
         [k := grid =>
-          (placeLights grid).checkFits wiring side
+          grid.toLayout.checkFits wiring side
           (grid.get middleIndex).get middleIndex]
         afterSquare
         (grid gridOk afterGrid =>
           Fail.thenEqOk
-            [t := () => (placeLights grid).checkFits wiring side]
+            [t := () => grid.toLayout.checkFits wiring side]
             [k := _ => (grid.get middleIndex).get middleIndex]
             afterGrid
             (_ checked answered =>
-              Fail.thenEqOk
-                [t := () => placeLights grid]
-                [k := .checkFits wiring side]
-                checked
-                (layout placeOk fitsOk =>
-                  match passes: layout.fitsWiring wiring side with
-                    | True =>
-                      let (count, wide) := getSquareSound wiring square squareOk
-                      let built := placeLightsSound grid layout placeOk
-                      let fits := checkSound wiring side grid layout wide count built passes
-                      let answer: (grid.get middleIndex).get middleIndex = light := Result.okInjective answered
-                      let cellAtMiddle := calc cellAt (gridRows grid) (middle side)
-                        _ = cellAt (gridRows grid) { row = middleIndex.toNat, column = middleIndex.toNat } :=
-                          rewrite middleToNat square
-                        _ = Some ((grid.get middleIndex).get middleIndex) := cellAtGrid grid middleIndex middleIndex
-                        _ = Some light := rewrite answer
-                      Witness side
-                        (Witness layout
-                          (Both
-                            (Both fits square.odd)
-                            ((layoutAt grid layout (middle side) light built).backward cellAtMiddle)))))))
+              Fail.thenEqOk [t := () => grid.toLayout] [k := .checkFits wiring side] checked (layout placeOk fitsOk =>
+                match passes: layout.fitsWiring wiring side with
+                  | True =>
+                    let (count, wide) := getSquareSound wiring square squareOk
+                    let built := toLayoutSound grid layout placeOk
+                    let fits := checkSound wiring side grid layout wide count built passes
+                    let answer: (grid.get middleIndex).get middleIndex = light := Result.okInjective answered
+                    let cellAtMiddle := calc cellAt grid.rows (middle side)
+                      _ = cellAt grid.rows { row = middleIndex.toNat, column = middleIndex.toNat } :=
+                        rewrite middleToNat square
+                      _ = Some ((grid.get middleIndex).get middleIndex) := cellAtGrid grid middleIndex middleIndex
+                      _ = Some light := rewrite answer
+                    Witness side
+                      (Witness layout
+                        (Both
+                          (Both fits square.odd)
+                          ((layoutAt grid layout (middle side) light built).backward cellAtMiddle)))))))
 
 --| Correctness: given a layout of the wiring as a square with a middle, the code gives its middle light.
 theorem part1Correct ∀ (manual: Manual) (side: Nat) (layout: Layout) (found: LightId)

@@ -7,14 +7,12 @@ import Aoc.Common (Position, cellAt, cells)
 import Aoc.Common.Proofs (cellPositionsDistinct, memCells)
 import Std (BiMap, DecEq, Eq, Exists, Fail, Fin, Iff, List, Nat, Option, Result, Set, UndirectedGraph, Vec)
 
-def gridRows (grid: SquareGrid side): List (List LightId) := grid.toList.map Vec.toList
-
 theorem cellAtGrid ∀ (grid: SquareGrid side) (row column: Fin side):
-    cellAt (gridRows grid) { row = row.toNat, column = column.toNat } = Some ((grid.get row).get column) :=
+    cellAt grid.rows { row = row.toNat, column = column.toNat } = Some ((grid.get row).get column) :=
   rewrite List.getMap grid.toList Vec.toList row.toNat, Vec.toListGet grid row then Vec.toListGet (grid.get row) column
 
 theorem cellAtGridInSquare ∀ (grid: SquareGrid side) (position: Position) (found: LightId)
-    (got: cellAt (gridRows grid) position = Some found):
+    (got: cellAt grid.rows position = Some found):
     InSquare side position :=
   match position with
     | { row, column } =>
@@ -28,7 +26,7 @@ theorem cellAtGridInSquare ∀ (grid: SquareGrid side) (position: Position) (fou
 
 theorem cellAtGridFilled ∀ (grid: SquareGrid side) (position: Position)
     (inside: InSquare side position):
-    ∃ (found: LightId) => cellAt (gridRows grid) position = Some found :=
+    ∃ (found: LightId) => cellAt grid.rows position = Some found :=
   match position with
     | { row, column } =>
       let (rowIn, columnIn) := inside
@@ -55,10 +53,10 @@ theorem getSquareSound ∀ (wiring: Wiring) (square: Square)
               let notOne: side ≠ 1 := DecEq.soundFalse _ _ one
               Both (rewrite sideEq, DecEq.sound isSquare.read) (rewrite sideEq then arithmetic [Nat.divModEq side 2])
 
-theorem placeLightsSound ∀ (grid: SquareGrid side) (layout: Layout)
-    (placeOk: Fail.toResult (() => placeLights grid) = Ok layout):
-    BiMap.fromList (cells (gridRows grid)) = Some layout :=
-  let pairs := cells (gridRows grid)
+theorem toLayoutSound ∀ (grid: SquareGrid side) (layout: Layout)
+    (placeOk: Fail.toResult (() => grid.toLayout) = Ok layout):
+    BiMap.fromList (cells grid.rows) = Some layout :=
+  let pairs := cells grid.rows
   let built: Option.toResult (BiMap.fromList pairs) "a light is placed twice" = Ok layout :=
     rewrite Fail.toResultNeed "a light is placed twice" pairs.toBiMap, BiMap.toBiMapFromList pairs at placeOk then
       placeOk
@@ -66,11 +64,9 @@ theorem placeLightsSound ∀ (grid: SquareGrid side) (layout: Layout)
 
 --| Where a light is in the placed layout: where it is in the grid.
 theorem layoutAt ∀ (grid: SquareGrid side) (layout: Layout) (position: Position) (found: LightId)
-    (built: BiMap.fromList (cells (gridRows grid)) = Some layout):
-    layout.get position = Some found ↔ cellAt (gridRows grid) position = Some found :=
-  Iff.trans
-    (BiMap.getFromList (cells (gridRows grid)) layout built position found)
-    (memCells (gridRows grid) position found)
+    (built: BiMap.fromList (cells grid.rows) = Some layout):
+    layout.get position = Some found ↔ cellAt grid.rows position = Some found :=
+  Iff.trans (BiMap.getFromList (cells grid.rows) layout built position found) (memCells grid.rows position found)
 
 --| What the check says about one placed light: its neighbours are the lights placed next to it.
 theorem checkedNeighbours ∀ (wiring: Wiring) (side: Nat) (layout: Layout) (position: Position) (light other: LightId)
@@ -110,11 +106,11 @@ theorem checkSound ∀ (wiring: Wiring) (side: Nat)
     (grid: SquareGrid side) (layout: Layout)
     (wide: 3 ≤ side)
     (count: wiring.vertices.size = side * side)
-    (built: BiMap.fromList (cells (gridRows grid)) = Some layout)
+    (built: BiMap.fromList (cells grid.rows) = Some layout)
     (passes: layout.fitsWiring wiring side = True):
     Fits wiring side layout :=
   let (sizeOk, _) := passes.read
-  let pairs := cells (gridRows grid)
+  let pairs := cells grid.rows
   let inside := (position: Position) (light: LightId) (at: layout.get position = Some light) =>
     cellAtGridInSquare grid position light ((layoutAt grid layout position light built).forward at)
   let filledAt := (position: Position) (isInside: InSquare side position) =>
@@ -150,7 +146,7 @@ theorem checkSound ∀ (wiring: Wiring) (side: Nat)
       List.distinctMapOn
         (lightOf layout)
         (pairs.map Pair.fst)
-        (cellPositionsDistinct (gridRows grid))
+        (cellPositionsDistinct grid.rows)
         (position other listed otherListed same =>
           BiMap.getInjective layout position other
             (lightOf layout position)

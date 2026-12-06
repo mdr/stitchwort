@@ -65,6 +65,8 @@ type Row (side: Nat) = Vec LightId side
 --| Rows from the top.
 type SquareGrid (side: Nat) = Vec (Row side) side
 
+def SquareGrid.rows (grid: SquareGrid side): List (List LightId) := grid.toList.map .toList
+
 def Wiring.discoverTopRow (wiring: Wiring): (side: Nat) → {Fail} Row side
   | 0 => VNil
   | Succ afterCorner =>
@@ -104,8 +106,8 @@ def layOut (wiring: Wiring) (side: Nat): {Fail} SquareGrid side := match side wi
 
 type Layout = BiMap Position LightId
 
-def placeLights (grid: SquareGrid side): {Fail} Layout :=
-  cells (grid.toList.map .toList) |> .toBiMap |> .orFail "a light is placed twice"
+def SquareGrid.toLayout (grid: SquareGrid side): {Fail} Layout :=
+  cells grid.rows |> .toBiMap |> .orFail "a light is placed twice"
 
 def gridNeighbours (side: Nat) (position: Position): List Position := position.neighbours.filter (.within side side)
 
@@ -121,7 +123,7 @@ def solvePart1 (manual: Manual): {Fail} LightId :=
   let wiring := manual.toWiring
   let square := wiring.getSquare
   let grid := layOut wiring square.side
-  (placeLights grid).checkFits wiring square.side
+  grid.toLayout.checkFits wiring square.side
   (grid.get square.middle).get square.middle
 
 def Layout.positionOf (layout: Layout) (light: LightId): {Fail} Position :=
@@ -178,7 +180,8 @@ def fitPlacement (anchored: List (Position, Coords YDown)) (orientation: Orienta
 def solvePart2 (manual: Manual) (anchors: List Anchor) (light: LightId): {Fail} Coords YDown :=
   let wiring := manual.toWiring
   let side := wiring.getSquare.side
-  let layout := placeLights (layOut wiring side)
+  let grid := layOut wiring side
+  let layout := grid.toLayout
   layout.checkFits wiring side
   let anchored := anchors.map (anchor => (layout.positionOf anchor.light, anchor.at))
   let placement :=

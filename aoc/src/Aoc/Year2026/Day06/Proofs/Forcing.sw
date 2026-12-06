@@ -148,7 +148,7 @@ theorem layOutForced ∀ (wiring: Wiring) (side: Nat) (light: Position → Light
     (atCorner: light { row = 0, column = 0 } = corner.light)
     (atBelow: light { row = 1, column = 0 } = corner.below):
     ∃ (grid: SquareGrid side) => Fail.toResult (() => layOut wiring side) = Ok grid
-      ∧ grid.toList.map Vec.toList = (List.rangeFrom side 0).map (rowOf light side) :=
+      ∧ grid.rows = (List.rangeFrom side 0).map (rowOf light side) :=
   match side with
     | Succ last => Exists.elim (walkAlongTop wiring (Succ last) light last 0 arranges wide arithmetic) (lights walked =>
       let (walkOk, walkList) := walked
