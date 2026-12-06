@@ -7363,10 +7363,11 @@ fn vec_for_item(span: Span) -> Diagnostic {
 
 /// The list literal `items` checked against `expected`, a `Vec elem n`, as
 /// the constructors it stands for: `[]` is `VNil`, `[x, ..rest]` is `VCons x
-/// rest` with `rest` checked as a literal in turn, and a final `..v` is `v`.
-/// So the term is the one written with the constructors, checked the same
+/// rest` with `rest` checked as a literal in turn, a final `..v` is `v`, and
+/// `[..u, rest]` is `Vec.append u [rest]` ([`vec_append_literal`]).
+/// So the term is the one written by hand, checked the same
 /// way. Guarded and comprehension items are refused (they make the length
-/// depend on a value), as are spreads that aren't last or aren't a `Vec`.
+/// depend on a value), as are spreads that aren't a `Vec`.
 fn vec_literal(
     cx: &mut Ctx,
     items: &[Expr],
@@ -7374,8 +7375,8 @@ fn vec_literal(
     vec: DataId,
     expected: &Value,
 ) -> Result<Term> {
-    for (i, item) in items.iter().enumerate() {
-        let Expr::Spread(source, at) = item else {
+    for item in items {
+        let Expr::Spread(source, _) = item else {
             continue;
         };
         if guarded_item(item) {
@@ -7395,17 +7396,6 @@ fn vec_literal(
         }
         if generated_item(item) {
             return Err(vec_for_item(item.span()));
-        }
-        if i + 1 < items.len() {
-            return Err(Diagnostic::error(
-                "E-VEC-LITERAL",
-                "a spread in a `Vec` literal can only come last, for now",
-            )
-            .with_label(*at, "this spread has items after it")
-            .with_note(
-                "a `Vec` literal is items followed by at most one `..v`, as `[x, y, ..v]`; \
-                 spreads anywhere else are not supported yet",
-            ));
         }
         // Inferred only to look at the type, and undone: the spread is
         // checked below, in order with the items.
@@ -7435,6 +7425,9 @@ fn vec_literal(
     match items {
         [] => Ok(ctor_app(cx, vec, 0, &[], Some(expected))?.0),
         [Expr::Spread(source, _)] => check(cx, source, expected),
+        [Expr::Spread(source, _), rest @ ..] => {
+            vec_append_literal(cx, source, rest, span, vec, expected)
+        }
         [first, rest @ ..] => {
             let tail_span = match rest {
                 [] => span,
@@ -7450,9 +7443,68 @@ fn vec_literal(
     }
 }
 
+/// `[..u, rest]` checked against `expected`, a `Vec elem n`, as
+/// `Vec.append u [rest]`: `u` and the literal `[rest]` each against a `Vec
+/// elem` of a length still to be found, in that order, then their sum, `k +
+/// r`, against `n`. So the term is the hand-written `Vec.append` call's, and
+/// lengths are compared as for it: by computation, so `n + Succ m` is `Succ
+/// (n + m)` but `n + m` is not `m + n`, which is refused with a note on
+/// `Vec.cast`.
+fn vec_append_literal(
+    cx: &mut Ctx,
+    source: &Expr,
+    rest: &[Expr],
+    span: Span,
+    vec: DataId,
+    expected: &Value,
+) -> Result<Term> {
+    let Value::Data(_, params) = expected else {
+        return Err(cx.error("E-VEC-LITERAL", "expected a `Vec`", "here"));
+    };
+    let elem = params[0].clone();
+    let nat = Value::Data(builtin_data(cx, Builtin::Nat)?, Vec::new().into());
+    let side = |cx: &mut Ctx, expr: &Expr| -> Result<(Term, Term)> {
+        let length = cx.fresh_meta_of(&nat);
+        let ty = Value::Data(vec, vec![elem.clone(), cx.eval(&length)?].into());
+        Ok((check(cx, expr, &ty)?, length))
+    };
+    let (left, left_length) = side(cx, source)?;
+    let tail_span = Span {
+        start: rest[0].span().start,
+        ..span
+    };
+    let (right, right_length) = side(cx, &Expr::List(rest.to_vec(), tail_span))?;
+    let add = builtin_def(cx, Builtin::Add)?;
+    let length = Term::app(
+        Term::app(Term::Def(add), left_length.clone()),
+        right_length.clone(),
+    );
+    let found = Value::Data(vec, vec![elem.clone(), cx.eval(&length)?].into());
+    if !cx.unify(&found, expected)? {
+        let found_shown = cx.show(&found);
+        let shown = cx.show(expected);
+        return Err(Diagnostic::error(
+            "E-VEC-LENGTH",
+            format!("this list is a `{found_shown}`, but a `{shown}` is expected"),
+        )
+        .with_label(span, format!("a `{shown}` is expected here"))
+        .with_note(
+            "lengths are compared by computing, so `n + m` and `m + n` are equal only by \
+             `Nat.addComm`: write the spreads in the order of the expected length, or cast \
+             the vector, `v.cast (Nat.addComm n m)` for a `v: Vec a (n + m)`",
+        ));
+    }
+    let append = builtin_def(cx, Builtin::VecAppend)?;
+    let mut term = Term::Def(append);
+    for implicit in [cx.quote_folded(&elem)?, left_length, right_length] {
+        term = Term::app_icit(term, implicit, Icit::Implicit);
+    }
+    Ok(Term::app(Term::app(term, left), right))
+}
+
 /// Refuses a `Vec` literal whose count of items can't be the expected
-/// length when that is a known number: exactly that many items, or, with a
-/// final spread, at most that many before it.
+/// length when that is a known number: exactly that many items, or, with
+/// spreads, at most that many besides them.
 fn vec_length_check(cx: &mut Ctx, items: &[Expr], expected: &Value) -> Result<()> {
     let Value::Data(_, params) = expected else {
         return Ok(());
@@ -7460,8 +7512,12 @@ fn vec_length_check(cx: &mut Ctx, items: &[Expr], expected: &Value) -> Result<()
     let Some(wanted) = stitchwort_core::native::as_nat(&cx.g(), &params[1])? else {
         return Ok(());
     };
-    let spread = matches!(items.last(), Some(Expr::Spread(..)));
-    let count = items.len() - usize::from(spread);
+    let spreads = items
+        .iter()
+        .filter(|item| matches!(item, Expr::Spread(..)))
+        .count();
+    let spread = spreads > 0;
+    let count = items.len() - spreads;
     let count_big = num_bigint::BigUint::from(count);
     let fits = if spread {
         count_big <= wanted
@@ -7476,8 +7532,10 @@ fn vec_length_check(cx: &mut Ctx, items: &[Expr], expected: &Value) -> Result<()
         1 => "1 item".to_string(),
         n => format!("{n} items"),
     };
-    let message = if spread {
+    let message = if spreads == 1 && matches!(items.last(), Some(Expr::Spread(..))) {
         format!("this list has {items_text} before its spread, but a `{shown}` has {wanted}")
+    } else if spread {
+        format!("this list has {items_text} besides its spreads, but a `{shown}` has {wanted}")
     } else {
         format!("this list has {items_text}, but a `{shown}` has {wanted}")
     };

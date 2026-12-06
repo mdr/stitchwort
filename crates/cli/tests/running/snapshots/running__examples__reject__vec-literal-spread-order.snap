@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-VEC-LENGTH] Error: this list is a `Vec Nat (n + m)`, but a `Vec Nat (m + n)` is expected
+   ╭─[ reject/vec-literal-spread-order.sw:6:62 ]
+   │
+ 6 │ def joined (u: Vec Nat n) (v: Vec Nat m): Vec Nat (m + n) := [..u, ..v]
+   │                                                              ─────┬────  
+   │                                                                   ╰────── a `Vec Nat (m + n)` is expected here
+   │ 
+   │ Note: lengths are compared by computing, so `n + m` and `m + n` are equal only by `Nat.addComm`: write the spreads in the order of the expected length, or cast the vector, `v.cast (Nat.addComm n m)` for a `v: Vec a (n + m)`
+───╯
