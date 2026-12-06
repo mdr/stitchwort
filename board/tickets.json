@@ -1,5 +1,5 @@
 {
-  "next": 6150,
+  "next": 6151,
   "tickets": [
     {
       "id": 47,
@@ -45436,6 +45436,19 @@
       "labels": [],
       "epic": "std-library",
       "body": "docs/proposals/importer-needs.md §5, §6, §10 stage 4. Absorbs SW-6114. Expected: 45 min.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6150,
+      "title": "Paper: a narrower cache stamp, so a std edit invalidates only entries that depend on it or could see a new name (D3978)",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "D3978 yes (Matt, 6 Dec): 'an edit to standard definition would invalidate only the cached definitions that depend on that definition. So a brand new unused function would not slow anything down.' importer-needs.md §8, §10 stage 5. Expected: 45 min.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
