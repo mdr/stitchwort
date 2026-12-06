@@ -1,5 +1,5 @@
 {
-  "next": 6165,
+  "next": 6166,
   "tickets": [
     {
       "id": 47,
@@ -45599,15 +45599,19 @@
     {
       "id": 6159,
       "title": "Lift remaining proof arguments too: other auto proof args (index bounds) and non-tactic [h := …] proofs (importer-needs §3.2 \"Not yet\")",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "From SW-6146.",
+      "body": "From SW-6146.\n\nMerged after Opus review (docs/reviews/SW-6159-lifted-proof-arguments-review.md: merge; N1-N3 low). Opus, 15 min (est. 50).",
       "created": "2026-12-06",
       "updated": "2026-12-06",
-      "commits": []
+      "commits": [
+        "86dea354c",
+        "c0fd3aff9",
+        "94ae61553"
+      ]
     },
     {
       "id": 6160,
@@ -45681,6 +45685,19 @@
         "8524081d3",
         "2ab0f3687"
       ]
+    },
+    {
+      "id": 6165,
+      "title": "Lifting: insert_until (and dot.rs:2586, defaults.rs:698) skip auto_proof_arg, so an auto proof before a named argument stays inline; plus don't lift auto proofs nested inside a proof that is itself lifted; plus run the declared-twice check over std and projects",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "N1-N3 from docs/reviews/SW-6159-lifted-proof-arguments-review.md. Expected: 40 min.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
     }
   ]
 }
