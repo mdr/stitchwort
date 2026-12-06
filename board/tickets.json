@@ -45235,12 +45235,12 @@
     {
       "id": 6135,
       "title": "2025 day 8 part 1 onto UndirectedGraph.components, if it reads better than its label map",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "aoc-older",
-      "body": "From docs/proposals/undirected-graphs.md §7 item 3. Part 2 joins incrementally (union-find), not served by components.",
+      "body": "From docs/proposals/undirected-graphs.md §7 item 3. Part 2 joins incrementally (union-find), not served by components.\n\nNot done, by design (Sonnet, 6 min): part 2 still needs Circuits and its label proofs, so components saves no code; bridging proofs (Reachable to Joined, Set size to circuitSizes) estimated at least as long as Sizes.sw. Kept as is.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
