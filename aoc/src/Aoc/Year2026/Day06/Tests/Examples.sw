@@ -12,9 +12,9 @@ test "four lights in a square have no middle" :=
   trySolve1 "1-2,3\n4-2,3\n" == Err "a square of side 2 has no middle light"
 test "three lights don't make a square" := trySolve1 "1-2\n2-3\n" == Err "3 lights don't make a square"
 
---| Nine lights: a loop of four the border walk goes round twice, and a path of five wired to nothing on it.
-test "a border with nothing inside it fails" :=
-  trySolve1 "1-2,4\n3-2,4\n5-6\n6-7\n7-8\n8-9\n" == Err "no lights lie inside the ring"
+--| Nine lights: a loop of four, whose top row is 1, 4 and 3, and a path of five wired to nothing on it.
+test "a light with nothing under it fails" :=
+  trySolve1 "1-2,4\n3-2,4\n5-6\n6-7\n7-8\n8-9\n" == Err "light 4 doesn't have one light under it"
 
 def exampleAnchors: List Anchor := [
   { light = LightId 1, at = { x = 11, y = 20 } },
@@ -29,13 +29,13 @@ def trySolve2 (input: Text) (anchors: List Anchor) (light: LightId): Result (Int
 test "the example puts light 7 at 12,22" := trySolve2 example exampleAnchors (LightId 7) == Ok (12, 22)
 test "the example puts its anchors where they go" := trySolve2 example exampleAnchors (LightId 2) == Ok (10, 22)
 
---| The example with one more wire, from a corner to the middle: no grid has it.
-test "a diagonal wire fails" :=
-  trySolve1 "7-8\n6-9,8\n1-4,6\n5-7,6,2\n9-2,4\n3-1\n8-3\n4-6\n" == Err "the wires don't make a grid"
+--| The example with one more wire, between two corners on the same side: no grid has it.
+test "a wire across a side fails" :=
+  trySolve1 "7-8\n6-9,8\n1-4,6\n5-7,6,2\n9-2,4\n3-1\n8-3\n7-3\n" == Err "the wires don't make a grid"
 
---| Nine lights: a loop of four the border walk goes round twice, all but its corner wired to 5, then a path.
-test "a light on the border twice fails" :=
-  trySolve1 "1-2,4\n3-2,4,5\n2-5\n4-5\n5-6\n6-7\n7-8\n8-9\n" == Err "a light is placed twice"
+--| The top row is 1, 4 and 7, and 1 and 4 both have only 2 under them.
+test "a light under two lights fails" :=
+  trySolve1 "1-2,4\n2-4,8,3\n4-7\n7-8\n8-9\n5-6\n" == Err "a light is placed twice"
 
 --| Anchors all at one point would need the lights spaced 0 apart.
 test "anchors at a single point fail" :=
