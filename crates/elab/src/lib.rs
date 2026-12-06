@@ -6273,6 +6273,29 @@ impl Elaborator {
                     span: *span,
                 }))
             }
+            // On a `Vec` (docs/proposals/vec-literals.md), `[]` is `VNil`
+            // and `[p, ..q]` is `VCons p q`, so they refine the length as
+            // those constructor patterns do.
+            Pattern::Nil(span) if let Some(data) = self.vec_data(ty)? => Ok(Some(CtorPattern {
+                data,
+                ctor: 0,
+                args: Vec::new(),
+                span: *span,
+            })),
+            Pattern::Cons(p, q, span) if let Some(data) = self.vec_data(ty)? => {
+                let args = match pattern {
+                    Cow::Borrowed(Pattern::Cons(p, q, _)) => {
+                        vec![Cow::Borrowed(&**p), Cow::Borrowed(&**q)]
+                    }
+                    _ => vec![Cow::Owned((**p).clone()), Cow::Owned((**q).clone())],
+                };
+                Ok(Some(CtorPattern {
+                    data,
+                    ctor: 1,
+                    args,
+                    span: *span,
+                }))
+            }
             // On a `NonEmptyList` (docs/proposals/non-empty-lists.md §7),
             // `[p, ..q]` is the record `{ head = p, tail = q }`, with `q` a
             // list pattern on the tail: `[x]` is `{ head = x, tail = [] }`.
@@ -6593,6 +6616,18 @@ impl Elaborator {
             {
                 Some(d)
             }
+            _ => None,
+        })
+    }
+
+    /// The library's `Vec`, when `ty`, the type of a column, is one.
+    fn vec_data(&self, ty: Option<&Value>) -> Result<Option<DataId>> {
+        let g = &self.ev();
+        let (Some(ty), Some(vec)) = (ty, g.env.registry().loaded_data(Builtin::Vec)) else {
+            return Ok(None);
+        };
+        Ok(match force(g, ty.clone())? {
+            Value::Data(d, _) if d == vec => Some(d),
             _ => None,
         })
     }

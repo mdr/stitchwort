@@ -181,9 +181,14 @@ test "from a list" := [4, 5, 6].toNonEmpty.maximum == 6 ∧ ([]: List Nat).nonEm
 -- end nonempty
 
 -- begin vec
-def row: Vec Nat 3 := VCons 4 (VCons 5 (VCons 6 VNil))
+def row: Vec Nat 3 := [4, 5, 6]
+
+def total: Vec Nat n → Nat
+  | [] => 0
+  | [x, ..rest] => x + total rest
 
 test "a Vec knows its length" := row.toList == [4, 5, 6]
+test "brackets match it" := total row == 15
 test "head needs no Option" := row.head == 4
 test "zipWith needs equal lengths" := (Vec.zipWith row row (a b => a + b)).toList == [8, 10, 12]
 -- end vec

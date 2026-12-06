@@ -7324,6 +7324,170 @@ pub(crate) fn is_non_empty_list(cx: &Ctx, d: DataId) -> bool {
     cx.g().env.registry().loaded_data(Builtin::NonEmptyList) == Some(d)
 }
 
+/// Whether `d` is the library's `Vec`, whose `VNil` and `VCons` list
+/// literals and list patterns also build and match where it is the expected
+/// type (docs/proposals/vec-literals.md). Not bound until its file loads.
+pub(crate) fn is_vec(cx: &Ctx, d: DataId) -> bool {
+    cx.g().env.registry().loaded_data(Builtin::Vec) == Some(d)
+}
+
+/// Whether a list literal's item is a guarded one, `if c => x`, which the
+/// parser makes a spread of a list that is empty when `c` is false.
+fn guarded_item(item: &Expr) -> bool {
+    matches!(item, Expr::Spread(list, _) if matches!(**list, Expr::If { .. }))
+}
+
+/// Whether a list literal's item is a comprehension, `for x in xs => e`,
+/// which the parser makes a spread of a generator call.
+fn generated_item(item: &Expr) -> bool {
+    matches!(item, Expr::Spread(list, _) if generator_call(list))
+}
+
+/// Whether `e` is what a comprehension `[for x in xs => e]` is made into: a
+/// call of one of its generator's methods, which users can't write.
+fn generator_call(e: &Expr) -> bool {
+    matches!(e, Expr::App(f, _) if matches!(&**f, Expr::Field(_, name, _) if stitchwort_syntax::ast::generator_method(&name.text).is_some()))
+}
+
+/// `E-VEC-LITERAL` for a `for` item, or a whole comprehension, at `span`
+/// where a `Vec` is expected.
+fn vec_for_item(span: Span) -> Diagnostic {
+    Diagnostic::error("E-VEC-LITERAL", "a `Vec` literal can't have a `for` item")
+        .with_label(
+            span,
+            "a `Vec`'s length is in its type, and this item's number of items depends on what \
+             it runs over",
+        )
+        .with_note("to keep a vector's length, map over it: `v.map f`")
+}
+
+/// The list literal `items` checked against `expected`, a `Vec elem n`, as
+/// the constructors it stands for: `[]` is `VNil`, `[x, ..rest]` is `VCons x
+/// rest` with `rest` checked as a literal in turn, and a final `..v` is `v`.
+/// So the term is the one written with the constructors, checked the same
+/// way. Guarded and comprehension items are refused (they make the length
+/// depend on a value), as are spreads that aren't last or aren't a `Vec`.
+fn vec_literal(
+    cx: &mut Ctx,
+    items: &[Expr],
+    span: Span,
+    vec: DataId,
+    expected: &Value,
+) -> Result<Term> {
+    for (i, item) in items.iter().enumerate() {
+        let Expr::Spread(source, at) = item else {
+            continue;
+        };
+        if guarded_item(item) {
+            return Err(Diagnostic::error(
+                "E-VEC-LITERAL",
+                "a `Vec` literal can't have a guarded item",
+            )
+            .with_label(
+                item.span(),
+                "a `Vec`'s length is in its type, and this item is there only when its \
+                 condition holds",
+            )
+            .with_note(
+                "build a `List` and convert it with `Vec.fromList`, whose length is the \
+                 list's, or give both cases an item, `if c then x else y`",
+            ));
+        }
+        if generated_item(item) {
+            return Err(vec_for_item(item.span()));
+        }
+        if i + 1 < items.len() {
+            return Err(Diagnostic::error(
+                "E-VEC-LITERAL",
+                "a spread in a `Vec` literal can only come last, for now",
+            )
+            .with_label(*at, "this spread has items after it")
+            .with_note(
+                "a `Vec` literal is items followed by at most one `..v`, as `[x, y, ..v]`; \
+                 spreads anywhere else are not supported yet",
+            ));
+        }
+        // Inferred only to look at the type, and undone: the spread is
+        // checked below, in order with the items.
+        let before = crate::undo::Snapshot::take(cx);
+        let found = match infer(cx, source) {
+            Ok((_, ty)) => Some(force(&cx.g(), ty)?),
+            Err(e) if crate::undo::fatal(&e) => return Err(e),
+            Err(_) => None,
+        };
+        let shown = found.as_ref().map(|ty| cx.show(ty));
+        before.restore(cx);
+        if let (Some(Value::Data(d, _)), Some(shown)) = (&found, shown)
+            && *d != vec
+        {
+            return Err(Diagnostic::error(
+                "E-VEC-LITERAL",
+                format!("a `Vec` literal can only spread a `Vec`, not a `{shown}`"),
+            )
+            .with_label(source.span(), format!("this is a `{shown}`"))
+            .with_note(
+                "spread a `Vec`; for a list, `Vec.fromList xs` has length `xs.length`, and \
+                 `Vec.ofList n xs` checks it is `n`",
+            ));
+        }
+    }
+    vec_length_check(cx, items, expected)?;
+    match items {
+        [] => Ok(ctor_app(cx, vec, 0, &[], Some(expected))?.0),
+        [Expr::Spread(source, _)] => check(cx, source, expected),
+        [first, rest @ ..] => {
+            let tail_span = match rest {
+                [] => span,
+                [r, ..] => Span {
+                    start: r.span().start,
+                    ..span
+                },
+            };
+            let tail = Expr::List(rest.to_vec(), tail_span);
+            let args = [CtorArg::Pos(first), CtorArg::Pos(&tail)];
+            Ok(ctor_app(cx, vec, 1, &args, Some(expected))?.0)
+        }
+    }
+}
+
+/// Refuses a `Vec` literal whose count of items can't be the expected
+/// length when that is a known number: exactly that many items, or, with a
+/// final spread, at most that many before it.
+fn vec_length_check(cx: &mut Ctx, items: &[Expr], expected: &Value) -> Result<()> {
+    let Value::Data(_, params) = expected else {
+        return Ok(());
+    };
+    let Some(wanted) = stitchwort_core::native::as_nat(&cx.g(), &params[1])? else {
+        return Ok(());
+    };
+    let spread = matches!(items.last(), Some(Expr::Spread(..)));
+    let count = items.len() - usize::from(spread);
+    let count_big = num_bigint::BigUint::from(count);
+    let fits = if spread {
+        count_big <= wanted
+    } else {
+        count_big == wanted
+    };
+    if fits {
+        return Ok(());
+    }
+    let shown = cx.show(expected);
+    let items_text = match count {
+        1 => "1 item".to_string(),
+        n => format!("{n} items"),
+    };
+    let message = if spread {
+        format!("this list has {items_text} before its spread, but a `{shown}` has {wanted}")
+    } else {
+        format!("this list has {items_text}, but a `{shown}` has {wanted}")
+    };
+    Err(cx.error(
+        "E-VEC-LENGTH",
+        message,
+        format!("a `{shown}` is expected here"),
+    ))
+}
+
 /// The list literal `items` checked against `NonEmptyList elem`: the first
 /// item that isn't a spread is the `head`, the items after it are the
 /// `tail` (a `List` literal, spreads and all), and spreads before it are a
@@ -7363,18 +7527,13 @@ fn non_empty_literal(
              `NonEmptyList` literal needs an item of its own, as in `[x, ..xs]`; for a list \
              known not to be empty, write `xs.toNonEmpty`",
         );
-        let guarded = |item: &Expr| matches!(item, Expr::Spread(list, _) if matches!(**list, Expr::If { .. }));
-        if items.iter().any(guarded) {
+        if items.iter().any(guarded_item) {
             error = error.with_note(
                 "a guarded item, `if c => x`, counts as a spread here: when `c` is false it \
                  is empty",
             );
         }
-        let generated = |item: &Expr| {
-            matches!(item, Expr::Spread(list, _) if matches!(&**list,
-                Expr::App(f, _) if matches!(&**f, Expr::Field(_, name, _) if stitchwort_syntax::ast::generator_method(&name.text).is_some())))
-        };
-        if items.iter().any(generated) {
+        if items.iter().any(generated_item) {
             error = error.with_note(
                 "an item `for x in xs => e` counts as a spread here: when `xs` is empty, or \
                  its conditions drop every element, it is empty",
@@ -8114,6 +8273,17 @@ fn check_value_against(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Valu
         (Expr::List(items, span), Value::Data(d, params)) if is_non_empty_list(cx, *d) => {
             warn_range_in_brackets(cx, items);
             non_empty_literal(cx, items, *span, *d, &params[0])
+        }
+        (_, Value::Data(d, params))
+            if generator_call(expr) && is_vec(cx, *d) && params.len() == 2 =>
+        {
+            Err(vec_for_item(expr.span()))
+        }
+        (Expr::List(items, span), Value::Data(d, params))
+            if is_vec(cx, *d) && params.len() == 2 =>
+        {
+            warn_range_in_brackets(cx, items);
+            vec_literal(cx, items, *span, *d, &expected)
         }
         (Expr::List(items, _), Value::Data(d, params)) => {
             list_literal(cx, expr, items, (*d, params), &expected, named)

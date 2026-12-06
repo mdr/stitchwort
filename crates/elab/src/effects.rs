@@ -2442,9 +2442,10 @@ fn passed_parts(cx: &Ctx, expr: &Expr, expected: Option<&Value>) -> Result<Optio
         },
         Expr::List(items, _) => match &expected {
             Some(Value::Data(d, params))
-                if (Ok(*d) == data(cx, Builtin::List)
+                if ((Ok(*d) == data(cx, Builtin::List)
                     || crate::check::is_non_empty_list(cx, *d))
-                    && params.len() == 1 =>
+                    && params.len() == 1)
+                    || (crate::check::is_vec(cx, *d) && params.len() == 2) =>
             {
                 let elem = is_comp_type(cx, &params[0])?;
                 // A spread is a list, never a computation to pass.
@@ -4830,14 +4831,15 @@ fn comp_compound(
         }
         Expr::List(items, span) => {
             // The element type, when the expected type is a list (or a
-            // `NonEmptyList`, written as one), so that `[len() < 3]` at
+            // `NonEmptyList` or `Vec`, written as one), so that `[len() < 3]` at
             // `List Bool` decides the comparison.
             let elem = match expected {
                 Some(t) => match force(&cx.g(), t.clone())? {
                     Value::Data(d, args)
-                        if (Ok(d) == data(cx, Builtin::List)
+                        if ((Ok(d) == data(cx, Builtin::List)
                             || crate::check::is_non_empty_list(cx, d))
-                            && args.len() == 1 =>
+                            && args.len() == 1)
+                            || (crate::check::is_vec(cx, d) && args.len() == 2) =>
                     {
                         Some(args[0].clone())
                     }
