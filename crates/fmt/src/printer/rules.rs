@@ -1362,7 +1362,10 @@ impl<'a> Rules<'a> {
     /// below the `for` at 2, the `]` after it. The lines are placed from the
     /// `[`, so they stay right of it wherever it is.
     fn comprehension(&mut self, node: Node<'_>) -> Doc {
-        let children: Vec<Element> = node.children().collect();
+        let mut children: Vec<Element> = node.children().collect();
+        // A trailing comma, `[for x in xs => x,]`, is kept after the result.
+        let comma = (children.len() > 2 && self.is_tok(children[children.len() - 2], &Tok::Comma))
+            .then(|| children.remove(children.len() - 2));
         let n = children.len();
         let arrow = children
             .iter()
@@ -1400,7 +1403,10 @@ impl<'a> Rules<'a> {
         let open = self.el(children[0]);
         let keyword = self.el(children[1]);
         let space = self.space_el(children[1], children[2]);
-        let result = self.el(children[arrow + 1]);
+        let mut result = self.el(children[arrow + 1]);
+        if let Some(comma) = comma {
+            result = Doc::concat([result, self.el(comma)]);
+        }
         let close = self.el(children[n - 1]);
         let content = Doc::align(Doc::concat([
             open,

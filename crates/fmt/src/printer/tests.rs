@@ -661,6 +661,17 @@ fn a_guarded_list_item_prints_as_written_and_a_broken_list_has_one_item_a_line()
 }
 
 #[test]
+fn a_for_item_prints_as_written_and_a_lone_one_keeps_its_trailing_comma() {
+    // collection-literals.md §5.4, stage 3: `for … => x` among the items.
+    check(
+        "def xs (ys: List Nat): List Nat := [0,  for y in ys,if y>1  =>  ..[y, y] , 9]\n",
+        "def xs (ys: List Nat): List Nat := [0, for y in ys, if y > 1 => ..[y, y], 9]\n",
+    );
+    let lone = "def xs (ys: List Nat): List Nat := [for y in ys => y,]\n";
+    check(lone, lone);
+}
+
+#[test]
 fn a_tuple_pattern_of_names_fills_its_lines_and_any_other_has_one_item_a_line() {
     // proof-tuples.md §5: names and `_` fill the line; a tuple with a
     // nested pattern is a comma bracket, one item a line.

@@ -399,6 +399,10 @@ test "only the values that match" := scores sample == [40, 90]
 def bothEnds (spans: List (Nat, Nat)): List Nat := [for (start, stop) in spans => ..[start, stop]]
 
 test "a spread joins each result in" := bothEnds [(1, 3), (5, 8)] == [1, 3, 5, 8]
+
+def framed (values: List Nat): List Nat := [0, for v in values => v * 10, 99]
+
+test "among other items" := framed [1, 2] == [0, 10, 20, 99]
 ```
 
 Between `for` and `=>` come the *qualifiers*, separated by commas. The first is always a generator:
@@ -409,6 +413,8 @@ Between `for` and `=>` come the *qualifiers*, separated by commas. The first is 
 - `some p in xs` keeps only the elements the pattern `p` matches, as `match some` does. A pattern that may not match every element must say so with `some`: without it, the compiler stops with `E-FOR-REFUTABLE` and offers the fix that writes it. `some` on a pattern that matches everything gets the warning `W-MATCH-TOTAL`.
 
 A result written as a spread, `=> ..e`, joins the elements of each `e` in, as `..` does in a list: `[for line in lines => ..line.words]` is every word of every line, and `=> ..[a, b]` gives two elements for each combination. It stands for a `flatMap` in place of the last `map`.
+
+A comprehension can also be one item among others in a list: `[0, for v in values => v * 10, 99]` joins its results in at that place, between the `0` and the `99`. It is exactly the spread `..[for v in values => v * 10]` written there, as an `if c => x` item is a spread (chapter 3), and like that one it ends at the next comma: in `[for x in xs => x, y]`, `y` is one item, there once. Its result is an element or a spread, not a guarded item: a condition goes among the qualifiers.
 
 The names a comprehension binds are seen only inside its brackets. The lists, conditions and result may use abilities, which run in loop order: `[for line in lines => Fail.need line.toNat "bad line"]` fails at the first bad line. A comprehension always makes a `List`; for a set, follow it with `.toSet`. A long one is formatted with each qualifier on its own line under the first, and the result below.
 

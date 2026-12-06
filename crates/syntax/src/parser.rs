@@ -3515,6 +3515,15 @@ impl<'t> Parser<'t> {
     fn guarded_item(&mut self, start: u32) -> Result<()> {
         self.node(start, NodeKind::Guard);
         self.bump();
+        if self.peek() == Some(&Tok::KwFor) {
+            return Err(error(self.here(), "a guarded item's item can't be a `for`")
+                .with_note(
+                    "a condition on each element goes among the qualifiers, `[for x in xs, if c \
+                     => x]`; for the whole of them only when `c` holds, spread the \
+                     comprehension: `if c => ..[for x in xs => x]`",
+                )
+                .into());
+        }
         self.element_or_spread()?;
         self.node(start, NodeKind::GuardedItem);
         Ok(())
@@ -5290,21 +5299,37 @@ impl<'t> Parser<'t> {
         Ok(())
     }
 
-    /// A list literal, at its `[`. The first `..` spread's tokens, if it
-    /// has one.
+    /// A list literal, at its `[`. The first `..` spread's (or guarded
+    /// item's) tokens, if it has one. A literal whose only item is a
+    /// `for … => item` (with a trailing comma or not) is a lone
+    /// comprehension, the `Comprehension` node it has always been, so its
+    /// term is unchanged; among other items the `for` is a `GuardedItem`
+    /// (docs/proposals/collection-literals.md §5.4).
     #[inline(never)]
     fn list_expr(&mut self, start: u32) -> Result<Option<(u32, u32)>> {
         self.bump();
-        if self.peek() == Some(&Tok::KwFor) {
-            self.comprehension(start)?;
-            return Ok(None);
-        }
         let mut spread = None;
+        let mut items = 0;
+        let mut first_for = false;
         if self.peek() != Some(&Tok::RBracket) {
             loop {
                 let item = self.mark();
                 if self.list_expr_item()? {
                     spread.get_or_insert((item, self.mark()));
+                }
+                if items == 0 {
+                    first_for = self.tokens[item as usize].tok == Tok::KwFor;
+                }
+                items += 1;
+                let alone = self.peek() == Some(&Tok::RBracket)
+                    || (self.peek() == Some(&Tok::Comma)
+                        && self.peek_at(1) == Some(&Tok::RBracket));
+                if items == 1 && first_for && alone {
+                    self.eat(&Tok::Comma);
+                    let item = self.marks.pop();
+                    debug_assert!(item.is_some_and(|m| m.kind == NodeKind::GuardedItem));
+                    self.close_bracket(start, Tok::RBracket, "`]`", NodeKind::Comprehension)?;
+                    return Ok(None);
                 }
                 if !self.eat(&Tok::Comma) || self.peek() == Some(&Tok::RBracket) {
                     break;
@@ -5315,47 +5340,48 @@ impl<'t> Parser<'t> {
         Ok(spread)
     }
 
-    /// `[for p in xs, let q := e, if c => result]`, after its `[`: a list
-    /// comprehension (docs/proposals/comprehensions.md). Its qualifiers are
-    /// `Generator`, `Let` and `Guard` nodes, the first always a generator.
-    /// Each runs to the next `,` or to the `=>` before the result, read as
-    /// an arm's guard is, so `x in xs => e` doesn't read `xs => e` as a
-    /// lambda.
+    /// `for p in xs, let q := e, if c => item` among a list literal's
+    /// items, at its `for`: a comprehension (docs/proposals/comprehensions.md)
+    /// whose results are joined in at that place, or, alone in its brackets,
+    /// the whole list. Its qualifiers are `Generator`, `Let` and `Guard`
+    /// nodes, the first always a generator. Each runs to the next `,` or to
+    /// the `=>` before the item, read as an arm's guard is, so `x in xs => e`
+    /// doesn't read `xs => e` as a lambda. The item is an element or a
+    /// spread, as after a guarded `if`, and not another guarded item: a
+    /// condition goes among the qualifiers.
     #[inline(never)]
-    fn comprehension(&mut self, start: u32) -> Result<()> {
+    fn for_item(&mut self) -> Result<()> {
+        let start = self.mark();
         self.bump();
         let outer = std::mem::replace(&mut self.modes.in_list, false);
         let qualifiers = self.comprehension_qualifiers();
         self.modes.in_list = outer;
         qualifiers?;
         self.expect(Tok::FatArrow, "`,` or `=>` and the result")?;
-        if self.peek() != Some(&Tok::DotDot) {
-            self.expr()?;
-            return self.close_bracket(start, Tok::RBracket, "`]`", NodeKind::Comprehension);
-        }
-        // `=> ..e`: each result's elements are joined in (§4.7).
-        let dots = self.mark();
-        self.bump();
-        if matches!(self.peek(), Some(Tok::RBracket)) {
-            return Err(error(
-                self.here(),
-                "expected a list after `..`, as in `[for row in rows => ..row]`",
-            )
-            .into());
-        }
-        self.expr()?;
-        self.node(dots, NodeKind::Spread);
-        if self.peek() == Some(&Tok::Comma) {
+        let result = self.mark();
+        let marks = self.marks.len();
+        let saved = self.modes.item_start.replace(self.pos);
+        let item = self.element_or_spread();
+        self.modes.item_start = saved;
+        item?;
+        if self.marks[marks..]
+            .iter()
+            .any(|m| m.kind == NodeKind::GuardedItem && m.start == result)
+        {
+            let at = self.tokens[result as usize]
+                .span
+                .to(self.tokens[self.pos - 1].span);
             return Err(
-                error(self.here(), "expected `]` after a comprehension's spread")
+                error(at, "a comprehension's result can't be a guarded item")
                     .with_note(
-                        "a spread is the whole result: `[for x in xs => ..f x]`; for more \
-                     items, spread a list of them: `=> ..[a, ..b]`",
+                        "its condition goes among the qualifiers, after the generator whose names \
+                     it uses: `[for x in xs, if c => x]`",
                     )
                     .into(),
             );
         }
-        self.close_bracket(start, Tok::RBracket, "`]`", NodeKind::Comprehension)
+        self.node(start, NodeKind::GuardedItem);
+        Ok(())
     }
 
     fn comprehension_qualifiers(&mut self) -> Result<()> {
@@ -5433,7 +5459,11 @@ impl<'t> Parser<'t> {
         self.modes.item_start = Some(self.pos);
         let start = self.mark();
         let marks = self.marks.len();
-        let item = self.element_or_spread();
+        let item = if self.peek() == Some(&Tok::KwFor) {
+            self.for_item().map(|()| true)
+        } else {
+            self.element_or_spread()
+        };
         self.modes.in_list = outer.in_list;
         self.modes.item_start = outer.item_start;
         let spread = item.map_err(|e| self.let_item(start, e))?;
@@ -5497,7 +5527,7 @@ impl<'t> Parser<'t> {
     /// with no spread.
     fn fact_list(&mut self) -> Result<()> {
         if let Some((dots, end)) = self.list_expr(self.mark())? {
-            if self.tokens[dots as usize].tok == Tok::KwIf {
+            if matches!(self.tokens[dots as usize].tok, Tok::KwIf | Tok::KwFor) {
                 let at = self.tokens[dots as usize]
                     .span
                     .to(self.tokens[end as usize - 1].span);

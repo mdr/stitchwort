@@ -188,6 +188,10 @@ test "only the values that match" := scores sample == [40, 90]
 def bothEnds (spans: List (Nat, Nat)): List Nat := [for (start, stop) in spans => ..[start, stop]]
 
 test "a spread joins each result in" := bothEnds [(1, 3), (5, 8)] == [1, 3, 5, 8]
+
+def framed (values: List Nat): List Nat := [0, for v in values => v * 10, 99]
+
+test "among other items" := framed [1, 2] == [0, 10, 20, 99]
 -- end comprehensions
 
 -- begin let-arrow

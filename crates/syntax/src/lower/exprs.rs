@@ -240,11 +240,16 @@ impl<'f> Lower<'f> {
     /// `if c => x` in a list: the spread `..(if c then [x] else [])`, and
     /// `if c => ..xs` the spread `..(if c then xs else [])`, the same terms
     /// those spellings lower to (docs/proposals/collection-literals.md
-    /// §5.4). The pieces made up span the whole item.
+    /// §5.4). The pieces made up span the whole item. `for … => x` is the
+    /// spread of the comprehension `[for … => x]`, the term that spelling
+    /// lowers to.
     #[inline(never)]
     fn guarded_item(&self, node: Node<'f>) -> Lowering<Expr> {
         let kind = NodeKind::GuardedItem;
         let span = whole(node)?;
+        if node.first_leaf_is(&Tok::KwFor).is_some() {
+            return Ok(Expr::Spread(Box::new(self.comprehension(node)?), span));
+        }
         let guard = self.guard(required(
             node.child(NodeKind::Guard),
             kind,

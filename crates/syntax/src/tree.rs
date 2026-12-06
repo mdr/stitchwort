@@ -229,8 +229,9 @@ pub enum NodeKind {
     /// `x in xs` or `some p in xs`: a comprehension's generator.
     Generator,
     /// `if c => x` or `if c => ..xs` among a list literal's items: a `Guard`,
-    /// the `=>` and the item, there only when `c` holds
-    /// (docs/proposals/collection-literals.md §5.4).
+    /// the `=>` and the item, there only when `c` holds; or `for` and a
+    /// comprehension's qualifiers, `=>` and the item, joined in for each
+    /// combination (docs/proposals/collection-literals.md §5.4).
     GuardedItem,
     /// `{ x = 1, y }`, or an update `{ r | x = 1 }`.
     Record,
@@ -1064,6 +1065,7 @@ mod tests {
         "examples/accept/rows.sw",
         "examples/accept/comprehension.sw",
         "examples/accept/list-guarded-item.sw",
+        "examples/accept/list-for-item.sw",
     ];
 
     fn sample(path: &str) -> String {
@@ -1789,6 +1791,16 @@ def h: Nat := 2
             (
                 "[if h: p x => ..ys]",
                 "List[[ GuardedItem[Guard[if h : App[p x]] => Spread[.. ys]] ]]",
+            ),
+            // A `for` among other items is one too; alone, with a trailing
+            // comma or not, it is the comprehension.
+            (
+                "[a, for x in xs, if p x => ..f x]",
+                "List[[ a , GuardedItem[for Generator[x in xs] , Guard[if App[p x]] => Spread[.. App[f x]]] ]]",
+            ),
+            (
+                "[for x in xs => x,]",
+                "Comprehension[[ for Generator[x in xs] => x , ]]",
             ),
             // `then` makes it the expression, and a nested `if` is one too.
             (

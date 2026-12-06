@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: a guarded item's item can't be a `for`
+   ╭─[ reject/list-guarded-item-for.sw:6:60 ]
+   │
+ 6 │ def some (c: Bool) (xs: List Nat): List Nat := [0, if c => for x in xs => x]
+   │                                                            ─┬─  
+   │                                                             ╰─── here
+   │ 
+   │ Note: a condition on each element goes among the qualifiers, `[for x in xs, if c => x]`; for the whole of them only when `c` holds, spread the comprehension: `if c => ..[for x in xs => x]`
+───╯
