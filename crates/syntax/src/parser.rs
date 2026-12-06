@@ -5318,7 +5318,10 @@ impl<'t> Parser<'t> {
                     spread.get_or_insert((item, self.mark()));
                 }
                 if items == 0 {
-                    first_for = self.tokens[item as usize].tok == Tok::KwFor;
+                    first_for = self
+                        .tokens
+                        .get(item as usize)
+                        .is_some_and(|t| t.tok == Tok::KwFor);
                 }
                 items += 1;
                 let alone = self.peek() == Some(&Tok::RBracket)
