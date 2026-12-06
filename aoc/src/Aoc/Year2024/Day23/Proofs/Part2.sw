@@ -15,19 +15,19 @@
 namespace Aoc.Year2024.Day23.Proofs
 import Aoc.Year2024.Day23 (..)
 import Aoc.Year2024.Day23.Spec (..)
-import Std (And, Bool, Eq, Exists, Iff, List, Nat, Not, Option, Or, Set, Void)
+import Std (And, Bool, Eq, Exists, Iff, List, Nat, Not, Option, Or, Set, UndirectedGraph, Void)
 
 --| The program's reading of a clique: every member has links, and every two
 --| different members are neighbours.
 def Clique (network: Network) (set: Set Computer): Prop :=
-  (∀ (member: Computer) => member ∈ set → member ∈ network.links.keySet)
+  (∀ (member: Computer) => member ∈ set → member ∈ network.links.vertices)
     ∧ (∀ (one other: Computer) => one ∈ set → other ∈ set → one ≠ other → other ∈ network.links.neighbours one)
 
 --| Each candidate has links, isn't in the clique yet, and is a neighbour of
 --| all of it.
 def Candidates (network: Network) (clique candidates: Set Computer): Prop :=
   ∀ (candidate: Computer) => candidate ∈ candidates
-    → candidate ∈ network.links.keySet
+    → candidate ∈ network.links.vertices
       ∧ clique.contains candidate = False
       ∧ (∀ (member: Computer) => member ∈ clique → member ∈ network.links.neighbours candidate)
 
@@ -115,13 +115,13 @@ theorem othersIntro ∀ (candidates: Set Computer) (candidate: Computer) (others
 --| A candidate added to the clique keeps it a clique.
 theorem cliqueInsert ∀ (network: Network) (clique: Set Computer) (candidate: Computer)
     (cliqueOk: Clique network clique)
-    (candidateLinked: candidate ∈ network.links.keySet)
+    (candidateLinked: candidate ∈ network.links.vertices)
     (candidateNeighbours: ∀ (member: Computer) => member ∈ clique → member ∈ network.links.neighbours candidate):
     Clique network (clique.insert candidate) :=
   Both
     (member held =>
       insertElim clique candidate member
-        (member ∈ network.links.keySet)
+        (member ∈ network.links.vertices)
         held
         (same => rewrite same then candidateLinked)
         (inClique => cliqueOk.left member inClique))
@@ -140,7 +140,8 @@ theorem cliqueInsert ∀ (network: Network) (clique: Set Computer) (candidate: C
             (other ∈ network.links.neighbours one)
             heldOther
             (otherIs =>
-              rewrite otherIs then linkedSymmetric network candidate one (candidateNeighbours one oneInClique))
+              rewrite otherIs then
+                UndirectedGraph.adjacentSymmetric network.links candidate one (candidateNeighbours one oneInClique))
             (otherInClique => cliqueOk.right one other oneInClique otherInClique different)))
 
 --| With the candidate in the clique, its neighbours among the other
@@ -159,7 +160,7 @@ theorem candidatesNarrowed ∀ (network: Network) (clique candidates: Set Comput
         insertElim clique candidate member
           (member ∈ network.links.neighbours key)
           inserted
-          (memberIs => rewrite memberIs then linkedSymmetric network candidate key neighbour)
+          (memberIs => rewrite memberIs then UndirectedGraph.adjacentSymmetric network.links candidate key neighbour)
           (inClique => keyNeighbours member inClique)))
 
 --| A clique holding the candidate is within the clique, the candidate and
@@ -286,7 +287,7 @@ theorem emptyClique ∀ (network: Network): Clique network Set.empty :=
   Both (member held => cases) (one other heldOne heldOther different => cases)
 
 --| At the start, every computer with links is a candidate.
-theorem allCandidates ∀ (network: Network): Candidates network Set.empty network.links.keySet := candidate held =>
+theorem allCandidates ∀ (network: Network): Candidates network Set.empty network.links.vertices := candidate held =>
   Both held (Both byComputing (member inEmpty => cases))
 
 --| The puzzle's cliques are the program's.
@@ -307,14 +308,14 @@ theorem specOfClique ∀ (network: Network) (party: Party)
 --| "the largest set of computers that are all connected to each other".
 theorem largestCorrect ∀ (network: Network): IsLargest network (network.links.largestClique) :=
   let answers :=
-    largestFromAnswers network Set.empty network.links.keySet Set.empty
+    largestFromAnswers network Set.empty network.links.vertices Set.empty
       (emptyClique network)
       (allCandidates network)
       (emptyClique network)
   Both (specOfClique network (network.links.largestClique) answers.left) (other otherSpec =>
     let otherOk := cliqueOfSpec network other otherSpec
     answers.right.right other.members otherOk (key held => cases) (key held =>
-      Set.containsUnionRight Set.empty network.links.keySet key (otherOk.left key held)))
+      Set.containsUnionRight Set.empty network.links.vertices key (otherOk.left key held)))
 
 theorem part2Correct ∀ (network: Network): IsPart2 network (solvePart2 network) :=
   Witness (network.links.largestClique) (Both (largestCorrect network) byComputing)

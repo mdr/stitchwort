@@ -10,13 +10,13 @@
 namespace Aoc.Year2024.Day23.Proofs
 import Aoc.Year2024.Day23 (..)
 import Aoc.Year2024.Day23.Spec (..)
-import Std (And, Bool, DecEq, Eq, Exists, Iff, List, Map, Nat, Not, Or, Set, Void)
+import Std (And, Bool, DecEq, Eq, Exists, Iff, List, Map, Nat, Not, Or, Set, UndirectedGraph, Void)
 
 theorem sizeThree ∀ (set: Set Computer) (three: (set.size == 3) = True): set.size = 3 := three.read
 
 --| What the program makes before keeping the sets of three: the sets from
 --| each computer with links.
-def madeSets (links: Links): List Party := links.keySet.toList.flatMap links.setsWith
+def madeSets (links: Links): List Party := links.vertices.toList.flatMap links.setsWith
 
 --| A set the program makes is three computers, each pair neighbours.
 theorem madeElim ∀ (network: Network) (party: Party)
@@ -31,8 +31,8 @@ theorem madeElim ∀ (network: Network) (party: Party)
   List.anyElim
     (first => party ∈ network.links.setsWith first)
     goal
-    network.links.keySet.toList
-    (List.memFlatMapElim network.links.setsWith party network.links.keySet.toList made)
+    network.links.vertices.toList
+    (List.memFlatMapElim network.links.setsWith party network.links.vertices.toList made)
     (first unused fromFirst =>
       let firstNeighbours := network.links.neighbours first
       List.anyElim
@@ -86,7 +86,8 @@ theorem madeConnected ∀ (network: Network) (party: Party)
       let pair: ∀ (one other: Computer) => other ∈ network.links.neighbours one → connected network one other = True :=
         one other held => (linkedIff network one other).forward held
       let back: ∀ (one other: Computer) => other ∈ network.links.neighbours one → connected network other one = True :=
-        one other held => (linkedIff network other one).forward (linkedSymmetric network one other held)
+        one other held =>
+          (linkedIff network other one).forward (UndirectedGraph.adjacentSymmetric network.links one other held)
       let same: ∀ (member: Computer) => one = member → other = member → connected network one other = True :=
         member isOne isOther => Void.impossible (different (Eq.trans isOne isOther.flipped))
       threeElim first second third one
@@ -172,8 +173,9 @@ theorem setsOfThreeIff ∀ (network: Network) (party: Party):
           let firstThirdLinked := linked first third firstListed thirdListed firstThird
           let secondThirdLinked := linked second third secondListed thirdListed secondThird
           let firstKeyed :=
-            (Set.memToList network.links.keySet first).backward
-              (hasLinksOfLinked network first second firstSecondLinked)
+            (Set.memToList network.links.vertices first).backward
+              ((UndirectedGraph.mem network.links first).backward
+                (UndirectedGraph.memOfNeighbour network.links first second firstSecondLinked))
           let thirdCommon: third ∈ network.links.neighbours second
             |> .intersect (network.links.neighbours first)
             |> .toList :=
@@ -186,7 +188,7 @@ theorem setsOfThreeIff ∀ (network: Network) (party: Party):
           let made: { members = Set.fromList [first, second, third] } ∈ madeSets network.links :=
             List.memFlatMapIntro network.links.setsWith first
               ({ members = Set.fromList [first, second, third] })
-              network.links.keySet.toList
+              network.links.vertices.toList
               firstKeyed
               (List.memFlatMapIntro
                 (second =>
