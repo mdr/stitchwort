@@ -1,14 +1,14 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
-Main.repeatsWith f941a8e9e36e98d51f8b7b901413ed5f6b175890a21e14d5c6f6956693f1fbc0
-Main.repeatsAny 42a46a8de88eb11f4cc62c9e5dca374aa37eb06c4a177ef43f33c00ada6f96a8
-Main.test "1212 repeats a block of two" 59f48ee34a94cd62d62562058e32374c5c1a1d20ea76a6f8786b45e63e2c3f0c
-Main.test "1212 is not a block of three" 441c96a6ded0121096c994eae37ba2fbf60c61522aee6e5723d8a410c9e1c180
-Main.test "block length zero never repeats" 9f04ce65335e85cff930e0818d720ed90843346813e7b9c85aa65af6388eb851
-Main.test "111 repeats a block of one" fa88ebf9c7e0f3f95bf9f6d2bf8a3d6406d679cb2467df45bc18dda19d0215ec
-Main.test "12341234 repeats a block of four" a51706d075e73d97ebe1d45793573f21c984971862d473b079845ca87dcbb7a6
-Main.test "123123123 is found" 5964ccc0c849be2d645bfd408ff38e7d3f0f72e644965dc3c7b408c38a852350
-Main.test "1213 repeats nothing" 19110634100baab4ba4cab9372ea34550db4ff5efb9b4fef5bf051489ae03b2a
-Main.test "a repeat is its block, repeated" 17a7481b2522769644c106aefd14f8decb5a11a69cc2d11724f5b8769109bbad
+Main.repeatsWith 608be677b3aca63c99e57319110a15f1b39600ffad448df24075f132da44b20e
+Main.repeatsAny 3d7b5156d34e86b1c146c9fc0c887e2a2e83633dae26fcd3877e1e847089432f
+Main.test "1212 repeats a block of two" 790cda918df678e273b5de3e5d52f61488f3e5a357eafd66234d3f0e7a8424fb
+Main.test "1212 is not a block of three" ab96129b9c027beb6e1fea5bdaed375e15fcc6520fe44a8150789c9af5e89f9b
+Main.test "block length zero never repeats" 0f12669f0363a1ffaaf7c6fa1f1a3b6b4bce08f1897940805c211d5027f308cc
+Main.test "111 repeats a block of one" bfcfd1e50c2cd84089b60bec13498202ecb1981010be69467a89ef1be5dbbc74
+Main.test "12341234 repeats a block of four" fce502b21867364ea1e4bffd4ad1602bd3c309f27f61e19fd44e3719c27e086e
+Main.test "123123123 is found" 43c7786faba3e52f866093084c8731abdf55f93236b08996b696c3bb8987301f
+Main.test "1213 repeats nothing" 6d51c74d0fd2fad935b6345ca20f2d1026bcd30afdebe78322502e2f998c6920
+Main.test "a repeat is its block, repeated" 4de124be31e4455eec8d8ad0b5ca42c79b3308b5327433d189fb4afaee8d2868

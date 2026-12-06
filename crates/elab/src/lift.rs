@@ -457,6 +457,19 @@ pub(crate) fn lift_proof(cx: &Ctx, proof: Term, goal: &Value) -> Result<Term> {
     Ok(call)
 }
 
+/// `arg`, inserted for a parameter of type `dom` that the caller didn't
+/// give: if the parameter is an `auto` one and `dom` a proposition (a
+/// recursive call's `decreasing` proof, an index's bound), the proof
+/// `auto` finds, lifted to a theorem of its own ([`lift_proof`]), so the
+/// owner mentions it by its statement only. An implicit parameter's
+/// argument, found by unification, stays as it is.
+pub(crate) fn auto_proof_arg(cx: &Ctx, icit: Icit, arg: Term, dom: &Value) -> Result<Term> {
+    match icit {
+        Icit::Auto => lift_proof(cx, arg, dom),
+        _ => Ok(arg),
+    }
+}
+
 /// The variables in scope a lifted proof captures whatever it uses: every
 /// variable of `cx` and `let` (not ones a case split replaced), except the
 /// compiler's own (`%rec`, `%found`) and those whose type or value mentions

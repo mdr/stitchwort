@@ -515,6 +515,25 @@ def twoMore (n k: Nat): Nat := less (n + 2) n ({fits})
     ));
     assert_ne!(first, third);
     assert_eq!(without_proofs(&first), without_proofs(&third));
+    // An index's bound `auto` finds, and a plain proof term given by name
+    // (two ways).
+    let named = |fits: &str| {
+        format!(
+            "import Std (List, Nat)
+def firstOf (xs: List Nat) (fallback: Nat): Nat := if 1 < xs.length then xs.getLt 0 else fallback
+def less (a b: Nat) [auto fits: b <= a]: Nat := a - b
+def twoMore (n k: Nat): Nat := less (n + 2) n [fits := {fits}]
+"
+        )
+    };
+    let first = own_lines(&named("Nat.leAddRight n 2"));
+    let second = own_lines(&named(
+        "Nat.leTrans n n (n + 2) (Nat.leRefl n) (Nat.leAddRight n 2)",
+    ));
+    assert!(first.contains("Main.firstOf.%proof1 "), "{first}");
+    assert!(first.contains("Main.twoMore.%proof1 "), "{first}");
+    assert_ne!(first, second);
+    assert_eq!(without_proofs(&first), without_proofs(&second));
 }
 
 /// The logic notation's two spellings (D1200): each Unicode symbol is the

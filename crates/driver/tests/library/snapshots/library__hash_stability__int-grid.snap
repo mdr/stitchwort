@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Move df6b53c0207ba8c08c956b6351021a241a6e99dd0b6a491f63a365164fa8103d
 data Main.Point 5dd4584bf836b2c69a4727d7fb1925dc583b9e3b00439b58abdfc5d2dbc1a13a
@@ -117,10 +117,12 @@ Main.Cell.%flip 2e5be2ce088b9b3d5bddd2fd5d83797ee1ef1b4e05fb44e3fcef75523641d63c
 Main.Cell.%trans 6d8362cdc84ea6365b514527ccdd0760dfc168319563a998e82b18a1e6f4563d
 Main.Cell.%instOrd 3b908f5355463e07f1e7627e6043ab603226f70a494cf33055c7e5e6cadea667
 Main.Cell.ext e31d1efb04da7a856e7e875f6729d025d2910a7d901d9fa2646c62a25824b421
-Main.cell 50b36b9818183e4779c0e530d0321317963f7a855e81e0b7bca11ada7e18dc23
-Main.test "(-2, -2) is column 8" 8a5f6a94de5bc4f9ebe236de31af263818e7440effec4b69364ad75d73f3777f
-Main.test "(-2, -2) is row 3" b61a602ed30b8cce3976b541897083df637b5892ebba2a0136d00900254b8343
-Main.test "(10, 5) is the corner cell" fabf2332e600f633c1cfad975ce30f16b58ebbc5a19e38f518e481944ef59eea
-Main.test "(-1, -1) is the far corner" 82898c47ce8bde988785faff397563c932354820d0cda9d1ff3a7883dd465a79
+Main.cell 056e12550fd13b82627deffaaa822f2b81d5ccd54d49fd81278b60e9a13096b9
+Main.cell.%proof1 aa905a6fd35ed399512b418303ad44ddfc5d177350fc78df6c3a8f8a7dc7bd0d
+Main.cell.%proof2 315431178046de3993c97e60bc1e1d71665ff97a3ec21b07cbcfb34517dd3141
+Main.test "(-2, -2) is column 8" 60908517fbeceefb6cdfea740794b99ad49dc6c58a5ed37b15acb4ba93638254
+Main.test "(-2, -2) is row 3" 971e88efe0e963c2b5e2e41a387d837196618a9759f9b896d9d0f55314d6dcd0
+Main.test "(10, 5) is the corner cell" 4e5e4dfd125b2fa6fe41d4603dba092421cea038d42074f09c7d663419215dc9
+Main.test "(-1, -1) is the far corner" 8efbf69287e59ac3550f3e63d5b1adf9fb81239e77ad823f263bf658ffb6bfb9
 Main.colNonneg 41f15e47e9face12e18b11470d0dacdb700ade5b9eb9de6064ca03d837977cc4
 Main.colSmall 136365e8294c26e1fd24225d3f68b30d4106e83088be9541275842523747fe18

@@ -161,15 +161,21 @@ own hash (`hash_stability::rewriting_a_lifted_proof_moves_only_its_theorem`). Wh
 body of a top-level definition whose result isn't erased, outside local definitions (whose
 own theorems are sealed already):
 
-- a recursive call's `decreasing` argument, found by `auto` or given as `[decreasing := …]`
-  (`Ctx::decreasing_proof_arg`, at the three places an `auto` argument is inserted and at a
-  named argument);
+- every proof `auto` finds for an `auto` parameter whose type is a proposition: a recursive
+  call's `decreasing` argument, an index's bound (`xs.getLt 0`'s `0 < xs.length`), any other
+  (`lift::auto_proof_arg`, at the places an `auto` argument is inserted; SW-6159);
+- every argument given by name, `[h := …]`, whose parameter's type is a proposition, a tactic
+  or a plain proof term (`[fits := Nat.leAddRight n 2]`, `[decreasing := …]`; SW-6159);
 - every tactic expression whose goal is a proposition: `arithmetic`, `rewrite`, `cases`,
   `byFacts`, `algebra` and `walk` (not `byComputing`, whose term is `Refl` and mentions
   nothing).
 
-Not yet: other `auto` proof arguments (an index's bound, say) and `[h := …]` arguments that
-aren't tactics; §3.3 counts their references as interface, which is only conservative.
+A proposition is told as the tactics' goals are, by the type's proof mark (`Ctx::mark_of_type`):
+an argument whose parameter type isn't known to be one yet (it still holds an unsolved
+metavariable, say) stays inline. Not lifted: a plain proof term passed positionally (`less (n + 2) n
+(Nat.leAddRight n 2)`), and an implicit parameter's argument found by unification; §3.3 counts
+their references as interface, which is only conservative. The SW-6159 example is
+`examples/accept/lifted-proof-arguments.sw`.
 
 One deviation from §3.2: a proof whose theorem can't be declared on its own stays where it
 was written, the term it was before (`Elaborator::inline_proof`). That is when its statement,

@@ -4871,7 +4871,7 @@ fn settle_from_expected(
                 let call = call_name(cx, &term);
                 let meta = supplied_arg(cx, icit, &dom, supply, call);
                 note_origin(cx, &meta, &x, &term, Some((icit, &dom)));
-                cx.decreasing_proof_arg(&term, icit, meta, &dom)?
+                crate::lift::auto_proof_arg(cx, icit, meta, &dom)?
             }
         };
         let value = cx.eval(&arg)?;
@@ -5074,7 +5074,7 @@ fn named_arg(
         unreachable!("insert_until stops at the named implicit parameter");
     };
     let value = check(cx, value, &dom)?;
-    let value = cx.decreasing_proof_arg(&term, icit, value, &dom)?;
+    let value = crate::lift::lift_proof(cx, value, &dom)?;
     ty = cod.apply_lazy(&cx.g(), || eval(&cx.g(), &cx.env, &value))?;
     term = Term::app_icit(term, value, icit);
     Ok((term, ty))
@@ -6840,7 +6840,7 @@ fn insert_with(
         let call = call_name(cx, &term);
         let meta = supplied_arg(cx, icit, &dom, supply, call);
         note_origin(cx, &meta, &x, &term, Some((icit, &dom)));
-        let meta = cx.decreasing_proof_arg(&term, icit, meta, &dom)?;
+        let meta = crate::lift::auto_proof_arg(cx, icit, meta, &dom)?;
         let value = cx.eval(&meta)?;
         term = Term::app_icit(term, meta, icit);
         ty = cod.apply(&cx.g(), value)?;
