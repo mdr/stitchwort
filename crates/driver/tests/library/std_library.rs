@@ -730,6 +730,21 @@ fn small_programs_load_only_the_library_files_they_can_use() {
 }
 
 #[test]
+fn bimap_loads_only_where_used() {
+    // `BiMap`'s `get`, `size` and `insertNew` are reached by dot notation only
+    // on a `BiMap`, so a program of maps and bags doesn't load it.
+    let bimap = "BiMap/BiMap.sw".to_string();
+    let plain = std_loaded_by(
+        "import Std (Map)\ndef m (xs: List Nat): Nat := (Map.empty.insert 1 2).size + xs.length\ndef b: Nat := [1, 1].toBag.size\n",
+    );
+    assert!(!plain.contains(&bimap), "{plain:?}");
+    assert!(
+        std_loaded_by("import Std (BiMap)\ndef m: Nat := (BiMap.empty: BiMap Nat Nat).size\n")
+            .contains(&bimap)
+    );
+}
+
+#[test]
 fn graph_search_and_partition_point_load_only_where_used() {
     let graph = "Graph/Search.sw".to_string();
     let partition = "Nat/PartitionPoint.sw".to_string();
