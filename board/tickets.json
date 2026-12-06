@@ -1,5 +1,5 @@
 {
-  "next": 6156,
+  "next": 6157,
   "tickets": [
     {
       "id": 47,
@@ -43864,18 +43864,20 @@
     {
       "id": 6037,
       "title": "Spreadable things: one rule for what .. (and comprehension sources) accept: a fixed set (List, NonEmptyList, Option), any type with a toList method, or an interface over the container type (Type 0, avoiding D168's Functor problem); short design note, then D question; covers D3958's ..opt",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "D3958 yes (Matt, 4 Dec 21:55, in chat): support ..opt; Matt asked whether a type class for iterable things should decide what spreads. Note first (Opus, ~30 min), in docs/proposals/collection-literals.md as a section; consider Set, Map (pairs), Array, Text, user types; ordering and cost of hidden conversions; proofs see T.toList e; same rule for comprehension sources (module.rs GENERATOR reads NonEmptyList through toList today). After SW-6036.\n\nWaits on D3960 (ToList interface). Special cases to replace: crates/elab/src/dot.rs:610 through_to_list, check.rs:7268 and 8336. Prior work: docs/proposals/lawful-monad.md, type-former-interfaces.md.\n\nD3960 yes (Matt, 22:20, page): ToList (c: Type) (item: Type) interface decides what .. spreads and comprehensions read; interfaces may take a second parameter the first determines. Plan per docs/proposals/type-former-interfaces.md: stage 0 probe (Sonnet, 20 min), then elaborator + std instances (Option, NonEmptyList, Array, Vec, Set, Bag, Map as pairs; not Text), replacing dot.rs:610 and check.rs:7268/8336 special cases; replace examples/reject/interface-shape.sw's Convert case. Needs SW-6036's ..opt? No: ..opt comes through the Option instance. After SW-6036 merges (same parser/check paths).\n\n22:32 Stage 0 probe started (Sonnet, est. 20 min).\n\n22:35 Stage 0 done (e9f8d36e3, 15 min, est. 20): by-hand ToListDict works today (Option, NEL, Set, Map pairs, user record; generic lemma reused); Item-field alternative fails generically (J only Type 0); elaborator changes local to interfaces.rs (~16 args[0] sites, Candidate carries all args, attempt unifies later args at commit); list_literal: keep the List check first, fall back to ToList on mismatch; dot.rs through_to_list → ToList obligation projected at known instance (hashes kept). ..opt (D3958) comes through the Option instance. Orchestrator's call: superclasses of multi-parameter interfaces stay refused. Next: stage 1 (Opus, 60 min), stage 2 std instances (Sonnet, 20), stage 3 spreads/sources (Opus, 55).\n\n22:55 Stage 1 done (d0f9f0ffc, 19 min, est. 60): interfaces take further Type parameters the first determines; no existing hash moved. Calls: later params must be types; mismatch is E-TYPE-MISMATCH; superclasses refused on multi-param; prerequisite-fixed variables still refused (SW-6054). Stage 2 (std ToList + instances, Sonnet) next on the same branch.\n\nStage 1 verified on main (interface examples, hashes unchanged, guide 28/28) and pushed. Stage 2 running on the branch.\n\n23:18 Stage 2 done (356a3dba2, 22 min, est. 25): interface in core/ToList.sw (in PRELUDE), instances next to each type's toList (List, Option, NEL, Array, Vec, Set, Bag, Map as pairs; not Text). ToList.toList at a known instance is NOT projected to the type's own toList (different hash), so stage 3 must project. Stage 3 next (Opus, 55 min) after SW-6056.\n\nStage 3 held for the overnight pause (Matt, 4 Dec 23:22); stage 2 merges with the last batch tonight.\n\nStage 2 verified on main (hashes: prelude additions only; Option/Set/Map std check; to-list-interface example) and pushed. Stage 3 first after SW-6056 on 5 Dec.\n\n6 Dec: stage 3 restarted (Opus), now also asked for by the AoC session for 2026 day 6: [..rings, inner] with rings: NonEmptyList. Orchestrator's call: a literal containing a NonEmptyList spread builds a NonEmptyList where a NonEmptyList is expected; otherwise a List, as [x] already does (reversible).",
+      "body": "D3958 yes (Matt, 4 Dec 21:55, in chat): support ..opt; Matt asked whether a type class for iterable things should decide what spreads. Note first (Opus, ~30 min), in docs/proposals/collection-literals.md as a section; consider Set, Map (pairs), Array, Text, user types; ordering and cost of hidden conversions; proofs see T.toList e; same rule for comprehension sources (module.rs GENERATOR reads NonEmptyList through toList today). After SW-6036.\n\nWaits on D3960 (ToList interface). Special cases to replace: crates/elab/src/dot.rs:610 through_to_list, check.rs:7268 and 8336. Prior work: docs/proposals/lawful-monad.md, type-former-interfaces.md.\n\nD3960 yes (Matt, 22:20, page): ToList (c: Type) (item: Type) interface decides what .. spreads and comprehensions read; interfaces may take a second parameter the first determines. Plan per docs/proposals/type-former-interfaces.md: stage 0 probe (Sonnet, 20 min), then elaborator + std instances (Option, NonEmptyList, Array, Vec, Set, Bag, Map as pairs; not Text), replacing dot.rs:610 and check.rs:7268/8336 special cases; replace examples/reject/interface-shape.sw's Convert case. Needs SW-6036's ..opt? No: ..opt comes through the Option instance. After SW-6036 merges (same parser/check paths).\n\n22:32 Stage 0 probe started (Sonnet, est. 20 min).\n\n22:35 Stage 0 done (e9f8d36e3, 15 min, est. 20): by-hand ToListDict works today (Option, NEL, Set, Map pairs, user record; generic lemma reused); Item-field alternative fails generically (J only Type 0); elaborator changes local to interfaces.rs (~16 args[0] sites, Candidate carries all args, attempt unifies later args at commit); list_literal: keep the List check first, fall back to ToList on mismatch; dot.rs through_to_list → ToList obligation projected at known instance (hashes kept). ..opt (D3958) comes through the Option instance. Orchestrator's call: superclasses of multi-parameter interfaces stay refused. Next: stage 1 (Opus, 60 min), stage 2 std instances (Sonnet, 20), stage 3 spreads/sources (Opus, 55).\n\n22:55 Stage 1 done (d0f9f0ffc, 19 min, est. 60): interfaces take further Type parameters the first determines; no existing hash moved. Calls: later params must be types; mismatch is E-TYPE-MISMATCH; superclasses refused on multi-param; prerequisite-fixed variables still refused (SW-6054). Stage 2 (std ToList + instances, Sonnet) next on the same branch.\n\nStage 1 verified on main (interface examples, hashes unchanged, guide 28/28) and pushed. Stage 2 running on the branch.\n\n23:18 Stage 2 done (356a3dba2, 22 min, est. 25): interface in core/ToList.sw (in PRELUDE), instances next to each type's toList (List, Option, NEL, Array, Vec, Set, Bag, Map as pairs; not Text). ToList.toList at a known instance is NOT projected to the type's own toList (different hash), so stage 3 must project. Stage 3 next (Opus, 55 min) after SW-6056.\n\nStage 3 held for the overnight pause (Matt, 4 Dec 23:22); stage 2 merges with the last batch tonight.\n\nStage 2 verified on main (hashes: prelude additions only; Option/Set/Map std check; to-list-interface example) and pushed. Stage 3 first after SW-6056 on 5 Dec.\n\n6 Dec: stage 3 restarted (Opus), now also asked for by the AoC session for 2026 day 6: [..rings, inner] with rings: NonEmptyList. Orchestrator's call: a literal containing a NonEmptyList spread builds a NonEmptyList where a NonEmptyList is expected; otherwise a List, as [x] already does (reversible).\n\nStage 3 merged 6 Dec (Opus, 40 min, est. 55). Calls: E-TYPE-MISMATCH kept; instance note only for the program's own types; all-spread literals build a NonEmptyList via NonEmptyList.appendList where expected.",
       "created": "2026-12-04",
       "updated": "2026-12-06",
       "commits": [
         "e9f8d36e3",
         "d0f9f0ffc",
-        "356a3dba2"
+        "356a3dba2",
+        "650ca3b0d",
+        "9c93e569f"
       ]
     },
     {
@@ -45520,6 +45522,19 @@
         "5edc8af33",
         "ff2e32471"
       ]
+    },
+    {
+      "id": 6156,
+      "title": "Spread of a type variable with no ToList dictionary in scope: note suggesting [auto d: ToList c a]",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From SW-6037 stage 3 report.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
     }
   ]
 }
