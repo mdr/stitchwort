@@ -45256,7 +45256,7 @@
     {
       "id": 6137,
       "title": "List.only and NonEmptyList.only: the element of a one-element list, with spec (AoC 2026 day 6; name D3985)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
