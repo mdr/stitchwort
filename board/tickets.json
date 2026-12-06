@@ -43823,15 +43823,18 @@
     {
       "id": 6034,
       "title": "std lemmas: y ∈ (if c then [x] else []) ↔ c ∧ y = x, its length twin, and y ∈ opt.toList ↔ opt = Some y (search for existing ones first)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "From SW-6029 (Fable). Useful whatever D3956 decides. Sonnet, 20 min.",
+      "body": "From SW-6029 (Fable). Useful whatever D3956 decides. Sonnet, 20 min.\n\nModel result: Sonnet, worked, 5 min (est. 20). List.memIfSingleton, List.lengthIfSingleton, Option.memToList; statements checked by the orchestrator.",
       "created": "2026-12-04",
       "updated": "2026-12-06",
-      "commits": []
+      "commits": [
+        "07103d93e",
+        "6d30a72ac"
+      ]
     },
     {
       "id": 6035,
