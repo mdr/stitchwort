@@ -107,8 +107,7 @@ def solvePart1 (manual: Manual): {Fail} LightId :=
 def positionsOf (rings: NonEmptyList Ring) (side: Nat): Map LightId Position :=
   [ for (ring, lights) in rings.toList.withIndex,
         (position, light) in (ringPositions side ring).zip lights =>
-    (light, position) ]
-    |> .toMap
+    (light, position) ].toMap
 
 def positionOf (positions: Map LightId Position) (light: LightId): {Fail} Position :=
   positions.get light |> .orFail "light ${light.value} isn't in the grid"
