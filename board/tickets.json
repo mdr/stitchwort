@@ -45167,7 +45167,7 @@
     {
       "id": 6131,
       "title": "Undirected graphs: design note (UndirectedGraph type or Graph function; names; relation to Graph, InfiniteGraph, components)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [],
