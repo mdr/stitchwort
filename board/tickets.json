@@ -1,5 +1,5 @@
 {
-  "next": 6162,
+  "next": 6163,
   "tickets": [
     {
       "id": 47,
@@ -45386,15 +45386,18 @@
     {
       "id": 6145,
       "title": "E-AUTO-STUCK: add a computed-form note like E-REFL's (computing gives q.size ≤ helper items)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-6139: after lazy natives the message shows the as-written goal only (D3964); a note would bring back what the old message showed.",
+      "body": "From SW-6139: after lazy natives the message shows the as-written goal only (D3964); a note would bring back what the old message showed.\n\nModel result: Sonnet, worked, 30 min (est. 35, with 6156).",
       "created": "2026-12-06",
       "updated": "2026-12-06",
-      "commits": []
+      "commits": [
+        "6e4ed8feb",
+        "4dc4b9a27"
+      ]
     },
     {
       "id": 6146,
@@ -45546,7 +45549,7 @@
     {
       "id": 6156,
       "title": "Spread of a type variable with no ToList dictionary in scope: note suggesting [auto d: ToList c a]",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
@@ -45554,7 +45557,10 @@
       "body": "From SW-6037 stage 3 report.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
-      "commits": []
+      "commits": [
+        "6e4ed8feb",
+        "4dc4b9a27"
+      ]
     },
     {
       "id": 6157,
@@ -45623,6 +45629,19 @@
       "labels": [],
       "epic": "std-library",
       "body": "From SW-6157.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6162,
+      "title": "Comprehension source of a type variable with no ToList dictionary: same note as SW-6156 (dot.rs through_to_list)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From SW-6145/6156.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
