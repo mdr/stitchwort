@@ -65,8 +65,7 @@ theorem neighbourIsVertex ∀ (wiring: Wiring) (vertex other: LightId)
 theorem memNeighboursAt ∀ (wiring: Wiring) (side: Nat) (light: Position → LightId) (position: Position) (other: LightId)
     (arranges: Arranges wiring side light)
     (inside: InSquare side position):
-    other ∈ wiring.neighbours (light position)
-      ↔ (∃ (next: Position) => next ∈ gridNeighbours side position ∧ light next = other) :=
+    other ∈ wiring.neighbours (light position) ↔ (∃ (next ∈ gridNeighbours side position) => light next = other) :=
   let (injective, placed, wired) := arranges
   {
     forward = near =>
