@@ -16,18 +16,18 @@ test "three lights don't make a square" := trySolve1 "1-2\n2-3\n" == Err "3 ligh
 test "a light with nothing under it fails" :=
   trySolve1 "1-2,4\n3-2,4\n5-6\n6-7\n7-8\n8-9\n" == Err "light 4 doesn't have one light under it"
 
-def exampleAnchors: List Anchor := [
+def exampleTargets: List LightTarget := [
   { light = LightId 1, at = { x = 11, y = 20 } },
   { light = LightId 2, at = { x = 10, y = 22 } },
   { light = LightId 3, at = { x = 12, y = 20 } }
 ]
 
-def trySolve2 (input: Text) (anchors: List Anchor) (light: LightId): Result (Int, Int) Text := Fail.toResult (() =>
-  let found := parseManual input |> solvePart2 (anchors := anchors) (light := light)
+def trySolve2 (input: Text) (targets: List LightTarget) (light: LightId): Result (Int, Int) Text := Fail.toResult (() =>
+  let found := parseManual input |> solvePart2 (targets := targets) (light := light)
   (found.x, found.y))
 
-test "the example puts light 7 at 12,22" := trySolve2 example exampleAnchors (LightId 7) == Ok (12, 22)
-test "the example puts its anchors where they go" := trySolve2 example exampleAnchors (LightId 2) == Ok (10, 22)
+test "the example puts light 7 at 12,22" := trySolve2 example exampleTargets (LightId 7) == Ok (12, 22)
+test "the example puts its lights at their targets" := trySolve2 example exampleTargets (LightId 2) == Ok (10, 22)
 
 --| The example with one more wire, between two corners on the same side: no grid has it.
 test "a wire across a side fails" :=
@@ -37,12 +37,12 @@ test "a wire across a side fails" :=
 test "a light under two lights fails" :=
   trySolve1 "1-2,4\n2-4,8,3\n4-7\n7-8\n8-9\n5-6\n" == Err "a light is placed twice"
 
---| Anchors all at one point would need the lights spaced 0 apart.
-test "anchors at a single point fail" :=
-  let together := exampleAnchors.map (anchor => { anchor | at = { x = 11, y = 20 } })
-  trySolve2 example together (LightId 7) == Err "no single orientation puts the anchors where they go"
+--| Targets all at one point would need the lights spaced 0 apart.
+test "targets at a single point fail" :=
+  let together := exampleTargets.map (target => { target | at = { x = 11, y = 20 } })
+  trySolve2 example together (LightId 7) == Err "no single orientation puts the lights at their targets"
 
---| The first anchor given twice: the spacing comes from the next anchor at another position.
-test "a repeated first anchor still places the grid" :=
-  let repeated := exampleAnchors.take 1 ++ exampleAnchors
+--| The first target given twice: the spacing comes from the next target at another position.
+test "a repeated first target still places the grid" :=
+  let repeated := exampleTargets.take 1 ++ exampleTargets
   trySolve2 example repeated (LightId 7) == Ok (12, 22)

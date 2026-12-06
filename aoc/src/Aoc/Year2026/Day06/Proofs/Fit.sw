@@ -1,5 +1,5 @@
---| What `fitPlacement` finds: a placement it gives puts every anchored position where it's anchored,
---| and a placement that does that, with the anchors at two positions or more, is the one it gives.
+--| What `fitPlacement` finds: a placement it gives lands every position on its target,
+--| and a placement that does that, with the targets at two positions or more, is the one it gives.
 
 namespace Aoc.Year2026.Day06.Proofs
 import Aoc.Year2026.Day06 (..)
@@ -11,12 +11,13 @@ theorem sameCoordsEq ∀ (coords other: Coords YDown) (same: sameCoords coords o
   let (sameX, sameY) := same.read
   coordsExt coords other sameX.read sameY.read
 
-theorem fitPlacementSound ∀ (anchored: List (Position, Coords YDown)) (orientation: Orientation) (placement: Placement)
-    (fitted: fitPlacement anchored orientation = Some placement):
+theorem fitPlacementSound ∀ (positionTargets: List (Position, Coords YDown))
+    (orientation: Orientation) (placement: Placement)
+    (fitted: fitPlacement positionTargets orientation = Some placement):
     placement.orientation = orientation
       ∧ 0 < placement.spacing
-      ∧ (∀ (pair ∈ anchored) => placement.place pair.fst = pair.snd) :=
-  match anchored with
+      ∧ (∀ (pair ∈ positionTargets) => placement.place pair.fst = pair.snd) :=
+  match positionTargets with
     | [(first, firstAt), ..rest] =>
       match second: rest.find (((position, _)) => position != first) with
         | Some (next, nextAt) =>
@@ -56,15 +57,15 @@ theorem toCoordsApart ∀ (position other: Position)
       (apart (positionExt position other (arithmetic [Eq.cong Coords.y same]) (arithmetic [Eq.cong Coords.x same])))
   else arithmetic
 
---| A placement that puts every anchored position where it's anchored, when a later anchor is at
+--| A placement that lands every position on its target, when a later target is at
 --| another position than the first, is the one `fitPlacement` gives in its orientation.
-theorem fitPlacementComplete ∀ (anchored: List (Position, Coords YDown)) (placement: Placement) (first: Position)
+theorem fitPlacementComplete ∀ (positionTargets: List (Position, Coords YDown)) (placement: Placement) (first: Position)
     (firstAt: Coords YDown) (rest: List (Position, Coords YDown)) (next: Position) (nextAt: Coords YDown)
-    (listed: anchored = [(first, firstAt), ..rest])
+    (listed: positionTargets = [(first, firstAt), ..rest])
     (second: rest.find (((position, _)) => position != first) = Some (next, nextAt))
     (positive: 1 ≤ placement.spacing)
-    (fits: ∀ (pair ∈ anchored) => placement.place pair.fst = pair.snd):
-    fitPlacement anchored placement.orientation = Some placement :=
+    (fits: ∀ (pair ∈ positionTargets) => placement.place pair.fst = pair.snd):
+    fitPlacement positionTargets placement.orientation = Some placement :=
   match placement with
     | { orientation, spacing, offset } =>
       let (nextOther, nextMember) := List.findSome rest _ (next, nextAt) second

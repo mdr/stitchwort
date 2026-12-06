@@ -5,7 +5,7 @@ import Aoc.Common (Coords, Position, YDown, cells)
 def main(): {IO, Fail} () :=
   let manual := IO.readAll() |> parseManual
   IO.print "Part 1: ${(solvePart1 manual).value}"
-  let found := solvePart2 manual anchors (light := LightId 2026)
+  let found := solvePart2 manual targets (light := LightId 2026)
   IO.print "Part 2: ${found.x},${found.y}"
 
 type LightId = new Nat
@@ -131,9 +131,9 @@ def solvePart1 (manual: Manual): {Fail} LightId :=
 def Layout.positionOf (layout: Layout) (light: LightId): {Fail} Position :=
   layout.keyOf light |> .orFail "light ${light.value} isn't in the grid"
 
-type Anchor = { light: LightId, at: Coords YDown }
+type LightTarget = { light: LightId, at: Coords YDown }
 
-def anchors: List Anchor := [
+def targets: List LightTarget := [
   { light = LightId 1, at = { x = 47, y = 30 } },
   { light = LightId 2, at = { x = 29, y = 59 } },
   { light = LightId 3, at = { x = 56, y = 35 } }
@@ -163,31 +163,31 @@ def Placement.place (placement: Placement) (position: Position): Coords YDown :=
 
 def sameCoords (coords other: Coords YDown): Bool := coords.x == other.x && coords.y == other.y
 
---| The first anchor and the next at another position settle the spacing and offset; every anchor must
+--| The first target and the next at another position settle the spacing and offset; every target must
 --| then agree.
-def fitPlacement (anchored: List (Position, Coords YDown)) (orientation: Orientation): Option Placement :=
-  match anchored with
+def fitPlacement (positionTargets: List (Position, Coords YDown)) (orientation: Orientation): Option Placement :=
+  match positionTargets with
     | [(first, firstAt), ..rest] =>
       match rest.find (((position, _)) => position != first) with
         | Some (second, secondAt) =>
           let oriented := orientation.apply first.toCoords
           let spacing := (firstAt.distance secondAt / oriented.distance (orientation.apply second.toCoords)).toInt
           let placement := { orientation, spacing, offset = firstAt - oriented.times spacing }
-          if 0 < spacing && anchored.all ((position, at) => sameCoords (placement.place position) at) then
+          if 0 < spacing && positionTargets.all ((position, at) => sameCoords (placement.place position) at) then
             Some placement
           else None
         | None => None
     | [] => None
 
-def solvePart2 (manual: Manual) (anchors: List Anchor) (light: LightId): {Fail} Coords YDown :=
+def solvePart2 (manual: Manual) (targets: List LightTarget) (light: LightId): {Fail} Coords YDown :=
   let wiring := manual.toWiring
   let side := wiring.getSquare.side
   let grid := layOut wiring side
   let layout := grid.toLayout
   layout.checkFits wiring side
-  let anchored := anchors.map (anchor => (layout.positionOf anchor.light, anchor.at))
+  let positionTargets := targets.map (target => (layout.positionOf target.light, target.at))
   let placement :=
-    orientations.filterMap (fitPlacement anchored)
+    orientations.filterMap (fitPlacement positionTargets)
       |> .only
-      |> .orFail "no single orientation puts the anchors where they go"
+      |> .orFail "no single orientation puts the lights at their targets"
   placement.place (layout.positionOf light)

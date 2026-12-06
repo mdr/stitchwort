@@ -1,4 +1,4 @@
---| The pieces of part 2's search: the anchored positions it reads from the layout, the eight
+--| The pieces of part 2's search: the positions and targets it reads from the layout, the eight
 --| orientations it tries, and a symmetry's inverse.
 
 namespace Aoc.Year2026.Day06.Proofs
@@ -11,8 +11,8 @@ import Std (Exists, Fail, List, Nat, Option, Result, Void)
 --| Where a light is in a layout, or the origin if it isn't there.
 def positionAt (layout: Layout) (light: LightId): Position := (layout.keyOf light).getOrElse { row = 0, column = 0 }
 
-def anchoredOn (layout: Layout) (anchors: List Anchor): List (Position, Coords YDown) :=
-  anchors.map (anchor => (positionAt layout anchor.light, anchor.at))
+def positionTargetsOn (layout: Layout) (targets: List LightTarget): List (Position, Coords YDown) :=
+  targets.map (target => (positionAt layout target.light, target.at))
 
 theorem positionOfOk ∀ (layout: Layout) (light: LightId) (position: Position)
     (isAt: layout.keyOf light = Some position):
@@ -24,49 +24,51 @@ theorem positionAtOf ∀ (layout: Layout) (light: LightId) (position: Position)
     positionAt layout light = position :=
   rewrite isAt
 
-theorem anchoredOk ∀ (layout: Layout) (anchors: List Anchor)
-    (placed: ∀ (anchor ∈ anchors) => ∃ (position: Position) => layout.keyOf anchor.light = Some position):
-    Fail.toResult (() => anchors.map (anchor => (layout.positionOf anchor.light, anchor.at)))
-      = Ok (anchoredOn layout anchors) :=
-  match anchors with
+theorem positionTargetsOk ∀ (layout: Layout) (targets: List LightTarget)
+    (placed: ∀ (target ∈ targets) => ∃ (position: Position) => layout.keyOf target.light = Some position):
+    Fail.toResult (() => targets.map (target => (layout.positionOf target.light, target.at)))
+      = Ok (positionTargetsOn layout targets) :=
+  match targets with
     | [] => byComputing
-    | [anchor, ..rest] => Exists.elim (placed anchor (Inl byComputing)) (position isAt =>
-      rewrite Fail.toResultThen (() => (layout.positionOf anchor.light, anchor.at)) (pair =>
-            [pair, ..rest.map (anchor => (layout.positionOf anchor.light, anchor.at))]),
-          Fail.toResultThen (() => layout.positionOf anchor.light) (found => (found, anchor.at)),
-          positionOfOk layout anchor.light position isAt,
-          Fail.toResultThen (() => rest.map (anchor => (layout.positionOf anchor.light, anchor.at))) (more =>
-            [(position, anchor.at), ..more]),
-          anchoredOk layout rest (other member => placed other (Inr member)),
-          positionAtOf layout anchor.light position isAt)
+    | [target, ..rest] => Exists.elim (placed target (Inl byComputing)) (position isAt =>
+      rewrite Fail.toResultThen (() => (layout.positionOf target.light, target.at)) (pair =>
+            [pair, ..rest.map (target => (layout.positionOf target.light, target.at))]),
+          Fail.toResultThen (() => layout.positionOf target.light) (found => (found, target.at)),
+          positionOfOk layout target.light position isAt,
+          Fail.toResultThen (() => rest.map (target => (layout.positionOf target.light, target.at))) (more =>
+            [(position, target.at), ..more]),
+          positionTargetsOk layout rest (other member => placed other (Inr member)),
+          positionAtOf layout target.light position isAt)
 
-theorem anchoredSound ∀ (layout: Layout) (anchors: List Anchor) (anchored: List (Position, Coords YDown))
-    (read: Fail.toResult (() => anchors.map (anchor => (layout.positionOf anchor.light, anchor.at))) = Ok anchored):
-    anchored = anchoredOn layout anchors
-      ∧ (∀ (anchor ∈ anchors) => ∃ (position: Position) => layout.keyOf anchor.light = Some position) :=
-  match anchors with
-    | [] => Both (Result.okInjective read).flipped (anchor member => cases)
-    | [anchor, ..rest] =>
+theorem positionTargetsSound ∀ (layout: Layout)
+    (targets: List LightTarget) (positionTargets: List (Position, Coords YDown))
+    (read: Fail.toResult (() => targets.map (target => (layout.positionOf target.light, target.at)))
+      = Ok positionTargets):
+    positionTargets = positionTargetsOn layout targets
+      ∧ (∀ (target ∈ targets) => ∃ (position: Position) => layout.keyOf target.light = Some position) :=
+  match targets with
+    | [] => Both (Result.okInjective read).flipped (target member => cases)
+    | [target, ..rest] =>
       Fail.thenEqOk
-        [t := () => (layout.positionOf anchor.light, anchor.at)]
-        [k := pair => [pair, ..rest.map (anchor => (layout.positionOf anchor.light, anchor.at))]]
+        [t := () => (layout.positionOf target.light, target.at)]
+        [k := pair => [pair, ..rest.map (target => (layout.positionOf target.light, target.at))]]
         read
         (pair pairOk restOk =>
           Fail.thenEqOk
-            [t := () => layout.positionOf anchor.light]
-            [k := found => (found, anchor.at)]
+            [t := () => layout.positionOf target.light]
+            [k := found => (found, target.at)]
             pairOk
             (position positionOk paired =>
-              match keyed: layout.keyOf anchor.light with
+              match keyed: layout.keyOf target.light with
                 | Some found =>
                   let foundSame: found = position := Result.okInjective positionOk
                   Fail.thenEqOk
-                    [t := () => rest.map (anchor => (layout.positionOf anchor.light, anchor.at))]
+                    [t := () => rest.map (target => (layout.positionOf target.light, target.at))]
                     [k := more => [pair, ..more]]
                     restOk
                     (more moreOk built =>
-                      let (moreSame, morePlaced) := anchoredSound layout rest more moreOk
-                      let pairSame: pair = (position, anchor.at) := (Result.okInjective paired).flipped
+                      let (moreSame, morePlaced) := positionTargetsSound layout rest more moreOk
+                      let pairSame: pair = (position, target.at) := (Result.okInjective paired).flipped
                       Both (rewrite <- Result.okInjective built, pairSame, moreSame, <- foundSame) (other member =>
                         match member with
                           | Inl same => rewrite <- same then Witness found keyed
