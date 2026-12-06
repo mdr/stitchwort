@@ -369,6 +369,24 @@ fn lines(session: &Session, first_data: usize, first_def: usize) -> String {
     out
 }
 
+/// No helper is made twice under one name: a `match` or lifted proof admitted
+/// early keeps its name when the body is retried. (Tests all hash under
+/// `Main.test`.)
+fn no_helper_twice(name: &str, lines: &str) {
+    let mut names: Vec<&str> = lines
+        .lines()
+        .filter_map(|l| l.split_whitespace().next())
+        .filter(|n| n.contains(".%"))
+        .collect();
+    names.sort_unstable();
+    let twice: Vec<&str> = names
+        .windows(2)
+        .filter(|w| w[0] == w[1])
+        .map(|w| w[0])
+        .collect();
+    assert!(twice.is_empty(), "{name}: declared twice: {twice:?}");
+}
+
 /// The core and every library file, with every declaration's hash, sorted by
 /// name (the library's files load after the core, so declaration order is no
 /// longer the prelude's source order). Moving a declaration between files
@@ -380,6 +398,7 @@ fn prelude() {
     let text = with_session(STACK, Session::eager_from_source_for_stack, |session| {
         lines(session, 0, 0)
     });
+    no_helper_twice("prelude", &text);
     let mut sorted: Vec<&str> = text.lines().collect();
     sorted.sort_by_key(|l| {
         (
@@ -432,21 +451,7 @@ fn examples() {
                 format!("extract-{stem}")
             };
             let lines = lines(session, d, f);
-            // No helper is made twice under one name: a `match` or lifted proof
-            // admitted early keeps its name when the body is retried. (Tests
-            // all hash under `Main.test`.)
-            let mut names: Vec<&str> = lines
-                .lines()
-                .filter_map(|l| l.split_whitespace().next())
-                .filter(|n| n.contains(".%"))
-                .collect();
-            names.sort_unstable();
-            let twice: Vec<&str> = names
-                .windows(2)
-                .filter(|w| w[0] == w[1])
-                .map(|w| w[0])
-                .collect();
-            assert!(twice.is_empty(), "{name}: declared twice: {twice:?}");
+            no_helper_twice(&name, &lines);
             insta::assert_snapshot!(name, lines);
             1
         },
@@ -876,7 +881,9 @@ fn projects() {
             if let Err(errors) = session.load_project(&files, &name, &Target::Everything) {
                 panic!("{name} doesn't load: {errors:#?}");
             }
-            insta::assert_snapshot!(format!("project-{name}"), lines(session, d, f));
+            let lines = lines(session, d, f);
+            no_helper_twice(&name, &lines);
+            insta::assert_snapshot!(format!("project-{name}"), lines);
         },
     );
 }

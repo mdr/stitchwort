@@ -415,6 +415,8 @@ pub(crate) fn lift_proof(cx: &Ctx, proof: Term, goal: &Value) -> Result<Term> {
     if matches!(proof.strip_loc(), Term::Var(_))
         || matches!(proof.strip_loc().spine().0, Term::Meta(m) if lifted(*m))
         || !lifts_proofs(cx)?
+        // Inside a proof being lifted: the outer theorem holds it.
+        || cx.e.decl.proof_depth.get() > 0
         || cx.mark_of_type(goal) != ProofMark::Proof
         // In a `match` admitted early, with its proofs (`Elaborator::preadmit`).
         || !cx.e.decl.preadmitted.borrow().elaborated_again(cx.span)
@@ -455,6 +457,31 @@ pub(crate) fn lift_proof(cx: &Ctx, proof: Term, goal: &Value) -> Result<Term> {
         in_scope,
     });
     Ok(call)
+}
+
+/// Runs `elaborate`, the elaboration of a proof of `goal` that
+/// [`lift_proof`] is about to lift, so that the proofs `auto` finds and the
+/// tactics inside it aren't lifted too: the outer theorem holds them, and a
+/// theorem of their own would only add a declaration nothing else uses.
+pub(crate) fn inside_proof<T>(
+    cx: &mut Ctx,
+    goal: &Value,
+    elaborate: impl FnOnce(&mut Ctx) -> Result<T>,
+) -> Result<T> {
+    struct Leave<'a>(&'a std::cell::Cell<usize>);
+    impl Drop for Leave<'_> {
+        fn drop(&mut self) {
+            self.0.set(self.0.get() - 1);
+        }
+    }
+    let e = cx.e;
+    let inside = lifts_proofs(cx)? && cx.mark_of_type(goal) == ProofMark::Proof;
+    if !inside {
+        return elaborate(cx);
+    }
+    e.decl.proof_depth.set(e.decl.proof_depth.get() + 1);
+    let _leave = Leave(&e.decl.proof_depth);
+    elaborate(cx)
 }
 
 /// `arg`, inserted for a parameter of type `dom` that the caller didn't

@@ -163,13 +163,17 @@ own theorems are sealed already):
 
 - every proof `auto` finds for an `auto` parameter whose type is a proposition: a recursive
   call's `decreasing` argument, an index's bound (`xs.getLt 0`'s `0 < xs.length`), any other
-  (`lift::auto_proof_arg`, at the places an `auto` argument is inserted; SW-6159);
+  (`lift::auto_proof_arg`, at the places an `auto` argument is inserted, including on the way to a
+  named argument, `two x y [q := …]`'s `p`; SW-6159, SW-6165);
 - every argument given by name, `[h := …]`, whose parameter's type is a proposition, a tactic
   or a plain proof term (`[fits := Nat.leAddRight n 2]`, `[decreasing := …]`; SW-6159);
 - every tactic expression whose goal is a proposition: `arithmetic`, `rewrite`, `cases`,
   `byFacts`, `algebra` and `walk` (not `byComputing`, whose term is `Refl` and mentions
   nothing).
 
+A proof found or written inside a proof that is being lifted stays inside it, not a theorem of
+its own: `Nat.gcd`'s `[decreasing := Nat.modLt a (Succ c)]` holds the `Succ c ≠ 0` that `auto`
+finds for `Nat.modLt` (`lift::inside_proof`, a depth count on the declaration's state, SW-6165).
 A proposition is told as the tactics' goals are, by the type's proof mark (`Ctx::mark_of_type`):
 an argument whose parameter type isn't known to be one yet (it still holds an unsolved
 metavariable, say) stays inline. Not lifted: a plain proof term passed positionally (`less (n + 2) n
