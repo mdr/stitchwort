@@ -74,21 +74,20 @@ def ringPositions (side ring: Nat): List Position :=
 --| The lights of a square ring, clockwise from its top left corner.
 type Ring = List LightId
 
---| The next `steps` lights along the border, going on from `current` away from `before`.
-def walkOn (wiring: Wiring) (before current: LightId): (steps: Nat) → {Fail} Ring
-  | 0 => []
-  | Succ fewer =>
-    let next :=
-      wiring.borderNeighbours current
-        |> .filter (other => other != before)
-        |> .only
-        |> .orFail "the border doesn't go on in one way from light ${current.value}"
-    [next, ..walkOn wiring current next fewer]
-
 def borderLength (side: Nat): Nat := 4 * (side - 1)
 
 def walkBorder (wiring: Wiring) (corner: Corner) (side: Nat): {Fail} Ring :=
-  [corner.light, corner.alongTop, ..walkOn wiring corner.light corner.alongTop (borderLength side - 2)]
+  --| The next `steps` lights along the border, going on from `current` away from `before`.
+  def walkOn (before current: LightId): (steps: Nat) → {Fail} Ring
+    | 0 => []
+    | Succ fewer =>
+      let next :=
+        wiring.borderNeighbours current
+          |> .filter (other => other != before)
+          |> .only
+          |> .orFail "the border doesn't go on in one way from light ${current.value}"
+      [next, ..walkOn current next fewer]
+  [corner.light, corner.alongTop, ..walkOn corner.light corner.alongTop (borderLength side - 2)]
 
 --| The ring inside `outer`: each light on it has at most one unplaced neighbour, the one inward, and
 --| the two next to a corner share theirs.
