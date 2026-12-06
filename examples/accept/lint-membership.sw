@@ -1,11 +1,11 @@
 -- expect-warning: L-MEMBERSHIP
 -- Membership written the long way is `x ∈ c`: `List.Mem x xs` (and `¬ List.Mem
--- x xs`, `x ∉ xs`), a set's, a map's or a bag's `s.contains x = True`, and a
--- `Bool` test `s.contains x` on a set, a map or a bag (and `!s.contains x`).
+-- x xs`, `x ∉ xs`), a set's, a map's, a bag's or a bimap's `s.contains x = True`, and a
+-- `Bool` test `s.contains x` on a set, a map, a bag or a bimap (and `!s.contains x`).
 -- The lint `membership` (a hint) says so, and its fix writes it, as the same
 -- term. An operand that binds more loosely than `∈`, and the whole where a
 -- tighter operator is next to it, get brackets.
-import Std (List, Nat, Bool, Set, Map, Bag, Text, Option)
+import Std (List, Nat, Bool, Set, Map, Bag, BiMap, Text, Option)
 
 theorem inList ∀ (x: Nat) (xs: List Nat) (h: List.Mem x xs): List.Mem x xs := h
 
@@ -19,6 +19,8 @@ theorem inMap ∀ (k: Nat) (m: Map Nat Text) (h: Map.contains m k = True): m.con
 
 theorem inBag ∀ (x: Nat) (b: Bag Nat) (h: b.contains x = True): b.contains x = True := h
 
+theorem inBimap ∀ (k: Nat) (m: BiMap Nat Text) (h: m.contains k = True): m.contains k = True := h
+
 theorem notInBag ∀ (x: Nat) (b: Bag Nat) (h: !(b.contains x = True)): !(b.contains x = True) := h
 
 theorem appended ∀ (x: Nat) (xs ys: List Nat) (h: List.Mem x (xs ++ ys)): List.Mem x (xs ++ ys) := h
@@ -28,6 +30,8 @@ def seenSet (x: Nat) (s: Set Nat): Bool := s.contains x
 def freshSet (x: Nat) (s: Set Nat): Bool := !s.contains x
 
 def seenBag (x: Nat) (b: Bag Nat): Bool := b.contains x
+
+def seenBimap (k: Nat) (m: BiMap Nat Text): Bool := m.contains k
 
 def freshBag (x: Nat) (b: Bag Nat): Bool := !b.contains x
 

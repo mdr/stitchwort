@@ -502,9 +502,9 @@ pub const LINTS: &[Lint] = &[
         class: FixClass::SameTerm,
         looks: "statements, definitions' and theorems' bodies, and tests",
         fix: Some("Write ∈"),
-        doc: "`List.Mem x xs`, a set's, a map's or a bag's `s.contains x = True`, and a `Bool` \
-              test `s.contains x` on a set, a map or a bag are `x ∈ s` (and `x ∉ s` for their \
-              negations)",
+        doc: "`List.Mem x xs`, a set's, a map's, a bag's or a bimap's `s.contains x = True`, and a \
+              `Bool` test `s.contains x` on a set, a map, a bag or a bimap are `x ∈ s` (and `x ∉ s` \
+              for their negations)",
     },
     Lint {
         name: "membership-list",
@@ -1204,12 +1204,14 @@ impl Elaborator {
     }
 
     /// Which library `contains` the call of a membership names, if any:
-    /// `Set.contains`, `Map.contains`, `Bag.contains` or `List.contains`.
+    /// `Set.contains`, `Map.contains`, `Bag.contains`, `BiMap.contains` or
+    /// `List.contains`.
     fn contains_owner(&self, m: &Membership) -> Option<Container> {
         [
             (Container::Set, "Set.contains"),
             (Container::Map, "Map.contains"),
             (Container::Bag, "Bag.contains"),
+            (Container::BiMap, "BiMap.contains"),
             (Container::List, "List.contains"),
         ]
         .into_iter()
@@ -1224,14 +1226,14 @@ impl Elaborator {
     }
 
     /// The membership lint for `expr`, written the long way: `List.Mem x
-    /// xs`; a set's, a map's or a bag's `s.contains x = True`; a `Bool` test
-    /// `s.contains x` on a set, a map or a bag (the same term as `x ∈ s`), or
-    /// on a list (convertible: `x ∈ xs` there is decided by `List.decMem`);
-    /// each also under `!`. Whether a `contains` is a `Bool` test is the
-    /// checker's note, since `x ∈ s` is a proposition where nothing asks for
-    /// a `Bool`. A `contains` checked while its container's type or the type
-    /// expected was unknown is left alone: `∈` would not wait for them as the
-    /// call does, and would be another term.
+    /// xs`; a set's, a map's, a bag's or a bimap's `s.contains x = True`; a
+    /// `Bool` test `s.contains x` on a set, a map, a bag or a bimap (the same
+    /// term as `x ∈ s`), or on a list (convertible: `x ∈ xs` there is decided
+    /// by `List.decMem`); each also under `!`. Whether a `contains` is a
+    /// `Bool` test is the checker's note, since `x ∈ s` is a proposition where
+    /// nothing asks for a `Bool`. A `contains` checked while its container's
+    /// type or the type expected was unknown is left alone: `∈` would not wait
+    /// for them as the call does, and would be another term.
     fn membership_lint(&self, m: &Membership, expr: &Expr) -> Option<Diagnostic> {
         if matches!(
             strip_brackets(m.container),
@@ -1297,9 +1299,9 @@ impl Elaborator {
             )
         } else {
             d.with_note(
-                "`x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map or \
-                 a bag, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, \
-                 \"Logic notation\"); the quick fix \"Write ∈\" does it",
+                "`x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a \
+                 bag or a bimap, where a `Bool` is expected `c.contains x`: the same term \
+                 (docs/syntax.md, \"Logic notation\"); the quick fix \"Write ∈\" does it",
             )
         })
     }
@@ -2733,6 +2735,7 @@ enum Container {
     Set,
     Map,
     Bag,
+    BiMap,
 }
 
 /// A membership written the long way, possibly under `!` or `¬`, which
