@@ -45471,12 +45471,12 @@
     {
       "id": 6152,
       "title": "instances_beside skips instances whose interface or type isn't a data type (library.rs:758-763): list any such instances; could be found only when their file happens to load",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "F2 from SW-6150 §11. Possible T2 issue (cache/loading changing an answer); a short check first.",
+      "body": "F2 from SW-6150 §11. Possible T2 issue (cache/loading changing an answer); a short check first.\n\nFound: instances_beside took the last interface argument as the type, so 8 ToList instances (item type a, a variable) were never checked; Option.instToList (Option is core) was in Option/Option.sw, so [..o] failed unless another use loaded that file (T2). Fixed: rule checks all args; Option.toList+instance moved to core/ToList.sw. Tests: std_library an_instance_of_a_two_parameter_interface_is_placed_by_its_types, spreading_an_option_needs_no_other_library_file. The other 7 ToList instances sit beside their type; 9 Decidable instances (exempt) sit beside their proposition's head, spot-checked.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
