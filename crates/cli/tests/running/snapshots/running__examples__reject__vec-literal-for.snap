@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-VEC-LITERAL] Error: a `Vec` literal can't have a `for` item
+   ╭─[ reject/vec-literal-for.sw:6:42 ]
+   │
+ 6 │ def doubled (xs: List Nat): Vec Nat 2 := [for x in xs => x * 2]
+   │                                          ───────────┬──────────  
+   │                                                     ╰──────────── a `Vec`'s length is in its type, and this item's number of items depends on what it runs over
+   │ 
+   │ Note: to keep a vector's length, map over it: `v.map f`
+───╯

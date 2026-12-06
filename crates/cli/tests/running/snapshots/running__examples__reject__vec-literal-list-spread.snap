@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-VEC-LITERAL] Error: a `Vec` literal can only spread a `Vec`, not a `List Nat`
+   ╭─[ reject/vec-literal-list-spread.sw:5:49 ]
+   │
+ 5 │ def withList (xs: List Nat): Vec Nat 3 := [0, ..xs]
+   │                                                 ─┬  
+   │                                                  ╰── this is a `List Nat`
+   │ 
+   │ Note: spread a `Vec`; for a list, `Vec.fromList xs` has length `xs.length`, and `Vec.ofList n xs` checks it is `n`
+───╯

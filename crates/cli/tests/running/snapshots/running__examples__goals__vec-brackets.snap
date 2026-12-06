@@ -1,0 +1,28 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[GOAL] Goal: in `twoMore`
+   ╭─[ goals/vec-brackets.sw:5:91 ]
+   │
+ 5 │ theorem twoMore ∀ (x y: Nat) (v: Vec Nat n): VCons x (VCons y v) = VCons y (VCons x v) := ?
+   │                                                                                           ┬  
+   │                                                                                           ╰── n: Nat
+   │                                                                                               x: Nat
+   │                                                                                               y: Nat
+   │                                                                                               v: Vec Nat n
+   │                                                                                               ⊢ [x, y, ..v] = [y, x, ..v]
+───╯
+[GOAL] Goal: in `closed`
+   ╭─[ goals/vec-brackets.sw:7:65 ]
+   │
+ 7 │ theorem closed: (VCons 1 (VCons 2 VNil): Vec Nat 2) = [2, 1] := ?
+   │                                                                 ┬  
+   │                                                                 ╰── ⊢ [1, 2] = [2, 1]
+   │ 
+   │ Note: this statement is false:
+   │       `[1, 2] = [2, 1]` is false:
+   │         left:  [1, 2]
+   │         right: [2, 1]
+   │         first difference at .VCons.x: 1 vs 2
+───╯

@@ -170,6 +170,7 @@ const LIBRARY: &[Builtin] = &[
     Builtin::NonEmptyList,
     Builtin::NonEmptyListPrependList,
     Builtin::NonEmptyListAppendList,
+    Builtin::Vec,
     Builtin::ListAllReads,
     Builtin::ListAllReadsFalse,
     Builtin::ListAnyReads,
@@ -450,6 +451,10 @@ builtins! {
     NonEmptyList = "NonEmptyList": Data,
     NonEmptyListPrependList = "NonEmptyList.prependList": Def => "[a] prefix xs",
     NonEmptyListAppendList = "NonEmptyList.appendList": Def => "[a] xs ys",
+    // `Vec a n` (std/Vec/Vec.sw): list literals and list patterns build and
+    // match its `VNil` and `VCons` where it is the expected type
+    // (docs/proposals/vec-literals.md)
+    Vec = "Vec": Data,
     Pair = "Pair": Data,
     MkPair = "MkPair": Ctor(Builtin::Pair),
     Fst = "Pair.fst": Def,

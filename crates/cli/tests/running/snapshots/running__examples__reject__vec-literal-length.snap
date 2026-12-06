@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-VEC-LENGTH] Error: this list has 3 items, but a `Vec Nat 4` has 4
+   ╭─[ reject/vec-literal-length.sw:6:24 ]
+   │
+ 6 │ def four: Vec Nat 4 := [1, 2, 3]
+   │                        ────┬────  
+   │                            ╰────── a `Vec Nat 4` is expected here
+───╯

@@ -648,7 +648,15 @@ impl Elaborator {
             .collect();
         let shown = |l: usize| self.show_column(l, shapes, true);
         let here = Some((d, c));
-        if reg.ctor(Builtin::Nil) == here {
+        // A `Vec` is matched with list patterns too (`[]`, `[x, ..rest]`).
+        let vec = reg.loaded_data(Builtin::Vec);
+        let is_nil = |d: DataId, c: usize| {
+            reg.ctor(Builtin::Nil) == Some((d, c)) || (vec == Some(d) && c == 0)
+        };
+        let is_cons = |d: DataId, c: usize| {
+            reg.ctor(Builtin::Cons) == Some((d, c)) || (vec == Some(d) && c == 1)
+        };
+        if is_nil(d, c) {
             return "[]".to_string();
         }
         // A `Char` is a character pattern or `_`, never its `MkChar` cell.
@@ -674,16 +682,14 @@ impl Elaborator {
         // A `NonEmptyList` is matched with list patterns (`[x, ..rest]`), so
         // it's shown as one: its head, then its tail's elements.
         let non_empty = reg.loaded_data(Builtin::NonEmptyList) == Some(d);
-        if (non_empty || reg.ctor(Builtin::Cons) == here) && fields.len() == 2 {
+        if (non_empty || is_cons(d, c)) && fields.len() == 2 {
             // `[a, b, ..]`: the elements down to the end, which is `[]`, or
             // a tail nothing looked at.
             let mut items = vec![self.show_column(fields[0], shapes, false)];
             let mut tail = fields[1];
             loop {
                 match shapes.get(&tail) {
-                    Some(Shape::Ctor { d, c, base })
-                        if reg.ctor(Builtin::Cons) == Some((*d, *c)) =>
-                    {
+                    Some(Shape::Ctor { d, c, base }) if is_cons(*d, *c) => {
                         let ctor = &g.data(*d).ctors()[*c];
                         let explicit: Vec<usize> = (0..ctor.fields.len())
                             .filter(|&i| !ctor.implicit.get(i).copied().unwrap_or(false))
@@ -695,7 +701,7 @@ impl Elaborator {
                         items.push(self.show_column(explicit[0], shapes, false));
                         tail = explicit[1];
                     }
-                    Some(Shape::Ctor { d, c, .. }) if reg.ctor(Builtin::Nil) == Some((*d, *c)) => {
+                    Some(Shape::Ctor { d, c, .. }) if is_nil(*d, *c) => {
                         return format!("[{}]", items.join(", "));
                     }
                     _ => break,

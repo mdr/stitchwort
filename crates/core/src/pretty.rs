@@ -1371,6 +1371,15 @@ impl<'g> Printer<'g> {
                 };
                 (text, prec)
             }
+            // A `Vec`, in the brackets that write it where one is expected,
+            // its lengths hidden: `VCons x v` is `[x, ..v]`
+            // (docs/proposals/vec-literals.md).
+            Term::Ctor(d, c, args)
+                if is_loaded(self.g, Builtin::Vec, *d)
+                    && ((*c == 0 && args.is_empty()) || (*c == 1 && args.len() == 3)) =>
+            {
+                (self.bracket_items(names, &vec_pieces(term)), Prec::Atom)
+            }
             // A `NonEmptyList`, in the brackets that write it where one is
             // expected: `[1, 2]`, `[x, ..xs]` (docs/proposals/non-empty-lists.md §7).
             Term::Ctor(d, 0, args)
@@ -4381,6 +4390,30 @@ fn list_pieces<'t>(g: &Ev, term: &'t Term, started: bool) -> Option<Vec<ListPiec
                 return Some(pieces);
             }
             _ => return None,
+        }
+    }
+}
+
+/// `term`, a `VNil` or `VCons` of the library's `Vec`, read as the inside
+/// of `[...]`: the items of its `VCons` cells, and what ends the chain if it
+/// isn't `VNil`, as a spread.
+fn vec_pieces(term: &Term) -> Vec<ListPiece<'_>> {
+    let mut pieces = Vec::new();
+    let Term::Ctor(vec, _, _) = term.strip_loc() else {
+        return pieces;
+    };
+    let mut term = term.strip_loc();
+    loop {
+        match term {
+            Term::Ctor(d, 1, args) if d == vec && args.len() == 3 => {
+                pieces.push(ListPiece::Item(&args[1]));
+                term = args[2].strip_loc();
+            }
+            Term::Ctor(d, 0, args) if d == vec && args.is_empty() => return pieces,
+            _ => {
+                pieces.push(ListPiece::Spread(term));
+                return pieces;
+            }
         }
     }
 }

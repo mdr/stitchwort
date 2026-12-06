@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-VEC-LITERAL] Error: a `Vec` literal can't have a guarded item
+   ╭─[ reject/vec-literal-guarded.sw:6:36 ]
+   │
+ 6 │ def maybe (c: Bool): Vec Nat 1 := [if c => 1]
+   │                                    ────┬────  
+   │                                        ╰────── a `Vec`'s length is in its type, and this item is there only when its condition holds
+   │ 
+   │ Note: build a `List` and convert it with `Vec.fromList`, whose length is the list's, or give both cases an item, `if c then x else y`
+───╯
