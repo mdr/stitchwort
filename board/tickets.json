@@ -45246,7 +45246,7 @@
     {
       "id": 6136,
       "title": "AoC 2026 day 4 Butterflies.sw:408 rewrite finds no root.pow 0 (goal shows 1 % Mod.size n) since lazy natives",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [],
@@ -45254,7 +45254,10 @@
       "body": "Overmind cycle 1 (6 Dec, 5b6b55f26) aoc-check: E-REWRITE-NOTHING at aoc/src/Aoc/Year2026/Day04/Periodicity/Proofs/Butterflies.sw:408:63 in initialHolds (12 dependants). Step: rewrite first, none, Mod.powZero root, Mod.mulOne (values.getOr start Mod.zero). Last pass 628519dd2; file unchanged since 4 Dec. Suspect lazy natives (c7c6d79cf) computing root.pow 0 in the goal against D3964 (as written). Checked with SW-6129 first; own lane if that fix doesn't cover it.\n\nSW-6129 (Opus) reproduced it: not covered by the display fix; Note 1 shows the rewrite target already computed into (1 % Mod.size n) where root.pow 0 should be a call, so the cause is in how rewrite builds/reads its goal under lazy natives. Namespace is Aoc.Year2026.Day04.Periodicity.Proofs.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
-      "commits": []
+      "commits": [
+        "b1928dae0",
+        "4121d126d"
+      ]
     },
     {
       "id": 6137,
