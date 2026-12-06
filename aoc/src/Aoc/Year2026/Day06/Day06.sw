@@ -1,10 +1,12 @@
 namespace Aoc.Year2026.Day06
 import Std (Fail, IO, List, Map, Nat, NonEmptyList, Parse, Set, Text, UndirectedGraph)
-import Aoc.Common (Position)
+import Aoc.Common (Coords, Position, YDown)
 
 def main(): {IO, Fail} () :=
   let manual := IO.readAll() |> parseManual
   IO.print "Part 1: ${(solvePart1 manual).value}"
+  let found := solvePart2 manual anchors (light := LightId 2026)
+  IO.print "Part 2: ${found.x},${found.y}"
 
 type LightId = new Nat
 
@@ -29,7 +31,7 @@ def Instruction.wires (instruction: Instruction): List (LightId, LightId) :=
 
 type Wiring = UndirectedGraph LightId
 
-def Wiring.fromManual (manual: Manual): Wiring := UndirectedGraph.fromEdges (manual.toList.flatMap .wires)
+def Manual.toWiring (manual: Manual): Wiring := UndirectedGraph.fromEdges (manual.toList.flatMap .wires)
 
 --| A light inside the grid has four neighbours; one on its border has fewer.
 def interiorDegree: Nat := 4
@@ -53,6 +55,11 @@ def Layout.fromPairs (pairs: List (Position, LightId)): Layout :=
 
 def Layout.at (layout: Layout) (position: Position): {Fail} LightId :=
   layout.lights.get position |> .orFail "nothing is placed at row ${position.row}, column ${position.column}"
+
+def Layout.positionOf (layout: Layout) (light: LightId): {Fail} Position :=
+  layout.lights.toList.find ((_, placed) => placed == light)
+    |> .map Pair.fst
+    |> .orFail "light ${light.value} isn't in the grid"
 
 def Layout.unplaced (layout: Layout) (lights: Set LightId): List LightId :=
   lights.toList.filter (light => light ∉ layout.placed)
@@ -116,7 +123,62 @@ def layOut (wiring: Wiring) (side: Nat): {Fail} Layout :=
   (1 ..< side / 2 + 1).foldLeft (layOutBorder wiring side) (fillRing wiring side)
 
 def solvePart1 (manual: Manual): {Fail} LightId :=
-  let wiring := Wiring.fromManual manual
+  let wiring := manual.toWiring
   let side := gridSide wiring
   let middle := side / 2
   layOut wiring side |> .at { row = middle, column = middle }
+
+--| A light the manual says where to put, to orient the grid.
+type Anchor = { light: LightId, at: Coords YDown }
+
+def anchors: List Anchor := [
+  { light = LightId 1, at = { x = 47, y = 30 } },
+  { light = LightId 2, at = { x = 29, y = 59 } },
+  { light = LightId 3, at = { x = 56, y = 35 } }
+]
+
+def fullTurn: Nat := 4
+
+--| One of the square's eight symmetries: a reflection in the diagonal or not, then quarter turns.
+type Orientation = { mirrored: Bool, quarters: Nat }
+
+def orientations: List Orientation :=
+  [for mirrored in [False, True], quarters in 0 ..< fullTurn => { mirrored, quarters }]
+
+def Orientation.apply (orientation: Orientation) (coords: Coords YDown): Coords YDown :=
+  let reflected := if orientation.mirrored then { x = coords.y, y = coords.x } else coords
+  reflected.turned orientation.quarters
+
+--| Where a grid position goes on the airfield: oriented, spaced out, then moved.
+type Placement = {
+  orientation: Orientation,
+  spacing: Int,
+  offset: Coords YDown
+}
+
+def Placement.place (placement: Placement) (position: Position): Coords YDown :=
+  placement.offset + (placement.orientation.apply position.toCoords).times placement.spacing
+
+def sameCoords (coords other: Coords YDown): Bool := coords.x == other.x && coords.y == other.y
+
+--| The placement in this orientation that puts every anchored position where it's anchored, if any:
+--| the first two settle the spacing and offset, and every anchor must then agree.
+def fitPlacement (anchored: List (Position, Coords YDown)) (orientation: Orientation): Option Placement :=
+  match anchored with
+    | [(first, firstAt), (second, secondAt), .._] =>
+      let oriented := orientation.apply first.toCoords
+      let spacing := (firstAt.distance secondAt / oriented.distance (orientation.apply second.toCoords)).toInt
+      let placement := { orientation, spacing, offset = firstAt - oriented.times spacing }
+      if anchored.all ((position, at) => sameCoords (placement.place position) at) then Some placement else None
+    | _ => None
+
+def solvePart2 (manual: Manual) (anchors: List Anchor) (light: LightId): {Fail} Coords YDown :=
+  let wiring := manual.toWiring
+  let layout := layOut wiring (gridSide wiring)
+  let anchored := anchors.map (anchor => (layout.positionOf anchor.light, anchor.at))
+  let placement :=
+    orientations.filterMap (fitPlacement anchored)
+      |> match
+        | [only] => only
+        | fits => Fail.fail "${fits.length} orientations put the anchors where they go, not one"
+  placement.place (layout.positionOf light)
