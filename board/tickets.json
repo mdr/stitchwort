@@ -45827,7 +45827,7 @@
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "From SW-6172; useful whatever D3993 decides; stage 2 of vec-literals.md needs append and cast.\n\nFolded into Vec brackets stage 2 (6 Dec).",
+      "body": "From SW-6172; useful whatever D3993 decides; stage 2 of vec-literals.md needs append and cast.\n\nFolded into Vec brackets stage 2 (6 Dec).\n\nDone in SW-6185 (f9a93c1bd).",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
@@ -45996,12 +45996,12 @@
     {
       "id": 6185,
       "title": "Vec brackets stage 2: Vec.append and Vec.cast with lemmas; spreads anywhere and several spreads in a Vec literal ([..u, x, ..v]); drop the not-yet refusal",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "docs/proposals/vec-literals.md stage 2 (D3993, D3994). Absorbs SW-6173 (Vec.append/snoc/cast). Opus, est. 45 min.",
+      "body": "docs/proposals/vec-literals.md stage 2 (D3993, D3994). Absorbs SW-6173 (Vec.append/snoc/cast). Opus, est. 45 min.\n\nDone (lane, 6 Dec): std Vec.append/snoc/cast + 12 lemmas (f9a93c1bd); spreads anywhere in Vec literals as Vec.append, E-VEC-LENGTH with Nat.addComm/Vec.cast note for reordered lengths, middle-spread refusal dropped (794bdd2a3). Hash pairs equal (vec-brackets-spreads); existing vec hashes unchanged. Vec.cast takes the vector first (v.cast h), per L-RECEIVER-FIRST, not (h, v) as in the brief.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
