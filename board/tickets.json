@@ -45354,8 +45354,8 @@
     {
       "id": 6143,
       "title": "std_library: decision-procedure list misses List.decSubset; index misses .time/.unfold names (two failing driver tests)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
@@ -45471,8 +45471,8 @@
     {
       "id": 6152,
       "title": "instances_beside skips instances whose interface or type isn't a data type (library.rs:758-763): list any such instances; could be found only when their file happens to load",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
