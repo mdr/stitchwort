@@ -45996,7 +45996,7 @@
     {
       "id": 6185,
       "title": "Vec brackets stage 2: Vec.append and Vec.cast with lemmas; spreads anywhere and several spreads in a Vec literal ([..u, x, ..v]); drop the not-yet refusal",
-      "status": "next",
+      "status": "doing",
       "agent": "Opus",
       "where": "",
       "labels": [],
