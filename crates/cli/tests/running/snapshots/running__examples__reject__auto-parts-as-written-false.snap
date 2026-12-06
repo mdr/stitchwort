@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-FALSE] Error: `Nat.pow 2 (Succ k) ≠ 0 ∧ 2 < 1` is false, so `needs` can't be called
+   ╭─[ reject/auto-parts-as-written-false.sw:8:26 ]
+   │
+ 8 │ def use (k: Nat): Nat := needs k
+   │                          ───┬───  
+   │                             ╰───── this needs a proof that can't exist
+───╯

@@ -151,6 +151,11 @@ pub(crate) struct Attempt {
     pub(crate) awaited_helpers: RefCell<Option<HashSet<usize>>>,
     /// While `unify::unify_solving_arguments` runs. Set by a guard.
     pub(crate) solving_arguments: Cell<bool>,
+    /// Whether `unify::solve` writes a call that steps at once as the call,
+    /// not its first step: `Nat.pow 2 (Succ k)`, not `Nat.pow 2 k * 2`, so
+    /// a decision procedure can be matched against the part of a goal an
+    /// unknown stands for as written (`auto.rs`). Set by a guard.
+    pub(crate) calls_as_written: Cell<bool>,
     /// While `unify::unify_abstracting` runs. Set by a guard.
     pub(crate) abstracting: Cell<bool>,
     /// While `unify::unify_reading_arguments` runs. Set by a guard.
@@ -281,6 +286,7 @@ impl Attempt {
             postponed: _,
             awaited_helpers: _,
             solving_arguments: _,
+            calls_as_written: _,
             abstracting: _,
             reading_arguments: _,
             read_an_argument: _,
@@ -338,6 +344,7 @@ impl Attempt {
             postponed: _,
             awaited_helpers: _,
             solving_arguments: _,
+            calls_as_written: _,
             abstracting: _,
             reading_arguments: _,
             read_an_argument: _,
@@ -411,6 +418,7 @@ impl Attempt {
             postponed: _,
             awaited_helpers: _,
             solving_arguments: _,
+            calls_as_written: _,
             abstracting: _,
             reading_arguments: _,
             read_an_argument: _,
@@ -474,6 +482,7 @@ impl Attempt {
             postponed: _,
             awaited_helpers: _,
             solving_arguments: _,
+            calls_as_written: _,
             abstracting: _,
             reading_arguments: _,
             read_an_argument: _,

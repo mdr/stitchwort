@@ -181,6 +181,12 @@ pub struct Ctx<'e> {
     /// The call whose automatic argument is being proved, named in an
     /// `E-AUTO-FALSE` message (`auto.rs`).
     pub(crate) auto_call: Option<String>,
+    /// Whether [`crate::auto::decide`] also matches a proposition as
+    /// written when the decision it finds for the computed form is stuck:
+    /// set only while `auto` retries a stuck goal as written, so the parts
+    /// of `Nat.pow 2 (Succ k) ≠ 0 ∧ 1 < 2` are decided as written too, and
+    /// no decision that settles today changes (`auto.rs`).
+    pub(crate) parts_as_written: bool,
     /// The levels of the unnamed guards' facts in scope (`if c` in a proof
     /// arm), bound as `_`: the goal lists them under the context
     /// (display only).
@@ -345,6 +351,7 @@ impl Saved {
             reify_display: c.reify_display.clone(),
             cases: c.cases.clone(),
             auto_call: None,
+            parts_as_written: false,
             guard_facts: Vec::new(),
             guard_copies: Rc::from([]),
             guard_splits: Rc::from([]),
@@ -499,6 +506,7 @@ impl<'e> Ctx<'e> {
             reify_display: None,
             cases: None,
             auto_call: None,
+            parts_as_written: false,
             guard_facts: Vec::new(),
             guard_copies: Rc::from([]),
             guard_splits: Rc::from([]),
@@ -542,6 +550,7 @@ impl<'e> Ctx<'e> {
             reify_display: None,
             cases: None,
             auto_call: None,
+            parts_as_written: false,
             guard_facts: Vec::new(),
             guard_copies: Rc::from([]),
             guard_splits: Rc::from([]),
