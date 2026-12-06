@@ -1,5 +1,5 @@
 {
-  "next": 6159,
+  "next": 6161,
   "tickets": [
     {
       "id": 47,
@@ -45399,15 +45399,26 @@
     {
       "id": 6146,
       "title": "Importers need only statements, stage 1: proofs nested in definitions become sealed theorems (D3977)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "docs/proposals/importer-needs.md §3.2, §10 stage 1. D3976/D3977 yes (Matt, 6 Dec). Expected: 90 min.",
+      "body": "docs/proposals/importer-needs.md §3.2, §10 stage 1. D3976/D3977 yes (Matt, 6 Dec). Expected: 90 min.\n\nMerged 6 Dec after Opus review + re-review (docs/reviews/SW-6146-lifted-proofs-review.md): F1-F6 and R1 fixed, duplicate %proof numbering fixed with a hash_stability check. Opus, ~60+40+22+9 min (est. 90). Findings: lift other auto proof args and [h := ...] proof args; proofs capturing %rec stay inline (stage 3 should count how many keep Omega edges); goal display misses walkDown k = Succ _ hypothesis.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
-      "commits": []
+      "commits": [
+        "0cf65f74a",
+        "a5b9c3802",
+        "3edef8537",
+        "df39ab329",
+        "cca271e64",
+        "f5909c458",
+        "12b188e89",
+        "052db7107",
+        "ce90cee91",
+        "79e84361f"
+      ]
     },
     {
       "id": 6147,
@@ -45567,6 +45578,32 @@
       "labels": [],
       "epic": "std-library",
       "body": "From SW-6152; T2.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6159,
+      "title": "Lift remaining proof arguments too: other auto proof args (index bounds) and non-tactic [h := …] proofs (importer-needs §3.2 \"Not yet\")",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From SW-6146.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6160,
+      "title": "Goal display omits the scrutinee equation (walkDown k = Succ _) from a match on a recursive call (examples/goals/decreasing-goal-beside-match.sw)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From SW-6146; may predate it.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
