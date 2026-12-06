@@ -25,11 +25,13 @@ expression: output
    │
  9 │ theorem asciiOnly (c: Char): Char.toNat c < 128 := byComputing
    │                                                    ─────┬─────  
-   │                                                         ╰─────── `c.code <= 127` and `True` aren't equal
+   │                                                         ╰─────── `c.toNat < 128` and `True` aren't equal
    │ 
    │ Note 1: this statement is false; a counterexample:
    │           c = '\u{80}'
    │         `c.toNat < 128` is false
    │ 
-   │ Note 2: (see the note above: "`byComputing` proves `a =…")
+   │ Note 2: computing the left side gives `c.code <= 127`
+   │ 
+   │ Note 3: (see the note above: "`byComputing` proves `a =…")
 ───╯

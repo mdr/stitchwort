@@ -14,7 +14,7 @@ expression: "serde_json::to_string_pretty(&report).unwrap()"
     "internalErrors": 0,
     "matched": "(the library's size)",
     "maxCandidates": 50,
-    "outOfBudget": 8,
+    "outOfBudget": 1,
     "tried": "(varies)",
     "truncated": true
   },
@@ -109,6 +109,6 @@ expression: "serde_json::to_string_pretty(&report).unwrap()"
   "version": 1,
   "warnings": [
     "(the library's size) declarations match the target; the first 50 were tried (--candidates N for more)",
-    "8 comparisons ran out of steps (with Std.Float.Theory.overflowHalf, Std.Float.Theory.largestBelow, Std.Float.Theory.infinityAbove and 2 more): those may match and weren't listed"
+    "1 comparison ran out of steps (with Std.Float.Theory.overflowHalf): those may match and weren't listed"
   ]
 }

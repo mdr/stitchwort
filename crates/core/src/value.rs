@@ -5244,6 +5244,22 @@ pub fn quote_shown_at_most(g: &Ev, level: usize, value: &Value, cap: u64) -> Res
     quote_as(g, level, value, Readback::Shown, Some(cap), None)
 }
 
+/// [`quote_shown_at_most`] for a goal's computed form (D3954): a native's
+/// call is also run where the calls it reads its numbers from are stuck or
+/// compute to a number, not only where they step at once
+/// ([`native_runs_shown`]): `countAbove k ys < Succ ys.length` is written
+/// `countAbove k ys ≤ ys.length`, while `xs.length * xs.length` stays the
+/// call. For printing only, so whether a native runs may depend on what is
+/// forced here.
+pub fn quote_shown_computed_at_most(
+    g: &Ev,
+    level: usize,
+    value: &Value,
+    cap: u64,
+) -> Result<Option<Term>> {
+    quote_as(g, level, value, Readback::ShownComputed, Some(cap), None)
+}
+
 /// [`quote`] for display: the normal form, but a sum stuck on an unknown is
 /// written `x + k` ([`native::nat_add_shown`], SW-895). For printing only.
 pub fn quote_unfolded_shown(g: &Ev, level: usize, value: &Value) -> Result<Term> {
@@ -5306,6 +5322,9 @@ enum Readback {
     Folded,
     /// As calls, one that steps at once by that step ([`quote_shown`]).
     Shown,
+    /// As [`Readback::Shown`], with more natives run
+    /// ([`quote_shown_computed_at_most`]).
+    ShownComputed,
     /// As calls, every one ([`quote_as_written`]).
     AsWritten,
     /// As [`Readback::Unfolded`], for display ([`quote_unfolded_shown`]).
@@ -5325,7 +5344,10 @@ impl Readback {
     fn for_display(self) -> bool {
         matches!(
             self,
-            Readback::Shown | Readback::UnfoldedShown | Readback::AsWrittenShown
+            Readback::Shown
+                | Readback::ShownComputed
+                | Readback::UnfoldedShown
+                | Readback::AsWrittenShown
         )
     }
 
@@ -5609,6 +5631,55 @@ fn pop2(done: &mut Vec<Term>) -> (Term, Term) {
     (a, b)
 }
 
+/// Whether native `id`'s call over `spine` is run in a goal's computed
+/// form ([`Readback::ShownComputed`]), though it doesn't step at once: each
+/// glued call it reads a number from, forced, is a number, stuck (no
+/// `Succ` to take off: `countAbove k ys`), a call that steps at once
+/// (`[y, ..ys].length`), or another native's call this holds for (`1 +
+/// countBig rest`). A call computing to `Succ` of something unknown that
+/// doesn't step at once (`xs.length` of a `NonEmptyList`) keeps the native
+/// a call, so the value isn't written as what that call computed to
+/// (SW-6020). Natives nest as deeply as a sum is long, so they are walked
+/// with a list.
+fn native_runs_shown(g: &Ev, id: DefId, spine: &Spine) -> Result<bool> {
+    if g.env.builtins().native(id).is_none() {
+        return Ok(false);
+    }
+    let nat = g.env.builtins().nat;
+    let mut work = vec![spine.clone()];
+    while let Some(spine) = work.pop() {
+        for elim in spine.iter() {
+            let Elim::App(arg, _) = elim else {
+                return Ok(false);
+            };
+            let mut value = force_solved(g, arg.clone())?;
+            let call = loop {
+                value = match value {
+                    call @ Value::Call(..) => break Some(call),
+                    Value::NatAdd(_, base) => force_solved(g, (*base).clone())?,
+                    Value::Ctor(d, 1, fields) if Some(d) == nat && fields.len() == 1 => {
+                        force_solved(g, fields[0].clone())?
+                    }
+                    _ => break None,
+                };
+            };
+            let Some(Value::Call(i, s, unfolding)) = call else {
+                continue;
+            };
+            let forced = force(g, Value::Call(i, s.clone(), unfolding))?;
+            if !native::nat_like(g, &forced) || matches!(forced, Value::Nat(_)) {
+                continue;
+            }
+            if g.env.builtins().native(i).is_some() {
+                work.push(s);
+            } else if !matches_at_once(g, i, &s)? {
+                return Ok(false);
+            }
+        }
+    }
+    Ok(true)
+}
+
 /// Push `id`'s call, with its arguments, to be read back as the call itself
 /// rather than as its unfolding.
 fn keep_call(level: usize, depth: usize, id: DefId, spine: &Spine, tasks: &mut Vec<QuoteTask>) {
@@ -5648,7 +5719,10 @@ fn visit(
     let value = if !mode.unfolds() {
         match force_solved(g, value)? {
             Value::Call(id, spine, _)
-                if mode.keeps_every_call() || !matches_at_once(g, id, &spine)? =>
+                if mode.keeps_every_call()
+                    || !(matches_at_once(g, id, &spine)?
+                        || mode == Readback::ShownComputed
+                            && native_runs_shown(g, id, &spine)?) =>
             {
                 keep_call(level, depth, id, &spine, tasks);
                 return Ok(());
@@ -5656,7 +5730,8 @@ fn visit(
             // Shown, a call that steps at once is read back as that one step,
             // in which the calls it returns stay folded.
             Value::Call(id, spine, _)
-                if mode == Readback::Shown && g.env.builtins().native(id).is_none() =>
+                if matches!(mode, Readback::Shown | Readback::ShownComputed)
+                    && g.env.builtins().native(id).is_none() =>
             {
                 tasks.push(QuoteTask::Visit(level, unfold_once(g, id, spine)?, depth));
                 return Ok(());
