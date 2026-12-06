@@ -45,10 +45,7 @@ type Corner = { light: LightId, below: LightId }
 
 def Wiring.getArbitraryCorner (wiring: Wiring): {Fail} Corner :=
   wiring.vertices.toList.findMap (light =>
-    (wiring.neighbours light).toList
-      |> match
-        | [below, _] => Some { light, below }
-        | _ => None)
+    (wiring.neighbours light).toList |> match some | [below, _] => { light, below })
     |> .orFail "no light has exactly two neighbours, so none is a corner"
 
 def unplaced (placed lights: Set LightId): List LightId := lights.toList.filter (light => light ∉ placed)
