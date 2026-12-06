@@ -110,7 +110,7 @@ theorem walkAlongTop ∀ (wiring: Wiring) (side: Nat) (light: Position → Light
     (wide: 3 ≤ side)
     (ends: column + steps + 1 = side):
     ∃ (lights: Vec LightId steps) => Fail.toResult (() =>
-      walkOn wiring (light (behindOnTop column)) (light { row = 0, column }) steps)
+      Wiring.discoverTopRow.walkOn wiring (light (behindOnTop column)) (light { row = 0, column }) steps)
       = Ok lights
       ∧ lights.toList = (List.rangeFrom steps (Succ column)).map (other => light { row = 0, column = other }) :=
   match steps with
@@ -124,7 +124,11 @@ theorem walkAlongTop ∀ (wiring: Wiring) (side: Nat) (light: Position → Light
           (Both
             (rewrite step,
                 Fail.toResultThen
-                  (() => walkOn wiring (light { row = 0, column }) (light { row = 0, column = Succ column }) fewer)
+                  (() =>
+                    Wiring.discoverTopRow.walkOn wiring
+                      (light { row = 0, column })
+                      (light { row = 0, column = Succ column })
+                      fewer)
                   (lights => VCons (light { row = 0, column = Succ column }) lights),
                 restOk)
             (rewrite restList)))

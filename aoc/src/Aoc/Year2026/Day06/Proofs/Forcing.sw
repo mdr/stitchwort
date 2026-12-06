@@ -170,6 +170,21 @@ theorem layOutForced ∀ (wiring: Wiring) (side: Nat) (light: Position → Light
       let (walkOk, walkList) := walked
       let top: Row (Succ last) := VCons (light { row = 0, column = 0 }) lights
       let topList: top.toList = rowOf light (Succ last) 0 := rewrite walkList
+      let topOk: Fail.toResult (() => wiring.discoverTopRow (Succ last)) = Ok top :=
+        rewrite Fail.toResultThen (() => wiring.getArbitraryCorner) (corner =>
+              (VCons corner.light (Wiring.discoverTopRow.walkOn wiring corner.below corner.light last): Row
+                (Succ last))),
+            found,
+            <- atCorner,
+            <- atBelow,
+            Fail.toResultThen
+              (() =>
+                Wiring.discoverTopRow.walkOn wiring
+                  (light { row = 1, column = 0 })
+                  (light { row = 0, column = 0 })
+                  last)
+              (lights => (VCons (light { row = 0, column = 0 }) lights: Row (Succ last))),
+            walkOk
       Exists.elim
         (rowsBelowFrom wiring
           (Succ last)
@@ -187,23 +202,9 @@ theorem layOutForced ∀ (wiring: Wiring) (side: Nat) (light: Position → Light
           Witness
             (VCons top rows)
             (Both
-              (rewrite Fail.toResultThen (() => wiring.getArbitraryCorner) (corner =>
-                    let made: Row (Succ last) := VCons corner.light (walkOn wiring corner.below corner.light last)
+              (rewrite Fail.toResultThen (() => wiring.discoverTopRow (Succ last)) (made =>
                     VCons made (rowsBelow wiring made made.toList.toSet last)),
-                  found,
-                  <- atCorner,
-                  <- atBelow,
-                  Fail.toResultThen
-                    (() =>
-                      (VCons
-                        (light { row = 0, column = 0 })
-                        (walkOn wiring (light { row = 1, column = 0 }) (light { row = 0, column = 0 }) last): Row
-                        (Succ last)))
-                    (top => VCons top (rowsBelow wiring top top.toList.toSet last)),
-                  Fail.toResultThen
-                    (() => walkOn wiring (light { row = 1, column = 0 }) (light { row = 0, column = 0 }) last)
-                    (lights => (VCons (light { row = 0, column = 0 }) lights: Row (Succ last))),
-                  walkOk,
+                  topOk,
                   Fail.toResultThen (() => rowsBelow wiring top top.toList.toSet last) (rows => VCons top rows),
                   rowsOk)
               (rewrite topList, rowsList))))
