@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: a comprehension's result can't be a guarded item
+   ╭─[ reject/list-for-item-guarded-result.sw:6:56 ]
+   │
+ 6 │ def big (xs: List Nat): List Nat := [0, for x in xs => if x > 1 => x]
+   │                                                        ──────┬──────  
+   │                                                              ╰──────── here
+   │ 
+   │ Note: its condition goes among the qualifiers, after the generator whose names it uses: `[for x in xs, if c => x]`
+───╯

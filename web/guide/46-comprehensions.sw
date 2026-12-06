@@ -45,3 +45,9 @@ theorem belowIsFlatMap ∀ (n: Nat): below n = (0 ..< n).flatMap (a => (0 ..< a)
 def greeting (name: Text) (formal: Bool): List Text := [if formal => "Dear", name, if !formal => "!"]
 
 test "greetings" := greeting "Ada" True == ["Dear", "Ada"] && greeting "Ada" False == ["Ada", "!"]
+
+-- A `for` can be one item among others too: its results are joined in at
+-- that place, the same term as the spread `..[for x in xs => x * x]`.
+def squaresFramed (xs: List Nat): List Nat := [0, for x in xs => x * x, 100]
+
+test "framed" := squaresFramed [2, 3] == [0, 4, 9, 100]

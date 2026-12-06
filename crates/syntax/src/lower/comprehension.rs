@@ -50,7 +50,8 @@ pub fn rest_at(some: Span) -> Span {
 }
 
 impl<'f> Lower<'f> {
-    /// `[for … => result]`: the calls its qualifiers stand for.
+    /// `[for … => result]`, or the item `for … => result` among others: the
+    /// calls its qualifiers stand for.
     #[inline(never)]
     pub(super) fn comprehension(&self, node: Node<'f>) -> Lowering<Expr> {
         let kind = NodeKind::Comprehension;

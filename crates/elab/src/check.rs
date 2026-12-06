@@ -7361,6 +7361,16 @@ fn non_empty_literal(
                  is empty",
             );
         }
+        let generated = |item: &Expr| {
+            matches!(item, Expr::Spread(list, _) if matches!(&**list,
+                Expr::App(f, _) if matches!(&**f, Expr::Field(_, name, _) if stitchwort_syntax::ast::generator_method(&name.text).is_some())))
+        };
+        if items.iter().any(generated) {
+            error = error.with_note(
+                "an item `for x in xs => e` counts as a spread here: when `xs` is empty, or \
+                 its conditions drop every element, it is empty",
+            );
+        }
         return Err(error);
     };
     // Checked in the order written, so a number literal in an early item
