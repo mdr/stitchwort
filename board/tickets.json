@@ -45848,15 +45848,18 @@
     {
       "id": 6175,
       "title": "Hover on a statement in a block shows the rest of the block's type, not the statement's: grid.toLayout.checkFits wiring square.side shows {Fail} LightId, should be {Fail} ()",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "editor-playground",
-      "body": "Matt, 6 Dec 2026 (VS Code screenshot). aoc/src/Aoc/Year2026/Day06/Day06.sw:128, in solvePart1; checkFits returns {Fail} () (line 121). Likely the statement's span is also the start of the sequence node (statement; rest), and hover picks that node. Reproduce in the LSP hover tests first; fix plus a hover test. DeepSeek or Sonnet, est. 20 min.",
+      "body": "Matt, 6 Dec 2026 (VS Code screenshot). aoc/src/Aoc/Year2026/Day06/Day06.sw:128, in solvePart1; checkFits returns {Fail} () (line 121). Likely the statement's span is also the start of the sequence node (statement; rest), and hover picks that node. Reproduce in the LSP hover tests first; fix plus a hover test. DeepSeek or Sonnet, est. 20 min.\n\nModel result: Sonnet, worked, 17 min (est. 25). Cause: the extension sends the selection; comp_call never noted its type, so the enclosing block's type showed. Other comp_* paths may share the gap (not checked).",
       "created": "2026-12-06",
       "updated": "2026-12-06",
-      "commits": []
+      "commits": [
+        "79a74c693",
+        "598f558bc"
+      ]
     },
     {
       "id": 6176,
