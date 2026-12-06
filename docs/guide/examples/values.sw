@@ -90,6 +90,13 @@ def averageOf (total count: Nat): Nat := total / count
 test "the average of nothing" := averageOf 10 0 == 0
 -- end division-by-zero
 
+-- begin sqrt
+def isGrid (cells: Nat): Bool := Nat.isSquare cells
+
+test "square roots round down" := Nat.sqrt 15 == 3 ∧ Nat.sqrt 16 == 4
+test "exact squares" := isGrid 16 ∧ !(isGrid 17)
+-- end sqrt
+
 -- begin chars
 def initial (name: Text): Char := match name.uncons with
   | Some (first, _) => first

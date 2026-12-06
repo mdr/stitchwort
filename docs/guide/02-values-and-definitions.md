@@ -177,6 +177,18 @@ test "the average of nothing" := averageOf 10 0 == 0
 
 Where 0 should mean something else, say so with an `if` or a guard, as `share` does in [chapter 3](03-data.md#conditions-on-cases). A claim about the result is a different matter: `x % d < d` holds only when `d` isn't 0, so the lemma that says it, `Nat.modLt`, asks for that fact, and a proof using it has to have the fact at hand ([chapter 10](10-proofs.md)). The usual way is a condition written as a statement, `if d != 0` or `if d = 0` (one `=`: equality as a statement): each branch then knows which way it went. A `Bool` test, `if d == 0`, computes `True` or `False` but tells the compiler nothing about `d`.
 
+### Square roots
+
+`Nat.sqrt n` is the square root rounded down, the largest `r` with `r * r <= n`, and `Nat.isSquare n` says whether `n` is exactly some `k * k`. Both cost about log2 `n` squarings. std proves `Nat.sqrtSquareLe` and `Nat.ltSqrtSucc` (`Nat.sqrt n` squared is at most `n`, which is below the square of the next number), that those two facts pin the root down (`Nat.sqrtUnique`), `Nat.sqrt (k * k) = k`, and `Nat.isSquareIff`.
+
+<!-- snippet: values.sw#sqrt -->
+```stitchwort
+def isGrid (cells: Nat): Bool := Nat.isSquare cells
+
+test "square roots round down" := Nat.sqrt 15 == 3 ∧ Nat.sqrt 16 == 4
+test "exact squares" := isGrid 16 ∧ !(isGrid 17)
+```
+
 ### Other number types
 
 `Float` is a 64-bit IEEE 754 double, the same as a JavaScript `number`. A literal with a decimal point is a `Float`, and `Float` never mixes with `Nat` or `Int`:
