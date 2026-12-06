@@ -1,5 +1,5 @@
 {
-  "next": 6170,
+  "next": 6171,
   "tickets": [
     {
       "id": 47,
@@ -45768,6 +45768,19 @@
         "c1660df5d",
         "9ecf2f7f0"
       ]
+    },
+    {
+      "id": 6170,
+      "title": "Std lemmas from AoC 2026 day 6: List.find/findMap/filterMap facts, Distinct-list lengths, Vec.toList.get, rangeFrom map get",
+      "status": "next",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From the AoC 2018 session, 6 Dec (Matt asked). Proved in aoc/src/Aoc/Year2026/Day06/Proofs/ (41c99966a): findFound, findNone (Fit/Anchored); findMapFound, findMapSucceeds (Forcing); filterMapAllNone, filterMapSingle (Anchored); sameMembersLength (Arrangement), coveredBySameLength (Sound); vecToListGet, vecToListGetBound (Sound); getMapRangeFrom (Check). Search std for existing ones first; std names and placement the orchestrator's call; full API docs. Std side only: the AoC session switches its day's proofs afterwards. Sonnet, est. 25 min.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
     }
   ]
 }
