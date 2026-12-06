@@ -1261,3 +1261,52 @@ fn an_absurd_arm_leaves_the_equations_around_it_numbered_by_their_place() {
 }
 
 const WALK: &str = "(k: Nat) → (motive: List (Option Nat) → Nat → Prop) → (eq1: motive [] 0) → (eq2Alt1: (x: Option Nat) → (rest: List (Option Nat)) → (a: Nat) → (b: Nat) → (x, k + 1) = (Some a, Succ b) → motive rest (walk k rest) → motive [x, ..rest] (a + b + walk k rest)) → (eq2Alt2: (x: Option Nat) → (rest: List (Option Nat)) → (∀ (a b: Nat) => x = Some a → k + 1 ≠ Succ b) → motive rest (walk k rest) → motive [x, ..rest] (walk k rest)) → (x: List (Option Nat)) → motive x (walk k x)";
+
+/// A plain `if` (no named condition) over a recursive call stays a `Bool`
+/// test in its equations and gets no `%plain` form, as long as no branch
+/// mentions its `_` proof (D3699). Lifted proofs (`owner.%proofN`) once
+/// captured `_`, which turned the equation into `¬(a ≤ b)` and gave
+/// `List.replace` and `Nat.partitionPoint` a `%plain` (SW-6146, fixed by
+/// SW-6163).
+#[test]
+fn a_plain_if_stays_a_bool_test_and_makes_no_plain_form() {
+    const PLAIN_IF: &str = r#"
+import Std (Bool, Nat, List)
+
+def countDown (n a b: Nat): Nat
+    decreasing n
+:=
+  match n with
+    | Zero => a
+    | Succ k => if a ≤ b then countDown k a b else countDown k b a
+
+def probe (xs: List Nat): List Nat := xs.replace [1] [2]
+
+def point: Nat := Nat.partitionPoint (low := 0) (high := 10) (n => n < 4)
+"#;
+    with_source(PLAIN_IF.to_string(), |s| {
+        let got = generated(s, "countDown.eq2.ifFalse");
+        assert!(
+            got.contains("(a <= b) = False"),
+            "the else case's premise is the Bool test: {got}"
+        );
+        assert!(!got.contains('¬'), "no negated proposition: {got}");
+        let g = &s.elab.ev();
+        let plain: Vec<String> = (g.env.defs().iter())
+            .map(|d| d.name().to_string())
+            .filter(|n| n.ends_with("%plain"))
+            .filter(|n| {
+                ["countDown", "List.replace", "Nat.partitionPoint"]
+                    .iter()
+                    .any(|f| n.contains(f))
+            })
+            .collect();
+        assert!(plain.is_empty(), "plain ifs get no `%plain`: {plain:?}");
+        for f in ["List.replace", "Nat.partitionPoint"] {
+            assert!(
+                g.env.defs().iter().any(|d| d.name().ends_with(f)),
+                "`{f}` was loaded"
+            );
+        }
+    });
+}
