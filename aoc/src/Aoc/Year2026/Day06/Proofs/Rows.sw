@@ -22,39 +22,38 @@ theorem nextBelow ∀ (wiring: Wiring) (side: Nat) (light: Position → LightId)
     (below: Succ row < side)
     (along: column < side)
     (placedLights: PlacedDownTo light side row placed):
-    (wiring.neighbours (light { row, column })).toList.filter (∉ placed) = [light { row = Succ row, column }] :=
+    ((wiring.neighbours (light { row, column })).difference placed).only = Some (light { row = Succ row, column }) :=
   let (injective, _, _) := arranges
   let here: Position := { row, column }
   let next: Position := { row = Succ row, column }
   let hereInside: InSquare side here := Both arithmetic along
   let nextInside: InSquare side next := Both below along
+  let neighbours := wiring.neighbours (light here)
+  let unplaced := neighbours.difference placed
   let nearNext :=
     (memNeighboursAt wiring side light here (light next) arranges hereInside).backward
       (Witness next
         (Both
           ((memGridNeighbours side here next).backward (Both (Inr (Both byComputing (Inl arithmetic))) nextInside))
           byComputing))
-  let nextUnplaced := (isPlaced: light next ∈ placed.toList) =>
-    Exists.elim
-      [goal := Void]
-      ((placedLights (light next)).forward ((Set.memToList placed (light next)).forward isPlaced))
-      (position found =>
-        let (above, columnIn, at) := found
-        let same := injective position next (Both arithmetic columnIn) nextInside at
-        arithmetic [Eq.cong Position.row same])
-  List.eqSingletonOfAll _
-    (light next)
-    (List.distinctFilter _ (∉ placed) (Set.toListDistinct (wiring.neighbours (light here))))
-    (List.memFilterIntro _
-      (∉ placed)
-      ((Set.memToList (wiring.neighbours (light here)) (light next)).backward nearNext)
-      nextUnplaced)
-    (other member =>
-      let (near, notPlaced) := List.memFilter _ (∉ placed) member
-      Exists.elim
-        ((memNeighboursAt wiring side light here other arranges hereInside).forward
-          ((Set.memToList (wiring.neighbours (light here)) other).forward near))
-        (position found =>
+  let nextNotPlaced := (isPlaced: light next ∈ placed) =>
+    Exists.elim [goal := Void] ((placedLights (light next)).forward isPlaced) (position found =>
+      let (above, columnIn, at) := found
+      let same := injective position next (Both arithmetic columnIn) nextInside at
+      arithmetic [Eq.cong Position.row same])
+  let nextUnplaced: Set.contains placed (light next) = False := match isPlaced: Set.contains placed (light next) with
+    | False => byComputing
+    | True => Void.impossible (nextNotPlaced isPlaced)
+  (Set.onlySome unplaced (light next)).backward
+    (List.eqSingletonOfAll _
+      (light next)
+      (Set.toListDistinct unplaced)
+      ((Set.memToList unplaced (light next)).backward
+        ((Set.containsDifferenceIff neighbours (light next) placed).backward (Both nearNext nextUnplaced)))
+      (other member =>
+        let (near, notPlaced) :=
+          (Set.containsDifferenceIff neighbours other placed).forward ((Set.memToList unplaced other).forward member)
+        Exists.elim ((memNeighboursAt wiring side light here other arranges hereInside).forward near) (position found =>
           let (neighbour, at) := found
           let (adjacent, inside) := (memGridNeighbours side here position).forward neighbour
           let apart := (adjacentSteps here position).forward adjacent
@@ -62,8 +61,8 @@ theorem nextBelow ∀ (wiring: Wiring) (side: Nat) (light: Position → LightId)
           if above: position.row ≤ row then
             let isPlaced: other ∈ placed :=
               (placedLights other).backward (Witness position (Both above (Both columnIn at)))
-            Void.impossible (rewrite notPlaced.read at isPlaced then cases)
-          else rewrite <- at, positionExt position next arithmetic arithmetic))
+            Void.impossible (rewrite notPlaced at isPlaced then cases)
+          else rewrite <- at, positionExt position next arithmetic arithmetic)))
 
 --| `f` run on each element of a vector listed as `xs.map h`, where on each `f` gives `k`.
 theorem vecMapFail ∀ (f: a → {Fail} b) (h: c → a) (k: c → b) (v: Vec a n) (xs: List c)
@@ -158,7 +157,7 @@ theorem rowsBelowFrom ∀ (wiring: Wiring) (side: Nat) (light: Position → Ligh
             (rowsBelowFrom wiring side light fewer
               (Succ row)
               next
-              (placed ∪ next.toList.toSet)
+              (placed ∪ next.toSet)
               arranges
               arithmetic
               nextList
@@ -169,9 +168,9 @@ theorem rowsBelowFrom ∀ (wiring: Wiring) (side: Nat) (light: Position → Ligh
                 (VCons next rest)
                 (Both
                   (rewrite Fail.toResultThen (() => wiring.discoverRow above placed) (row =>
-                        VCons row (rowsBelow wiring row (placed ∪ row.toList.toSet) fewer)),
+                        VCons row (rowsBelow wiring row (placed ∪ row.toSet) fewer)),
                       nextOk,
-                      Fail.toResultThen (() => rowsBelow wiring next (placed ∪ next.toList.toSet) fewer) (rows =>
+                      Fail.toResultThen (() => rowsBelow wiring next (placed ∪ next.toSet) fewer) (rows =>
                         VCons next rows),
                       restOk)
                   (rewrite nextList, restList))))

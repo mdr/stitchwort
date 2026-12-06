@@ -7,16 +7,6 @@ import Aoc.Common (Coords, Position, YDown, coordsExt)
 import Aoc.Common.Proofs (manhattanTimes, manhattanZeroOnly, positionExt)
 import Std (DecEq, Eq, Int, List, Nat, Option, Void)
 
-theorem findFound ∀ (xs: List a) (p: a → Bool) (y: a) (found: xs.find p = Some y): y ∈ xs ∧ p y = True := match xs with
-  | [x, ..rest] =>
-    match holds: p x with
-      | True =>
-        let same: x = y := Option.someInjective found
-        Both (Inl same) (rewrite <- same then holds)
-      | False =>
-        let (member, yHolds) := findFound rest p y found
-        Both (Inr member) yHolds
-
 theorem sameCoordsEq ∀ (coords other: Coords YDown) (same: sameCoords coords other = True): coords = other :=
   let (sameX, sameY) := same.read
   coordsExt coords other sameX.read sameY.read
@@ -77,7 +67,7 @@ theorem fitPlacementComplete ∀ (anchored: List (Position, Coords YDown)) (plac
     fitPlacement anchored placement.orientation = Some placement :=
   match placement with
     | { orientation, spacing, offset } =>
-      let (nextMember, nextOther) := findFound rest _ (next, nextAt) second
+      let (nextOther, nextMember) := List.findSome rest _ (next, nextAt) second
       let atFirst: offset + (orientation.apply first.toCoords).times spacing = firstAt :=
         fits (first, firstAt) (rewrite listed then Inl byComputing)
       let atNext: offset + (orientation.apply next.toCoords).times spacing = nextAt :=

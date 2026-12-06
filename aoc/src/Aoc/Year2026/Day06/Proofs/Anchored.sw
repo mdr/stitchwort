@@ -95,46 +95,6 @@ theorem withinOrientations ∀ (orientation: Orientation)
 
 theorem orientationsDistinct: List.Distinct orientations := (List.noRepeatsIff orientations).forward byComputing
 
-theorem filterMapAllNone ∀ (xs: List a) (f: a → Option b) (none: ∀ (x ∈ xs) => f x = None): xs.filterMap f = [] :=
-  match xs with
-    | [] => byComputing
-    | [x, ..rest] => rewrite none x (Inl byComputing), filterMapAllNone rest f (other later => none other (Inr later))
-
---| A list with no repeats, on which `f` gives something only at `chosen`, keeps only that.
-theorem filterMapSingle ∀ (xs: List a) (f: a → Option b) (chosen: a) (kept: b)
-    (distinct: List.Distinct xs)
-    (member: chosen ∈ xs)
-    (gives: f chosen = Some kept)
-    (only: ∀ (x ∈ xs) (y: b) => f x = Some y → x = chosen):
-    xs.filterMap f = [kept] :=
-  match xs, distinct with
-    | [x, ..rest], Both out restDistinct =>
-      match given: f x with
-        | Some y =>
-          let same: x = chosen := only x (Inl byComputing) y given
-          let keptSame: y = kept := Option.someInjective (rewrite <- given, same then gives)
-          let restNone: rest.filterMap f = [] := filterMapAllNone rest f (other later =>
-            match otherGiven: f other with
-              | None => byComputing
-              | Some z =>
-                let otherSame := only other (Inr later) z otherGiven
-                Void.impossible (out (rewrite same, <- otherSame then later)))
-          rewrite restNone, keptSame
-        | None =>
-          match member with
-            | Inl same => Void.impossible (rewrite <- same, given at gives then cases)
-            | Inr later => filterMapSingle rest f chosen kept restDistinct later gives (other inRest y otherGives =>
-              only other (Inr inRest) y otherGives)
-
-theorem findNone ∀ (xs: List a) (p: a → Bool) (none: xs.find p = None) (x: a) (member: x ∈ xs): p x = False :=
-  match xs with
-    | [y, ..rest] =>
-      match holds: p y with
-        | False =>
-          match member with
-            | Inl same => rewrite <- same then holds
-            | Inr later => findNone rest p none x later
-
 def Symmetry.inverse (symmetry: Symmetry): Symmetry :=
   if symmetry.transposed then
     { transposed = True, rowsReversed = symmetry.columnsReversed, columnsReversed = symmetry.rowsReversed }

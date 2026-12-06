@@ -79,16 +79,6 @@ theorem memNeighboursAt ∀ (wiring: Wiring) (side: Nat) (light: Position → Li
         rewrite <- at then (wired position next inside nextInside).backward adjacent)
   }
 
-theorem sameMembersLength ∀ [auto eq: DecEq a] (xs ys: List a)
-    (distinct: List.Distinct xs)
-    (otherDistinct: List.Distinct ys)
-    (same: ∀ (x: a) => x ∈ xs ↔ x ∈ ys):
-    xs.length = ys.length :=
-  arithmetic [
-    List.distinctLength xs ys distinct (x member => (same x).forward member),
-    List.distinctLength ys xs otherDistinct (x member => (same x).backward member)
-  ]
-
 --| A light has as many neighbours as its position has positions next to it in the square.
 theorem degreeAt ∀ (wiring: Wiring) (side: Nat) (light: Position → LightId) (position: Position)
     (arranges: Arranges wiring side light)
@@ -116,5 +106,8 @@ theorem degreeAt ∀ (wiring: Wiring) (side: Nat) (light: Position → LightId) 
   calc wiring.degree (light position)
     _ = (wiring.neighbours (light position)).toList.length := Set.sizeToList (wiring.neighbours (light position))
     _ = lights.length :=
-      sameMembersLength _ lights (Set.toListDistinct (wiring.neighbours (light position))) lightsDistinct same
+      List.lengthEqOfDistinctSameMembers _ lights
+        (Set.toListDistinct (wiring.neighbours (light position)))
+        lightsDistinct
+        same
     _ = (gridNeighbours side position).length := List.lengthMap (gridNeighbours side position) light

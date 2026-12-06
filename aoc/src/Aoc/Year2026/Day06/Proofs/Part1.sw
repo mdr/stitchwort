@@ -32,7 +32,10 @@ theorem vertexCount ∀ (wiring: Wiring) (side: Nat) (light: Position → LightI
   calc wiring.vertices.size
     _ = wiring.vertices.toList.length := Set.sizeToList wiring.vertices
     _ = (pairs.map Pair.snd).length :=
-      sameMembersLength _ _ (Set.toListDistinct wiring.vertices) (arrangedValuesDistinct light side injective) same
+      List.lengthEqOfDistinctSameMembers _ _
+        (Set.toListDistinct wiring.vertices)
+        (arrangedValuesDistinct light side injective)
+        same
     _ = side * side := rewrite List.lengthMap then lengthArrangedCells light side
 
 theorem getSquareOk ∀ (wiring: Wiring) (side: Nat)
@@ -48,7 +51,7 @@ theorem getSquareOk ∀ (wiring: Wiring) (side: Nat)
 
 --| The light a grid of the arrangement's rows has at a row and column.
 theorem gridGet ∀ (light: Position → LightId) (side: Nat)
-    (grid: Grid side)
+    (grid: SquareGrid side)
     (row column: Fin side)
     (rows: grid.toList.map Vec.toList = arrangedRows light side):
     (grid.get row).get column = light { row = row.toNat, column = column.toNat } :=

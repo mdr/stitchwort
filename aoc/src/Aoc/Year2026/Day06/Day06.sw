@@ -63,7 +63,7 @@ def Wiring.getSquare (wiring: Wiring): {Fail} Square :=
 type Row (side: Nat) = Vec LightId side
 
 --| Rows from the top.
-type Grid (side: Nat) = Vec (Row side) side
+type SquareGrid (side: Nat) = Vec (Row side) side
 
 def Wiring.discoverTopRow (wiring: Wiring): (side: Nat) → {Fail} Row side
   | 0 => VNil
@@ -84,7 +84,7 @@ def Wiring.discoverTopRow (wiring: Wiring): (side: Nat) → {Fail} Row side
 --| Under each light of `above`, its one neighbour not yet placed.
 def Wiring.discoverRow (wiring: Wiring) (above: Row side) (placed: Set LightId): {Fail} Row side :=
   def lightBelow (light: LightId): {Fail} LightId :=
-    (wiring.neighbours light).toList.filter (∉ placed)
+    (wiring.neighbours light).difference placed
       |> .only
       |> .orFail "light ${light.value} doesn't have one light under it"
   above.map lightBelow
@@ -94,17 +94,17 @@ def rowsBelow (wiring: Wiring) (above: Row side) (placed: Set LightId):
   | 0 => VNil
   | Succ fewer =>
     let row := wiring.discoverRow above placed
-    VCons row (rowsBelow wiring row (placed ∪ row.toList.toSet) (rowsToDiscover := fewer))
+    VCons row (rowsBelow wiring row (placed ∪ row.toSet) (rowsToDiscover := fewer))
 
-def layOut (wiring: Wiring) (side: Nat): {Fail} Grid side := match side with
+def layOut (wiring: Wiring) (side: Nat): {Fail} SquareGrid side := match side with
   | 0 => VNil
   | Succ belowTop =>
     let top := wiring.discoverTopRow side
-    VCons top (rowsBelow wiring top top.toList.toSet (rowsToDiscover := belowTop))
+    VCons top (rowsBelow wiring top top.toSet (rowsToDiscover := belowTop))
 
 type Layout = BiMap Position LightId
 
-def placeLights (grid: Grid side): {Fail} Layout :=
+def placeLights (grid: SquareGrid side): {Fail} Layout :=
   cells (grid.toList.map .toList) |> .toBiMap |> .orFail "a light is placed twice"
 
 def gridNeighbours (side: Nat) (position: Position): List Position := position.neighbours.filter (.within side side)
