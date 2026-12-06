@@ -1556,7 +1556,8 @@ fn operands(
 
 /// Checks that a rewritten body keeps the discipline: a lent register is
 /// never moved where values are kept, dropped, unpacked, reused, returned
-/// or overwritten, and is passed on or forgotten before the frame ends;
+/// or overwritten (a call may write its result over a loan it passes on
+/// moved), and is passed on or forgotten before the frame ends;
 /// `Peek`, `Lend` and `Own` read only lent registers; and a call lends an
 /// owned register only if it keeps it (a tail call never does, except a
 /// plain value). The first violation, if any.
@@ -1695,6 +1696,10 @@ fn check_one<'f>(
                 }
             }
             match *instr {
+                // A loan moved to a borrowed position leaves its register
+                // as the call starts (`kept` refused it anywhere else), so
+                // the result may go there: the register is empty by then.
+                Instr::Call { dst, .. } if o.contains(&(dst | MOVE)) => Ok(()),
                 Instr::Call { dst, .. } => dst_free(dst),
                 _ => ends(o),
             }

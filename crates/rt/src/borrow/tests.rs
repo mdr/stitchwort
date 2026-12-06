@@ -479,6 +479,32 @@ fn a_lent_value_lent_and_handed_over_in_one_call() {
     assert_eq!(count(&call, |i| matches!(i, Instr::Own { .. })), 0);
 }
 
+/// `f p = g p.0` with the result in the field's register, `p` lent and `g`
+/// borrowing: the field's loan is passed on moved, so the call may write
+/// over its register (SW-6180: the check refused this as a write over a
+/// lent register).
+#[test]
+fn a_call_writes_over_a_loan_it_passes_on() {
+    let code = B::default()
+        .push(Instr::Field {
+            dst: 1,
+            src: 0,
+            i: 0,
+        })
+        .call(1, 0, &[1 | MOVE])
+        .push(Instr::Return { src: 1 })
+        .code(1, 2);
+    let code = rewritten(code, &[true], &[&[true]]);
+    assert!(
+        code.instrs
+            .iter()
+            .any(|i| matches!(i, Instr::Call { dst: 1, .. })),
+        "{:?}",
+        code.instrs
+    );
+    assert_eq!(count(&code, |i| matches!(i, Instr::Own { .. })), 0);
+}
+
 fn rejected(code: Code, own: &[bool], callees: &[&[bool]]) -> String {
     let mut code = code;
     code.borrowed = own.into();
