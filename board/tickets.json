@@ -43823,14 +43823,14 @@
     {
       "id": 6034,
       "title": "std lemmas: y ∈ (if c then [x] else []) ↔ c ∧ y = x, its length twin, and y ∈ opt.toList ↔ opt = Some y (search for existing ones first)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
       "body": "From SW-6029 (Fable). Useful whatever D3956 decides. Sonnet, 20 min.",
       "created": "2026-12-04",
-      "updated": "2026-12-04",
+      "updated": "2026-12-06",
       "commits": []
     },
     {
