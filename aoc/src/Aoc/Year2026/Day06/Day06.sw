@@ -45,13 +45,10 @@ type Corner = { light: LightId, below: LightId }
 
 def Wiring.getArbitraryCorner (wiring: Wiring): {Fail} Corner :=
   wiring.vertices.toList.findMap (light =>
-    (wiring.neighbours light).toList
-      |> match
-        | [below, _] => Some { light, below }
-        | _ => None)
+    (wiring.neighbours light).toList |> match some | [below, _] => { light, below })
     |> .orFail "no light has exactly two neighbours, so none is a corner"
 
-def unplaced (placed lights: Set LightId): List LightId := lights.toList.filter (light => light ∉ placed)
+def unplaced (placed lights: Set LightId): List LightId := lights.toList.filter (∉ placed)
 
 --| How many lights lie between the middle light and each edge of the square the lights make.
 def gridReach (wiring: Wiring): {Fail} Nat :=
@@ -78,7 +75,7 @@ def walkOn (wiring: Wiring) (before current: LightId): (steps: Nat) → {Fail} V
   | Succ fewer =>
     let next :=
       wiring.borderNeighbours current
-        |> .filter (other => other != before)
+        |> .filter (!= before)
         |> .only
         |> .orFail "the border doesn't go on in one way from light ${current.value}"
     VCons next (walkOn wiring current next fewer)
