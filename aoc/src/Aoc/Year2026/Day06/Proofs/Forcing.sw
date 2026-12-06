@@ -9,22 +9,6 @@ import Aoc.Common (Position)
 import Aoc.Common.Proofs (positionExt)
 import Std (Exists, Fail, List, Nat, Option, Set, Vec)
 
-theorem findMapFound ∀ (xs: List a) (f: a → Option b) (y: b)
-    (found: xs.findMap f = Some y):
-    ∃ (x ∈ xs) => f x = Some y :=
-  match e: xs.filterMap f with
-    | [] => cases then (rewrite List.findMapIsHeadFilterMap xs f, e at found then cases)
-    | [z, ..zs] =>
-      let same: z = y := Option.someInjective (rewrite List.findMapIsHeadFilterMap xs f, e at found then found)
-      (List.memFilterMap f y xs).forward (rewrite e, <- same then Inl byComputing)
-
-theorem findMapSucceeds ∀ (xs: List a) (f: a → Option b) (x: a) (y: b)
-    (member: x ∈ xs)
-    (gives: f x = Some y):
-    ∃ (z: b) => xs.findMap f = Some z :=
-  let found := (List.memFilterMap f y xs).backward (Witness x (Both member gives))
-  match e: xs.filterMap f with | [z, ..zs] => Witness z (rewrite List.findMapIsHeadFilterMap xs f, e)
-
 --| What the corner search tries on each light.
 def cornerAt (wiring: Wiring) (light: LightId): Option Corner :=
   (wiring.neighbours light).toList |> match some | [below, _] => { light, below }
@@ -68,14 +52,14 @@ theorem cornerFound ∀ (wiring: Wiring) (side: Nat) (light: Position → LightI
       | [below, _] => Witness { light = light topLeft, below } byComputing
   Exists.elim gives (corner atCorner =>
     Exists.elim
-      (findMapSucceeds wiring.vertices.toList
+      (List.findMapOfMem wiring.vertices.toList
         (cornerAt wiring)
         (light topLeft)
         corner
         ((Set.memToList wiring.vertices (light topLeft)).backward isVertex)
         atCorner)
       (found isFound =>
-        Exists.elim (findMapFound wiring.vertices.toList (cornerAt wiring) found isFound) (cornerLight both =>
+        Exists.elim (List.memOfFindMap (cornerAt wiring) wiring.vertices.toList found isFound) (cornerLight both =>
           let (member, atLight) := both
           let (sameLight, neighbours) := cornerAtSome wiring cornerLight found atLight
           Witness found

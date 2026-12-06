@@ -8,15 +8,6 @@ import Aoc.Common (Position, cellAt, cells)
 import Aoc.Common.Proofs (cellPositionsDistinct, memCells)
 import Std (BiMap, DecEq, Exists, Fail, Iff, List, Nat, Option, Set, Vec, Void)
 
-theorem getMapRangeFrom ∀ (f: Nat → b) (count start index: Nat):
-    ((List.rangeFrom count start).map f).get index = (if index < count then Some (f (start + index)) else None) :=
-  match count, index with
-    | Zero, _ => cases
-    | Succ fewer, Zero => rewrite (arithmetic: start + 0 = start)
-    | Succ fewer, Succ index =>
-      rewrite getMapRangeFrom f fewer (Succ start) index, (arithmetic: Succ start + index = start + Succ index) then
-        cases
-
 --| The arrangement's rows, top to bottom.
 def arrangedRows (light: Position → LightId) (side: Nat): List (List LightId) :=
   (List.rangeFrom side 0).map (rowOf light side)
@@ -25,10 +16,10 @@ theorem cellAtArranged ∀ (light: Position → LightId) (side: Nat) (position: 
     cellAt (arrangedRows light side) position = Some found ↔ InSquare side position ∧ light position = found :=
   match position with
     | { row, column } =>
-      rewrite getMapRangeFrom (rowOf light side) side 0 row then
+      rewrite List.getMapRangeFrom (rowOf light side) side 0 row then
         match rowIn: row < side with
           | True =>
-            rewrite getMapRangeFrom (column => light { row, column }) side 0 column then
+            rewrite List.getMapRangeFrom (column => light { row, column }) side 0 column then
               match columnIn: column < side with
                 | True => {
                   forward = same => Both (Both rowIn columnIn) (Option.someInjective same),

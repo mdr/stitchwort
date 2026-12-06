@@ -7,20 +7,11 @@ import Aoc.Common (Position, cellAt, cells)
 import Aoc.Common.Proofs (cellPositionsDistinct, memCells)
 import Std (BiMap, DecEq, Eq, Exists, Fail, Fin, Iff, List, Nat, Option, Result, Set, UndirectedGraph, Vec, Void)
 
-theorem vecToListGet ∀ (v: Vec a n) (index: Fin n): v.toList.get index.toNat = Some (v.get index) := match v, index with
-  | VCons x rest, FZero => byComputing
-  | VCons x rest, FSucc later => vecToListGet rest later
-
-theorem vecToListGetBound ∀ (v: Vec a n) (index: Nat) (found: a) (got: v.toList.get index = Some found): index < n :=
-  match v, index with
-    | VCons x rest, Zero => arithmetic
-    | VCons x rest, Succ index => arithmetic [vecToListGetBound rest index found got]
-
 def gridRows (grid: SquareGrid side): List (List LightId) := grid.toList.map Vec.toList
 
 theorem cellAtGrid ∀ (grid: SquareGrid side) (row column: Fin side):
     cellAt (gridRows grid) { row = row.toNat, column = column.toNat } = Some ((grid.get row).get column) :=
-  rewrite List.getMap grid.toList Vec.toList row.toNat, vecToListGet grid row then vecToListGet (grid.get row) column
+  rewrite List.getMap grid.toList Vec.toList row.toNat, Vec.toListGet grid row then Vec.toListGet (grid.get row) column
 
 theorem cellAtGridInSquare ∀ (grid: SquareGrid side) (position: Position) (found: LightId)
     (got: cellAt (gridRows grid) position = Some found):
@@ -30,10 +21,10 @@ theorem cellAtGridInSquare ∀ (grid: SquareGrid side) (position: Position) (fou
       match rowGot: grid.toList.get row with
         | None => rewrite List.getMap grid.toList Vec.toList row, rowGot at got then cases
         | Some lights =>
-          let rowIn := vecToListGetBound grid row lights rowGot
+          let rowIn := Vec.toListGetBound grid row lights rowGot
           let columnGot: lights.toList.get column = Some found :=
             rewrite List.getMap grid.toList Vec.toList row, rowGot at got then got
-          Both rowIn (vecToListGetBound lights column found columnGot)
+          Both rowIn (Vec.toListGetBound lights column found columnGot)
 
 theorem cellAtGridFilled ∀ (grid: SquareGrid side) (position: Position)
     (inside: InSquare side position):
@@ -63,23 +54,6 @@ theorem getSquareSound ∀ (wiring: Wiring) (square: Square)
               let odd: side % 2 = 1 := oddTest.read
               let notOne: side ≠ 1 := DecEq.soundFalse _ _ one
               Both (rewrite sideEq, DecEq.sound isSquare.read) (rewrite sideEq then arithmetic [Nat.divModEq side 2])
-
---| A list with no repeats, drawn from a list no longer than it, holds all of that list.
-theorem coveredBySameLength ∀ [auto eq: DecEq a] (xs ys: List a)
-    (distinct: List.Distinct xs)
-    (drawn: xs ⊆ ys)
-    (long: ys.length ≤ xs.length) (y: a)
-    (member: y ∈ ys):
-    y ∈ xs :=
-  match listed: xs.contains y with
-    | True => (List.memContains xs y).forward listed
-    | False =>
-      let out := (List.containsReadsFalse xs y).forward listed
-      let bigger := List.distinctLength [y, ..xs] ys (Both out distinct) (z inBigger =>
-        match inBigger with
-          | Inl same => rewrite <- same then member
-          | Inr inXs => drawn z inXs)
-      Void.impossible (arithmetic [bigger, long])
 
 theorem placeLightsSound ∀ (grid: SquareGrid side) (layout: Layout)
     (placeOk: Fail.toResult (() => placeLights grid) = Ok layout):
@@ -209,7 +183,7 @@ theorem checkSound ∀ (wiring: Wiring) (side: Nat)
             isVertex position light ((BiMap.getKeyOf layout position light).backward isKey)),
         backward = vertex =>
           let listed :=
-            coveredBySameLength
+            List.subsetOfDistinctLength
               (pairs.map Pair.snd)
               wiring.vertices.toList
               valuesDistinct

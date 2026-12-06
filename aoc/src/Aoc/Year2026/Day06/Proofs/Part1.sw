@@ -32,7 +32,10 @@ theorem vertexCount ∀ (wiring: Wiring) (side: Nat) (light: Position → LightI
   calc wiring.vertices.size
     _ = wiring.vertices.toList.length := Set.sizeToList wiring.vertices
     _ = (pairs.map Pair.snd).length :=
-      sameMembersLength _ _ (Set.toListDistinct wiring.vertices) (arrangedValuesDistinct light side injective) same
+      List.lengthEqOfDistinctSameMembers _ _
+        (Set.toListDistinct wiring.vertices)
+        (arrangedValuesDistinct light side injective)
+        same
     _ = side * side := rewrite List.lengthMap then lengthArrangedCells light side
 
 theorem getSquareOk ∀ (wiring: Wiring) (side: Nat)

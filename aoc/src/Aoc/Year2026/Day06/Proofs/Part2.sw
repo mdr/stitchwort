@@ -226,7 +226,7 @@ theorem chosenFound ∀ (wiring: Wiring) (side: Nat) (layout code: Layout) (symm
                   | Inl same => (Eq.cong Pair.fst same).flipped
                   | Inr later =>
                     DecEq.sound
-                      (findNone rest
+                      (List.findNoneFails rest
                         (((spot, _)) => spot != first)
                         second
                         (symmetry.undo side spot, anchor.at)
@@ -311,7 +311,7 @@ theorem part2Correct ∀ (manual: Manual) (anchors: List Anchor) (light: LightId
           let (chosenWithin, chosenSpacing, chosenPlace) := chosenFacts
           let chosenValid: chosen.Valid := Both chosenWithin (rewrite chosenSpacing then valid.right)
           let single: orientations.filterMap (fitPlacement (anchoredOn code anchors)) = [chosen] :=
-            filterMapSingle orientations
+            List.filterMapOnly orientations
               (fitPlacement (anchoredOn code anchors))
               chosen.orientation
               chosen
