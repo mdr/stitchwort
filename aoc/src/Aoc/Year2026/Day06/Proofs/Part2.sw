@@ -56,12 +56,12 @@ theorem part2Sound ∀ (manual: Manual) (anchors: List Anchor) (light: LightId) 
   let wiring := manual.toWiring
   Exists.elim
     (solveWiring2Sound wiring anchors light coords (rewrite <- solvePart2Wiring manual anchors light then solved))
-    (reach rest =>
+    (square rest =>
       Exists.elim rest (side rest =>
         Exists.elim rest (grid rest =>
           Exists.elim rest (layout steps =>
-            let (reachOk, sideMade, placeOk, passes, laidOutOk) := steps
-            let (count, wide) := gridReachSound wiring reach reachOk
+            let (squareOk, sideMade, placeOk, passes, laidOutOk) := steps
+            let (count, wide) := getSquareSound wiring square squareOk
             let fits :=
               checkSound wiring side grid layout
                 (rewrite <- sideMade then wide)
@@ -271,6 +271,15 @@ theorem onlyChosen ∀ (wiring: Wiring) (side: Nat) (layout code: Layout) (symme
     let same := placementDetermined other chosen side wide otherValid chosenValid agree
     rewrite <- sameOrientation, same)
 
+theorem squareSideOk ∀ (wiring: Wiring) (side: Nat)
+    (count: wiring.vertices.size = side * side)
+    (odd: side % 2 = 1)
+    (wide: 3 ≤ side):
+    Fail.toResult (() => wiring.getSquare.side) = Ok side :=
+  Exists.elim (getSquareOk wiring side count odd wide) (square both =>
+    let (squareOk, sideEq) := both
+    rewrite sideOk wiring square squareOk, sideEq)
+
 --| Correctness: given a layout of the wiring as a square with a middle, and exactly one valid
 --| placement that puts the anchors in place, the code gives where that placement puts the light.
 theorem part2Correct ∀ (manual: Manual) (anchors: List Anchor) (light: LightId) (side: Nat) (layout: Layout)
@@ -284,10 +293,7 @@ theorem part2Correct ∀ (manual: Manual) (anchors: List Anchor) (light: LightId
   let wiring := manual.toWiring
   let (fits, odd) := grid
   let arranges := fitsArranges wiring side layout fits
-  let reachOk := gridReachOk wiring side (vertexCount wiring side (lightOf layout) arranges) odd wide
-  let sideEq: sideFor (side / 2) = side := arithmetic [Nat.divModEq side 2]
-  let sideGiven: Fail.toResult (() => sideFor (gridReach wiring)) = Ok side :=
-    rewrite sideOk wiring (side / 2) reachOk, sideEq
+  let sideGiven := squareSideOk wiring side (vertexCount wiring side (lightOf layout) arranges) odd wide
   Exists.elim (forcedLayout wiring side (lightOf layout) arranges wide) (symmetry rest =>
     Exists.elim rest (codeGrid rest =>
       Exists.elim rest (code steps =>

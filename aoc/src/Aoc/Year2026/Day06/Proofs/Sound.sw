@@ -5,7 +5,7 @@ import Aoc.Year2026.Day06 (..)
 import Aoc.Year2026.Day06.Spec (..)
 import Aoc.Common (Position, cellAt, cells)
 import Aoc.Common.Proofs (cellPositionsDistinct, memCells)
-import Std (BiMap, DecEq, Exists, Fail, Fin, Iff, List, Nat, Option, Result, Set, UndirectedGraph, Vec, Void)
+import Std (BiMap, DecEq, Eq, Exists, Fail, Fin, Iff, List, Nat, Option, Result, Set, UndirectedGraph, Vec, Void)
 
 theorem vecToListGet ∀ (v: Vec a n) (index: Fin n): v.toList.get index.toNat = Some (v.get index) := match v, index with
   | VCons x rest, FZero => byComputing
@@ -49,25 +49,21 @@ theorem cellAtGridFilled ∀ (grid: Grid side) (position: Position)
         ((grid.get rowIndex).get columnIndex)
         (rewrite Fin.toNatOfNatLt side row rowIn, Fin.toNatOfNatLt side column columnIn at fact then fact)
 
-theorem gridReachSound ∀ (wiring: Wiring) (reach: Nat)
-    (reachOk: Fail.toResult (() => gridReach wiring) = Ok reach):
-    wiring.vertices.size = sideFor reach * sideFor reach ∧ 3 ≤ sideFor reach :=
+theorem getSquareSound ∀ (wiring: Wiring) (square: Square)
+    (squareOk: Fail.toResult (() => wiring.getSquare) = Ok square):
+    wiring.vertices.size = square.side * square.side ∧ 3 ≤ square.side :=
   let count := wiring.vertices.size
   let side := count.sqrt
-  match square: side * side != count with
+  match isSquare: side * side != count with
     | False =>
-      match even: side % 2 == 0 with
-        | False =>
+      match oddTest: side % 2 == 1 with
+        | True =>
           match one: side == 1 with
             | False =>
-              let gives: side / 2 = reach := Result.okInjective reachOk
-              let isSquare: side * side = count := DecEq.sound square.read
-              let odd: side % 2 ≠ 0 := DecEq.soundFalse _ _ even
+              let sideEq: square.side = side := (Eq.cong Square.side (Result.okInjective squareOk)).flipped
+              let odd: side % 2 = 1 := oddTest.read
               let notOne: side ≠ 1 := DecEq.soundFalse _ _ one
-              let sideEq: sideFor reach = side := arithmetic [Nat.divModEq side 2, Nat.modLess side 2 arithmetic, gives]
-              Both
-                (rewrite sideEq, isSquare)
-                (rewrite sideEq then arithmetic [Nat.divModEq side 2, Nat.modLess side 2 arithmetic])
+              Both (rewrite sideEq, DecEq.sound isSquare.read) (rewrite sideEq then arithmetic [Nat.divModEq side 2])
 
 --| A list with no repeats, drawn from a list no longer than it, holds all of that list.
 theorem coveredBySameLength ∀ [auto eq: DecEq a] (xs ys: List a)
