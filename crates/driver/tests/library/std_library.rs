@@ -733,6 +733,7 @@ fn small_programs_load_only_the_library_files_they_can_use() {
 fn graph_search_and_partition_point_load_only_where_used() {
     let graph = "Graph/Search.sw".to_string();
     let partition = "Nat/PartitionPoint.sw".to_string();
+    let undirected = "Graph/Undirected.sw".to_string();
     // A program of maps and numbers loads neither.
     let plain = std_loaded_by(
         "import Std (Map)\ndef m: Map Nat Nat := Map.empty.insert 1 2\ndef n (k: Nat): Nat := k / 2\n",
@@ -745,6 +746,13 @@ fn graph_search_and_partition_point_load_only_where_used() {
     );
     assert!(search.contains(&graph), "{search:?}");
     assert!(!search.contains(&partition), "{search:?}");
+    assert!(!search.contains(&undirected), "{search:?}");
+    // An undirected graph loads its own file, and a program of maps doesn't.
+    let links = std_loaded_by(
+        "import Std (UndirectedGraph)\ndef d (g: UndirectedGraph Nat): Nat := g.degree 0\n",
+    );
+    assert!(links.contains(&undirected), "{links:?}");
+    assert!(!plain.contains(&undirected), "{plain:?}");
     // The binary search loads its own file, and not the graph one.
     let halving =
         std_loaded_by("import Std (Nat)\ndef p: Nat := Nat.partitionPoint 0 10 (n => n < 4)\n");
