@@ -45612,12 +45612,12 @@
     {
       "id": 6160,
       "title": "Goal display omits the scrutinee equation (walkDown k = Succ _) from a match on a recursive call (examples/goals/decreasing-goal-beside-match.sw)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-6146; may predate it.",
+      "body": "From SW-6146; may predate it.\n\nClosed as designed (orchestrator's call): an unnamed scrutinee binds no equation (docs/proposals/match-refinement.md); write match h: e to get h: e = p in the goal. Predates SW-6146. Sonnet, 2 min.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
