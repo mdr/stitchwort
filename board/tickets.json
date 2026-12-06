@@ -1,5 +1,5 @@
 {
-  "next": 6138,
+  "next": 6139,
   "tickets": [
     {
       "id": 47,
@@ -45265,6 +45265,19 @@
       "labels": [],
       "epic": "std-library",
       "body": "AoC session for Matt, 6 Dec. Some x exactly when xs = [x]; spec xs.only = Some x ↔ xs = [x]; NonEmptyList too; tests; guide mention next to find/head. No arithmetic (List loads early). Name pending D3985 (rec only). Expected: 25 min.\n\nD3985 (Matt, 6 Dec 09:48): name accepted as only.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6138,
+      "title": "BiMap: design note (type, names, insert on a clash), for AoC 2026 day 6",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "AoC session for Matt, 6 Dec: an injective map kept as two Maps with a consistency proof field; day 6's Layout (Position ↔ LightId). Paper lane: docs/proposals/bimap.md with API, spec lemmas, D questions (names; insert semantics on a key/value clash: checked Option vs replacing, or both). Expected: 20 min.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
