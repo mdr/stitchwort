@@ -2194,7 +2194,7 @@ fn eq_sym_and_eq_trans_navigate_to_their_definitions() {
 }
 
 /// The logic notation in both spellings (D1200-D1203).
-const LOGIC_PROGRAM: &str = "import Std (Exists, Iff)
+const LOGIC_PROGRAM: &str = "-- The notation needs no import.
 theorem a (x: Nat) (xs: List Nat) (h: x in xs): x ∈ xs := h
 theorem b (p: Prop): p <-> p := { forward = h => h, backward = h => h }
 theorem c: exists (n: Nat) => n = 1 := Std.Exists.Witness 1 byComputing
@@ -2230,7 +2230,7 @@ fn logic_operators_hover_and_find_references_as_their_definitions() {
     for (line, at, name) in [
         (1, ascii_in, "Std.List.Mem"),
         (1, unicode_in, "List.Mem"),
-        (2, col(2, "<->"), "`Iff`"),
+        (2, col(2, "<->"), "`Std.Iff`"),
         (3, col(3, "exists"), "Exists"),
         (4, col(4, "∉"), "Std."),
     ] {
