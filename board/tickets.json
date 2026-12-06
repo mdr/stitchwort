@@ -1,5 +1,5 @@
 {
-  "next": 6168,
+  "next": 6169,
   "tickets": [
     {
       "id": 47,
@@ -45632,15 +45632,18 @@
     {
       "id": 6161,
       "title": "auto: try solve_now on [auto eq: DecEq a] arguments for other Decidable instances on literal lists (List.decDistinct, NonEmptyList.decMem); and decide_as_written blind spot when decide reaches a stuck verdict",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "From SW-6157.",
+      "body": "From SW-6157.\n\nOpus, 41 min (est. 35). Literal-list instances already decided; the real gap was parts decided as computed on the as-written retry, fixed (parts_as_written, calls_as_written). No hash moved.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
-      "commits": []
+      "commits": [
+        "f45cb1ff2",
+        "0f5b234e7"
+      ]
     },
     {
       "id": 6162,
@@ -45730,6 +45733,19 @@
       "labels": [],
       "epic": "test-infra",
       "body": "From SW-6044.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6168,
+      "title": "byDecision on a theorem statement loses the goal as written (Nat.pow 2 (Succ k) ≠ 0 stuck though it proves as an [auto] argument); misleading \"Void is false\" under k =>; false NonEmptyList ∈ shows the head uncomputed; cases' decision closer never retries as written",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "Findings 2-5 from SW-6161.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
