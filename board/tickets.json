@@ -45906,15 +45906,18 @@
     {
       "id": 6179,
       "title": "Regression: L-UNUSED-IMPORT says Exists is unused in crates/cli/tests/server/lsp.rs LOGIC_PROGRAM (used as Std.Exists.Witness and exists (n: Nat) => …); lsp::logic_operators_hover_and_find_references_as_their_definitions fails on main",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "editor-playground",
-      "body": "Found verifying SW-6175 (6 Dec 2026); fails on 90db38738 too, before SW-6175. Suspect today's proof lifting (SW-6146/6159/6165): the Exists use may sit in a lifted %proof theorem whose names the unused-import pass doesn't credit to the file. Find the culprit with git log, fix, keep the test. Sonnet, est. 20 min.",
+      "body": "Found verifying SW-6175 (6 Dec 2026); fails on 90db38738 too, before SW-6175. Suspect today's proof lifting (SW-6146/6159/6165): the Exists use may sit in a lifted %proof theorem whose names the unused-import pass doesn't credit to the file. Find the culprit with git log, fix, keep the test. Sonnet, est. 20 min.\n\nModel result: Sonnet, worked, 25 min (est. 25). Not a regression: the test's import was really unused; failing since SW-5857 made the editor show lint hints. Test fixed, no code change.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
-      "commits": []
+      "commits": [
+        "2a6f60bed",
+        "d2ebea1d8"
+      ]
     },
     {
       "id": 6180,
@@ -45977,7 +45980,7 @@
     {
       "id": 6184,
       "title": "Goal index drift: match-induct-list-cases' other-alternative goal now shows 0 where it showed countAbove k [] (as written); goal index test fails on main",
-      "status": "next",
+      "status": "doing",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
