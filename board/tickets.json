@@ -45354,12 +45354,12 @@
     {
       "id": 6143,
       "title": "std_library: decision-procedure list misses List.decSubset; index misses .time/.unfold names (two failing driver tests)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "Found by SW-6137's verifier (6 Dec): stitchwort-driver binary library std_library::no_library_file_declares_a_decision_procedure (List.decSubset, from SW-5735 set operators, not in the expected core list: decide whether it belongs in the core per D58 or the list is stale) and std_library::the_index_holds_exactly_the_names_an_eager_load_makes ('declared but not in the index': Std.*.time and Std.*.unfold names, likely from the cost-bounds/function-equation work). Both slow tests (~80 s), probably failing since before today. Log: scratchpad verify-6137.log.",
+      "body": "Found by SW-6137's verifier (6 Dec): stitchwort-driver binary library std_library::no_library_file_declares_a_decision_procedure (List.decSubset, from SW-5735 set operators, not in the expected core list: decide whether it belongs in the core per D58 or the list is stale) and std_library::the_index_holds_exactly_the_names_an_eager_load_makes ('declared but not in the index': Std.*.time and Std.*.unfold names, likely from the cost-bounds/function-equation work). Both slow tests (~80 s), probably failing since before today. Log: scratchpad verify-6137.log.\n\nLane notes: List.decSubset, Set.decSubset, NonEmptyList.decMem, BiMap.decEq are procedures whose types name their own file type (like List.decMem), so the list was stale. Generated .time/.failTime/.unfold names are made on demand and reached as owner plus field, so the index test now skips them with a reason. Both tests pass.\n",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
