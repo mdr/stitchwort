@@ -462,7 +462,12 @@ pub(crate) fn lift_proof(cx: &Ctx, proof: Term, goal: &Value) -> Result<Term> {
 /// compiler's own (`%rec`, `%found`) and those whose type or value mentions
 /// one of them or a definition not finished yet (the owner): capturing
 /// those would keep the proof from being lifted
-/// ([`Elaborator::inline_proof`]), so they are captured only if used.
+/// ([`Elaborator::inline_proof`]), so they are captured only if used. Nor
+/// a plain `if`'s proof of its condition (bound as `_`,
+/// `check::check_if_in`): a branch that uses it makes the `if` a decided
+/// one for `f.unfold` and the equations (`decreasing/plain.rs`,
+/// `equations::plain_ifs`), so capturing it would change how they state
+/// the `if`, not only the proof.
 fn proof_captures(cx: &Ctx) -> Result<Vec<usize>> {
     let mut out = Vec::new();
     let level = cx.level();
@@ -476,7 +481,8 @@ fn proof_captures(cx: &Ctx) -> Result<Vec<usize>> {
     };
     for l in 0..level {
         let def = cx.lets.get(l).and_then(Option::as_ref);
-        if (def.is_none() && !is_var(&cx.env[l], l)) || cx.names[l].to_string().starts_with('%') {
+        let name = cx.names[l].to_string();
+        if (def.is_none() && !is_var(&cx.env[l], l)) || name.starts_with('%') || name == "_" {
             continue;
         }
         if excluded(&cx.quote_folded(&cx.types[l])?, level)
