@@ -94,7 +94,8 @@ def Ring.inward (outer: Ring) (wiring: Wiring) (placed: Set LightId): Ring :=
 --| The rings from the border in to the middle.
 def layOut (wiring: Wiring) (side: Nat): {Fail} NonEmptyList Ring :=
   let border := walkBorder wiring wiring.getArbitraryCorner side
-  let (rings, _) := (1 ..< side / 2 + 1).foldLeft ({ head = border, tail = [] }, border.toSet) ((rings, placed) _ =>
+  let start: (NonEmptyList Ring, Set LightId) := ([border], border.toSet)
+  let (rings, _) := (1 ..< side / 2 + 1).foldLeft start ((rings, placed) _ =>
     let inner := rings.last.inward wiring placed
     (rings.appendList [inner], placed.union inner.toSet))
   rings
