@@ -272,3 +272,14 @@ def Option.Alike (alike: a → b → Prop): Option a → Option b → Prop
   | Some x, Some y => alike x y
   | None, None => Unit
   | _, _ => Void
+
+--| `y` is in the list of an option exactly when the option is `Some y`: what
+--| `..opt` in a list literal contributes (`Option.toList`, core/ToList.sw).
+theorem Option.memToList ∀ (opt: Option a) (y: a): (y ∈ opt.toList) ↔ (opt = Some y) := match opt with
+  | None => { forward = h => h.impossible, backward = h => (Option.noneNotSome y h).impossible }
+  | Some x => {
+    forward = match
+      | Inl h => Eq.cong Some h
+      | Inr v => v.impossible,
+    backward = h => Inl (Option.someInjective h)
+  }

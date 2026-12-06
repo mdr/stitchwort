@@ -1494,3 +1494,17 @@ theorem List.maximumSameMembers ∀ [auto ord: Ord a] (xs ys: List a)
 
 test "List.maximum and List.minimum" :=
   List.maximum [3, 9, 2] == Some 9 ∧ List.minimum [3, 9, 2] == Some 2 ∧ List.maximum ([]: List Nat) == None
+
+--| An element of the optional singleton `if c then [x] else []` is `x`, and only
+--| when `c` holds: the lemma behind reading a guarded literal item `[a, if c => x]`.
+theorem List.memIfSingleton ∀ (c: Bool) (x y: a): (y ∈ (if c then [x] else [])) ↔ ((c = True) ∧ (y = x)) := match c with
+  | True => {
+    forward = match
+      | Inl h => Both byComputing h.flipped
+      | Inr v => v.impossible,
+    backward = h => Inl h.right.flipped
+  }
+  | False => { forward = h => h.impossible, backward = h => (Bool.falseNotTrue h.left).impossible }
+
+theorem List.memIfSingletonExample ∀ (x: Nat): x ∈ (if True then [x] else []) :=
+  (List.memIfSingleton True x x).backward (Both byComputing byComputing)

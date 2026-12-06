@@ -529,3 +529,8 @@ theorem List.appendAssoc ∀ (xs ys zs: List a):
   match xs with
     | [] => byComputing
     | [x, ..xs] => Eq.cong (Cons x) (List.appendAssoc xs ys zs)
+
+--| The optional singleton `if c then [x] else []` has one element when `c` holds
+--| and none otherwise (the length of a guarded literal item `if c => x`).
+theorem List.lengthIfSingleton ∀ (c: Bool) (x: a): List.length (if c then [x] else []) = if c then 1 else 0 :=
+  match c with | True | False => byComputing
