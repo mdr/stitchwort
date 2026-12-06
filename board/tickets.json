@@ -45861,7 +45861,7 @@
     {
       "id": 6176,
       "title": "std: BiMap.all and BiMap.any (k → v → Bool), mirroring Map.all/any, with a reading lemma (m.all p = True ↔ ∀ key value, m.get key = Some value → p key value = True; and the any twin)",
-      "status": "next",
+      "status": "doing",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
