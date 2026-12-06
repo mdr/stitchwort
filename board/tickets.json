@@ -1,5 +1,5 @@
 {
-  "next": 6176,
+  "next": 6177,
   "tickets": [
     {
       "id": 47,
@@ -45854,6 +45854,19 @@
       "labels": [],
       "epic": "editor-playground",
       "body": "Matt, 6 Dec 2026 (VS Code screenshot). aoc/src/Aoc/Year2026/Day06/Day06.sw:128, in solvePart1; checkFits returns {Fail} () (line 121). Likely the statement's span is also the start of the sequence node (statement; rest), and hover picks that node. Reproduce in the LSP hover tests first; fix plus a hover test. DeepSeek or Sonnet, est. 20 min.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6176,
+      "title": "std: BiMap.all and BiMap.any (k → v → Bool), mirroring Map.all/any, with a reading lemma (m.all p = True ↔ ∀ key value, m.get key = Some value → p key value = True; and the any twin)",
+      "status": "next",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "AoC session for Matt, 6 Dec 2026. Day 6 writes layout.toList.all ((position, light) => …) on a BiMap Position LightId (Layout.fitsWiring); proofs checkedNeighbours and fitsForced would use the lemma. Std side only; send the names to the AoC session after merge. Sonnet, est. 15 min.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
