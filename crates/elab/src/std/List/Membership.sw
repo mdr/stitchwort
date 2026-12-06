@@ -547,6 +547,20 @@ theorem List.findNoneNotMem ∀ (xs: List a) (p: a → Bool) (x: a)
       match c: p z with
         | False => List.findNoneNotMem zs p x px m h
 
+--| Finding nothing means every element fails the test, each one by name
+--| (the converse is [`List.findNoneOfMem`]).
+theorem List.findNoneFails ∀ (xs: List a) (p: a → Bool)
+    (none: List.find xs p = None) (x: a)
+    (member: x ∈ xs):
+    p x = False :=
+  match xs with
+    | [y, ..rest] =>
+      match holds: p y with
+        | False =>
+          match member with
+            | Inl same => rewrite <- same then holds
+            | Inr later => List.findNoneFails rest p none x later
+
 --| Finding nothing means every element fails, as an `all`. So
 --| `find xs bad = None` gives `xs.all (x => ¬(bad x))`, and a search for
 --| one that isn't `good` finding nothing gives `xs.all good`.

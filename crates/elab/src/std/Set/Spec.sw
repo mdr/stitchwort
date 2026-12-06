@@ -495,6 +495,20 @@ theorem Set.sumByToList ∀ (s: Set k [ord := o]) (f: k → Nat): Set.sumBy s f 
 theorem Set.memToList ∀ [auto ord: Ord k] (s: Set k) (key: k): (key ∈ Set.toList s) ↔ (key ∈ s) :=
   Map.memKeys s.items key
 
+--| `Set.only` gives `x` exactly for the one-element list `[x]`.
+theorem Set.onlySome ∀ (set: Set k [ord := o]) (x: k): set.only = Some x ↔ set.toList = [x] :=
+  List.onlySome set.toList x
+
+--| A singleton set lists its one element.
+theorem Set.toListSingleton ∀ [auto ord: Ord k] (x: k): Set.toList (Set.singleton x) = [x] := byComputing
+
+--| `Set.only` gives `x` exactly for the set holding only `x`.
+theorem Set.onlySingleton ∀ [auto ord: Ord k] (set: Set k) (x: k): set.only = Some x ↔ set = Set.singleton x := {
+  forward = only =>
+    Set.toListInjective set (Set.singleton x) (rewrite Set.toListSingleton x then (Set.onlySome set x).forward only),
+  backward = same => (Set.onlySome set x).backward (rewrite same, Set.toListSingleton x)
+}
+
 --| The keys of a set built from a list are the list's elements: what `Set.containsReads` gives for `(Set.fromList xs).contains x`, as the list's own membership.
 @[allow "to-set"] -- the statement and proof are about `Set.fromList` by name
 theorem Set.memToListFromList ∀ [auto ord: Ord k] (xs: List k) (key: k):

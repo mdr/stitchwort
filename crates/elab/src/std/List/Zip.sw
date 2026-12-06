@@ -76,6 +76,19 @@ theorem List.getMap ∀ (xs: List a) (f: a → b) (k: Nat): List.get (List.map x
     | [x, ..xs], Zero => byComputing
     | [x, ..xs], Succ k => List.getMap xs f k
 
+--| The mapped range's element `index` is `f` of the number at that place, while
+--| there is one: `(List.rangeFrom count start).map f` has `f (start + index)` at `index < count`.
+theorem List.getMapRangeFrom ∀ (f: Nat → b) (count start index: Nat):
+    List.get (List.map (List.rangeFrom count start) f) index
+      = (if index < count then Some (f (start + index)) else None) :=
+  match count, index with
+    | Zero, _ => cases
+    | Succ fewer, Zero => rewrite (arithmetic: start + 0 = start)
+    | Succ fewer, Succ index =>
+      rewrite List.getMapRangeFrom f fewer (Succ start) index,
+          (arithmetic: Succ start + index = start + Succ index) then
+        cases
+
 --| `withIndexFrom` is as long as the list; element k is the
 --| list's element k with k (counted from `start`).
 theorem List.lengthWithIndexFrom ∀ (start: Nat) (xs: List a):

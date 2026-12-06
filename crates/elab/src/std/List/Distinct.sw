@@ -381,3 +381,21 @@ theorem List.lengthEqOfDistinctSameMembers ∀ [auto eq: DecEq a] (xs ys: List a
     List.distinctLength xs ys distinctXs (x member => (same x).forward member),
     List.distinctLength ys xs distinctYs (y member => (same y).backward member)
   ]
+
+--| A list with no repeats, drawn from a list no longer than it, holds all of
+--| that list: `ys ⊆ xs` ([`List.distinctLength`]).
+theorem List.subsetOfDistinctLength ∀ [auto eq: DecEq a] (xs ys: List a)
+    (distinct: List.Distinct xs)
+    (drawn: xs ⊆ ys)
+    (long: List.length ys ≤ List.length xs):
+    ys ⊆ xs :=
+  y member =>
+    match listed: xs.contains y with
+      | True => (List.memContains xs y).forward listed
+      | False =>
+        let out := (List.containsReadsFalse xs y).forward listed
+        let bigger := List.distinctLength [y, ..xs] ys (Both out distinct) (z inBigger =>
+          match inBigger with
+            | Inl same => rewrite <- same then member
+            | Inr inXs => drawn z inXs)
+        Void.impossible (arithmetic [bigger, long])
