@@ -1,6 +1,6 @@
 -- Chapter 6: a tour of the standard library.
 import Std (Array, Bag, Each, Either, Int, List, Map, NonEmptyList, Nat, Option, Result, Set, Text, Vec)
-import Std (Graph, InfiniteGraph)
+import Std (Graph, InfiniteGraph, UndirectedGraph)
 import Std.Each (each)
 
 -- begin lists
@@ -221,4 +221,9 @@ test "two islands" := roads.components.map .toList == [[0, 1, 2], [3, 4]]
 
 -- The calculator on a screen showing 0 to 9: the presses that stay on it.
 test "on a small screen" := ((presses.restrictTo (0 ..< 10)).reachable [0]).toList == [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+-- Links that go both ways, each listed once from either end: no symmetry to prove.
+def links: UndirectedGraph Nat := UndirectedGraph.fromEdges [(1, 2), (3, 2), (4, 5)]
+
+test "neighbours and degree" := (links.neighbours 2).toList == [1, 3] ∧ links.degree 2 == 2
+test "components of links" := links.components.map .toList == [[1, 2, 3], [4, 5]]
 -- end graphs
