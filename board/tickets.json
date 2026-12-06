@@ -45259,15 +45259,19 @@
     {
       "id": 6137,
       "title": "List.only and NonEmptyList.only: the element of a one-element list, with spec (AoC 2026 day 6; name D3985)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "AoC session for Matt, 6 Dec. Some x exactly when xs = [x]; spec xs.only = Some x ↔ xs = [x]; NonEmptyList too; tests; guide mention next to find/head. No arithmetic (List loads early). Name pending D3985 (rec only). Expected: 25 min.\n\nD3985 (Matt, 6 Dec 09:48): name accepted as only.",
+      "body": "AoC session for Matt, 6 Dec. Some x exactly when xs = [x]; spec xs.only = Some x ↔ xs = [x]; NonEmptyList too; tests; guide mention next to find/head. No arithmetic (List loads early). Name pending D3985 (rec only). Expected: 25 min.\n\nD3985 (Matt, 6 Dec 09:48): name accepted as only.\n\nModel result: Sonnet, needed fixes (used arithmetic in List/Toolkit.sw; removed), 35 min (est. 25)",
       "created": "2026-12-06",
       "updated": "2026-12-06",
-      "commits": []
+      "commits": [
+        "cbf46d2a6",
+        "82c1b09a6",
+        "4cfc55f3d"
+      ]
     },
     {
       "id": 6138,
