@@ -525,7 +525,7 @@ test "from a list" := [4, 5, 6].toNonEmpty.maximum == 6 ∧ ([]: List Nat).nonEm
 
 ### Vec
 
-`Vec a n` is a list whose length `n` is part of its type. Functions that need a non-empty vector, or two of the same length, say so in their types, so `head` needs no `Option`. Its constructors are `VNil` and `VCons x rest`, and where the type says it is a `Vec`, brackets write them as for a list: `[4, 5, 6]` is `VCons 4 (VCons 5 (VCons 6 VNil))`, `[x, ..rest]` is `VCons x rest` (the spread a `Vec` too, and last), and in a pattern `[]` and `[x, ..rest]` match `VNil` and `VCons`, so they cover a `Vec` and tell the compiler its length in each arm. The number of items must be the length the type says. Goals print a `Vec` in brackets too. A guarded item (`if c => x`) or a `for` item is refused, since the length would depend on a value: build a `List` and use `Vec.fromList`, or `v.map f`. Where nothing says the type, brackets make a `List`.
+`Vec a n` is a list whose length `n` is part of its type. Functions that need a non-empty vector, or two of the same length, say so in their types, so `head` needs no `Option`. Its constructors are `VNil` and `VCons x rest`, and where the type says it is a `Vec`, brackets write them as for a list: `[4, 5, 6]` is `VCons 4 (VCons 5 (VCons 6 VNil))`, `[x, ..rest]` is `VCons x rest` (the spread a `Vec` too), a spread anywhere else appends with `Vec.append` (`[..u, x, ..v]` is `Vec.append u (VCons x v)`, and `[..u, ..v]` has length `n + m`, the spreads in order; a length in another order, such as `m + n`, needs `v.cast (Nat.addComm n m)`), and in a pattern `[]` and `[x, ..rest]` match `VNil` and `VCons`, so they cover a `Vec` and tell the compiler its length in each arm. The number of items must be the length the type says. Goals print a `Vec` in brackets too. A guarded item (`if c => x`) or a `for` item is refused, since the length would depend on a value: build a `List` and use `Vec.fromList`, or `v.map f`. Where nothing says the type, brackets make a `List`.
 
 <!-- snippet: library.sw#vec -->
 ```stitchwort
@@ -537,6 +537,7 @@ def total: Vec Nat n → Nat
 
 test "a Vec knows its length" := row.toList == [4, 5, 6]
 test "brackets match it" := total row == 15
+test "a spread anywhere appends" := ([..row, 7]: Vec Nat 4).toList == [4, 5, 6, 7]
 test "head needs no Option" := row.head == 4
 test "zipWith needs equal lengths" := (Vec.zipWith row row (a b => a + b)).toList == [8, 10, 12]
 ```

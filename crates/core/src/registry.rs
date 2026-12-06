@@ -171,6 +171,7 @@ const LIBRARY: &[Builtin] = &[
     Builtin::NonEmptyListPrependList,
     Builtin::NonEmptyListAppendList,
     Builtin::Vec,
+    Builtin::VecAppend,
     Builtin::ListAllReads,
     Builtin::ListAllReadsFalse,
     Builtin::ListAnyReads,
@@ -455,6 +456,9 @@ builtins! {
     // match its `VNil` and `VCons` where it is the expected type
     // (docs/proposals/vec-literals.md)
     Vec = "Vec": Data,
+    // `[..u, x, ..v]` where a `Vec` is expected appends at each spread that
+    // isn't last (docs/proposals/vec-literals.md, stage 2)
+    VecAppend = "Vec.append": Def => "[a] [n] [m] u v",
     Pair = "Pair": Data,
     MkPair = "MkPair": Ctor(Builtin::Pair),
     Fst = "Pair.fst": Def,

@@ -143,6 +143,23 @@ def Vec.any: (xs: Vec a n) → (p: a → Bool) → Bool
   | VNil, _ => False
   | VCons x xs, p => p x ∨ Vec.any xs p
 
+--| The elements of `u`, then those of `v`: `[..u, ..v]` where a `Vec` is
+--| expected. The length is `n + m` with `u`'s first, as `+` recurses on its
+--| first argument, so it computes as `u` is taken apart: appending to
+--| `VCons x u` has length `Succ (n + m)`. A length written the other way
+--| round, `m + n`, is equal only by `Nat.addComm`: see `Vec.cast`.
+def Vec.append: (u: Vec a n) → (v: Vec a m) → Vec a (n + m)
+  | VNil, v => v
+  | VCons x xs, v => VCons x (Vec.append xs v)
+
+--| `v` with `x` added at the end: `[..v, x]`. Costs the length of `v`.
+def Vec.snoc (v: Vec a n) (x: a): Vec a (Succ n) := Vec.append v (VCons x VNil)
+
+--| `v` as a vector of a length proved equal to its own, such as `m + n` for
+--| `n + m` (`v.cast (Nat.addComm n m)`), where the two don't compute to
+--| the same number. Its elements are `v`'s (`Vec.toListCast`).
+def Vec.cast (v: Vec a n) (h: n = m): Vec a m := J (k e => Vec a k) v h
+
 -- Lemmas: `toList`.
 
 theorem Vec.lengthToList ∀ (v: Vec a n): List.length (Vec.toList v) = n := match v with
@@ -325,6 +342,82 @@ theorem Vec.traverseOptionGet ∀ (f: a → Option b):
   | VCons x xs, VCons y ys, h, FSucc i =>
     Vec.traverseOptionGet f xs ys (And.right (Vec.traverseOptionCons f x xs y ys (f x) byComputing h)) i
 
+-- Lemmas: `append`, `snoc` and `cast`. An append's list is the lists'
+-- append, so the list lemmas apply to it; equations whose sides have lengths
+-- equal only by a theorem (`appendAssoc`) put a `cast` on one side.
+
+--| An append's list is the two lists appended.
+theorem Vec.toListAppend ∀ (u: Vec a n) (v: Vec a m):
+    Vec.toList (Vec.append u v) = List.append (Vec.toList u) (Vec.toList v) :=
+  match u with
+    | VNil => byComputing
+    | VCons x xs => Eq.cong (Cons x) (Vec.toListAppend xs v)
+
+--| `snoc`'s list is the list with `x` at the end.
+theorem Vec.toListSnoc ∀ (v: Vec a n) (x: a): Vec.toList (Vec.snoc v x) = List.append (Vec.toList v) [x] :=
+  Vec.toListAppend v (VCons x VNil)
+
+--| An append's length is the sum of the lengths.
+theorem Vec.lengthAppend ∀ (u: Vec a n) (v: Vec a m): Vec.length (Vec.append u v) = Vec.length u + Vec.length v :=
+  byComputing
+
+--| An append's list has the sum of the lengths.
+theorem Vec.lengthToListAppend ∀ (u: Vec a n) (v: Vec a m): List.length (Vec.toList (Vec.append u v)) = n + m :=
+  Vec.lengthToList (Vec.append u v)
+
+--| Appending nothing in front changes nothing.
+theorem Vec.nilAppend ∀ (v: Vec a n): Vec.append VNil v = v := byComputing
+
+--| Appending nothing at the end changes nothing (the length `n + 0` is `n`
+--| by computation, so no cast is needed).
+theorem Vec.appendNil ∀ (v: Vec a n): Vec.append v VNil = v := match v with
+  | VNil => byComputing
+  | VCons x xs => Eq.cong (VCons x) (Vec.appendNil xs)
+
+--| `append` is associative, up to the cast between the lengths `n + m + k`
+--| and `n + (m + k)`.
+theorem Vec.appendAssoc ∀ (u: Vec a n) (v: Vec a m) (w: Vec a k):
+    Vec.append (Vec.append u v) w = Vec.cast (Vec.append u (Vec.append v w)) (Nat.addAssoc n m k).flipped :=
+  Vec.toListInjective
+    (Vec.append (Vec.append u v) w)
+    (Vec.cast (Vec.append u (Vec.append v w)) (Nat.addAssoc n m k).flipped)
+    (calc Vec.toList (Vec.append (Vec.append u v) w)
+      _ = List.append (List.append (Vec.toList u) (Vec.toList v)) (Vec.toList w) :=
+        rewrite Vec.toListAppend (Vec.append u v) w, Vec.toListAppend u v
+      _ = List.append (Vec.toList u) (List.append (Vec.toList v) (Vec.toList w)) :=
+        List.appendAssoc (Vec.toList u) (Vec.toList v) (Vec.toList w)
+      _ = Vec.toList (Vec.append u (Vec.append v w)) :=
+        rewrite Vec.toListAppend u (Vec.append v w), Vec.toListAppend v w
+      _ = Vec.toList (Vec.cast (Vec.append u (Vec.append v w)) (Nat.addAssoc n m k).flipped) :=
+        Eq.flipped (Vec.toListCast (Vec.append u (Vec.append v w)) (Nat.addAssoc n m k).flipped))
+
+--| A cast keeps the elements: only the length's form changes.
+theorem Vec.toListCast ∀ [n m: Nat] (v: Vec a n) (h: n = m): Vec.toList (Vec.cast v h) = Vec.toList v :=
+  J (k e => Vec.toList (Vec.cast v e) = Vec.toList v) byComputing h
+
+--| A cast along an equation of a length with itself is the identity.
+theorem Vec.castSelf ∀ (v: Vec a n) (h: n = n): Vec.cast v h = v :=
+  Vec.toListInjective (Vec.cast v h) v (Vec.toListCast v h)
+
+--| Below `u`'s length, an append's elements are `u`'s.
+theorem Vec.getOrAppendLeft ∀ (u: Vec a n) (v: Vec a m) (i: Nat) (d: a)
+    (h: i < n):
+    Vec.getOr (Vec.append u v) i d = Vec.getOr u i d :=
+  match u, i with
+    | VCons x xs, Zero => byComputing
+    | VCons x xs, Succ i => Vec.getOrAppendLeft xs v i d h
+
+--| From `u`'s length on, an append's elements are `v`'s.
+theorem Vec.getOrAppendRight ∀ (u: Vec a n) (v: Vec a m) (i: Nat) (d: a):
+    Vec.getOr (Vec.append u v) (n + i) d = Vec.getOr v i d :=
+  match u with
+    | VNil => byComputing
+    | VCons x xs => Vec.getOrAppendRight xs v i d
+
+--| `snoc`'s last element is `x`.
+theorem Vec.getOrSnoc ∀ (v: Vec a n) (x d: a): Vec.getOr (Vec.snoc v x) n d = x :=
+  Vec.getOrAppendRight v (VCons x VNil) 0 d
+
 -- Lemmas: `get`.
 
 --| `get` is `List.getOr` on the list, whatever the default.
@@ -506,6 +599,9 @@ test "getOr of map, zipWith and replicate" :=
     ∧ Vec.getOr (Vec.zipWith Vec.example Vec.example (+)) 2 0 == 6
     ∧ Vec.getOr (Vec.replicate 3 'x') 5 'x' == 'x'
 test "tabulate" := Vec.toList (Vec.tabulate 4 (i => Fin.toNat i * 10)) == [0, 10, 20, 30]
+test "append" := Vec.toList (Vec.append Vec.example (Vec.replicate 2 0)) == [1, 2, 3, 0, 0]
+test "snoc" := Vec.toList (Vec.snoc Vec.example 4) == [1, 2, 3, 4] ∧ Vec.length (Vec.snoc Vec.example 4) == 4
+test "cast" := Vec.toList (Vec.cast (Vec.append (VCons 0 VNil) (Vec.tail Vec.example)) (Nat.addComm 1 2)) == [0, 2, 3]
 test "tabulate none" := Vec.toList (Vec.tabulate 0 Fin.toNat) == []
 
 theorem Vec.tabulateExample: Vec.toList (Vec.tabulate 3 Fin.toNat) = [0, 1, 2] := byComputing

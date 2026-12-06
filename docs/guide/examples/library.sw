@@ -189,6 +189,7 @@ def total: Vec Nat n → Nat
 
 test "a Vec knows its length" := row.toList == [4, 5, 6]
 test "brackets match it" := total row == 15
+test "a spread anywhere appends" := ([..row, 7]: Vec Nat 4).toList == [4, 5, 6, 7]
 test "head needs no Option" := row.head == 4
 test "zipWith needs equal lengths" := (Vec.zipWith row row (a b => a + b)).toList == [8, 10, 12]
 -- end vec
