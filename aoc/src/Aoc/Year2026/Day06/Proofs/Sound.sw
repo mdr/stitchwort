@@ -79,14 +79,9 @@ theorem checkedNeighbours ∀ (wiring: Wiring) (side: Nat) (layout: Layout) (pos
       (position, light)
       ((BiMap.memToList layout position light).backward at)
   let near := (gridNeighbours side position).filterMap layout.get
-  let same: (wiring.neighbours light).toList = near.toSet.toList := entry.read
-  Iff.trans
-    (Iff.symm (Set.memToList (wiring.neighbours light) other))
-    (Iff.trans
-      (rewrite same then Set.memToList near.toSet other)
-      (Iff.trans
-        (Set.containsFromListIff near other)
-        (List.memFilterMap layout.get other (gridNeighbours side position))))
+  let same: wiring.neighbours light = near.toSet := entry.read
+  rewrite same then
+    Iff.trans (Set.containsFromListIff near other) (List.memFilterMap layout.get other (gridNeighbours side position))
 
 --| Every position in a square of side at least 2 has a position next to it.
 theorem someAdjacent ∀ (side: Nat) (position: Position)

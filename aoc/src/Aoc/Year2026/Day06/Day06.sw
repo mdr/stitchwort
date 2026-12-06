@@ -116,7 +116,7 @@ def gridNeighbours (side: Nat) (position: Position): List Position := position.n
 def Layout.fitsWiring (layout: Layout) (wiring: Wiring) (side: Nat): Bool :=
   layout.size == side * side
     && layout.toList.all ((position, light) =>
-      (wiring.neighbours light).toList == ((gridNeighbours side position).filterMap layout.get).toSet.toList)
+      wiring.neighbours light == ((gridNeighbours side position).filterMap layout.get).toSet)
 
 def Layout.checkFits (layout: Layout) (wiring: Wiring) (side: Nat): {Fail} () :=
   if layout.fitsWiring wiring side then () else Fail.fail "the wires don't make a grid"
