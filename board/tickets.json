@@ -45753,12 +45753,12 @@
     {
       "id": 6169,
       "title": "Regression: goals/auto-argument-hole-beside-match.sw reports E-AUTO-STUCK on _ ≠ 5 instead of only its goals (likely SW-6159/6165 lifting of auto proof arguments)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "Found by SW-6161 (fails on its base 1ecccd0fb too); confirmed on main 6 Dec. Expected: 30 min.",
+      "body": "Found by SW-6161 (fails on its base 1ecccd0fb too); confirmed on main 6 Dec. Expected: 30 min.\n\n\nLane (Opus): culprit 86dea354c (SW-6159, auto_proof_arg at insert_with). Fix: lift::auto_proof_arg leaves an auto argument whose statement mentions an open goal inline. Example passes; lifted/auto-argument/decreasing-goal goal+accepted examples and hash_stability::examples (EXAMPLES=lifted) pass, no hashes moved.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
