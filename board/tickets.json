@@ -45154,15 +45154,19 @@
     {
       "id": 6130,
       "title": "Nat.sqrt: integer square root, its spec, exact on squares, isSquare (AoC 2026 day 6)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "Requested by the AoC 2018 session for Matt (6 Dec 2026), for AoC 2026 day 6. Nat.sqrt (floor) with sqrt n * sqrt n ≤ n < (sqrt n + 1) * (sqrt n + 1); sqrt (k * k) = k; decidable Nat.isSquare with spec. Tests, guide mention. Keep arithmetic out of early-loading files. Expected: 30 min.",
+      "body": "Requested by the AoC 2018 session for Matt (6 Dec 2026), for AoC 2026 day 6. Nat.sqrt (floor) with sqrt n * sqrt n ≤ n < (sqrt n + 1) * (sqrt n + 1); sqrt (k * k) = k; decidable Nat.isSquare with spec. Tests, guide mention. Keep arithmetic out of early-loading files. Expected: 30 min.\n\nModel result: Sonnet, worked, 12 min (est. 30)",
       "created": "2026-12-06",
       "updated": "2026-12-06",
-      "commits": []
+      "commits": [
+        "1f92303fb",
+        "39af89ce0",
+        "7c547574b"
+      ]
     },
     {
       "id": 6131,
