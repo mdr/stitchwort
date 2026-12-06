@@ -1,5 +1,5 @@
 {
-  "next": 6169,
+  "next": 6170,
   "tickets": [
     {
       "id": 47,
@@ -45746,6 +45746,19 @@
       "labels": [],
       "epic": "proof-automation",
       "body": "Findings 2-5 from SW-6161.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6169,
+      "title": "Regression: goals/auto-argument-hole-beside-match.sw reports E-AUTO-STUCK on _ ≠ 5 instead of only its goals (likely SW-6159/6165 lifting of auto proof arguments)",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "Found by SW-6161 (fails on its base 1ecccd0fb too); confirmed on main 6 Dec. Expected: 30 min.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
