@@ -45306,15 +45306,19 @@
     {
       "id": 6140,
       "title": "BiMap stage 1: std type, insertNew, lookups both ways, fromList, spec lemmas (D3986-D3988)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "docs/proposals/bimap.md §3, §6 step 2, as answered by D3986-D3988 (Matt, 6 Dec 10:02). Probe two Ord instance params first. Expected: 30 min.",
+      "body": "docs/proposals/bimap.md §3, §6 step 2, as answered by D3986-D3988 (Matt, 6 Dec 10:02). Probe two Ord instance params first. Expected: 30 min.\n\nModel result: Sonnet, worked, 22 min (est. 30)",
       "created": "2026-12-06",
       "updated": "2026-12-06",
-      "commits": []
+      "commits": [
+        "dfc8e3f29",
+        "f0d8c6a3d",
+        "7c165867a"
+      ]
     },
     {
       "id": 6141,
