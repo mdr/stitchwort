@@ -214,6 +214,10 @@ pub(crate) struct Resolved {
 pub(crate) struct Preadmitted {
     pub locals: HashMap<String, Resolved>,
     pub matches: Vec<PreadmittedMatch>,
+    /// The lifted proofs admitted early, with the `match`es holding them
+    /// ([`Draft::proof`]): kept for their numbers, as the next attempt
+    /// doesn't elaborate them again.
+    pub proofs: Vec<PreadmittedMatch>,
     /// Where the local definitions admitted are, whole.
     pub local_spans: Vec<Span>,
     /// Whether the current attempt called a `match` admitted early before
@@ -224,6 +228,11 @@ pub(crate) struct Preadmitted {
     /// so that calling one never refuses what drafting afresh accepts.
     pub declining: bool,
 }
+
+/// A `match` (or, if the last is `true`, a lifted proof) of a body lifted in
+/// another batch, by its prefix and span, with its number if it has one
+/// ([`keys`]).
+pub(crate) type Numbered = (String, Span, Option<usize>, bool);
 
 /// A `match` of a declaration's body admitted early.
 pub(crate) struct PreadmittedMatch {
@@ -248,6 +257,7 @@ impl Preadmitted {
     pub(crate) fn clear(&mut self) {
         self.locals.clear();
         self.matches.clear();
+        self.proofs.clear();
         self.local_spans.clear();
         self.deferred.set(false);
         self.declining = false;
@@ -267,13 +277,17 @@ impl Preadmitted {
             .find(|m| m.span == span && m.owner == owner)
     }
 
-    /// The spans of the `match`es admitted early, with their prefixes and
-    /// numbers, for [`keys`].
-    pub(crate) fn numbered(&self) -> Vec<(String, Span, Option<usize>)> {
-        self.matches
-            .iter()
-            .map(|m| (m.owner.clone(), m.span, Some(m.number)))
-            .collect()
+    /// The spans of the `match`es and lifted proofs admitted early, with
+    /// their prefixes and numbers, for [`keys`].
+    pub(crate) fn numbered(&self) -> Vec<Numbered> {
+        let entries = |list: &[PreadmittedMatch], proof: bool| -> Vec<Numbered> {
+            list.iter()
+                .map(|m| (m.owner.clone(), m.span, Some(m.number), proof))
+                .collect()
+        };
+        let mut out = entries(&self.matches, false);
+        out.extend(entries(&self.proofs, true));
+        out
     }
 }
 
@@ -1181,8 +1195,8 @@ fn match_prefixes(owner: &str, drafts: &[Draft]) -> Vec<Option<String>> {
 /// the `before[prefix]` numbered under it in an earlier batch: the owner's
 /// type's, for its body (§2.4).
 ///
-/// `others` are the `match`es of the same body in another batch, by prefix
-/// and span: those admitted early, with the number they were given, and
+/// `others` are the `match`es (and, numbered apart, the lifted proofs) of
+/// the same body in another batch, by prefix and span: those admitted early, with the number they were given, and
 /// those to be lifted later, with none yet. They are ranked with the
 /// batch's own, so that the numbers come out as if every `match` of the
 /// body had been lifted together. A number already given is never given
@@ -1191,7 +1205,7 @@ fn keys(
     owner: &str,
     drafts: &[Draft],
     before: Option<&HashMap<String, usize>>,
-    others: &[(String, Span, Option<usize>)],
+    others: &[Numbered],
 ) -> Vec<String> {
     let mut out = vec![String::new(); drafts.len()];
     let mut matches: HashMap<String, Vec<usize>> = HashMap::default();
@@ -1209,16 +1223,23 @@ fn keys(
                 .push(i),
         }
     }
-    for (prefix, members) in matches {
-        let base = before.and_then(|b| b.get(&prefix)).copied().unwrap_or(0);
+    // Lifted proofs are numbered by where they are written, apart from the
+    // `match`es, so adding a proof renumbers no `match`.
+    let groups = (matches.into_iter().map(|(p, m)| (p, m, false)))
+        .chain(proofs.into_iter().map(|(p, m)| (p, m, true)));
+    for (prefix, members, proof) in groups {
+        let base = match proof {
+            true => 0,
+            false => before.and_then(|b| b.get(&prefix)).copied().unwrap_or(0),
+        };
         // `Ok(i)` is the batch's draft `i`; `Err(n)` another batch's.
         let mut ranked: Vec<(Span, std::result::Result<usize, Option<usize>>)> = members
             .into_iter()
             .map(|i| (drafts[i].span, Ok(i)))
             .chain(
                 (others.iter())
-                    .filter(|(p, ..)| *p == prefix)
-                    .map(|&(_, span, n)| (span, Err(n))),
+                    .filter(|(p, _, _, kind)| *p == prefix && *kind == proof)
+                    .map(|&(_, span, n, _)| (span, Err(n))),
             )
             .collect();
         ranked.sort_by_key(|(span, _)| (span.start, std::cmp::Reverse(span.end)));
@@ -1236,17 +1257,10 @@ fn keys(
                     while given.contains(&n) {
                         n += 1;
                     }
-                    out[i] = format!("{prefix}.%match{n}");
+                    let what = if proof { "proof" } else { "match" };
+                    out[i] = format!("{prefix}.%{what}{n}");
                 }
             }
-        }
-    }
-    // Lifted proofs are numbered by where they are written, apart from the
-    // `match`es, so adding a proof renumbers no `match`.
-    for (prefix, mut members) in proofs {
-        members.sort_by_key(|&i| (drafts[i].span.start, std::cmp::Reverse(drafts[i].span.end)));
-        for (n, i) in members.into_iter().enumerate() {
-            out[i] = format!("{prefix}.%proof{}", n + 1);
         }
     }
     out
@@ -1451,7 +1465,7 @@ impl Elaborator {
         owner: &str,
         drafts: Vec<Draft>,
         join: bool,
-        others: &[(String, Span, Option<usize>)],
+        others: &[Numbered],
         reach: Reach,
     ) -> Result<Batch> {
         self.decl.arounds.borrow_mut().clear();

@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Main.less a33709326534c5e0a4a72193742ecb0c5cc4f9c6c7f47418413cab6fad26f6da
 Main.walkDown 661f49bbe068deda88e8772421a034445398d6644c0a2869aa7f8691f2e2b1ef
@@ -48,8 +48,8 @@ Main.walkDownOf3 a7f8b9cb8d794bf69fdc045d8bca2206819833bdb69e1067b713e08d4313b2e
 Main.stepDownOf3 2222f53cad4574c29533351c19a8a26f25346ca02b5dd4657971ffb2e406b820
 Main.downTo affdca0400e2db0758b8c75d7c0d681925d7fb8fdc70203dca9ec22eaf573837
 Main.downTo.%step c9cf7060c1605f701ccb3e6705d168b5aa5084d108d782c11aba90bd877e5c11
-Main.downTo.%step.%proof1 c96fe31bdff43824308a06bf9b3c29fc1c866d988bec644712c43006682a72c9
-Main.downTo.%step.%proof2 eae4df36070939461caa311970acfc8a5c8f390ff9dd260d633c5fca405ad9a2
+Main.downTo.%step.%proof2 c96fe31bdff43824308a06bf9b3c29fc1c866d988bec644712c43006682a72c9
+Main.downTo.%step.%proof3 eae4df36070939461caa311970acfc8a5c8f390ff9dd260d633c5fca405ad9a2
 Main.downTo.%step.%match2 10f1d5fc3d8ce161557dc8911e3f9c5af73609c43ad3797f65290364f77689b3
 Main.downTo.%step.%proof1 4a64096eb4a1b4055ff6b37c1c8e685f3a3ad289d950b911ab9ee3a9fb838853
 Main.downTo.%step.%match1 8f187baaf08c73a4bb0f98c1b0c1e274c350685adf859e0b916f29e95ab32cf8

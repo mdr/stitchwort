@@ -559,7 +559,7 @@ impl Elaborator {
                 .iter()
                 .any(|o| o.local.as_ref().is_some_and(|l| within(l.whole, d.span)));
             top.push(d.in_body && !inside);
-            let again = early.iter().any(|(_, span, _)| *span == d.span);
+            let again = early.iter().any(|(_, span, _, _)| *span == d.span);
             let n = d.env.len();
             let mut ok = d.local.is_some() || inside || ((d.in_body || d.proof) && !again);
             // A local definition, and a `match` in one, unfinished but for
@@ -682,12 +682,18 @@ impl Elaborator {
         let mut left = MatchesLeft::default();
         let mut others = early;
         for (i, d) in drafts.iter().enumerate() {
-            // One admitted already, met since in another context and so
-            // drafted afresh, is ranked once, by the number it was given.
-            if candidate[i] || !top[i] || others.iter().any(|(_, span, _)| *span == d.span) {
+            // A lifted proof left (one admitted early isn't met again) is
+            // ranked with those chosen.
+            if !candidate[i] && d.proof {
+                others.push((owner.to_string(), d.span, None, true));
                 continue;
             }
-            others.push((owner.to_string(), d.span, None));
+            // One admitted already, met since in another context and so
+            // drafted afresh, is ranked once, by the number it was given.
+            if candidate[i] || !top[i] || others.iter().any(|(_, span, ..)| *span == d.span) {
+                continue;
+            }
+            others.push((owner.to_string(), d.span, None, false));
             if pending[i] || refers[i].iter().any(|&j| pending[j]) {
                 left.call_owner = true;
             } else {
@@ -701,13 +707,13 @@ impl Elaborator {
             .filter_map(|(d, ok)| ok.then_some(d))
             .unzip();
         // What each chosen draft is kept by: a local definition by its key,
-        // one of the body's `match`es by its span.
+        // one of the body's `match`es or a lifted proof by its span.
         let kept: Vec<Option<std::result::Result<String, Span>>> = chosen
             .iter()
             .zip(&top)
             .map(|(d, &top)| match &d.local {
                 Some(l) => Some(Ok(l.key.clone())),
-                None if top => Some(Err(d.span)),
+                None if top || d.proof => Some(Err(d.span)),
                 None => None,
             })
             .collect();
@@ -733,20 +739,24 @@ impl Elaborator {
         let mut preadmitted = self.decl.preadmitted.borrow_mut();
         preadmitted.local_spans.extend(wholes);
         for (kept, r) in kept.into_iter().zip(resolved) {
-            // Only a lifted proof is left unresolved (inlined). One admitted
-            // early isn't recorded: the next attempt drafts it afresh.
+            // Only a lifted proof is left unresolved (inlined).
             let Some(r) = r else { continue };
             match kept {
                 Some(Ok(key)) => {
                     preadmitted.locals.insert(key, r);
                 }
                 Some(Err(span)) => {
-                    let number = r
-                        .key
-                        .rsplit_once("%match")
-                        .and_then(|(_, n)| n.parse().ok())
-                        .expect("a `match`'s key ends in its number");
-                    preadmitted.matches.push(PreadmittedMatch {
+                    let (list, number) = match r.key.rsplit_once("%proof") {
+                        Some((_, n)) => (&mut preadmitted.proofs, n),
+                        None => (
+                            &mut preadmitted.matches,
+                            r.key.rsplit_once("%match").map_or("", |(_, n)| n),
+                        ),
+                    };
+                    let number = number
+                        .parse()
+                        .expect("a `match`'s or proof's key ends in its number");
+                    list.push(PreadmittedMatch {
                         owner: owner.to_string(),
                         span,
                         number,

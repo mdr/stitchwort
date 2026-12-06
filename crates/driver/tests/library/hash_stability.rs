@@ -431,7 +431,23 @@ fn examples() {
             } else {
                 format!("extract-{stem}")
             };
-            insta::assert_snapshot!(name, lines(session, d, f));
+            let lines = lines(session, d, f);
+            // No helper is made twice under one name: a `match` or lifted proof
+            // admitted early keeps its name when the body is retried. (Tests
+            // all hash under `Main.test`.)
+            let mut names: Vec<&str> = lines
+                .lines()
+                .filter_map(|l| l.split_whitespace().next())
+                .filter(|n| n.contains(".%"))
+                .collect();
+            names.sort_unstable();
+            let twice: Vec<&str> = names
+                .windows(2)
+                .filter(|w| w[0] == w[1])
+                .map(|w| w[0])
+                .collect();
+            assert!(twice.is_empty(), "{name}: declared twice: {twice:?}");
+            insta::assert_snapshot!(name, lines);
             1
         },
     )
