@@ -605,31 +605,55 @@ fn generator_target(cx: &Ctx, field: &AstName) -> Option<Result<(TyHead, DefId, 
 }
 
 /// A comprehension generator's source, `rterm` of type `rty`, as the list
-/// it goes through: a `NonEmptyList` as its `toList`, as if that had been
-/// written, and anything else as it is.
+/// it goes through: a container of a type with a `ToList` instance (a
+/// `NonEmptyList`, `Set`, `Map`, …) as the list of its items, the term its
+/// `toList` gives (`check::to_list_by_instance`), and anything else as it
+/// is, a list or a type not known yet. Any other data type is refused
+/// here, saying what a source may be.
 fn through_to_list(cx: &mut Ctx, recv: &Expr, rterm: Term, rty: Value) -> Result<(Term, Value)> {
-    let non_empty = format!("{}.NonEmptyList", scope::STD);
-    let is_non_empty =
-        matches!(force(&cx.g(), rty.clone())?, Value::Data(d, _) if cx.e.data_key(d) == non_empty);
-    if !is_non_empty {
+    let item = cx.fresh_meta();
+    let item = cx.eval(&item)?;
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let list = crate::check::builtin_data(cx, Builtin::List)?;
+    if let Some(term) = crate::check::to_list_by_instance(cx, rterm.clone(), &rty, &item)? {
+        return Ok((term, Value::Data(list, vec![item].into())));
+    }
+    snapshot.restore(cx);
+    let forced = force(&cx.g(), rty.clone())?;
+    let Value::Data(d, _) = forced else {
+        return Ok((rterm, rty));
+    };
+    if d == list {
         return Ok((rterm, rty));
     }
-    let key = format!("{non_empty}.toList");
-    let Some((Global::Def(to_list), _)) = cx.e.scope.get(&key) else {
-        let name = AstName {
-            text: scope::display(&key).to_string(),
-            span: recv.span(),
-        };
-        return Err(cx.e.unknown(&name, None));
-    };
-    let piped = crate::check::Piped {
-        term: rterm,
-        ty: rty,
-        span: recv.span(),
-        origin: crate::check::PipeOrigin::Dot,
-    };
-    let head = (Term::Def(to_list), crate::kernel::def_ty(&cx.g(), to_list)?);
-    apply_args(cx, head, &[Arg::Piped(&piped)])
+    let wanted = Value::Data(list, vec![item].into());
+    let error = Diagnostic::error("E-TYPE-MISMATCH", "type mismatch").with_label(
+        recv.span(),
+        format!(
+            "a comprehension reads from a list, but this has type `{}`",
+            cx.show(&forced)
+        ),
+    );
+    if let Some(note) = crate::check::not_spread_note(cx, &forced, &wanted)? {
+        return Err(error.with_note(note));
+    }
+    let error = error.with_note(
+        "a source is a `List`, or a container whose type has a `ToList` instance (`Option`, \
+         `NonEmptyList`, `Array`, `Vec`, `Set`, `Bag`, `Map`), read as the list of its items",
+    );
+    Err(match crate::check::own_data(cx, &forced) {
+        Some(name) => error.with_note(format!(
+            "`{name}` is read once it has an instance, such as `instance \
+             {name}.instToList: ToList {name} Item := {{ toList = … }}`"
+        )),
+        None => error,
+    })
+}
+
+/// Whether `ty` is a data type other than `List`.
+fn other_data_than_list(cx: &Ctx, ty: &Value) -> Result<bool> {
+    let list = crate::check::builtin_data(cx, Builtin::List)?;
+    Ok(matches!(force(&cx.g(), ty.clone())?, Value::Data(d, _) if d != list))
 }
 
 /// Which entry a queued dot call came in by, so that it is resumed by the
@@ -2361,6 +2385,12 @@ pub(crate) fn prefix_form<'a>(
         let found = (|| -> Result<Option<(TyHead, DefId)>> {
             let (rterm, rty) = infer_receiver(cx, recv, field)?;
             let (rterm, rty) = insert(cx, rterm, rty)?;
+            // A comprehension source of another data type is read through
+            // its `ToList` instance, or refused, by the dot form
+            // (`through_to_list`).
+            if generator_method(&field.text).is_some() && other_data_than_list(cx, &rty)? {
+                return Ok(None);
+            }
             let start = view_start(cx, &rterm, &rty)?;
             match find_or_block_with(cx, recv, field, start, true, true) {
                 Ok(Lookup::Found(owner, f, _)) => Ok(Some((owner, f))),

@@ -1,7 +1,7 @@
 -- `[for … => result]` builds a list from others. Each `x in xs` takes the
 -- elements of a list in turn, the first generator slowest, and the result
 -- is written once for every combination. A range needs no brackets.
-import Std (List, Pair)
+import Std (List, Pair, Set)
 
 type Position = { row: Nat, column: Nat }
 
@@ -21,6 +21,12 @@ test "right triangles" := pythagorean 13 == [(3, 4, 5), (5, 12, 13), (6, 8, 10)]
 def present (items: List (Option Nat)): List Nat := [for some (Some x) in items => x]
 
 test "present" := present [Some 1, None, Some 3] == [1, 3]
+
+-- A source, or a spread, may be any container with a `ToList` instance: a
+-- set, an option, a map's pairs, a non-empty list.
+def scores (best: Set Nat) (bonus: Option Nat): List Nat := [for s in best => s * 10] ++ [..bonus]
+
+test "scores" := scores (Set.fromList [2, 1]) (Some 5) == [10, 20, 5]
 
 -- A spread as the result joins each result's elements in.
 def bothEnds (spans: List (Nat, Nat)): List Nat := [for (start, stop) in spans => ..[start, stop]]

@@ -1772,7 +1772,7 @@ pub(crate) fn decide_eq_of(cx: &mut Ctx, ty: &Value, xt: Term, yt: Term) -> Resu
     let Some((Global::Def(method), _)) = cx.e.scope.get("Std.DecEq.decide") else {
         unreachable!("`DecEq` has its method")
     };
-    note_operator_dictionary(cx, &meta, method, 0);
+    note_operator_dictionary(cx, &meta, method, 0, 1);
     let ty = cx.quote_folded(ty)?;
     let call = Term::app_icit(
         Term::app_icit(Term::Def(method), ty, Icit::Implicit),
@@ -2086,7 +2086,20 @@ pub(crate) fn method_call(
     ty: &Value,
     args: Vec<Term>,
 ) -> Result<Term> {
-    let goal = Value::Data(interface, vec![ty.clone()].into());
+    method_call_at(cx, interface, field, std::slice::from_ref(ty), args)
+}
+
+/// [`method_call`] for an interface of any number of parameters, at the
+/// types `params`: the first finds the instance, which determines the rest
+/// (a placeholder among them is solved by it).
+pub(crate) fn method_call_at(
+    cx: &mut Ctx,
+    interface: DataId,
+    field: &str,
+    params: &[Value],
+    args: Vec<Term>,
+) -> Result<Term> {
+    let goal = Value::Data(interface, params.to_vec().into());
     let meta = implicit_arg(cx, Icit::Auto, &goal);
     cx.e.solve_tree(&meta, true)?;
     let g = cx.g();
@@ -2108,13 +2121,12 @@ pub(crate) fn method_call(
         }
         _ => {
             let method = cx.e.tables.interfaces[&interface].methods[index];
-            note_operator_dictionary(cx, &meta, method, index);
-            let ty = cx.quote_folded(ty)?;
-            Term::app_icit(
-                Term::app_icit(Term::Def(method), ty, Icit::Implicit),
-                meta,
-                Icit::Auto,
-            )
+            note_operator_dictionary(cx, &meta, method, index, params.len());
+            let mut head = Term::Def(method);
+            for param in params {
+                head = Term::app_icit(head, cx.quote_folded(param)?, Icit::Implicit);
+            }
+            Term::app_icit(head, meta, Icit::Auto)
         }
     };
     Ok(args.into_iter().fold(head, Term::app))
@@ -2138,12 +2150,12 @@ fn shared_projection(cx: &Ctx, meta: &Term, head: &Term, field: usize) -> Result
     cx.e.projected(&dict, field, cx.level())
 }
 
-/// Notes that an operator's call is `method [a] [meta] …`, its dictionary
-/// `meta` not found yet: one found later is projected then
-/// ([`Elaborator::specialise_operators`]).
-fn note_operator_dictionary(cx: &Ctx, meta: &Term, method: DefId, field: usize) {
+/// Notes that an operator's call is `method [a] [meta] …` (with `params`
+/// type arguments before `meta`), its dictionary `meta` not found yet: one
+/// found later is projected then ([`Elaborator::specialise_operators`]).
+fn note_operator_dictionary(cx: &Ctx, meta: &Term, method: DefId, field: usize, params: usize) {
     if let Term::Meta(m) = meta.spine().0 {
-        (cx.e.attempt.operator_dictionaries.borrow_mut()).insert(*m, (method, field));
+        (cx.e.attempt.operator_dictionaries.borrow_mut()).insert(*m, (method, field, params));
     }
 }
 
@@ -2179,15 +2191,25 @@ impl Elaborator {
                 return None;
             }
             let (head, args) = t.spine();
-            let (Term::Def(method), [_, dict, rest @ ..]) = (head, &args[..]) else {
+            let Term::Def(method) = head else {
                 return None;
             };
-            let Term::Meta(m) = dict.spine().0 else {
-                return None;
-            };
-            let (noted, field) = *self.attempt.operator_dictionaries.borrow().get(m)?;
+            // The dictionary follows the interface's type arguments: one
+            // for most interfaces, more for those like `ToList`.
+            let (m, dict, field, rest) = (1..args.len()).find_map(|params| {
+                let dict = args[params];
+                let Term::Meta(m) = dict.spine().0 else {
+                    return None;
+                };
+                match self.attempt.operator_dictionaries.borrow().get(m) {
+                    Some(&(noted, field, n)) if n == params && noted == *method => {
+                        Some((*m, dict, field, &args[params + 1..]))
+                    }
+                    _ => None,
+                }
+            })?;
             // One found in scope stays generic, whatever its `let`'s value.
-            if noted != *method || self.attempt.local_dictionaries.borrow().contains_key(m) {
+            if self.attempt.local_dictionaries.borrow().contains_key(&m) {
                 return None;
             }
             match self.projected(dict, field, depth + under) {

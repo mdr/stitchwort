@@ -119,6 +119,13 @@ test "a guarded item" := command False ["a.sw"] == ["build", "a.sw", "--done"]
 test "with it" := command True [] == ["build", "--verbose", "--done"]
 -- end list-items
 
+-- begin spread-containers
+def run (output: Option Text) (files: List Text): List Text := ["run", ..output, ..files]
+
+test "with no output" := run None ["a.sw"] == ["run", "a.sw"]
+test "with one" := run (Some "out.js") ["a.sw"] == ["run", "out.js", "a.sw"]
+-- end spread-containers
+
 -- begin or-patterns
 type Colour = | Red | Yellow | Green | Blue
 

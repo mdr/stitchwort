@@ -82,11 +82,12 @@ pub(crate) struct Attempt {
     /// (SW-858, D2092). A list, so an attempt undone truncates it.
     pub(crate) meta_names: RefCell<Vec<(usize, Value)>>,
     /// The dictionaries of operators (`==`, `+`, `<`, …) that weren't found
-    /// when the operator was elaborated, by metavariable: the method called
-    /// and the field of its interface it projects. One found to be a global
-    /// instance by the end is written as that instance's field, as it is
-    /// when found at once (`interfaces::specialise_operators`).
-    pub(crate) operator_dictionaries: RefCell<HashMap<usize, (DefId, usize)>>,
+    /// when the operator was elaborated, by metavariable: the method called,
+    /// the field of its interface it projects, and how many type arguments
+    /// come before the dictionary. One found to be a global instance by the
+    /// end is written as that instance's field, as it is when found at once
+    /// (`interfaces::specialise_operators`).
+    pub(crate) operator_dictionaries: RefCell<HashMap<usize, (DefId, usize, usize)>>,
     /// The dictionaries found in scope (§5.5 step 4: a local variable, or
     /// a superclass path from one), by metavariable, each with the length
     /// of `MetaStore::meta_trail` before it was solved, so a snapshot's

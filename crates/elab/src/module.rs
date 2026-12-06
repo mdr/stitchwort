@@ -2124,8 +2124,10 @@ impl Elaborator {
                 // A library file's list literals may be a `List`'s, and
                 // `NonEmptyList`'s file is built on the list files: a library
                 // file that builds a `NonEmptyList` this way names
-                // `prependList` itself.
-                if own.is_some() && matches!(r, Ref::Name(n) if std::ptr::eq(n, &*PREPEND_LIST)) {
+                // `prependList` (or `appendList`) itself.
+                if own.is_some()
+                    && matches!(r, Ref::Name(n) if std::ptr::eq(n, &*PREPEND_LIST) || std::ptr::eq(n, &*APPEND_LIST))
+                {
                     continue;
                 }
                 if matches!(r, Ref::Name(n) if std::ptr::eq(n, &*RING_MARKER)) {
@@ -4333,6 +4335,15 @@ pub(crate) static PREPEND_LIST: std::sync::LazyLock<ast::Name> =
         span: Span::NOWHERE,
     });
 
+/// What a `NonEmptyList` literal of only spreads, one of them a
+/// `NonEmptyList` with spreads after it, refers to, written nowhere
+/// (`spreads_around_non_empty`).
+pub(crate) static APPEND_LIST: std::sync::LazyLock<ast::Name> =
+    std::sync::LazyLock::new(|| ast::Name {
+        text: "NonEmptyList.appendList".to_string(),
+        span: Span::NOWHERE,
+    });
+
 /// What a comprehension's generators refer to, written nowhere: the
 /// library's `List` functions they call (`ast::generator_method`). The
 /// `toList` a `NonEmptyList` source is read through needs nothing more: it
@@ -4857,11 +4868,18 @@ fn names_and_proofs(work: Vec<Work<'_>>) -> Vec<Ref<'_>> {
             }
             Expr::List(items, _) => {
                 // Against a `NonEmptyList`, a spread (or guarded item) before
-                // the first plain item is put in front with `prependList`
-                // (`non_empty_literal`); the expected type isn't known here.
+                // the first plain item, or before the first `NonEmptyList`
+                // spread, is put in front with `prependList`, and in a literal
+                // of only spreads, those after that spread are added with
+                // `appendList` (`non_empty_literal`); the expected type and
+                // the spreads' types aren't known here.
                 let is_spread = |i: &Expr| matches!(i, Expr::Spread(..));
-                if items.first().is_some_and(is_spread) && !items.iter().all(is_spread) {
+                let all_spreads = items.iter().all(is_spread);
+                if items.first().is_some_and(is_spread) && (!all_spreads || items.len() > 1) {
                     out.push(Ref::Name(&PREPEND_LIST));
+                }
+                if all_spreads && items.len() > 1 {
+                    out.push(Ref::Name(&APPEND_LIST));
                 }
                 then(&mut stack, items.iter().map(Work::Expr).collect())
             }
