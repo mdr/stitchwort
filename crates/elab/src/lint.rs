@@ -173,6 +173,7 @@ pub const COMPOSE: &str = "L-COMPOSE";
 pub const RANGE: &str = "L-RANGE";
 pub const SHADOW: &str = "L-SHADOW";
 pub const NONEMPTY_BRACKETS: &str = "L-NONEMPTY-BRACKETS";
+pub const SET_OPERATOR: &str = "L-SET-OPERATOR";
 pub const MEMBERSHIP: &str = "L-MEMBERSHIP";
 pub const MEMBERSHIP_LIST: &str = "L-MEMBERSHIP-LIST";
 pub const UNUSED_PATTERN: &str = "L-UNUSED-PATTERN";
@@ -480,7 +481,19 @@ pub const LINTS: &[Lint] = &[
         class: FixClass::Convertible,
         looks: "definitions' and theorems' bodies, and tests",
         fix: Some("Write brackets"),
-        doc: "`NonEmptyList.singleton x`, where a `NonEmptyList` is expected, is `[x]`",
+        doc: "`NonEmptyList.singleton x` and the record `{ head = x, tail = [..] }`, where a \
+              `NonEmptyList` is expected, are the list literals `[x]` and `[x, ..]`",
+    },
+    Lint {
+        name: "set-operator",
+        code: SET_OPERATOR,
+        level: Level::Hint,
+        class: FixClass::SameTerm,
+        looks: "definitions' and theorems' bodies, and tests",
+        fix: Some("Write ∪ or ∩"),
+        doc: "`a.union b` and `Set.union a b` on sets, checked against a `Set`, are `a ∪ b`; \
+              `a.intersect b` and `Set.intersect a b` are `a ∩ b`; the same term (D3931). Not \
+              a `Map`'s or a `List`'s, which have no `∪`",
     },
     Lint {
         name: "membership",
@@ -803,7 +816,11 @@ pub(crate) struct LintFacts {
     dots: stitchwort_core::collections::HashMap<Span, stitchwort_core::DefId>,
     /// The `if` conditions that are `Bool`s, not propositions.
     bool_conditions: stitchwort_core::collections::HashSet<Span>,
-    /// The calls written where a `NonEmptyList` was already expected.
+    /// The `union` and `intersect` calls checked against a `Set`: there `a ∪
+    /// b` has its operands' type from what is expected, as the call has.
+    set_expected: stitchwort_core::collections::HashSet<Span>,
+    /// The calls and record literals written where a `NonEmptyList` was
+    /// already expected.
     non_empty_expected: stitchwort_core::collections::HashSet<Span>,
     /// The membership shapes (`xs.contains x`, `!xs.contains x`, `s.contains x
     /// = True`) checked where a `Bool` is expected.
@@ -992,7 +1009,15 @@ impl Elaborator {
         }
     }
 
-    /// The call written at `call` was checked against a `NonEmptyList`.
+    /// The `union` or `intersect` call written at `call` was checked against
+    /// a `Set`.
+    pub(crate) fn note_lint_set_expected(&self, call: Span) {
+        if self.recording_facts() {
+            (self.goals.borrow_mut().lint_facts.set_expected).insert(call);
+        }
+    }
+
+    /// The call or record written at `call` was checked against a `NonEmptyList`.
     pub(crate) fn note_lint_non_empty_expected(&self, call: Span) {
         if self.recording_facts() {
             (self.goals.borrow_mut().lint_facts.non_empty_expected).insert(call);
@@ -1094,9 +1119,29 @@ impl Elaborator {
             .then_some((&**start, &**end))
     }
 
-    /// `NonEmptyList.singleton x` written where a `NonEmptyList` was
-    /// already expected: there `[x]` builds the same value.
+    /// `NonEmptyList.singleton x`, or a record `{ head = x, tail = [..] }`,
+    /// written where a `NonEmptyList` was already expected: there `[x]` and
+    /// `[x, ..]` build the same value.
     fn singleton_call(&self, expr: &Expr) -> Option<Diagnostic> {
+        if !(self.goals.borrow().lint_facts.non_empty_expected).contains(&expr.span()) {
+            return None;
+        }
+        if non_empty_record(expr).is_some() {
+            return Some(
+                Diagnostic::hint(
+                    NONEMPTY_BRACKETS,
+                    "write the record `{ head = x, tail = [..] }` as the list literal `[x, ..]`",
+                )
+                .with_label(
+                    expr.span(),
+                    "a `NonEmptyList` is expected here, so `[x, ..]` builds one",
+                )
+                .with_note(
+                    "a list literal where a `NonEmptyList` is expected is one (D2396), with the \
+                     same head and tail: the same term; the quick fix \"Write brackets\" does it",
+                ),
+            );
+        }
         let Expr::App(f, _) = expr else {
             return None;
         };
@@ -1105,7 +1150,6 @@ impl Elaborator {
         };
         if !n.text.ends_with("singleton")
             || !self.names_library_def(&n.text, "NonEmptyList.singleton")
-            || !(self.goals.borrow().lint_facts.non_empty_expected).contains(&expr.span())
         {
             return None;
         }
@@ -1123,6 +1167,39 @@ impl Elaborator {
                  says which list, `[x]` is a `List`, so only a call that is already checked \
                  against a `NonEmptyList` is flagged; the quick fix \"Write brackets\" does it",
             ),
+        )
+    }
+
+    /// `a.union b`, `Set.union a b` or their `intersect` forms, checked
+    /// against a `Set` and naming the library's: `a ∪ b` is the same term.
+    fn set_operator_call(&self, expr: &Expr) -> Option<Diagnostic> {
+        let call = set_operator_parts(expr)?;
+        if !(self.goals.borrow().lint_facts.set_expected).contains(&expr.span()) {
+            return None;
+        }
+        let (key, symbol, written) = if call.union {
+            ("Set.union", "∪", "a.union b")
+        } else {
+            ("Set.intersect", "∩", "a.intersect b")
+        };
+        let names_set = if call.dotted {
+            self.field_is_library_def(call.head.span, key)
+        } else {
+            self.names_library_def(&call.head.text, key)
+        };
+        if !names_set {
+            return None;
+        }
+        Some(
+            Diagnostic::hint(
+                SET_OPERATOR,
+                format!("write `{written}` as `a {symbol} b`"),
+            )
+            .with_label(expr.span(), format!("`a {symbol} b` says this shorter"))
+            .with_note(format!(
+                "on two sets `a {symbol} b` is `{key} a b`, the same term (D3931); the quick fix \
+                 \"Write {symbol}\" does it"
+            )),
         )
     }
 
@@ -1739,6 +1816,9 @@ impl Elaborator {
             if !receivers.contains(&(expr as *const Expr))
                 && let Some(d) = self.singleton_call(expr)
             {
+                found.push(d);
+            }
+            if let Some(d) = self.set_operator_call(expr) {
                 found.push(d);
             }
             if let Some(d) = self.insert_new(expr, &set_params) {
@@ -2677,6 +2757,75 @@ pub fn strip_brackets(mut e: &Expr) -> &Expr {
         e = inner;
     }
     e
+}
+
+/// A call of `union` or `intersect` on two operands, as written.
+pub struct SetOperatorCall<'a> {
+    /// `union`, not `intersect`.
+    pub union: bool,
+    /// Written `a.union b`, not `Set.union a b`.
+    pub dotted: bool,
+    pub left: &'a Expr,
+    pub right: &'a Expr,
+    /// The name of the function (or the field after the dot).
+    pub head: &'a stitchwort_syntax::ast::Name,
+}
+
+/// `expr` as `a.union b`, `Set.union a b` or an `intersect` of the same
+/// shapes, by its syntax alone: whether it is the library's `Set` function
+/// is for the checker's facts to say.
+pub fn set_operator_parts(expr: &Expr) -> Option<SetOperatorCall<'_>> {
+    let Expr::App(f, right) = expr else {
+        return None;
+    };
+    let which = |name: &str| match name.rsplit('.').next() {
+        Some("union") => Some(true),
+        Some("intersect") => Some(false),
+        _ => None,
+    };
+    match &**f {
+        Expr::Field(left, name, _) => Some(SetOperatorCall {
+            union: which(&name.text)?,
+            dotted: true,
+            left,
+            right,
+            head: name,
+        }),
+        Expr::App(g, left) => match &**g {
+            Expr::Var(n) => Some(SetOperatorCall {
+                union: which(&n.text)?,
+                dotted: false,
+                left,
+                right,
+                head: n,
+            }),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// `expr` as the record `{ head = x, tail = [..] }`, a literal tail: its
+/// head and its tail's items.
+pub fn non_empty_record(expr: &Expr) -> Option<(&Expr, &[Expr])> {
+    let Expr::Record {
+        base: None, fields, ..
+    } = expr
+    else {
+        return None;
+    };
+    let [(a, x), (b, y)] = &fields[..] else {
+        return None;
+    };
+    let (head, tail) = match (a.text.as_str(), b.text.as_str()) {
+        ("head", "tail") => (x, y),
+        ("tail", "head") => (y, x),
+        _ => return None,
+    };
+    let Expr::List(items, _) = tail else {
+        return None;
+    };
+    Some((head, items))
 }
 
 /// The call `List.Mem x xs`, `c.contains x` or `contains c x`: its form,

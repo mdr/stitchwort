@@ -75,6 +75,8 @@ fn clause_lambda_fixes_keep_every_hash() {
         "lint-range.sw",
         "lint-membership.sw",
         "lint-bounded-forall.sw",
+        "lint-set-operators.sw",
+        "lint-nonempty-record.sw",
     ] {
         let (path, text) = example(name);
         let before = checked(&path, &text);
@@ -279,6 +281,25 @@ fn the_value_lints_fix_to_what_they_say_and_check_again() {
             ]
             .as_slice(),
         ),
+        (
+            "lint-nonempty-record.sw",
+            [
+                "NonEmptyList Nat := [n]\n",
+                "NonEmptyList Nat := [n, n + 1, n + 2]\n",
+                "NonEmptyList Nat := [n + 1, n]\n",
+                "NonEmptyList Nat := [n, ..rest, n]\n",
+            ]
+            .as_slice(),
+        ),
+        (
+            "lint-set-operators.sw",
+            [
+                "Set Nat := a ∪ b\n",
+                "Set Nat := a ∩ b\n",
+                "Set.size (a ∪ b)",
+            ]
+            .as_slice(),
+        ),
     ] {
         let (path, text) = example(name);
         let before = checked(&path, &text);
@@ -400,6 +421,7 @@ fn range_and_nonempty_brackets_stay_quiet_where_the_call_is_not_theirs() {
     for name in [
         "lint-range-not-firing.sw",
         "lint-nonempty-brackets-not-firing.sw",
+        "lint-set-operators-not-firing.sw",
         "lint-shadow-not-firing.sw",
         "lint-membership-not-firing.sw",
         "lint-bounded-forall-not-firing.sw",
