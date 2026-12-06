@@ -84,7 +84,7 @@ def Wiring.discoverTopRow (wiring: Wiring): (side: Nat) → {Fail} Row side
 --| Under each light of `above`, its one neighbour not yet placed.
 def Wiring.discoverRow (wiring: Wiring) (above: Row side) (placed: Set LightId): {Fail} Row side :=
   def lightBelow (light: LightId): {Fail} LightId :=
-    (wiring.neighbours light).toList.filter (∉ placed)
+    (wiring.neighbours light).difference placed
       |> .only
       |> .orFail "light ${light.value} doesn't have one light under it"
   above.map lightBelow
@@ -94,13 +94,13 @@ def rowsBelow (wiring: Wiring) (above: Row side) (placed: Set LightId):
   | 0 => VNil
   | Succ fewer =>
     let row := wiring.discoverRow above placed
-    VCons row (rowsBelow wiring row (placed ∪ row.toList.toSet) (rowsToDiscover := fewer))
+    VCons row (rowsBelow wiring row (placed ∪ row.toSet) (rowsToDiscover := fewer))
 
 def layOut (wiring: Wiring) (side: Nat): {Fail} SquareGrid side := match side with
   | 0 => VNil
   | Succ belowTop =>
     let top := wiring.discoverTopRow side
-    VCons top (rowsBelow wiring top top.toList.toSet (rowsToDiscover := belowTop))
+    VCons top (rowsBelow wiring top top.toSet (rowsToDiscover := belowTop))
 
 type Layout = BiMap Position LightId
 

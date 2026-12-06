@@ -176,7 +176,7 @@ theorem layOutForced ∀ (wiring: Wiring) (side: Nat) (light: Position → Light
           last
           0
           top
-          top.toList.toSet
+          top.toSet
           arranges
           arithmetic
           topList
@@ -187,8 +187,8 @@ theorem layOutForced ∀ (wiring: Wiring) (side: Nat) (light: Position → Light
             (VCons top rows)
             (Both
               (rewrite Fail.toResultThen (() => wiring.discoverTopRow (Succ last)) (made =>
-                    VCons made (rowsBelow wiring made made.toList.toSet last)),
+                    VCons made (rowsBelow wiring made made.toSet last)),
                   topOk,
-                  Fail.toResultThen (() => rowsBelow wiring top top.toList.toSet last) (rows => VCons top rows),
+                  Fail.toResultThen (() => rowsBelow wiring top top.toSet last) (rows => VCons top rows),
                   rowsOk)
               (rewrite topList, rowsList))))

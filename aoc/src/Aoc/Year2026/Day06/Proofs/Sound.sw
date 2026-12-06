@@ -5,7 +5,7 @@ import Aoc.Year2026.Day06 (..)
 import Aoc.Year2026.Day06.Spec (..)
 import Aoc.Common (Position, cellAt, cells)
 import Aoc.Common.Proofs (cellPositionsDistinct, memCells)
-import Std (BiMap, DecEq, Eq, Exists, Fail, Fin, Iff, List, Nat, Option, Result, Set, UndirectedGraph, Vec, Void)
+import Std (BiMap, DecEq, Eq, Exists, Fail, Fin, Iff, List, Nat, Option, Result, Set, UndirectedGraph, Vec)
 
 def gridRows (grid: SquareGrid side): List (List LightId) := grid.toList.map Vec.toList
 
