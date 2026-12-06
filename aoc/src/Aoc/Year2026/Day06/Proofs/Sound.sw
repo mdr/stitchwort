@@ -16,13 +16,13 @@ theorem vecToListGetBound ∀ (v: Vec a n) (index: Nat) (found: a) (got: v.toLis
     | VCons x rest, Zero => arithmetic
     | VCons x rest, Succ index => arithmetic [vecToListGetBound rest index found got]
 
-def gridRows (grid: Grid side): List (List LightId) := grid.toList.map Vec.toList
+def gridRows (grid: SquareGrid side): List (List LightId) := grid.toList.map Vec.toList
 
-theorem cellAtGrid ∀ (grid: Grid side) (row column: Fin side):
+theorem cellAtGrid ∀ (grid: SquareGrid side) (row column: Fin side):
     cellAt (gridRows grid) { row = row.toNat, column = column.toNat } = Some ((grid.get row).get column) :=
   rewrite List.getMap grid.toList Vec.toList row.toNat, vecToListGet grid row then vecToListGet (grid.get row) column
 
-theorem cellAtGridInSquare ∀ (grid: Grid side) (position: Position) (found: LightId)
+theorem cellAtGridInSquare ∀ (grid: SquareGrid side) (position: Position) (found: LightId)
     (got: cellAt (gridRows grid) position = Some found):
     InSquare side position :=
   match position with
@@ -35,7 +35,7 @@ theorem cellAtGridInSquare ∀ (grid: Grid side) (position: Position) (found: Li
             rewrite List.getMap grid.toList Vec.toList row, rowGot at got then got
           Both rowIn (vecToListGetBound lights column found columnGot)
 
-theorem cellAtGridFilled ∀ (grid: Grid side) (position: Position)
+theorem cellAtGridFilled ∀ (grid: SquareGrid side) (position: Position)
     (inside: InSquare side position):
     ∃ (found: LightId) => cellAt (gridRows grid) position = Some found :=
   match position with
@@ -81,7 +81,7 @@ theorem coveredBySameLength ∀ [auto eq: DecEq a] (xs ys: List a)
           | Inr inXs => drawn z inXs)
       Void.impossible (arithmetic [bigger, long])
 
-theorem placeLightsSound ∀ (grid: Grid side) (layout: Layout)
+theorem placeLightsSound ∀ (grid: SquareGrid side) (layout: Layout)
     (placeOk: Fail.toResult (() => placeLights grid) = Ok layout):
     BiMap.fromList (cells (gridRows grid)) = Some layout :=
   let pairs := cells (gridRows grid)
@@ -91,7 +91,7 @@ theorem placeLightsSound ∀ (grid: Grid side) (layout: Layout)
   match fromList: BiMap.fromList pairs with | Some made => rewrite Result.okInjective built
 
 --| Where a light is in the placed layout: where it is in the grid.
-theorem layoutAt ∀ (grid: Grid side) (layout: Layout) (position: Position) (found: LightId)
+theorem layoutAt ∀ (grid: SquareGrid side) (layout: Layout) (position: Position) (found: LightId)
     (built: BiMap.fromList (cells (gridRows grid)) = Some layout):
     layout.get position = Some found ↔ cellAt (gridRows grid) position = Some found :=
   Iff.trans
@@ -133,7 +133,7 @@ theorem someAdjacent ∀ (side: Nat) (position: Position)
 
 --| What a passing check says about the layout the code placed from a grid.
 theorem checkSound ∀ (wiring: Wiring) (side: Nat)
-    (grid: Grid side) (layout: Layout)
+    (grid: SquareGrid side) (layout: Layout)
     (wide: 3 ≤ side)
     (count: wiring.vertices.size = side * side)
     (built: BiMap.fromList (cells (gridRows grid)) = Some layout)

@@ -34,7 +34,7 @@ theorem sideOk ∀ (wiring: Wiring) (square: Square)
   rewrite Fail.toResultThen (() => wiring.getSquare) .side, squareOk
 
 theorem solveWiring2Steps ∀ (wiring: Wiring) (anchors: List Anchor) (light: LightId) (side: Nat)
-    (grid: Grid side) (layout: Layout)
+    (grid: SquareGrid side) (layout: Layout)
     (sideGiven: Fail.toResult (() => wiring.getSquare.side) = Ok side)
     (gridOk: Fail.toResult (() => layOut wiring side) = Ok grid)
     (placeOk: Fail.toResult (() => placeLights grid) = Ok layout)
@@ -56,7 +56,7 @@ theorem solveWiring2Steps ∀ (wiring: Wiring) (anchors: List Anchor) (light: Li
 
 theorem solveWiring2Sound ∀ (wiring: Wiring) (anchors: List Anchor) (light: LightId) (coords: Coords YDown)
     (solved: Fail.toResult (() => solveWiring2 wiring anchors light) = Ok coords):
-    ∃ (square: Square) (side: Nat) (grid: Grid side) (layout: Layout) => Fail.toResult (() => wiring.getSquare)
+    ∃ (square: Square) (side: Nat) (grid: SquareGrid side) (layout: Layout) => Fail.toResult (() => wiring.getSquare)
       = Ok square
       ∧ square.side = side
       ∧ Fail.toResult (() => placeLights grid) = Ok layout

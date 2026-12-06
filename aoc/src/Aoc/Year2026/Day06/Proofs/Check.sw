@@ -78,7 +78,7 @@ theorem arrangedValuesDistinct ∀ (light: Position → LightId) (side: Nat)
 
 --| Placing the arrangement's rows gives a layout with each light at its position, and nothing else.
 theorem placeForced ∀ (wiring: Wiring) (side: Nat) (light: Position → LightId)
-    (grid: Grid side)
+    (grid: SquareGrid side)
     (arranges: Arranges wiring side light)
     (rows: grid.toList.map Vec.toList = arrangedRows light side):
     ∃ (layout: Layout) => Fail.toResult (() => placeLights grid) = Ok layout

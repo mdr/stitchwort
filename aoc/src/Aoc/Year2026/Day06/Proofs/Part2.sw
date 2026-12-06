@@ -10,7 +10,8 @@ import Std (BiMap, DecEq, Eq, Exists, Fail, List, Nat, Option, Result, Void)
 theorem forcedLayout ∀ (wiring: Wiring) (side: Nat) (light: Position → LightId)
     (arranges: Arranges wiring side light)
     (wide: 3 ≤ side):
-    ∃ (symmetry: Symmetry) (grid: Grid side) (layout: Layout) => Fail.toResult (() => layOut wiring side) = Ok grid
+    ∃ (symmetry: Symmetry) (grid: SquareGrid side) (layout: Layout) => Fail.toResult (() => layOut wiring side)
+      = Ok grid
       ∧ Fail.toResult (() => placeLights grid) = Ok layout
       ∧ layout.fitsWiring wiring side = True
       ∧ (∀ (position: Position) (found: LightId) => layout.get position = Some found

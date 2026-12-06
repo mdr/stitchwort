@@ -48,7 +48,7 @@ theorem getSquareOk ∀ (wiring: Wiring) (side: Nat)
 
 --| The light a grid of the arrangement's rows has at a row and column.
 theorem gridGet ∀ (light: Position → LightId) (side: Nat)
-    (grid: Grid side)
+    (grid: SquareGrid side)
     (row column: Fin side)
     (rows: grid.toList.map Vec.toList = arrangedRows light side):
     (grid.get row).get column = light { row = row.toNat, column = column.toNat } :=
