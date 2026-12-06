@@ -50,19 +50,19 @@ def Wiring.getArbitraryCorner (wiring: Wiring): {Fail} Corner :=
 
 def unplaced (placed lights: Set LightId): List LightId := lights.toList.filter (∉ placed)
 
---| How many lights lie between the middle light and each edge of the square the lights make.
-def gridReach (wiring: Wiring): {Fail} Nat :=
+--| A square of lights with a middle one.
+type Square = { side: Nat, odd: side % 2 = 1 }
+
+--| The middle row, which is also the middle column.
+def Square.middle (square: Square): Fin square.side :=
+  Fin.ofNatLt square.side (square.side / 2) (arithmetic [square.odd, Nat.divModEq square.side 2])
+
+def Wiring.getSquare (wiring: Wiring): {Fail} Square :=
   let count := wiring.vertices.size
   let side := count.sqrt
   if side * side != count then Fail.fail "${count} lights don't make a square"
-  else if side % 2 == 0 then Fail.fail "a square of side ${side} has no middle light"
-  else if side == 1 then Fail.fail "there is only one light"
-  else side / 2
-
---| The side of a square with `reach` lights between its middle and each edge.
-def sideFor (reach: Nat): Nat := 1 + 2 * reach
-
-def middleOf (reach: Nat): Fin (sideFor reach) := Fin.ofNatLt (sideFor reach) reach arithmetic
+  else if odd: side % 2 = 1 then if side == 1 then Fail.fail "there is only one light" else { side, odd }
+  else Fail.fail "a square of side ${side} has no middle light"
 
 type Row (side: Nat) = Vec LightId side
 
@@ -117,11 +117,10 @@ def Layout.checkFits (layout: Layout) (wiring: Wiring) (side: Nat): {Fail} () :=
 
 def solvePart1 (manual: Manual): {Fail} LightId :=
   let wiring := manual.toWiring
-  let reach := gridReach wiring
-  let grid := layOut wiring (sideFor reach)
-  (placeLights grid).checkFits wiring (sideFor reach)
-  let middle := middleOf reach
-  (grid.get middle).get middle
+  let square := wiring.getSquare
+  let grid := layOut wiring square.side
+  (placeLights grid).checkFits wiring square.side
+  (grid.get square.middle).get square.middle
 
 def Layout.positionOf (layout: Layout) (light: LightId): {Fail} Position :=
   layout.keyOf light |> .orFail "light ${light.value} isn't in the grid"
@@ -178,7 +177,7 @@ def fitPlacement (anchored: List (Position, Coords YDown)) (orientation: Orienta
 
 def solvePart2 (manual: Manual) (anchors: List Anchor) (light: LightId): {Fail} Coords YDown :=
   let wiring := manual.toWiring
-  let side := sideFor (gridReach wiring)
+  let side := wiring.getSquare.side
   let layout := placeLights (layOut wiring side)
   layout.checkFits wiring side
   let anchored := anchors.map (anchor => (layout.positionOf anchor.light, anchor.at))
