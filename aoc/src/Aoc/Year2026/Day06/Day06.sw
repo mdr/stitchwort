@@ -1,5 +1,5 @@
 namespace Aoc.Year2026.Day06
-import Std (Fail, IO, List, Map, Nat, NonEmptyList, Parse, Set, Text, UndirectedGraph)
+import Std (BiMap, Fail, IO, List, Nat, NonEmptyList, Parse, Set, Text, UndirectedGraph)
 import Aoc.Common (Coords, Position, YDown)
 
 def main(): {IO, Fail} () :=
@@ -106,17 +106,36 @@ def layOut (wiring: Wiring) (side: Nat): {Fail} NonEmptyList Ring :=
     (rings.appendList [inner], placed ∪ inner.toSet))
   rings
 
+--| Where each light goes: each ring's lights at its positions, in order.
+type Layout = BiMap Position LightId
+
+def placeLights (rings: NonEmptyList Ring) (side: Nat): {Fail} Layout :=
+  rings.toList.withIndex.flatMap ((ring, lights) => (ringPositions side ring).zip lights.toList)
+    |> .toBiMap
+    |> .orFail "a light is placed twice"
+
+--| The positions next to `position` inside the square.
+def gridNeighbours (side: Nat) (position: Position): List Position := position.neighbours.filter (.within side side)
+
+--| Whether the layout fills the square, and every light's wires go to exactly the lights next to it.
+def Layout.fitsWiring (layout: Layout) (wiring: Wiring) (side: Nat): Bool :=
+  layout.size == side * side
+    && layout.toList.all ((position, light) =>
+      (wiring.neighbours light).toList == ((gridNeighbours side position).filterMap layout.get).toSet.toList)
+
+def Layout.checkFits (layout: Layout) (wiring: Wiring) (side: Nat): {Fail} () :=
+  if layout.fitsWiring wiring side then () else Fail.fail "the wires don't make a grid"
+
 def solvePart1 (manual: Manual): {Fail} LightId :=
   let wiring := manual.toWiring
-  layOut wiring (gridSide wiring) |> .last |> .only |> .orFail "the middle ring isn't a single light"
+  let side := gridSide wiring
+  let rings := layOut wiring side
+  let middle := rings.last.only |> .orFail "the middle ring isn't a single light"
+  (placeLights rings side).checkFits wiring side
+  middle
 
-def positionsOf (rings: NonEmptyList Ring) (side: Nat): Map LightId Position :=
-  [ for (ring, lights) in rings.toList.withIndex,
-        (position, light) in (ringPositions side ring).zip lights.toList =>
-    (light, position) ].toMap
-
-def positionOf (positions: Map LightId Position) (light: LightId): {Fail} Position :=
-  positions.get light |> .orFail "light ${light.value} isn't in the grid"
+def Layout.positionOf (layout: Layout) (light: LightId): {Fail} Position :=
+  layout.keyOf light |> .orFail "light ${light.value} isn't in the grid"
 
 --| A light the manual says where to put, to orient the grid.
 type Anchor = { light: LightId, at: Coords YDown }
@@ -165,10 +184,11 @@ def fitPlacement (anchored: List (Position, Coords YDown)) (orientation: Orienta
 def solvePart2 (manual: Manual) (anchors: List Anchor) (light: LightId): {Fail} Coords YDown :=
   let wiring := manual.toWiring
   let side := gridSide wiring
-  let positions := layOut wiring side |> positionsOf (side := side)
-  let anchored := anchors.map (anchor => (positionOf positions anchor.light, anchor.at))
+  let layout := placeLights (layOut wiring side) side
+  layout.checkFits wiring side
+  let anchored := anchors.map (anchor => (layout.positionOf anchor.light, anchor.at))
   let placement :=
     orientations.filterMap (fitPlacement anchored)
       |> .only
       |> .orFail "no single orientation puts the anchors where they go"
-  placement.place (positionOf positions light)
+  placement.place (layout.positionOf light)
