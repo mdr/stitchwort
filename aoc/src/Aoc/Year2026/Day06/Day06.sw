@@ -47,8 +47,6 @@ def Wiring.getArbitraryCorner (wiring: Wiring): {Fail} Corner :=
     (wiring.neighbours light).toList |> match some | [below, _] => { light, below })
     |> .orFail "no light has exactly two neighbours, so none is a corner"
 
-def unplaced (placed lights: Set LightId): List LightId := lights.toList.filter (∉ placed)
-
 type Square = { side: Nat, odd: side % 2 = 1 }
 
 --| Also the middle column.
@@ -67,7 +65,6 @@ type Row (side: Nat) = Vec LightId side
 --| Rows from the top.
 type Grid (side: Nat) = Vec (Row side) side
 
---| From a corner, along the border away from the light below it.
 def Wiring.discoverTopRow (wiring: Wiring): (side: Nat) → {Fail} Row side
   | 0 => VNil
   | Succ last =>
@@ -88,10 +85,11 @@ def Wiring.discoverTopRow (wiring: Wiring): (side: Nat) → {Fail} Row side
 def rowsBelow (wiring: Wiring) (above: Row side) (placed: Set LightId): (count: Nat) → {Fail} Vec (Row side) count
   | 0 => VNil
   | Succ fewer =>
-    let row := above.map (light =>
-      unplaced placed (wiring.neighbours light)
+    def lightBelow (light: LightId): {Fail} LightId :=
+      (wiring.neighbours light).toList.filter (∉ placed)
         |> .only
-        |> .orFail "light ${light.value} doesn't have one light under it")
+        |> .orFail "light ${light.value} doesn't have one light under it"
+    let row := above.map lightBelow
     VCons row (rowsBelow wiring row (placed ∪ row.toList.toSet) fewer)
 
 def layOut (wiring: Wiring): (side: Nat) → {Fail} Grid side
