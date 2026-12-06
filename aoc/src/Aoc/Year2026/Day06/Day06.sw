@@ -1,5 +1,5 @@
 namespace Aoc.Year2026.Day06
-import Std (Fail, IO, List, Map, Nat, NonEmptyList, Parse, Set, Text)
+import Std (Fail, IO, List, Map, Nat, NonEmptyList, Parse, Set, Text, UndirectedGraph)
 import Aoc.Common (Position)
 
 def main(): {IO, Fail} () :=
@@ -27,17 +27,9 @@ def parseLightId(): {Parse Char} LightId := LightId Parse.nat()
 def Instruction.wires (instruction: Instruction): List (LightId, LightId) :=
   instruction.connectedTo.toList.map (other => (instruction.light, other))
 
---| Every light's neighbours, each wire counted from both ends.
-type Wiring = { connections: Map LightId (Set LightId) }
+type Wiring = UndirectedGraph LightId
 
-def Wiring.fromManual (manual: Manual): Wiring :=
-  { connections = Map.fromUndirectedEdges (manual.toList.flatMap .wires) }
-
-def Wiring.lights (wiring: Wiring): List LightId := wiring.connections.keys
-
-def Wiring.neighbours (wiring: Wiring) (light: LightId): Set LightId := wiring.connections.getOr light Set.empty
-
-def Wiring.degree (wiring: Wiring) (light: LightId): Nat := (wiring.neighbours light).size
+def Wiring.fromManual (manual: Manual): Wiring := UndirectedGraph.fromEdges (manual.toList.flatMap .wires)
 
 --| A light inside the grid has four neighbours; one on its border has fewer.
 def interiorDegree: Nat := 4
@@ -45,7 +37,7 @@ def interiorDegree: Nat := 4
 def cornerDegree: Nat := 2
 
 def Wiring.getArbitraryCorner (wiring: Wiring): {Fail} LightId :=
-  wiring.lights.find (light => wiring.degree light == cornerDegree)
+  wiring.vertices.toList.find (light => wiring.degree light == cornerDegree)
     |> .orFail "no light has exactly two neighbours, so none is a corner"
 
 --| The lights placed so far, and where.
@@ -71,7 +63,7 @@ def onlyOne (candidates: List LightId) (place: Position): {Fail} LightId := matc
 
 --| The side of the square the lights make, which must be odd for there to be a middle light.
 def gridSide (wiring: Wiring): {Fail} Nat :=
-  let count := wiring.lights.length
+  let count := wiring.vertices.size
   let side := count.sqrt
   if side * side != count then Fail.fail "${count} lights don't make a square"
   else if side % 2 == 0 then Fail.fail "a square of side ${side} has no middle light"
