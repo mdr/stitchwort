@@ -1111,5 +1111,167 @@ theorem Map.containsInToList ∀ [auto ord: Ord k] [auto itemOrd: Ord v] (m: Map
       rewrite Map.containsInEq m key item, (Map.memToList m key s).forward member then there
   }
 
+-- Undirected edges as a map of neighbour sets
+
+--| One edge's step: the pair `(a, b)` is held after adding both ends of `e`
+--| exactly when it was before, or `(a, b)` or `(b, a)` is `e`.
+theorem Map.undirectedStepIff ∀ [auto ord: Ord v] (m: Map v (Set v)) (e: (v, v)) (a b: v):
+    ((m.insertIn e.fst e.snd).insertIn e.snd e.fst).containsIn a b = True
+      ↔ ((m.containsIn a b = True) ∨ (e = (a, b)) ∨ (e = (b, a))) :=
+  match e with
+    | (x, y) => {
+      forward = there =>
+        match (Map.containsInInsertInIff (m.insertIn x y) y x a b).forward there with
+          | Inl both => Inr (Inr (rewrite both.left, both.right))
+          | Inr inner =>
+            match (Map.containsInInsertInIff m x y a b).forward inner with
+              | Inl both => Inr (Inl (rewrite both.left, both.right))
+              | Inr old => Inl old,
+      backward = match
+        | Inl old =>
+          (Map.containsInInsertInIff (m.insertIn x y) y x a b).backward
+            (Inr ((Map.containsInInsertInIff m x y a b).backward (Inr old)))
+        | Inr (Inl same) =>
+          (Map.containsInInsertInIff (m.insertIn x y) y x a b).backward
+            (Inr
+              ((Map.containsInInsertInIff m x y a b).backward
+                (Inl (Both (Pair.mkInjectiveFst same).flipped (Pair.mkInjectiveSnd same).flipped))))
+        | Inr (Inr same) =>
+          (Map.containsInInsertInIff (m.insertIn x y) y x a b).backward
+            (Inl (Both (Pair.mkInjectiveSnd same).flipped (Pair.mkInjectiveFst same).flipped))
+    }
+
+--| Folding the edges' steps onto any map: a pair is held at the end exactly
+--| when it was held at the start or an edge has it, either way round.
+theorem Map.undirectedFoldIff ∀ [auto ord: Ord v] (edges: List (v, v)) (m: Map v (Set v)) (a b: v):
+    (edges.foldLeft m (acc edge => (acc.insertIn edge.fst edge.snd).insertIn edge.snd edge.fst)).containsIn a b = True
+      ↔ ((m.containsIn a b = True) ∨ (((a, b) ∈ edges) ∨ ((b, a) ∈ edges))) :=
+  match edges with
+    | [] => {
+      forward = there => Inl there,
+      backward = match
+        | Inl old => old
+        | Inr (Inl none) => Void.impossible none
+        | Inr (Inr none) => Void.impossible none
+    }
+    | [e, ..rest] =>
+      let step := Map.undirectedStepIff m e a b
+      let ih := Map.undirectedFoldIff rest ((m.insertIn e.fst e.snd).insertIn e.snd e.fst) a b
+      {
+        forward = there =>
+          let reached := ih.forward there
+          match reached with
+            | Inl moved =>
+              let stepped := step.forward moved
+              match stepped with
+                | Inl old => Inl old
+                | Inr (Inl same) => Inr (Inl (Inl same))
+                | Inr (Inr same) => Inr (Inr (Inl same))
+            | Inr (Inl later) => Inr (Inl (Inr later))
+            | Inr (Inr later) => Inr (Inr (Inr later)),
+        backward = match
+          | Inl old => ih.backward (Inl (step.backward (Inl old)))
+          | Inr (Inl (Inl same)) => ih.backward (Inl (step.backward (Inr (Inl same))))
+          | Inr (Inl (Inr later)) => ih.backward (Inr (Inl later))
+          | Inr (Inr (Inl same)) => ih.backward (Inl (step.backward (Inr (Inr same))))
+          | Inr (Inr (Inr later)) => ih.backward (Inr (Inr later))
+      }
+
+--| A vertex's neighbours in `Map.fromUndirectedEdges edges`: `other` is one
+--| exactly when an edge joins the two, given from either end.
+theorem Map.fromUndirectedEdgesNeighbour ∀ [auto ord: Ord v] (edges: List (v, v)) (vertex other: v):
+    (other ∈ (Map.fromUndirectedEdges edges).getOr vertex Set.empty)
+      ↔ (((vertex, other) ∈ edges) ∨ ((other, vertex) ∈ edges)) :=
+  {
+    forward = there =>
+      match (Map.undirectedFoldIff edges Map.empty vertex other).forward
+        (rewrite <- Map.containsInEq (Map.fromUndirectedEdges edges) vertex other then there) with
+        | Inl none =>
+          Void.impossible (Bool.falseNotTrue (Eq.trans (Eq.flipped (Map.containsInEmpty vertex other)) none))
+        | Inr found => found,
+    backward = found =>
+      rewrite Map.containsInEq (Map.fromUndirectedEdges edges) vertex other then
+        (Map.undirectedFoldIff edges Map.empty vertex other).backward (Inr found)
+  }
+
+--| Neighbours are mutual.
+theorem Map.fromUndirectedEdgesSymmetric ∀ [auto ord: Ord v] (edges: List (v, v)) (vertex other: v)
+    (held: other ∈ (Map.fromUndirectedEdges edges).getOr vertex Set.empty):
+    vertex ∈ (Map.fromUndirectedEdges edges).getOr other Set.empty :=
+  (Map.fromUndirectedEdgesNeighbour edges other vertex).backward
+    (match (Map.fromUndirectedEdgesNeighbour edges vertex other).forward held with
+      | Inl here => Inr here
+      | Inr there => Inl there)
+
+--| After `insertIn`, the map has the key inserted at and the keys it had.
+theorem Map.containsInsertInIff ∀ [auto ord: Ord k] [auto itemOrd: Ord v] (m: Map k (Set v)) (key: k)
+    (item: v) (other: k):
+    (other ∈ m.insertIn key item) ↔ ((other = key) ∨ (other ∈ m)) :=
+  {
+    forward = there =>
+      match same: other == key with
+        | True => Inl same.read
+        | False => Inr (rewrite Map.getInsertInOther m key item other same.read at there then there),
+    backward = match
+      | Inl same => rewrite same then (rewrite Map.getInsertIn m key item)
+      | Inr held =>
+        match same: other == key with
+          | True => rewrite same.read then (rewrite Map.getInsertIn m key item)
+          | False => rewrite Map.getInsertInOther m key item other same.read then held
+  }
+
+--| Folding the edges' steps onto any map: a vertex is a key at the end exactly
+--| when it was one at the start or an edge touches it.
+theorem Map.undirectedFoldKeyIff ∀ [auto ord: Ord v] (edges: List (v, v)) (m: Map v (Set v)) (vertex: v):
+    (vertex ∈ edges.foldLeft m (acc edge => (acc.insertIn edge.fst edge.snd).insertIn edge.snd edge.fst))
+      ↔ ((vertex ∈ m) ∨ (∃ (other: v) => ((vertex, other) ∈ edges) ∨ ((other, vertex) ∈ edges))) :=
+  match edges with
+    | [] => {
+      forward = there => Inl there,
+      backward = match
+        | Inl old => old
+        | Inr (Witness _ (Inl none)) => Void.impossible none
+        | Inr (Witness _ (Inr none)) => Void.impossible none
+    }
+    | [(x, y), ..rest] =>
+      let ih := Map.undirectedFoldKeyIff rest ((m.insertIn x y).insertIn y x) vertex
+      let outer := Map.containsInsertInIff (m.insertIn x y) y x vertex
+      let inner := Map.containsInsertInIff m x y vertex
+      {
+        forward = there =>
+          let reached := ih.forward there
+          match reached with
+            | Inl moved =>
+              let stepped := outer.forward moved
+              match stepped with
+                | Inl atSnd => Inr (Witness x (Inr (Inl (rewrite atSnd))))
+                | Inr viaFst =>
+                  match inner.forward viaFst with
+                    | Inl atFst => Inr (Witness y (Inl (Inl (rewrite atFst))))
+                    | Inr old => Inl old
+            | Inr (Witness other (Inl later)) => Inr (Witness other (Inl (Inr later)))
+            | Inr (Witness other (Inr later)) => Inr (Witness other (Inr (Inr later))),
+        backward = match
+          | Inl old => ih.backward (Inl (outer.backward (Inr (inner.backward (Inr old)))))
+          | Inr (Witness other (Inl (Inl same))) =>
+            ih.backward (Inl (outer.backward (Inr (inner.backward (Inl (Pair.mkInjectiveFst same).flipped)))))
+          | Inr (Witness other (Inl (Inr later))) => ih.backward (Inr (Witness other (Inl later)))
+          | Inr (Witness other (Inr (Inl same))) =>
+            ih.backward (Inl (outer.backward (Inl (Pair.mkInjectiveSnd same).flipped)))
+          | Inr (Witness other (Inr (Inr later))) => ih.backward (Inr (Witness other (Inr later)))
+      }
+
+--| A vertex is a key of `Map.fromUndirectedEdges edges` exactly when some edge touches it.
+theorem Map.fromUndirectedEdgesKey ∀ [auto ord: Ord v] (edges: List (v, v)) (vertex: v):
+    (vertex ∈ Map.fromUndirectedEdges edges)
+      ↔ (∃ (other: v) => ((vertex, other) ∈ edges) ∨ ((other, vertex) ∈ edges)) :=
+  {
+    forward = there =>
+      match (Map.undirectedFoldKeyIff edges Map.empty vertex).forward there with
+        | Inl none => Void.impossible (Bool.falseNotTrue none)
+        | Inr touched => touched,
+    backward = touched => (Map.undirectedFoldKeyIff edges Map.empty vertex).backward (Inr touched)
+  }
+
 test "Set.aboveLeOfContains, Set.belowGeOfContains" :=
   (Set.fromList [2, 5, 9]).above 3 == Some 5 ∧ (Set.fromList [2, 5, 9]).below 8 == Some 5

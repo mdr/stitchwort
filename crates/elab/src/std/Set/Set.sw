@@ -160,6 +160,15 @@ def Map.insertIn [auto ord: Ord k] [auto itemOrd: Ord v] (m: Map k (Set v)) (key
 def Map.removeIn [auto ord: Ord k] [auto itemOrd: Ord v] (m: Map k (Set v)) (key: k) (item: v): Map k (Set v) :=
   m.alter key (items => items.map (.remove item) |> .filter (rest => !rest.isEmpty))
 
+--| Each vertex's neighbours, from a list of undirected edges each given
+--| once, from either end: an edge `(u, w)` puts `w` among `u`'s neighbours
+--| and `u` among `w`'s. A vertex is a key exactly when some edge touches
+--| it. Read a vertex's neighbours with `adjacency.getOr u Set.empty`, and its
+--| degree as the `.size` of that. O(e log e) for `e` edges.
+--| ([`Map.fromUndirectedEdgesNeighbour`] says which pairs it holds.)
+def Map.fromUndirectedEdges [auto ord: Ord v] (edges: List (v, v)): Map v (Set v) :=
+  edges.foldLeft Map.empty (m edge => (m.insertIn edge.fst edge.snd).insertIn edge.snd edge.fst)
+
 theorem Set.containsInsert ∀ [auto ord: Ord k] (key: k) (s: Set k): (s |> Set.insert key |> Set.contains key) = True :=
   rewrite Map.getInsert key () s.items
 
@@ -273,6 +282,17 @@ test "set: sumBy" :=
   Set.sumBy Set.example (n => n * n) == 14
     ∧ Set.sumBy (Set.empty: Set Nat) (n => n) == 0
     ∧ Set.sumBy (Set.fromList [4, 1, 4]) (n => n) == 5
+
+test "Map.fromUndirectedEdges: neighbours and degree" :=
+  let adjacency := Map.fromUndirectedEdges [(1, 2), (3, 1), (2, 3), (4, 1)]
+  let neighbours := u => adjacency.getOr u Set.empty
+  (neighbours 1).toList == [2, 3, 4]
+    ∧ (neighbours 2).toList == [1, 3]
+    ∧ (neighbours 4).toList == [1]
+    ∧ (neighbours 1).size == 3
+    ∧ (neighbours 9).size == 0
+    ∧ adjacency.keys == [1, 2, 3, 4]
+    ∧ (Map.fromUndirectedEdges ([]: List (Nat, Nat))).isEmpty
 
 test "set: unionAll" := Set.toList (Set.unionAll [Set.fromList [3, 1], Set.fromList [2], Set.empty]) == [1, 2, 3]
 test "set: List.unionAll" := Set.toList ([Set.fromList [3, 1], Set.fromList [2], Set.empty] |> .unionAll) == [1, 2, 3]
