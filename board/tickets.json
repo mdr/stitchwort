@@ -1,5 +1,5 @@
 {
-  "next": 6167,
+  "next": 6168,
   "tickets": [
     {
       "id": 47,
@@ -43966,15 +43966,18 @@
     {
       "id": 6044,
       "title": "Conditional items stage 3: for … => item among other items ([a, for x in xs => f x, b]); lone vs mixed comprehension node, formatter layout, docs",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-6036: GuardedItem and lowering shaped for it. docs/proposals/collection-literals.md §7 stage 3. Opus, 30 min.",
+      "body": "From SW-6036: GuardedItem and lowering shaped for it. docs/proposals/collection-literals.md §7 stage 3. Opus, 30 min.\n\nOpus, 26 min (est. 30). Calls: a lone for stays the comprehension node (hash unchanged, trailing comma too); nested guarded/for refused with notes; fact lists refuse for items. tools/fmt refuses (E-PARSE).",
       "created": "2026-12-04",
       "updated": "2026-12-06",
-      "commits": []
+      "commits": [
+        "a4c24cbd8",
+        "690a063df"
+      ]
     },
     {
       "id": 6045,
@@ -45711,6 +45714,19 @@
       "labels": [],
       "epic": "syntax-language",
       "body": "docs/proposals/collection-literals.md §7 stage 4; never filed after D3956. Tools/fmt sites stay (D3959 later). Expected: 30 min.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6167,
+      "title": "clippy --all-targets fails on stitchwort-elab: derive.rs:2612 items after a test module (trace_tests then fn trace_derive)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "test-infra",
+      "body": "From SW-6044.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
