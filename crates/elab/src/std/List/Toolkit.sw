@@ -1490,9 +1490,9 @@ theorem List.onlySome ∀ (xs: List a) (x: a): List.only xs = Some x ↔ xs = [x
 theorem List.onlyNone ∀ (xs: List a): List.only xs = None ↔ List.length xs ≠ 1 := {
   forward = h =>
     match xs, h with
-      | [], h => same => arithmetic
+      | [], h => same => Nat.zeroNotSucc 0 same
       | [y], h => cases
-      | [y, z, ..zs], h => same => arithmetic,
+      | [y, z, ..zs], h => same => Nat.succNotZero zs.length (Nat.succInjective same),
   backward = h =>
     match xs, h with
       | [], h => byComputing
