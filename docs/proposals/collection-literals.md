@@ -501,7 +501,7 @@ beside it.
 | 1 | `if c => item` as a list item, anywhere in a literal; lowering to the spread; Rust formatter, errors, hover, syntax.md, guide; `tools/fmt` refuses it | D3956, D3957 |
 | 2 | `..opt` for an `Option`; lemmas `memIfSingleton`, `lengthIfSingleton`, `Option.memToList` (names to be settled) | D3958 |
 | 3 | `for … => item` among other items (the same parser path as stage 1; small) | stage 1 |
-| 4 | The `conditional-item` lint; rewrite the `aoc`, `games` and std sites (15 lines) | stage 1 |
+| 4 | The `conditional-item` lint; rewrite the `aoc`, `games` and std sites (15 lines). As built (SW-6166): the lint fires on `..(if c then [x] else [])` and `xs ++ (if c then [x] else [])`, the shapes whose fix is the same term; a conditional on the left of `++` elaborates as another term, so the repo's other sites (those, `then [] else [x]`, `let` bindings joined later) stay as written, and no `aoc`, `games` or std site fired | stage 1 |
 | 5 | `tools/fmt`: read and print guarded items inside a slice, proofs extended, then rewrite its 72 lines | D3959 |
 
 Stage 1 is the whole of the visible benefit for conditional items. Stage

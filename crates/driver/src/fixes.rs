@@ -428,6 +428,9 @@ fn lint_edits(
             nonempty_brackets(text, from, to).map(|e| vec![e])
         }
         stitchwort_elab::lint::SET_OPERATOR => set_operator_edit(text, from, to).map(|e| vec![e]),
+        stitchwort_elab::lint::CONDITIONAL_ITEM => {
+            conditional_item_edit(text, from, to).map(|e| vec![e])
+        }
         stitchwort_elab::lint::MEMBERSHIP | stitchwort_elab::lint::MEMBERSHIP_LIST => {
             membership_edit(text, from, to).map(|e| vec![e])
         }
@@ -1166,6 +1169,69 @@ fn set_operator_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
         } else {
             joined
         },
+    })
+}
+
+/// `if c => x` for the spread `..(if c then [x] else [])` written at
+/// `from..to`, and for a `++` with such a conditional on a side, the list
+/// `[..xs, if c => x]` (or the sides the other way round, or both guarded).
+fn conditional_item_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
+    use stitchwort_elab::lint::{conditional_parts, strip_brackets};
+    use stitchwort_syntax::ast::{BinOp, Expr};
+    let (from, to) = bracket_range(text, from, to)?;
+    let written = text.get(from..to)?;
+    // Parsed inside brackets, which is where a spread is written.
+    let spread = written.starts_with("..");
+    let parsed = if spread {
+        format!("[{written}]")
+    } else {
+        written.to_string()
+    };
+    let mut sources = SourceMap::new();
+    let file = sources.add("fix", parsed.clone());
+    let expr = stitchwort_syntax::parse_expression(file, &parsed).ok()?;
+    let slice = |e: &Expr| -> Option<String> {
+        let (a, b) = (e.span().start as usize, e.span().end as usize);
+        let (a, b) = bracket_range(&parsed, a, b)?;
+        parsed.get(a..b).map(|t| t.trim().to_string())
+    };
+    // The text of the item a conditional is, `if c => x`.
+    let guarded = |e: &Expr| -> Option<String> {
+        let c = conditional_parts(e)?;
+        Some(format!("if {} => {}", slice(c.cond)?, slice(c.item)?))
+    };
+    let new_text = if spread {
+        let Expr::List(items, _) = &expr else {
+            return None;
+        };
+        let [Expr::Spread(inner, _)] = items.as_slice() else {
+            return None;
+        };
+        guarded(inner)?
+    } else {
+        let Expr::Binary(BinOp::Append, l, r, _) = strip_brackets(&expr) else {
+            return None;
+        };
+        let side = |e: &Expr| -> Option<String> {
+            if let Some(g) = guarded(e) {
+                return Some(g);
+            }
+            let t = slice(e)?;
+            let plain = matches!(
+                strip_brackets(e),
+                Expr::Var(_) | Expr::App(..) | Expr::Field(..)
+            ) || matches!(e, Expr::Bracketed(..));
+            Some(if plain && !t.contains('\n') {
+                format!("..{t}")
+            } else {
+                format!("..({t})")
+            })
+        };
+        format!("[{}, {}]", side(l)?, side(r)?)
+    };
+    Some(Edit {
+        range: span(text, from, to),
+        new_text,
     })
 }
 

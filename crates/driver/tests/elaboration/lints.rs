@@ -77,6 +77,7 @@ fn clause_lambda_fixes_keep_every_hash() {
         "lint-bounded-forall.sw",
         "lint-set-operators.sw",
         "lint-nonempty-record.sw",
+        "lint-conditional-item.sw",
     ] {
         let (path, text) = example(name);
         let before = checked(&path, &text);
@@ -292,6 +293,17 @@ fn the_value_lints_fix_to_what_they_say_and_check_again() {
             .as_slice(),
         ),
         (
+            "lint-conditional-item.sw",
+            [
+                "[a, if c => b + 1, b]",
+                "[a, if c && a < b => a + b]",
+                "[..xs, if c => n]",
+                "xs ++ [..ys, if c => n]",
+                "[..xs, if c => xs.length]",
+            ]
+            .as_slice(),
+        ),
+        (
             "lint-set-operators.sw",
             [
                 "Set Nat := a ∪ b\n",
@@ -422,6 +434,7 @@ fn range_and_nonempty_brackets_stay_quiet_where_the_call_is_not_theirs() {
         "lint-range-not-firing.sw",
         "lint-nonempty-brackets-not-firing.sw",
         "lint-set-operators-not-firing.sw",
+        "lint-conditional-item-not-firing.sw",
         "lint-shadow-not-firing.sw",
         "lint-membership-not-firing.sw",
         "lint-bounded-forall-not-firing.sw",
