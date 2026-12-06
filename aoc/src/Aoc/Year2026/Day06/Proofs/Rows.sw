@@ -6,7 +6,7 @@ import Aoc.Year2026.Day06 (..)
 import Aoc.Year2026.Day06.Spec (..)
 import Aoc.Common (Position)
 import Aoc.Common.Proofs (positionExt)
-import Std (DecEq, Eq, Exists, Fail, Iff, List, Nat, Set, Vec, Void)
+import Std (Eq, Exists, Fail, Iff, List, Nat, Set, Vec, Void)
 
 --| The lights of one row of an arrangement, left to right.
 def rowOf (light: Position → LightId) (side row: Nat): List LightId :=
@@ -55,8 +55,8 @@ theorem nextBelow ∀ (wiring: Wiring) (side: Nat) (light: Position → LightId)
         ((memNeighboursAt wiring side light here other arranges hereInside).forward
           ((Set.memToList (wiring.neighbours (light here)) other).forward near))
         (position found =>
-          let (member, at) := found
-          let (adjacent, inside) := (memGridNeighbours side here position).forward member
+          let (neighbour, at) := found
+          let (adjacent, inside) := (memGridNeighbours side here position).forward neighbour
           let apart := (adjacentSteps here position).forward adjacent
           let (rowIn, columnIn) := inside
           if above: position.row ≤ row then
