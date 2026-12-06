@@ -96,10 +96,10 @@ def rowsBelow (wiring: Wiring) (above: Row side) (placed: Set LightId): (count: 
     let row := wiring.discoverRow above placed
     VCons row (rowsBelow wiring row (placed ∪ row.toList.toSet) fewer)
 
-def layOut (wiring: Wiring): (side: Nat) → {Fail} Grid side
+def layOut (wiring: Wiring) (side: Nat): {Fail} Grid side := match side with
   | 0 => VNil
   | Succ belowTop =>
-    let top := wiring.discoverTopRow (Succ belowTop)
+    let top := wiring.discoverTopRow side
     VCons top (rowsBelow wiring top top.toList.toSet belowTop)
 
 type Layout = BiMap Position LightId
