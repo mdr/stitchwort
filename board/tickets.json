@@ -1,5 +1,5 @@
 {
-  "next": 6182,
+  "next": 6183,
   "tickets": [
     {
       "id": 47,
@@ -45924,7 +45924,7 @@
       "where": "",
       "labels": [],
       "epic": "effects-native",
-      "body": "From the AoC 2018 session (day 6 constraint-solver prototype for Matt), 6 Dec 2026.\n\nstitchwort run (native and --machine) panics building the image: internal error: borrowed code 189 breaks the discipline: at 14 (Call { dst: 6, g: 194, args: Ops { start: 44, len: 7 } }): write over of lent register 6, from crates/rt/src/borrow.rs:920 (borrowed parameters, SW-2565). --reference prints the right answer, 1.\n\nRepro at b099439e7 plus two uncommitted files (snapshots, 6 Dec 20:28, copied to /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/borrow-repro/: Constraints.sw -> aoc/src/Aoc/Common/Constraints.sw, Tests/Constraints.sw -> aoc/src/Aoc/Common/Tests/Constraints.sw). cd aoc && ../target/release/stitchwort run Aoc.Common.Tests.pathMain </dev/null. Expected 1.\n\nNarrowed: each piece runs alone (narrowLink, leaveOutTaken, consistent, branchOn, candidates, settled, narrow); panics once Problem.search is reachable. search is generic ([auto Ord v] [auto Ord d], 7 arguments with type parameters); still panics with Each or plain recursion, split search/branch, depth first or last, flatMap with a closure or a recursive helper, let-bound arguments.\n\nFix with a test: the smallest program that panics, which runs once fixed. Don't commit the AoC session's two files. After merge, send the AoC session the ticket and commit. Opus (runtime borrow discipline), est. 45 min.\n",
+      "body": "From the AoC 2018 session (day 6 constraint-solver prototype for Matt), 6 Dec 2026.\n\nstitchwort run (native and --machine) panics building the image: internal error: borrowed code 189 breaks the discipline: at 14 (Call { dst: 6, g: 194, args: Ops { start: 44, len: 7 } }): write over of lent register 6, from crates/rt/src/borrow.rs:920 (borrowed parameters, SW-2565). --reference prints the right answer, 1.\n\nRepro at b099439e7 plus two uncommitted files (snapshots, 6 Dec 20:28, copied to /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/borrow-repro/: Constraints.sw -> aoc/src/Aoc/Common/Constraints.sw, Tests/Constraints.sw -> aoc/src/Aoc/Common/Tests/Constraints.sw). cd aoc && ../target/release/stitchwort run Aoc.Common.Tests.pathMain </dev/null. Expected 1.\n\nNarrowed: each piece runs alone (narrowLink, leaveOutTaken, consistent, branchOn, candidates, settled, narrow); panics once Problem.search is reachable. search is generic ([auto Ord v] [auto Ord d], 7 arguments with type parameters); still panics with Each or plain recursion, split search/branch, depth first or last, flatMap with a closure or a recursive helper, let-bound arguments.\n\nFix with a test: the smallest program that panics, which runs once fixed. Don't commit the AoC session's two files. After merge, send the AoC session the ticket and commit. Opus (runtime borrow discipline), est. 45 min.\n\nOpus, 18 min (est. 45). Cause: check_one refused a Call writing its result over a lent register the call itself moves (inlined Map.get |> getOrElse); the rewrite, machine and native already empty it first. Check relaxed for exactly that case; code unchanged for all programs.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": [
@@ -45941,6 +45941,19 @@
       "labels": [],
       "epic": "syntax-language",
       "body": "D3993 yes, D3994 special-case Vec like NonEmptyList (Matt, 6 Dec 2026). docs/proposals/vec-literals.md stage 1. Expected: 50 min.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6182,
+      "title": "Borrow-check panics name only the code index: print the function name and its rewritten bytecode, and make STITCHWORT_BORROW_DUMP print before the check runs",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "effects-native",
+      "body": "From SW-6180: the lane needed a temporary debug patch to see the failing body. DeepSeek, est. 15 min.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
