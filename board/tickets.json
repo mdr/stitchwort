@@ -1,5 +1,5 @@
 {
-  "next": 6171,
+  "next": 6172,
   "tickets": [
     {
       "id": 47,
@@ -43839,15 +43839,18 @@
     {
       "id": 6035,
       "title": "Check what [?x] parses to today (a hole applied to x?); if so, consider a warning",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-6029 (Fable): relevant to Dart's ?x optional elements. DeepSeek, 15 min.",
+      "body": "From SW-6029 (Fable): relevant to Dart's ?x optional elements. DeepSeek, 15 min.\n\n[?x] was a hole applied to x (open goal, check exit 0). Now a parse error (no space between ? and a name) pointing to [..opt]; orchestrator call, reversible.",
       "created": "2026-12-04",
       "updated": "2026-12-06",
-      "commits": []
+      "commits": [
+        "8e46a0ba3",
+        "11accdda0"
+      ]
     },
     {
       "id": 6036,
@@ -43985,15 +43988,18 @@
     {
       "id": 6045,
       "title": "Nested guarded item [if c => if d => x]: inner d => x reads as a lambda ('expected then'); add a note",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-6036. DeepSeek, 15 min.",
+      "body": "From SW-6036. DeepSeek, 15 min.\n\nModel result: Sonnet, worked, 35 min (est. 25), with SW-6035.",
       "created": "2026-12-04",
       "updated": "2026-12-06",
-      "commits": []
+      "commits": [
+        "8e46a0ba3",
+        "11accdda0"
+      ]
     },
     {
       "id": 6046,
@@ -45778,6 +45784,19 @@
       "labels": [],
       "epic": "std-library",
       "body": "From the AoC 2018 session, 6 Dec (Matt asked). Proved in aoc/src/Aoc/Year2026/Day06/Proofs/ (41c99966a): findFound, findNone (Fit/Anchored); findMapFound, findMapSucceeds (Forcing); filterMapAllNone, filterMapSingle (Anchored); sameMembersLength (Arrangement), coveredBySameLength (Sound); vecToListGet, vecToListGetBound (Sound); getMapRangeFrom (Check). Search std for existing ones first; std names and placement the orchestrator's call; full API docs. Std side only: the AoC session switches its day's proofs afterwards. Sonnet, est. 25 min.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6171,
+      "title": "Comma qualifiers on a guarded list item ([if c, if d => x]) are not implemented, though collection-literals.md §5.4 allows them; also cite SW-6035 measured result in §5.5 O3",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-6045.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
