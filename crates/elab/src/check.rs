@@ -7431,6 +7431,15 @@ fn spread(cx: &mut Ctx, e: &Expr, expected: &Value, elem: &Value) -> Result<Term
          spread; to add an item to the list, write it without the `..`",
         cx.show(expected)
     ));
+    if let Some(ty @ Value::Neutral(Head::Var(..), _)) = &ty {
+        // A type variable: the dictionary a caller supplies is a parameter.
+        let shown = cx.show(ty);
+        return Err(error.with_note(format!(
+            "`{shown}` is a type variable, so `..` can't read its items without a `ToList` \
+             dictionary in scope; take one as a parameter, `[auto d: ToList {shown} {}]`",
+            cx.show(elem)
+        )));
+    }
     Err(match ty.as_ref().and_then(|ty| own_data(cx, ty)) {
         Some(name) => error.with_note(format!(
             "`{name}` spreads once it has an instance, such as `instance \

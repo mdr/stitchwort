@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/list-spread-type-variable.sw:4:35 ]
+   │
+ 4 │ def items (xs: c): List Nat := [..xs]
+   │                                   ─┬  
+   │                                    ╰── expected `List Nat`, but this has type `c`
+   │ 
+   │ Note 1: after `..` comes a list, a `List Nat`, or a container whose type has a `ToList` instance (`Option`, `NonEmptyList`, `Array`, `Vec`, `Set`, `Bag`, `Map`), whose items are spread; to add an item to the list, write it without the `..`
+   │ 
+   │ Note 2: `c` is a type variable, so `..` can't read its items without a `ToList` dictionary in scope; take one as a parameter, `[auto d: ToList c Nat]`
+───╯

@@ -11,5 +11,7 @@ expression: output
     │ 
     │ Note 1: establish it first, with `if h: … then … else …`
     │ 
-    │ Note 2: `(helper 1 of Packet.size)` is a helper the compiler generates for `Packet` (part of `Packet.size`, `Packet.induct` or their lemmas); it can't be written in source
+    │ Note 2: computing it gives `q.size ≤ (helper 1 of Packet.size) items`
+    │ 
+    │ Note 3: `(helper 1 of Packet.size)` is a helper the compiler generates for `Packet` (part of `Packet.size`, `Packet.induct` or their lemmas); it can't be written in source
 ────╯
