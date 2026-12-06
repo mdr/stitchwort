@@ -67,7 +67,7 @@ type Grid (side: Nat) = Vec (Row side) side
 
 def Wiring.discoverTopRow (wiring: Wiring): (side: Nat) → {Fail} Row side
   | 0 => VNil
-  | Succ last =>
+  | Succ afterCorner =>
     let corner := wiring.getArbitraryCorner
     -- The next `steps` lights along the border after `current`.
     def followBorder (awayFrom current: LightId): (steps: Nat) → {Fail} Vec LightId steps
@@ -79,7 +79,7 @@ def Wiring.discoverTopRow (wiring: Wiring): (side: Nat) → {Fail} Row side
             |> .only
             |> .orFail "the border doesn't go on in one way from light ${current.value}"
         VCons next (followBorder (awayFrom := current) (current := next) (steps := fewer))
-    VCons corner.light (followBorder (awayFrom := corner.below) (current := corner.light) (steps := last))
+    VCons corner.light (followBorder (awayFrom := corner.below) (current := corner.light) (steps := afterCorner))
 
 --| Under each light of `above`, its one neighbour not yet placed.
 def Wiring.discoverRow (wiring: Wiring) (above: Row side) (placed: Set LightId): {Fail} Row side :=
@@ -98,9 +98,9 @@ def rowsBelow (wiring: Wiring) (above: Row side) (placed: Set LightId): (count: 
 
 def layOut (wiring: Wiring): (side: Nat) → {Fail} Grid side
   | 0 => VNil
-  | Succ last =>
-    let top := wiring.discoverTopRow (Succ last)
-    VCons top (rowsBelow wiring top top.toList.toSet last)
+  | Succ belowTop =>
+    let top := wiring.discoverTopRow (Succ belowTop)
+    VCons top (rowsBelow wiring top top.toList.toSet belowTop)
 
 type Layout = BiMap Position LightId
 
