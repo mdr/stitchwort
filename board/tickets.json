@@ -45705,15 +45705,17 @@
     {
       "id": 6166,
       "title": "Conditional items stage 4: a conditional-item lint (..(if c then [x] else []) and the like → if c => x, same term) with quick fix; then rewrite the ~15 sites in aoc, games and std",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "docs/proposals/collection-literals.md §7 stage 4; never filed after D3956. Tools/fmt sites stay (D3959 later). Expected: 30 min.",
+      "body": "docs/proposals/collection-literals.md §7 stage 4; never filed after D3956. Tools/fmt sites stay (D3959 later). Expected: 30 min.\n\nLint conditional-item built (c439a97f5). Same-term shapes only: ..(if c then [x] else []) in a list, and xs ++ (if c then [x] else []). A conditional on the LEFT of ++ hashes differently from [if c => x, ..ys] (left side elaborated without the list type), so not linted. No aoc/games/std site fires (the note's 15 were other shapes: Text ++, then [] else [x], let-bound); nothing rewritten. Tests: lints::clause_lambda_fixes_keep_every_hash, the_value_lints_fix_to_what_they_say, range_and_nonempty_brackets_stay_quiet, codes::every_code_is_listed, example + hash snapshots.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
-      "commits": []
+      "commits": [
+        "c439a97f5"
+      ]
     }
   ]
 }
