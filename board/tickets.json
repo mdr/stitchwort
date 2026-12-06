@@ -45331,7 +45331,7 @@
     {
       "id": 6141,
       "title": "x ∈ bimap in membership.rs",
-      "status": "backlog",
+      "status": "doing",
       "agent": "DeepSeek",
       "where": "",
       "labels": [],
@@ -45386,8 +45386,8 @@
     {
       "id": 6145,
       "title": "E-AUTO-STUCK: add a computed-form note like E-REFL's (computing gives q.size ≤ helper items)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "diagnostics",
@@ -45546,8 +45546,8 @@
     {
       "id": 6156,
       "title": "Spread of a type variable with no ToList dictionary in scope: note suggesting [auto d: ToList c a]",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "diagnostics",
