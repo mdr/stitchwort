@@ -45261,7 +45261,7 @@
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "AoC session for Matt, 6 Dec. Some x exactly when xs = [x]; spec xs.only = Some x ↔ xs = [x]; NonEmptyList too; tests; guide mention next to find/head. No arithmetic (List loads early). Name pending D3985 (rec only). Expected: 25 min.",
+      "body": "AoC session for Matt, 6 Dec. Some x exactly when xs = [x]; spec xs.only = Some x ↔ xs = [x]; NonEmptyList too; tests; guide mention next to find/head. No arithmetic (List loads early). Name pending D3985 (rec only). Expected: 25 min.\n\nD3985 (Matt, 6 Dec 09:48): name accepted as only.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
