@@ -45200,15 +45200,19 @@
     {
       "id": 6133,
       "title": "UndirectedGraph: type, builders, neighbours/degree, toGraph, components without symmetry proof (D3982-D3984)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "docs/proposals/undirected-graphs.md §3 and §7 item 2, as answered by D3982-D3984 (Matt, 6 Dec). Expected: 45 min.",
+      "body": "docs/proposals/undirected-graphs.md §3 and §7 item 2, as answered by D3982-D3984 (Matt, 6 Dec). Expected: 45 min.\n\nModel result: Sonnet, worked, 7 min (est. 45)",
       "created": "2026-12-06",
       "updated": "2026-12-06",
-      "commits": []
+      "commits": [
+        "fcc112ff2",
+        "a1df28a56",
+        "213aa1014"
+      ]
     },
     {
       "id": 6134,
