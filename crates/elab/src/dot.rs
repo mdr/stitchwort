@@ -604,6 +604,43 @@ fn generator_target(cx: &Ctx, field: &AstName) -> Option<Result<(TyHead, DefId, 
     })
 }
 
+/// Whether `ty` is a type variable: a rigid unknown, not a metavariable
+/// still to be solved.
+fn type_variable(cx: &Ctx, ty: &Value) -> Result<bool> {
+    Ok(matches!(
+        force(&cx.g(), ty.clone())?,
+        Value::Neutral(Head::Var(..), _)
+    ))
+}
+
+/// The error for a comprehension whose source's type `ty` is a type
+/// variable, with the note saying to take a `ToList` dictionary as a
+/// parameter; `None` for any other type. A type variable's items can't be
+/// read without one, so the source can't be a list where the comprehension
+/// is checked.
+fn type_variable_source(cx: &mut Ctx, recv: &Expr, ty: &Value) -> Result<Option<Diagnostic>> {
+    let forced = force(&cx.g(), ty.clone())?;
+    if !matches!(forced, Value::Neutral(Head::Var(..), _)) {
+        return Ok(None);
+    }
+    let shown = cx.show(&forced);
+    let item = cx.fresh_meta();
+    let item = cx.eval(&item)?;
+    let error = Diagnostic::error("E-TYPE-MISMATCH", "type mismatch").with_label(
+        recv.span(),
+        format!("a comprehension reads from a list, but this has type `{shown}`"),
+    );
+    let error = error.with_note(
+        "a source is a `List`, or a container whose type has a `ToList` instance (`Option`, \
+         `NonEmptyList`, `Array`, `Vec`, `Set`, `Bag`, `Map`), read as the list of its items",
+    );
+    Ok(Some(error.with_note(format!(
+        "`{shown}` is a type variable, so a comprehension can't read its items without a `ToList` \
+         dictionary in scope; take one as a parameter, `[auto d: ToList {shown} {}]`",
+        cx.show(&item)
+    ))))
+}
+
 /// A comprehension generator's source, `rterm` of type `rty`, as the list
 /// it goes through: a container of a type with a `ToList` instance (a
 /// `NonEmptyList`, `Set`, `Map`, …) as the list of its items, the term its
@@ -620,6 +657,9 @@ fn through_to_list(cx: &mut Ctx, recv: &Expr, rterm: Term, rty: Value) -> Result
     }
     snapshot.restore(cx);
     let forced = force(&cx.g(), rty.clone())?;
+    if let Some(error) = type_variable_source(cx, recv, &forced)? {
+        return Err(error);
+    }
     let Value::Data(d, _) = forced else {
         return Ok((rterm, rty));
     };
@@ -2387,8 +2427,11 @@ pub(crate) fn prefix_form<'a>(
             let (rterm, rty) = insert(cx, rterm, rty)?;
             // A comprehension source of another data type is read through
             // its `ToList` instance, or refused, by the dot form
-            // (`through_to_list`).
-            if generator_method(&field.text).is_some() && other_data_than_list(cx, &rty)? {
+            // (`through_to_list`); a type variable's is refused there too,
+            // since its items can only be read with a `ToList` dictionary.
+            if generator_method(&field.text).is_some()
+                && (other_data_than_list(cx, &rty)? || type_variable(cx, &rty)?)
+            {
                 return Ok(None);
             }
             let start = view_start(cx, &rterm, &rty)?;
