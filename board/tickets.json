@@ -45629,12 +45629,12 @@
     {
       "id": 6161,
       "title": "auto: try solve_now on [auto eq: DecEq a] arguments for other Decidable instances on literal lists (List.decDistinct, NonEmptyList.decMem); and decide_as_written blind spot when decide reaches a stuck verdict",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "From SW-6157.",
+      "body": "From SW-6157.\n\nLane (Opus): (1) List.Distinct, NonEmptyList.decMem, List.decSubset/decMem on literal lists (Nat, Text, Char, pairs, enums, nested lists) all already decide with byDecision before this change; false ones give E-AUTO-FALSE. Nothing to fix there. (2) Blind spot real: a goal whose part only a procedure as written decides (Nat.pow 2 (Succ k) ≠ 0 ∧ 1 < 2, a disjunction, nesting) was E-AUTO-STUCK: the as-written retry matched Decidable.and, but the part's unknown was solved with Nat.pow 2 (Succ k) computed a step, and decided as computed. Fix: decide_as_written retries the procedures that fit with a stuck verdict, with parts decided as written too (Ctx.parts_as_written) and unknowns solved keeping calls (attempt.calls_as_written); a false part is E-AUTO-FALSE. snap:hashes: no snapshot moved. Pre-existing on main: goals/auto-argument-hole-beside-match fails (E-AUTO-STUCK on _ ≠ 5), checked on base 1ecccd0fb.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
