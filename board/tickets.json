@@ -45778,15 +45778,18 @@
     {
       "id": 6170,
       "title": "Std lemmas from AoC 2026 day 6: List.find/findMap/filterMap facts, Distinct-list lengths, Vec.toList.get, rangeFrom map get",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "From the AoC 2018 session, 6 Dec (Matt asked). Proved in aoc/src/Aoc/Year2026/Day06/Proofs/ (41c99966a): findFound, findNone (Fit/Anchored); findMapFound, findMapSucceeds (Forcing); filterMapAllNone, filterMapSingle (Anchored); sameMembersLength (Arrangement), coveredBySameLength (Sound); vecToListGet, vecToListGetBound (Sound); getMapRangeFrom (Check). Search std for existing ones first; std names and placement the orchestrator's call; full API docs. Std side only: the AoC session switches its day's proofs afterwards. Sonnet, est. 25 min.\n\nAlso (AoC session for Matt, 6 Dec): add Vec.toSet [auto ord: Ord k] (v: Vec k n): Set k := v.toList.toSet, with a Vec.toSetToList lemma (byComputing), mirroring NonEmptyList/Sets.sw; place it where Set is in scope for Vec. Day 6 writes row.toList.toSet (Day06.sw:89, :96).\n\nAlso (AoC session for Matt, 6 Dec): Set.only (set: Set k [ord := o]): Option k := set.toList.only, with the lemmas a proof needs, e.g. set.only = Some x ↔ set = Set.singleton x (or ↔ set.toList = [x]). Day 6 would write (wiring.neighbours light).difference placed |> .only.",
+      "body": "From the AoC 2018 session, 6 Dec (Matt asked). Proved in aoc/src/Aoc/Year2026/Day06/Proofs/ (41c99966a): findFound, findNone (Fit/Anchored); findMapFound, findMapSucceeds (Forcing); filterMapAllNone, filterMapSingle (Anchored); sameMembersLength (Arrangement), coveredBySameLength (Sound); vecToListGet, vecToListGetBound (Sound); getMapRangeFrom (Check). Search std for existing ones first; std names and placement the orchestrator's call; full API docs. Std side only: the AoC session switches its day's proofs afterwards. Sonnet, est. 25 min.\n\nAlso (AoC session for Matt, 6 Dec): add Vec.toSet [auto ord: Ord k] (v: Vec k n): Set k := v.toList.toSet, with a Vec.toSetToList lemma (byComputing), mirroring NonEmptyList/Sets.sw; place it where Set is in scope for Vec. Day 6 writes row.toList.toSet (Day06.sw:89, :96).\n\nAlso (AoC session for Matt, 6 Dec): Set.only (set: Set k [ord := o]): Option k := set.toList.only, with the lemmas a proof needs, e.g. set.only = Some x ↔ set = Set.singleton x (or ↔ set.toList = [x]). Day 6 would write (wiring.neighbours light).difference placed |> .only.\n\nModel result: Sonnet, worked, 8 min (est. 35). 3 reused (findSome, memOfFindMap, lengthEqOfDistinctSameMembers), 8 new lemmas + Vec.toSet, Set.only and 3 Set lemmas; statements checked by the orchestrator.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
-      "commits": []
+      "commits": [
+        "a8a5a03c5",
+        "b95da209f"
+      ]
     },
     {
       "id": 6171,
