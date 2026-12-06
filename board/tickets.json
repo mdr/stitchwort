@@ -45547,9 +45547,9 @@
     },
     {
       "id": 6157,
-      "title": "byDecision can't decide [1,2] ⊆ [1,2,3] even with List/Toolkit loaded (List.decSubset not found?)",
-      "status": "backlog",
-      "agent": "",
+      "title": "Decidable in std: byDecision on [1,2] ⊆ [1,2,3], and a pin test that every exempt Decidable instance is reachable (with SW-6158)",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
@@ -45561,8 +45561,8 @@
     {
       "id": 6158,
       "title": "Pin test: every exempt Decidable instance in std is reachable from its proposition's file (List.decMem, List.decSubset, Set.decSubset sit elsewhere)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
