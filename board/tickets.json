@@ -1,5 +1,5 @@
 {
-  "next": 6146,
+  "next": 6150,
   "tickets": [
     {
       "id": 47,
@@ -45384,6 +45384,58 @@
       "labels": [],
       "epic": "diagnostics",
       "body": "From SW-6139: after lazy natives the message shows the as-written goal only (D3964); a note would bring back what the old message showed.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6146,
+      "title": "Importers need only statements, stage 1: proofs nested in definitions become sealed theorems (D3977)",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "docs/proposals/importer-needs.md §3.2, §10 stage 1. D3976/D3977 yes (Matt, 6 Dec). Expected: 90 min.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6147,
+      "title": "Importers need only statements, stage 2: interface_edges in the library index; auto reach follows them",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "docs/proposals/importer-needs.md §3.3, §10 stage 2. Expected: 60 min.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6148,
+      "title": "Importers need only statements, stage 3: split entry dependencies; replay std without proofs (D3976)",
+      "status": "next",
+      "agent": "Opus",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "docs/proposals/importer-needs.md §3.4, §10 stage 3; after stages 1 and 2. Expected: 90 min.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6149,
+      "title": "Importers need only statements, stage 4: load benchmarks split out; SW-6114 guard reworded",
+      "status": "next",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "docs/proposals/importer-needs.md §5, §6, §10 stage 4. Absorbs SW-6114. Expected: 45 min.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
