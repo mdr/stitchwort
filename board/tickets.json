@@ -45906,7 +45906,7 @@
     {
       "id": 6179,
       "title": "Regression: L-UNUSED-IMPORT says Exists is unused in crates/cli/tests/server/lsp.rs LOGIC_PROGRAM (used as Std.Exists.Witness and exists (n: Nat) => …); lsp::logic_operators_hover_and_find_references_as_their_definitions fails on main",
-      "status": "next",
+      "status": "doing",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
