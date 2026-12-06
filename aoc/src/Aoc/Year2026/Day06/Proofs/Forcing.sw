@@ -172,14 +172,14 @@ theorem layOutForced ∀ (wiring: Wiring) (side: Nat) (light: Position → Light
       let topList: top.toList = rowOf light (Succ last) 0 := rewrite walkList
       let topOk: Fail.toResult (() => wiring.discoverTopRow (Succ last)) = Ok top :=
         rewrite Fail.toResultThen (() => wiring.getArbitraryCorner) (corner =>
-              (VCons corner.light (Wiring.discoverTopRow.walkOn wiring corner.below corner.light last): Row
+              (VCons corner.light (Wiring.discoverTopRow.followBorder wiring corner.below corner.light last): Row
                 (Succ last))),
             found,
             <- atCorner,
             <- atBelow,
             Fail.toResultThen
               (() =>
-                Wiring.discoverTopRow.walkOn wiring
+                Wiring.discoverTopRow.followBorder wiring
                   (light { row = 1, column = 0 })
                   (light { row = 0, column = 0 })
                   last)

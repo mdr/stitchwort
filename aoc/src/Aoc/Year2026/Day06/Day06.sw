@@ -72,17 +72,17 @@ def Wiring.discoverTopRow (wiring: Wiring): (side: Nat) → {Fail} Row side
   | 0 => VNil
   | Succ last =>
     let corner := wiring.getArbitraryCorner
-    -- The next `steps` lights along the border, going on from `current` away from `before`.
-    def walkOn (before current: LightId): (steps: Nat) → {Fail} Vec LightId steps
+    -- The next `steps` lights along the border after `current`.
+    def followBorder (awayFrom current: LightId): (steps: Nat) → {Fail} Vec LightId steps
       | 0 => VNil
       | Succ fewer =>
         let next :=
           wiring.borderNeighbours current
-            |> .filter (!= before)
+            |> .filter (!= awayFrom)
             |> .only
             |> .orFail "the border doesn't go on in one way from light ${current.value}"
-        VCons next (walkOn current next fewer)
-    VCons corner.light (walkOn corner.below corner.light last)
+        VCons next (followBorder (awayFrom := current) (current := next) (steps := fewer))
+    VCons corner.light (followBorder (awayFrom := corner.below) (current := corner.light) (steps := last))
 
 --| The `count` rows under `above`: under each light, its one neighbour not yet placed.
 def rowsBelow (wiring: Wiring) (above: Row side) (placed: Set LightId): (count: Nat) → {Fail} Vec (Row side) count
