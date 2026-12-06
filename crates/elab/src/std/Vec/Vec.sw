@@ -43,7 +43,7 @@ def Vec.tabulate: (n: Nat) → (f: Fin n → a) → Vec a n
   | Succ k, f => VCons (f FZero) (Vec.tabulate k (i => f (FSucc i)))
 
 --| `f` on each element, in order, keeping the length ([`Vec.toListMap`], [`Vec.getMap`]).
-def Vec.map: (xs: Vec a n) → (f: a → b) → Vec b n
+def Vec.map: (xs: Vec a n) → (f: a → {e} b) → {e} Vec b n
   | VNil, _ => VNil
   | VCons x xs, f => VCons (f x) (Vec.map xs f)
 

@@ -1,5 +1,5 @@
 namespace Aoc.Year2026.Day06
-import Std (BiMap, Fail, IO, List, Nat, NonEmptyList, Parse, Set, Text, UndirectedGraph)
+import Std (BiMap, Fail, Fin, IO, List, Nat, NonEmptyList, Parse, Set, Text, UndirectedGraph, Vec)
 import Aoc.Common (Coords, Position, YDown)
 
 def main(): {IO, Fail} () :=
@@ -40,77 +40,71 @@ def interiorDegree: Nat := 4
 def Wiring.borderNeighbours (wiring: Wiring) (light: LightId): List LightId :=
   (wiring.neighbours light).toList.filter (other => wiring.degree other < interiorDegree)
 
---| A corner light, and one of its two neighbours, to go along the top.
-type Corner = { light: LightId, alongTop: LightId }
+--| A corner light, and the neighbour below it: the other goes along the top.
+type Corner = { light: LightId, below: LightId }
 
 def Wiring.getArbitraryCorner (wiring: Wiring): {Fail} Corner :=
   wiring.vertices.toList.findMap (light =>
     (wiring.neighbours light).toList
       |> match
-        | [alongTop, _] => Some { light, alongTop }
+        | [below, _] => Some { light, below }
         | _ => None)
     |> .orFail "no light has exactly two neighbours, so none is a corner"
 
 def unplaced (placed lights: Set LightId): List LightId := lights.toList.filter (light => light ∉ placed)
 
---| The side of the square the lights make, which must be odd for there to be a middle light.
-def gridSide (wiring: Wiring): {Fail} Nat :=
+--| How many lights lie between the middle light and each edge of the square the lights make.
+def gridReach (wiring: Wiring): {Fail} Nat :=
   let count := wiring.vertices.size
   let side := count.sqrt
   if side * side != count then Fail.fail "${count} lights don't make a square"
   else if side % 2 == 0 then Fail.fail "a square of side ${side} has no middle light"
   else if side == 1 then Fail.fail "there is only one light"
-  else side
+  else side / 2
 
---| The `ring`th square ring in from the edge, clockwise from its top left corner.
-def ringPositions (side ring: Nat): List Position :=
-  let last := side - 1 - ring
-  let top := (ring ..< last + 1).map (column => { row = ring, column })
-  let right := (ring + 1 ..< last + 1).map (row => { row, column = last })
-  let bottom := (ring ..< last).reverse.map (column => { row = last, column })
-  let left := (ring + 1 ..< last).reverse.map (row => { row, column = ring })
-  top ++ right ++ bottom ++ left
+--| The side of a square with `reach` lights between its middle and each edge.
+def sideFor (reach: Nat): Nat := 1 + 2 * reach
 
---| The lights of a square ring, clockwise from its top left corner.
-type Ring = NonEmptyList LightId
+def middleOf (reach: Nat): Fin (sideFor reach) := Fin.ofNatLt (sideFor reach) reach arithmetic
 
-def borderLength (side: Nat): Nat := 4 * (side - 1)
+type Row (side: Nat) = Vec LightId side
 
-def walkBorder (wiring: Wiring) (corner: Corner) (side: Nat): {Fail} Ring :=
-  --| The next `steps` lights along the border, going on from `current` away from `before`.
-  def walkOn (before current: LightId): (steps: Nat) → {Fail} List LightId
-    | 0 => []
-    | Succ fewer =>
-      let next :=
-        wiring.borderNeighbours current
-          |> .filter (other => other != before)
-          |> .only
-          |> .orFail "the border doesn't go on in one way from light ${current.value}"
-      [next, ..walkOn current next fewer]
-  [corner.light, corner.alongTop, ..walkOn corner.light corner.alongTop (borderLength side - 2)]
+--| The lights in the square, row by row from the top.
+type Grid (side: Nat) = Vec (Row side) side
 
---| The ring inside `outer`: each light on it has at most one unplaced neighbour, the one inward, and
---| the two next to a corner share theirs.
-def Ring.inward (outer: Ring) (wiring: Wiring) (placed: Set LightId): {Fail} Ring :=
-  outer.flatMap (light => unplaced placed (wiring.neighbours light))
-    |> .unique
-    |> .nonEmpty
-    |> .orFail "no lights lie inside the ring"
+--| The next `steps` lights along the border, going on from `current` away from `before`.
+def walkOn (wiring: Wiring) (before current: LightId): (steps: Nat) → {Fail} Vec LightId steps
+  | 0 => VNil
+  | Succ fewer =>
+    let next :=
+      wiring.borderNeighbours current
+        |> .filter (other => other != before)
+        |> .only
+        |> .orFail "the border doesn't go on in one way from light ${current.value}"
+    VCons next (walkOn wiring current next fewer)
 
---| The rings from the border in to the middle.
-def layOut (wiring: Wiring) (side: Nat): {Fail} NonEmptyList Ring :=
-  let border := walkBorder wiring wiring.getArbitraryCorner side
-  let start: (NonEmptyList Ring, Set LightId) := ([border], border.toSet)
-  let (rings, _) := (1 ..< side / 2 + 1).foldLeft start ((rings, placed) _ =>
-    let inner := rings.last.inward wiring placed
-    ([..rings, inner], placed ∪ inner.toSet))
-  rings
+--| The `count` rows under `above`: under each light, its one neighbour not yet placed.
+def rowsBelow (wiring: Wiring) (above: Row side) (placed: Set LightId): (count: Nat) → {Fail} Vec (Row side) count
+  | 0 => VNil
+  | Succ fewer =>
+    let row := above.map (light =>
+      unplaced placed (wiring.neighbours light)
+        |> .only
+        |> .orFail "light ${light.value} doesn't have one light under it")
+    VCons row (rowsBelow wiring row (placed ∪ row.toList.toSet) fewer)
 
---| Where each light goes: each ring's lights at its positions, in order.
+def layOut (wiring: Wiring): (side: Nat) → {Fail} Grid side
+  | 0 => VNil
+  | Succ last =>
+    let corner := wiring.getArbitraryCorner
+    let top: Row (Succ last) := VCons corner.light (walkOn wiring corner.below corner.light last)
+    VCons top (rowsBelow wiring top top.toList.toSet last)
+
+--| Where each light goes.
 type Layout = BiMap Position LightId
 
-def placeLights (rings: NonEmptyList Ring) (side: Nat): {Fail} Layout :=
-  rings.toList.withIndex.flatMap ((ring, lights) => (ringPositions side ring).zip lights.toList)
+def placeLights (grid: Grid side): {Fail} Layout :=
+  [for (row, lights) in grid.toList.withIndex, (column, light) in lights.toList.withIndex => ({ row, column }, light)]
     |> .toBiMap
     |> .orFail "a light is placed twice"
 
@@ -128,11 +122,11 @@ def Layout.checkFits (layout: Layout) (wiring: Wiring) (side: Nat): {Fail} () :=
 
 def solvePart1 (manual: Manual): {Fail} LightId :=
   let wiring := manual.toWiring
-  let side := gridSide wiring
-  let rings := layOut wiring side
-  let middle := rings.last.only |> .orFail "the middle ring isn't a single light"
-  (placeLights rings side).checkFits wiring side
-  middle
+  let reach := gridReach wiring
+  let grid := layOut wiring (sideFor reach)
+  (placeLights grid).checkFits wiring (sideFor reach)
+  let middle := middleOf reach
+  (grid.get middle).get middle
 
 def Layout.positionOf (layout: Layout) (light: LightId): {Fail} Position :=
   layout.keyOf light |> .orFail "light ${light.value} isn't in the grid"
@@ -184,8 +178,8 @@ def fitPlacement (anchored: List (Position, Coords YDown)) (orientation: Orienta
 
 def solvePart2 (manual: Manual) (anchors: List Anchor) (light: LightId): {Fail} Coords YDown :=
   let wiring := manual.toWiring
-  let side := gridSide wiring
-  let layout := placeLights (layOut wiring side) side
+  let side := sideFor (gridReach wiring)
+  let layout := placeLights (layOut wiring side)
   layout.checkFits wiring side
   let anchored := anchors.map (anchor => (layout.positionOf anchor.light, anchor.at))
   let placement :=
