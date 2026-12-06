@@ -43966,14 +43966,14 @@
     {
       "id": 6044,
       "title": "Conditional items stage 3: for … => item among other items ([a, for x in xs => f x, b]); lone vs mixed comprehension node, formatter layout, docs",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
       "body": "From SW-6036: GuardedItem and lowering shaped for it. docs/proposals/collection-literals.md §7 stage 3. Opus, 30 min.",
       "created": "2026-12-04",
-      "updated": "2026-12-04",
+      "updated": "2026-12-06",
       "commits": []
     },
     {
@@ -45629,8 +45629,8 @@
     {
       "id": 6161,
       "title": "auto: try solve_now on [auto eq: DecEq a] arguments for other Decidable instances on literal lists (List.decDistinct, NonEmptyList.decMem); and decide_as_written blind spot when decide reaches a stuck verdict",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "std-library",
@@ -45705,8 +45705,8 @@
     {
       "id": 6166,
       "title": "Conditional items stage 4: a conditional-item lint (..(if c then [x] else []) and the like → if c => x, same term) with quick fix; then rewrite the ~15 sites in aoc, games and std",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
