@@ -45861,12 +45861,12 @@
     {
       "id": 6176,
       "title": "std: BiMap.all and BiMap.any (k → v → Bool), mirroring Map.all/any, with a reading lemma (m.all p = True ↔ ∀ key value, m.get key = Some value → p key value = True; and the any twin)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "AoC session for Matt, 6 Dec 2026. Day 6 writes layout.toList.all ((position, light) => …) on a BiMap Position LightId (Layout.fitsWiring); proofs checkedNeighbours and fitsForced would use the lemma. Std side only; send the names to the AoC session after merge. Sonnet, est. 15 min.",
+      "body": "AoC session for Matt, 6 Dec 2026. Day 6 writes layout.toList.all ((position, light) => …) on a BiMap Position LightId (Layout.fitsWiring); proofs checkedNeighbours and fitsForced would use the lemma. Std side only; send the names to the AoC session after merge. Sonnet, est. 15 min.\n\nDone (lane): BiMap.all/any, BiMap.allReads/anyReads, example examples/accept/bimap-all-any.sw, prelude + example snapshots. Commit 8d0e06068.\n",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
