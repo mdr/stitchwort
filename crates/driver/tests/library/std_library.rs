@@ -980,6 +980,109 @@ fn no_library_file_declares_a_decision_procedure() {
     });
 }
 
+/// Every decision procedure that `instances_beside` exempts, with a program
+/// that states the proposition it decides and the file that declares it
+/// (SW-6158). A program that can state the proposition must load the file,
+/// or `byDecision` on it would work only where something else loaded the
+/// file (T2: what a program proves mustn't depend on what else loaded).
+/// Keep in step with the list in `no_library_file_declares_a_decision_procedure`.
+#[test]
+fn every_decision_procedure_is_loaded_with_the_propositions_it_decides() {
+    let cases: &[(&str, &str, &str)] = &[
+        (
+            "Std.Nat.decPowSuccNotZero",
+            "Nat/Arith.sw",
+            "import Std (Nat)\ndef p (b e: Nat): Prop := Nat.pow (Succ b) e ≠ 0\n",
+        ),
+        (
+            "Std.List.decMem",
+            "List/Toolkit.sw",
+            "def p (x: Nat) (xs: List Nat): Prop := x ∈ xs\n",
+        ),
+        (
+            "Std.List.decSubset",
+            "List/Toolkit.sw",
+            "def p (xs ys: List Nat): Prop := xs ⊆ ys\n",
+        ),
+        (
+            "Std.List.decDistinct",
+            "List/Toolkit.sw",
+            "import Std (List)\ndef p (xs: List Nat): Prop := List.Distinct xs\n",
+        ),
+        (
+            "Std.List.decLeHead",
+            "List/Sort.sw",
+            "import Std (List)\ndef p (xs: List Nat): Prop := List.LeHead (a b => a <= b) 0 xs\n",
+        ),
+        (
+            "Std.List.decSorted",
+            "List/Sort.sw",
+            "import Std (List)\ndef p (xs: List Nat): Prop := List.Sorted (a b => a <= b) xs\n",
+        ),
+        (
+            "Std.NonEmptyList.decEq",
+            "NonEmptyList/Basics.sw",
+            "import Std (NonEmptyList)\ndef p (xs ys: NonEmptyList Nat): Prop := xs = ys\n",
+        ),
+        (
+            "Std.NonEmptyList.decMem",
+            "NonEmptyList/NonEmptyList.sw",
+            "import Std (NonEmptyList)\ndef p (x: Nat) (xs: NonEmptyList Nat): Prop := x ∈ xs\n",
+        ),
+        (
+            "Std.Float.decEq",
+            "Float/Float.sw",
+            "import Std (Float)\ndef p (x y: Float): Prop := x = y\n",
+        ),
+        (
+            "Std.Float.decLessEq",
+            "Float/Float.sw",
+            "import Std (Float)\ndef p (x y: Float): Prop := x <= y\n",
+        ),
+        (
+            "Std.Float.decLessThan",
+            "Float/Float.sw",
+            "import Std (Float)\ndef p (x y: Float): Prop := x < y\n",
+        ),
+        (
+            "Std.Map.decEq",
+            "Map/Map.sw",
+            "import Std (Map)\ndef p (m n: Map Nat Nat): Prop := m = n\n",
+        ),
+        (
+            "Std.Set.decEq",
+            "Set/Set.sw",
+            "import Std (Set)\ndef p (a b: Set Nat): Prop := a = b\n",
+        ),
+        (
+            "Std.Set.decSubset",
+            "Set/Spec.sw",
+            "import Std (Set)\ndef p (a b: Set Nat): Prop := a ⊆ b\n",
+        ),
+        (
+            "Std.BiMap.decEq",
+            "BiMap/BiMap.sw",
+            "import Std (BiMap)\ndef p (a b: BiMap Nat Nat): Prop := a = b\n",
+        ),
+        (
+            "Std.Bag.decEq",
+            "Bag/Bag.sw",
+            "import Std (Bag)\ndef p (a b: Bag Nat): Prop := a = b\n",
+        ),
+    ];
+    let mut missing = Vec::new();
+    for (procedure, file, program) in cases {
+        let loaded = std_loaded_by(program);
+        if !loaded.iter().any(|f| f == file) {
+            missing.push(format!(
+                "`{procedure}` ({file}) isn't loaded by `{}`: loaded {loaded:?}",
+                program.trim()
+            ));
+        }
+    }
+    assert!(missing.is_empty(), "{}", missing.join("\n"));
+}
+
 // ------------------------------------------------------------------ natives
 
 #[test]
