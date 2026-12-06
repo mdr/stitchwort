@@ -45276,12 +45276,12 @@
     {
       "id": 6138,
       "title": "BiMap: design note (type, names, insert on a clash), for AoC 2026 day 6",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "AoC session for Matt, 6 Dec: an injective map kept as two Maps with a consistency proof field; day 6's Layout (Position ↔ LightId). Paper lane: docs/proposals/bimap.md with API, spec lemmas, D questions (names; insert semantics on a key/value clash: checked Option vs replacing, or both). Expected: 20 min.",
+      "body": "AoC session for Matt, 6 Dec: an injective map kept as two Maps with a consistency proof field; day 6's Layout (Position ↔ LightId). Paper lane: docs/proposals/bimap.md with API, spec lemmas, D questions (names; insert semantics on a key/value clash: checked Option vs replacing, or both). Expected: 20 min.\n\nNote merged; D3986-D3988 on the decisions page.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
