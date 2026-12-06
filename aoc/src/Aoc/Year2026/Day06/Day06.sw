@@ -67,6 +67,8 @@ type SquareGrid (side: Nat) = Vec (Row side) side
 
 def SquareGrid.rows (grid: SquareGrid side): List (List LightId) := grid.toList.map .toList
 
+def SquareGrid.lightAt (grid: SquareGrid side) (row column: Fin side): LightId := (grid.get row).get column
+
 def Wiring.discoverTopRow (wiring: Wiring): (side: Nat) → {Fail} Row side
   | 0 => VNil
   | Succ afterCorner =>
@@ -124,7 +126,7 @@ def solvePart1 (manual: Manual): {Fail} LightId :=
   let square := wiring.getSquare
   let grid := layOut wiring square.side
   grid.toLayout.checkFits wiring square.side
-  (grid.get square.middle).get square.middle
+  grid.lightAt square.middle square.middle
 
 def Layout.positionOf (layout: Layout) (light: LightId): {Fail} Position :=
   layout.keyOf light |> .orFail "light ${light.value} isn't in the grid"

@@ -8,7 +8,7 @@ import Aoc.Common.Proofs (cellPositionsDistinct, memCells)
 import Std (BiMap, DecEq, Eq, Exists, Fail, Fin, Iff, List, Nat, Option, Result, Set, UndirectedGraph, Vec)
 
 theorem cellAtGrid ∀ (grid: SquareGrid side) (row column: Fin side):
-    cellAt grid.rows { row = row.toNat, column = column.toNat } = Some ((grid.get row).get column) :=
+    cellAt grid.rows { row = row.toNat, column = column.toNat } = Some (grid.lightAt row column) :=
   rewrite List.getMap grid.toList Vec.toList row.toNat, Vec.toListGet grid row then Vec.toListGet (grid.get row) column
 
 theorem cellAtGridInSquare ∀ (grid: SquareGrid side) (position: Position) (found: LightId)
@@ -34,7 +34,7 @@ theorem cellAtGridFilled ∀ (grid: SquareGrid side) (position: Position)
       let columnIndex := Fin.ofNatLt side column columnIn
       let fact := cellAtGrid grid rowIndex columnIndex
       Witness
-        ((grid.get rowIndex).get columnIndex)
+        (grid.lightAt rowIndex columnIndex)
         (rewrite Fin.toNatOfNatLt side row rowIn, Fin.toNatOfNatLt side column columnIn at fact then fact)
 
 theorem getSquareSound ∀ (wiring: Wiring) (square: Square)
