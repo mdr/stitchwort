@@ -45848,12 +45848,12 @@
     {
       "id": 6175,
       "title": "Hover on a statement in a block shows the rest of the block's type, not the statement's: grid.toLayout.checkFits wiring square.side shows {Fail} LightId, should be {Fail} ()",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "editor-playground",
-      "body": "Matt, 6 Dec 2026 (VS Code screenshot). aoc/src/Aoc/Year2026/Day06/Day06.sw:128, in solvePart1; checkFits returns {Fail} () (line 121). Likely the statement's span is also the start of the sequence node (statement; rest), and hover picks that node. Reproduce in the LSP hover tests first; fix plus a hover test. DeepSeek or Sonnet, est. 20 min.",
+      "body": "Matt, 6 Dec 2026 (VS Code screenshot). aoc/src/Aoc/Year2026/Day06/Day06.sw:128, in solvePart1; checkFits returns {Fail} () (line 121). Likely the statement's span is also the start of the sequence node (statement; rest), and hover picks that node. Reproduce in the LSP hover tests first; fix plus a hover test. DeepSeek or Sonnet, est. 20 min.\n\nCause: hover over a selection looks up the smallest expression covering it in the expression-type table. An effectful call (statement or receiver that performs) goes through effects::comp_call, which never noted its type, so the smallest covering node was the whole block (the type of the rest). Plain hover on the name was already right (def header). Fix: comp_call notes the call's result type. Test: lsp it hover_on_a_statement_call_shows_its_own_type (selection assertions failed before: {Fail} Nat). Model result: Sonnet, worked, 25 min (est. 25)",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
