@@ -9,7 +9,11 @@
 //! 1. `f.%step (x: A) (%rec: (y: A) -> (c: C) -> [auto decreasing: m y < m x] -> B) (c: C): B`,
 //!    the body as written, elaborated with each recursive call `f y c'`
 //!    standing for `%rec y c'`, whose `decreasing` argument is found by
-//!    `auto` or given as `[decreasing := p]`. It isn't recursive.
+//!    `auto` or given as `[decreasing := p]`. It isn't recursive. Each such
+//!    proof (and each tactic written in the body) is lifted to a theorem
+//!    `f.%step.%proofN` closed over what it uses, and the step passes its
+//!    call ([`crate::lift::lift_proof`]), so the step mentions the proof by
+//!    its statement only.
 //! 2. `f.%go (k: Nat) (x: A) (c: C) (h: m x < k): B`, structural on `k`:
 //!    `Zero` is impossible (`m x < 0`), and `Succ k` is `f.%step` with
 //!    `%rec` = `y c' p => f.%go k y c' (Nat.leTrans … p h)`.
@@ -2860,6 +2864,32 @@ impl Ctx<'_> {
             _ => return None,
         }
         self.decreasing_rec(None)
+    }
+
+    /// `arg`, the `auto` argument (or one given by name) of type `dom` of the
+    /// application `term`: if `term` is a recursive call's `%rec`, its
+    /// `decreasing` proof, lifted to a theorem of its own
+    /// ([`crate::lift::lift_proof`]), so the step mentions it by its
+    /// statement only.
+    pub(crate) fn decreasing_proof_arg(
+        &self,
+        term: &Term,
+        icit: Icit,
+        arg: Term,
+        dom: &Value,
+    ) -> Result<Term> {
+        if icit != Icit::Auto || self.e.decl.decreasing.borrow().is_none() {
+            return Ok(arg);
+        }
+        let Some(level) = self.lookup(REC) else {
+            return Ok(arg);
+        };
+        match term.strip_loc().spine().0.strip_loc() {
+            Term::Var(ix) if self.level().checked_sub(1 + ix) == Some(level) => {
+                crate::lift::lift_proof(self, arg, dom)
+            }
+            _ => Ok(arg),
+        }
     }
 
     /// `%rec`, if definition `id` (or with `None`, the one whose body is

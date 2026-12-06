@@ -108,6 +108,10 @@ pub(crate) struct Draft {
     /// reaches. The helper, a proof by `byComputing`, is opaque and unfolds
     /// them.
     pub unfolding: Option<Rc<[DefId]>>,
+    /// A proof written inside a computing definition, lifted to a sealed
+    /// theorem of its own (`owner.%proof1`), so the owner's term mentions
+    /// it by its statement alone (docs/proposals/importer-needs.md §3.2).
+    pub proof: bool,
 }
 
 /// A lifted `match`'s helper's parameters that it matches, one for each
@@ -141,8 +145,9 @@ pub(crate) struct LocalDraft {
 }
 
 /// What resolving a batch gives: the helpers to admit with the owner, and
-/// what each draft became.
-pub(crate) type Batch = (Vec<(DefId, Term)>, Vec<Resolved>);
+/// what each draft became (`None` for a lifted proof left where it was
+/// written, `Elaborator::inline_proof`).
+pub(crate) type Batch = (Vec<(DefId, Term)>, Vec<Option<Resolved>>);
 
 /// What [`Elaborator::captures`] unrefined, keeping metavariables of the
 /// batch, for finding which drafts each calls: each draft's body and type,
@@ -326,6 +331,7 @@ pub(crate) fn draft_with(
         motive_later,
         columns,
         unfolding: None,
+        proof: false,
     });
     Ok(call)
 }
@@ -361,8 +367,77 @@ pub(crate) fn draft_unfolding(cx: &Ctx, goal: &Value, unfolding: Rc<[DefId]>) ->
         motive_later: false,
         columns: None,
         unfolding: Some(unfolding),
+        proof: false,
     });
     Ok(call)
+}
+
+/// `proof`, a proof of `goal` elaborated in `cx`, as the call of a sealed
+/// theorem lifted from the definition whose body is being elaborated
+/// ([`Draft::proof`]; docs/proposals/importer-needs.md §3.2), when it is
+/// written in a computing definition's own body and isn't a bare variable.
+/// Otherwise `proof` itself. The theorem is closed over the variables the
+/// proof and its statement use, like any helper, so the owner's term, its
+/// hash and what an importer must load to read it see the statement only:
+/// by rules F and I nothing that checks the owner can tell the call from
+/// the proof, and a run erases both.
+pub(crate) fn lift_proof(cx: &Ctx, proof: Term, goal: &Value) -> Result<Term> {
+    // A proof lifted already (a tactic given as `[decreasing := …]`) is the
+    // call of its own theorem.
+    let lifted = |m: usize| {
+        cx.e.attempt
+            .drafts
+            .borrow()
+            .iter()
+            .any(|d| d.proof && d.meta == m)
+    };
+    if matches!(proof.strip_loc(), Term::Var(_))
+        || matches!(proof.strip_loc().spine().0, Term::Meta(m) if lifted(*m))
+        || !lifts_proofs(cx)?
+        || cx.mark_of_type(goal) != ProofMark::Proof
+    {
+        return Ok(proof);
+    }
+    let quoted = cx.quote_folded(goal)?;
+    let meta = cx.metas().new_meta(cx.span);
+    cx.metas().freeze_meta(meta);
+    let base = cx.level();
+    let spine = spine(&cx.env[..base], &cx.lets);
+    cx.metas().set_meta_type(meta, goal.clone(), spine.len());
+    let mut call = Term::Meta(meta);
+    for level in spine {
+        call = Term::app(call, Term::Var(base - 1 - level));
+    }
+    cx.e.attempt.drafts.borrow_mut().push(Draft {
+        meta,
+        span: cx.span,
+        env: cx.env.clone(),
+        types: cx.types.clone(),
+        names: cx.names.clone(),
+        base,
+        extra: Vec::new(),
+        body: proof,
+        goal: quoted,
+        kinds: cx.kinds.clone(),
+        lets: cx.lets.clone(),
+        order: cx.order.clone(),
+        local: None,
+        in_body: false,
+        update: None,
+        motive_later: false,
+        columns: None,
+        unfolding: None,
+        proof: true,
+    });
+    Ok(call)
+}
+
+/// Whether a proof written here is lifted ([`lift_proof`]): in the body of
+/// a top-level computing definition (one whose result isn't erased, a
+/// `decreasing` definition's step included), outside any local definition,
+/// whose own theorem would be sealed already.
+fn lifts_proofs(cx: &Ctx) -> Result<bool> {
+    Ok(cx.e.decl.owner.borrow().len() == 1 && cx.e.body_erased()? == Some(false))
 }
 
 /// The call of the `match` at `span` of the owner's own body, in the
@@ -550,10 +625,11 @@ pub(crate) const DRAFT_SHOWN: &str = "(match …)";
 /// Whether unknown `m` stands for a `match` of the body not lifted yet (not
 /// a local definition's, which prints by its name).
 pub(crate) fn is_match_draft(e: &Elaborator, m: usize) -> bool {
-    e.attempt
-        .drafts
-        .try_borrow()
-        .is_ok_and(|drafts| drafts.iter().any(|d| d.meta == m && d.local.is_none()))
+    e.attempt.drafts.try_borrow().is_ok_and(|drafts| {
+        drafts
+            .iter()
+            .any(|d| d.meta == m && d.local.is_none() && !d.proof)
+    })
 }
 
 /// `d`, the error the body of the declaration `owner` is reported with,
@@ -1076,9 +1152,14 @@ fn keys(
 ) -> Vec<String> {
     let mut out = vec![String::new(); drafts.len()];
     let mut matches: HashMap<String, Vec<usize>> = HashMap::default();
+    let mut proofs: HashMap<String, Vec<usize>> = HashMap::default();
     for (i, (d, prefix)) in drafts.iter().zip(match_prefixes(owner, drafts)).enumerate() {
         match (&d.local, prefix) {
             (Some(l), _) => out[i] = l.key.clone(),
+            (None, prefix) if d.proof => proofs
+                .entry(prefix.expect("a proof's prefix"))
+                .or_default()
+                .push(i),
             (None, prefix) => matches
                 .entry(prefix.expect("a `match`'s prefix"))
                 .or_default()
@@ -1115,6 +1196,14 @@ fn keys(
                     out[i] = format!("{prefix}.%match{n}");
                 }
             }
+        }
+    }
+    // Lifted proofs are numbered by where they are written, apart from the
+    // `match`es, so adding a proof renumbers no `match`.
+    for (prefix, mut members) in proofs {
+        members.sort_by_key(|&i| (drafts[i].span.start, std::cmp::Reverse(drafts[i].span.end)));
+        for (n, i) in members.into_iter().enumerate() {
+            out[i] = format!("{prefix}.%proof{}", n + 1);
         }
     }
     out
@@ -1168,17 +1257,38 @@ impl Elaborator {
 
     /// The motive checks left for lifting ([`Draft::motive_later`]), now
     /// that what the `match`es' alternatives worked out is known.
+    ///
+    /// A motive may mention a lifted proof not declared yet (a recursive
+    /// call's in a generalised scrutinee, `match down k with` in a
+    /// `decreasing` body, whose equation holds the call): for the checks,
+    /// each such proof stands for itself, as written, and is taken back
+    /// after. Which proof doesn't matter to a motive (rule I).
     fn check_motives_later(&self) -> Result<()> {
-        for d in self
-            .attempt
-            .drafts
-            .borrow()
-            .iter()
-            .filter(|d| d.motive_later)
-        {
-            crate::matching::check_motive_when_lifted(self, d)?;
+        let drafts = self.attempt.drafts.borrow();
+        if !drafts.iter().any(|d| d.proof) {
+            for d in drafts.iter().filter(|d| d.motive_later) {
+                crate::matching::check_motive_when_lifted(self, d)?;
+            }
+            return Ok(());
         }
-        Ok(())
+        if !drafts.iter().any(|d| d.motive_later) {
+            return Ok(());
+        }
+        let mark = self.attempt.mark();
+        let checked = (|| {
+            for d in drafts.iter().filter(|d| d.proof) {
+                let proof = self.proof_in_spine(d)?;
+                self.metas()
+                    .solve_meta(d.meta, self.spine_lambdas(d, proof)?);
+            }
+            for d in drafts.iter().filter(|d| d.motive_later) {
+                crate::matching::check_motive_when_lifted(self, d)?;
+            }
+            Ok(())
+        })();
+        drop(drafts);
+        self.attempt.restore(mark);
+        checked
     }
 
     /// Resolves the drafts made while elaborating the type of the
@@ -1232,14 +1342,22 @@ impl Elaborator {
             .collect();
         let in_batch = |m: usize| index.contains_key(&m);
         let (ordered, unrefined) = self.captures(&drafts, &index)?;
-        // Which drafts each one calls (in its body, type or captures' types).
+        // Which drafts each one calls (in its body, type or captures' types),
+        // or its call passes (a lifted proof in a `match`'s scrutinee, which
+        // must be declared before the call is made).
         let mut calls: Vec<Vec<usize>> = Vec::new();
-        for ((caps, (body, goal)), types) in
-            ordered.iter().zip(&unrefined.parts).zip(&unrefined.types)
+        for (((caps, (body, goal)), types), d) in ordered
+            .iter()
+            .zip(&unrefined.parts)
+            .zip(&unrefined.types)
+            .zip(&drafts)
         {
             let mut found = BTreeSet::new();
             metas(body, &mut found);
             metas(goal, &mut found);
+            for t in &d.extra {
+                metas(t, &mut found);
+            }
             for &l in caps {
                 metas(types[l].as_ref().expect("a capture's type"), &mut found);
             }
@@ -1273,6 +1391,12 @@ impl Elaborator {
                         .map(|&l| (l, d.kinds[l], d.names[l].clone()))
                         .collect(),
                 });
+                continue;
+            }
+            if let [i] = component[..]
+                && drafts[i].proof
+                && self.inline_proof(&drafts[i], &ordered[i], &joined_ids)?
+            {
                 continue;
             }
             let mut members = Vec::new();
@@ -1430,19 +1554,89 @@ impl Elaborator {
                 reusing.made.extend(members.iter().map(|(_, id)| *id));
             }
         }
-        let resolved = resolved
-            .into_iter()
-            .map(|r| r.expect("every component is resolved"))
-            .collect();
+        debug_assert!(
+            (resolved.iter().zip(&drafts)).all(|(r, d)| r.is_some() || d.proof),
+            "every component is resolved"
+        );
         self.decl.arounds.borrow_mut().clear();
         Ok((joined, resolved))
+    }
+
+    /// A lifted proof ([`Draft::proof`]) whose theorem can't be declared
+    /// on its own: its statement, or what it captures, mentions a definition
+    /// not finished yet (the owner itself, in `f (Succ k) := less (f k + 1)
+    /// (f k) arithmetic`), or its proof does, and a theorem in the owner's
+    /// group would put the proof back into the group's hash. Also one that
+    /// captures a `decreasing` step's `%rec` (a statement about a recursive
+    /// call's result, as in Ackermann's outer call): the generated
+    /// `%respects` and `%irrel` pass the step other `%rec`s, under which a
+    /// proof as written still checks, its type being inferred afresh, but a
+    /// theorem's statement, fixed to one `%rec`, doesn't. And one that `auto`
+    /// solved with a variable, which mentions nothing. It stays where it was
+    /// written instead, the term it was before lifting. Says whether it did.
+    fn inline_proof(&self, d: &Draft, ordered: &[usize], joined: &HashSet<DefId>) -> Result<bool> {
+        let proof = self.proof_in_spine(d)?;
+        let rec = ordered
+            .iter()
+            .any(|&l| d.names[l].to_string() == crate::decreasing::REC);
+        if !rec && !matches!(proof.strip_loc(), Term::Var(_)) {
+            let (ty, lam, _) = self.parts(d, ordered, &|_| false, true)?;
+            let unfinished = |t: &Term| {
+                defs(t).any(|p| joined.contains(&p) || self.kernel.def(p).state() == State::Pending)
+            };
+            if !unfinished(&ty) && !unfinished(&lam) {
+                return Ok(false);
+            }
+        }
+        self.solve_with_head(d, proof, Vec::new())?;
+        Ok(true)
+    }
+
+    /// A lifted proof's term as written, in its frozen metavariable's
+    /// spine, as [`Self::parts`] puts a call's arguments: a proof's draft
+    /// adds no variables of its own.
+    fn proof_in_spine(&self, d: &Draft) -> Result<Term> {
+        let base = d.base;
+        let proof = self.unrefine_call(d, &d.body, base, &|_| false)?;
+        let spine = spine(&d.env[..base], &d.lets);
+        let s = spine.len();
+        replace(
+            &self.ev(),
+            &proof,
+            base,
+            &|l| match spine.iter().position(|v| *v == l) {
+                Some(p) => Ok(Term::Var(s - 1 - p)),
+                None => Err(Diagnostic::error(
+                    "E-MALFORMED",
+                    "internal error: a proof left in place uses a variable outside its context",
+                )),
+            },
+        )
+    }
+
+    /// `term`, in `d`'s frozen metavariable's spine, under a lambda for each
+    /// variable of it: the metavariable's solution.
+    fn spine_lambdas(&self, d: &Draft, mut term: Term) -> Result<Value> {
+        for _ in 0..spine(&d.env[..d.base], &d.lets).len() {
+            term = Term::Lam(
+                "x".into(),
+                Icit::Explicit,
+                Rc::new(term),
+                ProofMark::Unknown,
+            );
+        }
+        Ok(eval(&self.ev(), &[], &term)?)
     }
 
     /// Solves `d`'s frozen metavariable with the call of helper `id` with
     /// `args`, under a lambda for each variable of its spine.
     fn solve_with_call(&self, d: &Draft, id: DefId, args: Vec<Arg>) -> Result<()> {
-        let g = &self.ev();
-        let mut call = Term::Def(id);
+        self.solve_with_head(d, Term::Def(id), args)
+    }
+
+    /// [`Self::solve_with_call`], with `head` applied to `args`.
+    fn solve_with_head(&self, d: &Draft, head: Term, args: Vec<Arg>) -> Result<()> {
+        let mut call = head;
         for (arg, icit) in args {
             call = Term::app_icit(call, arg, icit);
         }
@@ -1451,15 +1645,8 @@ impl Elaborator {
             .lifted_calls
             .borrow_mut()
             .insert(d.meta, (s, Rc::new(call.clone()), false));
-        for _ in 0..s {
-            call = Term::Lam(
-                "x".into(),
-                Icit::Explicit,
-                Rc::new(call),
-                ProofMark::Unknown,
-            );
-        }
-        self.metas().solve_meta(d.meta, eval(g, &[], &call)?);
+        self.metas()
+            .solve_meta(d.meta, self.spine_lambdas(d, call)?);
         Ok(())
     }
 
@@ -1487,7 +1674,11 @@ impl Elaborator {
         let d = &drafts[i];
         // Owned by a declaration with an `unfolding` clause, a helper is
         // opaque with the owner's own list.
-        if d.local.is_some() || d.update.is_some() || self.decl.owner_unfolding.borrow().is_some() {
+        if d.local.is_some()
+            || d.update.is_some()
+            || d.proof
+            || self.decl.owner_unfolding.borrow().is_some()
+        {
             return Ok(None);
         }
         let Reusing { reach, found, made } = reusing;
@@ -1676,7 +1867,7 @@ impl Elaborator {
     /// Declares the helper for `draft`, of type `ty`, as `key`.
     fn declare_helper(&mut self, draft: &Draft, key: &str, ty: &Term) -> Result<DefId> {
         let name = crate::scope::display(key).to_string();
-        let theorem = draft.local.as_ref().is_some_and(|l| l.theorem);
+        let theorem = draft.proof || draft.local.as_ref().is_some_and(|l| l.theorem);
         let what = described(draft);
         // Everything in the type was elaborated and checked where it was
         // written, except what generalising a scrutinee changed: if the

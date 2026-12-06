@@ -328,6 +328,7 @@ fn component(cx: &mut Ctx, defs: &[LocalDef], keys: &[String], members: &[usize]
             motive_later: false,
             columns: None,
             unfolding: None,
+            proof: false,
         });
     }
     Ok(())
@@ -480,6 +481,7 @@ pub(crate) fn draft(
         motive_later: false,
         columns: None,
         unfolding: None,
+        proof: false,
     });
     Ok(call)
 }
@@ -709,6 +711,8 @@ impl Elaborator {
         let mut preadmitted = self.decl.preadmitted.borrow_mut();
         preadmitted.local_spans.extend(wholes);
         for (kept, r) in kept.into_iter().zip(resolved) {
+            // Only a lifted proof is left unresolved, and none is admitted early.
+            let Some(r) = r else { continue };
             match kept {
                 Some(Ok(key)) => {
                     preadmitted.locals.insert(key, r);
