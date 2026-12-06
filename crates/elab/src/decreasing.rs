@@ -2866,32 +2866,6 @@ impl Ctx<'_> {
         self.decreasing_rec(None)
     }
 
-    /// `arg`, the `auto` argument (or one given by name) of type `dom` of the
-    /// application `term`: if `term` is a recursive call's `%rec`, its
-    /// `decreasing` proof, lifted to a theorem of its own
-    /// ([`crate::lift::lift_proof`]), so the step mentions it by its
-    /// statement only.
-    pub(crate) fn decreasing_proof_arg(
-        &self,
-        term: &Term,
-        icit: Icit,
-        arg: Term,
-        dom: &Value,
-    ) -> Result<Term> {
-        if icit != Icit::Auto || self.e.decl.decreasing.borrow().is_none() {
-            return Ok(arg);
-        }
-        let Some(level) = self.lookup(REC) else {
-            return Ok(arg);
-        };
-        match term.strip_loc().spine().0.strip_loc() {
-            Term::Var(ix) if self.level().checked_sub(1 + ix) == Some(level) => {
-                crate::lift::lift_proof(self, arg, dom)
-            }
-            _ => Ok(arg),
-        }
-    }
-
     /// `%rec`, if definition `id` (or with `None`, the one whose body is
     /// being elaborated) is the definition with `decreasing` it stands for.
     pub(crate) fn decreasing_rec(&self, id: Option<DefId>) -> Option<(Term, Value)> {

@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.UserId 181206861a775feb50a87cdfc3d567babbe197399a3c7d863e2a15dc3a942c45
 data Main.Count 00f6a19404407c2c5441fb93360fc352b9ecfc8b763ea020c45a3ed7dd0146ac
@@ -249,4 +249,4 @@ Main.test "two fields" a2eb4575cd4e87ad9d980ed8b1178d77252bb3e3e16de577071ebc10d
 Main.test "map of records" c5b896ac31a55ab7355703a7c25999ebd51b11bbc4fafeb0c6f6e79d2bd7db10
 Main.test "inventory" 7370ec68e1d8f8d32d5c5c18b80db800ce646cce97b5b0756f5d2d7caf4e8df1
 Main.test "interface" 5b02ca878574ddb89f815a2c8152691ad93f26cab5c8fb0ecd67248fd80297df
-Main.main 9d3b1ef1b0768379f221a10a6853f8eb8b8eda60151187a4abb804e618416460
+Main.main 8ea3b0870aa8645c6aff2da609987b6abea4f68efd16df130c977bb4624527c8
