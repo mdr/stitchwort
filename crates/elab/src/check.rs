@@ -7813,15 +7813,15 @@ fn check_value_against(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Valu
         (Expr::Induct { .. }, _) => crate::induct_match::check_induct(cx, expr, &expected),
         (Expr::Calc { .. }, _) => crate::calc::check_calc(cx, expr, &expected),
         (Expr::Rewrite { .. }, _) => crate::rewrite::check_rewrite(cx, expr, &expected)
-            .and_then(|t| crate::lift::lift_proof(cx, t, &expected)),
+            .and_then(|t| crate::lift::lift_proof(cx, t, named)),
         (Expr::Omega { .. }, _) => crate::omega::check_omega(cx, expr, &expected)
-            .and_then(|t| crate::lift::lift_proof(cx, t, &expected)),
+            .and_then(|t| crate::lift::lift_proof(cx, t, named)),
         (Expr::Cases { .. }, _) => crate::cases::check_cases(cx, expr, &expected)
-            .and_then(|t| crate::lift::lift_proof(cx, t, &expected)),
+            .and_then(|t| crate::lift::lift_proof(cx, t, named)),
         (Expr::Facts(..), _) => crate::facts::check_facts(cx, expr, &expected)
-            .and_then(|t| crate::lift::lift_proof(cx, t, &expected)),
+            .and_then(|t| crate::lift::lift_proof(cx, t, named)),
         (Expr::Ring { .. }, _) => crate::ring::check_ring(cx, expr, &expected)
-            .and_then(|t| crate::lift::lift_proof(cx, t, &expected)),
+            .and_then(|t| crate::lift::lift_proof(cx, t, named)),
         (
             Expr::If {
                 binder,

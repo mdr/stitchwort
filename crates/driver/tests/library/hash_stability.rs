@@ -456,6 +456,42 @@ fn own_lines(text: &str) -> String {
     lines(&session, d, f)
 }
 
+/// A proof inside a computing definition is lifted to a theorem the
+/// definition mentions by its statement (docs/proposals/importer-needs.md
+/// §3.2), closed over every hypothesis in scope (`small` too, which no
+/// proof uses): proving a `decreasing` call another way, or a tactic
+/// argument another way, moves only the lifted theorems' own hashes.
+#[test]
+fn rewriting_a_lifted_proof_moves_only_its_theorem() {
+    let digits = |proof: &str, fits: &str| {
+        format!(
+            "import Std (List, Nat)
+def digits (n: Nat) (acc: List Nat) (small: 0 < 1): List Nat
+    decreasing n
+:=
+  if big: Nat.leq n 9 = False then digits (n / 10) [n % 10, ..acc] small [decreasing := {proof}] else [n, ..acc]
+def less (a b: Nat) (fits: b <= a): Nat := a - b
+def twoMore (n: Nat): Nat := less (n + 2) n ({fits})
+"
+        )
+    };
+    let without_proofs = |text: &str| {
+        (text.lines())
+            .filter(|l| !l.contains(".%proof"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let first = own_lines(&digits("arithmetic", "arithmetic"));
+    let second = own_lines(&digits(
+        "Nat.divTenLess n (Nat.leqFalse n 9 big)",
+        "rewrite Nat.addComm n 2, Nat.leAddRight n 2",
+    ));
+    assert!(first.contains("Main.digits.%step.%proof1 "), "{first}");
+    assert!(first.contains("Main.twoMore.%proof1 "), "{first}");
+    assert_ne!(first, second);
+    assert_eq!(without_proofs(&first), without_proofs(&second));
+}
+
 /// The logic notation's two spellings (D1200): each Unicode symbol is the
 /// token its ASCII form is, so the declarations, and their hashes, are the
 /// same. And each notation is sugar (D1201-D1203): a proposition written
@@ -748,13 +784,16 @@ fn matches_admitted_early_keep_source_order() {
     // Declared in that order: the owner, then the `match` admitted early.
     assert_eq!(paths[..2], ["Main.r", "Main.r.%match2"], "{found}");
     paths.sort_unstable();
+    // `rewrite h 1` is a proof in a computing body, lifted to a theorem
+    // numbered apart from the `match`es (docs/proposals/importer-needs.md §3.2).
     assert_eq!(
         paths,
         [
             "Main.r",
             "Main.r.%match1",
             "Main.r.%match2",
-            "Main.r.%match3"
+            "Main.r.%match3",
+            "Main.r.%proof1"
         ],
         "{found}"
     );

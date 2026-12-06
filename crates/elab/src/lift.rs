@@ -112,6 +112,9 @@ pub(crate) struct Draft {
     /// theorem of its own (`owner.%proof1`), so the owner's term mentions
     /// it by its statement alone (docs/proposals/importer-needs.md §3.2).
     pub proof: bool,
+    /// For a lifted proof: the hypotheses in scope it captures whether it
+    /// uses them or not ([`lift_proof`]), by level.
+    pub hypotheses: Vec<usize>,
 }
 
 /// A lifted `match`'s helper's parameters that it matches, one for each
@@ -332,6 +335,7 @@ pub(crate) fn draft_with(
         columns,
         unfolding: None,
         proof: false,
+        hypotheses: Vec::new(),
     });
     Ok(call)
 }
@@ -368,6 +372,7 @@ pub(crate) fn draft_unfolding(cx: &Ctx, goal: &Value, unfolding: Rc<[DefId]>) ->
         columns: None,
         unfolding: Some(unfolding),
         proof: false,
+        hypotheses: Vec::new(),
     });
     Ok(call)
 }
@@ -377,10 +382,12 @@ pub(crate) fn draft_unfolding(cx: &Ctx, goal: &Value, unfolding: Rc<[DefId]>) ->
 /// ([`Draft::proof`]; docs/proposals/importer-needs.md §3.2), when it is
 /// written in a computing definition's own body and isn't a bare variable.
 /// Otherwise `proof` itself. The theorem is closed over the variables the
-/// proof and its statement use, like any helper, so the owner's term, its
-/// hash and what an importer must load to read it see the statement only:
-/// by rules F and I nothing that checks the owner can tell the call from
-/// the proof, and a run erases both.
+/// proof and its statement use, like any helper, and over every hypothesis
+/// in scope ([`proof_hypotheses`]), so its statement doesn't depend on
+/// which of them the proof happens to use. So the owner's term, its hash
+/// and what an importer must load to read it see the statement only: by
+/// rules F and I nothing that checks the owner can tell the call from the
+/// proof, and a run erases both.
 pub(crate) fn lift_proof(cx: &Ctx, proof: Term, goal: &Value) -> Result<Term> {
     // A proof lifted already (a tactic given as `[decreasing := …]`) is the
     // call of its own theorem.
@@ -399,6 +406,7 @@ pub(crate) fn lift_proof(cx: &Ctx, proof: Term, goal: &Value) -> Result<Term> {
         return Ok(proof);
     }
     let quoted = cx.quote_folded(goal)?;
+    let hypotheses = proof_hypotheses(cx)?;
     let meta = cx.metas().new_meta(cx.span);
     cx.metas().freeze_meta(meta);
     let base = cx.level();
@@ -428,8 +436,38 @@ pub(crate) fn lift_proof(cx: &Ctx, proof: Term, goal: &Value) -> Result<Term> {
         columns: None,
         unfolding: None,
         proof: true,
+        hypotheses,
     });
     Ok(call)
+}
+
+/// The hypotheses in scope a lifted proof captures whatever it uses: the
+/// variables of `cx` bound to a proof (not `let`s, nor ones a case split
+/// replaced), except the compiler's own (`%found`, which is about `%rec`)
+/// and those whose type mentions a definition not finished yet (the owner),
+/// which would keep the proof from being lifted ([`Elaborator::inline_proof`]).
+fn proof_hypotheses(cx: &Ctx) -> Result<Vec<usize>> {
+    let mut out = Vec::new();
+    let level = cx.level();
+    for l in 0..level {
+        if !is_var(&cx.env[l], l)
+            || cx.lets.get(l).is_some_and(Option::is_some)
+            || cx.names[l].to_string().starts_with('%')
+            || cx.mark_of_type(&cx.types[l]) != ProofMark::Proof
+        {
+            continue;
+        }
+        let ty = cx.quote_folded(&cx.types[l])?;
+        let names_compiler_variable = ty.subterms().any(|(t, under)| {
+            matches!(t, Term::Var(i) if *i >= under && *i - under < level
+                && cx.names[level - 1 - (*i - under)].to_string().starts_with('%'))
+        });
+        let unfinished = defs(&ty).any(|p| cx.e.kernel.def(p).state() == State::Pending);
+        if !names_compiler_variable && !unfinished {
+            out.push(l);
+        }
+    }
+    Ok(out)
 }
 
 /// Whether a proof written here is lifted ([`lift_proof`]): in the body of
@@ -2281,7 +2319,7 @@ impl Elaborator {
             for (i, d) in drafts.iter().enumerate() {
                 let n = d.env.len();
                 let calls = |m: usize| index.get(&m).map(|&j| (spines[j].len(), used[j].clone()));
-                let mut found = BTreeSet::new();
+                let mut found: BTreeSet<usize> = d.hypotheses.iter().copied().collect();
                 uses(&parts[i].0, n, &calls, &mut found);
                 uses(&parts[i].1, n, &calls, &mut found);
                 if let (lets, Some(plain)) = &passable[i] {
