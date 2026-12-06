@@ -2,14 +2,14 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-TYPE-MISMATCH] Error: `in` needs a list, a non-empty list, a set, a map or a bag on its right
+[E-TYPE-MISMATCH] Error: `in` needs a list, a non-empty list, a set, a map, a bag or a bimap on its right
    ╭─[ reject/bounded-range-not-a-collection.sw:4:36 ]
    │
  4 │ def Small (n: Nat): Prop := ∀ (x ∈ n) => x < 10
    │                                    ┬  
    │                                    ╰── this is a `Nat`
    │ 
-   │ Note 1: `x in xs` is `List.Mem x xs` on a list (`NonEmptyList.Mem x xs` on a non-empty one), and `s.contains x = True` on a set, a map (its keys) or a bag
+   │ Note 1: `x in xs` is `List.Mem x xs` on a list (`NonEmptyList.Mem x xs` on a non-empty one), and `s.contains x = True` on a set, a map (its keys), a bag or a bimap (its keys)
    │ 
-   │ Note 2: in a bounded binder `(x ∈ c)`, `c` is what `x` ranges over: a list, a non-empty list, a set, a map or a bag
+   │ Note 2: in a bounded binder `(x ∈ c)`, `c` is what `x` ranges over: a list, a non-empty list, a set, a map, a bag or a bimap
 ───╯

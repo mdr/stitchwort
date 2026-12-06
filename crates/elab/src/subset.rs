@@ -4,7 +4,8 @@
 //! It's the proposition `∀ (x ∈ a) => x ∈ b`, built as that expression and
 //! elaborated, so the term (and hash) is the long form's and each `∈`
 //! follows `membership`'s rules: either side is a list, a non-empty list,
-//! a set, a map (its keys) or a bag, and the two needn't be the same kind.
+//! a set, a map (its keys), a bag or a bimap (its keys), and the two needn't
+//! be the same kind.
 //!
 //! Where a `Bool` is expected it's the test: `a.isSubset b` on two sets,
 //! and otherwise `a.all (x => x ∈ b)` with a list or a set on the left.
@@ -48,7 +49,7 @@ pub(crate) fn check_subset(
             (Container::Keys(Keyed::Set), Container::Keys(Keyed::Set)) => {
                 app(field(a, "isSubset", op), b.clone())
             }
-            (Container::Keys(kind @ (Keyed::Map | Keyed::Bag)), _) => {
+            (Container::Keys(kind @ (Keyed::Map | Keyed::Bag | Keyed::BiMap)), _) => {
                 return Err(no_test(a, kind));
             }
             _ => {
@@ -101,7 +102,7 @@ fn sides(cx: &mut Ctx, a: &Expr, b: &Expr) -> Result<(Container, Container)> {
         container_kind(cx, e).map_err(|mut error| {
             if error.code == "E-TYPE-MISMATCH" {
                 error.message =
-                    "`⊆` needs a list, a non-empty list, a set, a map or a bag on each side"
+                    "`⊆` needs a list, a non-empty list, a set, a map, a bag or a bimap on each side"
                         .to_string();
                 error.notes = vec![
                     "`a ⊆ b` says that every member of `a` is a member of `b`: it is `∀ (x ∈ a) \
@@ -179,11 +180,12 @@ fn reads_note(error: Diagnostic) -> Diagnostic {
     }
 }
 
-/// The error for `m ⊆ b` where a `Bool` is expected and `m` is a map or a
-/// bag, which have no test of all their keys.
+/// The error for `m ⊆ b` where a `Bool` is expected and `m` is a map, a
+/// bag or a bimap, which have no test of all their keys.
 fn no_test(a: &Expr, kind: Keyed) -> Diagnostic {
     let (what, instead) = match kind {
         Keyed::Map => ("map", "test its keys as a set: `m.keySet ⊆ b`"),
+        Keyed::BiMap => ("bimap", "test its keys as a set: `m.toMap.keySet ⊆ b`"),
         _ => (
             "bag",
             "test its members as a list or a set, or state the proposition, `∀ (x ∈ a) => x ∈ \

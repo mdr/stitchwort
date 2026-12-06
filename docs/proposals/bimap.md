@@ -57,10 +57,10 @@ fetched today, linked; **[estimated]** my reckoning, not measured;
   `counts: Map k Nat` and `positive: Bag.Positive counts`; equality by
   `Bag.sameCounts` (the proof field is irrelevant), `ext`, hand-written
   `==`, `Ord`, `Show`. The template for this type.
-- `x ∈ c` is hard-wired in the elaborator for `Set`, `Map` and `Bag`
-  (crates/elab/src/membership.rs:45-54, 331-336 **[checked]**): it means
+- `x ∈ c` is hard-wired in the elaborator for `Set`, `Map`, `Bag` and
+  `BiMap` (crates/elab/src/membership.rs **[checked]**): it means
   `c.contains x = True`. A new type needs a few lines there to join, as
-  `Bag` did (SW-5515, DeepSeek, 21 min).
+  `Bag` did (SW-5515, DeepSeek, 21 min) and `BiMap` did (SW-6141).
 - No std type takes two `[auto … Ord …]` instance parameters yet
   (grep over std, aoc, examples **[checked]**). `BiMap` needs one for
   each side; the build lane's first step is a five-line probe that such a
@@ -118,7 +118,7 @@ Complexities are for `n` pairs.
 | `BiMap.singleton key value` | `BiMap k v` | one pair |
 | `m.get key` | `Option v` | the key's value, O(log n) |
 | `m.keyOf value` | `Option k` | the value's key, O(log n) |
-| `m.contains key` | `Bool` | `key ∈ m` once membership.rs knows `BiMap` |
+| `m.contains key` | `Bool` | `key ∈ m`, membership of its keys |
 | `m.containsValue value` | `Bool` | also `value ∈ m.inverse` |
 | `m.size`, `m.isEmpty` | `Nat`, `Bool` | O(1) |
 | `m.toList` | `List (k, v)` | pairs in key order |
@@ -137,7 +137,7 @@ too (D3865's rule).
 ### 3.1 Spec lemmas
 
 Statements as they would be written (`contains … = True` is what
-`key ∈ m` elaborates to, so they read as `∈` once D?2's membership lands).
+`key ∈ m` elaborates to, so they read as `∈`).
 
 Agreement and injectivity:
 
@@ -385,6 +385,7 @@ repeats? [rec: yes]**
 ## 8. Tickets to file (if answered as recommended)
 
 1. `BiMap` stage 1 (§6 step 2), Sonnet, 30 min **[estimated]**.
-2. `x ∈ bimap` in membership.rs, DeepSeek, 20 min **[estimated]**.
+2. `x ∈ bimap` in membership.rs: done (SW-6141), with an accepted example
+   and the containers listed in the errors' text.
 3. AoC 2026 day 6 `Layout` onto `BiMap` (with the AoC session).
 4. Replacing `BiMap.insert`, written with its first user (backlog).

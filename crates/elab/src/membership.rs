@@ -1,17 +1,18 @@
-//! `x in c`: membership in a list, a set or a map's keys (D1201,
+//! `x in c`: membership in a list, a set, a map's keys or a bimap's (D1201,
 //! docs/proposals/logic-notation.md).
 //!
 //! It's a proposition, chosen by the type of `c`:
 //! - on a list, `List.Mem x c` (element first, D1199);
 //! - on a `NonEmptyList`, `NonEmptyList.Mem x c`, its own (SW-6018), so a
 //!   bounded binder over one (`∀ (x ∈ c)`) needs no `toList`;
-//! - on a `Set`, a `Map` or a `Bag`, `c.contains x = True`.
+//! - on a `Set`, a `Map`, a `Bag` or a `BiMap` (its keys),
+//!   `c.contains x = True`.
 //!
 //! Where a `Bool` is expected it's decided, as `a <= b` is: on a list by
 //! `List.decMem` (an instance, so `if h: x in xs` works too; on a
 //! `NonEmptyList`, `NonEmptyList.decMem`), and on a set,
-//! a map or a bag it's `c.contains x` itself. `x !in c` is parsed as `!(x in c)`,
-//! so it follows `!`'s two readings.
+//! a map, a bag or a bimap it's `c.contains x` itself. `x !in c` is parsed
+//! as `!(x in c)`, so it follows `!`'s two readings.
 //!
 //! A `Bool` test on a written range (`x in a ..< b`) is
 //! `List.inRange x a b`, two comparisons, whatever the range's length;
@@ -42,7 +43,7 @@ pub(crate) enum Container {
     NewList,
     /// A `NonEmptyList`.
     NonEmpty,
-    /// A `Set`, a `Map` (its keys) or a `Bag`.
+    /// A `Set`, a `Map` (its keys), a `Bag` or a `BiMap` (its keys).
     Keys(Keyed),
 }
 
@@ -52,6 +53,7 @@ pub(crate) enum Keyed {
     Set,
     Map,
     Bag,
+    BiMap,
 }
 
 /// Records a bounded binder (`∀ (x ∈ c)`, `∃ (x ∈ c)`, D3841) for the
@@ -118,7 +120,8 @@ fn element_type(cx: &mut Ctx, container: &Expr, ty: &Value) -> Option<bool> {
             || reg.loaded_data(Builtin::NonEmptyList) == Some(d)
             || reg.loaded_data(Builtin::Map) == Some(d)
             || named("Std.Set")
-            || named("Std.Bag"))
+            || named("Std.Bag")
+            || named("Std.BiMap"))
         {
             return None;
         }
@@ -148,7 +151,7 @@ fn range_note(cx: &Ctx, container: &Expr, error: Diagnostic) -> Diagnostic {
             .any(|(_, r, _)| *r == range);
     if bounded {
         error.with_note(
-            "in a bounded binder `(x ∈ c)`, `c` is what `x` ranges over: a list, a non-empty list, a set, a map or a bag",
+            "in a bounded binder `(x ∈ c)`, `c` is what `x` ranges over: a list, a non-empty list, a set, a map, a bag or a bimap",
         )
     } else {
         error
@@ -334,6 +337,9 @@ pub(crate) fn container_kind(cx: &mut Ctx, container: &Expr) -> Result<Container
                 Some(Container::Keys(Keyed::Set))
             } else if matches!(cx.e.named("Std.Bag"), Some((Global::Data(bag), _)) if bag == d) {
                 Some(Container::Keys(Keyed::Bag))
+            } else if matches!(cx.e.named("Std.BiMap"), Some((Global::Data(bimap), _)) if bimap == d)
+            {
+                Some(Container::Keys(Keyed::BiMap))
             } else {
                 None
             }
@@ -350,18 +356,19 @@ pub(crate) fn container_kind(cx: &mut Ctx, container: &Expr) -> Result<Container
         Some(kind) => Ok(kind),
         None => Err(Diagnostic::error(
             "E-TYPE-MISMATCH",
-            "`in` needs a list, a non-empty list, a set, a map or a bag on its right",
+            "`in` needs a list, a non-empty list, a set, a map, a bag or a bimap on its right",
         )
         .with_label(
             container.span(),
             match shown {
                 Some(ty) => format!("this is a `{ty}`"),
-                None => "this isn't a list, a non-empty list, a set, a map or a bag".to_string(),
+                None => "this isn't a list, a non-empty list, a set, a map, a bag or a bimap"
+                    .to_string(),
             },
         )
         .with_note(
             "`x in xs` is `List.Mem x xs` on a list (`NonEmptyList.Mem x xs` on a non-empty one), \
-             and `s.contains x = True` on a set, a map (its keys) or a bag",
+             and `s.contains x = True` on a set, a map (its keys), a bag or a bimap (its keys)",
         )),
     }
 }

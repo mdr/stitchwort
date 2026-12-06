@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-TYPE-MISMATCH] Error: `⊆` needs a list, a non-empty list, a set, a map or a bag on each side
+[E-TYPE-MISMATCH] Error: `⊆` needs a list, a non-empty list, a set, a map, a bag or a bimap on each side
    ╭─[ reject/subset-not-a-collection.sw:3:40 ]
    │
  3 │ theorem sub ∀ (n: Nat) (xs: List Nat): n ⊆ xs := ?
