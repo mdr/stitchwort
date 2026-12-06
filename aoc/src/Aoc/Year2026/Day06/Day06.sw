@@ -160,16 +160,21 @@ def Placement.place (placement: Placement) (position: Position): Coords YDown :=
 def sameCoords (coords other: Coords YDown): Bool := coords.x == other.x && coords.y == other.y
 
 --| The placement in this orientation that puts every anchored position where it's anchored, if any:
---| the first two settle the spacing, which must be positive, and the offset, and every anchor must then agree.
+--| the first anchor and the next at another position settle the spacing, which must be positive, and
+--| the offset, and every anchor must then agree.
 def fitPlacement (anchored: List (Position, Coords YDown)) (orientation: Orientation): Option Placement :=
   match anchored with
-    | [(first, firstAt), (second, secondAt), .._] =>
-      let oriented := orientation.apply first.toCoords
-      let spacing := (firstAt.distance secondAt / oriented.distance (orientation.apply second.toCoords)).toInt
-      let placement := { orientation, spacing, offset = firstAt - oriented.times spacing }
-      if 0 < spacing && anchored.all ((position, at) => sameCoords (placement.place position) at) then Some placement
-      else None
-    | _ => None
+    | [(first, firstAt), ..rest] =>
+      match rest.find (((position, _)) => position != first) with
+        | Some (second, secondAt) =>
+          let oriented := orientation.apply first.toCoords
+          let spacing := (firstAt.distance secondAt / oriented.distance (orientation.apply second.toCoords)).toInt
+          let placement := { orientation, spacing, offset = firstAt - oriented.times spacing }
+          if 0 < spacing && anchored.all ((position, at) => sameCoords (placement.place position) at) then
+            Some placement
+          else None
+        | None => None
+    | [] => None
 
 def solvePart2 (manual: Manual) (anchors: List Anchor) (light: LightId): {Fail} Coords YDown :=
   let wiring := manual.toWiring
