@@ -1,5 +1,5 @@
 {
-  "next": 6173,
+  "next": 6175,
   "tickets": [
     {
       "id": 47,
@@ -45807,12 +45807,40 @@
     {
       "id": 6172,
       "title": "Paper: Vec literals and patterns ([x, ..v] for Vec a n): other languages, length typing, a general literal interface",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "D3992 yes (Matt, 6 Dec 2026): Opus paper lane. From day 6's VCons next (walkOn wiring current next fewer). Expected: 35 min.",
+      "body": "D3992 yes (Matt, 6 Dec 2026): Opus paper lane. From day 6's VCons next (walkOn wiring current next fewer). Expected: 35 min.\n\nOpus, 5 min (est. 35). Paper docs/proposals/vec-literals.md; D3993-D3995 on the decisions page.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": [
+        "f6ce7178c"
+      ]
+    },
+    {
+      "id": 6173,
+      "title": "std: Vec.append, Vec.snoc, Vec.cast with lemmas (Lean/Agda/Rocq have them)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From SW-6172; useful whatever D3993 decides; stage 2 of vec-literals.md needs append and cast.",
+      "created": "2026-12-06",
+      "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6174,
+      "title": "Goals print Vec with its implicit lengths (VCons (Succ n) x (VCons n x v)); hide them in display",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-6172; display-only, worth doing even without Vec literals.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
