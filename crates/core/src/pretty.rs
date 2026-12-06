@@ -640,6 +640,10 @@ const GOAL_LIMIT: usize = 4000;
 /// `predicates[level]` says whether the context variable at that level has a
 /// type ending in `Prop` ([`predicate_flags`]), so that `(n: Nat) → p n` is
 /// written as a `∀`; a level past its end is not one.
+///
+/// This is a goal's computed form (D3954), so a native over calls that are
+/// stuck is run ([`crate::value::quote_shown_computed_at_most`]), where a
+/// message keeps it as written (D3964).
 pub fn value_for_goal(
     g: &Ev,
     scope: &dyn NameScope,
@@ -648,11 +652,20 @@ pub fn value_for_goal(
     value: &Value,
 ) -> String {
     with_operation(g, || {
-        value_within(
+        let t = match crate::value::quote_shown_computed_at_most(g, names.len(), value, SHOWN_NODES)
+        {
+            Ok(Some(t)) => t,
+            Ok(None) => match quote_as_written_shown(g, names.len(), value) {
+                Ok(t) => t,
+                Err(_) => return "…".into(),
+            },
+            Err(_) => return "…".into(),
+        };
+        term_within(
             g,
             Some(scope),
             names,
-            value,
+            &t,
             GOAL_LIMIT,
             Prec::Arrow,
             Some(predicates),

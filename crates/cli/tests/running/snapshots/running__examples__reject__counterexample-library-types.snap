@@ -24,13 +24,15 @@ expression: output
     │
  10 │ theorem belowFour (i: Fin 5): Fin.toNat i < 4 := byComputing
     │                                                  ─────┬─────  
-    │                                                       ╰─────── `i.toNat <= 3` and `True` aren't equal
+    │                                                       ╰─────── `i.toNat < 4` and `True` aren't equal
     │ 
     │ Note 1: this statement is false; a counterexample:
     │           i = 4
     │         `i.toNat < 4` is false
     │ 
-    │ Note 2: (see the note above: "`byComputing` proves `a =…")
+    │ Note 2: computing the left side gives `i.toNat <= 3`
+    │ 
+    │ Note 3: (see the note above: "`byComputing` proves `a =…")
 ────╯
 [E-REFL] Error: `byComputing` can't prove this
     ╭─[ reject/counterexample-library-types.sw:12:54 ]
