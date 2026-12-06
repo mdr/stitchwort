@@ -137,7 +137,7 @@ theorem rowsBelowFrom ∀ (wiring: Wiring) (side: Nat) (light: Position → Ligh
   match count with
     | Zero => Witness VNil (Both byComputing byComputing)
     | Succ fewer =>
-      let underneath := rowsBelow.lightBelow wiring placed
+      let underneath := Wiring.discoverRow.lightBelow wiring placed
       let each: ∀ (column ∈ List.rangeFrom side 0) => Fail.toResult (() => underneath (light { row, column }))
         = Ok (light { row = Succ row, column }) :=
         column member =>
@@ -168,7 +168,7 @@ theorem rowsBelowFrom ∀ (wiring: Wiring) (side: Nat) (light: Position → Ligh
               Witness
                 (VCons next rest)
                 (Both
-                  (rewrite Fail.toResultThen (() => above.map underneath) (row =>
+                  (rewrite Fail.toResultThen (() => wiring.discoverRow above placed) (row =>
                         VCons row (rowsBelow wiring row (placed ∪ row.toList.toSet) fewer)),
                       nextOk,
                       Fail.toResultThen (() => rowsBelow wiring next (placed ∪ next.toList.toSet) fewer) (rows =>

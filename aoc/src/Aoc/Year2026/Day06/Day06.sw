@@ -81,15 +81,19 @@ def Wiring.discoverTopRow (wiring: Wiring): (side: Nat) → {Fail} Row side
         VCons next (followBorder (awayFrom := current) (current := next) (steps := fewer))
     VCons corner.light (followBorder (awayFrom := corner.below) (current := corner.light) (steps := last))
 
---| The `count` rows under `above`: under each light, its one neighbour not yet placed.
+--| Under each light of `above`, its one neighbour not yet placed.
+def Wiring.discoverRow (wiring: Wiring) (above: Row side) (placed: Set LightId): {Fail} Row side :=
+  def lightBelow (light: LightId): {Fail} LightId :=
+    (wiring.neighbours light).toList.filter (∉ placed)
+      |> .only
+      |> .orFail "light ${light.value} doesn't have one light under it"
+  above.map lightBelow
+
+--| The `count` rows under `above`.
 def rowsBelow (wiring: Wiring) (above: Row side) (placed: Set LightId): (count: Nat) → {Fail} Vec (Row side) count
   | 0 => VNil
   | Succ fewer =>
-    def lightBelow (light: LightId): {Fail} LightId :=
-      (wiring.neighbours light).toList.filter (∉ placed)
-        |> .only
-        |> .orFail "light ${light.value} doesn't have one light under it"
-    let row := above.map lightBelow
+    let row := wiring.discoverRow above placed
     VCons row (rowsBelow wiring row (placed ∪ row.toList.toSet) fewer)
 
 def layOut (wiring: Wiring): (side: Nat) → {Fail} Grid side
