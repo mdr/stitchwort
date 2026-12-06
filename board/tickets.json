@@ -45302,12 +45302,12 @@
     {
       "id": 6140,
       "title": "BiMap stage 1: std type, insertNew, lookups both ways, fromList, spec lemmas (D3986-D3988)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "docs/proposals/bimap.md §3, §6 step 2, as answered by D3986-D3988 (Matt, 6 Dec 10:02). Probe two Ord instance params first. Expected: 30 min.",
+      "body": "docs/proposals/bimap.md §3, §6 step 2, as answered by D3986-D3988 (Matt, 6 Dec 10:02). Probe two Ord instance params first. Expected: 30 min.\n\nLane done (Sonnet): crates/elab/src/std/BiMap/BiMap.sw, all of section 3.1 proved as written, 18 std tests, guide and syntax.md entries, load-only-where-used test, hash snapshot. Commits dfc8e3f29, f0d8c6a3d. Pre-existing: std_library small_programs_load_only_the_library_files_they_can_use fails on main (List program loads Option/Lemmas.sw).",
       "created": "2026-12-06",
       "updated": "2026-12-06",
       "commits": []
