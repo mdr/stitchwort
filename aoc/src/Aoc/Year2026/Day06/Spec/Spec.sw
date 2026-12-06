@@ -1,7 +1,7 @@
 --| Day 6 as the puzzle states it. The manual's wires must lay the lights out as a square grid: each
 --| light at its own position, wired to exactly the lights next to it. Part 1 asks for the light in the
 --| middle; part 2 for where a light goes once the grid is turned, flipped, spaced out and moved so
---| that some anchor lights land at given coordinates.
+--| that some lights land at given coordinates.
 
 namespace Aoc.Year2026.Day06.Spec
 import Aoc.Year2026.Day06 (..)
@@ -34,7 +34,7 @@ def middle (side: Nat): Position := { row = side / 2, column = side / 2 }
 def Placement.Valid (placement: Placement): Prop :=
   placement.orientation.quarterRotations < fullTurn ∧ 1 ≤ placement.spacing
 
---| The placement puts every anchor's light at its coordinates.
-def Placement.Anchors (placement: Placement) (layout: Layout) (anchors: List Anchor): Prop :=
-  ∀ (anchor ∈ anchors) => ∃ (position: Position) => layout.keyOf anchor.light = Some position
-    ∧ placement.place position = anchor.at
+--| Every target's light lands at its coordinates.
+def Placement.LandsTargets (placement: Placement) (layout: Layout) (targets: List LightTarget): Prop :=
+  ∀ (target ∈ targets) => ∃ (position: Position) => layout.keyOf target.light = Some position
+    ∧ placement.place position = target.at

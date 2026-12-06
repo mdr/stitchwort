@@ -102,29 +102,27 @@ theorem fitsForced ∀ (wiring: Wiring) (side: Nat) (light: Position → LightId
     (size: layout.size = side * side):
     layout.fitsWiring wiring side = True :=
   Both size
-    ((List.allReads layout.toList _).backward (pair listed =>
-      match pair with
-        | (position, found) =>
-          let (inside, at) := (placed position found).forward ((BiMap.memToList layout position found).forward listed)
-          let same: wiring.neighbours found = ((gridNeighbours side position).filterMap layout.get).toSet :=
-            let around := (other: LightId) => memNeighboursAt wiring side light position other arranges inside
-            Set.extIff _ _ (other =>
-              {
-                forward = isNear =>
-                  Exists.elim ((around other).forward (rewrite at then isNear)) (next both =>
-                    let (member, nextAt) := both
-                    let nextInside := ((memGridNeighbours side position next).forward member).right
-                    (Set.containsFromListIff _ other).backward
-                      ((List.memFilterMap layout.get other (gridNeighbours side position)).backward
-                        (Witness next (Both member ((placed next other).backward (Both nextInside nextAt)))))),
-                backward = listed =>
-                  rewrite <- at then
-                    (around other).backward
-                      (Exists.elim
-                        ((List.memFilterMap layout.get other (gridNeighbours side position)).forward
-                          ((Set.containsFromListIff _ other).forward listed))
-                        (next both =>
-                          let (member, nextAt) := both
-                          Witness next (Both member ((placed next other).forward nextAt).right)))
-              })
-          rewrite same then DecEq.refl _))
+    ((BiMap.allReads layout _).backward (position found isAt =>
+      let (inside, at) := (placed position found).forward isAt
+      let same: wiring.neighbours found = ((gridNeighbours side position).filterMap layout.get).toSet :=
+        let around := (other: LightId) => memNeighboursAt wiring side light position other arranges inside
+        Set.extIff _ _ (other =>
+          {
+            forward = isNear =>
+              Exists.elim ((around other).forward (rewrite at then isNear)) (next both =>
+                let (member, nextAt) := both
+                let nextInside := ((memGridNeighbours side position next).forward member).right
+                (Set.containsFromListIff _ other).backward
+                  ((List.memFilterMap layout.get other (gridNeighbours side position)).backward
+                    (Witness next (Both member ((placed next other).backward (Both nextInside nextAt)))))),
+            backward = listed =>
+              rewrite <- at then
+                (around other).backward
+                  (Exists.elim
+                    ((List.memFilterMap layout.get other (gridNeighbours side position)).forward
+                      ((Set.containsFromListIff _ other).forward listed))
+                    (next both =>
+                      let (member, nextAt) := both
+                      Witness next (Both member ((placed next other).forward nextAt).right)))
+          })
+      rewrite same then DecEq.refl _))
