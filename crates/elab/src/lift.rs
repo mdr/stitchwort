@@ -1209,16 +1209,27 @@ fn described(draft: &Draft) -> String {
 }
 
 /// `E-DECREASING` for the equation `name` of a `match` on a recursive call
-/// (`binder`), used in `draft`.
+/// (`binder`), used in `draft`. An unnamed one (`%found`, which a proof such
+/// as `arithmetic` read) isn't named in the message.
 fn equation_of_call(draft: &Draft, binder: &Draft, name: &str) -> Diagnostic {
+    let (what, label) = match name.starts_with('%') {
+        true => (
+            String::new(),
+            "a proof uses this `match`'s equation".to_string(),
+        ),
+        false => (
+            format!(" `{name}`"),
+            format!("`{name}` is this `match`'s equation"),
+        ),
+    };
     let mut d = Diagnostic::error(
         "E-DECREASING",
         format!(
-            "the equation `{name}` of a `match` on a recursive call can't be used in a \
+            "the equation{what} of a `match` on a recursive call can't be used in a \
              definition with `decreasing` yet"
         ),
     )
-    .with_label(binder.span, format!("`{name}` is this `match`'s equation"));
+    .with_label(binder.span, label);
     if binder.span != draft.span {
         d = d.with_label(draft.span, "it is used in here");
     }
@@ -2572,8 +2583,8 @@ impl Elaborator {
                 {
                     continue;
                 }
-                // Only a named one: an unnamed `%found` is captured
-                // whether used or not, and is passed without trouble.
+                // Only one a `match` records as its equation (`columns`): an
+                // unused `%found` may be captured too, and passes.
                 let binder = drafts.iter().find(|o| {
                     o.columns
                         .as_ref()

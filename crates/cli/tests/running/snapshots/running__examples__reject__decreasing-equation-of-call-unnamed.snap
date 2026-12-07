@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-DECREASING] Error: the equation of a `match` on a recursive call can't be used in a definition with `decreasing` yet
+    ╭─[ reject/decreasing-equation-of-call-unnamed.sw:15:7 ]
+    │
+ 15 │ ╭─▶       match down k with
+    ┆ ┆   
+ 17 │ ├─▶         | Succ j => predOf (down k) arithmetic
+    │ │                                       ─────┬────   
+    │ │                                            ╰─────── it is used in here
+    │ │                                                    
+    │ ╰──────────────────────────────────────────────────── a proof uses this `match`'s equation
+    │     
+    │     Note: match on the call without using its equation, or move the `match` into a separate function that takes the call's result as a parameter (`finish (f x)`, where `finish` matches on its parameter)
+────╯
