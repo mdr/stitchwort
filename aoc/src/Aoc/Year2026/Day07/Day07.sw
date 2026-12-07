@@ -82,10 +82,6 @@ def locationsProblem (instructions: List Instruction): Problem LocationName Plac
     constraints = [..equations.map Constraint.linear, Constraint.linearSystem equations]
   }
 
-def shovel: LocationName := LocationName "SHOVEL"
-
-def treasure: LocationName := LocationName "X"
-
 --| Where the instructions put `location`, which must be a whole point.
 def locate (instructions: List Instruction) (location: LocationName): {Fail} (Int, Int) :=
   match (locationsProblem instructions).deduce with
@@ -97,6 +93,6 @@ def locate (instructions: List Instruction) (location: LocationName): {Fail} (In
         Fail.fail "instruction ${constraint + 1} leaves ${conflicted.value} nowhere"
       else Fail.fail "the instructions together leave ${conflicted.value} nowhere"
 
-def solvePart1 (instructions: List Instruction): {Fail} (Int, Int) := locate instructions shovel
+def solvePart1 (instructions: List Instruction): {Fail} (Int, Int) := locate instructions (LocationName "SHOVEL")
 
-def solvePart2 (instructions: List Instruction): {Fail} (Int, Int) := locate instructions treasure
+def solvePart2 (instructions: List Instruction): {Fail} (Int, Int) := locate instructions (LocationName "X")
