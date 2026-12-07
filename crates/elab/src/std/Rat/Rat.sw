@@ -1,0 +1,558 @@
+--| `Rat`: exact rational numbers, such as `3/4` and `-1/2`, for arithmetic that
+--| must not round (solving equations by elimination, say).
+--|
+--| A `Rat` is kept in lowest terms with its sign on the numerator: `num` is an
+--| `Int`, `den` a positive `Nat`, and they have no common factor. So each
+--| number has exactly one form, and `==` and `<` (and `Set` and `Map` keys) go
+--| by value: `Rat.fraction 2 4 == Rat.fraction 1 2`.
+--|
+--| Build one with `Rat.fraction n d` (`n / d`, any `Int` over a positive
+--| `Nat`), `Rat.ofInt`, `Rat.ofNat` or `n.toRat`. `+`, `-`, `*` and prefix `-`
+--| work through the `Add`, `Sub`, `Mul` and `Neg` instances; dividing is
+--| [`Rat.div`] and the reciprocal [`Rat.inv`], each taking a proof that the
+--| divisor isn't 0, found by `auto` for a closed number. `${x}` shows `3/4`,
+--| `-1/2` or `5`. Numeric literals and `/` are `Nat`, `Int` and `Float` only,
+--| so `Rat.fraction 1 2`, not `1/2`.
+--|
+--| Every operation normalises through [`Rat.fraction`], one gcd each. The
+--| lemmas say what each computes as a fraction ([`Rat.fractionCross`],
+--| [`Rat.fractionOf`]), from which the `Add` and `Mul` laws follow.
+
+--| A rational number `num / den` in lowest terms: `den` is positive and has no
+--| factor in common with `num`, so two `Rat`s are equal exactly when their
+--| fields are.
+type Rat = {
+  num: Int,
+  den: Nat,
+  denPos: 0 < den,
+  reduced: Nat.gcd num.natAbs den = 1
+}
+
+--| Two rationals with the same numerator and denominator are equal: their
+--| proofs are too.
+theorem Rat.ext ∀ (x y: Rat) (sameNum: x.num = y.num) (sameDen: x.den = y.den): x = y := match x, y with
+  | { num = n, den = d, denPos = p, reduced = r }, { num = n', den = d', denPos = p', reduced = r' } =>
+    let moved :=
+      J
+        (m e =>
+          ∀ (k: Nat) (q: 0 < k) (s: Nat.gcd m.natAbs k = 1) (f: d = k) => ({
+            num = n,
+            den = d,
+            denPos = p,
+            reduced = r
+          }: Rat)
+            = { num = m, den = k, denPos = q, reduced = s })
+        (k q s f =>
+          let inner :=
+            J
+              (j g =>
+                ∀ (q': 0 < j) (s': Nat.gcd n.natAbs j = 1) => ({ num = n, den = d, denPos = p, reduced = r }: Rat)
+                  = { num = n, den = j, denPos = q', reduced = s' })
+              (q' s' => byComputing)
+              f
+          inner q s)
+        sameNum
+    moved d' p' r' sameDen
+
+-- Normalising: dividing `n` and `d` by their gcd.
+
+--| The gcd that [`Rat.fraction`] divides `n` and `d` by.
+def Rat.common (n: Int) (d: Nat): Nat := Nat.gcd n.natAbs d
+
+theorem Rat.commonPos ∀ (n: Int) (d: Nat) (positive: 0 < d): 0 < Rat.common n d := Nat.gcdPos n.natAbs d positive
+
+--| Dividing by a factor gives the other factor.
+theorem Rat.divExact ∀ (n d c: Int) (nonzero: d ≠ 0) (e: n = d * c): n / d = c :=
+  Eq.trans (Eq.cong (m => m / d) e) (Int.mulDivCancel d c [ok := nonzero])
+
+--| `n` is a multiple of the common factor.
+theorem Rat.commonDividesNum ∀ (n: Int) (d: Nat): ∃ (c: Int) => n = (Rat.common n d).toInt * c :=
+  match Nat.gcdDivides n.natAbs d with
+    | Both (Witness x hx) _ =>
+      let sized: n.natAbs.toInt = x.toInt * (Rat.common n d).toInt := Eq.cong Nat.toInt hx
+      match Int.natAbsCases n with
+        | Inl same => Witness x.toInt (algebra [same, sized])
+        | Inr negated => Witness (0 - x.toInt) (algebra [negated, sized])
+
+--| The normalised numerator times the common factor is `n`.
+theorem Rat.numQuotient ∀ (n: Int) (d: Nat)
+    (positive: 0 < d):
+    (Rat.common n d).toInt * (n / (Rat.common n d).toInt) = n :=
+  match Rat.commonDividesNum n d with
+    | Witness c e =>
+      let nonzero := Nat.toIntNeZero (Rat.common n d) (arithmetic [Rat.commonPos n d positive])
+      rewrite Rat.divExact n (Rat.common n d).toInt c nonzero e then e.flipped
+
+--| The normalised numerator's size is `n`'s divided by the common factor.
+theorem Rat.natAbsQuotient ∀ (n: Int) (d: Nat)
+    (positive: 0 < d):
+    (n / (Rat.common n d).toInt).natAbs = n.natAbs / Rat.common n d :=
+  match Rat.commonDividesNum n d with
+    | Witness c e =>
+      let nonzero: Rat.common n d ≠ 0 := arithmetic [Rat.commonPos n d positive]
+      let sizes: n.natAbs = c.natAbs * Rat.common n d := calc n.natAbs
+        _ = ((Rat.common n d).toInt * c).natAbs := Eq.cong Int.natAbs e
+        _ = Rat.common n d * c.natAbs := Int.natAbsMul (Rat.common n d).toInt c
+        _ = c.natAbs * Rat.common n d := Nat.mulComm (Rat.common n d) c.natAbs
+      calc (n / (Rat.common n d).toInt).natAbs
+        _ = c.natAbs :=
+          Eq.cong Int.natAbs (Rat.divExact n (Rat.common n d).toInt c (Nat.toIntNeZero (Rat.common n d) nonzero) e)
+        _ = (0 + c.natAbs * Rat.common n d) / Rat.common n d :=
+          (Nat.divAddMul 0 c.natAbs (Rat.common n d) [ok := nonzero]).flipped
+        _ = n.natAbs / Rat.common n d := Eq.cong (m => m / Rat.common n d) sizes.flipped
+
+--| The normalised denominator times the common factor is `d`.
+theorem Rat.denQuotient ∀ (n: Int) (d: Nat) (positive: 0 < d): d / Rat.common n d * Rat.common n d = d :=
+  match Nat.gcdDivides n.natAbs d with
+    | Both _ (Witness y hy) =>
+      let nonzero: Rat.common n d ≠ 0 := arithmetic [Rat.commonPos n d positive]
+      calc d / Rat.common n d * Rat.common n d
+        _ = (0 + y * Rat.common n d) / Rat.common n d * Rat.common n d :=
+          Eq.cong (m => m / Rat.common n d * Rat.common n d) hy
+        _ = y * Rat.common n d := Eq.cong (m => m * Rat.common n d) (Nat.divAddMul 0 y (Rat.common n d) [ok := nonzero])
+        _ = d := hy.flipped
+
+theorem Rat.quotientDenPos ∀ (n: Int) (d: Nat) (positive: 0 < d): 0 < d / Rat.common n d :=
+  let parts := Rat.denQuotient n d positive
+  if zero: d / Rat.common n d = 0 then
+    Void.impossible (arithmetic [(rewrite zero at parts then parts: 0 * Rat.common n d = d)])
+  else arithmetic
+
+theorem Rat.quotientsReduced ∀ (n: Int) (d: Nat)
+    (positive: 0 < d):
+    Nat.gcd (n / (Rat.common n d).toInt).natAbs (d / Rat.common n d) = 1 :=
+  rewrite Rat.natAbsQuotient n d positive then Nat.gcdDivGcd n.natAbs d (Rat.commonPos n d positive)
+
+--| `n / d` in lowest terms, with the sign on the numerator: `Rat.fraction 2 4`
+--| is `1/2` and `Rat.fraction (-4) 6` is `-2/3`. `d` must be positive, which
+--| `auto` decides for a closed number.
+def Rat.fraction (n: Int) (d: Nat) [auto positive: 0 < d]: Rat := {
+  num = n / (Rat.common n d).toInt,
+  den = d / Rat.common n d,
+  denPos = Rat.quotientDenPos n d positive,
+  reduced = Rat.quotientsReduced n d positive
+}
+
+--| [`Rat.fraction`] keeps the value: its numerator over its denominator is `n / d`.
+theorem Rat.fractionCrossSelf ∀ (n: Int) (d: Nat)
+    (positive: 0 < d):
+    (Rat.fraction n d [positive := positive]).num * d.toInt = n * (Rat.fraction n d [positive := positive]).den.toInt :=
+  let num := Rat.numQuotient n d positive
+  let den: (d / Rat.common n d).toInt * (Rat.common n d).toInt = d.toInt :=
+    Eq.cong Nat.toInt (Rat.denQuotient n d positive)
+  algebra [(n / (Rat.common n d).toInt) * den, (d / Rat.common n d).toInt * num]
+
+--| A `Rat` can be written with numerator `s * num + t * den = 1`, since the two
+--| have gcd 1 (Bézout).
+theorem Rat.bezout ∀ (x: Rat): ∃ (s: Int) => ∃ (t: Int) => s * x.num + t * x.den.toInt = 1 :=
+  match Nat.gcdBezout x.num.natAbs x.den with
+    | Witness s (Witness t h) =>
+      let one: s * x.num.natAbs.toInt + t * x.den.toInt = 1 := rewrite x.reduced at h then h
+      match Int.natAbsCases x.num with
+        | Inl same => Witness s (Witness t (algebra [one, s * same]))
+        | Inr negated => Witness (0 - s) (Witness t (algebra [one, s * negated]))
+
+--| Of two positive numbers that are multiples of each other, the first is at
+--| most the second.
+theorem Rat.leOfMultiple ∀ (a b k: Int) (positiveA: 0 < a) (positiveB: 0 < b) (e: b = a * k): a ≤ b :=
+  if low: k ≤ 0 then
+    let product := Int.mulNonneg a (0 - k) arithmetic arithmetic
+    let expand: a * (0 - k) = 0 - b := algebra [e]
+    Void.impossible (arithmetic [product, expand])
+  else
+    let product := Int.mulNonneg a (k - 1) arithmetic arithmetic
+    let expand: a * (k - 1) = b - a := algebra [e]
+    arithmetic [product, expand]
+
+--| If `x`'s and `y`'s fractions are equal, `y`'s denominator is a multiple of
+--| `x`'s, since `x`'s is coprime to its numerator.
+theorem Rat.denMultiple ∀ (x y: Rat)
+    (cross: x.num * y.den.toInt = y.num * x.den.toInt):
+    ∃ (k: Int) => y.den.toInt = x.den.toInt * k :=
+  match Rat.bezout x with
+    | Witness s (Witness t one) => Witness (s * y.num + t * y.den.toInt) (algebra [y.den.toInt * one, s * cross])
+
+--| Two `Rat`s whose fractions are equal (`x.num * y.den = y.num * x.den`) are
+--| the same: lowest terms are unique.
+--|
+--| Proof idea: each denominator is a multiple of the other ([`Rat.denMultiple`]),
+--| and both are positive, so they are equal; then the numerators are, by
+--| cancelling the denominator.
+theorem Rat.eqOfCross ∀ (x y: Rat) (cross: x.num * y.den.toInt = y.num * x.den.toInt): x = y :=
+  let positiveX: 0 < x.den.toInt := arithmetic [x.denPos]
+  let positiveY: 0 < y.den.toInt := arithmetic [y.denPos]
+  let forward := Rat.denMultiple x y cross
+  let backward := Rat.denMultiple y x cross.flipped
+  match forward, backward with
+    | Witness k ek, Witness j ej =>
+      let up := Rat.leOfMultiple x.den.toInt y.den.toInt k positiveX positiveY ek
+      let down := Rat.leOfMultiple y.den.toInt x.den.toInt j positiveY positiveX ej
+      let sameDen: x.den.toInt = y.den.toInt := arithmetic [up, down]
+      let nonzero: x.den.toInt ≠ 0 := arithmetic [positiveX]
+      let sameNum := Int.mulCancelLeft x.den.toInt x.num y.num nonzero (algebra [cross, x.num * sameDen])
+      Rat.ext x y sameNum (Int.ofNatInjective x.den y.den sameDen)
+
+--| A `Rat` whose fraction equals `n / d` is `Rat.fraction n d`.
+theorem Rat.fractionOf ∀ (n: Int) (d: Nat)
+    (positive: 0 < d) (r: Rat)
+    (h: r.num * d.toInt = n * r.den.toInt):
+    Rat.fraction n d [positive := positive] = r :=
+  let m := Rat.fraction n d [positive := positive]
+  let self := Rat.fractionCrossSelf n d positive
+  let nonzero: d.toInt ≠ 0 := arithmetic [positive]
+  Rat.eqOfCross m r
+    (Int.mulCancelLeft d.toInt
+      (m.num * r.den.toInt)
+      (r.num * m.den.toInt)
+      nonzero
+      (algebra [r.den.toInt * self, m.den.toInt * h]))
+
+--| Equal fractions normalise to the same `Rat`.
+theorem Rat.fractionCross ∀ (n n': Int) (d d': Nat)
+    (positive: 0 < d)
+    (positive': 0 < d')
+    (h: n * d'.toInt = n' * d.toInt):
+    Rat.fraction n d [positive := positive] = Rat.fraction n' d' [positive := positive'] :=
+  let m' := Rat.fraction n' d' [positive := positive']
+  let self := Rat.fractionCrossSelf n' d' positive'
+  let nonzero: d'.toInt ≠ 0 := arithmetic [positive']
+  Rat.fractionOf n d positive m'
+    (Int.mulCancelLeft d'.toInt
+      (m'.num * d.toInt)
+      (n * m'.den.toInt)
+      nonzero
+      (algebra [d.toInt * self, m'.den.toInt * h]))
+
+--| A `Rat` is the fraction of its own numerator and denominator.
+theorem Rat.fractionSelf ∀ (x: Rat): Rat.fraction x.num x.den [positive := x.denPos] = x :=
+  Rat.fractionOf x.num x.den x.denPos x algebra
+
+--| A product of positive numbers is positive.
+theorem Rat.mulPos ∀ (a b: Nat) (positiveA: 0 < a) (positiveB: 0 < b): 0 < a * b :=
+  arithmetic [Nat.leMulRight 1 a b positiveA]
+
+-- Constants and conversions
+
+--| The number 0, `0/1`.
+def Rat.zero: Rat := { num = 0, den = 1, denPos = byComputing, reduced = byComputing }
+
+--| The number 1, `1/1`.
+def Rat.one: Rat := { num = 1, den = 1, denPos = byComputing, reduced = byComputing }
+
+--| The whole number `n`, `n/1`.
+def Rat.ofInt (n: Int): Rat :=
+  { num = n, den = 1, denPos = byComputing, reduced = Nat.gcdOneOfBezout n.natAbs 1 0 1 algebra }
+
+--| The whole number `n`, `n/1`.
+def Rat.ofNat (n: Nat): Rat := Rat.ofInt n.toInt
+
+--| `n` as a rational: `n.toRat` is [`Rat.ofInt`] `n`.
+def Int.toRat (n: Int): Rat := Rat.ofInt n
+
+--| `n` as a rational: `n.toRat` is [`Rat.ofNat`] `n`.
+def Nat.toRat (n: Nat): Rat := Rat.ofNat n
+
+--| Whether `x` is a whole number: its denominator is 1.
+def Rat.isInteger (x: Rat): Bool := x.den == 1
+
+--| `x` as an `Int` if it is a whole number: `Some 5` for `5`, `None` for `1/2`.
+def Rat.toIntChecked (x: Rat): Option Int := if x.den == 1 then Some x.num else None
+
+--| Whole numbers are equal as rationals only when they are equal.
+theorem Rat.ofIntInjective ∀ (m n: Int) (h: Rat.ofInt m = Rat.ofInt n): m = n := Eq.cong Rat.num h
+
+theorem Rat.isIntegerOfInt ∀ (n: Int): (Rat.ofInt n).isInteger = True := byComputing
+
+theorem Rat.toIntCheckedOfInt ∀ (n: Int): (Rat.ofInt n).toIntChecked = Some n := byComputing
+
+--| `"3/4"`, `"-1/2"`, or just the numerator for a whole number: `"5"`.
+def Rat.toText (x: Rat): Text := if x.den == 1 then x.num.toText else "${x.num}/${x.den}"
+
+-- Arithmetic
+
+--| `x + y`: `1/2 + 1/3` is `5/6`.
+def Rat.add (x y: Rat): Rat :=
+  Rat.fraction
+    (x.num * y.den.toInt + y.num * x.den.toInt)
+    (x.den * y.den)
+    [positive := Rat.mulPos x.den y.den x.denPos y.denPos]
+
+--| `-x`: the numerator negated.
+def Rat.neg (x: Rat): Rat :=
+  { num = 0 - x.num, den = x.den, denPos = x.denPos, reduced = rewrite Int.natAbsNegate x.num then x.reduced }
+
+--| `x - y`, which is `x + -y`.
+def Rat.sub (x y: Rat): Rat := Rat.add x (Rat.neg y)
+
+--| `x * y`: `2/3 * 3/4` is `1/2`.
+def Rat.mul (x y: Rat): Rat :=
+  Rat.fraction (x.num * y.num) (x.den * y.den) [positive := Rat.mulPos x.den y.den x.denPos y.denPos]
+
+--| Only 0 has numerator 0.
+theorem Rat.numNonzero ∀ (x: Rat) (nonzero: x ≠ Rat.zero): x.num ≠ 0 := zero =>
+  let reduced := x.reduced
+  let one: x.den = 1 := Eq.trans (Nat.gcdZeroLeft x.den).flipped (rewrite zero at reduced then reduced)
+  nonzero (Rat.ext x Rat.zero zero one)
+
+--| The reciprocal `1 / x`, for `x` that isn't 0: `Rat.inv (Rat.fraction (-2) 3)`
+--| is `-3/2`.
+def Rat.inv (x: Rat) [auto nonzero: x ≠ Rat.zero]: Rat :=
+  Rat.fraction (x.num.sign * x.den.toInt) x.num.natAbs [positive := Int.natAbsPos x.num (Rat.numNonzero x nonzero)]
+
+--| `x / y`, for `y` that isn't 0: `x * Rat.inv y`. Dividing by a variable
+--| needs the proof, as from `if nonzero: y ≠ Rat.zero then x.div y else …`.
+def Rat.div (x y: Rat) [auto nonzero: y ≠ Rat.zero]: Rat := Rat.mul x (Rat.inv y [nonzero := nonzero])
+
+-- Adding and multiplying fractions: a sum or product with a `Rat.fraction` is
+-- the fraction of the sum or product, so the laws below are equations of
+-- numerators and denominators, for `algebra`.
+
+--| Adding to a fraction adds to its numerator and denominator before normalising.
+theorem Rat.fractionAdd ∀ (n: Int) (d: Nat)
+    (positive: 0 < d) (z: Rat):
+    Rat.add (Rat.fraction n d [positive := positive]) z
+      = Rat.fraction
+        (n * z.den.toInt + z.num * d.toInt)
+        (d * z.den)
+        [positive := Rat.mulPos d z.den positive z.denPos] :=
+  let m := Rat.fraction n d [positive := positive]
+  let self := Rat.fractionCrossSelf n d positive
+  Rat.fractionCross
+    (m.num * z.den.toInt + z.num * m.den.toInt)
+    (n * z.den.toInt + z.num * d.toInt)
+    (m.den * z.den)
+    (d * z.den)
+    (Rat.mulPos m.den z.den m.denPos z.denPos)
+    (Rat.mulPos d z.den positive z.denPos)
+    (algebra [z.den.toInt * z.den.toInt * self])
+
+--| Adding a fraction adds to its numerator and denominator before normalising.
+theorem Rat.addFraction ∀ (z: Rat) (n: Int) (d: Nat)
+    (positive: 0 < d):
+    Rat.add z (Rat.fraction n d [positive := positive])
+      = Rat.fraction
+        (z.num * d.toInt + n * z.den.toInt)
+        (z.den * d)
+        [positive := Rat.mulPos z.den d z.denPos positive] :=
+  let m := Rat.fraction n d [positive := positive]
+  let self := Rat.fractionCrossSelf n d positive
+  Rat.fractionCross
+    (z.num * m.den.toInt + m.num * z.den.toInt)
+    (z.num * d.toInt + n * z.den.toInt)
+    (z.den * m.den)
+    (z.den * d)
+    (Rat.mulPos z.den m.den z.denPos m.denPos)
+    (Rat.mulPos z.den d z.denPos positive)
+    (algebra [z.den.toInt * z.den.toInt * self])
+
+--| Multiplying a fraction multiplies its numerator and denominator before normalising.
+theorem Rat.fractionMul ∀ (n: Int) (d: Nat)
+    (positive: 0 < d) (z: Rat):
+    Rat.mul (Rat.fraction n d [positive := positive]) z
+      = Rat.fraction (n * z.num) (d * z.den) [positive := Rat.mulPos d z.den positive z.denPos] :=
+  let m := Rat.fraction n d [positive := positive]
+  let self := Rat.fractionCrossSelf n d positive
+  Rat.fractionCross
+    (m.num * z.num)
+    (n * z.num)
+    (m.den * z.den)
+    (d * z.den)
+    (Rat.mulPos m.den z.den m.denPos z.denPos)
+    (Rat.mulPos d z.den positive z.denPos)
+    (algebra [z.num * z.den.toInt * self])
+
+--| Multiplying by a fraction multiplies its numerator and denominator before normalising.
+theorem Rat.mulFraction ∀ (z: Rat) (n: Int) (d: Nat)
+    (positive: 0 < d):
+    Rat.mul z (Rat.fraction n d [positive := positive])
+      = Rat.fraction (z.num * n) (z.den * d) [positive := Rat.mulPos z.den d z.denPos positive] :=
+  let m := Rat.fraction n d [positive := positive]
+  let self := Rat.fractionCrossSelf n d positive
+  Rat.fractionCross
+    (z.num * m.num)
+    (z.num * n)
+    (z.den * m.den)
+    (z.den * d)
+    (Rat.mulPos z.den m.den z.denPos m.denPos)
+    (Rat.mulPos z.den d z.denPos positive)
+    (algebra [z.num * z.den.toInt * self])
+
+theorem Rat.zeroAdd ∀ (x: Rat): Rat.add Rat.zero x = x :=
+  Rat.fractionOf (0 * x.den.toInt + x.num * 1) (1 * x.den) (Rat.mulPos 1 x.den byComputing x.denPos) x algebra
+
+theorem Rat.addComm ∀ (x y: Rat): Rat.add x y = Rat.add y x :=
+  Rat.fractionCross
+    (x.num * y.den.toInt + y.num * x.den.toInt)
+    (y.num * x.den.toInt + x.num * y.den.toInt)
+    (x.den * y.den)
+    (y.den * x.den)
+    (Rat.mulPos x.den y.den x.denPos y.denPos)
+    (Rat.mulPos y.den x.den y.denPos x.denPos)
+    algebra
+
+theorem Rat.addAssoc ∀ (x y z: Rat): Rat.add (Rat.add x y) z = Rat.add x (Rat.add y z) :=
+  let left :=
+    Rat.fractionAdd
+      (x.num * y.den.toInt + y.num * x.den.toInt)
+      (x.den * y.den)
+      (Rat.mulPos x.den y.den x.denPos y.denPos)
+      z
+  let right :=
+    Rat.addFraction x
+      (y.num * z.den.toInt + z.num * y.den.toInt)
+      (y.den * z.den)
+      (Rat.mulPos y.den z.den y.denPos z.denPos)
+  let middle :=
+    Rat.fractionCross
+      ((x.num * y.den.toInt + y.num * x.den.toInt) * z.den.toInt + z.num * (x.den * y.den).toInt)
+      (x.num * (y.den * z.den).toInt + (y.num * z.den.toInt + z.num * y.den.toInt) * x.den.toInt)
+      (x.den * y.den * z.den)
+      (x.den * (y.den * z.den))
+      (Rat.mulPos (x.den * y.den) z.den (Rat.mulPos x.den y.den x.denPos y.denPos) z.denPos)
+      (Rat.mulPos x.den (y.den * z.den) x.denPos (Rat.mulPos y.den z.den y.denPos z.denPos))
+      algebra
+  Eq.trans left (Eq.trans middle right.flipped)
+
+theorem Rat.oneMul ∀ (x: Rat): Rat.mul Rat.one x = x :=
+  Rat.fractionOf (1 * x.num) (1 * x.den) (Rat.mulPos 1 x.den byComputing x.denPos) x algebra
+
+theorem Rat.mulOne ∀ (x: Rat): Rat.mul x Rat.one = x :=
+  Rat.fractionOf (x.num * 1) (x.den * 1) (Rat.mulPos x.den 1 x.denPos byComputing) x algebra
+
+theorem Rat.mulAssoc ∀ (x y z: Rat): Rat.mul (Rat.mul x y) z = Rat.mul x (Rat.mul y z) :=
+  let left := Rat.fractionMul (x.num * y.num) (x.den * y.den) (Rat.mulPos x.den y.den x.denPos y.denPos) z
+  let right := Rat.mulFraction x (y.num * z.num) (y.den * z.den) (Rat.mulPos y.den z.den y.denPos z.denPos)
+  let middle :=
+    Rat.fractionCross
+      (x.num * y.num * z.num)
+      (x.num * (y.num * z.num))
+      (x.den * y.den * z.den)
+      (x.den * (y.den * z.den))
+      (Rat.mulPos (x.den * y.den) z.den (Rat.mulPos x.den y.den x.denPos y.denPos) z.denPos)
+      (Rat.mulPos x.den (y.den * z.den) x.denPos (Rat.mulPos y.den z.den y.denPos z.denPos))
+      algebra
+  Eq.trans left (Eq.trans middle right.flipped)
+
+--| `x + -x` is 0.
+theorem Rat.addNeg ∀ (x: Rat): Rat.add x (Rat.neg x) = Rat.zero :=
+  Rat.fractionOf
+    (x.num * x.den.toInt + (0 - x.num) * x.den.toInt)
+    (x.den * x.den)
+    (Rat.mulPos x.den x.den x.denPos x.denPos)
+    Rat.zero
+    (algebra: 0 * (x.den * x.den).toInt = (x.num * x.den.toInt + (0 - x.num) * x.den.toInt) * 1)
+
+--| Subtracting what was added gives back the start.
+theorem Rat.addSub ∀ (x y: Rat): Rat.sub (Rat.add x y) y = x :=
+  Eq.trans
+    (Rat.fractionAdd
+      (x.num * y.den.toInt + y.num * x.den.toInt)
+      (x.den * y.den)
+      (Rat.mulPos x.den y.den x.denPos y.denPos)
+      (Rat.neg y))
+    (Rat.fractionOf
+      ((x.num * y.den.toInt + y.num * x.den.toInt) * y.den.toInt + (0 - y.num) * (x.den * y.den).toInt)
+      (x.den * y.den * y.den)
+      (Rat.mulPos (x.den * y.den) y.den (Rat.mulPos x.den y.den x.denPos y.denPos) y.denPos)
+      x
+      algebra)
+
+-- Instances
+
+--| `==` on rationals: equal exactly when their numerators and denominators are.
+-- Written by hand: `Rat`'s proof fields depend on its data.
+instance Rat.instDecEq: DecEq Rat := {
+  decide = x y =>
+    if sameNum: x.num = y.num then
+      if sameDen: x.den = y.den then Decidable.yes (Rat.ext x y sameNum sameDen)
+      else Decidable.no (e => sameDen (Eq.cong (.den) e))
+    else Decidable.no (e => sameNum (Eq.cong (.num) e))
+}
+
+--| `+` on rationals (`Rat.add`).
+instance Rat.instAdd: Add Rat :=
+  { zero = Rat.zero, add = Rat.add, zeroAdd = Rat.zeroAdd, assoc = Rat.addAssoc, comm = Rat.addComm }
+
+--| `*` on rationals (`Rat.mul`).
+instance Rat.instMul: Mul Rat :=
+  { one = Rat.one, mul = Rat.mul, oneMul = Rat.oneMul, mulOne = Rat.mulOne, assoc = Rat.mulAssoc }
+
+--| `-` on rationals (`Rat.sub`).
+instance Rat.instSub: Sub Rat := { add = Rat.instAdd, sub = Rat.sub, addSub = Rat.addSub }
+
+--| Prefix `-` on rationals (`Rat.neg`).
+instance Rat.instNeg: Neg Rat := { sub = Rat.instSub, neg = Rat.neg, addNeg = Rat.addNeg }
+
+--| `${x}` shows `3/4`, `-1/2`, or `5` for a whole number ([`Rat.toText`]).
+instance Rat.instShow: Show Rat := Show.fromText Rat.toText
+
+-- Order: `x < y` when `x.num * y.den < y.num * x.den`, the denominators being positive.
+
+--| Compares two rationals by value: `Rat.compare (Rat.fraction 1 3) (Rat.fraction 1 2)` is `Less`.
+def Rat.compare (x y: Rat): Ordering := Int.compare (x.num * y.den.toInt) (y.num * x.den.toInt)
+
+theorem Rat.compareEqual ∀ (x y: Rat) (h: Rat.compare x y = Equal): x = y :=
+  Rat.eqOfCross x y (Int.compareEqual (x.num * y.den.toInt) (y.num * x.den.toInt) h)
+
+theorem Rat.compareFlip ∀ (x y: Rat): Rat.compare y x = Ordering.flip (Rat.compare x y) :=
+  Int.compareFlip (x.num * y.den.toInt) (y.num * x.den.toInt)
+
+--| `<` on rationals is transitive.
+--|
+--| Proof idea: with `P = y.num * x.den - x.num * y.den` and
+--| `Q = z.num * y.den - y.num * z.den`, both positive, the gap
+--| `(z.num * x.den - x.num * z.den) * y.den` is `x.den * Q + z.den * P`;
+--| cancel the positive `y.den`.
+theorem Rat.compareTrans ∀ (x y z: Rat)
+    (first: Rat.compare x y = Less)
+    (second: Rat.compare y z = Less):
+    Rat.compare x z = Less :=
+  let p: x.num * y.den.toInt < y.num * x.den.toInt :=
+    Int.lessOfCompare (x.num * y.den.toInt) (y.num * x.den.toInt) first
+  let q: y.num * z.den.toInt < z.num * y.den.toInt :=
+    Int.lessOfCompare (y.num * z.den.toInt) (z.num * y.den.toInt) second
+  let positiveX: 0 < x.den.toInt := arithmetic [x.denPos]
+  let positiveY: 0 < y.den.toInt := arithmetic [y.denPos]
+  let gapQ := Int.mulNonneg x.den.toInt (z.num * y.den.toInt - y.num * z.den.toInt - 1) arithmetic arithmetic
+  let gapP := Int.mulNonneg z.den.toInt (y.num * x.den.toInt - x.num * y.den.toInt) arithmetic arithmetic
+  let expand: z.num * x.den.toInt * y.den.toInt - x.num * z.den.toInt * y.den.toInt
+    = x.den.toInt * (z.num * y.den.toInt - y.num * z.den.toInt - 1)
+      + z.den.toInt * (y.num * x.den.toInt - x.num * y.den.toInt)
+      + x.den.toInt :=
+    algebra
+  Int.compareOfLess
+    (x.num * z.den.toInt)
+    (z.num * x.den.toInt)
+    (Int.ltOfMulLtMul
+      (x.num * z.den.toInt)
+      (z.num * x.den.toInt)
+      y.den.toInt
+      positiveY
+      (arithmetic [gapQ, gapP, expand]))
+
+--| Rationals in order of value, so they go in `Set`s and `Map`s.
+instance Rat.instOrd: Ord Rat := Ord.fromCompare Rat.compare Rat.compareEqual Rat.compareFlip Rat.compareTrans
+
+test "rat: 1/2 + 1/3 is 5/6" := Rat.fraction 1 2 + Rat.fraction 1 3 == Rat.fraction 5 6
+test "rat: lowest terms" :=
+  (Rat.fraction 2 4).num == 1 ∧ (Rat.fraction 2 4).den == 2 ∧ Rat.fraction 2 4 == Rat.fraction 1 2
+test "rat: the sign goes on the numerator" := (Rat.fraction (-4) 6).num == -2 ∧ (Rat.fraction (-4) 6).den == 3
+test "rat: zero is 0/1" := Rat.fraction 0 7 == Rat.zero ∧ (Rat.fraction 0 7).den == 1
+test "rat: -" := Rat.fraction 1 2 - Rat.fraction 3 4 == Rat.fraction (-1) 4 ∧ -Rat.fraction 1 2 == Rat.fraction (-1) 2
+test "rat: *" := Rat.fraction 2 3 * Rat.fraction 3 4 == Rat.fraction 1 2
+test "rat: inv and div" :=
+  Rat.inv (Rat.fraction (-2) 3) == Rat.fraction (-3) 2
+    ∧ Rat.div (Rat.fraction 1 2) (Rat.fraction 3 4) == Rat.fraction 2 3
+test "rat: <" :=
+  Rat.fraction 1 3 < Rat.fraction 1 2 ∧ Rat.fraction (-1) 2 < Rat.zero ∧ Rat.fraction 2 4 ≤ Rat.fraction 1 2
+test "rat: show" :=
+  "${Rat.fraction 3 4}" == "3/4"
+    ∧ "${Rat.fraction (-1) 2}" == "-1/2"
+    ∧ "${Rat.ofInt 5}" == "5"
+    ∧ "${Rat.fraction 10 2}" == "5"
+test "rat: whole numbers" :=
+  (Rat.fraction 10 2).isInteger
+    ∧ !(Rat.fraction 1 2).isInteger
+    ∧ (Rat.fraction 10 2).toIntChecked == Some 5
+    ∧ (Rat.fraction 1 2).toIntChecked == None
+test "rat: conversions" := (3: Int).toRat == Rat.fraction 6 2 ∧ (4: Nat).toRat == Rat.ofNat 4 ∧ Rat.ofNat 0 == Rat.zero

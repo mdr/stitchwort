@@ -34,7 +34,7 @@ try: add `import Std (Text)`
 - **Full names.** `Std.Text.toNat` always works.
 - **Syntax.** `+`, `==`, `++`, `if`, literals and `${…}` always mean the library's.
 
-`import N (a, b)` brings particular names into scope: `import Std.Fail (fail, need)` lets you write `fail` for `Fail.fail`. A constructor may be named too: beside its type, `import Turns (Move, Clockwise)`, it adds nothing, since importing the type already brings its constructors; alone, `import Turns (Counterclockwise)`, it imports just that constructor, and neither the type nor the type's other constructors. `import N (..)` brings every name declared directly in `N`, at a lower priority than the file's own names and named imports. Types outside the prelude, such as `Either`, `Map`, `Set`, `Bag`, `BiMap`, `Vec`, `Array` and `Float`, need an import even for the type's name.
+`import N (a, b)` brings particular names into scope: `import Std.Fail (fail, need)` lets you write `fail` for `Fail.fail`. A constructor may be named too: beside its type, `import Turns (Move, Clockwise)`, it adds nothing, since importing the type already brings its constructors; alone, `import Turns (Counterclockwise)`, it imports just that constructor, and neither the type nor the type's other constructors. `import N (..)` brings every name declared directly in `N`, at a lower priority than the file's own names and named imports. Types outside the prelude, such as `Either`, `Map`, `Set`, `Bag`, `BiMap`, `Rat`, `Vec`, `Array` and `Float`, need an import even for the type's name.
 
 A short name means, first found: a local variable, the file's own declaration, a name imported by name, a name from an `(..)` import, the prelude. So a file can declare its own `length` or `Option` without a clash. "The file's own declaration" means anything its namespace declares, in whichever file: a `closerAhead` in a sibling file beats the one `import Lib (..)` brings, and no warning goes with it. A type mismatch on such a name says which name hid which. Two declarations of one name in a namespace, in any files, are an error at the second one (`E-DUPLICATE`) and nowhere else; a definition named like a constructor of a type in the same namespace is too, since a short name can't mean both. A type and its only constructor may share a name (`type Box = | Box (inner: Nat)`): written as a type, `Box` is the type, and the constructor in a value is `Box.Box`.
 
@@ -454,6 +454,23 @@ test "removed" := (seats.remove "ada").get "ada" == None ∧ (seats.remove "ada"
 ```
 
 A replacing `insert`, which drops the old pair of the key and of the value, is planned.
+
+### Rat
+
+`Rat` is exact fractions, for arithmetic that must not round, such as solving equations by elimination. `Rat.fraction n d` is `n / d` for an `Int` `n` and a positive `Nat` `d` (the compiler checks `d` isn't 0 when it's a number), and `Rat.ofInt`, `Rat.ofNat` and `n.toRat` make whole numbers. A `Rat` is always in lowest terms with the sign on top, so `Rat.fraction 2 4` is `1/2`, `x.num` and `x.den` read the parts, and `==`, `<`, sets and maps go by value. `+`, `-`, `*` and prefix `-` work as on `Int`. Dividing is `x.div y` and the reciprocal `x.inv`: each needs a proof that the divisor isn't 0, found by itself for a fixed number; for a variable, test first, `if nonzero: y ≠ Rat.zero then x.div y else …`. `${x}` shows `3/4`, `-1/2`, or `5` for a whole number, `x.isInteger` asks whether it is one and `x.toIntChecked` gives it as `Some n`. There are no `Rat` literals and `/` is only for `Nat`, `Int` and `Float`, so write `Rat.fraction 1 2`:
+
+<!-- snippet: library.sw#rat -->
+```stitchwort
+def half: Rat := Rat.fraction 1 2
+def third: Rat := Rat.fraction 1 3
+
+test "exact sums" := half + third == Rat.fraction 5 6
+test "lowest terms" := Rat.fraction 2 4 == half ∧ (Rat.fraction (-4) 6).num == -2
+test "shown" := "${half - Rat.one}" == "-1/2" ∧ "${Rat.fraction 10 2}" == "5"
+test "divided" := half.div third == Rat.fraction 3 2
+test "whole numbers" := (Rat.fraction 10 2).toIntChecked == Some 5 ∧ half.toIntChecked == None
+test "in order" := third < half ∧ [half, third, half].toSet.size == 2
+```
 
 ### Array
 
