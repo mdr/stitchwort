@@ -46178,8 +46178,8 @@
     {
       "id": 6195,
       "title": "Debug builds: registry debug_assert, compiler code uses Array.size before its file loads (check --std NonEmptyList/Time.sw)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
