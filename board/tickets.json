@@ -1,5 +1,5 @@
 {
-  "next": 6193,
+  "next": 6194,
   "tickets": [
     {
       "id": 47,
@@ -46122,12 +46122,28 @@
     {
       "id": 6192,
       "title": "Vec brackets in printed goals don't round-trip: an extracted lemma [x, y, ..v] = [y, x, ..v] re-checks as Lists",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Found verifying SW-6187 (7 Dec); caused by SW-6186's printer. goal_index::lemmas_check_as_the_same_goal fails on examples/goals/vec-brackets.sw: the extracted lemma for twoMoreGoal1 prints `[x, y, ..v] = [y, x, ..v]` (v: Vec Nat n), but re-checked, with nothing fixing the type under =, the brackets are Lists (`[x, y, ..v.toList]`), so it is another goal. Printing a Vec as brackets must round-trip: print brackets only where the expected type is a Vec (as the lint does), or annotate where nothing fixes it (e.g. `([x, y, ..v]: Vec Nat (n + 2)) = …`, or only on the left side of =), in goals, hover and extracted lemmas alike. Keep the goals readable. Test: lemmas_check_as_the_same_goal passes on vec-brackets; rerecord goal snapshots. Opus (printer and round-trip judgement), est. 30 min.\n",
+      "body": "Found verifying SW-6187 (7 Dec); caused by SW-6186's printer. goal_index::lemmas_check_as_the_same_goal fails on examples/goals/vec-brackets.sw: the extracted lemma for twoMoreGoal1 prints `[x, y, ..v] = [y, x, ..v]` (v: Vec Nat n), but re-checked, with nothing fixing the type under =, the brackets are Lists (`[x, y, ..v.toList]`), so it is another goal. Printing a Vec as brackets must round-trip: print brackets only where the expected type is a Vec (as the lint does), or annotate where nothing fixes it (e.g. `([x, y, ..v]: Vec Nat (n + 2)) = …`, or only on the left side of =), in goals, hover and extracted lemmas alike. Keep the goals readable. Test: lemmas_check_as_the_same_goal passes on vec-brackets; rerecord goal snapshots. Opus (printer and round-trip judgement), est. 30 min.\n\nMerged 7 Dec: on the left of = and ≠, Vec/NonEmptyList brackets print with the type (([x, y, ..v]: Vec Nat (Succ (Succ n))) = [y, x, ..v]); never as a dot receiver. Printer only. Model result: Opus, worked, 16 min (est. 30).",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": [
+        "c7c0b0da5",
+        "75d667ccc"
+      ]
+    },
+    {
+      "id": 6193,
+      "title": "Vec/NonEmptyList bracket printing: round-trip in generic argument positions, projections and ==; print Succ (Succ n) as n + 2",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-6192 (7 Dec). Bracket printing for Vec and NonEmptyList now round-trips on the left of = and ≠ (annotated) and as a dot receiver (plain call). Still not covered: brackets as an argument to a generic parameter (Some [x, ..v], tuple parts, List (Vec …) on the left of =), a NonEmptyList projection on brackets ([x, ..xs].head reads as List.head), and == / !=. A general fix tracks the expected type per position in the printer. Also: the annotation's length prints Succ (Succ n) rather than n + 2 (printer-wide), and a stray doc line above bare_test in crates/core/src/pretty.rs. Opus, est. 40 min.\n",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
