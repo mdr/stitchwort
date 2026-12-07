@@ -23,4 +23,13 @@ def fromLocal (m: Nat): {Fail} Nat :=
   def build (k: Nat): Count := MkCount k
   (build m).safe
 
-def main(): {IO, Fail} () := IO.print "${fromIf True 2} ${fromMatch 3} ${fromLocal 4}"
+-- A `let` block: its body is read in the let's scope.
+def fromLet (m: Nat): {Fail} Nat := (let x := MkCount m; x).safe
+
+-- A name the let binds shadows a global of the same name (`total`, a Nat
+-- here): the receiver is the let's `Count`, not the global.
+def total: Nat := 7
+
+def fromShadow (m: Nat): {Fail} Nat := (let total := MkCount m; total).safe
+
+def main(): {IO, Fail} () := IO.print "${fromIf True 2} ${fromMatch 3} ${fromLocal 4} ${fromLet 5} ${fromShadow 6}"
