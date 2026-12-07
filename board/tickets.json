@@ -45155,12 +45155,12 @@
     {
       "id": 6127,
       "title": "Match generalisation computes a scrutinee's normal form in full: matching.rs normals (~2662) → quote_at_most (size cap, no step cap) on a scrutinee mentioning an expensive definition (AoC 2026 day 5 part2Members: >2,000,000,000 steps). Fix: skip the read-back when the scrutinee is a proof (proof irrelevance, rule I), or cap quote_at_most by steps. Same root as SW-6122 (quote_at_most has no step cap)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "From SW-6124 (Opus, sample: pure_let → check_match_named → check_match_once → generalised → generalised_now → normals → quote_at_most → visit → force_now). Repro: the original part2Members (before 9ce60feed's follow-up restatement), forward half alone. Not fixed by lazy natives stage 3 (that's the goal side). Opus, 45 min; consider one fix for both sites with SW-6122.",
+      "body": "From SW-6124 (Opus, sample: pure_let → check_match_named → check_match_once → generalised → generalised_now → normals → quote_at_most → visit → force_now). Repro: the original part2Members (before 9ce60feed's follow-up restatement), forward half alone. Not fixed by lazy natives stage 3 (that's the goal side). Opus, 45 min; consider one fix for both sites with SW-6122.\n\nLane (Opus, 7 Dec): profiled the original part2Members shape (probe 2,428M steps, 78 s). normals was 27%; 55% was blocker/read_type reading the hypothesis member's type unfolded, 14% the scrutinee's type. All three occurrence reads now capped at 2M steps (fallback: as written) -> 109M; the rest (96.7M) was motive_holds checking the motive unglued -> now glued: 12.4M. Hashes unchanged (prelude, match). Probe check_work::matching_on_a_proof_of_reachability_does_not_build_the_graph. Day 5 original form: 136.3M, 4.46 s (was >2,000M, 143 s); committed form 0.77M, keep it. Perf-log entry. 8ef5da95f.",
       "created": "2026-12-05",
       "updated": "2026-12-07",
       "commits": []
