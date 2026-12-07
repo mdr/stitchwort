@@ -46047,12 +46047,12 @@
     {
       "id": 6187,
       "title": "After lazy natives (SW-6111) an arm value prints computed (countAbove k [] as 0) in its as-written read-back; goals now prefer the statement (SW-6184), but arms with no statement still show the computed form",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "goal-as-written",
-      "body": "From SW-6184. Find which part of SW-6111 computes the glued call away in the value; keep it glued if D3964 (arithmetic over a call as written) means it should be. Opus, est. 30 min.",
+      "body": "From SW-6184. Find which part of SW-6111 computes the glued call away in the value; keep it glued if D3964 (arithmetic over a call as written) means it should be. Opus, est. 30 min.\n\n01:56 Lane (Opus, 18 min): not a computed-away call. eq1's case type is the motive at the equation's right side (0 ≤ [].length); the call only came from the statement. Pre-SW-6111 the statementless case printed True = True (no as-written line); since, 0 ≤ [].length. Fix: with no statement, match induct's shape uses the goal read back as written (induct_match.rs), so each case shows countAbove k [] ≤ [].length. Display only; hash_stability::examples unchanged. New example goals/match-induct-cases-unstated. Also re-recorded goal index vec-brackets (SW-6186 left it stale; failing on main).",
       "created": "2026-12-06",
       "updated": "2026-12-07",
       "commits": []
