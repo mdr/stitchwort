@@ -1151,7 +1151,11 @@ export class Editor {
       notice?.("");
       const items = actions.map((a) => ({
         label: a.title,
-        run: () => (editsOf(a) ? apply(editsOf(a), a.title, a.command) : a.command && this.searchProof(view, plugin, a.command)),
+        run: () => {
+          if (editsOf(a)) return apply(editsOf(a), a.title, a.command);
+          if (a.command?.command === "stitchwort.lintFix") return this.lintFix(view, plugin, a, apply);
+          return a.command && this.searchProof(view, plugin, a.command);
+        },
       }));
       // Last, so Enter on the list still takes the split or search the caret is on.
       if (copy) items.push(copy);
@@ -1160,6 +1164,27 @@ export class Editor {
     } finally {
       this.codeActionWaiting.delete(plugin.uri);
     }
+  }
+
+  /**
+   * A lint hint's fix is a command, not an edit: the server tries it on the
+   * project first and answers with the edit only if the trial passes (the
+   * playground doesn't advertise `workspace/applyEdit`), or with an error
+   * saying why it was refused, which is shown as it is.
+   */
+  async lintFix(view, plugin, action, apply) {
+    const notice = this.options.onNotice;
+    notice?.(`Trying the fix: ${action.title}…`);
+    let answer;
+    try {
+      answer = await plugin.client.request("workspace/executeCommand", { command: action.command.command, arguments: action.command.arguments });
+    } catch (e) {
+      notice?.(e.message ?? String(e));
+      return;
+    }
+    const edits = answer?.documentChanges?.[0]?.edits ?? answer?.changes?.[plugin.uri];
+    if (edits) apply(edits, action.title);
+    else notice?.("");
   }
 
   /**
