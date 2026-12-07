@@ -71,17 +71,21 @@ impl Defaulted {
 
 /// What a decimal or exponent literal can default to.
 #[derive(Clone, Copy, PartialEq, Eq)]
-#[expect(dead_code, reason = "`Rat` is D4004's alternative default")]
+#[expect(
+    dead_code,
+    reason = "`Float` is the alternative default, kept selectable here"
+)]
 enum DecimalDefault {
     Float,
     Rat,
 }
 
 /// The type a decimal or exponent literal (and a group with one) takes when
-/// nothing in its declaration says one: `Float` (D4001). It is tried before
+/// nothing in its declaration says one: `Rat`, exactly the number written
+/// (D4004); anything `Float` in sight is found first. It is tried before
 /// `Nat`'s default, so `let a := 1; let b := 0.5; a + b` is on it
-/// (docs/proposals/rat-default-decimals.md §4.1).
-const DECIMAL_DEFAULT: DecimalDefault = DecimalDefault::Float;
+/// (docs/proposals/rat-default-decimals.md §4.1-4.2).
+const DECIMAL_DEFAULT: DecimalDefault = DecimalDefault::Rat;
 
 impl DecimalDefault {
     fn name(self) -> &'static str {
@@ -195,7 +199,7 @@ fn float_data(cx: &Ctx) -> Result<DataId> {
         .ok_or_else(|| {
             cx.error(
                 "E-UNKNOWN-NAME",
-                "a decimal literal is a `Float`, and the library's `Std.Float` isn't loaded",
+                "this needs the library's `Std.Float`, which isn't loaded",
                 "here",
             )
         })
@@ -384,7 +388,6 @@ pub(crate) fn check_decimal(
     negative: bool,
     expected: &Value,
 ) -> Result<Term> {
-    let float = num_type(cx, Kind::Float)?;
     match classify(cx, expected)? {
         Class::Num(Kind::Float) => {}
         Class::Unknown => return queue_decimal(cx, text, negative, expected),
@@ -407,10 +410,22 @@ pub(crate) fn check_decimal(
         {
             return Ok(term);
         }
+        Class::Num(kind @ (Kind::Nat | Kind::Int)) => {
+            let (from, v, float) = match kind {
+                Kind::Nat => ("a `Nat`", "n", "Float.ofNat"),
+                _ => ("an `Int`", "i", "Float.ofInt"),
+            };
+            return Err(cx
+                .mismatch(expected, &decimal_default(cx)?)
+                .with_note(format!(
+                    "a decimal or exponent literal is a `Rat` or a `Float`; {from} becomes one \
+                 with `.toRat` or `{float}`, as in `{v}.toRat` or `{float} {v}`"
+                )));
+        }
         _ => {
             return Err(cx
-                .mismatch(expected, &float)
-                .with_note("a decimal or exponent literal is a `Float` or a `Rat`"));
+                .mismatch(expected, &decimal_default(cx)?)
+                .with_note("a decimal or exponent literal is a `Rat` or a `Float`"));
         }
     }
     float_term(cx, decimal_bits(cx, text, negative)?, negative)
@@ -1958,6 +1973,20 @@ impl crate::queue::Check for NumberGroup {
             }
             leaf
         };
+        // An operator doesn't steer the default: `%` beside a decimal that
+        // nothing gave a type is `Rat`'s missing `%`, not a `Float`
+        // (docs/proposals/rat-default-decimals.md §4.2).
+        if defaulted && g.rems && is_rat(cx, &t)? {
+            let mut error = rat_remainder(cx);
+            if let Some(i) = g.decimal {
+                let k = crate::queue::syntax(g.leaves[i].expr);
+                error = error.with_note(format!(
+                    "a decimal is a `Rat` when nothing says its type; write `({k}: Float)` if a \
+                     `Float` was meant"
+                ));
+            }
+            return Err(error);
+        }
         // A type other than `Nat`, `Int` and `Float` must have what the
         // operators need, as when it is expected from the start (step 1).
         let equality = matches!(top, Some(BinOp::Eq | BinOp::Ne(_) | BinOp::EqEq)) && !g.arith;

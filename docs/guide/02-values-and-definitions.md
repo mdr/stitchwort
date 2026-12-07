@@ -191,17 +191,17 @@ test "exact squares" := isGrid 16 ∧ !(isGrid 17)
 
 ### Other number types
 
-`Float` is a 64-bit IEEE 754 double, the same as a JavaScript `number`. A literal with a decimal point is a `Float`, and `Float` never mixes with `Nat` or `Int`:
+`Float` is a 64-bit IEEE 754 double, the same as a JavaScript `number`. Say `Float` to get one: a literal with a decimal point is a `Float` wherever a `Float` is expected or in sight (a parameter, a field, the other operand), but with nothing saying its type it is an exact `Rat` (below), so a test about doubles writes `(0.1: Float)`. `Float` never mixes with `Nat` or `Int`:
 
 <!-- snippet: values.sw#float -->
 ```stitchwort
 def celsius (fahrenheit: Float): Float := (fahrenheit - 32.0) * 5.0 / 9.0
 
 test "boiling" := celsius 212.0 == 100.0
-test "doubles round" := 0.1 + 0.2 == 0.30000000000000004
+test "doubles round" := (0.1 + 0.2: Float) == 0.30000000000000004
 ```
 
-`Rat` is exact fractions, for arithmetic that must not round. Where a `Rat` is expected, a numeral is that number, a decimal is that fraction exactly (`0.1` is one tenth, not the nearest double), and `/` divides exactly, so `1 / 2` is a half. A decimal waits for its type like a whole number does, so a decimal next to a `Rat` operand is a `Rat` too, also one in a `let` used later with a `Rat`. With nothing in the definition saying the type, a decimal is a `Float` and `1 / 2` is a `Nat` (it's 0), so write `(1 / 2: Rat)` there. Like `Float`, `Rat` never mixes with `Nat` or `Int`: `n.toRat` converts. Dividing a `Rat` by 0 gives 0, as for `Nat`, and there is no `%`:
+`Rat` is exact fractions, for arithmetic that must not round. Where a `Rat` is expected, a numeral is that number, a decimal is that fraction exactly (`0.1` is one tenth, not the nearest double), and `/` divides exactly, so `1 / 2` is a half. A decimal waits for its type like a whole number does, so a decimal next to a `Rat` operand is a `Rat` too, also one in a `let` used later with a `Rat`. With nothing in the definition saying the type, a whole numeral is a `Nat` and a decimal is a `Rat`, so `0.1 + 0.2 == 0.3` holds; `1 / 2` has no decimal, so it is `Nat` division (it's 0): write `(1 / 2: Rat)` there. Like `Float`, `Rat` never mixes with `Nat` or `Int`: `n.toRat` converts. Dividing a `Rat` by 0 gives 0, as for `Nat`, and there is no `%`:
 
 <!-- snippet: values.sw#rat -->
 ```stitchwort
@@ -213,7 +213,7 @@ def withTip (bill: Rat): Rat :=
   let tip := 0.15
   bill + bill * tip
 
-test "exact tenths" := (0.1 + 0.2: Rat) == 0.3
+test "exact tenths" := 0.1 + 0.2 == 0.3
 test "fractions" := 1 / 2 + third 1 == (5 / 6: Rat)
 test "a decimal beside a Rat" := price + 0.25 == 2.75
 test "a decimal in a let" := withTip 20 == 23

@@ -23,8 +23,8 @@ def middleBracketed: Int := g 1 (-2) 3
 def method: Int := f -3.neg
 def methodBracketed: Int := f ((-3).neg)
 
-def floored: Float := -2.5.floor
-def flooredBracketed: Float := (-2.5).floor
+def floored: Nat := -2.5.den
+def flooredBracketed: Nat := (-2.5).den
 ";
 
 #[test]

@@ -1,13 +1,13 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
-Main.tenths 62a30f1961e050c6058f18dd4dc58e762980b103bb60bfee862ec526dc4039bd
+Main.tenths ee83a1ed425f459405c035e2fc6a299bb0314731646a63b4bdd563ad805bf6e6
 Main.byZero 30bb2163d8b36f28e3688a227b324fe9dafb2d36992ce3ad65a22ef8d2d9e32d
 Main.byMinusZero f6bb616355f153d8ba89e998bec3827ea83f94a1930e805021ac2b80a0e7c26e
 Main.zeroByZero 7971f7ca8c41875ba9d0aa415a5bb7844303e1a0ef2991ad012f73877a016317
-Main.test "remainder takes the dividend's sign" f6a717201673eaecbe1a5f47b18ce4258c977aa3c7b88fdf35c0d7ada46c95f1
-Main.test "remainder" 75ae86c382e5bb0643afa737754dd24afafed4dd2dd68419450726f19fcb6ff8
+Main.test "remainder takes the dividend's sign" df8ad575f2c5a90bc7584070ad175384ee9f8e5471c832d84876ae2900927399
+Main.test "remainder" 8574c8ab5448ad9d3b8ba8a84a5ff4b349cf8bce625e55d1cdcc6ff2d427898a
 Main.scaled 48a1184ce0a05b088ab519d85c07f3071420ab82bf8723f3ece27bfcc8e93b61
 Main.test "-1 * t" 813376c531e27029bb2091c012df896d7bd336a104402ff96015cbc551f150a8
 Main.half 57bc38df5cfcb99bf71278ed3c470d59f8410a03752de5489db07a1808f7720b
@@ -35,7 +35,7 @@ Main.test "toSafeInt" f8b9c8da2bf7cce93fb8008ab1b8d8415c0b4ce77f85af136bee232f74
 Main.test "toSafeNat of a negative" 0caa4b790024bfc071c50b59f1ef542aeae6f457427edc7f40084d39e8d4d31e
 Main.test "SafeNat.toFloat" 300b2f66cc752f7c3dc8c983f0b73f546c00bca122c6e8803b4b494450974630
 Main.test "isFinite" 895b71056c14fbd4b28ee960faf37205aa6f2a43d1acff163f0f8c07556956e4
-Main.zeros c46b4ad450794bd382bd829266d103c39fd5e21d7a9f22edfa4f9f39be9eeff2
+Main.zeros 691c82f5f543c75f65ec4bc5eecea154b634c3b2df493eaf0aaec003f1d7cffb
 Main.test "NaN is greatest" 8dffc0882e83a33c4722900aedb60865391c494394c1c41b949c4188505779c0
 Main.test "sorted" f1966b35c4957b7e87362dd6ac34075222e89e234430fa92f4c60454f8c1f690
 Main.test "ieeeLt zeros" 77df5ee0d776ebc761ea3b6fcb240548db90be1d9d0cc528c96b0e36b5c0e672

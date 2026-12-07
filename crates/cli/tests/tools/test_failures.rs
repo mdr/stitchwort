@@ -194,7 +194,7 @@ fn a_failed_match_shows_the_comparison_of_the_arm_that_ran() {
 fn floats_inside_data_print_as_literals() {
     let source = "import Std (List, Float)\n\n\
                   type Stop = { name: Text, at: Float }\n\n\
-                  test \"floats\" := [0.5, 1.5] == [0.5, 2.5]\n\
+                  test \"floats\" := ([0.5, 1.5]: List Float) == [0.5, 2.5]\n\
                   test \"stops\" := [{ name = \"a\", at = 0.5 }] == [{ name = \"a\", at = 0.25 }]\n";
     let dir = folder_with("floats", source);
     let out = run(&dir, &["--no-cache"]);

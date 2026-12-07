@@ -2353,7 +2353,7 @@ test "Float.Theory.addFinite" :=
 theorem Float.Theory.zeroLeZero ∀ (x: Float) (h: Float.isZero x = True): x <= 0.0 :=
   Float.Theory.zeroLeZeroBits x.bits (Float.Theory.zeroBits x h)
 
-test "Float.Theory.zeroLeZero" := -0.0 <= 0.0 <= 0.0 ∧ ¬(0.0 <= -0.0) ∧ ¬(5e-324 <= 0.0)
+test "Float.Theory.zeroLeZero" := -0.0 <= (0.0: Float) <= 0.0 ∧ ¬((0.0: Float) <= -0.0) ∧ ¬((5e-324: Float) <= 0.0)
 
 -- The laws
 
@@ -2367,13 +2367,13 @@ theorem Float.addMonotoneRight ∀ (s d: Float) (h: 0.0 <= d): s <= s + d := mat
       (Eq.flipped (Float.Theory.ofBitsBits (Float.Model.addBits a b) (Float.Theory.addBitsValid a b p q)))
 
 test "Float.addMonotoneRight" :=
-  1.5 <= 1.5 + 0.0
-    ∧ -0.0 <= -0.0 + 0.0
-    ∧ 0.0 <= 0.0 + 0.0
-    ∧ 1.0 <= 1.0 + 5e-324
-    ∧ 5e-324 <= 5e-324 + 5e-324
-    ∧ -5e-324 <= -5e-324 + 5e-324
-    ∧ 1.7976931348623157e308 <= 1.7976931348623157e308 + 1.7976931348623157e308
+  (1.5: Float) <= 1.5 + 0.0
+    ∧ (-0.0: Float) <= -0.0 + 0.0
+    ∧ (0.0: Float) <= 0.0 + 0.0
+    ∧ (1.0: Float) <= 1.0 + 5e-324
+    ∧ (5e-324: Float) <= 5e-324 + 5e-324
+    ∧ (-5e-324: Float) <= -5e-324 + 5e-324
+    ∧ (1.7976931348623157e308: Float) <= 1.7976931348623157e308 + 1.7976931348623157e308
     ∧ -Float.infinity <= -Float.infinity + Float.infinity
     ∧ Float.infinity <= Float.infinity + 1.0
     ∧ Float.nan <= Float.nan + 1.0
@@ -2393,22 +2393,22 @@ theorem Float.addComm ∀ (x y: Float): x + y = y + x := match x, y with
   | { bits = a, valid = p }, { bits = b, valid = q } => Eq.cong Float.ofBits (Float.Theory.addBitsComm a b)
 
 test "Float.addComm" :=
-  0.1 + 0.2 == 0.2 + 0.1
-    ∧ (-0.0) + 0.0 == 0.0 + (-0.0)
-    ∧ (-0.0) + (-0.0) == (-0.0) + (-0.0)
+  (0.1: Float) + 0.2 == 0.2 + 0.1
+    ∧ (-0.0: Float) + 0.0 == 0.0 + (-0.0)
+    ∧ (-0.0: Float) + (-0.0) == (-0.0) + (-0.0)
     ∧ Float.infinity + (-Float.infinity) == (-Float.infinity) + Float.infinity
     ∧ Float.nan + 1.0 == 1.0 + Float.nan
-    ∧ 1.7976931348623157e308 + 1e308 == 1e308 + 1.7976931348623157e308
-    ∧ 5e-324 + 1.0 == 1.0 + 5e-324
+    ∧ (1.7976931348623157e308: Float) + 1e308 == 1e308 + 1.7976931348623157e308
+    ∧ (5e-324: Float) + 1.0 == 1.0 + 5e-324
 
 theorem Float.subAddNeg ∀ (x y: Float): x - y = x + (-y) := byComputing
 
 test "Float.subAddNeg" :=
-  1.0 - 0.0 == 1.0 + (-0.0)
-    ∧ 0.0 - 0.0 == 0.0 + (-0.0)
+  (1.0: Float) - 0.0 == 1.0 + (-0.0)
+    ∧ (0.0: Float) - 0.0 == 0.0 + (-0.0)
     ∧ Float.infinity - Float.infinity == Float.infinity + (-Float.infinity)
     ∧ 1.0 - Float.nan == 1.0 + (-Float.nan)
-    ∧ 5e-324 - 5e-324 == 5e-324 + (-5e-324)
+    ∧ (5e-324: Float) - 5e-324 == 5e-324 + (-5e-324)
 
 --| `x + (-0.0)` is `x`, zeros included.
 theorem Float.addNegZero ∀ (x: Float): x + (-0.0) = x := match x with
@@ -2423,19 +2423,19 @@ theorem Float.addNegZero ∀ (x: Float): x + (-0.0) = x := match x with
         (Float.Theory.addNegZeroBits a p))
 
 test "Float.addNegZero" :=
-  0.0 + (-0.0) == 0.0
-    ∧ (-0.0) + (-0.0) == -0.0
-    ∧ 1.5 + (-0.0) == 1.5
-    ∧ 5e-324 + (-0.0) == 5e-324
+  (0.0: Float) + (-0.0) == 0.0
+    ∧ (-0.0: Float) + (-0.0) == -0.0
+    ∧ (1.5: Float) + (-0.0) == 1.5
+    ∧ (5e-324: Float) + (-0.0) == 5e-324
     ∧ Float.infinity + (-0.0) == Float.infinity
     ∧ (-Float.infinity) + (-0.0) == -Float.infinity
     ∧ (Float.nan + (-0.0)).bits == Float.nan.bits
 
 --| `x + 0.0 = x` is false at `x = -0.0`.
-test "adding 0.0 is not the identity" := ¬((-0.0) + 0.0 == -0.0)
+test "adding 0.0 is not the identity" := ¬((-0.0: Float) + 0.0 == -0.0)
 
 --| `-(x + y) = (-x) + (-y)` is false at `x = 0.0`, `y = -0.0`.
-test "negation does not distribute over addition" := ¬(-(0.0 + (-0.0)) == (-0.0) + 0.0)
+test "negation does not distribute over addition" := ¬(-((0.0: Float) + (-0.0)) == (-0.0) + 0.0)
 
 -- Multiplication and the conversions
 
@@ -2679,11 +2679,11 @@ theorem Float.mulOneRight ∀ (x: Float): x * 1.0 = x := match x with
         (Float.Theory.mulOneBits a p))
 
 test "Float.mulOneRight" :=
-  0.1 * 1.0 == 0.1
-    ∧ (-0.0) * 1.0 == -0.0
-    ∧ 0.0 * 1.0 == 0.0
-    ∧ 5e-324 * 1.0 == 5e-324
-    ∧ (-1.7976931348623157e308) * 1.0 == -1.7976931348623157e308
+  (0.1: Float) * 1.0 == 0.1
+    ∧ (-0.0: Float) * 1.0 == -0.0
+    ∧ (0.0: Float) * 1.0 == 0.0
+    ∧ (5e-324: Float) * 1.0 == 5e-324
+    ∧ (-1.7976931348623157e308: Float) * 1.0 == -1.7976931348623157e308
     ∧ Float.infinity * 1.0 == Float.infinity
     ∧ (-Float.infinity) * 1.0 == -Float.infinity
     ∧ (Float.nan * 1.0).bits == Float.nan.bits
@@ -3420,9 +3420,9 @@ theorem Float.divMonotone ∀ (x y d: Float) (pos: 0.0 < d) (fd: Float.isFinite 
             h))
 
 test "Float.divMonotone" :=
-  1.0 / 3.0 <= 2.0 / 3.0
-    ∧ -0.0 / 2.0 <= 0.0 / 2.0
-    ∧ -5e-324 / 3.0 <= 5e-324 / 3.0
+  (1.0: Float) / 3.0 <= 2.0 / 3.0
+    ∧ (-0.0: Float) / 2.0 <= 0.0 / 2.0
+    ∧ (-5e-324: Float) / 3.0 <= 5e-324 / 3.0
     ∧ 1.7976931348623157e308 / 0.5 <= Float.infinity / 0.5
     ∧ -Float.infinity / 5e-324 <= -1.0 / 5e-324
     ∧ 1.0 / 5e-324 <= Float.nan / 5e-324
@@ -4927,9 +4927,9 @@ test "Float.remAbsLt" :=
     ∧ Float.abs (-5.5 % 2.0) < Float.abs 2.0
     ∧ Float.abs (1e300 % 3e-300) < 3e-300
     ∧ Float.abs (5e-324 % -1e300) < 1e300
-    ∧ 0.0 <= 7.0 % -3.0
-    ∧ -7.0 % 3.0 <= -0.0
-    ∧ -6.0 % 3.0 == -0.0
+    ∧ (0.0: Float) <= 7.0 % -3.0
+    ∧ (-7.0: Float) % 3.0 <= -0.0
+    ∧ (-6.0: Float) % 3.0 == -0.0
 
 -- Sterbenz's lemma
 
@@ -5420,10 +5420,10 @@ theorem Float.addMonotoneLeft ∀ (x y z: Float)
       (Float.Theory.andFalseUp sx sy sz (Float.Theory.signClearUp x.bits y.bits h)))
 
 test "Float.addMonotoneLeft" :=
-  -0.0 + 0.0 <= 0.0 + 0.0
-    ∧ -0.0 + (-0.0) <= 0.0 + (-0.0)
-    ∧ 1.0 + 1e-17 <= 1.0000000000000002 + 1e-17
-    ∧ -1.7976931348623157e308 + -1.7976931348623157e308 <= 1.0 + -1.7976931348623157e308
+  (-0.0: Float) + 0.0 <= 0.0 + 0.0
+    ∧ (-0.0: Float) + (-0.0) <= 0.0 + (-0.0)
+    ∧ (1.0: Float) + 1e-17 <= 1.0000000000000002 + 1e-17
+    ∧ (-1.7976931348623157e308: Float) + -1.7976931348623157e308 <= 1.0 + -1.7976931348623157e308
 
 --| Adding a finite double to the same finite double keeps their order.
 theorem Float.addMonotone ∀ (x y z: Float)
@@ -5500,12 +5500,12 @@ theorem Float.mulMonotone ∀ (x y c: Float)
       (k => rewrite clear then Float.Theory.signClearUp x.bits y.bits h (rewrite clear at k)))
 
 test "Float.mulMonotoneLeft" :=
-  -0.0 * 0.0 <= 0.0 * 0.0
-    ∧ -1.0 * 0.0 <= 1.0 * 0.0
-    ∧ 0.1 * 3.0 <= 0.2 * 3.0
-    ∧ -1.7976931348623157e308 * 2.0 <= 1.0 * 2.0
-    ∧ 5e-324 * 0.5 <= 1e-323 * 0.5
-    ∧ 0.15 * 7.0 <= 0.85 * 7.0
+  (-0.0: Float) * 0.0 <= 0.0 * 0.0
+    ∧ (-1.0: Float) * 0.0 <= 1.0 * 0.0
+    ∧ (0.1: Float) * 3.0 <= 0.2 * 3.0
+    ∧ (-1.7976931348623157e308: Float) * 2.0 <= 1.0 * 2.0
+    ∧ (5e-324: Float) * 0.5 <= 1e-323 * 0.5
+    ∧ (0.15: Float) * 7.0 <= 0.85 * 7.0
 
 --| A finite double has at most the largest finite double's units in size.
 theorem Float.Theory.unitsAtMostMax ∀ (x: Float)
@@ -5643,10 +5643,10 @@ theorem Float.divOneRight ∀ (x: Float): x / 1.0 = x := match x with
         (Float.Theory.divOneBits a p))
 
 test "Float.divOneRight" :=
-  2.5 / 1.0 == 2.5
+  (2.5: Float) / 1.0 == 2.5
     ∧ Float.ieeeEq (-87.60000000000001 / 1.0) (-87.60000000000001)
-    ∧ (-0.0 / 1.0).bits == 9223372036854775808
-    ∧ 5e-324 / 1.0 == 5e-324
+    ∧ ((-0.0: Float) / 1.0).bits == 9223372036854775808
+    ∧ (5e-324: Float) / 1.0 == 5e-324
     ∧ Float.infinity / 1.0 == Float.infinity
     ∧ Float.isNaN (Float.nan / 1.0)
 
@@ -5721,13 +5721,16 @@ theorem Float.Theory.divTenWhole ∀ (c: Float) (n: Int)
   let p: Nat := Float.Model.pow2 1074
   let z: Bool := Float.Model.signBit c.bits
   let q: (c / 10.0).bits = Float.Model.roundRatio (Int.mul n (OfNat p)) 1 (-1074) z := calc (c / 10.0).bits
-    _ = Float.Model.roundRatio (Float.Model.units c.bits) (Int.natAbs (Float.Model.units 10.0.bits)) (OfNat 0) z :=
-      Float.Theory.quotientBits c 10.0 byComputing byComputing (Float.Theory.isFiniteOf c fc)
+    _ = Float.Model.roundRatio
+        (Float.Model.units c.bits)
+        (Int.natAbs (Float.Model.units (Float.bits 10.0)))
+        (OfNat 0)
+        z := Float.Theory.quotientBits c 10.0 byComputing byComputing (Float.Theory.isFiniteOf c fc)
     _ = Float.Model.roundRatio (Int.mul n (OfNat (10 * p))) (10 * p) (OfNat 0) z :=
       Eq.cong2
         (u d => Float.Model.roundRatio u d (OfNat 0) z)
         (Eq.trans uc (algebra: Int.mul (Int.mul n (OfNat 10)) (OfNat p) = Int.mul n (OfNat (10 * p))))
-        (byComputing: Int.natAbs (Float.Model.units 10.0.bits) = 10 * p)
+        (byComputing: Int.natAbs (Float.Model.units (Float.bits 10.0)) = 10 * p)
     _ = Float.Model.roundRatio n 1 (OfNat 0) z :=
       Float.Theory.roundRatioScale n (10 * p) (10 * p) 1 (OfNat 0) (OfNat 0) z byComputing byComputing byComputing (k =>
         (algebra: k * (10 * p) * p * 1 = k * p * (10 * p)))
@@ -5990,7 +5993,8 @@ theorem Float.negFinite ∀ (x: Float) (fx: Float.isFinite x = True): Float.isFi
       (J (m w => m < 9218868437227405312) fb (Float.Theory.magFlip x.bits (Float.Theory.bitsBelow x)).flipped)
       (Float.Theory.negBits x nx).flipped)
 
-test "Float.negAntitone" := -2.0 <= -1.0 ∧ -0.0 <= -(-0.0) ∧ -Float.infinity <= -1e308 ∧ Float.isFinite (-5e-324)
+test "Float.negAntitone" :=
+  (-2.0: Float) <= -1.0 ∧ (-0.0: Float) <= -(-0.0) ∧ -Float.infinity <= -1e308 ∧ Float.isFinite (-5e-324)
 
 --| Subtracting the same finite double from finite doubles keeps their order.
 theorem Float.subMonotoneLeft ∀ (x y c: Float)
@@ -6021,7 +6025,8 @@ theorem Float.subAntitoneRight ∀ (x a b: Float)
         (Float.Theory.finiteNotNaN b.bits (Float.Theory.finiteBits b fb))
         h)
 
-test "Float.subAntitoneRight" := 1.0 - 0.3 <= 1.0 - 0.2 ∧ 0.0 - 0.0 <= 0.0 - (-0.0) ∧ 5.0 - 1.0 <= 6.0 - 1.0
+test "Float.subAntitoneRight" :=
+  (1.0: Float) - 0.3 <= 1.0 - 0.2 ∧ (0.0: Float) - 0.0 <= 0.0 - (-0.0) ∧ (5.0: Float) - 1.0 <= 6.0 - 1.0
 
 --| A finite pattern's key lies strictly between the infinities'.
 theorem Float.Theory.keyFiniteRange ∀ (n: Nat)
@@ -6086,7 +6091,8 @@ theorem Float.zeroMulNonneg ∀ (c: Float) (fc: Float.isFinite c = True) (hc: 0.
   let s: Float.Model.signBit c.bits = False := Float.Theory.signClear c.bits hc
   Float.bitsExt (0.0 * c) 0.0 (rewrite Float.Theory.mulBitsOf 0.0 c byComputing fc, z, s)
 
-test "Float.mulCommFinite" := 0.1 * 3.0 == 3.0 * 0.1 ∧ (-0.0) * 2.0 == 2.0 * (-0.0) ∧ (0.0 * 5.0).bits == 0
+test "Float.mulCommFinite" :=
+  (0.1: Float) * 3.0 == 3.0 * 0.1 ∧ (-0.0: Float) * 2.0 == 2.0 * (-0.0) ∧ ((0.0: Float) * 5.0).bits == 0
 
 -- Rounding error
 
@@ -7062,7 +7068,7 @@ theorem Float.Theory.sumNear ∀ (g d lo hi: Float) (w m: Nat)
           (Both nonneg
             (J
               (y z => Int.leq y s = True)
-              (Float.Theory.unitsMonoKey (-0.0).bits (g + d).bits atLeast)
+              (Float.Theory.unitsMonoKey (Float.bits (-0.0)) (g + d).bits atLeast)
               (byComputing: Float.Theory.units (-0.0) = OfNat 0))))
       (neg =>
         let below: Int.less sum (OfNat 0) = True := Float.Theory.intLessZeroOfNotNonneg sum neg
@@ -7077,7 +7083,7 @@ theorem Float.Theory.sumNear ∀ (g d lo hi: Float) (w m: Nat)
           (Both below
             (J
               (y z => Int.leq s y = True)
-              (Float.Theory.unitsMonoKey (g + d).bits 0.0.bits atMost)
+              (Float.Theory.unitsMonoKey (g + d).bits (Float.bits 0.0) atMost)
               (byComputing: Float.Theory.units 0.0 = OfNat 0))))
   Both fs (Float.Theory.roundedSumNear (Float.Theory.units g) (Float.Theory.units d) s w m w2 mw gl gh dl dh err sign)
 
@@ -7171,7 +7177,7 @@ theorem Float.divAntitone ∀ (x d e: Float)
   let xnn: Int.leq (OfNat 0) (Float.Model.units x.bits) = True :=
     J
       (v w => Int.leq v (Float.Model.units x.bits) = True)
-      (Float.Theory.unitsMonoKey 0.0.bits x.bits nonneg)
+      (Float.Theory.unitsMonoKey (Float.bits 0.0) x.bits nonneg)
       (byComputing: Float.Theory.units 0.0 = OfNat 0)
   Float.Theory.leqVia
     (Float.orderKey (x / e))
@@ -7191,7 +7197,10 @@ theorem Float.divAntitone ∀ (x d e: Float)
       xnn)
 
 test "Float.divAntitone" :=
-  1.0 / 3.0 <= 1.0 / 2.0 ∧ 0.0 / 5.0 <= 0.0 / 5e-324 ∧ 1e300 / 1e-10 <= 1e300 / 1e-20 ∧ 5e-324 / 3.0 <= 5e-324 / 2.0
+  (1.0: Float) / 3.0 <= 1.0 / 2.0
+    ∧ (0.0: Float) / 5.0 <= 0.0 / 5e-324
+    ∧ (1e300: Float) / 1e-10 <= 1e300 / 1e-20
+    ∧ (5e-324: Float) / 3.0 <= 5e-324 / 2.0
 
 --| A finite double over a positive finite one isn't the NaN: its key is
 --| at most +infinity's (`roundKeyLeInf`), below the NaN's. It can overflow
@@ -7388,7 +7397,8 @@ theorem Float.Theory.leOfUnitsNeg ∀ (x y: Float)
             arithmetic [h]
           arithmetic [Float.Theory.magUnitsLeReflect (y.bits - 9223372036854775808) (x.bits - 9223372036854775808) le]
 
-test "Float.Theory.leOfUnitsPos" := -0.0 <= 5e-324 ∧ 0.0 <= 5e-324 ∧ -1.0 <= -0.0 ∧ -1.0 <= 0.0
+test "Float.Theory.leOfUnitsPos" :=
+  (-0.0: Float) <= 5e-324 ∧ (0.0: Float) <= 5e-324 ∧ (-1.0: Float) <= -0.0 ∧ (-1.0: Float) <= 0.0
 
 -- The ceiling past a half
 

@@ -52,10 +52,10 @@ impl Mode {
 /// terms whose normal forms are compared.
 pub const PROGRAM: &str = r#"import Std (Float)
 
-theorem sumHalves: 0.5 + 0.25 = 0.75 := byComputing
-theorem sumTenths: 0.1 + 0.2 = 0.30000000000000004 := byComputing
-theorem plusNegative: 0.0 + (-1.0) = -1.0 := byComputing
-theorem minusToNegative: 1.0 - 2.0 = -1.0 := byComputing
+theorem sumHalves: (0.5 + 0.25: Float) = 0.75 := byComputing
+theorem sumTenths: (0.1 + 0.2: Float) = 0.30000000000000004 := byComputing
+theorem plusNegative: (0.0 + (-1.0): Float) = -1.0 := byComputing
+theorem minusToNegative: (1.0 - 2.0: Float) = -1.0 := byComputing
 theorem negNegLiteral: Float.neg (Float.neg 1.5) = 1.5 := byComputing
 theorem negNaN: Float.neg Float.nan = Float.nan := byComputing
 theorem negNegAny (x: Float): Float.neg (Float.neg x) = x := Float.negNeg x
@@ -71,18 +71,18 @@ def negNegLeft: Float := Float.neg (Float.neg 1.5)
 def negNegRight: Float := 1.5
 def negNaNLeft: Float := Float.neg Float.nan
 def nanItself: Float := Float.nan
-def decSame: Decidable (1.5 = 1.5) := Float.decEq 1.5 1.5
-def decDifferent: Decidable (1.5 = -1.5) := Float.decEq 1.5 (-1.5)
-def decZeros: Decidable (0.0 = -0.0) := Float.decEq 0.0 (-0.0)
+def decSame: Decidable ((1.5: Float) = 1.5) := Float.decEq 1.5 1.5
+def decDifferent: Decidable ((1.5: Float) = -1.5) := Float.decEq 1.5 (-1.5)
+def decZeros: Decidable ((0.0: Float) = -0.0) := Float.decEq 0.0 (-0.0)
 def decNaN: Decidable (Float.nan = Float.nan) := Float.decEq Float.nan Float.nan
 def isNaNOfNaN: Bool := Float.isNaN Float.nan
 def isNaNOfOne: Bool := Float.isNaN 1.0
 
-theorem product: 0.1 * 3.0 = 0.30000000000000004 := byComputing
+theorem product: (0.1 * 3.0: Float) = 0.30000000000000004 := byComputing
 theorem quotient: 1.0 / 0.0 = Float.infinity := byComputing
 theorem negQuotient: 1.0 / -0.0 = -Float.infinity := byComputing
 theorem nanQuotient: 0.0 / 0.0 = Float.nan := byComputing
-theorem remainder: -5.5 % 2.0 = -1.5 := byComputing
+theorem remainder: (-5.5 % 2.0: Float) = -1.5 := byComputing
 theorem roundBelowHalf: Float.round 0.49999999999999994 = 0.0 := byComputing
 theorem roundMinusHalf: Float.round (-0.5) = -0.0 := byComputing
 theorem roundMinusZero: Float.round (-0.0) = -0.0 := byComputing
@@ -101,7 +101,7 @@ theorem ofNatTie: Float.ofNat 9007199254740993 = 9007199254740992 := byComputing
 theorem toIntNegZero: Float.toInt (-0.0) = Some 0 := byComputing
 theorem toIntBig: Float.toInt 1e100 = Some 10000000000000000159028911097599180468360808563945281389781327557747838772170381060813469985856815104 := byComputing
 theorem toIntHalf: Float.toInt 0.5 = None := byComputing
-theorem zerosOrdered: -0.0 < 0.0 := byComputing
+theorem zerosOrdered: (-0.0: Float) < 0.0 := byComputing
 theorem nanGreatest: Float.compare Float.nan Float.infinity = Greater := byComputing
 theorem ieeeZeros: Float.ieeeLt (-0.0) 0.0 = False := byComputing
 theorem ieeeZerosLe: Float.ieeeLe 0.0 (-0.0) = True := byComputing

@@ -26,7 +26,8 @@ const TOLERANCE_PERCENT: u64 = 10;
 /// paste them and say in the commit why std got dearer or cheaper.
 // Re-recorded 2 Dec 2026 (SW-5476): new Map/List proofs of 30 Nov (maxKeysBy/minKeysBy,
 // their winner lemmas, Map.invert) made Map dearer; accidental loads (Float's dot
-// `.flatMap`, Int/Range.sw through List's toolkit) were removed.
+// `.flatMap`, Int/Range.sw through List's toolkit) were removed. Float re-recorded 7 Dec 2026
+// (SW-6235): a decimal literal loads `Std.Rat` too, since one with no type is a `Rat` (D4004).
 const BOUNDS: &[(&str, &str, u64)] = &[
     (
         "List",
@@ -56,7 +57,7 @@ const BOUNDS: &[(&str, &str, u64)] = &[
     (
         "Float",
         "import Std (Float)\ndef x : Float := Float.ofNat 3 * 0.5 + Float.ofInt (-2)\n",
-        12117086,
+        21211206,
     ),
 ];
 

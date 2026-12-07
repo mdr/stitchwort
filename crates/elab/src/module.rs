@@ -4265,6 +4265,13 @@ pub(crate) static FLOAT_TYPE: std::sync::LazyLock<ast::Name> =
         span: stitchwort_syntax::Span::NOWHERE,
     });
 
+/// The library's `Rat`, which a decimal literal refers to too.
+pub(crate) static RAT_TYPE: std::sync::LazyLock<ast::Name> =
+    std::sync::LazyLock::new(|| ast::Name {
+        text: "Std.Rat".to_string(),
+        span: stitchwort_syntax::Span::NOWHERE,
+    });
+
 /// A reference the pre-pass finds: a name, or dot notation's `.field`
 /// (with where it's written, and the name at the head of the receiver's
 /// type where that is known: `List` for `xs.length` with `(xs: List a)`).
@@ -4863,8 +4870,12 @@ fn names_and_proofs(work: Vec<Work<'_>>) -> Vec<Ref<'_>> {
         };
         match expr {
             Expr::Var(n) => stack.push(Work::Name(n)),
-            // A decimal literal is a `Float`: it needs the library's.
-            Expr::Float(..) => out.push(Ref::Name(&FLOAT_TYPE)),
+            // A decimal literal is a `Rat` or a `Float`, which only
+            // elaboration decides: it needs both of the library's.
+            Expr::Float(..) => {
+                out.push(Ref::Name(&FLOAT_TYPE));
+                out.push(Ref::Name(&RAT_TYPE));
+            }
             Expr::Num(..)
             | Expr::Str(..)
             | Expr::Include(..)

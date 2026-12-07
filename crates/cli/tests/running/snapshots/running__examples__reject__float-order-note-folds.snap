@@ -1,5 +1,6 @@
 ---
 source: crates/cli/tests/running/examples.rs
+assertion_line: 980
 expression: output
 ---
 [E-REFL] Error: `byComputing` can't prove this
@@ -16,6 +17,8 @@ expression: output
    │           right: True
    │ 
    │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
+   │ 
+   │ Note 3: a comparison between variables doesn't compute; `arithmetic` proves it when it follows from the order's laws
 ───╯
 [E-REFL] Error: `byComputing` can't prove this
    ╭─[ reject/float-order-note-folds.sw:8:58 ]
@@ -31,4 +34,6 @@ expression: output
    │           right: True
    │ 
    │ Note 2: (see the note above: "`byComputing` proves `a =…")
+   │ 
+   │ Note 3: a comparison between variables doesn't compute; `arithmetic` proves it when it follows from the order's laws
 ───╯

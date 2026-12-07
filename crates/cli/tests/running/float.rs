@@ -172,7 +172,7 @@ def main(): {IO} () :=
     ids (List.sortOn stamps (s => s.time)), ids (List.sortBy stamps byTime),
     "${ofBits 4591870180066957722 + 0.2}", "${minusZero}", "${1.0 / zero}", "${zero / zero}",
     "${ofBits 4921056587992461136}", Float.toSource (ofBits 4613937818241073152),
-    Float.toSource (Float.ofNat 1000000000000000000000), "${[1.5, -0.0, 3.0]}",
+    Float.toSource (Float.ofNat 1000000000000000000000), "${([1.5, -0.0, 3.0]: List Float)}",
     "${Float.toInt (ofBits 6103021453049119613)}", "${Float.toInt (Float.round (ofBits 13835058055282163712))}",
     "${Float.ofInt (-9007199254740993)}"
   ] |> Text.join ' ')

@@ -5,6 +5,11 @@
 --| so `0.0` and `-0.0` differ and the NaN equals itself (`Object.is`, not
 --| `===`; `===` is `Float.ieeeEq`).
 --|
+--| A decimal literal is the nearest double wherever a `Float` is expected or
+--| beside one (a parameter, a field, an operand); with nothing saying its
+--| type it is an exact `Rat`, so a statement made only of literals says
+--| `Float` once: `(0.1 + 0.2: Float) == 0.30000000000000004`.
+--|
 --| The exact operations (`neg`, `abs`, `isNaN`, `isFinite`, `==`, the order,
 --| the IEEE comparisons, `toInt`) are ordinary definitions over the bits,
 --| and so are the rounding operations (`add`, `sub`, `mul`, `div`, `rem`,
@@ -708,7 +713,11 @@ theorem Float.leOfIeeeLe ∀ (x y: Float)
     | Inr l => Inl l
 
 test "Float.leOfIeeeLe" :=
-  Float.ieeeLe 0.0 (-0.0) ∧ ¬(0.0 <= -0.0) ∧ Float.ieeeLe (-0.0) 0.0 ∧ -0.0 <= 0.0 ∧ ¬(Float.ieeeLe Float.nan Float.nan)
+  Float.ieeeLe 0.0 (-0.0)
+    ∧ ¬((0.0: Float) <= -0.0)
+    ∧ Float.ieeeLe (-0.0) 0.0
+    ∧ (-0.0: Float) <= 0.0
+    ∧ ¬(Float.ieeeLe Float.nan Float.nan)
 
 --| The total order's `<` gives JS's, for doubles other than the NaN that
 --| aren't both zeros (`-0.0 < 0.0` in the total order, not in JS's).
@@ -733,7 +742,7 @@ theorem Float.ltOfIeeeLt ∀ (x y: Float) (h: Float.ieeeLt x y = True): x < y :=
   let Both _ (Both _ (Both _ less)) := h
   less
 
-test "Float.ieeeLtOfLt" := -0.0 < 0.0 ∧ ¬(Float.ieeeLt (-0.0) 0.0) ∧ Float.ieeeLt (-1.0) 0.0 ∧ Float.nan > 1.0
+test "Float.ieeeLtOfLt" := (-0.0: Float) < 0.0 ∧ ¬(Float.ieeeLt (-0.0) 0.0) ∧ Float.ieeeLt (-1.0) 0.0 ∧ Float.nan > 1.0
 
 -- JS's Math.min and Math.max
 

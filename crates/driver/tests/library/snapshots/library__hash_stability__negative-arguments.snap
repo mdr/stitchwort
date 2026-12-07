@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Main.shift b44950fa9f3efaa60080f7c754eb3002eed3da58c0e101049fe45e553044eefa
 Main.clamp 7dcfbd65289e3265711d50a0112739a4b431722687434ad0c75571ddb590b2a9
@@ -22,8 +22,7 @@ Main.test "spaced after" 337bd367d4af2d16eeb34bad6173ec2d2c86093d6e9ff6f17530dad
 Main.test "natAbs" 94fa996ca4208bd4e8a99a573ebcc3ac01dc6609553dd5efcd6cf5ba13802041
 Main.test "sub" 8fb29129d83d1613ac971c7066c6466960f4da77095cf853db8f1984203ffb85
 Main.test "float floor" cf81a8a34e21c13e953e711434991f5998a5fbfeafac5c49f5fbfd09c14a9602
-Main.test "-2.5.floor is (-2.5).floor" cf81a8a34e21c13e953e711434991f5998a5fbfeafac5c49f5fbfd09c14a9602
-Main.test "-2.5.abs is (-2.5).abs" 6c367c4b2f650e205d863d58106dbb5f4ae73cc0264aad98f3a05e30a9535d51
+Main.test "-2.5.den is (-2.5).den" a5e9bf7e4d52cdbe4fbc42af8ba6aa39fa7e1f8932e114a1ca0d048ccf94ad6e
 Main.test "an argument's method" 5afcc7288fbdf5d4a127b24102461a1272c926f08fa554a673f150874c70282e
 Main.isMinusOne 3d622b614a298fe1f51f6df7f5caeaf4e9b21d1d8641b8ddd3ee3f9bf4bd112b
 Main.isMinusOne.eq1 6ca3dd663d7a544b0569a638277b841e44b1bc732a533cb949febca238f75db1
