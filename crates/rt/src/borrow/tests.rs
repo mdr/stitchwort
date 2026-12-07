@@ -569,3 +569,23 @@ fn the_check_rejects_a_frame_ending_with_a_loan() {
     let fresh = B::default().ctor(1, &[]).tail(0, &[1 | MOVE]).code(1, 2);
     assert!(rejected(fresh, &[], &[&[true]]).contains("tail call lends"));
 }
+
+/// The panic for a body the check refuses names the function and prints
+/// its rewritten bytecode, so a failed build says where to look without a
+/// dump.
+#[test]
+fn a_refused_body_is_named_with_its_bytecode() {
+    let mut code = B::default()
+        .push(Instr::Move { dst: 1, src: 0 })
+        .push(Instr::Forget { reg: 1 })
+        .push(Instr::Return { src: 0 })
+        .code(1, 2);
+    code.borrowed = [false].into();
+    let e = check(&code, &|_| &[], &[true]).expect_err("rejected");
+    let msg = broken(7, "`forgetful`", &code, &e, &|_| "callee");
+    assert!(msg.contains("borrowed code 7"), "{msg}");
+    assert!(msg.contains("`forgetful`"), "{msg}");
+    for pc in 0..code.instrs.len() {
+        assert!(msg.contains(&format!("\n  {pc}: ")), "{msg}");
+    }
+}
