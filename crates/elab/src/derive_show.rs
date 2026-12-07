@@ -437,9 +437,7 @@ impl Elaborator {
                 let ctor = &ctors[c];
                 Pattern::Ctor(
                     n(&format!("{ctor_prefix}.{}", ctor.name)),
-                    (0..ctor.fields.len())
-                        .map(|k| Pattern::Var(n(&a(k))))
-                        .collect(),
+                    crate::derive::field_patterns(ctor, span, &a),
                     span,
                 )
             };

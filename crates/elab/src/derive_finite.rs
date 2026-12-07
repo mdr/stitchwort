@@ -580,7 +580,7 @@ impl Elaborator {
                 patterns.extend((0..n).map(|k| Pattern::Var(s.n(&case(k)))));
                 patterns.push(Pattern::Ctor(
                     s.n(&format!("{ty_name}.{}", ctors[c].name)),
-                    (0..count).map(|k| Pattern::Var(s.n(&a(k)))).collect(),
+                    crate::derive::field_patterns(&ctors[c], s.span, &a),
                     s.span,
                 ));
                 s.equation(

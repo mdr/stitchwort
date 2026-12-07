@@ -456,9 +456,7 @@ impl Elaborator {
             let ct = &ctor_list[ctor];
             Pattern::Ctor(
                 s.n(&format!("{ctor_prefix}.{}", ct.name)),
-                (0..ct.fields.len())
-                    .map(|k| Pattern::Var(s.n(&f(k))))
-                    .collect(),
+                crate::derive::field_patterns(ct, s.span, f),
                 s.span,
             )
         };
@@ -466,9 +464,11 @@ impl Elaborator {
         let first = |ctor: usize| {
             let ct = &ctor_list[ctor];
             Expr::Ann(
-                Box::new(s.app(
+                Box::new(crate::derive::ctor_app(
+                    ct,
                     s.var(&format!("{ctor_prefix}.{}", ct.name)),
-                    (0..ct.fields.len()).map(|k| s.var(&a(k))).collect(),
+                    s.span,
+                    &|k| s.var(&a(k)),
                 )),
                 Box::new(this.clone()),
                 s.span,
@@ -625,6 +625,7 @@ impl Elaborator {
             fields_equal(
                 s.span,
                 &format!("{ctor_prefix}.{ctor_name}"),
+                &ctor_list[ctor],
                 &format!("{prefix}{ctor_name}"),
                 &is_proof,
                 np,

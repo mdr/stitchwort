@@ -199,6 +199,7 @@ impl Elaborator {
         let proof = fields_equal(
             span,
             &format!("{ty_name}.{}", ctor.name),
+            ctor,
             &format!("{ty_name}.%{}", ctor.name),
             &is_proof,
             np,
@@ -212,7 +213,7 @@ impl Elaborator {
         let pattern = |f: &dyn Fn(usize) -> String| {
             Pattern::Ctor(
                 n(&ctor_name),
-                (0..count).map(|k| Pattern::Var(n(&f(k)))).collect(),
+                crate::derive::field_patterns(ctor, span, f),
                 span,
             )
         };
