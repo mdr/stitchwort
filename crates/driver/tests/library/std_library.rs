@@ -784,6 +784,21 @@ fn bimap_loads_only_where_used() {
 }
 
 #[test]
+fn rat_loads_only_where_used() {
+    // `Int.toRat` and `Nat.toRat` are declared in `Rat/Rat.sw`, so `Int`
+    // arithmetic and conversions must not load it.
+    let rat = "Rat/Rat.sw".to_string();
+    let plain = std_loaded_by(
+        "import Std (Nat)\ndef n (x: Int): Int := x * 2 + 1\ndef t (x: Int): Text := x.toText\ndef g: Nat := Nat.gcd 4 6\n",
+    );
+    assert!(!plain.contains(&rat), "{plain:?}");
+    assert!(
+        std_loaded_by("import Std (Rat)\ndef h: Rat := Rat.fraction 1 2 + Rat.one\n")
+            .contains(&rat)
+    );
+}
+
+#[test]
 fn graph_search_and_partition_point_load_only_where_used() {
     let graph = "Graph/Search.sw".to_string();
     let partition = "Nat/PartitionPoint.sw".to_string();

@@ -1,5 +1,5 @@
 -- Chapter 6: a tour of the standard library.
-import Std (Array, Bag, BiMap, Each, Either, Int, List, Map, NonEmptyList, Nat, Option, Result, Set, Text, Vec)
+import Std (Array, Bag, BiMap, Each, Either, Int, List, Map, NonEmptyList, Nat, Option, Rat, Result, Set, Text, Vec)
 import Std (Graph, InfiniteGraph, UndirectedGraph)
 import Std.Each (each)
 
@@ -164,6 +164,18 @@ test "a free seat" := (seats.insertNew "alan" 3).map (m => m.size) == Some 3
 test "a repeated seat" := !(BiMap.fromList [("ada", 1), ("grace", 1)]).isSome
 test "removed" := (seats.remove "ada").get "ada" == None ∧ (seats.remove "ada").keyOf 1 == None
 -- end bimap
+
+-- begin rat
+def half: Rat := Rat.fraction 1 2
+def third: Rat := Rat.fraction 1 3
+
+test "exact sums" := half + third == Rat.fraction 5 6
+test "lowest terms" := Rat.fraction 2 4 == half ∧ (Rat.fraction (-4) 6).num == -2
+test "shown" := "${half - Rat.one}" == "-1/2" ∧ "${Rat.fraction 10 2}" == "5"
+test "divided" := half.div third == Rat.fraction 3 2
+test "whole numbers" := (Rat.fraction 10 2).toIntChecked == Some 5 ∧ half.toIntChecked == None
+test "in order" := third < half ∧ [half, third, half].toSet.size == 2
+-- end rat
 
 -- begin nonempty
 def groupAnswers: NonEmptyList (Set Char) := [['a', 'b', 'c'].toSet, ['b', 'c'].toSet, ['c', 'd'].toSet]
