@@ -46925,13 +46925,13 @@
     {
       "id": 6239,
       "title": "[Opus] Constraint solver proofs step 2: Store.WellFormed, Store.Admits, applyAllAdmits, applyWellFormed, valueAdmits",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "proof"
       ],
-      "body": "Matt 7 Dec (docs/reviews/constraint-solver-proofs.md, Decisions): proceed with steps 1-5. Requested by the AoC 2018 session. Statements are Fable's drafts: a false one stops the lane and goes to Matt (D3688/D3682). ~45 min. After step 1.",
+      "body": "Matt 7 Dec (docs/reviews/constraint-solver-proofs.md, Decisions): proceed with steps 1-5. Requested by the AoC 2018 session. Statements are Fable's drafts: a false one stops the lane and goes to Matt (D3688/D3682). ~45 min. After step 1.\n\nLane (Opus, 7 Dec, 23:01-23:17): all five proved as the doc states them (with the [auto ordV] [auto ordD] prefix), commit d136be4e9. Store.WellFormed sits in Aoc.Common (Constraints.sw) since Proofs may not add a type named Store.*; the rest in aoc/src/Aoc/Common/Proofs/Constraints.sw. Pruning.Permits new. check Aoc.Common + Proofs clean; Aoc.Common.Tests 136/136, Day07.Tests 23/23; audit of the file's 30 theorems: 30 passed.\n",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
