@@ -1453,7 +1453,8 @@ Each was run on the example named; the output is quoted, shortened.
   that runs out on a call given a number also says so: "`outer` is called
   here with the number `12`, so it is computed in full: make the number a
   variable, stating a lemma for any `n`, and use the lemma with `12`"
-  (`examples/reject/as-written-unconfirmed-slow-check.sw`).
+  (a capped check now falls back to `W-MATCH-UNCONFIRMED` instead:
+  `examples/accept/as-written-unconfirmed-slow-check.sw`).
 
   `E-RESOURCE` points at the declaration, not the pass that gave up. To see
   where it happened, run the check with `STITCHWORT_TRACE_RESOURCE=1` on a
