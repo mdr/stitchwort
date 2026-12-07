@@ -46715,22 +46715,24 @@
     {
       "id": 6225,
       "title": "[Sonnet] Std: total Rat division (D3999): Rat.inv/div without the proof, inv 0 = 0; invZero, divZero, mulInv/divMul with [auto nonzero], divChecked; docs (rat-literals.md §12 stage 1)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "feature"
       ],
-      "body": "Matt answered D3999-D4001, D4003 yes on 7 Dec. docs/proposals/rat-literals.md §6, §12.1. Update Rat/Field.sw lemmas and their uses.",
+      "body": "Matt answered D3999-D4001, D4003 yes on 7 Dec. docs/proposals/rat-literals.md §6, §12.1. Update Rat/Field.sw lemmas and their uses.\n\nMerged 7 Dec: inv/div total, divChecked, invZero/divZero/invOfNonzero; invInv and divEq lost their now-unneeded hypotheses; aoc Linear.sw call updated. Model result: Sonnet, worked, 5 min (est. 30).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "cb2c579a2"
+      ]
     },
     {
       "id": 6226,
       "title": "[Opus] Elaborator: whole, negative and decimal numerals and exact / at an expected Rat (D4000, D4001, D4003); docs; examples (rat-literals.md §12 stage 2)",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Opus",
       "where": "",
       "labels": [
         "feature"
