@@ -35274,8 +35274,8 @@
     {
       "id": 5469,
       "title": "explain entries: codes::entry_examples_check treats every non-W- code's broken example as 'check must fail', so L- lint entries can't carry examples (a lint checks clean and shows only under lint); make L- examples run 'stitchwort lint FILE' and expect the code, then add examples to the L- entries written text-only; also E-PROPAGATE, E-TAIL and E-NO-INPUT appear only at emit sites nothing reaches or in a renderer test: confirm and remove dead codes",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "DeepSeek",
       "where": "",
       "labels": [
         "kind:improvement",
@@ -35284,7 +35284,7 @@
       "epic": "diagnostics",
       "body": "From SW-5459 batch 3, 1 Dec 2026. DeepSeek.",
       "created": "2026-12-01",
-      "updated": "2026-12-01",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
