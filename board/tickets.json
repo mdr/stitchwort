@@ -46201,8 +46201,8 @@
     {
       "id": 6196,
       "title": "Playground single-file: lint fixes that need a trial are refused (no project); run the trial on the file",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "editor-playground",
