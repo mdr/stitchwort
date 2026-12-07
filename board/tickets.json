@@ -45907,14 +45907,14 @@
     {
       "id": 6178,
       "title": "Selection hover: other effectful paths (comp_* in effects.rs that don't go through infer/check or comp_call) may not record their type, so a selection shows the enclosing block's type",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "editor-playground",
       "body": "From SW-6175 (6 Dec 2026): comp_call now notes its type for hover; the other comp_* paths weren't checked. Survey them, add a selection-hover test per form that lacked it (handle, if/match in a computation, pipes, let with effects), fix with note_expr. Also: hover tests should assert the session has no errors (a non-elaborating source gave a silent null hover). Sonnet, est. 25 min.",
       "created": "2026-12-06",
-      "updated": "2026-12-06",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
