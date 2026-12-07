@@ -1,5 +1,5 @@
 {
-  "next": 6215,
+  "next": 6216,
   "tickets": [
     {
       "id": 47,
@@ -46373,15 +46373,20 @@
     {
       "id": 6206,
       "title": "decreasing: a used named equation on a recursive-call scrutinee probably still gives the internal error",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "effects-native",
-      "body": "From SW-6203 (7 Dec): if a named equation on a recursive-call scrutinee (match outer: walk ... with) is actually used inside the outer arm, the lifted helper must take it, and decreasing's %respects can't rewrite a parameter whose type mentions %rec; probably still the internal 'definitions decreasing generates were refused' error (untested: the lane's probe didn't elaborate). Reproduce first. Cheapest: a clear user-facing error naming the equation; full support would transport along the equation with J (rewriting dependent arguments together). Opus, est. 40 min.\n",
+      "body": "From SW-6203 (7 Dec): if a named equation on a recursive-call scrutinee (match outer: walk ... with) is actually used inside the outer arm, the lifted helper must take it, and decreasing's %respects can't rewrite a parameter whose type mentions %rec; probably still the internal 'definitions decreasing generates were refused' error (untested: the lane's probe didn't elaborate). Reproduce first. Cheapest: a clear user-facing error naming the equation; full support would transport along the equation with J (rewriting dependent arguments together). Opus, est. 40 min.\n\nMerged 7 Dec: reproduced (any use of the equation, not only beside another call; let-binding the call does not help); lift.rs now gives E-DECREASING naming the equation, note suggests a separate function of the call result. Reject examples decreasing-equation-of-call-used/-unnamed; accept walkBothNamed. Docs E-DECREASING.md, guide ch7. Model result: Opus, worked (clear error, not full support), 23 min (est. 40).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "18f1318f1",
+        "f203b026a",
+        "9b9132b33",
+        "91511f4d0"
+      ]
     },
     {
       "id": 6207,
@@ -46506,6 +46511,19 @@
         "9fe651247",
         "d6ad752ba"
       ]
+    },
+    {
+      "id": 6215,
+      "title": "decreasing: support using a recursive call match equation (design first); record the equation name span",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "effects-native",
+      "body": "From SW-6206 (7 Dec): (1) full support for using h in match h: f x with on a recursive call inside a decreasing function (today a clear E-DECREASING; workaround: match in a separate function of the call's result). Needs decreasing's %respects to transport a parameter whose type mentions %rec along the call: design note in docs/proposals first (Opus). (2) The parser doesn't record the span of a match's equation name (outer:), so diagnostics label the whole match; record it (Sonnet, small).\n",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
     }
   ]
 }
