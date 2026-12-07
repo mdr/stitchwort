@@ -46731,13 +46731,13 @@
     {
       "id": 6226,
       "title": "[Opus] Elaborator: whole, negative and decimal numerals and exact / at an expected Rat (D4000, D4001, D4003); docs; examples (rat-literals.md §12 stage 2)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
         "feature"
       ],
-      "body": "docs/proposals/rat-literals.md §3-5, §12.2.",
+      "body": "docs/proposals/rat-literals.md §3-5, §12.2.\n\nLane (Opus, 7 Dec, 20:49-21:07): built in 6a87ff61e. Rat stays off the number kinds (its + - * < keep going through instances, so no existing term or hash moves); numerals Rat.ofNat k / Rat.neg (Rat.ofNat k), decimals exact (reduced record), / is Rat.div, % refused, step 2: a non-bare-literal Rat leaf beats a decimal. Finding: the note §4 inferred let h := 0.5 then r + h makes h a Rat; it does not (decimals infer as Float at once, no K4 wait); recorded as reject/rat-literal-untyped-decimal.sw per D4001.",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
