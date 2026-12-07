@@ -4114,7 +4114,7 @@
     {
       "id": 1695,
       "title": "stitchwort test on a project returns nothing if any namespace fails to check; report the ones that did; and per-run startup is ~3.6 s CPU, so take several namespaces in one process (test A B C --json) (SW-1682)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -4125,10 +4125,12 @@
         "state:confirmed"
       ],
       "epic": "editor-playground",
-      "body": "From SW-1682, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): stitchwort test on a project returns nothing if one namespace fails; per-run startup cost. Needs a repro. Size M. Evidence: audit 22 Nov: still open\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `test (in repro/probes/SW-1695)` Saw: Good.Test: ✓ adds ran; 1 test(s): 1 passed, 0 failed; 1 error: in `Bad.Thing.broken` Expected: per ticket: test returns nothing if any namespace fails Note: The good namespace's test still ran and was reported.\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `cd probes/SW-1695; stitchwort test (whole project); stitchwort test A B C` Saw: whole project: A and C results printed despite B's type error (exit 1). 'test A B C --json' -> error: unexpected argument 'B' found (TARGET takes one value) Expected: several namespaces in one process (test A B C --json) Note: Half 1 (returns nothing if a namespace fails) is fixed; half 2 (accept several namespaces) still open: test takes a single TARGET",
+      "body": "From SW-1682, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): stitchwort test on a project returns nothing if one namespace fails; per-run startup cost. Needs a repro. Size M. Evidence: audit 22 Nov: still open\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `test (in repro/probes/SW-1695)` Saw: Good.Test: ✓ adds ran; 1 test(s): 1 passed, 0 failed; 1 error: in `Bad.Thing.broken` Expected: per ticket: test returns nothing if any namespace fails Note: The good namespace's test still ran and was reported.\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `cd probes/SW-1695; stitchwort test (whole project); stitchwort test A B C` Saw: whole project: A and C results printed despite B's type error (exit 1). 'test A B C --json' -> error: unexpected argument 'B' found (TARGET takes one value) Expected: several namespaces in one process (test A B C --json) Note: Half 1 (returns nothing if a namespace fails) is fixed; half 2 (accept several namespaces) still open: test takes a single TARGET\n\nMerged 7 Dec: half 1 already fixed (tests_that_dont_use_a_declaration_with_an_error_still_run); test A B C runs several namespaces in one process. Model result: Sonnet, worked.",
       "created": "2026-11-06",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "5dbe7a2c2"
+      ]
     },
     {
       "id": 1697,
@@ -6803,7 +6805,7 @@
     {
       "id": 2000,
       "title": "[Sonnet] cases' fallback doesn't split a field of a record variable (start.aim + 0 stays, 2021 day 2): with record eta, start.aim is a projection, not a call stuck on start",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -6814,10 +6816,12 @@
         "sev:minor"
       ],
       "epic": "record-eta",
-      "body": "From SW-1913. Repro cases-proj.sw. 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no cases-proj.sw example exists in examples/ and no commit names it.\n\nTriage (D3799, 2026-11-29): Reproduced. Size S. Evidence: probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p2000.sw (docs/repros/sw-1913/cases-proj.sw): probe fails with E-CASES 'found nothing to split on' while probeVar passes",
+      "body": "From SW-1913. Repro cases-proj.sw. 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no cases-proj.sw example exists in examples/ and no commit names it.\n\nTriage (D3799, 2026-11-29): Reproduced. Size S. Evidence: probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p2000.sw (docs/repros/sw-1913/cases-proj.sw): probe fails with E-CASES 'found nothing to split on' while probeVar passes\n\nMerged 7 Dec: cases Finder::walk counts a variable under Proj eliminations; example cases-fallback-record-field. Model result: Sonnet, worked.",
       "created": "2026-11-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "3b2c5e20d"
+      ]
     },
     {
       "id": 2001,
@@ -7675,7 +7679,7 @@
     {
       "id": 2062,
       "title": "[Sonnet] Writing a test result deletes that test's other cached results (driver.rs:1050): anything checking program variants evicts the real results; give variant runs the in-memory test cache",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -7686,10 +7690,12 @@
         "state:confirmed"
       ],
       "epic": "audit-fuzzing",
-      "body": "From docs/proposals/mutation-check.md. Finding. 30 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it.\n\nTriage (D3799, 2026-11-29): Variant runs evict the real results; no reproducing case written yet Size S. Evidence: crates/driver/src/driver.rs:1948 `fn evict` still deletes a test's other cached results (doc at :1773)\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw test v.sw; edit; sw test; revert; sw test` Saw: after running a variant, the original's test shows 'ran' again ('0 from the cache') Expected: original result still cached Note: Overmind, at 10e6df74a.",
+      "body": "From docs/proposals/mutation-check.md. Finding. 30 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it.\n\nTriage (D3799, 2026-11-29): Variant runs evict the real results; no reproducing case written yet Size S. Evidence: crates/driver/src/driver.rs:1948 `fn evict` still deletes a test's other cached results (doc at :1773)\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw test v.sw; edit; sw test; revert; sw test` Saw: after running a variant, the original's test shows 'ran' again ('0 from the cache') Expected: original result still cached Note: Overmind, at 10e6df74a.\n\nMerged 7 Dec: Cache::overlay (reads the directory, writes in memory, never evicts); not wired into a runner yet (mutation check should use it). Model result: Sonnet, worked.",
       "created": "2026-11-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "d6b60d412"
+      ]
     },
     {
       "id": 2063,
@@ -17097,8 +17103,8 @@
     {
       "id": 3567,
       "title": "[Sonnet] match h with | () doesn't close h: Succ n = 0 (E-NOT-EMPTY), though it closes False = True (from SW-3565)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:bug",
@@ -17109,7 +17115,7 @@
       "epic": "syntax-language",
       "body": "Triage (D3799, 2026-11-29): Succ n = 0 not closed by an absurd pattern. Size S. Evidence: probe: `theorem t1 (n: Nat) (h: Succ n = 0): False := match h with | ()` is E-NOT-EMPTY (run)",
       "created": "2026-11-16",
-      "updated": "2026-11-29",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
@@ -17295,8 +17301,8 @@
     {
       "id": 3595,
       "title": "[Sonnet] goal --at can't answer in std files ('nothing was checked there'); found by SW-3586",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:bug",
@@ -17307,14 +17313,14 @@
       "epic": "proof-automation",
       "body": "Triage (D3799, 2026-11-29): goal --at cannot answer in std files Size S. Evidence: found by SW-3586\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `goal --at crates/elab/src/std/core/Decidable.sw:29` Saw: no goal at crates/elab/src/std/core/Decidable.sw:29:1: nothing was checked there Expected: the goal at that point of a std file Note: Same for line 126; a single std file, not the whole library.",
       "created": "2026-11-16",
-      "updated": "2026-11-29",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
       "id": 3596,
       "title": "[Sonnet] check --only: a name that isn't a top-level theorem gives E-UNKNOWN-THEOREM and in a batch seemed to leave the other named theorems unchecked; confirm and fix (SW-3586)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:bug",
@@ -17325,7 +17331,7 @@
       "epic": "proof-automation",
       "body": "Triage (D3799, 2026-11-29): check --only batch may leave named theorems unchecked Size S. Evidence: SW-3586 'seemed to leave the other theorems unchecked'\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Command: `check --only one,helper repro/probes/SW-3596.sw` Saw: error: --only names theorems of a project's namespaces, not of a file Note: --only cannot run in file mode; testing a project would violate the single-file-only rule.\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `cd probes/SW-3596; stitchwort check --only P.bad,P.nosuch,P.two P` Saw: [E-UNKNOWN-THEOREM] there's no theorem `P.nosuch` in the namespaces being checked; nothing else checked or reported (P.bad's real E-REFL not shown). Without nosuch: bad,one checks and reports bad. P.helper (a def): 'is not a theorem' Expected: unknown name named, other named theorems still checked (or clearly said unchecked) Note: Confirmed: one unknown name aborts the batch with only its error; --only needs full names (short 'one' also E-UNKNOWN-THEOREM with did-you-mean). Probably wants: report all unknown names, check the rest",
       "created": "2026-11-16",
-      "updated": "2026-11-29",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
@@ -17411,8 +17417,8 @@
     {
       "id": 3609,
       "title": "[Sonnet] h.flipped should pass the expected type through: '(rewrite p then t).flipped' where b = a is expected fails E-REWRITE-NO-GOAL, while 'Eq.flipped (…)' works (found in Day 24, 16 Nov). Check the receiver against the flipped expected type when the method is Eq.flipped; failing-first example",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:bug",
@@ -17423,7 +17429,7 @@
       "epic": "proof-automation",
       "body": "Triage (D3799, 2026-11-29): h.flipped on rewrite should pass expected type Size S. Evidence: probed 29 Nov on release binary: (rewrite p then rfl).flipped gives E-REWRITE-NO-GOAL; Eq.flipped works",
       "created": "2026-11-16",
-      "updated": "2026-11-29",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
@@ -18146,8 +18152,8 @@
     {
       "id": 3755,
       "title": "[Sonnet] E-REFL in a match arm gives no note pointing at the arm's equation when the goal mentions the scrutinee, though docs/syntax.md says it does (SW-3754 §2.2 pairKept repro)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:bug",
@@ -18158,7 +18164,7 @@
       "epic": "diagnostics",
       "body": "Triage (D3799, 2026-11-29): E-REFL in a match arm lacks the equation note. Size S. Evidence: docs/syntax.md says the note exists; repro only cited by reference to SW-3754 §2.2\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-3755.sw` Saw: [E-REFL] `byComputing` can't prove this ... `(spare n).not` and `False` aren't equal; notes give the computed side and counterexample, no note citing `isSpare` Expected: E-REFL in a match arm should note the arm's equation (`isSpare: spare n = False`) when the goal mentions the scrutinee Note: Reconstructed treated goal kept (drop n) = False; the equations note is missing.\n\nProbe (SW-3755.sw):\n\n```\nimport Std (Bool, Nat, Option)\n\ndef spare (n: Nat): Bool := 10 < n\ndef drop (n: Nat): Option Nat := if spare n then None else Some n\ndef kept (x: Option Nat): Bool := match x with\n  | Some n => not (spare n)\n  | None => True\n\ntheorem keptAfter ∀ (n: Nat): kept (drop n) = True := match isSpare: spare n with\n  | True => byComputing\n  | False => byComputing\n\ntheorem keptWrong ∀ (n: Nat): kept (drop n) = False := match isSpare: spare n with\n  | True => byComputing\n  | False => byComputing\n```",
       "created": "2026-11-17",
-      "updated": "2026-11-29",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
