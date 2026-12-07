@@ -46,6 +46,45 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 7 Dec 2026
 
+### SW-6122: the dictionary scan's read of a type is capped by steps: day 5's `part2Sum` 221.6M -> 2.1M steps, day 5 uncached 14.8 s -> 7.7 s
+
+- **Status:** kept (Opus lane). Terms and hashes unchanged.
+- **Profile.** `check --no-project-cache --timings Aoc.Year2026.Day05`:
+  `part2Sum` 7.17 s and 221.6M steps of elaboration, read-back 100,001
+  nodes. A `sample` of it put all 2,348 samples under
+  `finish_application → found_dictionaries →
+  interfaces::find_ready_dictionaries → quote_at_most`, 2,185 of them in
+  `force_now`. The calc step's lemma (`List.sumIsSumBy reached.toList`,
+  flipped) leaves its `Add` dictionary to find, so the scan for
+  dictionaries ready to find reads the lemma's type back in normal form
+  (`interfaces::scanned`). That read is capped at 100,000 nodes, but not
+  by steps: it built the restricted button graph over the 10,000 screen
+  values before the node cap stopped it and the type was read folded.
+- **Change** (`crates/elab/src/interfaces.rs`). `scanned` runs the
+  normal-form read under `Budget::limited` with 2,000,000 steps
+  (`SCAN_STEPS`); past that it falls back to the folded read, as it
+  already did past the node cap.
+- **Why results stay the same.** The fallback is the existing one, and a
+  read that stops on steps here is one that went on to the node cap and
+  the same fallback before (day 5, the probe). Terms change only for a
+  scan whose normal form takes over 2M steps yet stays under 100,000
+  nodes; none was found: `hash_stability::prelude` and the examples for
+  `interfaces`, `calc`, `large-hypothesis` and `dictionary` pass
+  unchanged, and day 5 checks.
+- **Results** (measured, `check --timings`, release, load about 2-3):
+  day 5 `part2Sum` with the `Std.Eq.flipped (…)` workaround 221.6M ->
+  2.1M steps, 7.17 s -> 67 ms; in the dot form
+  `(List.sumIsSumBy reached.toList).flipped`, which it is now written in
+  again, 443.0M -> 4.1M steps, 14.1 s -> 129 ms. Day 5 `check --no-cache`
+  (`STITCHWORT_JOBS=2`, the old form, back to back): 14.8 s -> 7.7 s. The
+  probe `check_work::finding_a_dictionary_does_not_build_the_graph_its_type_mentions`
+  (a graph over 10,000 vertices with variable neighbours): 442.9M (over
+  the probe cap) -> 4.0M steps, budget 5M.
+- **Left.** The 2M steps per scan are spent and thrown away; a lower cap
+  would trim them but makes a changed term likelier. The sibling site,
+  `match` generalisation's scrutinee read-back (SW-6127), has the same
+  size-only cap and is not changed here.
+
 ### SW-6113: a `match` reads a too-large hypothesis type once, not twice: day 5's first `match` form 45.2M -> 25.2M steps
 
 - **Status:** kept (Opus lane). Terms and hashes unchanged; this replaces

@@ -611,6 +611,30 @@ fn unfolding_a_definition_over_a_reachable_set_does_not_search() {
     );
 }
 
+/// AoC 2026 day 5's last `calc` step (SW-6122): a lemma about the listed
+/// reachable set, used through a dot call, leaves its `Add` dictionary to
+/// find, and the scan for dictionaries ready to find reads the lemma's
+/// type back. Unfolded, that read builds the graph's 10,000 vertices. The
+/// neighbours are a variable, as day 5's buttons are, so the search itself
+/// is stuck and the unifier (which only forces the head) stays cheap.
+///
+/// Main: 442.9 M steps by `check --timings` (over `PROBE_CAP` here; day 5's
+/// own graph: 221.6 M); the scan's read capped at 2 M steps (SW-6122): 4.0 M.
+#[test]
+fn finding_a_dictionary_does_not_build_the_graph_its_type_mentions() {
+    assert_steps_under(
+        "dictionary scan",
+        &unseen_program(
+            "def listed (next: Nat → List Nat): List Nat :=\n  \
+             ((Graph.fromNeighbours next (0 ..< limit)).reachable [0]).toList\n\n\
+             theorem listedSum ∀ (next: Nat → List Nat):\n    \
+             (listed next).sumBy (key => key) = (listed next).sum :=\n  \
+             (List.sumIsSumBy (listed next)).flipped",
+        ),
+        5_000_000,
+    );
+}
+
 /// The probes' shared definitions on their own, so each probe's count can be
 /// read against what its setup costs.
 #[test]
