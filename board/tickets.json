@@ -1,5 +1,5 @@
 {
-  "next": 6197,
+  "next": 6198,
   "tickets": [
     {
       "id": 47,
@@ -35274,7 +35274,7 @@
     {
       "id": 5469,
       "title": "explain entries: codes::entry_examples_check treats every non-W- code's broken example as 'check must fail', so L- lint entries can't carry examples (a lint checks clean and shows only under lint); make L- examples run 'stitchwort lint FILE' and expect the code, then add examples to the L- entries written text-only; also E-PROPAGATE, E-TAIL and E-NO-INPUT appear only at emit sites nothing reaches or in a renderer test: confirm and remove dead codes",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": "",
       "labels": [
@@ -35282,10 +35282,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5459 batch 3, 1 Dec 2026. DeepSeek.",
+      "body": "From SW-5459 batch 3, 1 Dec 2026. DeepSeek.\n\nMerged 7 Dec: L- entries run their broken block through lint (exactly that code, check still passes) and fixed through check + lint; all 41 L- entries have examples. Dead-code survey: E-TAIL and E-NO-INPUT only in render.rs test fixtures; E-PROPAGATE on live paths, unreached. Model result: DeepSeek, worked, 17 min (est. 40).",
       "created": "2026-12-01",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "5524613fd"
+      ]
     },
     {
       "id": 5470,
@@ -46214,6 +46216,19 @@
         "de1972f9e",
         "f91772125"
       ]
+    },
+    {
+      "id": 6197,
+      "title": "codes::entry_examples_check takes 284 s: reuse a cache; plus three entry fixes and the test-only E-TAIL/E-NO-INPUT codes",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5469 (7 Dec). (1) codes::entry_examples_check now takes 284 s (it was 73 s at batch 1, 147 s at batch 3): it checks every example uncached, loading the prelude each time. Make it reuse one cache (or one session) across examples, or check examples in parallel within the test's 2-thread budget; target under 60 s. (2) L-DECREASING-UNUSED's entry says 'the recursion is already accepted without the annotation' but the lint (crates/elab/src/decreasing.rs:1173-1181) fires only when the definition never calls itself: fix the wording. (3) The fixed blocks of L-MATCH-SOME and L-MATCHES leave an L-UNUSED-IMPORT hint: trim their imports. (4) E-TAIL and E-NO-INPUT exist only in renderer test fixtures (crates/driver/src/render.rs:512, :634) and in codes.txt; E-PROPAGATE's emit sites are on live paths but no program is known to reach them. Decide whether to drop E-TAIL/E-NO-INPUT from the registry (rename the fixtures to real codes). Sonnet, est. 30 min.\n",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
     }
   ]
 }
