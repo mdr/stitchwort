@@ -40,3 +40,17 @@ test "a location described twice off the way is fine" :=
   trySolve1 "SHOVEL is at 0,0\nA is at 0,0\nA is at 1,1\n" == Ok (0, 0)
 test "halfway between odd sums fails" :=
   trySolve1 "SHOVEL is between A and B\nA is at 0,0\nB is at 1,0\n" == Err "halfway between A and B isn't a whole point"
+
+def trySolve2 (input: Text): Result (Int, Int) Text := Fail.toResult (() =>
+  let treasure := parseInstructions input |> solvePart2
+  (treasure.x, treasure.y))
+
+test "X is found from instructions taken together" :=
+  trySolve2 "A is at 0,0\nM is between A and X\nX is +2,+2 from M\n" == Ok (4, 4)
+test "a half point elsewhere doesn't matter" :=
+  trySolve2 "A is at 0,0\nM is between A and X\nX is +2,+2 from M\nQ is at 1,1\nH is between A and Q\n" == Ok (4, 4)
+test "X at a half point fails" :=
+  trySolve2 "A is at 0,0\nB is at 1,0\nX is between A and B\n" == Err "X isn't at a whole point"
+test "X left free fails" :=
+  trySolve2 "A is at 0,0\nX is between A and B\n" == Err "the instructions don't fix where X is"
+test "contradicting instructions fail" := trySolve2 "X is at 0,0\nX is at 1,1\n" == Err "instruction 2 leaves X nowhere"

@@ -306,6 +306,33 @@ def Constraint.equation [auto ordV: Ord v] [auto ordD: Ord d] (deductions: List 
     ]
   }
 
+--| Every equation holds. Its propagator puts in the settled values and solves the equations
+--| together, so it settles what no single equation does; if they contradict each other, it leaves
+--| a variable no value.
+def Constraint.linearSystem [auto ordV: Ord v] [auto ordD: Ord d]
+    [auto space: VectorSpace d] (equations: List (LinearEquation v d)):
+    Constraint v d :=
+  let scope := equations.flatMap (.terms.keys) |> .toSet |> .toList
+  {
+    scope,
+    holds = assignment => equations.all (.holds assignment),
+    propagators = [
+      {
+        wake = WhenSettled,
+        narrow = store _ =>
+          let known := store.settled scope
+          match Linear.solve (equations.map (.given known)) with
+            | Some values => values.toList.map ((variable, value) => Keep variable (Set.singleton value))
+            | None => scope.take 1 |> .map (variable => Keep variable Set.empty)
+      }
+    ]
+  }
+
+--| The equation holds: once all its variables but one are settled, that one is too.
+def Constraint.linear [auto ordV: Ord v] [auto ordD: Ord d] [auto space: VectorSpace d] (equation: LinearEquation v d):
+    Constraint v d :=
+  Constraint.linearSystem [equation]
+
 --| A propagator's place in the queue: its constraint's scope's length, then its place among all
 --| the problem's propagators, so narrow constraints run first and a wide one sees the changes of
 --| many at once.
