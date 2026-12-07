@@ -938,6 +938,11 @@ mod tests {
         assert!(set_stack_guard(192 * 1024));
         assert_eq!(guard(), 192 * 1024);
         assert_eq!(lsp::options().stack, 192 * 1024 + 256 * 1024);
+        // Without a pause the background sweep restarts after every key (SW-4928).
+        assert_eq!(
+            lsp::options().sweep_quiet,
+            std::time::Duration::from_millis(300)
+        );
         assert!(!set_stack_guard(320 * 1024));
         assert_eq!(guard(), 192 * 1024);
     }
