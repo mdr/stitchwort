@@ -46201,12 +46201,12 @@
     {
       "id": 6196,
       "title": "Playground single-file: lint fixes that need a trial are refused (no project); run the trial on the file",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5428 (7 Dec): in the playground's single-file mode a convertible lint fix (stitchwort.lintFix, e.g. 'Write _' for an unused pattern) is refused: the server tries it on the project first, and a single file has none ('this fix is checked on the project first, and this file is checked on its own'). Run the trial on the file itself when there is no project. Also: crates/web check() and project.rs check_project still list hints under 'warnings' (unread by the page, misleading). Sonnet, est. 25 min; the browser test 'unused pattern is drawn as a hint' asserts today's refusal and should then assert the edit.\n",
+      "body": "From SW-5428 (7 Dec): in the playground's single-file mode a convertible lint fix (stitchwort.lintFix, e.g. 'Write _' for an unused pattern) is refused: the server tries it on the project first, and a single file has none ('this fix is checked on the project first, and this file is checked on its own'). Run the trial on the file itself when there is no project. Also: crates/web check() and project.rs check_project still list hints under 'warnings' (unread by the page, misleading). Sonnet, est. 25 min; the browser test 'unused pattern is drawn as a hint' asserts today's refusal and should then assert the edit.\n\nLane (7 Dec): lintFix on a loose file now tries the fix on a one-file project (namespace Alone added if absent); hints in own field in web check/check_project; browser test updated, not run. Test: server::lsp::a_lint_fix_command_on_a_file_on_its_own_is_tried_on_the_file.",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
