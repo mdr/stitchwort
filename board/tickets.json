@@ -1,5 +1,5 @@
 {
-  "next": 6199,
+  "next": 6201,
   "tickets": [
     {
       "id": 47,
@@ -46248,6 +46248,32 @@
       "labels": [],
       "epic": "performance",
       "body": "From SW-6122 (7 Dec). (1) has_unsolved / normal_form_meets read back with the same size-only cap SW-6122 fixed in interfaces::scanned (and SW-6127 in matching normals): give them a step cap too, measured with a probe first. (2) A dot-call lemma over a closed graph still runs past 400M steps in the unifier's forced_rules via unifies_with_instances (same site as the ignored 'graph' probe in crates/bench/tests/check_work.rs). Profile and fix that site. Opus, est. 45 min, profile first.\n\nAdded from SW-6127 (7 Dec): (3) about 15 elaborator kernel calls still run with gluing off (kernel::without_glue in rewrite.rs, cases.rs, check.rs:2669 and :9427, lib.rs), a leftover of glued values stage 1 (SW-257); any can rebuild a large structure a variable's type mentions; audit them with probes. (4) check::quote_or_written has no step cap; SW-6122 and SW-6127 capped it at their call sites; capping inside would cover every caller (check hashes). (5) day 5's original part2Members form still costs 136M steps (repeated capped reads of one hypothesis type; remember per variable that a read went past the cap). (6) check_work::unfolding_a_definition_over_a_reachable_set_does_not_search (SW-6111 sites) still ignored.",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6199,
+      "title": "E-REWRITE-NOTHING lost: reject/function-equations-computed-rewrite.sw checks on main",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "goal-as-written",
+      "body": "Found by SW-6198 (7 Dec): examples/reject/function-equations-computed-rewrite.sw (expect E-REWRITE-NOTHING: theorem sizeNil (n: Nat): size [] + n = n := rewrite size.eq1, where size [] computes so the arm equation has nothing to replace) now checks on main. Not a soundness issue (the theorem is true), but the error is lost and the rejected-examples test fails for EXAMPLES=rewrite. Suspects: SW-6111 (lazy natives: size [] + n may no longer compute before the rewrite looks), SW-6136, SW-5989. Read the rewrite's 'nothing to replace' test first; reproduce; fix; the example is the test. Sonnet, est. 25 min.\n",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6200,
+      "title": "Rewrite goal read-back step cap; glue the accept/reject-only without_glue sites (SW-6198 survey)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "From SW-6198 (7 Dec): (1) rewrite reads a goal that mentions a slow call fully computed (116.9M steps in the probe: theorem onTheGoal ∀ (x k b: Nat) (big: depthAt k (slow x) = b): depthAt k (slow x) + 0 = b := rewrite big); give it the READ_STEPS cap. (2) Glue the accept/reject-only kernel::without_glue sites from SW-6198's survey (rewrite.rs:2921 first, check.rs:2669, :9427, cases.rs:2204/2212, rewrite.rs:2265/2642, matching/as_written.rs:683/694), each with a probe. (3) Day 5's original part2Members still 136M. Opus, est. 45 min.\n",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
