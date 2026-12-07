@@ -2,7 +2,7 @@
 
 namespace Aoc.Year2026.Day06.Tests
 import Aoc.Year2026.Day06 (..)
-import Aoc.Common (Constraint, Position, Problem, Uniqueness)
+import Aoc.Common (Completeness, Constraint, Position, Problem, Propagator, Uniqueness, Values)
 import Std (BiMap, Fail, IO, List, Map, Nat, Result, Set, Text)
 
 --| Lights go where their wire count fits: a corner has two, a border position three, the inside
@@ -16,13 +16,14 @@ def Wiring.layoutProblem (wiring: Wiring) (side: Nat): {Fail} Problem LightId Po
   let byWires :=
     [ for wires in 0 ..< interiorDegree + 1 =>
       positions.filter (position => borders position + wires == interiorDegree) |> .toSet ]
-  let values := (light: LightId) => (byWires.get (wiring.degree light)).getOrElse Set.empty
+  let values := (light: LightId) => Among ((byWires.get (wiring.degree light)).getOrElse Set.empty)
   let lights := wiring.vertices.toList
+  let neighboursOf := (position: Position) => (gridNeighbours side position).toSet
   let wires :=
     [ for light in lights,
           other in (wiring.neighbours light).toList,
           if light.value < other.value =>
-      Constraint.neighbours light other (position => (gridNeighbours side position).toSet) ]
+      Constraint.link light other (one nearby => nearby ∈ neighboursOf one) [Propagator.byNeighbours neighboursOf] ]
   -- Two lights wired to the same light are the ones that could take each other's place.
   let rivals :=
     lights.flatMap (light => (wiring.neighbours light).toList.pairs)
@@ -43,9 +44,10 @@ def Wiring.layoutProblem (wiring: Wiring) (side: Nat): {Fail} Problem LightId Po
 
 def solvedLayout (wiring: Wiring) (side: Nat): {Fail} Map LightId Position :=
   match (wiring.layoutProblem side).only with
-    | OneSolution layout => layout
-    | SeveralSolutions _ _ => Fail.fail "the wires fit more than one layout"
-    | NoSolution => Fail.fail "the wires fit no layout"
+    | Complete (OneSolution layout) => layout
+    | Complete (SeveralSolutions _ _) => Fail.fail "the wires fit more than one layout"
+    | Complete NoSolution => Fail.fail "the wires fit no layout"
+    | Unbounded _ _ => Fail.fail "some lights have no positions to try"
 
 def agreesWithLayOut (input: Text): Result Bool Text := Fail.toResult (() =>
   let wiring := (parseManual input).toWiring
