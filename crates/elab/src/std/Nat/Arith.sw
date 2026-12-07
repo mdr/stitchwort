@@ -72,6 +72,10 @@ theorem Nat.leMulRight ∀ (a b c: Nat) (h: a ≤ b): a * c ≤ b * c := match a
 theorem Nat.leMulPos ∀ (x y: Nat) (h: 0 < y): x ≤ x * y := match y with
   | Succ y => Nat.leCongRight x (x + x * y) (x * Succ y) (Nat.mulSucc x y).flipped (Nat.leAddRight x (x * y))
 
+--| A product of positive numbers is positive (Lean's `Nat.mul_pos`).
+theorem Nat.mulPos ∀ (a b: Nat) (positiveA: 0 < a) (positiveB: 0 < b): 0 < a * b := match a, b with
+  | Succ _, Succ _ => byComputing
+
 theorem Nat.leAddCancel ∀ (d a b: Nat) (h: d + a ≤ d + b): a ≤ b := match d with
   | Zero => h
   | Succ d => Nat.leAddCancel d a b h

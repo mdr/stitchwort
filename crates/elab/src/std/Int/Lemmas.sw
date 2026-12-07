@@ -121,6 +121,11 @@ theorem Int.mulDivCancel ∀ (d a: Int) [auto ok: d ≠ 0]: (d * a) / d = a :=
   let positive := Int.natAbsPos d ok
   And.left (Int.divModUnique (d * a) d a 0 (algebra) (arithmetic) (arithmetic))
 
+--| A multiple of a nonzero `d` divided by `d` is the other factor (Lean's
+--| `Int.ediv_eq_of_eq_mul_right`).
+theorem Int.divEqOfEqMul ∀ (n d c: Int) (nonzero: d ≠ 0) (e: n = d * c): n / d = c :=
+  Eq.trans (Eq.cong (m => m / d) e) (Int.mulDivCancel d c [ok := nonzero])
+
 --| With `x = d * quotient + remainder`, adding `d * q` adds `q` to the
 --| quotient.
 theorem Int.addMulRegroup ∀ (x d q quotient remainder: Int)
@@ -336,6 +341,18 @@ theorem Int.ltOfMulLtMul ∀ (a b m: Int) (positive: 0 < m) (fewer: a * m < b * 
     let expand: (a - b) * m = a * m - b * m := algebra
     arithmetic [diff, expand]
 
+--| A positive number is at most any positive multiple of it: `b = a * k`
+--| with `a` and `b` positive gives `a ≤ b` (Lean's `Int.le_of_dvd`).
+theorem Int.leOfEqMul ∀ (a b k: Int) (positiveA: 0 < a) (positiveB: 0 < b) (e: b = a * k): a ≤ b :=
+  if low: k ≤ 0 then
+    let product := Int.mulNonneg a (0 - k) arithmetic arithmetic
+    let expand: a * (0 - k) = 0 - b := algebra [e]
+    Void.impossible (arithmetic [product, expand])
+  else
+    let product := Int.mulNonneg a (k - 1) arithmetic arithmetic
+    let expand: a * (k - 1) = b - a := algebra [e]
+    arithmetic [product, expand]
+
 --| A positive divisor's quotient plus one is more than enough steps to pass the dividend: `x` is less than
 --| `(x / d + 1) * d`. From `d * (x / d) + x % d = x` and the remainder being less than `d`.
 theorem Int.ltDivSuccMul ∀ (x d: Int) (positive: 0 < d): x < (x / d + 1) * d :=
@@ -375,3 +392,49 @@ test "Int.modNatSuccWrap, Int.modNatPredWrap" :=
     ∧ (if 0 == 0 then 5 - 1 else 0 - 1) == Int.modNat ((0: Nat).toInt - 1) 5
 test "Int.modNatPeriodic" :=
   Std.Int.modNat (2 + -3 * (1 + 5 * 4: Nat).toInt) 5 == Std.Int.modNat (2 + -3 * (1: Nat).toInt) 5
+
+--| A number compares equal to itself.
+theorem Int.compareSelf ∀ (x: Int): Int.compare x x = Equal := match x with
+  | OfNat n => Nat.compareSelf n
+  | NegSucc n => Nat.compareSelf n
+
+--| Scaling two differences by positive numbers keeps their signs: if
+--| `(a - b) * p = (c - e) * q` with `p` and `q` positive, `a < b` gives `c < e`.
+theorem Int.ltOfScaled ∀ (a b c e p q: Int)
+    (positiveP: 0 < p)
+    (positiveQ: 0 < q)
+    (scaled: (a - b) * p = (c - e) * q)
+    (less: a < b):
+    c < e :=
+  if lt: c < e then lt
+  else
+    let gap := Int.mulNonneg (b - a - 1) p arithmetic arithmetic
+    let rest := Int.mulNonneg (c - e) q arithmetic arithmetic
+    let expand: (b - a - 1) * p = 0 - (c - e) * q - p := algebra [scaled]
+    Void.impossible (arithmetic [gap, rest, expand])
+
+--| Two comparisons whose differences are positive multiples of each other
+--| agree: `(a - b) * p = (c - e) * q` with `p` and `q` positive gives
+--| `Int.compare a b = Int.compare c e`.
+theorem Int.compareScaled ∀ (a b c e p q: Int)
+    (positiveP: 0 < p)
+    (positiveQ: 0 < q)
+    (scaled: (a - b) * p = (c - e) * q):
+    Int.compare a b = Int.compare c e :=
+  let back: (c - e) * q = (a - b) * p := scaled.flipped
+  let turned: (b - a) * p = (e - c) * q := algebra [scaled]
+  let turnedBack: (e - c) * q = (b - a) * p := turned.flipped
+  if below: a < b then
+    rewrite Int.compareOfLess a b below,
+        Int.compareOfLess c e (Int.ltOfScaled a b c e p q positiveP positiveQ scaled below)
+  else if above: b < a then
+    let flipped := Int.ltOfScaled b a e c p q positiveP positiveQ turned above
+    Eq.trans
+      (Eq.trans (Int.compareFlip b a) (Eq.cong Ordering.flip (Int.compareOfLess b a above)))
+      (Eq.trans (Eq.cong Ordering.flip (Int.compareOfLess e c flipped)).flipped (Int.compareFlip e c).flipped)
+  else
+    let notBelow: ¬(c < e) := lt => below (Int.ltOfScaled c e a b q p positiveQ positiveP back lt)
+    let notAbove: ¬(e < c) := gt => above (Int.ltOfScaled e c b a q p positiveQ positiveP turnedBack gt)
+    let same: a = b := arithmetic
+    let sameOther: c = e := arithmetic
+    rewrite same, sameOther, Int.compareSelf b, Int.compareSelf e
