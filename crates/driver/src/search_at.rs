@@ -1128,7 +1128,7 @@ impl Session {
                 // side solved may be what `arithmetic` needs, `dyAfter n (step
                 // probe)`).
                 let alone = rp.rewrite.is_none().then(|| call.clone());
-                if !call.contains('?') {
+                if !rp.plan.args.contains(&Arg::Open) {
                     for proof in alone.into_iter().chain([format!("arithmetic [{call}]")]) {
                         if results.iter().any(|(s, _)| s.proof == proof) {
                             continue;
@@ -1522,7 +1522,7 @@ fn after_rewrite(
             break;
         }
         let proof = format!("{prefix}{}", render(plan, &[], false));
-        if proof.contains('?') || !matches!(checker.check(&proof, &[]), Outcome::Closed) {
+        if !matches!(checker.check(&proof, &[]), Outcome::Closed) {
             continue;
         }
         out.push(Suggestion {
