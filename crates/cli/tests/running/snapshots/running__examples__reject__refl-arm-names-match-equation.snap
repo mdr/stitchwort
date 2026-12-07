@@ -1,0 +1,32 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/refl-arm-names-match-equation.sw:18:14 ]
+    │
+ 18 │   | False => byComputing
+    │              ─────┬─────  
+    │                   ╰─────── `(spare n).not` and `False` aren't equal
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           n = 0
+    │         `kept (drop n) = False` is false:
+    │           left:  True
+    │           right: False
+    │ 
+    │ Note 2: computing the left side gives `(11 <= n).not`
+    │ 
+    │ Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
+    │ 
+    │ Note 4: a side still holds the `match`'s scrutinee after computing (as `11 <= n`), which the `match` didn't replace: its equation `isSpare: spare n = False` says what it is in this branch, and `rewrite isSpare then …` uses it
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/refl-arm-names-match-equation.sw:17:13 ]
+    │
+ 17 │   | True => byComputing
+    │             ─────┬─────  
+    │                  ╰─────── `True` and `False` aren't equal
+    │ 
+    │ Note: (see the note above: "`byComputing` proves `a =…")
+────╯
