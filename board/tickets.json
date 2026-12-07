@@ -45971,14 +45971,14 @@
     {
       "id": 6182,
       "title": "Borrow-check panics name only the code index: print the function name and its rewritten bytecode, and make STITCHWORT_BORROW_DUMP print before the check runs",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "DeepSeek",
       "where": "",
       "labels": [],
       "epic": "effects-native",
       "body": "From SW-6180: the lane needed a temporary debug patch to see the failing body. DeepSeek, est. 15 min.",
       "created": "2026-12-06",
-      "updated": "2026-12-06",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
