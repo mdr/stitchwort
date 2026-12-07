@@ -46400,8 +46400,8 @@
     {
       "id": 6208,
       "title": "Effect.bindDvCong (row-polymorphic decreasing through binds); Quot.funext into core; effectful call spans everywhere",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "effects-native",
