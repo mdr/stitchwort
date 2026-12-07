@@ -247,6 +247,19 @@ theorem Rat.isIntegerOfInt ∀ (n: Int): (Rat.ofInt n).isInteger = True := byCom
 
 theorem Rat.toIntCheckedOfInt ∀ (n: Int): (Rat.ofInt n).toIntChecked = Some n := byComputing
 
+--| A rational that `toIntChecked` turns into `n` is the whole number `n`.
+--| Proof: the check passed, so the denominator is 1 and the numerator is `n`; those two fields
+--| make `x` equal to `Rat.ofInt n` ([`Rat.ext`]).
+theorem Rat.eqOfToIntChecked ∀ (x: Rat) (n: Int) (checked: x.toIntChecked = Some n): x = Rat.ofInt n :=
+  match d: x.den == 1 with
+    | True => Rat.ext x (Rat.ofInt n) (Option.someInjective checked) (DecEq.sound d)
+    | False => (Option.noneNotSome n checked).impossible
+
+--| A whole number is checked back to itself: `x = Rat.ofInt n` gives `x.toIntChecked = Some n`; the
+--| converse of [`Rat.eqOfToIntChecked`].
+theorem Rat.toIntCheckedOfEq ∀ (x: Rat) (n: Int) (same: x = Rat.ofInt n): x.toIntChecked = Some n :=
+  rewrite same then Rat.toIntCheckedOfInt n
+
 --| `"3/4"`, `"-1/2"`, or just the numerator for a whole number: `"5"`.
 def Rat.toText (x: Rat): Text := if x.den == 1 then x.num.toText else "${x.num}/${x.den}"
 
