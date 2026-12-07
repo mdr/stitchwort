@@ -34511,8 +34511,8 @@
     {
       "id": 5430,
       "title": "Playground: set a sweepQuietMs pause (a few hundred ms) so the background project check doesn't restart the moment each edit's diagnostics go out",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:perf",
@@ -34521,7 +34521,7 @@
       "epic": "editor-playground",
       "body": "SW-3114 design finding F2 (docs/proposals/incremental-recheck.md), 1 Dec 2026: a one-line fix worth doing before stage 1. Find how VS Code's client sets it and pick the playground's value with a measurement in the browser test (web/ tests, window.editor.stats.phases from SW-3113).",
       "created": "2026-12-01",
-      "updated": "2026-12-01",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
