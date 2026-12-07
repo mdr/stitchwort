@@ -1348,8 +1348,22 @@ impl<'g> Printer<'g> {
             }
             // `Iff p q` as `p ↔ q`: not associative.
             Term::Data(d, args) if args.len() == 2 && is_loaded(self.g, Builtin::Iff, *d) => {
-                let lhs = self.print(names, &args[0], Prec::Or);
-                let rhs = self.print(names, &args[1], Prec::Or);
+                // A constant `Bool` as a side is `False = True`, which beside
+                // `↔` reads as `(a ↔ False) = True`: bracket it.
+                let side = |names: &mut Vec<Name>, side: &Term| {
+                    let shown = self.print(names, side, Prec::Or);
+                    match side.strip_loc() {
+                        Term::Eq(_, test, _)
+                            if self.is_ctor(test, Builtin::True)
+                                || self.is_ctor(test, Builtin::False) =>
+                        {
+                            format!("({shown})")
+                        }
+                        _ => shown,
+                    }
+                };
+                let lhs = side(names, &args[0]);
+                let rhs = side(names, &args[1]);
                 (format!("{lhs} {} {rhs}", self.sym("↔", "<->")), Prec::Iff)
             }
             // `Exists T (x => P)` as `∃ (x: T) => P`, when its predicate is
@@ -2267,6 +2281,18 @@ impl<'g> Printer<'g> {
                 let lhs = self.print(names, lhs, Prec::Add);
                 let rhs = self.print(names, rhs, Prec::Add);
                 (format!("{lhs} {op} {rhs}"), Prec::Eq)
+            }
+            // The same comparison being `False`, as in a condition match's
+            // false arm: `(a ≤ b) = False`, in the spelling the `True`
+            // case uses. The brackets keep it from reading as `a ≤ (b = False)`.
+            Term::Eq(_, a, b)
+                if self.is_ctor(b, Builtin::False)
+                    && let Some((op, lhs, rhs)) = self.comparison(a) =>
+            {
+                let op = if op == "<" { op } else { self.sym("≤", "<=") };
+                let lhs = self.print(names, lhs, Prec::Add);
+                let rhs = self.print(names, rhs, Prec::Add);
+                (format!("({lhs} {op} {rhs}) = False"), Prec::Eq)
             }
             // A set's or a map's `s.contains x = True` as `x ∈ s`, as it
             // is written (docs/syntax.md, `L-MEMBERSHIP`).
