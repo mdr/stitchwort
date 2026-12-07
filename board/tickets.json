@@ -46220,12 +46220,12 @@
     {
       "id": 6197,
       "title": "codes::entry_examples_check takes 284 s: reuse a cache; plus three entry fixes and the test-only E-TAIL/E-NO-INPUT codes",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5469 (7 Dec). (1) codes::entry_examples_check now takes 284 s (it was 73 s at batch 1, 147 s at batch 3): it checks every example uncached, loading the prelude each time. Make it reuse one cache (or one session) across examples, or check examples in parallel within the test's 2-thread budget; target under 60 s. (2) L-DECREASING-UNUSED's entry says 'the recursion is already accepted without the annotation' but the lint (crates/elab/src/decreasing.rs:1173-1181) fires only when the definition never calls itself: fix the wording. (3) The fixed blocks of L-MATCH-SOME and L-MATCHES leave an L-UNUSED-IMPORT hint: trim their imports. (4) E-TAIL and E-NO-INPUT exist only in renderer test fixtures (crates/driver/src/render.rs:512, :634) and in codes.txt; E-PROPAGATE's emit sites are on live paths but no program is known to reach them. Decide whether to drop E-TAIL/E-NO-INPUT from the registry (rename the fixtures to real codes). Sonnet, est. 30 min.\n",
+      "body": "From SW-5469 (7 Dec). (1) codes::entry_examples_check now takes 284 s (it was 73 s at batch 1, 147 s at batch 3): it checks every example uncached, loading the prelude each time. Make it reuse one cache (or one session) across examples, or check examples in parallel within the test's 2-thread budget; target under 60 s. (2) L-DECREASING-UNUSED's entry says 'the recursion is already accepted without the annotation' but the lint (crates/elab/src/decreasing.rs:1173-1181) fires only when the definition never calls itself: fix the wording. (3) The fixed blocks of L-MATCH-SOME and L-MATCHES leave an L-UNUSED-IMPORT hint: trim their imports. (4) E-TAIL and E-NO-INPUT exist only in renderer test fixtures (crates/driver/src/render.rs:512, :634) and in codes.txt; E-PROPAGATE's emit sites are on live paths but no program is known to reach them. Decide whether to drop E-TAIL/E-NO-INPUT from the registry (rename the fixtures to real codes). Sonnet, est. 30 min.\n\ncodes::entry_examples_check: --no-cache replaced by one --cache-dir private to the test run (fresh per run): 284 s -> 33 s. Single run measured: 1.0 s --no-cache, 0.43 s first cached, 0.03 s after. Entries fixed.",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
