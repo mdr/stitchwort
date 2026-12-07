@@ -1,5 +1,5 @@
 {
-  "next": 6247,
+  "next": 6248,
   "tickets": [
     {
       "id": 47,
@@ -47030,6 +47030,20 @@
         "bug"
       ],
       "body": "",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6247,
+      "title": "[Opus] Constraint solver proofs step 7: search soundness, then completeness, take and only; invariant 'non-pending variables stay settled' (constraint-solver-proofs.md)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "proof"
+      ],
+      "body": "Matt 7 Dec (D4006, chat): yes, search should be proved correct as well; overnight after step 5. Statements are Fable's drafts: a false one stops the lane (D3688/D3682). ~90 min est.",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
