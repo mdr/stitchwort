@@ -26,13 +26,13 @@ expression: json
           "type": "Vec Nat n"
         }
       ],
-      "lemma": "theorem twoMoreGoal1 (n: Nat) (x: Nat) (y: Nat) (v: Vec Nat n): [x, y, ..v] = [y, x, ..v] := ?",
-      "target": "[x, y, ..v] = [y, x, ..v]"
+      "lemma": "theorem twoMoreGoal1 (n: Nat) (x: Nat) (y: Nat) (v: Vec Nat n): ([x, y, ..v]: Vec Nat (Succ (Succ n))) = [y, x, ..v] := ?",
+      "target": "([x, y, ..v]: Vec Nat (Succ (Succ n))) = [y, x, ..v]"
     },
     "labels": [
       {
         "file": 0,
-        "message": "n: Nat\nx: Nat\ny: Nat\nv: Vec Nat n\n⊢ [x, y, ..v] = [y, x, ..v]",
+        "message": "n: Nat\nx: Nat\ny: Nat\nv: Vec Nat n\n⊢ ([x, y, ..v]: Vec Nat (Succ (Succ n))) = [y, x, ..v]",
         "range": [
           4,
           90,
@@ -62,13 +62,12 @@ expression: json
     "fixes": [],
     "goal": {
       "hypotheses": [],
-      "lemma": "theorem closedGoal1: ([1, 2]: Vec Nat 2) = [2, 1] := ?",
-      "target": "[1, 2] = [2, 1]"
+      "target": "([1, 2]: Vec Nat 2) = [2, 1]"
     },
     "labels": [
       {
         "file": 0,
-        "message": "⊢ [1, 2] = [2, 1]",
+        "message": "⊢ ([1, 2]: Vec Nat 2) = [2, 1]",
         "range": [
           6,
           64,
@@ -79,7 +78,7 @@ expression: json
     ],
     "message": "in `closed`",
     "notes": [
-      "this statement is false:\n`[1, 2] = [2, 1]` is false:\n  left:  [1, 2]\n  right: [2, 1]\n  first difference at .VCons.x: 1 vs 2"
+      "this statement is false:\n`([1, 2]: Vec Nat 2) = [2, 1]` is false:\n  left:  [1, 2]\n  right: [2, 1]\n  first difference at .VCons.x: 1 vs 2"
     ],
     "range": [
       6,
@@ -108,13 +107,13 @@ expression: json
           "type": "Vec Nat n"
         }
       ],
-      "lemma": "theorem appendedGoal1 (n: Nat) (u: Vec Nat n) (v: Vec Nat n): [..u, ..v] = [..v, ..u] := ?",
-      "target": "[..u, ..v] = [..v, ..u]"
+      "lemma": "theorem appendedGoal1 (n: Nat) (u: Vec Nat n) (v: Vec Nat n): ([..u, ..v]: Vec Nat (n + n)) = [..v, ..u] := ?",
+      "target": "([..u, ..v]: Vec Nat (n + n)) = [..v, ..u]"
     },
     "labels": [
       {
         "file": 0,
-        "message": "n: Nat\nu: Vec Nat n\nv: Vec Nat n\n⊢ [..u, ..v] = [..v, ..u]",
+        "message": "n: Nat\nu: Vec Nat n\nv: Vec Nat n\n⊢ ([..u, ..v]: Vec Nat (n + n)) = [..v, ..u]",
         "range": [
           11,
           72,
@@ -148,13 +147,13 @@ expression: json
           "type": "Vec Nat 2"
         }
       ],
-      "lemma": "theorem leftNestedGoal1 (u: Vec Nat 2) (v: Vec Nat 2): [..u, ..v].append v = [..u, ..v, ..v] := ?",
-      "target": "[..u, ..v].append v = [..u, ..v, ..v]"
+      "lemma": "theorem leftNestedGoal1 (u: Vec Nat 2) (v: Vec Nat 2): Vec.append [..u, ..v] v = [..u, ..v, ..v] := ?",
+      "target": "Vec.append [..u, ..v] v = [..u, ..v, ..v]"
     },
     "labels": [
       {
         "file": 0,
-        "message": "u: Vec Nat 2\nv: Vec Nat 2\n⊢ [..u, ..v].append v = [..u, ..v, ..v]",
+        "message": "u: Vec Nat 2\nv: Vec Nat 2\n⊢ Vec.append [..u, ..v] v = [..u, ..v, ..v]",
         "range": [
           13,
           104,
@@ -170,6 +169,90 @@ expression: json
       104,
       13,
       105
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "n",
+          "type": "Nat"
+        },
+        {
+          "name": "x",
+          "type": "Nat"
+        },
+        {
+          "name": "v",
+          "type": "Vec Nat n"
+        }
+      ],
+      "lemma": "theorem differsGoal1 (n: Nat) (x: Nat) (v: Vec Nat n): ([x, ..v]: Vec Nat (Succ n)) ≠ [x + 1, ..v] := ?",
+      "target": "([x, ..v]: Vec Nat (Succ n)) ≠ [x + 1, ..v]"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "n: Nat\nx: Nat\nv: Vec Nat n\n⊢ ([x, ..v]: Vec Nat (Succ n)) ≠ [x + 1, ..v]",
+        "range": [
+          18,
+          74,
+          18,
+          75
+        ]
+      }
+    ],
+    "message": "in `differs`",
+    "notes": [],
+    "range": [
+      18,
+      74,
+      18,
+      75
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "x",
+          "type": "Nat"
+        },
+        {
+          "name": "xs",
+          "type": "List Nat"
+        }
+      ],
+      "lemma": "theorem nonEmptyGoal1 (x: Nat) (xs: List Nat): ([x, ..xs]: NonEmptyList Nat) = [x, ..xs] := ?",
+      "target": "([x, ..xs]: NonEmptyList Nat) = [x, ..xs]"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "x: Nat\nxs: List Nat\n⊢ ([x, ..xs]: NonEmptyList Nat) = [x, ..xs]",
+        "range": [
+          20,
+          89,
+          20,
+          90
+        ]
+      }
+    ],
+    "message": "in `nonEmpty`",
+    "notes": [],
+    "range": [
+      20,
+      89,
+      20,
+      90
     ],
     "severity": "goal"
   }

@@ -2179,7 +2179,7 @@ impl<'g> Printer<'g> {
             // back to this where a proposition is expected
             // (docs/proposals/bool-as-proposition.md §4.4).
             Term::Eq(_, a, b) if self.bare_test(a, b) => self.go(names, a),
-            Term::Eq(_, a, b) => {
+            Term::Eq(ty, a, b) => {
                 // A side that is a test being `True` keeps its `= True`: a
                 // side of `=` isn't read as a proposition.
                 let side = |names: &mut Vec<Name>, side: &Term| match side.strip_loc() {
@@ -2189,7 +2189,11 @@ impl<'g> Printer<'g> {
                     }
                     _ => self.print(names, side, Prec::Range),
                 };
-                let lhs = side(names, a);
+                let lhs = if self.typed_brackets(a).is_some() {
+                    self.eq_lhs(names, ty.as_deref(), a)
+                } else {
+                    side(names, a)
+                };
                 let rhs = side(names, b);
                 (format!("{lhs} = {rhs}"), Prec::Eq)
             }
@@ -2456,10 +2460,10 @@ impl<'g> Printer<'g> {
     /// `Not p` as the operators that write it, in their Unicode spellings
     /// (D1204): `a ≠ b`, `x ∉ xs`, or `¬p`.
     fn not(&self, names: &mut Vec<Name>, prop: &Term) -> (String, Prec) {
-        if let Term::Eq(_, a, b) = prop.strip_loc()
+        if let Term::Eq(ty, a, b) = prop.strip_loc()
             && !self.bare_test(a, b)
         {
-            let a = self.print(names, a, Prec::Range);
+            let a = self.eq_lhs(names, ty.as_deref(), a);
             let b = self.print(names, b, Prec::Range);
             return (format!("{a} {} {b}", self.sym("≠", "!=")), Prec::Eq);
         }
@@ -2696,6 +2700,59 @@ impl<'g> Printer<'g> {
                     }
                 }
             }
+        }
+    }
+
+    /// The left side of an equation `lhs = …` whose sides have type `ty`, as
+    /// [`Printer::print`] at `Range`, except that a `Vec` or `NonEmptyList`
+    /// printed in brackets carries its type, `([x, ..v]: Vec Nat (n + 1))`:
+    /// bare brackets there read back as a `List`, since nothing else fixes
+    /// the equation's type (the right side takes its type from the left).
+    /// Without `ty`, the type's arguments are holes: `Vec _ _`.
+    fn eq_lhs(&self, names: &mut Vec<Name>, ty: Option<&Term>, lhs: &Term) -> String {
+        let Some(data) = self.typed_brackets(lhs) else {
+            return self.print(names, lhs, Prec::Range);
+        };
+        let shown = self.print(names, lhs, Prec::Arrow);
+        let ty = match ty {
+            Some(ty) => self.print(names, ty, Prec::Arrow),
+            None => {
+                let holes = if is_loaded(self.g, Builtin::Vec, data) {
+                    " _ _"
+                } else {
+                    " _"
+                };
+                format!("{}{holes}", self.data_name(names, data))
+            }
+        };
+        format!("({shown}: {ty})")
+    }
+
+    /// The type, `Vec` or `NonEmptyList`, of `term` if it prints as brackets
+    /// that read back as a `List` unless the type expected there says
+    /// otherwise: a `Vec` chain or append, or a `NonEmptyList`.
+    fn typed_brackets(&self, term: &Term) -> Option<DataId> {
+        let vec = self.g.env.registry().loaded_data(Builtin::Vec);
+        match bare(term) {
+            Term::Ctor(d, c, args)
+                if Some(*d) == vec
+                    && ((*c == 0 && args.is_empty()) || (*c == 1 && args.len() == 3)) =>
+            {
+                Some(*d)
+            }
+            Term::Ctor(d, 0, args)
+                if is_loaded(self.g, Builtin::NonEmptyList, *d) && args.len() == 2 =>
+            {
+                Some(*d)
+            }
+            term if !self.show_hidden.get()
+                && let Some((lhs, _)) = vec_append(self.g, term)
+                && let Some(vec) = vec
+                && spreads_left(self.g, vec, lhs) =>
+            {
+                Some(vec)
+            }
+            _ => None,
         }
     }
 
@@ -3673,7 +3730,13 @@ impl<'g> Printer<'g> {
         let text = self.print(names, receiver, Prec::Atom);
         // A number reads better as an argument, `Nat.pow 10 k`, than as
         // `(10).pow k`; an elided receiver is no receiver to read.
-        if text.contains('✝') || text == "…" || text.starts_with(|c: char| c.is_ascii_digit()) {
+        // A `Vec` or `NonEmptyList` in brackets before a dot reads back as a
+        // `List`; as an argument, the parameter's type fixes it.
+        if text.contains('✝')
+            || text == "…"
+            || text.starts_with(|c: char| c.is_ascii_digit())
+            || self.typed_brackets(receiver).is_some()
+        {
             return Dot::Declined(text);
         }
         // `Tip.size` and `Main.shopping.total` read as name paths, and

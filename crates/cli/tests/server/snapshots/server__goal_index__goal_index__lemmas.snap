@@ -2,7 +2,7 @@
 source: crates/cli/tests/server/goal_index.rs
 expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
 ---
-216 lemmas, 54 goals without one
+223 lemmas, 55 goals without one
 
 arm-as-written-computes goal 1: no lemma
 arm-as-written-computes goal 2: theorem stepsGoal2: f "" ≠ 0 ∨ "" = "" := ?
@@ -137,6 +137,7 @@ counterexample-weak-evidence goal 1: theorem shortIncreasingGoal1 (xs: List Nat)
 decided-tests-as-written goal 1: theorem shownGoal1 (x: Nat) (xs: List Nat) (h1: xs == []) (h2: (x != 4) = True) (h3: (xs == [] && x != 4) = True): guarded x xs = 0 := ?
 decreasing-callback-argument goal 1: theorem gGoal1 (xs: List Nat) (k: Nat) (other: Nat): (xs.filter (c => c == other)).length < xs.length := ?
 decreasing-callback-argument goal 2: no lemma
+decreasing-goal-beside-match goal 1: theorem walkDownGoal1 (k: Nat): k < Succ k := ?
 distinct-names goal 1: theorem belowGoal1 (x: Nat) (xs: List Nat): Below x xs := ?
 distinct-names goal 2: no lemma
 distinct-names goal 3: theorem symmetricGoal1 (left1: Tree) (right1: Tree) (left2: Tree) (right2: Tree) (same: Pair left1 right1 = Pair left2 right2): Pair left2 right2 = Pair left1 right1 := ?
@@ -197,6 +198,7 @@ match-hypothesis-folded goal 1: theorem steppedGoal1 (row: Nat) (column: Nat) (w
 match-induct goal 1: theorem firstBigIsBigGoal1 (xs: List Nat) (y: Nat) (found: None = Some y): 10 ≤ y := ?
 match-induct goal 2: theorem firstBigIsBigGoal2 (xs: List Nat) (y: Nat) (x: Nat) (rest: List Nat) (big: 10 ≤ x) (found: Some x = Some y): 10 ≤ y := ?
 match-induct goal 3: theorem firstBigIsBigGoal3 (xs: List Nat) (y: Nat) (x: Nat) (rest: List Nat) (big: (10 <= x) = False) (ih: firstBig rest = Some y → 10 ≤ y) (found: firstBig rest = Some y): 10 ≤ y := ?
+match-induct-cases-unstated goal 1: theorem leGoal1 (k: Nat) (x: Nat) (xs: List Nat) (h1: (k <= x) = False) (ih: countAbove k xs ≤ xs.length): countAbove k xs ≤ [x, ..xs].length := ?
 match-induct-list-cases goal 1: theorem leGoal1 (k: Nat) (x: Nat) (xs: List Nat) (h1: (k <= x) = False) (ih: countAbove k xs ≤ xs.length): countAbove k xs ≤ [x, ..xs].length := ?
 match-no-rescue-through-calls goal 1: theorem boundedGoal1 (more: Nat) (lists: List (List Nat)) (cap: Nat) (found: (lists.map (chainThrough more)).maximum = None): chainOf more lists ≤ cap := ?
 match-no-rescue-through-calls goal 2: theorem boundedGoal2 (more: Nat) (lists: List (List Nat)) (cap: Nat) (most: Nat) (found: (lists.map (chainThrough more)).maximum = Some most): chainOf more lists ≤ cap := ?
@@ -274,3 +276,9 @@ text-patterns-prefix goal 4: def lookaheadGoal1 (rest: List Char): Nat := ?
 two-holes goal 1: def pairGoal1 (n: Nat): Nat := ?
 two-holes goal 2: def pairGoal2 (n: Nat): Text := ?
 undone-attempt goal 1: def firstDoubledGoal1 (xs: List Nat) (x: Nat): Nat := ?
+vec-brackets goal 1: theorem twoMoreGoal1 (n: Nat) (x: Nat) (y: Nat) (v: Vec Nat n): ([x, y, ..v]: Vec Nat (Succ (Succ n))) = [y, x, ..v] := ?
+vec-brackets goal 2: no lemma
+vec-brackets goal 3: theorem appendedGoal1 (n: Nat) (u: Vec Nat n) (v: Vec Nat n): ([..u, ..v]: Vec Nat (n + n)) = [..v, ..u] := ?
+vec-brackets goal 4: theorem leftNestedGoal1 (u: Vec Nat 2) (v: Vec Nat 2): Vec.append [..u, ..v] v = [..u, ..v, ..v] := ?
+vec-brackets goal 5: theorem differsGoal1 (n: Nat) (x: Nat) (v: Vec Nat n): ([x, ..v]: Vec Nat (Succ n)) ≠ [x + 1, ..v] := ?
+vec-brackets goal 6: theorem nonEmptyGoal1 (x: Nat) (xs: List Nat): ([x, ..xs]: NonEmptyList Nat) = [x, ..xs] := ?
