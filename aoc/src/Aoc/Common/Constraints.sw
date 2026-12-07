@@ -63,7 +63,8 @@ type Propagator (v d: Type) [auto ordV: Ord v] [auto ordD: Ord d] = {
 }
 
 --| What must hold, and the propagators that enforce it before every variable is settled. `holds`
---| reads only the variables in `scope`, and alone decides what a solution is; with no propagators,
+--| should read only the variables in `scope` (an obligation on each constructor), and alone decides
+--| what a solution is; with no propagators,
 --| the constraint is only checked once every variable is settled.
 type Constraint (v d: Type) [auto ordV: Ord v] [auto ordD: Ord d] = {
   scope: List v,
@@ -71,8 +72,8 @@ type Constraint (v d: Type) [auto ordV: Ord v] [auto ordD: Ord d] = {
   propagators: List (Propagator v d)
 }
 
---| A constraint naming a variable outside `variables` never holds, so such a problem has no
---| solutions.
+--| A constraint naming a variable outside `variables` should never hold (an obligation on each
+--| constraint's constructor, not enforced by the type), so such a problem has no solutions.
 type Problem (v d: Type) [auto ordV: Ord v] [auto ordD: Ord d] = {
   variables: List v,
   values: v → Values d,
@@ -236,7 +237,9 @@ def Constraint.allDifferent [auto ordV: Ord v] [auto ordD: Ord d] (variables: Li
       wake = WhenSettled,
       narrow = store changed =>
         let newly :=
-          changed.toList.filterMap (variable => (store.value variable).map (value => (variable, value))) |> .toMap
+          variables.filter (variable => variable ∈ changed)
+            |> .filterMap (variable => (store.value variable).map (value => (variable, value)))
+            |> .toMap
         let taken := newly.values.toBag
         let ruledOut := taken.toSet
         if ruledOut.isEmpty then []
@@ -443,11 +446,15 @@ def Problem.deduce [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d):
 def Problem.leaf [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (store: Store v d):
     List (Assignment v d) :=
   let assignment := store.settled problem.variables
-  if assignment.size == problem.variables.toSet.size && problem.constraints.all (.holds assignment) then [assignment]
+  if problem.variables.all (variable => (store.value variable).isSome)
+    && problem.constraints.all (.holds assignment) then
+    [assignment]
   else []
 
---| Whether search finished: `Unbounded` when it reached variables it had no finite candidates to
---| try, with the solutions it found elsewhere.
+--| How search ended: `Complete` when it stopped, with its result, `Unbounded` when it reached
+--| variables it had no finite candidates to try, with the solutions it found elsewhere. Under a
+--| limit, `Complete` can mean the limit was reached: it is every solution only if fewer than the
+--| limit were found.
 type Completeness (v d r: Type) [auto ordV: Ord v] =
   | Complete (result: r)
   | Unbounded (variables: Set v) (found: List (Assignment v d))
