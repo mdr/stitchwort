@@ -26,7 +26,14 @@ Main.test "r + 0.5" 342e6b5b8504a6f147d186af124857abd97d6210e0e0b8ea7f3058e22452
 Main.belowAQuarter c347963dac4afa8f3e55791251d7857caf52b40cda0104c2b49e6181c597aac2
 Main.test "r < 0.25" 73c860c334a38dae04877e1d8f3c7ec5a707d73aa1181ad539f2128efb3cd5f9
 Main.tenths 5659d353014bb98313f1440abdc266a09c5bbb72a910ae289eac6c4355b07c10
-Main.test "a let with no type is a Float" 4d9cea3bdd47bdd351ef36fd70a701296eefceaa5800122463db5e9372aeb96f
+Main.test "a let used as a Float is a Float" 4d9cea3bdd47bdd351ef36fd70a701296eefceaa5800122463db5e9372aeb96f
 Main.test "0.1 + 0.2 isn't 0.3 at Float" e5fe988c919153c1eb2237dc75e3722b8059e33517331e51c6ff0cebcb0db34c
+Main.test "a let with no type is a Float" 68c8ff55fa570de4c83b4004aee2cd3fd8e47a51ad9f598b89302c5d842be062
+Main.addHalf 581a15543d3557cb863d5dded7dfe22590294c369a6165f78e270bdfa3f36924
+Main.addHalfFloat 45344b9cc804ec7f4e4754f3cf4e84dea83b97ca00a3a0e7b79f0fbec62c44b1
+Main.test "let-bound decimals follow their use" d25db829ea6e3c7b8a989eb949bf23c0da8d7b46003bce77c19dc37b2ae9505c
+Main.test "a numeral and a decimal default together" f7ecf8d0fb8c0de15411d8a503c64d74d29a5827de7589d6d73d4967f1c92165
+Main.test "a negative decimal next to a Rat" ef340ef69ec1ce7dea66930bf77024ee0e678130c3fdec059428bf449b55c105
+Main.test "methods on decimals" 7fe3b776ba21e54add2eb07745898910c966ef7989994ba59cb088a3e7f9b077
 Main.test "a Set of Rats" 4c1dce0078a476cd12d93609076fb6928f1e46bffd78901aef945a050444e804
 Main.square 8897232d0b8bd724faab76e84451e4b3a9ec72a40aa74a2f3954bc3427d7347e

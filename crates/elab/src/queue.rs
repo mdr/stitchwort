@@ -224,10 +224,14 @@ pub(crate) enum Resumed {
 }
 
 /// The defaults, in the order the ladder tries them (D2013): SW-805's
-/// field-name rule for a record literal, then `Nat` for a number.
+/// field-name rule for a record literal, then the decimal default for a
+/// decimal literal or a group with one, then `Nat` for a number. A decimal's
+/// comes first because a numeral can be its type but not the other way
+/// round: in `let a := 1; let b := 0.5; a + b` both wait on one unknown.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub(crate) enum Priority {
     FieldNames,
+    Decimal,
     Nat,
 }
 
@@ -847,6 +851,25 @@ fn unfilled_among(cx: &Ctx, term: &Term, unfilled: &[usize]) -> Result<Option<us
 /// check left something waiting.
 pub(crate) fn queued(cx: &Ctx) -> usize {
     cx.e.attempt.queue.len()
+}
+
+/// Whether an item that defaults to the decimal default (a decimal literal,
+/// or a group with one) waits on the unknown `m`: a type that will be a
+/// decimal's, so a group on it can't be built through `Add` and `Mul`,
+/// which `Float` has no instances of (`numbers.rs`, `Group::built_undecided`).
+/// Newest first, as the decimal is usually a recent `let`'s.
+pub(crate) fn decimal_waits_on(cx: &Ctx, m: usize) -> Result<bool> {
+    let g = cx.g();
+    let q = &cx.e.attempt.queue;
+    for i in (0..q.len()).rev() {
+        if let Some(needs) = q.waiting(i)
+            && q.check(i).default_priority() == Some(Priority::Decimal)
+            && head_meta(&g, &needs)? == Some(m)
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// Whether an item queued since the queue had `before` items still waits.
