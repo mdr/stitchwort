@@ -832,9 +832,11 @@ impl Inference {
 
 /// Infers the borrowed parameters of a compiled program's functions,
 /// rewrites every body to lend them ([`rewrite`]) and checks the result
-/// ([`check`]). With `STITCHWORT_BORROW_DUMP` set, lists the functions
-/// with a borrowed parameter on standard error (those whose name contains
-/// its value, if it is longer than one character).
+/// ([`check`]), a body that fails named with its rewritten bytecode in the
+/// panic. With `STITCHWORT_BORROW_DUMP` set, lists the functions with a
+/// borrowed parameter on standard error (those whose name contains its
+/// value, if it is longer than one character) before the check runs, so a
+/// body it refuses is still dumped.
 pub fn apply(program: &Program, image: &mut Image) {
     let n = program.globals.len();
     let mut used = vec![false; n];
@@ -913,13 +915,13 @@ pub fn apply(program: &Program, image: &mut Image) {
         }
     }
     let callee = |g: u32| -> &[bool] { by_global.get(g as usize).map_or(&[], |f| &f[..]) };
+    let mut rewritten = Vec::new();
     for (i, code) in image.codes.iter_mut().enumerate() {
-        if rewrite(code, &callee, &plain)
-            && let Err(e) = check(code, &callee, &plain)
-        {
-            panic!("internal error: borrowed code {i} breaks the discipline: {e}");
+        if rewrite(code, &callee, &plain) {
+            rewritten.push(i);
         }
     }
+    let global_name = |g: u32| -> &str { &program.globals[g as usize].name };
     if let Ok(want) = std::env::var("STITCHWORT_BORROW_DUMP") {
         dump(program, &inference, &want);
         if want.len() > 1 {
@@ -930,30 +932,65 @@ pub fn apply(program: &Program, image: &mut Image) {
                 {
                     let code = &image.codes[*code as usize];
                     eprintln!("borrow-code {name} {:?}", code.borrowed);
-                    for (pc, i) in code.instrs.iter().enumerate() {
-                        let o = |o: Ops| ops(code, o).to_vec();
-                        let args = match i {
-                            Instr::Call { args, .. }
-                            | Instr::TailCall { args, .. }
-                            | Instr::Ctor { args, .. }
-                            | Instr::Prim { args, .. }
-                            | Instr::Apply { args, .. }
-                            | Instr::TailApply { args, .. }
-                            | Instr::Unpack { fields: args, .. } => format!(" {:x?}", o(*args)),
-                            _ => String::new(),
-                        };
-                        let callee = match i {
-                            Instr::Call { g, .. } | Instr::TailCall { g, .. } => {
-                                format!(" -> {}", program.globals[*g as usize].name)
-                            }
-                            _ => String::new(),
-                        };
-                        eprintln!("  {pc}: {i:?}{args}{callee}");
-                    }
+                    eprint!("{}", listing(code, &global_name));
                 }
             }
         }
     }
+    for i in rewritten {
+        let code = &image.codes[i];
+        if let Err(e) = check(code, &callee, &plain) {
+            let name = crate::shared::body_name(
+                &image.global_code,
+                image.entry_code,
+                |g| &program.globals[g].name,
+                i as u32,
+            );
+            panic!("{}", broken(i, &name, code, &e, &global_name));
+        }
+    }
+}
+
+/// The panic message for the body called `name` at `i` that the check
+/// refused with `e`: what went wrong, then the body's rewritten bytecode
+/// ([`listing`]), so the report says which function it was.
+fn broken<'a>(
+    i: usize,
+    name: &str,
+    code: &Code,
+    e: &str,
+    name_of: &dyn Fn(u32) -> &'a str,
+) -> String {
+    format!(
+        "internal error: borrowed code {i} ({name}) breaks the discipline: {e}\n{}",
+        listing(code, name_of)
+    )
+}
+
+/// The bytecode of `code`, one line per instruction: its pc, the
+/// instruction, its operand registers and what a call calls (`name_of`).
+fn listing<'a>(code: &Code, name_of: &dyn Fn(u32) -> &'a str) -> String {
+    use std::fmt::Write;
+    let mut out = String::new();
+    for (pc, i) in code.instrs.iter().enumerate() {
+        let o = |o: Ops| ops(code, o).to_vec();
+        let args = match i {
+            Instr::Call { args, .. }
+            | Instr::TailCall { args, .. }
+            | Instr::Ctor { args, .. }
+            | Instr::Prim { args, .. }
+            | Instr::Apply { args, .. }
+            | Instr::TailApply { args, .. }
+            | Instr::Unpack { fields: args, .. } => format!(" {:x?}", o(*args)),
+            _ => String::new(),
+        };
+        let callee = match i {
+            Instr::Call { g, .. } | Instr::TailCall { g, .. } => format!(" -> {}", name_of(*g)),
+            _ => String::new(),
+        };
+        let _ = writeln!(out, "  {pc}: {i:?}{args}{callee}");
+    }
+    out
 }
 
 fn dump(program: &Program, inference: &Inference, want: &str) {
