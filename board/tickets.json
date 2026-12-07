@@ -1,5 +1,5 @@
 {
-  "next": 6202,
+  "next": 6203,
   "tickets": [
     {
       "id": 47,
@@ -46302,6 +46302,19 @@
         "caa7bf621",
         "7a6853e0d"
       ]
+    },
+    {
+      "id": 6202,
+      "title": "decreasing in effectful functions: Effect.bindCong for recursive calls through binds; [decreasing := proof] in a function with an ability; misleading dot-form message",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "",
+      "labels": [],
+      "epic": "effects-native",
+      "body": "From the AoC 2018 session for Matt (7 Dec), blocking AoC 2026 day 7's walk (recursion with a cache over a {Fail} function). Found at 909ab70f3.\n\nGAP 1: no Effect.bindCong, so a {Fail} function can't make two recursive calls in sequence:\n  namespace T5\n  import Std (Fail, Nat, Set)\n  def walk (unvisited: Set Nat) (n: Nat): {Fail} Nat\n      decreasing unvisited.size\n  :=\n    if present: n ∈ unvisited then\n      let fewer := Set.removeSmaller unvisited n present\n      let a := walk (unvisited.remove n) (n + 1)\n      let b := walk (unvisited.remove n) (n + 2)\n      a + b\n    else Fail.fail \"loop\"\n→ E-DECREASING \"walk is called inside a function passed to Effect.bind, and there is no Effect.bindCong\". The note suggests fuel; Matt rules that out. One recursive call as the last step checks. Wanted: std provides Effect.bindCong so decreasing recursion works through binds.\n\nGAP 2: [decreasing := proof] rejected in a function with an ability:\n  def walk (unvisited: Set Nat) (n: Nat): {Fail} Nat\n      decreasing unvisited.size\n  :=\n    if present: n ∈ unvisited then walk (unvisited.remove n) (n + 1) [decreasing := Set.removeSmaller unvisited n present]\n    else Fail.fail \"loop\"\n→ E-UNKNOWN-NAME \"this function has no parameter named decreasing\" (\"its parameters have no names\"). Pure version checks. Workaround: let fewer := … before the call.\n\nRelated: in a {Fail} function, a dot-form recursive call with no [decreasing := …] gets E-DECREASING \"write this recursive call as …locate …, not with a dot … a recursive call with [decreasing := …] is written in prefix form\": the message names an annotation the call doesn't have.\n\nOpus (core: decreasing, effects, std core). Est. 60 min.\n",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
     }
   ]
 }
