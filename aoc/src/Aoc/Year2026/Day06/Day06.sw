@@ -70,20 +70,20 @@ def SquareGrid.rows (grid: SquareGrid side): List (List LightId) := grid.toList.
 def SquareGrid.lightAt (grid: SquareGrid side) (row column: Fin side): LightId := (grid.get row).get column
 
 def Wiring.discoverTopRow (wiring: Wiring): (side: Nat) → {Fail} Row side
-  | 0 => VNil
+  | 0 => []
   | Succ afterCorner =>
     let corner := wiring.getArbitraryCorner
     -- The next `steps` lights along the border after `current`.
     def followBorder (awayFrom current: LightId): (steps: Nat) → {Fail} Vec LightId steps
-      | 0 => VNil
+      | 0 => []
       | Succ fewer =>
         let next :=
           wiring.borderNeighbours current
             |> .filter (!= awayFrom)
             |> .only
             |> .orFail "the border doesn't go on in one way from light ${current.value}"
-        VCons next (followBorder (awayFrom := current) (current := next) (steps := fewer))
-    VCons corner.light (followBorder (awayFrom := corner.below) (current := corner.light) (steps := afterCorner))
+        [next, ..followBorder (awayFrom := current) (current := next) (steps := fewer)]
+    [corner.light, ..followBorder (awayFrom := corner.below) (current := corner.light) (steps := afterCorner)]
 
 --| Under each light of `above`, its one neighbour not yet placed.
 def Wiring.discoverRow (wiring: Wiring) (above: Row side) (placed: Set LightId): {Fail} Row side :=
@@ -95,16 +95,16 @@ def Wiring.discoverRow (wiring: Wiring) (above: Row side) (placed: Set LightId):
 
 def rowsBelow (wiring: Wiring) (above: Row side) (placed: Set LightId):
     (rowsToDiscover: Nat) → {Fail} Vec (Row side) rowsToDiscover
-  | 0 => VNil
+  | 0 => []
   | Succ fewer =>
     let row := wiring.discoverRow above placed
-    VCons row (rowsBelow wiring row (placed ∪ row.toSet) (rowsToDiscover := fewer))
+    [row, ..rowsBelow wiring row (placed ∪ row.toSet) (rowsToDiscover := fewer)]
 
 def layOut (wiring: Wiring) (side: Nat): {Fail} SquareGrid side := match side with
-  | 0 => VNil
+  | 0 => []
   | Succ belowTop =>
     let top := wiring.discoverTopRow side
-    VCons top (rowsBelow wiring top top.toSet (rowsToDiscover := belowTop))
+    [top, ..rowsBelow wiring top top.toSet (rowsToDiscover := belowTop)]
 
 type Layout = BiMap Position LightId
 

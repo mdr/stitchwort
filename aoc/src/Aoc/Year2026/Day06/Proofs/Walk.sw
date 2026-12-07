@@ -114,13 +114,13 @@ theorem walkAlongTop ∀ (wiring: Wiring) (side: Nat) (light: Position → Light
       = Ok lights
       ∧ lights.toList = (List.rangeFrom steps (Succ column)).map (other => light { row = 0, column = other }) :=
   match steps with
-    | Zero => Witness VNil (Both byComputing byComputing)
+    | Zero => Witness [] (Both byComputing byComputing)
     | Succ fewer =>
       let step := nextAlongTop wiring side light column arranges wide arithmetic
       Exists.elim (walkAlongTop wiring side light fewer (Succ column) arranges wide arithmetic) (rest both =>
         let (restOk, restList) := both
         Witness
-          (VCons (light { row = 0, column = Succ column }) rest)
+          [light { row = 0, column = Succ column }, ..rest]
           (Both
             (rewrite step,
                 Fail.toResultThen
