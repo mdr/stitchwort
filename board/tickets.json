@@ -46047,14 +46047,14 @@
     {
       "id": 6187,
       "title": "After lazy natives (SW-6111) an arm value prints computed (countAbove k [] as 0) in its as-written read-back; goals now prefer the statement (SW-6184), but arms with no statement still show the computed form",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "goal-as-written",
       "body": "From SW-6184. Find which part of SW-6111 computes the glued call away in the value; keep it glued if D3964 (arithmetic over a call as written) means it should be. Opus, est. 30 min.",
       "created": "2026-12-06",
-      "updated": "2026-12-06",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
