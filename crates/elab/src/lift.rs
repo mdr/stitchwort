@@ -2519,8 +2519,14 @@ impl Elaborator {
                     changed = true;
                 }
             }
+            let before = used.clone();
+            let calls = |m: usize| index.get(&m).map(|&j| (spines[j].len(), before[j].clone()));
             for (i, d) in drafts.iter().enumerate() {
-                used[i] = self.positions(d, &spines[i], &caps[i])?;
+                let now = self.positions(d, &spines[i], &caps[i], &calls)?;
+                if now != used[i] {
+                    used[i] = now;
+                    changed = true;
+                }
             }
             if !changed {
                 break;
@@ -2660,12 +2666,18 @@ impl Elaborator {
     }
 
     /// The positions in `spine` (the frozen metavariable's arguments) of
-    /// the variables a draft with captures `caps` needs passed.
+    /// the variables a draft with captures `caps` needs passed. A captured
+    /// variable the `match` added stands for what its call passes (`extra`),
+    /// whose calls of drafts use only what `calls` says they capture (as in
+    /// [`uses`]): a scrutinee that is a recursive call with a lifted
+    /// decrease proof would otherwise pass the helper every variable in
+    /// scope, `%found` and its type's `%rec` among them (SW-6203).
     fn positions(
         &self,
         d: &Draft,
         spine: &[usize],
         caps: &BTreeSet<usize>,
+        calls: &dyn Fn(usize) -> Option<(usize, BTreeSet<usize>)>,
     ) -> Result<BTreeSet<usize>> {
         let mut levels = BTreeSet::new();
         for &c in caps {
@@ -2691,7 +2703,7 @@ impl Elaborator {
                     .with_note("this is a bug in the compiler, not in your program"));
                 };
                 let extra = self.unrefine_call(d, call, d.base, &|_| true)?;
-                uses(&extra, d.base, &|_| None, &mut levels);
+                uses(&extra, d.base, calls, &mut levels);
             }
         }
         levels
