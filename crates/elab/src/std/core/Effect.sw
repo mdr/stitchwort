@@ -254,18 +254,12 @@ def Effect.widenIn [a: Type] (pre: Type → Type) (preRes: (t: Type) → (t → 
 --| every result. `decreasing` uses it to follow a recursive call inside a
 --| continuation, as in `let a := walk xs; let b := walk ys; a + b` in a
 --| function with an ability.
--- The continuations are equal by function extensionality, proved here from
--- the core's quotient rules as `Quot.funext` is (core can't import it):
--- `Quot.sound` makes their classes equal, and reading a function back from
--- each class gives `next1` and `next2`.
 theorem Effect.bindCong ∀ [op: Type] [res: op → Type] [a b: Type]
     (computation: Comp op res a)
     (next1 next2: a → Comp op res b)
     (same: ∀ (x: a) => next1 x = next2 x):
     bind computation next1 = bind computation next2 :=
-  let back: Quot (a → Comp op res b) (f g => ∀ (x: a) => f x = g x) → a → Comp op res b := q x =>
-    Quot.lift (f => f x) (f g agree => agree x) q
-  Eq.cong (q => bind computation (back q)) (Quot.sound [x := next1] [y := next2] same)
+  Eq.cong (next => bind computation next) (Quot.funext a (x => Comp op res b) next1 next2 same)
 
 --| Folding a finished computation gives `done` of its result.
 theorem Effect.foldCompDone ∀ [op: Type] [res: op → Type] [a r: Type] (done: a → r)

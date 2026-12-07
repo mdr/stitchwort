@@ -654,9 +654,9 @@ A quotient type `Quot A R` is `A` with every pair related by `R` treated as equa
 
 **Running (step 1.3).** The checker marks each `Quot.mk` and `Quot.lift` with an erasure flag (not hashed): a `Quot.mk` whose value is erased (a type, say), and a lift whose result is (a proof or a type former). While a program runs, `Quot.ind`, `Quot.sound` and a flagged lift are the placeholder, their arguments not computed, and a flagged `Quot.mk` holds the placeholder; `J` on such a proof takes its base, as for any erased proof. The Rust runtime and JS store `Quot.mk a` as `a` itself, with no wrapper, and run an unflagged `Quot.lift f h q` as `f q`. Every runner (`run --reference`, `test`, `run`, `run --js`) gives the same output (examples/accept/quot-*.sw).
 
-**The library (step 1.4).** `std/Quot/Quot.sw` is loaded when a program uses one of its names (`import Std (Quot)` or `Std.Quot.funext`). It has, at `Type 0` (there's no universe polymorphism, so a version at `Type 1` would be a copy with its own name):
+**The library (step 1.4).** Function extensionality is in the core (`std/core/Equality.sw`, so the core's own congruence lemmas such as `Effect.bindCong` can use it); `std/Quot/Quot.sw` is loaded when a program uses one of its names (`import Std (Quot)` or `Std.Quot.funextProp`). They have, at `Type 0` (there's no universe polymorphism, so a version at `Type 1` would be a copy with its own name):
 
-- `Quot.funext a b f g h: f = g` for functions `f g: (x: a) -> b x` that agree at every input (`h: (x: a) -> f x = g x`), from `Quot.sound` on the quotient of functions by agreement;
+- in the core, `Quot.funext a b f g h: f = g` for functions `f g: (x: a) -> b x` that agree at every input (`h: (x: a) -> f x = g x`), from `Quot.sound` on the quotient of functions by agreement (with its helpers `Quot.Pointwise`, `Quot.Functions`, `Quot.evalAt`, `Quot.rebuild`);
 - `ProofBox p`, a record holding a proof of `p` as data, and `Quot.funextProp a p f g h: f = g` for functions whose results are proofs, by boxing each result and using `Quot.funext` (a function returning proofs is itself a proof, so it can't be put in a quotient directly);
 - `Quot.exactDec a rel r decides refl symm trans x y same: rel x y`: if `r: a -> a -> Bool` decides `rel` and `rel` is an equivalence, `Quot.mk x = Quot.mk y` gives back `rel x y`. It uses no axiom.
 

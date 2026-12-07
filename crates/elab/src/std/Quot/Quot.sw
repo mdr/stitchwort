@@ -1,9 +1,10 @@
---| Lemmas about quotient types: function extensionality, for functions whose
---| results are data ([`Quot.funext`]) and for functions whose results are proofs
---| ([`Quot.funextProp`]), and [`Quot.exactDec`], which gets the relation back from
---| an equation between two `Quot.mk`s when the relation can be decided. Each
---| is proved from the kernel's quotient rules; the only axiom any of them uses
---| is `Quot.sound` (`stitchwort axioms Std.Quot.funext` lists it).
+--| Lemmas about quotient types: function extensionality for functions whose
+--| results are proofs ([`Quot.funextProp`]; for functions whose results are
+--| data, [`Quot.funext`], is in the core), and [`Quot.exactDec`], which gets
+--| the relation back from an equation between two `Quot.mk`s when the
+--| relation can be decided. Each is proved from the kernel's quotient rules;
+--| the only axiom any of them uses is `Quot.sound` (`stitchwort axioms
+--| Std.Quot.funextProp` lists it).
 --|
 --| They're stated at `Type 0` (a domain `a: Type`, and so on): without
 --| universe polymorphism a theorem is at one level. A module that needs one at
@@ -11,27 +12,6 @@
 --| (`Quot.funext1`).
 -- (docs/proposals/map-equality.md §8.6-§8.8)
 -- (§8.8)
-
---| Two functions agree at every input.
-def Quot.Pointwise (a: Type) (b: a → Type) (f g: (x: a) → b x): Prop := ∀ (x: a) => f x = g x
-
---| Functions, with two identified when they agree at every input.
-def Quot.Functions (a: Type) (b: a → Type): Type := Quot ((x: a) → b x) (Quot.Pointwise a b)
-
---| The class of functions `q` at the input `x`: agreeing functions agree there.
-def Quot.evalAt (a: Type) (b: a → Type) (q: Quot.Functions a b) (x: a): b x :=
-  Quot.lift [b := b x] (f => f x) (f g same => same x) q
-
---| A function back from a class of functions. On `Quot.mk f` it computes to
---| `x => f x`, which is `f` (functions are equal to their eta-expansions).
-def Quot.rebuild (a: Type) (b: a → Type) (q: Quot.Functions a b): (x: a) → b x := x => Quot.evalAt a b q x
-
---| Functions that agree at every input are equal.
--- (§8.7)
--- `Quot.sound` says the classes of `f` and `g` are equal, and rebuilding a
--- function from each class gives back `f` and `g`.
-theorem Quot.funext ∀ (a: Type) (b: a → Type) (f g: (x: a) → b x) (h: ∀ (x: a) => f x = g x): f = g :=
-  Eq.cong (Quot.rebuild a b) (Quot.sound [x := f] [y := g] h)
 
 --| A proof stored as data: a record with one field, `proof`. A function whose
 --| results are proofs is itself a proof, so it can't be put in a quotient (a
