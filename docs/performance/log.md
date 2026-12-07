@@ -46,6 +46,50 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 7 Dec 2026
 
+### SW-6127: a generalised `match`'s occurrence reads are capped by steps, and its motive is checked glued: day 5's original `part2Members` shape 2,428M -> 12.4M steps
+
+- **Status:** kept (Opus lane). Terms and hashes unchanged (see below).
+- **Profile.** A probe project with day 5's original `part2Members` forward
+  half over a variable neighbour function (the shape of
+  `check_work::matching_on_a_proof_of_reachability_does_not_build_the_graph`):
+  `check --timings` 2,428.1M steps, 78 s, read-back 682,133 nodes. A
+  `sample` of the whole run (about 3,460 samples): 55% under
+  `generalised → blocker → read_type → quote_or_written` (the hypothesis
+  `member: value ∈ reached.toList` read unfolded), 27% under
+  `generalised_now → normals → quote_at_most` (the scrutinee, a proof,
+  read in normal form; the ticket's site), 14% under `check_match_once →
+  quote_or_written` (the scrutinee's type `graph.Reachable [0] value`).
+  Each builds the 10,000-vertex graph; the node caps stop them only
+  after that. With those three capped, a second profile and counters put
+  96.7M of the remaining 109.1M steps in `motive_holds`: the kernel's
+  check of the helper's type, run with calls unglued, evaluates
+  `Graph.Reachable (Graph.fromNeighbours next (0 ..< limit)) [0] value`
+  and so builds the graph again.
+- **Change** (`crates/elab/src/matching.rs`). The occurrence test's
+  reads (a variable's type, a scrutinee's type, a scrutinee's normal
+  form) run under `Budget::limited` with 2,000,000 steps (`READ_STEPS`);
+  past that they read the value as written, the fallback the first two
+  already had past the node cap. `motive_holds` checks with calls glued
+  (it only accepts or rejects; no term comes from it).
+- **Why results stay the same.** A read stops on steps only where it
+  would have taken over 2M steps; the as-written term is the same value,
+  so the occurrence test can only miss an occurrence hidden in a
+  computed form, as it already could past the node cap (a missed one
+  shows as `W-MATCH-UNCONFIRMED` or a motive error, never a wrong term).
+  Glued and unglued checking accept the same terms. Checked:
+  `hash_stability::prelude` and the `match` examples' hashes unchanged,
+  the `match` examples' accepted, rejected, goal and soundness sweeps
+  pass.
+- **Results** (measured). Probe project, `check --timings`: 2,428.1M
+  steps / 78 s -> 109.1M / 2.8 s (reads capped) -> 12.4M (motive glued);
+  8M of the 12.4M are the four capped reads stopping at the cap. The new
+  probe: over `PROBE_CAP` (400M) -> 12.4M. SW-6113's probe
+  `matching_on_a_proof_about_the_counted_set_reads_a_hypothesis_once`:
+  25.2M -> 7.2M. Day 5 with the original `part2Members` restored in a
+  scratch copy: over 2,000M steps and 143 s (SW-6124) -> 136.3M, 4.46 s.
+  Day 5 as committed (restated over a variable limit, `membersBelow`):
+  0.77M steps before and after, so it stays as written.
+
 ### SW-6122: the dictionary scan's read of a type is capped by steps: day 5's `part2Sum` 221.6M -> 2.1M steps, day 5 uncached 14.8 s -> 7.7 s
 
 - **Status:** kept (Opus lane). Terms and hashes unchanged.
