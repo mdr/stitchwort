@@ -1,5 +1,5 @@
 {
-  "next": 6203,
+  "next": 6205,
   "tickets": [
     {
       "id": 47,
@@ -46312,6 +46312,32 @@
       "labels": [],
       "epic": "effects-native",
       "body": "From the AoC 2018 session for Matt (7 Dec), blocking AoC 2026 day 7's walk (recursion with a cache over a {Fail} function). Found at 909ab70f3.\n\nGAP 1: no Effect.bindCong, so a {Fail} function can't make two recursive calls in sequence:\n  namespace T5\n  import Std (Fail, Nat, Set)\n  def walk (unvisited: Set Nat) (n: Nat): {Fail} Nat\n      decreasing unvisited.size\n  :=\n    if present: n ∈ unvisited then\n      let fewer := Set.removeSmaller unvisited n present\n      let a := walk (unvisited.remove n) (n + 1)\n      let b := walk (unvisited.remove n) (n + 2)\n      a + b\n    else Fail.fail \"loop\"\n→ E-DECREASING \"walk is called inside a function passed to Effect.bind, and there is no Effect.bindCong\". The note suggests fuel; Matt rules that out. One recursive call as the last step checks. Wanted: std provides Effect.bindCong so decreasing recursion works through binds.\n\nGAP 2: [decreasing := proof] rejected in a function with an ability:\n  def walk (unvisited: Set Nat) (n: Nat): {Fail} Nat\n      decreasing unvisited.size\n  :=\n    if present: n ∈ unvisited then walk (unvisited.remove n) (n + 1) [decreasing := Set.removeSmaller unvisited n present]\n    else Fail.fail \"loop\"\n→ E-UNKNOWN-NAME \"this function has no parameter named decreasing\" (\"its parameters have no names\"). Pure version checks. Workaround: let fewer := … before the call.\n\nRelated: in a {Fail} function, a dot-form recursive call with no [decreasing := …] gets E-DECREASING \"write this recursive call as …locate …, not with a dot … a recursive call with [decreasing := …] is written in prefix form\": the message names an annotation the call doesn't have.\n\nOpus (core: decreasing, effects, std core). Est. 60 min.\n",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6203,
+      "title": "decreasing: internal error when a match on a recursive call is nested in another (generated proof uses the wrong equation hypothesis)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "effects-native",
+      "body": "From the AoC 2018 session (7 Dec, main 909ab70f3, release). No effects involved:\n  namespace T6\n  import Std (Nat, Result, Set, Text)\n  def walk (unvisited: Set Nat) (n: Nat): Result Nat Text\n      decreasing unvisited.size\n  :=\n    if present: n ∈ unvisited then\n      let fewer := Set.removeSmaller unvisited n present\n      match walk (unvisited.remove n) (n + 1) with\n        | Err problem => Err problem\n        | Ok a => match walk (unvisited.remove n) (n + 2) with\n          | Err problem => Err problem\n          | Ok b => Ok (a + b)\n    else Err \"loop\"\n→ E-DECREASING \"internal error: the definitions decreasing generates for T6.walk were refused\"; kernel: type mismatch (expected r2 (unvisited.remove n) (Succ n) = s, but this has type r1 (unvisited.remove n) (Succ n) = s). A match whose scrutinee is a recursive call, nested in another such match; let x := walk … then match x checks. Likely the generated proof reuses the outer match's equation hypothesis (r1) where the inner one's (r2) is needed. Fix, with this as an accept example. Opus, est. 40 min.\n",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6204,
+      "title": "stitchwort test reports tests passed when a definition they use failed with an internal decreasing error",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "effects-native",
+      "body": "From the AoC 2018 session (7 Dec, not minimised): while Descriptions.locate (AoC 2026 day 7) failed with SW-6203's internal E-DECREASING error, `stitchwort test Aoc.Year2026.Day07` reported the tests depending on it as passed (\"15 passed\") instead of not run; with other errors in the same function they showed as not run. A test must never pass when a definition it depends on failed to check. Reproduce with SW-6203's repro plus a test using walk; find why this error kind doesn't mark the definition failed for the test runner (likely the definition is admitted before the generated decreasing definitions are refused). Sonnet, est. 25 min.\n",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
