@@ -46957,13 +46957,13 @@
     {
       "id": 6241,
       "title": "[Sonnet] Constraint solver proofs step 4: per-propagator laws and Constraint.NeedsScope",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "proof"
       ],
-      "body": "Matt 7 Dec (docs/reviews/constraint-solver-proofs.md, Decisions): proceed with steps 1-5. Requested by the AoC 2018 session. Statements are Fable's drafts: a false one stops the lane and goes to Matt (D3688/D3682). ~45 min. After step 3.",
+      "body": "Matt 7 Dec (docs/reviews/constraint-solver-proofs.md, Decisions): proceed with steps 1-5. Requested by the AoC 2018 session. Statements are Fable's drafts: a false one stops the lane and goes to Matt (D3688/D3682). ~45 min. After step 3.\n\nProgress (Sonnet lane): Proofs/PropagatorLaws.sw adds lawful theorems for forward, full, byNeighbours (with near), is, different, equation, allDifferent (checkOnly vacuous), Constraint.NeedsScope for link, different, checkOnly, is, allDifferent, equation, linearSystem, linear, plus Constraint.Lawful and Constraint.lawfulOfProblem. Audit: 46 theorems pass; break checks fail in 7 families. Not done: linearSystemLawful (step 5). Model result: sonnet, worked, ~30 min (est. 45).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
