@@ -1,5 +1,5 @@
 {
-  "next": 6225,
+  "next": 6231,
   "tickets": [
     {
       "id": 47,
@@ -46708,6 +46708,90 @@
         "chore"
       ],
       "body": "",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6225,
+      "title": "[Sonnet] Std: total Rat division (D3999): Rat.inv/div without the proof, inv 0 = 0; invZero, divZero, mulInv/divMul with [auto nonzero], divChecked; docs (rat-literals.md §12 stage 1)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "feature"
+      ],
+      "body": "Matt answered D3999-D4001, D4003 yes on 7 Dec. docs/proposals/rat-literals.md §6, §12.1. Update Rat/Field.sw lemmas and their uses.",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6226,
+      "title": "[Opus] Elaborator: whole, negative and decimal numerals and exact / at an expected Rat (D4000, D4001, D4003); docs; examples (rat-literals.md §12 stage 2)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "feature"
+      ],
+      "body": "docs/proposals/rat-literals.md §3-5, §12.2.",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6227,
+      "title": "[Sonnet] Printing Rat in goals and hovers: closed values as 3/4, Rat.div as /, Rat.ofNat k as k (rat-literals.md §12 stage 4)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "feature"
+      ],
+      "body": "docs/proposals/rat-literals.md §7.",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6228,
+      "title": "[DeepSeek] Lint: literal division that loses something (1 / 2 defaulting to Nat) and a literal zero divisor (D4000; rat-literals.md §12 stage 5)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "feature"
+      ],
+      "body": "docs/proposals/rat-literals.md §12.5.",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6229,
+      "title": "[Sonnet] Std: Rat conversions: Rat.ofText, toDecimalText, Float.toRat, Rat.toFloat, floor/ceil/round (rat-literals.md §12 stage 6)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "feature"
+      ],
+      "body": "docs/proposals/rat-literals.md §12.6.",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6230,
+      "title": "[Opus] Check: Rat at an export: proof fields check nothing at the JS boundary (D702), so JS could pass den 0 or unreduced and break == (rat-literals.md §12 stage 7)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "feature"
+      ],
+      "body": "docs/proposals/rat-literals.md §12.7. Read first; if true, a checked codec as SafeNat has, or refuse at exports.",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
