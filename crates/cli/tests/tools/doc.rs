@@ -272,9 +272,9 @@ fn without_theorems_nothing_is_checked() {
 /// within a group, search's own order.
 #[test]
 fn theorems_are_ranked_for_filter_map_map_and_add() {
-    let (_, report) = json(&["List.filterMap", "--theorems", "30"]);
+    let (_, report) = json(&["List.filterMap", "--theorems", "40"]);
     let theorems = shown(&report);
-    // 9 rewrites named after it, in search's order, then the other
+    // 11 rewrites named after it, in search's order, then the other
     // theorems named after it, then the rest (the digit lemma).
     let rewrites: Vec<&str> = theorems
         .iter()
@@ -289,10 +289,12 @@ fn theorems_are_ranked_for_filter_map_map_and_add() {
             "Std.List.filterMapAppend",
             "Std.List.filterMapIf",
             "Std.List.filterMapAll",
+            "Std.List.filterMapNone",
             "Std.List.filterMapCong",
             "Std.List.filterMapCongMem",
             "Std.List.filterMapMapSelf",
             "Std.List.filterMapSomeMem",
+            "Std.List.filterMapOnly",
         ]
     );
     let group_of = |name: &str| theorems.iter().find(|(n, _)| *n == name).map(|(_, g)| *g);
