@@ -46847,21 +46847,23 @@
     {
       "id": 6234,
       "title": "[Opus] Decimals wait for their type like whole numerals (let h := 0.5 then r + h is a Rat); default stays Float; remove ladder step 2 and rat_leaf_decides (rat-default-decimals.md §9.1)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [
         "feature"
       ],
-      "body": "Not waiting on Matt (lane call in the note). docs/proposals/rat-default-decimals.md §9.1.",
+      "body": "Not waiting on Matt (lane call in the note). docs/proposals/rat-default-decimals.md §9.1.\n\nMerged 7 Dec: decimals wait (queue.rs), DECIMAL_DEFAULT in numbers.rs, ladder step 2 removed; methods on let-bound decimals resolve. Model result: Opus, worked, 21 min (est. 60).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "adb6ea898"
+      ]
     },
     {
       "id": 6235,
       "title": "[Opus] Flip the decimal default to Rat (D4004); notes, docs, examples walked one by one (rat-default-decimals.md §9.2)",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -46889,7 +46891,7 @@
     {
       "id": 6237,
       "title": "[Sonnet] Std Float's literal-only tests say Float, read one by one (rat-default-decimals.md §9.4; with D4004 stage)",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
