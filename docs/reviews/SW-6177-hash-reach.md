@@ -50,7 +50,7 @@ check meets.
 (`check.rs:454-458`), so nothing the check read is missing from what the walk reads.
 
 **Theorem bodies.** The walk skips a referenced theorem's body. The kernel never unfolds one
-while checking: `frozen` (`value.rs:4810`) is `def.proof && !program_running`, a theorem's
+while checking: `frozen` (`value.rs:4808`) is `def.proof && !program_running`, a theorem's
 type must be a proposition, and both `unfold_now` and `body_seen` test `frozen`. The walk
 skips on `theorem`, the kernel freezes on `proof`, and `theorem` implies `proof`, so the walk
 follows at least what the kernel can open (it also follows a plain `def` whose type is a
