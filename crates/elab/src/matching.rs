@@ -1003,7 +1003,7 @@ pub(crate) fn refined_guard(
             }
             match read.types[l]
                 .take()
-                .map_or_else(|| read_type(cx, base, l), |t| Ok((t, false)))?
+                .map_or_else(|| read_type(cx, base, l), Ok)?
             {
                 (ty, false) => type_terms.push(ty),
                 // Read as written: the occurrence test can't be trusted.
@@ -1488,14 +1488,16 @@ fn mixed_goal(cx: &Ctx, exprs: &[Scrut], goal: &Value, base: usize) -> Result<Op
 }
 
 /// What [`blocker`] read, for the generalisation after it: the variables'
-/// types and the goal it read back unfolded (`None` where it didn't, or
-/// had to read as written), so that they aren't read back again (SW-4600:
-/// a hypothesis `sb: (x + c).bits = Float.Model.roundRatio num 1 (-1074) z`
-/// unfolds to 884,024 nodes, read twice for each `match` in its scope), and
-/// what it found too large to read back.
+/// types as [`read_type`] reads them (with whether as written), and the
+/// goal it read back unfolded (`None` where it didn't, or had to read as
+/// written), so that they aren't read back again (SW-4600: a hypothesis
+/// `sb: (x + c).bits = Float.Model.roundRatio num 1 (-1074) z` unfolds to
+/// 884,024 nodes, read twice for each `match` in its scope; SW-6113: a type
+/// too large to read unfolded ran to the size limit twice), and what it
+/// found too large to read back.
 #[derive(Default)]
 struct Read {
-    types: Vec<Option<Term>>,
+    types: Vec<Option<(Term, bool)>>,
     goal: Option<Term>,
     /// The goal's error where it was too large to read back unfolded: the
     /// generalisation would run out the same way.
@@ -1562,20 +1564,17 @@ fn blocker(
     // same value back again only to run out again; so is what was read
     // back unfolded, which it would read again.
     let found_too_large = std::cell::RefCell::new(None);
-    // Only the goal's error is passed on: a variable's type too large is
-    // read as written by the generalisation too ([`read_type`]). The term
-    // and whether it is the unfolded one.
-    let read = |v: &Value, is_goal: bool| -> Result<(Term, bool)> {
+    // Only the goal's error is passed on: a variable's type is read as the
+    // generalisation reads it ([`read_type`]), as written where too large,
+    // and handed over either way. The goal's term and whether it is the
+    // unfolded one.
+    let read_goal = |v: &Value| -> Result<(Term, bool)> {
         match quote_internal(&g, base, v) {
             Err(e) => {
                 let e: Diagnostic = e.into();
                 match crate::undo::recoverable(cx, &e) {
                     true => {
-                        if is_goal {
-                            found_too_large.borrow_mut().get_or_insert(e);
-                        } else {
-                            crate::undo::recovered(cx);
-                        }
+                        found_too_large.borrow_mut().get_or_insert(e);
                         Ok((
                             stitchwort_core::value::quote_as_written(&g, base, v)?,
                             false,
@@ -1599,20 +1598,18 @@ fn blocker(
             if out.untouched[l] {
                 continue;
             }
-            let (ty, unfolded) = read(&cx.types[l], false)?;
+            let (ty, shown) = read_type(cx, base, l)?;
             if let Some(m) = first_meta(&ty, &unsolved_in_scope) {
                 return Ok(Some(m));
             }
-            if unfolded {
-                out.types[l] = Some(ty);
-            }
+            out.types[l] = Some((ty, shown));
         }
         if cx.e.attempt.queue.len() == 0 {
             return Ok(None);
         }
         let pending = crate::queue::pending(cx)?;
         let is_pending = |m: usize| pending.contains(&m) && Some(m) != own;
-        let (goal_term, unfolded) = read(goal, true)?;
+        let (goal_term, unfolded) = read_goal(goal)?;
         let m = first_meta(&goal_term, &is_pending);
         if unfolded {
             out.goal = Some(goal_term);
@@ -1752,7 +1749,7 @@ fn generalised_now(
                     // Never copied, so never read (`cannot_occur` passes over it).
                     true => Ok((Term::Refl, false)),
                     false => match read_before.types.get_mut(l).and_then(Option::take) {
-                        Some(ty) => Ok((ty, false)),
+                        Some(read) => Ok(read),
                         None => read_type(cx, base, l).map_err(in_match),
                     },
                 },
