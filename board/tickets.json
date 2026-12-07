@@ -1,5 +1,5 @@
 {
-  "next": 6198,
+  "next": 6199,
   "tickets": [
     {
       "id": 47,
@@ -45082,15 +45082,18 @@
     {
       "id": 6122,
       "title": "Dictionary scan computes in full: a dot call on a lemma with a pending auto dictionary (e.g. (List.sumIsSumBy reached.toList).flipped) reads its type back unfolded in interfaces.rs scanned → quote_at_most (capped by size, not steps), running an expensive argument (AoC 2026 day 5's whole graph search, >250M steps). Fix: quote folded for the scan, cap by steps, or solve against the expected type first in the dot form",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-6111 (Opus, sample: dot::prefix_form → infer → finish_application → found_dictionaries → interfaces::find_ready_dictionaries → force_now). Workaround: Std.Eq.flipped (List.sumIsSumBy …). Repro: day 5 part2Sum calc step 3. Opus, 45 min.\n\nSibling: SW-6127 (match generalisation, same quote_at_most size-only cap). Consider fixing both together.",
+      "body": "Found by SW-6111 (Opus, sample: dot::prefix_form → infer → finish_application → found_dictionaries → interfaces::find_ready_dictionaries → force_now). Workaround: Std.Eq.flipped (List.sumIsSumBy …). Repro: day 5 part2Sum calc step 3. Opus, 45 min.\n\nSibling: SW-6127 (match generalisation, same quote_at_most size-only cap). Consider fixing both together.\n\nMerged 7 Dec: interfaces::scanned reads back under Budget::limited (2M steps) then folds. part2Sum 221.6M steps/7.17 s to 2.1M/67 ms; day 5 uncached 14.8 s to 7.7 s; day 5 back to the dot form. Hashes unchanged. Probe check_work::finding_a_dictionary_does_not_build_the_graph_its_type_mentions. Model result: Opus, worked, 18 min (est. 45).",
       "created": "2026-12-05",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "d4545242c",
+        "2f51a53b1"
+      ]
     },
     {
       "id": 6123,
@@ -46232,6 +46235,19 @@
         "2cd35e3e5",
         "cc0b9894b"
       ]
+    },
+    {
+      "id": 6198,
+      "title": "Step caps for has_unsolved/normal_form_meets read-backs; unifier forced_rules runs a closed graph (ignored graph probe)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "From SW-6122 (7 Dec). (1) has_unsolved / normal_form_meets read back with the same size-only cap SW-6122 fixed in interfaces::scanned (and SW-6127 in matching normals): give them a step cap too, measured with a probe first. (2) A dot-call lemma over a closed graph still runs past 400M steps in the unifier's forced_rules via unifies_with_instances (same site as the ignored 'graph' probe in crates/bench/tests/check_work.rs). Profile and fix that site. Opus, est. 45 min, profile first.\n",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
     }
   ]
 }
