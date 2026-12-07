@@ -261,6 +261,13 @@ builtins! {
     LexLess = "Nat.LexLess": Data,
     LexKeepsFirst = "Nat.lexKeepsFirst": Def => "a1 a2 b1 b2 k lex no h",
     LexSecondLess = "Nat.lexSecondLess": Def => "a1 a2 b1 b2 k lex no h",
+    // and these for three and four parts, `decreasing (m1, m2, m3)`
+    LexLess3 = "Nat.LexLess3": Data,
+    Lex3KeepsFirst = "Nat.lex3KeepsFirst": Def => "a1 a2 a3 b1 b2 b3 k lex no h",
+    Lex3Rest = "Nat.lex3Rest": Def => "a1 a2 a3 b1 b2 b3 lex no",
+    LexLess4 = "Nat.LexLess4": Data,
+    Lex4KeepsFirst = "Nat.lex4KeepsFirst": Def => "a1 a2 a3 a4 b1 b2 b3 b4 k lex no h",
+    Lex4Rest = "Nat.lex4Rest": Def => "a1 a2 a3 a4 b1 b2 b3 b4 lex no",
     // Numbers: syntax and natives
     Nat = "Nat": Data,
     Zero = "Zero": Ctor(Builtin::Nat),

@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-DECREASING] Error: a lexicographic measure has at most 4 parts; this one has 5
+   ╭─[ reject/decreasing-lex-five.sw:6:16 ]
+   │
+ 6 │     decreasing (a, b, c, d, e)
+   │                ───────┬───────  
+   │                       ╰───────── this measure
+───╯

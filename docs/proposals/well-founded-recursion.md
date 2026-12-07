@@ -1680,8 +1680,10 @@ single measures too.
   m`, or `m + 1` the same as `m` and `j < Succ j`), the equations in scope, and the three ways to
   give a proof. `examples/reject/decreasing-lex-increase.sw`.
 - `omega` that finds neither half: `E-OMEGA`, naming both alternatives.
-- `decreasing (a, (b, c))`: `E-DECREASING`, "a lexicographic measure is a pair of `Nat`s; longer
-  tuples aren't supported yet". `examples/reject/decreasing-lex-triple.sw`.
+- Three and four parts came later (SW-6207, `docs/proposals/decreasing-lex-tuples.md`):
+  `Nat.LexLess3` and `Nat.LexLess4`; five or more is `E-DECREASING`, "a lexicographic measure has
+  at most 4 parts". `examples/reject/decreasing-lex-triple.sw` (a part grows while a later one
+  drops) and `examples/reject/decreasing-lex-five.sw`.
 - A part that isn't a `Nat`: `E-TYPE-MISMATCH`, as for one measure.
 
 ### 3d.6 As built

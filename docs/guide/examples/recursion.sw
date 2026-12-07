@@ -70,6 +70,18 @@ def ackermann (m n: Nat): Nat
 test "ackermann" := ackermann 2 3 == 9
 -- end lexicographic
 
+-- begin lexicographic-triple
+def minutesLeft (days hours minutes: Nat): Nat
+    decreasing (days, hours, minutes)
+:=
+  if fewerMinutes: minutes - 1 < minutes then 1 + minutesLeft days hours (minutes - 1)
+  else if fewerHours: hours - 1 < hours then 1 + minutesLeft days (hours - 1) 59
+  else if fewerDays: days - 1 < days then 1 + minutesLeft (days - 1) 23 59
+  else 0
+
+test "minutesLeft" := minutesLeft 0 2 30 == 150 ∧ minutesLeft 1 0 0 == 1440
+-- end lexicographic-triple
+
 -- begin abilities
 def paths (unvisited: Set Nat) (n: Nat): {Fail} Nat
     decreasing unvisited.size
