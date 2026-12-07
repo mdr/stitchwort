@@ -397,9 +397,15 @@ pub(crate) fn check_induct(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Te
     }
     let mark = cx.mark();
     // The statement as written, where the goal is it ([`Ctx::statement`]).
-    let stated = (cx.statement.as_ref())
-        .filter(|s| s.at == expr.span() && s.level == base)
-        .map(|s| s.term.clone());
+    // Without one, the goal as written: a case's own type is the motive at
+    // the equation's right side (`0 ≤ [].length` for `countAbove k []`), so
+    // only a term with the call in it can show the call for each case.
+    let stated = match (cx.statement.as_ref()).filter(|s| s.at == expr.span() && s.level == base) {
+        Some(s) => Some(s.term.clone()),
+        None => stitchwort_core::value::quote_as_written(&g, base, goal)
+            .ok()
+            .map(Rc::new),
+    };
     let built = (|| -> Result<(Term, Value, Option<Term>)> {
         // The motive's parameters, bound; the targets map onto them.
         let mut cur = (*motive_ty).clone();
