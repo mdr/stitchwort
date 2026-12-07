@@ -44933,12 +44933,12 @@
     {
       "id": 6113,
       "title": "Lazy natives stage 3: match generalisation's capped route (a4 and the day 5 match form)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "lazy-natives.md §7 stage 3. Opus, 45 min. After stage 1; independent of stage 2.\n\nAfter SW-6111: probe a4 already under budget with stage 2; day 5 didn't need this (SW-6124 found its site is the scrutinee read-back, SW-6127). Re-evaluate before building.",
+      "body": "lazy-natives.md §7 stage 3. Opus, 45 min. After stage 1; independent of stage 2.\n\nAfter SW-6111: probe a4 already under budget with stage 2; day 5 didn't need this (SW-6124 found its site is the scrutinee read-back, SW-6127). Re-evaluate before building.\n\n00:28 Started (Opus, est. 45 min). Re-evaluated: probes a1 4,386, a3 7,574, a4 7,017, a8 3,309, a9 3,418 steps (setup 2,852); day 5 uncached 16.0 s, cached 0.09 s, its cost is part2Sum (221.6M steps, SW-6122 site). Stage 3 as specified has nothing to win. Found a measured match-generalisation cost on the day 5 first form (probe a4b, scrutinee mentions the hypothesis variable): blocker and read_type both read a too-large hypothesis type to the 2M-node limit. Fix: blocker hands its read_type result over; a4b 45.2M -> 25.2M steps, terms/hashes unchanged (c26249461). Left: capped route for variable types (design change, propose a ticket). docs/reviews/SW-6113-stage3-reevaluation.md. 00:41 to review.\n",
       "created": "2026-12-05",
       "updated": "2026-12-07",
       "commits": []
