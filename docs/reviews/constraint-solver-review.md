@@ -310,3 +310,97 @@ replacing `linkFully` and `neighbours`.
 - Search returns `Completeness`: `Complete result` or `Unbounded variables
   found`; `only` gives `Complete (SeveralSolutions …)` once two are found,
   even if search didn't finish.
+
+# Design: solving equations together (Fable, 7 Dec 2026)
+
+A paper design, after day 7 part 2 showed local propagation isn't enough. Nothing
+was run and no answer was computed.
+
+**The problem.** `deduce` solves one unknown at a time. In day 7 part 2, X's
+connected part of the input has 791 locations and 677 independent equations
+(68 "at", 321 midpoints). X is fixed by the system as a whole, but by no chain of
+one-unknown steps: propagation settles 293 of the 936 locations, and X isn't
+one of them. Separately, instruction 749 (`CGRSFQ is between VQSGGM and HS`)
+has a half-point midpoint. CGRSFQ appears nowhere else, but all three names
+are in X's part of the input, and the conflict fails the whole `deduce`.
+
+**Three layers; the solver core doesn't change.**
+1. `Aoc.Common.Linear`, a pure module. An equation is data,
+   `LinearEquation v d = { terms: Map v <coefficient>, constant: d }`, meaning
+   Σ coefficient·variable = constant. `eliminate` takes equations and returns
+   reduced rows. It knows nothing of the solver and is proved on its own.
+2. `Constraint.linear equation`, one per instruction. `holds` is the equation;
+   its propagator is today's one-unknown rule, derived from the coefficients
+   rather than hand-written `Deduction`s. `Constraint.equation` stays for
+   non-linear equations.
+3. `Constraint.linearSystem equations`, a global constraint like
+   `allDifferent`. `holds` is "all hold". Its propagator puts in the settled
+   values, eliminates, and emits `Keep x {value}` for every row left with one
+   variable (`Keep x {}` when none fits). It wakes `WhenSettled`.
+
+Day 7 states both: the per-instruction constraints are cheap and name the
+instruction in a conflict; the system adds strength.
+
+**Why it stays open.** Other global constraints use the same slot as
+`allDifferent`. Bounds and inequalities are a different growth: an interval
+form in `Values`/`Domain`, `AtLeast`/`AtMost` prunings, and per-equation bounds
+propagation from the same coefficients (all Gecode's linear propagators do).
+Nonlinear equations keep `Deduction`s; a product with a settled factor can
+later be handed to the system as a linear row, as CLP(Q,R) does. Rejected: a
+tool only beside `deduce` (it can't combine with search or other constraints),
+and a store of linear relations (relations between variables aren't
+per-variable information; it would shape the store around one puzzle).
+
+**Values.** Coefficients are scalars, and constants and values stay in `d`, so
+coordinates are one variable each and one elimination serves both axes. `d`
+needs zero, add, negate and scaling by a coefficient (plus exact division in
+the integer variant).
+
+**Law and termination.** The law is unchanged and per propagator. Every row
+elimination produces is a combination of the system's equations with settled
+values put in, so any assignment within the store that satisfies `holds`
+satisfies every row; for a row `a·x = c` it has `x = c/a`, so `Keep x {c/a}`
+keeps it. The proof needs one lemma, "derived rows are consequences": no rank,
+uniqueness or equivalence. Propagation's measure is untouched, since the
+propagator only emits `Keep`; elimination recurses on the rows not yet used as
+pivots. A later theorem, "the reduced rows imply the originals", gives
+"anything not settled really is free".
+
+**Cost (estimated).** Dense elimination on X's part is about 3.6 × 10⁸ steps,
+too slow. Sparse rows (`Map v coefficient`) pivoting on the fewest entries
+eliminate the "at" and offset rows with no fill-in, leaving 321 midpoint rows
+over about 435 unknowns: at most about 4.5 × 10⁷ steps, probably far fewer. The
+propagator is stateless and re-eliminates on each wake (about twice in
+`deduce`). Measure on the first build, with a 60 s stop point.
+
+**Conflicts: the options.**
+1. Global, first conflict (today): simple theorems, but an irrelevant mistake
+   blocks every answer.
+2. Collect: `deduce` returns what it settled plus every conflict. Cheap, but if
+   the problem has no solution the values have no stated meaning.
+3. Supports: each settled value and conflict carries the instructions it rests
+   on, so a value means "these instructions force this", true even if the
+   whole is inconsistent. More work. Fable's recommendation.
+4. Wholeness separate: values are rationals, the system stays consistent, and
+   non-whole points are checked for where they matter.
+
+**Literature.** Gecode's linear propagators reason about one constraint at a
+time ([reference](https://www.gecode.org/doc-latest/reference/group__TaskModelIntLI.html)).
+Feydy and Stuckey (Constraints, 2009) use Gauss-Jordan elimination over systems
+of linear constraints to build stronger propagators, the precedent for layer 3
+([record](https://research.monash.edu/en/publications/propagating-systems-of-dense-linear-integer-constraints/)).
+CLP(Q,R) works over rationals, with nonlinear constraints passive until enough
+is known ([manual](https://www.swi-prolog.org/pldoc/man?section=clpqr)).
+CP-SAT's presolve keeps affine relations between variables
+([PresolveContext](https://developers.google.com/optimization/reference/sat/presolve_context/PresolveContext)).
+Bareiss: fraction-free elimination ([Wikipedia](https://en.wikipedia.org/wiki/Bareiss_algorithm)).
+
+**Decisions (Matt, 7 Dec 2026).**
+- Rationals, not Fable's integers with gcd: `Rat` goes into std, and
+  elimination is ordinary Gaussian elimination over a field. A half point is
+  a value, not a mistake (replacing decision 3 above), and wholeness is
+  checked where it matters (option 4). Day 7 probably gets its own
+  coordinates type over `Rat`, since `Coords` is `Int`.
+- Still open: the three layers, `Constraint.linear` carrying coefficients,
+  day 7 stating both forms, the names, and whether supports are still wanted
+  once rationals remove this conflict.
