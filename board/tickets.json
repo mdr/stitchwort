@@ -46111,8 +46111,8 @@
     {
       "id": 6191,
       "title": "E-INSTANCE-NONE on an = whose side performs an effect spans the whole definition and doesn't say the side performs",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "DeepSeek",
       "where": "",
       "labels": [],
       "epic": "editor-playground",
