@@ -173,6 +173,9 @@ impl Session {
             Target::Theorems { namespaces, only } => {
                 let names: Vec<String> = if namespaces.is_empty() {
                     let mut own = BTreeSet::new();
+                    // Every name that is nowhere, so a batch says so for
+                    // each rather than for the first.
+                    let mut missing = Vec::new();
                     for full in only {
                         let owner = known
                             .iter()
@@ -218,10 +221,13 @@ impl Session {
                                     if let Some(hint) = only_takes_theorems_hint(full, analysis) {
                                         diagnostic = diagnostic.with_note(hint);
                                     }
-                                    return Err(vec![diagnostic]);
+                                    missing.push(diagnostic);
                                 }
                             }
                         }
+                    }
+                    if !missing.is_empty() {
+                        return Err(nothing_checked(missing, only.len()));
                     }
                     own.into_iter().collect()
                 } else {
@@ -303,16 +309,22 @@ impl Session {
                     }
                 })
                 .collect();
-            let plan = plan_theorems(&syntax, only).map_err(|mut diagnostic| {
-                if let Some(full) = only.iter().find(|full| {
-                    diagnostic
-                        .message
-                        .starts_with(&format!("there's no theorem `{full}`"))
-                }) && let Some(hint) = only_takes_theorems_hint(full, analysis)
-                {
-                    diagnostic = diagnostic.with_note(hint);
-                }
-                vec![diagnostic]
+            let plan = plan_theorems(&syntax, only).map_err(|diagnostics| {
+                let named = only.len();
+                nothing_checked(diagnostics, named)
+                    .into_iter()
+                    .map(|mut diagnostic| {
+                        if let Some(full) = only.iter().find(|full| {
+                            diagnostic
+                                .message
+                                .starts_with(&format!("there's no theorem `{full}`"))
+                        }) && let Some(hint) = only_takes_theorems_hint(full, analysis)
+                        {
+                            diagnostic = diagnostic.with_note(hint);
+                        }
+                        diagnostic
+                    })
+                    .collect::<Vec<_>>()
             })?;
             self.elab.options.skip_theorems = plan.skip;
             counted = Some(TheoremCount {
@@ -966,6 +978,20 @@ pub fn run_unknown_namespace(project: &str, name: &str, analysis: &Analysis) -> 
         d = d.with_note(format!("did you mean `{namespace}.{rest}`?"));
     }
     d
+}
+
+/// `--only`'s errors for names that aren't theorems: one is reported for
+/// each, and since none of the theorems is checked while any name is
+/// wrong, the first says so when other names were given (SW-3596).
+fn nothing_checked(mut errors: Vec<Diagnostic>, named: usize) -> Vec<Diagnostic> {
+    if named > errors.len()
+        && let Some(first) = errors.first_mut()
+    {
+        *first = first.clone().with_note(
+            "none of the other theorems named was checked: fix the names here and run again",
+        );
+    }
+    errors
 }
 
 /// A hint for `E-UNKNOWN-THEOREM`: `name` is a namespace, or a prefix of

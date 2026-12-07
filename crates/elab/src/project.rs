@@ -747,9 +747,11 @@ fn quoted_list(items: &[String]) -> String {
 pub fn plan_theorems(
     namespaces: &[PlanNamespace],
     only: &[String],
-) -> Result<TheoremPlan, Diagnostic> {
+) -> Result<TheoremPlan, Vec<Diagnostic>> {
     let unknown = |message: String| Diagnostic::error("E-UNKNOWN-THEOREM", message);
-    // Every name in `only` must be a theorem of a pruned namespace.
+    // Every name in `only` must be a theorem of a pruned namespace; each
+    // that isn't is reported, so a batch with one bad name says so for all.
+    let mut errors = Vec::new();
     for full in only {
         let mut found: Option<(&str, bool, bool)> = None;
         for ns in namespaces {
@@ -776,7 +778,8 @@ pub fn plan_theorems(
         match found {
             None => {
                 if let Some(private) = proof_private_prefix(namespaces, full) {
-                    return Err(private);
+                    errors.push(private);
+                    continue;
                 }
                 let mut message =
                     format!("there's no theorem `{full}` in the namespaces being checked");
@@ -784,19 +787,22 @@ pub fn plan_theorems(
                 if !suggestions.is_empty() {
                     message.push_str(&format!("; did you mean {}?", quoted_list(&suggestions)));
                 }
-                return Err(unknown(message));
+                errors.push(unknown(message));
             }
             Some((_, _, false)) => {
-                return Err(unknown(format!("`{full}` is not a theorem")));
+                errors.push(unknown(format!("`{full}` is not a theorem")));
             }
             Some((ns, false, true)) => {
-                return Err(unknown(format!(
+                errors.push(unknown(format!(
                     "theorem `{full}` is in namespace {ns}, which is only checked as what \
                      others use; name {ns} too"
                 )));
             }
             Some((_, true, true)) => {}
         }
+    }
+    if !errors.is_empty() {
+        return Err(errors);
     }
     let only: BTreeSet<&str> = only.iter().map(String::as_str).collect();
     let mut plan = TheoremPlan::default();
