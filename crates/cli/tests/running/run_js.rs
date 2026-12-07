@@ -288,6 +288,34 @@ def main () : {IO} () :=
     assert_eq!(text(&js.stdout), "124999750000\n3\n");
 }
 
+/// SW-3802: the generator writes a list literal in a loop, so its length
+/// doesn't use the generator's stack (a 20,000-element literal used to hit
+/// the depth guard in a debug build, and, in any build, a stack this small).
+#[test]
+fn a_long_list_literal_generates_in_a_small_stack() {
+    const SMALL: usize = 2 * 1024 * 1024;
+    let elements: Vec<String> = (0..20_000).map(|i| i.to_string()).collect();
+    let source = format!(
+        "import Std (List, Nat)\n\ndef xs: List Nat := [{}]\n\ndef main () : {{IO}} () := IO.print (Nat.toText xs.length)\n",
+        elements.join(", ")
+    );
+    let generated = stitchwort_cli::driver::with_stack(SMALL, move || {
+        let mut session = stitchwort_cli::driver::Session::for_stack(SMALL);
+        session
+            .load("long.sw", &source)
+            .unwrap_or_else(|e| panic!("{e:?}"));
+        let main = session.main().expect("a main");
+        session
+            .extract_program(&main)
+            .map(|program| program.module.len())
+            .map_err(|d| d.message)
+    });
+    assert!(
+        matches!(generated, Ok(len) if len > 20_000),
+        "{generated:?}"
+    );
+}
+
 /// Running out of the engine's resources (here, a string too long for it)
 /// is E-RESOURCE, pointing at `main`, after what was printed before. The
 /// length comes from the input, so the checker can't compute it first.

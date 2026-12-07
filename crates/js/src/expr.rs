@@ -147,22 +147,60 @@ impl<'g> Gen<'g> {
                 if let Some(i) = self.unboxed(*d) {
                     return self.expr(&args[i], env);
                 }
-                let ctor = &data.ctors()[*c];
-                let mut fields = Vec::new();
-                if !data.record() {
-                    fields.push(format!("tag: \"{}\"", ctor.name));
-                }
-                for (f, (erased, arg)) in ctor.field_erased.iter().zip(args).enumerate() {
-                    if !erased {
-                        let key = ts_key(&field_key_at(self.g, *d, *c, f));
-                        fields.push(format!("{key}: {}", self.expr(arg, env)?));
+                // A chain of constructors of one type, each in the last field
+                // of the one before (a list literal's `Cons`es), is written
+                // in a loop: its length is not the generator's depth.
+                let (mut before, mut after) = (String::new(), Vec::new());
+                let mut level = term.strip_loc();
+                let innermost = loop {
+                    let Term::Ctor(_, c, args) = level else {
+                        unreachable!("a chain of constructors")
+                    };
+                    let ctor = &data.ctors()[*c];
+                    let next = (ctor.field_erased.iter().zip(args).enumerate())
+                        .rfind(|(_, (erased, arg))| {
+                            !**erased && matches!(arg.strip_loc(), Term::Ctor(e, _, _) if e == d)
+                        })
+                        .map(|(f, _)| f);
+                    let mut fields = Vec::new();
+                    if !data.record() {
+                        fields.push(format!("tag: \"{}\"", ctor.name));
                     }
-                }
-                if fields.is_empty() {
-                    "{}".into()
-                } else {
-                    format!("{{ {} }}", fields.join(", "))
-                }
+                    let mut written = |range: std::ops::Range<usize>| -> Fallible<Vec<String>> {
+                        let mut out = Vec::new();
+                        for f in range {
+                            if !ctor.field_erased[f] {
+                                let key = ts_key(&field_key_at(self.g, *d, *c, f));
+                                out.push(format!("{key}: {}", self.expr(&args[f], env)?));
+                            }
+                        }
+                        Ok(out)
+                    };
+                    let Some(next) = next else {
+                        fields.extend(written(0..args.len())?);
+                        break if fields.is_empty() {
+                            "{}".to_string()
+                        } else {
+                            format!("{{ {} }}", fields.join(", "))
+                        };
+                    };
+                    fields.extend(written(0..next)?);
+                    let rest = written(next + 1..args.len())?;
+                    let key = ts_key(&field_key_at(self.g, *d, *c, next));
+                    before.push_str(&format!(
+                        "{{ {}{}{key}: ",
+                        fields.join(", "),
+                        if fields.is_empty() { "" } else { ", " }
+                    ));
+                    after.push(if rest.is_empty() {
+                        " }".to_string()
+                    } else {
+                        format!(", {} }}", rest.join(", "))
+                    });
+                    level = args[next].strip_loc();
+                };
+                after.reverse();
+                format!("{before}{innermost}{}", after.concat())
             }
             // Proofs are erased, and transport along an equality does
             // nothing, except along a proof that relies on an open goal,
