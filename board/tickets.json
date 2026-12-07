@@ -46604,7 +46604,7 @@
     {
       "id": 6218,
       "title": "[Sonnet] Deriving == fails for a sum type with an [auto ordV: Ord v] parameter whose constructor holds a Set v: 'two different DecEq p dictionaries are in scope: %p3.eq and decEqV' (AoC 2018 day 7, Completeness)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
