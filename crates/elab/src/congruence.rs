@@ -21,14 +21,16 @@
 //! call.
 
 use std::cell::Cell;
+use std::cmp::Ordering;
 use std::rc::Rc;
 
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::eval;
-use stitchwort_core::{DataId, DefId, Ev, Icit, Name, Term, Value};
+use stitchwort_core::{DataId, DefId, Ev, Icit, Name, ProofMark, Term, Value};
 
-use crate::decreasing::{Binder, map_vars, split_pis};
+use crate::decreasing::{Binder, lams, map_vars, pis, split_pis};
 use crate::matching::same;
+use crate::term_util::apps;
 use crate::{Elaborator, Global, Result};
 
 /// The suffixes of `F`'s congruence lemmas for `rewrite`, in the order they
@@ -264,6 +266,20 @@ pub(crate) fn lookup(e: &Elaborator, f: DefId) -> Result<Lookup> {
     let name = g.def(f).name().to_string();
     let lemma_name = format!("{name}Cong");
     let r = &g.env.registry();
+    if [Builtin::BindDv, Builtin::BindIn]
+        .iter()
+        .any(|&b| r.def(b) == Some(f))
+        && let Some((proof, statement)) = funext_cong(e, f)?
+    {
+        let name = format!("the built-in congruence of `{name}`");
+        return match validate_statement(g, f, proof, name.clone(), &statement)? {
+            Ok(desc) => Ok(Lookup::Found(Rc::new(desc))),
+            Err(why) => Err(stitchwort_syntax::Diagnostic::error(
+                "E-DECREASING",
+                format!("internal error: {name} isn't a congruence lemma: {why}"),
+            )),
+        };
+    }
     let lemma = if Some(f) == r.def(Builtin::ElimDec) {
         r.def(Builtin::ElimDecCong)
     } else if Some(f) == r.def(Builtin::IfThenElse) {
@@ -286,11 +302,164 @@ pub(crate) fn lookup(e: &Elaborator, f: DefId) -> Result<Lookup> {
     })
 }
 
+/// A congruence lemma for `F` built here rather than looked up, for the
+/// functions whose congruence can't be stated in source: `Effect.bindDv`
+/// and `Effect.bindIn`, whose two sides are computations in a row variable,
+/// which the elaborator runs rather than compares (`check::pure_first`; the
+/// same gap as the `{Fail} b` binder in docs/proposals/effect-polymorphism.md,
+/// "As built (stage 0)"). Its statement
+/// is `F`'s parameters with its one function parameter `c` twice, then
+/// `(x: A) → c1 x = c2 x`, proving `F … c1 … = F … c2 …`; its proof is
+/// `Eq.cong (c => F … c …) (Quot.funext A (x => B) c1 c2 same)`, annotated
+/// with the statement. The kernel checks it where `decreasing` uses it.
+/// `None` when `F` doesn't have that shape (exactly one explicit function
+/// parameter, of one explicit argument, that nothing after it depends on)
+/// or `Quot.funext` isn't loaded.
+fn funext_cong(e: &Elaborator, f: DefId) -> Result<Option<(Term, Term)>> {
+    let g = &e.ev();
+    let found = |name: &str| {
+        [format!("Std.{name}"), name.to_string()]
+            .into_iter()
+            .find_map(|k| match e.scope.get(&k) {
+                Some((Global::Def(id), _)) => Some(id),
+                _ => None,
+            })
+    };
+    let (Some(cong), Some(funext)) = (g.env.registry().def(Builtin::Cong), found("Quot.funext"))
+    else {
+        return Ok(None);
+    };
+    let (ftel, fres) = split_pis(g.def(f).ty(), None);
+    let n = ftel.len();
+    let functions: Vec<usize> = (0..n)
+        .filter(|&j| {
+            ftel[j].icit == Icit::Explicit && matches!(ftel[j].ty.strip_loc(), Term::Pi(..))
+        })
+        .collect();
+    let [i] = functions[..] else {
+        return Ok(None);
+    };
+    let Term::Pi(x, Icit::Explicit, dom, cod, _) = ftel[i].ty.strip_loc() else {
+        return Ok(None);
+    };
+    if (i + 1..n).any(|l| ftel[l].ty.mentions(l - 1 - i)) || fres.mentions(n - 1 - i) {
+        return Ok(None);
+    }
+    let c = &ftel[i];
+    let copy = |suffix: &str, ty: Term| Binder {
+        name: format!("{}{suffix}", c.name).as_str().into(),
+        icit: c.icit,
+        ty,
+    };
+    // `F`'s parameters, with `c2` after `c1` (`c`).
+    let mut tel: Vec<Binder> = ftel[..i].to_vec();
+    tel.push(copy("1", c.ty.clone()));
+    tel.push(copy("2", c.ty.shift(g, 1, 0)?));
+    for (j, b) in ftel.iter().enumerate().skip(i + 1) {
+        tel.push(Binder {
+            name: b.name.clone(),
+            icit: b.icit,
+            ty: b.ty.shift(g, 1, j - 1 - i)?,
+        });
+    }
+    // The premise, `(x: A) → c1 x = c2 x`, under the n + 1 parameters.
+    let applied = |ix: usize| {
+        Term::App(
+            Rc::new(Term::Var(ix)),
+            Rc::new(Term::Var(0)),
+            Icit::Explicit,
+        )
+    };
+    tel.push(Binder {
+        name: "same".into(),
+        icit: Icit::Explicit,
+        ty: Term::Pi(
+            x.clone(),
+            Icit::Explicit,
+            Rc::new(dom.shift(g, n + 1 - i, 0)?),
+            Rc::new(Term::Eq(
+                Some(Rc::new(cod.shift(g, n + 1 - i, 1)?)),
+                Rc::new(applied(n + 1 - i)),
+                Rc::new(applied(n - i)),
+            )),
+            ProofMark::Unknown,
+        ),
+    });
+    // Under all n + 2: `F`'s result, and `F` called with `c` the parameter
+    // at `level`, or (`None`) a variable bound just inside them.
+    let depth = n + 2;
+    let res = fres.shift(g, 1, n - 1 - i)?.shift(g, 1, 0)?;
+    let call = |level: Option<usize>| {
+        let inner = depth + usize::from(level.is_none());
+        let args = (0..n).map(|p| {
+            let a = match (p.cmp(&i), level) {
+                (Ordering::Less, _) => Term::Var(inner - 1 - p),
+                (Ordering::Equal, Some(l)) => Term::Var(inner - 1 - l),
+                (Ordering::Equal, None) => Term::Var(0),
+                (Ordering::Greater, _) => Term::Var(inner - 2 - p),
+            };
+            (a, ftel[p].icit)
+        });
+        apps(Term::Def(f), args)
+    };
+    let statement = pis(
+        &tel,
+        Term::Eq(
+            Some(Rc::new(res.clone())),
+            Rc::new(call(Some(i))),
+            Rc::new(call(Some(i + 1))),
+        ),
+    );
+    let (c1, c2) = (Term::Var(n + 1 - i), Term::Var(n - i));
+    let lifted = |t: &Term, cutoff: usize| t.shift(g, depth - i, cutoff);
+    let pointwise = apps(
+        Term::Def(funext),
+        [
+            lifted(dom, 0)?,
+            Term::Lam(
+                x.clone(),
+                Icit::Explicit,
+                Rc::new(lifted(cod, 1)?),
+                ProofMark::Unknown,
+            ),
+            c1.clone(),
+            c2.clone(),
+            Term::Var(0),
+        ]
+        .map(|a| (a, Icit::Explicit)),
+    );
+    let body = apps(
+        Term::Def(cong),
+        [
+            (lifted(&c.ty, 0)?, Icit::Implicit),
+            (res, Icit::Implicit),
+            (
+                Term::Lam(
+                    c.name.clone(),
+                    Icit::Explicit,
+                    Rc::new(call(None)),
+                    ProofMark::Unknown,
+                ),
+                Icit::Explicit,
+            ),
+            (c1, Icit::Implicit),
+            (c2, Icit::Implicit),
+            (pointwise, Icit::Explicit),
+        ],
+    );
+    let names: Vec<(Name, Icit)> = tel.iter().map(|b| (b.name.clone(), b.icit)).collect();
+    let proof = Term::Ann(Rc::new(lams(&names, body)), Rc::new(statement.clone()));
+    Ok(Some((proof, statement)))
+}
+
 /// What a congruence lemma `FCong` says, in terms of `F`'s parameters:
 /// `F`'s parameters in order, each callback `c` twice (`c1`, `c2`), then
 /// for each callback `(x…) -> c1 x… = c2 x…`, proving `F …c1… = F …c2…`.
 pub(crate) struct CongDesc {
-    pub(crate) lemma: DefId,
+    /// The lemma, or the proof [`funext_cong`] builds.
+    pub(crate) proof: Term,
+    /// What to call it in messages.
+    pub(crate) name: String,
     /// How many parameters `F` has, besides its effect-row parameters.
     pub(crate) params: usize,
     /// Where `F`'s effect-row parameters are among all its parameters: a
@@ -414,12 +583,25 @@ pub(crate) fn validate_cong(
     f: DefId,
     lemma: DefId,
 ) -> Result<std::result::Result<CongDesc, String>> {
+    let name = format!("`{}`", g.def(lemma).name());
+    validate_statement(g, f, Term::Def(lemma), name, g.def(lemma).ty())
+}
+
+/// [`validate_cong`] for a proof `proof` of the statement `statement`,
+/// named `name` in messages.
+fn validate_statement(
+    g: &Ev,
+    f: DefId,
+    proof: Term,
+    name: String,
+    statement: &Term,
+) -> Result<std::result::Result<CongDesc, String>> {
     let f_name = g.def(f).name().to_string();
     let (ftel, fres) = split_pis(g.def(f).ty(), None);
     // `F`'s effect-row parameters are the empty row's in a congruence lemma,
     // which is about `F`'s pure use (`List.map`'s `e`).
     let (ftel, fres, rows) = at_empty_row(g, ftel, fres)?;
-    let (ltel, lres) = split_pis(g.def(lemma).ty(), None);
+    let (ltel, lres) = split_pis(statement, None);
     let n = ftel.len();
     let total = ltel.len();
     if total <= n || (total - n) % 2 != 0 {
@@ -595,7 +777,8 @@ pub(crate) fn validate_cong(
         )));
     }
     Ok(Ok(CongDesc {
-        lemma,
+        proof,
+        name,
         params: n,
         rows,
         callbacks,

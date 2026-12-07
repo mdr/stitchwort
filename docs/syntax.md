@@ -1446,7 +1446,12 @@ theorem evensShort ∀ (n: Nat): List.length (evens n) <= n
 - In a function with an ability (`{Fail} Nat`), recursive calls work as in
   a pure one: one after another in `let`s (each later step is a function
   passed to `Effect.bind`, whose lemma is `Effect.bindCong`), with
-  `[decreasing := …]`, and in dot form.
+  `[decreasing := …]`, and in dot form. The same holds in a function
+  polymorphic in its row (`(g: Nat -> {e} Nat): {e} Nat`), whose steps are
+  passed to `Effect.bindDv` or `Effect.bindIn`: their congruences can't be
+  stated in source (an equation between computations in a row variable is
+  run, not compared), so `decreasing` builds them itself from
+  `Quot.funext`, and the kernel checks them.
 - When there's no cheap guard to test, `List.attach` (stage 3b) gives the
   function its proof instead: `xs.attach` is the elements of `xs`, each a
   `List.Member a xs`, a record of the element (`value`) and the proof that
