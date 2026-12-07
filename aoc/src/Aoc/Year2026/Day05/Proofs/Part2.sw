@@ -103,7 +103,7 @@ theorem part2Sum ∀ (buttons: List Button):
   calc solvePart2 buttons
     _ = reached.sumBy (key => key) := byComputing
     _ = reached.toList.sumBy (key => key) := Set.sumByToList reached (key => key)
-    _ = reached.toList.sum := Std.Eq.flipped (List.sumIsSumBy reached.toList)
+    _ = reached.toList.sum := (List.sumIsSumBy reached.toList).flipped
 
 theorem membersBelow ∀ (limit: Nat) (buttons: List Button) (value: Nat):
     value ∈ ((graphBelow limit buttons).reachable [0]).toList

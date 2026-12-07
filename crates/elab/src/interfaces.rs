@@ -47,6 +47,12 @@ const BUDGET: usize = 10_000;
 /// The most nodes [`scanned`] reads back of a normal form.
 const SCAN_LIMIT: u64 = 100_000;
 
+/// The most evaluation steps [`scanned`]'s read of a normal form may take.
+/// The node cap alone doesn't bound it: a call whose value is small can
+/// take any number of steps to compute (AoC 2026 day 5's graph search,
+/// 221.6 M steps under a lemma's type, SW-6122).
+const SCAN_STEPS: u64 = 2_000_000;
+
 /// What the elaborator knows about an interface, beyond its record.
 pub(crate) struct InterfaceInfo {
     /// The name of its methods' dictionary parameter: the interface's name
@@ -1551,10 +1557,15 @@ fn rigidly_distinct(cx: &Ctx, a: &Value, b: &Value) -> Result<bool> {
 
 /// `v` read back for the scans and recomputation below: its normal form,
 /// unless that has more than [`SCAN_LIMIT`] nodes (a call whose unfolding
-/// computes a large structure). Then calls are read back as calls, which is
-/// the same value and still shows the unknowns among their arguments.
+/// computes a large structure) or takes more than [`SCAN_STEPS`] steps to
+/// compute. Then calls are read back as calls, which is the same value and
+/// still shows the unknowns among their arguments.
 pub(crate) fn scanned(cx: &Ctx, v: &Value) -> Result<Term> {
-    match quote_at_most(&cx.g(), cx.level(), v, SCAN_LIMIT)? {
+    let g = cx.g();
+    let mut steps = SCAN_STEPS;
+    let read =
+        (g.machine.budget).limited(&mut steps, || quote_at_most(&g, cx.level(), v, SCAN_LIMIT))?;
+    match read.flatten() {
         Some(term) => Ok(term),
         None => cx.quote_folded(v),
     }
