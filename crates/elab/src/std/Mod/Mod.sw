@@ -354,10 +354,12 @@ theorem Mod.subNatAddNat ∀ [n: Nat] (i: Mod n) (k: Nat): (i.subNat k).addNat k
   _ = Mod.ofInt i.toInt := Eq.cong (t => (Mod.ofInt t: Mod n)) (Int.addNegAdd i.toInt k.toInt)
   _ = i := Mod.ofIntToInt i
 
-theorem Mod.negZero [n: Nat]: Mod.neg (Mod.zero: Mod n) = Mod.zero :=
+--| Zero negated is zero.
+theorem Mod.negZero [n: Nat]: -(Mod.zero: Mod n) = Mod.zero :=
   Mod.ext (Mod.neg (Mod.zero: Mod n)) Mod.zero (Eq.trans (Mod.valueNeg (Mod.zero: Mod n)) (Nat.modSelf (Mod.size n)))
 
-theorem Mod.negNeg ∀ [n: Nat] (i: Mod n): Mod.neg (Mod.neg i) = i := calc Mod.neg (Mod.neg i)
+--| Negating twice gives back the number.
+theorem Mod.negNeg ∀ [n: Nat] (i: Mod n): -(-i) = i := calc Mod.neg (Mod.neg i)
   _ = Mod.ofInt (Int.neg (Mod.neg i).toInt) := Mod.negOfInt (Mod.neg i)
   _ = Mod.ofInt (Int.neg (Mod.ofInt (Int.neg i.toInt): Mod n).toInt) :=
     Eq.cong (j => (Mod.ofInt (Int.neg (Mod.toInt j)): Mod n)) (Mod.negOfInt i)
