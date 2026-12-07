@@ -427,6 +427,7 @@ fn lint_edits(
         stitchwort_elab::lint::NONEMPTY_BRACKETS => {
             nonempty_brackets(text, from, to).map(|e| vec![e])
         }
+        stitchwort_elab::lint::VEC_BRACKETS => vec_brackets(text, from, to).map(|e| vec![e]),
         stitchwort_elab::lint::SET_OPERATOR => set_operator_edit(text, from, to).map(|e| vec![e]),
         stitchwort_elab::lint::CONDITIONAL_ITEM => {
             conditional_item_edit(text, from, to).map(|e| vec![e])
@@ -1292,6 +1293,121 @@ fn nonempty_brackets(text: &str, from: usize, to: usize) -> Option<Edit> {
         range: span(text, start, end),
         new_text: format!("[{item}]"),
     })
+}
+
+/// The list literal for `VCons a (VCons b rest)`, `VNil` or `Vec.append u v`
+/// at `from..to`, a pattern or an expression: `[a, b, ..rest]`, `[]`,
+/// `[..u, ..v]`, the parts as written. The text is read as an expression,
+/// which the patterns that have a bracket form (constructors, variables and
+/// `_`) parse as.
+fn vec_brackets(text: &str, from: usize, to: usize) -> Option<Edit> {
+    use stitchwort_syntax::ast::Expr;
+    let to = through_brackets(text, from, to)?;
+    let written = text.get(from..to)?;
+    if written.contains('\n') {
+        return None;
+    }
+    let mut sources = SourceMap::new();
+    let file = sources.add("fix", written.to_string());
+    let expr = stitchwort_syntax::parse_expression(file, written).ok()?;
+    let source = |e: &Expr| -> Option<String> {
+        let e = match e {
+            Expr::Bracketed(inner, _) if !matches!(**inner, Expr::Tuple(..)) => inner,
+            e => e,
+        };
+        let (a, b) = (e.span().start as usize, e.span().end as usize);
+        let (a, b) = bracket_range(written, a, b)?;
+        written.get(a..b).map(|t| t.trim().to_string())
+    };
+    // A spread's list: brackets stay unless it is a name or a call.
+    let spread = |e: &Expr| -> Option<String> {
+        let plain = match e {
+            Expr::Bracketed(inner, _) => {
+                matches!(**inner, Expr::Var(_) | Expr::App(..) | Expr::Field(..))
+            }
+            other => matches!(other, Expr::Var(_) | Expr::App(..) | Expr::Field(..)),
+        };
+        let t = source(e)?;
+        Some(if plain {
+            format!("..{t}")
+        } else {
+            format!("..({t})")
+        })
+    };
+    let mut parts = Vec::new();
+    vec_parts(&expr, &source, &spread, &mut parts)?;
+    let new_text = format!("[{}]", parts.join(", "));
+    // A list literal needs no brackets of its own where the term had them.
+    let before = text[..from].trim_end_matches(' ');
+    let after = text[to..].trim_start_matches(' ');
+    let (start, end) = if before.ends_with('(') && after.starts_with(')') {
+        (before.len() - 1, to + (text[to..].len() - after.len()) + 1)
+    } else {
+        (from, to)
+    };
+    Some(Edit {
+        range: span(text, start, end),
+        new_text,
+    })
+}
+
+/// The pieces of the list literal for the `Vec` term `e`: a `VCons` is an item
+/// and its tail goes on, a `VNil` ends the chain, a `Vec.append u v` is a
+/// spread of `u` and the pieces of `v` (the same term as `[..u, ..v]`), and
+/// anything else is a spread. `None` for an append whose left side is
+/// itself a chain, which has no bracket form of the same term.
+fn vec_parts(
+    e: &stitchwort_syntax::ast::Expr,
+    source: &dyn Fn(&stitchwort_syntax::ast::Expr) -> Option<String>,
+    spread: &dyn Fn(&stitchwort_syntax::ast::Expr) -> Option<String>,
+    out: &mut Vec<String>,
+) -> Option<()> {
+    use stitchwort_syntax::ast::Expr;
+    let mut args = Vec::new();
+    let mut head = e;
+    while let Expr::App(f, a) = head {
+        args.push(&**a);
+        head = f;
+    }
+    args.reverse();
+    let name = match head {
+        Expr::Var(n) => n.text.rsplit('.').next().unwrap_or(""),
+        _ => "",
+    };
+    let is_chain = |e: &Expr| {
+        let mut head = e;
+        while let Expr::App(f, _) = head {
+            head = f;
+        }
+        matches!(head, Expr::Var(n) if matches!(n.text.rsplit('.').next(), Some("VCons" | "VNil")))
+            || matches!(head, Expr::List(..))
+    };
+    let unwrap = |e: &'_ Expr| -> Expr {
+        let mut e = e;
+        while let Expr::Bracketed(inner, _) = e {
+            e = inner;
+        }
+        e.clone()
+    };
+    match (name, args.as_slice()) {
+        ("VNil", []) => Some(()),
+        ("VCons", [x, rest]) => {
+            out.push(source(x)?);
+            vec_parts(&unwrap(rest), source, spread, out)
+        }
+        ("append", [u, v]) => {
+            let u = unwrap(u);
+            if is_chain(&u) {
+                return None;
+            }
+            out.push(spread(&u)?);
+            vec_parts(&unwrap(v), source, spread, out)
+        }
+        _ => {
+            out.push(spread(e)?);
+            Some(())
+        }
+    }
 }
 
 /// The method section for the lambda `x => x.f.g args` at `from..to` that

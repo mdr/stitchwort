@@ -8156,7 +8156,10 @@ fn check_value_against(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Valu
     {
         cx.e.note_lint_non_empty_expected(expr.span());
     }
-    if let Value::Data(d, _) = &expected {
+    if let Value::Data(d, params) = &expected {
+        if matches!(expr, Expr::Var(_) | Expr::App(..)) && params.len() == 2 && is_vec(cx, *d) {
+            cx.e.note_lint_vec_expected(expr.span());
+        }
         if crate::lint::non_empty_record(expr).is_some() && is_non_empty_list(cx, *d) {
             cx.e.note_lint_non_empty_expected(expr.span());
         }

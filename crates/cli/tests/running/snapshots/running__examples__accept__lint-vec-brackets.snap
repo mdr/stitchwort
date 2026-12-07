@@ -1,0 +1,104 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-VEC-BRACKETS] Hint: write `VCons x xs` as the list literal `[x, ..xs]`
+   ╭─[ accept/lint-vec-brackets.sw:8:31 ]
+   │
+ 8 │ def single (x: a): Vec a 1 := VCons x VNil
+   │                               ──────┬─────  
+   │                                     ╰─────── a `Vec` is expected here, so `[x, ..xs]` builds one
+   │ 
+   │ Note: a list literal where a `Vec` is expected is the `VCons` and `VNil` constructors, or `Vec.append` for a spread that isn't last: the same term; where nothing says which type, `[x]` is a `List`, so only code already checked against a `Vec` is flagged; the quick fix "Write brackets" does it
+───╯
+try: write brackets
+[L-VEC-BRACKETS] Hint: write `VCons x xs` as the list literal `[x, ..xs]`
+    ╭─[ accept/lint-vec-brackets.sw:10:31 ]
+    │
+ 10 │ def pair (x y: a): Vec a 2 := VCons x (VCons y VNil)
+    │                               ──────────┬──────────  
+    │                                         ╰──────────── a `Vec` is expected here, so `[x, ..xs]` builds one
+    │ 
+    │ Note: a list literal where a `Vec` is expected is the `VCons` and `VNil` constructors, or `Vec.append` for a spread that isn't last: the same term; where nothing says which type, `[x]` is a `List`, so only code already checked against a `Vec` is flagged; the quick fix "Write brackets" does it
+────╯
+try: write brackets
+[L-VEC-BRACKETS] Hint: write `VCons x xs` as the list literal `[x, ..xs]`
+    ╭─[ accept/lint-vec-brackets.sw:12:54 ]
+    │
+ 12 │ def pushFront (x: a) (v: Vec a n): Vec a (Succ n) := VCons x v
+    │                                                      ────┬────  
+    │                                                          ╰────── a `Vec` is expected here, so `[x, ..xs]` builds one
+    │ 
+    │ Note: a list literal where a `Vec` is expected is the `VCons` and `VNil` constructors, or `Vec.append` for a spread that isn't last: the same term; where nothing says which type, `[x]` is a `List`, so only code already checked against a `Vec` is flagged; the quick fix "Write brackets" does it
+────╯
+try: write brackets
+[L-VEC-BRACKETS] Hint: write `VNil` as the list literal `[]`
+    ╭─[ accept/lint-vec-brackets.sw:14:25 ]
+    │
+ 14 │ def empty: Vec Nat 0 := VNil
+    │                         ──┬─  
+    │                           ╰─── a `Vec` is expected here, so `[]` builds one
+    │ 
+    │ Note: a list literal where a `Vec` is expected is the `VCons` and `VNil` constructors, or `Vec.append` for a spread that isn't last: the same term; where nothing says which type, `[x]` is a `List`, so only code already checked against a `Vec` is flagged; the quick fix "Write brackets" does it
+────╯
+try: write brackets
+[L-VEC-BRACKETS] Hint: write `Vec.append u v` as the list literal `[..u, ..v]`
+    ╭─[ accept/lint-vec-brackets.sw:16:56 ]
+    │
+ 16 │ def joined (u: Vec a n) (v: Vec a m): Vec a (n + m) := Vec.append u v
+    │                                                        ───────┬──────  
+    │                                                               ╰──────── a `Vec` is expected here, so `[..u, ..v]` builds one
+    │ 
+    │ Note: a list literal where a `Vec` is expected is the `VCons` and `VNil` constructors, or `Vec.append` for a spread that isn't last: the same term; where nothing says which type, `[x]` is a `List`, so only code already checked against a `Vec` is flagged; the quick fix "Write brackets" does it
+────╯
+try: write brackets
+[L-VEC-BRACKETS] Hint: write the pattern `VNil` as `[]`
+    ╭─[ accept/lint-vec-brackets.sw:19:5 ]
+    │
+ 19 │   | VNil => 0
+    │     ──┬─  
+    │       ╰─── a `Vec` is matched here, so `[]` matches it
+    │ 
+    │ Note: a list literal where a `Vec` is expected is the `VCons` and `VNil` constructors, or `Vec.append` for a spread that isn't last: the same term; where nothing says which type, `[x]` is a `List`, so only code already checked against a `Vec` is flagged; the quick fix "Write brackets" does it
+────╯
+try: write brackets
+[L-VEC-BRACKETS] Hint: write the pattern `VCons x xs` as `[x, ..xs]`
+    ╭─[ accept/lint-vec-brackets.sw:20:5 ]
+    │
+ 20 │   | VCons x rest => x + sum rest
+    │     ──────┬─────  
+    │           ╰─────── a `Vec` is matched here, so `[x, ..xs]` matches it
+    │ 
+    │ Note: a list literal where a `Vec` is expected is the `VCons` and `VNil` constructors, or `Vec.append` for a spread that isn't last: the same term; where nothing says which type, `[x]` is a `List`, so only code already checked against a `Vec` is flagged; the quick fix "Write brackets" does it
+────╯
+try: write brackets
+[L-VEC-BRACKETS] Hint: write the pattern `VCons x xs` as `[x, ..xs]`
+    ╭─[ accept/lint-vec-brackets.sw:23:5 ]
+    │
+ 23 │   | VCons x (VCons y VNil) => VCons y (VCons x VNil)
+    │     ───────────┬──────────  
+    │                ╰──────────── a `Vec` is matched here, so `[x, ..xs]` matches it
+    │ 
+    │ Note: a list literal where a `Vec` is expected is the `VCons` and `VNil` constructors, or `Vec.append` for a spread that isn't last: the same term; where nothing says which type, `[x]` is a `List`, so only code already checked against a `Vec` is flagged; the quick fix "Write brackets" does it
+────╯
+try: write brackets
+[L-VEC-BRACKETS] Hint: write `VCons x xs` as the list literal `[x, ..xs]`
+    ╭─[ accept/lint-vec-brackets.sw:23:31 ]
+    │
+ 23 │   | VCons x (VCons y VNil) => VCons y (VCons x VNil)
+    │                               ──────────┬──────────  
+    │                                         ╰──────────── a `Vec` is expected here, so `[x, ..xs]` builds one
+    │ 
+    │ Note: a list literal where a `Vec` is expected is the `VCons` and `VNil` constructors, or `Vec.append` for a spread that isn't last: the same term; where nothing says which type, `[x]` is a `List`, so only code already checked against a `Vec` is flagged; the quick fix "Write brackets" does it
+────╯
+try: write brackets
+[L-VEC-BRACKETS] Hint: write the pattern `VCons x xs` as `[x, ..xs]`
+    ╭─[ accept/lint-vec-brackets.sw:25:49 ]
+    │
+ 25 │ def total (v: Vec Nat 2): Nat := match v with | VCons x (VCons y VNil) => x + y
+    │                                                 ───────────┬──────────  
+    │                                                            ╰──────────── a `Vec` is matched here, so `[x, ..xs]` matches it
+    │ 
+    │ Note: a list literal where a `Vec` is expected is the `VCons` and `VNil` constructors, or `Vec.append` for a spread that isn't last: the same term; where nothing says which type, `[x]` is a `List`, so only code already checked against a `Vec` is flagged; the quick fix "Write brackets" does it
+────╯
+try: write brackets

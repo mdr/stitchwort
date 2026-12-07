@@ -1378,7 +1378,10 @@ impl<'g> Printer<'g> {
                 if is_loaded(self.g, Builtin::Vec, *d)
                     && ((*c == 0 && args.is_empty()) || (*c == 1 && args.len() == 3)) =>
             {
-                (self.bracket_items(names, &vec_pieces(term)), Prec::Atom)
+                (
+                    self.bracket_items(names, &vec_pieces(self.g, term)),
+                    Prec::Atom,
+                )
             }
             // A `NonEmptyList`, in the brackets that write it where one is
             // expected: `[1, 2]`, `[x, ..xs]` (docs/proposals/non-empty-lists.md §7).
@@ -1848,6 +1851,18 @@ impl<'g> Printer<'g> {
         id: &DefId,
         args: &[&Term],
     ) -> Option<(String, Prec)> {
+        // `Vec.append u v`, the term `[..u, ..v]` builds
+        // (docs/proposals/vec-literals.md).
+        if self.g.env.registry().is_def(Builtin::VecAppend, *id)
+            && !self.show_hidden.get()
+            && let [lhs, _] = args
+            && let Some(vec) = self.g.env.registry().loaded_data(Builtin::Vec)
+            && spreads_left(self.g, vec, lhs)
+        {
+            let mut pieces = Vec::new();
+            vec_pieces_into(self.g, vec, term, &mut pieces);
+            return Some((self.bracket_items(names, &pieces), Prec::Atom));
+        }
         // At the empty row, a computation is its value: `CompIn
         // Empty a` is `a`, and `doneIn Empty v` is `v`, as a pure
         // callback of an effect-polymorphic function has it.
@@ -4397,24 +4412,61 @@ fn list_pieces<'t>(g: &Ev, term: &'t Term, started: bool) -> Option<Vec<ListPiec
 /// `term`, a `VNil` or `VCons` of the library's `Vec`, read as the inside
 /// of `[...]`: the items of its `VCons` cells, and what ends the chain if it
 /// isn't `VNil`, as a spread.
-fn vec_pieces(term: &Term) -> Vec<ListPiece<'_>> {
+/// A `Vec.append u v` in the chain is the middle spread that built it,
+/// flattened across both sides, as for a list's `append`.
+fn vec_pieces<'t>(g: &Ev, term: &'t Term) -> Vec<ListPiece<'t>> {
     let mut pieces = Vec::new();
     let Term::Ctor(vec, _, _) = term.strip_loc() else {
         return pieces;
     };
+    vec_pieces_into(g, *vec, term, &mut pieces);
+    pieces
+}
+
+/// The pieces of the `Vec` chain `term` (of the type `vec`), added to `out`.
+fn vec_pieces_into<'t>(g: &Ev, vec: DataId, term: &'t Term, out: &mut Vec<ListPiece<'t>>) {
     let mut term = term.strip_loc();
     loop {
         match term {
-            Term::Ctor(d, 1, args) if d == vec && args.len() == 3 => {
-                pieces.push(ListPiece::Item(&args[1]));
+            Term::Ctor(d, 1, args) if *d == vec && args.len() == 3 => {
+                out.push(ListPiece::Item(&args[1]));
                 term = args[2].strip_loc();
             }
-            Term::Ctor(d, 0, args) if d == vec && args.is_empty() => return pieces,
+            Term::Ctor(d, 0, args) if *d == vec && args.is_empty() => return,
+            _ if let Some((lhs, rhs)) = vec_append(g, term)
+                && spreads_left(g, vec, lhs) =>
+            {
+                out.push(ListPiece::Spread(lhs));
+                term = rhs.strip_loc();
+            }
             _ => {
-                pieces.push(ListPiece::Spread(term));
-                return pieces;
+                out.push(ListPiece::Spread(term));
+                return;
             }
         }
+    }
+}
+
+/// Whether `lhs`, the first argument of a `Vec.append`, is a list that `[..lhs,
+/// ..]` spreads as it is: a chain or another append on the left is not, since
+/// `[..u, ..v, ..w]` is `Vec.append u (Vec.append v w)`, a different term from
+/// `Vec.append (Vec.append u v) w`.
+fn spreads_left(g: &Ev, vec: DataId, lhs: &Term) -> bool {
+    !matches!(lhs.strip_loc(), Term::Ctor(d, _, _) if *d == vec) && vec_append(g, lhs).is_none()
+}
+
+/// `u` and `v` if `term` is the library's `Vec.append u v`.
+fn vec_append<'t>(g: &Ev, term: &'t Term) -> Option<(&'t Term, &'t Term)> {
+    let (head, args) = explicit_spine(term);
+    let Term::Def(id) = head else {
+        return None;
+    };
+    if !g.env.registry().is_def(Builtin::VecAppend, *id) {
+        return None;
+    }
+    match args[..] {
+        [lhs, rhs] => Some((lhs, rhs)),
+        _ => None,
     }
 }
 
