@@ -4,18 +4,28 @@
 --| equations together").
 
 namespace Aoc.Common
-import Std (List, Map, Option, Rat)
+import Std (CommutativeRing, List, Map, Option, Rat)
 
 --| Values linear equations can be over: they add, subtract and scale by rationals, as points in
---| the plane do. The vector space laws come with the proofs.
+--| the plane do: `+`, `-` and prefix `-` through the parent `Neg` (and its parents `Sub` and
+--| `Add`, which bring the abelian group laws), and the four laws of scaling by a rational.
 interface VectorSpace (d: Type) = {
-  zero: d,
-  add: d → d → d,
-  sub: d → d → d,
-  scale: Rat → d → d
+  neg: Neg d,
+  scale: Rat → d → d,
+  scaleOne: ∀ (x: d) => scale 1 x = x,
+  scaleMul: ∀ (p q: Rat) (x: d) => scale (p * q) x = scale p (scale q x),
+  scaleAdd: ∀ (p: Rat) (x y: d) => scale p (Add.add x y) = Add.add (scale p x) (scale p y),
+  addScale: ∀ (p q: Rat) (x: d) => scale (p + q) x = Add.add (scale p x) (scale q x)
 }
 
-instance VectorSpace.instRat: VectorSpace Rat := { zero = Rat.zero, add = Rat.add, sub = Rat.sub, scale = Rat.mul }
+instance VectorSpace.instRat: VectorSpace Rat := {
+  neg = Rat.instNeg,
+  scale = Rat.mul,
+  scaleOne = Rat.oneMul,
+  scaleMul = p q x => Rat.mulAssoc p q x,
+  scaleAdd = Rat.mulAdd,
+  addScale = p q x => CommutativeRing.addMul p q x
+}
 
 --| `Σ coefficient · variable = constant`. A variable with coefficient zero takes no part.
 type LinearEquation (v d: Type) [auto ordV: Ord v] = {
@@ -30,8 +40,8 @@ def LinearEquation.fromTerms [auto ordV: Ord v] (terms: List (v, Rat)) (constant
 --| Each term's coefficient times its value, added up, if every variable has a value.
 def LinearEquation.sum [auto ordV: Ord v] [auto space: VectorSpace d] (equation: LinearEquation v d) (values: Map v d):
     Option d :=
-  equation.terms.foldLeft (Some space.zero) (acc variable coefficient =>
-    acc.flatMap (total => (values.get variable).map (value => space.add total (space.scale coefficient value))))
+  equation.terms.foldLeft (Some Add.zero) (acc variable coefficient =>
+    acc.flatMap (total => (values.get variable).map (value => total + space.scale coefficient value)))
 
 def LinearEquation.holds [auto ordV: Ord v] [auto ordD: Ord d] [auto space: VectorSpace d]
     (equation: LinearEquation v d) (assignment: Map v d):
@@ -45,7 +55,7 @@ def LinearEquation.given [auto ordV: Ord v] [auto space: VectorSpace d] (equatio
     ({ terms = Map.empty, constant = equation.constant }: LinearEquation v d)
     (acc variable coefficient =>
       match known.get variable with
-        | Some value => { acc | constant = space.sub acc.constant (space.scale coefficient value) }
+        | Some value => { acc | constant = acc.constant - space.scale coefficient value }
         | None => { acc | terms = acc.terms.insert variable coefficient })
 
 --| Both sides times `factor`.
@@ -61,7 +71,7 @@ def LinearEquation.minus [auto ordV: Ord v] [auto space: VectorSpace d] (equatio
     terms = other.terms.foldLeft equation.terms (acc variable coefficient =>
       acc.insert variable ((acc.get variable).getOrElse 0 - factor * coefficient))
       |> .filter (_ coefficient => coefficient != 0),
-    constant = space.sub equation.constant (space.scale factor other.constant)
+    constant = equation.constant - space.scale factor other.constant
   }
 
 --| The variable an equation is solved for, and its coefficient, which can be divided by.
@@ -91,7 +101,7 @@ def Linear.reduce [auto ordV: Ord v] [auto ordD: Ord d] [auto space: VectorSpace
           | Some row => acc.minus ((acc.terms.get variable).getOrElse 0) row
           | None => acc)
       match Linear.pivotOf reduced.terms.toList with
-        | None => if reduced.constant == space.zero then Linear.reduce solved rest else None
+        | None => if reduced.constant == Add.zero then Linear.reduce solved rest else None
         | Some pivot =>
           let row := reduced.scale pivot.coefficient.inv
           let cleared := solved.map (other =>
@@ -115,6 +125,6 @@ def Linear.solve [auto ordV: Ord v] [auto ordD: Ord d]
   (Linear.eliminate equations).map (rows =>
     rows.filterMap (row =>
       match row.terms.toList with
-        | [(variable, _)] => Some (variable, row.constant)
+        | [(variable, coefficient)] => if coefficient == 1 then Some (variable, row.constant) else None
         | _ => None)
       |> .toMap)
