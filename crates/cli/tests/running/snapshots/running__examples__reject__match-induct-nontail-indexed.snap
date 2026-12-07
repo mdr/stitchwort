@@ -2,6 +2,16 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
+[L-VEC-BRACKETS] Hint: write the pattern `VCons x xs` as `[x, ..xs]`
+    ╭─[ reject/match-induct-nontail-indexed.sw:14:11 ]
+    │
+ 14 │         | VCons x _ => x + sumHeads rest)
+    │           ────┬────  
+    │               ╰────── a `Vec` is matched here, so `[x, ..xs]` matches it
+    │ 
+    │ Note: a list literal where a `Vec` is expected is the `VCons` and `VNil` constructors, or `Vec.append` for a spread that isn't last: the same term; where nothing says which type, `[x]` is a `List`, so only code already checked against a `Vec` is flagged; the quick fix "Write brackets" does it
+────╯
+try: write brackets
 [E-NO-INDUCT] Error: `match induct` needs `sumHeads.induct`, and `sumHeads` has none
     ╭─[ reject/match-induct-nontail-indexed.sw:16:85 ]
     │
