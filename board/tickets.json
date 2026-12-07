@@ -46261,15 +46261,18 @@
     {
       "id": 6199,
       "title": "E-REWRITE-NOTHING lost: reject/function-equations-computed-rewrite.sw checks on main",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "goal-as-written",
-      "body": "Found by SW-6198 (7 Dec): examples/reject/function-equations-computed-rewrite.sw (expect E-REWRITE-NOTHING: theorem sizeNil (n: Nat): size [] + n = n := rewrite size.eq1, where size [] computes so the arm equation has nothing to replace) now checks on main. Not a soundness issue (the theorem is true), but the error is lost and the rejected-examples test fails for EXAMPLES=rewrite. Suspects: SW-6111 (lazy natives: size [] + n may no longer compute before the rewrite looks), SW-6136, SW-5989. Read the rewrite's 'nothing to replace' test first; reproduce; fix; the example is the test. Sonnet, est. 25 min.\n",
+      "body": "Found by SW-6198 (7 Dec): examples/reject/function-equations-computed-rewrite.sw (expect E-REWRITE-NOTHING: theorem sizeNil (n: Nat): size [] + n = n := rewrite size.eq1, where size [] computes so the arm equation has nothing to replace) now checks on main. Not a soundness issue (the theorem is true), but the error is lost and the rejected-examples test fails for EXAMPLES=rewrite. Suspects: SW-6111 (lazy natives: size [] + n may no longer compute before the rewrite looks), SW-6136, SW-5989. Read the rewrite's 'nothing to replace' test first; reproduce; fix; the example is the test. Sonnet, est. 25 min.\n\nMerged 7 Dec: cause SW-6111 (lazy natives keep size [] + n written, so the as-written search found size []). rewrite_once skips the as-written search for a generated arm equation whose left side computes (function-equations.md 7.3). Checked every arm-equation rewrite user (std Graph/Search, AoC 2021 day 18 proofs, two tools/fmt files): all pass. Model result: Sonnet, worked, 7 min (est. 25).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "d1e998e21",
+        "905809f1e"
+      ]
     },
     {
       "id": 6200,
@@ -46287,8 +46290,8 @@
     {
       "id": 6201,
       "title": "Std run-time: Map.Raw.fromSorted counts once; Set.any/all short-circuit; Set.removeSmaller into std (AoC 2018 day 6 solver)",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
