@@ -295,3 +295,22 @@ fn search_flags_generated_equations() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A pattern's explicit binders match the lemma's implicit ones (SW-2571).
+#[test]
+fn search_matches_explicit_binders_against_implicit_ones() {
+    let dir = folder("implicit");
+    std::fs::write(dir.join("a.sw"), "import Std (Nat)\n").unwrap();
+    let (code, out, err) = run(
+        "search",
+        &dir,
+        &["(x: ?a) -> x != ?y -> (x == ?y) = False", "a.sw", "--json"],
+    );
+    assert_eq!(code, 0, "{out}\n{err}");
+    let report: Value = serde_json::from_str(&out).unwrap();
+    let names: Vec<&str> = (report["results"].as_array().unwrap().iter())
+        .map(|r| r["name"].as_str().unwrap())
+        .collect();
+    assert!(names.contains(&"Std.DecEq.falseOfNe"), "{names:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
