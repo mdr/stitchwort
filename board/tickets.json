@@ -46013,14 +46013,14 @@
     {
       "id": 6186,
       "title": "Vec brackets stage 3: L-VEC-BRACKETS hint (VCons x xs to [x, ..xs], same term) with quick fix, then a sweep of std and aoc/ (and guide 10-proofs.md:1360)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "D3995 yes, after stage 2. Lint Sonnet ~20 min; sweep by DeepSeek or Sonnet, per namespace checks. Folds in SW-6183 follow-ups where they fit.\n\nBrief: also print Vec.append chains in brackets (from SW-6185); sweep leaves out aoc/src/Aoc/Year2026/Day06 (the AoC session is editing it).",
+      "body": "D3995 yes, after stage 2. Lint Sonnet ~20 min; sweep by DeepSeek or Sonnet, per namespace checks. Folds in SW-6183 follow-ups where they fit.\n\nBrief: also print Vec.append chains in brackets (from SW-6185); sweep leaves out aoc/src/Aoc/Year2026/Day06 (the AoC session is editing it).\n\nL-VEC-BRACKETS done: hint with same-term quick fix (expressions where a Vec is expected, patterns on a known Vec; chains, Vec.append flattened), Vec.append prints as spreads, std Vec/Grid.sw, AoC 2025 days 4 and 7 and the guide swept; SW-6183's missing-case note and E-VEC-LENGTH spread example done. Not swept: Day06 (other session), receivers and VCons-as-function; Vec.sw keeps hand-written Vec.append sites (brackets with spreads need Vec.append, defined there).",
       "created": "2026-12-06",
-      "updated": "2026-12-06",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
