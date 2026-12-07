@@ -46064,28 +46064,32 @@
     {
       "id": 6188,
       "title": "Vec.sw: allow L-VEC-BRACKETS on Vec.append own definition and lemmas; lint --std --fix refuses two Vec.sw edits that check by hand",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-6186: lint --std shows L-VEC-BRACKETS on Vec.append's own definition and lemmas in Vec.sw (Vec.append isn't bound while its file loads), so allow it there; and lint --std --fix refused Vec.tabulate and Vec.traverseOptionLoop as 'library file doesn't check' though the hand edit checks. Sonnet, est. 15 min.\n",
+      "body": "From SW-6186: lint --std shows L-VEC-BRACKETS on Vec.append's own definition and lemmas in Vec.sw (Vec.append isn't bound while its file loads), so allow it there; and lint --std --fix refused Vec.tabulate and Vec.traverseOptionLoop as 'library file doesn't check' though the hand edit checks. Sonnet, est. 15 min.\n\nProgress: @[allow \"vec-brackets\"] on Vec.append, snoc, lengthToListAppend, appendAssoc; lint --std on Vec.sw shows no L-VEC-BRACKETS. Cause of the two refusals: sweep_cmd::lines_named blamed every located diagnostic in a failed library report on the last Error line, so hints (L-COMPOSE at tabulate, L-OPTION-MAP at traverseOptionLoop) got their fixes refused; fixed, with unit test. Commit 30b1e2780.",
       "created": "2026-12-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "30b1e2780"
+      ]
     },
     {
       "id": 6189,
       "title": "Generic Neg lemmas duplicate CommutativeRing ones: make one set aliases of the other",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "From SW-5539 stage 3: the new generic Neg lemmas (std/Sub/Sub.sw: negNeg, negZero, negAdd, subEqAddNeg, negOfAddEqZero, addNegCancel) duplicate CommutativeRing's in std/Ring/CommutativeRing.sw; make one set aliases of the other (hashes may move; migration cost doesn't count). Sonnet, est. 20 min.\n",
+      "body": "From SW-5539 stage 3: the new generic Neg lemmas (std/Sub/Sub.sw: negNeg, negZero, negAdd, subEqAddNeg, negOfAddEqZero, addNegCancel) duplicate CommutativeRing's in std/Ring/CommutativeRing.sw; make one set aliases of the other (hashes may move; migration cost doesn't count). Sonnet, est. 20 min.\n\nProgress: CommutativeRing's addNegCancel, negOfAddEqZero, negNeg, negZero, negAdd and subEq are now one-line restatements of the Neg.* lemmas (a CommutativeRing's neg field makes the Neg instance available, so the generic proof is the natural one to keep); statements unchanged; prelude snapshot re-recorded (6 hashes moved: those six). Commit 208538041.",
       "created": "2026-12-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "208538041"
+      ]
     },
     {
       "id": 6190,
