@@ -863,9 +863,15 @@ fn a_member_cant_unfold_a_group_mate() {
 
 // Hashing (§6.6)
 
-/// `f`, opaque or not, unfolding `unfolding` (named from `two` and `three`,
-/// two opaque constants), and `user := f 1`: their hashes.
+/// `f (n: Nat): Nat := n + two + three`, opaque or not, unfolding
+/// `unfolding` (named from `two` and `three`, two opaque constants), and
+/// `user := f 1`: their hashes.
 fn hashes(opaque: bool, names: &[usize]) -> (ContentHash, ContentHash) {
+    hashes_of(opaque, names, true)
+}
+
+/// [`hashes`], with `f`'s body `n + n` unless `mentions`.
+fn hashes_of(opaque: bool, names: &[usize], mentions: bool) -> (ContentHash, ContentHash) {
     let mut p = Prelude::new();
     let two = self::two(&mut p, OPAQUE);
     let (nat, three_body) = (p.nat_ty(), p.num(3));
@@ -877,7 +883,13 @@ fn hashes(opaque: bool, names: &[usize]) -> (ContentHash, ContentHash) {
         theorem: false,
         unfolding: &listed,
     };
-    let f = double(&mut p, "f", how);
+    let f = if mentions {
+        let sum = p.plus(p.plus(v(0), Term::Def(two)), Term::Def(three));
+        let (ty, body) = (nat_to_nat(&p), lam("n", sum));
+        submit(&mut p.g, "f", how, ty, body).expect("f")
+    } else {
+        double(&mut p, "f", how)
+    };
     let (nat, call) = (p.nat_ty(), app(Term::Def(f), [p.num(1)]));
     let user = submit(&mut p.g, "user", PLAIN, nat, call).unwrap();
     (hash_of(&p.g, f), hash_of(&p.g, user))
@@ -904,6 +916,17 @@ fn a_cached_acceptance_doesnt_survive_a_change_of_opacity() {
 fn the_unfolding_list_is_hashed_in_a_canonical_order() {
     assert_eq!(hashes(true, &[0, 1]), hashes(true, &[1, 0]));
     assert_eq!(hashes(true, &[0, 1]), hashes(true, &[1, 0, 1]));
+}
+
+/// SW-6177: an entry the body can't reach changes nothing its check
+/// meets, so it isn't hashed. An abstract type's home lists every sealed
+/// definition before each declaration, which would tie hashes to source
+/// order.
+#[test]
+fn an_unfolding_entry_the_definition_cant_reach_isnt_hashed() {
+    assert_eq!(hashes_of(true, &[0], false), hashes_of(true, &[], false));
+    assert_eq!(hashes_of(true, &[0, 1], false), hashes_of(true, &[], false));
+    assert_ne!(hashes_of(true, &[0], true), hashes_of(true, &[], true));
 }
 
 #[test]

@@ -175,27 +175,37 @@ pub fn mentions(g: &Ev, node: Decl, each: &mut dyn FnMut(Decl)) {
         }
     }
     for term in terms {
-        for (sub, _) in term.subterms() {
-            match sub {
-                Term::Def(id) => each(Decl::Def(*id)),
-                Term::Data(id, _)
-                | Term::Ctor(id, _, _)
-                | Term::Case(_, id, _)
-                | Term::Proj(id, ..) => each(Decl::Data(*id)),
-                // Literals refer to their data types implicitly, as the
-                // hasher counts them (`Char`'s fields include its validity
-                // proof).
-                Term::Nat(_) | Term::NumCase(..) => {
-                    builtins.nat.into_iter().for_each(|d| each(Decl::Data(d)))
-                }
-                Term::Chars(_) => {
-                    if let Some(text) = &builtins.text {
-                        each(Decl::Data(text.list));
-                        each(Decl::Data(text.char));
-                    }
-                }
-                _ => {}
+        term_mentions(builtins, term, each);
+    }
+}
+
+/// Calls `each` on every declaration `term` mentions, the data types its
+/// literals stand for included.
+pub(crate) fn term_mentions(
+    builtins: &crate::native::Builtins,
+    term: &Term,
+    each: &mut dyn FnMut(Decl),
+) {
+    for (sub, _) in term.subterms() {
+        match sub {
+            Term::Def(id) => each(Decl::Def(*id)),
+            Term::Data(id, _)
+            | Term::Ctor(id, _, _)
+            | Term::Case(_, id, _)
+            | Term::Proj(id, ..) => each(Decl::Data(*id)),
+            // Literals refer to their data types implicitly, as the
+            // hasher counts them (`Char`'s fields include its validity
+            // proof).
+            Term::Nat(_) | Term::NumCase(..) => {
+                builtins.nat.into_iter().for_each(|d| each(Decl::Data(d)))
             }
+            Term::Chars(_) => {
+                if let Some(text) = &builtins.text {
+                    each(Decl::Data(text.list));
+                    each(Decl::Data(text.char));
+                }
+            }
+            _ => {}
         }
     }
 }

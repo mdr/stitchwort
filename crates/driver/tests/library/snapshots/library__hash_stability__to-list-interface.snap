@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Main.items 4743e5f7305f001927d53bd08884ca88ccc45a8b1e5b83d953e819fe5fe0d55a
 Main.count f9dd3db8b38de984013128025e2eb9fd3920dbc645d68cae684e385edd8d135e
@@ -13,7 +13,7 @@ Main.test "set total" 04b5d6c2a87c8b3f5baf414d160c5c2d31faf277a2428d285ff1789cea
 Main.test "map pairs" 08583cb5b7730bad49a45d3258c697958f5a715d653bcd3fe6de59daf55ee4ac
 Main.test "map item types" dfe51c01e75ce42dfb10fa3d91c80832f5eca0b2b5d8c7eb0b81de012bf786bf
 Main.test "array" 9cd905c46a9610946339a59faf6f5f8d055b961ac7a40e6433282327f43f64e8
-Main.test "bag" 6ccec64c6b014b88afa692d42ed4f61a4d59c736837e45c152358be064f88255
+Main.test "bag" 362d7bebf7a29b492e8d78b56ac3d5c647be0bb80bf0b25cc1684717bb3650dc
 Main.sameAsTypesToList 145c019409a076334dc3a1f60caaf3a832b0aaf0162ffa93c2f91834edf51f95
 Main.sameForSet 02fcd1a3dd9f919bfa4896f858d18103d95ca214b8ef2b19cf62d4525f2ba1a9
 Main.viaClass 2bb0473b9383bd2be3339740f300b4f19b9a9fadcbcb4f245b1e65726d8977d3

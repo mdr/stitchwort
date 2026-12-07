@@ -370,6 +370,88 @@ fn def_hash_in(g: &Ev, id: DefId, mode: Mode<'_>) -> Result<Option<ContentHash>>
     Ok(Some(hash))
 }
 
+/// The definitions definition `id` may unfold that checking it can meet,
+/// sorted: its transparency set (the closure of its `unfolding` list, each
+/// opaque definition in it bringing its own list and its opaque
+/// group-mates, as `check::transparency` builds it) less those its type and
+/// body can't reach. What can be reached is followed through references:
+/// a definition's type, a body that isn't a proof (a theorem's is sealed,
+/// so editing a proof still moves no other hash), and a data type's
+/// parameters, indices and constructors. Every term checking meets is
+/// built from these, so the rest of the set changes nothing about the
+/// check, and the hash leaves it out: an abstract type's home gives each
+/// declaration every sealed definition admitted before it
+/// (docs/proposals/abstract-types.md §6a rule 1), which would otherwise
+/// tie a declaration's hash to its place in the file (SW-6177).
+fn reachable_unfolding(g: &Ev, id: DefId) -> Vec<DefId> {
+    use crate::assumption::{Decl, term_mentions};
+    let def = g.def(id);
+    if def.unfolding.is_empty() {
+        return Vec::new();
+    }
+    let mut set = std::collections::BTreeSet::new();
+    let mut pending: Vec<DefId> = def.unfolding.to_vec();
+    while let Some(other) = pending.pop() {
+        if set.insert(other) {
+            let unfolded = g.def(other);
+            pending.extend(unfolded.unfolding.iter().copied());
+            if let Some(group) = &unfolded.group {
+                pending.extend(
+                    (group.iter().copied()).filter(|m| g.def(*m).opaque && !g.def(*m).theorem),
+                );
+            }
+        }
+    }
+    let builtins = g.env.builtins();
+    let mut reached = std::collections::BTreeSet::new();
+    let mut seen: crate::collections::HashSet<Decl> = Default::default();
+    let mut nodes: Vec<Decl> = Vec::new();
+    let push = |term: &Term, nodes: &mut Vec<Decl>| {
+        term_mentions(builtins, term, &mut |d| nodes.push(d));
+    };
+    push(&def.ty, &mut nodes);
+    if let Some(body) = &def.body {
+        push(body, &mut nodes);
+    }
+    while let Some(node) = nodes.pop() {
+        if reached.len() == set.len() {
+            break;
+        }
+        if !seen.insert(node) {
+            continue;
+        }
+        match node {
+            Decl::Def(other) => {
+                if set.contains(&other) {
+                    reached.insert(other);
+                }
+                let other = g.def(other);
+                push(&other.ty, &mut nodes);
+                if !other.theorem
+                    && let Some(body) = &other.body
+                {
+                    push(body, &mut nodes);
+                }
+            }
+            Decl::Data(data) => {
+                let data = g.data(data);
+                for (_, ty) in data.params().iter().chain(data.indices()) {
+                    push(ty, &mut nodes);
+                }
+                for ctor in data.ctors() {
+                    for (_, ty) in &ctor.fields {
+                        push(ty, &mut nodes);
+                    }
+                    for r in &ctor.result {
+                        push(r, &mut nodes);
+                    }
+                }
+            }
+        }
+    }
+    reached.into_iter().collect()
+}
+
 /// Whether definition `id` is referred to by its [`interface_hash`]: a final
 /// theorem with a proof, or a stated theorem, whose proof was checked where
 /// it was made or, for one left stated, is checked elsewhere in the run
@@ -640,7 +722,7 @@ impl<'g> Hasher<'g> {
         if def.instance {
             self.tag("instance");
         }
-        self.opacity(def)?;
+        self.opacity(id)?;
         self.term(&def.ty)?;
         self.term(body)
     }
@@ -791,21 +873,25 @@ impl<'g> Hasher<'g> {
         Ok(())
     }
 
-    /// Whether definition `def` is opaque, and if so its `unfolding` list as
-    /// written (docs/proposals/opaque-definitions.md §6.6): each name as its
-    /// declaration's hash (a group-mate is never listed), in the order of
-    /// those hashes, once each. Nothing for a transparent definition, which
-    /// has no list, so the hashes of those don't change. Nothing either for
-    /// a theorem with no list, whose proof rule F seals (it isn't opaque), so
-    /// the `theorem` tag already says it. A theorem with a list is recorded
-    /// as opaque with it.
-    fn opacity(&mut self, def: &crate::globals::Def) -> Result<()> {
-        if !def.opaque && !(def.theorem && !def.unfolding.is_empty()) {
+    /// Whether definition `id` is opaque, and if so what it may unfold
+    /// (docs/proposals/opaque-definitions.md §6.6): the definitions of its
+    /// transparency set that its type and body can reach
+    /// ([`reachable_unfolding`]), each as its declaration's hash (a
+    /// group-mate is never in it), in the order of those hashes, once each.
+    /// Nothing for a transparent definition, which has no list, so the
+    /// hashes of those don't change. Nothing either for a theorem that can
+    /// reach nothing it may unfold, whose proof rule F seals (it isn't
+    /// opaque), so the `theorem` tag already says it. A theorem that can is
+    /// recorded as opaque with them.
+    fn opacity(&mut self, id: DefId) -> Result<()> {
+        let def = self.g.def(id);
+        let reached = reachable_unfolding(self.g, id);
+        if !def.opaque && reached.is_empty() {
             return Ok(());
         }
         self.tag("opaque");
         let mut unfolded = Vec::new();
-        for &id in def.unfolding.iter() {
+        for id in reached {
             unfolded.push(def_hash_in(self.g, id, self.mode)?.map_or([0; 32], |h| h.0));
         }
         unfolded.sort_unstable();

@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Main.double 5b10fe50cf84beeac1ee72f9320e4169949d818028349c607c9cd2000e24c4c0
 Main.double.%body c414829fcf948e152547254fc0230633967d54f7573e5a51086a043fc952c88e
@@ -11,7 +11,7 @@ Main.sameCall 1d6a8c45d36f27c31e2fc9e0f03b0b0009cd971a51a7f9668bd84705118b3abb
 Main.quadruple f5dc9f90b19fb2d86a6bf73ddfc185b5b7688d5075bee2688e19b5e28fb7cb07
 Main.quadrupleOne 2fbaaf9d3f3b22fa6914860f8881573ebba23cb51fda597b16dfd2b228f870d5
 Main.triple 94b4b5755100001a2466d636a9a689834d165bacbeebb80a1b63a2e1b241d773
-Main.tripleTwo 007038624c43a0c3b364ad6cb81b3937be95533ffbe66514fa4db4af40a290bb
+Main.tripleTwo 83cc709cf3b4c0270d675a0429d48cc6c78ae6e7ad62333a23e4c8fbf4d9662a
 Main.answer 0023ba113489f67fd353a547d98cb531d657b968f3ecb9ca0b6091961eed875a
 Main.answer.%body 71da0b5874fea37497a85774c2ed308fff67e17894f6a91bad86e6d67240baff
 Main.answer.unfold d4bd67e6f19ea4f50f696ec2cfce8c90796c6322f4180c2bdcbb53025e3f1da3
