@@ -669,6 +669,32 @@ fn matching_on_a_proof_of_reachability_does_not_build_the_graph() {
     );
 }
 
+/// A type that mentions a call whose value is small but takes about 115 M
+/// steps to compute (`heavy`), read back where the elaborator keeps a term
+/// that need only be convertible (`check::quote_or_written`): the type a
+/// `calc` is at, an equation's type, a `match`'s scrutinee type. Each read
+/// computed `heavy` before the node cap could stop it.
+///
+/// Main: over `PROBE_CAP` (`check --timings`: `viaCalc` 459.6 M steps,
+/// `sameWrap` 229.8 M, `size` 114.9 M); the read capped at 2 M steps inside
+/// `quote_or_written` (SW-6198): 4.0 M, 2.0 M and 2.0 M.
+#[test]
+fn reading_a_type_that_mentions_a_slow_call_does_not_compute_it() {
+    assert_steps_under(
+        "slow type",
+        "import Std (Eq, Nat)\n\n\
+         type Tree = | Leaf (n: Nat) | Node (left: Tree) (right: Tree)\n\n\
+         def heavy: Nat := (0 ..< 300000).count (v => v % 7 == 0)\n\n\
+         def slow (x: Nat): Tree := Node (Leaf x) (Leaf heavy)\n\n\
+         type Wrap (t: Tree) = | MkWrap (n: Nat)\n\n\
+         def make (x: Nat): Wrap (slow x) := MkWrap x\n\n\
+         theorem viaCalc ∀ (x: Nat): make x = make x := calc make x\n  _ = make x\n\n\
+         theorem sameWrap ∀ (x: Nat) (w: Wrap (slow x)): w = w := byComputing\n\n\
+         def size (x: Nat) (w: Wrap (slow x)): Nat := match w with | MkWrap n => n\n",
+        12_000_000,
+    );
+}
+
 /// The probes' shared definitions on their own, so each probe's count can be
 /// read against what its setup costs.
 #[test]
