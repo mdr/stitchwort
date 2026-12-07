@@ -15094,7 +15094,7 @@
     {
       "id": 3241,
       "title": "[Sonnet] A literal arm's equation (e.g. kc.eq1) prints as '1 = 1' in a type mismatch: find whether only the message reduces it or the statement itself is reduced, which would make it useless for rewriting (SW-3231 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -15104,11 +15104,12 @@
         "state:confirmed"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): If the statement itself (not only the message) reduces kc.eq1 to 1 = 1 it is useless for rewriting; needs investigation and a case. Size M. Evidence: no commit\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-3241.sw` Saw: expected `1 = 2`, but this has type `1 = 1` (for both kc.eq1 and kn.eq1); rewrite kc.eq1 at h still succeeds Expected: the literal arm's equation prints as written, not reduced to `1 = 1` Note: Only the message reduces: rewriting with kc.eq1 works (SW-3241b.sw).\n\nProbe (SW-3241.sw):\n\n```\ndef kc: Char → Nat\n  | 'a' => 1\n  | _ => 0\n\ndef kn: Nat → Nat\n  | 1 => 1\n  | _ => 0\n\ntheorem badChar: kc 'a' = 2 := kc.eq1\n\ntheorem badNum: kn 1 = 2 := kn.eq1\n```\n\nMerged 7 Dec (example only): the equation is fine; only the mismatch message evaluates both sides. Orchestrator call: keep the reduced text and add a note with the equation as written (kn 1 = 1 is 1 = 1), Sonnet, ~20 min.",
+      "body": "Triage (D3799, 2026-11-29): If the statement itself (not only the message) reduces kc.eq1 to 1 = 1 it is useless for rewriting; needs investigation and a case. Size M. Evidence: no commit\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-3241.sw` Saw: expected `1 = 2`, but this has type `1 = 1` (for both kc.eq1 and kn.eq1); rewrite kc.eq1 at h still succeeds Expected: the literal arm's equation prints as written, not reduced to `1 = 1` Note: Only the message reduces: rewriting with kc.eq1 works (SW-3241b.sw).\n\nProbe (SW-3241.sw):\n\n```\ndef kc: Char → Nat\n  | 'a' => 1\n  | _ => 0\n\ndef kn: Nat → Nat\n  | 1 => 1\n  | _ => 0\n\ntheorem badChar: kc 'a' = 2 := kc.eq1\n\ntheorem badNum: kn 1 = 2 := kn.eq1\n```\n\nMerged 7 Dec (example only): the equation is fine; only the mismatch message evaluates both sides. Orchestrator call: keep the reduced text and add a note with the equation as written (kn 1 = 1 is 1 = 1), Sonnet, ~20 min.\n\nLane (Sonnet, bug batch 8): E-TYPE-MISMATCH notes an equation side 'as written' when it differs from the shown computed form (not for hidden-argument-only differences, row layouts, or the declaration's own statement). Snapshots changed: as-written-unconfirmed-other-rounds, wrong-step; new reject/equation-mismatch-as-written.",
       "created": "2026-11-14",
       "updated": "2026-12-07",
       "commits": [
-        "aab833495"
+        "aab833495",
+        "d1794b20d"
       ]
     },
     {
@@ -16600,7 +16601,7 @@
         "state:confirmed"
       ],
       "epic": "proof-automation",
-      "body": "D3672 (Matt, 17 Nov 2026): adopt 'in an arm, the scrutinee is the pattern, for everything' as an experiment we may back out of. Built as SW-3758, SW-3759, checkpoint SW-3760, then SW-3761, SW-3762.\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nTriage (D3799, 2026-11-29): E-MATCH-MOTIVE on let-bound proof as second scrutinee Size M. Evidence: repro in deleted tools/toyfmt NOTES; SW-3761 targets it\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `check repro/probes/SW-3468.sw` Saw: [E-MATCH-MOTIVE] the type of one scrutinee of this `match` mentions another ... 1 error: in `letBound` Expected: the same proof with the second scrutinee bound by `let` should be accepted, as `param` with a theorem parameter is Note: Exact proposal §2.7 repro; `param` is accepted and only `letBound` fails.\n\nProbe (SW-3468.sw):\n\n```\nimport Std (Bool, Nat)\n\ndef isBig (n: Nat): Bool := 10 < n\ntheorem bigOrSmall ∀ (n: Nat): isBig n = True ∨ isBig n = False := ?\n\ntheorem param ∀ (n: Nat) (known: isBig n = True ∨ isBig n = False): 0 = 0 :=\n  match waiting: isBig n, known with\n    | True, _ => byComputing\n    | False, _ => byComputing\n\ntheorem letBound ∀ (n: Nat): 0 = 0 :=\n  let known := bigOrSmall n\n  match waiting: isBig n, known with\n    | True, _ => byComputing\n    | False, _ => byComputing\n```",
+      "body": "D3672 (Matt, 17 Nov 2026): adopt 'in an arm, the scrutinee is the pattern, for everything' as an experiment we may back out of. Built as SW-3758, SW-3759, checkpoint SW-3760, then SW-3761, SW-3762.\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nTriage (D3799, 2026-11-29): E-MATCH-MOTIVE on let-bound proof as second scrutinee Size M. Evidence: repro in deleted tools/toyfmt NOTES; SW-3761 targets it\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `check repro/probes/SW-3468.sw` Saw: [E-MATCH-MOTIVE] the type of one scrutinee of this `match` mentions another ... 1 error: in `letBound` Expected: the same proof with the second scrutinee bound by `let` should be accepted, as `param` with a theorem parameter is Note: Exact proposal §2.7 repro; `param` is accepted and only `letBound` fails.\n\nProbe (SW-3468.sw):\n\n```\nimport Std (Bool, Nat)\n\ndef isBig (n: Nat): Bool := 10 < n\ntheorem bigOrSmall ∀ (n: Nat): isBig n = True ∨ isBig n = False := ?\n\ntheorem param ∀ (n: Nat) (known: isBig n = True ∨ isBig n = False): 0 = 0 :=\n  match waiting: isBig n, known with\n    | True, _ => byComputing\n    | False, _ => byComputing\n\ntheorem letBound ∀ (n: Nat): 0 = 0 :=\n  let known := bigOrSmall n\n  match waiting: isBig n, known with\n    | True, _ => byComputing\n    | False, _ => byComputing\n```\n\nLane (7 Dec): reproduced (probe in ticket). Cause: matching.rs generalised_now rejects 'type of one scrutinee mentions another' (occurs(a_normal, b.ty_term)); a let-bound variable is not a variable for matching::variable (its env value is the definition, not a neutral var), so unlike a parameter it is not generalised with the first scrutinee. Not local. Options: (1) a Prop-typed let-bound scrutinee whose column is all wildcards is irrelevant: drop the column; (2) generalise let-bound variables by substituting their value in the motive; (3) improve the error to name the let and suggest a parameter. Stopped for the orchestrator.",
       "created": "2026-11-15",
       "updated": "2026-12-07",
       "commits": []
@@ -19318,7 +19319,7 @@
     {
       "id": 3861,
       "title": "[Sonnet] A method call on a record update doesn't run its effect: match { modes | allow = Some before }.peek with ... refused with 'these patterns match an Option, but the argument has type {Parse Item} Option Tok', not pointing at the call. Fix or make the error point at the call (SW-3847 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -19328,10 +19329,12 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "Triage (D3799, 2026-11-29): Method call on record update Size S. Evidence: Inline input and message on ticket",
+      "body": "Triage (D3799, 2026-11-29): Method call on record update Size S. Evidence: Inline input and message on ticket\n\nLane: dot::receiver_type_in now types a record update by its base. New accept/dot-effectful-record-update-receiver (failed before on main's binary: expected Nat, found {Fail} Nat).",
       "created": "2026-11-17",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "048d453fe"
+      ]
     },
     {
       "id": 3862,
