@@ -1,5 +1,5 @@
 {
-  "next": 6201,
+  "next": 6202,
   "tickets": [
     {
       "id": 47,
@@ -46274,6 +46274,19 @@
       "labels": [],
       "epic": "performance",
       "body": "From SW-6198 (7 Dec): (1) rewrite reads a goal that mentions a slow call fully computed (116.9M steps in the probe: theorem onTheGoal ∀ (x k b: Nat) (big: depthAt k (slow x) = b): depthAt k (slow x) + 0 = b := rewrite big); give it the READ_STEPS cap. (2) Glue the accept/reject-only kernel::without_glue sites from SW-6198's survey (rewrite.rs:2921 first, check.rs:2669, :9427, cases.rs:2204/2212, rewrite.rs:2265/2642, matching/as_written.rs:683/694), each with a probe. (3) Day 5's original part2Members still 136M. Opus, est. 45 min.\n",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6201,
+      "title": "Std run-time: Map.Raw.fromSorted counts once; Set.any/all short-circuit; Set.removeSmaller into std (AoC 2018 day 6 solver)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From the AoC 2018 session (7 Dec), found by a Fable review of the day 6 constraint solver's profile (Aoc.Common.Constraints). (1) Map.Raw.fromSorted (crates/elab/src/std/Map/Spec.sw ~1905): Map.Spec.countEntries xs is written twice per buildFuel call and the run-time tree evaluates both (countOnto 12.4M calls, ~0.9 s of 20 s): bind the count once (let or a helper taking n); proof fields may restate it. Results and proofs unchanged (D3447). (2) Set.any / Set.all (Set/Set.sw ~267, ~125) are foldLeft with ∨/∧ and walk the whole set: short-circuit (tree walk stopping at the first True/False); keep their meaning and the theorems about them. (3) Fold in Set.removeSmaller (Set.size (set.remove key) < set.size when key ∈ set) from aoc/src/Aoc/Common/Constraints.sw into std. Measure before/after (a run-time count or day 6's profile figure), perf-log entry. Sonnet, est. 35 min.\n",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
