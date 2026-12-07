@@ -3455,7 +3455,7 @@
         "sev:minor"
       ],
       "epic": "effects-native",
-      "body": "From SW-1599's review, 6 Nov 2026; repros dev/repros/sw-1599/row4.sw, row5.sw, row7.sw. Checked by the orchestrator: identical errors from target/debug (built 01:28, before SW-1564) and target/release, so not SW-1564.\n\nAudit note (22 Nov): Audit 22 Nov: repros still at dev/repros/sw-1599/row4.sw, row5.sw, row7.sw; no accept or reject example covers it and no commit mentions SW-1605. Not rerun (read-only audit).\n\nTriage (D3799, 2026-11-29): Reproduced: an unannotated thunk let passed to an effectful parameter is rejected. Size M. Evidence: probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p1605.sw (copy of dev/repros/sw-1599/row4.sw): E-TYPE-MISMATCH on the 5 in d1, E-ABILITY in d3",
+      "body": "From SW-1599's review, 6 Nov 2026; repros dev/repros/sw-1599/row4.sw, row5.sw, row7.sw. Checked by the orchestrator: identical errors from target/debug (built 01:28, before SW-1564) and target/release, so not SW-1564.\n\nAudit note (22 Nov): Audit 22 Nov: repros still at dev/repros/sw-1599/row4.sw, row5.sw, row7.sw; no accept or reject example covers it and no commit mentions SW-1605. Not rerun (read-only audit).\n\nTriage (D3799, 2026-11-29): Reproduced: an unannotated thunk let passed to an effectful parameter is rejected. Size M. Evidence: probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p1605.sw (copy of dev/repros/sw-1599/row4.sw): E-TYPE-MISMATCH on the 5 in d1, E-ABILITY in d3\n\nLane 7 Dec: reproduced. Cause: in d1 the let's lambda body 5 is a waiting numeral whose type meta is later unified with {Abort} Nat by twice k, and the resumed check of 5 at a Comp type (Class::Other in numbers.rs check_literal_with) errors; d4 (twice (() => 5)) and d5 (k annotated () -> Nat) pass. Options: (A) settle waiting literals at a let whose value is a lambda, so k: () -> Nat and the existing pure-to-effectful subsumption (as d5) applies; (B) at resume, a literal at a Comp type is checked at the result and returned (k's type becomes () -> {Abort} Nat). Design choice (when a pure lambda's type widens), stopped.",
       "created": "2026-11-06",
       "updated": "2026-12-07",
       "commits": []
@@ -3846,7 +3846,7 @@
         "sev:minor"
       ],
       "epic": "syntax-language",
-      "body": "From the SW-1632 Opus review, 6 Nov 2026; same on main.\n\nAudit note (22 Nov): Audit 22 Nov: still plausible: examples/accept/field-defaults.sw covers named construction; no example covers a positional constructor call with a defaulted field. Not re-run.\n\nTriage (D3799, 2026-11-29): Positional constructor call doesn't fill a default. Size S. Evidence: probe: `type Mk = | Mark (id: Text) (size: Nat := 3)`; `Mark \"m\"` is E-CANNOT-INFER 'missing 1 argument(s)'; `Mark (id := \"m\")` checks (run)",
+      "body": "From the SW-1632 Opus review, 6 Nov 2026; same on main.\n\nAudit note (22 Nov): Audit 22 Nov: still plausible: examples/accept/field-defaults.sw covers named construction; no example covers a positional constructor call with a defaulted field. Not re-run.\n\nTriage (D3799, 2026-11-29): Positional constructor call doesn't fill a default. Size S. Evidence: probe: `type Mk = | Mark (id: Text) (size: Nat := 3)`; `Mark \"m\"` is E-CANNOT-INFER 'missing 1 argument(s)'; `Mark (id := \"m\")` checks (run)\n\nLane 7 Dec: reproduced on lane/SW-1662. Documented design (docs/syntax.md ~l.602: 'Positional application still gives every explicit field, so no existing positional call changes meaning') conflicts with the ticket, so not changed; needs Matt's call: fill defaults in positional ctor calls like a def's, or close as by design (then E-CANNOT-INFER could add a hint to write Mark \"m\" 3 or Mark (id := \"m\")).",
       "created": "2026-11-06",
       "updated": "2026-12-07",
       "commits": []
@@ -11638,7 +11638,7 @@
     {
       "id": 2693,
       "title": "Condition-match printing: the False arm prints '(a <= b) = False' in ASCII while the positive form prints 'a ≤ b'",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -11648,7 +11648,7 @@
         "sev:cosmetic"
       ],
       "epic": "syntax-language",
-      "body": "From SW-2692 (10 Nov 2026), docs/proposals/bool-and-prop.md.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; SW-2761 (f1216be8c) removed some Bool-form machinery since, so recheck before work.\n\nTriage (D3799, 2026-11-29): ASCII vs Unicode inconsistency in the goal printer. Size S. Evidence: probe: h: (a <= b) = False prints `(a <= b) = False` while h: (a <= b) = True prints `a ≤ b` (run)",
+      "body": "From SW-2692 (10 Nov 2026), docs/proposals/bool-and-prop.md.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; SW-2761 (f1216be8c) removed some Bool-form machinery since, so recheck before work.\n\nTriage (D3799, 2026-11-29): ASCII vs Unicode inconsistency in the goal printer. Size S. Evidence: probe: h: (a <= b) = False prints `(a <= b) = False` while h: (a <= b) = True prints `a ≤ b` (run)\n\nFixed on lane/SW-1662: printer arm for comparison = False in crates/core/src/pretty.rs prints (a ≤ b) = False (as = False stays 'as written' for other tests; it is not ¬(a ≤ b), a different term). Test: examples/goals/comparison-false-and-iff-printed.sw.",
       "created": "2026-11-10",
       "updated": "2026-12-07",
       "commits": []
@@ -15135,7 +15135,7 @@
     {
       "id": 3247,
       "title": "[Sonnet] Goal printing: 'a ↔ False' shows as 'a ↔ False = True', which reads as (a ↔ False) = True; find whether the printer or the statement (SW-3233 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -15145,7 +15145,7 @@
         "state:confirmed"
       ],
       "epic": "diagnostics",
-      "body": "\n\nAudit note (22 Nov): Related: 3259 (the same 'False is the Bool' cause, in a theorem statement) and SW-2901 (a hole whose goal is False = True suggests Void, merged). Look at the three together.\n\nTriage (D3799, 2026-11-29): a ↔ False prints as a ↔ False = True; related to SW-3259. Size S. Evidence: no commit; SW-2901 does not cover statements\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-3247.sw` Saw: [GOAL] ... a: Bool / ⊢ a ↔ False = True Expected: the goal for a Boolean iff should print unambiguously, not as `a ↔ False = True` (reads as (a ↔ False) = True) Note: Minimal open goal with a ↔ False prints exactly the reported text.\n\nProbe (SW-3247.sw):\n\n```\nimport Std (Bool)\n\ntheorem iffFalse (a: Bool): a ↔ False := ?\n```",
+      "body": "\n\nAudit note (22 Nov): Related: 3259 (the same 'False is the Bool' cause, in a theorem statement) and SW-2901 (a hole whose goal is False = True suggests Void, merged). Look at the three together.\n\nTriage (D3799, 2026-11-29): a ↔ False prints as a ↔ False = True; related to SW-3259. Size S. Evidence: no commit; SW-2901 does not cover statements\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-3247.sw` Saw: [GOAL] ... a: Bool / ⊢ a ↔ False = True Expected: the goal for a Boolean iff should print unambiguously, not as `a ↔ False = True` (reads as (a ↔ False) = True) Note: Minimal open goal with a ↔ False prints exactly the reported text.\n\nProbe (SW-3247.sw):\n\n```\nimport Std (Bool)\n\ntheorem iffFalse (a: Bool): a ↔ False := ?\n```\n\nFixed on lane/SW-1662: the statement is right (False is the Bool, a ↔ (False = True)); printer now brackets a constant-Bool Eq beside ↔: a ↔ (False = True). Same example. SW-3259 (-> False in a statement) not changed: it prints False = True after an arrow, not ambiguous; still wants a Void hint.",
       "created": "2026-11-14",
       "updated": "2026-12-07",
       "commits": []
