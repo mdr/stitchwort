@@ -153,3 +153,30 @@ theorem Bool.notReadsFalse ∀ (a: Bool): Bool.not a = False ↔ a = True := mat
   | True => { forward = h => byComputing, backward = h => byComputing }
   | False =>
     { forward = h => (Bool.falseNotTrue h.flipped).impossible, backward = h => (Bool.falseNotTrue h).impossible }
+
+-- Function extensionality, [`Quot.funext`], from the kernel's quotient rules
+-- (docs/proposals/map-equality.md §8.7). It is in the core so that the
+-- congruence lemmas `decreasing` looks for beside `Effect.bind` and its
+-- relatives can use it; `std/Quot/Quot.sw` has the rest of the quotient
+-- lemmas.
+
+--| Two functions agree at every input.
+def Quot.Pointwise (a: Type) (b: a → Type) (f g: (x: a) → b x): Prop := ∀ (x: a) => f x = g x
+
+--| Functions, with two identified when they agree at every input.
+def Quot.Functions (a: Type) (b: a → Type): Type := Quot ((x: a) → b x) (Quot.Pointwise a b)
+
+--| The class of functions `q` at the input `x`: agreeing functions agree there.
+def Quot.evalAt (a: Type) (b: a → Type) (q: Quot.Functions a b) (x: a): b x :=
+  Quot.lift [b := b x] (f => f x) (f g same => same x) q
+
+--| A function back from a class of functions. On `Quot.mk f` it computes to
+--| `x => f x`, which is `f` (functions are equal to their eta-expansions).
+def Quot.rebuild (a: Type) (b: a → Type) (q: Quot.Functions a b): (x: a) → b x := x => Quot.evalAt a b q x
+
+--| Functions that agree at every input are equal. The only axiom it uses is
+--| `Quot.sound` (`stitchwort axioms Std.Quot.funext` lists it).
+-- `Quot.sound` says the classes of `f` and `g` are equal, and rebuilding a
+-- function from each class gives back `f` and `g`.
+theorem Quot.funext ∀ (a: Type) (b: a → Type) (f g: (x: a) → b x) (h: ∀ (x: a) => f x = g x): f = g :=
+  Eq.cong (Quot.rebuild a b) (Quot.sound [x := f] [y := g] h)
