@@ -416,9 +416,7 @@ def Set.isSubset [auto ord: Ord k] (a b: Set k): Bool := Set.all a (key => key �
 
 theorem Set.isSubsetToList ∀ [auto ord: Ord k] (a b: Set k):
     Set.isSubset a b = List.all (Map.toList a.items) (e => e.fst ∈ b) :=
-  Eq.trans
-    (Map.foldLeftToList (acc key unit => acc ∧ key ∈ b) True a.items)
-    (Set.foldAll (key => key ∈ b) True (Map.toList a.items))
+  Map.allToList a.items (key unit => key ∈ b)
 
 --| A set has `key` exactly when its map's entries have `(key, ())`.
 theorem Set.containsToList ∀ [auto ord: Ord k] (s: Set k) (key: k): (key ∈ s) ↔ (((key, ())) ∈ Map.toList s.items) := {
@@ -756,8 +754,17 @@ theorem Set.sizePositive ∀ [auto ord: Ord k] (s: Set k) (key: k) (present: key
     | [] => Void.impossible (rewrite c at ((Set.memToList s key).backward present: key ∈ Set.toList s))
     | [first, ..rest] => rewrite Set.sizeToList s, c then arithmetic
 
+--| Removing a key the set holds leaves strictly fewer keys: the measure that a loop removing a key per step
+--| decreases on ([`Set.sizeRemovePresent`]).
+theorem Set.removeSmaller ∀ [auto ord: Ord k] (set: Set k) (key: k)
+    (present: key ∈ set):
+    Set.size (set.remove key) < Set.size set :=
+  let fewer := Set.sizeRemovePresent set key present
+  let some := Set.sizePositive set key present
+  arithmetic
+
 --| A set that isn't empty has an element.
-theorem Set.memOfNotEmpty ∀ [auto ord: Ord k] (s: Set k) (notEmpty: s.isEmpty = False): ∃ (x: k) => x ∈ s :=
+theorem Set.memOfNotEmpty∀ [auto ord: Ord k] (s: Set k) (notEmpty: s.isEmpty = False): ∃ (x: k) => x ∈ s :=
   Map.memOfNotEmpty s.items notEmpty
 
 --| A set with an element isn't empty.

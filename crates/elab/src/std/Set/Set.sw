@@ -121,8 +121,9 @@ def Set.below [auto ord: Ord k] (set: Set k) (key: k): Option k := set.items.bel
 --| The smallest key above `key` (strictly), O(log n).
 def Set.above [auto ord: Ord k] (set: Set k) (key: k): Option k := set.items.above key |> .map Pair.fst
 
---| Whether every key satisfies `p`.
-def Set.all (set: Set k [ord := o]) (p: k → Bool): Bool := Set.foldLeft set True (acc key => acc ∧ p key)
+--| Whether every key satisfies `p`; the walk, in key order, stops at the first key that doesn't
+--| ([`Set.isSubsetToList`]).
+def Set.all (set: Set k [ord := o]) (p: k → Bool): Bool := Map.all set.items (key unit => p key)
 
 --| Whether no key is in both.
 def Set.disjoint [auto ord: Ord k] (a b: Set k): Bool := ¬(a.any (key => key ∈ b))
@@ -263,8 +264,8 @@ def Set.map [auto ord: Ord j] (set: Set k [ord := o]) (f: k → j): Set j :=
 --| The set of every value `f` gives for some key ([`Set.containsFlatMap`]).
 def Set.flatMap [auto ord: Ord j] (set: Set k [ord := o]) (f: k → List j): Set j := set.toList.flatMap f |> .toSet
 
---| Whether some key satisfies `p`.
-def Set.any (set: Set k [ord := o]) (p: k → Bool): Bool := Set.foldLeft set False (acc key => acc ∨ p key)
+--| Whether some key satisfies `p`; the walk, in key order, stops at the first key that does.
+def Set.any (set: Set k [ord := o]) (p: k → Bool): Bool := Map.any set.items (key unit => p key)
 
 --| The number of keys satisfying `p`.
 def Set.count (set: Set k [ord := o]) (p: k → Bool): Nat := Set.foldLeft set 0 (n key => Nat.succIf n (p key))
@@ -281,6 +282,14 @@ test "set: sum" := Set.example.sum == Set.example.toList.sum ∧ (Set.empty: Set
 test "set: map merges and reorders" := Set.toList (Set.map Set.example (x => 10 - x / 2)) == [9, 10]
 test "set: any" :=
   Set.any Set.example (> 2) ∧ Bool.not (Set.any Set.example (> 3)) ∧ Bool.not (Set.any (Set.empty: Set Nat) (x => True))
+test "set: any and all on a larger set" :=
+  let s := Set.fromList (List.range 0 50)
+  s.any (x => x == 0)
+    ∧ s.any (x => x == 49)
+    ∧ ¬(s.any (x => x > 49))
+    ∧ s.all (x => x < 50)
+    ∧ ¬(s.all (x => x < 49))
+    ∧ ¬(s.all (x => x > 0))
 test "set: count" := Set.count Set.example (≠ 2) == 2
 test "set: sumBy" :=
   Set.sumBy Set.example (n => n * n) == 14

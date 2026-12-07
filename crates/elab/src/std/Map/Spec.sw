@@ -370,6 +370,70 @@ theorem Map.Raw.foldLeftToList ∀ (f: b → k → v → b) (z: b) (m: Map.Raw k
     Map.Raw.foldLeft f z m = Map.Spec.foldLeft f z (Map.Raw.toList m) :=
   Eq.flipped (Map.Tree.foldLeftOnto f z m.tree [])
 
+--| `Map.Tree.any` over a tree is `List.any` over its entries followed by `acc`.
+theorem Map.Tree.anyOnto ∀ (p: k → v → Bool) (t: Map.Tree k v) (acc: List (k, v)):
+    List.any (Map.Tree.toListOnto t acc) (e => p e.fst e.snd)
+      = (if Map.Tree.any p t then True else List.any acc (e => p e.fst e.snd)) :=
+  match t with
+    | Tip => byComputing
+    | Bin s l kk vv r =>
+      rewrite Map.Tree.anyOnto p l [(kk, vv), ..Map.Tree.toListOnto r acc], Map.Tree.anyOnto p r acc then
+        match Map.Tree.any p l with
+          | True => byComputing
+          | False =>
+            match p kk vv with
+              | True => byComputing
+              | False =>
+                match Map.Tree.any p r with
+                  | True => byComputing
+                  | False => byComputing
+
+--| `Map.Tree.all` over a tree is `List.all` over its entries followed by `acc`.
+theorem Map.Tree.allOnto ∀ (p: k → v → Bool) (t: Map.Tree k v) (acc: List (k, v)):
+    List.all (Map.Tree.toListOnto t acc) (e => p e.fst e.snd)
+      = (if Map.Tree.all p t then List.all acc (e => p e.fst e.snd) else False) :=
+  match t with
+    | Tip => byComputing
+    | Bin s l kk vv r =>
+      rewrite Map.Tree.allOnto p l [(kk, vv), ..Map.Tree.toListOnto r acc], Map.Tree.allOnto p r acc then
+        match Map.Tree.all p l with
+          | False => byComputing
+          | True =>
+            match p kk vv with
+              | False => byComputing
+              | True =>
+                match Map.Tree.all p r with
+                  | True => byComputing
+                  | False => byComputing
+
+theorem Map.Raw.anyToList ∀ (p: k → v → Bool) (m: Map.Raw k v [ord := o]):
+    Map.Raw.any p m = List.any (Map.Raw.toList m) (e => p e.fst e.snd) :=
+  match c: Map.Tree.any p m.tree with
+    | True => rewrite Map.Tree.anyOnto p m.tree [], c
+    | False => rewrite Map.Tree.anyOnto p m.tree [], c
+
+theorem Map.Raw.allToList ∀ (p: k → v → Bool) (m: Map.Raw k v [ord := o]):
+    Map.Raw.all p m = List.all (Map.Raw.toList m) (e => p e.fst e.snd) :=
+  match c: Map.Tree.all p m.tree with
+    | True => rewrite Map.Tree.allOnto p m.tree [], c
+    | False => rewrite Map.Tree.allOnto p m.tree [], c
+
+theorem Map.Raw.anyRespects ∀ (p: k → v → Bool) (m n: Map.Raw k v [ord := o])
+    (h: Map.Raw.Equiv m n):
+    Map.Raw.any p m = Map.Raw.any p n :=
+  calc Map.Raw.any p m
+    _ = List.any (Map.Raw.toList m) (e => p e.fst e.snd) := Map.Raw.anyToList p m
+    _ = List.any (Map.Raw.toList n) (e => p e.fst e.snd) := Eq.cong (l => List.any l (e => p e.fst e.snd)) h
+    _ = Map.Raw.any p n := (Map.Raw.anyToList p n).flipped
+
+theorem Map.Raw.allRespects ∀ (p: k → v → Bool) (m n: Map.Raw k v [ord := o])
+    (h: Map.Raw.Equiv m n):
+    Map.Raw.all p m = Map.Raw.all p n :=
+  calc Map.Raw.all p m
+    _ = List.all (Map.Raw.toList m) (e => p e.fst e.snd) := Map.Raw.allToList p m
+    _ = List.all (Map.Raw.toList n) (e => p e.fst e.snd) := Eq.cong (l => List.all l (e => p e.fst e.snd)) h
+    _ = Map.Raw.all p n := (Map.Raw.allToList p n).flipped
+
 theorem Map.Raw.getToList ∀ [auto ord: Ord k] (key: k) (m: Map.Raw k v):
     Map.Raw.get key m = Map.Tree.lookupList key (Map.Raw.toList m) :=
   Map.Tree.getLookup key None None m.tree m.ordered
@@ -1901,21 +1965,19 @@ theorem Map.Tree.buildBalanced ∀ (fuel n: Nat) (xs: List (k, v))
           (Both arithmetic arithmetic)
       Both joined.left (arithmetic [joined.right])
 
---| The raw map of a sorted list's entries, O(n).
-def Map.Raw.fromSorted [auto ord: Ord k] (xs: List (k, v)) (sorted: Map.Spec.Sorted ord xs): Map.Raw k v := {
-  tree = (Map.Tree.buildFuel (Map.Spec.countEntries xs) (Map.Spec.countEntries xs) xs).fst,
-  ordered = Map.Tree.withinNoneHigh ord None
-    (Map.Tree.buildFuel (Map.Spec.countEntries xs) (Map.Spec.countEntries xs) xs).fst
-    (Map.Spec.headKey (Map.Tree.buildFuel (Map.Spec.countEntries xs) (Map.Spec.countEntries xs) xs).snd)
-    (Map.Tree.buildWithin ord (Map.Spec.countEntries xs) (Map.Spec.countEntries xs) None xs sorted).left,
-  sized = Map.Tree.buildSized (Map.Spec.countEntries xs) (Map.Spec.countEntries xs) xs,
-  balanced = (Map.Tree.buildBalanced
-    (Map.Spec.countEntries xs)
-    (Map.Spec.countEntries xs)
-    xs
-    (Nat.leRefl (Map.Spec.countEntries xs))
-    (Map.Spec.countEntriesLe xs)).left
-}
+--| The raw map of a sorted list's entries, O(n). The entries are counted once: the count is both the number of keys
+--| and the fuel the tree is built with.
+def Map.Raw.fromSorted [auto ord: Ord k] (xs: List (k, v)) (sorted: Map.Spec.Sorted ord xs): Map.Raw k v :=
+  let n := Map.Spec.countEntries xs
+  let built := Map.Tree.buildFuel n n xs
+  {
+    tree = built.fst,
+    ordered = Map.Tree.withinNoneHigh ord None built.fst
+      (Map.Spec.headKey built.snd)
+      (Map.Tree.buildWithin ord n n None xs sorted).left,
+    sized = Map.Tree.buildSized n n xs,
+    balanced = (Map.Tree.buildBalanced n n xs (Nat.leRefl n) (Map.Spec.countEntriesLe xs)).left
+  }
 
 theorem Map.Raw.toListFromSorted ∀ [auto ord: Ord k] (xs: List (k, v))
     (sorted: Map.Spec.Sorted ord xs):
