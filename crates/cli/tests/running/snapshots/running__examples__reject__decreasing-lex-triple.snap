@@ -1,13 +1,15 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-DECREASING] Error: a lexicographic measure is a pair of `Nat`s; longer tuples aren't supported yet
-   ╭─[ reject/decreasing-lex-triple.sw:7:20 ]
-   │
- 7 │     decreasing (a, (b, c))
-   │                    ───┬──  
-   │                       ╰──── a pair inside the pair
-   │ 
-   │ Note: write `decreasing (m1, m2)`, each a `Nat`
-───╯
+[E-DECREASING] Error: can't show that `(a, b + 1, k)` comes before `(a, b, Succ k)` here, which `decreasing (a, b, Succ k)` needs for this call
+    ╭─[ reject/decreasing-lex-triple.sw:13:17 ]
+    │
+ 13 │     | Succ k => countDown a (b + 1) k
+    │                 ──────────┬──────────  
+    │                           ╰──────────── this recursive call
+    │ 
+    │ Note 1: that's `a < a`; or `a` the same as `a` and `b + 1 < b`; or `a` the same as `a`, `b + 1` the same as `b` and `k < Succ k`
+    │ 
+    │ Note 2: give a proof with `[decreasing := Nat.LexLess3.First …]`, `[decreasing := Nat.LexLess3.Second byComputing …]`, `[decreasing := Nat.LexLess3.Third byComputing byComputing …]` (the first part that got smaller); `[decreasing := arithmetic]` finds one from the facts in scope
+────╯

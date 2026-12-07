@@ -102,3 +102,76 @@ theorem Nat.lexSecondLess ∀ (a1 a2 b1 b2 k: Nat)
   match lex with
     | Nat.LexLess.First first => (no first).impossible
     | Nat.LexLess.Second same second => Nat.leTrans (Succ a2) b2 k second h
+
+--| `(a1, a2, a3)` comes before `(b1, b2, b3)`: the first number is smaller; or
+--| it's the same and the second is smaller; or the first two are the same and
+--| the third is smaller. A recursive call of a definition with `decreasing
+--| (m1, m2, m3)` needs this of its arguments' measures and the parameters':
+--| written `Nat.LexLess3.First h`, `Nat.LexLess3.Second byComputing h` or
+--| `Nat.LexLess3.Third byComputing byComputing h`, or found by `arithmetic`
+--| or `auto`.
+type Nat.LexLess3 (a1: Nat) (a2: Nat) (a3: Nat) (b1: Nat) (b2: Nat) (b3: Nat): Prop =
+  | First (first: a1 < b1)
+  | Second (same: a1 = b1) (second: a2 < b2)
+  | Third (same1: a1 = b1) (same2: a2 = b2) (third: a3 < b3)
+
+--| When the first number didn't get smaller, it stayed the same, so it's still
+--| below the first fuel.
+-- The fuel `decreasing (m1, m2, m3)` compiles to takes these steps.
+theorem Nat.lex3KeepsFirst ∀ (a1 a2 a3 b1 b2 b3 k: Nat)
+    (lex: Nat.LexLess3 a1 a2 a3 b1 b2 b3)
+    (no: ¬(a1 < b1))
+    (h: b1 < k):
+    a1 < k :=
+  match lex with
+    | Nat.LexLess3.First first => (no first).impossible
+    | Nat.LexLess3.Second same second => J (z q => z < k) h same.flipped
+    | Nat.LexLess3.Third same1 same2 third => J (z q => z < k) h same1.flipped
+
+--| When the first number didn't get smaller, the other two come before the
+--| others' as a pair.
+theorem Nat.lex3Rest ∀ (a1 a2 a3 b1 b2 b3: Nat)
+    (lex: Nat.LexLess3 a1 a2 a3 b1 b2 b3)
+    (no: ¬(a1 < b1)):
+    Nat.LexLess a2 a3 b2 b3 :=
+  match lex with
+    | Nat.LexLess3.First first => (no first).impossible
+    | Nat.LexLess3.Second same second => Nat.LexLess.First second
+    | Nat.LexLess3.Third same1 same2 third => Nat.LexLess.Second same2 third
+
+--| `(a1, a2, a3, a4)` comes before `(b1, b2, b3, b4)`: the first number that
+--| differs is smaller. A recursive call of a definition with `decreasing (m1,
+--| m2, m3, m4)` needs this of its arguments' measures and the parameters':
+--| written `Nat.LexLess4.First h`, `Nat.LexLess4.Second byComputing h`,
+--| `Nat.LexLess4.Third byComputing byComputing h` or `Nat.LexLess4.Fourth
+--| byComputing byComputing byComputing h`, or found by `arithmetic` or `auto`.
+type Nat.LexLess4 (a1: Nat) (a2: Nat) (a3: Nat) (a4: Nat) (b1: Nat) (b2: Nat) (b3: Nat) (b4: Nat): Prop =
+  | First (first: a1 < b1)
+  | Second (same: a1 = b1) (second: a2 < b2)
+  | Third (same1: a1 = b1) (same2: a2 = b2) (third: a3 < b3)
+  | Fourth (same1: a1 = b1) (same2: a2 = b2) (same3: a3 = b3) (fourth: a4 < b4)
+
+--| When the first number didn't get smaller, it stayed the same, so it's still
+--| below the first fuel.
+theorem Nat.lex4KeepsFirst ∀ (a1 a2 a3 a4 b1 b2 b3 b4 k: Nat)
+    (lex: Nat.LexLess4 a1 a2 a3 a4 b1 b2 b3 b4)
+    (no: ¬(a1 < b1))
+    (h: b1 < k):
+    a1 < k :=
+  match lex with
+    | Nat.LexLess4.First first => (no first).impossible
+    | Nat.LexLess4.Second same second => J (z q => z < k) h same.flipped
+    | Nat.LexLess4.Third same1 same2 third => J (z q => z < k) h same1.flipped
+    | Nat.LexLess4.Fourth same1 same2 same3 fourth => J (z q => z < k) h same1.flipped
+
+--| When the first number didn't get smaller, the other three come before the
+--| others' as a triple.
+theorem Nat.lex4Rest ∀ (a1 a2 a3 a4 b1 b2 b3 b4: Nat)
+    (lex: Nat.LexLess4 a1 a2 a3 a4 b1 b2 b3 b4)
+    (no: ¬(a1 < b1)):
+    Nat.LexLess3 a2 a3 a4 b2 b3 b4 :=
+  match lex with
+    | Nat.LexLess4.First first => (no first).impossible
+    | Nat.LexLess4.Second same second => Nat.LexLess3.First second
+    | Nat.LexLess4.Third same1 same2 third => Nat.LexLess3.Second same2 third
+    | Nat.LexLess4.Fourth same1 same2 same3 fourth => Nat.LexLess3.Third same2 same3 fourth

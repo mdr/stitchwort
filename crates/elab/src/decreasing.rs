@@ -37,9 +37,10 @@
 //! body ([`stitchwort_core::globals::Def::run_body`]). A `theorem` gets 1 to
 //! 3 only: its proof recurses on the measure, and nothing unfolds it.
 //!
-//! A pair `decreasing (m1, m2)` is lexicographic (stage 3d): the proof is a
-//! `Nat.LexLess`, and 2, 3, 5 and 6 have two fuels ([`Plan::lex_parts`],
-//! `lex_go`, `lex_irrel`, `lex_unfold_parts`).
+//! A tuple `decreasing (m1, m2)` is lexicographic (stage 3d): the proof is a
+//! `Nat.LexLess` (`Nat.LexLess3` and `Nat.LexLess4` for three and four
+//! parts, SW-6207), and 2, 3, 5 and 6 have a fuel per part
+//! ([`Plan::lex_parts`], `lex_go`, `lex_irrel`, `lex_unfold_parts`).
 
 mod plain;
 
@@ -108,10 +109,15 @@ pub(crate) struct Active {
     /// The measure of the definition's own parameters (the first `header`
     /// variables of the body's context).
     pub measure: Term,
-    /// The second measure of a lexicographic pair, `decreasing (m1, m2)`.
-    pub second: Option<Term>,
+    /// A lexicographic measure's parts after the first, `decreasing (m1,
+    /// m2, …)`; empty for a single measure.
+    pub more: Vec<Term>,
     pub header: usize,
 }
+
+/// The most parts a lexicographic measure may have: std core has
+/// `Nat.LexLess`, `Nat.LexLess3` and `Nat.LexLess4`.
+const MAX_PARTS: usize = 4;
 
 /// A parameter in a telescope: its name, how it's passed, and its type (in
 /// the context of the ones before it).
@@ -366,9 +372,44 @@ struct Prelude {
     lex_less: DataId,
     lex_keeps_first: DefId,
     lex_second_less: DefId,
+    lex_less3: DataId,
+    lex3_keeps_first: DefId,
+    lex3_rest: DefId,
+    lex_less4: DataId,
+    lex4_keeps_first: DefId,
+    lex4_rest: DefId,
 }
 
 impl Prelude {
+    /// The relation for a lexicographic measure of `k` parts.
+    fn lex_data(&self, k: usize) -> DataId {
+        match k {
+            3 => self.lex_less3,
+            4 => self.lex_less4,
+            _ => self.lex_less,
+        }
+    }
+
+    /// From a proof of the `k`-part relation and the first part not
+    /// getting smaller: the first part is still below its fuel.
+    fn lex_keeps_first(&self, k: usize) -> DefId {
+        match k {
+            3 => self.lex3_keeps_first,
+            4 => self.lex4_keeps_first,
+            _ => self.lex_keeps_first,
+        }
+    }
+
+    /// From a proof of the `k`-part relation (`k` at least 3) and the first
+    /// part not getting smaller: the relation for the other `k - 1`.
+    fn lex_rest(&self, k: usize) -> DefId {
+        if k == 4 {
+            self.lex4_rest
+        } else {
+            self.lex3_rest
+        }
+    }
+
     fn new(g: &Ev) -> Result<Prelude> {
         let r = &g.env.registry();
         let missing = || {
@@ -397,6 +438,12 @@ impl Prelude {
             lex_less: r.data(Builtin::LexLess).ok_or_else(missing)?,
             lex_keeps_first: def(Builtin::LexKeepsFirst)?,
             lex_second_less: def(Builtin::LexSecondLess)?,
+            lex_less3: r.data(Builtin::LexLess3).ok_or_else(missing)?,
+            lex3_keeps_first: def(Builtin::Lex3KeepsFirst)?,
+            lex3_rest: def(Builtin::Lex3Rest)?,
+            lex_less4: r.data(Builtin::LexLess4).ok_or_else(missing)?,
+            lex4_keeps_first: def(Builtin::Lex4KeepsFirst)?,
+            lex4_rest: def(Builtin::Lex4Rest)?,
         })
     }
 
@@ -419,11 +466,12 @@ struct Plan {
     result: Term,
     /// How many of `tel` are the header's: the measure's context.
     header: usize,
-    /// The measure, in the context of `tel[..header]`; the first of a
-    /// lexicographic pair.
+    /// The measure, in the context of `tel[..header]`; the first part of a
+    /// lexicographic one.
     measure: Term,
-    /// The second measure of a pair, `decreasing (m1, m2)` (stage 3d).
-    second: Option<Term>,
+    /// A lexicographic measure's other parts, `decreasing (m1, m2, …)`
+    /// (stage 3d); empty for a single measure.
+    more: Vec<Term>,
     theorem: bool,
     span: Span,
     p: Prelude,
@@ -440,18 +488,45 @@ impl Plan {
         reindex(g, &self.measure, self.header, depth, level)
     }
 
-    /// The second measure of a lexicographic pair, as [`Plan::measure_at`].
-    fn second_at(&self, g: &Ev, depth: usize, level: &dyn Fn(usize) -> usize) -> Result<Term> {
-        let second = self
-            .second
-            .as_ref()
-            .ok_or_else(|| internal_error("a second measure where there's only one"))?;
-        reindex(g, second, self.header, depth, level)
+    /// How many parts the measure has: 1, or a lexicographic one's.
+    fn parts(&self) -> usize {
+        1 + self.more.len()
+    }
+
+    /// Part `i` of the measure, as [`Plan::measure_at`].
+    fn part_at(
+        &self,
+        g: &Ev,
+        i: usize,
+        depth: usize,
+        level: &dyn Fn(usize) -> usize,
+    ) -> Result<Term> {
+        if i == 0 {
+            return self.measure_at(g, depth, level);
+        }
+        let part = self
+            .more
+            .get(i - 1)
+            .ok_or_else(|| internal_error("a measure's part past its last"))?;
+        reindex(g, part, self.header, depth, level)
+    }
+
+    /// Parts `from…` of the measure, as [`Plan::measure_at`].
+    fn parts_at(
+        &self,
+        g: &Ev,
+        from: usize,
+        depth: usize,
+        level: &dyn Fn(usize) -> usize,
+    ) -> Result<Vec<Term>> {
+        (from..self.parts())
+            .map(|i| self.part_at(g, i, depth, level))
+            .collect()
     }
 
     /// What a recursive call on the parameters at `ys` shows about those at
-    /// `xs`: `m y < m x`, or for a pair `Nat.LexLess (m1 y) (m2 y) (m1 x)
-    /// (m2 x)`.
+    /// `xs`: `m y < m x`, or for a lexicographic measure `Nat.LexLess (m1 y)
+    /// (m2 y) (m1 x) (m2 x)` (`Nat.LexLess3` for three parts, and so on).
     fn obligation(
         &self,
         g: &Ev,
@@ -459,21 +534,15 @@ impl Plan {
         ys: &dyn Fn(usize) -> usize,
         xs: &dyn Fn(usize) -> usize,
     ) -> Result<Term> {
-        if self.second.is_none() {
+        if self.more.is_empty() {
             return Ok(self.p.less(
                 self.measure_at(g, depth, ys)?,
                 self.measure_at(g, depth, xs)?,
             ));
         }
-        Ok(Term::data(
-            self.p.lex_less,
-            vec![
-                self.measure_at(g, depth, ys)?,
-                self.second_at(g, depth, ys)?,
-                self.measure_at(g, depth, xs)?,
-                self.second_at(g, depth, xs)?,
-            ],
-        ))
+        let mut params = self.parts_at(g, 0, depth, ys)?;
+        params.extend(self.parts_at(g, 0, depth, xs)?);
+        Ok(Term::data(self.p.lex_data(self.parts()), params))
     }
 
     /// Parameter `i`'s type, with parameter `l` at level `level(l)`, in a
@@ -590,103 +659,6 @@ impl Plan {
         ))
     }
 
-    /// For a pair, `%rec` in `f.%go` taken apart: given the fuels'
-    /// predecessors `k1` and `k2`, and `h1: m1 x < Succ k1` and `h2: m2 x <
-    /// Succ k2` (terms in a context of `depth` variables, where the `x`s are
-    /// at `level`), its parts under `y… p`, in a context of `depth + n + 1`.
-    /// `%rec y… p` decides `m1 y < m1 x`: if it holds, the first fuel goes
-    /// down and the second starts again from `m2 y`; if not, `p` says the
-    /// first measure stayed the same and the second went down, and so does
-    /// the second fuel.
-    #[allow(clippy::too_many_arguments)]
-    fn lex_parts(
-        &self,
-        g: &Ev,
-        go: DefId,
-        depth: usize,
-        fuels: (&Term, &Term),
-        hyps: (&Term, &Term),
-        level: &dyn Fn(usize) -> usize,
-    ) -> Result<LexParts> {
-        let n = self.n();
-        let inner = depth + n + 1;
-        let ys = |l: usize| depth + l;
-        let up = |t: &Term, by: usize| t.shift(g, by, 0);
-        let m1y = self.measure_at(g, inner, &ys)?;
-        let m2y = self.second_at(g, inner, &ys)?;
-        let m1x = self.measure_at(g, inner, level)?;
-        let m2x = self.second_at(g, inner, level)?;
-        let prop = self.p.less(m1y.clone(), m1x.clone());
-        let result = self.result_at(g, inner, &ys)?;
-        let dec = apps(
-            Term::Def(self.p.dec_less),
-            explicit([m1y.clone(), m1x.clone()]),
-        );
-        // Inside a branch's binder, one deeper.
-        let b = inner + 1;
-        let (k1, k2) = (up(fuels.0, n + 2)?, up(fuels.1, n + 2)?);
-        let (h1, h2) = (up(hyps.0, n + 2)?, up(hyps.1, n + 2)?);
-        let (m1y, m2y, m1x, m2x) = (up(&m1y, 1)?, up(&m2y, 1)?, up(&m1x, 1)?, up(&m2x, 1)?);
-        let yes = [
-            k1.clone(),
-            self.p.succ(m2y.clone()),
-            apps(
-                Term::Def(self.p.le_trans),
-                explicit([
-                    self.p.succ(m1y.clone()),
-                    m1x.clone(),
-                    k1.clone(),
-                    Term::Var(0),
-                    h1.clone(),
-                ]),
-            ),
-            Term::app(Term::Def(self.p.le_refl), m2y.clone()),
-        ];
-        // `p` is at level `depth + n`, the branch's `r` at `inner`.
-        let p = var(b, depth + n);
-        let lex = |lemma: DefId, k: Term, h: Term| {
-            apps(
-                Term::Def(lemma),
-                explicit([
-                    m1y.clone(),
-                    m2y.clone(),
-                    m1x.clone(),
-                    m2x.clone(),
-                    k,
-                    p.clone(),
-                    Term::Var(0),
-                    h,
-                ]),
-            )
-        };
-        let k1_succ = self.p.succ(k1.clone());
-        let no = [
-            k1_succ.clone(),
-            k2.clone(),
-            lex(self.p.lex_keeps_first, k1_succ, h1),
-            lex(self.p.lex_second_less, k2, h2),
-        ];
-        Ok(LexParts {
-            go,
-            depth,
-            n,
-            icits: self.tel.iter().map(|b| b.icit).collect(),
-            prop,
-            result,
-            dec,
-            yes,
-            no,
-        })
-    }
-
-    /// `%rec` in `f.%go` for a pair: `y… p => Decidable.elim (m1 y < m1 x)
-    /// yes no`, from [`Plan::lex_parts`].
-    fn lex_rec_lam(&self, parts: &LexParts) -> Term {
-        let mut names = self.lam_names();
-        names.push((PROOF.into(), Icit::Auto));
-        lams(&names, parts.elim(&self.p, self.theorem))
-    }
-
     /// From a proof of `False = True`, anything of type `goal`.
     fn absurd(&self, goal: Term, proof: Term) -> Term {
         let via = if self.theorem {
@@ -703,68 +675,6 @@ impl Plan {
                     Icit::Explicit,
                 ),
             ],
-        )
-    }
-}
-
-/// `%rec` in `f.%go` for a lexicographic pair, under its `y… p`
-/// ([`Plan::lex_parts`]): `Decidable.elim [prop] [result] dec yes no`, where
-/// each branch is `go` applied to two fuels, the `y`s and two proofs, the
-/// four arguments in `yes` and `no` (in the branch's context, under its
-/// binder).
-struct LexParts {
-    go: DefId,
-    /// Where the `y`s start; `p` is at `depth + n`.
-    depth: usize,
-    n: usize,
-    icits: Vec<Icit>,
-    prop: Term,
-    result: Term,
-    dec: Term,
-    yes: [Term; 4],
-    no: [Term; 4],
-}
-
-impl LexParts {
-    fn implicits(&self) -> [(Term, Icit); 2] {
-        [
-            (self.prop.clone(), Icit::Implicit),
-            (self.result.clone(), Icit::Implicit),
-        ]
-    }
-
-    /// A branch: `go f1 f2 y… q1 q2` under the branch's binder.
-    fn branch(&self, name: &str, args: &[Term; 4]) -> Term {
-        let b = self.depth + self.n + 2;
-        let call = apps(
-            Term::Def(self.go),
-            explicit([args[0].clone(), args[1].clone()])
-                .into_iter()
-                .chain((0..self.n).map(|l| (var(b, self.depth + l), self.icits[l])))
-                .chain(explicit([args[2].clone(), args[3].clone()])),
-        );
-        Term::Lam(
-            name.into(),
-            Icit::Explicit,
-            Rc::new(call),
-            ProofMark::Unknown,
-        )
-    }
-
-    fn yes(&self) -> Term {
-        self.branch("h", &self.yes)
-    }
-
-    fn no(&self) -> Term {
-        self.branch("r", &self.no)
-    }
-
-    fn elim(&self, p: &Prelude, theorem: bool) -> Term {
-        apps(
-            Term::Def(if theorem { p.elim_proof } else { p.elim }),
-            self.implicits()
-                .into_iter()
-                .chain(explicit([self.dec.clone(), self.yes(), self.no()])),
         )
     }
 }
@@ -1060,26 +970,40 @@ impl Elaborator {
                 def_name.text
             )));
         }
-        // A pair is a lexicographic measure (stage 3d).
-        let (first, second) = match measure {
-            Expr::Tuple(a, b, _) => (&**a, Some(&**b)),
-            m => (m, None),
-        };
-        for part in [Some(first), second].into_iter().flatten() {
+        // A tuple is a lexicographic measure (stage 3d), `(a, b, c)` written
+        // as `(a, (b, c))`.
+        let mut parts = Vec::new();
+        let mut rest = measure;
+        while let Expr::Tuple(a, b, _) = rest {
+            parts.push(&**a);
+            rest = b;
+        }
+        parts.push(rest);
+        for part in &parts {
             if let Expr::Tuple(_, _, span) = part {
                 return Err(Diagnostic::error(
                     "E-DECREASING",
-                    "a lexicographic measure is a pair of `Nat`s; longer tuples aren't supported yet",
+                    "a part of a lexicographic measure is a `Nat`, not a tuple",
                 )
-                .with_label(*span, "a pair inside the pair")
-                .with_note("write `decreasing (m1, m2)`, each a `Nat`"));
+                .with_label(*span, "a tuple inside the tuple")
+                .with_note("write `decreasing (m1, m2, m3)`, each a `Nat`"));
             }
         }
-        let measure_term = self.measure_term(&key, &tel[..header], first)?;
-        let second = match second {
-            Some(b) => Some(self.measure_term(&key, &tel[..header], b)?),
-            None => None,
-        };
+        if parts.len() > MAX_PARTS {
+            return Err(Diagnostic::error(
+                "E-DECREASING",
+                format!(
+                    "a lexicographic measure has at most {MAX_PARTS} parts; this one has {}",
+                    parts.len()
+                ),
+            )
+            .with_label(measure.span(), "this measure"));
+        }
+        let measure_term = self.measure_term(&key, &tel[..header], parts[0])?;
+        let more = parts[1..]
+            .iter()
+            .map(|part| self.measure_term(&key, &tel[..header], part))
+            .collect::<Result<Vec<_>>>()?;
         let p = Prelude::new(&self.ev())?;
         let plan = Plan {
             f,
@@ -1088,7 +1012,7 @@ impl Elaborator {
             result,
             header,
             measure: measure_term,
-            second,
+            more,
             theorem,
             span,
             p,
@@ -1192,14 +1116,11 @@ impl Elaborator {
     }
 
     /// `f` itself: `go (Succ (m x)) x (Nat.leRefl (m x))`, with a fuel for
-    /// each measure of a pair.
+    /// each part of a lexicographic measure.
     fn decreasing_wrapper(&mut self, plan: &Plan, go: DefId) -> Result<()> {
         let g = &self.ev();
         let n = plan.n();
-        let mut measures = vec![plan.measure_at(g, n, &|l| l)?];
-        if plan.second.is_some() {
-            measures.push(plan.second_at(g, n, &|l| l)?);
-        }
+        let measures = plan.parts_at(g, 0, n, &|l| l)?;
         let starts = measures
             .iter()
             .map(|m| (plan.p.succ(m.clone()), Icit::Explicit));
@@ -1222,10 +1143,10 @@ impl Elaborator {
         self.generated_admit(plan, &[(plan.f, body)])
     }
 
-    /// The measure of `decreasing` definition `f` (and the second of a
-    /// pair), in the context of all its parameters, read off its body `go
-    /// (Succ m) … x… (Nat.leRefl m) …`.
-    pub(crate) fn decreasing_measure(&self, f: DefId) -> Option<(Term, Option<Term>)> {
+    /// The measure of `decreasing` definition `f` (and a lexicographic
+    /// one's other parts), in the context of all its parameters, read off
+    /// its body `go (Succ m) … x… (Nat.leRefl m) …`.
+    pub(crate) fn decreasing_measure(&self, f: DefId) -> Option<(Term, Vec<Term>)> {
         let g = &self.ev();
         let def = g.def(f);
         let n = def.arity();
@@ -1241,15 +1162,19 @@ impl Elaborator {
             }
             _ => None,
         };
-        match args.len() {
-            l if l == n + 2 => Some((fuel(args[0].0)?, None)),
-            l if l == n + 4 => Some((fuel(args[0].0)?, Some(fuel(args[1].0)?))),
-            _ => None,
+        let k = args.len().checked_sub(n).filter(|l| l % 2 == 0)? / 2;
+        if k == 0 || k > MAX_PARTS {
+            return None;
         }
+        let mut parts = (0..k)
+            .map(|i| fuel(args[i].0))
+            .collect::<Option<Vec<_>>>()?;
+        let first = parts.remove(0);
+        Some((first, parts))
     }
 
     /// Declared theorem `id` (`name`, of type `(tel) → result`) proved by
-    /// recursion on `measure` (a pair with `second`), in the context of all
+    /// recursion on `measure` (lexicographic with `more`), in the context of all
     /// of `tel`, as a `decreasing` theorem is: `step`, a term in the
     /// context of `tel` then `%rec: (y: tel) → [decreasing: m y < m x] →
     /// result y`, becomes `name.%step`, then `name.%go` and `id`'s proof
@@ -1262,7 +1187,7 @@ impl Elaborator {
         tel: Vec<Binder>,
         result: Term,
         measure: Term,
-        second: Option<Term>,
+        more: Vec<Term>,
         span: Span,
         step: Term,
     ) -> Result<()> {
@@ -1275,7 +1200,7 @@ impl Elaborator {
             result,
             header: n,
             measure,
-            second,
+            more,
             theorem: true,
             span,
             p,
@@ -1440,7 +1365,7 @@ impl Elaborator {
             target: plan.f,
             used: Cell::new(false),
             measure: plan.measure.clone(),
-            second: plan.second.clone(),
+            more: plan.more.clone(),
             header: s,
         });
         let ty_value = self.kernel.def(step).ty_value().clone();
@@ -1552,7 +1477,7 @@ impl Elaborator {
 
     /// `f.%go`.
     fn decreasing_go(&mut self, plan: &Plan, step: DefId) -> Result<DefId> {
-        if plan.second.is_some() {
+        if !plan.more.is_empty() {
             return self.lex_go(plan, step);
         }
         let g = &self.ev();
@@ -1626,7 +1551,7 @@ impl Elaborator {
         go: DefId,
         respects: DefId,
     ) -> Result<DefId> {
-        if plan.second.is_some() {
+        if !plan.more.is_empty() {
             return self.lex_irrel(plan, go, respects);
         }
         let g = &self.ev();
@@ -1835,7 +1760,7 @@ impl Elaborator {
             kernel::set_unfolding(&mut self.kernel, unfold, &[plan.f]);
         }
         let g = &self.ev();
-        let (r_go, e) = if plan.second.is_some() {
+        let (r_go, e) = if !plan.more.is_empty() {
             lex_unfold_parts(plan, g, go, irrel)?
         } else {
             single_unfold_parts(plan, g, go, irrel)?
@@ -2897,7 +2822,7 @@ pub(crate) fn explain_obligation(cx: &mut Ctx, goal: &Value, error: Diagnostic) 
     let (measure, lexicographic, header) = match cx.e.decl.decreasing.borrow().as_ref() {
         Some(active) => (
             active.measure.clone(),
-            active.second.is_some(),
+            !active.more.is_empty(),
             active.header,
         ),
         None => return error,
@@ -2991,13 +2916,34 @@ fn in_scope(cx: &Ctx, d: Diagnostic) -> Diagnostic {
     }
 }
 
-/// [`explain_obligation`] for a pair: the goal is `Nat.LexLess n1 n2 o1 o2`.
+/// How many parts `d`, applied to `params` parameters, compares, if it's a
+/// lexicographic measure's relation: `Nat.LexLess` (2), `Nat.LexLess3` or
+/// `Nat.LexLess4`.
+pub(crate) fn lex_parts_of(g: &Ev, d: DataId, params: usize) -> Option<usize> {
+    let r = g.env.registry();
+    [
+        (Builtin::LexLess, 2),
+        (Builtin::LexLess3, 3),
+        (Builtin::LexLess4, 4),
+    ]
+    .into_iter()
+    .find(|&(b, k)| r.data(b) == Some(d) && params == 2 * k)
+    .map(|(_, k)| k)
+}
+
+/// [`explain_obligation`] for a lexicographic measure: the goal is
+/// `Nat.LexLess n1 n2 o1 o2`, or `Nat.LexLess3` for three parts, and so on.
 fn explain_lex(cx: &mut Ctx, goal: &Value, error: Diagnostic) -> Diagnostic {
-    let lex = cx.g().env.registry().data(Builtin::LexLess);
-    let params = match force(&cx.g(), goal.clone()) {
-        Ok(Value::Data(d, params)) if Some(d) == lex && params.len() == 4 => params,
+    let (params, k) = match force(&cx.g(), goal.clone()) {
+        Ok(Value::Data(d, params)) => match lex_parts_of(&cx.g(), d, params.len()) {
+            Some(k) => (params, k),
+            None => return error,
+        },
         _ => return error,
     };
+    if k > 2 {
+        return explain_lex_long(cx, &params, k);
+    }
     let [n1, n2, o1, o2] = [0, 1, 2, 3].map(|i| cx.show(&params[i]));
     let d = Diagnostic::error(
         "E-DECREASING",
@@ -3017,252 +2963,46 @@ fn explain_lex(cx: &mut Ctx, goal: &Value, error: Diagnostic) -> Diagnostic {
     )
 }
 
-// A lexicographic pair, `decreasing (m1, m2)` (stage 3d): two fuels, one per
-// measure, and the kernel's termination check sees them decrease
-// lexicographically, which it accepts (`crates/core/src/sct.rs`).
-
-impl Elaborator {
-    /// `f.%go` for a pair: `(k1 k2: Nat) -> (x…) -> m1 x < k1 -> m2 x < k2 ->
-    /// B`. `Zero` for either fuel is impossible; with both `Succ`, it's
-    /// `f.%step` with `%rec` from [`Plan::lex_parts`].
-    fn lex_go(&mut self, plan: &Plan, step: DefId) -> Result<DefId> {
-        let g = &self.ev();
-        let (n, s) = (plan.n(), plan.header);
-        // k1 at level 0, k2 at 1, x… at 2…n+1, h1 at n + 2, h2 at n + 3.
-        let x = |l: usize| 2 + l;
-        let nat = Term::data(plan.p.nat, Vec::new());
-        let mut binders = vec![
-            Binder {
-                name: "k1".into(),
-                icit: Icit::Explicit,
-                ty: nat.clone(),
-            },
-            Binder {
-                name: "k2".into(),
-                icit: Icit::Explicit,
-                ty: nat,
-            },
-        ];
-        binders.extend(plan.binders(g, 2)?);
-        binders.push(Binder {
-            name: "h1".into(),
-            icit: Icit::Explicit,
-            ty: plan.p.less(plan.measure_at(g, n + 2, &x)?, var(n + 2, 0)),
-        });
-        binders.push(Binder {
-            name: "h2".into(),
-            icit: Icit::Explicit,
-            ty: plan.p.less(plan.second_at(g, n + 3, &x)?, var(n + 3, 1)),
-        });
-        let ty = pis(&binders, plan.result_at(g, n + 4, &x)?);
-        let name: Name = format!("{}.%go", plan.name).into();
-        let go = kernel::declare_def(
-            &mut self.kernel,
-            &self.tables,
-            &self.unit,
-            &name,
-            &ty,
-            plan.theorem,
-            false,
-            plan.span,
-        )?;
-        let g = &self.ev();
-        // `k1` is `Zero`: `h1: m1 x < 0` is `False = True`.
-        let zero1 = plan.absurd(plan.result_at(g, n + 4, &x)?, var(n + 4, n + 2));
-        // `k1` is `Succ k1'` (k1' at n + 4) and `k2` is `Zero`.
-        let zero2 = plan.absurd(plan.result_at(g, n + 5, &x)?, var(n + 5, n + 3));
-        // Both `Succ`, k2' at n + 5.
-        let depth = n + 6;
-        let parts = plan.lex_parts(
-            g,
-            go,
-            depth,
-            (&var(depth, n + 4), &var(depth, n + 5)),
-            (&var(depth, n + 2), &var(depth, n + 3)),
-            &x,
-        )?;
-        let rec = plan.lex_rec_lam(&parts);
-        let succ = apps(
-            Term::Def(step),
-            plan.args(depth, &x, 0..s)
-                .into_iter()
-                .chain([(rec, Icit::Explicit)])
-                .chain(plan.args(depth, &x, s..n)),
-        );
-        let tree = nat_case(
-            plan,
-            n + 4,
-            0,
-            zero1,
-            "k1",
-            nat_case(plan, n + 5, 1, zero2, "k2", succ),
-        );
-        let mut names = vec![("k1".into(), Icit::Explicit), ("k2".into(), Icit::Explicit)];
-        names.extend(plan.lam_names());
-        names.push(("h1".into(), Icit::Explicit));
-        names.push(("h2".into(), Icit::Explicit));
-        kernel::define_group(&mut self.kernel, &self.tables, &[(go, lams(&names, tree))])?;
-        Ok(go)
-    }
-
-    /// `f.%irrel` for a pair: `go k1 k2 x h1 h2 = go j1 j2 x g1 g2`, by
-    /// induction on the four fuels: both sides take the same branch of the
-    /// same decision (`Decidable.elimCong`), and each branch is this lemma
-    /// again on smaller fuels.
-    fn lex_irrel(&mut self, plan: &Plan, go: DefId, respects: DefId) -> Result<DefId> {
-        let g = &self.ev();
-        let (n, s) = (plan.n(), plan.header);
-        // k1 k2 j1 j2 at 0…3, x… at 4…n+3, then h1 h2 g1 g2.
-        let x = |l: usize| 4 + l;
-        let (h1, h2, g1, g2) = (n + 4, n + 5, n + 6, n + 7);
-        let nat = Term::data(plan.p.nat, Vec::new());
-        let mut binders: Vec<Binder> = ["k1", "k2", "j1", "j2"]
-            .iter()
-            .map(|name| Binder {
-                name: (*name).into(),
-                icit: Icit::Explicit,
-                ty: nat.clone(),
-            })
-            .collect();
-        binders.extend(plan.binders(g, 4)?);
-        for (name, at, fuel, first) in [
-            ("h1", h1, 0, true),
-            ("h2", h2, 1, false),
-            ("g1", g1, 2, true),
-            ("g2", g2, 3, false),
-        ] {
-            let measure = if first {
-                plan.measure_at(g, at, &x)?
+/// [`explain_lex`] for three or four parts.
+fn explain_lex_long(cx: &mut Ctx, params: &[Value], k: usize) -> Diagnostic {
+    let new: Vec<String> = params[..k].iter().map(|v| cx.show(v)).collect();
+    let old: Vec<String> = params[k..].iter().map(|v| cx.show(v)).collect();
+    let (new_tuple, old_tuple) = (new.join(", "), old.join(", "));
+    let ways: Vec<String> = (0..k)
+        .map(|i| {
+            let same: Vec<String> = (0..i)
+                .map(|j| format!("`{}` the same as `{}`", new[j], old[j]))
+                .collect();
+            let less = format!("`{} < {}`", new[i], old[i]);
+            if same.is_empty() {
+                less
             } else {
-                plan.second_at(g, at, &x)?
-            };
-            binders.push(Binder {
-                name: name.into(),
-                icit: Icit::Explicit,
-                ty: plan.p.less(measure, var(at, fuel)),
-            });
-        }
-        let goal = |depth: usize| -> Term {
-            let call = |f1: usize, f2: usize, q1: usize, q2: usize| {
-                apps(
-                    Term::Def(go),
-                    explicit([var(depth, f1), var(depth, f2)])
-                        .into_iter()
-                        .chain(plan.args(depth, &x, 0..n))
-                        .chain(explicit([var(depth, q1), var(depth, q2)])),
-                )
-            };
-            Term::Eq(
-                None,
-                Rc::new(call(0, 1, h1, h2)),
-                Rc::new(call(2, 3, g1, g2)),
-            )
-        };
-        let ty = pis(&binders, goal(n + 8));
-        let name: Name = format!("{}.%irrel", plan.name).into();
-        let irrel = kernel::declare_def(
-            &mut self.kernel,
-            &self.tables,
-            &self.unit,
-            &name,
-            &ty,
-            true,
-            false,
-            plan.span,
-        )?;
-        let g = &self.ev();
-        // The fuels' predecessors: k1' k2' j1' j2' at n + 8 … n + 11.
-        let depth = n + 12;
-        let (k1, k2, j1, j2) = (n + 8, n + 9, n + 10, n + 11);
-        let pk = plan.lex_parts(
-            g,
-            go,
-            depth,
-            (&var(depth, k1), &var(depth, k2)),
-            (&var(depth, h1), &var(depth, h2)),
-            &x,
-        )?;
-        let pj = plan.lex_parts(
-            g,
-            go,
-            depth,
-            (&var(depth, j1), &var(depth, j2)),
-            (&var(depth, g1), &var(depth, g2)),
-            &x,
-        )?;
-        // e: y… p => elimCong d yes_k yes_j no_k no_j (h => irrel …) (r => irrel …)
-        let b = depth + n + 2;
-        let branch = |kargs: &[Term; 4], jargs: &[Term; 4], name: &str| {
-            let call = apps(
-                Term::Def(irrel),
-                explicit([
-                    kargs[0].clone(),
-                    kargs[1].clone(),
-                    jargs[0].clone(),
-                    jargs[1].clone(),
-                ])
-                .into_iter()
-                .chain(plan.args(b, &|l| depth + l, 0..n))
-                .chain(explicit([
-                    kargs[2].clone(),
-                    kargs[3].clone(),
-                    jargs[2].clone(),
-                    jargs[3].clone(),
-                ])),
-            );
-            Term::Lam(
-                name.into(),
-                Icit::Explicit,
-                Rc::new(call),
-                ProofMark::Unknown,
-            )
-        };
-        let cong = apps(
-            Term::Def(plan.p.elim_cong),
-            pk.implicits().into_iter().chain(explicit([
-                pk.dec.clone(),
-                pk.yes(),
-                pj.yes(),
-                pk.no(),
-                pj.no(),
-                branch(&pk.yes, &pj.yes, "h"),
-                branch(&pk.no, &pj.no, "r"),
-            ])),
-        );
-        let e = {
-            let mut names = plan.lam_names();
-            names.push(("p".into(), Icit::Explicit));
-            lams(&names, cong)
-        };
-        let succ = apps(
-            Term::Def(respects),
-            plan.args(depth, &x, 0..s)
-                .into_iter()
-                .chain(explicit([plan.lex_rec_lam(&pk), plan.lex_rec_lam(&pj), e]))
-                .chain(plan.args(depth, &x, s..n)),
-        );
-        // Cases on k1, k2, j1, j2 in turn; a `Zero` contradicts its proof.
-        let mut tree = succ;
-        for (i, hyp, name) in [(3, g2, "j2"), (2, g1, "j1"), (1, h2, "k2"), (0, h1, "k1")] {
-            let at = n + 8 + i;
-            let zero = plan_exfalso(plan, goal(at), var(at, hyp));
-            tree = nat_case(plan, at, i, zero, name, tree);
-        }
-        let mut names: Vec<(Name, Icit)> = ["k1", "k2", "j1", "j2"]
-            .iter()
-            .map(|name| ((*name).into(), Icit::Explicit))
-            .collect();
-        names.extend(plan.lam_names());
-        for name in ["h1", "h2", "g1", "g2"] {
-            names.push((name.into(), Icit::Explicit));
-        }
-        kernel::define_group(
-            &mut self.kernel,
-            &self.tables,
-            &[(irrel, lams(&names, tree))],
-        )?;
-        Ok(irrel)
-    }
+                format!("{} and {less}", same.join(", "))
+            }
+        })
+        .collect();
+    let d = Diagnostic::error(
+        "E-DECREASING",
+        format!(
+            "can't show that `({new_tuple})` comes before `({old_tuple})` here, which \
+             `decreasing ({old_tuple})` needs for this call"
+        ),
+    )
+    .with_label(cx.span, "this recursive call")
+    .with_note(format!("that's {}", ways.join("; or ")));
+    let relation = format!("Nat.LexLess{k}");
+    let named = ["First", "Second", "Third", "Fourth"];
+    let constructors: Vec<String> = (0..k)
+        .map(|i| {
+            let computed = "byComputing ".repeat(i);
+            format!("`[decreasing := {relation}.{} {computed}…]`", named[i])
+        })
+        .collect();
+    in_scope(cx, d).with_note(format!(
+        "give a proof with {} (the first part that got smaller); \
+         `[decreasing := arithmetic]` finds one from the facts in scope",
+        constructors.join(", ")
+    ))
 }
 
 /// A case on the `Nat` at `level`, in a context of `depth` variables:
@@ -3285,61 +3025,474 @@ fn nat_case(plan: &Plan, depth: usize, level: usize, zero: Term, name: &str, suc
     )
 }
 
-/// For `f.unfold` with a pair: `%rec` as `f`'s unfolding has it (fuels `m1
-/// x` and `m2 x`), and `e`, the proof that it agrees with `y… => f y…`:
-/// whichever branch the decision takes, it's `go` on other fuels, which
-/// `f.%irrel` equates with `f y…`'s own.
-fn lex_unfold_parts(plan: &Plan, g: &Ev, go: DefId, irrel: DefId) -> Result<(Term, Term)> {
-    let n = plan.n();
-    let id = |l: usize| l;
-    let m1x = plan.measure_at(g, n, &id)?;
-    let m2x = plan.second_at(g, n, &id)?;
-    let refl1 = Term::app(Term::Def(plan.p.le_refl), m1x.clone());
-    let refl2 = Term::app(Term::Def(plan.p.le_refl), m2x.clone());
-    let parts = plan.lex_parts(g, go, n, (&m1x, &m2x), (&refl1, &refl2), &id)?;
-    let r_go = plan.lex_rec_lam(&parts);
-    let inner = n + n + 1;
-    let b = inner + 1;
-    let ys = |l: usize| n + l;
-    let m1y = plan.measure_at(g, b, &ys)?;
-    let m2y = plan.second_at(g, b, &ys)?;
-    let branch = |args: &[Term; 4], name: &str| {
-        let call = apps(
-            Term::Def(irrel),
-            explicit([
-                args[0].clone(),
-                args[1].clone(),
-                plan.p.succ(m1y.clone()),
-                plan.p.succ(m2y.clone()),
-            ])
-            .into_iter()
-            .chain(plan.args(b, &ys, 0..n))
-            .chain(explicit([
-                args[2].clone(),
-                args[3].clone(),
-                Term::app(Term::Def(plan.p.le_refl), m1y.clone()),
-                Term::app(Term::Def(plan.p.le_refl), m2y.clone()),
-            ])),
-        );
-        Term::Lam(
-            name.into(),
-            Icit::Explicit,
-            Rc::new(call),
-            ProofMark::Unknown,
+fn lam(name: &str, body: Term) -> Term {
+    Term::Lam(
+        name.into(),
+        Icit::Explicit,
+        Rc::new(body),
+        ProofMark::Unknown,
+    )
+}
+
+// A lexicographic measure, `decreasing (m1, m2, …)` (stage 3d): a fuel per
+// part, and the kernel's termination check sees them decrease
+// lexicographically, which it accepts (`crates/core/src/sct.rs`).
+
+/// `%rec` in `f.%go` for a lexicographic measure of `k` parts, taken apart
+/// under its `y… p` (the `y`s from level `depth`, `p` at `depth + n`): a
+/// chain of `k - 1` decisions, decision `i` whether part `i` got smaller, in
+/// a context of `depth + n + 1 + i` (under the "no" branches' `r`s before
+/// it). Each leaf is `go` on `k` fuels, the `y`s and `k` proofs; its
+/// arguments are the fuels then the proofs, in the leaf's context, under
+/// its branch's binder.
+struct LexParts {
+    go: DefId,
+    depth: usize,
+    n: usize,
+    icits: Vec<Icit>,
+    steps: Vec<LexStep>,
+    /// The leaf after every decision said no: the last part got smaller.
+    last: Vec<Term>,
+}
+
+/// One decision of [`LexParts`], `Decidable.elim [prop] [result] dec`, and
+/// its "yes" leaf.
+struct LexStep {
+    prop: Term,
+    result: Term,
+    dec: Term,
+    yes: Vec<Term>,
+}
+
+impl LexParts {
+    /// The size of decision `i`'s context.
+    fn at(&self, i: usize) -> usize {
+        self.depth + self.n + 1 + i
+    }
+
+    fn implicits(&self, i: usize) -> [(Term, Icit); 2] {
+        [
+            (self.steps[i].prop.clone(), Icit::Implicit),
+            (self.steps[i].result.clone(), Icit::Implicit),
+        ]
+    }
+
+    /// `go f… y… q…` in a context of `ctx` variables.
+    fn call(&self, ctx: usize, args: &[Term]) -> Term {
+        let k = args.len() / 2;
+        apps(
+            Term::Def(self.go),
+            explicit(args[..k].iter().cloned())
+                .into_iter()
+                .chain((0..self.n).map(|l| (var(ctx, self.depth + l), self.icits[l])))
+                .chain(explicit(args[k..].iter().cloned())),
         )
+    }
+
+    /// Decision `i`'s "yes" branch.
+    fn yes(&self, i: usize) -> Term {
+        lam("h", self.call(self.at(i) + 1, &self.steps[i].yes))
+    }
+
+    /// Whether decision `i`'s "no" branch is a leaf, the last.
+    fn last_after(&self, i: usize) -> bool {
+        i + 1 == self.steps.len()
+    }
+
+    /// Decision `i`'s "no" branch: the next decision, or the last leaf.
+    fn no(&self, p: &Prelude, theorem: bool, i: usize) -> Term {
+        let body = if self.last_after(i) {
+            self.call(self.at(i) + 1, &self.last)
+        } else {
+            self.elim(p, theorem, i + 1)
+        };
+        lam("r", body)
+    }
+
+    /// Decision `i` and those after it.
+    fn elim(&self, p: &Prelude, theorem: bool, i: usize) -> Term {
+        apps(
+            Term::Def(if theorem { p.elim_proof } else { p.elim }),
+            self.implicits(i).into_iter().chain(explicit([
+                self.steps[i].dec.clone(),
+                self.yes(i),
+                self.no(p, theorem, i),
+            ])),
+        )
+    }
+}
+
+impl Plan {
+    /// `%rec` in `f.%go` taken apart ([`LexParts`]), given the fuels'
+    /// predecessors `k…` and `h…: m x < Succ k` for each part (terms in a
+    /// context of `depth` variables, where the `x`s are at `level`).
+    /// Decision `i` asks whether `m_i y < m_i x`. If so, fuel `i` goes down,
+    /// those before it stay (the parts did: `p` and the "no"s before it say
+    /// so), and those after start again from `m_j y`. If no decision says
+    /// so, the last part got smaller, and so does its fuel.
+    fn lex_parts(
+        &self,
+        g: &Ev,
+        go: DefId,
+        depth: usize,
+        fuels: &[Term],
+        hyps: &[Term],
+        level: &dyn Fn(usize) -> usize,
+    ) -> Result<LexParts> {
+        let (n, k) = (self.n(), self.parts());
+        let inner = depth + n + 1;
+        let ys = |l: usize| depth + l;
+        let up = |t: &Term, ctx: usize| t.shift(g, ctx - depth, 0);
+        // The relation for parts `j…`, in a context of `ctx` variables under
+        // the "no"s before decision `j` (`r_i` at `inner + i`).
+        let lex_from = |j: usize, ctx: usize| -> Result<Term> {
+            let mut proof = var(ctx, depth + n);
+            for i in 0..j {
+                let mut args = self.parts_at(g, i, ctx, &ys)?;
+                args.extend(self.parts_at(g, i, ctx, level)?);
+                args.extend([proof, var(ctx, inner + i)]);
+                proof = apps(Term::Def(self.p.lex_rest(k - i)), explicit(args));
+            }
+            Ok(proof)
+        };
+        // `lemma` on parts `j…`, from decision `j`'s "no".
+        let after_no =
+            |j: usize, ctx: usize, lemma: DefId, fuel: Term, hyp: Term| -> Result<Term> {
+                let mut args = self.parts_at(g, j, ctx, &ys)?;
+                args.extend(self.parts_at(g, j, ctx, level)?);
+                args.extend([fuel, lex_from(j, ctx)?, var(ctx, inner + j), hyp]);
+                Ok(apps(Term::Def(lemma), explicit(args)))
+            };
+        // The leaf where part `i` went down, in a context of `ctx`.
+        let leaf = |i: usize, ctx: usize| -> Result<Vec<Term>> {
+            let mut args = Vec::new();
+            let mut proofs = Vec::new();
+            for j in 0..k {
+                let (kj, hj) = (up(&fuels[j], ctx)?, up(&hyps[j], ctx)?);
+                let mjy = self.part_at(g, j, ctx, &ys)?;
+                if j < i {
+                    let kept = self.p.succ(kj);
+                    let lemma = self.p.lex_keeps_first(k - j);
+                    proofs.push(after_no(j, ctx, lemma, kept.clone(), hj)?);
+                    args.push(kept);
+                } else if j == i && i == k - 1 {
+                    proofs.push(after_no(
+                        j - 1,
+                        ctx,
+                        self.p.lex_second_less,
+                        kj.clone(),
+                        hj,
+                    )?);
+                    args.push(kj);
+                } else if j == i {
+                    proofs.push(apps(
+                        Term::Def(self.p.le_trans),
+                        explicit([
+                            self.p.succ(mjy),
+                            self.part_at(g, j, ctx, level)?,
+                            kj.clone(),
+                            var(ctx, inner + i),
+                            hj,
+                        ]),
+                    ));
+                    args.push(kj);
+                } else {
+                    args.push(self.p.succ(mjy.clone()));
+                    proofs.push(Term::app(Term::Def(self.p.le_refl), mjy));
+                }
+            }
+            args.extend(proofs);
+            Ok(args)
+        };
+        let mut steps = Vec::new();
+        for i in 0..k - 1 {
+            let ctx = inner + i;
+            let (miy, mix) = (
+                self.part_at(g, i, ctx, &ys)?,
+                self.part_at(g, i, ctx, level)?,
+            );
+            steps.push(LexStep {
+                prop: self.p.less(miy.clone(), mix.clone()),
+                result: self.result_at(g, ctx, &ys)?,
+                dec: apps(Term::Def(self.p.dec_less), explicit([miy, mix])),
+                yes: leaf(i, ctx + 1)?,
+            });
+        }
+        Ok(LexParts {
+            go,
+            depth,
+            n,
+            icits: self.tel.iter().map(|b| b.icit).collect(),
+            steps,
+            last: leaf(k - 1, inner + k - 1)?,
+        })
+    }
+
+    /// `%rec` in `f.%go` for a lexicographic measure: `y… p =>
+    /// Decidable.elim (m1 y < m1 x) yes no`, from [`Plan::lex_parts`].
+    fn lex_rec_lam(&self, parts: &LexParts) -> Term {
+        let mut names = self.lam_names();
+        names.push((PROOF.into(), Icit::Auto));
+        lams(&names, parts.elim(&self.p, self.theorem, 0))
+    }
+}
+
+impl Elaborator {
+    /// `f.%go` for a measure of `k` parts: `(k1 … kk: Nat) -> (x…) -> m1 x
+    /// < k1 -> … -> mk x < kk -> B`. `Zero` for any fuel is impossible; with
+    /// all `Succ`, it's `f.%step` with `%rec` from [`Plan::lex_parts`].
+    fn lex_go(&mut self, plan: &Plan, step: DefId) -> Result<DefId> {
+        let g = &self.ev();
+        let (n, s, k) = (plan.n(), plan.header, plan.parts());
+        // Fuels at 0…k-1, x… at k…k+n-1, then the h's.
+        let x = |l: usize| k + l;
+        let nat = Term::data(plan.p.nat, Vec::new());
+        let mut binders: Vec<Binder> = (0..k)
+            .map(|i| Binder {
+                name: format!("k{}", i + 1).into(),
+                icit: Icit::Explicit,
+                ty: nat.clone(),
+            })
+            .collect();
+        binders.extend(plan.binders(g, k)?);
+        for i in 0..k {
+            let at = k + n + i;
+            binders.push(Binder {
+                name: format!("h{}", i + 1).into(),
+                icit: Icit::Explicit,
+                ty: plan.p.less(plan.part_at(g, i, at, &x)?, var(at, i)),
+            });
+        }
+        let ty = pis(&binders, plan.result_at(g, 2 * k + n, &x)?);
+        let name: Name = format!("{}.%go", plan.name).into();
+        let go = kernel::declare_def(
+            &mut self.kernel,
+            &self.tables,
+            &self.unit,
+            &name,
+            &ty,
+            plan.theorem,
+            false,
+            plan.span,
+        )?;
+        let g = &self.ev();
+        // All fuels `Succ`, their predecessors at 2k+n….
+        let depth = 3 * k + n;
+        let fuels: Vec<Term> = (0..k).map(|i| var(depth, 2 * k + n + i)).collect();
+        let hyps: Vec<Term> = (0..k).map(|i| var(depth, k + n + i)).collect();
+        let parts = plan.lex_parts(g, go, depth, &fuels, &hyps, &x)?;
+        let rec = plan.lex_rec_lam(&parts);
+        let mut tree = apps(
+            Term::Def(step),
+            plan.args(depth, &x, 0..s)
+                .into_iter()
+                .chain([(rec, Icit::Explicit)])
+                .chain(plan.args(depth, &x, s..n)),
+        );
+        // Fuel `i` is `Zero`: `h_i: m_i x < 0` is `False = True`.
+        for i in (0..k).rev() {
+            let at = 2 * k + n + i;
+            let zero = plan.absurd(plan.result_at(g, at, &x)?, var(at, k + n + i));
+            tree = nat_case(plan, at, i, zero, &format!("k{}", i + 1), tree);
+        }
+        let names: Vec<(Name, Icit)> = binders.iter().map(|b| (b.name.clone(), b.icit)).collect();
+        kernel::define_group(&mut self.kernel, &self.tables, &[(go, lams(&names, tree))])?;
+        Ok(go)
+    }
+
+    /// `f.%irrel` for a measure of `k` parts: `go k… x… h… = go j… x… g…`,
+    /// by induction on the fuels: both sides take the same branches of the
+    /// same decisions (`Decidable.elimCong`), and each leaf is this lemma
+    /// again on smaller fuels.
+    fn lex_irrel(&mut self, plan: &Plan, go: DefId, respects: DefId) -> Result<DefId> {
+        let g = &self.ev();
+        let (n, s, k) = (plan.n(), plan.header, plan.parts());
+        // k… at 0…k-1, j… at k…2k-1, x… at 2k…, then h… and g…: fuel `i`'s
+        // proof at 2k + n + i.
+        let x = |l: usize| 2 * k + l;
+        let fuel_name = |i: usize| -> Name {
+            if i < k {
+                format!("k{}", i + 1).into()
+            } else {
+                format!("j{}", i - k + 1).into()
+            }
+        };
+        let hyp_name = |i: usize| -> Name {
+            if i < k {
+                format!("h{}", i + 1).into()
+            } else {
+                format!("g{}", i - k + 1).into()
+            }
+        };
+        let nat = Term::data(plan.p.nat, Vec::new());
+        let mut binders: Vec<Binder> = (0..2 * k)
+            .map(|i| Binder {
+                name: fuel_name(i),
+                icit: Icit::Explicit,
+                ty: nat.clone(),
+            })
+            .collect();
+        binders.extend(plan.binders(g, 2 * k)?);
+        for i in 0..2 * k {
+            let at = 2 * k + n + i;
+            binders.push(Binder {
+                name: hyp_name(i),
+                icit: Icit::Explicit,
+                ty: plan.p.less(plan.part_at(g, i % k, at, &x)?, var(at, i)),
+            });
+        }
+        let goal = |depth: usize| -> Term {
+            let call = |side: usize| {
+                let fuels = (0..k).map(|i| var(depth, side + i));
+                let hyps = (0..k).map(|i| var(depth, 2 * k + n + side + i));
+                apps(
+                    Term::Def(go),
+                    explicit(fuels)
+                        .into_iter()
+                        .chain(plan.args(depth, &x, 0..n))
+                        .chain(explicit(hyps)),
+                )
+            };
+            Term::Eq(None, Rc::new(call(0)), Rc::new(call(k)))
+        };
+        let ty = pis(&binders, goal(4 * k + n));
+        let name: Name = format!("{}.%irrel", plan.name).into();
+        let irrel = kernel::declare_def(
+            &mut self.kernel,
+            &self.tables,
+            &self.unit,
+            &name,
+            &ty,
+            true,
+            false,
+            plan.span,
+        )?;
+        let g = &self.ev();
+        // The fuels' predecessors at 4k + n + i.
+        let depth = 6 * k + n;
+        let side = |from: usize| -> Result<LexParts> {
+            let fuels: Vec<Term> = (0..k).map(|i| var(depth, 4 * k + n + from + i)).collect();
+            let hyps: Vec<Term> = (0..k).map(|i| var(depth, 2 * k + n + from + i)).collect();
+            plan.lex_parts(g, go, depth, &fuels, &hyps, &x)
+        };
+        let (pk, pj) = (side(0)?, side(k)?);
+        // `irrel` on two leaves' arguments, in a context of `ctx`.
+        let leaf = |ctx: usize, kargs: &[Term], jargs: &[Term]| {
+            apps(
+                Term::Def(irrel),
+                explicit(kargs[..k].iter().chain(&jargs[..k]).cloned())
+                    .into_iter()
+                    .chain(plan.args(ctx, &|l| depth + l, 0..n))
+                    .chain(explicit(kargs[k..].iter().chain(&jargs[k..]).cloned())),
+            )
+        };
+        // Decision `i` and those after it, on both sides.
+        let mut cong = None;
+        for i in (0..k - 1).rev() {
+            let inside = pk.at(i) + 1;
+            let no = match cong.take() {
+                Some(next) => next,
+                None => leaf(inside, &pk.last, &pj.last),
+            };
+            cong = Some(apps(
+                Term::Def(plan.p.elim_cong),
+                pk.implicits(i).into_iter().chain(explicit([
+                    pk.steps[i].dec.clone(),
+                    pk.yes(i),
+                    pj.yes(i),
+                    pk.no(&plan.p, plan.theorem, i),
+                    pj.no(&plan.p, plan.theorem, i),
+                    lam("h", leaf(inside, &pk.steps[i].yes, &pj.steps[i].yes)),
+                    lam("r", no),
+                ])),
+            ));
+        }
+        let cong = cong.ok_or_else(|| internal_error("a lexicographic measure of one part"))?;
+        let e = {
+            let mut names = plan.lam_names();
+            names.push(("p".into(), Icit::Explicit));
+            lams(&names, cong)
+        };
+        let mut tree = apps(
+            Term::Def(respects),
+            plan.args(depth, &x, 0..s)
+                .into_iter()
+                .chain(explicit([plan.lex_rec_lam(&pk), plan.lex_rec_lam(&pj), e]))
+                .chain(plan.args(depth, &x, s..n)),
+        );
+        // Cases on each fuel in turn; a `Zero` contradicts its proof.
+        for i in (0..2 * k).rev() {
+            let at = 4 * k + n + i;
+            let zero = plan_exfalso(plan, goal(at), var(at, 2 * k + n + i));
+            tree = nat_case(plan, at, i, zero, &fuel_name(i), tree);
+        }
+        let names: Vec<(Name, Icit)> = binders.iter().map(|b| (b.name.clone(), b.icit)).collect();
+        kernel::define_group(
+            &mut self.kernel,
+            &self.tables,
+            &[(irrel, lams(&names, tree))],
+        )?;
+        Ok(irrel)
+    }
+}
+
+/// For `f.unfold` with a lexicographic measure: `%rec` as `f`'s unfolding
+/// has it (fuels `m_i x`), and `e`, the proof that it agrees with `y… => f
+/// y…`: whichever branches the decisions take, it's `go` on other fuels,
+/// which `f.%irrel` equates with `f y…`'s own.
+fn lex_unfold_parts(plan: &Plan, g: &Ev, go: DefId, irrel: DefId) -> Result<(Term, Term)> {
+    let (n, k) = (plan.n(), plan.parts());
+    let id = |l: usize| l;
+    let mx = plan.parts_at(g, 0, n, &id)?;
+    let refls: Vec<Term> = mx
+        .iter()
+        .map(|m| Term::app(Term::Def(plan.p.le_refl), m.clone()))
+        .collect();
+    let parts = plan.lex_parts(g, go, n, &mx, &refls, &id)?;
+    let r_go = plan.lex_rec_lam(&parts);
+    let ys = |l: usize| n + l;
+    // `irrel` from a leaf's arguments to `f y…`'s, in a context of `ctx`.
+    let leaf = |ctx: usize, args: &[Term]| -> Result<Term> {
+        let my = plan.parts_at(g, 0, ctx, &ys)?;
+        Ok(apps(
+            Term::Def(irrel),
+            explicit(
+                args[..k]
+                    .iter()
+                    .cloned()
+                    .chain(my.iter().map(|m| plan.p.succ(m.clone()))),
+            )
+            .into_iter()
+            .chain(plan.args(ctx, &ys, 0..n))
+            .chain(explicit(
+                args[k..].iter().cloned().chain(
+                    my.iter()
+                        .map(|m| Term::app(Term::Def(plan.p.le_refl), m.clone())),
+                ),
+            )),
+        ))
     };
-    let f_y = apps(Term::Def(plan.f), plan.args(inner, &ys, 0..n));
-    let proof = apps(
-        Term::Def(plan.p.elim_eq),
-        parts.implicits().into_iter().chain(explicit([
-            parts.dec.clone(),
-            parts.yes(),
-            parts.no(),
-            f_y,
-            branch(&parts.yes, "h"),
-            branch(&parts.no, "r"),
-        ])),
-    );
+    let mut proof = None;
+    for i in (0..k - 1).rev() {
+        let (at, inside) = (parts.at(i), parts.at(i) + 1);
+        let no = match proof.take() {
+            Some(next) => next,
+            None => leaf(inside, &parts.last)?,
+        };
+        let f_y = apps(Term::Def(plan.f), plan.args(at, &ys, 0..n));
+        proof = Some(apps(
+            Term::Def(plan.p.elim_eq),
+            parts.implicits(i).into_iter().chain(explicit([
+                parts.steps[i].dec.clone(),
+                parts.yes(i),
+                parts.no(&plan.p, plan.theorem, i),
+                f_y,
+                lam("h", leaf(inside, &parts.steps[i].yes)?),
+                lam("r", no),
+            ])),
+        ));
+    }
+    let proof = proof.ok_or_else(|| internal_error("a lexicographic measure of one part"))?;
     let mut names = plan.lam_names();
     names.push(("p".into(), Icit::Explicit));
     Ok((r_go, lams(&names, proof)))

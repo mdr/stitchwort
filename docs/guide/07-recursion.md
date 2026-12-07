@@ -173,6 +173,23 @@ def ackermann (m n: Nat): Nat
 test "ackermann" := ackermann 2 3 == 9
 ```
 
+A measure can have three or four parts, `decreasing (a, b, c)`: each call makes the first part that changes smaller, and the parts after it may grow. Here the minutes start again at 59 when the hour drops, and the guards give each call its proof:
+
+<!-- snippet: recursion.sw#lexicographic-triple -->
+```stitchwort
+def minutesLeft (days hours minutes: Nat): Nat
+    decreasing (days, hours, minutes)
+:=
+  if fewerMinutes: minutes - 1 < minutes then 1 + minutesLeft days hours (minutes - 1)
+  else if fewerHours: hours - 1 < hours then 1 + minutesLeft days (hours - 1) 59
+  else if fewerDays: days - 1 < days then 1 + minutesLeft (days - 1) 23 59
+  else 0
+
+test "minutesLeft" := minutesLeft 0 2 30 == 150 ∧ minutesLeft 1 0 0 == 1440
+```
+
+Written out, a call's proof names the part that got smaller, after a `byComputing` for each part before it that stayed the same: `[decreasing := Nat.LexLess3.Third byComputing byComputing fewerMinutes]`.
+
 A function with an ability ([chapter 8](08-abilities.md)) uses `decreasing` the same way. Its recursive calls can come one after another, each in a `let`, and each still sees the facts in scope where it is written, here `fewer`, which the library's `Set.removeSmaller` gives from `present`:
 
 <!-- snippet: recursion.sw#abilities -->

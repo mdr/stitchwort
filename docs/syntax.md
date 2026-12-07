@@ -1405,8 +1405,16 @@ theorem evensShort ∀ (n: Nat): List.length (evens n) <= n
     else 0
   ```
 
-  Both parts are `Nat`s of the header's parameters; a longer tuple isn't
-  supported yet. Write a proof with the constructors rather than a lemma
+  Both parts are `Nat`s of the header's parameters. A measure of **three
+  or four parts**, `decreasing (a, b, c)` or `decreasing (a, b, c, d)`, is
+  the same: each call makes some part smaller and keeps every part before
+  it (the parts after it may grow). Its proof is a `Nat.LexLess3 a1 a2 a3
+  b1 b2 b3` (or `Nat.LexLess4`), written with the part that got smaller,
+  after a `byComputing` for each part before it: `Nat.LexLess3.First h`,
+  `Nat.LexLess3.Second byComputing h`, `Nat.LexLess3.Third byComputing
+  byComputing h` (and `Nat.LexLess4.Fourth` with three); `arithmetic` and
+  `auto` find one as for a pair (`examples/accept/decreasing-lex-triple.sw`).
+  Five parts or more is an error. Write a proof with the constructors rather than a lemma
   that takes the numbers as arguments: `stitchwort test` computes a lemma's
   number arguments, and with a nested call one of them is the inner call's
   result, computed again at every level (`examples/accept/decreasing-lex.sw`).

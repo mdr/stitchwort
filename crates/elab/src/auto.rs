@@ -25,7 +25,7 @@
 //! Between 1 and 2, a lexicographic `decreasing` obligation, `Nat.LexLess a1
 //! a2 b1 b2`, is split: `a1 < b1`, or else `a1` the same as `b1` and `a2 <
 //! b2`, each proved this same way (docs/proposals/well-founded-recursion.md,
-//! stage 3d).
+//! stage 3d); `Nat.LexLess3` and `Nat.LexLess4` likewise, part by part.
 //!
 //! A goal that computing doesn't decide is then tried against the decision
 //! procedures again as written, its calls matched by their arguments
@@ -1251,18 +1251,24 @@ fn not_in_list(cx: &Ctx, goal: &Value) -> Result<Option<String>> {
 /// `a1` the same as `b1` and `a2 < b2`, each found the way any goal is.
 /// `None` for any other goal, or when neither is found.
 fn lex_less(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Option<Term>> {
-    let Some(lex) = cx.g().env.registry().data(Builtin::LexLess) else {
-        return Ok(None);
-    };
-    let (a1, a2, b1, b2) = match goal {
-        Value::Data(d, params) if *d == lex && params.len() == 4 => (
-            params[0].clone(),
-            params[1].clone(),
-            params[2].clone(),
-            params[3].clone(),
-        ),
+    let (lex, params, k) = match goal {
+        Value::Data(d, params) => {
+            match crate::decreasing::lex_parts_of(&cx.g(), *d, params.len()) {
+                Some(k) => (*d, params.clone(), k),
+                None => return Ok(None),
+            }
+        }
         _ => return Ok(None),
     };
+    if k > 2 {
+        return lex_less_long(cx, lex, &params, k, depth);
+    }
+    let (a1, a2, b1, b2) = (
+        params[0].clone(),
+        params[1].clone(),
+        params[2].clone(),
+        params[3].clone(),
+    );
     let less = builtin_def(cx, Builtin::LessThan)?;
     let less_than = |cx: &mut Ctx, a: &Value, b: &Value| -> Result<Value> {
         let term = Term::app(
@@ -1289,6 +1295,60 @@ fn lex_less(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Option<Term>> {
             Err(e) => give_up_on(e),
         }
     })
+}
+
+/// [`lex_less`] for three or four parts, `Nat.LexLess3 a1 a2 a3 b1 b2 b3`
+/// and `Nat.LexLess4`: constructor `i` from each earlier part the same
+/// (unified, or else proved) and part `i` smaller, trying each `i` in turn.
+fn lex_less_long(
+    cx: &mut Ctx,
+    lex: DataId,
+    params: &[Value],
+    k: usize,
+    depth: usize,
+) -> Result<Option<Term>> {
+    let less = builtin_def(cx, Builtin::LessThan)?;
+    let nat = Rc::new(Value::Data(
+        builtin_data(cx, Builtin::Nat)?,
+        Vec::new().into(),
+    ));
+    for i in 0..k {
+        let found = attempt(cx, |cx| {
+            let mut fields = Vec::new();
+            for j in 0..i {
+                let (a, b) = (&params[j], &params[k + j]);
+                if cx.unify(a, b)? {
+                    fields.push(Term::Refl);
+                    continue;
+                }
+                let same = Value::Eq(
+                    nat.clone().into(),
+                    Rc::new(a.clone()).into(),
+                    Rc::new(b.clone()).into(),
+                );
+                match prove(cx, &same, depth + LEVEL) {
+                    Ok(proof) => fields.push(proof),
+                    Err(e) => return give_up_on(e),
+                }
+            }
+            let term = Term::app(
+                Term::app(Term::Def(less), cx.quote_or_written(&params[i])?),
+                cx.quote_or_written(&params[k + i])?,
+            );
+            let smaller = cx.eval(&term)?;
+            match prove(cx, &smaller, depth + LEVEL) {
+                Ok(proof) => {
+                    fields.push(proof);
+                    Ok(Some(Term::ctor(lex, i, fields)))
+                }
+                Err(e) => give_up_on(e),
+            }
+        })?;
+        if found.is_some() {
+            return Ok(found);
+        }
+    }
+    Ok(None)
 }
 
 /// A term of type `Decidable prop`, from the decision procedures in scope.

@@ -303,7 +303,7 @@ fn prove_premise_within(
         }
         Value::Data(d, params) => {
             (d == lib.and && params.len() == 2)
-                || (Some(d) == cx.g().env.registry().data(Builtin::LexLess) && params.len() == 4)
+                || crate::decreasing::lex_parts_of(&cx.g(), d, params.len()).is_some()
         }
         other => {
             negated(cx, &lib, &other)?.is_some()
@@ -1356,7 +1356,7 @@ fn prove_goal(
             return Ok(Term::ctor(lib.and, 0, vec![p, q]));
         }
         Value::Data(d, params)
-            if Some(*d) == cx.g().env.registry().data(Builtin::LexLess) && params.len() == 4 =>
+            if crate::decreasing::lex_parts_of(&cx.g(), *d, params.len()).is_some() =>
         {
             return lex_less(cx, lib, *d, params, extra, span);
         }
@@ -1403,6 +1403,9 @@ fn lex_less(
         );
         cx.eval(&term)
     };
+    if params.len() > 4 {
+        return lex_less_long(cx, lib, lex, params, extra, span);
+    }
     let first = less(cx, &params[0], &params[2])?;
     if let Some(proof) = crate::undo::attempt(cx, |cx| prove_goal(cx, lib, &first, extra, span))? {
         return Ok(Term::ctor(lex, 0, vec![proof]));
@@ -1436,6 +1439,68 @@ fn lex_less(
     .with_label(span, "this `arithmetic`")
     .with_note(format!(
         "it needs `{a1} < {b1}`, or `{a1} = {b1}` and `{a2} < {b2}`, from the facts in scope, and found neither"
+    )))
+}
+
+/// [`lex_less`] for three or four parts, `Nat.LexLess3 a1 a2 a3 b1 b2 b3`
+/// and `Nat.LexLess4`: constructor `i` from each earlier part the same and
+/// part `i` smaller, trying each `i` in turn.
+fn lex_less_long(
+    cx: &mut Ctx,
+    lib: &Lib,
+    lex: DataId,
+    params: &[Value],
+    extra: &[Extra],
+    span: Span,
+) -> Result<Term> {
+    let k = params.len() / 2;
+    let nat = Rc::new(Value::Data(lib.nat, Vec::new().into()));
+    for i in 0..k {
+        let found = crate::undo::attempt(cx, |cx| {
+            let mut fields = Vec::new();
+            for j in 0..i {
+                let same = Value::Eq(
+                    nat.clone().into(),
+                    Rc::new(params[j].clone()).into(),
+                    Rc::new(params[k + j].clone()).into(),
+                );
+                fields.push(prove_goal(cx, lib, &same, extra, span)?);
+            }
+            let term = Term::app(
+                Term::app(Term::Def(lib.less_than), cx.quote_folded(&params[i])?),
+                cx.quote_folded(&params[k + i])?,
+            );
+            let smaller = cx.eval(&term)?;
+            fields.push(prove_goal(cx, lib, &smaller, extra, span)?);
+            Ok(fields)
+        })?;
+        if let Some(fields) = found {
+            return Ok(Term::ctor(lex, i, fields));
+        }
+    }
+    let new: Vec<String> = params[..k].iter().map(|v| cx.show(v)).collect();
+    let old: Vec<String> = params[k..].iter().map(|v| cx.show(v)).collect();
+    let ways: Vec<String> = (0..k)
+        .map(|i| {
+            let mut conditions: Vec<String> = (0..i)
+                .map(|j| format!("`{} = {}`", new[j], old[j]))
+                .collect();
+            conditions.push(format!("`{} < {}`", new[i], old[i]));
+            conditions.join(" and ")
+        })
+        .collect();
+    Err(Diagnostic::error(
+        "E-ARITHMETIC",
+        format!(
+            "`arithmetic` can't show that `({})` comes before `({})`",
+            new.join(", "),
+            old.join(", ")
+        ),
+    )
+    .with_label(span, "this `arithmetic`")
+    .with_note(format!(
+        "it needs {}, from the facts in scope, and found none of them",
+        ways.join(", or ")
     )))
 }
 

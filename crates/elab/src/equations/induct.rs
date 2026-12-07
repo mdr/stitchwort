@@ -1361,14 +1361,12 @@ impl Elaborator {
                 .ok_or_else(|| Stop::Skip("its measure couldn't be read off it".into()))?;
             let g = &self.ev();
             let measure = reindex(g, &lay, &m1, n, pn, &|j| base + j)?;
-            let second = match m2 {
-                Some(m) => Some(reindex(g, &lay, &m, n, pn, &|j| base + j)?),
-                None => None,
-            };
+            let more = m2
+                .iter()
+                .map(|m| reindex(g, &lay, m, n, pn, &|j| base + j))
+                .collect::<std::result::Result<Vec<_>, _>>()?;
             let display = name.to_string();
-            self.decreasing_theorem(
-                id, &display, params, conclusion, measure, second, span, tree,
-            )?;
+            self.decreasing_theorem(id, &display, params, conclusion, measure, more, span, tree)?;
         } else {
             kernel::define_group(&mut self.kernel, &self.tables, &[(id, lams(&names, tree))])?;
         }
