@@ -46261,8 +46261,8 @@
     {
       "id": 6199,
       "title": "E-REWRITE-NOTHING lost: reject/function-equations-computed-rewrite.sw checks on main",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "goal-as-written",
