@@ -1,5 +1,5 @@
 {
-  "next": 6233,
+  "next": 6234,
   "tickets": [
     {
       "id": 47,
@@ -46824,6 +46824,20 @@
         "bug"
       ],
       "body": "",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6233,
+      "title": "[Fable] Design addendum: should a decimal literal be a Rat by default, Float only where a Float is expected? (Matt, 7 Dec); docs/proposals/rat-literals.md addendum",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "design"
+      ],
+      "body": "Matt 7 Dec: 'I wonder even if we should flip the defaults and 0.1 literal is a Rat unless in a Float context'; 'Have Fable consider the Rat as default for decimals qn'. Revisits D4001 (answered: exact at Rat, Float otherwise).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
