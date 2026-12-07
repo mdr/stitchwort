@@ -158,6 +158,8 @@ test "total" := total [3, 1, 2].toSet == 6
 
 An equation `arithmetic` can read needs no name: with `decreasing n - k`, `match n - k with | Zero => k | Succ j => countUp n (k + 1)` is proved from `n - k = Succ j`. Either way, proofs about `total` see `match set.popMin with` as written, without the equation, and can match on `set.popMin` themselves.
 
+A `match` on a recursive call itself, `match found: total rest with`, can't have its equation used yet: a proof that uses `found` is an `E-DECREASING` error. Match on the call without using the equation, or move the `match` into a separate function that takes the call's result as a parameter.
+
 A proof can also be given directly, as `[decreasing := proof]` after the call. With a pair of measures, `decreasing (m, n)`, each call makes `m` smaller, or keeps `m` and makes `n` smaller, as in Ackermann's function, whose calls `arithmetic` proves:
 
 <!-- snippet: recursion.sw#lexicographic -->

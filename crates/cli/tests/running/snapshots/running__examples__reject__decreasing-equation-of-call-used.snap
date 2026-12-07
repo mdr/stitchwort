@@ -1,0 +1,19 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-DECREASING] Error: the equation `outer` of a `match` on a recursive call can't be used in a definition with `decreasing` yet
+    ╭─[ reject/decreasing-equation-of-call-used.sw:14:5 ]
+    │
+ 14 │ ╭───▶     match outer: walk (unvisited.remove n) (n + 1) with
+    ┆ ┆     
+ 18 │ │ ╭─▶         match walk (unvisited.remove n) (n + 2) with
+    ┆ ┆ ┆   
+ 20 │ │ ├─▶           | Ok b => Ok (kept + b)
+    │ │ │                                   ▲   
+    │ │ ╰─────────────────────────────────────── it is used in here
+    │ │                                     │   
+    │ ╰─────────────────────────────────────┴─── `outer` is this `match`'s equation
+    │       
+    │       Note: match on the call without using its equation, or move the `match` into a separate function that takes the call's result as a parameter (`finish (f x)`, where `finish` matches on its parameter)
+────╯

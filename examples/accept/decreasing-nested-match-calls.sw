@@ -65,7 +65,22 @@ def walkNamed (unvisited: Set Nat) (n: Nat): Result Nat Text
           | Ok b => Ok (a + b)
   else Ok 1
 
+-- Both equations named, and unused.
+def walkBothNamed (unvisited: Set Nat) (n: Nat): Result Nat Text
+    decreasing unvisited.size
+:=
+  if present: n ∈ unvisited then
+    let fewer := Set.removeSmaller unvisited n present
+    match outer: walkBothNamed (unvisited.remove n) (n + 1) with
+      | Err problem => Err problem
+      | Ok a =>
+        match inner: walkBothNamed (unvisited.remove n) (n + 2) with
+          | Err problem => Err problem
+          | Ok b => Ok (a + b)
+  else Ok 1
+
 test "walk" := walk [1, 2, 3].toSet 1 == Err "loop"
 test "walkDeep" := walkDeep [1, 2].toSet 1 == Ok 5
 test "walkNamed" := walkNamed [1, 2].toSet 1 == Ok 3
+test "walkBothNamed" := walkBothNamed [1, 2].toSet 1 == Ok 3
 test "walkFail" := Fail.toOption (() => walkFail [1, 2].toSet 1) == Some (Some 3)
