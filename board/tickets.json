@@ -46941,7 +46941,7 @@
     {
       "id": 6240,
       "title": "[Sonnet] Constraint solver proofs step 3: propagateKeeps, deduceForced, deduceConflict",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -46983,16 +46983,18 @@
     {
       "id": 6243,
       "title": "[Sonnet] Std lemmas for the constraint solver: Rat.toIntChecked x = Some n → x = Rat.ofInt n; xs.toSet.size = xs.length → xs.Distinct",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "std"
       ],
-      "body": "",
+      "body": "Merged 7 Dec. Model result: Sonnet, worked, 4 min (est. 25).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "8a5bf0260"
+      ]
     },
     {
       "id": 6244,
