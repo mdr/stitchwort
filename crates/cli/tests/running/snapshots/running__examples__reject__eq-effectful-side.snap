@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-INSTANCE-NONE] Error: no `DecEq` instance for `{Fail} Nat`
+    ╭─[ reject/eq-effectful-side.sw:10:45 ]
+    │
+ 10 │ def compare (n: Nat): {Fail} Bool := step n = 1
+    │                                             ┬  
+    │                                             ╰── this `=` compares values
+    │ 
+    │ Note: `step n` is a computation (`{Fail} Nat`): it performs an effect, not a value to compare. Bind it first, `let m := step n`, then compare `m = 1`
+────╯
