@@ -1326,16 +1326,26 @@ fn rewrite_once(
     let shape = Shape::Whole(&current_term);
     let (replaced, discharged) = if steps.is_empty() {
         let budget = *remaining;
-        match as_written::first(
-            cx,
-            rule,
-            place,
-            &equation,
-            goal,
-            Some((&current, &current_term)),
-            remaining,
-            !written_only,
-        )? {
+        // A generated arm equation whose left side computes has nothing to
+        // replace (function-equations.md §7.3): the call is already its
+        // computed form, even where a lazy native keeps it written in the
+        // goal (`size [] + n`).
+        let arm_computes = computing_arm_equation(cx, rule, &equation)?;
+        let first = if arm_computes {
+            as_written::First::Not
+        } else {
+            as_written::first(
+                cx,
+                rule,
+                place,
+                &equation,
+                goal,
+                Some((&current, &current_term)),
+                remaining,
+                !written_only,
+            )?
+        };
+        match first {
             as_written::First::Kept(replaced) => (*replaced, true),
             _ if written_only => {
                 return Err(Diagnostic::error(
@@ -1371,6 +1381,7 @@ fn rewrite_once(
                 // only in the goal as written (hidden copies and all) is
                 // still better than none.
                 match replaced.step {
+                    None if arm_computes => (replaced, false),
                     None => {
                         match as_written::rescue(cx, rule, place, &equation, goal, remaining)? {
                             Some(rescued) => (rescued, true),
@@ -3091,6 +3102,23 @@ fn shown_computed(cx: &Ctx, value: &Value) -> String {
         Ok(term) => written(cx, &term),
         Err(_) => "…".into(),
     }
+}
+
+/// Whether the rule is a generated arm equation whose left side, a call,
+/// computes rather than stays stuck.
+fn computing_arm_equation(cx: &mut Ctx, rule: &RewriteRule, equation: &Equation) -> Result<bool> {
+    if crate::equation_notes::rule_equation(&rule.proof).is_none() {
+        return Ok(false);
+    }
+    let Value::Call(id, ..) = &equation.lhs else {
+        return Ok(false);
+    };
+    let g = cx.g();
+    let forced = force(&g, equation.lhs.clone())?;
+    Ok(!matches!(
+        &forced,
+        Value::Call(other, ..) | Value::Neutral(Head::Def(other), _) if other == id
+    ))
 }
 
 /// Whether the goal, an equation, already holds by computing (`byComputing`):
