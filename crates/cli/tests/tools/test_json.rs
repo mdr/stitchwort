@@ -1319,3 +1319,20 @@ fn check_summary_counts_only_the_errors_it_shows_after_a_syntax_error() {
     );
     assert!(!stderr.contains("can't be checked"), "{stderr}");
 }
+
+/// Several namespaces are tested in one process (SW-1695): `test A B`.
+#[test]
+fn several_namespaces_are_tested_in_one_run() {
+    let dir = source_project(
+        "several",
+        "namespace A\ndef one: Nat := 1\ntest \"a holds\" := one == 1\n",
+        "namespace B\ndef two: Nat := 2\ntest \"b holds\" := two == 2\n",
+    );
+    let (just_a, _, _) = project_tests(&dir, &["--no-cache", "A"]);
+    let (both, stderr, ok) = project_tests(&dir, &["--no-cache", "A", "B"]);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(ok, "{stderr}");
+    let names = |rows: &[Row]| rows.iter().map(|r| r.1.clone()).collect::<Vec<_>>();
+    assert_eq!(names(&just_a), ["a holds"]);
+    assert_eq!(names(&both), ["a holds", "b holds"]);
+}

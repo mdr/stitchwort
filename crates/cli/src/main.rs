@@ -770,6 +770,9 @@ enum Command {
     Test {
         /// A file, or a namespace of the project
         target: Option<String>,
+        /// More namespaces of the project, tested in the same run (with
+        /// `target`, which must then be a namespace too)
+        more: Vec<String>,
         /// Make an open goal (`?`) an error, so a check with one fails. By
         /// default an open goal is a warning (D3817); `check: open-goals:
         /// error` in `stitchwort.yaml` does the same for a project. Only
@@ -1808,6 +1811,7 @@ fn assume_std_for_library_paths(cli: &mut Cli) {
         }
         Command::Test {
             target: Some(target),
+            more,
             std,
             project: None,
             reference: false,
@@ -1815,7 +1819,7 @@ fn assume_std_for_library_paths(cli: &mut Cli) {
             native: false,
             verify_cache: false,
             ..
-        } if !*std => {
+        } if !*std && more.is_empty() => {
             let Some(relative) = library_relative_path(&root, library, target) else {
                 return;
             };
@@ -1990,6 +1994,7 @@ fn run(mut cli: Cli) -> ExitCode {
         ),
         Command::Test {
             target,
+            more,
             cache,
             project,
             reference,
@@ -2002,7 +2007,7 @@ fn run(mut cli: Cli) -> ExitCode {
             std: false,
             strict: _,
         } => test(
-            target.as_deref(),
+            &target.into_iter().chain(more).collect::<Vec<_>>(),
             &cache,
             project.as_deref(),
             reference,
@@ -4015,7 +4020,7 @@ impl TestOutput<'_> {
 
 #[inline(never)]
 fn test(
-    target: Option<&str>,
+    targets: &[String],
     cache: &CacheArgs,
     project: Option<&Path>,
     reference: bool,
@@ -4023,6 +4028,8 @@ fn test(
     verify_cache: bool,
     output: &TestOutput,
 ) -> ExitCode {
+    let target = targets.first().map(String::as_str);
+    let more = targets.get(1..).unwrap_or_default();
     #[cfg(not(feature = "native"))]
     if native.is_some() {
         eprintln!("error: {NO_NATIVE_FEATURE}");
@@ -4072,6 +4079,15 @@ fn test(
         };
     // A file target that is a source file of a project is tested in the
     // project (SW-3390); a file on its own stays file mode.
+    if let Some(file) = target
+        .into_iter()
+        .chain(more.iter().map(String::as_str))
+        .find(|t| is_file_target(t))
+        .filter(|_| !more.is_empty())
+    {
+        eprintln!("error: several targets must be namespaces, and `{file}` is a file");
+        return ExitCode::FAILURE;
+    }
     let mut project_file = None;
     if let Some(file) = target.filter(|t| is_file_target(t)) {
         match project_of_file(Path::new(file), project) {
@@ -4146,10 +4162,16 @@ fn test(
                     let Some(project) = locate_project(project, "test", "test hello.sw") else {
                         return ExitCode::FAILURE;
                     };
-                    let target_name = target.map(str::to_string);
-                    let target = match target {
-                        Some(name) => Target::Subtrees(vec![name.to_string()]),
-                        None => Target::Everything,
+                    let names: Vec<String> = target
+                        .into_iter()
+                        .map(str::to_string)
+                        .chain(more.iter().cloned())
+                        .collect();
+                    let target_name = (!names.is_empty()).then(|| names.join(", "));
+                    let target = if names.is_empty() {
+                        Target::Everything
+                    } else {
+                        Target::Subtrees(names)
                     };
                     (project, target, target_name, None)
                 }
