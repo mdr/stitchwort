@@ -189,11 +189,10 @@ def unbounded (constraints: List (Constraint Nat Int)): Problem Nat Int := {
   constraints = [offset (first := 0) (second := 1) (by := 3), ..constraints]
 }
 
-test "an equation is solved backwards" :=
-  (unbounded [Constraint.is 1 10]).deduce |> matches | Deduced known => known == [(0, 7), (1, 10)].toMap
+test "an equation is solved backwards" := (unbounded [Constraint.is 1 10]).deduce == Deduced [(0, 7), (1, 10)].toMap
 test "a conflict names the variable and the constraint" :=
-  (unbounded [Constraint.is 1 10, Constraint.is 0 0]).deduce |> matches | Conflict 1 0
-test "deducing settles only what follows" := (unbounded []).deduce |> matches | Deduced known => known.isEmpty
+  (unbounded [Constraint.is 1 10, Constraint.is 0 0]).deduce == Conflict 1 0
+test "deducing settles only what follows" := (unbounded []).deduce == Deduced Map.empty
 test "search says when it had nothing to try" := (unbounded []).solutions == Unbounded [0, 1].toSet []
 test "an equation gives an unbounded variable its candidates" :=
   ({ unbounded [] | values = (variable: Nat) => if variable == 0 then Among [1, 2].toSet else Unrestricted }).solutions
