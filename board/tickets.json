@@ -1,5 +1,5 @@
 {
-  "next": 6223,
+  "next": 6225,
   "tickets": [
     {
       "id": 47,
@@ -46620,17 +46620,18 @@
     {
       "id": 6219,
       "title": "[Opus] Std: exact rationals, Rat (normalised Int/positive Nat, gcd 1, structural ==): + - neg * through the usual instances, division refusing zero, reciprocal, Ord, from Int/Nat, isInteger/toInt?, Text display; field laws (field instance if std has the interface); Int.gcd if needed; guide + syntax docs",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [
         "feature"
       ],
-      "body": "Matt's decision 7 Dec 2026 (docs/reviews/constraint-solver-review.md, 'Decisions (Matt, 7 Dec 2026)': rationals, not integers with gcd; Rat goes into std). Requested by the AoC 2018 session for the Gaussian-elimination propagator. Names and API shape are the lane's to propose; anything beyond a plain extension of this goes to Matt as a D question. Stages: 1 type, normalisation, arithmetic, Ord, conversions, display, with the lemmas arithmetic needs; 2 field laws and instance. Queued behind bug batch 9 (one lane at a time, Matt 7 Dec).\n\nMatt 7 Dec: prioritise Rat. Started; bug batch 9 cut to SW-6218. Expected: stage 1 ~90 min.\n\nStage 1 merged 7 Dec (Opus, 30 min, est. 90). Stage 2 next: CommutativeRing instance (~30 min) and field laws as named Rat lemmas (~30-45 min); no Field interface until a second field type wants one (lane rec). Literals and / for Rat not now (lane rec), Rat.fraction n d.",
+      "body": "Matt's decision 7 Dec 2026 (docs/reviews/constraint-solver-review.md, 'Decisions (Matt, 7 Dec 2026)': rationals, not integers with gcd; Rat goes into std). Requested by the AoC 2018 session for the Gaussian-elimination propagator. Names and API shape are the lane's to propose; anything beyond a plain extension of this goes to Matt as a D question. Stages: 1 type, normalisation, arithmetic, Ord, conversions, display, with the lemmas arithmetic needs; 2 field laws and instance. Queued behind bug batch 9 (one lane at a time, Matt 7 Dec).\n\nMatt 7 Dec: prioritise Rat. Started; bug batch 9 cut to SW-6218. Expected: stage 1 ~90 min.\n\nStage 1 merged 7 Dec (Opus, 30 min, est. 90). Stage 2 next: CommutativeRing instance (~30 min) and field laws as named Rat lemmas (~30-45 min); no Field interface until a second field type wants one (lane rec). Literals and / for Rat not now (lane rec), Rat.fraction n d.\n\nStage 2 merged 7 Dec: CommutativeRing instance (ring.rs knows Rat ops like Mod), field and order laws in Rat/Field.sw, example rat-algebra. Model result: Opus, worked, 15 min (est. 75). Literals: design note SW-6222 (Fable).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": [
-        "054ecf005"
+        "054ecf005",
+        "2779e0762"
       ]
     },
     {
@@ -46650,6 +46651,36 @@
     {
       "id": 6221,
       "title": "[Sonnet] Move Rat's general helpers to Int/Nat: Rat.divExact, Rat.leOfMultiple (Int), Rat.mulPos (Nat), maybe Rat.bezout's Int part; rename and update uses (SW-6219 review)",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "chore"
+      ],
+      "body": "",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": [
+        "9f97a3f90"
+      ]
+    },
+    {
+      "id": 6222,
+      "title": "[Fable] Design note: numeric literals and division for Rat (and generally): whole and decimal numerals at Rat, a / for Rat, how other languages do it; docs/proposals/rat-literals.md",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "design"
+      ],
+      "body": "Matt 7 Dec: 'Have Fable do a design note, comparing how other languages do this, numerics can be fiddly to get right.' Follows SW-6219 (Rat in std).",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6223,
+      "title": "[Opus] algebra's per-type list of a ring type's own functions (ring.rs: Std.Mod.*, Std.Rat.*) should come from the type, e.g. an attribute on its operations or reading the instance's fields, not a hardcoded list (SW-6219 finding)",
       "status": "backlog",
       "agent": "",
       "where": "",
@@ -46662,15 +46693,15 @@
       "commits": []
     },
     {
-      "id": 6222,
-      "title": "[Fable] Design note: numeric literals and division for Rat (and generally): whole and decimal numerals at Rat, a / for Rat, how other languages do it; docs/proposals/rat-literals.md",
-      "status": "doing",
+      "id": 6224,
+      "title": "[Sonnet] Std files can't use algebra at Rat or Mod (only a program loads std/Ring/Generic.sw); give std files a way to ask for it, then shorten Rat/Field.sw's hand-chained proofs; meanwhile say so in docs/syntax.md's algebra section (SW-6219 finding)",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
-        "design"
+        "chore"
       ],
-      "body": "Matt 7 Dec: 'Have Fable do a design note, comparing how other languages do this, numerics can be fiddly to get right.' Follows SW-6219 (Rat in std).",
+      "body": "",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
