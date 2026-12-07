@@ -539,6 +539,30 @@ fn matching_on_an_exists_under_a_count_comparison_does_not_count() {
     );
 }
 
+/// a4 as AoC 2026 day 5 first wrote it (SW-6074): the scrutinee mentions
+/// `known`, as the hypothesis `h` does, so the generalisation reads `h`'s
+/// type unfolded to look for the scrutinee in it, and the count makes that
+/// read run to the size limit (2,000,000 nodes) before the type is read as
+/// written. The budget pins that this happens once a `match`: it happened
+/// twice, once to look for unknowns (`blocker`) and once for the
+/// occurrence test.
+///
+/// Main: 45.2 M steps; reading the type once (SW-6113): 25.2 M. What is
+/// left is that one read.
+#[test]
+fn matching_on_a_proof_about_the_counted_set_reads_a_hypothesis_once() {
+    assert_steps_under(
+        "a4b",
+        &unseen_program(
+            "theorem a4b ∀ (known: Set Nat) (ne: known.isEmpty = False)\n    \
+             (h: ∀ (v: Nat) (m: v ∈ known) => unseen (known.union (grow known)) < unseen known):\n    \
+             unseen (known.union (grow known)) < unseen known :=\n  \
+             match Set.memOfNotEmpty known ne with\n    | Witness v m => h v m",
+        ),
+        35_000_000,
+    );
+}
+
 /// a3: the same through `Exists.elim`; one more place in the unifier forces
 /// the comparison (3.9 M under the experiment).
 ///

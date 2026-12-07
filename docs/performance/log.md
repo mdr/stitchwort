@@ -44,6 +44,55 @@ in [../proposals/README.md](../proposals/README.md).
 
 ---
 
+## 7 Dec 2026
+
+### SW-6113: a `match` reads a too-large hypothesis type once, not twice: day 5's first `match` form 45.2M -> 25.2M steps
+
+- **Status:** kept (Opus lane). Terms and hashes unchanged; this replaces
+  lazy natives stage 3 as the note specified it, which had nothing left to
+  win (below).
+- **Re-evaluation first.** After stages 1 and 2, the stage 0 probes are all
+  far under budget: a1 4,386, a3 7,574, a4 7,017, a8 3,309, a9 3,418 steps
+  (setup alone 2,852). AoC 2026 day 5 (`check --no-cache
+  Aoc.Year2026.Day05`, `STITCHWORT_JOBS=2`, load about 3): 16.0 s
+  uncached, 0.09 s cached; of its 7.6 s of elaboration, 7.1 s and 221.6M
+  steps are `part2Sum`, which is SW-6122's dictionary-scan site, not match
+  generalisation. So the goal-side capped route (§4 of
+  `docs/proposals/lazy-natives.md`) has no measured cost left.
+- **Problem.** a4 is cheap because its scrutinee is a bare variable that no
+  hypothesis mentions. Day 5's first form (SW-6074's second symptom)
+  matched on `Set.memOfNotEmpty known ne`, which mentions `known`, as the
+  hypothesis `h: ∀ v m => unseen (…known…) < unseen known` does. That probe
+  (a4b) took 45.2M steps and 1.74 s for one `match`. A `sample` of it put
+  634 samples in `check_match`: 146 in `blocker → quote` and 488 in
+  `generalised_now → read_type → quote_or_written → quote`. Both read `h`'s
+  type unfolded to the 2,000,000-node size limit and then as written;
+  `blocker` handed over only types it read unfolded, so the generalisation
+  read the too-large one again from scratch.
+- **Change** (`crates/elab/src/matching.rs`). `blocker` reads each
+  variable's type with `read_type`, as the generalisation does, and hands
+  it over with its as-written flag either way (`Read::types` holds the
+  pair).
+- **Why results stay the same.** Both reads were the same `quote` of the
+  same value at the same level, so the second gave the same term and flag.
+  Reading with `quote_or_written` in `blocker` also leaves the budget's
+  too-large note as the later `read_type` used to (the old fallback cleared
+  it, and `read_type` then set it again). `hash_stability::examples` for
+  `large-hypothesis` passes unchanged.
+- **Results** (measured, steps from `check --timings` and the probe test):
+  a4b 45.2M -> 25.2M steps, 1.74 s -> 0.96 s; the `let Witness v m := …`
+  form the same. a4 is unchanged at 7,017.
+- **Not done.** The remaining 25.2M is the one unfolded read of `h`'s type
+  up to the size limit. Removing it means giving variable types the capped
+  route the note gives the goal's calls: a call that could hide the
+  scrutinee gets a capped read, and past the cap it is kept as written and
+  reported through `W-MATCH-UNCONFIRMED`. That changes which hypotheses a
+  `match` refines below the 2,000,000-node limit, so it is a design change
+  beyond the note, filed rather than built. Tests:
+  `check_work::matching_on_a_proof_about_the_counted_set_reads_a_hypothesis_once`
+  (budget 35M; 45.2M before). Review:
+  [../reviews/SW-6113-stage3-reevaluation.md](../reviews/SW-6113-stage3-reevaluation.md).
+
 ## 4 Dec 2026
 
 ### SW-5979: `arithmetic` compares a sum's parts folded only: std's `Set.foldInsertTimeAtMost` 221.6M -> 7.8M steps, `Bag.foldAddTimeAtMost` 219.3M -> 7.5M
