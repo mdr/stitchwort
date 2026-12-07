@@ -1944,7 +1944,8 @@ pub struct Comparison {
 /// is for ([`Cache::unit`]). Writing a result deletes that test's other
 /// results from the same build and modes, and the first write of a run
 /// deletes results of other builds more than a day old (D283, as for the
-/// check cache).
+/// check cache). A run of variants of a program, which would delete the
+/// real results, uses [`Cache::overlay`].
 pub struct Cache {
     dir: Option<PathBuf>,
     memory: Option<RefCell<Memory>>,
@@ -2049,6 +2050,22 @@ impl Cache {
             dir: None,
             memory: Some(RefCell::new(Memory {
                 known: known.into_iter().collect(),
+                added: Vec::new(),
+            })),
+            written: std::cell::Cell::new(false),
+            verify: None,
+        }
+    }
+
+    /// For runs of variants of a program (mutants, a minimised copy, a
+    /// branch swapped in for a moment): reads the results in `dir`, but
+    /// keeps new ones in memory ([`Cache::added`]). Writing them to `dir`
+    /// would delete the real results of the same tests ([`Cache`]).
+    pub fn overlay(dir: impl Into<PathBuf>) -> Self {
+        Cache {
+            dir: Some(dir.into()),
+            memory: Some(RefCell::new(Memory {
+                known: HashMap::default(),
                 added: Vec::new(),
             })),
             written: std::cell::Cell::new(false),
@@ -2204,7 +2221,10 @@ impl Cache {
     /// What the cache holds for the test, whether or not this run reads it.
     fn stored(&self, unit: &str, hash: &ContentHash, modes: &str) -> Option<Outcome> {
         if let Some(memory) = &self.memory {
-            return memory.borrow().known.get(&Self::key(hash, modes)).copied();
+            let known = memory.borrow().known.get(&Self::key(hash, modes)).copied();
+            if known.is_some() || self.dir.is_none() {
+                return known;
+            }
         }
         match std::fs::read_to_string(self.path(unit, hash, modes)?)
             .ok()?
