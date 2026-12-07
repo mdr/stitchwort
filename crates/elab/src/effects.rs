@@ -3087,6 +3087,17 @@ fn comp_check_in(
 ) -> Result<Term> {
     cx.g().machine.budget.nesting(crate::check::PASS)?;
     let _memo = crate::performs_memo::scope(cx.e, expr);
+    // The forms that branch or handle have no call to note their type
+    // for hover ([`comp_call`] does for the rest).
+    if matches!(
+        expr,
+        Expr::If { .. }
+            | Expr::Match { .. }
+            | Expr::Handle { .. }
+            | Expr::Binary(BinOp::And | BinOp::Or, ..)
+    ) {
+        cx.e.note_expr(cx, expr.span(), t, false);
+    }
     match expr {
         Expr::Interpolated(text, _) => comp_check_in(cx, text, row, t, as_written),
         Expr::LocalDefs { defs, body, .. } => {
@@ -3130,6 +3141,7 @@ fn comp_check_in(
                 // call is pure, and its written result type is recorded.
                 None if matches!(&**value, Expr::App(..)) && may_perform(cx, value)? => {
                     let (c, ty, w) = comp_app(cx, value, row, None)?;
+                    cx.e.note_expr(cx, value.span(), &ty, false);
                     written = w;
                     (c, ty, true)
                 }

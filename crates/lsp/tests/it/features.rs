@@ -774,8 +774,24 @@ fn hover_works_in_a_library_file_the_library_was_replayed() {
     });
 }
 
-/// The hover at the first `needle` of `text`.
+/// The hover at the first `needle` of `text`, which must elaborate: a
+/// source with errors can give no hover at all, which would pass for a
+/// hover that finds nothing.
 fn hover_at(s: &mut Session, text: &str, needle: &str) -> Value {
+    let errors: Vec<&Value> = s
+        .diagnostics
+        .iter()
+        .filter(|d| d["severity"] == 1)
+        .collect();
+    assert!(
+        errors.is_empty(),
+        "hover on a source with errors: {errors:?}"
+    );
+    hover_at_despite_errors(s, text, needle)
+}
+
+/// [`hover_at`] for a test of what hover shows in a source that has errors.
+fn hover_at_despite_errors(s: &mut Session, text: &str, needle: &str) -> Value {
     let offset = text.find(needle).expect("in the text") + needle.len() / 2;
     let before = &text[..offset];
     let line = before.matches('\n').count();
@@ -820,7 +836,7 @@ fn hover_and_semantic_tokens_work_outside_a_declaration_with_an_unclosed_string(
             "{:?}",
             s.diagnostics
         );
-        let hover = hover_at(&mut s, text, "twice 2");
+        let hover = hover_at_despite_errors(&mut s, text, "twice 2");
         let shown = hover["contents"]["value"].as_str().unwrap_or_default();
         assert!(shown.contains("twice"), "{hover}");
         assert!(shown.contains("Doubles a number."), "{hover}");
@@ -885,32 +901,32 @@ fn hover_unfolds_the_outermost_not_once() {
                     \n\
                     def n: Nat := ordinary 1 1 byComputing\n";
         let mut s = Session::open(text);
-        let shown = hover_at(&mut s, text, "falseNotTrue");
+        let shown = hover_at_despite_errors(&mut s, text, "falseNotTrue");
         let markdown = shown["contents"]["value"].as_str().unwrap_or_default();
         assert!(markdown.contains("False ≠ True"), "{shown}");
         assert!(markdown.contains("that is, False = True → Void"), "{shown}");
-        let shown = hover_at(&mut s, text, "ordinary 1");
+        let shown = hover_at_despite_errors(&mut s, text, "ordinary 1");
         let markdown = shown["contents"]["value"].as_str().unwrap_or_default();
         assert!(markdown.contains("a = b"), "{shown}");
         assert!(!markdown.contains("that is,"), "{shown}");
-        let shown = hover_at(&mut s, text, ":= positive");
+        let shown = hover_at_despite_errors(&mut s, text, ":= positive");
         let markdown = shown["contents"]["value"].as_str().unwrap_or_default();
         assert!(
             markdown.contains("that is, (n: Nat) → n + 1 = 0 → Void"),
             "{shown}"
         );
-        let shown = hover_at(&mut s, text, "negation False");
+        let shown = hover_at_despite_errors(&mut s, text, "negation False");
         let markdown = shown["contents"]["value"].as_str().unwrap_or_default();
         assert!(
             markdown.contains("that is, (p: Prop) → p → Void"),
             "{shown}"
         );
         // `(¬a) ∧ b` is an And, not a Not after the parameters.
-        let shown = hover_at(&mut s, text, ":= andNot False");
+        let shown = hover_at_despite_errors(&mut s, text, ":= andNot False");
         let markdown = shown["contents"]["value"].as_str().unwrap_or_default();
         assert!(markdown.contains("¬a ∧ b"), "{shown}");
         assert!(!markdown.contains("that is,"), "{shown}");
-        let shown = hover_at(&mut s, text, ":= notAnd False");
+        let shown = hover_at_despite_errors(&mut s, text, ":= notAnd False");
         let markdown = shown["contents"]["value"].as_str().unwrap_or_default();
         assert!(
             markdown.contains("that is, (a: Prop) → (b: Prop) → a ∧ b → Void"),
@@ -3026,4 +3042,129 @@ fn hover_on_a_statement_call_shows_its_own_type() {
             assert!(text.contains("()") && !text.contains("Nat"), "{hover}");
         }
     });
+}
+
+/// A block of statements, each a different form that performs, in a block
+/// whose own type (`Text`) differs from every statement's (SW-6178).
+const EFFECTFUL_FORMS: &str = "namespace Demo
+
+import Std (Fail)
+
+def step (n: Nat): {Fail} Nat := if n = 0 then Fail.fail \"zero\" else n
+
+def check (n: Nat): {Fail} () := if n = 0 then Fail.fail \"zero\" else ()
+
+def ok (n: Nat): {Fail} Bool := if n = 0 then Fail.fail \"zero\" else True
+
+def forms (n: Nat): {Fail} Text :=
+  if ok n then check n else check 2
+  if n = 5 then check n else check 6
+  match step n with
+    | 0 => check 1
+    | _ => check 2
+  handle check n with
+    | return x => x
+    | Fail.stop msg, k => ()
+  let a := step n
+  let b := step n |> check
+  let c := ok n && ok 2
+  step n |> check
+  check (step n)
+  \"done\"
+";
+
+/// What hovering over `selected`, which occurs in `text` in the stretch
+/// `context`, shows. The session must have no errors: a source that doesn't
+/// elaborate gives no hover at all.
+fn selection_hover(s: &mut Session, text: &str, context: &str, selected: &str) -> String {
+    let errors: Vec<&Value> = s
+        .diagnostics
+        .iter()
+        .filter(|d| d["severity"] == 1)
+        .collect();
+    assert!(errors.is_empty(), "{errors:?}");
+    let offset = text.find(context).expect("in the text") + context.find(selected).unwrap();
+    let position = |at: usize| {
+        let before = &text[..at];
+        let line = before.matches('\n').count();
+        let character = before.rsplit('\n').next().unwrap_or("").chars().count();
+        json!({"line": line, "character": character})
+    };
+    let (start, end) = (position(offset), position(offset + selected.len()));
+    let hover = s.request(
+        "textDocument/hover",
+        json!({"textDocument": {"uri": URI},
+               "position": start,
+               "range": {"start": start, "end": end}}),
+    );
+    hover["contents"]["value"]
+        .as_str()
+        .unwrap_or_else(|| panic!("no hover for `{selected}`: {hover}"))
+        .to_string()
+}
+
+/// Selecting `selected` (found in `context`) in [`EFFECTFUL_FORMS`] shows
+/// `ty`, and not the type of the block around it.
+fn assert_selection_type(context: &'static str, selected: &'static str, ty: &'static str) {
+    big_stack(move || {
+        let mut s = Session::open(EFFECTFUL_FORMS);
+        let text = selection_hover(&mut s, EFFECTFUL_FORMS, context, selected);
+        assert!(
+            text.contains(ty) && !text.contains("Text"),
+            "{selected}: {text}"
+        );
+    });
+}
+
+#[test]
+fn selecting_an_if_whose_condition_performs_shows_its_type() {
+    let it = "if ok n then check n else check 2";
+    assert_selection_type(it, it, "()");
+}
+
+#[test]
+fn selecting_an_if_whose_branches_perform_shows_its_type() {
+    let it = "if n = 5 then check n else check 6";
+    assert_selection_type(it, it, "()");
+}
+
+#[test]
+fn selecting_a_match_that_performs_shows_its_type() {
+    let it = "match step n with\n    | 0 => check 1\n    | _ => check 2";
+    assert_selection_type(it, it, "()");
+}
+
+#[test]
+fn selecting_a_handle_shows_its_type() {
+    let it = "handle check n with\n    | return x => x\n    | Fail.stop msg, k => ()";
+    assert_selection_type(it, it, "()");
+}
+
+#[test]
+fn selecting_the_value_of_a_let_that_performs_shows_its_type() {
+    assert_selection_type("let a := step n", "step n", "Nat");
+}
+
+#[test]
+fn selecting_a_piped_value_in_a_let_shows_its_type() {
+    assert_selection_type("let b := step n |> check", "step n |> check", "()");
+}
+
+#[test]
+fn selecting_an_and_that_performs_shows_its_type() {
+    assert_selection_type("let c := ok n && ok 2", "ok n && ok 2", "Bool");
+}
+
+#[test]
+fn selecting_a_pipe_statement_shows_its_type() {
+    assert_selection_type(
+        "  step n |> check\n  check (step n)",
+        "step n |> check",
+        "()",
+    );
+}
+
+#[test]
+fn selecting_a_call_with_a_performing_argument_shows_its_type() {
+    assert_selection_type("check (step n)\n  \"done\"", "check (step n)", "()");
 }
