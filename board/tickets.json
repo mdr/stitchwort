@@ -46588,13 +46588,13 @@
     {
       "id": 6217,
       "title": "[Sonnet] Regression: examples/reject/as-written-unconfirmed-slow-check.sw now checks instead of E-RESOURCE on main a3c7d4935; passed on lane/SW-3861 (base dcf508587)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "bug"
       ],
-      "body": "Found by the batch 7/8 verifier, 7 Dec. Between dcf508587 and a3c7d4935: Merge lane/SW-3567 0b866acbf (goal --at std, check --only, .flipped rewrite, match-equation note in refl_error), Merge lane/SW-3784 d426ef689 (duplicate error source, counterexample scope, profile natives, JS loop), Merge lane/SW-3861 6dfc9403d (record-update receiver, equation-as-written note). Decide: a real improvement (example then changes) or a lost budget (fix).",
+      "body": "\nFound by the batch 7/8 verifier, 7 Dec. Between dcf508587 and a3c7d4935: Merge lane/SW-3567 0b866acbf (goal --at std, check --only, .flipped rewrite, match-equation note in refl_error), Merge lane/SW-3784 d426ef689 (duplicate error source, counterexample scope, profile natives, JS loop), Merge lane/SW-3861 6dfc9403d (record-update receiver, equation-as-written note). Decide: a real improvement (example then changes) or a lost budget (fix).\n\nLane note (7 Dec): not caused by the three merges. A release build of dcf508587 (the claimed passing base) also checks the file with W-MATCH-UNCONFIRMED in about 2 s, so it was already failing there; deterministic (--no-cache twice, same). Candidates are earlier step-capping commits touching the generalised match's reads after the snapshot's last change (4e6e65670, 19 Nov): 8ef5da95f (SW-6127, caps a generalised match's occurrence reads by steps, 2,428M to 12.4M steps), d66ffc6bd (SW-6198), c26249461 (SW-6113). That is case (b): the match is now checked fast with a budget, falling to the as-written warning. Example and snapshot (expect E-RESOURCE) need a decision: orchestrator/Matt to retarget or retire. No code changed.\n",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
