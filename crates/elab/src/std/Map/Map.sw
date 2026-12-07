@@ -366,11 +366,25 @@ def Map.mapKeys [auto ord: Ord j] (m: Map k v [ord := o]) (f: k → j): Map j v 
 def Map.foldRight (m: Map k v [ord := o]) (initial: b) (f: k → v → b → b): b :=
   m.toList.foldRight initial (e acc => f e.fst e.snd acc)
 
---| Whether some entry satisfies `p`.
-def Map.any (m: Map k v [ord := o]) (p: k → v → Bool): Bool := m.toList.any (e => p e.fst e.snd)
+--| Whether some entry satisfies `p`: the tree is walked in key order and the walk stops at the first entry that does
+--| ([`Map.anyToList`]).
+def Map.any (m: Map k v [ord := o]) (p: k → v → Bool): Bool :=
+  Quot.lift (Map.Raw.any p) (a b same => Map.Raw.anyRespects p a b same) m.raw
 
---| Whether every entry satisfies `p`.
-def Map.all (m: Map k v [ord := o]) (p: k → v → Bool): Bool := m.toList.all (e => p e.fst e.snd)
+--| `any` is `List.any` over the entries.
+theorem Map.anyToList ∀ (m: Map k v [ord := o]) (p: k → v → Bool):
+    Map.any m p = List.any (Map.toList m) (e => p e.fst e.snd) :=
+  Map.indRaw [p := m' => Map.any m' p = List.any (Map.toList m') (e => p e.fst e.snd)] (r => Map.Raw.anyToList p r) m
+
+--| Whether every entry satisfies `p`: the tree is walked in key order and the walk stops at the first entry that
+--| doesn't ([`Map.allToList`]).
+def Map.all (m: Map k v [ord := o]) (p: k → v → Bool): Bool :=
+  Quot.lift (Map.Raw.all p) (a b same => Map.Raw.allRespects p a b same) m.raw
+
+--| `all` is `List.all` over the entries.
+theorem Map.allToList ∀ (m: Map k v [ord := o]) (p: k → v → Bool):
+    Map.all m p = List.all (Map.toList m) (e => p e.fst e.snd) :=
+  Map.indRaw [p := m' => Map.all m' p = List.all (Map.toList m') (e => p e.fst e.snd)] (r => Map.Raw.allToList p r) m
 
 --| The number of entries satisfying `p`.
 def Map.count (m: Map k v [ord := o]) (p: k → v → Bool): Nat := m.toList.count (e => p e.fst e.snd)
@@ -436,7 +450,7 @@ theorem Map.memValues ∀ [auto ord: Ord k] (m: Map k v) (value: v):
 
 --| `any` is whether `find` finds something.
 theorem Map.anyFind ∀ [auto ord: Ord k] (m: Map k v) (p: k → v → Bool): m.any p = Option.isSome (m.find p) :=
-  List.anyFind (e => p e.fst e.snd) (Map.toList m)
+  Eq.trans (Map.anyToList m p) (List.anyFind (e => p e.fst e.snd) (Map.toList m))
 
 --| A map with no entry passing a test has none under any key.
 theorem Map.anyFalseGet ∀ [auto ord: Ord k] (m: Map k v) (p: k → v → Bool)
@@ -444,7 +458,8 @@ theorem Map.anyFalseGet ∀ [auto ord: Ord k] (m: Map k v) (p: k → v → Bool)
     (key: k) (value: v)
     (got: m.get key = Some value):
     p key value = False :=
-  (List.anyReadsFalse (Map.toList m) (e => p e.fst e.snd)).forward none
+  (List.anyReadsFalse (Map.toList m) (e => p e.fst e.snd)).forward
+    (Eq.trans (Map.anyToList m p).flipped none)
     (key, value)
     ((Map.memToList m key value).backward got)
 

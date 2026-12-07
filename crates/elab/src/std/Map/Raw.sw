@@ -186,6 +186,23 @@ def Map.Tree.foldLeft (f: b → k → v → b): (initial: b) → (tree: Map.Tree
   | z, Tip => z
   | z, Bin _ l kk vv r => Map.Tree.foldLeft f (f (Map.Tree.foldLeft f z l) kk vv) r
 
+--| Whether some entry satisfies `p`, looking in key order and stopping at the first that does
+--| ([`Map.Tree.anyOnto`]).
+@[noReceiver]
+def Map.Tree.any (p: k → v → Bool): (tree: Map.Tree k v) → Bool
+  | Tip => False
+  | Bin _ l kk vv r =>
+    if Map.Tree.any p l then True
+    else if p kk vv then True
+    else Map.Tree.any p r
+
+--| Whether every entry satisfies `p`, looking in key order and stopping at the first that doesn't
+--| ([`Map.Tree.allOnto`]).
+@[noReceiver]
+def Map.Tree.all (p: k → v → Bool): (tree: Map.Tree k v) → Bool
+  | Tip => True
+  | Bin _ l kk vv r => if Map.Tree.all p l then if p kk vv then Map.Tree.all p r else False else False
+
 --| Every value of the tree changed by `f`, in the same shape.
 @[noReceiver]
 def Map.Tree.map (f: v → w): (tree: Map.Tree k v) → Map.Tree k w
@@ -1471,6 +1488,14 @@ def Map.Raw.fromList [auto ord: Ord k] (xs: List (k, v)): Map.Raw k v :=
 --| Left fold over the entries in key order: `f (f z k1 v1) k2 v2`.
 @[noReceiver]
 def Map.Raw.foldLeft (f: b → k → v → b) (z: b) (m: Map.Raw k v [ord := o]): b := Map.Tree.foldLeft f z m.tree
+
+--| Whether some entry satisfies `p`, stopping at the first that does ([`Map.Raw.anyToList`]).
+@[noReceiver]
+def Map.Raw.any (p: k → v → Bool) (m: Map.Raw k v [ord := o]): Bool := Map.Tree.any p m.tree
+
+--| Whether every entry satisfies `p`, stopping at the first that doesn't ([`Map.Raw.allToList`]).
+@[noReceiver]
+def Map.Raw.all (p: k → v → Bool) (m: Map.Raw k v [ord := o]): Bool := Map.Tree.all p m.tree
 
 --| Every value changed by `f`; the keys stay.
 @[noReceiver]

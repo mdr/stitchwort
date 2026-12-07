@@ -46,6 +46,40 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 7 Dec 2026
 
+### SW-6201: `Set.any` and `Set.all` stop at the first answer, and `Map.Raw.fromSorted` counts its entries once: a probe with 600 early-answer walks over 200,000 keys 54.6G -> 5.5G instructions, 800,000 entries built by `Map.fromList` 3,893M -> 3,850M
+
+- **Status:** kept (Sonnet lane). Results and statements unchanged; the
+  hashes of the changed definitions and what refers to them moved.
+- **Profile** (from the AoC 2018 session's day 6 profile of the constraint
+  solver, a Fable review): `Map.Spec.countOnto` had 12.4M calls, about
+  0.9 s of a 20 s run, because `fromSorted` wrote `countEntries xs` twice
+  per use (fuel and size) and the run-time program evaluated both;
+  `Set.any` and `Set.all` were `Set.foldLeft` with `∨` and `∧`, which
+  walk the whole tree after the answer is known.
+- **Change 1** (`Map/Spec.sw`): `Map.Raw.fromSorted` binds `n :=
+  countEntries xs` and `built := buildFuel n n xs` once; the proof fields
+  use `n` and `built`, which the checker sees through.
+- **Change 2** (`Map/Raw.sw`, `Map/Spec.sw`, `Map/Map.sw`, `Set/Set.sw`):
+  `Map.Tree.any` and `Map.Tree.all` walk the tree in key order with `if`
+  and stop at the first hit or miss; `Map.Raw.any`/`all`, and
+  `Map.any`/`all` (through `Quot.lift`, respects proved from
+  `Map.Raw.anyToList`/`allToList`, which come from
+  `Map.Tree.anyOnto`/`allOnto`). `Set.any` and `Set.all` are `Map.any` and
+  `Map.all` on the items. `Map.any` and `Map.all` had been `toList` then
+  `List.any`/`all`, so they gain the same stop.
+- **Results** (measured, `stitchwort run` of a probe, instructions retired
+  by `/usr/bin/time -l`, warm std cache, old std taken from `git archive
+  HEAD`): (a) 200,000-key set, 300 `any` calls each hitting within the
+  first 300 keys and 300 `all` calls failing there: 54.6G -> 5.5G
+  (4.2 s -> 0.44 s); of that, 2.2G is the program's start-up and check.
+  (b) 20,000 `Map.fromList` calls of 40 ascending entries
+  (`fromSorted`): 3,893M -> 3,850M, about 43M, or 2.6% of the work above
+  start-up; one count of 40 saved per map, as predicted (the run time of
+  the day 6 program is the owner's to recheck).
+- **Tests:** `check --std` of the five touched files; `test --std` of
+  `Set/Set.sw` (30), `Map/Map.sw` (76), `Map/Raw.sw` (16);
+  `hash_stability::prelude` re-recorded.
+
 ### SW-6198: one step cap inside `quote_or_written` for every caller, and a solved unknown met by the same call compared by arguments: a slow call in a type 804M -> 8.2M steps, a chain of equations over a closed graph over 2,000M -> 2.0M
 
 - **Status:** kept (Opus lane). Terms and hashes unchanged
