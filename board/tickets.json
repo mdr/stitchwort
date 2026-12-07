@@ -46620,13 +46620,13 @@
     {
       "id": 6219,
       "title": "[Opus] Std: exact rationals, Rat (normalised Int/positive Nat, gcd 1, structural ==): + - neg * through the usual instances, division refusing zero, reciprocal, Ord, from Int/Nat, isInteger/toInt?, Text display; field laws (field instance if std has the interface); Int.gcd if needed; guide + syntax docs",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
         "feature"
       ],
-      "body": "Matt's decision 7 Dec 2026 (docs/reviews/constraint-solver-review.md, 'Decisions (Matt, 7 Dec 2026)': rationals, not integers with gcd; Rat goes into std). Requested by the AoC 2018 session for the Gaussian-elimination propagator. Names and API shape are the lane's to propose; anything beyond a plain extension of this goes to Matt as a D question. Stages: 1 type, normalisation, arithmetic, Ord, conversions, display, with the lemmas arithmetic needs; 2 field laws and instance. Queued behind bug batch 9 (one lane at a time, Matt 7 Dec).\n\nMatt 7 Dec: prioritise Rat. Started; bug batch 9 cut to SW-6218. Expected: stage 1 ~90 min.",
+      "body": "Matt's decision 7 Dec 2026 (docs/reviews/constraint-solver-review.md, 'Decisions (Matt, 7 Dec 2026)': rationals, not integers with gcd; Rat goes into std). Requested by the AoC 2018 session for the Gaussian-elimination propagator. Names and API shape are the lane's to propose; anything beyond a plain extension of this goes to Matt as a D question. Stages: 1 type, normalisation, arithmetic, Ord, conversions, display, with the lemmas arithmetic needs; 2 field laws and instance. Queued behind bug batch 9 (one lane at a time, Matt 7 Dec).\n\nMatt 7 Dec: prioritise Rat. Started; bug batch 9 cut to SW-6218. Expected: stage 1 ~90 min.\n\nStage 1 done (lane, 7 Dec, ~45 min): std/Rat/Rat.sw (Rat record with proof fields; Rat.fraction normalises by one gcd; Add/Sub/Mul/Neg instances with their laws proved, DecEq, Ord by value, Show; inv/div take [auto nonzero: x ≠ Rat.zero]; ofInt/ofNat/toRat, isInteger, toIntChecked) and std/Nat/Coprime.sw (Nat.gcdPos, gcdOneOfBezout, gcdDivGcd, gcdZeroLeft, mulEqOneLeft). Add/Mul instances need their laws, so those landed in stage 1 (Rat.eqOfCross: lowest terms are unique). Guide ch. 6 'Rat' section and syntax.md paragraph. Stage 2 (CommutativeRing instance: mulComm, mulAdd, ofNat, pow; field laws mulInv) stays open on this ticket.",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
