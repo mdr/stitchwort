@@ -46418,8 +46418,8 @@
     {
       "id": 6209,
       "title": "Pair decreasing: auto proves the first part unchanged from scope like the triple does; byComputing message suggests arithmetic on if m <= m",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "effects-native",
