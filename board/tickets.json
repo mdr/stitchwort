@@ -1,5 +1,5 @@
 {
-  "next": 6251,
+  "next": 6252,
   "tickets": [
     {
       "id": 47,
@@ -46957,21 +46957,23 @@
     {
       "id": 6241,
       "title": "[Sonnet] Constraint solver proofs step 4: per-propagator laws and Constraint.NeedsScope",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "proof"
       ],
-      "body": "Matt 7 Dec (docs/reviews/constraint-solver-proofs.md, Decisions): proceed with steps 1-5. Requested by the AoC 2018 session. Statements are Fable's drafts: a false one stops the lane and goes to Matt (D3688/D3682). ~45 min. After step 3.",
+      "body": "Matt 7 Dec (docs/reviews/constraint-solver-proofs.md, Decisions): proceed with steps 1-5. Requested by the AoC 2018 session. Statements are Fable's drafts: a false one stops the lane and goes to Matt (D3688/D3682). ~45 min. After step 3.\n\nMerged 7 Dec. Laws as drafted; NeedsScope defined as doc line 122 (orchestrator checked), proved for every constructor incl. linear ones; added Constraint.Lawful + lawfulOfProblem and per-constructor IsLawful summaries. Model result: Sonnet, worked, 30 min (est. 45).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "1498a0fec"
+      ]
     },
     {
       "id": 6242,
       "title": "[Opus] Constraint solver proofs step 5: Linear givenHolds/scaleHolds/minusHolds, reduceConsequences, reduceNone, solveForced, solveNone, linearSystemLawful",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -47090,6 +47092,20 @@
       "where": "",
       "labels": [
         "tools"
+      ],
+      "body": "",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6251,
+      "title": "[Sonnet] Std lemmas from the solver proofs: Set.any intro (setAnyOfMem), Bag toSet member has positive count, (x != x) = False, List.filterMap facts (Some/injective/agree/length lt), Map.lookupLast mem, filterMap+toMap get; move into std and use them from aoc/src/Aoc/Common/Proofs (SW-6240, SW-6241 findings)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "std"
       ],
       "body": "",
       "created": "2026-12-07",
