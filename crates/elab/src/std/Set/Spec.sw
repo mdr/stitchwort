@@ -742,6 +742,76 @@ theorem Set.sizeFoldInsertAtMost ∀ [auto ord: Ord k] (xs: List k) (s: Set k):
 theorem Set.sizeFromList ∀ [auto ord: Ord k] (xs: List k): Set.size xs.toSet ≤ xs.length :=
   arithmetic [Set.sizeFoldInsertAtMost xs Set.empty]
 
+--| Inserting a list's elements one by one into `s` adds one key per element only if the list has
+--| no repeats and none of its elements is in `s`: when the size grows by the list's length, the list
+--| is [`List.Distinct`] and misses `s`. The general form of [`Set.distinctOfSizeFromList`].
+--| Proof: by induction on the list. If the head were already in `s`, inserting it adds nothing and
+--| the rest can add at most its own length ([`Set.sizeFoldInsertAtMost`]), too few. So the head is
+--| new, and the rest grows the larger set by its length; the head isn't in the rest or in `s`
+--| because the rest misses the larger set, which holds the head.
+theorem Set.distinctOfSizeFoldInsert ∀ [auto ord: Ord k] (xs: List k) (s: Set k)
+    (full: Set.size (List.foldLeft xs s (set key => Set.insert set key)) = Set.size s + xs.length):
+    List.Distinct xs ∧ (∀ (y: k) => y ∈ xs → Set.contains s y = False) :=
+  match xs with
+    | [] => Both () (y member => member.impossible)
+    | [x, ..rest] =>
+      let atMost := Set.sizeFoldInsertAtMost rest (Set.insert s x)
+      match c: Set.contains s x with
+        | True => rewrite Set.sizeInsert s x, c at atMost then Void.impossible (arithmetic [atMost, full])
+        | False =>
+          let grown := Set.sizeInsertNew s x c
+          let Both distinctRest missesRest :=
+            Set.distinctOfSizeFoldInsert rest (Set.insert s x) (arithmetic [full, grown])
+          let holdsX := Set.containsInsert x s
+          Both (z => Bool.falseNotTrue (Eq.trans (missesRest x z).flipped holdsX), distinctRest) (y member =>
+            match member with
+              | Inl same => rewrite <- same then c
+              | Inr inRest =>
+                match d: Set.contains s y with
+                  | False => d
+                  | True =>
+                    Void.impossible
+                      (Bool.falseNotTrue (Eq.trans (missesRest y inRest).flipped (Set.containsInsertMono s x y d))))
+
+--| A list whose set is as large as the list is long has no repeats: `xs.toSet.size = xs.length`
+--| gives `xs.Distinct`. ([`Set.sizeFromList`] gives at most; [`Set.sizeFromListOfDistinct`] is the
+--| converse.)
+@[allow "to-set"] -- the statement is about `List.toSet`'s size
+theorem Set.distinctOfSizeFromList ∀ [auto ord: Ord k] (xs: List k)
+    (full: xs.toSet.size = xs.length):
+    List.Distinct xs :=
+  (Set.distinctOfSizeFoldInsert xs Set.empty (arithmetic [full, Set.sizeEmpty [ord := ord]])).left
+
+--| Inserting the elements of a list with no repeats, none of them in `s`, adds one key per element.
+--| Proof: by induction on the list; the head is new, so inserting it adds one, and the rest misses
+--| the larger set because the list's elements are all different from the head.
+theorem Set.sizeFoldInsertDistinct ∀ [auto ord: Ord k] (xs: List k) (s: Set k)
+    (distinct: List.Distinct xs)
+    (misses: ∀ (y: k) => y ∈ xs → Set.contains s y = False):
+    Set.size (List.foldLeft xs s (set key => Set.insert set key)) = Set.size s + xs.length :=
+  match xs, distinct with
+    | [], _ => byComputing
+    | [x, ..rest], (notLater, distinctRest) =>
+      let fresh := misses x (Inl byComputing)
+      let grown := Set.sizeInsertNew s x fresh
+      let step := Set.sizeFoldInsertDistinct rest (Set.insert s x) distinctRest (y inRest =>
+        match d: Set.contains (Set.insert s x) y with
+          | False => d
+          | True =>
+            let elim := Set.containsInsertElim s x y d
+            match elim with
+              | Inl same => (notLater (rewrite <- same then inRest)).impossible
+              | Inr held => Bool.falseNotTrue (Eq.trans (misses y (Inr inRest)).flipped held) |> Void.impossible)
+      arithmetic [step, grown]
+
+--| A list with no repeats has as many keys in its set as it has elements: the converse of
+--| [`Set.distinctOfSizeFromList`].
+@[allow "to-set"] -- the statement is about `List.toSet`'s size
+theorem Set.sizeFromListOfDistinct ∀ [auto ord: Ord k] (xs: List k)
+    (distinct: List.Distinct xs):
+    xs.toSet.size = xs.length :=
+  arithmetic [Set.sizeFoldInsertDistinct xs Set.empty distinct (y _ => byComputing), Set.sizeEmpty [ord := ord]]
+
 --| Removing a key the set holds takes one away.
 theorem Set.sizeRemovePresent ∀ [auto ord: Ord k] (s: Set k) (key: k)
     (present: key ∈ s):
