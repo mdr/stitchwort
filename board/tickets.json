@@ -46277,8 +46277,8 @@
     {
       "id": 6200,
       "title": "Rewrite goal read-back step cap; glue the accept/reject-only without_glue sites (SW-6198 survey)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "performance",
