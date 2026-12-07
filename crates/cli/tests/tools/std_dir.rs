@@ -64,6 +64,85 @@ fn test_std_runs_one_library_namespace_s_tests() {
     assert!(stderr.contains("E-STD-TARGET"), "stderr:\n{stderr}");
 }
 
+/// `check FILE` of a file inside the standard library, named by its path,
+/// checks it as `--std` would, saying so: as a user file the library's own
+/// names are unknown (SW-6021). Relative paths and symlinks resolve to the
+/// library file; a file outside the library stays a user file.
+#[test]
+fn check_of_a_library_file_path_uses_std() {
+    let scratch = scratch_dir("std-path");
+    let std = scratch.join("std");
+    copy_tree(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std"),
+        &std,
+    );
+    // Uses another library file's name without importing it, as the library's
+    // files may: a user-file check reports the name as unknown.
+    std::fs::create_dir_all(std.join("Probe")).unwrap();
+    let probe = std.join("Probe/Probe.sw");
+    std::fs::write(
+        &probe,
+        "def probe (xs: NonEmptyList Nat): Nat := xs.length\n",
+    )
+    .unwrap();
+    let run = |cwd: &Path, std_dir: &Path, target: &str| {
+        let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+            .arg("--std-dir")
+            .arg(std_dir)
+            .args(["check", target, "--no-cache"])
+            .env("STITCHWORT_JOBS", "2")
+            .current_dir(cwd)
+            .stdin(Stdio::null())
+            .output()
+            .expect("run stitchwort");
+        let text = String::from_utf8_lossy(&output.stdout).to_string()
+            + &String::from_utf8_lossy(&output.stderr);
+        (output.status.success(), text)
+    };
+    let mut cases = vec![
+        (scratch.clone(), std.clone(), probe.display().to_string()),
+        (
+            scratch.clone(),
+            std::path::PathBuf::from("std"),
+            "std/Probe/Probe.sw".to_string(),
+        ),
+    ];
+    #[cfg(unix)]
+    let symlink_scratch = {
+        let link_scratch = scratch_dir("std-path-symlink");
+        let link = link_scratch.join("Probe.sw");
+        std::os::unix::fs::symlink(&probe, &link).unwrap();
+        cases.push((
+            link_scratch.clone(),
+            std.clone(),
+            link.display().to_string(),
+        ));
+        link_scratch
+    };
+    for (cwd, std_dir, target) in cases {
+        let (ok, text) = run(&cwd, &std_dir, &target);
+        assert!(ok, "{target}:\n{text}");
+        assert!(!text.contains("E-UNKNOWN-NAME"), "{target}:\n{text}");
+        assert!(
+            text.contains("note: Probe/Probe.sw is in the standard library; checking it as --std"),
+            "{target}:\n{text}"
+        );
+        assert!(
+            text.contains("checked 1 standard library file"),
+            "{target}:\n{text}"
+        );
+    }
+
+    let user = scratch.join("probe.sw");
+    std::fs::write(&user, "def one: Nat := 1\n").unwrap();
+    let (ok, text) = run(&scratch, &std, &user.display().to_string());
+    assert!(ok, "{text}");
+    assert!(!text.contains("in the standard library"), "{text}");
+    let _ = std::fs::remove_dir_all(&scratch);
+    #[cfg(unix)]
+    let _ = std::fs::remove_dir_all(&symlink_scratch);
+}
+
 /// Copies the directory `from` to `to`, recursively.
 fn copy_tree(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).unwrap();
