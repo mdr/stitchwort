@@ -2846,8 +2846,8 @@
     {
       "id": 1497,
       "title": "stitchwort doc lists f.eq.ifTrue without its premise, and doc f.eq.ifTrue says no declaration named",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "tools",
@@ -2859,7 +2859,7 @@
       "epic": "docs-tutorials",
       "body": "Filed overnight 6 Nov 2026 from SW-1492 (day 13) or SW-1119.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it; not re-tested today.\n\nTriage (D3799, 2026-11-29): doc lists f.eq.ifTrue without premise and 'no declaration named'. Needs a reproducing project file. Size S. Evidence: audit 22 Nov: not retested; no commit\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `doc check.eq.ifTrue examples/accept/function-equations-branches.sw` Saw: error: no declaration or namespace named `check.eq.ifTrue`; doc check lists `check.eq.ifTrue   check n i = Some (Fin.ofNatLt n i h)` with no h: i < n Expected: doc lists the premise and `doc check.eq.ifTrue` finds the equation Note: Both halves reproduce on an existing example's check definition.",
       "created": "2026-11-06",
-      "updated": "2026-11-29",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
@@ -7289,8 +7289,8 @@
     {
       "id": 2040,
       "title": "[DeepSeek] Completion and search filter hidden names differently (helper_keys vs % in the name): local-definition helpers probably show up in search; check and unify",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "std",
@@ -7302,7 +7302,7 @@
       "epic": "proof-search",
       "body": "From docs/proposals/private-helpers.md. Finding from docs/proposals/private-helpers.md. 30 min.\n\nAudit note (22 Nov): 22 Nov: unchanged; depends on the SW-2037 design. Search was reworked since (SW-4570, SW-4579, SW-4585 filter fixes), so recheck the helper_keys difference first.\n\nTriage (D3799, 2026-11-29): Check whether local-definition helpers show in search, then unify the two hidden-name filters; partial helpers now handled separately. Size S. Evidence: crates/driver/src/search.rs:1221 hidden() uses '%' and '<'; SW-4957 added partial_helpers; completion uses helper_keys (crates/elab/src/check.rs:5826)\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `search 'Nat' repro/probes/SW-2040.sw --limit 500 --definitions` Saw: go : Nat → Nat  Main.sumTo  repro/probes/SW-2040.sw:4 appears as a search result (also without --all) Expected: the local-definition helper sumTo.go should be filtered from search, as completion's helper_keys filters it Note: Search's hidden() only checks '%'/'<' so a local def lifted to Main.sumTo.go is shown; an ordinary def visibleHelper is shown too.\n\nProbe (SW-2040.sw):\n\n```\nimport Std (Nat)\n\ndef sumTo (n: Nat): Nat :=\n  def go: Nat → Nat\n    | Zero => 0\n    | Succ k => Succ k + go k\n  go n\n\ntest \"sumTo\" := sumTo 4 == 10\n\ndef visibleHelper (n: Nat): Nat := n + 1\n\ntheorem myThm ∀ (n: Nat): n = n := byComputing\n```",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
@@ -10923,7 +10923,7 @@
     {
       "id": 2571,
       "title": "Search misses DecEq.falseOfNe for '(x: ?a) -> x != ?y -> (x == ?y) = False': explicit binders in a pattern don't match implicit ones in the lemma (SW-2553 covered only a leading [auto])",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -10935,7 +10935,7 @@
       "epic": "proof-search",
       "body": "From SW-2551. 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: DecEq.falseOfNe exists and is used (std/List/Zip.sw:900, Text.sw:661); the pattern-matching gap itself is in search; no commit mentions SW-2571.\n\nTriage (D3799, 2026-11-29): Explicit binders in a pattern don't match implicit ones in the lemma. Size S. Evidence: probe groom/probes-parser-proofs/2571.txt: search '(x: ?a) -> x != ?y -> (x == ?y) = False' gives No matches (relaxed pass); DecEq.falseOfNe at Decidable/Decidable.sw:33 has implicit [x y]",
       "created": "2026-11-09",
-      "updated": "2026-11-29",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
@@ -11787,8 +11787,8 @@
     {
       "id": 2708,
       "title": "match on d.does fails with E-MATCH-MOTIVE while the goal mentions d.sound: generalise d through eta when a match generalises d.does",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:bug",
@@ -11799,7 +11799,7 @@
       "epic": "elaborator-kernel",
       "body": "From SW-2703 (10 Nov 2026), docs/proposals/decidable-record.md.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): match on d.does E-MATCH-MOTIVE Size M. Evidence: No commit names it\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-2708.sw` Saw: [E-MATCH-MOTIVE] generalising this `match`'s scrutinee makes its type ill-formed ... Note 2: type mismatch Expected: generalise d through eta when the match generalises d.holds, so the match works Note: Goal mentions d.sound; matching d.holds reproduces the motive failure.\n\nProbe (SW-2708.sw):\n\n```\n-- SW-2708: a match on d.holds (was d.does) while the goal mentions d.sound.\ntheorem sameSound ∀ [p: Prop] (d: Decidable p) (x y: d.holds = True):\n    d.sound x = d.sound y :=\n  match e: d.holds with\n    | True => ?\n    | False => ?\n```",
       "created": "2026-11-10",
-      "updated": "2026-11-29",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
@@ -13875,8 +13875,8 @@
     {
       "id": 3030,
       "title": "[Sonnet] deriving (DecEq) fails silently on a type with a proof field and two constructors (shared-field-update.sw Main.Labelled2 [h: n = 0]): no %same; and a failed derivation is only a note when == is used: report it at the type (SW-2968 findings)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:bug",
@@ -13887,7 +13887,7 @@
       "epic": "diagnostics",
       "body": "Triage (D3799, 2026-11-29): deriving (DecEq) fails silently on a proof-field type with two constructors. Size M. Evidence: names examples file shared-field-update.sw Main.Labelled2 but no command or output\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `sw check (a == b on Labelled2)` Saw: only at use: E-INSTANCE-NONE note 'deriving it failed: `LA` has 2 fields, but this pattern has 3' Expected: DecEq derived, or an error at the type Note: Overmind, at 10e6df74a.",
       "created": "2026-11-12",
-      "updated": "2026-11-29",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
@@ -14627,8 +14627,8 @@
     {
       "id": 3119,
       "title": "[Sonnet] patlet::proposition doesn't count x ∈ xs as a proposition, so match induct on a membership goal is rejected (E-MATCH-MOTIVE, induct_match.rs:151; repro in docs/reviews/SW-3096-review.md); also check.rs:4721 and matching.rs:1724: switch to cases::is_proposition, which asks the kernel",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:bug",
@@ -14639,7 +14639,7 @@
       "epic": "elaborator-kernel",
       "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open: crates/elab/src/induct_match.rs:176, matching.rs:2465 and check.rs:6933 still call patlet::proposition.\n\nTriage (D3799, 2026-11-29): Repro in docs/reviews/SW-3096-review.md Size S. Evidence: induct_match.rs:173 matching.rs:382 check.rs:7270 still call patlet::proposition\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `check repro/probes/SW-3119.sw` Saw: [E-MATCH-MOTIVE] Error: `match induct` proves a proposition, and this isn't one ... the goal here isn't a proposition Expected: x ∈ xs is a proposition, so match induct on the membership goal should be accepted Note: Exact repro from docs/reviews/SW-3096-review.md finding 4 runs on current main.\n\nProbe (SW-3119.sw):\n\n```\ndef keepBig: List Nat → List Nat\n  | [] => []\n  | [x, ..rest] => if 5 < x then [x, ..keepBig rest] else keepBig rest\n\ntheorem bigIn (xs: List Nat) (y: Nat) (h: y ∈ keepBig xs): y ∈ xs :=\n  match induct (keepBig xs) with\n    | eq1 => ?\n    | eq2IfTrue x rest c ih => ?\n    | eq2IfFalse x rest c ih => ?\n```",
       "created": "2026-11-13",
-      "updated": "2026-11-29",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
