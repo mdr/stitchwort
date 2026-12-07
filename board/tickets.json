@@ -1,5 +1,5 @@
 {
-  "next": 6196,
+  "next": 6197,
   "tickets": [
     {
       "id": 47,
@@ -34479,7 +34479,7 @@
     {
       "id": 5428,
       "title": "Playground: show lint hints as hints (their own severity and look, not warnings) with their quick fixes, as the editor does; the example programs stay hint-free (a test checks it)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -34487,10 +34487,13 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "Matt, 1 Dec 2026 (SW-5365): yes, the playground shows lint hints. Today they arrive as warnings. Check how the language server marks them (DiagnosticSeverity::Hint / Information) and do the same in web/editor; offer the lint's quick fix as a code action where the editor offers one; keep the_playground_examples_check_and_pass_their_tests failing on any hint in an example.",
+      "body": "Matt, 1 Dec 2026 (SW-5365): yes, the playground shows lint hints. Today they arrive as warnings. Check how the language server marks them (DiagnosticSeverity::Hint / Information) and do the same in web/editor; offer the lint's quick fix as a code action where the editor offers one; keep the_playground_examples_check_and_pass_their_tests failing on any hint in an example.\n\nMerged 7 Dec: hints already showed as hints (earlier work); fixed the pick list sending a lint fix command to the proof search: it now runs stitchwort.lintFix and applies the edit or shows the refusal. Browser test added (ran in the lane; 17 min first web build). Model result: Sonnet, worked, 29 min (est. 35).",
       "created": "2026-12-01",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "c03f07c49",
+        "e5b518d3f"
+      ]
     },
     {
       "id": 5429,
@@ -46194,6 +46197,19 @@
         "16f5e7b45",
         "00638b608"
       ]
+    },
+    {
+      "id": 6196,
+      "title": "Playground single-file: lint fixes that need a trial are refused (no project); run the trial on the file",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5428 (7 Dec): in the playground's single-file mode a convertible lint fix (stitchwort.lintFix, e.g. 'Write _' for an unused pattern) is refused: the server tries it on the project first, and a single file has none ('this fix is checked on the project first, and this file is checked on its own'). Run the trial on the file itself when there is no project. Also: crates/web check() and project.rs check_project still list hints under 'warnings' (unread by the page, misleading). Sonnet, est. 25 min; the browser test 'unused pattern is drawn as a hint' asserts today's refusal and should then assert the edit.\n",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
     }
   ]
 }
