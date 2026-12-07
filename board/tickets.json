@@ -1,5 +1,5 @@
 {
-  "next": 6217,
+  "next": 6218,
   "tickets": [
     {
       "id": 47,
@@ -46581,6 +46581,20 @@
       "labels": [],
       "epic": "diagnostics",
       "body": "From bug batch 3 (7 Dec): (1) a failed derivation's internal error reaches users as a note ('LA takes 2 arguments, but is given 3'); say the derivation, not the user's code, is at fault. (2) Check other derivers that build constructors in generated source (derive_rebuild, derive_index) for SW-3030's positional assumption about implicit fields. Sonnet, est. 25 min.\n",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6217,
+      "title": "[Sonnet] Regression: examples/reject/as-written-unconfirmed-slow-check.sw now checks instead of E-RESOURCE on main a3c7d4935; passed on lane/SW-3861 (base dcf508587)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "bug"
+      ],
+      "body": "Found by the batch 7/8 verifier, 7 Dec. Between dcf508587 and a3c7d4935: Merge lane/SW-3567 0b866acbf (goal --at std, check --only, .flipped rewrite, match-equation note in refl_error), Merge lane/SW-3784 d426ef689 (duplicate error source, counterexample scope, profile natives, JS loop), Merge lane/SW-3861 6dfc9403d (record-update receiver, equation-as-written note). Decide: a real improvement (example then changes) or a lost budget (fix).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
