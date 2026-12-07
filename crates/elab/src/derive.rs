@@ -883,6 +883,24 @@ impl Elaborator {
         let params: Vec<(Name, Term)> = self.kernel.data(d).params().to_vec();
         let name = self.kernel.data(d).name().to_string();
         let mut why = None;
+        // A parameter the type itself takes an `Ord` dictionary for
+        // (`[auto ordV: Ord v]`) needs no dictionary of its own: that one
+        // gives `Ord v` and, as its superclass, `DecEq v`. Asking for another
+        // would put two dictionaries for `v` in scope, which the search
+        // can't choose between, in the field checks here and in the derived
+        // definition.
+        let mut from_ord = vec![false; np];
+        if let Some(ord) = interfaces::ord(self) {
+            for k in 0..np {
+                if let Term::Data(i, args) = params[k].1.strip_loc()
+                    && *i == ord
+                    && let Some(Term::Var(idx)) = args.first().map(|a| a.strip_loc())
+                    && *idx < k
+                {
+                    from_ord[k - 1 - idx] = true;
+                }
+            }
+        }
         {
             let mut cx = Ctx::new(self, span);
             for (x, ty) in &params {
@@ -890,7 +908,7 @@ impl Elaborator {
                 cx.bind_hidden(x.clone(), ty);
             }
             for (j, is_type) in param_is_type.iter().enumerate() {
-                if *is_type {
+                if *is_type && !from_ord[j] {
                     cx.bind_hidden(
                         format!("%dict{j}").as_str().into(),
                         Value::Data(interface, vec![Value::var(j)].into()),
@@ -930,22 +948,8 @@ impl Elaborator {
             }
         }
         self.clear_metas();
-        // A parameter the type itself takes an `Ord` dictionary for
-        // (`[auto ordV: Ord v]`) needs no dictionary of its own: that one
-        // gives `Ord v` and, as its superclass, `DecEq v`. Asking for another
-        // would put two dictionaries for `v` in scope, which the search
-        // can't choose between.
-        if let Some(ord) = interfaces::ord(self) {
-            let params = self.kernel.data(d).params();
-            for k in 0..np {
-                if let Term::Data(i, args) = params[k].1.strip_loc()
-                    && *i == ord
-                    && let Some(Term::Var(idx)) = args.first().map(|a| a.strip_loc())
-                    && *idx < k
-                {
-                    deciders[k - 1 - idx] = false;
-                }
-            }
+        for (decider, from_ord) in deciders.iter_mut().zip(&from_ord) {
+            *decider &= !from_ord;
         }
         let roots = group.len();
         Ok(match why {
