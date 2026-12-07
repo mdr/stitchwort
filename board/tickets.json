@@ -34479,8 +34479,8 @@
     {
       "id": 5428,
       "title": "Playground: show lint hints as hints (their own severity and look, not warnings) with their quick fixes, as the editor does; the example programs stay hint-free (a test checks it)",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:improvement",
@@ -34489,7 +34489,7 @@
       "epic": "editor-playground",
       "body": "Matt, 1 Dec 2026 (SW-5365): yes, the playground shows lint hints. Today they arrive as warnings. Check how the language server marks them (DiagnosticSeverity::Hint / Information) and do the same in web/editor; offer the lint's quick fix as a code action where the editor offers one; keep the_playground_examples_check_and_pass_their_tests failing on any hint in an example.",
       "created": "2026-12-01",
-      "updated": "2026-12-01",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
