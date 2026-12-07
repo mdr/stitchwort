@@ -16,7 +16,7 @@ use wasm_bindgen::prelude::wasm_bindgen;
 
 use super::{
     MAX_READS_PAST_END, OutputSink, evaluate_in, failure, goals_field, json_string, rendered,
-    run_by_line_of, split_goals, test_answer,
+    rendered_field, run_by_line_of, split_goals, test_answer,
 };
 
 /// The tests run on threads with a big stack: the AoC proofs need more than
@@ -162,24 +162,15 @@ fn failed(project: &str, session: &Session, diagnostics: Vec<Diagnostic>) -> Str
     let (warnings, errors): (Vec<_>, Vec<_>) = others
         .iter()
         .partition(|d| matches!(d.severity, Severity::Warning | Severity::Hint));
-    let each: Vec<String> = warnings
-        .iter()
-        .map(|w| {
-            json_string(&stitchwort_driver::render::render(
-                &session.sources,
-                w,
-                false,
-            ))
-        })
-        .collect();
-    let warnings_field = if each.is_empty() {
-        String::new()
-    } else {
-        format!(r#","warnings":[{}]"#, each.join(","))
-    };
+    let (hints, warnings): (Vec<_>, Vec<_>) = warnings
+        .into_iter()
+        .partition(|d| d.severity == Severity::Hint);
+    let warnings_field = rendered_field("warnings", session, warnings.iter().copied());
+    let hints_field = rendered_field("hints", session, hints.iter().copied());
     let all: Vec<&Diagnostic> = errors
         .iter()
         .chain(&warnings)
+        .chain(&hints)
         .copied()
         .chain(goals.iter())
         .collect();
@@ -188,7 +179,7 @@ fn failed(project: &str, session: &Session, diagnostics: Vec<Diagnostic>) -> Str
         .map(|d| stitchwort_driver::render::render(&session.sources, d, false))
         .collect();
     format!(
-        r#"{{"ok":false,"errors":{}{warnings_field}{},{}}}"#,
+        r#"{{"ok":false,"errors":{}{warnings_field}{hints_field}{},{}}}"#,
         json_string(&text),
         goals_field(session, &goals),
         diagnostics_json(project, session, &all)
@@ -280,8 +271,8 @@ fn outline_json(project: &str, session: &Session, analysis: Analysis) -> String 
 
 /// Checks the namespaces in `targets` (comma-separated; empty for the whole
 /// project) and what they use: `{"ok": true, "checked": [names],
-/// "warnings"?, "diagnostics"}` or `{"ok": false, "errors", "warnings"?,
-/// "diagnostics"}`.
+/// "warnings"?, "hints"?, "diagnostics"}` or `{"ok": false, "errors",
+/// "warnings"?, "hints"?, "diagnostics"}`.
 #[wasm_bindgen]
 pub fn check_project(
     project: &str,
@@ -293,21 +284,10 @@ pub fn check_project(
         Ok(loaded) => {
             let checked: Vec<String> = loaded.checked.iter().map(|n| json_string(n)).collect();
             let (goals, warned) = split_goals(loaded.session.warnings.clone());
-            let each: Vec<String> = warned
-                .iter()
-                .map(|w| {
-                    json_string(&stitchwort_driver::render::render(
-                        &loaded.session.sources,
-                        w,
-                        false,
-                    ))
-                })
-                .collect();
-            let warnings = if each.is_empty() {
-                String::new()
-            } else {
-                format!(r#","warnings":[{}]"#, each.join(","))
-            };
+            let (hints, warned) = crate::split_hints(warned);
+            let session = &loaded.session;
+            let warnings = rendered_field("warnings", session, &warned)
+                + &rendered_field("hints", session, &hints);
             let all: Vec<&Diagnostic> = loaded.session.warnings.iter().collect();
             format!(
                 r#"{{"ok":true,"checked":[{}]{warnings}{},{}}}"#,
@@ -705,6 +685,27 @@ mod tests {
             Ok(Ok(())) => r#"{"ok":true,"ran":true}"#.into(),
             other => format!("{other:?}"),
         }
+    }
+
+    /// A lint's hint is listed under `hints`, not `warnings`.
+    #[test]
+    fn a_projects_hints_are_apart_from_its_warnings() {
+        big(project_hints_body);
+    }
+
+    fn project_hints_body() {
+        let paths = vec!["src/demo.sw".to_string()];
+        let texts = vec![
+            "namespace Demo\n\ndef fstOf (o: Option Nat): Nat := match o with\n  | Some x => 0\n  | None => 1\n"
+                .to_string(),
+        ];
+        let answer = check_project("demo", paths, texts, "");
+        assert!(
+            answer.contains(r#""hints":["[L-UNUSED-PATTERN]"#),
+            "{answer}"
+        );
+        assert!(!answer.contains(r#""warnings""#), "{answer}");
+        assert!(answer.contains(r#""severity":"hint""#), "{answer}");
     }
 
     #[test]

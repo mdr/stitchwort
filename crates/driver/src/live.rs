@@ -2087,6 +2087,12 @@ impl LiveProject {
         (self.session.elab).retain_broken_tests(|ns| kept.contains(ns));
     }
 
+    /// Why the project can't be checked at all (an unreadable file, a
+    /// cycle of namespaces), if it can't.
+    pub fn fatal(&self) -> &[Diagnostic] {
+        &self.fatal
+    }
+
     /// The project can't be checked: reads it again into the session (so
     /// that the diagnostics' spans are the session's) for what's wrong.
     fn fail(&mut self) {

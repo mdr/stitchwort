@@ -4,8 +4,9 @@
 //!
 //! [`check`]'s answer, and any function's answer when the source doesn't
 //! load, also has the program's warnings, each rendered as text:
-//! `"warnings": ["…", …]`, left out when there are none; open goals (`?`)
-//! likewise as `"goals": ["…", …]`. (The page checks
+//! `"warnings": ["…", …]`, left out when there are none; its hints (a
+//! lint's suggestion, which is no warning) likewise as `"hints": ["…", …]`;
+//! open goals (`?`) likewise as `"goals": ["…", …]`. (The page checks
 //! before anything else, so it gets them from there.)
 
 #[cfg(test)]
@@ -163,10 +164,12 @@ pub fn limits() -> String {
 pub fn check(source: &str) -> String {
     match load_shared(source) {
         Ok(session) => {
-            let (goals, warnings) = split_goals(session.warnings.clone());
+            let (goals, others) = split_goals(session.warnings.clone());
+            let (hints, warnings) = split_hints(others);
             format!(
-                r#"{{"ok":true{}{}}}"#,
+                r#"{{"ok":true{}{}{}}}"#,
                 warnings_field(&session, &warnings),
+                hints_field(&session, &hints),
                 goals_field(&session, &goals)
             )
         }
@@ -820,10 +823,12 @@ fn load_keeping(source: &str) -> (Session, Result<(), String>) {
             let (warnings, errors): (Vec<_>, Vec<_>) = diagnostics
                 .into_iter()
                 .partition(|d| matches!(d.severity, Severity::Warning | Severity::Hint));
+            let (hints, warnings) = split_hints(warnings);
             Err(format!(
-                r#"{{"ok":false,"errors":{}{}{}}}"#,
+                r#"{{"ok":false,"errors":{}{}{}{}}}"#,
                 json_string(&rendered(&session, &errors)),
                 warnings_field(&session, &warnings),
+                hints_field(&session, &hints),
                 goals_field(&session, &goals)
             ))
         }
@@ -833,14 +838,33 @@ fn load_keeping(source: &str) -> (Session, Result<(), String>) {
 
 /// `,"warnings":["…",…]`, or nothing if there are none.
 fn warnings_field(session: &Session, warnings: &[Diagnostic]) -> String {
-    if warnings.is_empty() {
+    rendered_field("warnings", session, warnings)
+}
+
+/// `,"hints":["…",…]`, or nothing if there are none.
+fn hints_field(session: &Session, hints: &[Diagnostic]) -> String {
+    rendered_field("hints", session, hints)
+}
+
+pub(crate) fn rendered_field<'a>(
+    name: &str,
+    session: &Session,
+    diagnostics: impl IntoIterator<Item = &'a Diagnostic>,
+) -> String {
+    let each: Vec<String> = (diagnostics.into_iter())
+        .map(|d| json_string(&render(&session.sources, d, false)))
+        .collect();
+    if each.is_empty() {
         return String::new();
     }
-    let each: Vec<String> = warnings
-        .iter()
-        .map(|w| json_string(&render(&session.sources, w, false)))
-        .collect();
-    format!(r#","warnings":[{}]"#, each.join(","))
+    format!(r#","{name}":[{}]"#, each.join(","))
+}
+
+/// The hints among `diagnostics`, and the rest.
+pub(crate) fn split_hints(diagnostics: Vec<Diagnostic>) -> (Vec<Diagnostic>, Vec<Diagnostic>) {
+    diagnostics
+        .into_iter()
+        .partition(|d| d.severity == Severity::Hint)
 }
 
 /// The open goals (`?`) among `diagnostics`, and the rest.
@@ -1208,6 +1232,27 @@ mod tests {
             test(&format!("{warned}def bad : Nat := byComputing\n"), "", true)
                 .contains("[W-MODULE-NAME]")
         );
+    }
+
+    /// A lint's hint is no warning: it has a field of its own, so the page's
+    /// count and list of warnings leave it out.
+    #[test]
+    fn reports_hints_apart_from_warnings() {
+        let hinted =
+            "def fstOf (o: Option Nat): Nat := match o with\n  | Some x => 0\n  | None => 1\n";
+        let checked = check(hinted);
+        assert!(
+            checked.contains(r#""hints":["[L-UNUSED-PATTERN]"#),
+            "{checked}"
+        );
+        assert!(!checked.contains(r#""warnings""#), "{checked}");
+        // The same with an error in the source.
+        let failed = check(&format!("{hinted}def bad : Nat := byComputing\n"));
+        assert!(
+            failed.contains(r#""hints":["[L-UNUSED-PATTERN]"#),
+            "{failed}"
+        );
+        assert!(!failed.contains(r#""warnings""#), "{failed}");
     }
 
     /// The `"output"` field of a result from [`run`].
