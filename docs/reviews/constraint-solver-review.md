@@ -215,3 +215,73 @@ wires, which today silently gets no positions. No wrong answers were found.
 **Order:** option A; then performance (measurement, `different` or the index,
 single-pass `Remove`); then prove the solver as a generic lane, with Sudoku or
 queens as the first client; only then revisit the swap.
+
+# Design: unbounded domains and equations (Fable, 7 Dec 2026)
+
+A paper design for AoC 2026 day 7 part 2, whose locations are described by
+equations ("at", "offset from", "between") that must be read in either
+direction, over unbounded integer coordinates. Nothing was run, and the input
+wasn't read.
+
+**Domains.** `Problem.values: v → Values d`, with `Values d = Among (candidates:
+Set d) | Unrestricted`. `Domain` keeps `Within` and `Excluding`, read against
+the declared values: `Excluding` already means "all but these", so an
+unbounded variable needs no new domain form. `Store.count` and
+`Store.candidates` return `Option` (`None` while unbounded); `Store.allows`
+(today's private `admits`) becomes public, as the meaning of "an assignment
+within the store". On an unbounded variable, `Keep` gives `Within`, `Remove`
+records the values in `Excluding`, and `KeepWhere` does nothing, which is
+sound, since a pruning permits removal rather than requiring it.
+
+**Equations.** One general constructor:
+
+```
+--| One way to solve an equation: `target` from the values of `sources`; `None` when no value fits.
+type Deduction (v d: Type) = { target: v, sources: List v, value: List d → Option d }
+def Constraint.equation (deductions: List (Deduction v d)): Constraint v d
+```
+
+It wakes when settled; `narrow` keeps `target`'s deduced value once all its
+sources are settled, or empties it on `None`. `holds` is derived from the
+deductions, so every equation is lawful by construction. An offset has two
+deductions; a midpoint three, the middle one partial (halving).
+
+**Termination.** Search's measure (the pending set) is unaffected. Propagation's
+becomes the triple (unbounded variables, finite candidate count, queue size),
+which needs `decreasing` to take triples; requested from the orchestrator.
+"Narrowed" means the measure fell, and a pass that records removals without
+narrowing passes its store on.
+
+**Results.** `solutions`, `solutionsUpTo` and `only` say whether search finished:
+`Complete`, or `Unbounded` with the variables that had no finite candidates and
+the solutions found so far, so an unfinished search never reads as "no
+solution". A new query, `Problem.deduce`, propagates and gives `Deduced (known)`,
+the variables propagation settled, or `Conflict (variable) (constraint)`. Later
+theorems: `deduceForced` (every solution agrees with `known`) and
+`deduceConflict` (no solution), both from "propagation keeps every solution".
+It finds what solving one unknown at a time finds; equations that only settle
+together need elimination, a separate tool, later if a puzzle needs it.
+
+**Literature.** MiniZinc allows unbounded `var int` and leaves it to the backend;
+Gecode, CP-SAT and Choco require bounds, for machine integers and interval
+reasoning, neither of which applies here. The design follows Radul and
+Sussman's propagator model: cells start with nothing, a multi-way constraint is
+a forward propagator plus inverses, and unequal values are a contradiction
+(surviving one takes truth maintenance).
+
+**Decisions (Matt, 7 Dec 2026):**
+1. Extend the solver now; elimination later as a separate tool if needed.
+2. Conflicts are global: `deduce` fails with the variable and constraint, and
+   the day decides what to do.
+3. A non-whole midpoint is a mistake: a conflict, as in part 1.
+4. Search reports `Unbounded` explicitly (the name chosen over "stuck").
+5. Names: `Values` with `Among` and `Unrestricted` (not `Any`), `Deduction`,
+   `Constraint.equation`, `deduce` with `Deduced` and `Conflict`, `Complete`
+   and `Unbounded`.
+6. `decreasing` extended to triples, not a nested loop within pairs.
+
+Sources: [MiniZinc spec](https://docs.minizinc.dev/en/stable/spec.html),
+[Gecode `Int::Limits`](https://www.gecode.org/doc-latest/reference/namespaceGecode_1_1Int_1_1Limits.html),
+[CP-SAT integer arithmetic](https://raw.githubusercontent.com/google/or-tools/stable/ortools/sat/docs/integer_arithmetic.md),
+[Choco variables](https://choco-solver.org/docs/modeling/variables/),
+[Revised Report on the Propagator Model](https://groups.csail.mit.edu/mac/users/gjs/propagators/).
