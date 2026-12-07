@@ -285,3 +285,28 @@ Sources: [MiniZinc spec](https://docs.minizinc.dev/en/stable/spec.html),
 [CP-SAT integer arithmetic](https://raw.githubusercontent.com/google/or-tools/stable/ortools/sat/docs/integer_arithmetic.md),
 [Choco variables](https://choco-solver.org/docs/modeling/variables/),
 [Revised Report on the Propagator Model](https://groups.csail.mit.edu/mac/users/gjs/propagators/).
+
+**Meaning and propagation separated (Matt, 7 Dec 2026).** A constraint is its
+meaning, `scope` and `holds`, which alone decide what a solution is, plus a
+list of `Propagator`s, each a `wake` and a `narrow`. The solver queues
+propagators, not constraints, and the law "keep every assignment within the
+store that satisfies `holds`" is stated per propagator. No propagators means
+only checked at the leaves (`checkOnly`). `link` takes its propagators as an
+argument: `Constraint.link a b related [Propagator.forward]`, with
+`Propagator.full` (arc consistency) and `Propagator.byNeighbours neighboursOf`
+(sound when the relation holds only between neighbours) the alternatives,
+replacing `linkFully` and `neighbours`.
+
+**Implementation calls (made in building it, 7 Dec 2026):**
+- On a variable with no finite candidates only `Keep` narrows: `Remove` and
+  `KeepWhere` leave it as it is, which is sound, rather than `Remove`
+  recording exclusions as the design had it. So a store changes only when
+  the measure falls, and propagation's triple is `(store.unbounded,
+  store.size, queue size)` with no measure-neutral step.
+- Propagators watch their constraint's whole scope; an equation is one
+  propagator running every deduction whose sources are settled.
+- `deduce` returns `Inference`: `Deduced` or `Conflict`, the conflict naming
+  the constraint by its place in the problem.
+- Search returns `Completeness`: `Complete result` or `Unbounded variables
+  found`; `only` gives `Complete (SeveralSolutions …)` once two are found,
+  even if search didn't finish.
