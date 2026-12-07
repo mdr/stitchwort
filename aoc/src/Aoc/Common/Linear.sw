@@ -93,7 +93,7 @@ def Linear.reduce [auto ordV: Ord v] [auto ordD: Ord d] [auto space: VectorSpace
       match Linear.pivotOf reduced.terms.toList with
         | None => if reduced.constant == space.zero then Linear.reduce solved rest else None
         | Some pivot =>
-          let row := reduced.scale (pivot.coefficient.inv [nonzero := pivot.nonzero])
+          let row := reduced.scale pivot.coefficient.inv
           let cleared := solved.map (other =>
             match other.terms.get pivot.variable with
               | Some coefficient => other.minus coefficient row
