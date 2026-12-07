@@ -46373,8 +46373,8 @@
     {
       "id": 6206,
       "title": "decreasing: a used named equation on a recursive-call scrutinee probably still gives the internal error",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "effects-native",
