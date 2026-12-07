@@ -4008,6 +4008,16 @@ fn comp_app(
                 };
                 match propagated {
                     Some(call) => call,
+                    // A recursive call of a definition with `decreasing`
+                    // is its stand-in's call, as in prefix form.
+                    None if cx.e.decl.decreasing.borrow().is_some() => {
+                        match crate::dot::prefix_form(cx, recv, field, id, &args)? {
+                            Some((prefix, full)) if matches!(prefix.0, Term::Var(_)) => {
+                                crate::check::apply_args(cx, prefix, &full)?
+                            }
+                            _ => crate::dot::infer_dot(cx, recv, field, &args)?,
+                        }
+                    }
                     None => crate::dot::infer_dot(cx, recv, field, &args)?,
                 }
             };
@@ -4054,7 +4064,16 @@ fn comp_app(
                 (term, ty) = crate::check::apply_args(cx, (term, ty), given)?;
             } else {
                 for (i, arg) in given.iter().enumerate() {
-                    (term, ty) = run_stage(cx, row, bound, span, term, ty)?;
+                    // An implicit or `auto` argument by name goes to a
+                    // parameter before the computation, unless the call so
+                    // far already is one: running the stage first would
+                    // fill it (`f x [decreasing := p]` in a function with
+                    // an ability, SW-6202).
+                    let before_comp = matches!(arg, crate::check::Arg::Named(..))
+                        && comp_parts(cx, &ty)?.is_none();
+                    if !before_comp {
+                        (term, ty) = run_stage(cx, row, bound, span, term, ty)?;
+                    }
                     let callee_ty = ty.clone();
                     (term, ty) =
                         crate::check::apply_args(cx, (term, ty), std::slice::from_ref(arg))

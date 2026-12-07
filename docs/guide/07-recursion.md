@@ -173,6 +173,26 @@ def ackermann (m n: Nat): Nat
 test "ackermann" := ackermann 2 3 == 9
 ```
 
+A function with an ability ([chapter 8](08-abilities.md)) uses `decreasing` the same way. Its recursive calls can come one after another, each in a `let`, and each still sees the facts in scope where it is written, here `fewer`, which the library's `Set.removeSmaller` gives from `present`:
+
+<!-- snippet: recursion.sw#abilities -->
+```stitchwort
+def paths (unvisited: Set Nat) (n: Nat): {Fail} Nat
+    decreasing unvisited.size
+:=
+  if present: n ∈ unvisited then
+    let fewer := Set.removeSmaller unvisited n present
+    let a := paths (unvisited.remove n) (n + 1)
+    let b := paths (unvisited.remove n) (n + 2)
+    a + b
+  else if n > 10 then Fail.fail "off the map"
+  else 1
+
+test "abilities" := Fail.toOption (() => paths [1, 2, 3].toSet 1) == Some 5
+```
+
+A proof can be passed by name there too, `paths (unvisited.remove n) (n + 1) [decreasing := Set.removeSmaller unvisited n present]`, and a recursive call can be written with a dot.
+
 A function with `decreasing` runs and tests like any other. For proofs about it, the compiler generates `f.unfold`, the equation that unfolds one step ([syntax.md, `decreasing`](../syntax.md#decreasing)).
 
 ## Mutual recursion

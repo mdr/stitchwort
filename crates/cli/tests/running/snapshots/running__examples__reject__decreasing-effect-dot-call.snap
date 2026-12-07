@@ -1,0 +1,16 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-DECREASING] Error: can't show `maze.unvisited.size < maze.unvisited.size` here, which `decreasing maze.unvisited.size` needs for this call
+    ╭─[ reject/decreasing-effect-dot-call.sw:13:5 ]
+    │
+ 13 │ ╭─▶     let a := maze.steps (n + 1)
+ 14 │ ├─▶     a + 1
+    │ │               
+    │ ╰─────────────── this recursive call
+    │     
+    │     Note 1: in scope: `_: n ∈ maze.unvisited`
+    │     
+    │     Note 2: give a proof with `[decreasing := …]`, or test it with `if maze.unvisited.size < maze.unvisited.size then … else …`
+────╯

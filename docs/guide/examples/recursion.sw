@@ -1,5 +1,5 @@
 -- Chapter 7: recursion and termination.
-import Std (List, Nat, Set, Text)
+import Std (Fail, List, Nat, Set, Text)
 
 -- begin structural
 def length: List a → Nat
@@ -69,6 +69,21 @@ def ackermann (m n: Nat): Nat
 
 test "ackermann" := ackermann 2 3 == 9
 -- end lexicographic
+
+-- begin abilities
+def paths (unvisited: Set Nat) (n: Nat): {Fail} Nat
+    decreasing unvisited.size
+:=
+  if present: n ∈ unvisited then
+    let fewer := Set.removeSmaller unvisited n present
+    let a := paths (unvisited.remove n) (n + 1)
+    let b := paths (unvisited.remove n) (n + 2)
+    a + b
+  else if n > 10 then Fail.fail "off the map"
+  else 1
+
+test "abilities" := Fail.toOption (() => paths [1, 2, 3].toSet 1) == Some 5
+-- end abilities
 
 -- begin mutual
 def isEven: Nat → Bool
