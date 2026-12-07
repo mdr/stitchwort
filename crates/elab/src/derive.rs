@@ -1651,9 +1651,7 @@ impl Elaborator {
             .map(|ctor| {
                 let pattern = Pattern::Ctor(
                     s.n(&format!("{ctor_prefix}.{}", ctor.name)),
-                    (0..ctor.fields.len())
-                        .map(|k| Pattern::Var(s.n(&format!("%a{k}"))))
-                        .collect(),
+                    field_patterns(ctor, s.span, &|k| format!("%a{k}")),
                     s.span,
                 );
                 s.equation(&eta, vec![pattern], s.var("byComputing"))
@@ -1998,11 +1996,7 @@ impl Elaborator {
                 let kinds = &member_fields[c];
                 let count = ctor.fields.len();
                 let pattern = |f: &dyn Fn(usize) -> String| {
-                    Pattern::Ctor(
-                        n(&ctor_name),
-                        (0..count).map(|k| Pattern::Var(n(&f(k)))).collect(),
-                        span,
-                    )
+                    Pattern::Ctor(n(&ctor_name), field_patterns(ctor, span, f), span)
                 };
                 let data_fields: Vec<usize> =
                     (0..count).filter(|k| kinds[*k] != Field::Proof).collect();
@@ -2051,6 +2045,7 @@ impl Elaborator {
                     let proof = fields_equal(
                         span,
                         &ctor_name,
+                        ctor,
                         &format!("{prefix}{}", ctor.name),
                         &is_proof,
                         np,
@@ -2145,7 +2140,7 @@ impl Elaborator {
                         )
                     };
                     let applied = |f: &dyn Fn(usize) -> String| {
-                        apps(var(&ctor_name), (0..count).map(|k| var(&f(k))).collect())
+                        ctor_app(ctor, var(&ctor_name), span, &|k| var(&f(k)))
                     };
                     let claim = apps(
                         var("Std.Decidable"),
@@ -2220,10 +2215,7 @@ impl Elaborator {
                 //   { forward = %h => (%k (Eq.sym (DecEq.tagsSame c (T.%tag %s) %h))).forward %h,
                 //     backward = %x => (%k (Eq.sym (Eq.cong T.%tag %x))).backward %x }
                 let first = Expr::Ann(
-                    Box::new(apps(
-                        var(&ctor_name),
-                        (0..count).map(|k| var(&a(k))).collect(),
-                    )),
+                    Box::new(ctor_app(ctor, var(&ctor_name), span, &|k| var(&a(k)))),
                     Box::new(this.clone()),
                     span,
                 );
@@ -2461,6 +2453,54 @@ impl Elaborator {
     }
 }
 
+/// `head` applied to every field of `ctor`, `f(k)` for field `k`:
+/// positionally for the explicit fields and by name (`[h := …]`) for the
+/// implicit ones, which positional arguments skip.
+pub(crate) fn ctor_app(
+    ctor: &stitchwort_core::globals::Ctor,
+    head: Expr,
+    span: Span,
+    f: &dyn Fn(usize) -> Expr,
+) -> Expr {
+    (0..ctor.fields.len()).fold(head, |acc, k| {
+        let arg = if ctor.implicit.get(k).copied().unwrap_or(false) {
+            let name = ast::Name {
+                text: ctor.fields[k].0.to_string(),
+                span,
+            };
+            Expr::NamedArg(name, Box::new(f(k)), span, ast::Bracket::Square)
+        } else {
+            f(k)
+        };
+        Expr::App(Box::new(acc), Box::new(arg))
+    })
+}
+
+/// The arguments of a pattern for `ctor` that binds every field `k` to the
+/// variable `f(k)`: positionally for the explicit fields, and by name
+/// (`[h := …]`) for the implicit ones, which a pattern's positional
+/// arguments skip.
+pub(crate) fn field_patterns(
+    ctor: &stitchwort_core::globals::Ctor,
+    span: Span,
+    f: &dyn Fn(usize) -> String,
+) -> Vec<Pattern> {
+    let n = |text: &str| ast::Name {
+        text: text.to_string(),
+        span,
+    };
+    (0..ctor.fields.len())
+        .map(|k| {
+            let var = Pattern::Var(n(&f(k)));
+            if ctor.implicit.get(k).copied().unwrap_or(false) {
+                Pattern::Named(n(&ctor.fields[k].0), Box::new(var), span)
+            } else {
+                var
+            }
+        })
+        .collect()
+}
+
 /// A proof of `(C %a0 … : this) = C %b0 …` for the constructor source names
 /// `ctor_name` (`T.C`), given `h(k): %ak = %bk` for
 /// each data field; `is_proof` says which fields are proofs, and
@@ -2473,6 +2513,7 @@ impl Elaborator {
 pub(crate) fn fields_equal(
     span: Span,
     ctor_name: &str,
+    ctor: &stitchwort_core::globals::Ctor,
     helper: &str,
     is_proof: &[bool],
     np: usize,
@@ -2509,8 +2550,7 @@ pub(crate) fn fields_equal(
     let data_fields: Vec<usize> = (0..count).filter(|k| !is_proof[*k]).collect();
     // `C x0 … xn`, the left side annotated for the parameters the fields
     // don't determine.
-    let built =
-        |field: &dyn Fn(usize) -> Expr| apps(var(ctor_name), (0..count).map(field).collect());
+    let built = |field: &dyn Fn(usize) -> Expr| ctor_app(ctor, var(ctor_name), span, field);
     let left = Expr::Ann(
         Box::new(built(&|j| var(&a(j)))),
         Box::new(this.clone()),
