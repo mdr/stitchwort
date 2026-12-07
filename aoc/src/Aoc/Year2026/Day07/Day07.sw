@@ -1,5 +1,5 @@
 namespace Aoc.Year2026.Day07
-import Std (Char, Fail, IO, List, Map, Option, Parse, Result, Set, Text)
+import Std (Char, Fail, IO, List, Map, Option, Parse, Set, Text)
 import Aoc.Common (Coords, Unoriented)
 
 def main(): {IO, Fail} () :=
@@ -51,11 +51,11 @@ def Descriptions.fromInstructions (instructions: List Instruction): Descriptions
     (later earlier => earlier ++ later)
 
 --| Part 1 assumes, as the puzzle says, that each location is described once.
-def Descriptions.only (descriptions: Descriptions) (location: LocationName): Result Description Text :=
+def Descriptions.only (descriptions: Descriptions) (location: LocationName): {Fail} Description :=
   match descriptions.get location with
-    | Some [description] => Ok description
-    | Some several => Err "location ${location.value} is described ${several.length} times"
-    | None => Err "location ${location.value} is never described"
+    | Some [description] => description
+    | Some several => Fail.fail "location ${location.value} is described ${several.length} times"
+    | None => Fail.fail "location ${location.value} is never described"
 
 --| The locations found so far.
 type Located = Map LocationName Coordinates
@@ -67,40 +67,32 @@ def halved (coordinates: Coordinates): Option Coordinates :=
 --| `unvisited` holds the locations not on the way here, so meeting one that isn't means a loop.
 def Descriptions.locate (descriptions: Descriptions) (unvisited: Set LocationName)
     (located: Located) (location: LocationName):
-    Result (Coordinates, Located) Text
+    {Fail} (Coordinates, Located)
     decreasing unvisited.size
 :=
-  match located.get location, descriptions.only location with
-    | Some coordinates, _ => Ok (coordinates, located)
-    | None, Err problem => Err problem
-    | None, Ok description =>
+  match located.get location with
+    | Some coordinates => (coordinates, located)
+    | None =>
+      let description := descriptions.only location
       if present: location ∈ unvisited then
         let rest := unvisited.remove location
         let fewer := Set.removeSmaller unvisited location present
-        let found := match description with
-          | At coordinates => Ok (coordinates, located)
+        let (coordinates, after) := match description with
+          | At coordinates => (coordinates, located)
           | OffsetFrom offset origin =>
-            let fromOrigin := Descriptions.locate descriptions rest located origin
-            fromOrigin.map (match
-              | (start, after) => (start + offset, after))
+            let (start, after) := descriptions.locate rest located origin
+            (start + offset, after)
           | Between first second =>
-            let fromFirst := Descriptions.locate descriptions rest located first
-            match fromFirst with
-              | Err problem => Err problem
-              | Ok (one, afterFirst) =>
-                let fromSecond := Descriptions.locate descriptions rest afterFirst second
-                match fromSecond with
-                  | Err problem => Err problem
-                  | Ok (other, afterSecond) =>
-                    match halved (one + other) with
-                      | Some middle => Ok (middle, afterSecond)
-                      | None => Err "halfway between ${first.value} and ${second.value} isn't a whole point"
-        found.map (match
-          | (coordinates, after) => (coordinates, after.insert location coordinates))
-      else Err "location ${location.value} depends on itself"
+            let (one, afterFirst) := descriptions.locate rest located first
+            let (other, afterSecond) := descriptions.locate rest afterFirst second
+            let middle :=
+              halved (one + other) |> .orFail "halfway between ${first.value} and ${second.value} isn't a whole point"
+            (middle, afterSecond)
+        (coordinates, after.insert location coordinates)
+      else Fail.fail "location ${location.value} depends on itself"
 
 def shovel: LocationName := LocationName "SHOVEL"
 
 def solvePart1 (instructions: List Instruction): {Fail} Coordinates :=
   let descriptions := Descriptions.fromInstructions instructions
-  (Descriptions.locate descriptions descriptions.keySet Map.empty shovel).orFail.fst
+  (descriptions.locate descriptions.keySet Map.empty shovel).fst
