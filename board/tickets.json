@@ -1,5 +1,5 @@
 {
-  "next": 6244,
+  "next": 6247,
   "tickets": [
     {
       "id": 47,
@@ -46775,13 +46775,13 @@
     {
       "id": 6229,
       "title": "[Sonnet] Std: Rat conversions: Rat.ofText, toDecimalText, Float.toRat, Rat.toFloat, floor/ceil/round (rat-literals.md §12 stage 6)",
-      "status": "backlog",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [
         "feature"
       ],
-      "body": "docs/proposals/rat-literals.md §12.6.",
+      "body": "docs/proposals/rat-literals.md §12.6.\n\nMoved up 7 Dec: with decimals defaulting to Rat, (2.5).floor and abs fail until Rat.floor/abs exist (SW-6235 finding 2).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
@@ -46863,16 +46863,18 @@
     {
       "id": 6235,
       "title": "[Opus] Flip the decimal default to Rat (D4004); notes, docs, examples walked one by one (rat-default-decimals.md §9.2)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "feature"
       ],
-      "body": "Needs D4004.\n\nMatt answered D4004 yes, 7 Dec. Next after SW-6234, with SW-6237 (Float tests) in the same lane.",
+      "body": "Needs D4004.\n\nMatt answered D4004 yes, 7 Dec. Next after SW-6234, with SW-6237 (Float tests) in the same lane.\n\nMerged 7 Dec: DECIMAL_DEFAULT = Rat, Std.Rat dependency, % note, nat-operand note. Load cost of an untyped-decimal file 1.25 s -> 1.87 s (Rat loaded). Model result: Opus, worked, 54 min (est. 90).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "7e99036fb"
+      ]
     },
     {
       "id": 6236,
@@ -46891,7 +46893,7 @@
     {
       "id": 6237,
       "title": "[Sonnet] Std Float's literal-only tests say Float, read one by one (rat-default-decimals.md §9.4; with D4004 stage)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -46900,12 +46902,14 @@
       "body": "Needs D4004.",
       "created": "2026-12-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "7e99036fb"
+      ]
     },
     {
       "id": 6238,
       "title": "[Sonnet] Constraint solver proofs step 1: gap fixes G1-G3, G4-G5 doc wording, VectorSpace laws as fields with Neg parent; Place gets Add/Sub/Neg (constraint-solver-proofs.md)",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -46980,6 +46984,48 @@
       "where": "",
       "labels": [
         "std"
+      ],
+      "body": "",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6244,
+      "title": "[Sonnet] A declaration's type takes its literal defaults before the body is checked: def d: Decidable (1.5 = 1.5) := Float.decEq 1.5 1.5 is a mismatch (same for numerals); add a note pointing at the header literal, or let header literals wait for the body (SW-6235 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "bug"
+      ],
+      "body": "",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6245,
+      "title": "[Sonnet] Import-cost test: the Map program's step bound is ~50% over (62.8M vs 41.9M); importing_std_namespaces_stays_within_recorded_step_counts likely fails on main; find which change and re-record or fix (SW-6235 finding)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "bug"
+      ],
+      "body": "",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6246,
+      "title": "[DeepSeek] Mismatch with an untyped decimal prints Std.Rat when Rat isn't imported ('has type Std.Rat'); print Rat (SW-6235 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "bug"
       ],
       "body": "",
       "created": "2026-12-07",
