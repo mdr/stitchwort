@@ -2760,6 +2760,10 @@ fn receiver_type_in(cx: &Ctx, recv: &Expr, depth: usize, shadow: &[String]) -> R
         // finding the namespace), as `infer` makes it.
         Expr::List(..) => return Ok(data(crate::check::builtin_data(cx, Builtin::List)?)),
         Expr::Ann(_, ty, _) => return annotation_type(cx, ty),
+        // An update `{ p | f = e }` has `p`'s type.
+        Expr::Record {
+            base: Some(base), ..
+        } if depth > 0 => return receiver_type_in(cx, base, depth - 1, shadow),
         // A range is a `List` (`a ..< b` is `List.range a b`).
         Expr::Binary(
             stitchwort_syntax::ast::BinOp::Range | stitchwort_syntax::ast::BinOp::RangeThrough,
