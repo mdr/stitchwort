@@ -86,9 +86,9 @@ def widen (width: Nat) (line: Text): Nat := Nat.max width line.length
 def splitterRow (width: Nat) (line: Text): Vec Bool width := flagsOf width line.toList
 
 def flagsOf: (width: Nat) → List Char → Vec Bool width
-  | Zero, _ => VNil
-  | Succ remaining, [] => VCons False (flagsOf remaining [])
-  | Succ remaining, [ch, ..rest] => VCons (isSplitter ch) (flagsOf remaining rest)
+  | Zero, _ => []
+  | Succ remaining, [] => [False, ..flagsOf remaining []]
+  | Succ remaining, [ch, ..rest] => [isSplitter ch, ..flagsOf remaining rest]
 
 def isSplitter (ch: Char): Bool := ch == '^'
 

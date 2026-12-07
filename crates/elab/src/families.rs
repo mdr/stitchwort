@@ -741,12 +741,22 @@ fn case_branch(
                         return Err(missing.diagnostic(*span));
                     }
                     let ctor = &g.data(d).ctors()[c];
+                    // A `Vec`'s cases are written in brackets, as a list's.
+                    let brackets = match c {
+                        0 if g.env.registry().loaded_data(Builtin::Vec) == Some(d) => {
+                            ", written `[]`,"
+                        }
+                        1 if g.env.registry().loaded_data(Builtin::Vec) == Some(d) => {
+                            ", written `[x, ..xs]`,"
+                        }
+                        _ => "",
+                    };
                     Err(crate::missing::diagnostic(
                         *span,
                         vec![(arm.order.clone(), arm.pattern.clone())],
                     )
                     .with_note(format!(
-                        "here {} has type `{scrutinee}`, and `{}` can be one",
+                        "here {} has type `{scrutinee}`, and `{}`{brackets} can be one",
                         subject(cx, x),
                         ctor.name
                     )))

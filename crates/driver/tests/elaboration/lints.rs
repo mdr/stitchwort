@@ -78,6 +78,7 @@ fn clause_lambda_fixes_keep_every_hash() {
         "lint-set-operators.sw",
         "lint-nonempty-record.sw",
         "lint-conditional-item.sw",
+        "lint-vec-brackets.sw",
     ] {
         let (path, text) = example(name);
         let before = checked(&path, &text);
@@ -304,6 +305,21 @@ fn the_value_lints_fix_to_what_they_say_and_check_again() {
             .as_slice(),
         ),
         (
+            "lint-vec-brackets.sw",
+            [
+                "Vec a 1 := [x]\n",
+                "Vec a 2 := [x, y]\n",
+                "Vec a (Succ n) := [x, ..v]\n",
+                "Vec Nat 0 := []\n",
+                "Vec a (n + m) := [..u, ..v]\n",
+                "  | [] => 0\n",
+                "  | [x, ..rest] => x + sum rest\n",
+                "  | [x, y] => [y, x]\n",
+                "match v with | [x, y] => x + y",
+            ]
+            .as_slice(),
+        ),
+        (
             "lint-set-operators.sw",
             [
                 "Set Nat := a ∪ b\n",
@@ -433,6 +449,7 @@ fn range_and_nonempty_brackets_stay_quiet_where_the_call_is_not_theirs() {
     for name in [
         "lint-range-not-firing.sw",
         "lint-nonempty-brackets-not-firing.sw",
+        "lint-vec-brackets-not-firing.sw",
         "lint-set-operators-not-firing.sw",
         "lint-conditional-item-not-firing.sw",
         "lint-shadow-not-firing.sw",

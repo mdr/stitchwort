@@ -26,3 +26,22 @@ expression: output
    │         right: [2, 1]
    │         first difference at .VCons.x: 1 vs 2
 ───╯
+[GOAL] Goal: in `appended`
+    ╭─[ goals/vec-brackets.sw:12:73 ]
+    │
+ 12 │ theorem appended ∀ (u v: Vec Nat n): Vec.append u v = Vec.append v u := ?
+    │                                                                         ┬  
+    │                                                                         ╰── n: Nat
+    │                                                                             u: Vec Nat n
+    │                                                                             v: Vec Nat n
+    │                                                                             ⊢ [..u, ..v] = [..v, ..u]
+────╯
+[GOAL] Goal: in `leftNested`
+    ╭─[ goals/vec-brackets.sw:14:105 ]
+    │
+ 14 │ theorem leftNested ∀ (u v: Vec Nat 2): Vec.append (Vec.append u v) v = Vec.append u (Vec.append v v) := ?
+    │                                                                                                         ┬  
+    │                                                                                                         ╰── u: Vec Nat 2
+    │                                                                                                             v: Vec Nat 2
+    │                                                                                                             ⊢ [..u, ..v].append v = [..u, ..v, ..v]
+────╯

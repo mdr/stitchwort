@@ -173,6 +173,7 @@ pub const COMPOSE: &str = "L-COMPOSE";
 pub const RANGE: &str = "L-RANGE";
 pub const SHADOW: &str = "L-SHADOW";
 pub const NONEMPTY_BRACKETS: &str = "L-NONEMPTY-BRACKETS";
+pub const VEC_BRACKETS: &str = "L-VEC-BRACKETS";
 pub const SET_OPERATOR: &str = "L-SET-OPERATOR";
 pub const MEMBERSHIP: &str = "L-MEMBERSHIP";
 pub const MEMBERSHIP_LIST: &str = "L-MEMBERSHIP-LIST";
@@ -601,6 +602,18 @@ pub const LINTS: &[Lint] = &[
               `then` of other than one item, an `if h: P` binder, or a `++` next to a list \
               literal, which would be a different term",
     },
+    Lint {
+        name: "vec-brackets",
+        code: VEC_BRACKETS,
+        level: Level::Hint,
+        class: FixClass::SameTerm,
+        looks: "definitions' and theorems' bodies and patterns, and tests",
+        fix: Some("Write brackets"),
+        doc: "`VCons x xs`, `VNil` and `Vec.append u v`, built or matched where a `Vec` is \
+              expected, are the list literals `[x, ..xs]`, `[]` and `[..u, ..v]`; the same \
+              term. Not where nothing says a `Vec` is expected (the brackets would build a \
+              `List`), `VCons` used as a function, or one that names its length, `[n := k]`",
+    },
 ];
 
 /// The levels the standard library and the core give lints that differ
@@ -836,6 +849,11 @@ pub(crate) struct LintFacts {
     /// The calls and record literals written where a `NonEmptyList` was
     /// already expected.
     non_empty_expected: stitchwort_core::collections::HashSet<Span>,
+    /// The `VCons`, `VNil` and `Vec.append` calls checked where a `Vec` was
+    /// expected, and the constructor patterns matched on a known `Vec`: there
+    /// brackets build and match the same term.
+    vec_expected: stitchwort_core::collections::HashSet<Span>,
+    vec_patterns: stitchwort_core::collections::HashMap<Span, bool>,
     /// The membership shapes (`xs.contains x`, `!xs.contains x`, `s.contains x
     /// = True`) checked where a `Bool` is expected.
     bool_membership: stitchwort_core::collections::HashSet<Span>,
@@ -1038,6 +1056,22 @@ impl Elaborator {
         }
     }
 
+    /// The call written at `call` was checked against a `Vec`.
+    pub(crate) fn note_lint_vec_expected(&self, call: Span) {
+        if self.recording_facts() {
+            (self.goals.borrow_mut().lint_facts.vec_expected).insert(call);
+        }
+    }
+
+    /// The constructor pattern written at `pattern` matches a `Vec`, whose
+    /// type was known there. Only a `VNil` or a `VCons` of two explicit
+    /// arguments: one with `[n := k]` has no bracket form.
+    pub(crate) fn note_lint_vec_pattern(&self, pattern: Span, nil: bool) {
+        if self.recording_facts() {
+            (self.goals.borrow_mut().lint_facts.vec_patterns).insert(pattern, nil);
+        }
+    }
+
     /// The membership shape written at `span` was checked against a `Bool`.
     pub(crate) fn note_lint_bool_membership(&self, span: Span) {
         if self.recording_facts() {
@@ -1182,6 +1216,117 @@ impl Elaborator {
                  against a `NonEmptyList` is flagged; the quick fix \"Write brackets\" does it",
             ),
         )
+    }
+
+    /// `VCons x xs`, `VNil` or `Vec.append u v`, written where a `Vec` was
+    /// already expected: the list literal `[x, ..xs]`, `[]` or `[..u, ..v]`
+    /// builds the same term. Not a `VCons` that is a function, or one that
+    /// names its length.
+    ///
+    /// `tails` collects the last arguments of every `VCons x t` seen: a tail is
+    /// part of its chain, and where the chain is not flagged (no `Vec`
+    /// expected of it) the tail alone is not worth a hint.
+    fn vec_brackets_call(
+        &self,
+        expr: &Expr,
+        receiver: bool,
+        tails: &mut stitchwort_core::collections::HashSet<*const Expr>,
+    ) -> Option<Diagnostic> {
+        let vec = self.kernel.env.registry().loaded_data(Builtin::Vec)?;
+        let mut args = Vec::new();
+        let mut head = expr;
+        while let Expr::App(f, a) = head {
+            args.push(&**a);
+            head = f;
+        }
+        if let Expr::List(items, _) = expr {
+            for item in items {
+                if let Expr::Spread(source, _) = item {
+                    tails.insert(strip_brackets(source) as *const Expr);
+                }
+            }
+        }
+        let Expr::Var(n) = head else {
+            return None;
+        };
+        let ctor = match self.resolve(&n.text) {
+            Resolved::Found {
+                global: Global::Ctor(d, i),
+                rest,
+                ..
+            } if rest.is_empty() && d == vec => Some(i),
+            _ => None,
+        };
+        // Parts of a chain, which one hint covers: the tail of a `VCons`, the
+        // list a `Vec.append` adds, and the operand of a spread, which is not
+        // checked against a `Vec` by brackets (a spread's source is inferred).
+        // Not in the file that defines `Vec.append`, where no spread can use it.
+        let appended = ctor.is_none()
+            && args.len() == 2
+            && self
+                .kernel
+                .env
+                .registry()
+                .loaded_def(Builtin::VecAppend)
+                .is_some()
+            && n.text.ends_with("append")
+            && self.names_library_def(&n.text, "Vec.append");
+        match (ctor, args.as_slice()) {
+            (Some(1), [tail, _]) => {
+                tails.insert(strip_brackets(tail) as *const Expr);
+            }
+            (_, [added, _]) if appended => {
+                tails.insert(strip_brackets(added) as *const Expr);
+            }
+            _ => {}
+        }
+        // `Vec.append (VCons a VNil) v` has no bracket form of the same term.
+        if appended
+            && let [_, first] = args.as_slice()
+            && self.is_vec_chain(strip_brackets(first), vec)
+        {
+            return None;
+        }
+        if receiver
+            || tails.contains(&(expr as *const Expr))
+            || !(self.goals.borrow().lint_facts.vec_expected).contains(&expr.span())
+            || args.iter().any(|a| matches!(a, Expr::NamedArg(..)))
+        {
+            return None;
+        }
+        let (message, label) = match (ctor, args.len()) {
+            (Some(0), 0) => (
+                "write `VNil` as the list literal `[]`",
+                "a `Vec` is expected here, so `[]` builds one",
+            ),
+            (Some(1), 2) => (
+                "write `VCons x xs` as the list literal `[x, ..xs]`",
+                "a `Vec` is expected here, so `[x, ..xs]` builds one",
+            ),
+            (None, 2) if appended => (
+                "write `Vec.append u v` as the list literal `[..u, ..v]`",
+                "a `Vec` is expected here, so `[..u, ..v]` builds one",
+            ),
+            _ => return None,
+        };
+        Some(vec_brackets_diagnostic(expr.span(), message, label))
+    }
+
+    /// Whether `expr` is a `VCons` or `VNil` call, or a list literal.
+    fn is_vec_chain(&self, expr: &Expr, vec: stitchwort_core::DataId) -> bool {
+        let mut head = expr;
+        while let Expr::App(f, _) = head {
+            head = f;
+        }
+        match head {
+            Expr::List(..) => true,
+            Expr::Var(n) => matches!(
+                self.resolve(&n.text),
+                Resolved::Found { global: Global::Ctor(d, _), rest, .. }
+                    if rest.is_empty() && d == vec
+            ),
+            _ => false,
+        }
     }
 
     /// `a.union b`, `Set.union a b` or their `intersect` forms, checked
@@ -1811,6 +1956,7 @@ impl Elaborator {
         // The binders after the first of the same `∀`, which no `a ⊆ b`
         // replaces alone.
         let mut chained: stitchwort_core::collections::HashSet<*const Expr> = Default::default();
+        let mut vec_tails: stitchwort_core::collections::HashSet<*const Expr> = Default::default();
         // The functions `let p <- e` makes of the rest of a block, which
         // were never written as lambdas (`arrow_bind.rs`).
         let mut bind_rests: stitchwort_core::collections::HashSet<*const Expr> = Default::default();
@@ -1863,6 +2009,13 @@ impl Elaborator {
             if let Some(d) = self.set_operator_call(expr) {
                 found.push(d);
             }
+            if let Some(d) = self.vec_brackets_call(
+                expr,
+                receivers.contains(&(expr as *const Expr)),
+                &mut vec_tails,
+            ) {
+                found.push(d);
+            }
             if let Some(d) = self.insert_new(expr, &set_params) {
                 found.push(d);
                 // `insertNew` rewrites the whole `if`; the membership hint on
@@ -1895,6 +2048,34 @@ impl Elaborator {
             sub_expressions(expr, &mut children);
             stack.extend(children.iter().copied());
         }
+        let patterns = self.goals.borrow().lint_facts.vec_patterns.clone();
+        for (span, nil) in patterns {
+            let (message, label) = if nil {
+                (
+                    "write the pattern `VNil` as `[]`",
+                    "a `Vec` is matched here, so `[]` matches it",
+                )
+            } else {
+                (
+                    "write the pattern `VCons x xs` as `[x, ..xs]`",
+                    "a `Vec` is matched here, so `[x, ..xs]` matches it",
+                )
+            };
+            found.push(vec_brackets_diagnostic(span, message, label));
+        }
+        // A chain `VCons a (VCons b VNil)` is one fix, `[a, b]`.
+        let vec_spans: Vec<Span> = (found.iter())
+            .filter(|d| d.code == VEC_BRACKETS)
+            .filter_map(|d| d.labels.first().map(|l| l.span))
+            .collect();
+        found.retain(|d| {
+            d.code != VEC_BRACKETS
+                || d.labels.first().is_none_or(|l| {
+                    !vec_spans
+                        .iter()
+                        .any(|o| o.start <= l.span.start && l.span.end <= o.end && *o != l.span)
+                })
+        });
         found.sort_by_key(|d: &Diagnostic| d.labels.first().map_or(0, |l| l.span.start));
         found
     }
@@ -2512,6 +2693,17 @@ pub fn conditional_parts(expr: &Expr) -> Option<ConditionalParts<'_>> {
         item,
         span: *span,
     })
+}
+
+fn vec_brackets_diagnostic(span: Span, message: &str, label: &str) -> Diagnostic {
+    Diagnostic::hint(VEC_BRACKETS, message)
+        .with_label(span, label)
+        .with_note(
+            "a list literal where a `Vec` is expected is the `VCons` and `VNil` constructors, \
+             or `Vec.append` for a spread that isn't last: the same term; where nothing says \
+             which type, `[x]` is a `List`, so only code already checked against a `Vec` is \
+             flagged; the quick fix \"Write brackets\" does it",
+        )
 }
 
 fn conditional_item_diagnostic(span: Span) -> Diagnostic {

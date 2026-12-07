@@ -6386,6 +6386,12 @@ impl Elaborator {
                 } else {
                     self.pattern_ctor_named(&n.text, n.span)?
                 };
+                if self.vec_data(ty)? == Some(data)
+                    && args.len() == if ctor == 0 { 0 } else { 2 }
+                    && !args.iter().any(|a| matches!(a, Pattern::Named(..)))
+                {
+                    self.note_lint_vec_pattern(*span, ctor == 0);
+                }
                 let args = match pattern {
                     Cow::Borrowed(Pattern::Ctor(_, args, _)) => {
                         args.iter().map(Cow::Borrowed).collect()

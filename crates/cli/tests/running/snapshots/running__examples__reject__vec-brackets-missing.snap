@@ -10,6 +10,6 @@ expression: output
    │   ─────┬────  
    │        ╰────── missing case: no arm matches `[_, _, .._]`
    │ 
-   │ Note: here `xs` has type `Vec Nat n`, and `VCons` can be one
+   │ Note: here `xs` has type `Vec Nat n`, and `VCons`, written `[x, ..xs]`, can be one
 ───╯
 try: add `| [y, z, ..xs] => ?`

@@ -26,7 +26,7 @@ def example: List Text := """
   ...............
   """.lines
 
-def row4 (a b c d: x): Vec x 4 := VCons a (VCons b (VCons c (VCons d VNil)))
+def row4 (a b c d: x): Vec x 4 := [a, b, c, d]
 
 test "find start" :=
   (findStart example, findStart ["..", ".S", "S."], findStart [".."]) == (Some (0, 7), Some (1, 1), None)

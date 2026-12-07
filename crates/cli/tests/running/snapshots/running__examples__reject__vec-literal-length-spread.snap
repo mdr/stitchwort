@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-VEC-LENGTH] Error: this list has 2 items before its spread, but a `Vec Nat 1` has 1
+   ╭─[ reject/vec-literal-length-spread.sw:6:42 ]
+   │
+ 6 │ def tooMany (v: Vec Nat 0): Vec Nat 1 := [1, 2, ..v]
+   │                                          ─────┬─────  
+   │                                               ╰─────── a `Vec Nat 1` is expected here
+───╯
