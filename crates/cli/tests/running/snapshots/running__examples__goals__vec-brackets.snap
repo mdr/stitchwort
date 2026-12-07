@@ -11,17 +11,17 @@ expression: output
    │                                                                                               x: Nat
    │                                                                                               y: Nat
    │                                                                                               v: Vec Nat n
-   │                                                                                               ⊢ [x, y, ..v] = [y, x, ..v]
+   │                                                                                               ⊢ ([x, y, ..v]: Vec Nat (Succ (Succ n))) = [y, x, ..v]
 ───╯
 [GOAL] Goal: in `closed`
    ╭─[ goals/vec-brackets.sw:7:65 ]
    │
  7 │ theorem closed: (VCons 1 (VCons 2 VNil): Vec Nat 2) = [2, 1] := ?
    │                                                                 ┬  
-   │                                                                 ╰── ⊢ [1, 2] = [2, 1]
+   │                                                                 ╰── ⊢ ([1, 2]: Vec Nat 2) = [2, 1]
    │ 
    │ Note: this statement is false:
-   │       `[1, 2] = [2, 1]` is false:
+   │       `([1, 2]: Vec Nat 2) = [2, 1]` is false:
    │         left:  [1, 2]
    │         right: [2, 1]
    │         first difference at .VCons.x: 1 vs 2
@@ -34,7 +34,7 @@ expression: output
     │                                                                         ╰── n: Nat
     │                                                                             u: Vec Nat n
     │                                                                             v: Vec Nat n
-    │                                                                             ⊢ [..u, ..v] = [..v, ..u]
+    │                                                                             ⊢ ([..u, ..v]: Vec Nat (n + n)) = [..v, ..u]
 ────╯
 [GOAL] Goal: in `leftNested`
     ╭─[ goals/vec-brackets.sw:14:105 ]
@@ -43,5 +43,24 @@ expression: output
     │                                                                                                         ┬  
     │                                                                                                         ╰── u: Vec Nat 2
     │                                                                                                             v: Vec Nat 2
-    │                                                                                                             ⊢ [..u, ..v].append v = [..u, ..v, ..v]
+    │                                                                                                             ⊢ Vec.append [..u, ..v] v = [..u, ..v, ..v]
+────╯
+[GOAL] Goal: in `differs`
+    ╭─[ goals/vec-brackets.sw:19:75 ]
+    │
+ 19 │ theorem differs ∀ (x: Nat) (v: Vec Nat n): VCons x v ≠ VCons (x + 1) v := ?
+    │                                                                           ┬  
+    │                                                                           ╰── n: Nat
+    │                                                                               x: Nat
+    │                                                                               v: Vec Nat n
+    │                                                                               ⊢ ([x, ..v]: Vec Nat (Succ n)) ≠ [x + 1, ..v]
+────╯
+[GOAL] Goal: in `nonEmpty`
+    ╭─[ goals/vec-brackets.sw:21:90 ]
+    │
+ 21 │ theorem nonEmpty ∀ (x: Nat) (xs: List Nat): ([x, ..xs]: NonEmptyList Nat) = [x, ..xs] := ?
+    │                                                                                          ┬  
+    │                                                                                          ╰── x: Nat
+    │                                                                                              xs: List Nat
+    │                                                                                              ⊢ ([x, ..xs]: NonEmptyList Nat) = [x, ..xs]
 ────╯
