@@ -4114,7 +4114,7 @@
     {
       "id": 1695,
       "title": "stitchwort test on a project returns nothing if any namespace fails to check; report the ones that did; and per-run startup is ~3.6 s CPU, so take several namespaces in one process (test A B C --json) (SW-1682)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -4125,10 +4125,12 @@
         "state:confirmed"
       ],
       "epic": "editor-playground",
-      "body": "From SW-1682, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): stitchwort test on a project returns nothing if one namespace fails; per-run startup cost. Needs a repro. Size M. Evidence: audit 22 Nov: still open\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `test (in repro/probes/SW-1695)` Saw: Good.Test: ✓ adds ran; 1 test(s): 1 passed, 0 failed; 1 error: in `Bad.Thing.broken` Expected: per ticket: test returns nothing if any namespace fails Note: The good namespace's test still ran and was reported.\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `cd probes/SW-1695; stitchwort test (whole project); stitchwort test A B C` Saw: whole project: A and C results printed despite B's type error (exit 1). 'test A B C --json' -> error: unexpected argument 'B' found (TARGET takes one value) Expected: several namespaces in one process (test A B C --json) Note: Half 1 (returns nothing if a namespace fails) is fixed; half 2 (accept several namespaces) still open: test takes a single TARGET",
+      "body": "From SW-1682, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): stitchwort test on a project returns nothing if one namespace fails; per-run startup cost. Needs a repro. Size M. Evidence: audit 22 Nov: still open\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `test (in repro/probes/SW-1695)` Saw: Good.Test: ✓ adds ran; 1 test(s): 1 passed, 0 failed; 1 error: in `Bad.Thing.broken` Expected: per ticket: test returns nothing if any namespace fails Note: The good namespace's test still ran and was reported.\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `cd probes/SW-1695; stitchwort test (whole project); stitchwort test A B C` Saw: whole project: A and C results printed despite B's type error (exit 1). 'test A B C --json' -> error: unexpected argument 'B' found (TARGET takes one value) Expected: several namespaces in one process (test A B C --json) Note: Half 1 (returns nothing if a namespace fails) is fixed; half 2 (accept several namespaces) still open: test takes a single TARGET\n\nHalf 1 already fixed. Half 2: test A B C takes several namespaces in one run (5dbe7a2c2); test_json::several_namespaces_are_tested_in_one_run (clap error before).",
       "created": "2026-11-06",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "5dbe7a2c2"
+      ]
     },
     {
       "id": 1697,
@@ -6803,7 +6805,7 @@
     {
       "id": 2000,
       "title": "[Sonnet] cases' fallback doesn't split a field of a record variable (start.aim + 0 stays, 2021 day 2): with record eta, start.aim is a projection, not a call stuck on start",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -6814,10 +6816,12 @@
         "sev:minor"
       ],
       "epic": "record-eta",
-      "body": "From SW-1913. Repro cases-proj.sw. 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no cases-proj.sw example exists in examples/ and no commit names it.\n\nTriage (D3799, 2026-11-29): Reproduced. Size S. Evidence: probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p2000.sw (docs/repros/sw-1913/cases-proj.sw): probe fails with E-CASES 'found nothing to split on' while probeVar passes",
+      "body": "From SW-1913. Repro cases-proj.sw. 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no cases-proj.sw example exists in examples/ and no commit names it.\n\nTriage (D3799, 2026-11-29): Reproduced. Size S. Evidence: probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p2000.sw (docs/repros/sw-1913/cases-proj.sw): probe fails with E-CASES 'found nothing to split on' while probeVar passes\n\nReproduced at 70e950bf3 (E-CASES nothing to split). Fix: fallback's mentioned-variables walk counts a variable under record projections (3b2c5e20d); examples/accept/cases-fallback-record-field.sw.",
       "created": "2026-11-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "3b2c5e20d"
+      ]
     },
     {
       "id": 2001,
@@ -7675,7 +7679,7 @@
     {
       "id": 2062,
       "title": "[Sonnet] Writing a test result deletes that test's other cached results (driver.rs:1050): anything checking program variants evicts the real results; give variant runs the in-memory test cache",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -7686,10 +7690,12 @@
         "state:confirmed"
       ],
       "epic": "audit-fuzzing",
-      "body": "From docs/proposals/mutation-check.md. Finding. 30 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it.\n\nTriage (D3799, 2026-11-29): Variant runs evict the real results; no reproducing case written yet Size S. Evidence: crates/driver/src/driver.rs:1948 `fn evict` still deletes a test's other cached results (doc at :1773)\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw test v.sw; edit; sw test; revert; sw test` Saw: after running a variant, the original's test shows 'ran' again ('0 from the cache') Expected: original result still cached Note: Overmind, at 10e6df74a.",
+      "body": "From docs/proposals/mutation-check.md. Finding. 30 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it.\n\nTriage (D3799, 2026-11-29): Variant runs evict the real results; no reproducing case written yet Size S. Evidence: crates/driver/src/driver.rs:1948 `fn evict` still deletes a test's other cached results (doc at :1773)\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw test v.sw; edit; sw test; revert; sw test` Saw: after running a variant, the original's test shows 'ran' again ('0 from the cache') Expected: original result still cached Note: Overmind, at 10e6df74a.\n\nReproduced (a variant run through Cache::at deletes the real results). Fix: Cache::overlay(dir) reads the directory, keeps new results in memory (d6b60d412); test an_overlay_run_of_a_variant_keeps_the_real_results fails with Cache::at. No variant runner uses it yet (mutation check).",
       "created": "2026-11-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "d6b60d412"
+      ]
     },
     {
       "id": 2063,
