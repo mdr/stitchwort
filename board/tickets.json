@@ -1,5 +1,5 @@
 {
-  "next": 6248,
+  "next": 6249,
   "tickets": [
     {
       "id": 47,
@@ -46925,16 +46925,18 @@
     {
       "id": 6239,
       "title": "[Opus] Constraint solver proofs step 2: Store.WellFormed, Store.Admits, applyAllAdmits, applyWellFormed, valueAdmits",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "proof"
       ],
-      "body": "Matt 7 Dec (docs/reviews/constraint-solver-proofs.md, Decisions): proceed with steps 1-5. Requested by the AoC 2018 session. Statements are Fable's drafts: a false one stops the lane and goes to Matt (D3688/D3682). ~45 min. After step 1.",
+      "body": "Matt 7 Dec (docs/reviews/constraint-solver-proofs.md, Decisions): proceed with steps 1-5. Requested by the AoC 2018 session. Statements are Fable's drafts: a false one stops the lane and goes to Matt (D3688/D3682). ~45 min. After step 1.\n\nMerged 7 Dec. Statements word for word with the doc; Store.WellFormed lives in Aoc.Common (E-FOREIGN-NAMESPACE forbids a type in Proofs; orchestrator call, meaning unchanged). Model result: Opus, worked, 16 min (est. 45).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "d136be4e9"
+      ]
     },
     {
       "id": 6240,
@@ -46981,7 +46983,7 @@
     {
       "id": 6243,
       "title": "[Sonnet] Std lemmas for the constraint solver: Rat.toIntChecked x = Some n → x = Rat.ofInt n; xs.toSet.size = xs.length → xs.Distinct",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -47044,6 +47046,20 @@
         "proof"
       ],
       "body": "Matt 7 Dec (D4006, chat): yes, search should be proved correct as well; overnight after step 5. Statements are Fable's drafts: a false one stops the lane (D3688/D3682). ~90 min est.",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6248,
+      "title": "[Sonnet] audit FILE on a project file whose namespace imports the project (import Aoc.Common (..)) fails every theorem with 'can't be checked until import … is fixed'; resolve project imports in file mode or say to name theorems (SW-6239 finding; repro: cd aoc && stitchwort audit src/Aoc/Common/Proofs/Constraints.sw)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "bug"
+      ],
+      "body": "",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
