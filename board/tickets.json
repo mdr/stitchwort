@@ -46466,7 +46466,7 @@
     {
       "id": 6212,
       "title": "partial-stage-3.md 2.2 out of date on which rows get a divergence index",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
@@ -46492,7 +46492,7 @@
     {
       "id": 6214,
       "title": "Dot call on a let-block receiver in an effectful function typed as pure",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
