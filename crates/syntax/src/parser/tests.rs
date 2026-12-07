@@ -555,3 +555,19 @@ fn a_by_walking_without_its_list_is_an_error() {
         );
     }
 }
+
+/// The chaining error names the spelling the source used (SW-1606).
+#[test]
+fn an_iff_that_chains_is_named_as_written() {
+    for (text, spelling) in [("a <-> b <-> c", "`<->`"), ("a ↔ b ↔ c", "`↔`")] {
+        let source = format!("def t: Prop := {text}\n");
+        let file = SourceMap::new().add("input.sw", &source);
+        let error = crate::parse_module(file, &source).expect_err(text);
+        assert!(
+            error
+                .iter()
+                .any(|d| d.message == format!("{spelling} doesn't chain")),
+            "{text:?}: {error:?}"
+        );
+    }
+}

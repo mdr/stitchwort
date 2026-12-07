@@ -343,6 +343,10 @@ pub struct FailedDecl {
     /// A `check` left out its error because its namespace uses one with a
     /// syntax error (SW-3501), so the summary doesn't count it.
     pub hidden: bool,
+    /// For an instance, the interface its written signature names (`Ord`
+    /// for `Ord Colr`). An instance whose signature failed is never
+    /// registered, so a search that needed it says so with this.
+    pub instance_of: Option<String>,
 }
 
 impl FailedDecl {

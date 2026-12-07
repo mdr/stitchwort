@@ -1233,30 +1233,69 @@ impl Elaborator {
     /// Notes where the errors of this module's failed declarations are, for
     /// the namespaces that use them (`Session::failed_sources`).
     fn note_failed_sources(&mut self, files: &[SourceUnit]) {
-        let parse_failed: Vec<(String, (String, Option<Span>))> = (files.iter())
+        let parse_failed: Vec<(String, (String, Option<Span>), ast::FailedKind)> = (files.iter())
             .flat_map(|unit| &unit.module.failed)
+            .filter(|failed| failed.kind != ast::FailedKind::Test)
             .filter_map(|failed| {
                 let key = self.declaration_key(&failed.name).ok()?;
-                Some((key, (failed.name.text.clone(), failed.error_at)))
+                Some((
+                    key,
+                    (failed.name.text.clone(), failed.error_at),
+                    failed.kind,
+                ))
             })
+            .collect();
+        let broken_tests: Vec<&ast::FailedName> = (files.iter())
+            .flat_map(|unit| &unit.module.failed)
+            .filter(|failed| failed.kind == ast::FailedKind::Test)
             .collect();
         let module = &self.unit.module;
         let sources = &mut self.session.failed_sources;
         sources.retain(|key, _| !module.names.contains(key));
         let namespace = module.namespace.clone().unwrap_or_default();
-        for (key, source) in parse_failed {
+        // A test that didn't parse has no definition to wait on, but still a
+        // result: failed, with its syntax error (SW-2971).
+        for failed in broken_tests {
+            let name = format!("test \"{}\"", failed.name.text);
+            let log = &mut self.session.failed_decls;
+            log.retain(|f| (&f.namespace, &f.name) != (&namespace, &name));
+            log.push(crate::FailedDecl {
+                namespace: namespace.clone(),
+                name: name.clone(),
+                theorem: false,
+                test: true,
+                root: name,
+                error_at: failed.error_at,
+                own: true,
+                hidden: false,
+                instance_of: None,
+            });
+            (self.session.broken_tests)
+                .retain(|t| (&t.namespace, &t.name) != (&namespace, &failed.name.text));
+            self.session.broken_tests.push(BrokenTest {
+                name: failed.name.text.clone(),
+                namespace: namespace.clone(),
+                span: failed.name.span,
+                uses: failed.name.text.clone(),
+                broken: failed.name.text.clone(),
+                error_at: failed.error_at,
+                own: true,
+            });
+        }
+        for (key, source, kind) in parse_failed {
             if module.names.contains(&key) {
                 let log = &mut self.session.failed_decls;
                 log.retain(|f| (&f.namespace, &f.name) != (&namespace, &source.0));
                 log.push(crate::FailedDecl {
                     namespace: namespace.clone(),
                     name: source.0.clone(),
-                    theorem: false,
+                    theorem: kind == ast::FailedKind::Theorem,
                     test: false,
                     root: source.0.clone(),
                     error_at: source.1,
                     own: true,
                     hidden: false,
+                    instance_of: None,
                 });
                 sources.insert(key, source);
             }
@@ -1478,6 +1517,12 @@ impl Elaborator {
                 // it waits for the member that has.
                 own: own && (component.len() == 1 || own_here.is_some() || own_first.is_none()),
                 hidden: false,
+                instance_of: match items[i].decl {
+                    Decl::Signature {
+                        instance: true, ty, ..
+                    } => signature_head(ty),
+                    _ => None,
+                },
             };
             let log = &mut self.session.failed_decls;
             log.retain(|f| (&f.namespace, &f.name) != (&failed.namespace, &failed.name));
@@ -1785,6 +1830,9 @@ impl Elaborator {
     fn declare_parse_failed(&mut self, files: &[SourceUnit]) {
         for unit in files {
             for failed in &unit.module.failed {
+                if failed.kind == ast::FailedKind::Test {
+                    continue;
+                }
                 let name = &failed.name;
                 let Ok(key) = self.declaration_key(name) else {
                     continue;
@@ -3595,6 +3643,20 @@ pub fn with_syntax_errors(
 pub(crate) fn unparsed_body(at: Span) -> Diagnostic {
     Diagnostic::error(UNPARSED_BODY, "this body didn't parse")
         .with_label(at, "the syntax error is here")
+}
+
+/// The name an instance's written type starts with, past its parameters
+/// (`Ord` for `[auto Eq a] → Ord (List a)`), without its namespace.
+fn signature_head(ty: &Expr) -> Option<String> {
+    let mut ty = ty;
+    loop {
+        match ty {
+            Expr::App(function, _) => ty = function,
+            Expr::Arrow(_, codomain) | Expr::Pi { cod: codomain, .. } => ty = codomain,
+            Expr::Var(name) => return name.text.rsplit('.').next().map(str::to_string),
+            _ => return None,
+        }
+    }
 }
 
 /// Notes that the declaration being checked was refused for using failed
