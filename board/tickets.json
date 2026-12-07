@@ -46047,15 +46047,19 @@
     {
       "id": 6187,
       "title": "After lazy natives (SW-6111) an arm value prints computed (countAbove k [] as 0) in its as-written read-back; goals now prefer the statement (SW-6184), but arms with no statement still show the computed form",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "goal-as-written",
-      "body": "From SW-6184. Find which part of SW-6111 computes the glued call away in the value; keep it glued if D3964 (arithmetic over a call as written) means it should be. Opus, est. 30 min.",
+      "body": "From SW-6184. Find which part of SW-6111 computes the glued call away in the value; keep it glued if D3964 (arithmetic over a call as written) means it should be. Opus, est. 30 min.\n\nMerged 7 Dec. Cause was not SW-6111 computing a call away: a case type is the motive at the equation right side (0 ≤ [].length); SW-6111 only made that visible. Fix: with no statement, match induct shapes cases from the goal read back as written. Display only, hashes unchanged. Also fixed the stale vec-brackets goal-index snapshot from SW-6186. Model result: Opus, worked, 18 min (est. 30).",
       "created": "2026-12-06",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "d3baec893",
+        "817ff2e77",
+        "bc099b80a"
+      ]
     },
     {
       "id": 6188,
