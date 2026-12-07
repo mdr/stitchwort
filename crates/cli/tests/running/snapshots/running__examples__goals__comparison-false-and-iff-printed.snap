@@ -1,0 +1,32 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[GOAL] Goal: in `conditionMatch`
+   ╭─[ goals/comparison-false-and-iff-printed.sw:9:13 ]
+   │
+ 9 │   | True => ?
+   │             ┬  
+   │             ╰── a: Nat
+   │                 b: Nat
+   │                 h: a ≤ b
+   │                 ⊢ a = a
+───╯
+[GOAL] Goal: in `conditionMatch`
+    ╭─[ goals/comparison-false-and-iff-printed.sw:10:14 ]
+    │
+ 10 │   | False => ?
+    │              ┬  
+    │              ╰── a: Nat
+    │                  b: Nat
+    │                  h: (a ≤ b) = False
+    │                  ⊢ a = a
+────╯
+[GOAL] Goal: in `iffFalse`
+    ╭─[ goals/comparison-false-and-iff-printed.sw:12:44 ]
+    │
+ 12 │ theorem iffFalse ∀ (a: Bool): a ↔ False := ?
+    │                                            ┬  
+    │                                            ╰── a: Bool
+    │                                                ⊢ a ↔ (False = True)
+────╯
