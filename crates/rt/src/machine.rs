@@ -1334,6 +1334,9 @@ fn run(program: &Program, image: &Image, st: &mut State, mut pending: Pending) -
                 }
                 Instr::Prim { dst, op, args } => {
                     let o = ops!(args);
+                    if let (PrimOp::Text(native), Some(profiler)) = (op, &mut st.profile) {
+                        profiler.native(native);
+                    }
                     if op == PrimOp::Text(TextNative::TextFold) {
                         save!();
                         // `Text.fold text initial f`.

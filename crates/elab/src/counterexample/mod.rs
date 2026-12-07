@@ -1035,7 +1035,7 @@ impl Elaborator {
             let (right, right_term) = side(right);
             text.push_str(&format!(":\n  left:  {left}\n  right: {right}"));
             if let (Some(l), Some(r)) = (&left_term, &right_term)
-                && let Some(difference) = shown::first_difference(g, l, r)
+                && let Some(difference) = shown::first_difference_in(g, Some(self), l, r)
             {
                 text.push_str(&format!("\n  {difference}"));
             }
