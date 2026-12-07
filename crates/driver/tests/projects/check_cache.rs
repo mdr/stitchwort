@@ -647,6 +647,33 @@ fn a_time_function_in_an_entry_is_not_made_twice() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// What a program makes (its declarations, listed by the hash snapshots)
+/// depends on its source alone: a time function that an earlier run's entry
+/// held, or that another file made first, is neither made again nor
+/// dropped. The hash snapshot of `cost-pilot` listed
+/// `Std.List.reverseOnto.time` or not by what the test cache held (SW-5616).
+#[test]
+fn what_a_program_declares_does_not_depend_on_the_cache() {
+    let one = Source::File("one.sw".to_string(), BAG_TIME.to_string());
+    let both = Source::File("both.sw".to_string(), BAG_AND_LIST_TIME.to_string());
+    let dir = temp_dir("declares-same");
+    let fresh = run(&both, false, None);
+    assert!(
+        run(&one, false, Some(&dir))
+            .dump
+            .contains("accepted true\n")
+    );
+    for source in [&both, &both] {
+        let warm = run(source, false, Some(&dir));
+        assert!(
+            fresh.dump == warm.dump,
+            "{}",
+            first_difference(&fresh.dump, &warm.dump)
+        );
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A bundle of the library files `source` loads, as the build would make
 /// it for the whole library.
 fn bundle_of(source: &Source) -> std::sync::Arc<LibraryBundle> {
