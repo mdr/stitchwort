@@ -46354,12 +46354,12 @@
     {
       "id": 6205,
       "title": "decreasing in effectful functions, follow-ups: label on the call not the let block; dot call in a {Fail} match arm; bindIn/bindDv congruence; Quot.funext into core",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "effects-native",
-      "body": "Findings from SW-6202 (7 Dec):\n(1) In effectful functions the E-DECREASING label covers the whole let block from the binding to the end of the body, not the recursive call (see the reject snapshots decreasing-effect-binds-no-progress, decreasing-effect-dot-call); pure functions underline the call.\n(2) With an expected type, a dot-form recursive call in a {Fail} match arm (| Succ m => (MkCount m).down) gives E-TYPE-MISMATCH \"expected Nat, but this has type {Fail} Nat\"; the pure version checks.\n(3) Generic bindIn/bindDv have no congruence lemma: a row-polymorphic ({e}) function with sequential recursive calls probably hits the same gap as SW-6202's gap 1. Test and add if so.\n(4) Effect.bindCong duplicates Quot.funext's proof because core can't import it; moving Quot.funext into core would dedupe (Effect/Laws.sw could use it too).\nSonnet for (1) and (2); (3) and (4) are std core, Opus. Est. 40 min.\n",
+      "body": "Findings from SW-6202 (7 Dec):\n(1) In effectful functions the E-DECREASING label covers the whole let block from the binding to the end of the body, not the recursive call (see the reject snapshots decreasing-effect-binds-no-progress, decreasing-effect-dot-call); pure functions underline the call.\n(2) With an expected type, a dot-form recursive call in a {Fail} match arm (| Succ m => (MkCount m).down) gives E-TYPE-MISMATCH \"expected Nat, but this has type {Fail} Nat\"; the pure version checks.\n(3) Generic bindIn/bindDv have no congruence lemma: a row-polymorphic ({e}) function with sequential recursive calls probably hits the same gap as SW-6202's gap 1. Test and add if so.\n(4) Effect.bindCong duplicates Quot.funext's proof because core can't import it; moving Quot.funext into core would dedupe (Effect/Laws.sw could use it too).\nSonnet for (1) and (2); (3) and (4) are std core, Opus. Est. 40 min.\n\nLane (Sonnet), items 1 and 2 done on lane/SW-6205. (1) obligation span came from cx.span = the let block; comp_app now sets the call's span in a decreasing function. (2) not recursion-specific: dot::call_result didn't type a constructor-call receiver, so dot_performs was false and the call was elaborated pure against Nat; any effectful dot call on `(MkCtor x).f` failed. (3) probe: {e}-polymorphic f with two sequential recursive calls fails: E-DECREASING needs Effect.bindDvCong (gap confirmed). Items 3 and 4 remain (std core, Opus).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
