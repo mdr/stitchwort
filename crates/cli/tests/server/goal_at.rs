@@ -502,3 +502,41 @@ def half: Nat → Nat
     assert!(out.contains("in `half`, arm, `| Succ (Succ k)`"), "{out}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The line of `file` (a library file's path under `std/`) that has `text`
+/// in it, 1-based.
+fn std_line(file: &str, text: &str) -> usize {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std");
+    let source = std::fs::read_to_string(path.join(file)).unwrap();
+    1 + source
+        .lines()
+        .position(|l| l.contains(text))
+        .unwrap_or_else(|| panic!("{file} has no line with `{text}`"))
+}
+
+/// A point in the standard library's own files has an answer: in a library
+/// file and in a core one, whose positions are in the file, not in the
+/// core's joined text (SW-3595).
+#[test]
+fn goal_at_in_the_standard_library() {
+    let dir = folder("std");
+    let std = Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std");
+    let line = std_line("Nat/Arith.sw", "_ = (b + c) * a");
+    let at = format!("{}:{line}", std.join("Nat/Arith.sw").display());
+    let (code, out, err) = goal(&dir, &["--at", &at]);
+    assert_eq!(code, 0, "{out}{err}");
+    assert!(out.contains("in `Nat.mulDistribLeft`"), "{out}");
+
+    let line = std_line("core/Decidable.sw", "Bool.falseNotTrue (Eq.trans e.flipped");
+    let at = format!("{}:{line}", std.join("core/Decidable.sw").display());
+    let (code, out, err) = goal(&dir, &["--at", &at, "--json"]);
+    assert_eq!(code, 0, "{out}{err}");
+    let answer: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(answer["declaration"], "Decidable.refute", "{out}");
+    assert_eq!(
+        answer["context"]["range"]["line"].as_u64(),
+        Some(line as u64),
+        "{out}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

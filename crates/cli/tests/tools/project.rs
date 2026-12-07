@@ -872,6 +872,37 @@ fn check_only_a_namespace_says_the_namespace_goes_as_a_target() {
     );
 }
 
+/// A batch with several names that aren't theorems reports each of them,
+/// and says that the theorems it did name weren't checked (SW-3596).
+#[test]
+fn check_only_reports_every_unknown_name_in_a_batch() {
+    let dir = project(
+        "check_only_batch",
+        &[("stitchwort.yaml", ""), ("src/proofs.sw", ONLY_PROOFS)],
+    );
+    let output = stitchwort(
+        &dir,
+        &[
+            "check",
+            "--only",
+            "P.Proofs.broken,P.Proofs.nope,P.Proofs.double,P.Proofs.nada",
+        ],
+    );
+    assert_eq!(output.status.code(), Some(1), "{}", err(&output));
+    for message in [
+        "there's no theorem `P.Proofs.nope`",
+        "there's no theorem `P.Proofs.nada`",
+        "`P.Proofs.double` is not a theorem",
+        "none of the other theorems named was checked",
+    ] {
+        assert!(
+            err(&output).contains(message),
+            "{message}: {}",
+            err(&output)
+        );
+    }
+}
+
 /// A walk uses `@[walk]` lemmas that no declaration names, so `check
 /// --only` keeps them for any kept theorem that walks (and only then).
 #[test]

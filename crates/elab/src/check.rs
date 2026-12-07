@@ -13046,6 +13046,42 @@ fn match_equation_note(cx: &Ctx, a: &NoteSide, b: &NoteSide) -> Option<String> {
         })
 }
 
+/// Inside a named `match`, a side of a failed `byComputing` that still
+/// holds the scrutinee the `match` replaced (a copy that appeared once the
+/// replacement let a definition compute): the `match`'s equation says what it
+/// is in this branch, and `rewrite` along it removes the copy (SW-3755).
+/// [`match_equation_note`] covers sides that are the scrutinee and its
+/// value, and [`match_not_inside_note`] a scrutinee that isn't visible.
+fn match_equation_in_side_note(cx: &Ctx, sides: &[NoteSide; 2]) -> Option<String> {
+    let g = cx.g();
+    let level = cx.level();
+    // Calls written as calls too: the copy is `spare n`, which computing
+    // unfolds.
+    let normals: Vec<&Term> = (sides.iter())
+        .flat_map(|s| [cx.normal_of(s), cx.shown_of(s)])
+        .flatten()
+        .collect();
+    cx.scrutinees
+        .iter()
+        .rev()
+        .find_map(|(base, needle, _, _, equation)| {
+            let eq = (*equation)?;
+            let needle = needle.shift(&g, level - base, 0).ok()?;
+            if matches!(needle.strip_loc(), Term::Var(_))
+                || !normals.iter().any(|t| crate::matching::occurs(&needle, t))
+            {
+                return None;
+            }
+            let (name, ty) = (&cx.names[eq], cx.show(&cx.types[eq]));
+            let shown = pretty::term_for_message_in(&g, cx.e, &cx.shown_names(false), &needle);
+            Some(format!(
+                "a side still holds the `match`'s scrutinee after computing (as `{shown}`), \
+                 which the `match` didn't replace: its equation `{name}: {ty}` says what it is \
+                 in this branch, and `rewrite {name} then …` uses it"
+            ))
+        })
+}
+
 /// Whether `note` is [`stuck_side_note`]'s.
 pub(crate) fn is_stuck_side_note(note: &str) -> bool {
     [
@@ -13262,7 +13298,10 @@ pub(crate) fn refl_error(cx: &Ctx, a: &Value, b: &Value) -> Diagnostic {
     };
     let error = match match_equation_note(cx, &sides[0], &sides[1]) {
         Some(note) => error.with_note(note),
-        None => error,
+        None => match match_equation_in_side_note(cx, &sides) {
+            Some(note) => error.with_note(note),
+            None => error,
+        },
     };
     let error = cx.with_unused_equation_notes_in(error, &sides);
     // A side stuck on a lifted `match`: its branches' equations.

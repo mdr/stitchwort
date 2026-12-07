@@ -34,6 +34,8 @@ expression: output
     │ Note 1: the left side is stuck on `slot.field`: it can't compute further until the field `slot.field` is known; its type has eta, so a `match` on the value it is read from changes nothing
     │ 
     │ Note 2: (see the note above: "`byComputing` proves `a =…")
+    │ 
+    │ Note 3: a side still holds the `match`'s scrutinee after computing (as `slot.field`), which the `match` didn't replace: its equation `e: slot.field = None` says what it is in this branch, and `rewrite e then …` uses it
 ────╯
 [W-MATCH-NOT-FOUND] Warning: this `match` didn't find its expression in the goal, so every arm has the goal unchanged
     ╭─[ reject/match-refl-false-premise.sw:21:12 ]
