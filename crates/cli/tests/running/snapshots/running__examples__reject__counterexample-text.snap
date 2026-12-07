@@ -34,4 +34,6 @@ expression: output
    │ Note 2: computing the left side gives `c.code <= 127`
    │ 
    │ Note 3: (see the note above: "`byComputing` proves `a =…")
+   │ 
+   │ Note 4: a comparison between variables doesn't compute; `arithmetic` proves it when it follows from the order's laws
 ───╯

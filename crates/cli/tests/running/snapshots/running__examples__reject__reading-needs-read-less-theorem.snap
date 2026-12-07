@@ -7,7 +7,7 @@ expression: output
    │
  7 │ theorem earlier (m n: Nat) (h: (m <= n) = False): n < m := h
    │                                                            ┬  
-   │                                                            ╰── expected `n < m`, but this has type `(m <= n) = False`
+   │                                                            ╰── expected `n < m`, but this has type `(m ≤ n) = False`
    │ 
-   │ Note: this is the test fact `(m <= n) = False`, which reads as `n < m`: add `.read` to use it as that
+   │ Note: this is the test fact `(m ≤ n) = False`, which reads as `n < m`: add `.read` to use it as that
 ───╯

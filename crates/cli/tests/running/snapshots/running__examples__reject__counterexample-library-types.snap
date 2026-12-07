@@ -33,6 +33,8 @@ expression: output
     │ Note 2: computing the left side gives `i.toNat <= 3`
     │ 
     │ Note 3: (see the note above: "`byComputing` proves `a =…")
+    │ 
+    │ Note 4: a comparison between variables doesn't compute; `arithmetic` proves it when it follows from the order's laws
 ────╯
 [E-REFL] Error: `byComputing` can't prove this
     ╭─[ reject/counterexample-library-types.sw:12:54 ]

@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-REFL] Error: `byComputing` can't prove this
@@ -9,7 +9,9 @@ expression: output
    │                                                 ─────┬─────  
    │                                                      ╰─────── `r.lo <= r.hi` and `True` aren't equal
    │ 
-   │ Note: `byComputing` proves `a = b` only when both sides compute to the same value
+   │ Note 1: `byComputing` proves `a = b` only when both sides compute to the same value
+   │ 
+   │ Note 2: a comparison between variables doesn't compute; `arithmetic` proves it when it follows from the order's laws
 ───╯
 [E-REFL] Error: `byComputing` can't prove this
    ╭─[ reject/counterexample-proof-field.sw:9:47 ]
