@@ -15469,7 +15469,7 @@
     {
       "id": 3274,
       "title": "[Sonnet] --profile shows no rows for the text natives (Text.fromList, Text.toList) (SW-3269 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -15479,7 +15479,7 @@
         "state:confirmed"
       ],
       "epic": "test-infra",
-      "body": "Triage (D3799, 2026-11-29): No profile rows for text natives. Size S. Evidence: none\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw run --profile (20k calls of Text.fromList (Text.toList t))` Saw: only rows Main.spin and (entry) Expected: rows for the text natives Note: Overmind, at 10e6df74a.",
+      "body": "Triage (D3799, 2026-11-29): No profile rows for text natives. Size S. Evidence: none\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw run --profile (20k calls of Text.fromList (Text.toList t))` Saw: only rows Main.spin and (entry) Expected: rows for the text natives Note: Overmind, at 10e6df74a.\n\nLane: reproduced. Text natives are rows of calls only (no time; the native's time stays in its caller's self time). Test rt profile::a_text_native_has_a_row_of_calls. Doc updated in run-profiler.md. Commit 4136840c2. Number primitives and IO ops still have no rows.",
       "created": "2026-11-14",
       "updated": "2026-12-07",
       "commits": []
@@ -16147,7 +16147,7 @@
     {
       "id": 3407,
       "title": "[Sonnet] Counterexample 'first difference' line (shown::first_difference) qualifies clashing constructors like goals do (SW-3397 finding); check the case-split code action too",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -16157,7 +16157,7 @@
         "state:confirmed"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): Counterexample first-difference qualification differs from goals. Size S. Evidence: no commit\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `check --counterexamples repro/probes/SW-3407.sw` Saw: first difference at .shade: 0 vs 1 Expected: the first-difference line qualifies clashing constructors like goals do Note: No constructor clash in this counterexample to qualify.\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `check --counterexamples probes/SW-3407.sw` Saw: p = Pair None (Option.Some 0); left Pair None (Option.Some 1); 'first difference at .Pair.y.Some.value: 1 vs 0' (Some unqualified though Probe's Some clashes with Option.Some) Expected: '.Pair.y.Option.Some.value' qualified like the values Note: Own type Maybe with ctors Some/None shadows Option's; case-split code action not checked\n\nProbe (SW-3407.sw):\n\n```\nnamespace Probe\n\ntype Maybe = | Some (n: Nat) | None\n\ntype Pr = | Pair (x: Maybe) (y: Option Nat)\ntheorem pr ∀ (p: Pr): (match p with | Pair x (Option.Some a) => Pair x (Option.Some (a + 1)) | Pair x Option.None => Pair x Option.None) = p := ?\n```",
+      "body": "Triage (D3799, 2026-11-29): Counterexample first-difference qualification differs from goals. Size S. Evidence: no commit\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `check --counterexamples repro/probes/SW-3407.sw` Saw: first difference at .shade: 0 vs 1 Expected: the first-difference line qualifies clashing constructors like goals do Note: No constructor clash in this counterexample to qualify.\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `check --counterexamples probes/SW-3407.sw` Saw: p = Pair None (Option.Some 0); left Pair None (Option.Some 1); 'first difference at .Pair.y.Some.value: 1 vs 0' (Some unqualified though Probe's Some clashes with Option.Some) Expected: '.Pair.y.Option.Some.value' qualified like the values Note: Own type Maybe with ctors Some/None shadows Option's; case-split code action not checked\n\nProbe (SW-3407.sw):\n\n```\nnamespace Probe\n\ntype Maybe = | Some (n: Nat) | None\n\ntype Pr = | Pair (x: Maybe) (y: Option Nat)\ntheorem pr ∀ (p: Pr): (match p with | Pair x (Option.Some a) => Pair x (Option.Some (a + 1)) | Pair x Option.None => Pair x Option.None) = p := ?\n```\n\nLane: reproduced (path '.Pair.y.Some.value' unqualified). Fix: shown::first_difference_in takes the name scope; example reject/counterexample-clashing-constructors. Case-split action already uses ctor_written (qualifies), no change. Commit 277277579. Model result: Sonnet, worked.",
       "created": "2026-11-15",
       "updated": "2026-12-07",
       "commits": []
@@ -18523,7 +18523,7 @@
     {
       "id": 3784,
       "title": "[DeepSeek] After an E-DUPLICATE, the 'N errors: in …' summary counts the silenced dependents; count only reported errors (SW-3732 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -18533,7 +18533,7 @@
         "state:confirmed"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): Summary counts silenced dependents after E-DUPLICATE. Size S. Evidence: no commit\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-3784.sw` Saw: E-DUPLICATE is about `a`, but the summary says `1 error: in `b`` Expected: the summary counts only reported errors: in `a` Note: The dependent b was silenced but counted.\n\nProbe (SW-3784.sw):\n\n```\ndef a: Nat := 1\ndef a: Nat := 2\n\ndef b: Nat := a + notThere\n```\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. doubt doesn't hold; confirmed bug Evidence: SW-5099 repro pass reproduces it: probe SW-3784.sw prints '1 error: in b' while E-DUPLICATE is about a",
+      "body": "Triage (D3799, 2026-11-29): Summary counts silenced dependents after E-DUPLICATE. Size S. Evidence: no commit\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-3784.sw` Saw: E-DUPLICATE is about `a`, but the summary says `1 error: in `b`` Expected: the summary counts only reported errors: in `a` Note: The dependent b was silenced but counted.\n\nProbe (SW-3784.sw):\n\n```\ndef a: Nat := 1\ndef a: Nat := 2\n\ndef b: Nat := a + notThere\n```\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. doubt doesn't hold; confirmed bug Evidence: SW-5099 repro pass reproduces it: probe SW-3784.sw prints '1 error: in b' while E-DUPLICATE is about a\n\nLane: reproduced on 6f3667bdf (b, which uses the duplicate, was counted as an own error: 'in b'). Fix: the first definition gets an error source and failed-decl entry, so b waits for it. Test test_json::a_use_of_a_duplicate_waits_and_is_not_counted_as_an_error. Commit 263d91442. Model result: Sonnet, worked.",
       "created": "2026-11-17",
       "updated": "2026-12-07",
       "commits": []
@@ -18745,7 +18745,7 @@
     {
       "id": 3802,
       "title": "[Sonnet] JS generator: expr recurses once per list element, so a 20,000-element list literal hits the depth guard in debug builds ('nested too deeply for the JavaScript generator'; float_paths four-paths Node leg fails under debug nextest); build list literals iteratively (SW-638 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -18755,7 +18755,7 @@
         "state:confirmed"
       ],
       "epic": "effects-native",
-      "body": "Triage (D3799, 2026-11-29): JS generator recursion on a 20,000-element list literal: the release binary builds it fine (probe), the failure is in debug builds only. Size S. Evidence: probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p3802.sw: build --js wrote p3802.js\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `build --js repro/probes/SW-3802.sw` Saw: wrote ./SW-3802.js and ./SW-3802.d.ts (0.42 s, exit 0) Expected: the JS generator's expr recursion on a 20,000-element list hits its depth guard in debug builds Note: This repro binary is a release build; it handles 20,000 elements, matching the ticket's note that only debug builds fail.\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `needs debug build; release works` Saw: release: build --js on 20,000-element literal exits 0 in 0.42 s (first pass); debug-only guard Note: Needs a debug stitchwort (not available, a build is not allowed); a unit test in the JS generator crate would show it\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `cargo nextest run -p stitchwort-cli --test running -E 'test(=float_paths::the_four_paths_agree_on_canonical_bits)' (debug)` Saw: FAIL 392s: run (js: true) E-RESOURCE 'nested too deeply for the JavaScript generator' (float_paths.rs:253) Expected: pass Note: Overmind, at f120a5369.",
+      "body": "Triage (D3799, 2026-11-29): JS generator recursion on a 20,000-element list literal: the release binary builds it fine (probe), the failure is in debug builds only. Size S. Evidence: probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p3802.sw: build --js wrote p3802.js\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `build --js repro/probes/SW-3802.sw` Saw: wrote ./SW-3802.js and ./SW-3802.d.ts (0.42 s, exit 0) Expected: the JS generator's expr recursion on a 20,000-element list hits its depth guard in debug builds Note: This repro binary is a release build; it handles 20,000 elements, matching the ticket's note that only debug builds fail.\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `needs debug build; release works` Saw: release: build --js on 20,000-element literal exits 0 in 0.42 s (first pass); debug-only guard Note: Needs a debug stitchwort (not available, a build is not allowed); a unit test in the JS generator crate would show it\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `cargo nextest run -p stitchwort-cli --test running -E 'test(=float_paths::the_four_paths_agree_on_canonical_bits)' (debug)` Saw: FAIL 392s: run (js: true) E-RESOURCE 'nested too deeply for the JavaScript generator' (float_paths.rs:253) Expected: pass Note: Overmind, at f120a5369.\n\nLane: not reproducible in release (only debug hit the guard, Overmind f120a5369); built the chain iteratively anyway (output identical). Test run_js::a_long_list_literal_generates_in_a_small_stack passes before and after in release (frames too small); it guards the debug case only. Commit bb065e7d0.",
       "created": "2026-11-17",
       "updated": "2026-12-07",
       "commits": []
