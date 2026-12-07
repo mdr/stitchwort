@@ -1,5 +1,5 @@
 {
-  "next": 6188,
+  "next": 6189,
   "tickets": [
     {
       "id": 47,
@@ -45967,14 +45967,14 @@
     {
       "id": 6183,
       "title": "Vec brackets follow-ups: missing-case note still says VCons can be one after a [_, _, .._] case; missing::constructor_patterns returns None for indexed types (some messages may spell Vec cases with constructors); no example for E-VEC-LENGTH's spread form; guide 10-proofs.md:1360 still writes VCons",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
       "body": "From SW-6181. Sonnet, est. 20 min.",
       "created": "2026-12-06",
-      "updated": "2026-12-06",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
@@ -46013,15 +46013,19 @@
     {
       "id": 6186,
       "title": "Vec brackets stage 3: L-VEC-BRACKETS hint (VCons x xs to [x, ..xs], same term) with quick fix, then a sweep of std and aoc/ (and guide 10-proofs.md:1360)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "D3995 yes, after stage 2. Lint Sonnet ~20 min; sweep by DeepSeek or Sonnet, per namespace checks. Folds in SW-6183 follow-ups where they fit.\n\nBrief: also print Vec.append chains in brackets (from SW-6185); sweep leaves out aoc/src/Aoc/Year2026/Day06 (the AoC session is editing it).",
+      "body": "D3995 yes, after stage 2. Lint Sonnet ~20 min; sweep by DeepSeek or Sonnet, per namespace checks. Folds in SW-6183 follow-ups where they fit.\n\nBrief: also print Vec.append chains in brackets (from SW-6185); sweep leaves out aoc/src/Aoc/Year2026/Day06 (the AoC session is editing it).\n\nModel result: Sonnet, worked, 38 min (est. 40). L-VEC-BRACKETS (expressions and patterns, same term); Vec.append prints as [..u, ..v]; 164 sites in std Vec/Grid and AoC 2025 days 4 and 7 (2026 day 6 left out); no hash moved.",
       "created": "2026-12-06",
-      "updated": "2026-12-06",
-      "commits": []
+      "updated": "2026-12-07",
+      "commits": [
+        "ca51a4694",
+        "358270813",
+        "d487042d4"
+      ]
     },
     {
       "id": 6187,
@@ -46034,6 +46038,19 @@
       "body": "From SW-6184. Find which part of SW-6111 computes the glued call away in the value; keep it glued if D3964 (arithmetic over a call as written) means it should be. Opus, est. 30 min.",
       "created": "2026-12-06",
       "updated": "2026-12-06",
+      "commits": []
+    },
+    {
+      "id": 6188,
+      "title": "Vec.sw: allow L-VEC-BRACKETS on Vec.append own definition and lemmas; lint --std --fix refuses two Vec.sw edits that check by hand",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-6186: lint --std shows L-VEC-BRACKETS on Vec.append's own definition and lemmas in Vec.sw (Vec.append isn't bound while its file loads), so allow it there; and lint --std --fix refused Vec.tabulate and Vec.traverseOptionLoop as 'library file doesn't check' though the hand edit checks. Sonnet, est. 15 min.\n",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
       "commits": []
     }
   ]
