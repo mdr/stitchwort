@@ -6,7 +6,8 @@
 //! - Each entry `docs/codes/CODE.md` is for a listed code, starts
 //!   `# CODE: Title`, and its examples are real: the ` ```sw broken ` block
 //!   gives exactly that one code, and the ` ```sw fixed ` block checks
-//!   clean.
+//!   clean. A lint's broken example checks clean and is run through `lint`,
+//!   which must give exactly that one code.
 //! - `explain CODE`, an unknown code and `explain --list --json`.
 
 use std::collections::BTreeSet;
@@ -156,12 +157,8 @@ fn block(text: &str, fence: &str) -> Option<String> {
     )
 }
 
-/// `check --no-cache` of `source` as a file: whether it succeeded and the
-/// codes it printed.
-fn check(dir: &Path, name: &str, source: &str) -> (bool, BTreeSet<String>, String) {
-    std::fs::write(dir.join(name), source).unwrap();
-    let (status, out, err) = stitchwort(&["check", "--no-cache", "--color", "never", name], dir);
-    let text = format!("{out}{err}");
+/// The codes printed in a command's output.
+fn codes_in(text: &str) -> BTreeSet<String> {
     let mut codes = BTreeSet::new();
     for line in text.lines() {
         if let Some(rest) = line.strip_prefix('[')
@@ -170,7 +167,26 @@ fn check(dir: &Path, name: &str, source: &str) -> (bool, BTreeSet<String>, Strin
             codes.insert(code.to_string());
         }
     }
-    (status == Some(0), codes, text)
+    codes
+}
+
+/// `check --no-cache` of `source` as a file: whether it succeeded and the
+/// codes it printed.
+fn check(dir: &Path, name: &str, source: &str) -> (bool, BTreeSet<String>, String) {
+    std::fs::write(dir.join(name), source).unwrap();
+    let (status, out, err) = stitchwort(&["check", "--no-cache", "--color", "never", name], dir);
+    let text = format!("{out}{err}");
+    (status == Some(0), codes_in(&text), text)
+}
+
+/// `lint` of `source` as a file: whether it succeeded and the codes it
+/// printed. A lint at warning level fails the run, a hint doesn't, so the
+/// status is not what the lints themselves say.
+fn lint(dir: &Path, name: &str, source: &str) -> (bool, BTreeSet<String>, String) {
+    std::fs::write(dir.join(name), source).unwrap();
+    let (status, out, err) = stitchwort(&["lint", "--color", "never", name], dir);
+    let text = format!("{out}{err}");
+    (status == Some(0), codes_in(&text), text)
 }
 
 #[test]
@@ -208,17 +224,42 @@ fn entry_examples_check() {
             continue;
         };
         examples += 1;
-        let (ok, codes, output) = check(&dir, "broken.sw", &broken);
         let wanted = BTreeSet::from([code.to_string()]);
-        assert!(
-            codes == wanted && ok == code.starts_with("W-"),
-            "{code}: the broken example gives {codes:?}:\n{output}"
-        );
-        let (ok, codes, output) = check(&dir, "fixed.sw", &fixed);
-        assert!(
-            ok && codes.is_empty(),
-            "{code}: the fixed example doesn't check clean:\n{output}"
-        );
+        if code.starts_with("L-") {
+            // A lint checks clean (`check` never fails on it, though it shows
+            // the warnings), so the broken example is run through `lint`.
+            let (ok, _, output) = check(&dir, "broken.sw", &broken);
+            assert!(
+                ok,
+                "{code}: the broken example doesn't check clean:\n{output}"
+            );
+            let (_, codes, output) = lint(&dir, "broken.sw", &broken);
+            assert!(
+                codes == wanted,
+                "{code}: lint of the broken example gives {codes:?}:\n{output}"
+            );
+            let (ok, codes, output) = check(&dir, "fixed.sw", &fixed);
+            assert!(
+                ok && codes.is_empty(),
+                "{code}: the fixed example doesn't check clean:\n{output}"
+            );
+            let (_, codes, output) = lint(&dir, "fixed.sw", &fixed);
+            assert!(
+                !codes.contains(code),
+                "{code}: lint of the fixed example still gives it:\n{output}"
+            );
+        } else {
+            let (ok, codes, output) = check(&dir, "broken.sw", &broken);
+            assert!(
+                codes == wanted && ok == code.starts_with("W-"),
+                "{code}: the broken example gives {codes:?}:\n{output}"
+            );
+            let (ok, codes, output) = check(&dir, "fixed.sw", &fixed);
+            assert!(
+                ok && codes.is_empty(),
+                "{code}: the fixed example doesn't check clean:\n{output}"
+            );
+        }
     }
     let _ = std::fs::remove_dir_all(&dir);
     assert!(entries > 0 && examples > 0);

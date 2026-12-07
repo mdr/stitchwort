@@ -16,4 +16,8 @@ with its title. The one-line table is in [core.md](../core.md#error-codes).
     ` ```sw broken `, and the fixed version in ` ```sw fixed `, which checks
     clean. The test `entry_examples_check` runs both with `check`; a
     warning's broken example has to succeed, giving just that warning.
+    A lint (`L-…`) checks clean, since `check` doesn't fail on one, so its
+    broken example is run with `stitchwort lint`, which has to report just
+    that code (`check` still has to succeed on it), and its fixed example
+    lints without that code.
 - A code with a line in `codes.txt` and no file prints "no explanation yet".
