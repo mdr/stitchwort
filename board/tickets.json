@@ -37924,7 +37924,7 @@
     {
       "id": 5616,
       "title": "hash_stability: whether project-cost-pilot's snapshot lists Std.List.reverseOnto.time depends on something other than the source (SW-5608 removed the line, the next run on main brought it back with the same hash): find what (lazy loading of std/Text/Time.sw, cache state, order) and make the listing deterministic",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -37932,7 +37932,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "2 Dec 2026, verifying SW-5612 part 2. Same hash 8608cb80… in both the prelude and the pilot.",
+      "body": "2 Dec 2026, verifying SW-5612 part 2. Same hash 8608cb80… in both the prelude and the pilot.\n\nNot reproducible now, and the cause is fixed: the pilot's line came and went (18:00 removed, 18:36 re-added, 19:57 removed, 2 Dec) before SW-5727 (3 Dec), where an entry that held a time function replayed beside one made earlier, giving two identities. 7 runs of hash_stability::projects here (cold, warm, all/quick tier, comment edit) all matched the snapshot. Added check_cache::what_a_program_declares_does_not_depend_on_the_cache (fails with SW-5727's 'made already' miss disabled, passes with it). Snapshot unchanged and correct: no line, since std's Text/Time.sw names reverseOnto.time first.",
       "created": "2026-12-02",
       "updated": "2026-12-07",
       "commits": []
