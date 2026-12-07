@@ -46620,7 +46620,7 @@
     {
       "id": 6219,
       "title": "[Opus] Std: exact rationals, Rat (normalised Int/positive Nat, gcd 1, structural ==): + - neg * through the usual instances, division refusing zero, reciprocal, Ord, from Int/Nat, isInteger/toInt?, Text display; field laws (field instance if std has the interface); Int.gcd if needed; guide + syntax docs",
-      "status": "next",
+      "status": "doing",
       "agent": "Opus",
       "where": "",
       "labels": [
