@@ -46220,8 +46220,8 @@
     {
       "id": 6197,
       "title": "codes::entry_examples_check takes 284 s: reuse a cache; plus three entry fixes and the test-only E-TAIL/E-NO-INPUT codes",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "editor-playground",
