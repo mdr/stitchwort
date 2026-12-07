@@ -46201,15 +46201,18 @@
     {
       "id": 6196,
       "title": "Playground single-file: lint fixes that need a trial are refused (no project); run the trial on the file",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5428 (7 Dec): in the playground's single-file mode a convertible lint fix (stitchwort.lintFix, e.g. 'Write _' for an unused pattern) is refused: the server tries it on the project first, and a single file has none ('this fix is checked on the project first, and this file is checked on its own'). Run the trial on the file itself when there is no project. Also: crates/web check() and project.rs check_project still list hints under 'warnings' (unread by the page, misleading). Sonnet, est. 25 min; the browser test 'unused pattern is drawn as a hint' asserts today's refusal and should then assert the edit.\n",
+      "body": "From SW-5428 (7 Dec): in the playground's single-file mode a convertible lint fix (stitchwort.lintFix, e.g. 'Write _' for an unused pattern) is refused: the server tries it on the project first, and a single file has none ('this fix is checked on the project first, and this file is checked on its own'). Run the trial on the file itself when there is no project. Also: crates/web check() and project.rs check_project still list hints under 'warnings' (unread by the page, misleading). Sonnet, est. 25 min; the browser test 'unused pattern is drawn as a hint' asserts today's refusal and should then assert the edit.\n\nMerged 7 Dec: no project -> one-file project (namespace Alone prepended, edits shifted) runs the same trial (shared try_fix); web check answers list hints under their own field. Browser test updated, not run. Model result: Sonnet, worked, 10 min (est. 30).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "de1972f9e",
+        "f91772125"
+      ]
     }
   ]
 }
