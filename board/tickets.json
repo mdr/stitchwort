@@ -1,5 +1,5 @@
 {
-  "next": 6249,
+  "next": 6251,
   "tickets": [
     {
       "id": 47,
@@ -46941,21 +46941,23 @@
     {
       "id": 6240,
       "title": "[Sonnet] Constraint solver proofs step 3: propagateKeeps, deduceForced, deduceConflict",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "proof"
       ],
-      "body": "Matt 7 Dec (docs/reviews/constraint-solver-proofs.md, Decisions): proceed with steps 1-5. Requested by the AoC 2018 session. Statements are Fable's drafts: a false one stops the lane and goes to Matt (D3688/D3682). ~30 min. After step 2.",
+      "body": "Matt 7 Dec (docs/reviews/constraint-solver-proofs.md, Decisions): proceed with steps 1-5. Requested by the AoC 2018 session. Statements are Fable's drafts: a false one stops the lane and goes to Matt (D3688/D3682). ~30 min. After step 2.\n\nMerged 7 Dec. Statements and the Propagator.Lawful/Problem.Solution/Problem.Lawful definitions match the doc (orchestrator checked); Propagator.Lawful takes p first for dot-call, body unchanged. Std candidates: Map.lookupLast mem, filterMap+fromList get. Model result: Sonnet, worked, 15 min (est. 30).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "4f7732f09"
+      ]
     },
     {
       "id": 6241,
       "title": "[Sonnet] Constraint solver proofs step 4: per-propagator laws and Constraint.NeedsScope",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -47060,6 +47062,34 @@
       "where": "",
       "labels": [
         "bug"
+      ],
+      "body": "",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6249,
+      "title": "[Opus] match induct on Aoc.Common Network.propagate fails with E-INSTANCE-UNKNOWN-TYPE ('this needs Ord _v') even with every arm ?; generated induction principle keeps an unresolved Ord, probably from Set.empty (SW-6240 finding; the lane proved by the function's measure instead)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "bug"
+      ],
+      "body": "",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6250,
+      "title": "[Sonnet] stitchwort doc should show the argument names/order of generated .eq.* equations, not only their types (SW-6240 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "tools"
       ],
       "body": "",
       "created": "2026-12-07",
