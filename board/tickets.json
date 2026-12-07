@@ -1,5 +1,5 @@
 {
-  "next": 6222,
+  "next": 6223,
   "tickets": [
     {
       "id": 47,
@@ -46657,6 +46657,20 @@
         "chore"
       ],
       "body": "",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6222,
+      "title": "[Fable] Design note: numeric literals and division for Rat (and generally): whole and decimal numerals at Rat, a / for Rat, how other languages do it; docs/proposals/rat-literals.md",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "design"
+      ],
+      "body": "Matt 7 Dec: 'Have Fable do a design note, comparing how other languages do this, numerics can be fiddly to get right.' Follows SW-6219 (Rat in std).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
