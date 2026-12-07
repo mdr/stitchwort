@@ -46637,16 +46637,18 @@
     {
       "id": 6220,
       "title": "[Sonnet] SW-6218 follow-up: deriving == still fails when a constructor field has type v itself and the type takes [auto ordV: Ord v]: 'two different DecEq v dictionaries are in scope: %dict0 and ordV.eq' (AoC 2018 Inference)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
         "bug"
       ],
-      "body": "From the AoC 2018 session, 7 Dec. type Inference (v d: Type) [auto ordV: Ord v] = | Deduced (known: Map v d) | Conflict (variable: v) (constraint: Nat); (unbounded []).deduce == Deduced Map.empty gives E-INSTANCE-NONE. SW-6218's fix skips the per-parameter dictionary in the derive plan, but the field check still asks for a fresh DecEq v (%dict0) beside ordV.eq. Repro in aoc/src/Aoc/Common/Constraints.sw on main. Queued behind SW-6219 (one lane).",
+      "body": "From the AoC 2018 session, 7 Dec. type Inference (v d: Type) [auto ordV: Ord v] = | Deduced (known: Map v d) | Conflict (variable: v) (constraint: Nat); (unbounded []).deduce == Deduced Map.empty gives E-INSTANCE-NONE. SW-6218's fix skips the per-parameter dictionary in the derive plan, but the field check still asks for a fresh DecEq v (%dict0) beside ordV.eq. Repro in aoc/src/Aoc/Common/Constraints.sw on main. Queued behind SW-6219 (one lane).\n\nMerged 7 Dec: the field check no longer binds %dict for Ord-provided parameters. Model result: Sonnet, worked, 15 min (est. 30).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "78137a044"
+      ]
     },
     {
       "id": 6221,
