@@ -46450,12 +46450,12 @@
     {
       "id": 6211,
       "title": "Effectful calls get their own error span everywhere; dot::call_result for receivers known only by elaborating",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "effects-native",
-      "body": "From SW-6205/6208 item 5 (7 Dec), Sonnet: give effectful calls their own error span everywhere (SW-6205 set it in comp_app only inside decreasing functions; the general change moves many reject snapshot labels, e.g. effect-escape-dependent-type, let-bound-effectful-call, partial-escape-record, pipe-io-then-fail-method-not-allowed: re-record and check each label is better). Also dot::call_result typing other receivers only known by elaborating them. Est. 30 min.\n",
+      "body": "From SW-6205/6208 item 5 (7 Dec), Sonnet: give effectful calls their own error span everywhere (SW-6205 set it in comp_app only inside decreasing functions; the general change moves many reject snapshot labels, e.g. effect-escape-dependent-type, let-bound-effectful-call, partial-escape-record, pipe-io-then-fail-method-not-allowed: re-record and check each label is better). Also dot::call_result typing other receivers only known by elaborating them. Est. 30 min.\n\n\n\nProgress (Sonnet): comp_app span general; 11 snapshots re-recorded, labels checked (all on the offending call); receiver_type reads if/match, call_result local defs; accept dot-effectful-receivers. let-expression receivers left (shadowing).\n",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
