@@ -46418,12 +46418,12 @@
     {
       "id": 6209,
       "title": "Pair decreasing: auto proves the first part unchanged from scope like the triple does; byComputing message suggests arithmetic on if m <= m",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "effects-native",
-      "body": "From SW-6207 (7 Dec): (1) the pair's auto proves 'first part stayed the same' only by computation; the triple/four-tuple search also proves it from hypotheses in scope. Give the pair the same. (2) byComputing's message on a goal stuck at 'if m <= m' on a variable could suggest arithmetic. Sonnet, est. 25 min.\n",
+      "body": "From SW-6207 (7 Dec): (1) the pair's auto proves 'first part stayed the same' only by computation; the triple/four-tuple search also proves it from hypotheses in scope. Give the pair the same. (2) byComputing's message on a goal stuck at 'if m <= m' on a variable could suggest arithmetic. Sonnet, est. 25 min.\n\nDone on lane/SW-6209: pair lex_less falls back to proving a1 = b1 from scope after the by-computing path (terms unchanged for existing programs); byComputing E-REFL note suggests arithmetic for a comparison on variables vs True/False. Tests: examples decreasing-lex + new reject by-computing-comparison-on-variable, hash_stability examples.",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
