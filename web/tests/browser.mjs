@@ -1324,6 +1324,27 @@ test("a multi-file project's status puts the open file's goals first", async (pa
   assert.ok(Number(chapter) < Number(all), `${status}: chapter 2's goals are some of the project's`);
 }, { ms: 240000 });
 
+// SW-5428: a lint hint is drawn as a hint (not a warning, not counted as one), and its quick fix is
+// among the code actions at the hint.
+test("an unused pattern is drawn as a hint with its fix among the code actions, and counts no warning", async (page) => {
+  await page.open();
+  await page.untilChecked();
+  const source = "def fstOf (o: Option Nat): Nat := match o with\n  | Some x => 0\n  | None => 1\n";
+  await page.setSource(source);
+  await page.until(`!!document.querySelector("#editor .cm-lintRange-hint")`, 120000, "the hint underlined");
+  assert.equal(await page.ev(`document.querySelectorAll("#editor .cm-lintRange-warning").length`), 0);
+  assert.equal(await page.ev(`document.getElementById("warning-count").hidden`), true, "a hint is no warning");
+  await caretAt(page, "Some x", "Some ".length);
+  await page.key(".", "Period", 190, { modifiers: CMD });
+  await page.until(`document.querySelector(".pick-panel") !== null || window.editor.lastCodeActions`, 60000, "the code actions");
+  assert.ok((await page.ev(`window.editor.lastCodeActions`)).includes("Write `_`"));
+  // The fix is a command the server tries on a project first. A single file has no project, so the
+  // server's refusal is shown (not taken for a proof search's answer) and the text is left as it is.
+  await page.ev(`[...document.querySelectorAll(".pick-item")].find((b) => b.textContent.includes("Write \`_\`")).click()`);
+  await page.until(`document.getElementById("link-notice").textContent.includes("checked on the project first")`, 30000, "the server's refusal");
+  assert.equal(await sourceText(page), source);
+});
+
 test("a code action on the book's chapter 2 splits the theorem on b", async (page) => {
   await page.open();
   await page.untilChecked();
