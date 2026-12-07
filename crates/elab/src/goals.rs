@@ -2331,15 +2331,6 @@ impl Elaborator {
                 return Err("names a constructor it can't");
             }
         }
-        // A type that starts with a record update, `{ p | gold = 3 } = p`,
-        // reads after a `:` as a block: it goes in brackets.
-        let bracketed = |ty: &str| {
-            if ty.starts_with('{') {
-                format!("({ty})")
-            } else {
-                ty.to_string()
-            }
-        };
         // An equation whose two sides leave its type open can't be pasted
         // back as `Err msg = Err msg`: the left side says it, `(Err msg: Result b Text) = Err msg`.
         let ascribed = match force(g, p.expected.clone()) {
@@ -2349,24 +2340,21 @@ impl Elaborator {
                     && computed =>
             {
                 let (ty, a, b) = (show(&ty), show(&a), show(&b));
+                let written = format!("({a}: {ty}) = {b}");
+                // The printer ascribes a left side with a `Vec` in brackets
+                // itself (`([[x, ..v]]: List (Vec Nat (Succ n))) = …`).
+                if target == written {
+                    return Ok((keyword, lemma_rest(hypotheses, facts, target)));
+                }
                 if target != format!("{a} = {b}") || unwritable(&ty) {
                     return Err("equation with an open type that can't be ascribed");
                 }
-                Some(format!("({a}: {ty}) = {b}"))
+                Some(written)
             }
             _ => None,
         };
         let target = ascribed.as_deref().unwrap_or(target);
-        let mut rest = String::new();
-        for h in hypotheses {
-            rest.push_str(&format!(" ({}: {})", h.name, bracketed(&h.ty)));
-        }
-        // The facts are hypotheses of the lemma.
-        for (name, fact) in fact_names(hypotheses, facts.len()).iter().zip(facts) {
-            rest.push_str(&format!(" ({name}: {fact})"));
-        }
-        rest.push_str(&format!(": {} := ?", bracketed(target)));
-        Ok((keyword, rest))
+        Ok((keyword, lemma_rest(hypotheses, facts, target)))
     }
 
     /// Whether the lemma of the goal `p` with its target written as
@@ -2813,6 +2801,29 @@ fn fact_names(hypotheses: &[Hypothesis], count: usize) -> Vec<String> {
 /// constructor's fields mentions (`Err msg`'s success type, `[]`'s element
 /// type), or a field typed by a parameter that is such a term. Written alone, it needs the type
 /// from where it is used.
+/// A lemma's text after its name: its hypotheses, then the facts (as more
+/// hypotheses), then `target`, ` (n: Nat): n + 0 = n := ?`.
+fn lemma_rest(hypotheses: &[Hypothesis], facts: &[String], target: &str) -> String {
+    // A type that starts with a record update, `{ p | gold = 3 } = p`,
+    // reads after a `:` as a block: it goes in brackets.
+    let bracketed = |ty: &str| {
+        if ty.starts_with('{') {
+            format!("({ty})")
+        } else {
+            ty.to_string()
+        }
+    };
+    let mut rest = String::new();
+    for h in hypotheses {
+        rest.push_str(&format!(" ({}: {})", h.name, bracketed(&h.ty)));
+    }
+    for (name, fact) in fact_names(hypotheses, facts.len()).iter().zip(facts) {
+        rest.push_str(&format!(" ({name}: {fact})"));
+    }
+    rest.push_str(&format!(": {} := ?", bracketed(target)));
+    rest
+}
+
 fn loose_ctor(g: &Ev, term: &Term) -> bool {
     match term {
         Term::Loc(_, t) => loose_ctor(g, t),

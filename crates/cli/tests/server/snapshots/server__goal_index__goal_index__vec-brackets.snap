@@ -62,6 +62,7 @@ expression: json
     "fixes": [],
     "goal": {
       "hypotheses": [],
+      "lemma": "theorem closedGoal1: ([1, 2]: Vec Nat 2) = [2, 1] := ?",
       "target": "([1, 2]: Vec Nat 2) = [2, 1]"
     },
     "labels": [
@@ -253,6 +254,272 @@ expression: json
       89,
       20,
       90
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "n",
+          "type": "Nat"
+        },
+        {
+          "name": "x",
+          "type": "Nat"
+        },
+        {
+          "name": "v",
+          "type": "Vec Nat n"
+        }
+      ],
+      "lemma": "theorem someVecGoal1 (n: Nat) (x: Nat) (v: Vec Nat n): (Some [x, ..v]: Option (Vec Nat (Succ n))) = Some [x, ..v] := ?",
+      "target": "(Some [x, ..v]: Option (Vec Nat (Succ n))) = Some [x, ..v]"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "n: Nat\nx: Nat\nv: Vec Nat n\n⊢ (Some [x, ..v]: Option (Vec Nat (Succ n))) = Some [x, ..v]",
+        "range": [
+          25,
+          82,
+          25,
+          83
+        ]
+      }
+    ],
+    "message": "in `someVec`",
+    "notes": [],
+    "range": [
+      25,
+      82,
+      25,
+      83
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "n",
+          "type": "Nat"
+        },
+        {
+          "name": "x",
+          "type": "Nat"
+        },
+        {
+          "name": "y",
+          "type": "Nat"
+        },
+        {
+          "name": "v",
+          "type": "Vec Nat n"
+        }
+      ],
+      "lemma": "theorem tuplePartGoal1 (n: Nat) (x: Nat) (y: Nat) (v: Vec Nat n): (([x, ..v], y): (Vec Nat (Succ n), Nat)) = ([x, ..v], y) := ?",
+      "target": "(([x, ..v], y): (Vec Nat (Succ n), Nat)) = ([x, ..v], y)"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "n: Nat\nx: Nat\ny: Nat\nv: Vec Nat n\n⊢ (([x, ..v], y): (Vec Nat (Succ n), Nat)) = ([x, ..v], y)",
+        "range": [
+          27,
+          82,
+          27,
+          83
+        ]
+      }
+    ],
+    "message": "in `tuplePart`",
+    "notes": [],
+    "range": [
+      27,
+      82,
+      27,
+      83
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "n",
+          "type": "Nat"
+        },
+        {
+          "name": "x",
+          "type": "Nat"
+        },
+        {
+          "name": "v",
+          "type": "Vec Nat n"
+        }
+      ],
+      "lemma": "theorem listOfVecsGoal1 (n: Nat) (x: Nat) (v: Vec Nat n): ([[x, ..v]]: List (Vec Nat (Succ n))) = [[x, ..v]] := ?",
+      "target": "([[x, ..v]]: List (Vec Nat (Succ n))) = [[x, ..v]]"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "n: Nat\nx: Nat\nv: Vec Nat n\n⊢ ([[x, ..v]]: List (Vec Nat (Succ n))) = [[x, ..v]]",
+        "range": [
+          29,
+          75,
+          29,
+          76
+        ]
+      }
+    ],
+    "message": "in `listOfVecs`",
+    "notes": [],
+    "range": [
+      29,
+      75,
+      29,
+      76
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "n",
+          "type": "Nat"
+        },
+        {
+          "name": "x",
+          "type": "Nat"
+        },
+        {
+          "name": "v",
+          "type": "Vec Nat n"
+        }
+      ],
+      "lemma": "theorem genericGoal1 (n: Nat) (x: Nat) (v: Vec Nat n): (Some ([x, ..v]: Vec _ _)).isSome = (Some v).isSome := ?",
+      "target": "(Some ([x, ..v]: Vec _ _)).isSome = (Some v).isSome",
+      "targetComputed": "True = True"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "n: Nat\nx: Nat\nv: Vec Nat n\n⊢ (Some ([x, ..v]: Vec _ _)).isSome = (Some v).isSome\n  computes to True = True",
+        "range": [
+          34,
+          104,
+          34,
+          105
+        ]
+      }
+    ],
+    "message": "in `generic`",
+    "notes": [],
+    "range": [
+      34,
+      104,
+      34,
+      105
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "n",
+          "type": "Nat"
+        },
+        {
+          "name": "x",
+          "type": "Nat"
+        },
+        {
+          "name": "v",
+          "type": "Vec Nat n"
+        }
+      ],
+      "lemma": "theorem vecParameterGoal1 (n: Nat) (x: Nat) (v: Vec Nat n): Vec.length [x, ..v] = n + 1 := ?",
+      "target": "Vec.length [x, ..v] = n + 1"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "n: Nat\nx: Nat\nv: Vec Nat n\n⊢ Vec.length [x, ..v] = n + 1",
+        "range": [
+          36,
+          82,
+          36,
+          83
+        ]
+      }
+    ],
+    "message": "in `vecParameter`",
+    "notes": [],
+    "range": [
+      36,
+      82,
+      36,
+      83
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "x",
+          "type": "Nat"
+        },
+        {
+          "name": "xs",
+          "type": "List Nat"
+        }
+      ],
+      "lemma": "theorem projectedGoal1 (x: Nat) (xs: List Nat): NonEmptyList.head [x, ..xs] = x := ?",
+      "target": "NonEmptyList.head [x, ..xs] = x",
+      "targetComputed": "x = x"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "x: Nat\nxs: List Nat\n⊢ NonEmptyList.head [x, ..xs] = x\n  computes to x = x",
+        "range": [
+          38,
+          101,
+          38,
+          102
+        ]
+      }
+    ],
+    "message": "in `projected`",
+    "notes": [],
+    "range": [
+      38,
+      101,
+      38,
+      102
     ],
     "severity": "goal"
   }

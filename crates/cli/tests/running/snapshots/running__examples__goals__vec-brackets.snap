@@ -64,3 +64,65 @@ expression: output
     │                                                                                              xs: List Nat
     │                                                                                              ⊢ ([x, ..xs]: NonEmptyList Nat) = [x, ..xs]
 ────╯
+[GOAL] Goal: in `someVec`
+    ╭─[ goals/vec-brackets.sw:26:83 ]
+    │
+ 26 │ theorem someVec ∀ (x: Nat) (v: Vec Nat n): Some (VCons x v) = Some (VCons x v) := ?
+    │                                                                                   ┬  
+    │                                                                                   ╰── n: Nat
+    │                                                                                       x: Nat
+    │                                                                                       v: Vec Nat n
+    │                                                                                       ⊢ (Some [x, ..v]: Option (Vec Nat (Succ n))) = Some [x, ..v]
+────╯
+[GOAL] Goal: in `tuplePart`
+    ╭─[ goals/vec-brackets.sw:28:83 ]
+    │
+ 28 │ theorem tuplePart ∀ (x y: Nat) (v: Vec Nat n): (VCons x v, y) = (VCons x v, y) := ?
+    │                                                                                   ┬  
+    │                                                                                   ╰── n: Nat
+    │                                                                                       x: Nat
+    │                                                                                       y: Nat
+    │                                                                                       v: Vec Nat n
+    │                                                                                       ⊢ (([x, ..v], y): (Vec Nat (Succ n), Nat)) = ([x, ..v], y)
+────╯
+[GOAL] Goal: in `listOfVecs`
+    ╭─[ goals/vec-brackets.sw:30:76 ]
+    │
+ 30 │ theorem listOfVecs ∀ (x: Nat) (v: Vec Nat n): [VCons x v] = [VCons x v] := ?
+    │                                                                            ┬  
+    │                                                                            ╰── n: Nat
+    │                                                                                x: Nat
+    │                                                                                v: Vec Nat n
+    │                                                                                ⊢ ([[x, ..v]]: List (Vec Nat (Succ n))) = [[x, ..v]]
+────╯
+[GOAL] Goal: in `generic`
+    ╭─[ goals/vec-brackets.sw:35:105 ]
+    │
+ 35 │ theorem generic ∀ (x: Nat) (v: Vec Nat n): Option.isSome (Some (VCons x v)) = Option.isSome (Some v) := ?
+    │                                                                                                         ┬  
+    │                                                                                                         ╰── n: Nat
+    │                                                                                                             x: Nat
+    │                                                                                                             v: Vec Nat n
+    │                                                                                                             ⊢ (Some ([x, ..v]: Vec _ _)).isSome = (Some v).isSome
+    │                                                                                                               computes to True = True
+────╯
+[GOAL] Goal: in `vecParameter`
+    ╭─[ goals/vec-brackets.sw:37:83 ]
+    │
+ 37 │ theorem vecParameter ∀ (x: Nat) (v: Vec Nat n): Vec.length (VCons x v) = n + 1 := ?
+    │                                                                                   ┬  
+    │                                                                                   ╰── n: Nat
+    │                                                                                       x: Nat
+    │                                                                                       v: Vec Nat n
+    │                                                                                       ⊢ Vec.length [x, ..v] = n + 1
+────╯
+[GOAL] Goal: in `projected`
+    ╭─[ goals/vec-brackets.sw:39:102 ]
+    │
+ 39 │ theorem projected ∀ (x: Nat) (xs: List Nat): ({ head = x, tail = xs }: NonEmptyList Nat).head = x := ?
+    │                                                                                                      ┬  
+    │                                                                                                      ╰── x: Nat
+    │                                                                                                          xs: List Nat
+    │                                                                                                          ⊢ NonEmptyList.head [x, ..xs] = x
+    │                                                                                                            computes to x = x
+────╯
