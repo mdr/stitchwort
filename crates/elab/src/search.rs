@@ -2080,6 +2080,9 @@ impl Elaborator {
             let mut env: Vec<Value> = Vec::new();
             let mut opened: Vec<usize> = Vec::new();
             let mut premises: Vec<(Term, usize)> = Vec::new();
+            // The implicit binders, which a pattern may write as explicit
+            // ones (SW-2571).
+            let mut implicit_params: Vec<(Term, usize)> = Vec::new();
             let mut t = candidate.ty.strip_loc();
             let mut whole: Option<(Term, usize)> = None;
             // A pattern that starts with an `auto` or implicit binder
@@ -2099,6 +2102,8 @@ impl Elaborator {
                         whole = Some((t.clone(), env.len()));
                     }
                     premises.push(((**dom).clone(), env.len()));
+                } else if *icit == Icit::Implicit {
+                    implicit_params.push(((**dom).clone(), env.len()));
                 }
                 let m = g.store.new_meta(span);
                 g.store.set_meta_type(m, eval(g, &env, dom)?, 0);
@@ -2174,8 +2179,16 @@ impl Elaborator {
                             .map(|(h, at)| eval(g, &env[..*at], h))
                             .collect::<Res<_>>()?;
                         let concl = eval(g, &env, &conclusion)?;
-                        let same =
+                        let mut same =
                             reordered(g, &pattern.value, &pattern.opened_params, &theirs, &concl)?;
+                        if !same && !implicit_params.is_empty() {
+                            // The explicit binders first, so they match as
+                            // before where they can.
+                            let all: Vec<Value> = (premises.iter().chain(implicit_params.iter()))
+                                .map(|(h, at)| eval(g, &env[..*at], h))
+                                .collect::<Res<_>>()?;
+                            same = reordered_with_implicit(g, &pattern.value, &all, &concl, span)?;
+                        }
                         return Ok(Some((same, false)));
                     }
                     // Of another type, it isn't a match, and unifying could
@@ -2517,4 +2530,65 @@ fn reordered(
         }
     }
     Ok(true)
+}
+
+/// Each parameter of the pattern takes one of the candidate's, trying the
+/// next one when the rest then fails: an unknown type (`x: ?a`) would
+/// otherwise take the first parameter it unifies with.
+fn assign_parameters(
+    g: &crate::unify::Unifier<'_>,
+    level: usize,
+    ours: &[Value],
+    theirs: &[Value],
+    used: &mut [bool],
+) -> Res<bool> {
+    let Some((want, rest)) = ours.split_first() else {
+        return Ok(true);
+    };
+    for (i, have) in theirs.iter().enumerate() {
+        if used[i] {
+            continue;
+        }
+        let inner = g.store.meta_trail.borrow().len();
+        if crate::unify::unify_solving_arguments(g, level, want, have)? {
+            used[i] = true;
+            if assign_parameters(g, level, rest, theirs, used)? {
+                return Ok(true);
+            }
+            used[i] = false;
+        }
+        crate::unify::undo_since(g, inner);
+    }
+    Ok(false)
+}
+
+/// [`reordered`] where the pattern's explicit parameters may also match the
+/// candidate's implicit ones (`(x: ?a) → x ≠ ?y → …` against `[x y: a] → x ≠
+/// y → …`, SW-2571), `theirs` being all of them. The pattern's parameters
+/// are opened with unknowns, which the candidate's own are, so its
+/// conclusion can mention them.
+fn reordered_with_implicit(
+    g: &crate::unify::Unifier<'_>,
+    pattern: &Value,
+    theirs: &[Value],
+    concl: &Value,
+    span: Span,
+) -> Res<bool> {
+    let mut ours: Vec<Value> = Vec::new();
+    let mut v = force(g, pattern.clone())?;
+    while let Value::Pi(_, icit, dom, closure, _) = v {
+        let m = g.store.new_meta(span);
+        g.store.set_meta_type(m, (*dom).clone(), 0);
+        if icit == Icit::Explicit {
+            ours.push((*dom).clone());
+        }
+        v = force(g, closure.apply(g, eval(g, &[], &Term::Meta(m))?)?)?;
+    }
+    if ours.is_empty()
+        || ours.len() > theirs.len()
+        || !crate::unify::unify_solving_arguments(g, 0, &v, concl)?
+    {
+        return Ok(false);
+    }
+    assign_parameters(g, 0, &ours, theirs, &mut vec![false; theirs.len()])
 }

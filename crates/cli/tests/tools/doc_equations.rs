@@ -295,3 +295,79 @@ fn search_flags_generated_equations() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+const CHECK: &str = "\
+import Std (Nat, Fin, Option)
+
+def check (n i: Nat): Option (Fin n) := if h: i < n then Some (Fin.ofNatLt n i h) else None
+";
+
+/// A branch equation shows the hypothesis it takes, even where its statement
+/// uses it (`h` in `Fin.ofNatLt n i h`), and `doc` finds it by name (SW-1497).
+#[test]
+fn doc_shows_a_branch_equations_premise_and_finds_it_by_name() {
+    let dir = folder("branch");
+    std::fs::write(dir.join("a.sw"), CHECK).unwrap();
+    let (code, out, err) = run("doc", &dir, &["check", "a.sw"]);
+    assert_eq!(code, 0, "{out}\n{err}");
+    assert!(
+        out.contains("check.eq.ifTrue   ∀ (h: i < n) => check n i = Some (Fin.ofNatLt n i h)"),
+        "{out}"
+    );
+    let (code, out, err) = run("doc", &dir, &["check.eq.ifTrue", "a.sw"]);
+    assert_eq!(code, 0, "{out}\n{err}");
+    assert!(
+        out.contains("Main.check.eq.ifTrue  theorem\n  ∀ (h: i < n) =>"),
+        "{out}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A local definition is not a search result, as it is not a completion
+/// (SW-2040); `--all` shows it.
+#[test]
+fn search_leaves_out_local_definitions() {
+    let dir = folder("local");
+    let source = "\
+import Std (Nat)
+
+def sumTo (n: Nat): Nat :=
+  def go: Nat → Nat
+    | Zero => 0
+    | Succ k => Succ k + go k
+  go n
+
+def visibleHelper (n: Nat): Nat := n + 1
+";
+    std::fs::write(dir.join("a.sw"), source).unwrap();
+    let (code, out, err) = run("search", &dir, &["Nat → Nat", "a.sw", "--definitions"]);
+    assert_eq!(code, 0, "{out}\n{err}");
+    assert!(out.contains("visibleHelper"), "{out}");
+    assert!(!out.contains("Main.sumTo  "), "{out}");
+    let (_, all, _) = run(
+        "search",
+        &dir,
+        &["Nat → Nat", "a.sw", "--definitions", "--all"],
+    );
+    assert!(all.contains("Main.sumTo"), "{all}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A pattern's explicit binders match the lemma's implicit ones (SW-2571).
+#[test]
+fn search_matches_explicit_binders_against_implicit_ones() {
+    let dir = folder("implicit");
+    std::fs::write(dir.join("a.sw"), "import Std (Nat)\n").unwrap();
+    let (code, out, err) = run(
+        "search",
+        &dir,
+        &["(x: ?a) -> x != ?y -> (x == ?y) = False", "a.sw", "--json"],
+    );
+    assert_eq!(code, 0, "{out}\n{err}");
+    let report: Value = serde_json::from_str(&out).unwrap();
+    let names: Vec<&str> = (report["results"].as_array().unwrap().iter())
+        .map(|r| r["name"].as_str().unwrap())
+        .collect();
+    assert!(names.contains(&"Std.DecEq.falseOfNe"), "{names:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

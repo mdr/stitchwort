@@ -176,6 +176,13 @@ pub fn term_deciding(g: &Ev, decider: &dyn NameScope, names: &[Name], term: &Ter
     })
 }
 
+/// Whether `ty`, in a context of `names`, is evidently a proposition from
+/// its form alone (an equation, a `Prop` type applied to its arguments, a
+/// call of a definition that ends in `Prop`).
+pub fn is_evident_proposition(g: &Ev, names: &[Name], ty: &Term) -> bool {
+    with_operation(g, || Printer::new(g, None).is_proposition(names, ty))
+}
+
 /// [`term`], with names as `scope` writes them.
 pub fn term_in(g: &Ev, scope: &dyn NameScope, names: &[Name], term: &Term) -> String {
     with_operation(g, || {

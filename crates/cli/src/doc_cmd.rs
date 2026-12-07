@@ -14,8 +14,8 @@ use std::process::ExitCode;
 use serde::Serialize;
 use stitchwort_cli::project::{self, Analysis, DiskFiles, Target, analyse, project_sources};
 use stitchwort_driver::doc::{
-    Decls, Input, Kind, Matches, Resolution, Within, render_coverage, render_matches,
-    render_namespace, render_text,
+    Decls, Input, Kind, Matches, Resolution, Within, equation_owner, render_coverage,
+    render_equation, render_matches, render_namespace, render_text,
 };
 use stitchwort_driver::driver::Session;
 use stitchwort_driver::search::Scope;
@@ -202,6 +202,24 @@ fn answer(
     file: Option<FileArg>,
     program: Option<Program>,
 ) -> ExitCode {
+    // A generated equation (`f.eq2`) has no entry of its own: it is looked
+    // for through the definition it is made for.
+    let owner_resolution;
+    let mut equation = None;
+    let mut resolution = resolution;
+    if resolution.entries.is_empty()
+        && resolution.namespaces.is_empty()
+        && let Some(owner) = equation_owner(args.name)
+    {
+        let found = decls.resolve(owner);
+        if let [i] = found.entries[..]
+            && decls.entry(i).kind == Kind::Definition
+        {
+            equation = Some(args.name[owner.len()..].to_string());
+            owner_resolution = found;
+            resolution = &owner_resolution;
+        }
+    }
     let (entries, namespaces) = (&resolution.entries, &resolution.namespaces);
     if entries.len() > 1 || (entries.is_empty() && namespaces.len() > 1) {
         let matches = Matches {
@@ -259,7 +277,7 @@ fn answer(
         entry.kind,
         Kind::Type | Kind::Interface | Kind::Ability | Kind::Rules
     );
-    if args.theorems > 0 && checkable {
+    if (args.theorems > 0 || equation.is_some()) && checkable {
         let mut extra = String::new();
         if let Some(names) = &dependents {
             for ns in names {
@@ -283,6 +301,26 @@ fn answer(
             Ok(scope) => scope,
             Err(code) => return code,
         };
+        if let Some(suffix) = &equation {
+            let name = format!("{}{suffix}", entry.path);
+            return match session.equation_named(&name) {
+                Ok(Some(found)) => {
+                    emit(args, || render_equation(&found), &found);
+                    ExitCode::SUCCESS
+                }
+                Ok(None) => {
+                    eprintln!(
+                        "error: `{}` has no generated equation `{suffix}`",
+                        args.name
+                    );
+                    ExitCode::FAILURE
+                }
+                Err(d) => {
+                    eprintln!("error: the equations couldn't be listed: {}", d.message);
+                    ExitCode::FAILURE
+                }
+            };
+        }
         result.ty = session.declared_type(&entry.path);
         if entry.kind == Kind::Definition {
             let names = dependents.clone().unwrap_or_default();

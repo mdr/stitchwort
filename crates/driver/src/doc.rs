@@ -1245,6 +1245,51 @@ impl Session {
 }
 
 impl Session {
+    fn equation_json(
+        &self,
+        decider: &dyn NameScope,
+        id: DefId,
+        transparent_tree: bool,
+    ) -> EquationJson {
+        let g = &self.elab.ev();
+        let d = g.def(id);
+        let (file, line) = crate::render::location(&self.sources, d.span());
+        EquationJson {
+            name: shown(d.path()).to_string(),
+            statement: statement(g, decider, d.ty()),
+            line,
+            file,
+            stuck: !stitchwort_elab::is_function_induct(g, d.name())
+                && (!transparent_tree || has_overlap_hypothesis(d.ty())),
+        }
+    }
+
+    /// The generated equation with full name `path` (`Main.check.eq.ifTrue`),
+    /// which has no entry of its own in `doc`'s index: it is made when the
+    /// definition is elaborated.
+    pub fn equation_named(
+        &mut self,
+        path: &str,
+    ) -> Result<Option<EquationJson>, stitchwort_syntax::Diagnostic> {
+        self.elab.generate_deferred_equations()?;
+        let g = &self.elab.ev();
+        let generated = generated_equations(g);
+        let Some((owner, id)) = generated.iter().find_map(|(owner, list)| {
+            list.iter()
+                .find(|(_, id)| &**g.def(*id).path() == path)
+                .map(|(_, id)| (owner, *id))
+        }) else {
+            return Ok(None);
+        };
+        let Some(f) = def_named(g, owner) else {
+            return Ok(None);
+        };
+        let decider = self.elab.eq_decider(g.def(f).span());
+        let transparent_tree =
+            def_named(g, &format!("{owner}.%step")).is_none() && !g.def(f).opaque();
+        Ok(Some(self.equation_json(&decider, id, transparent_tree)))
+    }
+
     /// The equations generated for definition `path`'s arms, and the implied
     /// ones that weren't (function-equations §3.4); `None` for a definition
     /// with neither. The library's and the core's are made on demand, so
@@ -1269,18 +1314,7 @@ impl Session {
         let mut induct = None;
         let mut equations: Vec<EquationJson> = Vec::new();
         for (_, id) in &found {
-            let json = {
-                let d = g.def(*id);
-                let (file, line) = crate::render::location(&self.sources, d.span());
-                EquationJson {
-                    name: shown_name(d.path()),
-                    statement: statement(g, &decider, d.ty()),
-                    line,
-                    file,
-                    stuck: !stitchwort_elab::is_function_induct(g, d.name())
-                        && (!transparent_tree || has_overlap_hypothesis(d.ty())),
-                }
-            };
+            let json = self.equation_json(&decider, *id, transparent_tree);
             if stitchwort_elab::is_function_induct(g, g.def(*id).name()) {
                 induct = Some(json);
             } else {
@@ -1469,8 +1503,11 @@ fn rewrites(ty: &Term, x: DefId, iff: Option<DataId>) -> bool {
 fn statement(g: &Ev, decider: &dyn NameScope, ty: &Term) -> String {
     let mut names = Vec::new();
     let mut t = ty.strip_loc();
-    while let Term::Pi(name, _, _, cod, _) = t
+    // A hypothesis stays even where the conclusion uses it (`h: i < n` in
+    // `Fin.ofNatLt n i h`): it is the premise.
+    while let Term::Pi(name, _, dom, cod, _) = t
         && cod.mentions(0)
+        && !stitchwort_core::pretty::is_evident_proposition(g, &names, dom)
     {
         names.push(name.clone());
         t = cod.strip_loc();
@@ -1483,6 +1520,33 @@ fn statement(g: &Ev, decider: &dyn NameScope, ty: &Term) -> String {
 /// `Std.List.map` as a user writes it: without `Std.`.
 fn shown(path: &str) -> &str {
     path.strip_prefix("Std.").unwrap_or(path)
+}
+
+/// The definition a generated equation's name (`f.eq2.or1`, `f.eq.ifTrue`)
+/// is made for: what precedes its `eq` segment. Such a name has no entry in
+/// the index.
+pub fn equation_owner(name: &str) -> Option<&str> {
+    let mut at = 0;
+    for (i, part) in name.split('.').enumerate() {
+        if i > 0
+            && part
+                .strip_prefix("eq")
+                .is_some_and(|n| n.bytes().all(|b| b.is_ascii_digit()))
+        {
+            return Some(&name[..at - 1]);
+        }
+        at += part.len() + 1;
+    }
+    None
+}
+
+/// A generated equation as `doc` shows it named on its own.
+pub fn render_equation(x: &EquationJson) -> String {
+    let stuck = if x.stuck { "  [stuck]" } else { "" };
+    format!(
+        "{}  theorem\n  {}{stuck}\n  {}:{}\n",
+        x.name, x.statement, x.file, x.line
+    )
 }
 
 /// A declaration's text: the first lines, as `doc` prints them.
