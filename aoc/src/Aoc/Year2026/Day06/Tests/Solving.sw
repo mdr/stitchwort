@@ -2,7 +2,7 @@
 
 namespace Aoc.Year2026.Day06.Tests
 import Aoc.Year2026.Day06 (..)
-import Aoc.Common (Constraint, Position, Problem)
+import Aoc.Common (Constraint, Position, Problem, Uniqueness)
 import Std (BiMap, Fail, IO, List, Map, Nat, Result, Set, Text)
 
 --| Lights go where their wire count fits: a corner has two, a border position three, the inside
@@ -42,7 +42,10 @@ def Wiring.layoutProblem (wiring: Wiring) (side: Nat): {Fail} Problem LightId Po
   }
 
 def solvedLayout (wiring: Wiring) (side: Nat): {Fail} Map LightId Position :=
-  (wiring.layoutProblem side).only |> .orFail "the solver didn't find exactly one layout"
+  match (wiring.layoutProblem side).only with
+    | OneSolution layout => layout
+    | SeveralSolutions _ _ => Fail.fail "the wires fit more than one layout"
+    | NoSolution => Fail.fail "the wires fit no layout"
 
 def agreesWithLayOut (input: Text): Result Bool Text := Fail.toResult (() =>
   let wiring := (parseManual input).toWiring
