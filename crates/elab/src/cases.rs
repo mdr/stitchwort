@@ -2201,7 +2201,8 @@ pub(crate) fn is_proposition(cx: &Ctx, goal: &Value) -> Result<bool> {
             let folded = cx.quote_folded(&other)?;
             if !folded.subterms().any(|(t, _)| matches!(t, Term::Meta(_))) {
                 let mut kcx = crate::rewrite::kernel_context(cx)?;
-                match crate::kernel::without_glue(&g, || crate::kernel::infer(&mut kcx, &folded)) {
+                // Glued, as only whether the sort is `Prop` is kept.
+                match crate::kernel::infer(&mut kcx, &folded) {
                     Ok((_, ty)) => return Ok(matches!(force(&g, ty)?, Value::Sort(Sort::Prop))),
                     Err(e) if crate::undo::fatal(&e) => return Err(e),
                     Err(_) => {}
@@ -2209,7 +2210,7 @@ pub(crate) fn is_proposition(cx: &Ctx, goal: &Value) -> Result<bool> {
             }
             let term = cx.quote_unfolded(&other)?;
             let mut kcx = crate::rewrite::kernel_context(cx)?;
-            match crate::kernel::without_glue(&g, || crate::kernel::infer(&mut kcx, &term)) {
+            match crate::kernel::infer(&mut kcx, &term) {
                 Ok((_, ty)) => matches!(force(&g, ty)?, Value::Sort(Sort::Prop)),
                 Err(e) if crate::undo::fatal(&e) => return Err(e),
                 Err(_) => true,

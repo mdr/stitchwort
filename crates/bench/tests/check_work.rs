@@ -736,6 +736,71 @@ fn reading_a_type_that_mentions_a_slow_call_does_not_compute_it() {
     );
 }
 
+/// A variable whose type mentions a call that takes about 115 M steps to
+/// compute (`w: Wrap (slow x)`), used in a statement that a check only
+/// accepts or rejects. Unglued, the kernel evaluates `w`'s type with its
+/// calls computed to check `size x w`. The program costs about 2.17 M steps
+/// without the theorem, 2.0 M of it `size`'s own capped type read.
+fn glued_program(theorem: &str) -> String {
+    format!(
+        "import Std (Eq, Nat)\n\n\
+         type Tree = | Leaf (n: Nat) | Node (left: Tree) (right: Tree)\n\n\
+         def heavy: Nat := (0 ..< 300000).count (v => v % 7 == 0)\n\n\
+         def slow (x: Nat): Tree := Node (Leaf x) (Leaf heavy)\n\n\
+         type Wrap (t: Tree) = | MkWrap (n: Nat)\n\n\
+         def size (x: Nat) (w: Wrap (slow x)): Nat := match w with | MkWrap n => n\n\n\
+         {theorem}\n"
+    )
+}
+
+/// `rewrite`'s motive check (`rewrite::check_motive`).
+///
+/// The theorem (`check --timings`), main: 302.4 M steps; checked glued
+/// (SW-6200): 2,100.
+#[test]
+fn a_rewrite_motive_is_checked_without_computing_a_variables_type() {
+    assert_steps_under(
+        "rewrite motive",
+        &glued_program(
+            "theorem motive ∀ (x a b: Nat) (w: Wrap (slow x)) (h: a = b): \
+             size x w + a = size x w + b := rewrite h",
+        ),
+        4_000_000,
+    );
+}
+
+/// Whether an `if`'s expected type is a proposition (`check::proof_expected`).
+///
+/// The theorem (`check --timings`), main: 201.6 M steps; checked glued
+/// (SW-6200): 1,552.
+#[test]
+fn an_if_proving_a_proposition_does_not_compute_a_variables_type() {
+    assert_steps_under(
+        "if proof",
+        &glued_program(
+            "theorem viaIf ∀ (p: Nat → Prop) (x: Nat) (w: Wrap (slow x)) (h: p (size x w)): \
+             p (size x w) := if x == 0 then h else h",
+        ),
+        4_000_000,
+    );
+}
+
+/// Whether `byFacts`'s goal is a proposition (`cases::is_proposition`).
+///
+/// The theorem (`check --timings`), main: 201.6 M steps; checked glued
+/// (SW-6200): 1,116.
+#[test]
+fn by_facts_tells_a_proposition_without_computing_a_variables_type() {
+    assert_steps_under(
+        "byFacts proposition",
+        &glued_program(
+            "theorem facts ∀ (p: Nat → Prop) (x: Nat) (w: Wrap (slow x)) (h: p (size x w)): \
+             p (size x w) := byFacts",
+        ),
+        4_000_000,
+    );
+}
+
 /// The probes' shared definitions on their own, so each probe's count can be
 /// read against what its setup costs.
 #[test]
