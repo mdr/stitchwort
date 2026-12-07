@@ -3243,7 +3243,12 @@ impl<'a, 'e> Finder<'a, 'e> {
                 self.walk_stuck_spine(spine)
             }
             Value::Neutral(Head::Var(level, _, _), spine) => {
-                if self.in_goal && spine.is_empty() && !self.mentioned.contains(level) {
+                // A field of a record variable (`start.aim`, a projection
+                // with record eta) mentions the variable as a bare use does.
+                if self.in_goal
+                    && spine.iter().all(|e| matches!(e, Elim::Proj(..)))
+                    && !self.mentioned.contains(level)
+                {
                     self.mentioned.push(*level);
                 }
                 self.walk_spine(spine)
