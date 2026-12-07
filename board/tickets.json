@@ -15094,7 +15094,7 @@
     {
       "id": 3241,
       "title": "[Sonnet] A literal arm's equation (e.g. kc.eq1) prints as '1 = 1' in a type mismatch: find whether only the message reduces it or the statement itself is reduced, which would make it useless for rewriting (SW-3231 finding)",
-      "status": "next",
+      "status": "doing",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -16590,8 +16590,8 @@
     {
       "id": 3468,
       "title": "[Sonnet] E-MATCH-MOTIVE on a let-bound proof used as a second match scrutinee, where the same proof as a theorem parameter is accepted (SW-3418 part 10 friction 54; repro in tools/toyfmt NOTES part 10, writeStart's history)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:bug",
@@ -16602,7 +16602,7 @@
       "epic": "proof-automation",
       "body": "D3672 (Matt, 17 Nov 2026): adopt 'in an arm, the scrutinee is the pattern, for everything' as an experiment we may back out of. Built as SW-3758, SW-3759, checkpoint SW-3760, then SW-3761, SW-3762.\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nTriage (D3799, 2026-11-29): E-MATCH-MOTIVE on let-bound proof as second scrutinee Size M. Evidence: repro in deleted tools/toyfmt NOTES; SW-3761 targets it\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `check repro/probes/SW-3468.sw` Saw: [E-MATCH-MOTIVE] the type of one scrutinee of this `match` mentions another ... 1 error: in `letBound` Expected: the same proof with the second scrutinee bound by `let` should be accepted, as `param` with a theorem parameter is Note: Exact proposal §2.7 repro; `param` is accepted and only `letBound` fails.\n\nProbe (SW-3468.sw):\n\n```\nimport Std (Bool, Nat)\n\ndef isBig (n: Nat): Bool := 10 < n\ntheorem bigOrSmall ∀ (n: Nat): isBig n = True ∨ isBig n = False := ?\n\ntheorem param ∀ (n: Nat) (known: isBig n = True ∨ isBig n = False): 0 = 0 :=\n  match waiting: isBig n, known with\n    | True, _ => byComputing\n    | False, _ => byComputing\n\ntheorem letBound ∀ (n: Nat): 0 = 0 :=\n  let known := bigOrSmall n\n  match waiting: isBig n, known with\n    | True, _ => byComputing\n    | False, _ => byComputing\n```",
       "created": "2026-11-15",
-      "updated": "2026-11-29",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
@@ -19318,8 +19318,8 @@
     {
       "id": 3861,
       "title": "[Sonnet] A method call on a record update doesn't run its effect: match { modes | allow = Some before }.peek with ... refused with 'these patterns match an Option, but the argument has type {Parse Item} Option Tok', not pointing at the call. Fix or make the error point at the call (SW-3847 finding)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:bug",
@@ -19330,7 +19330,7 @@
       "epic": "elaborator-kernel",
       "body": "Triage (D3799, 2026-11-29): Method call on record update Size S. Evidence: Inline input and message on ticket",
       "created": "2026-11-17",
-      "updated": "2026-11-29",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
