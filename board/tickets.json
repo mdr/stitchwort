@@ -37744,7 +37744,7 @@
     {
       "id": 5606,
       "title": "AoC bounds L3: List.sortWith (merge sort) time ∈ O(n * (n.log2 + 1)), then sortOn/sortOnDescending through the Ord dictionary",
-      "status": "next",
+      "status": "doing",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5606",
       "labels": [
@@ -37754,7 +37754,7 @@
       "epic": "syntax-language",
       "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L3). Priority goal (Matt, 2 Dec 2026).\n\nMerged parts 1-2 (sortWith O(n log n)); part 3 (sortOn, sortOnDescending) waits for L1 (SW-5596), to be done by L1 or a follow-up. Model result: Opus, worked, 10 min (est. 90).\n\nBoard tidy 6 Dec: parts 1-2 merged; part 3 (sortOn, sortOnDescending) unblocked since SW-5596 is done; not started.",
       "created": "2026-12-02",
-      "updated": "2026-12-06",
+      "updated": "2026-12-07",
       "commits": [
         "05c04d5d5 b75560e88 48d550168 8847875a8"
       ]
