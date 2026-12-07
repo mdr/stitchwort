@@ -1,5 +1,5 @@
 {
-  "next": 6191,
+  "next": 6192,
   "tickets": [
     {
       "id": 47,
@@ -45907,15 +45907,18 @@
     {
       "id": 6178,
       "title": "Selection hover: other effectful paths (comp_* in effects.rs that don't go through infer/check or comp_call) may not record their type, so a selection shows the enclosing block's type",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-6175 (6 Dec 2026): comp_call now notes its type for hover; the other comp_* paths weren't checked. Survey them, add a selection-hover test per form that lacked it (handle, if/match in a computation, pipes, let with effects), fix with note_expr. Also: hover tests should assert the session has no errors (a non-elaborating source gave a silent null hover). Sonnet, est. 25 min.",
+      "body": "From SW-6175 (6 Dec 2026): comp_call now notes its type for hover; the other comp_* paths weren't checked. Survey them, add a selection-hover test per form that lacked it (handle, if/match in a computation, pipes, let with effects), fix with note_expr. Also: hover tests should assert the session has no errors (a non-elaborating source gave a silent null hover). Sonnet, est. 25 min.\n\nMerged 7 Dec: if, match, handle, &&/|| and a let value call note their type; 9 selection tests (5 failed before); hover_at asserts no errors. Model result: Sonnet, worked, 11 min (est. 25).",
       "created": "2026-12-06",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "ab5050a6d",
+        "858a85536"
+      ]
     },
     {
       "id": 6179,
@@ -46089,6 +46092,19 @@
       "labels": [],
       "epic": "performance",
       "body": "From SW-6113 (7 Dec): a match whose hypothesis mentions the scrutinee's variables reads the hypothesis type unfolded to the 2,000,000-node cap (probe a4b in docs/reviews/SW-6113-stage3-reevaluation.md: 25.2M steps, 0.96 s per match). A capped route for hypothesis types like the goal's would remove it, but changes which hypotheses a match refines (terms change), so Opus and maybe a D question. Schedule only if a real match hits it; none known today.\n",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6191,
+      "title": "E-INSTANCE-NONE on an = whose side performs an effect spans the whole definition and doesn't say the side performs",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-6178 (7 Dec): `step n = 1` with an effectful `step` gives E-INSTANCE-NONE (no DecEq instance for {Fail} Nat), and the error spans the whole definition rather than the `=`. Point it at the operator, and say the left side performs an effect (suggest binding it with let first). Add a reject example. Sonnet or DeepSeek, est. 20 min.\n",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
