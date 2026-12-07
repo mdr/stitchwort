@@ -833,7 +833,7 @@ theorem clampToAtMost ∀ (limit n: Nat): clampTo limit n ≤ limit := match fit
    │              ┬
    │              ╰── limit: Nat
    │                  n: Nat
-   │                  fits: (n <= limit) = False
+   │                  fits: (n ≤ limit) = False
    │                  ⊢ (if False = True then n else limit) ≤ limit
    │                    computes to limit ≤ limit
 ───╯

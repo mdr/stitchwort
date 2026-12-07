@@ -16,12 +16,11 @@ def total (prices: List Nat): Nat :=
 [E-ABILITY] Error: this may perform `IO`, which isn't allowed here
    ╭─[ errors/ability.sw:4:3 ]
    │
- 4 │ ╭─▶   IO.print "adding up ${prices.length} prices"
- 5 │ ├─▶   prices.sum
-   │ │
-   │ ╰────────────────── `IO` isn't in the abilities of the enclosing function or handler
+ 4 │   IO.print "adding up ${prices.length} prices"
+   │   ──────────────────────┬─────────────────────
+   │                         ╰─────────────────────── `IO` isn't in the abilities of the enclosing function or handler
    │
-   │     Note: add `IO` to the function's type (`-> {IO …} …`), or handle it
+   │ Note: add `IO` to the function's type (`-> {IO …} …`), or handle it
 ───╯
 1 error: in `total`
 ```
