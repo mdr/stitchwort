@@ -22,17 +22,23 @@ def path: Problem Nat Nat :=
 
 test "a path of three from 0 is 0, 1, 2" := path.solutions == [[(0, 0), (1, 1), (2, 2)].toMap]
 
---| One queen a row on a `size` by `size` board, each variable a row's column. No two share a
---| column, and two rows `apart` rows apart aren't `apart` columns apart.
+--| Two rows `apart` rows apart aren't `apart` columns apart.
+def diagonals (size: Nat): List (Constraint Nat Nat) :=
+  [ for first in 0 ..< size,
+        second in 0 ..< size,
+        if first < second =>
+    Constraint.link first second (one other => gap one other != second - first) ]
+
+--| One queen a row on a `size` by `size` board, each variable a row's column, no two sharing a
+--| column.
 def queens (size: Nat): Problem Nat Nat :=
   let columns := (List.range 0 size).toSet
   let values := (_: Nat) => columns
-  let diagonals :=
-    [ for first in 0 ..< size,
-          second in 0 ..< size,
-          if first < second =>
-      Constraint.link first second (one other => gap one other != second - first) ]
-  { variables = List.range 0 size, values, constraints = [Constraint.allDifferent (List.range 0 size), ..diagonals] }
+  {
+    variables = List.range 0 size,
+    values,
+    constraints = [Constraint.allDifferent (List.range 0 size), ..diagonals size]
+  }
 
 test "four queens have two placements" := (queens 4).solutions.length == 2
 test "eight queens have 92 placements" := (queens 8).solutions.length == 92
@@ -112,3 +118,22 @@ test "neighbours must be neighbours both ways" :=
     constraints = [Constraint.neighbours 0 1 (number => if number == 0 then [1].toSet else Set.empty)]
   }).solutions
     == []
+
+--| Queens with the columns told apart pairwise, and the `allDifferent` only checked.
+def queensPairwise (size: Nat): Problem Nat Nat :=
+  let rows := List.range 0 size
+  let apart := rows.pairs.map (match | (first, second) => Constraint.different first second)
+  { queens size | constraints = [..diagonals size, ..apart, (Constraint.allDifferent rows).checkOnly] }
+
+test "pairwise different finds the same placements" := (queensPairwise 8).solutions == (queens 8).solutions
+
+--| Three variables on 0 to 2 with nothing pruning: the check alone rules out repeats.
+def unpruned: Problem Nat Nat := {
+  variables = [0, 1, 2],
+  values = (_: Nat) => [0, 1, 2].toSet,
+  constraints = [(Constraint.allDifferent [0, 1, 2]).checkOnly]
+}
+
+test "a check-only constraint still holds of every solution" := unpruned.solutions.length == 6
+test "different settles nothing by itself" :=
+  ({ unpruned | constraints = [Constraint.different 0 1] }).solutions.length == 18

@@ -193,6 +193,22 @@ def Constraint.allDifferent [auto ordV: Ord v] [auto ordD: Ord d] (variables: Li
           | None => Remove variable ruledOut)
 }
 
+--| `first` and `second` take different values: once one is settled, the other loses its value.
+def Constraint.different [auto ordV: Ord v] [auto ordD: Ord d] (first second: v): Constraint v d := { Constraint.link
+    first second
+    (one other => one != other) |
+  narrow = store _ =>
+    let forward := (store.value first).map (one => Remove second (Set.singleton one))
+    let backward := (store.value second).map (other => Remove first (Set.singleton other))
+    [..forward.toList, ..backward.toList]
+}
+
+--| The same meaning, checked only at the end: it prunes nothing. For a constraint whose pruning
+--| others already do more cheaply, such as an `allDifferent` stated as pairwise `different`s
+--| where they matter.
+def Constraint.checkOnly [auto ordV: Ord v] [auto ordD: Ord d] (constraint: Constraint v d): Constraint v d :=
+  { constraint | narrow = _ _ => [] }
+
 --| `variable` takes `value`.
 def Constraint.is [auto ordV: Ord v] [auto ordD: Ord d] (variable: v) (value: d): Constraint v d := {
   scope = [variable],
