@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [GOAL] Goal: in `firstBigIsBig`
@@ -38,7 +38,7 @@ expression: output
     │                                     y: Nat
     │                                     x: Nat
     │                                     rest: List Nat
-    │                                     big: (10 <= x) = False
+    │                                     big: (10 ≤ x) = False
     │                                     ih: firstBig rest = Some y → 10 ≤ y
     │                                     found: firstBig rest = Some y
     │                                     ⊢ 10 ≤ y

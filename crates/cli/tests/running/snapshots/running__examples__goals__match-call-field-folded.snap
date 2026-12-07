@@ -17,6 +17,6 @@ expression: output
  18 │   | False => ?
     │              ┬  
     │              ╰── n: Nat
-    │                  small: (n <= 1) = False
+    │                  small: (n ≤ 1) = False
     │                  ⊢ (pick n empty).items.length ≤ 100
 ────╯

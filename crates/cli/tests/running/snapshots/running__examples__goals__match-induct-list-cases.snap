@@ -10,7 +10,7 @@ expression: output
    │                                                                                                          ╰── k: Nat
    │                                                                                                              x: Nat
    │                                                                                                              xs: List Nat
-   │                                                                                                              h1: (k <= x) = False
+   │                                                                                                              h1: (k ≤ x) = False
    │                                                                                                              ih: countAbove k xs ≤ xs.length
    │                                                                                                              ⊢ countAbove k xs ≤ [x, ..xs].length
    │                                                                                                                computes to countAbove k xs ≤ Succ xs.length
