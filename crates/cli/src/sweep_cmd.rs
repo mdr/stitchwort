@@ -1156,9 +1156,29 @@ pub(super) fn lines_named<'a>(report: &'a str, path: &str) -> Vec<(u32, &'a str)
     let mut out = Vec::new();
     let needle = format!("{path}:");
     let mut error = "";
+    // Whether the diagnostic being read is one that breaks the library: a
+    // hint or warning the report also lists (an `L-COMPOSE` elsewhere in the
+    // file) must not be blamed for the error before it.
+    let mut breaking = true;
     for line in report.lines() {
-        if let Some(at) = line.find("Error: ") {
-            error = line[at + "Error: ".len()..].trim();
+        if line.starts_with('[')
+            && let Some((_, rest)) = line.split_once("] ")
+        {
+            if let Some(message) = rest.strip_prefix("Error: ") {
+                error = message.trim();
+                breaking = true;
+            } else if rest.starts_with("Goal: ") {
+                error = rest.trim();
+                breaking = true;
+            } else if rest
+                .split_once(": ")
+                .is_some_and(|(severity, _)| severity.chars().all(|c| c.is_ascii_alphabetic()))
+            {
+                breaking = false;
+            }
+        }
+        if !breaking {
+            continue;
         }
         if let Some(at) = line.find(&needle) {
             let digits: String = line[at + needle.len()..]
@@ -1315,5 +1335,24 @@ fn report(
         println!("nothing was written");
     } else {
         println!("not clean: nothing was written");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::lines_named;
+
+    /// SW-6188: a hint the report lists elsewhere in the file was blamed
+    /// for the error before it, so `lint --fix` refused a fix whose
+    /// declaration merely carried a hint.
+    #[test]
+    fn a_hint_in_the_report_is_not_blamed_for_the_error_before_it() {
+        let report = "[E-STD-BROKEN] Error: the library file doesn't check\n  note: a fault\n\
+[L-COMPOSE] Hint: write a composition\n     ╭─[ std/Vec/Vec.sw:43:46 ]\n\
+[E-UNKNOWN-NAME] Error: this needs the prelude's `Vec.append`\n     ╭─[ std/Vec/Vec.sw:153:25 ]\n";
+        assert_eq!(
+            lines_named(report, "Vec/Vec.sw"),
+            vec![(153, "this needs the prelude's `Vec.append`")]
+        );
     }
 }

@@ -59,10 +59,7 @@ theorem CommutativeRing.addLeftComm ∀ [auto ring: CommutativeRing a] (x y z: a
   _ = y + (x + z) := Add.assoc y x z
 
 --| Adding `y` and then `-y` gives back `x`.
-theorem CommutativeRing.addNegCancel ∀ [auto ring: CommutativeRing a] (x y: a): x + y + -y = x := calc x + y + -y
-  _ = x + (y + -y) := Add.assoc x y (-y)
-  _ = x + Add.zero := Eq.cong (t => x + t) (Neg.addNeg y)
-  _ = x := CommutativeRing.addZero x
+theorem CommutativeRing.addNegCancel ∀ [auto ring: CommutativeRing a] (x y: a): x + y + -y = x := Neg.addNegCancel x y
 
 --| The same summand on the right of both sides cancels.
 theorem CommutativeRing.addRightCancel ∀ [auto ring: CommutativeRing a] (x y z: a) (h: x + z = y + z): x = y := calc x
@@ -71,44 +68,20 @@ theorem CommutativeRing.addRightCancel ∀ [auto ring: CommutativeRing a] (x y z
   _ = y := CommutativeRing.addNegCancel y z
 
 --| A number that adds to `x` to make zero is `-x`.
-theorem CommutativeRing.negOfAddEqZero ∀ [auto ring: CommutativeRing a] (x y: a) (h: x + y = Add.zero): y = -x := calc y
-  _ = Add.zero + y := (Add.zeroAdd y).flipped
-  _ = x + -x + y := Eq.cong (t => t + y) (Neg.addNeg x).flipped
-  _ = x + y + -x :=
-    Eq.trans (Add.assoc x (-x) y) (Eq.trans (Eq.cong (t => x + t) (Add.comm (-x) y)) (Add.assoc x y (-x)).flipped)
-  _ = Add.zero + -x := Eq.cong (t => t + -x) h
-  _ = -x := Add.zeroAdd (-x)
+theorem CommutativeRing.negOfAddEqZero ∀ [auto ring: CommutativeRing a] (x y: a) (h: x + y = Add.zero): y = -x :=
+  Neg.negOfAddEqZero x y h
 
 --| Negating twice gives back the number.
-theorem CommutativeRing.negNeg ∀ [auto ring: CommutativeRing a] (x: a): -(-x) = x :=
-  (CommutativeRing.negOfAddEqZero (-x) x (Eq.trans (Add.comm (-x) x) (Neg.addNeg x))).flipped
+theorem CommutativeRing.negNeg ∀ [auto ring: CommutativeRing a] (x: a): -(-x) = x := Neg.negNeg x
 
 --| Zero negated is zero.
-theorem CommutativeRing.negZero ∀ [auto ring: CommutativeRing a]: -(Add.zero: a) = Add.zero :=
-  (CommutativeRing.negOfAddEqZero Add.zero Add.zero (Add.zeroAdd Add.zero)).flipped
+theorem CommutativeRing.negZero ∀ [auto ring: CommutativeRing a]: -(Add.zero: a) = Add.zero := Neg.negZero
 
 --| Negating a sum negates each summand.
-theorem CommutativeRing.negAdd ∀ [auto ring: CommutativeRing a] (x y: a): -(x + y) = -x + -y :=
-  (CommutativeRing.negOfAddEqZero
-    (x + y)
-    (-x + -y)
-    (calc x + y + (-x + -y)
-      _ = x + (y + (-x + -y)) := Add.assoc x y (-x + -y)
-      _ = x + (-x + (y + -y)) := Eq.cong (t => x + t) (CommutativeRing.addLeftComm y (-x) (-y))
-      _ = x + (-x + Add.zero) := Eq.cong (t => x + (-x + t)) (Neg.addNeg y)
-      _ = x + -x := Eq.cong (t => x + t) (CommutativeRing.addZero (-x))
-      _ = Add.zero := Neg.addNeg x)).flipped
+theorem CommutativeRing.negAdd ∀ [auto ring: CommutativeRing a] (x y: a): -(x + y) = -x + -y := Neg.negAdd x y
 
 --| Subtracting is adding the negative.
-theorem CommutativeRing.subEq ∀ [auto ring: CommutativeRing a] (x y: a): x - y = x + -y := calc x - y
-  _ = x + -y + y - y :=
-    Eq.cong
-      (t => t - y)
-      (calc x
-        _ = x + Add.zero := (CommutativeRing.addZero x).flipped
-        _ = x + (-y + y) := Eq.cong (t => x + t) (Eq.trans (Add.comm (-y) y) (Neg.addNeg y)).flipped
-        _ = x + -y + y := (Add.assoc x (-y) y).flipped)
-  _ = x + -y := Sub.addSub (x + -y) y
+theorem CommutativeRing.subEq ∀ [auto ring: CommutativeRing a] (x y: a): x - y = x + -y := Neg.subEqAddNeg x y
 
 -- Multiplying
 
