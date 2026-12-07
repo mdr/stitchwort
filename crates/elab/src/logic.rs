@@ -405,7 +405,7 @@ fn decided(
             );
             return Err(e.with_label(cond.span(), "this is a proposition, and nothing decides it"));
         }
-        Err(e) => return Err(e),
+        Err(e) => return Err(crate::check::effectful_equation_note(cx, cond, &prop, e)?),
     };
     Ok(Some(Condition::Decided { prop, decision }))
 }

@@ -10528,8 +10528,9 @@ fn decide_to_bool(
 /// An error from deciding `a = b` (or `a != b`) where the sides are a
 /// computation type: `=` compares values, but a computation performs an
 /// effect, so the error points at the operator and says to bind it first
-/// (SW-6191).
-fn effectful_equation_note(
+/// (SW-6191). Shared with an `if` condition's proposition reading
+/// (`logic::decided`).
+pub(crate) fn effectful_equation_note(
     cx: &Ctx,
     expr: &Expr,
     term: &Term,
