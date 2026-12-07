@@ -9,8 +9,9 @@
 --| Build one with `Rat.fraction n d` (`n / d`, any `Int` over a positive
 --| `Nat`), `Rat.ofInt`, `Rat.ofNat` or `n.toRat`. `+`, `-`, `*` and prefix `-`
 --| work through the `Add`, `Sub`, `Mul` and `Neg` instances; dividing is
---| [`Rat.div`] and the reciprocal [`Rat.inv`], each taking a proof that the
---| divisor isn't 0, found by `auto` for a closed number. `${x}` shows `3/4`,
+--| [`Rat.div`] and the reciprocal [`Rat.inv`], total as `Nat`'s and `Int`'s
+--| division is: dividing by 0 gives 0 ([`Rat.divChecked`] gives an `Option`
+--| instead). `${x}` shows `3/4`,
 --| `-1/2` or `5`. Numeric literals and `/` are `Nat`, `Int` and `Float` only,
 --| so `Rat.fraction 1 2`, not `1/2`.
 --|
@@ -268,20 +269,38 @@ def Rat.sub (x y: Rat): Rat := Rat.add x (Rat.neg y)
 def Rat.mul (x y: Rat): Rat :=
   Rat.fraction (x.num * y.num) (x.den * y.den) [positive := Nat.mulPos x.den y.den x.denPos y.denPos]
 
+--| `==` on rationals: equal exactly when their numerators and denominators are.
+-- Written by hand: `Rat`'s proof fields depend on its data.
+instance Rat.instDecEq: DecEq Rat := {
+  decide = x y =>
+    if sameNum: x.num = y.num then
+      if sameDen: x.den = y.den then Decidable.yes (Rat.ext x y sameNum sameDen)
+      else Decidable.no (e => sameDen (Eq.cong (.den) e))
+    else Decidable.no (e => sameNum (Eq.cong (.num) e))
+}
+
 --| Only 0 has numerator 0.
 theorem Rat.numNonzero ∀ (x: Rat) (nonzero: x ≠ Rat.zero): x.num ≠ 0 := zero =>
   let reduced := x.reduced
   let one: x.den = 1 := Eq.trans (Nat.gcdZeroLeft x.den).flipped (rewrite zero at reduced then reduced)
   nonzero (Rat.ext x Rat.zero zero one)
 
---| The reciprocal `1 / x`, for `x` that isn't 0: `Rat.inv (Rat.fraction (-2) 3)`
---| is `-3/2`.
-def Rat.inv (x: Rat) [auto nonzero: x ≠ Rat.zero]: Rat :=
-  Rat.fraction (x.num.sign * x.den.toInt) x.num.natAbs [positive := Int.natAbsPos x.num (Rat.numNonzero x nonzero)]
+--| The reciprocal `1 / x`: `Rat.inv (Rat.fraction (-2) 3)` is `-3/2`. The
+--| reciprocal of 0 is 0, as dividing by 0 gives 0 for `Nat` and `Int`
+--| (`Rat.invZero`); lemmas that need a number that isn't 0 take it as a
+--| hypothesis.
+def Rat.inv (x: Rat): Rat :=
+  if nonzero: x ≠ Rat.zero then
+    Rat.fraction (x.num.sign * x.den.toInt) x.num.natAbs [positive := Int.natAbsPos x.num (Rat.numNonzero x nonzero)]
+  else Rat.zero
 
---| `x / y`, for `y` that isn't 0: `x * Rat.inv y`. Dividing by a variable
---| needs the proof, as from `if nonzero: y ≠ Rat.zero then x.div y else …`.
-def Rat.div (x y: Rat) [auto nonzero: y ≠ Rat.zero]: Rat := Rat.mul x (Rat.inv y [nonzero := nonzero])
+--| `x / y`: `x * Rat.inv y`. Dividing by 0 gives 0, as for `Nat` and `Int`
+--| (`Rat.divZero`); [`Rat.divChecked`] gives `None` instead.
+def Rat.div (x y: Rat): Rat := Rat.mul x (Rat.inv y)
+
+--| `x / y`, or `None` when `y` is 0: `Rat.divChecked (Rat.fraction 1 2) Rat.zero`
+--| is `None`.
+def Rat.divChecked (x y: Rat): Option Rat := if y == Rat.zero then None else Some (Rat.div x y)
 
 -- Adding and multiplying fractions: a sum or product with a `Rat.fraction` is
 -- the fraction of the sum or product, so the laws below are equations of
@@ -439,16 +458,6 @@ theorem Rat.addSub ∀ (x y: Rat): Rat.sub (Rat.add x y) y = x :=
 
 -- Instances
 
---| `==` on rationals: equal exactly when their numerators and denominators are.
--- Written by hand: `Rat`'s proof fields depend on its data.
-instance Rat.instDecEq: DecEq Rat := {
-  decide = x y =>
-    if sameNum: x.num = y.num then
-      if sameDen: x.den = y.den then Decidable.yes (Rat.ext x y sameNum sameDen)
-      else Decidable.no (e => sameDen (Eq.cong (.den) e))
-    else Decidable.no (e => sameNum (Eq.cong (.num) e))
-}
-
 --| `+` on rationals (`Rat.add`).
 instance Rat.instAdd: Add Rat :=
   { zero = Rat.zero, add = Rat.add, zeroAdd = Rat.zeroAdd, assoc = Rat.addAssoc, comm = Rat.addComm }
@@ -523,6 +532,10 @@ test "rat: *" := Rat.fraction 2 3 * Rat.fraction 3 4 == Rat.fraction 1 2
 test "rat: inv and div" :=
   Rat.inv (Rat.fraction (-2) 3) == Rat.fraction (-3) 2
     ∧ Rat.div (Rat.fraction 1 2) (Rat.fraction 3 4) == Rat.fraction 2 3
+test "rat: dividing by 0 gives 0" := Rat.div (Rat.fraction 1 2) Rat.zero == Rat.zero ∧ Rat.inv Rat.zero == Rat.zero
+test "rat: divChecked" :=
+  Rat.divChecked (Rat.fraction 1 2) Rat.zero == None
+    ∧ Rat.divChecked (Rat.fraction 1 2) (Rat.ofNat 2) == Some (Rat.fraction 1 4)
 test "rat: <" :=
   Rat.fraction 1 3 < Rat.fraction 1 2 ∧ Rat.fraction (-1) 2 < Rat.zero ∧ Rat.fraction 2 4 ≤ Rat.fraction 1 2
 test "rat: show" :=
