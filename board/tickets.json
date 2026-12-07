@@ -46863,13 +46863,13 @@
     {
       "id": 6235,
       "title": "[Opus] Flip the decimal default to Rat (D4004); notes, docs, examples walked one by one (rat-default-decimals.md §9.2)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "feature"
       ],
-      "body": "Needs D4004.\n\nMatt answered D4004 yes, 7 Dec. Next after SW-6234, with SW-6237 (Float tests) in the same lane.",
+      "body": "Needs D4004.\n\nMatt answered D4004 yes, 7 Dec. Next after SW-6234, with SW-6237 (Float tests) in the same lane.\n\nLane (Opus, 7 Dec): done on lane/SW-6235, commit 7e99036fb. DECIMAL_DEFAULT is Rat; a decimal loads Std.Rat too (one-line untyped-decimal check --no-cache 1.25 s -> 1.87 s; a decimal-free file unchanged at 0.41 s; import_cost Float program 12.1M -> 21.2M steps, bound re-recorded). New notes: % beside a defaulted decimal (rat-default-remainder), a decimal at Nat/Int names .toRat and Float.ofNat/ofInt (rat-default-nat-operand). Every literal-only site in examples, guide, float gate, CLI float tests and std Float read one by one; those about doubles say Float. Prelude hashes unchanged; example hash moves are Ann nodes from (x: Float) and the rat-literals tests that now mean Rat. Docs: syntax.md, guide ch. 2 and 6, Float.sw header. To review.",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
@@ -46891,13 +46891,13 @@
     {
       "id": 6237,
       "title": "[Sonnet] Std Float's literal-only tests say Float, read one by one (rat-default-decimals.md §9.4; with D4004 stage)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "feature"
       ],
-      "body": "Needs D4004.",
+      "body": "Needs D4004.\n\nLane (Opus, 7 Dec, with SW-6235): std Float literal-only tests say Float, read one by one: about 25 tests in Float/Theory.sw and 2 in Float/Float.sw; five proofs that used 0.0.bits on a literal now write Float.bits 0.0 (proof terms and prelude hashes unchanged). std test Float: 65 passed. Commit 7e99036fb on lane/SW-6235. To review.",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
