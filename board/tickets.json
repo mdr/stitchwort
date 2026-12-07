@@ -1,5 +1,5 @@
 {
-  "next": 6194,
+  "next": 6195,
   "tickets": [
     {
       "id": 47,
@@ -46144,12 +46144,28 @@
     {
       "id": 6193,
       "title": "Vec/NonEmptyList bracket printing: round-trip in generic argument positions, projections and ==; print Succ (Succ n) as n + 2",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-6192 (7 Dec). Bracket printing for Vec and NonEmptyList now round-trips on the left of = and ≠ (annotated) and as a dot receiver (plain call). Still not covered: brackets as an argument to a generic parameter (Some [x, ..v], tuple parts, List (Vec …) on the left of =), a NonEmptyList projection on brackets ([x, ..xs].head reads as List.head), and == / !=. A general fix tracks the expected type per position in the printer. Also: the annotation's length prints Succ (Succ n) rather than n + 2 (printer-wide), and a stray doc line above bare_test in crates/core/src/pretty.rs. Opus, est. 40 min.\n",
+      "body": "From SW-6192 (7 Dec). Bracket printing for Vec and NonEmptyList now round-trips on the left of = and ≠ (annotated) and as a dot receiver (plain call). Still not covered: brackets as an argument to a generic parameter (Some [x, ..v], tuple parts, List (Vec …) on the left of =), a NonEmptyList projection on brackets ([x, ..xs].head reads as List.head), and == / !=. A general fix tracks the expected type per position in the printer. Also: the annotation's length prints Succ (Succ n) rather than n + 2 (printer-wide), and a stray doc line above bare_test in crates/core/src/pretty.rs. Opus, est. 40 min.\n\nMerged 7 Dec: brackets bare only where the checked-against type is fixed; left of =/≠ carries the equation type; generic argument ([x, ..v]: Vec _ _); projections become calls; == needed nothing. goals.rs accepts a printer-ascribed lemma (223 to 230 lemmas). Model result: Opus, worked, 19 min (est. 40).",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": [
+        "33f0186fa",
+        "e577cce1d"
+      ]
+    },
+    {
+      "id": 6194,
+      "title": "Printer: Succ (Succ n) as n + 2 everywhere; fewer bracket annotations in branches, lambdas and let values",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "goal-as-written",
+      "body": "From SW-6193 (7 Dec): the printer shows Succ (Succ n) everywhere (nat_parts' k + n form is used only for ranges), so annotations read Vec Nat (Succ (Succ n)). Print Succ chains over a variable as n + 2 printer-wide (goals, hover, messages); many snapshots move (migration cost doesn't count). Also trim over-annotation of brackets in if/match branches, lambda bodies and let values by tracking the expected type there. Opus, est. 40 min.\n",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
