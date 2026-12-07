@@ -46941,13 +46941,13 @@
     {
       "id": 6240,
       "title": "[Sonnet] Constraint solver proofs step 3: propagateKeeps, deduceForced, deduceConflict",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "proof"
       ],
-      "body": "Matt 7 Dec (docs/reviews/constraint-solver-proofs.md, Decisions): proceed with steps 1-5. Requested by the AoC 2018 session. Statements are Fable's drafts: a false one stops the lane and goes to Matt (D3688/D3682). ~30 min. After step 2.",
+      "body": "Matt 7 Dec (docs/reviews/constraint-solver-proofs.md, Decisions): proceed with steps 1-5. Requested by the AoC 2018 session. Statements are Fable's drafts: a false one stops the lane and goes to Matt (D3688/D3682). ~30 min. After step 2.\n\nStep 3 done on lane/SW-6240 (4f7732f09): propagateKeeps, deduceForced, deduceConflict proved in aoc/src/Aoc/Common/Proofs/Propagation.sw, no hypotheses beyond the doc drafts; audit 0 failed; break check done. Model result: Sonnet, worked, ~15 min (est. 30).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
