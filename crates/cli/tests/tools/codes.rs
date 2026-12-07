@@ -43,17 +43,14 @@ fn registry() -> BTreeSet<String> {
 
 /// A code of the registry with no entry, for the tests of what an
 /// unexplained code prints: the first, so that adding an entry moves the
-/// test on to the next one.
-fn unexplained() -> String {
-    registry()
-        .into_iter()
-        .find(|code| {
-            !root()
-                .join("docs/codes")
-                .join(format!("{code}.md"))
-                .exists()
-        })
-        .expect("a code with no explanation yet")
+/// test on to the next one. None once every code is explained.
+fn unexplained() -> Option<String> {
+    registry().into_iter().find(|code| {
+        !root()
+            .join("docs/codes")
+            .join(format!("{code}.md"))
+            .exists()
+    })
 }
 
 /// The `E-`, `W-` and `L-` codes in `text` that are the whole of a
@@ -235,9 +232,21 @@ fn explain_prints_entry_and_unexplained() {
     assert!(out.starts_with("# E-TYPE-MISMATCH: "), "{out}");
     assert!(out.contains("```sw broken"), "{out}");
     let unexplained = unexplained();
-    let (status, out, _) = stitchwort(&["explain", &unexplained], &cwd);
-    assert_eq!(status, Some(0));
-    assert_eq!(out.trim(), format!("{unexplained}: no explanation yet"));
+    match unexplained {
+        Some(code) => {
+            let (status, out, _) = stitchwort(&["explain", &code], &cwd);
+            assert_eq!(status, Some(0));
+            assert_eq!(out.trim(), format!("{code}: no explanation yet"));
+        }
+        None => {
+            // Every code is explained, so there is nothing to print this for.
+            let (status, out, _) = stitchwort(&["explain", "--list", "--json"], &cwd);
+            assert_eq!(status, Some(0));
+            let json: serde_json::Value = serde_json::from_str(&out).expect("JSON");
+            let codes = json["codes"].as_array().expect("codes");
+            assert!(codes.iter().all(|c| c["explained"] == true), "{out}");
+        }
+    }
 }
 
 #[test]
@@ -259,7 +268,9 @@ fn explain_list_json() {
     assert_eq!(find("E-PARSE")["explained"], true);
     assert_eq!(find("E-PARSE")["title"], "Syntax error");
     let unexplained = unexplained();
-    assert_eq!(find(&unexplained)["explained"], false);
-    assert!(find(&unexplained)["title"].is_null());
+    if let Some(code) = unexplained {
+        assert_eq!(find(&code)["explained"], false);
+        assert!(find(&code)["title"].is_null());
+    }
     assert_eq!(codes.len(), registry().len());
 }
