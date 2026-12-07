@@ -1651,6 +1651,7 @@ impl Elaborator {
                 {
                     let (d, fatal) = *d;
                     let duplicate = d.code == "E-DUPLICATE" && fatal;
+                    let error_at = d.primary_span();
                     diagnostics.push((item.position, d));
                     if fatal {
                         left_out.insert(index);
@@ -1666,6 +1667,30 @@ impl Elaborator {
                             && !left_out.contains(first)
                         {
                             self.unit.module.items[*first].status = Status::Failed;
+                            // The duplicate is its error, which what
+                            // uses it waits for: the summary counts it,
+                            // not them.
+                            let name = self.unit.module.items[*first].name.clone();
+                            self.unit
+                                .module
+                                .error_sources
+                                .insert(*first, (name.clone(), error_at));
+                            let namespace = self.unit.module.namespace.clone().unwrap_or_default();
+                            let log = &mut self.session.failed_decls;
+                            log.retain(|f| (&f.namespace, &f.name) != (&namespace, &name));
+                            log.push(crate::FailedDecl {
+                                namespace,
+                                name: name.clone(),
+                                theorem: matches!(
+                                    items[*first].decl,
+                                    Decl::Signature { theorem: true, .. }
+                                ),
+                                test: false,
+                                root: name,
+                                error_at,
+                                own: true,
+                                hidden: false,
+                            });
                         }
                     } else {
                         self.unit.module.items[index].status = Status::Failed;

@@ -595,6 +595,25 @@ fn a_member_of_a_failed_group_without_an_error_is_not_blamed_for_the_others() {
     );
 }
 
+/// SW-3784: `a` is defined twice, so `E-DUPLICATE` is the one error; `b`,
+/// which uses it, waits for it and is not counted as an error of its own.
+#[test]
+fn a_use_of_a_duplicate_waits_and_is_not_counted_as_an_error() {
+    let dir = source_project(
+        "duplicate",
+        "namespace A\n\ndef a: Nat := 1\n\ndef a: Nat := 2\n\ndef b: Nat := a + notThere\n",
+        "namespace B\n\ndef b: Nat := 1\n\ntest \"b\" := b == 1\n",
+    );
+    let (_, stderr, _) = project_tests(&dir, &["--no-cache"]);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(stderr.contains("1 error: in `A.a`"), "{stderr}");
+    assert!(
+        stderr.contains("1 declaration can't be checked until an error is fixed:"),
+        "{stderr}"
+    );
+    assert!(stderr.contains("A.b"), "{stderr}");
+}
+
 /// SW-3006: both bodies of `f` and `g` check, but the kernel refuses the
 /// group for `g`'s own call, which doesn't decrease. The error is in `g`:
 /// `f` is not blamed for it, and what uses `f` is told it needs `g`, at the
