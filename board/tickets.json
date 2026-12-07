@@ -46428,12 +46428,12 @@
     {
       "id": 6210,
       "title": "decreasing through Effect.bindDv/bindIn: build the congruence proof in decreasing.rs (row-polymorphic recursion)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "effects-native",
-      "body": "From SW-6208 item 3 (7 Dec): decreasing can't follow recursion through Effect.bindDv / Effect.bindIn (row-polymorphic {e} functions): it asks for Effect.bindDvCong, which can't be stated in std (an equation between CompD d row b / CompIn row b computations is run, not compared: pure_first in check.rs; gap recorded in docs/proposals/effect-polymorphism.md ~1700). Orchestrator's call: option (b), decreasing.rs builds the congruence proof for Effect.bindDv and Effect.bindIn itself as Eq.cong over Quot.funext (now in core, SW-6208), and the message stops pointing at an unstatable lemma.\nProbe (accept example examples/accept/decreasing-effect-row.sw, failing before):\n  def f (n: Nat) (g: Nat -> {e} Nat): {e} Nat\n      decreasing n\n  :=\n    match n with\n      | Zero => g 0\n      | Succ m =>\n        let a := f m g\n        let b := f m g\n        a + b\nOpus, est. 45 min.\n",
+      "body": "From SW-6208 item 3 (7 Dec): decreasing can't follow recursion through Effect.bindDv / Effect.bindIn (row-polymorphic {e} functions): it asks for Effect.bindDvCong, which can't be stated in std (an equation between CompD d row b / CompIn row b computations is run, not compared: pure_first in check.rs; gap recorded in docs/proposals/effect-polymorphism.md ~1700). Orchestrator's call: option (b), decreasing.rs builds the congruence proof for Effect.bindDv and Effect.bindIn itself as Eq.cong over Quot.funext (now in core, SW-6208), and the message stops pointing at an unstatable lemma.\nProbe (accept example examples/accept/decreasing-effect-row.sw, failing before):\n  def f (n: Nat) (g: Nat -> {e} Nat): {e} Nat\n      decreasing n\n  :=\n    match n with\n      | Zero => g 0\n      | Succ m =>\n        let a := f m g\n        let b := f m g\n        a + b\nOpus, est. 45 min.\n\nDone (Opus, 7 Dec, ~20 min of 45): congruence::lookup builds bindDv/bindIn's congruence (Eq.cong over Quot.funext, annotated, kernel-checked where used; same validator as written lemmas); CongDesc holds a proof term + display name. Example examples/accept/decreasing-effect-row.sw: bindDv (pure + {Fail} callers) and bindIn (row stored in a data type, type Step (e: Effects), which gives e no divergence index); both failed before with the no-…Cong error. Commit 98051825d.",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
