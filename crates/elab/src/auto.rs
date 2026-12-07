@@ -1286,12 +1286,36 @@ fn lex_less(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Option<Term>> {
         return Ok(Some(Term::ctor(lex, 0, vec![proof])));
     }
     let second = less_than(cx, &a2, &b2)?;
-    attempt(cx, |cx| {
+    let by_computing = attempt(cx, |cx| {
         if !cx.unify(&a1, &b1)? {
             return Ok(None);
         }
         match prove(cx, &second, depth + LEVEL) {
             Ok(proof) => Ok(Some(Term::ctor(lex, 1, vec![Term::Refl, proof]))),
+            Err(e) => give_up_on(e),
+        }
+    })?;
+    if by_computing.is_some() {
+        return Ok(by_computing);
+    }
+    // The first part isn't the same by computation: a hypothesis in scope
+    // (`same: a' = a`) may say so, found as any other goal is.
+    let nat = Rc::new(Value::Data(
+        builtin_data(cx, Builtin::Nat)?,
+        Vec::new().into(),
+    ));
+    let same = Value::Eq(
+        nat.into(),
+        Rc::new(a1.clone()).into(),
+        Rc::new(b1.clone()).into(),
+    );
+    attempt(cx, |cx| {
+        let same_proof = match prove(cx, &same, depth + LEVEL) {
+            Ok(proof) => proof,
+            Err(e) => return give_up_on(e),
+        };
+        match prove(cx, &second, depth + LEVEL) {
+            Ok(proof) => Ok(Some(Term::ctor(lex, 1, vec![same_proof, proof]))),
             Err(e) => give_up_on(e),
         }
     })
