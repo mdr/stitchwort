@@ -1,5 +1,5 @@
 {
-  "next": 6213,
+  "next": 6214,
   "tickets": [
     {
       "id": 47,
@@ -46277,15 +46277,18 @@
     {
       "id": 6200,
       "title": "Rewrite goal read-back step cap; glue the accept/reject-only without_glue sites (SW-6198 survey)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "From SW-6198 (7 Dec): (1) rewrite reads a goal that mentions a slow call fully computed (116.9M steps in the probe: theorem onTheGoal ∀ (x k b: Nat) (big: depthAt k (slow x) = b): depthAt k (slow x) + 0 = b := rewrite big); give it the READ_STEPS cap. (2) Glue the accept/reject-only kernel::without_glue sites from SW-6198's survey (rewrite.rs:2921 first, check.rs:2669, :9427, cases.rs:2204/2212, rewrite.rs:2265/2642, matching/as_written.rs:683/694), each with a probe. (3) Day 5's original part2Members still 136M. Opus, est. 45 min.\n",
+      "body": "From SW-6198 (7 Dec): (1) rewrite reads a goal that mentions a slow call fully computed (116.9M steps in the probe: theorem onTheGoal ∀ (x k b: Nat) (big: depthAt k (slow x) = b): depthAt k (slow x) + 0 = b := rewrite big); give it the READ_STEPS cap. (2) Glue the accept/reject-only kernel::without_glue sites from SW-6198's survey (rewrite.rs:2921 first, check.rs:2669, :9427, cases.rs:2204/2212, rewrite.rs:2265/2642, matching/as_written.rs:683/694), each with a probe. (3) Day 5's original part2Members still 136M. Opus, est. 45 min.\n\nMerged 7 Dec: part 2 (rewrite check_motive 302.4M->2.1K, proof_expected 201.6M->1.6K, is_proposition 201.6M->1.1K, transport_along switched unprobed); 3 check_work probes. Part 1 blocked by conversion computing slow calls on both sides -> SW-6213. Part 3 not looked at. Model result: Opus, worked (part 1 blocked), 19 min (est. 45).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "283ffc6ae",
+        "73fea035f"
+      ]
     },
     {
       "id": 6201,
@@ -46463,6 +46466,19 @@
       "labels": [],
       "epic": "effects-native",
       "body": "From SW-6210 (7 Dec): docs/proposals/partial-stage-3.md 2.2 says a row variable in {A | e} gets no divergence index, but in practice it gets one (a theorem over g: Nat -> {Fail | e} Nat reports e may be partial); only a row stored in a data type got none. Bring the section up to date with the code (effects.rs bind_term). Paper, Sonnet, est. 15 min.\n",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6213,
+      "title": "Lazier conversion of calls differing in one argument; then cap rewrite hypothesis read; survey remaining without_glue sites",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "From SW-6200 (7 Dec): conversion computes a slow glued call on both sides when only another argument differs (heavy + k vs heavy + k'): compare heads and arguments first, unfold only when that fails. This blocks capping rewrite's hypothesis read (rewrite::hypothesis_as_written; the completeness check as_written::hidden_copy then needs the side computed; a left_needs_any attempt went 116.9M -> 235.8M through this). Probe: theorem onTheGoal ∀ (x k b: Nat) (big: depthAt k (slow x) = b): depthAt k (slow x) + 0 = b := rewrite big (116.9M; SW-6200's perf-log entry has the definitions). Then cap the hypothesis read. Orchestrator's call: lazier conversion, not a new W-REWRITE-UNCONFIRMED. Also: survey the remaining kernel::without_glue sites (lib.rs x3, method_cost.rs, derive_decide.rs, cases.rs:4187, rewrite.rs, matching/as_written.rs) for yes/no-only ones. Opus (conversion is kernel-adjacent: if the change is in the kernel's conversion, docs/core.md and a Fable review). Est. 60 min.\n",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
