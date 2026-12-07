@@ -110,14 +110,13 @@ def Description.mentions (description: Description): List LocationName := match 
 type Place = { x: Rat, y: Rat }
 
 instance Place.instVectorSpace: VectorSpace Place := {
-  zero = { x = Rat.zero, y = Rat.zero },
+  zero = { x = 0, y = 0 },
   add = one other => { x = one.x + other.x, y = one.y + other.y },
   sub = one other => { x = one.x - other.x, y = one.y - other.y },
   scale = factor place => { x = factor * place.x, y = factor * place.y }
 }
 
-def Coordinates.toPlace (coordinates: Coordinates): Place :=
-  { x = Rat.ofInt coordinates.x, y = Rat.ofInt coordinates.y }
+def Coordinates.toPlace (coordinates: Coordinates): Place := { x = coordinates.x.toRat, y = coordinates.y.toRat }
 
 --| `None` unless the place is a whole point.
 def Place.toCoordinates (place: Place): Option Coordinates :=
@@ -127,12 +126,11 @@ def Place.toCoordinates (place: Place): Option Coordinates :=
 --| difference from the origin, and a midpoint doubled is the two ends added.
 def Instruction.equation (instruction: Instruction): LinearEquation LocationName Place :=
   let location := instruction.location
-  let two := Rat.ofNat 2
   match instruction.description with
-    | At coordinates => LinearEquation.fromTerms [(location, Rat.one)] coordinates.toPlace
-    | OffsetFrom offset origin => LinearEquation.fromTerms [(location, Rat.one), (origin, -Rat.one)] offset.toPlace
+    | At coordinates => LinearEquation.fromTerms [(location, 1)] coordinates.toPlace
+    | OffsetFrom offset origin => LinearEquation.fromTerms [(location, 1), (origin, -1)] offset.toPlace
     | Between first second =>
-      LinearEquation.fromTerms [(location, two), (first, -Rat.one), (second, -Rat.one)] Place.instVectorSpace.zero
+      LinearEquation.fromTerms [(location, 2), (first, -1), (second, -1)] Place.instVectorSpace.zero
 
 --| Every instruction holds, each as a constraint of its own, so a conflict names it, and all
 --| together, so what only the instructions taken together fix is settled too.

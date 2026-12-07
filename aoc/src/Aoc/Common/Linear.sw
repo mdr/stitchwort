@@ -25,7 +25,7 @@ type LinearEquation (v d: Type) [auto ordV: Ord v] = {
 
 --| The terms given, with a variable's coefficients added up when it appears more than once.
 def LinearEquation.fromTerms [auto ordV: Ord v] (terms: List (v, Rat)) (constant: d): LinearEquation v d :=
-  { terms = Map.fromListWith terms Rat.add |> .filter (_ coefficient => coefficient != Rat.zero), constant }
+  { terms = Map.fromListWith terms Rat.add |> .filter (_ coefficient => coefficient != 0), constant }
 
 --| Each term's coefficient times its value, added up, if every variable has a value.
 def LinearEquation.sum [auto ordV: Ord v] [auto space: VectorSpace d] (equation: LinearEquation v d) (values: Map v d):
@@ -59,8 +59,8 @@ def LinearEquation.minus [auto ordV: Ord v] [auto space: VectorSpace d] (equatio
     LinearEquation v d :=
   {
     terms = other.terms.foldLeft equation.terms (acc variable coefficient =>
-      acc.insert variable ((acc.get variable).getOrElse Rat.zero - factor * coefficient))
-      |> .filter (_ coefficient => coefficient != Rat.zero),
+      acc.insert variable ((acc.get variable).getOrElse 0 - factor * coefficient))
+      |> .filter (_ coefficient => coefficient != 0),
     constant = space.sub equation.constant (space.scale factor other.constant)
   }
 
@@ -88,7 +88,7 @@ def Linear.reduce [auto ordV: Ord v] [auto ordD: Ord d] [auto space: VectorSpace
       -- A solved row brings in only variables that are no row's pivot, so one pass clears them all.
       let reduced := equation.terms.foldLeft equation (acc variable _ =>
         match solved.get variable with
-          | Some row => acc.minus ((acc.terms.get variable).getOrElse Rat.zero) row
+          | Some row => acc.minus ((acc.terms.get variable).getOrElse 0) row
           | None => acc)
       match Linear.pivotOf reduced.terms.toList with
         | None => if reduced.constant == space.zero then Linear.reduce solved rest else None
