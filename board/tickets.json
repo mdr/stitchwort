@@ -46847,13 +46847,13 @@
     {
       "id": 6234,
       "title": "[Opus] Decimals wait for their type like whole numerals (let h := 0.5 then r + h is a Rat); default stays Float; remove ladder step 2 and rat_leaf_decides (rat-default-decimals.md §9.1)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
         "feature"
       ],
-      "body": "Not waiting on Matt (lane call in the note). docs/proposals/rat-default-decimals.md §9.1.",
+      "body": "Not waiting on Matt (lane call in the note). docs/proposals/rat-default-decimals.md §9.1.\n\nLane (Opus, 7 Dec): decimals wait for their type (queue_decimal, a Decimal default rung before Nat's); default Float via numbers::DECIMAL_DEFAULT, the one place to flip for SW-6235. Ladder step 2 and rat_leaf_decides removed; a group with a decimal, or a leaf whose type a waiting decimal will settle, waits whole (Float has no Add). rat-literal-untyped-decimal moved to accept; new reject rat-literal-let-both. Let-bound method (let x := 2.5; x.floor) resolves. Hashes: only new/renamed tests in rat-literals; prelude unchanged; trip-journal check output identical.\n",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
