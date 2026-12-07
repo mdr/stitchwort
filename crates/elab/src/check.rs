@@ -10519,7 +10519,74 @@ fn decide_to_bool(
     {
         return Ok(None);
     }
-    decide_or_wait(cx, expr.span(), term, expected, Depth::Value).map(Some)
+    match decide_or_wait(cx, expr.span(), term, expected, Depth::Value) {
+        Ok(term) => Ok(Some(term)),
+        Err(error) => Err(effectful_equation_note(cx, expr, term, error)?),
+    }
+}
+
+/// An error from deciding `a = b` (or `a != b`) where the sides are a
+/// computation type: `=` compares values, but a computation performs an
+/// effect, so the error points at the operator and says to bind it first
+/// (SW-6191). Shared with an `if` condition's proposition reading
+/// (`logic::decided`).
+pub(crate) fn effectful_equation_note(
+    cx: &Ctx,
+    expr: &Expr,
+    term: &Term,
+    mut error: Diagnostic,
+) -> Result<Diagnostic> {
+    let Expr::Binary(op @ (BinOp::Eq | BinOp::Ne(_)), left, right, at) = expr else {
+        return Ok(error);
+    };
+    // `a != b` is `Not (a = b)`, so the equation is under the `Not`.
+    let eq = if let eq @ Term::Eq(..) = term.strip_loc() {
+        eq
+    } else {
+        let (head, args) = term.spine();
+        match (head, args.as_slice()) {
+            (Term::Def(not), [eq]) if Some(*not) == cx.g().env.registry().def(Builtin::Not) => {
+                eq.strip_loc()
+            }
+            _ => return Ok(error),
+        }
+    };
+    let Term::Eq(Some(ty), ..) = eq else {
+        return Ok(error);
+    };
+    let ty = cx.eval(ty)?;
+    if !effects::is_comp_type(cx, &ty)? {
+        return Ok(error);
+    }
+    let op = crate::numbers::op_text(*op);
+    // The side written as a computation call, so the note can quote it.
+    let note = if effects::passed_operand(cx, left)? {
+        let side = crate::queue::syntax(left);
+        let other = crate::queue::syntax(right);
+        format!(
+            "`{side}` is a computation (`{}`): it performs an effect, not a value to compare. \
+             Bind it first, `let m := {side}`, then compare `m {op} {other}`",
+            cx.show(&ty)
+        )
+    } else if effects::passed_operand(cx, right)? {
+        let side = crate::queue::syntax(right);
+        let other = crate::queue::syntax(left);
+        format!(
+            "`{side}` is a computation (`{}`): it performs an effect, not a value to compare. \
+             Bind it first, `let m := {side}`, then compare `{other} {op} m`",
+            cx.show(&ty)
+        )
+    } else {
+        format!(
+            "a side is a computation (`{}`): it performs an effect, not a value to compare. \
+             Bind it first, `let m := …`, then compare the bound value",
+            cx.show(&ty)
+        )
+    };
+    error.labels.clear();
+    Ok(error
+        .with_label(*at, format!("this `{op}` compares values"))
+        .with_note(note))
 }
 
 /// Where [`decision_blocker`] looks for a placeholder.
