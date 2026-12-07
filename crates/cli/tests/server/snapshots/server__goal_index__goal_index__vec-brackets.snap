@@ -88,5 +88,89 @@ expression: json
       65
     ],
     "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "n",
+          "type": "Nat"
+        },
+        {
+          "name": "u",
+          "type": "Vec Nat n"
+        },
+        {
+          "name": "v",
+          "type": "Vec Nat n"
+        }
+      ],
+      "lemma": "theorem appendedGoal1 (n: Nat) (u: Vec Nat n) (v: Vec Nat n): [..u, ..v] = [..v, ..u] := ?",
+      "target": "[..u, ..v] = [..v, ..u]"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "n: Nat\nu: Vec Nat n\nv: Vec Nat n\n⊢ [..u, ..v] = [..v, ..u]",
+        "range": [
+          11,
+          72,
+          11,
+          73
+        ]
+      }
+    ],
+    "message": "in `appended`",
+    "notes": [],
+    "range": [
+      11,
+      72,
+      11,
+      73
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "u",
+          "type": "Vec Nat 2"
+        },
+        {
+          "name": "v",
+          "type": "Vec Nat 2"
+        }
+      ],
+      "lemma": "theorem leftNestedGoal1 (u: Vec Nat 2) (v: Vec Nat 2): [..u, ..v].append v = [..u, ..v, ..v] := ?",
+      "target": "[..u, ..v].append v = [..u, ..v, ..v]"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "u: Vec Nat 2\nv: Vec Nat 2\n⊢ [..u, ..v].append v = [..u, ..v, ..v]",
+        "range": [
+          13,
+          104,
+          13,
+          105
+        ]
+      }
+    ],
+    "message": "in `leftNested`",
+    "notes": [],
+    "range": [
+      13,
+      104,
+      13,
+      105
+    ],
+    "severity": "goal"
   }
 ]
