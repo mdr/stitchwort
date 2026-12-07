@@ -17103,7 +17103,7 @@
     {
       "id": 3567,
       "title": "[Sonnet] match h with | () doesn't close h: Succ n = 0 (E-NOT-EMPTY), though it closes False = True (from SW-3565)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -17113,10 +17113,12 @@
         "sev:minor"
       ],
       "epic": "syntax-language",
-      "body": "Triage (D3799, 2026-11-29): Succ n = 0 not closed by an absurd pattern. Size S. Evidence: probe: `theorem t1 (n: Nat) (h: Succ n = 0): False := match h with | ()` is E-NOT-EMPTY (run)",
+      "body": "Triage (D3799, 2026-11-29): Succ n = 0 not closed by an absurd pattern. Size S. Evidence: probe: `theorem t1 (n: Nat) (h: Succ n = 0): False := match h with | ()` is E-NOT-EMPTY (run)\n\nBug batch 6 (Sonnet lane): not reproduced on d9bfb9a4d (probe: Succ n = 0, 0 = Succ n and n + 1 = 0 each closed by 'match h with | ()'); fixed earlier by SW-5506 (numbers in different_ctors). Covered by examples/accept/absurd-match-succ-zero.sw (commit 56a4b6d06).",
       "created": "2026-11-16",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "56a4b6d06"
+      ]
     },
     {
       "id": 3568,
@@ -17301,7 +17303,7 @@
     {
       "id": 3595,
       "title": "[Sonnet] goal --at can't answer in std files ('nothing was checked there'); found by SW-3586",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -17311,15 +17313,17 @@
         "state:confirmed"
       ],
       "epic": "proof-automation",
-      "body": "Triage (D3799, 2026-11-29): goal --at cannot answer in std files Size S. Evidence: found by SW-3586\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `goal --at crates/elab/src/std/core/Decidable.sw:29` Saw: no goal at crates/elab/src/std/core/Decidable.sw:29:1: nothing was checked there Expected: the goal at that point of a std file Note: Same for line 126; a single std file, not the whole library.",
+      "body": "Triage (D3799, 2026-11-29): goal --at cannot answer in std files Size S. Evidence: found by SW-3586\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `goal --at crates/elab/src/std/core/Decidable.sw:29` Saw: no goal at crates/elab/src/std/core/Decidable.sw:29:1: nothing was checked there Expected: the goal at that point of a std file Note: Same for line 126; a single std file, not the whole library.\n\nBatch 6: fixed. goal --at inside the std dir now goes to driver::at::context_at_std: a library file is checked with a probe on its FileId; a core file's probe is set at session start (SessionOptions.probe_core) at its byte offset in the joined core, lines shifted back to the file. Core cache not used (a replayed core has no probe). Test: server goal_at::goal_at_in_the_standard_library (before: 'no goal at'). Commit 4e2e0db89.",
       "created": "2026-11-16",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "4e2e0db89"
+      ]
     },
     {
       "id": 3596,
       "title": "[Sonnet] check --only: a name that isn't a top-level theorem gives E-UNKNOWN-THEOREM and in a batch seemed to leave the other named theorems unchecked; confirm and fix (SW-3586)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -17329,10 +17333,12 @@
         "state:confirmed"
       ],
       "epic": "proof-automation",
-      "body": "Triage (D3799, 2026-11-29): check --only batch may leave named theorems unchecked Size S. Evidence: SW-3586 'seemed to leave the other theorems unchecked'\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Command: `check --only one,helper repro/probes/SW-3596.sw` Saw: error: --only names theorems of a project's namespaces, not of a file Note: --only cannot run in file mode; testing a project would violate the single-file-only rule.\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `cd probes/SW-3596; stitchwort check --only P.bad,P.nosuch,P.two P` Saw: [E-UNKNOWN-THEOREM] there's no theorem `P.nosuch` in the namespaces being checked; nothing else checked or reported (P.bad's real E-REFL not shown). Without nosuch: bad,one checks and reports bad. P.helper (a def): 'is not a theorem' Expected: unknown name named, other named theorems still checked (or clearly said unchecked) Note: Confirmed: one unknown name aborts the batch with only its error; --only needs full names (short 'one' also E-UNKNOWN-THEOREM with did-you-mean). Probably wants: report all unknown names, check the rest",
+      "body": "Triage (D3799, 2026-11-29): check --only batch may leave named theorems unchecked Size S. Evidence: SW-3586 'seemed to leave the other theorems unchecked'\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Command: `check --only one,helper repro/probes/SW-3596.sw` Saw: error: --only names theorems of a project's namespaces, not of a file Note: --only cannot run in file mode; testing a project would violate the single-file-only rule.\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `cd probes/SW-3596; stitchwort check --only P.bad,P.nosuch,P.two P` Saw: [E-UNKNOWN-THEOREM] there's no theorem `P.nosuch` in the namespaces being checked; nothing else checked or reported (P.bad's real E-REFL not shown). Without nosuch: bad,one checks and reports bad. P.helper (a def): 'is not a theorem' Expected: unknown name named, other named theorems still checked (or clearly said unchecked) Note: Confirmed: one unknown name aborts the batch with only its error; --only needs full names (short 'one' also E-UNKNOWN-THEOREM with did-you-mean). Probably wants: report all unknown names, check the rest\n\nBatch 6: confirmed and fixed. plan_theorems and the project pre-check now collect an E-UNKNOWN-THEOREM per bad name and the first says none of the other theorems named was checked (the check still aborts: it doesn't run a partial batch). Test: tools project::check_only_reports_every_unknown_name_in_a_batch. Commit d4f148dbf.",
       "created": "2026-11-16",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "d4f148dbf"
+      ]
     },
     {
       "id": 3597,
@@ -17417,7 +17423,7 @@
     {
       "id": 3609,
       "title": "[Sonnet] h.flipped should pass the expected type through: '(rewrite p then t).flipped' where b = a is expected fails E-REWRITE-NO-GOAL, while 'Eq.flipped (…)' works (found in Day 24, 16 Nov). Check the receiver against the flipped expected type when the method is Eq.flipped; failing-first example",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -17427,10 +17433,12 @@
         "sev:minor"
       ],
       "epic": "proof-automation",
-      "body": "Triage (D3799, 2026-11-29): h.flipped on rewrite should pass expected type Size S. Evidence: probed 29 Nov on release binary: (rewrite p then rfl).flipped gives E-REWRITE-NO-GOAL; Eq.flipped works",
+      "body": "Triage (D3799, 2026-11-29): h.flipped on rewrite should pass expected type Size S. Evidence: probed 29 Nov on release binary: (rewrite p then rfl).flipped gives E-REWRITE-NO-GOAL; Eq.flipped works\n\nBatch 6: fixed. dot::prefix_form: when a 'flipped' receiver is a rewrite whose inference gives E-REWRITE-NO-GOAL, the head is Eq.flipped, so the receiver is checked against the flipped expected type like 'Eq.flipped (…)'. Only for a rewrite receiver. Test: examples/accept/flipped-rewrite-expected.sw. Commit 3ec6cdee5.",
       "created": "2026-11-16",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "3ec6cdee5"
+      ]
     },
     {
       "id": 3612,
@@ -18152,7 +18160,7 @@
     {
       "id": 3755,
       "title": "[Sonnet] E-REFL in a match arm gives no note pointing at the arm's equation when the goal mentions the scrutinee, though docs/syntax.md says it does (SW-3754 §2.2 pairKept repro)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -18162,10 +18170,12 @@
         "state:confirmed"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): E-REFL in a match arm lacks the equation note. Size S. Evidence: docs/syntax.md says the note exists; repro only cited by reference to SW-3754 §2.2\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-3755.sw` Saw: [E-REFL] `byComputing` can't prove this ... `(spare n).not` and `False` aren't equal; notes give the computed side and counterexample, no note citing `isSpare` Expected: E-REFL in a match arm should note the arm's equation (`isSpare: spare n = False`) when the goal mentions the scrutinee Note: Reconstructed treated goal kept (drop n) = False; the equations note is missing.\n\nProbe (SW-3755.sw):\n\n```\nimport Std (Bool, Nat, Option)\n\ndef spare (n: Nat): Bool := 10 < n\ndef drop (n: Nat): Option Nat := if spare n then None else Some n\ndef kept (x: Option Nat): Bool := match x with\n  | Some n => not (spare n)\n  | None => True\n\ntheorem keptAfter ∀ (n: Nat): kept (drop n) = True := match isSpare: spare n with\n  | True => byComputing\n  | False => byComputing\n\ntheorem keptWrong ∀ (n: Nat): kept (drop n) = False := match isSpare: spare n with\n  | True => byComputing\n  | False => byComputing\n```",
+      "body": "Triage (D3799, 2026-11-29): E-REFL in a match arm lacks the equation note. Size S. Evidence: docs/syntax.md says the note exists; repro only cited by reference to SW-3754 §2.2\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-3755.sw` Saw: [E-REFL] `byComputing` can't prove this ... `(spare n).not` and `False` aren't equal; notes give the computed side and counterexample, no note citing `isSpare` Expected: E-REFL in a match arm should note the arm's equation (`isSpare: spare n = False`) when the goal mentions the scrutinee Note: Reconstructed treated goal kept (drop n) = False; the equations note is missing.\n\nProbe (SW-3755.sw):\n\n```\nimport Std (Bool, Nat, Option)\n\ndef spare (n: Nat): Bool := 10 < n\ndef drop (n: Nat): Option Nat := if spare n then None else Some n\ndef kept (x: Option Nat): Bool := match x with\n  | Some n => not (spare n)\n  | None => True\n\ntheorem keptAfter ∀ (n: Nat): kept (drop n) = True := match isSpare: spare n with\n  | True => byComputing\n  | False => byComputing\n\ntheorem keptWrong ∀ (n: Nat): kept (drop n) = False := match isSpare: spare n with\n  | True => byComputing\n  | False => byComputing\n```\n\nBatch 6: fixed. check::match_equation_in_side_note: E-REFL in a named match's arm whose normal/shown side still holds the scrutinee notes the equation ('rewrite isSpare then …'). Test: examples/reject/refl-arm-names-match-equation.sw (snapshot); match-refl-false-premise snapshot gained the same note. Commit 22f77aa4a. Unnamed matches get no note.",
       "created": "2026-11-17",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "22f77aa4a"
+      ]
     },
     {
       "id": 3756,
