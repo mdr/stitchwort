@@ -3,15 +3,13 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-DECREASING] Error: can't show `unvisited.size < unvisited.size` here, which `decreasing unvisited.size` needs for this call
-    ╭─[ reject/decreasing-effect-binds-no-progress.sw:11:5 ]
+    ╭─[ reject/decreasing-effect-binds-no-progress.sw:13:14 ]
     │
- 11 │ ╭─▶     let fewer := Set.removeSmaller unvisited n present
-    ┆ ┆   
- 14 │ ├─▶     a + b
-    │ │               
-    │ ╰─────────────── this recursive call
-    │     
-    │     Note 1: in scope: `present: n ∈ unvisited`, `fewer: (unvisited.remove n).size < unvisited.size`
-    │     
-    │     Note 2: give a proof with `[decreasing := …]`, or test it with `if unvisited.size < unvisited.size then … else …`
+ 13 │     let b := walk unvisited (n + 2)
+    │              ──────────┬──────────  
+    │                        ╰──────────── this recursive call
+    │ 
+    │ Note 1: in scope: `present: n ∈ unvisited`, `fewer: (unvisited.remove n).size < unvisited.size`
+    │ 
+    │ Note 2: give a proof with `[decreasing := …]`, or test it with `if unvisited.size < unvisited.size then … else …`
 ────╯

@@ -3916,6 +3916,26 @@ fn comp_app(
     row: &Row,
     expected: Option<&Value>,
 ) -> Result<(Term, Value, Option<crate::dot::Written>)> {
+    // The call's own span, not the enclosing `let` block's, where it makes
+    // an obligation that is reported at that span: a recursive call's
+    // `decreasing` proof. Other errors keep the span they have.
+    let span = if cx.e.decl.decreasing.borrow().is_some() {
+        expr.span()
+    } else {
+        cx.span
+    };
+    let saved = std::mem::replace(&mut cx.span, span);
+    let result = comp_app_at(cx, expr, row, expected);
+    cx.span = saved;
+    result
+}
+
+fn comp_app_at(
+    cx: &mut Ctx,
+    expr: &Expr,
+    row: &Row,
+    expected: Option<&Value>,
+) -> Result<(Term, Value, Option<crate::dot::Written>)> {
     let base = cx.level();
     let mut args: Vec<&Expr> = Vec::new();
     let mut head = expr;
