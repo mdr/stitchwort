@@ -1010,7 +1010,12 @@ impl Elaborator {
                     out.push((item, d));
                 }
             }
-            Err(d) => out.push((item, d)),
+            Err(d) => {
+                // `f` itself is admitted partway through generating, so a
+                // later refusal must fail it, or its tests would run.
+                kernel::fail_admitted(&mut self.kernel, f);
+                out.push((item, d));
+            }
         }
         out
     }
