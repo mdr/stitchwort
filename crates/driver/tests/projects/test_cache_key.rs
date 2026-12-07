@@ -80,6 +80,28 @@ fn a_library_edit_keeps_tests_that_dont_reach_it_cached() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A run of a variant of the program must leave the real results in the
+/// directory (SW-2062): through `Cache::at` it deletes them.
+#[test]
+fn an_overlay_run_of_a_variant_keeps_the_real_results() {
+    let dir = scratch("overlay");
+    let real = [("A.sw", "def Nat.libTwice (n: Nat): Nat := n + n\n")];
+    let variant = [("A.sw", "def Nat.libTwice (n: Nat): Nat := n + 1\n")];
+    run(&real, &Cache::at(&dir));
+
+    let overlay = Cache::overlay(&dir);
+    let results = run(&variant, &overlay);
+    assert_eq!(cached(&results), [("uses", false), ("apart", true)]);
+    assert_eq!(results[0].outcome, Outcome::Failed);
+    assert_eq!(overlay.added().len(), 1, "only the variant's result");
+    assert_eq!(
+        cached(&run(&real, &Cache::at(&dir))),
+        [("uses", true), ("apart", true)],
+        "the real results survived"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn verifying_compares_fresh_runs_with_the_cache() {
     let dir = scratch("verify");
