@@ -46338,15 +46338,18 @@
     {
       "id": 6204,
       "title": "stitchwort test reports tests passed when a definition they use failed with an internal decreasing error",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "effects-native",
-      "body": "From the AoC 2018 session (7 Dec, not minimised): while Descriptions.locate (AoC 2026 day 7) failed with SW-6203's internal E-DECREASING error, `stitchwort test Aoc.Year2026.Day07` reported the tests depending on it as passed (\"15 passed\") instead of not run; with other errors in the same function they showed as not run. A test must never pass when a definition it depends on failed to check. Reproduce with SW-6203's repro plus a test using walk; find why this error kind doesn't mark the definition failed for the test runner (likely the definition is admitted before the generated decreasing definitions are refused). Sonnet, est. 25 min.\n",
+      "body": "From the AoC 2018 session (7 Dec, not minimised): while Descriptions.locate (AoC 2026 day 7) failed with SW-6203's internal E-DECREASING error, `stitchwort test Aoc.Year2026.Day07` reported the tests depending on it as passed (\"15 passed\") instead of not run; with other errors in the same function they showed as not run. A test must never pass when a definition it depends on failed to check. Reproduce with SW-6203's repro plus a test using walk; find why this error kind doesn't mark the definition failed for the test runner (likely the definition is admitted before the generated decreasing definitions are refused). Sonnet, est. 25 min.\n\nMerged 7 Dec: decreasing admits f before checking its generated lemmas; on a refusal decreasing_group now calls kernel::fail_admitted (Final -> Failed, body dropped), so dependents fail and tests report not run. Test test_json::a_decreasing_definition_whose_generated_lemmas_are_refused_fails_its_tests (SW-2230 weird2), failing before. Model result: Sonnet, worked, 8 min (est. 25).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "26ff6015e",
+        "860cb414d"
+      ]
     },
     {
       "id": 6205,
