@@ -45155,14 +45155,14 @@
     {
       "id": 6127,
       "title": "Match generalisation computes a scrutinee's normal form in full: matching.rs normals (~2662) → quote_at_most (size cap, no step cap) on a scrutinee mentioning an expensive definition (AoC 2026 day 5 part2Members: >2,000,000,000 steps). Fix: skip the read-back when the scrutinee is a proof (proof irrelevance, rule I), or cap quote_at_most by steps. Same root as SW-6122 (quote_at_most has no step cap)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "elaborator-kernel",
       "body": "From SW-6124 (Opus, sample: pure_let → check_match_named → check_match_once → generalised → generalised_now → normals → quote_at_most → visit → force_now). Repro: the original part2Members (before 9ce60feed's follow-up restatement), forward half alone. Not fixed by lazy natives stage 3 (that's the goal side). Opus, 45 min; consider one fix for both sites with SW-6122.",
       "created": "2026-12-05",
-      "updated": "2026-12-05",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
