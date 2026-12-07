@@ -8,6 +8,8 @@ expression: output
  35 │     | Some y => Witness y (Option.someInjective [x := y] [y := answer] solved |> Eq.flipped)
     │                                                                        ───┬──  
     │                                                                           ╰──── expected `Some y = Some answer`, but this has type `None = Some answer`
+    │ 
+    │ Note: `outer x k 0 = Some answer` as written
 ────╯
 [W-MATCH-NOT-FOUND] Warning: this `match` didn't find its expression in the goal, so every arm has the goal unchanged
     ╭─[ reject/as-written-unconfirmed-other-rounds.sw:33:16 ]

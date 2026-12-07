@@ -8,4 +8,6 @@ expression: output
  9 │       | Cons x xs, ys => appendLength xs ys
    │                          ─────────┬────────  
    │                                   ╰────────── expected `Succ (xs ++ ys).length = Succ xs.length + ys.length`, but this has type `(xs ++ ys).length = xs.length + ys.length`
+   │ 
+   │ Note: `([x, ..xs] ++ ys).length = [x, ..xs].length + ys.length` as written
 ───╯
