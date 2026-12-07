@@ -44410,8 +44410,8 @@
     {
       "id": 6074,
       "title": "Checker perf: AoC 2026 day 5's explore evaluates its decreasing measure unseen (a count over 0..<10000) in full, over 250M steps, 58 s of a 58 s uncached day check; find the comparison that unfolds it (decreasing obligation vs unseenShrinks' statement: let found vs findFresh …, or the measure's unfolding) and make it compare lazily / syntactically first",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "performance",
