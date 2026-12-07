@@ -6,8 +6,8 @@ expression: output
    ╭─[ reject/sequence-ability.sw:7:22 ]
    │
  7 │ def comma(): Nat := (char ','; 1)
-   │                      ─────┬─────  
-   │                           ╰─────── `Parse` isn't in the abilities of the enclosing function or handler
+   │                      ────┬───  
+   │                          ╰───── `Parse` isn't in the abilities of the enclosing function or handler
    │ 
    │ Note: add `Parse` to the function's type (`-> {Parse Char} …`), or handle it
 ───╯

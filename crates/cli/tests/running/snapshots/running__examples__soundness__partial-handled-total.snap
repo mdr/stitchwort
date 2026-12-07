@@ -1,15 +1,13 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-PARTIAL] Error: a computation that might not finish can't run here
-    ╭─[ soundness/partial-handled-total.sw:16:3 ]
+    ╭─[ soundness/partial-handled-total.sw:16:10 ]
     │
- 16 │ ╭─▶   handle forever() with
-    ┆ ┆   
- 18 │ ├─▶     | say n, k => k()
-    │ │                           
-    │ ╰─────────────────────────── `forever` is `Partial`: it might not finish
-    │     
-    │     Note: the code this handler handles is partial, so the handler is too: its result can only be used where `Partial` is allowed
+ 16 │   handle forever() with
+    │          ────┬────  
+    │              ╰────── `forever` is `Partial`: it might not finish
+    │ 
+    │ Note: the code this handler handles is partial, so the handler is too: its result can only be used where `Partial` is allowed
 ────╯

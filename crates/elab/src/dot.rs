@@ -2759,6 +2759,24 @@ fn receiver_type(cx: &Ctx, recv: &Expr, depth: usize) -> Result<Option<Ty>> {
             ..,
         ) => return Ok(data(crate::check::builtin_data(cx, Builtin::List)?)),
         Expr::Bracketed(inner, _) if depth > 0 => return receiver_type(cx, inner, depth - 1),
+        // Either branch's type is the whole's (the branches have one type),
+        // so the first that can be read off will do.
+        Expr::If {
+            then, otherwise, ..
+        } if depth > 0 => {
+            return match receiver_type(cx, then, depth - 1)? {
+                Some(ty) => Ok(Some(ty)),
+                None => receiver_type(cx, otherwise, depth - 1),
+            };
+        }
+        Expr::Match { alts, .. } if depth > 0 => {
+            for body in alts.iter().filter_map(|alt| alt.body.as_ref()) {
+                if let Some(ty) = receiver_type(cx, body, depth - 1)? {
+                    return Ok(Some(ty));
+                }
+            }
+            return Ok(None);
+        }
         Expr::Binary(
             stitchwort_syntax::ast::BinOp::Append
             | stitchwort_syntax::ast::BinOp::Union
@@ -2851,12 +2869,18 @@ fn call_result(cx: &Ctx, expr: &Expr, depth: usize) -> Result<Option<Ty>> {
     // to perform before it's elaborated: in a pure context, a callback that
     // fails (`(keys x).map halve`) is then `E-ABILITY` at the call, not a
     // type mismatch against `{Fail} List Nat` (SW-5146, SW-5169).
-    if let Expr::Var(name) = head
-        && cx.local(&name.text)?.is_none()
-        && let Some(at) = cx.lookup(&name.text)
-    {
+    // A local definition (`def build k := …` in a block) is called the same
+    // way: its type is what the call's result is read from.
+    let start = match head {
+        Expr::Var(name) => match cx.local(&name.text)? {
+            Some((_, ty)) => Some(ty),
+            None => cx.lookup(&name.text).map(|at| cx.types[at].clone()),
+        },
+        _ => None,
+    };
+    if let Some(start) = start {
         let g = cx.g();
-        let mut ty = cx.types[at].clone();
+        let mut ty = start;
         let mut level = cx.level();
         let mut left = explicit;
         loop {

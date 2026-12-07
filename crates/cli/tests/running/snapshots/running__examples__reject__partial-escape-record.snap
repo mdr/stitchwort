@@ -1,13 +1,13 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-PARTIAL-ESCAPE] Error: a recursive call to `handlers` can't escape its definition
-   ╭─[ reject/partial-escape-record.sw:7:63 ]
+   ╭─[ reject/partial-escape-record.sw:7:73 ]
    │
  7 │ def handlers (n: Nat): {Partial} Handlers := MkHandlers (m => callStep (handlers m))
-   │                                                               ──────────┬─────────  
-   │                                                                         ╰─────────── this calls `handlers`, but it's returned or stored where nothing can run the call
+   │                                                                         ─────┬────  
+   │                                                                              ╰────── this calls `handlers`, but it's returned or stored where nothing can run the call
    │ 
    │ Note 1: inside `handlers`'s definition, a call to `handlers` is a request that only `handlers`'s own definition can answer, so it can't be part of the result
    │ 
