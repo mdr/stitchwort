@@ -46064,28 +46064,34 @@
     {
       "id": 6188,
       "title": "Vec.sw: allow L-VEC-BRACKETS on Vec.append own definition and lemmas; lint --std --fix refuses two Vec.sw edits that check by hand",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-6186: lint --std shows L-VEC-BRACKETS on Vec.append's own definition and lemmas in Vec.sw (Vec.append isn't bound while its file loads), so allow it there; and lint --std --fix refused Vec.tabulate and Vec.traverseOptionLoop as 'library file doesn't check' though the hand edit checks. Sonnet, est. 15 min.\n",
+      "body": "From SW-6186: lint --std shows L-VEC-BRACKETS on Vec.append's own definition and lemmas in Vec.sw (Vec.append isn't bound while its file loads), so allow it there; and lint --std --fix refused Vec.tabulate and Vec.traverseOptionLoop as 'library file doesn't check' though the hand edit checks. Sonnet, est. 15 min.\n\nMerged 7 Dec: @[allow vec-brackets] on Vec.append, snoc and two lemmas; lint --fix refusals were hints blamed for an earlier error in sweep_cmd lines_named, fixed with a unit test. Model result: Sonnet, worked, 4 min (est. 15).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "30b1e2780",
+        "a78b02dac"
+      ]
     },
     {
       "id": 6189,
       "title": "Generic Neg lemmas duplicate CommutativeRing ones: make one set aliases of the other",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "From SW-5539 stage 3: the new generic Neg lemmas (std/Sub/Sub.sw: negNeg, negZero, negAdd, subEqAddNeg, negOfAddEqZero, addNegCancel) duplicate CommutativeRing's in std/Ring/CommutativeRing.sw; make one set aliases of the other (hashes may move; migration cost doesn't count). Sonnet, est. 20 min.\n",
+      "body": "From SW-5539 stage 3: the new generic Neg lemmas (std/Sub/Sub.sw: negNeg, negZero, negAdd, subEqAddNeg, negOfAddEqZero, addNegCancel) duplicate CommutativeRing's in std/Ring/CommutativeRing.sw; make one set aliases of the other (hashes may move; migration cost doesn't count). Sonnet, est. 20 min.\n\nMerged 7 Dec: CommutativeRing addNegCancel/negOfAddEqZero/negNeg/negZero/negAdd/subEq restate Neg.* (statements unchanged; 6 hashes moved). Model result: Sonnet, worked, 6 min (est. 20).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "208538041",
+        "a78b02dac"
+      ]
     },
     {
       "id": 6190,
@@ -46116,8 +46122,8 @@
     {
       "id": 6192,
       "title": "Vec brackets in printed goals don't round-trip: an extracted lemma [x, y, ..v] = [y, x, ..v] re-checks as Lists",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
