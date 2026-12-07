@@ -46428,8 +46428,8 @@
     {
       "id": 6210,
       "title": "decreasing through Effect.bindDv/bindIn: build the congruence proof in decreasing.rs (row-polymorphic recursion)",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "effects-native",
