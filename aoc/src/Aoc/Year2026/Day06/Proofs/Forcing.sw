@@ -152,11 +152,11 @@ theorem layOutForced ∀ (wiring: Wiring) (side: Nat) (light: Position → Light
   match side with
     | Succ last => Exists.elim (walkAlongTop wiring (Succ last) light last 0 arranges wide arithmetic) (lights walked =>
       let (walkOk, walkList) := walked
-      let top: Row (Succ last) := VCons (light { row = 0, column = 0 }) lights
+      let top: Row (Succ last) := [light { row = 0, column = 0 }, ..lights]
       let topList: top.toList = rowOf light (Succ last) 0 := rewrite walkList
       let topOk: Fail.toResult (() => wiring.discoverTopRow (Succ last)) = Ok top :=
         rewrite Fail.toResultThen (() => wiring.getArbitraryCorner) (corner =>
-              (VCons corner.light (Wiring.discoverTopRow.followBorder wiring corner.below corner.light last): Row
+              ([corner.light, ..Wiring.discoverTopRow.followBorder wiring corner.below corner.light last]: Row
                 (Succ last))),
             found,
             <- atCorner,
@@ -167,7 +167,7 @@ theorem layOutForced ∀ (wiring: Wiring) (side: Nat) (light: Position → Light
                   (light { row = 1, column = 0 })
                   (light { row = 0, column = 0 })
                   last)
-              (lights => (VCons (light { row = 0, column = 0 }) lights: Row (Succ last))),
+              (lights => ([light { row = 0, column = 0 }, ..lights]: Row (Succ last))),
             walkOk
       Exists.elim
         (rowsBelowFrom wiring
@@ -184,7 +184,7 @@ theorem layOutForced ∀ (wiring: Wiring) (side: Nat) (light: Position → Light
         (rows below =>
           let (rowsOk, rowsList) := below
           Witness
-            (VCons top rows)
+            [top, ..rows]
             (Both
               (rewrite Fail.toResultThen (() => wiring.discoverTopRow (Succ last)) (made =>
                     VCons made (rowsBelow wiring made made.toSet last)),

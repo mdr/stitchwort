@@ -70,14 +70,14 @@ theorem vecMapFail ∀ (f: a → {Fail} b) (h: c → a) (k: c → b) (v: Vec a n
     (each: ∀ (x ∈ xs) => Fail.toResult (() => f (h x)) = Ok (k x)):
     ∃ (w: Vec b n) => Fail.toResult (() => v.map f) = Ok w ∧ w.toList = xs.map k :=
   match v, xs with
-    | VNil, [] => Witness VNil (Both byComputing byComputing)
-    | VCons first rest, [x, ..more] =>
+    | [], [] => Witness [] (Both byComputing byComputing)
+    | [first, ..rest], [x, ..more] =>
       let head: first = h x := List.consInjectiveHead listed
       let tail := List.consInjective (h x) rest.toList (more.map h) (rewrite head at listed then listed)
       Exists.elim (vecMapFail f h k rest more tail (y member => each y (Inr member))) (mapped both =>
         let (mappedOk, mappedList) := both
         Witness
-          (VCons (k x) mapped)
+          [k x, ..mapped]
           (Both
             (rewrite Fail.toResultThen (() => f first) (y => VCons y (rest.map f)),
                 head,
@@ -134,7 +134,7 @@ theorem rowsBelowFrom ∀ (wiring: Wiring) (side: Nat) (light: Position → Ligh
     ∃ (rows: Vec (Row side) count) => Fail.toResult (() => rowsBelow wiring above placed count) = Ok rows
       ∧ rows.toList.map Vec.toList = (List.rangeFrom count (Succ row)).map (rowOf light side) :=
   match count with
-    | Zero => Witness VNil (Both byComputing byComputing)
+    | Zero => Witness [] (Both byComputing byComputing)
     | Succ fewer =>
       let underneath := Wiring.discoverRow.lightBelow wiring placed
       let each: ∀ (column ∈ List.rangeFrom side 0) => Fail.toResult (() => underneath (light { row, column }))
@@ -165,7 +165,7 @@ theorem rowsBelowFrom ∀ (wiring: Wiring) (side: Nat) (light: Position → Ligh
             (rest restBoth =>
               let (restOk, restList) := restBoth
               Witness
-                (VCons next rest)
+                [next, ..rest]
                 (Both
                   (rewrite Fail.toResultThen (() => wiring.discoverRow above placed) (row =>
                         VCons row (rowsBelow wiring row (placed ∪ row.toSet) fewer)),
