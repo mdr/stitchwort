@@ -44933,14 +44933,14 @@
     {
       "id": 6113,
       "title": "Lazy natives stage 3: match generalisation's capped route (a4 and the day 5 match form)",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "performance",
       "body": "lazy-natives.md §7 stage 3. Opus, 45 min. After stage 1; independent of stage 2.\n\nAfter SW-6111: probe a4 already under budget with stage 2; day 5 didn't need this (SW-6124 found its site is the scrutinee read-back, SW-6127). Re-evaluate before building.",
       "created": "2026-12-05",
-      "updated": "2026-12-05",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
