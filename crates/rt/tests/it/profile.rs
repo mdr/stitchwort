@@ -142,6 +142,26 @@ def main(): {IO} () := IO.print (List.range 0 50).sum.toText
         assert!(row.total_time <= samples, "{row:?} over {samples}");
         assert!(row.self_time <= row.total_time, "{row:?}");
     }
-    // Every entry is a sample.
-    assert_eq!(samples, rows.iter().map(|row| row.calls).sum::<u64>());
+    // Every frame entry is a sample; a native has no frame.
+    let entries = (rows.iter().filter(|row| !row.name.ends_with("(native)"))).map(|row| row.calls);
+    assert_eq!(samples, entries.sum::<u64>());
+}
+
+#[test]
+fn a_text_native_has_a_row_of_calls() {
+    let (output, rows) = profiled(
+        r#"import Std (IO, Nat, Text)
+
+def letters (n: Nat) (t: Text): Nat :=
+  match n with
+    | 0 => 0
+    | Succ m => (Text.toList t).length + letters m (Text.fromList ['x', ..Text.toList t])
+
+def main(): {IO} () := IO.print (letters 3 "ab").toText
+"#,
+    );
+    assert_eq!(output, "9\n");
+    // Natives have no frame, so their time stays with the caller's.
+    assert_eq!(row(&rows, "TextToList (native)"), (6, 0, 0));
+    assert_eq!(row(&rows, "TextFromList (native)"), (3, 0, 0));
 }

@@ -32,6 +32,36 @@ use stitchwort_core::collections::HashMap;
 
 use crate::code::{Image, Instr};
 use crate::ir::Program;
+use crate::natives::TextNative;
+
+/// Every `Text` native, in declaration order, so that `op as usize` is its
+/// place.
+const _: () = assert!(TextNative::TextConcat as usize + 1 == TEXT_NATIVES.len());
+const TEXT_NATIVES: [TextNative; 23] = [
+    TextNative::TextToList,
+    TextNative::TextFromList,
+    TextNative::TextAppend,
+    TextNative::TextLength,
+    TextNative::TextIsEmpty,
+    TextNative::DecEqText,
+    TextNative::TextCompare,
+    TextNative::TextUncons,
+    TextNative::TextFold,
+    TextNative::TextTrim,
+    TextNative::TextTake,
+    TextNative::TextDrop,
+    TextNative::TextContains,
+    TextNative::TextSplit,
+    TextNative::TextJoin,
+    TextNative::NatToText,
+    TextNative::TextToNat,
+    TextNative::TextRepeat,
+    TextNative::TextGet,
+    TextNative::TextGetOr,
+    TextNative::TextGetLt,
+    TextNative::TextSlice,
+    TextNative::TextConcat,
+];
 
 /// The most rows a frame depth remembers having run in it, through tail
 /// calls; past this the middle of a tail-call chain is lost.
@@ -175,6 +205,8 @@ fn grouped(n: u64) -> String {
 /// The machine's side of a profile: what it needs at each frame entry.
 pub(crate) struct Profiler {
     shared: Arc<Profile>,
+    /// The row of the first of [`TEXT_NATIVES`]; the rest follow in order.
+    native_base: usize,
     /// Each code's row.
     row_of: Vec<u32>,
     /// Per frame depth, the rows that have run in that frame, the current
@@ -189,7 +221,13 @@ pub(crate) struct Profiler {
 
 impl Profiler {
     pub(crate) fn new(program: &Program, image: &Image, sampling: Sampling) -> Profiler {
-        let (names, row_of) = rows(program, image);
+        let (mut names, row_of) = rows(program, image);
+        let native_base = names.len();
+        names.extend(
+            TEXT_NATIVES
+                .iter()
+                .map(|op| format!("{op:?} (native)").into()),
+        );
         let n = names.len();
         let counters = || (0..n).map(|_| AtomicU64::new(0)).collect::<Vec<_>>();
         let (sampling, due) = sampling_and_timer(sampling, |run| {
@@ -207,6 +245,7 @@ impl Profiler {
         });
         Profiler {
             shared,
+            native_base,
             row_of,
             chains: Vec::new(),
             stamp: vec![0; n],
@@ -217,6 +256,14 @@ impl Profiler {
 
     pub(crate) fn profile(&self) -> Arc<Profile> {
         self.shared.clone()
+    }
+
+    /// A `Text` native has just been run. It has no frame, so it gets a
+    /// row of calls only: its time stays in its caller's self time.
+    #[inline(never)]
+    pub(crate) fn native(&mut self, op: TextNative) {
+        let calls = &self.shared.calls[self.native_base + op as usize];
+        calls.store(calls.load(Relaxed) + 1, Relaxed);
     }
 
     /// A frame for `code` has just been pushed at `depth` (0 for the

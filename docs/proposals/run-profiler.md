@@ -54,9 +54,11 @@ it was entered, and its self and total time, sorted by self time.
   `DefId`, not its span; the name is enough to find a definition, and a
   span would need the session's source map threaded into the report
   (stage 2).
-- **Natives aren't rows.** A native (`Text` and number primitives, an
+- **Natives have no time.** A native (`Text` and number primitives, an
   `IO` operation) runs inside the frame that calls it, so its time is
-  that caller's self time. `Map` and `Set` are ordinary Stitchwort code,
+  that caller's self time. The `Text` natives are rows of calls only
+  (`TextToList (native)`, with no self or total time); the number
+  primitives and `IO` operations have none. `Map` and `Set` are ordinary Stitchwort code,
   so their functions are rows.
 - **Inlined functions aren't rows.** The optimiser inlines small
   non-recursive functions (`opt.rs`, `INLINE_SIZE`), whose time and calls
