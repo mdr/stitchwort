@@ -243,9 +243,8 @@ impl Erasure {
 /// Fun := m => ...`). With every opaque definition hidden it would show
 /// fewer, and a runtime that cut a call's erasure mask to that length
 /// would disagree with the body's lambdas (SW-3933). The view depends only
-/// on the definition (its type, and its transparency set, which is made
-/// from its hashed `unfolding` list) and the environment, never on the
-/// caller's modes, so the answers remembered per definition below are the
+/// on the definition (its type, and its transparency set, made from its
+/// `unfolding` list) and the environment, never on the caller's modes, so the answers remembered per definition below are the
 /// same on a cold check and a cached replay (SW-3916).
 fn in_own_view<T>(g: &Ev, def: &Def, f: impl FnOnce() -> T) -> T {
     let modes = g.machine.erasure.stop();

@@ -929,6 +929,97 @@ fn an_unfolding_entry_the_definition_cant_reach_isnt_hashed() {
     assert_ne!(hashes_of(true, &[0], true), hashes_of(true, &[], true));
 }
 
+/// The hash of opaque `f: ty := body` after `setup` (given the opaque
+/// constant `two: Nat := 2`), unfolding `two` if `listed`.
+fn reach_hash(listed: bool, setup: impl Fn(&mut Prelude, DefId) -> (Term, Term)) -> ContentHash {
+    let mut p = Prelude::new();
+    let two = self::two(&mut p, OPAQUE);
+    let (ty, body) = setup(&mut p, two);
+    let list = if listed { vec![two] } else { vec![] };
+    let how = How {
+        opaque: true,
+        theorem: false,
+        unfolding: &list,
+    };
+    let f = submit(&mut p.g, "f", how, ty, body).expect("f");
+    hash_of(&p.g, f)
+}
+
+/// Whether `f` (built by `setup`) hashes differently with `unfolding two`
+/// than without.
+fn reaches(setup: impl Fn(&mut Prelude, DefId) -> (Term, Term)) -> bool {
+    reach_hash(true, &setup) != reach_hash(false, &setup)
+}
+
+/// SW-6177: `two` reached only indirectly is hashed, by each way the walk
+/// follows: a transparent definition's body, a definition's type, a data
+/// type's constructor field; but not a theorem's proof, which is sealed.
+#[test]
+fn an_unfolding_entry_reached_indirectly_is_hashed() {
+    // `g n := n + two`, `f n := g n`.
+    assert!(reaches(|p, two| {
+        let (ty, sum) = (nat_to_nat(p), p.plus(v(0), Term::Def(two)));
+        let g = submit(&mut p.g, "g", PLAIN, ty, lam("n", sum)).unwrap();
+        (nat_to_nat(p), lam("n", app(Term::Def(g), [v(0)])))
+    }));
+    // `k: (two = 2 → Nat) → Nat := h => 0`, `f := k (x => 1)`.
+    assert!(reaches(|p, two| {
+        let premise = arrow(nat_eq(p, Term::Def(two), p.num(2)), p.nat_ty());
+        let (ty, zero) = (arrow(premise, p.nat_ty()), p.num(0));
+        let k = submit(&mut p.g, "k", PLAIN, ty, lam("h", zero)).unwrap();
+        (p.nat_ty(), app(Term::Def(k), [lam("x", p.num(1))]))
+    }));
+    // `Box = MkBox (same: two = 2)`, `f: Type := Box`.
+    assert!(reaches(|p, two| {
+        let boxed = data(&mut p.g, "Box", vec![], Sort::Type(0));
+        let field = nat_eq(p, Term::Def(two), p.num(2));
+        let ctors = vec![(boxed, vec![ctor("MkBox", vec![("same", field)])])];
+        check::define_data_group(&mut p.g, ctors).expect("Box");
+        (ty(), Term::Data(boxed, vec![]))
+    }));
+    // `t: 2 = 2 := any two`, with `any: Nat → 2 = 2`; `k: 2 = 2 → Nat`;
+    // `f := k t`. Only `t`'s proof mentions `two`.
+    assert!(!reaches(|p, two| {
+        let same = nat_eq(p, p.num(2), p.num(2));
+        let any_ty = arrow(p.nat_ty(), same.clone());
+        let any = submit(&mut p.g, "any", THEOREM, any_ty, lam("n", Term::Refl)).unwrap();
+        let proof = app(Term::Def(any), [Term::Def(two)]);
+        let t = submit(&mut p.g, "t", THEOREM, same.clone(), proof).unwrap();
+        let (k_ty, zero) = (arrow(same, p.nat_ty()), p.num(0));
+        let k = submit(&mut p.g, "k", PLAIN, k_ty, lam("h", zero)).unwrap();
+        (p.nat_ty(), app(Term::Def(k), [Term::Def(t)]))
+    }));
+}
+
+/// SW-6177: an entry that comes into the transparency set through another
+/// entry's list, and that the definition reaches, is hashed: `f n := n +
+/// two` unfolding `d`, with `d` unfolding `two` or not.
+#[test]
+fn a_reached_member_of_the_closure_is_hashed() {
+    let hash = |d_listed: bool| {
+        let mut p = Prelude::new();
+        let two = self::two(&mut p, OPAQUE);
+        let d_list = if d_listed { vec![two] } else { vec![] };
+        let d_how = How {
+            opaque: true,
+            theorem: false,
+            unfolding: &d_list,
+        };
+        let (nat, three) = (p.nat_ty(), p.num(3));
+        let d = submit(&mut p.g, "d", d_how, nat, three).unwrap();
+        let how = How {
+            opaque: true,
+            theorem: false,
+            unfolding: &[d],
+        };
+        let sum = p.plus(v(0), Term::Def(two));
+        let ty = nat_to_nat(&p);
+        let f = submit(&mut p.g, "f", how, ty, lam("n", sum)).unwrap();
+        hash_of(&p.g, f)
+    };
+    assert_ne!(hash(true), hash(false));
+}
+
 #[test]
 fn a_group_members_opacity_changes_every_members_hash() {
     let group = |opaque: [bool; 2]| {

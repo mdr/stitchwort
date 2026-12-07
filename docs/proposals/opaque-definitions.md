@@ -704,6 +704,11 @@ DESIGN.md §2 principle 5: a definition is identified by its *whole elaborated d
 - A declaration's `unfolding` list is hashed with it: it changes what the kernel does with
   that declaration. Two declarations checked under different conversion relations must not
   share a hash.
+- *Since SW-6177 (December 2026) the hash covers neither the list as written nor the whole
+  closure, but the members of the closure the declaration's type and body can reach
+  (`hash::reachable_unfolding`, docs/core.md "Opaque definitions"): an abstract type's home
+  lists every earlier sealed definition, which tied hashes to source order. The argument
+  below assumed the list was hashed whole.*
 - **What is hashed is the list as written, not its closure.** Each name is hashed as the
   referenced declaration's hash, as any reference is (hash.rs: "A reference to another
   declaration is hashed as that declaration's hash"); the list is put in a canonical order (by
