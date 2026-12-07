@@ -140,6 +140,26 @@ impl Client {
         }
     }
 
+    /// [`Client::request`] that may fail: the result, or the error's message.
+    fn request_or_error(&mut self, method: &str, params: Value) -> Result<Value, String> {
+        let id = self.send(method, params);
+        loop {
+            if let Some(at) = self.responses.iter().position(|r| r.id == id) {
+                let resp = self.responses.remove(at);
+                return match resp.error {
+                    Some(e) => Err(e.message),
+                    None => Ok(resp.result.unwrap_or(Value::Null)),
+                };
+            }
+            match self.conn.receiver.recv_timeout(WAIT) {
+                Ok(Message::Response(resp)) => self.responses.push(resp),
+                Ok(Message::Notification(n)) => self.queue.push_back(n),
+                Ok(other) => panic!("unexpected {other:?}"),
+                Err(e) => panic!("no response to {id:?}: {e}"),
+            }
+        }
+    }
+
     /// Waits for the diagnostics of `uri` at `version` (0: the next, for a
     /// file that isn't open).
     fn diagnostics(&mut self, uri: &str, version: i32) -> Vec<Value> {
@@ -3839,6 +3859,44 @@ fn an_unused_pattern_hint_offers_underscore_as_a_command() {
     assert_eq!(first["kind"], "refactor.rewrite");
     assert_eq!(first["command"]["command"], "stitchwort.lintFix");
     assert_eq!(first["command"]["arguments"][0]["edits"][0]["newText"], "_");
+    client.shutdown();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A file on its own has no project to try a lint's fix on, so the server
+/// tries it on the file: the fix that keeps what the file means is the
+/// command's answer, and one that would change it is refused with why.
+#[test]
+fn a_lint_fix_command_on_a_file_on_its_own_is_tried_on_the_file() {
+    let dir = temp_dir("unused-pattern-loose");
+    let file = dir.join("loose.sw");
+    let text = "def f (o: Option Nat): Nat := match o with\n  | Some x => 0\n  | None => 1\n";
+    std::fs::write(&file, text).unwrap();
+    let uri = uri(&file);
+    let mut client = Client::start();
+    client.open(&uri, text);
+    let published = client.diagnostics(&uri, 1);
+    assert_eq!(published[0]["code"], "L-UNUSED-PATTERN", "{published:?}");
+    let actions = client.request(
+        "textDocument/codeAction",
+        json!({"textDocument": {"uri": uri}, "range": published[0]["range"],
+               "context": {"diagnostics": [published[0]]}}),
+    );
+    let argument = actions[0]["command"]["arguments"][0].clone();
+    assert_eq!(argument["edits"][0]["newText"], "_");
+    let run = |client: &mut Client, argument: &Value| {
+        client.request_or_error(
+            "workspace/executeCommand",
+            json!({"command": "stitchwort.lintFix", "arguments": [argument]}),
+        )
+    };
+    let reply = run(&mut client, &argument).expect("the fix is applied");
+    assert_eq!(reply["changes"][uri.as_str()][0]["newText"], "_", "{reply}");
+    // An edit that changes what the file means is refused.
+    let mut wrong = argument;
+    wrong["edits"][0]["newText"] = json!("0");
+    let refused = run(&mut client, &wrong).expect_err("the fix is refused");
+    assert!(refused.starts_with("not applied: "), "{refused}");
     client.shutdown();
     let _ = std::fs::remove_dir_all(&dir);
 }

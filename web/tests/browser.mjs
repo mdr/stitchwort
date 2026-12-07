@@ -1338,11 +1338,11 @@ test("an unused pattern is drawn as a hint with its fix among the code actions, 
   await page.key(".", "Period", 190, { modifiers: CMD });
   await page.until(`document.querySelector(".pick-panel") !== null || window.editor.lastCodeActions`, 60000, "the code actions");
   assert.ok((await page.ev(`window.editor.lastCodeActions`)).includes("Write `_`"));
-  // The fix is a command the server tries on a project first. A single file has no project, so the
-  // server's refusal is shown (not taken for a proof search's answer) and the text is left as it is.
+  // The fix is a command the server tries first, on the file itself (a single file has no project),
+  // and the playground applies the edit it answers with.
   await page.ev(`[...document.querySelectorAll(".pick-item")].find((b) => b.textContent.includes("Write \`_\`")).click()`);
-  await page.until(`document.getElementById("link-notice").textContent.includes("checked on the project first")`, 30000, "the server's refusal");
-  assert.equal(await sourceText(page), source);
+  await page.until(`window.editor.value.includes("Some _ => 0")`, 60000, "the fix applied");
+  assert.equal(await sourceText(page), source.replace("Some x", "Some _"));
 });
 
 test("a code action on the book's chapter 2 splits the theorem on b", async (page) => {
