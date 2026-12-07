@@ -1,5 +1,5 @@
 {
-  "next": 6216,
+  "next": 6217,
   "tickets": [
     {
       "id": 47,
@@ -11789,7 +11789,7 @@
     {
       "id": 2708,
       "title": "match on d.does fails with E-MATCH-MOTIVE while the goal mentions d.sound: generalise d through eta when a match generalises d.does",
-      "status": "doing",
+      "status": "backlog",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -11799,7 +11799,7 @@
         "state:confirmed"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-2703 (10 Nov 2026), docs/proposals/decidable-record.md.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): match on d.does E-MATCH-MOTIVE Size M. Evidence: No commit names it\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-2708.sw` Saw: [E-MATCH-MOTIVE] generalising this `match`'s scrutinee makes its type ill-formed ... Note 2: type mismatch Expected: generalise d through eta when the match generalises d.holds, so the match works Note: Goal mentions d.sound; matching d.holds reproduces the motive failure.\n\nProbe (SW-2708.sw):\n\n```\n-- SW-2708: a match on d.holds (was d.does) while the goal mentions d.sound.\ntheorem sameSound ∀ [p: Prop] (d: Decidable p) (x y: d.holds = True):\n    d.sound x = d.sound y :=\n  match e: d.holds with\n    | True => ?\n    | False => ?\n```",
+      "body": "From SW-2703 (10 Nov 2026), docs/proposals/decidable-record.md.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): match on d.does E-MATCH-MOTIVE Size M. Evidence: No commit names it\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-2708.sw` Saw: [E-MATCH-MOTIVE] generalising this `match`'s scrutinee makes its type ill-formed ... Note 2: type mismatch Expected: generalise d through eta when the match generalises d.holds, so the match works Note: Goal mentions d.sound; matching d.holds reproduces the motive failure.\n\nProbe (SW-2708.sw):\n\n```\n-- SW-2708: a match on d.holds (was d.does) while the goal mentions d.sound.\ntheorem sameSound ∀ [p: Prop] (d: Decidable p) (x y: d.holds = True):\n    d.sound x = d.sound y :=\n  match e: d.holds with\n    | True => ?\n    | False => ?\n```\n\nReproduced 7 Dec (bug batch 3): generalising d.holds retypes x to z = True while d.sound x needs d.holds = True. Options: match keeping e: d.holds = z and rewrite x; abstract only well-typed occurrences; keep the error with the helper note. Needs Opus (matching.rs generalised/Read).",
       "created": "2026-11-10",
       "updated": "2026-12-07",
       "commits": []
@@ -13877,7 +13877,7 @@
     {
       "id": 3030,
       "title": "[Sonnet] deriving (DecEq) fails silently on a type with a proof field and two constructors (shared-field-update.sw Main.Labelled2 [h: n = 0]): no %same; and a failed derivation is only a note when == is used: report it at the type (SW-2968 findings)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -13887,10 +13887,12 @@
         "state:confirmed"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): deriving (DecEq) fails silently on a proof-field type with two constructors. Size M. Evidence: names examples file shared-field-update.sw Main.Labelled2 but no command or output\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `sw check (a == b on Labelled2)` Saw: only at use: E-INSTANCE-NONE note 'deriving it failed: `LA` has 2 fields, but this pattern has 3' Expected: DecEq derived, or an error at the type Note: Overmind, at 10e6df74a.",
+      "body": "Triage (D3799, 2026-11-29): deriving (DecEq) fails silently on a proof-field type with two constructors. Size M. Evidence: names examples file shared-field-update.sw Main.Labelled2 but no command or output\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `sw check (a == b on Labelled2)` Saw: only at use: E-INSTANCE-NONE note 'deriving it failed: `LA` has 2 fields, but this pattern has 3' Expected: DecEq derived, or an error at the type Note: Overmind, at 10e6df74a.\n\nMerged 7 Dec: derive.rs field_patterns/ctor_app bind and build implicit fields by name (DecEq, Ord, Show, Finite, ext). Example derive-implicit-proof-field. Hashes: shared-field-update, termination-wrapper-honest gain %same/%show. Model result: Sonnet, worked.",
       "created": "2026-11-12",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "7faa9cff5"
+      ]
     },
     {
       "id": 3036,
@@ -14629,7 +14631,7 @@
     {
       "id": 3119,
       "title": "[Sonnet] patlet::proposition doesn't count x ∈ xs as a proposition, so match induct on a membership goal is rejected (E-MATCH-MOTIVE, induct_match.rs:151; repro in docs/reviews/SW-3096-review.md); also check.rs:4721 and matching.rs:1724: switch to cases::is_proposition, which asks the kernel",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -14639,7 +14641,7 @@
         "state:confirmed"
       ],
       "epic": "elaborator-kernel",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open: crates/elab/src/induct_match.rs:176, matching.rs:2465 and check.rs:6933 still call patlet::proposition.\n\nTriage (D3799, 2026-11-29): Repro in docs/reviews/SW-3096-review.md Size S. Evidence: induct_match.rs:173 matching.rs:382 check.rs:7270 still call patlet::proposition\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `check repro/probes/SW-3119.sw` Saw: [E-MATCH-MOTIVE] Error: `match induct` proves a proposition, and this isn't one ... the goal here isn't a proposition Expected: x ∈ xs is a proposition, so match induct on the membership goal should be accepted Note: Exact repro from docs/reviews/SW-3096-review.md finding 4 runs on current main.\n\nProbe (SW-3119.sw):\n\n```\ndef keepBig: List Nat → List Nat\n  | [] => []\n  | [x, ..rest] => if 5 < x then [x, ..keepBig rest] else keepBig rest\n\ntheorem bigIn (xs: List Nat) (y: Nat) (h: y ∈ keepBig xs): y ∈ xs :=\n  match induct (keepBig xs) with\n    | eq1 => ?\n    | eq2IfTrue x rest c ih => ?\n    | eq2IfFalse x rest c ih => ?\n```",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open: crates/elab/src/induct_match.rs:176, matching.rs:2465 and check.rs:6933 still call patlet::proposition.\n\nTriage (D3799, 2026-11-29): Repro in docs/reviews/SW-3096-review.md Size S. Evidence: induct_match.rs:173 matching.rs:382 check.rs:7270 still call patlet::proposition\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `check repro/probes/SW-3119.sw` Saw: [E-MATCH-MOTIVE] Error: `match induct` proves a proposition, and this isn't one ... the goal here isn't a proposition Expected: x ∈ xs is a proposition, so match induct on the membership goal should be accepted Note: Exact repro from docs/reviews/SW-3096-review.md finding 4 runs on current main.\n\nProbe (SW-3119.sw):\n\n```\ndef keepBig: List Nat → List Nat\n  | [] => []\n  | [x, ..rest] => if 5 < x then [x, ..keepBig rest] else keepBig rest\n\ntheorem bigIn (xs: List Nat) (y: Nat) (h: y ∈ keepBig xs): y ∈ xs :=\n  match induct (keepBig xs) with\n    | eq1 => ?\n    | eq2IfTrue x rest c ih => ?\n    | eq2IfFalse x rest c ih => ?\n```\n\nNot reproduced 7 Dec: fixed by SW-5492 (25ce8b212); covered by match-induct-guarded-alternative.sw.",
       "created": "2026-11-13",
       "updated": "2026-12-07",
       "commits": []
@@ -46525,6 +46527,19 @@
       "labels": [],
       "epic": "effects-native",
       "body": "From SW-6206 (7 Dec): (1) full support for using h in match h: f x with on a recursive call inside a decreasing function (today a clear E-DECREASING; workaround: match in a separate function of the call's result). Needs decreasing's %respects to transport a parameter whose type mentions %rec along the call: design note in docs/proposals first (Opus). (2) The parser doesn't record the span of a match's equation name (outer:), so diagnostics label the whole match; record it (Sonnet, small).\n",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6216,
+      "title": "Derivation errors say the derivation is at fault; check derive_rebuild/derive_index for implicit-field positions",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From bug batch 3 (7 Dec): (1) a failed derivation's internal error reaches users as a note ('LA takes 2 arguments, but is given 3'); say the derivation, not the user's code, is at fault. (2) Check other derivers that build constructors in generated source (derive_rebuild, derive_index) for SW-3030's positional assumption about implicit fields. Sonnet, est. 25 min.\n",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
