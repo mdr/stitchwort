@@ -3,11 +3,11 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-ABILITY] Error: this may perform `Parse`, which isn't allowed here
-    ╭─[ reject/method-passed-as-thunk.sw:12:3 ]
+    ╭─[ reject/method-passed-as-thunk.sw:12:24 ]
     │
  12 │   Parse.eachLine input digits.parser
-    │   ─────────────────┬────────────────  
-    │                    ╰────────────────── `Parse` isn't in the abilities of the enclosing function or handler
+    │                        ──────┬──────  
+    │                              ╰──────── `Parse` isn't in the abilities of the enclosing function or handler
     │ 
     │ Note 1: add `Parse` to the function's type (`-> {Parse Char} …`), or handle it
     │ 

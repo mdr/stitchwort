@@ -1,13 +1,13 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-PARTIAL] Error: a computation that might not finish can't run here
-    ╭─[ soundness/partial-knot.sw:12:51 ]
+    ╭─[ soundness/partial-knot.sw:12:68 ]
     │
  12 │ def bad: Nat → Delay NoOp NoRes Nat := pfix (x => mapSig sigRight (bad x))
-    │                                                   ───────────┬──────────  
-    │                                                              ╰──────────── `bad` is `Partial`: it might not finish
+    │                                                                    ──┬──  
+    │                                                                      ╰──── `bad` is `Partial`: it might not finish
     │ 
     │ Note: `Effect.pfix`'s callback builds a partial computation and returns it as a value: building it must finish, so the callback can't run anything that might not
 ────╯
