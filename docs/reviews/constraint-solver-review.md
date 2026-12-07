@@ -152,3 +152,66 @@ Sources verified: [Gecode MPG](https://www.gecode.org/doc-latest/MPG.pdf)
 Constraint Propagation Engines](https://arxiv.org/abs/cs/0611009) (correctness, event
 sets §5, arity-ordered queues §6.2). From search snippets only: AC-5, FaCiLe's
 events, Choco's propagator API.
+
+# Third review: swapping the solver into day 6 (Fable, 6 Dec 2026)
+
+A paper review of `Constraints.sw` at e19de1a5a and day 6's proofs, on whether
+the solver should replace `layOut`. Nothing was run; the figures are read from a
+profile or estimated.
+
+**Verdict: don't swap.** Keep `layOut` as the proved solution. Part 1's four
+theorems (`part1Sound`, `part1Correct`, `part1Complete`, `part1Unique`) and part
+2's all lean on `layOut`: three of the four rest on its being forced
+(`layOutForced`, through `Walk.sw`, `Rows.sw` and `Forcing.sw`). On the solver
+they would rest on its completeness, which isn't proved. Part 2 calls `layOut` as
+well. The solver was about 8× slower (3.6 s against 0.45 s), could branch
+exponentially on a wiring that isn't a grid, and can only say "no layout" where
+`layOut` says where it failed; three tests pin those messages.
+
+**Options**
+
+| Option | Proof cost | Weakens anything? | View |
+|---|---|---|---|
+| A. Solver as a second solution beside `layOut`, with a soundness theorem and the agreement test | about 100–200 lines | No | Recommended |
+| B. Solver searches, `checkFits` checks, theorems rest on the check | soundness free | Yes: loses `part1Correct` and `part1Complete` | Matt's decision; recommends no |
+| C. Solver as the solution, `layOut` only as a test oracle | as B | as B | No |
+| D. Full swap at equal strength | 1,500–2,500 generic lines plus 500–900 in the day | No | Only after the solver is proved for its own sake |
+
+**Proofs.** Soundness is nearly free: `part1Sound` rests on `checkFits`, not
+`layOut`. Full strength needs, in `Aoc.Common.Proofs`, that each pruning keeps
+the assignments it allows, that `propagate` and `search` keep every solution,
+`Lawful` for `is`, `neighbours` and `allDifferent`, and "holds reads only
+scope"; and in the day, that the arrangement satisfies the constraints and that
+a solution fits the wiring (or a check-only `fitsWiring` constraint). Uniqueness
+can't come from the solver: "propagation settles everything" is a fact about one
+run, so the forcing proofs stay either way.
+
+**Performance**, from the profile's call counts:
+- `allDifferent` emits a `Remove` for all 1,681 lights each time it runs: about
+  2.8 million (light, position) pairs, each tested twice (`values.any (admits …)`,
+  then the filter).
+- Each light's removed set is rebuilt by `removed.union newly` every time: most
+  of `merge`, `buildFuel`, `joinBuilt` and `toListOnto`.
+- The previous step's switch to explicit candidates cost about what it saved.
+- Not the cause: the agenda's changed sets (about 10,000 adds), and the map and
+  bag `allDifferent` builds per run.
+- The 3.6 s includes a `layOut` run, since the test compares the two.
+
+Ranked changes: measure the solver alone; stop removing settled values from
+lights they can't affect, either with a pairwise `Constraint.different` between
+lights sharing a wired neighbour (about 6,500), `allDifferent` kept only as a
+check, or with a store index from value to the variables holding it (estimate
+0.6–1.2 s, about 50% confidence); a single pass in `Remove`, resolving the
+variable's domain once per pruning (15–25% alone); in std, `fromSorted` counting
+once and an early-exit `Set.any` and `Set.all` (both since done, SW-6201).
+
+**Before any swap:** the proofs above; a result that tells "no solution" from
+"several" (`Problem.only` merges them); converting the solver's map to `Layout`;
+tabulating `Problem.values`, called in hot loops; nesting or hiding `Key`,
+`Watcher`, `Network`, `Agenda` and `Wake`; names that say `Keep` takes a set and
+`KeepOnly` a test; and a message of its own for a light with more than four
+wires, which today silently gets no positions. No wrong answers were found.
+
+**Order:** option A; then performance (measurement, `different` or the index,
+single-pass `Remove`); then prove the solver as a generic lane, with Sudoku or
+queens as the first client; only then revisit the swap.

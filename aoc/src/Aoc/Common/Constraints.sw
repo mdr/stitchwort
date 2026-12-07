@@ -193,6 +193,22 @@ def Constraint.allDifferent [auto ordV: Ord v] [auto ordD: Ord d] (variables: Li
           | None => Remove variable ruledOut)
 }
 
+--| `first` and `second` take different values: once one is settled, the other loses its value.
+def Constraint.different [auto ordV: Ord v] [auto ordD: Ord d] (first second: v): Constraint v d := { Constraint.link
+    first second
+    (one other => one != other) |
+  narrow = store _ =>
+    let forward := (store.value first).map (one => Remove second (Set.singleton one))
+    let backward := (store.value second).map (other => Remove first (Set.singleton other))
+    [..forward.toList, ..backward.toList]
+}
+
+--| The same meaning, checked only at the end: it prunes nothing. For a constraint whose pruning
+--| others already do more cheaply, such as an `allDifferent` stated as pairwise `different`s
+--| where they matter.
+def Constraint.checkOnly [auto ordV: Ord v] [auto ordD: Ord d] (constraint: Constraint v d): Constraint v d :=
+  { constraint | narrow = _ _ => [] }
+
 --| `variable` takes `value`.
 def Constraint.is [auto ordV: Ord v] [auto ordD: Ord d] (variable: v) (value: d): Constraint v d := {
   scope = [variable],
@@ -270,13 +286,6 @@ def Network.propagate [auto ordV: Ord v] [auto ordD: Ord d] (network: Network v 
               if next.size < store.size then network.propagate (narrowed.foldLeft rest (network.wake next)) next
               else network.propagate rest store [decreasing := Nat.LexLess.Second byComputing shorter]
 
-theorem removeSmaller ∀ [auto ord: Ord k] (set: Set k) (key: k)
-    (present: key ∈ set):
-    Set.size (set.remove key) < Set.size set :=
-  let fewer := Set.sizeRemovePresent set key present
-  let some := Set.sizePositive set key present
-  arithmetic
-
 --| The assignment of every variable's value, if all are settled and every constraint holds.
 def Problem.leaf [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (store: Store v d):
     List (Assignment v d) :=
@@ -315,7 +324,7 @@ def Problem.search [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) 
                       (pending.remove chosen)
                       (network.wake child { queue = Set.empty, changed = Map.empty } chosen)
                       child
-                      [decreasing := removeSmaller pending chosen present])
+                      [decreasing := Set.removeSmaller pending chosen present])
 
 --| Up to `limit` solutions, in the order search finds them.
 def Problem.solutionsUpTo [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (limit: Nat):

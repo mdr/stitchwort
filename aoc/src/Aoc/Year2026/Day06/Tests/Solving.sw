@@ -23,6 +23,12 @@ def Wiring.layoutProblem (wiring: Wiring) (side: Nat): {Fail} Problem LightId Po
           other in (wiring.neighbours light).toList,
           if light.value < other.value =>
       Constraint.neighbours light other (position => (gridNeighbours side position).toSet) ]
+  -- Two lights wired to the same light are the ones that could take each other's place.
+  let rivals :=
+    lights.flatMap (light => (wiring.neighbours light).toList.pairs)
+      |> .toSet
+      |> .toList
+      |> .map (match | (first, second) => Constraint.different first second)
   {
     variables = lights,
     values,
@@ -30,7 +36,8 @@ def Wiring.layoutProblem (wiring: Wiring) (side: Nat): {Fail} Problem LightId Po
       Constraint.is corner.light { row = 0, column = 0 },
       Constraint.is corner.below { row = 1, column = 0 },
       ..wires,
-      Constraint.allDifferent lights
+      ..rivals,
+      (Constraint.allDifferent lights).checkOnly
     ]
   }
 
@@ -53,3 +60,7 @@ def layOutMain(): {IO, Fail} () :=
   let wiring := (parseManual inputManual).toWiring
   let side := wiring.getSquare.side
   IO.print "layOut placed ${(layOut wiring side).toLayout.size} lights"
+
+def solverMain(): {IO, Fail} () :=
+  let wiring := (parseManual inputManual).toWiring
+  IO.print "the solver placed ${(solvedLayout wiring wiring.getSquare.side).size} lights"
