@@ -170,11 +170,22 @@ fn codes_in(text: &str) -> BTreeSet<String> {
     codes
 }
 
-/// `check --no-cache` of `source` as a file: whether it succeeded and the
-/// codes it printed.
+/// The cache folder of the runs in `dir`: private to this test run and
+/// empty at its start, so results never come from another run. The first
+/// example loads the library; the rest read it from here.
+fn cache_dir(dir: &Path) -> String {
+    dir.join("cache").to_string_lossy().into_owned()
+}
+
+/// `check` of `source` as a file: whether it succeeded and the codes it
+/// printed.
 fn check(dir: &Path, name: &str, source: &str) -> (bool, BTreeSet<String>, String) {
     std::fs::write(dir.join(name), source).unwrap();
-    let (status, out, err) = stitchwort(&["check", "--no-cache", "--color", "never", name], dir);
+    let cache = cache_dir(dir);
+    let (status, out, err) = stitchwort(
+        &["check", "--cache-dir", &cache, "--color", "never", name],
+        dir,
+    );
     let text = format!("{out}{err}");
     (status == Some(0), codes_in(&text), text)
 }
@@ -184,7 +195,11 @@ fn check(dir: &Path, name: &str, source: &str) -> (bool, BTreeSet<String>, Strin
 /// status is not what the lints themselves say.
 fn lint(dir: &Path, name: &str, source: &str) -> (bool, BTreeSet<String>, String) {
     std::fs::write(dir.join(name), source).unwrap();
-    let (status, out, err) = stitchwort(&["lint", "--color", "never", name], dir);
+    let cache = cache_dir(dir);
+    let (status, out, err) = stitchwort(
+        &["lint", "--cache-dir", &cache, "--color", "never", name],
+        dir,
+    );
     let text = format!("{out}{err}");
     (status == Some(0), codes_in(&text), text)
 }
