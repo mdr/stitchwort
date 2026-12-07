@@ -13958,7 +13958,7 @@
     {
       "id": 3040,
       "title": "[Sonnet] Check the check cache replays W-DECISION-TEST and other post-definition warnings for declarations loaded from the cache (SW-3031 finding 5)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -13968,7 +13968,7 @@
         "sev:minor"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): Cache replay of W-DECISION-TEST; written as 'check that', so unverified. Size S. Evidence: no commit; from SW-3031 finding 5\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `check examples/accept/reading-decision-test.sw` Saw: [W-DECISION-TEST] printed on both the first and the second check Expected: the cache replays W-DECISION-TEST after a load from cache Note: The warning replayed; ticket was written as 'check that'.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced (the ticket's own repro). Command: `cd probes/SW-3040 (project copy of examples/accept/reading-decision-test.sw); stitchwort check P (x4)` Saw: W-DECISION-TEST printed once on every run, with warm project cache Expected: warning replayed after load from cache Note: Replays in project mode (cache warm after run 1); ticket asks 'check that' so this closes it; consider a regression test",
+      "body": "Triage (D3799, 2026-11-29): Cache replay of W-DECISION-TEST; written as 'check that', so unverified. Size S. Evidence: no commit; from SW-3031 finding 5\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `check examples/accept/reading-decision-test.sw` Saw: [W-DECISION-TEST] printed on both the first and the second check Expected: the cache replays W-DECISION-TEST after a load from cache Note: The warning replayed; ticket was written as 'check that'.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced (the ticket's own repro). Command: `cd probes/SW-3040 (project copy of examples/accept/reading-decision-test.sw); stitchwort check P (x4)` Saw: W-DECISION-TEST printed once on every run, with warm project cache Expected: warning replayed after load from cache Note: Replays in project mode (cache warm after run 1); ticket asks 'check that' so this closes it; consider a regression test\n\nLane 7 Dec: not reproduced (project of examples/accept/reading-decision-test.sw, 3 runs, warning each time). No test added.",
       "created": "2026-11-12",
       "updated": "2026-12-07",
       "commits": []
@@ -14010,7 +14010,7 @@
     {
       "id": 3043,
       "title": "[Sonnet] W-DECREASING-UNFOLD (decreasing.rs ~1490) and warnings from generated definitions (lib.rs ~2594, ~2634) carry over to the next declaration's drain (SW-3031 review L4)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -14020,7 +14020,7 @@
         "sev:minor"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): Warnings carry over to the next declaration's drain. Size S. Evidence: crates/elab/src/decreasing.rs:1507 still raises W-DECREASING-UNFOLD\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. no input found raising W-DECREASING-UNFOLD this way",
+      "body": "Triage (D3799, 2026-11-29): Warnings carry over to the next declaration's drain. Size S. Evidence: crates/elab/src/decreasing.rs:1507 still raises W-DECREASING-UNFOLD\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. no input found raising W-DECREASING-UNFOLD this way\n\nLane 7 Dec: not reproduced, no input found. Reading decreasing.rs: W-DECREASING-UNFOLD is pushed inside decreasing_definition, drained right after it; bind_local_helpers array-copy warnings are drained after after_definition in both group paths. Nothing found carrying over.",
       "created": "2026-11-12",
       "updated": "2026-12-07",
       "commits": []
@@ -14408,7 +14408,7 @@
     {
       "id": 3086,
       "title": "[Sonnet] let Both on a fact whose predicate is a let-bound lambda reports ?_ ∧ ?_ metas (2021 D11 Around; works in Rounds) (SW-3079 finding 4)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -14418,7 +14418,7 @@
         "sev:minor"
       ],
       "epic": "syntax-language",
-      "body": "Triage (D3799, 2026-11-29): let Both reports ?_ ∧ ?_ metas. Size S. Evidence: 2021 D11 Around not run\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw check t3086.sw` Saw: checks Expected: ?_ ∧ ?_ no longer reported Note: Overmind, at 10e6df74a. Not 2021 D11's Around",
+      "body": "Triage (D3799, 2026-11-29): let Both reports ?_ ∧ ?_ metas. Size S. Evidence: 2021 D11 Around not run\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw check t3086.sw` Saw: checks Expected: ?_ ∧ ?_ no longer reported Note: Overmind, at 10e6df74a. Not 2021 D11's Around\n\nLane 7 Dec: not reproduced (let Both on facts via let-bound lambdas, in theorem and match h: forms, all check).",
       "created": "2026-11-13",
       "updated": "2026-12-07",
       "commits": []
@@ -17254,7 +17254,7 @@
     {
       "id": 3588,
       "title": "[Sonnet] search_at render and checks at ~1100/1490 treat any '?' in rendered text as a placeholder; a name like isEmpty? would trip them. Use a structured placeholder flag (from SW-3577)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -17264,10 +17264,12 @@
         "sev:minor"
       ],
       "epic": "proof-automation",
-      "body": "Triage (D3799, 2026-11-29): search_at treats any ? in text as placeholder Size S. Evidence: SW-3577 finding\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw search --at, with and without '?' in a Text literal` Saw: same 2 closing, 6 applicable, 2 rewrites Expected: ? in text not treated as a placeholder Note: Overmind, at 10e6df74a. Names with ? no longer parse\n\nLane 7 Dec: not shown failing; search_at.rs 1131/1525 use contains(?) where plan.args.contains(&Arg::Open) is the structured test. Small cleanup.",
+      "body": "Triage (D3799, 2026-11-29): search_at treats any ? in text as placeholder Size S. Evidence: SW-3577 finding\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw search --at, with and without '?' in a Text literal` Saw: same 2 closing, 6 applicable, 2 rewrites Expected: ? in text not treated as a placeholder Note: Overmind, at 10e6df74a. Names with ? no longer parse\n\nLane 7 Dec: not shown failing; search_at.rs 1131/1525 use contains(?) where plan.args.contains(&Arg::Open) is the structured test. Small cleanup.\n\nLane 7 Dec: the ? text test was equivalent to Arg::Open (an argument with ? in its text is made Infer by Plan::arg, shown as _), so no failing input exists; replaced both with the structured test, output unchanged (what_closes_a_goal passes). Commit 119a690f5.",
       "created": "2026-11-16",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "119a690f5"
+      ]
     },
     {
       "id": 3590,
@@ -17695,7 +17697,7 @@
     {
       "id": 3640,
       "title": "[Sonnet] Places that try byComputing and throw the error away may build the E-REFL message and set Decl::failed_mentioned, changing later error blame (SW-3629 fixed it in try_close with quiet_refl): find the others, use quiet mode, failing-first test",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -17705,7 +17707,7 @@
         "sev:minor"
       ],
       "epic": "proof-automation",
-      "body": "Triage (D3799, 2026-11-29): Other byComputing tries may set failed_mentioned and change blame Size S. Evidence: SW-3629 fixed one place\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `none` Saw: not run Expected: quiet byComputing tries everywhere, so failed_mentioned and blame are unchanged Note: No known site; an error-blame-only difference with no input to write.\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `none` Saw: not run Expected: quiet byComputing tries leave failed_mentioned unchanged Note: Error-blame-only side effect at unknown sites; no known input",
+      "body": "Triage (D3799, 2026-11-29): Other byComputing tries may set failed_mentioned and change blame Size S. Evidence: SW-3629 fixed one place\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `none` Saw: not run Expected: quiet byComputing tries everywhere, so failed_mentioned and blame are unchanged Note: No known site; an error-blame-only difference with no input to write.\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `none` Saw: not run Expected: quiet byComputing tries leave failed_mentioned unchanged Note: Error-blame-only side effect at unknown sites; no known input\n\nLane 7 Dec: no other site found: the only places that check a synthesised byComputing and drop the error are try_close (quiet) and close_rewrite (uses the error); holds_by_computing and auto attempts use unify, not the E-REFL path. No input to write a failing test.",
       "created": "2026-11-16",
       "updated": "2026-12-07",
       "commits": []
