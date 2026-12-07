@@ -1,5 +1,5 @@
 {
-  "next": 6220,
+  "next": 6221,
   "tickets": [
     {
       "id": 47,
@@ -46627,6 +46627,20 @@
         "feature"
       ],
       "body": "Matt's decision 7 Dec 2026 (docs/reviews/constraint-solver-review.md, 'Decisions (Matt, 7 Dec 2026)': rationals, not integers with gcd; Rat goes into std). Requested by the AoC 2018 session for the Gaussian-elimination propagator. Names and API shape are the lane's to propose; anything beyond a plain extension of this goes to Matt as a D question. Stages: 1 type, normalisation, arithmetic, Ord, conversions, display, with the lemmas arithmetic needs; 2 field laws and instance. Queued behind bug batch 9 (one lane at a time, Matt 7 Dec).\n\nMatt 7 Dec: prioritise Rat. Started; bug batch 9 cut to SW-6218. Expected: stage 1 ~90 min.",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6220,
+      "title": "[Sonnet] SW-6218 follow-up: deriving == still fails when a constructor field has type v itself and the type takes [auto ordV: Ord v]: 'two different DecEq v dictionaries are in scope: %dict0 and ordV.eq' (AoC 2018 Inference)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "bug"
+      ],
+      "body": "From the AoC 2018 session, 7 Dec. type Inference (v d: Type) [auto ordV: Ord v] = | Deduced (known: Map v d) | Conflict (variable: v) (constraint: Nat); (unbounded []).deduce == Deduced Map.empty gives E-INSTANCE-NONE. SW-6218's fix skips the per-parameter dictionary in the derive plan, but the field check still asks for a fresh DecEq v (%dict0) beside ordV.eq. Repro in aoc/src/Aoc/Common/Constraints.sw on main. Queued behind SW-6219 (one lane).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
