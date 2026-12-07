@@ -46111,15 +46111,19 @@
     {
       "id": 6191,
       "title": "E-INSTANCE-NONE on an = whose side performs an effect spans the whole definition and doesn't say the side performs",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": "",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-6178 (7 Dec): `step n = 1` with an effectful `step` gives E-INSTANCE-NONE (no DecEq instance for {Fail} Nat), and the error spans the whole definition rather than the `=`. Point it at the operator, and say the left side performs an effect (suggest binding it with let first). Add a reject example. Sonnet or DeepSeek, est. 20 min.\n",
+      "body": "From SW-6178 (7 Dec): `step n = 1` with an effectful `step` gives E-INSTANCE-NONE (no DecEq instance for {Fail} Nat), and the error spans the whole definition rather than the `=`. Point it at the operator, and say the left side performs an effect (suggest binding it with let first). Add a reject example. Sonnet or DeepSeek, est. 20 min.\n\nMerged 7 Dec: label on the operator, note naming the effectful side and suggesting let m := …; also if conditions. Model result: DeepSeek, worked, 10 min (est. 20).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "4236ed7be",
+        "d019b5b9f",
+        "d83b5aa0a"
+      ]
     },
     {
       "id": 6192,
