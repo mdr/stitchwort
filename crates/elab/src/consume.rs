@@ -294,7 +294,7 @@ impl Elaborator {
         let r = self.kernel.env.registry();
         [Builtin::ArraySet, Builtin::ArrayPush, Builtin::ArrayPop]
             .iter()
-            .any(|b| r.def(*b) == Some(id))
+            .any(|b| r.is_def(*b, id))
             .then(|| self.array_param(id))
             .flatten()
     }
@@ -310,7 +310,7 @@ impl Elaborator {
             Builtin::ArrayGetLt,
         ]
         .iter()
-        .any(|b| r.def(*b) == Some(id));
+        .any(|b| r.is_def(*b, id));
         (reads || (!r.is_runtime_native(id) && self.native_owner(id)))
             .then(|| self.array_param(id))
             .flatten()
@@ -326,7 +326,7 @@ impl Elaborator {
             Builtin::ArrayReplicate,
         ]
         .iter()
-        .any(|b| r.def(*b) == Some(id))
+        .any(|b| r.is_def(*b, id))
     }
 
     pub(crate) fn array_param(&self, id: DefId) -> Option<usize> {

@@ -64,6 +64,24 @@ fn test_std_runs_one_library_namespace_s_tests() {
     assert!(stderr.contains("E-STD-TARGET"), "stderr:\n{stderr}");
 }
 
+/// `check --std NonEmptyList/Time.sw` loads a time analysis that asks about
+/// the array natives while `Array`'s file hasn't loaded: a debug build
+/// asserted that compiler code used a library built-in too early (SW-6195).
+#[test]
+fn check_std_of_a_file_that_loads_no_array_does_not_assert() {
+    let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+        .args(["check", "--std", "NonEmptyList/Time.sw"])
+        .env("STITCHWORT_JOBS", "2")
+        .stdin(Stdio::null())
+        .output()
+        .expect("run stitchwort");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        output.status.success() && !stderr.contains("panicked"),
+        "stderr:\n{stderr}"
+    );
+}
+
 /// `check FILE` of a file inside the standard library, named by its path,
 /// checks it as `--std` would, saying so: as a user file the library's own
 /// names are unknown (SW-6021). Relative paths and symlinks resolve to the
