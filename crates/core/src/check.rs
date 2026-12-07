@@ -3543,7 +3543,8 @@ pub fn mark_opaque(g: &mut Kernel, id: DefId) {
 
 /// Gives pending definition `id` its `unfolding` list ([`Def::unfolding`]),
 /// as written: the opaque definitions its body may unfold. Checked when its
-/// group is submitted ([`define_group`]); hashed.
+/// group is submitted ([`define_group`]). The hash covers the members of
+/// its closure the definition can reach (`hash::reachable_unfolding`).
 pub fn set_unfolding(g: &mut Kernel, id: DefId, unfolding: &[DefId]) {
     in_kernel_modes(g, |g| {
         let def = &mut g.env.defs_mut()[id.0];

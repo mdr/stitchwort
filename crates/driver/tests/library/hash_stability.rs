@@ -541,6 +541,40 @@ def twoMore (n k: Nat): Nat := less (n + 2) n [fits := {fits}]
     assert_eq!(without_proofs(&first), without_proofs(&second));
 }
 
+/// In an abstract type's home every declaration may unfold the home's
+/// sealed definitions before it (docs/proposals/abstract-types.md §6a), but
+/// is hashed by those it can reach: a definition added earlier in the home
+/// that nothing mentions moves no other hash (SW-6177: adding `BiMap.any`
+/// moved every later `BiMap` hash).
+#[test]
+fn an_unrelated_definition_earlier_in_a_home_moves_no_hash() {
+    let home = |extra: &str| {
+        format!(
+            "namespace Sealed
+import Std (Eq, Nat)
+abstract type T = {{ n: Nat }}
+def T.get (t: T): Nat := t.n
+{extra}
+def T.twice (t: T): Nat := t.get + t.get
+theorem T.twiceSame ∀ (a b: T) (h: a.get = b.get): a.twice = b.twice := Eq.cong (x => x + x) h
+theorem T.same ∀ (a b: T) (h: a.n = b.n): a.get = b.get := h
+"
+        )
+    };
+    let added = "def T.unrelated (t: T): Nat := t.n + 1";
+    let before = own_lines(&home(""));
+    let after = own_lines(&home(added));
+    let without = |text: &str| {
+        (text.lines())
+            .filter(|l| !l.contains("T.unrelated"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    assert!(after.contains("Sealed.T.unrelated "), "{after}");
+    assert!(before.contains("Sealed.T.same "), "{before}");
+    assert_eq!(without(&before), without(&after));
+}
+
 /// The logic notation's two spellings (D1200): each Unicode symbol is the
 /// token its ASCII form is, so the declarations, and their hashes, are the
 /// same. And each notation is sugar (D1201-D1203): a proposition written

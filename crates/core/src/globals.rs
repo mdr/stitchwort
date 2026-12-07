@@ -77,13 +77,15 @@ pub struct Def {
     /// `unfolding` clause): set on a pending definition
     /// ([`crate::check::set_unfolding`]), checked by `define_group` (a
     /// definition with any must itself be opaque, and each must be final,
-    /// opaque and outside its group), and hashed in a canonical order.
+    /// opaque and outside its group). Hashed by the members of its closure
+    /// the definition can reach (`hash::reachable_unfolding`), in a
+    /// canonical order.
     pub(crate) unfolding: Rc<[DefId]>,
     /// Its transparency set: the closure of [`Def::unfolding`], in which
     /// each opaque definition brings its own set and its opaque
     /// group-mates (D1267), sorted. Computed by `define_group` before the
-    /// body is checked under it, and never changed after. Determined by the
-    /// hashed list and the declarations it names, so not hashed itself.
+    /// body is checked under it, and never changed after. Not hashed
+    /// itself: the hash takes the part of it the definition can reach.
     pub(crate) transparent: Rc<[DefId]>,
     /// Its case tree has a `Quot.lift` leaf, so applied to all its
     /// parameters it may stay folded on a quotient that isn't a `Quot.mk`

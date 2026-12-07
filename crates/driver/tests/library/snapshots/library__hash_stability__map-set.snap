@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.State 85de017bfba669387e7abba0d3cf8705427dca441fe960de4dbe25ac908798f9
 Main.wordCounts cf10788ba6eb13782668cb9ee1a032e33de2470f80674b3c2cae93a06292fd4a
@@ -39,7 +39,7 @@ Main.functions 0a56bc7c75abc46e22bda1d17ba862b183a9674fe34a2b7ed0dbf7d5eaeea665
 Main.stored 92804fa36cf1a35c1f106e0857c15964473c2995e22bd73c4610f5e96d249212
 Main.stored.%match1 f78b049f2b4285cb952494528a2fdae0716ed74fdede315a743a10a528d5316b
 Main.test "functions as state" 7bf4dbf90a31d55fa43d76b142bf2718acd70aada57963f64beba976ce57c639
-Main.test "counts" e6454588407d583ce1f46c1907fe29a9483482f6603cdad3db8203418df6f86a
+Main.test "counts" 92091d41123be2fc0643afbcbe9d189417391d3c3ce63ce41a3abfbef2f569c5
 Main.test "groupBy" 647205c0e853255f2f318e29521cee40592fcb278e569d2cc50392b7de296d95
 Main.test "unionWith" ab29311f55bfcbdba9c80f895f2092526e101b06307640ede62760c6a7b45bda
 Main.test "min and below" 2000856271ba20b228a58fa9c028ff8ae8bd538b2c0c803ec13842855faa92d9
