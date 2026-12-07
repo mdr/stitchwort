@@ -383,3 +383,34 @@ theorem List.sortOnDescendingTimeAtMost ∀ [auto ord: Ord k] (xs: List a) (key:
       (2 * j + c + 1)
       (x y => arithmetic [mostKey x, mostKey y, mostCompare (key y) (key x)])
   arithmetic [List.sortOnDescendingTimeIs xs key keyTime compareTime, sorted]
+
+--| `xs.sortOn key` is O(n log n) for `n` items, a key costing `j` a call and
+--| a key comparison costing `c`: `List.sortOn.time ∈ O (n * (n.log2 + 1))
+--| where n := xs.length, keyTime := x => j, compareTime := a b => c`,
+--| written out, since that form doesn't take an `auto` parameter.
+theorem List.sortOnTimeBound ∀ [auto ord: Ord k] (j c: Nat):
+    Cost.O ((args: (List a, a → k)) => args.fst.length * (Nat.log2 args.fst.length + 1)) ((args: (List a, a → k)) =>
+      List.sortOn.time args.fst args.snd (x => j) (a b => c)) :=
+  Cost.ofLe _ _ (8 * (2 * j + c + 3)) 5 (args =>
+    let (xs, key) := args
+    let bound := List.sortOnTimeAtMost xs key (x => j) (a b => c) j c (x => Nat.leRefl j) (a b => Nat.leRefl c)
+    let regroup: 8 * (2 * j + c + 3) * xs.length * (xs.length.log2 + 1)
+      = 8 * (2 * j + c + 3) * (xs.length * (xs.length.log2 + 1)) :=
+      algebra
+    arithmetic [bound, regroup])
+
+--| `xs.sortOnDescending key` is O(n log n) for `n` items, a key costing `j`
+--| a call and a key comparison costing `c`, as `List.sortOn` is:
+--| `List.sortOnDescending.time ∈ O (n * (n.log2 + 1)) where n :=
+--| xs.length, keyTime := x => j, compareTime := a b => c`, written out.
+theorem List.sortOnDescendingTimeBound ∀ [auto ord: Ord k] (j c: Nat):
+    Cost.O ((args: (List a, a → k)) => args.fst.length * (Nat.log2 args.fst.length + 1)) ((args: (List a, a → k)) =>
+      List.sortOnDescending.time args.fst args.snd (x => j) (a b => c)) :=
+  Cost.ofLe _ _ (8 * (2 * j + c + 3)) 5 (args =>
+    let (xs, key) := args
+    let bound :=
+      List.sortOnDescendingTimeAtMost xs key (x => j) (a b => c) j c (x => Nat.leRefl j) (a b => Nat.leRefl c)
+    let regroup: 8 * (2 * j + c + 3) * xs.length * (xs.length.log2 + 1)
+      = 8 * (2 * j + c + 3) * (xs.length * (xs.length.log2 + 1)) :=
+      algebra
+    arithmetic [bound, regroup])
