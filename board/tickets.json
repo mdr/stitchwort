@@ -46178,15 +46178,18 @@
     {
       "id": 6195,
       "title": "Debug builds: registry debug_assert, compiler code uses Array.size before its file loads (check --std NonEmptyList/Time.sw)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "From SW-6021 (7 Dec): in a debug build, check --std --std-dir crates/elab/src/std NonEmptyList/Time.sw trips a debug_assert in crates/core/src/registry.rs: 'compiler code uses the library built-in Array.size before its file loads'. Release builds don't assert and check fine. Find which compiler path reads Array.size ahead of Array's file under lazy std loading, and either load it first or make the use lazy. Sonnet, est. 20 min.\n",
+      "body": "From SW-6021 (7 Dec): in a debug build, check --std --std-dir crates/elab/src/std NonEmptyList/Time.sw trips a debug_assert in crates/core/src/registry.rs: 'compiler code uses the library built-in Array.size before its file loads'. Release builds don't assert and check fine. Find which compiler path reads Array.size ahead of Array's file under lazy std loading, and either load it first or make the use lazy. Sonnet, est. 20 min.\n\nMerged 7 Dec: consume.rs array-native tests use Registry::is_def (false while the file is unloaded) instead of def (asserts); test std_dir::check_std_of_a_file_that_loads_no_array_does_not_assert failed before. Model result: Sonnet, worked, 6 min (est. 25).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "16f5e7b45",
+        "00638b608"
+      ]
     }
   ]
 }
