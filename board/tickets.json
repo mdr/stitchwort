@@ -45971,15 +45971,17 @@
     {
       "id": 6182,
       "title": "Borrow-check panics name only the code index: print the function name and its rewritten bytecode, and make STITCHWORT_BORROW_DUMP print before the check runs",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": "",
       "labels": [],
       "epic": "effects-native",
-      "body": "From SW-6180: the lane needed a temporary debug patch to see the failing body. DeepSeek, est. 15 min.",
+      "body": "From SW-6180: the lane needed a temporary debug patch to see the failing body. DeepSeek, est. 15 min.\n\nMerged 7 Dec: panic names the body (shared::body_name) and lists its rewritten bytecode; STITCHWORT_BORROW_DUMP prints before the check; unit test a_refused_body_is_named_with_its_bytecode. Model result: DeepSeek, worked, 4 min (est. 15).",
       "created": "2026-12-06",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "7436b7485"
+      ]
     },
     {
       "id": 6183,
