@@ -34479,7 +34479,7 @@
     {
       "id": 5428,
       "title": "Playground: show lint hints as hints (their own severity and look, not warnings) with their quick fixes, as the editor does; the example programs stay hint-free (a test checks it)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -34487,7 +34487,7 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "Matt, 1 Dec 2026 (SW-5365): yes, the playground shows lint hints. Today they arrive as warnings. Check how the language server marks them (DiagnosticSeverity::Hint / Information) and do the same in web/editor; offer the lint's quick fix as a code action where the editor offers one; keep the_playground_examples_check_and_pass_their_tests failing on any hint in an example.",
+      "body": "Matt, 1 Dec 2026 (SW-5365): yes, the playground shows lint hints. Today they arrive as warnings. Check how the language server marks them (DiagnosticSeverity::Hint / Information) and do the same in web/editor; offer the lint's quick fix as a code action where the editor offers one; keep the_playground_examples_check_and_pass_their_tests failing on any hint in an example.\n\n\nLane note (Sonnet, 7 Dec 2026): mostly done by earlier work (editor maps severity 4 to hint; page keeps hints out of the warning count; Mod-. lists the LSP quick fixes). Gap fixed: a hint fix is a stitchwort.lintFix command, which the editor sent to the proof search; it now runs executeCommand and applies the edit. In a single file the server refuses (no project to try it on) and the notice says so. Browser test added. Commit c03f07c49.\n",
       "created": "2026-12-01",
       "updated": "2026-12-07",
       "commits": []
