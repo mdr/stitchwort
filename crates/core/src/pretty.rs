@@ -908,8 +908,50 @@ enum Dot {
     No,
 }
 
+/// What fixes the type of the term being printed, as far as a `Vec` or
+/// `NonEmptyList` in brackets cares: bare brackets read back as one only
+/// where the type they are checked against says so, and as a `List`
+/// elsewhere (docs/proposals/vec-literals.md).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Expect {
+    /// Nothing does: an argument to a generic parameter, a dot receiver,
+    /// the left of `=`. Brackets here carry their type, `([x, ..v]: Vec _ _)`.
+    Unknown,
+    /// Only the head type, from an annotation with holes: brackets are bare,
+    /// their parts are [`Expect::Unknown`].
+    Shape,
+    /// All of it: the whole term shown, the right of `=`, an argument to a
+    /// `Vec` parameter, and the parts of a constructor whose own type is
+    /// known.
+    Known,
+    /// The left of an `=` that will carry the equation's type if brackets
+    /// inside it need one ([`Printer::eq_lhs`]).
+    Root,
+}
+
+impl Expect {
+    /// What a constructor's fields, a tuple's parts or a list's items get
+    /// from the term they are part of.
+    fn inner(self) -> Expect {
+        match self {
+            Expect::Shape => Expect::Unknown,
+            other => other,
+        }
+    }
+}
+
 struct Printer<'g> {
     g: &'g Ev<'g>,
+    /// What fixes the type of the next term printed ([`Printer::print_as`]);
+    /// `None` is [`Expect::Known`] for a whole term and [`Expect::Unknown`]
+    /// for a part of one.
+    expect: Cell<Option<Expect>>,
+    /// What fixes the type of the term [`Printer::go`] is printing.
+    here: Cell<Expect>,
+    /// How many terms [`Printer::go`] is inside.
+    inside: Cell<usize>,
+    /// Whether brackets under an [`Expect::Root`] were printed bare.
+    root_used: Cell<bool>,
     /// Whether something was too deeply nested to print, and shown as `…`.
     elided: Cell<bool>,
     /// For messages: parts nested deeper than this are shown as `…`.
@@ -952,6 +994,10 @@ impl<'g> Printer<'g> {
     fn new(g: &'g Ev<'g>, scope: Option<&'g dyn NameScope>) -> Self {
         Printer {
             g,
+            expect: Cell::new(None),
+            here: Cell::new(Expect::Known),
+            inside: Cell::new(0),
+            root_used: Cell::new(false),
             elided: Cell::new(false),
             max_depth: Cell::new(None),
             cut: Cell::new(false),
@@ -1122,7 +1168,7 @@ impl<'g> Printer<'g> {
     /// The last element of an open list: `..xs`, or `…` where the tail is
     /// left out, as the rest of a list too long to show.
     fn spread(&self, names: &mut Vec<Name>, tail: &Term) -> String {
-        match self.print(names, tail, Prec::Arrow) {
+        match self.print_part(names, tail, Prec::Arrow) {
             left_out if left_out == "…" => left_out,
             shown => format!("..{shown}"),
         }
@@ -1133,26 +1179,71 @@ impl<'g> Printer<'g> {
         let shown: Vec<String> = pieces
             .iter()
             .map(|piece| match piece {
-                ListPiece::Item(item) => self.print(names, item, Prec::Arrow),
+                ListPiece::Item(item) => self.print_part(names, item, Prec::Arrow),
                 ListPiece::Spread(list) => self.spread(names, list),
             })
             .collect();
         format!("[{}]", shown.join(", "))
     }
 
+    /// [`Printer::print`], with `expect` saying what fixes `term`'s type.
+    fn print_as(&self, names: &mut Vec<Name>, term: &Term, prec: Prec, expect: Expect) -> String {
+        self.expect.set(Some(expect));
+        self.print(names, term, prec)
+    }
+
+    /// [`Printer::print_as`] for a part of the term being printed, which
+    /// gets what fixes its type from it ([`Expect::inner`]).
+    fn print_part(&self, names: &mut Vec<Name>, term: &Term, prec: Prec) -> String {
+        self.print_as(names, term, prec, self.here.get().inner())
+    }
+
     fn go(&self, names: &mut Vec<Name>, term: &Term) -> (String, Prec) {
         if matches!(term, Term::Loc(..) | Term::Ann(..)) {
             return self.go_node(names, term);
         }
+        let inside = self.inside.get();
+        let here = self.expect.take().unwrap_or(if inside == 0 {
+            Expect::Known
+        } else {
+            Expect::Unknown
+        });
         let depth = self.depth.get();
         if self.max_depth.get().is_some_and(|m| depth >= m) && !is_atomic(term) {
             self.cut.set(true);
             return ("…".into(), Prec::Atom);
         }
+        if matches!(here, Expect::Unknown | Expect::Root) && self.typed_brackets(term).is_some() {
+            if here == Expect::Unknown {
+                return self.typed_with_holes(names, term);
+            }
+            self.root_used.set(true);
+        }
+        let saved = self.here.replace(here);
+        self.inside.set(inside + 1);
         self.depth.set(depth + 1);
         let result = self.go_node(names, term);
         self.depth.set(depth);
+        self.inside.set(inside);
+        self.here.set(saved);
         result
+    }
+
+    /// A `Vec` or `NonEmptyList` in brackets where nothing fixes its type,
+    /// with its type's head and holes for the rest: `([x, ..v]: Vec _ _)`.
+    #[inline(never)]
+    fn typed_with_holes(&self, names: &mut Vec<Name>, term: &Term) -> (String, Prec) {
+        let data = self
+            .typed_brackets(term)
+            .expect("only brackets carry a type");
+        let shown = self.print_as(names, term, Prec::Arrow, Expect::Shape);
+        let holes = if is_loaded(self.g, Builtin::Vec, data) {
+            " _ _"
+        } else {
+            " _"
+        };
+        let ty = format!("{}{holes}", self.data_name(names, data));
+        (format!("({shown}: {ty})"), Prec::Atom)
     }
 
     #[inline(always)]
@@ -1484,7 +1575,7 @@ impl<'g> Printer<'g> {
                 if let Some(items) = list_literal(self.g, term) {
                     let items: Vec<String> = items
                         .iter()
-                        .map(|t| self.print(names, t, Prec::Arrow))
+                        .map(|t| self.print_part(names, t, Prec::Arrow))
                         .collect();
                     return (format!("[{}]", items.join(", ")), Prec::Atom);
                 }
@@ -1509,14 +1600,16 @@ impl<'g> Printer<'g> {
                         .fields
                         .iter()
                         .zip(args)
-                        .map(|((f, _), a)| format!("{f} = {}", self.print(names, a, Prec::Arrow)))
+                        .map(|((f, _), a)| {
+                            format!("{f} = {}", self.print_part(names, a, Prec::Arrow))
+                        })
                         .collect();
                     return (format!("{text} {{ {} }}", fields.join(", ")), Prec::App);
                 }
                 // After a constructor declared with brackets, braces are a
                 // record argument like any other: `Cons { x = 1 } rest`.
                 for arg in args {
-                    let shown = self.print(names, arg, Prec::Atom);
+                    let shown = self.print_part(names, arg, Prec::Atom);
                     text.push(' ');
                     text.push_str(&shown);
                 }
@@ -1540,7 +1633,7 @@ impl<'g> Printer<'g> {
             .fields
             .iter()
             .zip(args)
-            .map(|((f, _), a)| format!("{f} = {}", self.print(names, a, Prec::Arrow)))
+            .map(|((f, _), a)| format!("{f} = {}", self.print_part(names, a, Prec::Arrow)))
             .collect();
         if fields.is_empty() {
             return ("{}".into(), Prec::Atom);
@@ -1819,9 +1912,15 @@ impl<'g> Printer<'g> {
                         // Printing the receiver again would double the work
                         // at each receiver in a chain of such calls.
                         Dot::Declined(receiver) => {
+                            let fixed = self.bracket_params(head);
                             let head = self.print(names, head, Prec::App);
                             let head = format!("{head} {receiver}");
-                            let (text, _) = self.applied(names, head, args[1..].iter().copied());
+                            let (text, _) = self.applied_to(
+                                names,
+                                head,
+                                &args[1..],
+                                fixed.get(1..).unwrap_or_default(),
+                            );
                             return (text, Prec::App);
                         }
                         Dot::No => {}
@@ -1832,8 +1931,9 @@ impl<'g> Printer<'g> {
                 if let Some(shown) = self.lifted_match(names, term) {
                     return (shown, Prec::Atom);
                 }
+                let fixed = self.bracket_params(head);
                 let head = self.print(names, head, Prec::App);
-                self.applied(names, head, args.into_iter())
+                self.applied_to(names, head, &args, &fixed)
             }
             _ => unreachable!("`go_node` sends only app forms here"),
         }
@@ -1948,6 +2048,10 @@ impl<'g> Printer<'g> {
         if self.g.env.registry().loaded_def(Builtin::Holds) != Some(*id)
             && let Some(field) = self.projection_field(*id)
             && let [arg] = args
+            // Brackets before a dot read back as a `List`: as a call's
+            // argument, `NonEmptyList.head [x, ..xs]`, the parameter's type
+            // fixes them.
+            && self.typed_brackets(arg).is_none()
         {
             let arg = self.print(names, arg, Prec::Atom);
             return Some((format!("{arg}.{field}"), Prec::Atom));
@@ -2187,13 +2291,13 @@ impl<'g> Printer<'g> {
                         let test = self.print(names, test, Prec::Range);
                         format!("({test} = True)")
                     }
-                    _ => self.print(names, side, Prec::Range),
+                    _ => self.print_as(names, side, Prec::Range, Expect::Known),
                 };
-                let lhs = if self.typed_brackets(a).is_some() {
-                    self.eq_lhs(names, ty.as_deref(), a)
-                } else {
-                    side(names, a)
+                let lhs = match a.strip_loc() {
+                    Term::Eq(_, test, t) if self.bare_test(test, t) => side(names, a),
+                    _ => self.eq_lhs(names, ty.as_deref(), a),
                 };
+                // The right side takes its type from the left.
                 let rhs = side(names, b);
                 (format!("{lhs} = {rhs}"), Prec::Eq)
             }
@@ -2464,7 +2568,7 @@ impl<'g> Printer<'g> {
             && !self.bare_test(a, b)
         {
             let a = self.eq_lhs(names, ty.as_deref(), a);
-            let b = self.print(names, b, Prec::Range);
+            let b = self.print_as(names, b, Prec::Range, Expect::Known);
             return (format!("{a} {} {b}", self.sym("≠", "!=")), Prec::Eq);
         }
         if let Term::Eq(_, test, t) = prop.strip_loc()
@@ -2704,27 +2808,23 @@ impl<'g> Printer<'g> {
     }
 
     /// The left side of an equation `lhs = …` whose sides have type `ty`, as
-    /// [`Printer::print`] at `Range`, except that a `Vec` or `NonEmptyList`
-    /// printed in brackets carries its type, `([x, ..v]: Vec Nat (n + 1))`:
-    /// bare brackets there read back as a `List`, since nothing else fixes
-    /// the equation's type (the right side takes its type from the left).
-    /// Without `ty`, the type's arguments are holes: `Vec _ _`.
+    /// [`Printer::print`] at `Range`, except that where a `Vec` or
+    /// `NonEmptyList` printed in brackets would read back as a `List`, since
+    /// nothing else fixes the equation's type (the right side takes its type
+    /// from the left), the side carries `ty`: `([x, ..v]: Vec Nat (Succ n))`,
+    /// `(Some [x, ..v]: Option (Vec Nat (Succ n)))`. Without `ty`, brackets
+    /// carry their own type's head, with holes ([`Expect::Unknown`]).
     fn eq_lhs(&self, names: &mut Vec<Name>, ty: Option<&Term>, lhs: &Term) -> String {
-        let Some(data) = self.typed_brackets(lhs) else {
-            return self.print(names, lhs, Prec::Range);
+        let Some(ty) = ty else {
+            return self.print_as(names, lhs, Prec::Range, Expect::Unknown);
         };
-        let shown = self.print(names, lhs, Prec::Arrow);
-        let ty = match ty {
-            Some(ty) => self.print(names, ty, Prec::Arrow),
-            None => {
-                let holes = if is_loaded(self.g, Builtin::Vec, data) {
-                    " _ _"
-                } else {
-                    " _"
-                };
-                format!("{}{holes}", self.data_name(names, data))
-            }
-        };
+        let outer = self.root_used.replace(false);
+        let shown = self.print_as(names, lhs, Prec::Range, Expect::Root);
+        if !self.root_used.replace(outer) {
+            return shown;
+        }
+        let shown = self.print_as(names, lhs, Prec::Arrow, Expect::Known);
+        let ty = self.print(names, ty, Prec::Arrow);
         format!("({shown}: {ty})")
     }
 
@@ -2745,10 +2845,11 @@ impl<'g> Printer<'g> {
             {
                 Some(*d)
             }
-            term if !self.show_hidden.get()
-                && let Some((lhs, _)) = vec_append(self.g, term)
-                && let Some(vec) = vec
-                && spreads_left(self.g, vec, lhs) =>
+            term @ Term::App(..)
+                if !self.show_hidden.get()
+                    && let Some(vec) = vec
+                    && let Some((lhs, _)) = vec_append(self.g, term)
+                    && spreads_left(self.g, vec, lhs) =>
             {
                 Some(vec)
             }
@@ -2756,7 +2857,6 @@ impl<'g> Printer<'g> {
         }
     }
 
-    /// Whether `t` is the constructor `ctor` with no fields.
     /// Whether `test = rhs` is printed as `test` alone: `rhs` is `True`, and
     /// the text of `test` reads back, where a proposition is expected, as
     /// `test = True` and not as some other proposition
@@ -2801,6 +2901,7 @@ impl<'g> Printer<'g> {
         }
     }
 
+    /// Whether `t` is the constructor `ctor` with no fields.
     fn is_ctor(&self, t: &Term, ctor: Builtin) -> bool {
         matches!(t.strip_loc(), Term::Ctor(d, c, fields)
             if fields.is_empty() && self.g.env.registry().ctor(ctor) == Some((*d, *c)))
@@ -3681,7 +3782,7 @@ impl<'g> Printer<'g> {
     fn tuple(&self, names: &mut Vec<Name>, items: &[&Term]) -> String {
         let items: Vec<String> = items
             .iter()
-            .map(|t| self.print(names, t, Prec::Arrow))
+            .map(|t| self.print_part(names, t, Prec::Arrow))
             .collect();
         format!("({})", items.join(", "))
     }
@@ -3727,16 +3828,16 @@ impl<'g> Printer<'g> {
         let Some((receiver, rest)) = args.split_first() else {
             return Dot::No;
         };
-        let text = self.print(names, receiver, Prec::Atom);
+        // A `Vec` or `NonEmptyList` in brackets before a dot reads back as a
+        // `List`; as an argument, the parameter's type fixes it. Nothing
+        // fixes the type of a receiver.
+        if self.typed_brackets(receiver).is_some() {
+            return Dot::Declined(self.print_as(names, receiver, Prec::Atom, Expect::Known));
+        }
+        let text = self.print_as(names, receiver, Prec::Atom, Expect::Unknown);
         // A number reads better as an argument, `Nat.pow 10 k`, than as
         // `(10).pow k`; an elided receiver is no receiver to read.
-        // A `Vec` or `NonEmptyList` in brackets before a dot reads back as a
-        // `List`; as an argument, the parameter's type fixes it.
-        if text.contains('✝')
-            || text == "…"
-            || text.starts_with(|c: char| c.is_ascii_digit())
-            || self.typed_brackets(receiver).is_some()
-        {
+        if text.contains('✝') || text == "…" || text.starts_with(|c: char| c.is_ascii_digit()) {
             return Dot::Declined(text);
         }
         // `Tip.size` and `Main.shopping.total` read as name paths, and
@@ -3773,6 +3874,57 @@ impl<'g> Printer<'g> {
             }
         }
         (text, Prec::App)
+    }
+
+    /// [`Printer::applied`] for `args` passed to the explicit parameters
+    /// `fixed` describes ([`Printer::bracket_params`]).
+    fn applied_to(
+        &self,
+        names: &mut Vec<Name>,
+        head: String,
+        args: &[&Term],
+        fixed: &[bool],
+    ) -> (String, Prec) {
+        let mut text = head;
+        for (i, arg) in args.iter().enumerate() {
+            let expect = if fixed.get(i).copied().unwrap_or(false) {
+                Expect::Known
+            } else {
+                Expect::Unknown
+            };
+            text.push(' ');
+            text.push_str(&self.print_as(names, arg, Prec::Atom, expect));
+        }
+        (
+            text,
+            if args.is_empty() {
+                Prec::Atom
+            } else {
+                Prec::App
+            },
+        )
+    }
+
+    /// For each explicit parameter of the definition `head`, whether its
+    /// type is a `Vec` or a `NonEmptyList`, which fixes the type of brackets
+    /// passed to it. Empty for any other head.
+    fn bracket_params(&self, head: &Term) -> Vec<bool> {
+        let Term::Def(id) = head.strip_loc() else {
+            return Vec::new();
+        };
+        let mut fixed = Vec::new();
+        let mut ty = self.g.def(*id).ty.strip_loc();
+        while let Term::Pi(_, icit, domain, codomain, _) = ty {
+            if *icit == Icit::Explicit {
+                fixed.push(matches!(
+                    domain.strip_loc(),
+                    Term::Data(d, _) if is_loaded(self.g, Builtin::Vec, *d)
+                        || is_loaded(self.g, Builtin::NonEmptyList, *d)
+                ));
+            }
+            ty = codomain.strip_loc();
+        }
+        fixed
     }
 
     fn applied<'t>(
