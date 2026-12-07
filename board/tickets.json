@@ -45082,12 +45082,12 @@
     {
       "id": 6122,
       "title": "Dictionary scan computes in full: a dot call on a lemma with a pending auto dictionary (e.g. (List.sumIsSumBy reached.toList).flipped) reads its type back unfolded in interfaces.rs scanned → quote_at_most (capped by size, not steps), running an expensive argument (AoC 2026 day 5's whole graph search, >250M steps). Fix: quote folded for the scan, cap by steps, or solve against the expected type first in the dot form",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-6111 (Opus, sample: dot::prefix_form → infer → finish_application → found_dictionaries → interfaces::find_ready_dictionaries → force_now). Workaround: Std.Eq.flipped (List.sumIsSumBy …). Repro: day 5 part2Sum calc step 3. Opus, 45 min.\n\nSibling: SW-6127 (match generalisation, same quote_at_most size-only cap). Consider fixing both together.",
+      "body": "Found by SW-6111 (Opus, sample: dot::prefix_form → infer → finish_application → found_dictionaries → interfaces::find_ready_dictionaries → force_now). Workaround: Std.Eq.flipped (List.sumIsSumBy …). Repro: day 5 part2Sum calc step 3. Opus, 45 min.\n\nSibling: SW-6127 (match generalisation, same quote_at_most size-only cap). Consider fixing both together.\n\n05:43 Opus lane: profiled (sample: find_ready_dictionaries → scanned → quote_at_most → force_now, all of part2Sum's 7.17 s). Fix: interfaces::scanned's normal-form read runs under Budget::limited, 2M steps (SCAN_STEPS), then the existing folded fallback. Day 5 part2Sum 221.6M → 2.1M steps (dot form restored: 443.0M → 4.1M); day 5 --no-cache 14.8 s → 7.7 s. Hashes unchanged (prelude; examples interfaces/calc/large-hypothesis/dictionary). New probe check_work::finding_a_dictionary_does_not_build_the_graph_its_type_mentions (442.9M before by check --timings, 4.0M after, budget 5M). Perf log entry. Commit d4545242c. SW-6127 not touched.",
       "created": "2026-12-05",
       "updated": "2026-12-07",
       "commits": []
