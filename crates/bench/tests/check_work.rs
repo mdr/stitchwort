@@ -594,8 +594,12 @@ fn exists_elim_under_a_count_comparison_does_not_count() {
 /// which runs the search by design; and checking `Std.Eq.trans`'s
 /// arguments, the unifier forces two values it couldn't match by their
 /// parts (`forced_rules` in `unify.rs`, from `unifies_with_instances`).
+///
+/// The unifier's part is fixed (SW-6198, the probe below). What is left is
+/// `byComputing` on two closed sides, which the elaborator and the kernel
+/// both decide by computing them (SW-3930): over 2,000 M steps.
 #[test]
-#[ignore = "not lazy natives: byComputing on closed sides, and the unifier (SW-6111)"]
+#[ignore = "byComputing on closed sides computes them, by design (SW-3930)"]
 fn unfolding_a_definition_over_a_reachable_set_does_not_search() {
     assert_steps_under(
         "graph",
@@ -608,6 +612,43 @@ fn unfolding_a_definition_over_a_reachable_set_does_not_search() {
              (Std.Eq.flipped (List.sumIsSumBy ((chain.reachable [0]).toList))))",
         ),
         1_000_000,
+    );
+}
+
+/// The graph probe above with its `byComputing` step a hypothesis: the
+/// rest of the chain of equations, over the closed graph, with the set
+/// written out (`inline`) and named (`named`). Checking `Std.Eq.trans`'s
+/// second argument, the unifier compared two calls of `Set.sumBy` (then
+/// `List.sum`) whose arguments unify only by solving the set's order
+/// dictionary, still to be found, so it compared their unfoldings first,
+/// which ran the search; and, with the set named, it met `?y`, solved as
+/// `List.sumBy reached.toList (k => k)`, against that call made again, and
+/// forced both sides.
+///
+/// Main: over 2,000 M steps each by `check --timings`; with the type reads
+/// capped (SW-6198): `inline` 2,191.8 M, `named` 1,308.1 M; with the
+/// unfoldings of such calls capped at 2 M steps (then solved from their
+/// arguments) and a solved unknown compared with a call of its solution's
+/// definition by arguments, solving nothing (SW-6198): 8.0 M and 2.0 M.
+#[test]
+fn a_chain_of_equations_over_a_closed_graph_does_not_search() {
+    assert_steps_under(
+        "closed chain",
+        &unseen_program(
+            "def chain: Graph Nat := Graph.fromNeighbours (v => [v + 1, v * 2]) (0 ..< limit)\n\n\
+             def total: Nat := (chain.reachable [0]).sum\n\n\
+             theorem inline ∀ (h: total = Set.sumBy (chain.reachable [0]) (k => k)):\n    \
+             total = ((chain.reachable [0]).toList).sum :=\n  \
+             Std.Eq.trans h\n    \
+             (Std.Eq.trans (Set.sumByToList (chain.reachable [0]) (k => k))\n      \
+             (Std.Eq.flipped (List.sumIsSumBy ((chain.reachable [0]).toList))))\n\n\
+             def reached: Set Nat := chain.reachable [0]\n\n\
+             theorem named ∀ (h: total = Set.sumBy reached (k => k)): total = reached.toList.sum :=\n  \
+             Std.Eq.trans h\n    \
+             (Std.Eq.trans (Set.sumByToList reached (k => k))\n      \
+             (Std.Eq.flipped (List.sumIsSumBy reached.toList)))",
+        ),
+        15_000_000,
     );
 }
 
@@ -666,6 +707,32 @@ fn matching_on_a_proof_of_reachability_does_not_build_the_graph() {
              Witness source isSource",
         ),
         20_000_000,
+    );
+}
+
+/// A type that mentions a call whose value is small but takes about 115 M
+/// steps to compute (`heavy`), read back where the elaborator keeps a term
+/// that need only be convertible (`check::quote_or_written`): the type a
+/// `calc` is at, an equation's type, a `match`'s scrutinee type. Each read
+/// computed `heavy` before the node cap could stop it.
+///
+/// Main: over `PROBE_CAP` (`check --timings`: `viaCalc` 459.6 M steps,
+/// `sameWrap` 229.8 M, `size` 114.9 M); the read capped at 2 M steps inside
+/// `quote_or_written` (SW-6198): 4.0 M, 2.0 M and 2.0 M.
+#[test]
+fn reading_a_type_that_mentions_a_slow_call_does_not_compute_it() {
+    assert_steps_under(
+        "slow type",
+        "import Std (Eq, Nat)\n\n\
+         type Tree = | Leaf (n: Nat) | Node (left: Tree) (right: Tree)\n\n\
+         def heavy: Nat := (0 ..< 300000).count (v => v % 7 == 0)\n\n\
+         def slow (x: Nat): Tree := Node (Leaf x) (Leaf heavy)\n\n\
+         type Wrap (t: Tree) = | MkWrap (n: Nat)\n\n\
+         def make (x: Nat): Wrap (slow x) := MkWrap x\n\n\
+         theorem viaCalc ∀ (x: Nat): make x = make x := calc make x\n  _ = make x\n\n\
+         theorem sameWrap ∀ (x: Nat) (w: Wrap (slow x)): w = w := byComputing\n\n\
+         def size (x: Nat) (w: Wrap (slow x)): Nat := match w with | MkWrap n => n\n",
+        12_000_000,
     );
 }
 

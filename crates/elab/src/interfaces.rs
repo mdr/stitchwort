@@ -47,12 +47,6 @@ const BUDGET: usize = 10_000;
 /// The most nodes [`scanned`] reads back of a normal form.
 const SCAN_LIMIT: u64 = 100_000;
 
-/// The most evaluation steps [`scanned`]'s read of a normal form may take.
-/// The node cap alone doesn't bound it: a call whose value is small can
-/// take any number of steps to compute (AoC 2026 day 5's graph search,
-/// 221.6 M steps under a lemma's type, SW-6122).
-const SCAN_STEPS: u64 = 2_000_000;
-
 /// What the elaborator knows about an interface, beyond its record.
 pub(crate) struct InterfaceInfo {
     /// The name of its methods' dictionary parameter: the interface's name
@@ -1557,14 +1551,14 @@ fn rigidly_distinct(cx: &Ctx, a: &Value, b: &Value) -> Result<bool> {
 
 /// `v` read back for the scans and recomputation below: its normal form,
 /// unless that has more than [`SCAN_LIMIT`] nodes (a call whose unfolding
-/// computes a large structure) or takes more than [`SCAN_STEPS`] steps to
+/// computes a large structure) or takes more than
+/// [`crate::check::READ_STEPS`] steps to
 /// compute. Then calls are read back as calls, which is the same value and
 /// still shows the unknowns among their arguments.
 pub(crate) fn scanned(cx: &Ctx, v: &Value) -> Result<Term> {
     let g = cx.g();
-    let mut steps = SCAN_STEPS;
     let read =
-        (g.machine.budget).limited(&mut steps, || quote_at_most(&g, cx.level(), v, SCAN_LIMIT))?;
+        crate::check::within_read_steps(&g, || quote_at_most(&g, cx.level(), v, SCAN_LIMIT))?;
     match read.flatten() {
         Some(term) => Ok(term),
         None => cx.quote_folded(v),
@@ -1587,13 +1581,18 @@ pub(crate) fn refresh(cx: &Ctx, v: &Value) -> Result<Value> {
 /// Whether `v` mentions an unknown that nothing has solved: whether
 /// [`unsolved_in`] finds one, with the normal form's read-back stopped at
 /// the first it meets (`value::normal_form_meets`), where the callers only
-/// ask whether there is one.
+/// ask whether there is one. Past [`SCAN_LIMIT`] nodes or
+/// [`crate::check::READ_STEPS`] steps it scans the value with calls as
+/// written, as [`scanned`] does.
 pub(crate) fn has_unsolved(cx: &Ctx, v: &Value) -> Result<bool> {
     let g = cx.g();
     // The erased placeholder (`ELIDED`) is no unknown, and no index into
     // the store.
     let unsolved = |m: usize| m != ELIDED && g.meta_solution(m).is_none();
-    match stitchwort_core::value::normal_form_meets(&g, cx.level(), v, SCAN_LIMIT, &unsolved)? {
+    let met = crate::check::within_read_steps(&g, || {
+        stitchwort_core::value::normal_form_meets(&g, cx.level(), v, SCAN_LIMIT, &unsolved)
+    })?;
+    match met.flatten() {
         Some(met) => Ok(met.is_some()),
         None => {
             let term = cx.quote_folded(v)?;

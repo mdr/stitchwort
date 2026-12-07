@@ -1971,6 +1971,9 @@ fn calls_step(
     {
         return Ok(Some(answer));
     }
+    if solved_same_call(g, level, a, b)? {
+        return Ok(Some(true));
+    }
     fill_after_meeting(g, level, a, b, work)?;
     Ok(None)
 }
@@ -2155,6 +2158,39 @@ fn solved_calls(g: &Unifier<'_>, a: &Value, b: &Value) -> Result<Option<(Value, 
     })
 }
 
+/// Whether `a` and `b`, one a solved unknown whose solution is a call, are
+/// calls of one definition whose arguments unify solving nothing: then they
+/// are equal. Outside solving from arguments, where [`solved_calls`] doesn't
+/// look. The rules after it would force both sides, and forcing a call
+/// computes what it is about: `?y`, solved as `List.sumBy reached.toList
+/// f`, against that call made again, where `reached` is a search over a
+/// closed graph, ran the search once a side (over 600 M steps, SW-6198).
+/// At the top level of a comparison only an answer that solves nothing is
+/// taken, so what elaborates is the same. Inside an outer comparison of
+/// arguments (`argument_checks > 0`), what the arguments solve is left in
+/// place for that comparison to collect and take back, as for
+/// [`same_calls`]' first rule there.
+fn solved_same_call(g: &Unifier<'_>, level: usize, a: &Value, b: &Value) -> Result<bool> {
+    let solved =
+        |v: &Value| matches!(v, Value::Neutral(Head::Meta(m), _) if g.meta_solution(*m).is_some());
+    if g.attempt.solving_arguments.get()
+        || !(solved(a) || solved(b))
+        || !matches!(a, Value::Call(..) | Value::Neutral(Head::Meta(_), _))
+        || !matches!(b, Value::Call(..) | Value::Neutral(Head::Meta(_), _))
+    {
+        return Ok(false);
+    }
+    let (a, b) = (force_solved(g, a.clone())?, force_solved(g, b.clone())?);
+    let (Value::Call(i1, s1, _), Value::Call(i2, s2, _)) = (&a, &b) else {
+        return Ok(false);
+    };
+    Ok(i1 == i2
+        && matches!(
+            same_arguments_solving_nothing(g, level, s1, s2)?,
+            Arguments::Same
+        ))
+}
+
 /// [`unify_step`]'s rules for two calls `a` and `b` of the same definition:
 /// the answer, or `None` to go on to the other rules.
 #[inline(never)]
@@ -2213,9 +2249,54 @@ fn same_calls(
         return Ok(Some(false));
     }
     if let Some(watched) = watched {
+        // Arguments that unify only by solving unknowns, each an `auto`
+        // argument still to be found (a dictionary or a proof), where either
+        // call takes more than `READ_STEPS` steps to unfold to a head: the
+        // arguments' solution is committed, as the rule for calls of unknown
+        // arguments above commits its, and counted as lossy; it is not the
+        // `Task::Fill` fallback below, which only applies if nothing else
+        // solves the unknown. Calls of one definition with unifying
+        // arguments are equal, and the unfoldings would compute what the
+        // calls are about (`Set.sumBy (chain.reachable [0]) f` with the
+        // set's order dictionary still to find, against the same at `Nat`,
+        // where `chain` is a closed graph: 435 M steps, SW-6198). Only such
+        // unknowns, because nothing computes with a proof, and a dictionary
+        // has one instance to find; any other unknown, which a later
+        // comparison may still solve otherwise (`f ?x big` against `f 5
+        // big` where `f` ignores `?x`, then `?x = 7`), keeps the unfoldings
+        // and the fallback. An unfolding that comes within the cap is kept
+        // with its call, so the comparison below doesn't compute it again.
+        if only_auto_arguments(g, &watched)?
+            && !(unfolds_within_read_steps(g, a)? && unfolds_within_read_steps(g, b)?)
+        {
+            let trail = g.store.meta_trail.borrow().len();
+            if same_arguments(g, level, s1, s2)? {
+                note_lossy(g, trail);
+                return Ok(Some(true));
+            }
+        }
         work.push(Task::Fill(level, s1.clone(), s2.clone(), watched));
     }
     Ok(None)
+}
+
+/// Whether every unknown in `solved` is an `auto` argument still to be
+/// found (an obligation's unknown) or a proof.
+fn only_auto_arguments(g: &Unifier<'_>, solved: &[usize]) -> Result<bool> {
+    for &m in solved {
+        let obligation = (g.attempt.obligations.borrow().iter())
+            .any(|ob| matches!(ob.meta.spine().0, Term::Meta(o) if *o == m));
+        if !obligation && !matches!(meta_mark(g, m)?, ProofMark::Proof) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// Whether `call` unfolds to a head within [`crate::check::READ_STEPS`]
+/// steps.
+fn unfolds_within_read_steps(g: &Unifier<'_>, call: &Value) -> Result<bool> {
+    Ok(crate::check::within_read_steps(g, || force(g, call.clone()))?.is_some())
 }
 
 /// [`unify_step`] after the rules for two calls of one definition: the

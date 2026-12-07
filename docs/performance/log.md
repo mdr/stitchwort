@@ -46,6 +46,77 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 7 Dec 2026
 
+### SW-6198: one step cap inside `quote_or_written` for every caller, and a solved unknown met by the same call compared by arguments: a slow call in a type 804M -> 8.2M steps, a chain of equations over a closed graph over 2,000M -> 2.0M
+
+- **Status:** kept (Opus lane). Terms and hashes unchanged
+  (`hash_stability` prelude, examples, projects).
+- **Profile 1** (`check --timings` per declaration, a probe project whose
+  types mention `slow x`, a small value that takes 114.9M steps to compute;
+  shapes from `examples/accept/large-hypothesis-*.sw`): a `calc` 459.6M
+  steps, an equation's type under `byComputing` 229.8M, a `|>` 229.8M, a
+  `match` on a parameter 114.9M, a named-argument partial application
+  114.9M, a `rewrite` on the goal 116.9M. Each is a read-back of a type
+  where the elaborator needs only a convertible term
+  (`check::quote_or_written`, about 90 callers), capped only by nodes.
+  SW-6122 and SW-6127 had capped three of its callers at their sites.
+- **Change 1** (`crates/elab/src/check.rs`). `quote_or_written` reads
+  under `check::within_read_steps` (`Budget::limited`, `READ_STEPS` =
+  2,000,000) and falls back to the as-written read, as past the node cap.
+  `interfaces::scanned`, `interfaces::has_unsolved`
+  (`normal_form_meets`) and `matching::normals` use the same helper;
+  matching's `read_or_written` and interfaces' `SCAN_STEPS` are gone.
+- **Results 1** (measured, `check --timings`): `calc` 459.6M -> 4.0M,
+  equation 229.8M -> 2.0M, `|>` 229.8M -> 2.0M, `match` 114.9M -> 2.0M,
+  named 114.9M -> 2.0M; the kernel's share of the first three (about 4 s
+  each) went too, since the term now carries the call as written. The
+  `rewrite` (116.9M) is another read (not `quote_or_written`): not
+  changed, filed. New probe
+  `reading_a_type_that_mentions_a_slow_call_does_not_compute_it`: over
+  `PROBE_CAP` (804M by `check --timings`) -> 8.2M.
+- **Profile 2** (the ignored `graph` probe, split into declarations, then
+  a `sample` of the slow one and a temporary counter in `forced_rules`).
+  Its `byComputing` on two closed sides runs the search by design (the
+  elaborator's `same_unglued` and the kernel's closed check, SW-3930):
+  over 2,000M steps; left, the probe stays ignored with that reason. The
+  rest of the chain, `Std.Eq.trans h (Std.Eq.trans (Set.sumByToList …)
+  (List.sumIsSumBy …).flipped)`, in two forms. With the set named
+  (`reached`), 1,308M: checking the inner `Eq.trans`'s second argument,
+  the unifier met `?y`, solved as `List.sumBy reached.toList (k => k)`,
+  against that call made again; `solved_calls` only looks through a
+  solved unknown while solving from arguments, so `forced_rules` forced
+  both sides, 328.7M steps each, twice. With the set written out
+  (`chain.reachable [0]`, as the probe has it), 2,191.8M: two calls of
+  `Set.sumBy` (then `List.sum`) whose arguments unify only by solving the
+  set's order dictionary, still to be found (`?ord := Nat`'s), so
+  `same_calls` keeps the arguments' solution as a `Task::Fill` fallback
+  and compares the unfoldings first: 110.7M + 324.3M steps for the first
+  pair, 110.7M + 327.2M for the second.
+- **Change 2** (`crates/elab/src/unify.rs`). (a) `solved_same_call`:
+  outside solving from arguments, a solved unknown whose solution is a
+  call, against a call of the same definition, is equal when their
+  arguments unify solving nothing (`same_arguments_solving_nothing` =
+  `Same`); only that answer is taken, so no solution can differ. (b) In
+  `same_calls`, where the arguments unify only by solving unknowns that
+  are all `auto` arguments still to find (a dictionary or a proof), each
+  call is first forced under `READ_STEPS`; if either takes more, the
+  arguments' solution is committed (counted lossy) instead of comparing
+  the unfoldings. A force within the cap is kept with its call, so the
+  usual path costs nothing more. Any other unknown keeps the old path,
+  the unfoldings and then the `Task::Fill` fallback, since a later
+  comparison may still solve it otherwise (review F1,
+  [../reviews/SW-6198-unifier-caps.md](../reviews/SW-6198-unifier-caps.md);
+  `examples/accept/unknown-not-solved-from-slow-call-arguments.sw`
+  failed with E-REFL before that gate). Hashes unchanged.
+- **Results 2** (measured, `check --timings`): named 1,308.1M -> 2.0M
+  (one capped type read), the two-step `Eq.trans` alone 659.4M -> 2.0M;
+  written out 2,191.8M -> 8.0M. New probe
+  `a_chain_of_equations_over_a_closed_graph_does_not_search` (both
+  forms).
+- **Tried first.** (b) alone, before measuring which pair was slow: it
+  left the named form at 1,308M (that pair is a solved unknown against a
+  call, not two calls); a counter in `forced_rules` then showed both
+  pairs, and each fix is kept for the form it measured.
+
 ### SW-6127: a generalised `match`'s occurrence reads are capped by steps, and its motive is checked glued: day 5's original `part2Members` shape 2,428M -> 12.4M steps
 
 - **Status:** kept (Opus lane). Terms and hashes unchanged (see below).

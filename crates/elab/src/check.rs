@@ -13352,12 +13352,54 @@ pub(crate) fn quote_unfolded(
     quote(g, level, value)
 }
 
-/// `value` read back unfolded, or as written if that is too large (then with
-/// `true`): a convertible term, since a call as written computes to the same
-/// value. Anything else that fails, running out of work included, is
-/// passed on, and a value too large to write either way keeps the first
-/// error and its note of what was too large.
+/// The most evaluation steps a read-back of a normal form that has a cheaper
+/// fallback may take ([`within_read_steps`]). Node caps alone don't bound
+/// such a read: a call whose value is small can take any number of steps to
+/// compute, as AoC 2026 day 5's graph search does under a lemma's type
+/// (221.6 M steps, SW-6122) or a hypothesis (over 2,000 M, SW-6127).
+pub(crate) const READ_STEPS: u64 = 2_000_000;
+
+/// `read` with at most [`READ_STEPS`] steps of its own: `None` where it
+/// takes more, for the caller to fall back to a read that computes nothing
+/// (calls as written). A note of where an earlier operation ran out is
+/// kept.
+pub(crate) fn within_read_steps<T, E>(
+    g: &Ev,
+    read: impl FnOnce() -> std::result::Result<T, E>,
+) -> std::result::Result<Option<T>, E> {
+    let budget = &g.machine.budget;
+    let ran_out_in = budget.take_ran_out_in();
+    budget.set_ran_out_in(ran_out_in);
+    let mut steps = READ_STEPS;
+    let read = budget.limited(&mut steps, read)?;
+    if read.is_none() {
+        budget.set_ran_out_in(ran_out_in);
+    }
+    Ok(read)
+}
+
+/// `value` read back unfolded, or as written if that is too large or takes
+/// more than [`READ_STEPS`] steps to compute (then with `true`): a
+/// convertible term, since a call as written computes to the same value.
+/// Anything else that fails, running out of the operation's own work
+/// included, is passed on, and a value too large to write either way keeps
+/// the first error and its note of what was too large.
 pub(crate) fn quote_or_written(
+    g: &Ev,
+    level: usize,
+    value: &Value,
+) -> std::result::Result<(Term, bool), ResourceError> {
+    match within_read_steps(g, || quote_or_written_by_size(g, level, value))? {
+        Some(read) => Ok(read),
+        None => Ok((
+            stitchwort_core::value::quote_as_written(g, level, value)?,
+            true,
+        )),
+    }
+}
+
+/// [`quote_or_written`] with no step cap of its own.
+fn quote_or_written_by_size(
     g: &Ev,
     level: usize,
     value: &Value,

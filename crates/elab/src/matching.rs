@@ -732,7 +732,7 @@ fn lifted(
         // As written where unfolded is too large (a `let` annotated with a
         // huge type) or too long to compute: the occurrence tests then see a
         // call, never a match.
-        let ty_term = read_or_written(&g, cx.level(), &ty)?.0;
+        let ty_term = cx.quote_or_written(&ty)?;
         // A `let`'s variable, matched by name: in the alternatives, the
         // name is the matched value, as a variable's name would be.
         let alias = match &s.expr {
@@ -1345,43 +1345,16 @@ fn generalised(
 }
 
 /// The type of variable `l`, read back unfolded for the occurrence test,
-/// or as written if that is too large (then with `true`): a hypothesis
-/// such as `big: q (grow 30 (Leaf x))` that is only along for the ride
-/// then doesn't make the `match` run out (SW-4091). The test may then miss
+/// or as written if that is too large or too long to compute (then with
+/// `true`): a hypothesis such as `big: q (grow 30 (Leaf x))` that is only
+/// along for the ride then doesn't make the `match` run out (SW-4091), nor
+/// one that mentions a graph search build the graph (SW-6127). The test may then miss
 /// a scrutinee hidden inside one of its calls, leaving that hypothesis
 /// unrefined (as the generalisation as written does); the motive is
 /// checked as usual. A `match` that refines such a hypothesis says so
 /// (`W-MATCH-UNCONFIRMED`, [`generalised_now`]).
 fn read_type(cx: &Ctx, base: usize, l: usize) -> std::result::Result<(Term, bool), ResourceError> {
-    read_or_written(&cx.g(), base, &cx.types[l])
-}
-
-/// The most evaluation steps one of the occurrence test's reads of a
-/// normal form may take (a variable's type, a scrutinee or its type). The
-/// node caps alone don't bound them: a call whose value is small can take
-/// any number of steps to compute, as AoC 2026 day 5's graph search does
-/// under a hypothesis `value ∈ reached.toList` (over 2,000,000,000 steps,
-/// SW-6127).
-const READ_STEPS: u64 = 2_000_000;
-
-/// [`crate::check::quote_or_written`], also as written (then with `true`)
-/// where the unfolded read takes more than [`READ_STEPS`] steps.
-fn read_or_written(
-    g: &Ev,
-    level: usize,
-    value: &Value,
-) -> std::result::Result<(Term, bool), ResourceError> {
-    let mut steps = READ_STEPS;
-    let read = (g.machine.budget).limited(&mut steps, || {
-        crate::check::quote_or_written(g, level, value)
-    })?;
-    match read {
-        Some(read) => Ok(read),
-        None => Ok((
-            stitchwort_core::value::quote_as_written(g, level, value)?,
-            true,
-        )),
-    }
+    crate::check::quote_or_written(&cx.g(), base, &cx.types[l])
 }
 
 /// The goal as the occurrence test reads it, cheaply where it can be
@@ -1691,7 +1664,7 @@ impl crate::queue::Check for WaitingMatch {
         for s in &mut exprs {
             s.normal = None;
             s.ty = cx.eval(&cx.quote_folded(&s.ty)?)?;
-            s.ty_term = read_or_written(&g, base, &s.ty)?.0;
+            s.ty_term = crate::check::quote_or_written(&g, base, &s.ty)?.0;
         }
         // Its own type, which it settles, is pending only for others.
         let own = match stitchwort_core::value::force(&g, goal.clone())? {
@@ -2643,7 +2616,7 @@ fn bind_generalised(
 /// visits had more than `cap` nodes, and a term can only occur in one at
 /// least as large.
 ///
-/// One whose normal form takes more than [`READ_STEPS`] steps to compute
+/// One whose normal form takes more than [`crate::check::READ_STEPS`] steps to compute
 /// (a proof whose type mentions a graph search, SW-6127) is read as
 /// written instead, which is the same value: the test then finds it where
 /// a target shows it as the same call, and may miss it where a target
@@ -2693,9 +2666,8 @@ fn normals(
             }
             None => (|| {
                 let value = cx.eval(&s.term)?;
-                let mut steps = READ_STEPS;
-                let read = (g.machine.budget)
-                    .limited(&mut steps, || quote_at_most(&g, base, &value, cap))?;
+                let read =
+                    crate::check::within_read_steps(&g, || quote_at_most(&g, base, &value, cap))?;
                 Ok(match read {
                     Some(normal) => normal,
                     None => Some(stitchwort_core::value::quote_as_written(&g, base, &value)?),
