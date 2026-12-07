@@ -46466,15 +46466,17 @@
     {
       "id": 6212,
       "title": "partial-stage-3.md 2.2 out of date on which rows get a divergence index",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "effects-native",
-      "body": "From SW-6210 (7 Dec): docs/proposals/partial-stage-3.md 2.2 says a row variable in {A | e} gets no divergence index, but in practice it gets one (a theorem over g: Nat -> {Fail | e} Nat reports e may be partial); only a row stored in a data type got none. Bring the section up to date with the code (effects.rs bind_term). Paper, Sonnet, est. 15 min.\n",
+      "body": "From SW-6210 (7 Dec): docs/proposals/partial-stage-3.md 2.2 says a row variable in {A | e} gets no divergence index, but in practice it gets one (a theorem over g: Nat -> {Fail | e} Nat reports e may be partial); only a row stored in a data type got none. Bring the section up to date with the code (effects.rs bind_term). Paper, Sonnet, est. 15 min.\n\nMerged 7 Dec with SW-6214: dated note in partial-stage-3.md 2.2 (D1255 widened the rule; data-type rows get no index; autobind::indexed_rows).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "9fe651247"
+      ]
     },
     {
       "id": 6213,
@@ -46492,15 +46494,18 @@
     {
       "id": 6214,
       "title": "Dot call on a let-block receiver in an effectful function typed as pure",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "effects-native",
-      "body": "From SW-6211 (7 Dec): (let x := MkCount m; x).safe in a {Fail} function is still treated as a pure call (E-TYPE-MISMATCH against Nat). dot::receiver_type would need to read the let body under the let's scope (a shadowed name must not resolve to a global). Sonnet, est. 20 min.\n",
+      "body": "From SW-6211 (7 Dec): (let x := MkCount m; x).safe in a {Fail} function is still treated as a pure call (E-TYPE-MISMATCH against Nat). dot::receiver_type would need to read the let body under the let's scope (a shadowed name must not resolve to a global). Sonnet, est. 20 min.\n\nMerged 7 Dec: receiver_type reads let blocks and match arms with bound names shadowing globals (unknown, never the global). Example fromLet/fromShadow failing before. Model result: Sonnet, worked, 9 min (est. 30).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "9fe651247",
+        "d6ad752ba"
+      ]
     }
   ]
 }
