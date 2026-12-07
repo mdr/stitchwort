@@ -13216,7 +13216,7 @@
     {
       "id": 2884,
       "title": "The reference evaluator recurses on the Rust stack with no guard when called outside an operation, so deep values in the mode-matrix tests abort the test process (stack overflow) instead of giving E-RESOURCE; seen at depth 300 in proof_equivalence (SW-2875 used a 256 MB thread). Give it the same stack guard as the machine. (SW-2875)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -13228,7 +13228,7 @@
       "epic": "test-infra",
       "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: SW-4546 (2a82a859a) gave the differential sweep a depth guard (ResourceError::Depth); the reference evaluator outside that sweep looks unchanged; recheck.\n\nBacklog grooming 27 Nov 2026 (unsure): SW-4546 (differential sweep depth guard) and SW-4856 \"Assert a stack guard runs inside an operation\" touched this area since filing; I did not confirm whether the reference evaluator is guarded outside an operation.\n\nTriage (D3799, 2026-11-29): Reference evaluator unguarded outside an operation; recheck at depth 300. Size M. Evidence: SW-4546 (2a82a859a) guarded the differential sweep only; SW-4856 related\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Deep value at depth 300; stack-overflow repro.\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at f120a5369. Only reachable from tests; needs a test edit",
       "created": "2026-11-11",
-      "updated": "2026-11-29",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
@@ -13976,8 +13976,8 @@
     {
       "id": 3041,
       "title": "[Sonnet] Stuck decisions: a decision stuck on an unknown inside it (not at its head) is read as P, against §5.6's spirit; and d.holds with gluing off and no written type, or a field of an opaque decision's call, stay leaves (SW-3031 review L1, L2)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:bug",
@@ -13988,7 +13988,7 @@
       "epic": "diagnostics",
       "body": "Triage (D3799, 2026-11-29): Stuck decisions read as P against §5.6; spec-conformance, needs a case. Size M. Evidence: no commit; SW-3031 review L1, L2\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Expected: a decision stuck on an unknown inside it should be a leaf, not read as P (and unglued/opaque forms handled) Note: Needs a decision/instance case; the review gives only internal reasoning, no input.\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `none` Saw: not run Expected: decision stuck on unknown inside is a leaf Note: Review of reading of decisions (SW-3031 L1,L2); only internal reasoning, needs a Decidable instance whose decision is stuck inside; not constructed in time",
       "created": "2026-11-12",
-      "updated": "2026-11-29",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
@@ -14236,8 +14236,8 @@
     {
       "id": 3070,
       "title": "[Sonnet] Gluing off: the equation a match e: gives (ok in match ok: xs.contains x) has no type as written, so .read, auto and cases read its test unfolded (∃ instead of x ∈ xs) (SW-3059 finding 2; pre-existing for .read)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:bug",
@@ -14248,7 +14248,7 @@
       "epic": "syntax-language",
       "body": "Triage (D3799, 2026-11-29): Gluing-off reading. Size M. Evidence: AoC site not run\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `env STITCHWORT_JOBS=2 STITCHWORT_GLUE=0 ./repro/stitchwort check repro/probes/SW-3070.sw` Saw: [E-TYPE-MISMATCH] expected `x ∈ xs`, but this has type `∃ (x1: Nat) => x1 ∈ xs ∧ x1.equal x` (ok.read in the True arm) Expected: with gluing off, .read on a match e: equation for xs.contains x should give x ∈ xs, not its unfolded ∃ form Note: Needed STITCHWORT_GLUE=0; with gluing on the same probe checks. Also the False arm's ok context shows the test as xs.any (…).\n\nProbe (SW-3070.sw):\n\n```\nimport Std (List, Nat)\n\ntheorem memRead (xs: List Nat) (x: Nat) (h: xs.contains x): x ∈ xs :=\n  match ok: xs.contains x with\n    | True => ok.read\n    | False => ?\n```",
       "created": "2026-11-13",
-      "updated": "2026-11-29",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
@@ -14286,8 +14286,8 @@
     {
       "id": 3075,
       "title": "[Sonnet] Gluing off: the sides of a hypothesis written as ∧ are read unfolded, so auto-readings.sw's whenWanted/checked likely fail with STITCHWORT_GLUE=0; decide keep-or-fix with SW-3070 (SW-3059 review L2)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:bug",
@@ -14298,7 +14298,7 @@
       "epic": "syntax-language",
       "body": "Triage (D3799, 2026-11-29): Decide keep-or-fix with SW-3070. Size S. Evidence: not run with STITCHWORT_GLUE=0\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `STITCHWORT_GLUE=0 sw check --no-cache auto-readings.sw` Saw: E-AUTO-STUCK can't decide x ∈ xs at lines 26 and 71; with glue on it checks Expected: same result with gluing off (or decided: wontfix) Note: Overmind, at 10e6df74a.",
       "created": "2026-11-13",
-      "updated": "2026-11-29",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
@@ -14372,8 +14372,8 @@
     {
       "id": 3084,
       "title": "[Sonnet] Some == facts read wrongly or not at all: Colour.%decide (2020 D07), Option.decSome (2021 D12 Parts), Char.decEq after Text.sameCharEq reads as lower.toNat = char.toNat instead of the Char equation (2020 D03, D05 Parse, D19) (SW-3079 finding 2)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:bug",
@@ -14384,14 +14384,14 @@
       "epic": "syntax-language",
       "body": "Triage (D3799, 2026-11-29): Some == facts read wrongly. Size M. Evidence: sites in 2020 D07, 2021 D12, D03/D05/D19 not run\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `check repro/probes/SW-3084.sw` Saw: Some ==, (Some a == Some b) = False and a Colour == fact all check with byFacts Expected: per ticket: some == facts read wrongly or not at all Note: Simple reconstructed Some and Colour equality facts read correctly.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `check probes/SW-3084.sw` Saw: checked: byFacts closes Some ==, Colour == (derived), Char ==, Text.toList ==, Option Colour == facts Expected: facts read correctly Note: Did not reach the Text.sameCharEq/Char.decEq decision shape of AoC 2020 D03/D05; likely fixed by SW-4483 facts work; ticket can be rechecked on the AoC days themselves",
       "created": "2026-11-13",
-      "updated": "2026-11-29",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
       "id": 3085,
       "title": "[Sonnet] .read on a Witness-bound holds unfolds one level too far (2020 D21 Part1: name.toList = name.toList, not the Ingredient equation) until the type is annotated with a let; and .read on an application's fact ((Bool.andLeft found).read) fails E-NO-READING because the type is an unreduced beta redex (SW-3079 findings 3, 8)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:bug",
@@ -14402,7 +14402,7 @@
       "epic": "syntax-language",
       "body": "Triage (D3799, 2026-11-29): Reader unfolds one level too far. Size M. Evidence: 2020 D21 Part1 not run\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `env STITCHWORT_JOBS=2 STITCHWORT_GLUE=0 ./repro/stitchwort check repro/probes/SW-3085.sw` Saw: Witness-bound hold.read: expected `a = b`, but this has type `a.name.toList = b.name.toList`; (Bool.andLeft found).read: [E-NO-READING] Expected: hold.read should give the Ingredient equation `a = b`; the application's fact should not fail E-NO-READING Note: First part needs STITCHWORT_GLUE=0; with default gluing both records' read checks. App shape gives E-NO-READING (`a` has no reading).\n\nProbe (SW-3085.sw):\n\n```\nimport Std (Bool, Exists, Text)\n\ntype Ingredient = { name: Text }\n\ntheorem recordEqRead (a b: Ingredient) (h: (a == b) = True): a = b := h.read\n\ntheorem witnessEqRead (a b: Ingredient) (h: ∃ (x: Nat) => (a == b) = True): a = b :=\n  match h with\n    | Witness x hold => hold.read\n\ntheorem appRead (a b: Bool) (found: a ∧ b): a := (Bool.andLeft found).read\n```",
       "created": "2026-11-13",
-      "updated": "2026-11-29",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
@@ -14524,8 +14524,8 @@
     {
       "id": 3106,
       "title": "[Sonnet] With STITCHWORT_GLUE=0, a fact with no written type (bound by a Witness pattern) is read from its unfolded type and gives the wrong equation for derived-record or Option == (open part of SW-3085; guard examples/accept/readings-witness-bound.sw passes glued only)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:bug",
@@ -14536,7 +14536,7 @@
       "epic": "syntax-language",
       "body": "Triage (D3799, 2026-11-29): Wrong equation with STITCHWORT_GLUE=0. Size S. Evidence: guard examples/accept/readings-witness-bound.sw passes glued only; not run\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `STITCHWORT_GLUE=0 check examples/accept/readings-witness-bound.sw` Saw: 2 E-TYPE-MISMATCH: expected `x = target`, but this has type `x.name.toList = target.name.toList` Expected: with STITCHWORT_GLUE=0 the Witness-bound fact reads as the Ingredient equation `x = target` Note: Exact guard file named by the ticket; fails only unglued.\n\nProbe (readings-witness-bound.sw):\n\n```\n-- A fact bound by a `Witness` pattern reads as what its test says, with no\n-- annotation: `holds.read` is the equation on the `Ingredient`s, not one on\n-- the `Text` inside them (docs/proposals/bool-as-proposition.md §5.4).\nimport Std (Bool, Eq, Text)\n\ntype Ingredient = { name: Text }\n\ntheorem sameIngredient ∀ (xs: List Ingredient) (target: Ingredient)\n    (found: xs.any (candidate => candidate == target) = True):\n    ∃ (x: Ingredient) => x = target :=\n  let Witness x (Both _ holds) := found\n  Witness x holds.read\n\ntheorem sameIngredientMatch ∀ (xs: List Ingredient) (target: Ingredient)\n    (found: xs.any (candidate => candidate == target) = True):\n    ∃ (x: Ingredient) => x = target :=\n  match found with | Witness x (Both _ holds) => Witness x holds.read\n```",
       "created": "2026-11-13",
-      "updated": "2026-11-29",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
@@ -14776,8 +14776,8 @@
     {
       "id": 3138,
       "title": "[Sonnet] SW-3087 review lows L5-L7: a build.rs site can swap the mismatch for another error, notes show the fact normalised not as written, 'made' isn't rolled back",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:bug",
@@ -14788,7 +14788,7 @@
       "epic": "diagnostics",
       "body": "\n\nAudit note (22 Nov): Earlier title, kept for its detail: [Sonnet] SW-3087 review lows L5-L7 (docs/reviews/SW-3087-review.md): L5 build.rs site can replace the mismatch with a different non-fatal error and its undone unify swallows a fatal error; L6 notes show the fact normalised (x < 3 as x <= 2), show it as written; L7 'made' isn't rolled back with an undone attempt (affects a note)\n\nTriage (D3799, 2026-11-29): L5 may swallow a fatal error; L6 and L7 note quality. Size M. Evidence: filed from SW-3087 review (69526ca73); no later commit\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. the review lows name no input",
       "created": "2026-11-13",
-      "updated": "2026-11-29",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
@@ -15357,7 +15357,7 @@
     {
       "id": 3261,
       "title": "Recovery: inside a std file, a theorem whose header fails gives E-USES-FAILED for its dependents (the --std E-INTERNAL half was fixed by SW-3859)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-3859",
       "labels": [
@@ -15369,7 +15369,7 @@
       "epic": "diagnostics",
       "body": "Triage (D3799, 2026-11-29): E-USES-FAILED and E-INTERNAL for broken std theorem; needs a std file repro. Size M. Evidence: no commit\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check --no-cache --std-dir stdC --std List/Index.sw` Saw: E-INTERNAL 'internal error: the library file `std/List/Index.sw` doesn't check' plus E-UNKNOWN-NAME Expected: an ordinary error Note: Overmind, at 10e6df74a. Only the --std half; E-USES-FAILED half not probed\n\nFixed on lane/SW-3859: a std fault is an ordinary error (E-DUPLICATE with both lines, E-STD-BROKEN for a core or library file that doesn't check, E-NAMESPACE-CYCLE naming both files); the CLI prints a session-start report as a check error, exit 1. Test: tools::std_dir::a_fault_in_the_std_source_is_an_ordinary_error. 3261's E-USES-FAILED half not probed. Model result: Sonnet, worked, ~15 min.\n\nSW-3859 (29 Nov 2026) fixed the --std half (now E-STD-BROKEN with the underlying error). The E-USES-FAILED half is not probed yet; state stays confirmed only for the fixed half, so it needs a repro.",
       "created": "2026-11-14",
-      "updated": "2026-11-29",
+      "updated": "2026-12-07",
       "commits": [
         "f891bb8fc2e1199b67fdead617e2a6e989032efc",
         "d1f8d16601bf75eaf8e167da3b1c9f7ecfe27411"
@@ -15966,8 +15966,8 @@
     {
       "id": 3375,
       "title": "[Sonnet] Equations for a guarded arm with a hole body (size.eq1 in goals/text-patterns-prefix.sw) carry no guard hypothesis; check whether they should; and a small test for SW-3288's Walk::guard variable-count fix on a non-prefix guarded arm (SW-3288 findings)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:bug",
@@ -15978,7 +15978,7 @@
       "epic": "proof-automation",
       "body": "Triage (D3799, 2026-11-29): Hole-body guarded arm equations lack guard hypothesis; check Size S. Evidence: SW-3288 finding; goals/text-patterns-prefix.sw\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. a holed arm's equations can't be inspected while the goal is open",
       "created": "2026-11-15",
-      "updated": "2026-11-29",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
