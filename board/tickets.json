@@ -1,5 +1,5 @@
 {
-  "next": 6234,
+  "next": 6238,
   "tickets": [
     {
       "id": 47,
@@ -46831,13 +46831,71 @@
     {
       "id": 6233,
       "title": "[Fable] Design addendum: should a decimal literal be a Rat by default, Float only where a Float is expected? (Matt, 7 Dec); docs/proposals/rat-literals.md addendum",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "design"
       ],
       "body": "Matt 7 Dec: 'I wonder even if we should flip the defaults and 0.1 literal is a Rat unless in a Float context'; 'Have Fable consider the Rat as default for decimals qn'. Revisits D4001 (answered: exact at Rat, Float otherwise).",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": [
+        "4f1aee1fb"
+      ]
+    },
+    {
+      "id": 6234,
+      "title": "[Opus] Decimals wait for their type like whole numerals (let h := 0.5 then r + h is a Rat); default stays Float; remove ladder step 2 and rat_leaf_decides (rat-default-decimals.md §9.1)",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "feature"
+      ],
+      "body": "Not waiting on Matt (lane call in the note). docs/proposals/rat-default-decimals.md §9.1.",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6235,
+      "title": "[Opus] Flip the decimal default to Rat (D4004); notes, docs, examples walked one by one (rat-default-decimals.md §9.2)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "feature"
+      ],
+      "body": "Needs D4004.",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6236,
+      "title": "[Sonnet] Rat prints a terminating decimal as a decimal (0.3, 2.5), others as 1/3 (D4005; rat-default-decimals.md §9.3); SW-6227 follows",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "feature"
+      ],
+      "body": "Needs D4005.",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6237,
+      "title": "[Sonnet] Std Float's literal-only tests say Float, read one by one (rat-default-decimals.md §9.4; with D4004 stage)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "feature"
+      ],
+      "body": "Needs D4004.",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
