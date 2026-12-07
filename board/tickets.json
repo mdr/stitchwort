@@ -1,5 +1,5 @@
 {
-  "next": 6207,
+  "next": 6208,
   "tickets": [
     {
       "id": 47,
@@ -46373,6 +46373,19 @@
       "labels": [],
       "epic": "effects-native",
       "body": "From SW-6203 (7 Dec): if a named equation on a recursive-call scrutinee (match outer: walk ... with) is actually used inside the outer arm, the lifted helper must take it, and decreasing's %respects can't rewrite a parameter whose type mentions %rec; probably still the internal 'definitions decreasing generates were refused' error (untested: the lane's probe didn't elaborate). Reproduce first. Cheapest: a clear user-facing error naming the equation; full support would transport along the equation with J (rewriting dependent arguments together). Opus, est. 40 min.\n",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6207,
+      "title": "decreasing with a lexicographic triple or longer tuple (Matt, for the AoC 2026 day 7 part 2 solver)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "effects-native",
+      "body": "Matt via the AoC 2018 session (7 Dec): decreasing with a lexicographic triple, ideally any length, e.g. decreasing (unbounded, size, queue), for the constraint solver's unbounded domains (AoC 2026 day 7 part 2; Matt said yes to Fable's solver design, which assumes this, and declined a nested-loop workaround).\nSemantics: a call is accepted if the first part drops; or the first stays and the second drops (the third may grow); or the first two stay and the third drops. Parts are Nats computed from parameters (record fields, set sizes), as for the pair. Proofs both guard-style (if h: facts in scope, found by auto) and with [decreasing := ...], with constructors per position like Nat.LexLess.First/Second (std core Division.sw). Matt prefers general n-tuple if it costs about the same; triple is the minimum. Update docs/syntax.md (~1408 \"a longer tuple isn't supported yet\"), guide ch7, examples as for the pair.\nStage 0 (design, short): how the pair is built (Nat.LexLess, decreasing.rs, auto.rs, omega.rs), n-tuple options (e.g. a list-indexed lex relation with First/Next constructors vs LexLess3 per arity vs nested pairs) and their user-visible proof terms; recommendation. User-visible names are Matt's: a D question before implementing unless it's a plain extension of the pair's names.\nOpus (core: decreasing, std core). Est. design 20 min, implementation 60 min.\n",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
