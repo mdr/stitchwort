@@ -1,22 +1,22 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
-Main.test "decimal literal" b3ca55a5472a13e05455b7e764287a19d016203a47774005d9c9d5aafad1f74a
-Main.test "exponent literal" a53b72d44312a075fa38c28f38792671192250ddc50f53a7ca3b3271df93051c
-Main.test "small exponent" 7733bd33bfbf09c348e51fe6314afdce476cf42f5e44dcfb60cbe5914da87106
-Main.test "large exponent" ea5aa226f2f5b8f2dc1ae1a8a69dedf6ad725d5aa77282b585b236bc9544c028
-Main.test "same double, other spellings" 070fb8c096fa95678dbc57e6d2d8425aa4733adfca32aaa283399862f75ccfb4
-Main.test "smallest subnormal" 5efb1dbe9ca677bd6a15a87e2366b07d5eca7453e9d6ae436cd85954c93fc4c3
-Main.test "zero with a big exponent" 069975ee00d66d78033ae890116c929d9eab638bbfdf49b262c24cc1a48b79ea
-Main.test "negative zero with a big exponent" 605a4b65aa7802706c17b04f36f85c0cde6b60a6ec397a7d920dc77241f32cce
+Main.test "decimal literal" 929122b68d2dbdd81706de27b2c8ee710f2a4f9a154663070007837e4aacd7e3
+Main.test "exponent literal" a94de30bf7730a4c73e80437c935a75e23da4f54d4bf34ae43d155f86b5736c7
+Main.test "small exponent" f58bfc9b46a34a841cd8316cced6e43d5f05a524cdf4a7dba4fb8c60245f8e6d
+Main.test "large exponent" 2c39f314486f51640bed5244deda4cc1fb5b1d49a3484d10a54da33211bc59dd
+Main.test "same double, other spellings" 01e8868a27f746017b1099d5c553b04428880d366fc1029e4d3ee7bead9a73e0
+Main.test "smallest subnormal" 7ec1975dad274a00511893243d3a3f01dd31895bd02ae0f3da2ae680fe7ba4cb
+Main.test "zero with a big exponent" 53bdc20da026f60db2159a691509532ecffc0b7e16658c8e0fe2be614a77aa22
+Main.test "negative zero with a big exponent" d76d295dbf2c241d2995ee2699587b10d1f30c5318b5f91a286d9db9994a30d7
 Main.big f92f72ffdd54cf4f4617539b961a0d38ee337b65b863f8710458c8799604c90d
 Main.test "2^53 + 2 is a double" b574be9e24541c0ac7cf2108c81f988b97db9c05a76f043414784cf330cc466c
 Main.a bf3a26f6b5a5ff1c0ee25b08affd690bf368785e0121973b732255a35bbf3b35
 Main.b 72ef3b97f5f8c4cb5d83123f1fd2da9dd98559be27f7548b26fdc61b43dfd2f2
 Main.test "-1 + 0.5" 66594e53e1764c747d91b29d9403117e272d8bd8820b63d83abfec17f504fa57
 Main.test "0.5 + -1" 741a365879e01d28f21b4801ce32b743f8fa2aa0be75bfa263c6c85b4067a18b
-Main.test "a decimal literal makes the group a Float" d05d21ff32f7d84f001cf3cc587afad6bf2aefe51bf0a002f75719525a776b7d
+Main.test "a Float on the other side makes the group a Float" 78e1d9361cc16e595f577cf4cc674ca4eddbd2239b1af941c59215aeecbd9d08
 Main.minusZero 9674153115044696e369ca3755a0a1842ade7d115712458deb8a9bc7c1d69940
 Main.test "minus zero is -0.0" 2a4f78856d64cb24a5d15bacbb0ddf723dffc1c4ae304cb8b2a870c25d581beb
 Main.test "minus zero, otherwise an Int" 21acab0e5dce960ab5a8c4369d666a6e5d4dac12377fd35448da2154024da378
@@ -30,12 +30,12 @@ Main.test "t - 1000" fb88d322eabbf8558b7659e2003c482e7f6d868f747834722c2c57cc31c
 Main.test "t + -1" d8b6c64d7c1067b6707ed51457bcbdebdf26ab3b64269c2a7ee57ddf28455554
 Main.test "-1 + t" d9e18c17f4435801322107f1c7891e20da35cce2110ad8f4115e6b7006f83cec
 Main.test "-t" 8e52d8900f1253714f9ed166567549362feac44dfa8a89e1671437e42fc1c449
-Main.tenths 85a331f20dd8b3ef6e605cf66efc68dc244b1e0399d85cde16e1960aba93cf97
-Main.halves 0ccaf930245bdf468e42d44d94170aa475c8683871182b9c95d7186624588679
-Main.toNegative 56d4622a5702048f5506b6c90b261d3ca115b3a59fab26c024853e232ab2c67a
-Main.zeros edb9a9372b21ec1ddfd824076c154ec352b9c32b28f84d0f86e7dc9cdca9d4ff
+Main.tenths f9a110bbcbb1a4c282635cd884589daafab8a5010f37121565b80f75a5f5f0ec
+Main.halves 8c25ac3c9918e3d827ea1fb9e996f68ae523f757a68551dce4a3b94e9aaf81f2
+Main.toNegative 8f155bd2ee1ed5fed7bb6635c2a0b436f47a8e8c5e14479a62b1ab86109d4fec
+Main.zeros 576115cb40a15a33bee22f078edba02f99727d4511493ddee6e5791b11b0bb5f
 Main.negNeg 30e101a36db4be94634d01fa591ec0b2828ee974c2281a14471ba0625dbaf696
-Main.test "zeros differ" a205ae02ef9dd7e42edb6860e02f6519bbe1445e1ee5460adb7eac5e0a652a68
+Main.test "zeros differ" cedf7bdb4448c9803ba277b7fc0211533f06b5fb936f1b55cdaf8b31d31f94b2
 Main.test "the NaN equals itself" a12743c4bd9867b483febfc0b3cfb2abd3bb68fcd88b024182deb3ee6290e532
 Main.test "ieeeEq zeros" df3ec47d089214895f02def838fa2bb5aac95259cc70f6a5c622f3fab7efb6a8
 Main.test "ieeeEq NaN" 016bd7df8c705aa372160b06b844790b8cf759cab38e7d3fcdb671976e7bd8b4

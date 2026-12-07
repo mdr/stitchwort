@@ -2,7 +2,7 @@
 -- (docs/proposals/rat-literals.md §3-§5): a whole numeral is that number, a
 -- decimal is that fraction exactly (read from its digits, never through a
 -- double), and `/` is exact division. With nothing saying the type, a
--- numeral is still a `Nat` and a decimal a `Float`.
+-- numeral is a `Nat` and a decimal a `Rat` (D4004).
 
 import Std (Rat, Set, Float)
 
@@ -49,10 +49,16 @@ test "r < 0.25" := belowAQuarter 0.2 ∧ !belowAQuarter 0.25
 theorem tenths: (0.1 + 0.2: Rat) = 0.3 := byComputing
 
 -- A decimal waits for its type: a later use decides it, and with nothing
--- saying, it is a `Float`.
+-- saying, it is a `Rat`. Anything `Float` in sight makes it a `Float`.
 test "a let used as a Float is a Float" := (let tenth := 0.1; (tenth: Float) == 0.1)
-test "0.1 + 0.2 isn't 0.3 at Float" := !(0.1 + 0.2 == 0.3)
-test "a let with no type is a Float" := (let tenth := 0.1; !(tenth + 0.2 == 0.3))
+test "0.1 + 0.2 is 0.3 with nothing said" := 0.1 + 0.2 == 0.3
+test "0.1 + 0.2 isn't 0.3 at Float" := !((0.1 + 0.2: Float) == 0.3)
+test "a let with no type is a Rat" := (let tenth := 0.1; tenth + 0.2 == 0.3)
+test "an exponent is a Rat too" := 1e-3 == 0.001 ∧ (1e-3).den == 1000
+test "a Float function's argument is a Float" := Float.sqrt 4.0 * 0.5 == 1.0
+test "a let passed to a Float function is a Float" := (let h := 0.25; Float.sqrt h) == 0.5
+
+theorem tenthsUnsaid: 0.1 + 0.2 = 0.3 := byComputing
 
 def addHalf (r: Rat): Rat :=
   let h := 0.5
@@ -68,8 +74,8 @@ test "let-bound decimals follow their use" := addHalf 1 == 1.5 ∧ addHalfFloat 
 test "a numeral and a decimal default together" := (let a := 1; let b := 0.5; a + b) == 1.5
 test "a negative decimal next to a Rat" := (let r: Rat := 2; r * -0.5) == -1
 
--- A method on a decimal, and on a `let`-bound one, is `Float`'s.
-test "methods on decimals" := (2.5).floor == 2.0 ∧ (let x := 2.5; x.floor) == 2.0
+-- A method on a decimal, and on a `let`-bound one, is `Rat`'s.
+test "methods on decimals" := (2.5).den == 2 ∧ (let x := 2.5; x.num) == 5
 
 -- `Rat`s by value in a `Set`.
 test "a Set of Rats" := ([0.5, 1 / 2, 2 / 4, 0.25]: List Rat).toSet.size == 2

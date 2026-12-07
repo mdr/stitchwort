@@ -1,0 +1,16 @@
+---
+source: crates/cli/tests/running/examples.rs
+assertion_line: 980
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/rat-default-nat-operand.sw:4:36 ]
+   │
+ 4 │ def halfMore (n: Nat): Bool := n + 0.5 == 1.5
+   │                                ┬   ─┬─  
+   │                                ╰──────── this comparison is on `Nat` because of this
+   │                                     │   
+   │                                     ╰─── expected `Nat`, but this has type `Std.Rat`
+   │ 
+   │ Note: a decimal or exponent literal is a `Rat` or a `Float`; a `Nat` becomes one with `.toRat` or `Float.ofNat`, as in `n.toRat` or `Float.ofNat n`
+───╯

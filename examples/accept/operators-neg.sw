@@ -4,7 +4,7 @@
 -- instance is the library's, so the term is `Int.neg`, as before; `Nat`
 -- has no `Neg`.
 
-import Std (Eq, Int, List, Nat)
+import Std (Eq, Float, Int, List, Nat)
 
 -- A user's type with prefix `-`: `Add`, then `Sub`, then `Neg`.
 type Step = { dx: Int, dy: Int }
@@ -67,7 +67,7 @@ theorem intNeg ∀ (a: Int): -a = Int.neg a := byComputing
 
 theorem stillArithmetic ∀ (a b: Int): a - b = a + -b := arithmetic
 
-test "numbers" := -(2: Int) + 2 == 0 ∧ -1.5 + 1.5 == 0.0 ∧ [3, 4].map (n => -n) == [-3, -4]
+test "numbers" := -(2: Int) + 2 == 0 ∧ (-1.5: Float) + 1.5 == 0.0 ∧ [3, 4].map (n => -n) == [-3, -4]
 
 -- A `-` whose operand's type is only known from what is expected.
 test "map" := ([step, here].map (s => -s)).map (.dx) == [-1, -4]

@@ -111,7 +111,7 @@ test "digit tests" := '7'.isAsciiDigit ∧ ¬'x'.isAsciiDigit ∧ 'x'.isAsciiLet
 def celsius (fahrenheit: Float): Float := (fahrenheit - 32.0) * 5.0 / 9.0
 
 test "boiling" := celsius 212.0 == 100.0
-test "doubles round" := 0.1 + 0.2 == 0.30000000000000004
+test "doubles round" := (0.1 + 0.2: Float) == 0.30000000000000004
 -- end float
 
 -- begin rat
@@ -123,7 +123,7 @@ def withTip (bill: Rat): Rat :=
   let tip := 0.15
   bill + bill * tip
 
-test "exact tenths" := (0.1 + 0.2: Rat) == 0.3
+test "exact tenths" := 0.1 + 0.2 == 0.3
 test "fractions" := 1 / 2 + third 1 == (5 / 6: Rat)
 test "a decimal beside a Rat" := price + 0.25 == 2.75
 test "a decimal in a let" := withTip 20 == 23

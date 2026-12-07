@@ -1,0 +1,16 @@
+---
+source: crates/cli/tests/running/examples.rs
+assertion_line: 980
+expression: output
+---
+[E-TYPE-MISMATCH] Error: `%` isn't defined on `Rat`
+   ╭─[ reject/rat-default-remainder.sw:5:21 ]
+   │
+ 5 │ test "remainder" := 5.5 % 2.0 == 1.5
+   │                     ────────┬───────  
+   │                             ╰───────── this is on `Rat`
+   │ 
+   │ Note 1: `/` on `Rat` is exact, so there is no remainder
+   │ 
+   │ Note 2: a decimal is a `Rat` when nothing says its type; write `(5.5: Float)` if a `Float` was meant
+───╯

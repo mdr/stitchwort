@@ -1362,6 +1362,7 @@ impl Elaborator {
             timings::register_stats(std::sync::Arc::clone(&e.session.stats));
         }
         std::sync::LazyLock::force(&module::FLOAT_TYPE);
+        std::sync::LazyLock::force(&module::RAT_TYPE);
         std::sync::LazyLock::force(&omega::LIBRARY_NAMES);
         std::sync::LazyLock::force(&ring::LIBRARY_NAMES);
         std::sync::LazyLock::force(&module::REWRITE_MARKER);

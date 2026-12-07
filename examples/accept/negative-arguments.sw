@@ -28,8 +28,7 @@ test "spaced after" := (7: Int) - 1 = 6
 test "natAbs" := -5.natAbs = 5
 test "sub" := -3.sub 5 = -8
 test "float floor" := Float.floor -2.5 = -3.0
-test "-2.5.floor is (-2.5).floor" := -2.5.floor = -3.0
-test "-2.5.abs is (-2.5).abs" := -2.5.abs = 2.5
+test "-2.5.den is (-2.5).den" := -2.5.den = 2
 test "an argument's method" := shift -3.neg = 13
 
 -- Patterns: `Some -1` is `Some (-1)`.

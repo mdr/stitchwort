@@ -27,13 +27,18 @@ Main.belowAQuarter c347963dac4afa8f3e55791251d7857caf52b40cda0104c2b49e6181c597a
 Main.test "r < 0.25" 73c860c334a38dae04877e1d8f3c7ec5a707d73aa1181ad539f2128efb3cd5f9
 Main.tenths 5659d353014bb98313f1440abdc266a09c5bbb72a910ae289eac6c4355b07c10
 Main.test "a let used as a Float is a Float" 4d9cea3bdd47bdd351ef36fd70a701296eefceaa5800122463db5e9372aeb96f
-Main.test "0.1 + 0.2 isn't 0.3 at Float" e5fe988c919153c1eb2237dc75e3722b8059e33517331e51c6ff0cebcb0db34c
-Main.test "a let with no type is a Float" 68c8ff55fa570de4c83b4004aee2cd3fd8e47a51ad9f598b89302c5d842be062
+Main.test "0.1 + 0.2 is 0.3 with nothing said" 4a6da5532c05b051fb3927af9a89b6168a14e0ef68e9ce69c72f15308d6b5a13
+Main.test "0.1 + 0.2 isn't 0.3 at Float" ee0bbbbc1f5156b0a5385d312453e53a6fe57cc046344f42a2749cc596760b2e
+Main.test "a let with no type is a Rat" 5886ae147058c74c388096784269967c20eeb8b4c7684823e48261d2fcda79ca
+Main.test "an exponent is a Rat too" d93a22d24398993b5051deb3a99e8bdf2def3312536020d0fa5bf986e23f716c
+Main.test "a Float function's argument is a Float" 6f5be1b344673bce64052fd2374a261d7f9e2b9c84ff5c08bf9abe791eb5477b
+Main.test "a let passed to a Float function is a Float" e71c55c741f76d7ae6b1ba7a384fd7c07c551b9404a86587100e610ad72ffbb0
+Main.tenthsUnsaid 049a7d0a36af8749dd4e938a6de72987492a9eaf4615e88c7016c9aa8480a8e6
 Main.addHalf 581a15543d3557cb863d5dded7dfe22590294c369a6165f78e270bdfa3f36924
 Main.addHalfFloat 45344b9cc804ec7f4e4754f3cf4e84dea83b97ca00a3a0e7b79f0fbec62c44b1
 Main.test "let-bound decimals follow their use" d25db829ea6e3c7b8a989eb949bf23c0da8d7b46003bce77c19dc37b2ae9505c
-Main.test "a numeral and a decimal default together" f7ecf8d0fb8c0de15411d8a503c64d74d29a5827de7589d6d73d4967f1c92165
+Main.test "a numeral and a decimal default together" 9edc2057c30683621793b986d3ffe74968418ba06510479788c7f9a87d0a3c70
 Main.test "a negative decimal next to a Rat" ef340ef69ec1ce7dea66930bf77024ee0e678130c3fdec059428bf449b55c105
-Main.test "methods on decimals" 7fe3b776ba21e54add2eb07745898910c966ef7989994ba59cb088a3e7f9b077
+Main.test "methods on decimals" 890cc3906bc37f5e07a7accdc13461aca8b53df266461517c2598b4e270a7520
 Main.test "a Set of Rats" 4c1dce0078a476cd12d93609076fb6928f1e46bffd78901aef945a050444e804
 Main.square 8897232d0b8bd724faab76e84451e4b3a9ec72a40aa74a2f3954bc3427d7347e

@@ -1,13 +1,14 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
+assertion_line: 980
 expression: output
 ---
 [E-REFL] Error: `byComputing` can't prove this
-   ╭─[ reject/float-rfl-rounding.sw:6:43 ]
+   ╭─[ reject/float-rfl-rounding.sw:7:52 ]
    │
- 6 │ theorem notPointThree: 0.1 + 0.2 = 0.3 := byComputing
-   │                                           ─────┬─────  
-   │                                                ╰─────── `0.1 + 0.2` and `0.3` aren't equal
+ 7 │ theorem notPointThree: (0.1 + 0.2: Float) = 0.3 := byComputing
+   │                                                    ─────┬─────  
+   │                                                         ╰─────── `0.1 + 0.2` and `0.3` aren't equal
    │ 
    │ Note 1: this statement is false:
    │         `0.1 + 0.2 = 0.3` is false:
