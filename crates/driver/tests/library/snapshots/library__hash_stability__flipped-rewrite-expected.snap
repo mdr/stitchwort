@@ -1,0 +1,6 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.fromRewrite 331a03215b499ba9c5804f4419f6da492ceb1a7937a5a97e91308d9788cd295d
+Main.asPrefix 331a03215b499ba9c5804f4419f6da492ceb1a7937a5a97e91308d9788cd295d

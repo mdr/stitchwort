@@ -2432,7 +2432,25 @@ pub(crate) fn prefix_form<'a>(
         // `h.read.right.read…` doesn't infer every receiver again at each
         // level it is visited from: twice per level, exponential (SW-4498).
         let found = (|| -> Result<Option<(TyHead, DefId)>> {
-            let (rterm, rty) = infer_receiver(cx, recv, field)?;
+            let (rterm, rty) = match infer_receiver(cx, recv, field) {
+                Ok(found) => found,
+                // `(rewrite p then t).flipped`: a `rewrite` has no type of
+                // its own until it meets its goal, but it proves an
+                // equation, so `flipped` is `Eq.flipped`, and the receiver
+                // is checked against the flipped expected type
+                // (SW-3609).
+                Err(e)
+                    if e.code == "E-REWRITE-NO-GOAL"
+                        && field.text == "flipped"
+                        && matches!(recv, Expr::Rewrite { .. }) =>
+                {
+                    return Ok(Some((
+                        TyHead::Eq,
+                        crate::check::builtin_def(cx, Builtin::EqFlipped)?,
+                    )));
+                }
+                Err(e) => return Err(e),
+            };
             let (rterm, rty) = insert(cx, rterm, rty)?;
             // A comprehension source of another data type is read through
             // its `ToList` instance, or refused, by the dot form
