@@ -395,7 +395,7 @@ theorem inRight ∀ (x: Nat) (xs: List Nat) (b: Bool) (h: (b && xs.contains x) =
 -- begin dependent
 def pick (v: Vec Nat 3): Nat := v.get 2
 
-theorem pickTrio: pick (VCons 1 (VCons 2 (VCons 3 VNil))) = 3 := byComputing
+theorem pickTrio: pick [1, 2, 3] = 3 := byComputing
 -- end dependent
 
 -- begin reify

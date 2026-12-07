@@ -9,15 +9,15 @@
 --| the last one drops off, and `fill` comes in at the front.
 --| `[1, 2, 3].shiftRight 0` is `[0, 1, 2]`.
 def Vec.shiftRight (row: Vec a n) (fill: a): Vec a n := match row with
-  | VNil => VNil
-  | VCons x xs => VCons fill (Vec.shiftRight xs x)
+  | [] => []
+  | [x, ..xs] => [fill, ..Vec.shiftRight xs x]
 
 --| Every element one place left, towards the front: element i + 1 moves to i,
 --| the first one drops off, and `fill` comes in at the end.
 --| `[1, 2, 3].shiftLeft 0` is `[2, 3, 0]`.
 def Vec.shiftLeft: (xs: Vec a n) → (fill: a) → Vec a n
-  | VNil, _ => VNil
-  | VCons _ xs, fill => VCons (Vec.headOr xs fill) (Vec.shiftLeft xs fill)
+  | [], _ => []
+  | [_, ..xs], fill => [Vec.headOr xs fill, ..Vec.shiftLeft xs fill]
 
 --| `f left x right` for every element x and its neighbours, with `pad` for a
 --| neighbour past either end: `[1, 2, 3].around 0 (l x r => l + x + r)` is
@@ -28,8 +28,8 @@ def Vec.around (v: Vec a n) (pad: a) (f: a → a → a → b): Vec b n := Vec.ar
 --| `around`, with `left` as the first element's left neighbour.
 @[noReceiver]
 def Vec.aroundFrom (pad: a) (f: a → a → a → b) (left: a): (xs: Vec a n) → Vec b n
-  | VNil => VNil
-  | VCons x rest => VCons (f left x (Vec.headOr rest pad)) (Vec.aroundFrom pad f x rest)
+  | [] => []
+  | [x, ..rest] => [f left x (Vec.headOr rest pad), ..Vec.aroundFrom pad f x rest]
 
 -- Lemmas. Index i of a shifted or `around` row, as `getOr` of the row
 -- itself. The left neighbour is written `Vec.getOr (VCons pad row) i pad`:
@@ -40,31 +40,31 @@ theorem Vec.getOrShiftRight ∀ (v: Vec a n) (i: Nat) (d fill: a)
     (h: i < n):
     Vec.getOr (Vec.shiftRight v fill) i d = Vec.getOr (VCons fill v) i d :=
   match v, i with
-    | VCons x xs, Zero => byComputing
-    | VCons x xs, Succ i => Vec.getOrShiftRight xs i d x h
+    | [x, ..xs], Zero => byComputing
+    | [x, ..xs], Succ i => Vec.getOrShiftRight xs i d x h
 
 --| Index i after `shiftLeft` is index i + 1 before, at every index when the
 --| default is the fill.
 theorem Vec.getOrShiftLeft ∀ (v: Vec a n) (fill: a) (i: Nat):
     Vec.getOr (Vec.shiftLeft v fill) i fill = Vec.getOr v (Succ i) fill :=
   match v, i with
-    | VNil, i => byComputing
-    | VCons x xs, Zero => Vec.headOrGetOr xs fill
-    | VCons x xs, Succ i => Vec.getOrShiftLeft xs fill i
+    | [], i => byComputing
+    | [x, ..xs], Zero => Vec.headOrGetOr xs fill
+    | [x, ..xs], Succ i => Vec.getOrShiftLeft xs fill i
 
 --| Index i after `shiftLeft` is index i + 1 before, with any default, inside the row.
 theorem Vec.getOrShiftLeftLt ∀ (v: Vec a n) (i: Nat) (d fill: a)
     (h: i < n):
     Vec.getOr (Vec.shiftLeft v fill) i d = Vec.getOr v (Succ i) fill :=
   match v, i with
-    | VCons x xs, Zero => Vec.headOrGetOr xs fill
-    | VCons x xs, Succ i => Vec.getOrShiftLeftLt xs i d fill h
+    | [x, ..xs], Zero => Vec.headOrGetOr xs fill
+    | [x, ..xs], Succ i => Vec.getOrShiftLeftLt xs i d fill h
 
 theorem Vec.aroundFromShifts ∀ (v: Vec a n) (pad left: a) (f: a → a → a → b):
     Vec.aroundFrom pad f left v = Vec.zipWith3 (Vec.shiftRight v left) v (Vec.shiftLeft v pad) f :=
   match v with
-    | VNil => byComputing
-    | VCons x rest => Eq.cong (VCons (f left x (Vec.headOr rest pad))) (Vec.aroundFromShifts rest pad x f)
+    | [] => byComputing
+    | [x, ..rest] => Eq.cong (VCons (f left x (Vec.headOr rest pad))) (Vec.aroundFromShifts rest pad x f)
 
 --| `around` is the two shifts zipped with the row.
 theorem Vec.aroundShifts ∀ (v: Vec a n) (pad: a) (f: a → a → a → b):
@@ -74,9 +74,9 @@ theorem Vec.aroundShifts ∀ (v: Vec a n) (pad: a) (f: a → a → a → b):
 theorem Vec.getOrAroundFrom: ∀ (v: Vec a n) (i: Nat) (d: b) (pad left: a) => i < n
       → ∀ (f: a → a → a → b) => Vec.getOr (Vec.aroundFrom pad f left v) i d
         = f (Vec.getOr (VCons left v) i pad) (Vec.getOr v i pad) (Vec.getOr v (Succ i) pad)
-  | VNil, i, d, pad, left, h, f => cases
-  | VCons x rest, Zero, d, pad, left, h, f => Eq.cong (f left x) (Vec.headOrGetOr rest pad)
-  | VCons x rest, Succ i, d, pad, left, h, f => Vec.getOrAroundFrom rest i d pad x h f
+  | [], i, d, pad, left, h, f => cases
+  | [x, ..rest], Zero, d, pad, left, h, f => Eq.cong (f left x) (Vec.headOrGetOr rest pad)
+  | [x, ..rest], Succ i, d, pad, left, h, f => Vec.getOrAroundFrom rest i d pad x h f
 
 --| Index i of `around` is `f` of indices i - 1, i and i + 1 of the row, with
 --| `pad` past either end.
@@ -87,7 +87,7 @@ theorem Vec.getOrAround ∀ (v: Vec a n) (i: Nat) (d: b) (pad: a)
   Vec.getOrAroundFrom v i d pad pad h f
 
 --| A small vector for the examples below: 1, 2, 3, 4.
-def Vec.gridExample: Vec Nat 4 := VCons 1 (VCons 2 (VCons 3 (VCons 4 VNil)))
+def Vec.gridExample: Vec Nat 4 := [1, 2, 3, 4]
 
 theorem Vec.shiftRightExample: Vec.toList (Vec.shiftRight Vec.gridExample 0) = [0, 1, 2, 3] := byComputing
 

@@ -5,9 +5,9 @@ import Aoc.Year2025.Day04 (..)
 import Aoc.Year2025.Day04.Spec (..)
 import Std (Result, Vec)
 
-def exampleGrid: Grid := Result.getOrElse (parseGrid example) ({ height = 0, width = 0, rows = VNil }: Grid)
+def exampleGrid: Grid := Result.getOrElse (parseGrid example) ({ height = 0, width = 0, rows = [] }: Grid)
 
-def plusGrid: Grid := Result.getOrElse (parseGrid [".@.", "@@@", ".@."]) ({ height = 0, width = 0, rows = VNil }: Grid)
+def plusGrid: Grid := Result.getOrElse (parseGrid [".@.", "@@@", ".@."]) ({ height = 0, width = 0, rows = [] }: Grid)
 
 test "spec on the example" := part1Spec exampleGrid == 13
 test "spec cells" :=

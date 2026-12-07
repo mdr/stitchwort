@@ -52,9 +52,9 @@ theorem keepRemove ∀ (a: Cell) (n: Nat): keep a (n + a.count) = (if a == Roll 
 
 --| The rolls in column j (counted from 1) of three rows.
 def tri (a x b: Vec Cell w) (j: Nat): Nat :=
-  (Vec.getOr (VCons Floor a) j Floor).count
-    + (Vec.getOr (VCons Floor x) j Floor).count
-    + (Vec.getOr (VCons Floor b) j Floor).count
+  (Vec.getOr [Floor, ..a] j Floor).count
+    + (Vec.getOr [Floor, ..x] j Floor).count
+    + (Vec.getOr [Floor, ..b] j Floor).count
 
 --| The column sums `peelRow` adds up, counted from 1.
 theorem colsAt ∀ (a x b: Vec Cell w) (j: Nat):
@@ -65,8 +65,7 @@ theorem colsAt ∀ (a x b: Vec Cell w) (j: Nat):
       Vec.getOrZipWith3 (p q s => Cell.count p + Cell.count q + Cell.count s) Floor Floor Floor 0 byComputing a x b i
 
 --| Row v is row r (counted from 1) of `cells`, cell by cell, border included.
-def RowIs (cells: Cells) (r: Nat) (v: Vec Cell w): Prop :=
-  ∀ (j: Nat) => Vec.getOr (VCons Floor v) j Floor = bord cells r j
+def RowIs (cells: Cells) (r: Nat) (v: Vec Cell w): Prop := ∀ (j: Nat) => Vec.getOr [Floor, ..v] j Floor = bord cells r j
 
 theorem triCol ∀ (cells: Cells) (r: Nat) (a x b: Vec Cell w)
     (ha: RowIs cells r a)
@@ -88,14 +87,12 @@ theorem peelRowCells ∀ (cells: Cells) (r c: Nat) (a x b: Vec Cell w)
       calc Vec.getOr (peelRow a x b) c Floor
         _ = keep
             (Vec.getOr x c Floor)
-            (Vec.getOr (VCons 0 cols) c 0
-              + Vec.getOr (VCons 0 cols) (Succ c) 0
-              + Vec.getOr (VCons 0 cols) (Succ (Succ c)) 0) :=
+            (Vec.getOr [0, ..cols] c 0 + Vec.getOr [0, ..cols] (Succ c) 0 + Vec.getOr [0, ..cols] (Succ (Succ c)) 0) :=
           Eq.trans
             (Vec.getOrZipWith keep Floor 0 Floor byComputing x (Vec.around cols 0 add3) c)
             (rewrite Vec.getOrAround cols c 0 0 e add3)
         _ = keep
-            (Vec.getOr (VCons Floor x) (Succ c) Floor)
+            (Vec.getOr [Floor, ..x] (Succ c) Floor)
             (tri a x b c + tri a x b (Succ c) + tri a x b (Succ (Succ c))) :=
           rewrite colsAt a x b c, colsAt a x b (Succ c), colsAt a x b (Succ (Succ c))
         _ = keep (cells r c) (window cells r c) :=
@@ -110,7 +107,7 @@ theorem peelRowCells ∀ (cells: Cells) (r c: Nat) (a x b: Vec Cell w)
 --| Row r (counted from 1) of a grid's rows, with a row of floor above the
 --| first and past the last.
 def rowB (rows: Vec (Vec Cell w) h) (r: Nat): Vec Cell w :=
-  Vec.getOr (VCons (Vec.replicate w Floor) rows) r (Vec.replicate w Floor)
+  Vec.getOr [Vec.replicate w Floor, ..rows] r (Vec.replicate w Floor)
 
 theorem rowBIs ∀ (rows: Vec (Vec Cell w) h) (r: Nat): RowIs (rowsCells rows) r (rowB rows r) := match r with
   | Zero =>
