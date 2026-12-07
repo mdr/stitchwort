@@ -45082,14 +45082,14 @@
     {
       "id": 6122,
       "title": "Dictionary scan computes in full: a dot call on a lemma with a pending auto dictionary (e.g. (List.sumIsSumBy reached.toList).flipped) reads its type back unfolded in interfaces.rs scanned → quote_at_most (capped by size, not steps), running an expensive argument (AoC 2026 day 5's whole graph search, >250M steps). Fix: quote folded for the scan, cap by steps, or solve against the expected type first in the dot form",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "elaborator-kernel",
       "body": "Found by SW-6111 (Opus, sample: dot::prefix_form → infer → finish_application → found_dictionaries → interfaces::find_ready_dictionaries → force_now). Workaround: Std.Eq.flipped (List.sumIsSumBy …). Repro: day 5 part2Sum calc step 3. Opus, 45 min.\n\nSibling: SW-6127 (match generalisation, same quote_at_most size-only cap). Consider fixing both together.",
       "created": "2026-12-05",
-      "updated": "2026-12-05",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
