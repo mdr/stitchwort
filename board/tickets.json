@@ -1,5 +1,5 @@
 {
-  "next": 6218,
+  "next": 6219,
   "tickets": [
     {
       "id": 47,
@@ -46600,6 +46600,20 @@
       "commits": [
         "95b082b17"
       ]
+    },
+    {
+      "id": 6218,
+      "title": "[Sonnet] Deriving == fails for a sum type with an [auto ordV: Ord v] parameter whose constructor holds a Set v: 'two different DecEq p dictionaries are in scope: %p3.eq and decEqV' (AoC 2018 day 7, Completeness)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "bug"
+      ],
+      "body": "From the AoC 2018 session, 7 Dec. Repro: type Completeness (v d r: Type) [auto ordV: Ord v] = | Complete (result: r) | Unbounded (variables: Set v) (found: List (Map v d)); x == Complete 2 gives E-INSTANCE-NONE: deriving it failed: two different DecEq p dictionaries are in scope: %p3.eq and decEqV. Records over Map/Set derive fine. Workaround in aoc: a .finished accessor.",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
     }
   ]
 }
