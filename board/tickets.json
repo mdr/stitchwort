@@ -46144,12 +46144,12 @@
     {
       "id": 6193,
       "title": "Vec/NonEmptyList bracket printing: round-trip in generic argument positions, projections and ==; print Succ (Succ n) as n + 2",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-6192 (7 Dec). Bracket printing for Vec and NonEmptyList now round-trips on the left of = and ≠ (annotated) and as a dot receiver (plain call). Still not covered: brackets as an argument to a generic parameter (Some [x, ..v], tuple parts, List (Vec …) on the left of =), a NonEmptyList projection on brackets ([x, ..xs].head reads as List.head), and == / !=. A general fix tracks the expected type per position in the printer. Also: the annotation's length prints Succ (Succ n) rather than n + 2 (printer-wide), and a stray doc line above bare_test in crates/core/src/pretty.rs. Opus, est. 40 min.\n",
+      "body": "From SW-6192 (7 Dec). Bracket printing for Vec and NonEmptyList now round-trips on the left of = and ≠ (annotated) and as a dot receiver (plain call). Still not covered: brackets as an argument to a generic parameter (Some [x, ..v], tuple parts, List (Vec …) on the left of =), a NonEmptyList projection on brackets ([x, ..xs].head reads as List.head), and == / !=. A general fix tracks the expected type per position in the printer. Also: the annotation's length prints Succ (Succ n) rather than n + 2 (printer-wide), and a stray doc line above bare_test in crates/core/src/pretty.rs. Opus, est. 40 min.\n\n\nLane (7 Dec, Opus, ~20 min): printer tracks per position whether the expected type fixes brackets (Expect in crates/core/src/pretty.rs). Left of =/≠: the whole side carries the equation's type when brackets inside need it (`(Some [x, ..v]: Option (Vec Nat (Succ n))) = …`, tuples, lists); generic argument / dot receiver: `([x, ..v]: Vec _ _)`; projection on brackets: `NonEmptyList.head [x, ..xs]`. `==`/`!=` on a Vec don't print as operators (the decision unfolds; its brackets are Vec.toList arguments, already fixed). Succ (Succ n) is printer-wide (nat_parts is used only for ranges): left as is. Goal-index lemma accepts a target the printer already ascribed (listOfVecs and `closed` gain lemmas). Stray doc line moved to is_ctor. In review.\n",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
