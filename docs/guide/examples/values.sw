@@ -1,5 +1,5 @@
 -- Chapter 2: values, definitions, blocks, text and numbers.
-import Std (Float, Int, Nat, SafeNat, Text)
+import Std (Float, Int, Nat, Rat, SafeNat, Text)
 
 -- begin definitions
 def answer: Nat := 42
@@ -113,6 +113,17 @@ def celsius (fahrenheit: Float): Float := (fahrenheit - 32.0) * 5.0 / 9.0
 test "boiling" := celsius 212.0 == 100.0
 test "doubles round" := 0.1 + 0.2 == 0.30000000000000004
 -- end float
+
+-- begin rat
+def price: Rat := 2.50
+
+def third (x: Rat): Rat := x / 3
+
+test "exact tenths" := (0.1 + 0.2: Rat) == 0.3
+test "fractions" := 1 / 2 + third 1 == (5 / 6: Rat)
+test "a decimal beside a Rat" := price + 0.25 == 2.75
+test "no implicit conversion" := (2: Nat).toRat * price == 5
+-- end rat
 
 -- begin safe
 def small: Option SafeNat := SafeNat.ofNat 42

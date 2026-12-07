@@ -141,6 +141,10 @@ const LIBRARY: &[Builtin] = &[
     Builtin::FloatLessThan,
     Builtin::FloatDecLessEq,
     Builtin::FloatDecLessThan,
+    Builtin::Rat,
+    Builtin::RatOfNat,
+    Builtin::RatNeg,
+    Builtin::RatDiv,
     Builtin::Fin,
     Builtin::FZero,
     Builtin::FSucc,
@@ -377,6 +381,13 @@ builtins! {
     FloatLessThan = "Float.LessThan": Def,
     FloatDecLessEq = "Float.decLessEq": Def,
     FloatDecLessThan = "Float.decLessThan": Def,
+    // `Rat`, exact rationals (std/Rat/Rat.sw): a numeral `k` checked
+    // against `Rat` is `Rat.ofNat k`, `-k` is `Rat.neg (Rat.ofNat k)`, and
+    // `/` on `Rat`s is `Rat.div` (docs/proposals/rat-literals.md)
+    Rat = "Rat": Data,
+    RatOfNat = "Rat.ofNat": Def,
+    RatNeg = "Rat.neg": Def,
+    RatDiv = "Rat.div": Def,
     // `Fin n`, the numbers below n (std/Fin/Fin.sw): a numeral `k` checked
     // against `Fin n` for a known n is `Fin.ofNatLt n k byComputing`, and a number
     // pattern on one is `FZero` or `FSucc` (docs/proposals/fin-literals.md)

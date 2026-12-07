@@ -6,11 +6,16 @@
 //! (`=`, `!=`, `==`, `<`, `<=`) with the trees on both sides. Everything else
 //! in it is a *leaf*. The group gets one operand type `T`, decided by, in
 //! order (D732, docs/proposals/float.md §2.4): the expected type, a decimal
-//! or exponent literal (`Float`), the leaves without literals, a prefix `-`
-//! (which makes an otherwise undecided group `Int`), the other leaves, and
-//! finally a default of `Nat`. The leaves are only *typed* out of order: the
-//! term built keeps every leaf in its place, so evaluation is still left to
-//! right.
+//! or exponent literal (`Float`, unless a leaf without literals is a `Rat`,
+//! docs/proposals/rat-literals.md §4), the leaves without literals, a prefix
+//! `-` (which makes an otherwise undecided group `Int`), the other leaves,
+//! and finally a default of `Nat`. The leaves are only *typed* out of order:
+//! the term built keeps every leaf in its place, so evaluation is still left
+//! to right.
+//!
+//! The library's `Rat` isn't a number kind here: its `+ - *`, prefix `-`
+//! and `<` are its instances', as on any type with them. What it adds is
+//! numerals, decimals read exactly, and `/` (`Rat.div`).
 
 use std::rc::Rc;
 use stitchwort_core::Ev;
@@ -137,6 +142,40 @@ fn float_def(cx: &Ctx, b: Builtin) -> Result<DefId> {
             "here",
         )
     })
+}
+
+/// Whether `ty` is the library's `Rat` (std/Rat/Rat.sw), found by its
+/// registered identity, so a user's own type named `Rat` isn't. `Rat` isn't
+/// one of the [`Kind`]s: its `+ - *`, prefix `-` and `<` go through its
+/// instances as any other type's do; only its numerals, decimals and `/`
+/// are built here (docs/proposals/rat-literals.md).
+fn is_rat(cx: &Ctx, ty: &Value) -> Result<bool> {
+    let g = cx.g();
+    let Some(rat) = g.env.registry().loaded_data(Builtin::Rat) else {
+        return Ok(false);
+    };
+    Ok(matches!(force(&g, ty.clone())?, Value::Data(d, params) if d == rat && params.is_empty()))
+}
+
+/// One of the library's `Rat` definitions, loaded with `Rat` itself.
+fn rat_def(cx: &Ctx, b: Builtin) -> Result<DefId> {
+    cx.g().env.registry().loaded_def(b).ok_or_else(|| {
+        cx.error(
+            "E-UNKNOWN-NAME",
+            format!("this needs the library's `{}`", b.name()),
+            "here",
+        )
+    })
+}
+
+/// The error for `%` on `Rat`, which has no remainder.
+fn rat_remainder(cx: &Ctx) -> Diagnostic {
+    cx.error(
+        "E-TYPE-MISMATCH",
+        "`%` isn't defined on `Rat`",
+        "this is on `Rat`",
+    )
+    .with_note("`/` on `Rat` is exact, so there is no remainder")
 }
 
 // Literals
@@ -280,6 +319,9 @@ pub(crate) fn check_decimal(
     match classify(cx, expected)? {
         Class::Num(Kind::Float) => {}
         Class::Unknown if cx.unify(&float, expected)? => {}
+        Class::Other if let Some(term) = rat_decimal(cx, text, negative, expected)? => {
+            return Ok(term);
+        }
         Class::Other
             if let Some(term) = {
                 // The layers of `new` types nest as deep as a user writes them.
@@ -357,6 +399,9 @@ fn check_literal_with(
                 return Ok(term);
             }
             if let Some(term) = safe_literal(cx, k, negative, expected)? {
+                return Ok(term);
+            }
+            if let Some(term) = rat_literal(cx, k, negative, expected)? {
                 return Ok(term);
             }
             if let Some(term) = crate::new_types::numeral(cx, k, negative, expected)? {
@@ -603,6 +648,91 @@ fn safe_literal(cx: &Ctx, k: &BigUint, negative: bool, expected: &Value) -> Resu
     Ok(Some(Term::ctor(d, 0, vec![value, Term::Refl])))
 }
 
+/// The numeral `k` (or `-k`) checked against `expected` if that's the
+/// library's `Rat`: `Rat.ofNat k`, or `Rat.neg (Rat.ofNat k)`, so `algebra`
+/// reads it as the ring's number k. `None` for any other type.
+fn rat_literal(cx: &Ctx, k: &BigUint, negative: bool, expected: &Value) -> Result<Option<Term>> {
+    if !is_rat(cx, expected)? {
+        return Ok(None);
+    }
+    let of_nat = Term::app(
+        Term::Def(rat_def(cx, Builtin::RatOfNat)?),
+        Term::Nat(Rc::new(k.clone())),
+    );
+    Ok(Some(if negative {
+        Term::app(Term::Def(rat_def(cx, Builtin::RatNeg)?), of_nat)
+    } else {
+        of_nat
+    }))
+}
+
+/// The largest power of ten a decimal literal at `Rat` may scale by: past
+/// it, the number is refused as too large to build rather than computed.
+const RAT_EXPONENT_LIMIT: u64 = 100_000;
+
+/// The decimal or exponent literal `text` (or its negation) checked against
+/// `expected` if that's the library's `Rat`: exactly the number its digits
+/// say, never by way of a double (docs/proposals/rat-literals.md §4). A
+/// whole number (`2.0`, `1e3`) is [`rat_literal`]'s term; any other is the
+/// reduced record `{ num, den, denPos = rfl, reduced = rfl }`, which the
+/// kernel checks by computing, as a `SafeInt` numeral's bound. `None` for
+/// any other type.
+fn rat_decimal(cx: &Ctx, text: &str, negative: bool, expected: &Value) -> Result<Option<Term>> {
+    if !is_rat(cx, expected)? {
+        return Ok(None);
+    }
+    let (mantissa, exponent) = match text.split_once(['e', 'E']) {
+        Some((m, e)) => (m, e),
+        None => (text, "0"),
+    };
+    let (whole, fraction) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+    let mut num: BigUint = format!("{whole}{fraction}")
+        .parse()
+        .expect("the lexer only makes digits here");
+    // The value is `num * 10^scale`.
+    let scale = exponent
+        .parse::<i64>()
+        .ok()
+        .and_then(|e| e.checked_sub(i64::try_from(fraction.len()).ok()?))
+        .filter(|s| s.unsigned_abs() <= RAT_EXPONENT_LIMIT);
+    let Some(scale) = scale else {
+        return Err(stitchwort_core::budget::ResourceError::Size(RAT_EXPONENT_LIMIT).into());
+    };
+    let ten = BigUint::from(10u32);
+    if scale >= 0 || num.bits() == 0 {
+        let k = num * ten.pow(scale.max(0) as u32);
+        return rat_literal(cx, &k, negative, expected);
+    }
+    // `den` is 10^m = 2^m 5^m, so the common factor is the 2s and 5s
+    // they share.
+    let m = scale.unsigned_abs();
+    let twos = num.trailing_zeros().unwrap_or(m).min(m);
+    num >>= twos;
+    let five = BigUint::from(5u32);
+    let mut fives = 0;
+    while fives < m && (&num % &five).bits() == 0 {
+        num /= &five;
+        fives += 1;
+    }
+    let den = (BigUint::from(1u32) << (m - twos)) * five.pow((m - fives) as u32);
+    if den == BigUint::from(1u32) {
+        return rat_literal(cx, &num, negative, expected);
+    }
+    let rat = cx
+        .g()
+        .env
+        .registry()
+        .loaded_data(Builtin::Rat)
+        .expect("`is_rat` found it");
+    let fields = vec![
+        int_literal(cx, &num, negative)?,
+        Term::Nat(Rc::new(den)),
+        Term::Refl,
+        Term::Refl,
+    ];
+    Ok(Some(Term::ctor(rat, 0, fields)))
+}
+
 fn int_literal(cx: &Ctx, k: &BigUint, negative: bool) -> Result<Term> {
     let (int, of_nat) = builtin_ctor(cx, Builtin::OfNat)?;
     let (_, neg_succ) = builtin_ctor(cx, Builtin::NegSucc)?;
@@ -697,6 +827,9 @@ struct Group<'a> {
     /// the instances its operators need (docs/proposals/interfaces.md
     /// §5.13).
     numeric_only: Option<&'static str>,
+    /// Whether it has `%`, the one numbers-only operator `Rat` lacks (its
+    /// `/` and negative literals it has).
+    rems: bool,
     /// Whether it has `+`, binary `-`, a prefix `-` that isn't a literal's,
     /// and `*`.
     adds: bool,
@@ -719,6 +852,14 @@ enum Decider {
     /// A `*` or `/` that scales a quantity (`quantity.rs`): this side is a
     /// plain number.
     Scale(Span, &'static str),
+}
+
+/// Whether the library's `Add`, `Sub`, `Neg`, `Mul` and `Ord` are declared
+/// (after the prelude's bootstrap phase, D187).
+fn operator_interfaces(cx: &Ctx) -> bool {
+    ["Std.Add", "Std.Sub", "Std.Neg", "Std.Mul", "Std.Ord"]
+        .iter()
+        .all(|path| crate::interfaces::library_interface(cx.e, path).is_some())
 }
 
 pub(crate) fn is_arith(op: BinOp) -> bool {
@@ -769,6 +910,10 @@ impl<'a> Group<'a> {
                     BinOp::Add => self.adds = true,
                     BinOp::Sub => self.subs = true,
                     BinOp::Mul => self.muls = true,
+                    BinOp::Mod => {
+                        self.rems = true;
+                        self.numeric_only.get_or_insert("%");
+                    }
                     _ => {
                         self.numeric_only.get_or_insert(op_text(*o));
                     }
@@ -811,10 +956,20 @@ impl<'a> Group<'a> {
     /// library's `Add`, `Sub`, `Neg`, `Mul` and `Ord` are declared (after
     /// the prelude's bootstrap phase, D187).
     fn generic(&self, cx: &Ctx) -> bool {
-        self.numeric_only.is_none()
-            && ["Std.Add", "Std.Sub", "Std.Neg", "Std.Mul", "Std.Ord"]
-                .iter()
-                .all(|path| crate::interfaces::library_interface(cx.e, path).is_some())
+        self.numeric_only.is_none() && operator_interfaces(cx)
+    }
+
+    /// Whether the group may be on `t`: [`Group::generic`], or `t` is the
+    /// library's `Rat`, which has `/` and negative literals too, and the
+    /// group has no `%`.
+    fn generic_at(&self, cx: &Ctx, t: &Value) -> Result<bool> {
+        Ok(self.generic(cx) || (!self.rems && operator_interfaces(cx) && is_rat(cx, t)?))
+    }
+
+    /// Whether a leaf of an undecided group may still make it a `Rat`
+    /// ([`Group::generic_at`]): `Rat` is loaded and the group has no `%`.
+    fn may_be_rat(&self, cx: &Ctx) -> bool {
+        !self.rems && cx.g().env.registry().loaded_data(Builtin::Rat).is_some()
     }
 
     /// Whether the group, with nothing in it saying its type, is built at
@@ -834,7 +989,10 @@ impl<'a> Group<'a> {
     /// `Neg` is looked for first: a type with one has `Sub` and `Add` too,
     /// its parents, so in a group with a prefix `-` the note names `Neg`.
     fn unsupported(&self, cx: &mut Ctx, t: &Value) -> Result<Option<Unsupported>> {
-        if !self.generic(cx) {
+        if self.rems && is_rat(cx, t)? {
+            return Err(rat_remainder(cx));
+        }
+        if !self.generic_at(cx, t)? {
             return Ok(Some((None, Vec::new())));
         }
         let needed = [
@@ -1189,11 +1347,15 @@ fn group_with(
         }
     }
 
-    // 2. A decimal or exponent literal: a `Float`.
+    // 2. A decimal or exponent literal: a `Float`, unless a leaf with no
+    // literal in it is a `Rat`, which makes it a `Rat`.
     if decided.is_none()
         && let Some(i) = g.decimal
     {
-        decided = Some((num_type(cx, Kind::Float)?, Decider::Leaf(i)));
+        decided = Some(match rat_leaf_decides(cx, &mut g)? {
+            Some(found) => found,
+            None => (num_type(cx, Kind::Float)?, Decider::Leaf(i)),
+        });
     }
 
     // 3. Pass 1: leaves that can't default anything. With a prefix `-` in
@@ -1218,7 +1380,9 @@ fn group_with(
                     }
                     // A quantity has its own arithmetic, taken up below; in
                     // a group with a negative literal only a number will do.
-                    Class::Other if g.generic(cx) && quantity::quantity_of(cx, &ty)?.is_none() => {
+                    Class::Other
+                        if g.generic_at(cx, &ty)? && quantity::quantity_of(cx, &ty)?.is_none() =>
+                    {
                         match g.unsupported(cx, &ty)? {
                             None => decided = Some((ty.clone(), Decider::Leaf(i))),
                             Some(why) => return Err(unsupported_leaf(cx, &g, i, &ty, why)),
@@ -1854,7 +2018,7 @@ fn probe_leaf(cx: &mut Ctx, g: &mut Group, i: usize) -> Result<Option<(Term, Val
 /// leaf doesn't decide here, so `-(id 4)` is still an `Int`: only an operand
 /// whose type is already `Float` decides, as `-(Float.ofInt 5)` does.
 fn minus_leaf_decides(cx: &mut Ctx, g: &mut Group) -> Result<Option<(Value, Decider)>> {
-    if !g.generic(cx) {
+    if !g.generic(cx) && !g.may_be_rat(cx) {
         return Ok(None);
     }
     for i in 0..g.leaves.len() {
@@ -1883,7 +2047,8 @@ fn minus_leaf_decides(cx: &mut Ctx, g: &mut Group) -> Result<Option<(Value, Deci
             Class::Other => {
                 quantity::quantity_of(cx, &ty)?.is_none() && g.unsupported(cx, &ty)?.is_none()
             }
-            Class::Num(Kind::Float) => true,
+            // Reached without `generic` only to look for a `Rat`.
+            Class::Num(Kind::Float) => g.generic(cx),
             _ => false,
         };
         if decides {
@@ -1893,6 +2058,47 @@ fn minus_leaf_decides(cx: &mut Ctx, g: &mut Group) -> Result<Option<(Value, Deci
         if snapshot.drafted_since(cx) {
             // Its drafts can't be taken back: it stays inferred, as pass 1
             // leaves the leaves it tries.
+            g.leaves[i].state = State::Inferred(term, ty);
+        } else {
+            snapshot.restore(cx);
+        }
+    }
+    Ok(None)
+}
+
+/// Step 2 of a group with a decimal literal that nothing expected decides:
+/// the first leaf other than a bare literal whose type is the library's
+/// `Rat` decides it, so `r + 0.5` and `f 1 == 1.5` are on `Rat`
+/// (docs/proposals/rat-literals.md §4). Any other leaf's attempt is undone
+/// where it can be (inferring it may have made its literals `Nat`, as in
+/// [`minus_leaf_decides`]), and the decimal makes the group a `Float` as
+/// before. Only tried when `Rat` is loaded and the group has no `%`.
+fn rat_leaf_decides(cx: &mut Ctx, g: &mut Group) -> Result<Option<(Value, Decider)>> {
+    if !g.may_be_rat(cx) || !operator_interfaces(cx) {
+        return Ok(None);
+    }
+    for i in 0..g.leaves.len() {
+        let leaf = &g.leaves[i];
+        if leaf.bare || !matches!(leaf.state, State::Waiting) || g.waits(i) || hopeless(leaf.expr) {
+            continue;
+        }
+        let snapshot = crate::undo::Snapshot::take(cx);
+        let (term, ty) = match speculate(cx, g.leaves[i].expr, g.leaves[i].passed) {
+            Ok(Ok(found)) => found,
+            Ok(Err(_)) => continue,
+            Err(e) if crate::undo::fatal(&e) || snapshot.drafted_since(cx) => return Err(e),
+            Err(_) => {
+                snapshot.restore(cx);
+                continue;
+            }
+        };
+        if is_rat(cx, &ty)? {
+            g.leaves[i].state = State::Inferred(term, ty.clone());
+            return Ok(Some((ty, Decider::Leaf(i))));
+        }
+        if snapshot.drafted_since(cx) {
+            // Its drafts can't be taken back: it stays inferred, and is
+            // unified with the `Float` at the end.
             g.leaves[i].state = State::Inferred(term, ty);
         } else {
             snapshot.restore(cx);
@@ -1942,7 +2148,7 @@ fn check_leaf(
     // A local variable is inferred, so a mismatch can say what it is.
     if let Expr::Var(name) = expr
         && cx.lookup(&name.text).is_some()
-        && matches!(classify(cx, t)?, Class::Num(_))
+        && (matches!(classify(cx, t)?, Class::Num(_)) || is_rat(cx, t)?)
     {
         let (term, ty) = infer(cx, expr)?;
         let (term, ty) = insert(cx, term, ty)?;
@@ -2096,18 +2302,59 @@ fn mixed(
                     }
                 })
         }
-        _ => Diagnostic::error("E-TYPE-MISMATCH", "type mismatch").with_label(
-            span,
-            format!(
-                "expected `{}`, but this has type `{}`",
-                cx.show(t),
-                cx.show(found)
-            ),
-        ),
+        _ => {
+            let d = Diagnostic::error("E-TYPE-MISMATCH", "type mismatch").with_label(
+                span,
+                format!(
+                    "expected `{}`, but this has type `{}`",
+                    cx.show(t),
+                    cx.show(found)
+                ),
+            );
+            match rat_note(cx, g, i, found, t, decider) {
+                Some(note) => d.with_note(note),
+                None => d,
+            }
+        }
     };
     let d = explain_default(cx, d, &[found]);
     let at = decided_leaf(g, decider).map(|(e, _)| e.span());
     decided_by(cx, d, t, decider, at, what)
+}
+
+/// How to mix a `Rat` with the other numbers, when leaf `i` of type `found`
+/// isn't the group's type `t` and one of them is the library's `Rat`: a
+/// `Nat` or `Int` becomes one with `.toRat`, named on the operand that
+/// isn't the `Rat` where it is a variable.
+fn rat_note(
+    cx: &Ctx,
+    g: &Group,
+    i: usize,
+    found: &Value,
+    t: &Value,
+    decider: Decider,
+) -> Option<String> {
+    let (other, operand) = if is_rat(cx, t).ok()? {
+        (found, Some(g.leaves[i].expr))
+    } else if is_rat(cx, found).ok()? {
+        (t, decided_leaf(g, decider).map(|(e, _)| e))
+    } else {
+        return None;
+    };
+    let name = match operand {
+        Some(Expr::Var(name)) => name.text.as_str(),
+        _ => "n",
+    };
+    Some(match classify(cx, other).ok()? {
+        Class::Num(kind @ (Kind::Nat | Kind::Int)) => format!(
+            "{} becomes a `Rat` with `.toRat`, as in `{name}.toRat`",
+            kind.name()
+        ),
+        Class::Num(Kind::Float) => "a `Float` doesn't mix with a `Rat`; a decimal where a `Rat` \
+                                    is expected is that fraction exactly, as in `(0.5: Rat)`"
+            .to_string(),
+        _ => return None,
+    })
 }
 
 /// Adds to `d` what decided the group's type `t`; `at` is where the leaf
@@ -2263,6 +2510,14 @@ fn operator(
         if prim != Builtin::Float {
             return apply_def(cx, float_def(cx, prim)?, vec![a, b]);
         }
+    }
+    // `Rat`'s `/` is exact, and total: dividing by 0 gives 0 (D3999). It
+    // has no `%`. Its other operators are its instances'.
+    if kind.is_none() && matches!(op, BinOp::Div | BinOp::Mod) && is_rat(cx, t)? {
+        if op == BinOp::Mod {
+            return Err(rat_remainder(cx));
+        }
+        return apply_def(cx, rat_def(cx, Builtin::RatDiv)?, vec![a, b]);
     }
     let through = match op {
         BinOp::Add => Some(("Std.Add", "add")),

@@ -201,6 +201,20 @@ test "boiling" := celsius 212.0 == 100.0
 test "doubles round" := 0.1 + 0.2 == 0.30000000000000004
 ```
 
+`Rat` is exact fractions, for arithmetic that must not round. Where a `Rat` is expected, a numeral is that number, a decimal is that fraction exactly (`0.1` is one tenth, not the nearest double), and `/` divides exactly, so `1 / 2` is a half. With nothing saying the type, a decimal is still a `Float` and `1 / 2` is still a `Nat` (it's 0), so write `(1 / 2: Rat)` there. A decimal next to a `Rat` operand is a `Rat` too. Like `Float`, `Rat` never mixes with `Nat` or `Int`: `n.toRat` converts. Dividing a `Rat` by 0 gives 0, as for `Nat`, and there is no `%`:
+
+<!-- snippet: values.sw#rat -->
+```stitchwort
+def price: Rat := 2.50
+
+def third (x: Rat): Rat := x / 3
+
+test "exact tenths" := (0.1 + 0.2: Rat) == 0.3
+test "fractions" := 1 / 2 + third 1 == (5 / 6: Rat)
+test "a decimal beside a Rat" := price + 0.25 == 2.75
+test "no implicit conversion" := (2: Nat).toRat * price == 5
+```
+
 `SafeNat` and `SafeInt` are whole numbers that fit a JavaScript `number` exactly (up to 2^53 - 1 in size). They exist for the JavaScript boundary ([chapter 11](11-running-and-shipping.md)); compute with `Nat` and `Int`, and convert when a value crosses:
 
 <!-- snippet: values.sw#safe -->
