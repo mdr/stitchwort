@@ -563,13 +563,22 @@ fn dot_found(
     // A recursive call of a definition with `decreasing` passes its proof
     // by name, which only the prefix form takes.
     if cx.decreasing_rec(Some(f)).is_some() {
+        let proof_given = args
+            .iter()
+            .any(|a| matches!(a, Arg::Named(name, _) if &*name.text == "decreasing"));
+        let label = if proof_given {
+            "a recursive call with `[decreasing := …]` is written in prefix form"
+        } else {
+            "written this way, its measure can't be checked: `decreasing` follows recursive \
+             calls in prefix form"
+        };
         return Err(cx.error(
             "E-DECREASING",
             format!(
                 "write this recursive call as `{} …`, not with a dot",
                 cx.g().def(f).name()
             ),
-            "a recursive call with `[decreasing := …]` is written in prefix form",
+            label,
         ));
     }
     // The call's implicit arguments are made here, not by `apply_args`, so

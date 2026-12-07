@@ -1435,6 +1435,10 @@ theorem evensShort ∀ (n: Nat): List.length (evens n) <= n
   (acc x => …)`), `match` on its argument, and sit inside another such
   function; a `theorem` with `decreasing` may recurse inside any function
   (it needs no lemma).
+- In a function with an ability (`{Fail} Nat`), recursive calls work as in
+  a pure one: one after another in `let`s (each later step is a function
+  passed to `Effect.bind`, whose lemma is `Effect.bindCong`), with
+  `[decreasing := …]`, and in dot form.
 - When there's no cheap guard to test, `List.attach` (stage 3b) gives the
   function its proof instead: `xs.attach` is the elements of `xs`, each a
   `List.Member a xs`, a record of the element (`value`) and the proof that
