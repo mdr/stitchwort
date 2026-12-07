@@ -46290,15 +46290,18 @@
     {
       "id": 6201,
       "title": "Std run-time: Map.Raw.fromSorted counts once; Set.any/all short-circuit; Set.removeSmaller into std (AoC 2018 day 6 solver)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "From the AoC 2018 session (7 Dec), found by a Fable review of the day 6 constraint solver's profile (Aoc.Common.Constraints). (1) Map.Raw.fromSorted (crates/elab/src/std/Map/Spec.sw ~1905): Map.Spec.countEntries xs is written twice per buildFuel call and the run-time tree evaluates both (countOnto 12.4M calls, ~0.9 s of 20 s): bind the count once (let or a helper taking n); proof fields may restate it. Results and proofs unchanged (D3447). (2) Set.any / Set.all (Set/Set.sw ~267, ~125) are foldLeft with ∨/∧ and walk the whole set: short-circuit (tree walk stopping at the first True/False); keep their meaning and the theorems about them. (3) Fold in Set.removeSmaller (Set.size (set.remove key) < set.size when key ∈ set) from aoc/src/Aoc/Common/Constraints.sw into std. Measure before/after (a run-time count or day 6's profile figure), perf-log entry. Sonnet, est. 35 min.\n",
+      "body": "From the AoC 2018 session (7 Dec), found by a Fable review of the day 6 constraint solver's profile (Aoc.Common.Constraints). (1) Map.Raw.fromSorted (crates/elab/src/std/Map/Spec.sw ~1905): Map.Spec.countEntries xs is written twice per buildFuel call and the run-time tree evaluates both (countOnto 12.4M calls, ~0.9 s of 20 s): bind the count once (let or a helper taking n); proof fields may restate it. Results and proofs unchanged (D3447). (2) Set.any / Set.all (Set/Set.sw ~267, ~125) are foldLeft with ∨/∧ and walk the whole set: short-circuit (tree walk stopping at the first True/False); keep their meaning and the theorems about them. (3) Fold in Set.removeSmaller (Set.size (set.remove key) < set.size when key ∈ set) from aoc/src/Aoc/Common/Constraints.sw into std. Measure before/after (a run-time count or day 6's profile figure), perf-log entry. Sonnet, est. 35 min.\n\nMerged 7 Dec: fromSorted binds the count once (probe 3,893M to 3,850M instructions); Map.Tree.any/all walk and stop early, Map/Set any/all use them (probe 4.2 s to 0.44 s); Set.removeSmaller in Set/Spec.sw. Statements unchanged (anyFind/anyFalseGet re-proved). Model result: Sonnet, worked, 6 min (est. 35).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "caa7bf621",
+        "7a6853e0d"
+      ]
     }
   ]
 }
