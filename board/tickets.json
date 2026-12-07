@@ -1,5 +1,5 @@
 {
-  "next": 6219,
+  "next": 6220,
   "tickets": [
     {
       "id": 47,
@@ -46611,6 +46611,20 @@
         "bug"
       ],
       "body": "From the AoC 2018 session, 7 Dec. Repro: type Completeness (v d r: Type) [auto ordV: Ord v] = | Complete (result: r) | Unbounded (variables: Set v) (found: List (Map v d)); x == Complete 2 gives E-INSTANCE-NONE: deriving it failed: two different DecEq p dictionaries are in scope: %p3.eq and decEqV. Records over Map/Set derive fine. Workaround in aoc: a .finished accessor.",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6219,
+      "title": "[Opus] Std: exact rationals, Rat (normalised Int/positive Nat, gcd 1, structural ==): + - neg * through the usual instances, division refusing zero, reciprocal, Ord, from Int/Nat, isInteger/toInt?, Text display; field laws (field instance if std has the interface); Int.gcd if needed; guide + syntax docs",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "feature"
+      ],
+      "body": "Matt's decision 7 Dec 2026 (docs/reviews/constraint-solver-review.md, 'Decisions (Matt, 7 Dec 2026)': rationals, not integers with gcd; Rat goes into std). Requested by the AoC 2018 session for the Gaussian-elimination propagator. Names and API shape are the lane's to propose; anything beyond a plain extension of this goes to Matt as a D question. Stages: 1 type, normalisation, arithmetic, Ord, conversions, display, with the lemmas arithmetic needs; 2 field laws and instance. Queued behind bug batch 9 (one lane at a time, Matt 7 Dec).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
