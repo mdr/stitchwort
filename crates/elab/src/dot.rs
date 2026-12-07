@@ -2893,6 +2893,13 @@ fn call_result(cx: &Ctx, expr: &Expr, depth: usize) -> Result<Option<Ty>> {
         Expr::Var(name) if cx.lookup(&name.text).is_none() && cx.local(&name.text)?.is_none() => {
             match cx.e.named(&name.text) {
                 Some((Global::Def(id), _)) => *id,
+                // A constructor's call is of its data type, whose head is
+                // all that finding a namespace needs: `(MkCount m).down`
+                // in a function with abilities is seen to perform before
+                // it's elaborated.
+                Some((Global::Ctor(data, _), _)) if explicit > 0 => {
+                    return Ok(Some(Ty::Value(Value::Data(*data, Vec::new().into()))));
+                }
                 _ => return Ok(None),
             }
         }

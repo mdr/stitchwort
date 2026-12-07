@@ -53,6 +53,18 @@ def paths (unvisited: Set Nat) (cache: Map Nat Nat) (n: Nat): {Fail} (Nat, Map N
         (a + b, afterB.insert n (a + b))
       else (1, cache)
 
+type Count = | MkCount (n: Nat)
+
+-- A dot call in a match arm, checked against the result type, on a
+-- receiver that is a constructor's call.
+def Count.down (c: Count): {Fail} Nat
+    decreasing c.n
+:=
+  match c with
+    | MkCount Zero => 0
+    | MkCount (Succ m) => (MkCount m).down
+
 def main(): {IO, Fail} () :=
   let nodes := Set.fromList [1, 2, 3, 4, 5]
-  IO.print "${walk nodes 1} ${count nodes 1} ${({ unvisited = nodes }: Maze).steps 1} ${(paths nodes Map.empty 1).fst}"
+  IO.print
+    "${walk nodes 1} ${count nodes 1} ${({ unvisited = nodes }: Maze).steps 1} ${(paths nodes Map.empty 1).fst} ${(MkCount 3).down}"
