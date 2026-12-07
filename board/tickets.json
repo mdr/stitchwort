@@ -46637,8 +46637,8 @@
     {
       "id": 6220,
       "title": "[Sonnet] SW-6218 follow-up: deriving == still fails when a constructor field has type v itself and the type takes [auto ordV: Ord v]: 'two different DecEq v dictionaries are in scope: %dict0 and ordV.eq' (AoC 2018 Inference)",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "bug"
