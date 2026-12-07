@@ -46450,8 +46450,8 @@
     {
       "id": 6211,
       "title": "Effectful calls get their own error span everywhere; dot::call_result for receivers known only by elaborating",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "effects-native",
