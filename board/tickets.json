@@ -46588,16 +46588,18 @@
     {
       "id": 6217,
       "title": "[Sonnet] Regression: examples/reject/as-written-unconfirmed-slow-check.sw now checks instead of E-RESOURCE on main a3c7d4935; passed on lane/SW-3861 (base dcf508587)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "bug"
       ],
-      "body": "Found by the batch 7/8 verifier, 7 Dec. Between dcf508587 and a3c7d4935: Merge lane/SW-3567 0b866acbf (goal --at std, check --only, .flipped rewrite, match-equation note in refl_error), Merge lane/SW-3784 d426ef689 (duplicate error source, counterexample scope, profile natives, JS loop), Merge lane/SW-3861 6dfc9403d (record-update receiver, equation-as-written note). Decide: a real improvement (example then changes) or a lost budget (fix).",
+      "body": "Found by the batch 7/8 verifier, 7 Dec. Between dcf508587 and a3c7d4935: Merge lane/SW-3567 0b866acbf (goal --at std, check --only, .flipped rewrite, match-equation note in refl_error), Merge lane/SW-3784 d426ef689 (duplicate error source, counterexample scope, profile natives, JS loop), Merge lane/SW-3861 6dfc9403d (record-update receiver, equation-as-written note). Decide: a real improvement (example then changes) or a lost budget (fix).\n\nMerged 7 Dec: not a regression from the batch merges; the example already checked at dcf508587 (W-MATCH-UNCONFIRMED in ~2 s), likely since the SW-6127/6198/6113 read caps. Orchestrator call: moved to accept with expect-warning. Model result: Sonnet, worked (ticket premise was mine and wrong).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "95b082b17"
+      ]
     }
   ]
 }
