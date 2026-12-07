@@ -1272,7 +1272,7 @@ fn rewrite_once(
     let lhs_term = cx.quote_unfolded(&equation.lhs)?;
     let Some(key) = key(&lhs_term, 0) else {
         return Err(waiting_head(cx, &lhs_term)?
-            .unwrap_or_else(|| unknown_head(rule, place, &equation.premises)));
+            .unwrap_or_else(|| unknown_head(cx, rule, place, &equation)));
     };
     // First the calls with occurrences inside the functions passed to them
     // that use the functions' variables, each rewritten by its congruence
@@ -1833,8 +1833,9 @@ fn replace_occurrences_carrying(
     let g = cx.g();
     let lhs_term = reading.quote(cx, &equation.lhs)?;
     let Some(key) = key(&lhs_term, 0) else {
-        return Err(waiting_head(cx, &lhs_term)?
-            .unwrap_or_else(|| unknown_head(rule, place, &equation.premises)));
+        return Err(
+            waiting_head(cx, &lhs_term)?.unwrap_or_else(|| unknown_head(cx, rule, place, equation))
+        );
     };
     let open = equation.open(&lhs_term);
     let level = cx.level();
@@ -3155,13 +3156,27 @@ fn waiting_head(cx: &Ctx, side: &Term) -> Result<Option<Diagnostic>> {
     }
 }
 
-fn unknown_head(rule: &RewriteRule, place: Place, premises: &[Premise]) -> Diagnostic {
+fn unknown_head(cx: &Ctx, rule: &RewriteRule, place: Place, equation: &Equation) -> Diagnostic {
     let side = if rule.reverse { "right" } else { "left" };
+    let premises = &equation.premises;
     // Explicit arguments left off the rule's end become unknowns, and a side
     // that is just one of them (`Nat.oneMul`'s `1 * n` computes to `n`) has
-    // no head: the fix is to write the argument, not an implicit one.
+    // no head: the fix is to write the argument, not an implicit one. A side
+    // headed by something else unknown (an implicit `f`) is not helped by
+    // naming them.
+    let g = cx.g();
+    let head_meta = |value: &Value| match force(&g, value.clone()) {
+        Ok(Value::Neutral(Head::Meta(m), _)) => Some(m),
+        _ => None,
+    };
+    let head_is_left_off = head_meta(&equation.lhs).is_some_and(|m| {
+        premises
+            .iter()
+            .any(|p| cx.eval(&p.meta).ok().and_then(|v| head_meta(&v)) == Some(m))
+    });
     let left_off: Vec<String> = premises
         .iter()
+        .filter(|_| head_is_left_off)
         .filter_map(|p| p.name.as_ref().map(|n| format!("`{n}`")))
         .collect();
     let note = if left_off.is_empty() {

@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REWRITE-RULE] Error: this equation's left side starts with an unknown function
+   ╭─[ reject/rewrite-unknown-implicit-head.sw:8:63 ]
+   │
+ 8 │ theorem use ∀ (h0: double 3 = 0): double 3 + 1 = 1 := rewrite apply
+   │                                                               ──┬──  
+   │                                                                 ╰──── there is no function or constructor of its left side to look for in the goal
+   │ 
+   │ Note: give the implicit arguments explicitly, such as `[f := …]`
+───╯

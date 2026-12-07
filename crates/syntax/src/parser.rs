@@ -4030,10 +4030,16 @@ impl<'t> Parser<'t> {
             }
         }
         if self.peek() == Some(&Tok::Iff) {
-            return Err(Diagnostic::error("E-PARSE", "`<->` doesn't chain")
-                .with_label(self.here(), "a second `<->`")
-                .with_note("`p <-> q <-> r` could mean either grouping: add brackets")
-                .into());
+            let written = self.spelled(&self.tokens[self.pos]);
+            return Err(
+                Diagnostic::error("E-PARSE", format!("{written} doesn't chain"))
+                    .with_label(self.here(), format!("a second {written}"))
+                    .with_note(format!(
+                        "`p {0} q {0} r` could mean either grouping: add brackets",
+                        written.trim_matches('`')
+                    ))
+                    .into(),
+            );
         }
         self.node(start, NodeKind::Iff);
         Ok(())

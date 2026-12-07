@@ -2386,7 +2386,22 @@ fn written_signature(
     span: stitchwort_syntax::Span,
 ) -> Option<String> {
     let header = text.get(name.span.end as usize..span.end as usize)?;
-    let header = header.split(":=").next()?;
+    // The `:=` that starts the body is outside every bracket: one inside is
+    // a default value, `(n: Nat := 1)`.
+    let mut depth = 0usize;
+    let mut body = header.len();
+    for (at, c) in header.char_indices() {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth = depth.saturating_sub(1),
+            ':' if depth == 0 && header[at..].starts_with(":=") => {
+                body = at;
+                break;
+            }
+            _ => {}
+        }
+    }
+    let header = &header[..body];
     let header = header.split_whitespace().collect::<Vec<_>>().join(" ");
     let header = header.strip_prefix(": ").map_or(header.as_str(), |t| t);
     (!header.is_empty()).then(|| header.to_string())
@@ -2693,5 +2708,19 @@ pub mod phases {
             failed.join(","),
             deepest.join(",")
         )
+    }
+}
+
+#[cfg(test)]
+mod written_signature_tests {
+    use super::outline_of_text;
+
+    /// A default value's `:=` is inside brackets; only the one outside them
+    /// starts the body (SW-1606).
+    #[test]
+    fn a_default_value_does_not_end_the_signature() {
+        let outline = outline_of_text("def f (n: Nat := 1): Nat := n\n", 64 << 20);
+        let f = outline.iter().find(|i| i.name == "Main.f").expect("f");
+        assert_eq!(f.ty.as_deref(), Some("(n: Nat := 1): Nat"));
     }
 }
