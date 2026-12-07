@@ -536,3 +536,63 @@ test "rat: whole numbers" :=
     ∧ (Rat.fraction 10 2).toIntChecked == Some 5
     ∧ (Rat.fraction 1 2).toIntChecked == None
 test "rat: conversions" := (3: Int).toRat == Rat.fraction 6 2 ∧ (4: Nat).toRat == Rat.ofNat 4 ∧ Rat.ofNat 0 == Rat.zero
+
+-- The ring laws `CommutativeRing` asks for beyond `Add` and `Mul`, here with
+-- the instance, which must be in this file or the interface's.
+
+--| Multiplying commutes.
+theorem Rat.mulComm ∀ (x y: Rat): Rat.mul x y = Rat.mul y x :=
+  Rat.fractionCross
+    (x.num * y.num)
+    (y.num * x.num)
+    (x.den * y.den)
+    (y.den * x.den)
+    (Nat.mulPos x.den y.den x.denPos y.denPos)
+    (Nat.mulPos y.den x.den y.denPos x.denPos)
+    algebra
+
+--| Multiplying distributes over adding, from the left.
+theorem Rat.mulAdd ∀ (x y z: Rat): Rat.mul x (Rat.add y z) = Rat.add (Rat.mul x y) (Rat.mul x z) :=
+  let sum :=
+    Rat.mulFraction x
+      (y.num * z.den.toInt + z.num * y.den.toInt)
+      (y.den * z.den)
+      (Nat.mulPos y.den z.den y.denPos z.denPos)
+  let w := Rat.mul x z
+  let self := Rat.fractionCrossSelf (x.num * z.num) (x.den * z.den) (Nat.mulPos x.den z.den x.denPos z.denPos)
+  let products := Rat.fractionAdd (x.num * y.num) (x.den * y.den) (Nat.mulPos x.den y.den x.denPos y.denPos) w
+  let middle :=
+    Rat.fractionCross
+      (x.num * (y.num * z.den.toInt + z.num * y.den.toInt))
+      (x.num * y.num * w.den.toInt + w.num * (x.den * y.den).toInt)
+      (x.den * (y.den * z.den))
+      (x.den * y.den * w.den)
+      (Nat.mulPos x.den (y.den * z.den) x.denPos (Nat.mulPos y.den z.den y.denPos z.denPos))
+      (Nat.mulPos (x.den * y.den) w.den (Nat.mulPos x.den y.den x.denPos y.denPos) w.denPos)
+      (algebra [x.den.toInt * y.den.toInt * y.den.toInt * self])
+  Eq.trans sum (Eq.trans middle products.flipped)
+
+--| `x` to the power `exponent`, by repeated multiplication: `Rat.pow x 0` is 1.
+def Rat.pow (x: Rat): (exponent: Nat) → Rat
+  | Zero => Rat.one
+  | Succ k => Rat.mul x (Rat.pow x k)
+
+--| `Rat.ofNat` counts up by ones.
+theorem Rat.ofNatSucc ∀ (k: Nat): Rat.ofNat (Succ k) = Rat.add (Rat.ofNat k) Rat.one :=
+  (Rat.fractionOf (k.toInt * 1 + 1 * 1) (1 * 1) byComputing (Rat.ofNat (Succ k)) algebra).flipped
+
+--| `Rat` is a commutative ring, so `algebra` works on it.
+instance Rat.instCommutativeRing: CommutativeRing Rat := {
+  neg = Rat.instNeg,
+  mul = Rat.instMul,
+  mulComm = Rat.mulComm,
+  mulAdd = Rat.mulAdd,
+  ofNat = Rat.ofNat,
+  ofNatZero = byComputing,
+  ofNatSucc = Rat.ofNatSucc,
+  pow = Rat.pow,
+  powZero = x => byComputing,
+  powSucc = x k => byComputing
+}
+
+test "rat: pow" := Rat.pow (Rat.fraction 2 3) 3 == Rat.fraction 8 27 ∧ Rat.pow (Rat.fraction 2 3) 0 == Rat.one

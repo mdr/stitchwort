@@ -41,7 +41,7 @@
 //! atom: two subterms are one atom if they're the same term, or if a bounded
 //! conversion check says so. In a commutative ring, the interfaces' methods
 //! at the ring's own dictionaries (`Add.add`, `Mul.one`,
-//! `CommutativeRing.pow x 3`, …) and `Mod n`'s functions (`Mod.add`,
+//! `CommutativeRing.pow x 3`, …) and `Mod n`'s and `Rat`'s functions (`Mod.add`,
 //! `Mod.ofNat`, …) are read where they are calls, before anything unfolds:
 //! `Mod.add x y` unfolds to a record.
 //!
@@ -663,24 +663,33 @@ impl Generic {
         .flatten()
         .flatten()
         .collect();
-        // `Mod n`'s operations, kept as calls where its `+` is written:
-        // reading them stops there, since each unfolds to a record.
-        for (key, kind) in [
-            ("Std.Mod.add", OpKind::Add),
-            ("Std.Mod.mul", OpKind::Mul),
-            ("Std.Mod.sub", OpKind::Sub),
-            ("Std.Mod.neg", OpKind::Neg),
-            ("Std.Mod.zero", OpKind::Zero),
-            ("Std.Mod.one", OpKind::One),
-            ("Std.Mod.ofNat", OpKind::OfNat),
-            ("Std.Mod.pow", OpKind::Pow),
+        // `Mod n`'s and `Rat`'s operations, kept as calls where their `+` is
+        // written: reading them stops there, since each unfolds to a record.
+        // `Mod`'s take `n` first.
+        for (key, kind, leading) in [
+            ("Std.Mod.add", OpKind::Add, 1),
+            ("Std.Mod.mul", OpKind::Mul, 1),
+            ("Std.Mod.sub", OpKind::Sub, 1),
+            ("Std.Mod.neg", OpKind::Neg, 1),
+            ("Std.Mod.zero", OpKind::Zero, 1),
+            ("Std.Mod.one", OpKind::One, 1),
+            ("Std.Mod.ofNat", OpKind::OfNat, 1),
+            ("Std.Mod.pow", OpKind::Pow, 1),
+            ("Std.Rat.add", OpKind::Add, 0),
+            ("Std.Rat.mul", OpKind::Mul, 0),
+            ("Std.Rat.sub", OpKind::Sub, 0),
+            ("Std.Rat.neg", OpKind::Neg, 0),
+            ("Std.Rat.zero", OpKind::Zero, 0),
+            ("Std.Rat.one", OpKind::One, 0),
+            ("Std.Rat.ofNat", OpKind::OfNat, 0),
+            ("Std.Rat.pow", OpKind::Pow, 0),
         ] {
             if let Some(id) = def(key) {
                 ops.push((
                     id,
                     Op {
                         kind,
-                        leading: 1,
+                        leading,
                         dict: None,
                     },
                 ));
@@ -1298,7 +1307,11 @@ impl Reader {
             return Ok(None);
         }
         let g = cx.g();
-        if lib.generic().op(*id).is_some() || g.def(*id).path().starts_with("Std.Mod.") {
+        let path = g.def(*id).path();
+        if lib.generic().op(*id).is_some()
+            || path.starts_with("Std.Mod.")
+            || path.starts_with("Std.Rat.")
+        {
             return Ok(None);
         }
         let unfolded = stitchwort_core::value::unfold_once(&g, *id, spine.clone())?;
@@ -1560,6 +1573,7 @@ impl Reader {
             _ if def_args(&value).is_some_and(|(id, _)| {
                 [
                     "Std.Mod.pow",
+                    "Std.Rat.pow",
                     "Std.CommutativeRing.pow",
                     "Std.CommutativeRing.%pow",
                 ]

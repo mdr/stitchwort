@@ -1,0 +1,8 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.differenceOfSquares 072a9311e52547f0c12d1e8a3aaceea757cda434f776bdb44fefa7bce6486fc2
+Main.scaledRow 5e62ddc0d4c7aa504d5efd602ae47047909211c640771d0799f07861597fef76
+Main.eliminateX e5f2dc840150371ad00b3be67212ae763836457d7a9ad4698d003acc3ce0079f
+Main.test "a half squared, less a third squared" 1e9093bdccd01b9f38a16d2237b02df8e3e3195537f112b0b7a8a176db19a14f
