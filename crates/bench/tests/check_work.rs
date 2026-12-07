@@ -547,8 +547,8 @@ fn matching_on_an_exists_under_a_count_comparison_does_not_count() {
 /// twice, once to look for unknowns (`blocker`) and once for the
 /// occurrence test.
 ///
-/// Main: 45.2 M steps; reading the type once (SW-6113): 25.2 M. What is
-/// left is that one read.
+/// Main: 45.2 M steps; reading the type once (SW-6113): 25.2 M; that read
+/// capped at 2 M steps (SW-6127): 7.2 M.
 #[test]
 fn matching_on_a_proof_about_the_counted_set_reads_a_hypothesis_once() {
     assert_steps_under(
@@ -632,6 +632,40 @@ fn finding_a_dictionary_does_not_build_the_graph_its_type_mentions() {
              (List.sumIsSumBy (listed next)).flipped",
         ),
         5_000_000,
+    );
+}
+
+/// AoC 2026 day 5's `part2Members` as first written (SW-6127): a `match`
+/// on a proof that a value is reachable, under a hypothesis that it is in
+/// the listed reachable set. The occurrence test reads the hypothesis's
+/// type, the scrutinee's type and the scrutinee itself back in normal
+/// form, and each read builds the graph's 10,000 vertices; so does the
+/// kernel's check of the motive, which evaluated the scrutinee's type with
+/// calls unglued. As in the dictionary probe, the neighbours are a
+/// variable.
+///
+/// Main: 2,428.1 M steps by `check --timings` (over `PROBE_CAP` here);
+/// those reads capped at 2 M steps each: 109.1 M, 96.7 M of it the motive
+/// check; that check glued (SW-6127): 12.4 M, 8 M of it the four capped
+/// reads.
+#[test]
+fn matching_on_a_proof_of_reachability_does_not_build_the_graph() {
+    assert_steps_under(
+        "reachability match",
+        &unseen_program(
+            "theorem fromZero ∀ (next: Nat → List Nat) (value: Nat)\n    \
+             (member: value ∈ ((Graph.fromNeighbours next (0 ..< limit)).reachable [0]).toList):\n    \
+             ∃ (source: Nat) => source ∈ [0] :=\n  \
+             let graph := Graph.fromNeighbours next (0 ..< limit)\n  \
+             let reached := graph.reachable [0]\n  \
+             let listed: (value ∈ reached.toList) ↔ (value ∈ reached) := Set.memToList reached value\n  \
+             let found: (value ∈ reached) ↔ graph.Reachable [0] value := \
+             Graph.reachableIff graph [0] value\n  \
+             let Witness source (Witness path (Both isSource walked)) := \
+             found.forward (listed.forward member)\n  \
+             Witness source isSource",
+        ),
+        20_000_000,
     );
 }
 
