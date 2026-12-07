@@ -13695,8 +13695,8 @@
     {
       "id": 2974,
       "title": "[Sonnet] value::project panics on another type's constructor ('projecting field i of …'), the same weakness as SW-2961: stay stuck outside a running program",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:bug",
@@ -13707,14 +13707,14 @@
       "epic": "elaborator-kernel",
       "body": "Triage (D3799, 2026-11-29): Panic on another type's constructor; stay stuck Size S. Evidence: value::project still panics per ticket\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `none` Saw: not run Expected: value::project stays stuck on another type's constructor Note: No input; value.rs says only an ill-typed term reaches it.\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `none` Saw: not run Expected: value::project stays stuck on another type's ctor Note: Same as SW-2078: reached only by an ill-typed term; SW-2961 stopped the known source (untyped auto unknowns); needs a core unit test",
       "created": "2026-11-12",
-      "updated": "2026-11-29",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
       "id": 2975,
       "title": "[Sonnet] cases on a goal that is an unknown applied to arguments (?1 Greater h, under Bool.andLeft cases) runs and prints it in its error: wait for the goal to be known or say it can't split an unknown goal (SW-2961)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:bug",
@@ -13725,7 +13725,7 @@
       "epic": "proof-automation",
       "body": "Triage (D3799, 2026-11-29): cases on an unknown goal runs and prints it Size S. Evidence: no repro written beyond title\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Expected: cases on an unknown goal (?1 Greater h under Bool.andLeft cases) should wait or say it can't split an unknown Note: Only the title's shape is given; could not construct the unsolved-meta goal.\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `none` Saw: not run Expected: cases on goal that is unknown applied to args waits or says can't split Note: Source: SW-2961 search/auto shape (Bool.andLeft with cases); needs an unsolved ?1 Greater h goal that search's instantiate made; no tactic input found",
       "created": "2026-11-12",
-      "updated": "2026-11-29",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
@@ -15055,8 +15055,8 @@
     {
       "id": 3239,
       "title": "[Sonnet] After a character-literal arm the goal lists one hidden proof per character (valid✝: Std.Char.isScalar 100), printed without its '= True'; hide or print them properly (SW-3231 finding)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:bug",
@@ -15067,7 +15067,7 @@
       "epic": "diagnostics",
       "body": "Triage (D3799, 2026-11-29): Hidden valid✝ proofs listed per character. Size S. Evidence: no commit; from SW-3231 finding\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw check (goal after char-literal arms)` Saw: goal shows c, rest (or other ≠ 'd'); no valid✝ lines Expected: no hidden proof per character Note: Overmind, at 10e6df74a.",
       "created": "2026-11-14",
-      "updated": "2026-11-29",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
@@ -17254,8 +17254,8 @@
     {
       "id": 3588,
       "title": "[Sonnet] search_at render and checks at ~1100/1490 treat any '?' in rendered text as a placeholder; a name like isEmpty? would trip them. Use a structured placeholder flag (from SW-3577)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:bug",
@@ -17266,7 +17266,7 @@
       "epic": "proof-automation",
       "body": "Triage (D3799, 2026-11-29): search_at treats any ? in text as placeholder Size S. Evidence: SW-3577 finding\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw search --at, with and without '?' in a Text literal` Saw: same 2 closing, 6 applicable, 2 rewrites Expected: ? in text not treated as a placeholder Note: Overmind, at 10e6df74a. Names with ? no longer parse",
       "created": "2026-11-16",
-      "updated": "2026-11-29",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
@@ -17844,8 +17844,8 @@
     {
       "id": 3669,
       "title": "[Sonnet] Tuple pattern still read as Pair when an earlier arm has a variable in the first column and a later arm splits it (| x, (p, q) => … | [], _): defer a tuple whose column type is still unknown during the scan (SW-3566 report)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:bug",
@@ -17856,7 +17856,7 @@
       "epic": "elaborator-kernel",
       "body": "Triage (D3799, 2026-11-29): Tuple pattern read as Pair Size M. Evidence: No commit named it\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. found no case with the column type unknown during the scan",
       "created": "2026-11-16",
-      "updated": "2026-11-29",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
