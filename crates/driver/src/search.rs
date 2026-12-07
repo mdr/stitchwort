@@ -750,7 +750,10 @@ impl Session {
         let helpers = partial_helpers(g);
         let candidates = self.elab.search_candidates(&|item, path| {
             options.kinds.allows(item.kind(g))
-                && (all || !(hidden(path) || helpers.contains(path)))
+                && (all
+                    || !(hidden(path)
+                        || helpers.contains(path)
+                        || matches!(item, Item::Def(id) if self.elab.is_local_helper(id))))
                 && query.names.iter().all(|n| path.contains(n.as_str()))
                 && in_namespaces(path, &options.within)
         });

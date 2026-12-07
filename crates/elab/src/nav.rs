@@ -1529,6 +1529,21 @@ impl Elaborator {
         self.library_index().map_or(1, |index| index.files.len())
     }
 
+    /// Whether `key` is a local definition (`def go` inside `def sumTo`) or
+    /// another helper the elaborator makes for one: not something to offer
+    /// by name, in completion or search.
+    pub fn is_local_helper(&self, id: DefId) -> bool {
+        let key = self.def_key(id);
+        // `helper_keys` is every name under a definition that dot notation
+        // must skip, the generated ones included: those stay.
+        let generated =
+            |last: &str| [crate::time::SUFFIX, crate::time::FAIL_SUFFIX, "unfold"].contains(&last);
+        self.tables.helper_keys.contains_key(&key)
+            && !self.kernel.def(id).theorem()
+            && !is_generated_name(&self.ev(), &key)
+            && !generated(key.rsplit('.').next().unwrap_or_default())
+    }
+
     /// The names the file whose scope is current can write unqualified
     /// ([`Elaborator::use_file_scope`]; after a module is checked, its
     /// last file's), for completing a name: its namespace's own, then

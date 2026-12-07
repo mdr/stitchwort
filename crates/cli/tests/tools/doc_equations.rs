@@ -296,6 +296,36 @@ fn search_flags_generated_equations() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A local definition is not a search result, as it is not a completion
+/// (SW-2040); `--all` shows it.
+#[test]
+fn search_leaves_out_local_definitions() {
+    let dir = folder("local");
+    let source = "\
+import Std (Nat)
+
+def sumTo (n: Nat): Nat :=
+  def go: Nat → Nat
+    | Zero => 0
+    | Succ k => Succ k + go k
+  go n
+
+def visibleHelper (n: Nat): Nat := n + 1
+";
+    std::fs::write(dir.join("a.sw"), source).unwrap();
+    let (code, out, err) = run("search", &dir, &["Nat → Nat", "a.sw", "--definitions"]);
+    assert_eq!(code, 0, "{out}\n{err}");
+    assert!(out.contains("visibleHelper"), "{out}");
+    assert!(!out.contains("Main.sumTo  "), "{out}");
+    let (_, all, _) = run(
+        "search",
+        &dir,
+        &["Nat → Nat", "a.sw", "--definitions", "--all"],
+    );
+    assert!(all.contains("Main.sumTo"), "{all}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A pattern's explicit binders match the lemma's implicit ones (SW-2571).
 #[test]
 fn search_matches_explicit_binders_against_implicit_ones() {
