@@ -1,5 +1,5 @@
 {
-  "next": 6214,
+  "next": 6215,
   "tickets": [
     {
       "id": 47,
@@ -46450,15 +46450,18 @@
     {
       "id": 6211,
       "title": "Effectful calls get their own error span everywhere; dot::call_result for receivers known only by elaborating",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "effects-native",
-      "body": "From SW-6205/6208 item 5 (7 Dec), Sonnet: give effectful calls their own error span everywhere (SW-6205 set it in comp_app only inside decreasing functions; the general change moves many reject snapshot labels, e.g. effect-escape-dependent-type, let-bound-effectful-call, partial-escape-record, pipe-io-then-fail-method-not-allowed: re-record and check each label is better). Also dot::call_result typing other receivers only known by elaborating them. Est. 30 min.\n",
+      "body": "From SW-6205/6208 item 5 (7 Dec), Sonnet: give effectful calls their own error span everywhere (SW-6205 set it in comp_app only inside decreasing functions; the general change moves many reject snapshot labels, e.g. effect-escape-dependent-type, let-bound-effectful-call, partial-escape-record, pipe-io-then-fail-method-not-allowed: re-record and check each label is better). Also dot::call_result typing other receivers only known by elaborating them. Est. 30 min.\n\nMerged 7 Dec: comp_app sets the call span always (11 reject/soundness labels moved, each to the expression the message is about); dot receiver_type/call_result handle if, match and local-def receivers (example dot-effectful-receivers). Model result: Sonnet, worked, 12 min (est. 30).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "58a6185d8",
+        "9cb95d63c"
+      ]
     },
     {
       "id": 6212,
@@ -46482,6 +46485,19 @@
       "labels": [],
       "epic": "performance",
       "body": "From SW-6200 (7 Dec): conversion computes a slow glued call on both sides when only another argument differs (heavy + k vs heavy + k'): compare heads and arguments first, unfold only when that fails. This blocks capping rewrite's hypothesis read (rewrite::hypothesis_as_written; the completeness check as_written::hidden_copy then needs the side computed; a left_needs_any attempt went 116.9M -> 235.8M through this). Probe: theorem onTheGoal ∀ (x k b: Nat) (big: depthAt k (slow x) = b): depthAt k (slow x) + 0 = b := rewrite big (116.9M; SW-6200's perf-log entry has the definitions). Then cap the hypothesis read. Orchestrator's call: lazier conversion, not a new W-REWRITE-UNCONFIRMED. Also: survey the remaining kernel::without_glue sites (lib.rs x3, method_cost.rs, derive_decide.rs, cases.rs:4187, rewrite.rs, matching/as_written.rs) for yes/no-only ones. Opus (conversion is kernel-adjacent: if the change is in the kernel's conversion, docs/core.md and a Fable review). Est. 60 min.\n",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6214,
+      "title": "Dot call on a let-block receiver in an effectful function typed as pure",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "effects-native",
+      "body": "From SW-6211 (7 Dec): (let x := MkCount m; x).safe in a {Fail} function is still treated as a pure call (E-TYPE-MISMATCH against Nat). dot::receiver_type would need to read the let body under the let's scope (a shadowed name must not resolve to a global). Sonnet, est. 20 min.\n",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
