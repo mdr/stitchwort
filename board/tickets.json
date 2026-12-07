@@ -1,5 +1,5 @@
 {
-  "next": 6205,
+  "next": 6206,
   "tickets": [
     {
       "id": 47,
@@ -46306,21 +46306,24 @@
     {
       "id": 6202,
       "title": "decreasing in effectful functions: Effect.bindCong for recursive calls through binds; [decreasing := proof] in a function with an ability; misleading dot-form message",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "effects-native",
-      "body": "From the AoC 2018 session for Matt (7 Dec), blocking AoC 2026 day 7's walk (recursion with a cache over a {Fail} function). Found at 909ab70f3.\n\nGAP 1: no Effect.bindCong, so a {Fail} function can't make two recursive calls in sequence:\n  namespace T5\n  import Std (Fail, Nat, Set)\n  def walk (unvisited: Set Nat) (n: Nat): {Fail} Nat\n      decreasing unvisited.size\n  :=\n    if present: n ∈ unvisited then\n      let fewer := Set.removeSmaller unvisited n present\n      let a := walk (unvisited.remove n) (n + 1)\n      let b := walk (unvisited.remove n) (n + 2)\n      a + b\n    else Fail.fail \"loop\"\n→ E-DECREASING \"walk is called inside a function passed to Effect.bind, and there is no Effect.bindCong\". The note suggests fuel; Matt rules that out. One recursive call as the last step checks. Wanted: std provides Effect.bindCong so decreasing recursion works through binds.\n\nGAP 2: [decreasing := proof] rejected in a function with an ability:\n  def walk (unvisited: Set Nat) (n: Nat): {Fail} Nat\n      decreasing unvisited.size\n  :=\n    if present: n ∈ unvisited then walk (unvisited.remove n) (n + 1) [decreasing := Set.removeSmaller unvisited n present]\n    else Fail.fail \"loop\"\n→ E-UNKNOWN-NAME \"this function has no parameter named decreasing\" (\"its parameters have no names\"). Pure version checks. Workaround: let fewer := … before the call.\n\nRelated: in a {Fail} function, a dot-form recursive call with no [decreasing := …] gets E-DECREASING \"write this recursive call as …locate …, not with a dot … a recursive call with [decreasing := …] is written in prefix form\": the message names an annotation the call doesn't have.\n\nOpus (core: decreasing, effects, std core). Est. 60 min.\n",
+      "body": "From the AoC 2018 session for Matt (7 Dec), blocking AoC 2026 day 7's walk (recursion with a cache over a {Fail} function). Found at 909ab70f3.\n\nGAP 1: no Effect.bindCong, so a {Fail} function can't make two recursive calls in sequence:\n  namespace T5\n  import Std (Fail, Nat, Set)\n  def walk (unvisited: Set Nat) (n: Nat): {Fail} Nat\n      decreasing unvisited.size\n  :=\n    if present: n ∈ unvisited then\n      let fewer := Set.removeSmaller unvisited n present\n      let a := walk (unvisited.remove n) (n + 1)\n      let b := walk (unvisited.remove n) (n + 2)\n      a + b\n    else Fail.fail \"loop\"\n→ E-DECREASING \"walk is called inside a function passed to Effect.bind, and there is no Effect.bindCong\". The note suggests fuel; Matt rules that out. One recursive call as the last step checks. Wanted: std provides Effect.bindCong so decreasing recursion works through binds.\n\nGAP 2: [decreasing := proof] rejected in a function with an ability:\n  def walk (unvisited: Set Nat) (n: Nat): {Fail} Nat\n      decreasing unvisited.size\n  :=\n    if present: n ∈ unvisited then walk (unvisited.remove n) (n + 1) [decreasing := Set.removeSmaller unvisited n present]\n    else Fail.fail \"loop\"\n→ E-UNKNOWN-NAME \"this function has no parameter named decreasing\" (\"its parameters have no names\"). Pure version checks. Workaround: let fewer := … before the call.\n\nRelated: in a {Fail} function, a dot-form recursive call with no [decreasing := …] gets E-DECREASING \"write this recursive call as …locate …, not with a dot … a recursive call with [decreasing := …] is written in prefix form\": the message names an annotation the call doesn't have.\n\nOpus (core: decreasing, effects, std core). Est. 60 min.\n\nMerged 7 Dec: Effect.bindCong in std core (from Quot.sound, no new axiom; statement checked by orchestrator), named [decreasing := ...] in effectful calls (effects.rs), dot-form recursive calls in effectful functions; guide ch7 + syntax.md. Kernel unchanged. Model result: Opus, worked, 20 min (est. 60).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "3bec11312",
+        "157f71ce1"
+      ]
     },
     {
       "id": 6203,
       "title": "decreasing: internal error when a match on a recursive call is nested in another (generated proof uses the wrong equation hypothesis)",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "effects-native",
@@ -46338,6 +46341,19 @@
       "labels": [],
       "epic": "effects-native",
       "body": "From the AoC 2018 session (7 Dec, not minimised): while Descriptions.locate (AoC 2026 day 7) failed with SW-6203's internal E-DECREASING error, `stitchwort test Aoc.Year2026.Day07` reported the tests depending on it as passed (\"15 passed\") instead of not run; with other errors in the same function they showed as not run. A test must never pass when a definition it depends on failed to check. Reproduce with SW-6203's repro plus a test using walk; find why this error kind doesn't mark the definition failed for the test runner (likely the definition is admitted before the generated decreasing definitions are refused). Sonnet, est. 25 min.\n",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6205,
+      "title": "decreasing in effectful functions, follow-ups: label on the call not the let block; dot call in a {Fail} match arm; bindIn/bindDv congruence; Quot.funext into core",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "effects-native",
+      "body": "Findings from SW-6202 (7 Dec):\n(1) In effectful functions the E-DECREASING label covers the whole let block from the binding to the end of the body, not the recursive call (see the reject snapshots decreasing-effect-binds-no-progress, decreasing-effect-dot-call); pure functions underline the call.\n(2) With an expected type, a dot-form recursive call in a {Fail} match arm (| Succ m => (MkCount m).down) gives E-TYPE-MISMATCH \"expected Nat, but this has type {Fail} Nat\"; the pure version checks.\n(3) Generic bindIn/bindDv have no congruence lemma: a row-polymorphic ({e}) function with sequential recursive calls probably hits the same gap as SW-6202's gap 1. Test and add if so.\n(4) Effect.bindCong duplicates Quot.funext's proof because core can't import it; moving Quot.funext into core would dedupe (Effect/Laws.sw could use it too).\nSonnet for (1) and (2); (3) and (4) are std core, Opus. Est. 40 min.\n",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
