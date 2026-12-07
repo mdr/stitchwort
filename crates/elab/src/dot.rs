@@ -2739,6 +2739,13 @@ fn target_within(cx: &Ctx, recv: &Expr, field: &AstName, depth: usize) -> Result
 /// ([`call_result`]). A literal's is the type `infer` gives it with nothing
 /// expected, so the call found is the one dot notation makes.
 fn receiver_type(cx: &Ctx, recv: &Expr, depth: usize) -> Result<Option<Ty>> {
+    receiver_type_in(cx, recv, depth, &[])
+}
+
+/// [`receiver_type`] for an expression inside a `let` body or a `match` arm:
+/// `shadow` lists the names those bind, which `cx` doesn't know yet, so a
+/// global of the same name must not be taken for them.
+fn receiver_type_in(cx: &Ctx, recv: &Expr, depth: usize, shadow: &[String]) -> Result<Option<Ty>> {
     use stitchwort_core::registry::Builtin;
     let g = cx.g();
     let data = |d: DataId| Some(Ty::Value(Value::Data(d, Vec::new().into())));
@@ -2758,24 +2765,52 @@ fn receiver_type(cx: &Ctx, recv: &Expr, depth: usize) -> Result<Option<Ty>> {
             stitchwort_syntax::ast::BinOp::Range | stitchwort_syntax::ast::BinOp::RangeThrough,
             ..,
         ) => return Ok(data(crate::check::builtin_data(cx, Builtin::List)?)),
-        Expr::Bracketed(inner, _) if depth > 0 => return receiver_type(cx, inner, depth - 1),
+        Expr::Bracketed(inner, _) if depth > 0 => {
+            return receiver_type_in(cx, inner, depth - 1, shadow);
+        }
         // Either branch's type is the whole's (the branches have one type),
         // so the first that can be read off will do.
         Expr::If {
             then, otherwise, ..
         } if depth > 0 => {
-            return match receiver_type(cx, then, depth - 1)? {
+            return match receiver_type_in(cx, then, depth - 1, shadow)? {
                 Some(ty) => Ok(Some(ty)),
-                None => receiver_type(cx, otherwise, depth - 1),
+                None => receiver_type_in(cx, otherwise, depth - 1, shadow),
             };
         }
         Expr::Match { alts, .. } if depth > 0 => {
-            for body in alts.iter().filter_map(|alt| alt.body.as_ref()) {
-                if let Some(ty) = receiver_type(cx, body, depth - 1)? {
+            for alt in alts {
+                let Some(body) = alt.body.as_ref() else {
+                    continue;
+                };
+                let mut inner = shadow.to_vec();
+                for pattern in &alt.patterns {
+                    crate::autobind::pattern_vars(pattern, &mut inner);
+                }
+                if let Some(ty) = receiver_type_in(cx, body, depth - 1, &inner)? {
                     return Ok(Some(ty));
                 }
             }
             return Ok(None);
+        }
+        // `(let x := e; x)` is `e`'s type, annotated or read off; any other
+        // body is read with `x` shadowing a global of that name.
+        Expr::Let {
+            name,
+            ty,
+            value,
+            body,
+            ..
+        } if depth > 0 => {
+            if matches!(&**body, Expr::Var(n) if n.text == name.text) {
+                return match ty {
+                    Some(ty) => annotation_type(cx, ty),
+                    None => receiver_type_in(cx, value, depth - 1, shadow),
+                };
+            }
+            let mut inner = shadow.to_vec();
+            inner.push(name.text.clone());
+            return receiver_type_in(cx, body, depth - 1, &inner);
         }
         Expr::Binary(
             stitchwort_syntax::ast::BinOp::Append
@@ -2785,14 +2820,14 @@ fn receiver_type(cx: &Ctx, recv: &Expr, depth: usize) -> Result<Option<Ty>> {
             b,
             _,
         ) if depth > 0 => {
-            return match receiver_type(cx, a, depth - 1)? {
+            return match receiver_type_in(cx, a, depth - 1, shadow)? {
                 Some(ty) => Ok(Some(ty)),
-                None => receiver_type(cx, b, depth - 1),
+                None => receiver_type_in(cx, b, depth - 1, shadow),
             };
         }
-        _ => return call_result(cx, recv, depth),
+        _ => return call_result(cx, recv, depth, shadow),
     };
-    if cx.local(&name.text)?.is_some() {
+    if shadow.contains(&name.text) || cx.local(&name.text)?.is_some() {
         return Ok(None);
     }
     Ok(Some(if let Some(level) = cx.lookup(&name.text) {
@@ -2852,7 +2887,7 @@ fn annotation_type(cx: &Ctx, ty: &Expr) -> Result<Option<Ty>> {
 /// call, or a variable (a parameter or `let`, `keys x`). `None` if it can't
 /// (a lambda, a local definition, a result that's still a function or that
 /// performs, for a variable, or too deep a chain).
-fn call_result(cx: &Ctx, expr: &Expr, depth: usize) -> Result<Option<Ty>> {
+fn call_result(cx: &Ctx, expr: &Expr, depth: usize, shadow: &[String]) -> Result<Option<Ty>> {
     if depth == 0 {
         return Ok(None);
     }
@@ -2871,6 +2906,16 @@ fn call_result(cx: &Ctx, expr: &Expr, depth: usize) -> Result<Option<Ty>> {
     // type mismatch against `{Fail} List Nat` (SW-5146, SW-5169).
     // A local definition (`def build k := …` in a block) is called the same
     // way: its type is what the call's result is read from.
+    // Names bound by an enclosing `let` or arm, which `cx` doesn't know
+    // yet, can't be resolved here: they are not the globals of that name,
+    // and a dot call's receiver is read without them.
+    if match head {
+        Expr::Var(name) => shadow.contains(&name.text),
+        Expr::Field(..) => !shadow.is_empty(),
+        _ => false,
+    } {
+        return Ok(None);
+    }
     let start = match head {
         Expr::Var(name) => match cx.local(&name.text)? {
             Some((_, ty)) => Some(ty),

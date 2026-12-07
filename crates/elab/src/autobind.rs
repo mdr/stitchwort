@@ -650,7 +650,7 @@ fn walk_at(
 }
 
 /// The variables a pattern binds, pushed onto `out`.
-fn pattern_vars(pattern: &stitchwort_syntax::ast::Pattern, out: &mut Vec<String>) {
+pub(crate) fn pattern_vars(pattern: &stitchwort_syntax::ast::Pattern, out: &mut Vec<String>) {
     use stitchwort_syntax::ast::Pattern;
     match pattern {
         Pattern::Var(x) | Pattern::TextRest(x) => out.push(x.text.clone()),

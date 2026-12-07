@@ -255,6 +255,23 @@ today.
 | `IO.simulate (input: List Text) (prog: () -> {IO | e} a): {e} …` | no | `{IO | e}` |
 | `Checker.run (c: Checker e) (xs: List Nat): {e} (List Nat)` | no | `e` is a data type's argument |
 
+> **Update, 7 Dec 2026 (SW-6212): this rule was widened.** D1255
+> (partial-handlers.md §4) gives a row variable an index when every
+> occurrence is the *tail* of a row, bare `{e}` or with abilities
+> `{A | e}`, and no row says `Partial`. In the table above, the
+> `Fail.toResult` and `IO.simulate` rows (`{Fail | e}`, `{IO | e}`) now
+> get an index too (`{A | e} b` is `CompD d (Ops …) b`, the row's `Comp` at
+> `Total`), so a theorem over `g: Nat -> {Fail | e} Nat` reports that `e`
+> may be partial. What still gets none is a row variable that also occurs
+> elsewhere, such as a data type's argument (the `Checker.run` row, or
+> `type Step (e: Effects) = { run: Nat → {e} Nat }`): `e` is total there and
+> sequencing uses `Effect.bindIn`
+> (`examples/accept/decreasing-effect-row.sw`, SW-6210). Where it's
+> decided: `indexed_rows` in `crates/elab/src/autobind.rs`, and the module
+> comment of `crates/elab/src/effects.rs`. The text below is as written on
+> the day of D1214; "only bare rows" and "stays total" no longer hold for
+> rows with abilities.
+
 So in std today only `List.map` gains partial callbacks. A grep finds 19
 definitions with bare-only rows across std, examples, docs and the guide,
 such as `twice`, `applyTwice` and `mapTwice` **[ran]**. All of them gain
