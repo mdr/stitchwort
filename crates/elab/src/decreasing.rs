@@ -2487,9 +2487,9 @@ impl Elaborator {
                              function"
                         ),
                         Some(&format!(
-                            "`{}` needs the results of the two functions it compares to be \
+                            "{} needs the results of the two functions it compares to be \
                              equal, and equal functions would need function extensionality",
-                            self.kernel.def(desc.lemma).name()
+                            desc.name
                         )),
                     ));
                 }
@@ -2500,7 +2500,7 @@ impl Elaborator {
             };
             lemma_args.push((lams(&names, proof), premise.icit));
         }
-        let proof = apps(Term::Def(desc.lemma), lemma_args);
+        let proof = apps(desc.proof.clone(), lemma_args);
         sites.push(Site {
             pre: Term::Refl,
             proof,
