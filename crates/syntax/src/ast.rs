@@ -1808,12 +1808,24 @@ impl ImportItem {
     }
 }
 
+/// What a declaration that failed to parse was, read from its keyword, so
+/// that `audit` and `test` can still give it a verdict.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum FailedKind {
+    #[default]
+    Other,
+    Theorem,
+    /// Its `name` is the test's label, which declares no name in scope.
+    Test,
+}
+
 /// A name declared by a declaration that failed to parse
 /// ([`Module::failed`]), and where that declaration's first error is
 /// reported.
 #[derive(Clone, Debug)]
 pub struct FailedName {
     pub name: Name,
+    pub kind: FailedKind,
     /// The primary span of the declaration's first error, if it has one.
     pub error_at: Option<Span>,
 }

@@ -4,7 +4,7 @@
 //! (`lower/decls.rs`).
 
 use super::{NO_PARTNER, match_brackets};
-use crate::ast::{FailedName, Name};
+use crate::ast::{FailedKind, FailedName, Name};
 use crate::lexer::{Tok, Token, lex};
 use crate::{FileId, Span};
 
@@ -43,7 +43,7 @@ pub(crate) fn failed_names_in(
 /// `interface`, `ability`), and for the last three, each name after a `|`
 /// outside brackets (a constructor or operation). Best effort: a
 /// declaration that broke before its name declares nothing.
-fn declared_names_of(group: &[Token]) -> Vec<Name> {
+fn declared_names_of(group: &[Token]) -> (FailedKind, Vec<Name>) {
     // Past the attributes before the declaration.
     let matching = match_brackets(group);
     let mut i = 0;
@@ -64,12 +64,32 @@ fn declared_names_of(group: &[Token]) -> Vec<Name> {
         i += 1;
     }
     let Some(keyword) = group.get(i).map(|t| &t.tok) else {
-        return Vec::new();
+        return (FailedKind::Other, Vec::new());
+    };
+    // A test declares no name: its label is what a result is called.
+    if keyword == &Tok::KwTest {
+        let label = match group.get(i + 1) {
+            Some(Token {
+                tok: Tok::Str(text),
+                span,
+                ..
+            }) => vec![Name {
+                text: text.clone(),
+                span: *span,
+            }],
+            _ => Vec::new(),
+        };
+        return (FailedKind::Test, label);
+    }
+    let kind = if keyword == &Tok::KwTheorem {
+        FailedKind::Theorem
+    } else {
+        FailedKind::Other
     };
     let has_members = match keyword {
         Tok::KwDef | Tok::KwTheorem | Tok::KwInstance => false,
         Tok::KwType | Tok::KwInterface | Tok::KwAbility => true,
-        _ => return Vec::new(),
+        _ => return (FailedKind::Other, Vec::new()),
     };
     let name_at = |j: usize| match group.get(j) {
         Some(Token {
@@ -105,14 +125,18 @@ fn declared_names_of(group: &[Token]) -> Vec<Name> {
             }
         }
     }
-    names
+    (kind, names)
 }
 
 /// The names `group` would declare, marked as failed at the first error of
 /// the declaration (`error_at`).
 pub(crate) fn failed_names_of(group: &[Token], error_at: Option<Span>) -> Vec<FailedName> {
-    declared_names_of(group)
-        .into_iter()
-        .map(|name| FailedName { name, error_at })
+    let (kind, names) = declared_names_of(group);
+    (names.into_iter())
+        .map(|name| FailedName {
+            name,
+            kind,
+            error_at,
+        })
         .collect()
 }

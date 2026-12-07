@@ -239,6 +239,28 @@ fn the_errors_of_a_load_name_what_has_one_and_what_waits() {
     assert!(uses_g.is_some_and(|t| session.elab.relies_on_goal(t.def)));
 }
 
+/// SW-2971: a theorem or test that doesn't parse is still one: `audit`
+/// fails the theorem and `test` fails the test, rather than neither
+/// reporting it.
+#[test]
+fn a_theorem_and_a_test_that_fail_to_parse_keep_their_kind() {
+    let day = "namespace Day\n\ndef k: Nat := 1\n\ntheorem bad: k = := byComputing\n\ntest \"bad test\" := k == (1\n\ntest \"fine\" := k == 1\n";
+    let (session, result) = load_target(&[("day.sw", day)], &Target::Everything);
+    assert!(result.is_err());
+    let theorems = (session.elab.failed_decls().iter())
+        .filter(|f| f.theorem)
+        .map(|f| f.full_name())
+        .collect::<Vec<_>>();
+    assert_eq!(theorems, ["Day.bad"]);
+    let tests = (session.elab.broken_tests().iter())
+        .map(|t| (t.name.as_str(), t.own))
+        .collect::<Vec<_>>();
+    assert_eq!(tests, [("bad test", true)]);
+    let results = session.with_broken_tests(Vec::new(), |_| true);
+    assert_eq!(results.len(), 1);
+    assert!(matches!(results[0].outcome, Outcome::Failed));
+}
+
 /// SW-2970: an instance with an error is found by type, not named, so
 /// what needs it waits for it like any declaration with an error (§4.2):
 /// one error at the instance, and in another namespace one
