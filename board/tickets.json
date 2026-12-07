@@ -37924,8 +37924,8 @@
     {
       "id": 5616,
       "title": "hash_stability: whether project-cost-pilot's snapshot lists Std.List.reverseOnto.time depends on something other than the source (SW-5608 removed the line, the next run on main brought it back with the same hash): find what (lazy loading of std/Text/Time.sw, cache state, order) and make the listing deterministic",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:bug",
@@ -37934,7 +37934,7 @@
       "epic": "test-infra",
       "body": "2 Dec 2026, verifying SW-5612 part 2. Same hash 8608cb80… in both the prelude and the pilot.",
       "created": "2026-12-02",
-      "updated": "2026-12-02",
+      "updated": "2026-12-07",
       "commits": []
     },
     {
