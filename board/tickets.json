@@ -46277,12 +46277,12 @@
     {
       "id": 6200,
       "title": "Rewrite goal read-back step cap; glue the accept/reject-only without_glue sites (SW-6198 survey)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "From SW-6198 (7 Dec): (1) rewrite reads a goal that mentions a slow call fully computed (116.9M steps in the probe: theorem onTheGoal ∀ (x k b: Nat) (big: depthAt k (slow x) = b): depthAt k (slow x) + 0 = b := rewrite big); give it the READ_STEPS cap. (2) Glue the accept/reject-only kernel::without_glue sites from SW-6198's survey (rewrite.rs:2921 first, check.rs:2669, :9427, cases.rs:2204/2212, rewrite.rs:2265/2642, matching/as_written.rs:683/694), each with a probe. (3) Day 5's original part2Members still 136M. Opus, est. 45 min.\n",
+      "body": "From SW-6198 (7 Dec): (1) rewrite reads a goal that mentions a slow call fully computed (116.9M steps in the probe: theorem onTheGoal ∀ (x k b: Nat) (big: depthAt k (slow x) = b): depthAt k (slow x) + 0 = b := rewrite big); give it the READ_STEPS cap. (2) Glue the accept/reject-only kernel::without_glue sites from SW-6198's survey (rewrite.rs:2921 first, check.rs:2669, :9427, cases.rs:2204/2212, rewrite.rs:2265/2642, matching/as_written.rs:683/694), each with a probe. (3) Day 5's original part2Members still 136M. Opus, est. 45 min.\n\nLane (Opus, 7 Dec): (2) glued: rewrite check_motive 302.4M -> 2,100 steps, check.rs proof_expected 201.6M -> 1,552, cases.rs is_proposition (byFacts) 201.6M -> 1,116, three check_work probes; check.rs transport_along motive switched without a probe (two tries cheap before). rewrite.rs 2276/2326/2632-2653 and as_written 683/694 not touched (not in the brief's list; keep a type or term). (1) not done: the 116.9M read is the hypothesis's left side in hypothesis_as_written, and capping it moves the cost to as_written::hidden_copy, which needs the side computed; an as-written left_needs_any test made it 235.8M (conversion computes heavy + k vs heavy + k'). Options: lazier conversion, or W-REWRITE-UNCONFIRMED for a slow side (user-visible), a decision. (3) not looked at. Commit 283ffc6ae.",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
