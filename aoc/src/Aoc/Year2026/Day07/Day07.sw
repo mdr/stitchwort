@@ -1,22 +1,20 @@
 namespace Aoc.Year2026.Day07
-import Std (Char, Fail, IO, List, Map, Option, Parse, Rat, Set, Text)
-import Aoc.Common (Constraint, Coords, Inference, LinearEquation, Problem, Unoriented, Values, VectorSpace)
+import Std (Char, Fail, IO, Int, List, Option, Parse, Rat, Text)
+import Aoc.Common (Constraint, Inference, LinearEquation, Problem, Values, VectorSpace)
 
 def main(): {IO, Fail} () :=
   let instructions := IO.readAll() |> parseInstructions
-  let shovel := solvePart1 instructions
-  IO.print "Part 1: ${shovel.x},${shovel.y}"
-  let treasure := solvePart2 instructions
-  IO.print "Part 2: ${treasure.x},${treasure.y}"
+  let (shovelX, shovelY) := solvePart1 instructions
+  IO.print "Part 1: ${shovelX},${shovelY}"
+  let (treasureX, treasureY) := solvePart2 instructions
+  IO.print "Part 2: ${treasureX},${treasureY}"
 
 type LocationName = new Text
 
-type Coordinates = Coords Unoriented
-
 --| Where a location is.
 type Description =
-  | At (coordinates: Coordinates)
-  | OffsetFrom (offset: Coordinates) (origin: LocationName)
+  | At (place: Place)
+  | OffsetFrom (offset: Place) (origin: LocationName)
   | Between (first: LocationName) (second: LocationName)
 
 --| One line of the instructions. A location may be described more than once.
@@ -32,73 +30,17 @@ def parseInstruction(): {Parse Char} Instruction :=
 def parseLocationName(): {Parse Char} LocationName :=
   LocationName (Parse.takeWhile1 "a location name" Char.isAsciiUppercase)
 
-def parseCoordinates(): {Parse Char} Coordinates :=
-  let x := Parse.int()
+def parsePlace(): {Parse Char} Place :=
+  let x := Parse.int().toRat
   Parse.char ','
-  { x, y = Parse.int() }
+  { x, y = Parse.int().toRat }
 
-def parseAt(): {Parse Char} Description := At (Parse.text "at "; parseCoordinates())
+def parseAt(): {Parse Char} Description := At (Parse.text "at "; parsePlace())
 
 def parseBetween(): {Parse Char} Description :=
   Between (Parse.text "between "; parseLocationName()) (Parse.text " and "; parseLocationName())
 
-def parseOffsetFrom(): {Parse Char} Description :=
-  OffsetFrom parseCoordinates() (Parse.text " from "; parseLocationName())
-
---| Every location's descriptions, in input order.
-type Descriptions = Map LocationName (List Description)
-
-def Descriptions.fromInstructions (instructions: List Instruction): Descriptions :=
-  Map.fromListWith
-    (instructions.map (instruction => (instruction.location, [instruction.description])))
-    (later earlier => earlier ++ later)
-
---| Part 1 assumes, as the puzzle says, that each location is described once.
-def Descriptions.only (descriptions: Descriptions) (location: LocationName): {Fail} Description :=
-  match descriptions.get location with
-    | Some [description] => description
-    | Some several => Fail.fail "location ${location.value} is described ${several.length} times"
-    | None => Fail.fail "location ${location.value} is never described"
-
---| The locations found so far.
-type Located = Map LocationName Coordinates
-
-def halved (coordinates: Coordinates): Option Coordinates :=
-  if coordinates.x % 2 == 0 ∧ coordinates.y % 2 == 0 then Some { x = coordinates.x / 2, y = coordinates.y / 2 }
-  else None
-
---| `unvisited` holds the locations not on the way here, so meeting one that isn't means a loop.
-def Descriptions.locate (descriptions: Descriptions) (unvisited: Set LocationName)
-    (located: Located) (location: LocationName):
-    {Fail} (Coordinates, Located)
-    decreasing unvisited.size
-:=
-  match located.get location with
-    | Some coordinates => (coordinates, located)
-    | None =>
-      let description := descriptions.only location
-      if present: location ∈ unvisited then
-        let rest := unvisited.remove location
-        let fewer := Set.removeSmaller unvisited location present
-        let (coordinates, after) := match description with
-          | At coordinates => (coordinates, located)
-          | OffsetFrom offset origin =>
-            let (start, after) := descriptions.locate rest located origin
-            (start + offset, after)
-          | Between first second =>
-            let (one, afterFirst) := descriptions.locate rest located first
-            let (other, afterSecond) := descriptions.locate rest afterFirst second
-            let middle :=
-              halved (one + other) |> .orFail "halfway between ${first.value} and ${second.value} isn't a whole point"
-            (middle, afterSecond)
-        (coordinates, after.insert location coordinates)
-      else Fail.fail "location ${location.value} depends on itself"
-
-def shovel: LocationName := LocationName "SHOVEL"
-
-def solvePart1 (instructions: List Instruction): {Fail} Coordinates :=
-  let descriptions := Descriptions.fromInstructions instructions
-  (descriptions.locate descriptions.keySet Map.empty shovel).fst
+def parseOffsetFrom(): {Parse Char} Description := OffsetFrom parsePlace() (Parse.text " from "; parseLocationName())
 
 --| The locations a description places its location by.
 def Description.mentions (description: Description): List LocationName := match description with
@@ -116,19 +58,17 @@ instance Place.instVectorSpace: VectorSpace Place := {
   scale = factor place => { x = factor * place.x, y = factor * place.y }
 }
 
-def Coordinates.toPlace (coordinates: Coordinates): Place := { x = coordinates.x.toRat, y = coordinates.y.toRat }
-
 --| `None` unless the place is a whole point.
-def Place.toCoordinates (place: Place): Option Coordinates :=
-  place.x.toIntChecked.flatMap (x => place.y.toIntChecked.map (y => { x, y }))
+def Place.whole (place: Place): Option (Int, Int) :=
+  place.x.toIntChecked.flatMap (x => place.y.toIntChecked.map (y => (x, y)))
 
 --| The instruction as an equation on places: `at` fixes the location, `from` fixes its
 --| difference from the origin, and a midpoint doubled is the two ends added.
 def Instruction.equation (instruction: Instruction): LinearEquation LocationName Place :=
   let location := instruction.location
   match instruction.description with
-    | At coordinates => LinearEquation.fromTerms [(location, 1)] coordinates.toPlace
-    | OffsetFrom offset origin => LinearEquation.fromTerms [(location, 1), (origin, -1)] offset.toPlace
+    | At place => LinearEquation.fromTerms [(location, 1)] place
+    | OffsetFrom offset origin => LinearEquation.fromTerms [(location, 1), (origin, -1)] offset
     | Between first second =>
       LinearEquation.fromTerms [(location, 2), (first, -1), (second, -1)] Place.instVectorSpace.zero
 
@@ -142,12 +82,17 @@ def locationsProblem (instructions: List Instruction): Problem LocationName Plac
     constraints = [..equations.map Constraint.linear, Constraint.linearSystem equations]
   }
 
-def treasure: LocationName := LocationName "X"
+--| Where the instructions put `location`, which must be a whole point.
+def locate (instructions: List Instruction) (location: LocationName): {Fail} (Int, Int) :=
+  match (locationsProblem instructions).deduce with
+    | Deduced known =>
+      let place := known.get location |> .orFail "the instructions don't fix where ${location.value} is"
+      place.whole |> .orFail "${location.value} isn't at a whole point"
+    | Conflict conflicted constraint =>
+      if constraint < instructions.length then
+        Fail.fail "instruction ${constraint + 1} leaves ${conflicted.value} nowhere"
+      else Fail.fail "the instructions together leave ${conflicted.value} nowhere"
 
-def solvePart2 (instructions: List Instruction): {Fail} Coordinates := match (locationsProblem instructions).deduce with
-  | Deduced known =>
-    let place := known.get treasure |> .orFail "the instructions don't fix where X is"
-    place.toCoordinates |> .orFail "X isn't at a whole point"
-  | Conflict location constraint =>
-    if constraint < instructions.length then Fail.fail "instruction ${constraint + 1} leaves ${location.value} nowhere"
-    else Fail.fail "the instructions together leave ${location.value} nowhere"
+def solvePart1 (instructions: List Instruction): {Fail} (Int, Int) := locate instructions (LocationName "SHOVEL")
+
+def solvePart2 (instructions: List Instruction): {Fail} (Int, Int) := locate instructions (LocationName "X")
