@@ -1,0 +1,32 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.next 045ddbf8ae8be7e9701e3514ebc551f30c906103ef59f35caca33b7b8c9b46f7
+Main.line d028a8f83234b5435ebc58be374526fc07bd2188b0d7c411b0e8148a0e4aa8d3
+Main.isNegative 81162103af241d1b2e11b2e79a25c3a01b62947c92708374bfcd9f4335cda8d5
+Main.test "a numeral at Rat" b03550775f0220345dd53f2e728d5881d3623f1e9a2b949f28d55ecbc2c7a394
+Main.test "a negative numeral" 7a842e6b335e213359d224f35da469c15121fadba8f1d05ef913c36aeb6f02bc
+Main.test "a list of Rats" 3bd256a3cf8f2dc99a65235d98cfd8d0520538f6035776f6a86b1f13d65ca327
+Main.half 89e4d6797c4eeb695ea87dda593fa2f874a325e5578e18b3a20622e0f7ef1132
+Main.test "a half" 5a576c48d6e514f87e6253b17fcfd28943f58b7226a5f43b8f6304c9e859fd25
+Main.test "1 / 2 + 1 / 3 is 5 / 6" d79c415cea33756d2b2496d3cf10b00f499d32772b4b8ca215efdc14f8c379e5
+Main.test "dividing every element" 5c413857f01154555a294183c48e849e09af82af78a2e474bdfff5e2d12608cb
+Main.test "7 / 2 at Rat is 3.5" 448f4946e9c5474cea9a77b64ffa25dd7fc1050dff5cdd95e501cd20753c2306
+Main.test "7 / 2 at Nat still rounds down" 8b054d8b5f91700f70a212df33e2316ac9e0a8c7c396b7ffb068c2d04dde9e83
+Main.test "dividing by zero gives zero" dc95696d62a62a0e3fa899b26967e0950ece5725fb2f6a1a956db7bafb2aae93
+Main.test "0.1 + 0.2 == 0.3 at Rat" bd3898b69306654e6a27ca79d4b68379010a352d90c813d3e2453f6f89b2c10c
+Main.test "three quarters" e6c0b303ad7a8449315f7c0d338531b4d3a9cecc857eb6831578d8b9b4102a39
+Main.test "minus three quarters" d6f4838f4aa7fd414261736b879b21d5d80e1435ed3144c763770bd8573172a6
+Main.test "an exponent" 456b549aa4e0c87efbc102e0c3b3e7d45cc202fc3c726187bf8e6c5da77c6004
+Main.test "trailing zeros" fcaebe00f1ed75c5e2a5f2485f2031c62e39220e2a7850c4c929fc9f0feeaa84
+Main.test "forty digits survive" 5dfdbf447bc8169d52a6b5f2913b08a85a558079b6ef6b6af43cd67a61b9b017
+Main.plusHalf 3d0429a571d7cc7e3473a972e9f3cd74673eca657ca9114a0406b6b872e3f3c4
+Main.test "r + 0.5" 342e6b5b8504a6f147d186af124857abd97d6210e0e0b8ea7f3058e22452c68f
+Main.belowAQuarter c347963dac4afa8f3e55791251d7857caf52b40cda0104c2b49e6181c597aac2
+Main.test "r < 0.25" 73c860c334a38dae04877e1d8f3c7ec5a707d73aa1181ad539f2128efb3cd5f9
+Main.tenths 5659d353014bb98313f1440abdc266a09c5bbb72a910ae289eac6c4355b07c10
+Main.test "a let with no type is a Float" 4d9cea3bdd47bdd351ef36fd70a701296eefceaa5800122463db5e9372aeb96f
+Main.test "0.1 + 0.2 isn't 0.3 at Float" e5fe988c919153c1eb2237dc75e3722b8059e33517331e51c6ff0cebcb0db34c
+Main.test "a Set of Rats" 4c1dce0078a476cd12d93609076fb6928f1e46bffd78901aef945a050444e804
+Main.square 8897232d0b8bd724faab76e84451e4b3a9ec72a40aa74a2f3954bc3427d7347e

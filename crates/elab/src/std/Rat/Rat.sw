@@ -12,8 +12,9 @@
 --| [`Rat.div`] and the reciprocal [`Rat.inv`], total as `Nat`'s and `Int`'s
 --| division is: dividing by 0 gives 0 ([`Rat.divChecked`] gives an `Option`
 --| instead). `${x}` shows `3/4`,
---| `-1/2` or `5`. Numeric literals and `/` are `Nat`, `Int` and `Float` only,
---| so `Rat.fraction 1 2`, not `1/2`.
+--| `-1/2` or `5`. Where a `Rat` is expected, a numeral is that number, a
+--| decimal is that fraction exactly, and `/` is [`Rat.div`]: `(0.1 + 0.2: Rat)
+--| == 0.3`, `let half: Rat := 1 / 2`.
 --|
 --| Every operation normalises through [`Rat.fraction`], one gcd each. The
 --| lemmas say what each computes as a fraction ([`Rat.fractionCross`],

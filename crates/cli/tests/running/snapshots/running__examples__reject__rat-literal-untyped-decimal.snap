@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/rat-literal-untyped-decimal.sw:8:7 ]
+   │
+ 8 │   r + h
+   │       ┬  
+   │       ╰── expected `Rat`, but this has type `Std.Float`
+   │ 
+   │ Note 1: a `Float` doesn't mix with a `Rat`; a decimal where a `Rat` is expected is that fraction exactly, as in `(0.5: Rat)`
+   │ 
+   │ Note 2: this arithmetic is on `Rat` because `Rat` is expected here
+───╯

@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: `%` isn't defined on `Rat`
+   ╭─[ reject/rat-literal-remainder.sw:6:27 ]
+   │
+ 6 │ def wrap (r: Rat): Rat := r % 2
+   │                           ──┬──  
+   │                             ╰──── this is on `Rat`
+   │ 
+   │ Note: `/` on `Rat` is exact, so there is no remainder
+───╯

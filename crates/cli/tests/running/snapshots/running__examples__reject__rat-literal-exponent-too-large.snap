@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-RESOURCE] Error: ran out of resources: a value was too large to write out (over 100,000 parts)
+   ╭─[ reject/rat-literal-exponent-too-large.sw:6:1 ]
+   │
+ 6 │ def huge: Rat := 1e99999999
+   │ ──────┬──────  
+   │       ╰──────── while checking this
+   │ 
+   │ Note 1: this isn't a type error or a failed test: there's no answer within the limits
+   │ 
+   │ Note 2: it happened while checking `huge`
+───╯
