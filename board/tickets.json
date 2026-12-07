@@ -34511,7 +34511,7 @@
     {
       "id": 5430,
       "title": "Playground: set a sweepQuietMs pause (a few hundred ms) so the background project check doesn't restart the moment each edit's diagnostics go out",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -34519,7 +34519,7 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "SW-3114 design finding F2 (docs/proposals/incremental-recheck.md), 1 Dec 2026: a one-line fix worth doing before stage 1. Find how VS Code's client sets it and pick the playground's value with a measurement in the browser test (web/ tests, window.editor.stats.phases from SW-3113).",
+      "body": "SW-3114 design finding F2 (docs/proposals/incremental-recheck.md), 1 Dec 2026: a one-line fix worth doing before stage 1. Find how VS Code's client sets it and pick the playground's value with a measurement in the browser test (web/ tests, window.editor.stats.phases from SW-3113).\n\n[Sonnet lane, 7 Dec] Already done by SW-4928 (crates/web/src/lsp.rs options(): sweep_quiet = 300 ms, reaches both the server and the search worker); the proposal finding F2 predates it. Not measured in the browser (SW-4928 measured native: 91 -> 20 checks). Added an assertion in the web crate test the_page_sets_the_guard_once_before_the_server_reads_it (passes).\n",
       "created": "2026-12-01",
       "updated": "2026-12-07",
       "commits": []
