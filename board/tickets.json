@@ -46242,8 +46242,8 @@
     {
       "id": 6198,
       "title": "Step caps for has_unsolved/normal_form_meets read-backs; unifier forced_rules runs a closed graph (ignored graph probe)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "performance",
