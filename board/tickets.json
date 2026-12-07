@@ -46983,7 +46983,7 @@
     {
       "id": 6243,
       "title": "[Sonnet] Std lemmas for the constraint solver: Rat.toIntChecked x = Some n → x = Rat.ofInt n; xs.toSet.size = xs.length → xs.Distinct",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
