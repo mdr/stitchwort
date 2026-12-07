@@ -1870,7 +1870,44 @@ impl<'e> Ctx<'e> {
         let d = notes.into_iter().fold(d, |d, note| d.with_note(note));
         let d = self.with_opaque_notes(d, &[expected, found]);
         let d = self.with_text_fallback_label(d, expected, found);
+        // The declaration's own statement is the user's text already.
+        // Not where the sides differ only in what is hidden: the written
+        // form hides it as well.
+        let d = if rows.is_none() && !hidden {
+            let own_goal = self.goal_as_written(expected).is_some();
+            let d = if own_goal {
+                d
+            } else {
+                self.with_equation_as_written_note(d, expected, &expected_shown)
+            };
+            self.with_equation_as_written_note(d, found, &found_shown)
+        } else {
+            d
+        };
         self.unrefined_hint(d, expected, found)
+    }
+
+    /// An equation is shown with both sides computed (`kn 1 = 1` as
+    /// `1 = 1`): say what it was, when that differs. Only an equation
+    /// itself, whose sides are what a reader would try to match.
+    fn with_equation_as_written_note(
+        &self,
+        d: Diagnostic,
+        side: &Value,
+        shown: &str,
+    ) -> Diagnostic {
+        if !matches!(force(&self.g(), side.clone()), Ok(Value::Eq(..))) {
+            return d;
+        }
+        let written = self.show_as_written(side);
+        let note = format!("`{written}` as written");
+        // Not when a note already quotes it (the false statement's).
+        let quoted = format!("`{written}`");
+        if written == shown || written.contains('…') || d.notes.iter().any(|n| n.contains(&quoted))
+        {
+            return d;
+        }
+        d.with_note(note)
     }
 
     /// Where `expected` and `found` first differ as written, calls kept
