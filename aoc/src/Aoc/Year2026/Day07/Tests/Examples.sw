@@ -23,9 +23,7 @@ test "a location described twice keeps both, in order" :=
 test "a line that says nothing of where fails" :=
   tryParse "A is somewhere\n" == Err "line 1, column 6: expected 'at ', 'between ' or a number, got 'somewhere'"
 
-def trySolve1 (input: Text): Result (Int, Int) Text := Fail.toResult (() =>
-  let found := parseInstructions input |> solvePart1
-  (found.x, found.y))
+def trySolve1 (input: Text): Result (Int, Int) Text := Fail.toResult (() => parseInstructions input |> solvePart1)
 
 test "the example's shovel is at 10185,13797" := trySolve1 example == Ok (10185, 13797)
 test "a shovel at a point" := trySolve1 "SHOVEL is at -3,4\n" == Ok (-3, 4)
@@ -48,9 +46,7 @@ test "half points on the way are fine" :=
       "A is at 0,0\nB is at 1,0\nC is at 2,0\nM is between A and B\nN is between B and C\nSHOVEL is between M and N\n"
     == Ok (1, 0)
 
-def trySolve2 (input: Text): Result (Int, Int) Text := Fail.toResult (() =>
-  let treasure := parseInstructions input |> solvePart2
-  (treasure.x, treasure.y))
+def trySolve2 (input: Text): Result (Int, Int) Text := Fail.toResult (() => parseInstructions input |> solvePart2)
 
 test "X is found from instructions taken together" :=
   trySolve2 "A is at 0,0\nM is between A and X\nX is +2,+2 from M\n" == Ok (4, 4)
