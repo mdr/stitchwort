@@ -1,5 +1,5 @@
 namespace Aoc.Year2026.Day07
-import Std (Char, Fail, IO, List, Map, Option, Parse, Rat, Set, Text)
+import Std (Char, Fail, IO, List, Option, Parse, Rat, Text)
 import Aoc.Common (Constraint, Coords, Inference, LinearEquation, Problem, Unoriented, Values, VectorSpace)
 
 def main(): {IO, Fail} () :=
@@ -45,61 +45,6 @@ def parseBetween(): {Parse Char} Description :=
 def parseOffsetFrom(): {Parse Char} Description :=
   OffsetFrom parseCoordinates() (Parse.text " from "; parseLocationName())
 
---| Every location's descriptions, in input order.
-type Descriptions = Map LocationName (List Description)
-
-def Descriptions.fromInstructions (instructions: List Instruction): Descriptions :=
-  Map.fromListWith
-    (instructions.map (instruction => (instruction.location, [instruction.description])))
-    (later earlier => earlier ++ later)
-
---| Part 1 assumes, as the puzzle says, that each location is described once.
-def Descriptions.only (descriptions: Descriptions) (location: LocationName): {Fail} Description :=
-  match descriptions.get location with
-    | Some [description] => description
-    | Some several => Fail.fail "location ${location.value} is described ${several.length} times"
-    | None => Fail.fail "location ${location.value} is never described"
-
---| The locations found so far.
-type Located = Map LocationName Coordinates
-
-def halved (coordinates: Coordinates): Option Coordinates :=
-  if coordinates.x % 2 == 0 ∧ coordinates.y % 2 == 0 then Some { x = coordinates.x / 2, y = coordinates.y / 2 }
-  else None
-
---| `unvisited` holds the locations not on the way here, so meeting one that isn't means a loop.
-def Descriptions.locate (descriptions: Descriptions) (unvisited: Set LocationName)
-    (located: Located) (location: LocationName):
-    {Fail} (Coordinates, Located)
-    decreasing unvisited.size
-:=
-  match located.get location with
-    | Some coordinates => (coordinates, located)
-    | None =>
-      let description := descriptions.only location
-      if present: location ∈ unvisited then
-        let rest := unvisited.remove location
-        let fewer := Set.removeSmaller unvisited location present
-        let (coordinates, after) := match description with
-          | At coordinates => (coordinates, located)
-          | OffsetFrom offset origin =>
-            let (start, after) := descriptions.locate rest located origin
-            (start + offset, after)
-          | Between first second =>
-            let (one, afterFirst) := descriptions.locate rest located first
-            let (other, afterSecond) := descriptions.locate rest afterFirst second
-            let middle :=
-              halved (one + other) |> .orFail "halfway between ${first.value} and ${second.value} isn't a whole point"
-            (middle, afterSecond)
-        (coordinates, after.insert location coordinates)
-      else Fail.fail "location ${location.value} depends on itself"
-
-def shovel: LocationName := LocationName "SHOVEL"
-
-def solvePart1 (instructions: List Instruction): {Fail} Coordinates :=
-  let descriptions := Descriptions.fromInstructions instructions
-  (descriptions.locate descriptions.keySet Map.empty shovel).fst
-
 --| The locations a description places its location by.
 def Description.mentions (description: Description): List LocationName := match description with
   | At _ => []
@@ -142,12 +87,21 @@ def locationsProblem (instructions: List Instruction): Problem LocationName Plac
     constraints = [..equations.map Constraint.linear, Constraint.linearSystem equations]
   }
 
+def shovel: LocationName := LocationName "SHOVEL"
+
 def treasure: LocationName := LocationName "X"
 
-def solvePart2 (instructions: List Instruction): {Fail} Coordinates := match (locationsProblem instructions).deduce with
-  | Deduced known =>
-    let place := known.get treasure |> .orFail "the instructions don't fix where X is"
-    place.toCoordinates |> .orFail "X isn't at a whole point"
-  | Conflict location constraint =>
-    if constraint < instructions.length then Fail.fail "instruction ${constraint + 1} leaves ${location.value} nowhere"
-    else Fail.fail "the instructions together leave ${location.value} nowhere"
+--| Where the instructions put `location`, which must be a whole point.
+def locate (instructions: List Instruction) (location: LocationName): {Fail} Coordinates :=
+  match (locationsProblem instructions).deduce with
+    | Deduced known =>
+      let place := known.get location |> .orFail "the instructions don't fix where ${location.value} is"
+      place.toCoordinates |> .orFail "${location.value} isn't at a whole point"
+    | Conflict conflicted constraint =>
+      if constraint < instructions.length then
+        Fail.fail "instruction ${constraint + 1} leaves ${conflicted.value} nowhere"
+      else Fail.fail "the instructions together leave ${conflicted.value} nowhere"
+
+def solvePart1 (instructions: List Instruction): {Fail} Coordinates := locate instructions shovel
+
+def solvePart2 (instructions: List Instruction): {Fail} Coordinates := locate instructions treasure

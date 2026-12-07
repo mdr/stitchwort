@@ -29,17 +29,24 @@ def trySolve1 (input: Text): Result (Int, Int) Text := Fail.toResult (() =>
 
 test "the example's shovel is at 10185,13797" := trySolve1 example == Ok (10185, 13797)
 test "a shovel at a point" := trySolve1 "SHOVEL is at -3,4\n" == Ok (-3, 4)
-test "a loop fails" :=
-  trySolve1 "SHOVEL is +1,+1 from A\nA is +1,+1 from SHOVEL\n" == Err "location SHOVEL depends on itself"
+test "a loop with no way out fails" :=
+  trySolve1 "SHOVEL is +1,+1 from A\nA is +1,+1 from SHOVEL\n" == Err "the instructions together leave A nowhere"
 test "a location shared by two routes is no loop" :=
   trySolve1 "SHOVEL is between A and B\nB is +2,+0 from A\nA is at 0,0\n" == Ok (1, 0)
-test "a missing location fails" := trySolve1 "SHOVEL is +1,+1 from A\n" == Err "location A is never described"
-test "a location described twice on the way fails" :=
-  trySolve1 "SHOVEL is +1,+1 from A\nA is at 0,0\nA is at 1,1\n" == Err "location A is described 2 times"
-test "a location described twice off the way is fine" :=
-  trySolve1 "SHOVEL is at 0,0\nA is at 0,0\nA is at 1,1\n" == Ok (0, 0)
-test "halfway between odd sums fails" :=
-  trySolve1 "SHOVEL is between A and B\nA is at 0,0\nB is at 1,0\n" == Err "halfway between A and B isn't a whole point"
+test "a missing location fails" :=
+  trySolve1 "SHOVEL is +1,+1 from A\n" == Err "the instructions don't fix where SHOVEL is"
+test "a location described twice alike is fine" :=
+  trySolve1 "SHOVEL is +1,+1 from A\nA is at 0,0\nA is +0,+0 from B\nB is at 0,0\n" == Ok (1, 1)
+test "a location described twice differently fails" :=
+  trySolve1 "SHOVEL is +1,+1 from A\nA is at 0,0\nA is at 1,1\n" == Err "instruction 3 leaves A nowhere"
+test "a contradiction off the way still fails" :=
+  trySolve1 "SHOVEL is at 0,0\nA is at 0,0\nA is at 1,1\n" == Err "instruction 3 leaves A nowhere"
+test "a shovel at a half point fails" :=
+  trySolve1 "SHOVEL is between A and B\nA is at 0,0\nB is at 1,0\n" == Err "SHOVEL isn't at a whole point"
+test "half points on the way are fine" :=
+  trySolve1
+      "A is at 0,0\nB is at 1,0\nC is at 2,0\nM is between A and B\nN is between B and C\nSHOVEL is between M and N\n"
+    == Ok (1, 0)
 
 def trySolve2 (input: Text): Result (Int, Int) Text := Fail.toResult (() =>
   let treasure := parseInstructions input |> solvePart2
