@@ -1247,6 +1247,24 @@ pub(crate) fn no_ord_note(e: &Elaborator, ty: &Value) -> Option<String> {
     }
 }
 
+/// For each instance of `interface` whose signature failed, so it was never
+/// registered: a note that the search may have failed because of it
+/// (tests-with-errors.md §4.2). Its signature is gone, so only the
+/// interface it names is known, not the type.
+pub(crate) fn failed_signature_notes(e: &Elaborator, interface: DataId) -> Vec<String> {
+    let name = e.ev().data(interface).name().to_string();
+    let short = name.rsplit('.').next().unwrap_or(&name);
+    (e.session.failed_decls.iter())
+        .filter(|f| f.own && f.instance_of.as_deref() == Some(short))
+        .map(|f| {
+            format!(
+                "`{}`, used here, has errors; this may be a result of them",
+                f.name
+            )
+        })
+        .collect()
+}
+
 /// `E-INSTANCE-NONE`, with what might help.
 fn none(cx: &Ctx, interface: DataId, goal: &Value, head: Option<DataId>) -> Diagnostic {
     let g = cx.g();
@@ -1383,6 +1401,9 @@ fn none(cx: &Ctx, interface: DataId, goal: &Value, head: Option<DataId>) -> Diag
                 ));
             }
         }
+    }
+    for note in failed_signature_notes(e, interface) {
+        d = d.with_note(note);
     }
     // Instances of this module that aren't checked where this is.
     for name in e.unchecked_instances(interface) {

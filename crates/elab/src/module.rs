@@ -1257,6 +1257,7 @@ impl Elaborator {
                     error_at: source.1,
                     own: true,
                     hidden: false,
+                    instance_of: None,
                 });
                 sources.insert(key, source);
             }
@@ -1478,6 +1479,12 @@ impl Elaborator {
                 // it waits for the member that has.
                 own: own && (component.len() == 1 || own_here.is_some() || own_first.is_none()),
                 hidden: false,
+                instance_of: match items[i].decl {
+                    Decl::Signature {
+                        instance: true, ty, ..
+                    } => signature_head(ty),
+                    _ => None,
+                },
             };
             let log = &mut self.session.failed_decls;
             log.retain(|f| (&f.namespace, &f.name) != (&failed.namespace, &failed.name));
@@ -3595,6 +3602,20 @@ pub fn with_syntax_errors(
 pub(crate) fn unparsed_body(at: Span) -> Diagnostic {
     Diagnostic::error(UNPARSED_BODY, "this body didn't parse")
         .with_label(at, "the syntax error is here")
+}
+
+/// The name an instance's written type starts with, past its parameters
+/// (`Ord` for `[auto Eq a] → Ord (List a)`), without its namespace.
+fn signature_head(ty: &Expr) -> Option<String> {
+    let mut ty = ty;
+    loop {
+        match ty {
+            Expr::App(function, _) => ty = function,
+            Expr::Arrow(_, codomain) | Expr::Pi { cod: codomain, .. } => ty = codomain,
+            Expr::Var(name) => return name.text.rsplit('.').next().map(str::to_string),
+            _ => return None,
+        }
+    }
 }
 
 /// Notes that the declaration being checked was refused for using failed

@@ -866,6 +866,7 @@ impl<'a> Group<'a> {
                 if name == "Ord" {
                     notes.extend(crate::interfaces::no_ord_note(cx.e, t));
                 }
+                notes.extend(crate::interfaces::failed_signature_notes(cx.e, interface));
                 return Ok(Some((Some(name), notes)));
             }
         }
