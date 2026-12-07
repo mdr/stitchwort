@@ -119,9 +119,14 @@ def price: Rat := 2.50
 
 def third (x: Rat): Rat := x / 3
 
+def withTip (bill: Rat): Rat :=
+  let tip := 0.15
+  bill + bill * tip
+
 test "exact tenths" := (0.1 + 0.2: Rat) == 0.3
 test "fractions" := 1 / 2 + third 1 == (5 / 6: Rat)
 test "a decimal beside a Rat" := price + 0.25 == 2.75
+test "a decimal in a let" := withTip 20 == 23
 test "no implicit conversion" := (2: Nat).toRat * price == 5
 -- end rat
 

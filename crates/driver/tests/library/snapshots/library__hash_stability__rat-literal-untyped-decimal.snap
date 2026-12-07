@@ -1,0 +1,6 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.addHalf 581a15543d3557cb863d5dded7dfe22590294c369a6165f78e270bdfa3f36924
+Main.test "h is a Rat" aefb54127208055fe5032b2db43f286bcf3fb8b768df11228b7a61dbb57f3c06

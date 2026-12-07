@@ -2774,6 +2774,7 @@ fn receiver_type_in(cx: &Ctx, recv: &Expr, depth: usize, shadow: &[String]) -> R
         }
         Expr::Char(..) => return Ok(data(crate::check::builtin_data(cx, Builtin::Char)?)),
         Expr::Num(..) => return Ok(data(crate::check::nat(cx)?)),
+        Expr::Float(..) => return Ok(crate::numbers::decimal_receiver(cx).ok().and_then(data)),
         // A list literal is a `List` (its element type doesn't matter for
         // finding the namespace), as `infer` makes it.
         Expr::List(..) => return Ok(data(crate::check::builtin_data(cx, Builtin::List)?)),

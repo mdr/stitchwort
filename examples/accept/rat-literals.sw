@@ -48,9 +48,28 @@ test "r < 0.25" := belowAQuarter 0.2 ∧ !belowAQuarter 0.25
 
 theorem tenths: (0.1 + 0.2: Rat) = 0.3 := byComputing
 
--- With nothing saying its type, a decimal is still a `Float`.
-test "a let with no type is a Float" := (let tenth := 0.1; (tenth: Float) == 0.1)
+-- A decimal waits for its type: a later use decides it, and with nothing
+-- saying, it is a `Float`.
+test "a let used as a Float is a Float" := (let tenth := 0.1; (tenth: Float) == 0.1)
 test "0.1 + 0.2 isn't 0.3 at Float" := !(0.1 + 0.2 == 0.3)
+test "a let with no type is a Float" := (let tenth := 0.1; !(tenth + 0.2 == 0.3))
+
+def addHalf (r: Rat): Rat :=
+  let h := 0.5
+  r + h
+
+def addHalfFloat (x: Float): Float :=
+  let h := 0.5
+  x + h
+
+test "let-bound decimals follow their use" := addHalf 1 == 1.5 ∧ addHalfFloat 1.0 == 1.5
+
+-- A numeral and a decimal waiting on one type: the decimal's default wins.
+test "a numeral and a decimal default together" := (let a := 1; let b := 0.5; a + b) == 1.5
+test "a negative decimal next to a Rat" := (let r: Rat := 2; r * -0.5) == -1
+
+-- A method on a decimal, and on a `let`-bound one, is `Float`'s.
+test "methods on decimals" := (2.5).floor == 2.0 ∧ (let x := 2.5; x.floor) == 2.0
 
 -- `Rat`s by value in a `Set`.
 test "a Set of Rats" := ([0.5, 1 / 2, 2 / 4, 0.25]: List Rat).toSet.size == 2

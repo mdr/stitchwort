@@ -3876,6 +3876,11 @@ fn infer_unnamed_head_app(cx: &mut Ctx, head: &Expr, args: &[Arg]) -> Result<(Te
             Term::Nat(Rc::new(n.clone())),
             Value::Data(nat(cx)?, Vec::new().into()),
         ),
+        // So is a decimal, at its default type.
+        Expr::Float(text, _) => {
+            let ty = crate::numbers::decimal_default(cx)?;
+            (crate::numbers::check_decimal(cx, text, false, &ty)?, ty)
+        }
         _ => match in_place_lambda(cx, head, args)? {
             Some(done) => return Ok(done),
             None => infer(cx, head)?,
@@ -12700,6 +12705,9 @@ pub(crate) fn check_type_defaulting(
     if let Expr::Num(..) = written {
         let nat = Value::Data(nat(cx)?, Vec::new().into());
         return Err(not_a_type(cx, span, &nat));
+    }
+    if let Expr::Float(..) = written {
+        return Err(not_a_type(cx, span, &crate::numbers::decimal_default(cx)?));
     }
     if let Some((name, value, body)) = expr.as_chain_let() {
         return crate::chain::check_type(cx, name, value, body);
