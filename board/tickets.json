@@ -1,5 +1,5 @@
 {
-  "next": 6209,
+  "next": 6210,
   "tickets": [
     {
       "id": 47,
@@ -46383,15 +46383,19 @@
     {
       "id": 6207,
       "title": "decreasing with a lexicographic triple or longer tuple (Matt, for the AoC 2026 day 7 part 2 solver)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "effects-native",
-      "body": "Matt via the AoC 2018 session (7 Dec): decreasing with a lexicographic triple, ideally any length, e.g. decreasing (unbounded, size, queue), for the constraint solver's unbounded domains (AoC 2026 day 7 part 2; Matt said yes to Fable's solver design, which assumes this, and declined a nested-loop workaround).\nSemantics: a call is accepted if the first part drops; or the first stays and the second drops (the third may grow); or the first two stay and the third drops. Parts are Nats computed from parameters (record fields, set sizes), as for the pair. Proofs both guard-style (if h: facts in scope, found by auto) and with [decreasing := ...], with constructors per position like Nat.LexLess.First/Second (std core Division.sw). Matt prefers general n-tuple if it costs about the same; triple is the minimum. Update docs/syntax.md (~1408 \"a longer tuple isn't supported yet\"), guide ch7, examples as for the pair.\nStage 0 (design, short): how the pair is built (Nat.LexLess, decreasing.rs, auto.rs, omega.rs), n-tuple options (e.g. a list-indexed lex relation with First/Next constructors vs LexLess3 per arity vs nested pairs) and their user-visible proof terms; recommendation. User-visible names are Matt's: a D question before implementing unless it's a plain extension of the pair's names.\nOpus (core: decreasing, std core). Est. design 20 min, implementation 60 min.\n",
+      "body": "Matt via the AoC 2018 session (7 Dec): decreasing with a lexicographic triple, ideally any length, e.g. decreasing (unbounded, size, queue), for the constraint solver's unbounded domains (AoC 2026 day 7 part 2; Matt said yes to Fable's solver design, which assumes this, and declined a nested-loop workaround).\nSemantics: a call is accepted if the first part drops; or the first stays and the second drops (the third may grow); or the first two stay and the third drops. Parts are Nats computed from parameters (record fields, set sizes), as for the pair. Proofs both guard-style (if h: facts in scope, found by auto) and with [decreasing := ...], with constructors per position like Nat.LexLess.First/Second (std core Division.sw). Matt prefers general n-tuple if it costs about the same; triple is the minimum. Update docs/syntax.md (~1408 \"a longer tuple isn't supported yet\"), guide ch7, examples as for the pair.\nStage 0 (design, short): how the pair is built (Nat.LexLess, decreasing.rs, auto.rs, omega.rs), n-tuple options (e.g. a list-indexed lex relation with First/Next constructors vs LexLess3 per arity vs nested pairs) and their user-visible proof terms; recommendation. User-visible names are Matt's: a D question before implementing unless it's a plain extension of the pair's names.\nOpus (core: decreasing, std core). Est. design 20 min, implementation 60 min.\n\nMerged 7 Dec: design docs/proposals/decreasing-lex-tuples.md (option A, one relation per length; names extend the pair: First/Second/Third/Fourth, orchestrator call). Nat.LexLess3/4 + lex3/4KeepsFirst/Rest in std core; decreasing.rs compiles any k (registry has 2-4; five parts is E-DECREASING); auto/omega per part; f.induct for 3-4. Kernel unchanged; prelude +6 lines only. Model result: Opus, worked, 65 min (est. 80).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "7c4e87467",
+        "f766b253b",
+        "c6861b9bb"
+      ]
     },
     {
       "id": 6208,
@@ -46402,6 +46406,19 @@
       "labels": [],
       "epic": "effects-native",
       "body": "Rest of SW-6205 (7 Dec), std core, Opus:\n(3) Effect.bindDvCong (and bindInCong if needed): confirmed gap. Probe:\n  def f (n: Nat) (g: Nat -> {e} Nat): {e} Nat\n      decreasing n\n  :=\n    match n with\n      | Zero => g 0\n      | Succ m =>\n        let a := f m g\n        let b := f m g\n        a + b\n→ E-DECREASING \"f is called inside a function passed to Effect.bindDv, and there is no Effect.bindDvCong\". Add the lemma(s) beside bindDv/bindIn with the shape decreasing expects (as SW-6202's Effect.bindCong); the probe as an accept example.\n(4) Effect.bindCong re-proves Quot.funext because core can't import it: move Quot.funext into core so both use it.\n(5) Separate, Sonnet: effectful calls' own error span everywhere (SW-6205 set it only in decreasing functions; the general change moves many reject snapshot labels, e.g. effect-escape-dependent-type, let-bound-effectful-call: re-record and check each is better). And dot::call_result typing other receivers only known by elaborating them.\nEst. 40 min (3+4), 30 min (5).\n",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6209,
+      "title": "Pair decreasing: auto proves the first part unchanged from scope like the triple does; byComputing message suggests arithmetic on if m <= m",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "effects-native",
+      "body": "From SW-6207 (7 Dec): (1) the pair's auto proves 'first part stayed the same' only by computation; the triple/four-tuple search also proves it from hypotheses in scope. Give the pair the same. (2) byComputing's message on a goal stuck at 'if m <= m' on a variable could suggest arithmetic. Sonnet, est. 25 min.\n",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
