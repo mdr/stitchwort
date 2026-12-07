@@ -96,14 +96,17 @@ in [../proposals/README.md](../proposals/README.md).
   call, against a call of the same definition, is equal when their
   arguments unify solving nothing (`same_arguments_solving_nothing` =
   `Same`); only that answer is taken, so no solution can differ. (b) In
-  `same_calls`, where the arguments unify only by solving unknowns, each
+  `same_calls`, where the arguments unify only by solving unknowns that
+  are all `auto` arguments still to find (a dictionary or a proof), each
   call is first forced under `READ_STEPS`; if either takes more, the
-  arguments' solution is taken at once (noted lossy, as the `Fill`
-  fallback's is) instead of comparing the unfoldings. A force within the
-  cap is kept with its call, so the usual path costs nothing more. (b)
-  can choose a different solution from before, but only where an
-  unfolding takes over 2M steps to reach a head; in the repo's corpus
-  none did (hashes unchanged).
+  arguments' solution is committed (counted lossy) instead of comparing
+  the unfoldings. A force within the cap is kept with its call, so the
+  usual path costs nothing more. Any other unknown keeps the old path,
+  the unfoldings and then the `Task::Fill` fallback, since a later
+  comparison may still solve it otherwise (review F1,
+  [../reviews/SW-6198-unifier-caps.md](../reviews/SW-6198-unifier-caps.md);
+  `examples/accept/unknown-not-solved-from-slow-call-arguments.sw`
+  failed with E-REFL before that gate). Hashes unchanged.
 - **Results 2** (measured, `check --timings`): named 1,308.1M -> 2.0M
   (one capped type read), the two-step `Eq.trans` alone 659.4M -> 2.0M;
   written out 2,191.8M -> 8.0M. New probe
