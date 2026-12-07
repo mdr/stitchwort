@@ -1726,10 +1726,112 @@ fn overflow_stack() -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// The path under the library that `target` names, if `target` is a file
+/// inside the canonical library root `root`: `NonEmptyList/Time.sw`.
+/// `target` is canonicalized too, so relative paths, symlinks and `..`
+/// compare as the files they name. Only the library's own `.sw` files
+/// count: the core's files and the manifest are not `--std` targets.
+fn library_relative_path(root: &Path, library: &[(&str, &str)], target: &str) -> Option<String> {
+    if !target.ends_with(".sw") {
+        return None;
+    }
+    let canonical = std::fs::canonicalize(target).ok()?;
+    let relative = canonical.strip_prefix(root).ok()?;
+    let mut path = String::new();
+    for part in relative.components() {
+        if !path.is_empty() {
+            path.push('/');
+        }
+        path.push_str(part.as_os_str().to_str()?);
+    }
+    library
+        .iter()
+        .any(|(known, _)| *known == path)
+        .then_some(path)
+}
+
+/// `check` and `test` of a file by its path inside the standard library:
+/// the file is the library's, not a program that happens to live there, so
+/// treat it as the `--std` target it is. A user-file check of a library
+/// file would report the library's own names as unknown (SW-6021). Leaves
+/// every other target, and every option `--std` does not take, alone.
+fn assume_std_for_library_paths(cli: &mut Cli) {
+    if !matches!(cli.command, Command::Check { .. } | Command::Test { .. }) {
+        return;
+    }
+    let Some(dir) = stitchwort_elab::std_text().dir.clone() else {
+        return;
+    };
+    let Ok(root) = std::fs::canonicalize(dir) else {
+        return;
+    };
+    let library = stitchwort_elab::std_text().library;
+    match &mut cli.command {
+        Command::Check {
+            targets,
+            std,
+            exact: false,
+            project: None,
+            index: None,
+            only,
+            expand_repeatedly: false,
+            expand_walk: false,
+            expand_facts: false,
+            stdout: false,
+            counterexamples:
+                CounterexampleArgs {
+                    counterexamples: false,
+                    ..
+                },
+            carry_over: false,
+            recheck: false,
+            fix: false,
+            ..
+        } if !*std && only.is_empty() && !targets.is_empty() => {
+            let Some(relatives) = targets
+                .iter()
+                .map(|target| library_relative_path(&root, library, target))
+                .collect::<Option<Vec<_>>>()
+            else {
+                return;
+            };
+            if let [relative] = relatives.as_slice() {
+                eprintln!("note: {relative} is in the standard library; checking it as --std");
+            } else {
+                eprintln!(
+                    "note: {} files are in the standard library; checking them as --std",
+                    relatives.len()
+                );
+            }
+            *targets = relatives;
+            *std = true;
+        }
+        Command::Test {
+            target: Some(target),
+            std,
+            project: None,
+            reference: false,
+            machine: false,
+            native: false,
+            verify_cache: false,
+            ..
+        } if !*std => {
+            let Some(relative) = library_relative_path(&root, library, target) else {
+                return;
+            };
+            eprintln!("note: {relative} is in the standard library; testing it as --std");
+            *target = relative;
+            *std = true;
+        }
+        _ => {}
+    }
+}
+
 /// Runs `cli`'s command, each by a function of its own. Those that would be
 /// inlined here are `#[inline(never)]`: inlined, every command's locals
 /// shared one frame of 21 KiB, under whichever command ran (SW-3180).
-fn run(cli: Cli) -> ExitCode {
+fn run(mut cli: Cli) -> ExitCode {
+    assume_std_for_library_paths(&mut cli);
     let std_dir_given = cli.std_dir.is_some();
     match &cli.command {
         Command::Check { strict: true, .. }
