@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+   ╭─[ reject/by-computing-comparison-on-variable.sw:6:37 ]
+   │
+ 6 │ theorem leSelf ∀ (m: Nat): m ≤ m := byComputing
+   │                                     ─────┬─────  
+   │                                          ╰─────── `m <= m` and `True` aren't equal
+   │ 
+   │ Note 1: `byComputing` proves `a = b` only when both sides compute to the same value
+   │ 
+   │ Note 2: a comparison between variables doesn't compute; `arithmetic` proves it when it follows from the order's laws
+───╯

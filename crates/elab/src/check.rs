@@ -13241,6 +13241,25 @@ pub(crate) fn refl_error(cx: &Ctx, a: &Value, b: &Value) -> Diagnostic {
     let error = error.with_generic_note(
         "`byComputing` proves `a = b` only when both sides compute to the same value",
     );
+    // A comparison on variables against `True`: it can't compute, but
+    // `arithmetic` proves it from the order's laws (`m ≤ m`).
+    let comparison = |text: &str| {
+        text.chars().any(char::is_alphabetic)
+            && [" <= ", " < ", " >= ", " > "]
+                .iter()
+                .any(|op| text.contains(op))
+    };
+    let is_truth = |text: &str| text == "True" || text == "False";
+    let error = if (comparison(&side_a) && is_truth(&side_b))
+        || (comparison(&side_b) && is_truth(&side_a))
+    {
+        error.with_note(
+            "a comparison between variables doesn't compute; `arithmetic` proves it when it \
+             follows from the order's laws",
+        )
+    } else {
+        error
+    };
     let error = match match_equation_note(cx, &sides[0], &sides[1]) {
         Some(note) => error.with_note(note),
         None => error,

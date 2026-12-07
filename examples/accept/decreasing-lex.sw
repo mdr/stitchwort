@@ -77,6 +77,17 @@ def minutesLeft (hours minutes: Nat): Nat
 
 test "minutesLeft" := minutesLeft 2 30 == 150 ∧ minutesLeft 0 0 == 0
 
+-- The first part stays put because a hypothesis says so, not because it
+-- computes: `same` is what `auto` uses for `Nat.LexLess.Second`.
+def sameThenFewer (a b: Nat): Nat
+    decreasing (a, b)
+:=
+  let a' := Nat.min a b
+  let b' := b - 1
+  if same: a' = a then if fewer: b' < b then 1 + sameThenFewer a' b' else 0 else 0
+
+test "sameThenFewer" := sameThenFewer 1 5 == 5 ∧ sameThenFewer 6 5 == 0
+
 def main(): {IO} () :=
   IO.print ("ack: " ++ Nat.toText (ack 2 3))
   IO.print ("gcd: " ++ Nat.toText (gcd 12 18))
