@@ -3463,7 +3463,7 @@
     {
       "id": 1606,
       "title": "Small message fixes from SW-1599: the unknown-head note in rewrite.rs, a != note fired from printed text, spelled() choosing ↔/∉ by byte length, written_signature cutting at the first :=",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -3474,10 +3474,12 @@
         "sev:cosmetic"
       ],
       "epic": "diagnostics",
-      "body": "From SW-1599's review, 6 Nov 2026; repros dev/repros/sw-1599: rewrite-head.sw, ne-note.sw, spelled-iff2.sw. DeepSeek candidate.\n\nAudit note (22 Nov): Audit 22 Nov: no commit names SW-1606; repros are in dev/repros/sw-1599. rewrite.rs, check.rs, parser.rs and live.rs have all moved since, so line numbers in the title are out of date. Not re-run. Earlier title, kept for its detail: Small message fixes from SW-1599: rewrite.rs:1600 unknown-head note names hypotheses as left-off premises (name one only if the left side's head is its unknown; else suggest [f := …]); check.rs:1471 != note fires from printed text (record at parse time); parser.rs:979 spelled() picks the spelling by byte length so ↔/∉ print as <->/!in; live.rs:1219 written_signature cuts at the first := ((atLeast := 1)); risk: lsp member cache key ignores files on disk\n\nBacklog grooming 27 Nov 2026: Line numbers stale (as audit says). Repros in dev/repros/sw-1599 at 6024c0de2: `rewrite-head.sw` still shows the unknown-head note naming `x`, `h`; `spelled-iff.sw`/`spelled-iff2.sw` still print `↔` as `<->` (still a bug); `ne-note.sw` now fails with E-UNKNOWN-NAME (`Decidable.toBool` is gone) so rewrite it with `(a == b) = True` first. `written_signature` item not checked.\n\nTriage (D3799, 2026-11-29): Four small items with repro files; ne-note.sw needs rewriting first. Size M. Evidence: dev/repros/sw-1599: spelled-iff.sw still prints <-> for ↔ (grooming 27 Nov); rewrite-head.sw still shows the unknown-head note",
+      "body": "From SW-1599's review, 6 Nov 2026; repros dev/repros/sw-1599: rewrite-head.sw, ne-note.sw, spelled-iff2.sw. DeepSeek candidate.\n\nAudit note (22 Nov): Audit 22 Nov: no commit names SW-1606; repros are in dev/repros/sw-1599. rewrite.rs, check.rs, parser.rs and live.rs have all moved since, so line numbers in the title are out of date. Not re-run. Earlier title, kept for its detail: Small message fixes from SW-1599: rewrite.rs:1600 unknown-head note names hypotheses as left-off premises (name one only if the left side's head is its unknown; else suggest [f := …]); check.rs:1471 != note fires from printed text (record at parse time); parser.rs:979 spelled() picks the spelling by byte length so ↔/∉ print as <->/!in; live.rs:1219 written_signature cuts at the first := ((atLeast := 1)); risk: lsp member cache key ignores files on disk\n\nBacklog grooming 27 Nov 2026: Line numbers stale (as audit says). Repros in dev/repros/sw-1599 at 6024c0de2: `rewrite-head.sw` still shows the unknown-head note naming `x`, `h`; `spelled-iff.sw`/`spelled-iff2.sw` still print `↔` as `<->` (still a bug); `ne-note.sw` now fails with E-UNKNOWN-NAME (`Decidable.toBool` is gone) so rewrite it with `(a == b) = True` first. `written_signature` item not checked.\n\nTriage (D3799, 2026-11-29): Four small items with repro files; ne-note.sw needs rewriting first. Size M. Evidence: dev/repros/sw-1599: spelled-iff.sw still prints <-> for ↔ (grooming 27 Nov); rewrite-head.sw still shows the unknown-head note\n\nReproduced+fixed 3 of 4: unknown-head note (names left-off args only when the side is one of them; else [f := ...]; examples/reject/rewrite-unknown-implicit-head.sw), '<->' doesn't chain now names the spelling written (parser test an_iff_that_chains_is_named_as_written), written_signature cuts at the first top-level := (live::written_signature_tests). spelled() was already fixed by SW-5400 (test spelled_tells_operator_spellings_apart_by_source_text). The != note: not reproduced as a wrong firing; it is now guarded by is_bool_test and goal_wrote_ne (SW-3125), only expected_shown.contains(' ≠ ') and found_is_decided_test still read printed text.",
       "created": "2026-11-06",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "63bbefb70"
+      ]
     },
     {
       "id": 1609,
@@ -13661,7 +13663,7 @@
     {
       "id": 2971,
       "title": "[Sonnet] Tests with errors: a declaration that fails to parse has no theorem/test kind, so a syntax-broken theorem gets no audit verdict and a syntax-broken test isn't a failed result: record the kind in FailedName or recover the header (SW-2943)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -13671,10 +13673,12 @@
         "state:confirmed"
       ],
       "epic": "test-infra",
-      "body": "Triage (D3799, 2026-11-29): Syntax-broken theorem or test gets no verdict. Size M. Evidence: no commit found\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw audit; sw test` Saw: audit 'audited 1 theorem … 1 passed (1 error in the project)'; no verdict or failed result for the broken theorem or test Expected: a verdict/failed result Note: Overmind, at 10e6df74a.",
+      "body": "Triage (D3799, 2026-11-29): Syntax-broken theorem or test gets no verdict. Size M. Evidence: no commit found\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw audit; sw test` Saw: audit 'audited 1 theorem … 1 passed (1 error in the project)'; no verdict or failed result for the broken theorem or test Expected: a verdict/failed result Note: Overmind, at 10e6df74a.\n\nFixed: FailedName now carries a kind from the header keyword (theorem, test); parse-failed theorems are audited as failed, parse-failed tests get a BrokenTest (stitchwort test reports them failed). Test: driver projects a_theorem_and_a_test_that_fail_to_parse_keep_their_kind. Not done: a decl that broke before its keyword or a test label with a lexical error in the label.",
       "created": "2026-11-12",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "46595d134"
+      ]
     },
     {
       "id": 2974,
@@ -14302,7 +14306,7 @@
     {
       "id": 3077,
       "title": "[Sonnet] Tests with errors: an instance whose signature fails (Ord Colr, a head error) is never registered, so its users still get 'no X instance' without §4.2's note ('A, used here, has errors; this may be a result of them') (SW-2970 finding 1)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -14312,10 +14316,12 @@
         "state:confirmed"
       ],
       "epic": "test-infra",
-      "body": "Triage (D3799, 2026-11-29): Missing 4.2 note on a failed instance signature. Size S. Evidence: none\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check (instance … : Ord Colr, then a < b)` Saw: 'there's no `Ord` instance for `Colour` here', no note that the instance has errors Expected: §4.2 note Note: Overmind, at 10e6df74a.",
+      "body": "Triage (D3799, 2026-11-29): Missing 4.2 note on a failed instance signature. Size S. Evidence: none\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check (instance … : Ord Colr, then a < b)` Saw: 'there's no `Ord` instance for `Colour` here', no note that the instance has errors Expected: §4.2 note Note: Overmind, at 10e6df74a.\n\nFixed: FailedDecl.instance_of records the interface a failed instance's signature names; E-INSTANCE-NONE and the operator note add '`A`, used here, has errors; this may be a result of them'. Test: examples/reject/instance-signature-error-note.sw (failed before: no Note 2).",
       "created": "2026-11-13",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "49a947b7e"
+      ]
     },
     {
       "id": 3081,
@@ -15084,10 +15090,12 @@
         "state:confirmed"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): If the statement itself (not only the message) reduces kc.eq1 to 1 = 1 it is useless for rewriting; needs investigation and a case. Size M. Evidence: no commit\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-3241.sw` Saw: expected `1 = 2`, but this has type `1 = 1` (for both kc.eq1 and kn.eq1); rewrite kc.eq1 at h still succeeds Expected: the literal arm's equation prints as written, not reduced to `1 = 1` Note: Only the message reduces: rewriting with kc.eq1 works (SW-3241b.sw).\n\nProbe (SW-3241.sw):\n\n```\ndef kc: Char → Nat\n  | 'a' => 1\n  | _ => 0\n\ndef kn: Nat → Nat\n  | 1 => 1\n  | _ => 0\n\ntheorem badChar: kc 'a' = 2 := kc.eq1\n\ntheorem badNum: kn 1 = 2 := kn.eq1\n```",
+      "body": "Triage (D3799, 2026-11-29): If the statement itself (not only the message) reduces kc.eq1 to 1 = 1 it is useless for rewriting; needs investigation and a case. Size M. Evidence: no commit\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-3241.sw` Saw: expected `1 = 2`, but this has type `1 = 1` (for both kc.eq1 and kn.eq1); rewrite kc.eq1 at h still succeeds Expected: the literal arm's equation prints as written, not reduced to `1 = 1` Note: Only the message reduces: rewriting with kc.eq1 works (SW-3241b.sw).\n\nProbe (SW-3241.sw):\n\n```\ndef kc: Char → Nat\n  | 'a' => 1\n  | _ => 0\n\ndef kn: Nat → Nat\n  | 1 => 1\n  | _ => 0\n\ntheorem badChar: kc 'a' = 2 := kc.eq1\n\ntheorem badNum: kn 1 = 2 := kn.eq1\n```\n\nLane (Sonnet): the statement is NOT reduced: kn.eq1 / kc.eq1 keep their left side (rewrite kn.eq1 at h and rewrite kn.eq1 on a goal both work: examples/accept/literal-arm-equation-rewrites.sw). Only the mismatch message shows the type reduced, and it does so for the expected side too (kn 1 = 2 shows as 1 = 2): that is the general show-by-value of a type mismatch (check.rs mismatch), not specific to literal arms. Showing both sides as written (show_as_written) would change many reject snapshots (about 20 contain an equation mismatch), so I stopped: a user-visible message choice. Options: (a) leave; (b) show equation mismatches as written (kn 1 = 2 vs kn 1 = 1); (c) keep the reduced text and add a note '`kn 1 = 1` is `1 = 1`'. Commit aab833495 (the example).",
       "created": "2026-11-14",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "aab833495"
+      ]
     },
     {
       "id": 3242,
