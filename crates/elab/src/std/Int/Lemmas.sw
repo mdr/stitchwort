@@ -121,6 +121,11 @@ theorem Int.mulDivCancel ∀ (d a: Int) [auto ok: d ≠ 0]: (d * a) / d = a :=
   let positive := Int.natAbsPos d ok
   And.left (Int.divModUnique (d * a) d a 0 (algebra) (arithmetic) (arithmetic))
 
+--| A multiple of a nonzero `d` divided by `d` is the other factor (Lean's
+--| `Int.ediv_eq_of_eq_mul_right`).
+theorem Int.divEqOfEqMul ∀ (n d c: Int) (nonzero: d ≠ 0) (e: n = d * c): n / d = c :=
+  Eq.trans (Eq.cong (m => m / d) e) (Int.mulDivCancel d c [ok := nonzero])
+
 --| With `x = d * quotient + remainder`, adding `d * q` adds `q` to the
 --| quotient.
 theorem Int.addMulRegroup ∀ (x d q quotient remainder: Int)
@@ -335,6 +340,18 @@ theorem Int.ltOfMulLtMul ∀ (a b m: Int) (positive: 0 < m) (fewer: a * m < b * 
     let diff: 0 ≤ (a - b) * m := Int.mulNonneg (a - b) m arithmetic arithmetic
     let expand: (a - b) * m = a * m - b * m := algebra
     arithmetic [diff, expand]
+
+--| A positive number is at most any positive multiple of it: `b = a * k`
+--| with `a` and `b` positive gives `a ≤ b` (Lean's `Int.le_of_dvd`).
+theorem Int.leOfEqMul ∀ (a b k: Int) (positiveA: 0 < a) (positiveB: 0 < b) (e: b = a * k): a ≤ b :=
+  if low: k ≤ 0 then
+    let product := Int.mulNonneg a (0 - k) arithmetic arithmetic
+    let expand: a * (0 - k) = 0 - b := algebra [e]
+    Void.impossible (arithmetic [product, expand])
+  else
+    let product := Int.mulNonneg a (k - 1) arithmetic arithmetic
+    let expand: a * (k - 1) = b - a := algebra [e]
+    arithmetic [product, expand]
 
 --| A positive divisor's quotient plus one is more than enough steps to pass the dividend: `x` is less than
 --| `(x / d + 1) * d`. From `d * (x / d) + x % d = x` and the remainder being less than `d`.
