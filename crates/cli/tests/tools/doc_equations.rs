@@ -296,6 +296,33 @@ fn search_flags_generated_equations() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+const CHECK: &str = "\
+import Std (Nat, Fin, Option)
+
+def check (n i: Nat): Option (Fin n) := if h: i < n then Some (Fin.ofNatLt n i h) else None
+";
+
+/// A branch equation shows the hypothesis it takes, even where its statement
+/// uses it (`h` in `Fin.ofNatLt n i h`), and `doc` finds it by name (SW-1497).
+#[test]
+fn doc_shows_a_branch_equations_premise_and_finds_it_by_name() {
+    let dir = folder("branch");
+    std::fs::write(dir.join("a.sw"), CHECK).unwrap();
+    let (code, out, err) = run("doc", &dir, &["check", "a.sw"]);
+    assert_eq!(code, 0, "{out}\n{err}");
+    assert!(
+        out.contains("check.eq.ifTrue   ∀ (h: i < n) => check n i = Some (Fin.ofNatLt n i h)"),
+        "{out}"
+    );
+    let (code, out, err) = run("doc", &dir, &["check.eq.ifTrue", "a.sw"]);
+    assert_eq!(code, 0, "{out}\n{err}");
+    assert!(
+        out.contains("Main.check.eq.ifTrue  theorem\n  ∀ (h: i < n) =>"),
+        "{out}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A local definition is not a search result, as it is not a completion
 /// (SW-2040); `--all` shows it.
 #[test]
