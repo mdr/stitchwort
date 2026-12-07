@@ -46144,8 +46144,8 @@
     {
       "id": 6193,
       "title": "Vec/NonEmptyList bracket printing: round-trip in generic argument positions, projections and ==; print Succ (Succ n) as n + 2",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
