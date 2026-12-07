@@ -1,5 +1,5 @@
 {
-  "next": 6231,
+  "next": 6233,
   "tickets": [
     {
       "id": 47,
@@ -46731,16 +46731,18 @@
     {
       "id": 6226,
       "title": "[Opus] Elaborator: whole, negative and decimal numerals and exact / at an expected Rat (D4000, D4001, D4003); docs; examples (rat-literals.md §12 stage 2)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [
         "feature"
       ],
-      "body": "docs/proposals/rat-literals.md §3-5, §12.2.",
+      "body": "docs/proposals/rat-literals.md §3-5, §12.2.\n\nMerged 7 Dec. Rules in the lane report (numbers.rs, registry Rat builtins); ladder step widened to any non-literal operand (lane call). Design note wrong on let h := 0.5: an untyped decimal is Float at once (reject example rat-literal-untyped-decimal); bears on Matt flip-the-default question. Model result: Opus, worked, 18 min (est. 60).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "6a87ff61e"
+      ]
     },
     {
       "id": 6227,
@@ -46794,6 +46796,34 @@
         "feature"
       ],
       "body": "docs/proposals/rat-literals.md §12.7. Read first; if true, a checked codec as SafeNat has, or refuse at exports.",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6231,
+      "title": "[Sonnet] Rat decimal too large: 1e99999999 at Rat says 'a value was too large to write out (over 100,000 parts)'; give it its own message (SW-6226 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "bug"
+      ],
+      "body": "",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6232,
+      "title": "[DeepSeek] Operator error titles name too few types: '/ works on Nat and Int' leaves out Float and Rat; list them from the registry (SW-6226 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "bug"
+      ],
+      "body": "",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
