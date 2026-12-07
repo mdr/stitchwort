@@ -2846,7 +2846,7 @@
     {
       "id": 1497,
       "title": "stitchwort doc lists f.eq.ifTrue without its premise, and doc f.eq.ifTrue says no declaration named",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -2857,10 +2857,12 @@
         "state:confirmed"
       ],
       "epic": "docs-tutorials",
-      "body": "Filed overnight 6 Nov 2026 from SW-1492 (day 13) or SW-1119.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it; not re-tested today.\n\nTriage (D3799, 2026-11-29): doc lists f.eq.ifTrue without premise and 'no declaration named'. Needs a reproducing project file. Size S. Evidence: audit 22 Nov: not retested; no commit\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `doc check.eq.ifTrue examples/accept/function-equations-branches.sw` Saw: error: no declaration or namespace named `check.eq.ifTrue`; doc check lists `check.eq.ifTrue   check n i = Some (Fin.ofNatLt n i h)` with no h: i < n Expected: doc lists the premise and `doc check.eq.ifTrue` finds the equation Note: Both halves reproduce on an existing example's check definition.",
+      "body": "Filed overnight 6 Nov 2026 from SW-1492 (day 13) or SW-1119.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it; not re-tested today.\n\nTriage (D3799, 2026-11-29): doc lists f.eq.ifTrue without premise and 'no declaration named'. Needs a reproducing project file. Size S. Evidence: audit 22 Nov: not retested; no commit\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `doc check.eq.ifTrue examples/accept/function-equations-branches.sw` Saw: error: no declaration or namespace named `check.eq.ifTrue`; doc check lists `check.eq.ifTrue   check n i = Some (Fin.ofNatLt n i h)` with no h: i < n Expected: doc lists the premise and `doc check.eq.ifTrue` finds the equation Note: Both halves reproduce on an existing example's check definition.\n\nMerged 7 Dec: doc statement keeps a propositional binder; doc f.eqK resolves through its owner. Model result: Sonnet, worked.",
       "created": "2026-11-06",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "2f10cd94e"
+      ]
     },
     {
       "id": 1499,
@@ -7293,7 +7295,7 @@
     {
       "id": 2040,
       "title": "[DeepSeek] Completion and search filter hidden names differently (helper_keys vs % in the name): local-definition helpers probably show up in search; check and unify",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -7304,10 +7306,12 @@
         "state:confirmed"
       ],
       "epic": "proof-search",
-      "body": "From docs/proposals/private-helpers.md. Finding from docs/proposals/private-helpers.md. 30 min.\n\nAudit note (22 Nov): 22 Nov: unchanged; depends on the SW-2037 design. Search was reworked since (SW-4570, SW-4579, SW-4585 filter fixes), so recheck the helper_keys difference first.\n\nTriage (D3799, 2026-11-29): Check whether local-definition helpers show in search, then unify the two hidden-name filters; partial helpers now handled separately. Size S. Evidence: crates/driver/src/search.rs:1221 hidden() uses '%' and '<'; SW-4957 added partial_helpers; completion uses helper_keys (crates/elab/src/check.rs:5826)\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `search 'Nat' repro/probes/SW-2040.sw --limit 500 --definitions` Saw: go : Nat → Nat  Main.sumTo  repro/probes/SW-2040.sw:4 appears as a search result (also without --all) Expected: the local-definition helper sumTo.go should be filtered from search, as completion's helper_keys filters it Note: Search's hidden() only checks '%'/'<' so a local def lifted to Main.sumTo.go is shown; an ordinary def visibleHelper is shown too.\n\nProbe (SW-2040.sw):\n\n```\nimport Std (Nat)\n\ndef sumTo (n: Nat): Nat :=\n  def go: Nat → Nat\n    | Zero => 0\n    | Succ k => Succ k + go k\n  go n\n\ntest \"sumTo\" := sumTo 4 == 10\n\ndef visibleHelper (n: Nat): Nat := n + 1\n\ntheorem myThm ∀ (n: Nat): n = n := byComputing\n```",
+      "body": "From docs/proposals/private-helpers.md. Finding from docs/proposals/private-helpers.md. 30 min.\n\nAudit note (22 Nov): 22 Nov: unchanged; depends on the SW-2037 design. Search was reworked since (SW-4570, SW-4579, SW-4585 filter fixes), so recheck the helper_keys difference first.\n\nTriage (D3799, 2026-11-29): Check whether local-definition helpers show in search, then unify the two hidden-name filters; partial helpers now handled separately. Size S. Evidence: crates/driver/src/search.rs:1221 hidden() uses '%' and '<'; SW-4957 added partial_helpers; completion uses helper_keys (crates/elab/src/check.rs:5826)\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `search 'Nat' repro/probes/SW-2040.sw --limit 500 --definitions` Saw: go : Nat → Nat  Main.sumTo  repro/probes/SW-2040.sw:4 appears as a search result (also without --all) Expected: the local-definition helper sumTo.go should be filtered from search, as completion's helper_keys filters it Note: Search's hidden() only checks '%'/'<' so a local def lifted to Main.sumTo.go is shown; an ordinary def visibleHelper is shown too.\n\nProbe (SW-2040.sw):\n\n```\nimport Std (Nat)\n\ndef sumTo (n: Nat): Nat :=\n  def go: Nat → Nat\n    | Zero => 0\n    | Succ k => Succ k + go k\n  go n\n\ntest \"sumTo\" := sumTo 4 == 10\n\ndef visibleHelper (n: Nat): Nat := n + 1\n\ntheorem myThm ∀ (n: Nat): n = n := byComputing\n```\n\nMerged 7 Dec: Elaborator::is_local_helper used by search (not --all); completion keeps its own check. Model result: Sonnet, worked.",
       "created": "2026-11-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "5f0d2ad65"
+      ]
     },
     {
       "id": 2041,
@@ -10929,7 +10933,7 @@
     {
       "id": 2571,
       "title": "Search misses DecEq.falseOfNe for '(x: ?a) -> x != ?y -> (x == ?y) = False': explicit binders in a pattern don't match implicit ones in the lemma (SW-2553 covered only a leading [auto])",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -10939,10 +10943,12 @@
         "sev:minor"
       ],
       "epic": "proof-search",
-      "body": "From SW-2551. 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: DecEq.falseOfNe exists and is used (std/List/Zip.sw:900, Text.sw:661); the pattern-matching gap itself is in search; no commit mentions SW-2571.\n\nTriage (D3799, 2026-11-29): Explicit binders in a pattern don't match implicit ones in the lemma. Size S. Evidence: probe groom/probes-parser-proofs/2571.txt: search '(x: ?a) -> x != ?y -> (x == ?y) = False' gives No matches (relaxed pass); DecEq.falseOfNe at Decidable/Decidable.sw:33 has implicit [x y]",
+      "body": "From SW-2551. 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: DecEq.falseOfNe exists and is used (std/List/Zip.sw:900, Text.sw:661); the pattern-matching gap itself is in search; no commit mentions SW-2571.\n\nTriage (D3799, 2026-11-29): Explicit binders in a pattern don't match implicit ones in the lemma. Size S. Evidence: probe groom/probes-parser-proofs/2571.txt: search '(x: ?a) -> x != ?y -> (x == ?y) = False' gives No matches (relaxed pass); DecEq.falseOfNe at Decidable/Decidable.sw:33 has implicit [x y]\n\nMerged 7 Dec: search.rs reordered_with_implicit fallback (pattern binders as unknowns against implicit params). Model result: Sonnet, worked, 44 min for the batch (est. 50).",
       "created": "2026-11-09",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "a6ce92420"
+      ]
     },
     {
       "id": 2573,
