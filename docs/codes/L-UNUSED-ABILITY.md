@@ -1,3 +1,15 @@
 # L-UNUSED-ABILITY: An ability the row declares and the body never performs
 
 A hint: a function's row names an ability that nothing in its body performs, neither an operation of it nor a call whose row has it. Callers then have to handle an effect that never happens. `lint --fix=unused-ability` drops it from the row; a row ending in a variable, `main`, an instance's methods and `Partial` are left alone.
+
+```sw broken
+import Std (Fail, Nat)
+
+def next (n: Nat): {Fail} Nat := n + 1
+```
+
+```sw fixed
+import Std (Fail, Nat)
+
+def next (n: Nat): Nat := n + 1
+```
