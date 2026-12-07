@@ -1,6 +1,7 @@
 //! Showing values in messages, cut to a readable size: a failing test's
 //! sides (D601) and a counterexample's (`counterexample/`).
 
+use stitchwort_core::pretty::NameScope;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::{Ev, Term};
 
@@ -180,7 +181,18 @@ fn line_diff(g: &Ev, left: &Term, right: &Term) -> Option<String> {
 /// number, character or the like (the whole values already say it). Two
 /// texts of several lines are followed by which lines differ.
 pub fn first_difference(g: &Ev, left: &Term, right: &Term) -> Option<String> {
-    let first = walk(g, left, right, &mut String::new(), 0).and_then(|found| found.render());
+    first_difference_in(g, None, left, right)
+}
+
+/// [`first_difference`], with names as `scope` writes them: a constructor
+/// is qualified where its short name is ambiguous, as in a goal.
+pub fn first_difference_in(
+    g: &Ev,
+    scope: Option<&dyn NameScope>,
+    left: &Term,
+    right: &Term,
+) -> Option<String> {
+    let first = walk(g, scope, left, right, &mut String::new(), 0).and_then(|found| found.render());
     match (first, line_diff(g, left, right)) {
         (Some(first), Some(lines)) => Some(format!("{first}\n{lines}")),
         (first, lines) => first.or(lines),
@@ -272,12 +284,12 @@ fn text_excerpt(chars: &[char], at: usize) -> String {
 
 /// The elements of a list around index `at`, as a list, with `…` where the
 /// list goes on.
-fn list_excerpt(g: &Ev, elements: &[&Term], at: usize) -> String {
+fn list_excerpt(g: &Ev, scope: Scope, elements: &[&Term], at: usize) -> String {
     let start = at.saturating_sub(EXCERPT_ELEMENTS);
     let end = (at + EXCERPT_ELEMENTS + 1).min(elements.len());
     let mut shown: Vec<String> = elements[start.min(end)..end]
         .iter()
-        .map(|element| short(&print(g, element)))
+        .map(|element| short(&print(g, scope, element)))
         .collect();
     if start > 0 {
         shown.insert(0, "…".to_string());
@@ -359,14 +371,36 @@ fn is_whole(g: &Ev, d: stitchwort_core::DataId) -> bool {
         })
 }
 
-fn print(g: &Ev, term: &Term) -> String {
-    stitchwort_core::pretty::term(g, &[], term)
+/// How names are written: as a scope writes them (a constructor
+/// qualified where its short name is ambiguous there), or the plain short
+/// names without one.
+type Scope<'a> = Option<&'a dyn NameScope>;
+
+fn print(g: &Ev, scope: Scope, term: &Term) -> String {
+    match scope {
+        Some(scope) => stitchwort_core::pretty::term_in(g, scope, &[], term),
+        None => stitchwort_core::pretty::term(g, &[], term),
+    }
 }
 
-fn walk(g: &Ev, left: &Term, right: &Term, path: &mut String, depth: usize) -> Option<Found> {
+/// The constructor `c` of `d` as `scope` writes it, for a path.
+fn ctor_label(scope: Scope, d: stitchwort_core::DataId, c: usize, short_name: &str) -> String {
+    scope
+        .and_then(|scope| scope.ctor_name(d, c))
+        .unwrap_or_else(|| short_name.to_string())
+}
+
+fn walk(
+    g: &Ev,
+    scope: Scope,
+    left: &Term,
+    right: &Term,
+    path: &mut String,
+    depth: usize,
+) -> Option<Found> {
     let (left, right) = (left.strip_loc(), right.strip_loc());
     let leaf = |path: &String| -> Option<Found> {
-        let (a, b) = (print(g, left), print(g, right));
+        let (a, b) = (print(g, scope, left), print(g, scope, right));
         (a != b).then(|| Found::parts(path, short(&a), short(&b)))
     };
     if depth > WALK_DEPTH {
@@ -377,10 +411,15 @@ fn walk(g: &Ev, left: &Term, right: &Term, path: &mut String, depth: usize) -> O
         let mark = path.len();
         let n = a.len().min(b.len());
         let long = excerpted(a.len().max(b.len()), EXCERPT_ELEMENTS);
-        let excerpt = |at: usize| (list_excerpt(g, &a, at), list_excerpt(g, &b, at));
+        let excerpt = |at: usize| {
+            (
+                list_excerpt(g, scope, &a, at),
+                list_excerpt(g, scope, &b, at),
+            )
+        };
         for i in 0..n {
             path.push_str(&format!("[{i}]"));
-            let found = walk(g, a[i], b[i], path, depth + 1);
+            let found = walk(g, scope, a[i], b[i], path, depth + 1);
             path.truncate(mark);
             if let Some(mut found) = found {
                 if long && found.excerpt.is_none() {
@@ -398,7 +437,7 @@ fn walk(g: &Ev, left: &Term, right: &Term, path: &mut String, depth: usize) -> O
             format!("{path}[{n}]"),
             format!(
                 "{ended}, {side} has {} (left has {}, right has {})",
-                short(&print(g, extra)),
+                short(&print(g, scope, extra)),
                 count("element", a.len()),
                 count("element", b.len()),
             ),
@@ -461,10 +500,14 @@ fn walk(g: &Ev, left: &Term, right: &Term, path: &mut String, depth: usize) -> O
         return Some(Found {
             note: Some(format!(
                 "different constructors: {} and {}",
-                data.ctors().get(*c)?.name,
-                data.ctors().get(*c2)?.name
+                ctor_label(scope, *d, *c, &data.ctors().get(*c)?.name),
+                ctor_label(scope, *d, *c2, &data.ctors().get(*c2)?.name)
             )),
-            ..Found::parts(path, short(&print(g, left)), short(&print(g, right)))
+            ..Found::parts(
+                path,
+                short(&print(g, scope, left)),
+                short(&print(g, scope, right)),
+            )
         });
     }
     let mark = path.len();
@@ -474,7 +517,7 @@ fn walk(g: &Ev, left: &Term, right: &Term, path: &mut String, depth: usize) -> O
     {
         for i in 0..a.len() {
             path.push_str(&format!(".{i}"));
-            let found = walk(g, a[i], b[i], path, depth + 1);
+            let found = walk(g, scope, a[i], b[i], path, depth + 1);
             path.truncate(mark);
             if found.is_some() {
                 return found;
@@ -486,6 +529,7 @@ fn walk(g: &Ev, left: &Term, right: &Term, path: &mut String, depth: usize) -> O
     if a.len() != b.len() || a.len() != ctor.fields.len() {
         return leaf(path);
     }
+    let label = ctor_label(scope, *d, *c, &ctor.name);
     for i in 0..a.len() {
         if ctor.field_erased.get(i) == Some(&true) {
             continue;
@@ -494,11 +538,11 @@ fn walk(g: &Ev, left: &Term, right: &Term, path: &mut String, depth: usize) -> O
         if data.record() {
             path.push_str(&format!(".{field}"));
         } else if field.is_empty() || field.starts_with('_') {
-            path.push_str(&format!(".{}.{i}", ctor.name));
+            path.push_str(&format!(".{label}.{i}"));
         } else {
-            path.push_str(&format!(".{}.{field}", ctor.name));
+            path.push_str(&format!(".{label}.{field}"));
         }
-        let found = walk(g, &a[i], &b[i], path, depth + 1);
+        let found = walk(g, scope, &a[i], &b[i], path, depth + 1);
         path.truncate(mark);
         if found.is_some() {
             return found;

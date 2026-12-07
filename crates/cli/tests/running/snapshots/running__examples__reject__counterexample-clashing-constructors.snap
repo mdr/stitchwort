@@ -1,0 +1,38 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[W-CTOR-HIDES] Warning: the constructor `Some` hides `Option.Some` in this file
+   ╭─[ reject/counterexample-clashing-constructors.sw:4:16 ]
+   │
+ 4 │ type Maybe = | Some (n: Nat) | None
+   │                ──┬─  
+   │                  ╰─── `Some` here means `Maybe.Some`, not `Option.Some`
+   │ 
+   │ Note: a constructor name means one thing in a file: write `Option.Some` for the hidden one. Better, rename `Maybe.Some`, or keep this type in a file that doesn't need the other
+───╯
+[W-CTOR-HIDES] Warning: the constructor `None` hides `Option.None` in this file
+   ╭─[ reject/counterexample-clashing-constructors.sw:4:32 ]
+   │
+ 4 │ type Maybe = | Some (n: Nat) | None
+   │                                ──┬─  
+   │                                  ╰─── `None` here means `Maybe.None`, not `Option.None`
+   │ 
+   │ Note: a constructor name means one thing in a file: write `Option.None` for the hidden one. Better, rename `Maybe.None`, or keep this type in a file that doesn't need the other
+───╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/counterexample-clashing-constructors.sw:12:44 ]
+    │
+ 12 │ theorem bumpKeeps ∀ (p: Pr): bump p = p := byComputing
+    │                                            ─────┬─────  
+    │                                                 ╰─────── `bump p` and `p` aren't equal
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           p = Pair None (Option.Some 0)
+    │         `bump p = p` is false:
+    │           left:  Pair None (Option.Some 1)
+    │           right: Pair None (Option.Some 0)
+    │           first difference at .Pair.y.Option.Some.value: 1 vs 0
+    │ 
+    │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
+────╯
