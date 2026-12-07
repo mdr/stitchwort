@@ -46,6 +46,45 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 7 Dec 2026
 
+### SW-6200: four accept-or-reject kernel checks run glued: a variable's type that mentions a slow call 201-302M -> under 2,200 steps; `rewrite`'s left-side read left uncapped
+
+- **Status:** kept (Opus lane). Terms and hashes unchanged: only yes/no
+  answers changed how they are computed.
+- **Profile** (`check --timings` per declaration and `/usr/bin/sample`
+  of the run; a probe where `w: Wrap (slow x)` and `slow x` holds a value
+  that takes about 115M steps to compute, used as `size x w` in the
+  statement). `rewrite h` 302.4M steps, all in `rewrite::check_motive`; an
+  `if` proving `p (size x w)` 201.6M, in `check::proof_expected`;
+  `byFacts` on the same goal 201.6M, in `cases::is_proposition`. Each runs
+  the kernel with gluing off (`kernel::without_glue`, a leftover of glued
+  values stage 1), so checking `size x w` evaluates `w`'s type with its
+  calls computed; each keeps only whether the check passed.
+- **Change** (`rewrite.rs` `check_motive`, `check.rs` `transport_along`'s
+  motive check and `proof_expected`, `cases.rs` `is_proposition`, both
+  reads): the kernel runs glued, the elaborator's default, as SW-6127 did
+  for `matching::motive_holds`. `transport_along` (match refinement) had
+  no probe that showed a cost (two tries were cheap before too); it is
+  switched as plainly accept-or-reject.
+- **Results** (measured, `check --timings`): `rewrite` 302.4M -> 2,100,
+  `if` 201.6M -> 1,552, `byFacts` 201.6M -> 1,116. New probes
+  `a_rewrite_motive_is_checked_without_computing_a_variables_type`,
+  `an_if_proving_a_proposition_does_not_compute_a_variables_type`,
+  `by_facts_tells_a_proposition_without_computing_a_variables_type`
+  (about 2.17M each, the program's own definitions).
+- **Tried and dropped: capping `rewrite`'s read of the hypothesis's left
+  side** (`theorem onTheGoal … (big: depthAt k (slow x) = b): depthAt k
+  (slow x) + 0 = b := rewrite big`, 116.9M). The read is not the goal's
+  but the left side's, in `hypothesis_as_written`; capped there (falling
+  back to the side as written), the cost moved to the completeness check
+  (`as_written::hidden_copy`), which needs the side computed to look for
+  copies hidden in calls. Tried there: the side as written against the
+  motive's unmentioned variables (`left_needs_any`, sound for any form of
+  the side), but its conversion computes `heavy + k` against `heavy + k'`
+  on both sides: 235.8M, worse. Telling a slow left side's copies apart
+  without computing it needs either a lazier conversion or accepting the
+  as-written result unconfirmed (`W-REWRITE-UNCONFIRMED`, as for a side
+  too large), a user-visible change; reverted, left for a decision.
+
 ### SW-6201: `Set.any` and `Set.all` stop at the first answer, and `Map.Raw.fromSorted` counts its entries once: a probe with 600 early-answer walks over 200,000 keys 54.6G -> 5.5G instructions, 800,000 entries built by `Map.fromList` 3,893M -> 3,850M
 
 - **Status:** kept (Sonnet lane). Results and statements unchanged; the

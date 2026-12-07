@@ -2929,7 +2929,10 @@ fn check_motive(
         ),
         ProofMark::Proof,
     );
-    match kernel::without_glue(&cx.g(), || kernel::check_type(&mut kcx, body)) {
+    // Glued, as the check only accepts or rejects: unglued, the type of a
+    // variable the body uses (`w: Wrap (slow x)`) is evaluated with its
+    // calls computed.
+    match kernel::check_type(&mut kcx, body) {
         Ok(_) => Ok(()),
         Err(e) if fatal(&e) => Err(e),
         Err(e) => Err(Diagnostic::error(

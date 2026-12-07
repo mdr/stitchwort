@@ -2666,7 +2666,8 @@ impl<'e> Ctx<'e> {
                 ),
                 ProofMark::Proof,
             );
-            crate::kernel::without_glue(&g, || crate::kernel::check_type(&mut kcx, &body))?;
+            // Glued: only whether it checks is kept.
+            crate::kernel::check_type(&mut kcx, &body)?;
             let motive = Term::Lam(
                 "y".into(),
                 Icit::Explicit,
@@ -9424,7 +9425,8 @@ fn proof_expected(cx: &Ctx, expected: &Value) -> Result<bool> {
     }
     let term = cx.quote_folded(&ty)?;
     let mut kcx = crate::rewrite::kernel_context(cx)?;
-    match crate::kernel::without_glue(&g, || crate::kernel::infer(&mut kcx, &term)) {
+    // Glued: only whether the sort is `Prop` is kept.
+    match crate::kernel::infer(&mut kcx, &term) {
         Ok((_, sort)) => Ok(matches!(force(&g, sort)?, Value::Sort(Sort::Prop))),
         Err(e) if crate::undo::fatal(&e) => Err(e),
         Err(_) => Ok(false),
