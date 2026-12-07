@@ -14,7 +14,7 @@ def bad (scans: List Scan): List Scan := scans.filter (scan =>
 ```
 
 ```sw fixed
-import Std (List, Nat, Bool)
+import Std (List, Nat)
 
 type Scan = | Corrupted (illegal: Nat) | Fine
 

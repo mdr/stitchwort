@@ -14,7 +14,7 @@ def illegals (scans: List Scan): List Nat := scans.filterMap (scan =>
 ```
 
 ```sw fixed
-import Std (List, Nat, Option)
+import Std (List, Nat)
 
 type Scan = | Corrupted (illegal: Nat) | Fine
 
