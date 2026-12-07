@@ -46418,15 +46418,18 @@
     {
       "id": 6209,
       "title": "Pair decreasing: auto proves the first part unchanged from scope like the triple does; byComputing message suggests arithmetic on if m <= m",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "effects-native",
-      "body": "From SW-6207 (7 Dec): (1) the pair's auto proves 'first part stayed the same' only by computation; the triple/four-tuple search also proves it from hypotheses in scope. Give the pair the same. (2) byComputing's message on a goal stuck at 'if m <= m' on a variable could suggest arithmetic. Sonnet, est. 25 min.\n",
+      "body": "From SW-6207 (7 Dec): (1) the pair's auto proves 'first part stayed the same' only by computation; the triple/four-tuple search also proves it from hypotheses in scope. Give the pair the same. (2) byComputing's message on a goal stuck at 'if m <= m' on a variable could suggest arithmetic. Sonnet, est. 25 min.\n\nMerged 7 Dec: auto lex_less falls back to proving a1 = b1 from scope (LexLess.Second), existing terms unchanged; refl_error notes arithmetic for a comparison on variables (textual test). Examples decreasing-lex sameThenFewer, reject by-computing-comparison-on-variable. Model result: Sonnet, worked, 10 min (est. 25).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "c251ba541",
+        "059e8afd8"
+      ]
     },
     {
       "id": 6210,
