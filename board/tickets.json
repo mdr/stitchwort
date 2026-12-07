@@ -46715,7 +46715,7 @@
     {
       "id": 6225,
       "title": "[Sonnet] Std: total Rat division (D3999): Rat.inv/div without the proof, inv 0 = 0; invZero, divZero, mulInv/divMul with [auto nonzero], divChecked; docs (rat-literals.md §12 stage 1)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
