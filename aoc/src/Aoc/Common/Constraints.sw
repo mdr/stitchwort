@@ -47,6 +47,17 @@ type Store (v d: Type) [auto ordV: Ord v] [auto ordD: Ord d] = {
   size: Nat
 }
 
+--| The store's domains are consistent with the declared values: the invariant prunings keep
+--| (`Aoc.Common.Proofs.applyWellFormed`), on which `count` and `value` rely.
+type Store.WellFormed (v d: Type) [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d): Prop = {
+  withinDeclared: ∀ (x: v) (cs all: Set d) => store.domains.get x = Some (Within cs)
+    → store.values x = Among all
+    → cs ⊆ all,
+  excludingDeclared: ∀ (x: v) (removed: Set d) => store.domains.get x = Some (Excluding removed)
+    → ∃ (all: Set d) => store.values x = Among all ∧ removed ⊆ all,
+  onlyVariables: ∀ (x: v) => x ∉ store.variables → store.domains.get x = None
+}
+
 --| Which changes to a propagator's variables are worth running it again for: one becoming
 --| settled, or any narrowing.
 type Wake = | WhenSettled | WhenNarrowed
