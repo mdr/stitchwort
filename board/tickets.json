@@ -46122,12 +46122,12 @@
     {
       "id": 6192,
       "title": "Vec brackets in printed goals don't round-trip: an extracted lemma [x, y, ..v] = [y, x, ..v] re-checks as Lists",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Found verifying SW-6187 (7 Dec); caused by SW-6186's printer. goal_index::lemmas_check_as_the_same_goal fails on examples/goals/vec-brackets.sw: the extracted lemma for twoMoreGoal1 prints `[x, y, ..v] = [y, x, ..v]` (v: Vec Nat n), but re-checked, with nothing fixing the type under =, the brackets are Lists (`[x, y, ..v.toList]`), so it is another goal. Printing a Vec as brackets must round-trip: print brackets only where the expected type is a Vec (as the lint does), or annotate where nothing fixes it (e.g. `([x, y, ..v]: Vec Nat (n + 2)) = …`, or only on the left side of =), in goals, hover and extracted lemmas alike. Keep the goals readable. Test: lemmas_check_as_the_same_goal passes on vec-brackets; rerecord goal snapshots. Opus (printer and round-trip judgement), est. 30 min.\n",
+      "body": "Found verifying SW-6187 (7 Dec); caused by SW-6186's printer. goal_index::lemmas_check_as_the_same_goal fails on examples/goals/vec-brackets.sw: the extracted lemma for twoMoreGoal1 prints `[x, y, ..v] = [y, x, ..v]` (v: Vec Nat n), but re-checked, with nothing fixing the type under =, the brackets are Lists (`[x, y, ..v.toList]`), so it is another goal. Printing a Vec as brackets must round-trip: print brackets only where the expected type is a Vec (as the lint does), or annotate where nothing fixes it (e.g. `([x, y, ..v]: Vec Nat (n + 2)) = …`, or only on the left side of =), in goals, hover and extracted lemmas alike. Keep the goals readable. Test: lemmas_check_as_the_same_goal passes on vec-brackets; rerecord goal snapshots. Opus (printer and round-trip judgement), est. 30 min.\n\n\nProgress (7 Dec, Opus lane): reproduced (twoMoreGoal1 \"is another goal\"); fixed in the printer. Brackets of a Vec or NonEmptyList on the left of = or ≠ carry the equation's type, `([x, y, ..v]: Vec Nat (Succ (Succ n))) = [y, x, ..v]` (the right side takes its type from the left); one as a dot receiver stays a call, `Vec.append [..u, ..v] v` (leftNested's `[..u, ..v].append v` read as List.append, the next failure in the same test). Examples gain a ≠ and a NonEmptyList goal. lemmas_check_as_the_same_goal, goal_examples_in_the_index, examples::goal EXAMPLES=vec pass.\n",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
