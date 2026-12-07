@@ -5233,6 +5233,36 @@ fn goal_at(at: &str, project: Option<&Path>, json: bool, cache: &CacheArgs) -> E
     let character: u32 = (line_text.chars().take(column - 1))
         .map(|c| c.len_utf16() as u32)
         .sum();
+    // A file of the standard library is checked as the library, not as a
+    // file of its own.
+    if let Some(dir) = stitchwort_elab::std_text()
+        .dir
+        .as_ref()
+        .and_then(|d| d.canonicalize().ok())
+        && let Ok(absolute) = path.canonicalize()
+        && let Ok(rel) = absolute.strip_prefix(&dir)
+        && let Some(rel) = rel.to_str()
+        && rel.ends_with(".sw")
+    {
+        // Not the core's cache: a replayed core has no probe to answer.
+        use_index_cache(cache, Path::new("."));
+        let found = stitchwort_driver::at::context_at_std(STACK, rel, (line - 1) as u32, character);
+        let Some(context) = found else {
+            return no_goal(path, line, column, json);
+        };
+        let name = path.display().to_string();
+        if json {
+            println!(
+                "{}",
+                serde_json::to_string(&goal_json(&name, line, column, &context))
+                    .expect("an answer serialises")
+            );
+        } else {
+            println!("{name}:{line}:{column}");
+            print!("{}", context.render_text());
+        }
+        return ExitCode::SUCCESS;
+    }
     // A file that doesn't parse has no answer to give; say why.
     let mut sources = SourceMap::new();
     let id = sources.add(path.display().to_string(), text.clone());

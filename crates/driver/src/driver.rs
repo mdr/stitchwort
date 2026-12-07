@@ -67,6 +67,9 @@ struct SessionOptions {
     library_tests: bool,
     /// Record what code navigation needs, from the core on.
     navigation: bool,
+    /// Probe the goal at this byte of the core's joined text while the core
+    /// is checked (`goal --at` in a core file).
+    probe_core: Option<u32>,
 }
 
 /// A compiler session: the prelude plus whatever has been loaded since.
@@ -804,6 +807,23 @@ impl Session {
         .unwrap_or_else(|report| panic!("{report}"))
     }
 
+    /// [`Session::navigable_for_stack`] whose core is checked with a probe
+    /// at byte `offset` of its joined text ([`context_at_std`]).
+    pub fn probing_core_for_stack(stack: usize, offset: u32) -> Self {
+        Self::start(
+            prelude(),
+            Library::Standard,
+            SessionOptions {
+                navigation: true,
+                probe_core: Some(offset),
+                ..Default::default()
+            },
+            Limits::for_stack(stack),
+            StdCache::Source,
+        )
+        .unwrap_or_else(|report| panic!("{report}"))
+    }
+
     /// A session whose prelude is the given text: for tests that change a
     /// prelude definition.
     #[doc(hidden)]
@@ -904,6 +924,7 @@ impl Session {
                 eager,
                 library_tests,
                 navigation: false,
+                probe_core: None,
             },
             Limits::default(),
             StdCache::Source,
@@ -935,6 +956,7 @@ impl Session {
                 eager: true,
                 library_tests: true,
                 navigation: false,
+                probe_core: None,
             },
             Limits::default(),
             StdCache::Source,
@@ -1135,6 +1157,7 @@ impl Session {
             eager,
             library_tests,
             navigation,
+            probe_core,
         } = options;
         let mut session = Session {
             sources: SourceMap::new(),
@@ -1177,6 +1200,9 @@ impl Session {
         session.elab.set_loading_prelude(true);
         session.elab.options.library_tests = library_tests;
         let file = session.sources.add("<prelude>", prelude);
+        if let Some(offset) = probe_core {
+            session.elab.probe_context(file, offset);
+        }
         // The library's files follow the core in the source map, in the
         // index's order, so the spans the index parsed are this session's.
         for lib in index.files.iter().skip(1) {
