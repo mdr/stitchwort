@@ -401,6 +401,12 @@ Bareiss: fraction-free elimination ([Wikipedia](https://en.wikipedia.org/wiki/Ba
   a value, not a mistake (replacing decision 3 above), and wholeness is
   checked where it matters (option 4). Day 7 probably gets its own
   coordinates type over `Rat`, since `Coords` is `Int`.
-- Still open: the three layers, `Constraint.linear` carrying coefficients,
-  day 7 stating both forms, the names, and whether supports are still wanted
-  once rationals remove this conflict.
+- Fable's design otherwise as written: the three layers, `Constraint.linear`
+  carrying coefficients, day 7 stating both forms, and the names. Conflicts
+  stay global for now; supports wait until a puzzle needs them.
+
+**As built (7 Dec 2026).** `Aoc.Common.Linear` has `VectorSpace` (zero, add,
+sub, scale by `Rat`; laws to come with the proofs), `LinearEquation`, and
+`Linear.eliminate`/`Linear.solve`: Gauss-Jordan, adding one equation at a time
+(fewest terms first) to rows each solved for its own pivot. `Constraint.linear`
+is `Constraint.linearSystem` of one equation. Day 7 part 2 runs in about 2 s.
