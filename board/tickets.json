@@ -1,5 +1,5 @@
 {
-  "next": 6238,
+  "next": 6244,
   "tickets": [
     {
       "id": 47,
@@ -46898,6 +46898,90 @@
         "feature"
       ],
       "body": "Needs D4004.",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6238,
+      "title": "[Sonnet] Constraint solver proofs step 1: gap fixes G1-G3, G4-G5 doc wording, VectorSpace laws as fields with Neg parent; Place gets Add/Sub/Neg (constraint-solver-proofs.md)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "proof"
+      ],
+      "body": "Matt 7 Dec (docs/reviews/constraint-solver-proofs.md, Decisions): proceed with steps 1-5. Requested by the AoC 2018 session. Statements are Fable's drafts: a false one stops the lane and goes to Matt (D3688/D3682). ~20 min.",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6239,
+      "title": "[Opus] Constraint solver proofs step 2: Store.WellFormed, Store.Admits, applyAllAdmits, applyWellFormed, valueAdmits",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "proof"
+      ],
+      "body": "Matt 7 Dec (docs/reviews/constraint-solver-proofs.md, Decisions): proceed with steps 1-5. Requested by the AoC 2018 session. Statements are Fable's drafts: a false one stops the lane and goes to Matt (D3688/D3682). ~45 min. After step 1.",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6240,
+      "title": "[Sonnet] Constraint solver proofs step 3: propagateKeeps, deduceForced, deduceConflict",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "proof"
+      ],
+      "body": "Matt 7 Dec (docs/reviews/constraint-solver-proofs.md, Decisions): proceed with steps 1-5. Requested by the AoC 2018 session. Statements are Fable's drafts: a false one stops the lane and goes to Matt (D3688/D3682). ~30 min. After step 2.",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6241,
+      "title": "[Sonnet] Constraint solver proofs step 4: per-propagator laws and Constraint.NeedsScope",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "proof"
+      ],
+      "body": "Matt 7 Dec (docs/reviews/constraint-solver-proofs.md, Decisions): proceed with steps 1-5. Requested by the AoC 2018 session. Statements are Fable's drafts: a false one stops the lane and goes to Matt (D3688/D3682). ~45 min. After step 3.",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6242,
+      "title": "[Opus] Constraint solver proofs step 5: Linear givenHolds/scaleHolds/minusHolds, reduceConsequences, reduceNone, solveForced, solveNone, linearSystemLawful",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "proof"
+      ],
+      "body": "Matt 7 Dec (docs/reviews/constraint-solver-proofs.md, Decisions): proceed with steps 1-5. Requested by the AoC 2018 session. Statements are Fable's drafts: a false one stops the lane and goes to Matt (D3688/D3682). ~2 h. After step 4.",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6243,
+      "title": "[Sonnet] Std lemmas for the constraint solver: Rat.toIntChecked x = Some n → x = Rat.ofInt n; xs.toSet.size = xs.length → xs.Distinct",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "std"
+      ],
+      "body": "",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
