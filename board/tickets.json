@@ -1,5 +1,5 @@
 {
-  "next": 6206,
+  "next": 6207,
   "tickets": [
     {
       "id": 47,
@@ -46322,21 +46322,24 @@
     {
       "id": 6203,
       "title": "decreasing: internal error when a match on a recursive call is nested in another (generated proof uses the wrong equation hypothesis)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "effects-native",
-      "body": "From the AoC 2018 session (7 Dec, main 909ab70f3, release). No effects involved:\n  namespace T6\n  import Std (Nat, Result, Set, Text)\n  def walk (unvisited: Set Nat) (n: Nat): Result Nat Text\n      decreasing unvisited.size\n  :=\n    if present: n ∈ unvisited then\n      let fewer := Set.removeSmaller unvisited n present\n      match walk (unvisited.remove n) (n + 1) with\n        | Err problem => Err problem\n        | Ok a => match walk (unvisited.remove n) (n + 2) with\n          | Err problem => Err problem\n          | Ok b => Ok (a + b)\n    else Err \"loop\"\n→ E-DECREASING \"internal error: the definitions decreasing generates for T6.walk were refused\"; kernel: type mismatch (expected r2 (unvisited.remove n) (Succ n) = s, but this has type r1 (unvisited.remove n) (Succ n) = s). A match whose scrutinee is a recursive call, nested in another such match; let x := walk … then match x checks. Likely the generated proof reuses the outer match's equation hypothesis (r1) where the inner one's (r2) is needed. Fix, with this as an accept example. Opus, est. 40 min.\n",
+      "body": "From the AoC 2018 session (7 Dec, main 909ab70f3, release). No effects involved:\n  namespace T6\n  import Std (Nat, Result, Set, Text)\n  def walk (unvisited: Set Nat) (n: Nat): Result Nat Text\n      decreasing unvisited.size\n  :=\n    if present: n ∈ unvisited then\n      let fewer := Set.removeSmaller unvisited n present\n      match walk (unvisited.remove n) (n + 1) with\n        | Err problem => Err problem\n        | Ok a => match walk (unvisited.remove n) (n + 2) with\n          | Err problem => Err problem\n          | Ok b => Ok (a + b)\n    else Err \"loop\"\n→ E-DECREASING \"internal error: the definitions decreasing generates for T6.walk were refused\"; kernel: type mismatch (expected r2 (unvisited.remove n) (Succ n) = s, but this has type r1 (unvisited.remove n) (Succ n) = s). A match whose scrutinee is a recursive call, nested in another such match; let x := walk … then match x checks. Likely the generated proof reuses the outer match's equation hypothesis (r1) where the inner one's (r2) is needed. Fix, with this as an accept example. Opus, est. 40 min.\n\nMerged 7 Dec: cause in lift.rs, positions read a lifted proof call as using every variable in scope, so the outer match helper captured the unused outer equation (typed with %rec) and %respects mismatched r1/r2. positions now takes the calls closure; captures loops to a fixed point on positions too. Example decreasing-nested-match-calls (two-deep, three-deep, named-unused fail before). Model result: Opus, worked, 15 min (est. 40).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "fc688d6dc",
+        "1bee752be"
+      ]
     },
     {
       "id": 6204,
       "title": "stitchwort test reports tests passed when a definition they use failed with an internal decreasing error",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "effects-native",
@@ -46354,6 +46357,19 @@
       "labels": [],
       "epic": "effects-native",
       "body": "Findings from SW-6202 (7 Dec):\n(1) In effectful functions the E-DECREASING label covers the whole let block from the binding to the end of the body, not the recursive call (see the reject snapshots decreasing-effect-binds-no-progress, decreasing-effect-dot-call); pure functions underline the call.\n(2) With an expected type, a dot-form recursive call in a {Fail} match arm (| Succ m => (MkCount m).down) gives E-TYPE-MISMATCH \"expected Nat, but this has type {Fail} Nat\"; the pure version checks.\n(3) Generic bindIn/bindDv have no congruence lemma: a row-polymorphic ({e}) function with sequential recursive calls probably hits the same gap as SW-6202's gap 1. Test and add if so.\n(4) Effect.bindCong duplicates Quot.funext's proof because core can't import it; moving Quot.funext into core would dedupe (Effect/Laws.sw could use it too).\nSonnet for (1) and (2); (3) and (4) are std core, Opus. Est. 40 min.\n",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6206,
+      "title": "decreasing: a used named equation on a recursive-call scrutinee probably still gives the internal error",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "effects-native",
+      "body": "From SW-6203 (7 Dec): if a named equation on a recursive-call scrutinee (match outer: walk ... with) is actually used inside the outer arm, the lifted helper must take it, and decreasing's %respects can't rewrite a parameter whose type mentions %rec; probably still the internal 'definitions decreasing generates were refused' error (untested: the lane's probe didn't elaborate). Reproduce first. Cheapest: a clear user-facing error naming the equation; full support would transport along the equation with J (rewriting dependent arguments together). Opus, est. 40 min.\n",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
