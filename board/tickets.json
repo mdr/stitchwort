@@ -1,5 +1,5 @@
 {
-  "next": 6192,
+  "next": 6193,
   "tickets": [
     {
       "id": 47,
@@ -46109,6 +46109,19 @@
       "labels": [],
       "epic": "editor-playground",
       "body": "From SW-6178 (7 Dec): `step n = 1` with an effectful `step` gives E-INSTANCE-NONE (no DecEq instance for {Fail} Nat), and the error spans the whole definition rather than the `=`. Point it at the operator, and say the left side performs an effect (suggest binding it with let first). Add a reject example. Sonnet or DeepSeek, est. 20 min.\n",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6192,
+      "title": "Vec brackets in printed goals don't round-trip: an extracted lemma [x, y, ..v] = [y, x, ..v] re-checks as Lists",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "Found verifying SW-6187 (7 Dec); caused by SW-6186's printer. goal_index::lemmas_check_as_the_same_goal fails on examples/goals/vec-brackets.sw: the extracted lemma for twoMoreGoal1 prints `[x, y, ..v] = [y, x, ..v]` (v: Vec Nat n), but re-checked, with nothing fixing the type under =, the brackets are Lists (`[x, y, ..v.toList]`), so it is another goal. Printing a Vec as brackets must round-trip: print brackets only where the expected type is a Vec (as the lint does), or annotate where nothing fixes it (e.g. `([x, y, ..v]: Vec Nat (n + 2)) = …`, or only on the left side of =), in goals, hover and extracted lemmas alike. Keep the goals readable. Test: lemmas_check_as_the_same_goal passes on vec-brackets; rerecord goal snapshots. Opus (printer and round-trip judgement), est. 30 min.\n",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
