@@ -1,5 +1,5 @@
 {
-  "next": 6212,
+  "next": 6213,
   "tickets": [
     {
       "id": 47,
@@ -46428,15 +46428,18 @@
     {
       "id": 6210,
       "title": "decreasing through Effect.bindDv/bindIn: build the congruence proof in decreasing.rs (row-polymorphic recursion)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "effects-native",
-      "body": "From SW-6208 item 3 (7 Dec): decreasing can't follow recursion through Effect.bindDv / Effect.bindIn (row-polymorphic {e} functions): it asks for Effect.bindDvCong, which can't be stated in std (an equation between CompD d row b / CompIn row b computations is run, not compared: pure_first in check.rs; gap recorded in docs/proposals/effect-polymorphism.md ~1700). Orchestrator's call: option (b), decreasing.rs builds the congruence proof for Effect.bindDv and Effect.bindIn itself as Eq.cong over Quot.funext (now in core, SW-6208), and the message stops pointing at an unstatable lemma.\nProbe (accept example examples/accept/decreasing-effect-row.sw, failing before):\n  def f (n: Nat) (g: Nat -> {e} Nat): {e} Nat\n      decreasing n\n  :=\n    match n with\n      | Zero => g 0\n      | Succ m =>\n        let a := f m g\n        let b := f m g\n        a + b\nOpus, est. 45 min.\n",
+      "body": "From SW-6208 item 3 (7 Dec): decreasing can't follow recursion through Effect.bindDv / Effect.bindIn (row-polymorphic {e} functions): it asks for Effect.bindDvCong, which can't be stated in std (an equation between CompD d row b / CompIn row b computations is run, not compared: pure_first in check.rs; gap recorded in docs/proposals/effect-polymorphism.md ~1700). Orchestrator's call: option (b), decreasing.rs builds the congruence proof for Effect.bindDv and Effect.bindIn itself as Eq.cong over Quot.funext (now in core, SW-6208), and the message stops pointing at an unstatable lemma.\nProbe (accept example examples/accept/decreasing-effect-row.sw, failing before):\n  def f (n: Nat) (g: Nat -> {e} Nat): {e} Nat\n      decreasing n\n  :=\n    match n with\n      | Zero => g 0\n      | Succ m =>\n        let a := f m g\n        let b := f m g\n        a + b\nOpus, est. 45 min.\n\nMerged 7 Dec: congruence::lookup builds Eq.cong over Quot.funext for Effect.bindDv and Effect.bindIn (same validator as written lemmas; kernel checks); example decreasing-effect-row (bindDv via {e} param, bindIn via a row stored in a data type), failing before. Model result: Opus, worked, 15 min (est. 45).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "98051825d",
+        "47cb09ca6"
+      ]
     },
     {
       "id": 6211,
@@ -46447,6 +46450,19 @@
       "labels": [],
       "epic": "effects-native",
       "body": "From SW-6205/6208 item 5 (7 Dec), Sonnet: give effectful calls their own error span everywhere (SW-6205 set it in comp_app only inside decreasing functions; the general change moves many reject snapshot labels, e.g. effect-escape-dependent-type, let-bound-effectful-call, partial-escape-record, pipe-io-then-fail-method-not-allowed: re-record and check each label is better). Also dot::call_result typing other receivers only known by elaborating them. Est. 30 min.\n",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6212,
+      "title": "partial-stage-3.md 2.2 out of date on which rows get a divergence index",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "effects-native",
+      "body": "From SW-6210 (7 Dec): docs/proposals/partial-stage-3.md 2.2 says a row variable in {A | e} gets no divergence index, but in practice it gets one (a theorem over g: Nat -> {Fail | e} Nat reports e may be partial); only a row stored in a data type got none. Bring the section up to date with the code (effects.rs bind_term). Paper, Sonnet, est. 15 min.\n",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
