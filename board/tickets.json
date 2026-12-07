@@ -46261,15 +46261,17 @@
     {
       "id": 6199,
       "title": "E-REWRITE-NOTHING lost: reject/function-equations-computed-rewrite.sw checks on main",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "goal-as-written",
-      "body": "Found by SW-6198 (7 Dec): examples/reject/function-equations-computed-rewrite.sw (expect E-REWRITE-NOTHING: theorem sizeNil (n: Nat): size [] + n = n := rewrite size.eq1, where size [] computes so the arm equation has nothing to replace) now checks on main. Not a soundness issue (the theorem is true), but the error is lost and the rejected-examples test fails for EXAMPLES=rewrite. Suspects: SW-6111 (lazy natives: size [] + n may no longer compute before the rewrite looks), SW-6136, SW-5989. Read the rewrite's 'nothing to replace' test first; reproduce; fix; the example is the test. Sonnet, est. 25 min.\n",
+      "body": "Found by SW-6198 (7 Dec): examples/reject/function-equations-computed-rewrite.sw (expect E-REWRITE-NOTHING: theorem sizeNil (n: Nat): size [] + n = n := rewrite size.eq1, where size [] computes so the arm equation has nothing to replace) now checks on main. Not a soundness issue (the theorem is true), but the error is lost and the rejected-examples test fails for EXAMPLES=rewrite. Suspects: SW-6111 (lazy natives: size [] + n may no longer compute before the rewrite looks), SW-6136, SW-5989. Read the rewrite's 'nothing to replace' test first; reproduce; fix; the example is the test. Sonnet, est. 25 min.\n\nCause: lazy natives (SW-6111) keep `size [] + n` written, so the as-written search found `size []`; before, the goal was computed to `n = n`. Fix: a generated arm equation whose left side computes skips the as-written search (rewrite.rs computing_arm_equation). Example is the test; rewrite,function-equations accepted/rejected pass.",
       "created": "2026-12-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "d1e998e21"
+      ]
     },
     {
       "id": 6200,
