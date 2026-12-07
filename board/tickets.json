@@ -45888,15 +45888,21 @@
     {
       "id": 6177,
       "title": "Hashes depend on position in a std file: adding BiMap.any/all after BiMap.toList (SW-6176) moved every later BiMap hash (agreeSwap, Fits, inverse; 132 lines) though none mention them",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "Found reviewing SW-6176's prelude snapshot (6 Dec 2026). Names before line 189 of BiMap.sw kept their hashes; every name after moved, except instShow. Content addressing should make a definition's hash independent of unrelated neighbours. Reproduce on main with a trivial def inserted mid-file; find what is chained (a lifted-proof counter, a file-level context, early admission?); fix with a hash_stability test. Opus, est. 40 min.\n",
+      "body": "Found reviewing SW-6176's prelude snapshot (6 Dec 2026). Names before line 189 of BiMap.sw kept their hashes; every name after moved, except instShow. Content addressing should make a definition's hash independent of unrelated neighbours. Reproduce on main with a trivial def inserted mid-file; find what is chained (a lifted-proof counter, a file-level context, early admission?); fix with a hash_stability test. Opus, est. 40 min.\n\nMerged 7 Dec. Cause: home declarations carry every earlier sealed def as unfolding (sealed_before), hashed as written. Fix: hash only closure members the type/body can reach (reachable_unfolding). Fable review docs/reviews/SW-6177-hash-reach.md: merge; its two fixes added (indirect-reach tests, wording). ~330 Bag/BiMap hashes and 18 snapshots moved once. Model result: Opus, worked, 31 min (est. 40).",
       "created": "2026-12-06",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "3ec52b430",
+        "ce5b2c0cf",
+        "ea45bbe5f",
+        "34fac2d0b",
+        "803ce6cb5"
+      ]
     },
     {
       "id": 6178,
