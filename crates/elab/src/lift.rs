@@ -1208,6 +1208,27 @@ fn described(draft: &Draft) -> String {
     }
 }
 
+/// `E-DECREASING` for the equation `name` of a `match` on a recursive call
+/// (`binder`), used in `draft`.
+fn equation_of_call(draft: &Draft, binder: &Draft, name: &str) -> Diagnostic {
+    let mut d = Diagnostic::error(
+        "E-DECREASING",
+        format!(
+            "the equation `{name}` of a `match` on a recursive call can't be used in a \
+             definition with `decreasing` yet"
+        ),
+    )
+    .with_label(binder.span, format!("`{name}` is this `match`'s equation"));
+    if binder.span != draft.span {
+        d = d.with_label(draft.span, "it is used in here");
+    }
+    d.with_note(
+        "match on the call without using its equation, or move the `match` into a separate \
+         function that takes the call's result as a parameter (`finish (f x)`, where `finish` \
+         matches on its parameter)",
+    )
+}
+
 /// `E-MUTUAL-SIGNATURE` for `draft`, whose type mentions a definition that
 /// isn't finished; `reason` says which.
 fn mutual_signature(draft: &Draft, what: &str, reason: &str) -> Diagnostic {
@@ -2530,6 +2551,38 @@ impl Elaborator {
             }
             if !changed {
                 break;
+            }
+        }
+        // A `match`'s equation whose type mentions `%rec` (the `match` is on
+        // a recursive call) can't be a helper's parameter: `decreasing`'s
+        // `%respects` lemma compares the helper at two values of `%rec`, and
+        // the equation's type differs between them (SW-6206).
+        for (i, d) in drafts.iter().enumerate() {
+            let n = d.env.len();
+            let calls = |m: usize| index.get(&m).map(|&j| (spines[j].len(), used[j].clone()));
+            for &l in &caps[i] {
+                let Some(ty) = types[i][l].as_ref() else {
+                    continue;
+                };
+                let mut deps = BTreeSet::new();
+                uses(ty, n, &calls, &mut deps);
+                if !deps
+                    .iter()
+                    .any(|&v| d.names[v].to_string() == crate::decreasing::REC)
+                {
+                    continue;
+                }
+                // Only a named one: an unnamed `%found` is captured
+                // whether used or not, and is passed without trouble.
+                let binder = drafts.iter().find(|o| {
+                    o.columns
+                        .as_ref()
+                        .is_some_and(|(_, eqs)| eqs.contains(&Some(l)))
+                        && o.names.get(l) == Some(&d.names[l])
+                });
+                if let Some(binder) = binder {
+                    return Err(equation_of_call(d, binder, d.names[l].as_ref()));
+                }
             }
         }
         // Each one's captures, ordered by their types' dependencies, keeping
