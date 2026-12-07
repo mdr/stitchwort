@@ -273,6 +273,46 @@ fn a_file_with_an_error_still_runs_the_tests_that_dont_use_it() {
     assert_eq!(outcomes, ["passed", "failed", "failed", "failed"]);
 }
 
+/// A `decreasing` definition is admitted before the lemmas generated for
+/// it are checked, and `weird2`'s are refused (SW-2230), so its test must
+/// not run (SW-6204: it passed).
+#[test]
+fn a_decreasing_definition_whose_generated_lemmas_are_refused_fails_its_tests() {
+    let dir = std::env::temp_dir().join(format!(
+        "stitchwort-json-errors-{}-decreasing",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("t.sw"),
+        r#"def weird2 (n: Nat) (i: Nat): Nat
+    decreasing n - i
+:=
+  if h: i + 1 ≤ n then
+    (if big: (if i + 2 ≤ n then weird2 n (i + 2) else 0) < 100 then 1 else 0) + weird2 n (i + 1)
+  else 0
+
+test "uses weird2" := weird2 3 0 == 3
+test "independent" := 1 + 1 == 2
+"#,
+    )
+    .unwrap();
+    let (v, ok) = json(&dir, &["--json", "--no-cache"]);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(!ok);
+    let outcomes: Vec<_> = v["tests"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| (t["name"].as_str().unwrap(), t["outcome"].as_str().unwrap()))
+        .collect();
+    assert_eq!(
+        outcomes,
+        [("uses weird2", "failed"), ("independent", "passed")]
+    );
+}
+
 const LIB_WITH_AN_ERROR: &str = r#"namespace A
 
 def double (n: Nat): Nat := n + n

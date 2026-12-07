@@ -4652,6 +4652,19 @@ fn recompute_field_sorts(g: &Ev, group: &[DataId], members: &[(DataId, Vec<Ctor>
     Ok(())
 }
 
+/// Marks a declaration the elaborator admitted but then found it must
+/// refuse (a companion it generates for it was rejected) as failed, with no
+/// body, as if admission had failed: what uses it then fails too, rather
+/// than running a definition whose checking didn't finish. Does nothing to
+/// a declaration that isn't final.
+pub fn fail_admitted(g: &mut Kernel, id: DefId) {
+    let def = &mut g.env.defs_mut()[id.0];
+    if def.state == State::Final {
+        def.state = State::Failed;
+        def.body = None;
+    }
+}
+
 /// Marks every pending declaration failed. For an elaborator that gives up
 /// on a declaration before submitting its body or constructors: failing is
 /// always safe, and it stops later declarations tripping over a pending one.
