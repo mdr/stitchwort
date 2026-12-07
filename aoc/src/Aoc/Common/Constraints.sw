@@ -7,7 +7,7 @@
 --| proved (docs/reviews/constraint-solver-review.md).
 
 namespace Aoc.Common
-import Std (Bag, List, Map, Nat, Option, Set)
+import Std (List, Map, Nat, Option, Set)
 
 --| A complete assignment: a value for every variable.
 type Assignment (v d: Type) [auto ordV: Ord v] = Map v d
@@ -19,12 +19,12 @@ type Domain (d: Type) [auto ordD: Ord d] =
   | Within (candidates: Set d)
   | Excluding (removed: Set d)
 
---| Candidates to rule out: those listed, those not listed, or those `keep` rejects. `Keep` costs
---| the size of `values`, `KeepOnly` the variable's candidate count.
+--| Candidates to rule out: those in `values`, those not in `values`, or those `keep` rejects.
+--| `Keep` costs the size of `values`, `KeepWhere` the variable's candidate count.
 type Pruning (v d: Type) [auto ordD: Ord d] =
   | Remove (variable: v) (values: Set d)
   | Keep (variable: v) (values: Set d)
-  | KeepOnly (variable: v) (keep: d → Bool)
+  | KeepWhere (variable: v) (keep: d → Bool)
 
 --| Every variable's candidates. Constraints read it through `candidates`, `count` and `value`,
 --| and change it only through prunings, so candidates only ever shrink. `size` counts the
@@ -91,7 +91,7 @@ def Store.apply [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (prunin
   match pruning with
     | Keep variable values =>
       if variable ∈ store.variables then narrowTo variable (values.filter (admits variable)) else Some store
-    | KeepOnly variable keep =>
+    | KeepWhere variable keep =>
       if variable ∈ store.variables then narrowTo variable ((store.candidates variable).filter keep) else Some store
     | Remove variable values =>
       if variable ∉ store.variables || !values.any (admits variable) then Some store
@@ -139,8 +139,8 @@ def Constraint.link [auto ordV: Ord v] [auto ordD: Ord d] (first second: v) (rel
       | Some one, Some other => related one other
       | _, _ => False,
   narrow = store _ =>
-    let forward := (store.value first).map (one => KeepOnly second (related one))
-    let backward := (store.value second).map (other => KeepOnly first (one => related one other))
+    let forward := (store.value first).map (one => KeepWhere second (related one))
+    let backward := (store.value second).map (other => KeepWhere first (one => related one other))
     [..forward.toList, ..backward.toList]
 }
 
@@ -167,8 +167,8 @@ def Constraint.linkFully [auto ordV: Ord v] [auto ordD: Ord d] (first second: v)
       let firsts := store.candidates first
       let seconds := store.candidates second
       [
-        KeepOnly second (other => firsts.any (one => related one other)),
-        KeepOnly first (one => seconds.any (other => related one other))
+        KeepWhere second (other => firsts.any (one => related one other)),
+        KeepWhere first (one => seconds.any (other => related one other))
       ]
   }
 
@@ -213,30 +213,30 @@ def Constraint.checkOnly [auto ordV: Ord v] [auto ordD: Ord d] (constraint: Cons
 def Constraint.is [auto ordV: Ord v] [auto ordD: Ord d] (variable: v) (value: d): Constraint v d := {
   scope = [variable],
   wake = WhenSettled,
-  holds = assignment => assignment.get variable == Some value,
+  holds = (.get variable == Some value),
   narrow = _ _ => [Keep variable (Set.singleton value)]
 }
 
 --| A constraint's place in the queue: its scope's length, then its place in the problem, so
 --| narrow constraints run first and a wide one sees the changes of many at once.
-type Key = (Nat, Nat)
+type Propagation.Key = (Nat, Nat)
 
-type Watcher = { key: Key, wake: Wake }
+type Propagation.Watcher = { key: Propagation.Key, wake: Wake }
 
 --| The problem's constraints by key, and which watch each variable.
-type Network (v d: Type) [auto ordV: Ord v] [auto ordD: Ord d] = {
-  constraints: Map Key (Constraint v d),
-  watchers: Map v (List Watcher)
+type Propagation.Network (v d: Type) [auto ordV: Ord v] [auto ordD: Ord d] = {
+  constraints: Map Propagation.Key (Constraint v d),
+  watchers: Map v (List Propagation.Watcher)
 }
 
 --| The constraints still to run, with the variables in each one's scope that changed since it
 --| last ran.
-type Agenda (v: Type) [auto ordV: Ord v] = {
-  queue: Set Key,
-  changed: Map Key (Set v)
+type Propagation.Agenda (v: Type) [auto ordV: Ord v] = {
+  queue: Set Propagation.Key,
+  changed: Map Propagation.Key (Set v)
 }
 
-def Problem.network [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d): Network v d :=
+def Problem.network [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d): Propagation.Network v d :=
   let keyed := problem.constraints.withIndex.map (entry => ((entry.snd.scope.length, entry.fst), entry.snd))
   {
     constraints = keyed.toMap,
@@ -245,18 +245,20 @@ def Problem.network [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
         watched.insertWith variable [{ key = entry.fst, wake = entry.snd.wake }] (new old => new ++ old)))
   }
 
-def Agenda.add [auto ordV: Ord v] (agenda: Agenda v) (key: Key) (variables: Set v): Agenda v :=
+def Propagation.Agenda.add [auto ordV: Ord v] (agenda: Propagation.Agenda v) (key: Propagation.Key) (variables: Set v):
+    Propagation.Agenda v :=
   { queue = agenda.queue.insert key, changed = agenda.changed.insertWith key variables Set.union }
 
 --| Every constraint, told that all its variables changed.
-def Network.everything [auto ordV: Ord v] [auto ordD: Ord d] (network: Network v d): Agenda v :=
+def Propagation.Network.everything [auto ordV: Ord v] [auto ordD: Ord d] (network: Propagation.Network v d):
+    Propagation.Agenda v :=
   network.constraints.foldLeft { queue = Set.empty, changed = Map.empty } (agenda key constraint =>
     agenda.add key constraint.scope.toSet)
 
 --| `agenda` with the constraints `variable`'s change in `store` wakes.
-def Network.wake [auto ordV: Ord v] [auto ordD: Ord d] (network: Network v d) (store: Store v d)
-    (agenda: Agenda v) (variable: v):
-    Agenda v :=
+def Propagation.Network.wake [auto ordV: Ord v] [auto ordD: Ord d] (network: Propagation.Network v d) (store: Store v d)
+    (agenda: Propagation.Agenda v) (variable: v):
+    Propagation.Agenda v :=
   let settled := store.count variable == 1
   (network.watchers.get variable).getOrElse []
     |> .foldLeft agenda (acc watcher =>
@@ -266,15 +268,15 @@ def Network.wake [auto ordV: Ord v] [auto ordD: Ord d] (network: Network v d) (s
 
 --| Runs the constraints on the agenda, narrowest first, each told what changed, until none is
 --| left; `None` when one leaves a variable no candidate.
-def Network.propagate [auto ordV: Ord v] [auto ordD: Ord d] (network: Network v d)
-    (agenda: Agenda v) (store: Store v d):
+def Propagation.Network.propagate [auto ordV: Ord v] [auto ordD: Ord d] (network: Propagation.Network v d)
+    (agenda: Propagation.Agenda v) (store: Store v d):
     Option (Store v d)
     decreasing (store.size, agenda.queue.size)
 :=
   match popped: agenda.queue.popMin with
     | None => Some store
     | Some (key, queue) =>
-      let rest: Agenda v := { queue, changed = agenda.changed.remove key }
+      let rest: Propagation.Agenda v := { queue, changed = agenda.changed.remove key }
       let shorter := Set.sizePopMin agenda.queue key queue popped
       match network.constraints.get key with
         | None => network.propagate rest store [decreasing := Nat.LexLess.Second byComputing shorter]
@@ -291,16 +293,13 @@ def Problem.leaf [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (s
     List (Assignment v d) :=
   let values := problem.variables.filterMap (variable => (store.value variable).map (value => (variable, value)))
   let assignment := values.toMap
-  if values.length == problem.variables.length
-    && problem.constraints.all (constraint => constraint.holds assignment) then
-    [assignment]
-  else []
+  if values.length == problem.variables.length && problem.constraints.all (.holds assignment) then [assignment] else []
 
 --| Solutions within `store`, at most `limit` of them if one is given. `pending` holds the variables
 --| not yet branched on; branching on the unsettled one with the fewest candidates, then on each of
 --| them in turn, settles it for good.
-def Problem.search [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (network: Network v d)
-    (limit: Option Nat) (pending: Set v) (agenda: Agenda v) (store: Store v d):
+def Problem.search [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (network: Propagation.Network v d)
+    (limit: Option Nat) (pending: Set v) (agenda: Propagation.Agenda v) (store: Store v d):
     List (Assignment v d)
     decreasing pending.size
 :=
@@ -336,6 +335,15 @@ def Problem.solutions [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v 
   let network := problem.network
   problem.search network None problem.variables.toSet network.everything problem.store
 
---| The solution, if there is exactly one; search stops at a second.
-def Problem.only [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d): Option (Assignment v d) :=
-  (problem.solutionsUpTo 2).only
+--| Whether a problem has no solution, exactly one, or more: then the first two found.
+type Uniqueness (a: Type) =
+  | NoSolution
+  | OneSolution (solution: a)
+  | SeveralSolutions (first: a) (second: a)
+
+--| Search stops at a second solution.
+def Problem.only [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d): Uniqueness (Assignment v d) :=
+  match problem.solutionsUpTo 2 with
+    | [solution] => OneSolution solution
+    | [first, second, .._] => SeveralSolutions first second
+    | [] => NoSolution

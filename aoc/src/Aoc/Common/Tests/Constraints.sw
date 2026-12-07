@@ -1,6 +1,6 @@
 namespace Aoc.Common.Tests
-import Aoc.Common (Constraint, Position, Problem)
-import Std (List, Map, Nat, Option, Set, Text)
+import Aoc.Common (Constraint, Position, Problem, Uniqueness)
+import Std (List, Map, Nat, Set, Text)
 
 def gap (a b: Nat): Nat := if a > b then a - b else b - a
 
@@ -32,19 +32,15 @@ def diagonals (size: Nat): List (Constraint Nat Nat) :=
 --| One queen a row on a `size` by `size` board, each variable a row's column, no two sharing a
 --| column.
 def queens (size: Nat): Problem Nat Nat :=
-  let columns := (List.range 0 size).toSet
+  let columns := (0 ..< size).toSet
   let values := (_: Nat) => columns
-  {
-    variables = List.range 0 size,
-    values,
-    constraints = [Constraint.allDifferent (List.range 0 size), ..diagonals size]
-  }
+  { variables = 0 ..< size, values, constraints = [Constraint.allDifferent (0 ..< size), ..diagonals size] }
 
 test "four queens have two placements" := (queens 4).solutions.length == 2
 test "eight queens have 92 placements" := (queens 8).solutions.length == 92
 test "eight queens' first placement" := (queens 8).solutionsUpTo 1 |> .map (.values) == [[0, 4, 7, 5, 2, 6, 1, 3]]
 
-def digits: Set Nat := (List.range 1 10).toSet
+def digits: Set Nat := (1 ..< 10).toSet
 
 --| A grid's cells, each row given as nine characters, `.` for blank.
 def sudoku (rows: List Text): Problem Position Nat :=
@@ -71,12 +67,16 @@ def gridRows (solution: Map Position Nat): List Text :=
   [ for row in 0 ..< 9 =>
     [for column in 0 ..< 9 => (solution.get { row, column }).getOrElse 0].map (.toText) |> Text.concat ]
 
-test "the Sudoku has one solution, the published one" := (sudoku puzzle).only.map gridRows == Some answer
+test "the Sudoku has one solution, the published one" := match (sudoku puzzle).only with
+  | OneSolution solution => gridRows solution == answer
+  | _ => False
+test "an empty board has several solutions" := (queens 8).only |> matches | SeveralSolutions _ _
+test "two queens have no solution" := (queens 2).only |> matches | NoSolution
 
 def bits: Set Nat := [0, 1].toSet
 
 test "ten free bits have 1,024 solutions" :=
-  ({ variables = List.range 0 10, values = _ => bits, constraints = [] }: Problem Nat Nat).solutions.length == 1024
+  ({ variables = 0 ..< 10, values = _ => bits, constraints = [] }: Problem Nat Nat).solutions.length == 1024
 
 def below: Problem Nat Nat :=
   { variables = [0, 1], values = _ => [0, 1, 2].toSet, constraints = [Constraint.link 0 1 (one other => one < other)] }
@@ -90,7 +90,7 @@ test "up to n is the first n" := (queens 8).solutionsUpTo 5 == (queens 8).soluti
 
 def queensFully (size: Nat): Problem Nat Nat := { queens size |
   constraints = [
-    Constraint.allDifferent (List.range 0 size),
+    Constraint.allDifferent (0 ..< size),
     ..[ for first in 0 ..< size,
             second in 0 ..< size,
             if first < second =>
@@ -121,7 +121,7 @@ test "neighbours must be neighbours both ways" :=
 
 --| Queens with the columns told apart pairwise, and the `allDifferent` only checked.
 def queensPairwise (size: Nat): Problem Nat Nat :=
-  let rows := List.range 0 size
+  let rows := (0 ..< size)
   let apart := rows.pairs.map (match | (first, second) => Constraint.different first second)
   { queens size | constraints = [..diagonals size, ..apart, (Constraint.allDifferent rows).checkOnly] }
 
