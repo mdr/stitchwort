@@ -37924,7 +37924,7 @@
     {
       "id": 5616,
       "title": "hash_stability: whether project-cost-pilot's snapshot lists Std.List.reverseOnto.time depends on something other than the source (SW-5608 removed the line, the next run on main brought it back with the same hash): find what (lazy loading of std/Text/Time.sw, cache state, order) and make the listing deterministic",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -37932,10 +37932,13 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "2 Dec 2026, verifying SW-5612 part 2. Same hash 8608cb80… in both the prelude and the pilot.",
+      "body": "2 Dec 2026, verifying SW-5612 part 2. Same hash 8608cb80… in both the prelude and the pilot.\n\nClosed 7 Dec: not reproduced in 7 runs (cold/warm cache, tiers); cause inferred as the duplicate time-function entry fixed by SW-5727 (3 Dec), after all three flips. Regression test check_cache::what_a_program_declares_does_not_depend_on_the_cache fails with SW-5727 disabled. Snapshot unchanged (reverseOnto.time belongs to the prelude). Model result: Sonnet, worked, 9 min (est. 30).",
       "created": "2026-12-02",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "6806cc8b2",
+        "8862a641a"
+      ]
     },
     {
       "id": 5617,
