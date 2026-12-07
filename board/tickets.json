@@ -46909,13 +46909,13 @@
     {
       "id": 6238,
       "title": "[Sonnet] Constraint solver proofs step 1: gap fixes G1-G3, G4-G5 doc wording, VectorSpace laws as fields with Neg parent; Place gets Add/Sub/Neg (constraint-solver-proofs.md)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "proof"
       ],
-      "body": "Matt 7 Dec (docs/reviews/constraint-solver-proofs.md, Decisions): proceed with steps 1-5. Requested by the AoC 2018 session. Statements are Fable's drafts: a false one stops the lane and goes to Matt (D3688/D3682). ~20 min.",
+      "body": "Matt 7 Dec (docs/reviews/constraint-solver-proofs.md, Decisions): proceed with steps 1-5. Requested by the AoC 2018 session. Statements are Fable's drafts: a false one stops the lane and goes to Matt (D3688/D3682). ~20 min.\n\nStep 1 done on lane/SW-6238: G1 allDifferent newly from variables filter, G2 solve coefficient == 1, G3 leaf via isSome, G4/G5 docs; VectorSpace laws as fields (Neg parent); Place Add/Sub/Neg proved. Aoc.Common 136 pass, Day07 23 pass.",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
