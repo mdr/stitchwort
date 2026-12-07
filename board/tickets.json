@@ -46338,15 +46338,17 @@
     {
       "id": 6204,
       "title": "stitchwort test reports tests passed when a definition they use failed with an internal decreasing error",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "effects-native",
-      "body": "From the AoC 2018 session (7 Dec, not minimised): while Descriptions.locate (AoC 2026 day 7) failed with SW-6203's internal E-DECREASING error, `stitchwort test Aoc.Year2026.Day07` reported the tests depending on it as passed (\"15 passed\") instead of not run; with other errors in the same function they showed as not run. A test must never pass when a definition it depends on failed to check. Reproduce with SW-6203's repro plus a test using walk; find why this error kind doesn't mark the definition failed for the test runner (likely the definition is admitted before the generated decreasing definitions are refused). Sonnet, est. 25 min.\n",
+      "body": "From the AoC 2018 session (7 Dec, not minimised): while Descriptions.locate (AoC 2026 day 7) failed with SW-6203's internal E-DECREASING error, `stitchwort test Aoc.Year2026.Day07` reported the tests depending on it as passed (\"15 passed\") instead of not run; with other errors in the same function they showed as not run. A test must never pass when a definition it depends on failed to check. Reproduce with SW-6203's repro plus a test using walk; find why this error kind doesn't mark the definition failed for the test runner (likely the definition is admitted before the generated decreasing definitions are refused). Sonnet, est. 25 min.\n\nCause: decreasing_definition admits f (decreasing_wrapper) before respects/unfold/run-body are generated; a refusal there left f Final, so tests ran. Fix: kernel::fail_admitted on any Err after the wrapper (decreasing_group). Repro without SW-6203's fix, and SW-2230's weird2 (still refused). Test: tools::test_json::a_decreasing_definition_whose_generated_lemmas_are_refused_fails_its_tests. Not covered: equations/derive/lifted-helper paths (not admitted-then-refused in the same way; not checked in depth).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "26ff6015e"
+      ]
     },
     {
       "id": 6205,
