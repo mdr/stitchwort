@@ -1,5 +1,5 @@
 {
-  "next": 6210,
+  "next": 6212,
   "tickets": [
     {
       "id": 47,
@@ -46400,15 +46400,17 @@
     {
       "id": 6208,
       "title": "Effect.bindDvCong (row-polymorphic decreasing through binds); Quot.funext into core; effectful call spans everywhere",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "effects-native",
-      "body": "Rest of SW-6205 (7 Dec), std core, Opus:\n(3) Effect.bindDvCong (and bindInCong if needed): confirmed gap. Probe:\n  def f (n: Nat) (g: Nat -> {e} Nat): {e} Nat\n      decreasing n\n  :=\n    match n with\n      | Zero => g 0\n      | Succ m =>\n        let a := f m g\n        let b := f m g\n        a + b\n→ E-DECREASING \"f is called inside a function passed to Effect.bindDv, and there is no Effect.bindDvCong\". Add the lemma(s) beside bindDv/bindIn with the shape decreasing expects (as SW-6202's Effect.bindCong); the probe as an accept example.\n(4) Effect.bindCong re-proves Quot.funext because core can't import it: move Quot.funext into core so both use it.\n(5) Separate, Sonnet: effectful calls' own error span everywhere (SW-6205 set it only in decreasing functions; the general change moves many reject snapshot labels, e.g. effect-escape-dependent-type, let-bound-effectful-call: re-record and check each is better). And dot::call_result typing other receivers only known by elaborating them.\nEst. 40 min (3+4), 30 min (5).\n",
+      "body": "Rest of SW-6205 (7 Dec), std core, Opus:\n(3) Effect.bindDvCong (and bindInCong if needed): confirmed gap. Probe:\n  def f (n: Nat) (g: Nat -> {e} Nat): {e} Nat\n      decreasing n\n  :=\n    match n with\n      | Zero => g 0\n      | Succ m =>\n        let a := f m g\n        let b := f m g\n        a + b\n→ E-DECREASING \"f is called inside a function passed to Effect.bindDv, and there is no Effect.bindDvCong\". Add the lemma(s) beside bindDv/bindIn with the shape decreasing expects (as SW-6202's Effect.bindCong); the probe as an accept example.\n(4) Effect.bindCong re-proves Quot.funext because core can't import it: move Quot.funext into core so both use it.\n(5) Separate, Sonnet: effectful calls' own error span everywhere (SW-6205 set it only in decreasing functions; the general change moves many reject snapshot labels, e.g. effect-escape-dependent-type, let-bound-effectful-call: re-record and check each is better). And dot::call_result typing other receivers only known by elaborating them.\nEst. 40 min (3+4), 30 min (5).\n\nMerged 7 Dec: item 4 (Quot.funext + Pointwise/Functions/evalAt/rebuild moved to core/Equality.sw, names and statements unchanged; Effect.bindCong uses it; only its hash moved; axioms: Quot.sound only). Item 3 stuck (bindDvCong unstatable) -> SW-6210 option (b), orchestrator call. Item 5 -> SW-6211. Model result: Opus, needed escalation (item 3 not statable; ~45 min lost, brief did not warn), 147 min (est. 40).",
       "created": "2026-12-07",
       "updated": "2026-12-07",
-      "commits": []
+      "commits": [
+        "1a488a6b8"
+      ]
     },
     {
       "id": 6209,
@@ -46419,6 +46421,32 @@
       "labels": [],
       "epic": "effects-native",
       "body": "From SW-6207 (7 Dec): (1) the pair's auto proves 'first part stayed the same' only by computation; the triple/four-tuple search also proves it from hypotheses in scope. Give the pair the same. (2) byComputing's message on a goal stuck at 'if m <= m' on a variable could suggest arithmetic. Sonnet, est. 25 min.\n",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6210,
+      "title": "decreasing through Effect.bindDv/bindIn: build the congruence proof in decreasing.rs (row-polymorphic recursion)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "effects-native",
+      "body": "From SW-6208 item 3 (7 Dec): decreasing can't follow recursion through Effect.bindDv / Effect.bindIn (row-polymorphic {e} functions): it asks for Effect.bindDvCong, which can't be stated in std (an equation between CompD d row b / CompIn row b computations is run, not compared: pure_first in check.rs; gap recorded in docs/proposals/effect-polymorphism.md ~1700). Orchestrator's call: option (b), decreasing.rs builds the congruence proof for Effect.bindDv and Effect.bindIn itself as Eq.cong over Quot.funext (now in core, SW-6208), and the message stops pointing at an unstatable lemma.\nProbe (accept example examples/accept/decreasing-effect-row.sw, failing before):\n  def f (n: Nat) (g: Nat -> {e} Nat): {e} Nat\n      decreasing n\n  :=\n    match n with\n      | Zero => g 0\n      | Succ m =>\n        let a := f m g\n        let b := f m g\n        a + b\nOpus, est. 45 min.\n",
+      "created": "2026-12-07",
+      "updated": "2026-12-07",
+      "commits": []
+    },
+    {
+      "id": 6211,
+      "title": "Effectful calls get their own error span everywhere; dot::call_result for receivers known only by elaborating",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "effects-native",
+      "body": "From SW-6205/6208 item 5 (7 Dec), Sonnet: give effectful calls their own error span everywhere (SW-6205 set it in comp_app only inside decreasing functions; the general change moves many reject snapshot labels, e.g. effect-escape-dependent-type, let-bound-effectful-call, partial-escape-record, pipe-io-then-fail-method-not-allowed: re-record and check each label is better). Also dot::call_result typing other receivers only known by elaborating them. Est. 30 min.\n",
       "created": "2026-12-07",
       "updated": "2026-12-07",
       "commits": []
