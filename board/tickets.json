@@ -46064,8 +46064,8 @@
     {
       "id": 6188,
       "title": "Vec.sw: allow L-VEC-BRACKETS on Vec.append own definition and lemmas; lint --std --fix refuses two Vec.sw edits that check by hand",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
@@ -46077,8 +46077,8 @@
     {
       "id": 6189,
       "title": "Generic Neg lemmas duplicate CommutativeRing ones: make one set aliases of the other",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
