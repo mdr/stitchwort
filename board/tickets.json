@@ -47181,7 +47181,7 @@
       "labels": [
         "bug"
       ],
-      "body": "",
+      "body": "Stopped before changing code (brief: stop if tools/fmt prints it the old way). Cause: body_after_in (crates/fmt/src/printer/rules.rs ~1160) lets a calc join the := line without checking its first expression fits (the opens option), so a long first term breaks in place; tools/fmt has the same in Expr.lambdaHug (Rules.sw:1159, Slice6a includes let and calc). Proposed fix in both: calc joins the line only when calc and its first expression fit flat there, else the whole calc goes below at 2 (steps +2 from calc), as the Rules.sw doc comment already says.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": []
