@@ -1,5 +1,5 @@
 {
-  "next": 6252,
+  "next": 6256,
   "tickets": [
     {
       "id": 47,
@@ -46973,16 +46973,18 @@
     {
       "id": 6242,
       "title": "[Opus] Constraint solver proofs step 5: Linear givenHolds/scaleHolds/minusHolds, reduceConsequences, reduceNone, solveForced, solveNone, linearSystemLawful",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "proof"
       ],
-      "body": "Matt 7 Dec (docs/reviews/constraint-solver-proofs.md, Decisions): proceed with steps 1-5. Requested by the AoC 2018 session. Statements are Fable's drafts: a false one stops the lane and goes to Matt (D3688/D3682). ~2 h. After step 4.",
+      "body": "Matt 7 Dec (docs/reviews/constraint-solver-proofs.md, Decisions): proceed with steps 1-5. Requested by the AoC 2018 session. Statements are Fable's drafts: a false one stops the lane and goes to Matt (D3688/D3682). ~2 h. After step 4.\n\nMerged 8 Dec. Statements as drafted (binders filled, no extra hypotheses; orchestrator checked); linearSystemLawful stated as Constraint.Lawful. Model result: Opus, worked, 25 min (est. 120).",
       "created": "2026-12-07",
-      "updated": "2026-12-07",
-      "commits": []
+      "updated": "2026-12-08",
+      "commits": [
+        "c0b54e69a"
+      ]
     },
     {
       "id": 6243,
@@ -47045,7 +47047,7 @@
     {
       "id": 6247,
       "title": "[Opus] Constraint solver proofs step 7: search soundness, then completeness, take and only; invariant 'non-pending variables stay settled' (constraint-solver-proofs.md)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -47053,7 +47055,7 @@
       ],
       "body": "Matt 7 Dec (D4006, chat): yes, search should be proved correct as well; overnight after step 5. Statements are Fable's drafts: a false one stops the lane (D3688/D3682). ~90 min est.",
       "created": "2026-12-07",
-      "updated": "2026-12-07",
+      "updated": "2026-12-08",
       "commits": []
     },
     {
@@ -47107,9 +47109,65 @@
       "labels": [
         "std"
       ],
-      "body": "",
+      "body": "Also from SW-6242: Add.addRightComm (x + y + z = x + z + y), Map.insertAfterRemove, a fold-over-map-entries insert lemma.",
       "created": "2026-12-07",
-      "updated": "2026-12-07",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6252,
+      "title": "[Opus] ¬∀ (x: T) => … is a parse error (E-PARSE expected an expression, found ∀); ¬ should take a binder like other prefix operators, or the error should suggest ¬(∀ …) (SW-6242 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "bug"
+      ],
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6253,
+      "title": "[Opus] lawfulOfPermits _ _ (lambda) as an argument: the propagator argument isn't solved from the expected type before the lambda is checked, giving E-UNSOLVED (SW-6242 finding; worked round with a separate theorem)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "bug"
+      ],
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6254,
+      "title": "[Sonnet] stitchwort fmt reflows let x: T := calc <long first term> badly (:= calc first, split across lines) (SW-6242 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "bug"
+      ],
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6255,
+      "title": "[DeepSeek] stitchwort lint FILE.sw on a project file fails with E-FILE-MODE; resolve the project or say to pass the namespace (SW-6242 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "bug"
+      ],
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
       "commits": []
     }
   ]
