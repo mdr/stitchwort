@@ -5,9 +5,9 @@
 --| number or multiplying by a positive one keeps the order ([`Rat.compareAdd`],
 --| [`Rat.compareMulPos`]).
 -- A file of its own, apart from Rat.sw, so that programs using `Rat`'s
--- operations don't check these. The proofs chain the `Add` and `Mul` laws
--- rather than use `algebra` at `Rat`: a library file gets that only where it
--- loads std/Ring/Generic.sw.
+-- operations don't check these. A library file built on Rat.sw that writes
+-- `algebra` loads std/Ring/Generic.sw, so `algebra` works at `Rat` here (the
+-- proofs of `mulInvMul` and `mulMulInv`); Rat.sw itself can't use it.
 
 --| Multiplying by 0 gives 0.
 theorem Rat.mulZero ∀ (x: Rat): x * Rat.zero = Rat.zero :=
@@ -28,13 +28,11 @@ theorem Rat.invNonzero ∀ (x: Rat) (nonzero: x ≠ Rat.zero): x.inv ≠ Rat.zer
 
 --| Multiplying by the reciprocal and then by the number gives back what was
 --| multiplied: `(a * x.inv) * x = a`.
-theorem Rat.mulInvMul ∀ (a x: Rat) (nonzero: x ≠ Rat.zero): a * x.inv * x = a :=
-  Eq.trans (Rat.mulAssoc a x.inv x) (Eq.trans (Eq.cong (t => Rat.mul a t) (Rat.invMul x nonzero)) (Rat.mulOne a))
+theorem Rat.mulInvMul ∀ (a x: Rat) (nonzero: x ≠ Rat.zero): a * x.inv * x = a := algebra [a * Rat.invMul x nonzero]
 
 --| Multiplying by the number and then by its reciprocal gives back what was
 --| multiplied: `(a * x) * x.inv = a`.
-theorem Rat.mulMulInv ∀ (a x: Rat) (nonzero: x ≠ Rat.zero): a * x * x.inv = a :=
-  Eq.trans (Rat.mulAssoc a x x.inv) (Eq.trans (Eq.cong (t => Rat.mul a t) (Rat.mulInv x nonzero)) (Rat.mulOne a))
+theorem Rat.mulMulInv ∀ (a x: Rat) (nonzero: x ≠ Rat.zero): a * x * x.inv = a := algebra [a * Rat.mulInv x nonzero]
 
 --| Taking the reciprocal twice gives back the number.
 theorem Rat.invInv ∀ (x: Rat): x.inv.inv = x := Field.invInv x

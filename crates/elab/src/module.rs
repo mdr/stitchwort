@@ -4330,8 +4330,9 @@ pub(crate) static REWRITE_MARKER: std::sync::LazyLock<ast::Name> =
 
 /// A reference no declaration can have: `algebra` is here. A program's
 /// module loads the library for `algebra` at any commutative ring
-/// (`ring::GENERIC_NAMES`); a library file doesn't, as for
-/// [`REWRITE_MARKER`]: `CommutativeRing`'s instances are built on files
+/// (`ring::GENERIC_NAMES`); a library file's edge to it is made by the
+/// library index (`ring::INSTANCE_NAMES`), only where the file is built on
+/// an instance's file, since `CommutativeRing`'s instances are built on files
 /// that use `algebra`.
 pub(crate) static RING_MARKER: std::sync::LazyLock<ast::Name> =
     std::sync::LazyLock::new(|| ast::Name {

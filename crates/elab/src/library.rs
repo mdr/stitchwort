@@ -293,6 +293,8 @@ impl LibraryIndex {
         // The files that write a range, whose `Int` reading is in a file of
         // its own (`Int/Range.sw`), itself built on files with ranges.
         let mut ranges: Vec<usize> = Vec::new();
+        // The files that write `algebra`.
+        let mut rings: Vec<usize> = Vec::new();
         for (f, file) in index.files.iter().enumerate() {
             let mut n = Needs::default();
             // The file's own imports are in scope for its references, so a
@@ -309,6 +311,11 @@ impl LibraryIndex {
                     {
                         ranges.push(f);
                         continue;
+                    }
+                    if matches!(&r, Ref::Name(name) if std::ptr::eq(*name, &*crate::module::RING_MARKER))
+                        && rings.last() != Some(&f)
+                    {
+                        rings.push(f);
                     }
                     // Library files don't load it for a literal (`dependencies`).
                     if matches!(&r, Ref::Name(name) if std::ptr::eq(*name, &*crate::module::PREPEND_LIST)
@@ -339,6 +346,30 @@ impl LibraryIndex {
             for f in ranges {
                 if !below.contains(&f) && !index.files[f].edges.contains(&int_range) {
                     index.files[f].edges.push(int_range);
+                }
+            }
+        }
+        // A file that writes `algebra` and needs a file with a ring
+        // instance (`Rat`'s, `Mod`'s) may use it at that type, which needs
+        // `Std.Ring.prove`'s file (the program case is `dependencies`). Not
+        // a file that file is built on, which would be a cycle: the ring
+        // files and the instances' own files (these write `algebra` at
+        // `Nat` and `Int` only).
+        if let Some(generic) = index.owner("Std.Ring.prove") {
+            let below = index.closure(&BTreeSet::from([generic]), &|_| false);
+            let instances: BTreeSet<usize> = crate::ring::INSTANCE_NAMES
+                .iter()
+                .filter_map(|name| index.owner(name))
+                .collect();
+            for f in rings {
+                if below.contains(&f) || index.files[f].edges.contains(&generic) {
+                    continue;
+                }
+                let reach = index.closure(&BTreeSet::from([f]), &|_| false);
+                if reach.iter().any(|r| *r != f && instances.contains(r)) {
+                    let edges = &mut index.files[f].edges;
+                    edges.push(generic);
+                    edges.sort_unstable();
                 }
             }
         }

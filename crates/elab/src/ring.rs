@@ -82,10 +82,10 @@ pub(crate) static LIBRARY_NAMES: LazyLock<Vec<ast::Name>> = LazyLock::new(|| nam
 
 /// The names `algebra` at a type with a `CommutativeRing` instance uses
 /// (std/Ring/Generic.sw). A program loads them wherever `algebra` is
-/// written; a library file doesn't, since the interface's instances are
-/// built on files that use `algebra` (an edge back would be a cycle), so
-/// there `algebra` works at such a type only where the file loads them
-/// anyway ([`crate::module::RING_MARKER`]).
+/// written; a library file gets them as an edge of its own in the library
+/// index ([`INSTANCE_NAMES`]), unless that would be a cycle, since the
+/// interface's instances are built on files that use `algebra`
+/// ([`crate::module::RING_MARKER`]).
 const GENERIC: &[&str] = &[
     "Std.CommutativeRing",
     "Std.Ring.prove",
@@ -96,6 +96,13 @@ const GENERIC: &[&str] = &[
 ];
 
 pub(crate) static GENERIC_NAMES: LazyLock<Vec<ast::Name>> = LazyLock::new(|| names(GENERIC));
+
+/// The `CommutativeRing` instances other than `Int`'s, by name. A library
+/// file that writes `algebra` and is built on the file of one of these
+/// loads std/Ring/Generic.sw too ([`crate::library::LibraryIndex`]), so it
+/// can use `algebra` at that type. A new instance is listed here.
+pub(crate) const INSTANCE_NAMES: &[&str] =
+    &["Std.Rat.instCommutativeRing", "Std.Mod.instCommutativeRing"];
 
 fn names(texts: &[&str]) -> Vec<ast::Name> {
     texts
