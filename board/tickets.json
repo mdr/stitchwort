@@ -1,5 +1,5 @@
 {
-  "next": 6291,
+  "next": 6293,
   "tickets": [
     {
       "id": 47,
@@ -47219,13 +47219,13 @@
     {
       "id": 6256,
       "title": "[Opus] match h: e inside a large goal can cost over a billion evaluation steps (narrowed.count chosen in searchDistinct, aoc/src/Aoc/Common/Proofs/Search.sw); find the expression in the goal more cheaply, or warn (SW-6247 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "perf"
       ],
-      "body": "",
+      "body": "Closed 8 Dec: premise wrong. match h: e is cheap (3.26M steps). The 1.76B steps / 145 s came from one type error: pure_first (check.rs ~3244) retries a failed elaboration in run mode, and unfold_path::retried retries too, so each enclosing match level triples the work. Follow-ups filed. Model result: Opus, worked (diagnosis), 16 min (est. 60).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": []
@@ -47770,6 +47770,38 @@
       "commits": [
         "02da6820c"
       ]
+    },
+    {
+      "id": 6291,
+      "title": "[Opus] Design note: a failed elaboration is retried at every enclosing level (pure_first's run-mode retry, unfold_path::retried), so one type error costs ~3x per match level (1.76B steps, 145 s in searchDistinct, SW-6256); options: cap nesting, retry only for computation types, memoise failures; must not change which programs are accepted",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:design",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6292,
+      "title": "[Sonnet] 'still checking …' notes name the definition being unfolded, not that an error is being retried; say 're-elaborating after an error at FILE:LINE' (SW-6256 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
     }
   ]
 }
