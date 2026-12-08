@@ -45915,7 +45915,7 @@
     {
       "id": 6174,
       "title": "Goals print Vec with its implicit lengths (VCons (Succ n) x (VCons n x v)); hide them in display",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
