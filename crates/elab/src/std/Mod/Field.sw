@@ -342,16 +342,13 @@ def Mod.field [p: Nat] (prime: Nat.Prime p): Field (Mod p) := {
   zeroNeOne = same => Mod.oneNeZero prime same.flipped
 }
 
---| 7 is prime, the cheapest way: decide it.
-theorem Mod.prime7: Nat.Prime 7 := Nat.primeOfIsPrime 7 byComputing
-
 test "Mod.field: 3 * x = 1 in Mod 7 through generic Field code" :=
-  let field := Mod.field Mod.prime7
+  let field := Mod.field (Nat.primeOfIsPrime 7 byComputing)
   let x: Mod 7 := Field.inv [field := field] (Mod.ofNat 3) * Mod.one
   x == Mod.ofNat 5 ∧ Mod.ofNat 3 * x == Mod.one
 
 test "Mod.field: 3 * x = 1 in Mod 7 through VectorSpace.ofField" :=
-  let field := Mod.field Mod.prime7
+  let field := Mod.field (Nat.primeOfIsPrime 7 byComputing)
   let x: Mod 7 :=
     VectorSpace.scale
       [field := field]
