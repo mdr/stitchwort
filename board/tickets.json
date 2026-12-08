@@ -1,5 +1,5 @@
 {
-  "next": 6270,
+  "next": 6271,
   "tickets": [
     {
       "id": 47,
@@ -47383,6 +47383,20 @@
       "where": "",
       "labels": [
         "diagnostics"
+      ],
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6270,
+      "title": "[Sonnet] Full examples sweep fails on main (8 Dec, after SW-6265 merge): accept/catch-all-facts.sw now E-TYPE-MISMATCH (inner match in guarded); reject snapshots stale: decreasing-dot-call-wrong-proof, decreasing-missing-proof (≤ notes), match-induct-or-case-error, operation-in-pure-function (underline span), unknown-name-bare-two-fit (Std.Rat.abs now listed, expected from SW-6229); hash_stability::examples effect-pass-computations (record update hashes moved, one <none> now hashed). Attribute each to its commit (bisect only what the log can't explain), re-record the expected ones, fix or report the regressions",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "bug"
       ],
       "body": "",
       "created": "2026-12-08",
