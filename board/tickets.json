@@ -46813,16 +46813,19 @@
     {
       "id": 6231,
       "title": "[Sonnet] Rat decimal too large: 1e99999999 at Rat says 'a value was too large to write out (over 100,000 parts)'; give it its own message (SW-6226 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "bug"
       ],
-      "body": "",
+      "body": "Merged 8 Dec. Worded as the compiler limit on exact decimal literals, not on Rat (Matt asked why a Rat would be too big). Model result: Sonnet, needed fixes (wording), 32 min (est. 45 for both).",
       "created": "2026-12-07",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "0fc7907f1",
+        "b4e80aefb"
+      ]
     },
     {
       "id": 6232,
@@ -47019,16 +47022,18 @@
     {
       "id": 6244,
       "title": "[Sonnet] A declaration's type takes its literal defaults before the body is checked: def d: Decidable (1.5 = 1.5) := Float.decEq 1.5 1.5 is a mismatch (same for numerals); add a note pointing at the header literal, or let header literals wait for the body (SW-6235 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "bug"
       ],
-      "body": "",
+      "body": "Merged 8 Dec with SW-6231. Note only; header literals still default before the body (letting them wait is a possible design change, not done).",
       "created": "2026-12-07",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "0fc7907f1"
+      ]
     },
     {
       "id": 6245,
