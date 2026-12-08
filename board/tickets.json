@@ -47792,7 +47792,7 @@
     {
       "id": 6292,
       "title": "[Sonnet] 'still checking …' notes name the definition being unfolded, not that an error is being retried; say 're-elaborating after an error at FILE:LINE' (SW-6256 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -47800,15 +47800,18 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Merged 8 Dec. Note: re-checking after an error at FILE:LINE (CODE: message), N more retries inside it. File name may be wrong when library and project source maps share an index (describe_span limit). Model result: Sonnet, worked, 20 min (est. 40).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "f06906ca7",
+        "cb51564c5"
+      ]
     },
     {
       "id": 6293,
       "title": "[Sonnet] Retry counters (SW-6291 stage 0): count, per retry site (pure_first run, check_match_named unfolded goal, unfold_path::retried, lambda re-check, late_literals), how often it fires, rescues, or fails again; print with an env var; find which retries elaborate searchDistinct's body 15 times; no behaviour change",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
