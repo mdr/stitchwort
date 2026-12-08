@@ -47019,16 +47019,18 @@
     {
       "id": 6245,
       "title": "[Sonnet] Import-cost test: the Map program's step bound is ~50% over (62.8M vs 41.9M); importing_std_namespaces_stays_within_recorded_step_counts likely fails on main; find which change and re-record or fix (SW-6235 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "bug"
       ],
-      "body": "",
+      "body": "Cause: Map program 41.9M -> 62.8M in four deliberate std loads (2 Dec balanced field loads Nat/Bits: 52.7M; 3 Dec declared times load Cost/Cost: 57.2M; 4 Dec Text everyNth loads List/Stride+Nat/Divides: 58.6M; 5 Dec NonEmptyList parity lemmas load List/Grid: 62.7M). Rat/Field not loaded. Bounds re-recorded, 74d28d725.",
       "created": "2026-12-07",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "74d28d725"
+      ]
     },
     {
       "id": 6246,
