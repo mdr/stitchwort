@@ -46,6 +46,34 @@ pub(crate) struct Defaulted {
     span: Span,
     /// The literal, or `None` for a number group defaulted as a whole.
     literal: Option<Written>,
+    /// For a group, the literals in it that took the group's type.
+    leaves: Vec<HeaderLiteral>,
+}
+
+/// The literals on their own in a number group, at any depth, each made
+/// `made` (the group's default) by it.
+fn leaf_literals(expr: &Expr, made: &'static str, other: &'static str) -> Vec<HeaderLiteral> {
+    let text = if let Some((k, false)) = literal(expr) {
+        k.to_string()
+    } else if let Some((text, false)) = decimal(expr) {
+        text.to_owned()
+    } else {
+        return match expr {
+            Expr::Binary(_, a, b, _) => {
+                let mut all = leaf_literals(a, made, other);
+                all.extend(leaf_literals(b, made, other));
+                all
+            }
+            Expr::Neg(inner, _, _) => leaf_literals(inner, made, other),
+            _ => Vec::new(),
+        };
+    };
+    vec![HeaderLiteral {
+        span: expr.span(),
+        text,
+        made,
+        other,
+    }]
 }
 
 /// A defaulted literal as written.
@@ -65,6 +93,7 @@ impl Defaulted {
             meta,
             span,
             literal: Some(Written::Whole(k.into())),
+            leaves: Vec::new(),
         }
     }
 }
@@ -554,6 +583,7 @@ impl crate::queue::Check for Decimal {
                 meta,
                 span: self.span,
                 literal: Some(Written::Decimal(self.written())),
+                leaves: Vec::new(),
             });
         }
         Ok(true)
@@ -701,6 +731,7 @@ impl crate::queue::Check for Number {
                 meta,
                 span: self.span,
                 literal: Some(Written::Whole((*self.k).clone())),
+                leaves: Vec::new(),
             });
         }
         Ok(true)
@@ -900,7 +931,18 @@ fn rat_decimal(cx: &Ctx, text: &str, negative: bool, expected: &Value) -> Result
         .and_then(|e| e.checked_sub(i64::try_from(fraction.len()).ok()?))
         .filter(|s| s.unsigned_abs() <= RAT_EXPONENT_LIMIT);
     let Some(scale) = scale else {
-        return Err(stitchwort_core::budget::ResourceError::Size(RAT_EXPONENT_LIMIT).into());
+        let sign = if negative { "-" } else { "" };
+        return Err(cx
+            .error(
+                "E-RAT-LITERAL",
+                format!("`{sign}{text}` is past the compiler's limit for exact decimals"),
+                format!("its exponent, {exponent}, is over {RAT_EXPONENT_LIMIT}"),
+            )
+            .with_note(format!(
+                "a decimal at `Rat` is built exactly while compiling, and one this large would \
+                 take too long and too much memory to build; write `({sign}{text}: Float)` if \
+                 an approximation is fine"
+            )));
     };
     let ten = BigUint::from(10u32);
     if scale >= 0 || num.bits() == 0 {
@@ -951,6 +993,75 @@ fn int_literal(cx: &Ctx, k: &BigUint, negative: bool) -> Result<Term> {
 
 fn negative_nat() -> Diagnostic {
     Diagnostic::error("E-TYPE-MISMATCH", "a `Nat` can't be negative")
+}
+
+/// A literal in a declaration's own type that took its default when the
+/// header was finished, as [`explain_header_default`] needs it.
+#[derive(Clone)]
+pub(crate) struct HeaderLiteral {
+    span: Span,
+    text: String,
+    made: &'static str,
+    other: &'static str,
+}
+
+/// The header's defaulted literals, read from the attempt that checked it.
+pub(crate) fn header_literals(e: &crate::Elaborator) -> Vec<HeaderLiteral> {
+    let mut all = Vec::new();
+    for x in e.attempt.defaulted.borrow().iter() {
+        if let Some(written) = &x.literal {
+            let (text, made, other) = match written {
+                Written::Whole(k) => (k.to_string(), "Nat", "Int"),
+                Written::Decimal(text) => (
+                    text.clone(),
+                    DECIMAL_DEFAULT.name(),
+                    DECIMAL_DEFAULT.other(),
+                ),
+            };
+            all.push(HeaderLiteral {
+                span: x.span,
+                text,
+                made,
+                other,
+            });
+        }
+        all.extend(x.leaves.iter().cloned());
+    }
+    all
+}
+
+/// Whether `shown` has `text` as a whole token: not part of a longer
+/// number or name.
+fn shows_token(shown: &str, text: &str) -> bool {
+    let word = |c: char| c.is_alphanumeric() || c == '_' || c == '.';
+    shown.match_indices(text).any(|(i, _)| {
+        !shown[..i].chars().next_back().is_some_and(word)
+            && !shown[i + text.len()..].chars().next().is_some_and(word)
+    })
+}
+
+/// Adds a note to a mismatch whose types show a literal of the
+/// declaration's own type that took its default before the body was
+/// checked.
+pub(crate) fn explain_header_default(cx: &Ctx, d: Diagnostic, types: &[&Value]) -> Diagnostic {
+    if d.code != "E-TYPE-MISMATCH" || d.notes.iter().any(|n| n.contains("defaulted to")) {
+        return d;
+    }
+    let literals = cx.e.decl.header_literals.borrow();
+    let shown: Vec<String> = types.iter().map(|t| cx.show(t)).collect();
+    let Some(lit) = literals
+        .iter()
+        .find(|l| shown.iter().any(|s| shows_token(s, &l.text)))
+    else {
+        return d;
+    };
+    let (k, made, other) = (&lit.text, lit.made, lit.other);
+    let article = if other == "Int" { "an" } else { "a" };
+    d.with_label(lit.span, format!("this literal defaulted to `{made}`"))
+        .with_note(format!(
+            "this literal in the type defaulted to `{made}` before the body was checked; \
+             write `({k}: {other})` in the type if {article} `{other}` was meant"
+        ))
 }
 
 /// Adds the "defaulted literal" explanation to `d` if one of `types` is a
@@ -1788,6 +1899,7 @@ fn group_with(
                 let check = GroupType {
                     t: t.clone(),
                     span: expr.span(),
+                    leaves: leaf_literals(expr, "Nat", "Int"),
                 };
                 crate::queue::queue_constraint(cx, Rc::new(check), m, error)?;
             }
@@ -2106,6 +2218,11 @@ impl crate::queue::Check for NumberGroup {
                 meta,
                 span: self.expr.span(),
                 literal: None,
+                leaves: if self.decimal {
+                    leaf_literals(&self.expr, DECIMAL_DEFAULT.name(), DECIMAL_DEFAULT.other())
+                } else {
+                    leaf_literals(&self.expr, "Nat", "Int")
+                },
             });
         }
         Ok(true)
@@ -2118,6 +2235,8 @@ impl crate::queue::Check for NumberGroup {
 struct GroupType {
     t: Value,
     span: Span,
+    /// The literals in the group, which took the `Nat` default with it.
+    leaves: Vec<HeaderLiteral>,
 }
 
 impl crate::queue::Check for GroupType {
@@ -2144,6 +2263,7 @@ impl crate::queue::Check for GroupType {
                 meta,
                 span: self.span,
                 literal: None,
+                leaves: self.leaves.clone(),
             });
         }
         Ok(true)

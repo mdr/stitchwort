@@ -2,14 +2,12 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-RESOURCE] Error: ran out of resources: a value was too large to write out (over 100,000 parts)
-   ╭─[ reject/rat-literal-exponent-too-large.sw:6:1 ]
+[E-RAT-LITERAL] Error: `1e99999999` is past the compiler's limit for exact decimals
+   ╭─[ reject/rat-literal-exponent-too-large.sw:7:18 ]
    │
- 6 │ def huge: Rat := 1e99999999
-   │ ──────┬──────  
-   │       ╰──────── while checking this
+ 7 │ def huge: Rat := 1e99999999
+   │                  ─────┬────  
+   │                       ╰────── its exponent, 99999999, is over 100000
    │ 
-   │ Note 1: this isn't a type error or a failed test: there's no answer within the limits
-   │ 
-   │ Note 2: it happened while checking `huge`
+   │ Note: a decimal at `Rat` is built exactly while compiling, and one this large would take too long and too much memory to build; write `(1e99999999: Float)` if an approximation is fine
 ───╯

@@ -73,6 +73,11 @@ pub(crate) struct Decl {
     /// the arms that were reached: those dropped and never reached are
     /// `W-UNREACHABLE` (`families.rs`).
     pub(crate) arm_reach: RefCell<families::ArmReach>,
+    /// The literals in the declaration's own type that took their default
+    /// (`Nat`, `Rat`) when the header was finished, before the body was
+    /// checked: a mismatch in the body that shows one says so
+    /// (`numbers::explain_header_default`).
+    pub(crate) header_literals: RefCell<Vec<crate::numbers::HeaderLiteral>>,
     /// Above zero while an application is elaborated again the old way
     /// after its expected result type was used first and failed: no
     /// application inside uses its expected type first
@@ -453,6 +458,7 @@ impl Decl {
             matches_shown: _,
             sides_capture,
             arm_reach,
+            header_literals,
             no_propagation,
             no_hole_propagation,
             no_variable_propagation,
@@ -519,6 +525,7 @@ impl Decl {
         let fields = [
             ("sides_capture", sides_capture.borrow().is_empty()),
             ("arm_reach", arm_reach.borrow().is_empty()),
+            ("header_literals", header_literals.borrow().is_empty()),
             ("no_propagation", no_propagation.get() == 0),
             ("no_hole_propagation", no_hole_propagation.get() == 0),
             (
