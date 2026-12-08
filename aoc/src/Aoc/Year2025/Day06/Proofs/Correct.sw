@@ -141,18 +141,18 @@ theorem term2 ∀ (lines: List Text) (lo hi: Nat):
 
 --| Part 1 is right: for every input, the printed answer is the puzzle's grand
 --| total with the numbers read along the rows.
-theorem part1Correct ∀ (lines: List Text): solvePart1 (parseWorksheet lines) = part1Spec lines := calc solvePart1
-  (parseWorksheet lines)
-  _ = _ := List.sumByMap (blocks lines) ((p: Problem) => evaluate p.operator p.rowNumbers) (block =>
-    Problem.parse block.toList)
-  _ = _ := blocksTotal lines blockAnswer1
-  _ = part1Spec lines := rewrite term1 lines _ _
+theorem part1Correct ∀ (lines: List Text): solvePart1 (parseWorksheet lines) = part1Spec lines :=
+  calc solvePart1 (parseWorksheet lines)
+    _ = _ := List.sumByMap (blocks lines) ((p: Problem) => evaluate p.operator p.rowNumbers) (block =>
+      Problem.parse block.toList)
+    _ = _ := blocksTotal lines blockAnswer1
+    _ = part1Spec lines := rewrite term1 lines _ _
 
 --| Part 2 is right: the same, with the numbers read down the columns, right
 --| to left.
-theorem part2Correct ∀ (lines: List Text): solvePart2 (parseWorksheet lines) = part2Spec lines := calc solvePart2
-  (parseWorksheet lines)
-  _ = _ := List.sumByMap (blocks lines) ((p: Problem) => evaluate p.operator p.columnNumbers) (block =>
-    Problem.parse block.toList)
-  _ = _ := blocksTotal lines blockAnswer2
-  _ = part2Spec lines := rewrite term2 lines _ _
+theorem part2Correct ∀ (lines: List Text): solvePart2 (parseWorksheet lines) = part2Spec lines :=
+  calc solvePart2 (parseWorksheet lines)
+    _ = _ := List.sumByMap (blocks lines) ((p: Problem) => evaluate p.operator p.columnNumbers) (block =>
+      Problem.parse block.toList)
+    _ = _ := blocksTotal lines blockAnswer2
+    _ = part2Spec lines := rewrite term2 lines _ _

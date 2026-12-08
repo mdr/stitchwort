@@ -444,12 +444,12 @@ theorem LinearEquation.minusHolds ∀ [auto ordV: Ord v] [auto ordD: Ord d] [aut
       _ = space.scale factor other.constant := rewrite sameOther
   let taken: total a folded + space.scale factor other.constant = total a e.terms :=
     rewrite <- mapped then minusFoldTotal a factor e.terms other.terms.toList
-  let balanced: total a (e.minus factor other).terms = (e.minus factor other).constant := calc total a
-    (e.minus factor other).terms
-    _ = total a folded := dropped
-    _ = total a folded + space.scale factor other.constant - space.scale factor other.constant :=
-      (Sub.addSub _ _).flipped
-    _ = e.constant - space.scale factor other.constant := rewrite taken, sameE
+  let balanced: total a (e.minus factor other).terms = (e.minus factor other).constant :=
+    calc total a (e.minus factor other).terms
+      _ = total a folded := dropped
+      _ = total a folded + space.scale factor other.constant - space.scale factor other.constant :=
+        (Sub.addSub _ _).flipped
+      _ = e.constant - space.scale factor other.constant := rewrite taken, sameE
   let covers: Covers a (e.minus factor other).terms.toList :=
     rewrite listed then
       coversFilter a folded.toList

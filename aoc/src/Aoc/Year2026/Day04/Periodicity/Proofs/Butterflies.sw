@@ -400,12 +400,11 @@ theorem initialHolds ∀ [n: Nat]
     let quotient: cell / Nat.pow 2 0 = cell := arithmetic
     let remainder: cell % Nat.pow 2 0 = 0 := arithmetic
     let widthSame: width - 0 = width := arithmetic
-    let point: blockDft root values (Nat.pow 2 0) start 0 = values.getOr start Mod.zero := calc blockDft root values
-      (Nat.pow 2 0)
-      start
-      0
-      _ = term 0 := single
-      _ = values.getOr start Mod.zero := rewrite first, none, Mod.powZero root, Mod.mulOne (values.getOr start Mod.zero)
+    let point: blockDft root values (Nat.pow 2 0) start 0 = values.getOr start Mod.zero :=
+      calc blockDft root values (Nat.pow 2 0) start 0
+        _ = term 0 := single
+        _ = values.getOr start Mod.zero :=
+          rewrite first, none, Mod.powZero root, Mod.mulOne (values.getOr start Mod.zero)
     (rewrite Array.getOrTabulate values.size
           (index => values.getOr (Nat.reverseBits width index) Mod.zero)
           cell
