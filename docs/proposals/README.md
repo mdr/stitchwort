@@ -287,6 +287,7 @@ status line now says the wrong thing; the details are in
 | [search-cache.md](search-cache.md) | A faster warm `search`: std's deferred equations and the folded type index kept in the check cache, the project left out under `--in Std` when no query name reaches it, the scan instead of a full parse | proposed: D3768, D3769 | SW-4947; SW-4935 |
 | [after-the-toy-proof.md](after-the-toy-proof.md) | What the toy proof taught, what to tidy, and where next | record (roadmap behind D3623-D3625) | SW-3489 |
 | [cold-std-check.md](cold-std-check.md) | Checking std from a cold cache | proposed: D3120, D3121 | SW-2156 |
+| [quotient-readback.md](quotient-readback.md) | Map and set terms that read back enormous: a `Quot.lift` under a record constructor isn't kept folded; write the operations around lift-leaf helpers | proposed: D4025 | SW-6325, SW-6314, SW-6324 |
 | [every-comment-placed.md](every-comment-placed.md) | Every comment has a place | built (SW-3447); D3619 adopted | SW-3446, SW-3447 |
 | [fmt-author-breaks.md](fmt-author-breaks.md) | When the formatter joins lines the author broke | proposed: D3605 | SW-3298 |
 | [fmt-passes.md](fmt-passes.md) | The Rust formatter as tidy passes, then a white-space printer | in progress: L1, L2 built (SW-3495, SW-3496); L3-L6 open | SW-3492 |
