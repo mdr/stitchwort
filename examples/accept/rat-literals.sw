@@ -37,6 +37,18 @@ test "forty digits survive" :=
   (0.1234567890123456789012345678901234567890: Rat)
     == Rat.fraction 123456789012345678901234567890123456789 1000000000000000000000000000000000000000
 
+-- A `Rat` whose decimal form ends prints as that decimal, in full, and reads
+-- back as the same `Rat` (D4005); a whole number prints as itself, any other
+-- as `n/d`.
+test "a sum shows as a decimal" := "${(0.1 + 0.2: Rat)}" == "0.3"
+test "decimals show in full" :=
+  "${(2.5: Rat)}" == "2.5" ∧ "${(-0.75: Rat)}" == "-0.75" ∧ "${(0.125: Rat)}" == "0.125" ∧ "${(2.50: Rat)}" == "2.5"
+test "a quotient shows as a decimal or a fraction" :=
+  "${(1 / 8: Rat)}" == "0.125" ∧ "${(1 / 3: Rat)}" == "1/3" ∧ "${(-1 / 3: Rat)}" == "-1/3" ∧ "${(10 / 2: Rat)}" == "5"
+test "what shows as a decimal reads back as the same Rat" :=
+  ([0.3, 2.5, -0.75, 0.125, 0.05, -0.01, 1.001, 0.0009765625, 5, 0]: List Rat).map Rat.toText
+    == ["0.3", "2.5", "-0.75", "0.125", "0.05", "-0.01", "1.001", "0.0009765625", "5", "0"]
+
 -- A decimal next to a `Rat` operand is a `Rat`.
 def plusHalf (r: Rat): Rat := r + 0.5
 

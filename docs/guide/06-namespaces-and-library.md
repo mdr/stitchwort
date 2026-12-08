@@ -457,7 +457,7 @@ A replacing `insert`, which drops the old pair of the key and of the value, is p
 
 ### Rat
 
-`Rat` is exact fractions, for arithmetic that must not round, such as solving equations by elimination. `Rat.fraction n d` is `n / d` for an `Int` `n` and a positive `Nat` `d` (the compiler checks `d` isn't 0 when it's a number), and `Rat.ofInt`, `Rat.ofNat` and `n.toRat` make whole numbers. A `Rat` is always in lowest terms with the sign on top, so `Rat.fraction 2 4` is `1/2`, `x.num` and `x.den` read the parts, and `==`, `<`, sets and maps go by value. `+`, `-`, `*` and prefix `-` work as on `Int`. Dividing is `x.div y` and the reciprocal `x.inv`; dividing by 0 gives 0, as for `Nat` and `Int` (`x.div Rat.zero = Rat.zero`), and `x.divChecked y` is `None` for a zero divisor instead. `${x}` shows `3/4`, `-1/2`, or `5` for a whole number, `x.isInteger` asks whether it is one and `x.toIntChecked` gives it as `Some n`. `Rat` is a commutative ring, so `algebra` proves its equations ([chapter 10](10-proofs.md)), and the library proves the field laws: `x * x.inv = Rat.one` (`Rat.mulInv`) and `a.div p * p = a` (`Rat.divMulCancel`) for nonzero `x` and `p`. Numerals, decimals and `/` make `Rat`s too, exactly, wherever a `Rat` is expected, and a decimal with nothing saying its type is one ([chapter 2](02-values-and-definitions.md)); `Rat.fraction` builds one from its parts:
+`Rat` is exact fractions, for arithmetic that must not round, such as solving equations by elimination. `Rat.fraction n d` is `n / d` for an `Int` `n` and a positive `Nat` `d` (the compiler checks `d` isn't 0 when it's a number), and `Rat.ofInt`, `Rat.ofNat` and `n.toRat` make whole numbers. A `Rat` is always in lowest terms with the sign on top, so `Rat.fraction 2 4` is `1/2`, `x.num` and `x.den` read the parts, and `==`, `<`, sets and maps go by value. `+`, `-`, `*` and prefix `-` work as on `Int`. Dividing is `x.div y` and the reciprocal `x.inv`; dividing by 0 gives 0, as for `Nat` and `Int` (`x.div Rat.zero = Rat.zero`), and `x.divChecked y` is `None` for a zero divisor instead. `${x}` shows a `Rat` exactly: as a decimal where its decimal form ends (`0.75`, `-0.5`, `0.125`, in full), as `1/3` where it doesn't, and as `5` for a whole number; the decimal reads back as the same `Rat`. `x.isInteger` asks whether it is one and `x.toIntChecked` gives it as `Some n`. `Rat` is a commutative ring, so `algebra` proves its equations ([chapter 10](10-proofs.md)), and the library proves the field laws: `x * x.inv = Rat.one` (`Rat.mulInv`) and `a.div p * p = a` (`Rat.divMulCancel`) for nonzero `x` and `p`. Numerals, decimals and `/` make `Rat`s too, exactly, wherever a `Rat` is expected, and a decimal with nothing saying its type is one ([chapter 2](02-values-and-definitions.md)); `Rat.fraction` builds one from its parts:
 
 <!-- snippet: library.sw#rat -->
 ```stitchwort
@@ -466,7 +466,7 @@ def third: Rat := Rat.fraction 1 3
 
 test "exact sums" := half + third == Rat.fraction 5 6
 test "lowest terms" := Rat.fraction 2 4 == half ∧ (Rat.fraction (-4) 6).num == -2
-test "shown" := "${half - Rat.one}" == "-1/2" ∧ "${Rat.fraction 10 2}" == "5"
+test "shown" := "${half - Rat.one}" == "-0.5" ∧ "${third}" == "1/3" ∧ "${Rat.fraction 10 2}" == "5"
 test "divided" := half.div third == Rat.fraction 3 2
 test "whole numbers" := (Rat.fraction 10 2).toIntChecked == Some 5 ∧ half.toIntChecked == None
 test "in order" := third < half ∧ [half, third, half].toSet.size == 2
