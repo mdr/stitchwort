@@ -47641,16 +47641,18 @@
     {
       "id": 6284,
       "title": "[Opus] tools/fmt reads and prints ¬∀ / ¬∃ as the Rust formatter does since SW-6252 (inside slices 4a, 4c, 6a): unaryNext in Syntax/Parser.sw takes a quantifier after ¬, and its proofs follow (readsUnaryNext ParseWalkLadder.sw, readsKeptUnaryNext ParseKept.sw, followsUnaryNext FollowsLadder.sw with AtomFacts/QuantifierFacts reshaped, runsUnary* ReadBackRuns.sw); twin harness not-quantifier mismatch clears. Never accept less; no top theorem changes",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "fmt"
       ],
-      "body": "",
+      "body": "Merged 8 Dec. Internal lemmas only; no top or acceptance theorem changed; accepts more. Twin goldens 72 to 74 of 180. Model result: Opus, worked, 12 min (est. 90).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "a533299fe"
+      ]
     },
     {
       "id": 6285,
