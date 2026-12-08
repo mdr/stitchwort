@@ -47701,17 +47701,18 @@
     {
       "id": 6287,
       "title": "AoC 2026 day 7 proof: when locate says the instructions don't fix where X is, two placements obeying every instruction put X in different places, or none obeys them all (Matt, via the AoC 2018 session)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "proof"
       ],
-      "body": "",
+      "body": "Done 8 Dec (AoC 2018 session). locateAmbiguous: when locate says X is not fixed and some placement obeys every instruction, then for every place some placement obeys them all and puts X there (stronger than two different places). Statement read by the orchestrator.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": [
-        "f1c3cfe47"
+        "f1c3cfe47",
+        "51841aa1a"
       ]
     },
     {
