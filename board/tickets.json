@@ -1,5 +1,5 @@
 {
-  "next": 6277,
+  "next": 6278,
   "tickets": [
     {
       "id": 47,
@@ -47493,6 +47493,20 @@
       "where": "",
       "labels": [
         "diagnostics"
+      ],
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6277,
+      "title": "Constraint solver proofs step 8: Gauss-Jordan elimination complete (Linear.solve = Some ⇒ the equations have a common solution, aoc/src/Aoc/Common/Proofs/LinearComplete.sw) and day 7's locate consistent: an answer means some placement obeys every instruction (Day07/Proofs/Correct.sw) (AoC 2018 session)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "proof"
       ],
       "body": "",
       "created": "2026-12-08",
