@@ -47331,7 +47331,7 @@
     {
       "id": 6263,
       "title": "[Sonnet] Map's import cost rose 41.9M → 62.8M steps (SW-6245): check whether Map really needs NonEmptyList/Lemmas (pulls in List/Grid) and Text.sw needs List/Stride and Nat/Divides; trim loads that aren't needed, measure with import_cost",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -47345,7 +47345,7 @@
     {
       "id": 6264,
       "title": "[Sonnet] A decimal literal in std Rat.sw (even typed Rat) gives E-NAMESPACE-CYCLE between Float.sw and Rat.sw, and the error doesn't name the literal; name it in the error, and decide whether Rat.sw's decimals should depend only on Std.Rat (SW-6236 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
