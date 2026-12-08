@@ -305,7 +305,7 @@ def Constraint.equation [auto ordV: Ord v] [auto ordD: Ord d] (deductions: List 
       | Some target => known.length == deduction.sources.length && deduction.value known == Some target
       | None => False
   {
-    scope = deductions.flatMap (deduction => [deduction.target, ..deduction.sources]) |> .toSet |> .toList,
+    scope = deductions.flatMap (deduction => [deduction.target, ..deduction.sources]) |> .unique,
     holds = deductions.all ∘ agrees,
     propagators = [
       {
@@ -326,7 +326,7 @@ def Constraint.equation [auto ordV: Ord v] [auto ordD: Ord d] (deductions: List 
 def Constraint.linearSystem [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k]
     [auto space: VectorSpace d k] (equations: List (LinearEquation v k d)):
     Constraint v d :=
-  let scope := equations.flatMap (.terms.keys) |> .toSet |> .toList
+  let scope := equations.flatMap (.terms.keys) |> .unique
   {
     scope,
     holds = assignment => equations.all (.holds assignment),

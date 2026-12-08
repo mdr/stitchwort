@@ -598,7 +598,7 @@ theorem Constraint.linearSystemNeedsScope ∀ [auto ordV: Ord v] [auto ordD: Ord
     (Constraint.linearSystem equations: Constraint v d).NeedsScope :=
   a x member none =>
     let (equation, inEquations, named) :=
-      (List.memFlatMap (.terms.keys) x equations).forward ((Set.memToListFromList _ x).forward member)
+      (List.memFlatMap (.terms.keys) x equations).forward ((List.memUnique x _).forward member)
     Bool.falseOfNotTrue _ (allTrue =>
       Bool.falseNotTrue
         (Eq.trans
@@ -610,7 +610,7 @@ theorem Constraint.equationNeedsScope ∀ [auto ordV: Ord v] [auto ordD: Ord d] 
   a x member none =>
     let (d, inDeductions, inDeduction) :=
       (List.memFlatMap (deduction => [deduction.target, ..deduction.sources]) x deductions).forward
-        ((Set.memToListFromList _ x).forward member)
+        ((List.memUnique x _).forward member)
     let notAgreed: Constraint.equation.agrees a d = False := match inDeduction with
       | Inl same =>
         let atTarget: a.get d.target = None := rewrite same then none
