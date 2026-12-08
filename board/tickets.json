@@ -1,5 +1,5 @@
 {
-  "next": 6339,
+  "next": 6340,
   "tickets": [
     {
       "id": 47,
@@ -48462,7 +48462,7 @@
     {
       "id": 6330,
       "title": "[Opus] Cache stage 1 (docs/proposals/cache-end-state.md): namespace-list questions (D4019, cache-namespace-list.md) built as the first use of the shared recorder; Opus review",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -48470,10 +48470,12 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Merged 8 Dec. ProjectNames recorder (elab/src/state/project_names.rs) with private tables; entries keep each question with its answer; namespace list out of the key, stitchwort.yaml in. Day 7 warm check after adding/removing a scratch namespace 21.6 s -> 0.3 s. Whole check_cache set rerun by the verifier on main (lane run was mixed). Model result: Opus, worked, 34 min (est. 45).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "aa7da4630"
+      ]
     },
     {
       "id": 6331,
@@ -48598,6 +48600,22 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6339,
+      "title": "[DeepSeek] check_cache digest pins (PINNED_A/B in check_cache/digest.rs) move with every cache FORMAT bump since FORMAT is hashed into the interface digest; take FORMAT out of the digest or make the test message say a bump alone moves it (SW-6330 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-08",
       "updated": "2026-12-08",
