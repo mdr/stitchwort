@@ -47345,13 +47345,13 @@
     {
       "id": 6264,
       "title": "[Sonnet] A decimal literal in std Rat.sw (even typed Rat) gives E-NAMESPACE-CYCLE between Float.sw and Rat.sw, and the error doesn't name the literal; name it in the error, and decide whether Rat.sw's decimals should depend only on Std.Rat (SW-6236 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "bug"
       ],
-      "body": "",
+      "body": "Lane: E-NAMESPACE-CYCLE now names the decimal literal, its declaration and line (library.rs literal_edge); (0.5: Rat) / (-0.5: Rat) need only Std.Rat (module.rs Ann arm). Unannotated decimals still need both: undecidable before elaboration. Tests: library::tests::a_decimal_cycle_names_the_literal, Rat.sw test, hash_stability::prelude.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": []
