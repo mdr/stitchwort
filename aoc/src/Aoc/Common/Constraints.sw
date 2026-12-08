@@ -475,6 +475,13 @@ def Completeness.map [auto ordV: Ord v] (completeness: Completeness v d r) (f: r
     | Complete result => Complete (f result)
     | Unbounded variables found => Unbounded variables found
 
+--| The solutions search found, whether or not it finished.
+def Completeness.found [auto ordV: Ord v] (completeness: Completeness v d (List (Assignment v d))):
+    List (Assignment v d) :=
+  match completeness with
+    | Complete found => found
+    | Unbounded _ found => found
+
 --| Solutions within `store`, at most `limit` of them if one is given, with the variables left
 --| without finite candidates where search had nothing to try. `pending` holds the variables not
 --| yet branched on; branching on the unsettled one with the fewest candidates, then on each of
