@@ -91,64 +91,108 @@ def Map.foldLeft (m: Map k v [ord := o]) (initial: b) (f: b → k → v → b): 
 
 -- Changing
 
---| `value` at `key`; if `key` has a value already, `f value old` (so
---| `Map.insertWith counts key 1 Nat.add` counts; [`Map.getInsertWith`]).
-def Map.insertWith [auto ord: Ord k] (m: Map k v) (key: k) (value: v) (f: v → v → v): Map k v := {
-  raw = Quot.lift
+-- Each operation that returns a map is a record around a helper whose whole
+-- body is the `Quot.lift` (the `…Quot` definitions): the checker keeps a
+-- call of such a definition folded while its quotient is stuck, and so
+-- reads a map back as `{ raw = Map.insertQuot … m.raw }` rather than with
+-- the lift's two lambdas and respect proof written out (docs/proposals/quotient-readback.md).
+
+--| `Map.insertWith` on a quotient of raw maps.
+def Map.insertWithQuot [auto ord: Ord k] (key: k) (value: v) (f: v → v → v) (q: Quot (Map.Raw k v) Map.Raw.Equiv):
+    Quot (Map.Raw k v) Map.Raw.Equiv :=
+  Quot.lift
     (rawMap => (Quot.mk (Map.Raw.insertWith f key value rawMap): Quot (Map.Raw k v) Map.Raw.Equiv))
     (a b same => Quot.sound (Map.Raw.insertWithRespects f key value a b same))
-    m.raw
-}
+    q
+
+--| `Map.insert` on a quotient of raw maps.
+def Map.insertQuot [auto ord: Ord k] (key: k) (value: v) (q: Quot (Map.Raw k v) Map.Raw.Equiv):
+    Quot (Map.Raw k v) Map.Raw.Equiv :=
+  Quot.lift
+    (rawMap => (Quot.mk (Map.Raw.insert key value rawMap): Quot (Map.Raw k v) Map.Raw.Equiv))
+    (a b same => Quot.sound (Map.Raw.insertRespects key value a b same))
+    q
+
+--| `Map.remove` on a quotient of raw maps.
+def Map.removeQuot [auto ord: Ord k] (key: k) (q: Quot (Map.Raw k v) Map.Raw.Equiv): Quot (Map.Raw k v) Map.Raw.Equiv :=
+  Quot.lift
+    (rawMap => (Quot.mk (Map.Raw.remove key rawMap): Quot (Map.Raw k v) Map.Raw.Equiv))
+    (a b same => Quot.sound (Map.Raw.removeRespects key a b same))
+    q
+
+--| `Map.alter` on a quotient of raw maps.
+def Map.alterQuot [auto ord: Ord k] (key: k) (f: Option v → Option v) (q: Quot (Map.Raw k v) Map.Raw.Equiv):
+    Quot (Map.Raw k v) Map.Raw.Equiv :=
+  Quot.lift
+    (rawMap => (Quot.mk (Map.Raw.alter f key rawMap): Quot (Map.Raw k v) Map.Raw.Equiv))
+    (a b same => Quot.sound (Map.Raw.alterRespects f key a b same))
+    q
+
+--| `Map.adjust` on a quotient of raw maps.
+def Map.adjustQuot [auto ord: Ord k] (key: k) (f: v → v) (q: Quot (Map.Raw k v) Map.Raw.Equiv):
+    Quot (Map.Raw k v) Map.Raw.Equiv :=
+  Quot.lift
+    (rawMap => (Quot.mk (Map.Raw.adjust f key rawMap): Quot (Map.Raw k v) Map.Raw.Equiv))
+    (a b same => Quot.sound (Map.Raw.adjustRespects f key a b same))
+    q
+
+--| `Map.map` on a quotient of raw maps.
+def Map.mapQuot (f: v → w) (q: Quot (Map.Raw k v [ord := o]) Map.Raw.Equiv):
+    Quot (Map.Raw k w [ord := o]) Map.Raw.Equiv :=
+  Quot.lift
+    (rawMap => (Quot.mk (Map.Raw.map f rawMap): Quot (Map.Raw k w [ord := o]) Map.Raw.Equiv))
+    (a b same => Quot.sound (Map.Raw.mapRespects f a b same))
+    q
+
+--| `Map.filter` on a quotient of raw maps.
+def Map.filterQuot [auto ord: Ord k] (p: k → v → Bool) (q: Quot (Map.Raw k v) Map.Raw.Equiv):
+    Quot (Map.Raw k v) Map.Raw.Equiv :=
+  Quot.lift
+    (rawMap => (Quot.mk (Map.Raw.filter p rawMap): Quot (Map.Raw k v) Map.Raw.Equiv))
+    (a b same => Quot.sound (Map.Raw.filterRespects p a b same))
+    q
+
+--| `Map.mapWithKey` on a quotient of raw maps.
+def Map.mapWithKeyQuot (f: k → v → w) (q: Quot (Map.Raw k v [ord := o]) Map.Raw.Equiv):
+    Quot (Map.Raw k w [ord := o]) Map.Raw.Equiv :=
+  Quot.lift
+    (rawMap => (Quot.mk (Map.Raw.mapWithKey f rawMap): Quot (Map.Raw k w [ord := o]) Map.Raw.Equiv))
+    (a b same => Quot.sound (Map.Raw.mapWithKeyRespects f a b same))
+    q
+
+--| `Map.filterMap` on a quotient of raw maps.
+def Map.filterMapQuot [auto ord: Ord k] (f: k → v → Option w) (q: Quot (Map.Raw k v) Map.Raw.Equiv):
+    Quot (Map.Raw k w) Map.Raw.Equiv :=
+  Quot.lift
+    (rawMap => (Quot.mk (Map.Raw.mapMaybe f rawMap): Quot (Map.Raw k w) Map.Raw.Equiv))
+    (a b same => Quot.sound (Map.Raw.mapMaybeRespects f a b same))
+    q
+
+--| `value` at `key`; if `key` has a value already, `f value old` (so
+--| `Map.insertWith counts key 1 Nat.add` counts; [`Map.getInsertWith`]).
+def Map.insertWith [auto ord: Ord k] (m: Map k v) (key: k) (value: v) (f: v → v → v): Map k v :=
+  { raw = Map.insertWithQuot key value f m.raw }
 
 --| `value` at `key`, replacing any value there ([`Map.getInsert`]); other keys keep theirs ([`Map.getInsertOther`]).
 --| O(log n) comparisons ([`Map.insertTimeAtMost`]).
-def Map.insert [auto ord: Ord k] (m: Map k v) (key: k) (value: v): Map k v := {
-  raw = Quot.lift
-    (rawMap => (Quot.mk (Map.Raw.insert key value rawMap): Quot (Map.Raw k v) Map.Raw.Equiv))
-    (a b same => Quot.sound (Map.Raw.insertRespects key value a b same))
-    m.raw
-}
+def Map.insert [auto ord: Ord k] (m: Map k v) (key: k) (value: v): Map k v := { raw = Map.insertQuot key value m.raw }
 
 --| Without `key` (the same map if it isn't there): [`Map.getRemove`], [`Map.getRemoveOther`].
-def Map.remove [auto ord: Ord k] (m: Map k v) (key: k): Map k v := {
-  raw = Quot.lift
-    (rawMap => (Quot.mk (Map.Raw.remove key rawMap): Quot (Map.Raw k v) Map.Raw.Equiv))
-    (a b same => Quot.sound (Map.Raw.removeRespects key a b same))
-    m.raw
-}
+def Map.remove [auto ord: Ord k] (m: Map k v) (key: k): Map k v := { raw = Map.removeQuot key m.raw }
 
 --| The value at `key` changed by `f`, which sees `None` when there's none
 --| and removes the entry by returning `None` ([`Map.getAlter`]).
-def Map.alter [auto ord: Ord k] (m: Map k v) (key: k) (f: Option v → Option v): Map k v := {
-  raw = Quot.lift
-    (rawMap => (Quot.mk (Map.Raw.alter f key rawMap): Quot (Map.Raw k v) Map.Raw.Equiv))
-    (a b same => Quot.sound (Map.Raw.alterRespects f key a b same))
-    m.raw
-}
+def Map.alter [auto ord: Ord k] (m: Map k v) (key: k) (f: Option v → Option v): Map k v :=
+  { raw = Map.alterQuot key f m.raw }
 
 --| The value at `key` changed by `f`, if there is one ([`Map.getAdjust`]).
-def Map.adjust [auto ord: Ord k] (m: Map k v) (key: k) (f: v → v): Map k v := {
-  raw = Quot.lift
-    (rawMap => (Quot.mk (Map.Raw.adjust f key rawMap): Quot (Map.Raw k v) Map.Raw.Equiv))
-    (a b same => Quot.sound (Map.Raw.adjustRespects f key a b same))
-    m.raw
-}
+def Map.adjust [auto ord: Ord k] (m: Map k v) (key: k) (f: v → v): Map k v := { raw = Map.adjustQuot key f m.raw }
 
 --| Every value changed by `f`; the keys stay ([`Map.getMap`]).
-def Map.map (m: Map k v [ord := o]) (f: v → w): Map k w [ord := o] := {
-  raw = Quot.lift
-    (rawMap => (Quot.mk (Map.Raw.map f rawMap): Quot (Map.Raw k w [ord := o]) Map.Raw.Equiv))
-    (a b same => Quot.sound (Map.Raw.mapRespects f a b same))
-    m.raw
-}
+def Map.map (m: Map k v [ord := o]) (f: v → w): Map k w [ord := o] := { raw = Map.mapQuot f m.raw }
 
 --| The entries for which `p` holds ([`Map.getFilter`]).
-def Map.filter [auto ord: Ord k] (m: Map k v) (p: k → v → Bool): Map k v := {
-  raw = Quot.lift
-    (rawMap => (Quot.mk (Map.Raw.filter p rawMap): Quot (Map.Raw k v) Map.Raw.Equiv))
-    (a b same => Quot.sound (Map.Raw.filterRespects p a b same))
-    m.raw
-}
+def Map.filter [auto ord: Ord k] (m: Map k v) (p: k → v → Bool): Map k v := { raw = Map.filterQuot p m.raw }
 
 --| `Map.liftBinary` with its first argument a raw map.
 def Map.liftBinaryRaw [auto ord: Ord k]
@@ -163,6 +207,23 @@ def Map.liftBinaryRaw [auto ord: Ord k]
     (b b2 same => Quot.sound (respects a a b b2 byComputing same))
     q
 
+--| `Map.liftBinary` on two quotients of raw maps.
+def Map.liftBinaryQuot [auto ord: Ord k]
+    (op: Map.Raw k v [ord := ord] → Map.Raw k w [ord := ord] → Map.Raw k x [ord := ord])
+    (respects: ∀ (a a2: Map.Raw k v) (b b2: Map.Raw k w) => Map.Raw.Equiv a a2
+      → Map.Raw.Equiv b b2
+      → Map.Raw.Equiv (op a b) (op a2 b2))
+    (qa: Quot (Map.Raw k v) Map.Raw.Equiv) (qb: Quot (Map.Raw k w) Map.Raw.Equiv):
+    Quot (Map.Raw k x) Map.Raw.Equiv :=
+  Quot.lift
+    (rawMap => Map.liftBinaryRaw op respects rawMap qb)
+    (a1 a2 same =>
+      Quot.ind
+        [p := q => Map.liftBinaryRaw op respects a1 q = Map.liftBinaryRaw op respects a2 q]
+        (rawMap => Quot.sound (respects a1 a2 rawMap rawMap same byComputing))
+        qb)
+    qa
+
 --| A raw operation on two maps that gives equivalent results for equivalent
 --| arguments, as an operation on maps.
 @[noReceiver]
@@ -173,16 +234,7 @@ def Map.liftBinary [auto ord: Ord k]
       → Map.Raw.Equiv (op a b) (op a2 b2))
     (a: Map k v) (b: Map k w):
     Map k x :=
-  {
-    raw = Quot.lift
-      (rawMap => Map.liftBinaryRaw op respects rawMap b.raw)
-      (a1 a2 same =>
-        Quot.ind
-          [p := q => Map.liftBinaryRaw op respects a1 q = Map.liftBinaryRaw op respects a2 q]
-          (rawMap => Quot.sound (respects a1 a2 rawMap rawMap same byComputing))
-          b.raw)
-      a.raw
-  }
+  { raw = Map.liftBinaryQuot op respects a.raw b.raw }
 
 --| Both maps' entries; where both have a key, the first map's value ([`Map.getUnion`]).
 --| O(n + m) by merging the entry lists, or O(n log m) when one map, of n
@@ -336,20 +388,10 @@ def Map.difference [auto ord: Ord k] (a: Map k v) (b: Map k w): Map k v :=
 -- More transforming
 
 --| Every value changed by `f`, which also sees its key; the keys stay ([`Map.getMapWithKey`]).
-def Map.mapWithKey (m: Map k v [ord := o]) (f: k → v → w): Map k w [ord := o] := {
-  raw = Quot.lift
-    (rawMap => (Quot.mk (Map.Raw.mapWithKey f rawMap): Quot (Map.Raw k w [ord := o]) Map.Raw.Equiv))
-    (a b same => Quot.sound (Map.Raw.mapWithKeyRespects f a b same))
-    m.raw
-}
+def Map.mapWithKey (m: Map k v [ord := o]) (f: k → v → w): Map k w [ord := o] := { raw = Map.mapWithKeyQuot f m.raw }
 
 --| The values `f` keeps, changed; `f` sees each key and value ([`Map.getFilterMap`]). O(n).
-def Map.filterMap [auto ord: Ord k] (m: Map k v) (f: k → v → Option w): Map k w := {
-  raw = Quot.lift
-    (rawMap => (Quot.mk (Map.Raw.mapMaybe f rawMap): Quot (Map.Raw k w) Map.Raw.Equiv))
-    (a b same => Quot.sound (Map.Raw.mapMaybeRespects f a b same))
-    m.raw
-}
+def Map.filterMap [auto ord: Ord k] (m: Map k v) (f: k → v → Option w): Map k w := { raw = Map.filterMapQuot f m.raw }
 
 --| The entries for which `p` holds, and those for which it doesn't.
 def Map.partition [auto ord: Ord k] (m: Map k v) (p: k → v → Bool): (Map k v, Map k v) :=
@@ -2748,21 +2790,29 @@ theorem Map.Raw.pathCostAtMost ∀ (r: Map.Raw k v [ord := o]) (g: k → v → N
 --| The time of `Map.insertWith`: per level of a tree of the map
 --| ([`Map.levels`]), the largest cost of comparing `key` with a key of the
 --| map and combining `value` with its value, and 35 more.
+def Map.insertWithQuotTime [auto ord: Ord k] (key: k) (value: v) (f: v → v → v) (q: Quot (Map.Raw k v) Map.Raw.Equiv)
+    (fTime: v → v → Nat) (compareTime: k → k → Nat):
+    Nat :=
+  let m: Map k v := { raw = q }
+  m.levels * (m.maxCost (kk vv => compareTime key kk + fTime value vv) + 35) + 3
+
+--| `Map.insertWithQuotTime`, and the call of `Map.insertWith` itself (a
+--| record around the helper, and one more call to read its field).
 def Map.insertWithTime [auto ord: Ord k] (m: Map k v) (key: k) (value: v) (f: v → v → v)
     (fTime: v → v → Nat) (compareTime: k → k → Nat):
     Nat :=
-  m.levels * (m.maxCost (kk vv => compareTime key kk + fTime value vv) + 35) + 4
+  Map.insertWithQuotTime key value f m.raw fTime compareTime + 2
 
-@[time "Map.insertWith"]
-theorem Map.insertWithTimeBound ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v) (f: v → v → v) (fTime: v → v → Nat)
-    (compareTime: k → k → Nat) (r: Map.Raw k v)
-    (same: m.raw = Quot.mk r):
-    1 + (Map.raw.time m + Map.Raw.insertWith.time f key value r fTime compareTime)
-      ≤ Map.insertWithTime m key value f fTime compareTime :=
-  rewrite Map.ofRawSame m r same then
+@[time "Map.insertWithQuot"]
+theorem Map.insertWithQuotTimeBound ∀ [auto ord: Ord k] (key: k) (value: v) (f: v → v → v)
+    (q: Quot (Map.Raw k v) Map.Raw.Equiv) (fTime: v → v → Nat) (compareTime: k → k → Nat) (r: Map.Raw k v)
+    (same: q = Quot.mk r):
+    1 + Map.Raw.insertWith.time f key value r fTime compareTime
+      ≤ Map.insertWithQuotTime key value f q fTime compareTime :=
+  rewrite Map.ofRawSame { raw = q } r same then
     let tree := Map.Tree.insertWithTimeAtMost f key value r.tree fTime compareTime
     let path := Map.Raw.pathCostAtMost r (kk vv => compareTime key kk + fTime value vv) 35
-    arithmetic [tree, path, Map.Raw.treeTimeIs r, Map.rawTimeIs (Map.ofRaw r)]
+    arithmetic [tree, path, Map.Raw.treeTimeIs r]
 
 theorem Map.Tree.costFromAtMost ∀ (g: k → v → Nat) (start: Nat) (t: Map.Tree k v) (bound: Nat)
     (h: start ≤ bound)
@@ -2802,11 +2852,14 @@ theorem Map.sizeInsertWithAbove ∀ [auto ord: Ord k] (m: Map k v) (key: k) (val
 theorem Map.insertWithTimeAtMost ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v) (f: v → v → v)
     (fTime: v → v → Nat) (compareTime: k → k → Nat) (bound: Nat)
     (cheap: ∀ (kk: k) (vv: v) => compareTime key kk + fTime value vv ≤ bound):
-    Map.insertWithTime m key value f fTime compareTime ≤ (3 * Nat.log2 (m.size + 1) + 3) * (bound + 35) + 4 :=
-  let top := m.foldLeft 0 (most kk vv => Nat.max most (compareTime key kk + fTime value vv))
-  let most := Map.foldMaxAtMost m (kk vv => compareTime key kk + fTime value vv) bound cheap
-  let wider := Cost.mulLe (3 * Nat.log2 (m.size + 1) + 3) (top + 35) (bound + 35) (arithmetic [most])
-  arithmetic [wider]
+    Map.insertWithTime m key value f fTime compareTime ≤ (3 * Nat.log2 (m.size + 1) + 3) * (bound + 35) + 5 :=
+  match m with
+    | { raw = q } =>
+      let n: Map k v := { raw = q }
+      let top := n.foldLeft 0 (most kk vv => Nat.max most (compareTime key kk + fTime value vv))
+      let most := Map.foldMaxAtMost n (kk vv => compareTime key kk + fTime value vv) bound cheap
+      let wider := Cost.mulLe (3 * Nat.log2 (n.size + 1) + 3) (top + 35) (bound + 35) (arithmetic [most])
+      arithmetic [wider]
 
 -- Lookup, plain insertion and size
 
@@ -2884,33 +2937,43 @@ theorem Map.containsTimeAtMost ∀ [auto ord: Ord k] (m: Map k v) (key: k) (comp
 --| The time of `Map.insert`: per level of a tree of the map
 --| ([`Map.levels`]), the largest cost of comparing `key` with a key of the
 --| map, and 35 more for the rebalancing.
-def Map.insertTime [auto ord: Ord k] (m: Map k v) (key: k) (value: v) (compareTime: k → k → Nat): Nat :=
-  m.levels * (m.maxCost (kk vv => compareTime key kk) + 35) + 5
+def Map.insertQuotTime [auto ord: Ord k] (key: k) (value: v)
+    (q: Quot (Map.Raw k v) Map.Raw.Equiv) (compareTime: k → k → Nat):
+    Nat :=
+  let m: Map k v := { raw = q }
+  m.levels * (m.maxCost (kk vv => compareTime key kk) + 35) + 4
 
-@[time "Map.insert"]
-theorem Map.insertTimeBound ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v)
+--| `Map.insertQuotTime`, and the call of `Map.insert` itself (a record around
+--| the helper, and one more call to read its field).
+def Map.insertTime [auto ord: Ord k] (m: Map k v) (key: k) (value: v) (compareTime: k → k → Nat): Nat :=
+  Map.insertQuotTime key value m.raw compareTime + 2
+
+@[time "Map.insertQuot"]
+theorem Map.insertQuotTimeBound ∀ [auto ord: Ord k] (key: k) (value: v) (q: Quot (Map.Raw k v) Map.Raw.Equiv)
     (compareTime: k → k → Nat) (r: Map.Raw k v)
-    (same: m.raw = Quot.mk r):
-    1 + (Map.raw.time m + Map.Raw.insert.time key value r compareTime) ≤ Map.insertTime m key value compareTime :=
-  rewrite Map.ofRawSame m r same then
+    (same: q = Quot.mk r):
+    1 + Map.Raw.insert.time key value r compareTime ≤ Map.insertQuotTime key value q compareTime :=
+  rewrite Map.ofRawSame { raw = q } r same then
     let tree := Map.Tree.insertWithTimeAtMost (new old => new) key value r.tree (new old => 0) compareTime
     let path := Map.Raw.pathCostAtMost r (kk vv => compareTime key kk) 35
-    arithmetic [tree, path, Map.Raw.treeTimeIs r, Map.rawTimeIs (Map.ofRaw r)]
+    arithmetic [tree, path, Map.Raw.treeTimeIs r]
 
 --| `Map.insert` with a comparison that costs at most `bound`: O(log n) for
 --| a map of `n` entries.
 theorem Map.insertTimeAtMost ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v)
     (compareTime: k → k → Nat) (bound: Nat)
     (cheap: ∀ (kk: k) => compareTime key kk ≤ bound):
-    Map.insert.time m key value compareTime ≤ (3 * Nat.log2 (m.size + 1) + 3) * (bound + 35) + 5 :=
-  let most := Map.foldMaxAtMost m (kk vv => compareTime key kk) bound (kk vv => cheap kk)
-  let wider :=
-    Cost.mulLe
-      (3 * Nat.log2 (m.size + 1) + 3)
-      (m.maxCost (kk vv => compareTime key kk) + 35)
-      (bound + 35)
-      (arithmetic [most])
-  arithmetic [wider]
+    Map.insert.time m key value compareTime ≤ (3 * Nat.log2 (m.size + 1) + 3) * (bound + 35) + 6 :=
+  match m with
+    | { raw = q } =>
+      let most := Map.foldMaxAtMost { raw = q } (kk vv => compareTime key kk) bound (kk vv => cheap kk)
+      let wider :=
+        Cost.mulLe
+          (3 * Nat.log2 (({ raw = q }: Map k v).size + 1) + 3)
+          (({ raw = q }: Map k v).maxCost (kk vv => compareTime key kk) + 35)
+          (bound + 35)
+          (arithmetic [most])
+      arithmetic [wider]
 
 --| Inserting never takes an entry away.
 theorem Map.sizeInsertAbove ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v): m.size ≤ (m.insert key value).size :=

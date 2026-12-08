@@ -2,13 +2,13 @@
 source: crates/driver/tests/library/hash_stability.rs
 expression: lines
 ---
-Main.repeatsWith 608be677b3aca63c99e57319110a15f1b39600ffad448df24075f132da44b20e
-Main.repeatsAny 3d7b5156d34e86b1c146c9fc0c887e2a2e83633dae26fcd3877e1e847089432f
-Main.test "1212 repeats a block of two" 790cda918df678e273b5de3e5d52f61488f3e5a357eafd66234d3f0e7a8424fb
-Main.test "1212 is not a block of three" ab96129b9c027beb6e1fea5bdaed375e15fcc6520fe44a8150789c9af5e89f9b
-Main.test "block length zero never repeats" 0f12669f0363a1ffaaf7c6fa1f1a3b6b4bce08f1897940805c211d5027f308cc
-Main.test "111 repeats a block of one" bfcfd1e50c2cd84089b60bec13498202ecb1981010be69467a89ef1be5dbbc74
-Main.test "12341234 repeats a block of four" fce502b21867364ea1e4bffd4ad1602bd3c309f27f61e19fd44e3719c27e086e
-Main.test "123123123 is found" 43c7786faba3e52f866093084c8731abdf55f93236b08996b696c3bb8987301f
-Main.test "1213 repeats nothing" 6d51c74d0fd2fad935b6345ca20f2d1026bcd30afdebe78322502e2f998c6920
-Main.test "a repeat is its block, repeated" 4de124be31e4455eec8d8ad0b5ca42c79b3308b5327433d189fb4afaee8d2868
+Main.repeatsWith f7a2613cff3d3431fadb586dd4a7b27ae3f3ef6d151b66727b5e670e13a01315
+Main.repeatsAny 080ed20e195df3afbce8884a53117220e0aaa9c7a03d0844fab26600c14fa147
+Main.test "1212 repeats a block of two" 81d299526ca574d634c3eff6910101064d8571f9090637801d2734e270c13a78
+Main.test "1212 is not a block of three" 929024b4aa0855b70d81f90a930616420d0b2bddcc87f5344ddf1c297788899c
+Main.test "block length zero never repeats" 15ed0cc20dc3f4d9189ec7d19e9d1246241df54a0d6899c2a31a8cbf091a6346
+Main.test "111 repeats a block of one" ac2bceca1ea3ca60640f5a2d08ea7c759cc8f962d4c4e8ce161a77ef934b4737
+Main.test "12341234 repeats a block of four" e860af514bf82d7ab8363987be8deaac33d2b073bb034032b815fc189348aaf2
+Main.test "123123123 is found" a52d1e3f74f866965d60496c20fbb30f4e13644cad9d7e9752350cc46011fb83
+Main.test "1213 repeats nothing" e664645c9e5223d44e0d52bc4d779e27e6653264f93f733f4c4ceca982d9af08
+Main.test "a repeat is its block, repeated" 3eb12170906caea49cf3ccbb163ebe92fcad847fcb18398e74b890e2ab097f81
