@@ -55,7 +55,7 @@ theorem Nat.dividesIff ∀ (d n: Nat): Nat.divides d n = True ↔ ∃ (t: Nat) =
 
 --| `Nat.divides d n` is `False` exactly when `n` isn't a multiple of `d`.
 @[reading]
-theorem Nat.dividesReadsFalse ∀ (d n: Nat): Nat.divides d n = False ↔ ¬(∃ (t: Nat) => n = t * d) :=
+theorem Nat.dividesReadsFalse ∀ (d n: Nat): Nat.divides d n = False ↔ ¬∃ (t: Nat) => n = t * d :=
   match c: Nat.divides d n with
     | True => {
       forward = h => (Bool.trueNotFalse h).impossible,
@@ -181,7 +181,8 @@ test "Nat.extendedGcd" :=
     ∧ (Nat.extendedGcd 0 0).gcd == 0
 
 --| One step of Euclid's algorithm.
-theorem Nat.gcdStep∀ (a c: Nat): Nat.gcd a (Succ c) = Nat.gcd (Succ c) (a % Succ c) := rewrite Nat.gcd.unfold a (Succ c)
+theorem Nat.gcdStep ∀ (a c: Nat): Nat.gcd a (Succ c) = Nat.gcd (Succ c) (a % Succ c) :=
+  rewrite Nat.gcd.unfold a (Succ c)
 
 theorem Nat.gcdZero ∀ (a: Nat): Nat.gcd a 0 = a := rewrite Nat.gcd.unfold a 0
 

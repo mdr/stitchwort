@@ -189,7 +189,7 @@ theorem List.maxAllByOfBeater ∀ [auto eq: DecEq a] [auto ord: Ord b] (xs: List
 theorem List.maxAllByTie ∀ [auto eq: DecEq a] [auto ord: Ord b] (xs: List a) (f: a → b) (first second: a) (rest: List a)
     (distinct: List.Distinct xs)
     (tied: List.maxAllBy xs f = [first, second, ..rest]):
-    ¬(∃ (best ∈ xs) => ∀ (other ∈ xs) => other ≠ best → f other < f best) :=
+    ¬∃ (best ∈ xs) => ∀ (other ∈ xs) => other ≠ best → f other < f best :=
   match
     | Witness best (Both member beats) =>
       let lone := List.maxAllByOfBeater xs f best distinct member beats
@@ -279,7 +279,7 @@ theorem List.minAllByOfBeater ∀ [auto eq: DecEq a] [auto ord: Ord b] (xs: List
 theorem List.minAllByTie ∀ [auto eq: DecEq a] [auto ord: Ord b] (xs: List a) (f: a → b) (first second: a) (rest: List a)
     (distinct: List.Distinct xs)
     (tied: List.minAllBy xs f = [first, second, ..rest]):
-    ¬(∃ (best ∈ xs) => ∀ (other ∈ xs) => other ≠ best → f best < f other) :=
+    ¬∃ (best ∈ xs) => ∀ (other ∈ xs) => other ≠ best → f best < f other :=
   match
     | Witness best (Both member beats) =>
       let lone := List.minAllByOfBeater xs f best distinct member beats
@@ -1317,7 +1317,7 @@ theorem List.filterMapInjective ∀ (f: a → Option b) (xs: List a)
             | Inr restU, Inr restW => List.filterMapInjective f rest restDistinct u w y restU restW fu fw
 
 --| Mapping over a `concat` is the `concat` of mapping over each part.
-theorem List.mapConcat∀ (xss: List (List a)) (k: a → b): xss.concat.map k = (xss.map (xs => xs.map k)).concat :=
+theorem List.mapConcat ∀ (xss: List (List a)) (k: a → b): xss.concat.map k = (xss.map (xs => xs.map k)).concat :=
   match xss with
     | [] => byComputing
     | [xs, ..rest] => rewrite List.mapAppend xs (List.concat rest) k, List.mapConcat rest k
