@@ -47145,13 +47145,13 @@
     {
       "id": 6252,
       "title": "[Opus] ¬∀ (x: T) => … is a parse error (E-PARSE expected an expression, found ∀); ¬ should take a binder like other prefix operators, or the error should suggest ¬(∀ …) (SW-6242 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "bug"
       ],
-      "body": "",
+      "body": "Lane (Opus, 8 Dec 14:00-14:12): ¬/! now takes ∀/∃ as its operand, extending right as after ∧/∨/↔ (crates/syntax/src/parser.rs unary). Syntax test, accept example examples/accept/not-quantifier.sw + hash snapshot, Rust fmt golden not-quantifier (stable, idempotent), docs/syntax.md. Not done: tools/fmt parser still refuses ¬∀ (Prefix of a quantifier is inside slice 4a/4c/6a grammar); following it needs parser + Reads/Kept/Follows/ReadBack proof changes, more than small, so stopped per brief for a decision. Commit 27da6d51b.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": []
