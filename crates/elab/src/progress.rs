@@ -118,10 +118,10 @@ fn retry_note() -> Option<String> {
         );
         let first_line = message.lines().next().unwrap_or("");
         let shown: String = first_line.chars().take(80).collect();
-        let more = if r.len() > 1 {
-            format!(", {} more retries inside it", r.len() - 1)
-        } else {
-            String::new()
+        let more = match r.len() {
+            0 | 1 => String::new(),
+            2 => ", 1 more retry inside it".to_string(),
+            n => format!(", {} more retries inside it", n - 1),
         };
         Some(format!(
             "re-checking after an error at {place} ({code}: {shown}){more}"
