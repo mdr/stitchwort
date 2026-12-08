@@ -46,6 +46,34 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 8 Dec 2026
 
+### SW-6311: the solver's `removeNewly` proofs split on its two tests as Bools: `Aoc.Common.Proofs` 69 s -> 17.5 s
+
+- **Status:** kept (main session, AoC). Proof-side only: statements
+  unchanged, `removeNewly` itself unchanged.
+- **Profile** (`STITCHWORT_TIMINGS=all`, `STITCHWORT_BIG_READBACK`):
+  `removeNewlyCounted` 682M steps / 47 s, `removeNewlyShape` 159M / 12.3 s,
+  `removeNewlyAdmits` 77M / 6.9 s. Each `match` on `newly.isEmpty` and on
+  `removed.size + newly.size == all.size` computed those set operations into
+  terms of about 300K nodes, read back once per hypothesis in scope; the
+  `arithmetic` calls in the shrink case did the same.
+- **Change.** A proof-side copy, `removeNewlyPick`, takes the two tests as
+  Bool arguments (`removeNewlyPicks` equates it to `removeNewly` by
+  `byComputing`); `removeNewlyCases` splits on those variables once, and the
+  three theorems use it. The shrink case of `removeNewlyCounted` moved to
+  `removeNewlyShrunkCounted`, which takes the facts as arguments and does its
+  arithmetic on plain-Nat lemmas (`lastValueLeft`).
+- **Results** (release, `--timings`): `removeNewlyCounted` 0.5 s plus
+  `removeNewlyShrunkCounted` 1.2 s (26M steps together), `removeNewlyShape`
+  0.6 s (8.7M), `removeNewlyAdmits` 0.3 s plus `removeNewlyPickAdmits` 0.3 s
+  (9M). `Aoc.Common.Proofs` elaboration 69 s -> 17.5 s.
+- **Dropped:** day 7's `Instruction.equationHolds` (282M steps, 12.7 s) is
+  unchanged. Tried: lemmas keeping the term-total map abstract
+  (`termsTotalOne/Two/Three`), one lemma per instruction kind (located the
+  cost: the three-term `Between` case, 95M steps, 14 s; mostly unification,
+  79M), halving lemmas outside the `Rat` arithmetic, and component lemmas for
+  sums of places. None cut the `Between` case below 95M; the unification
+  target was not found.
+
 ### SW-6263: importing `Map` stops loading four std files it never used: 63.3M -> 59.2M steps (-6.6%)
 
 - **Status:** kept (Sonnet lane). Statements and hashes unchanged
