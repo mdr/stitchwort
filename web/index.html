@@ -3353,8 +3353,8 @@ export def area: Shape -> Nat
   // closing quote or the end of the line, with `\` escaping the next
   // character. A string's `${…}` interpolation holds ordinary code, braces
   // and all, delimited in its own colour. `auto` is only a keyword as the
-  // first word in `[…]`, as in the parser, and `exists` and `forall` only where they
-  // aren't after a `.` (`opt.exists p` is a call). A name after `def`, `theorem` or `instance`
+  // first word in `[…]`, as in the parser, and a keyword right after a single `.` is
+  // a name (`opt.exists p`, `iso.then other`). A name after `def`, `theorem` or `instance`
   // is being defined; `:=` and `=>` are coloured as operators, like the rest
   // of the punctuation, and so are the Unicode spellings of operators
   // (`∈`, `↔`, …: every character outside ASCII in code). One pass over the
@@ -3436,7 +3436,8 @@ export def area: Shape -> Nat
         // (clause lambdas); anywhere else they are names.
         const bar = (word === "some" && previous === "match") || word === "matches"
           ? /^\s*\|(?![|>])/.test(text.slice(i, i + 40)) : false;
-        const k = (KEYWORDS.has(word) && !((word === "exists" || word === "forall") && previous === ".")) || bar
+        const afterDot = text[start - 1] === "." && text[start - 2] !== ".";
+        const k = (KEYWORDS.has(word) && !(afterDot && word !== "Type" && word !== "Prop")) || bar
             || (word === "auto" && previous === "[") ? "keyword"
           : word !== "_" && (previous === "def" || previous === "theorem" || previous === "instance") ? "defined"
           : c >= "A" && c <= "Z" ? "name"

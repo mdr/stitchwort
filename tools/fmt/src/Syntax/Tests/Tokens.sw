@@ -45,6 +45,11 @@ test "numbers, ranges and spreads" :=
     == [Float, Float, Num, Num, DotDotLt, Lower, LBracket, DotDot, Lower, RBracket, Lower, Dot, Num, Dot, Num, Lower,
       Dot, Lower]
 
+test "a keyword after a single dot is a name, after two it stays one" :=
+  kinds "iso.then other .then x.if [..if c then xs else ys] ..exists"
+    == [Lower, Dot, Lower, Lower, Dot, Lower, Lower, Dot, Lower, LBracket, DotDot, KwIf, Lower, KwThen, Lower, KwElse,
+      Lower, RBracket, DotDot, KwExists]
+
 test "an interpolated string's pieces" :=
   kinds "\"a\${x}\${y}b\"" == [StrStart, InterpOpen, Lower, InterpClose, InterpOpen, Lower, InterpClose, StrEnd]
 

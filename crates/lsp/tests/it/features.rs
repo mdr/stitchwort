@@ -1128,6 +1128,30 @@ fn completion_after_a_namespace_offers_its_members() {
     });
 }
 
+/// A member named by a keyword is offered after a `.`, and once chosen the
+/// file parses: a keyword right after a single `.` is a name (SW-6271).
+#[test]
+fn completion_after_a_dot_offers_a_keyword_named_member() {
+    big_stack(|| {
+        let source = "namespace Demo\n\n\
+            type Step = { size: Nat }\n\n\
+            def Step.then (a: Step) (b: Step): Step := { size = a.size + b.size }\n\n\
+            def f (s: Step): Step :=\n  s.then s\n";
+        let mut s = Session::open(source);
+        let typing = source.replace("  s.then s\n", "  s.\n");
+        s.change(2, &typing);
+        let items = s.complete_at_end(&typing, 7, Some("."));
+        item(&items, "then");
+        s.change(3, source);
+        let errors: Vec<_> = s
+            .diagnostics
+            .iter()
+            .filter(|d| d["severity"] == 1)
+            .collect();
+        assert!(errors.is_empty(), "{errors:?}");
+    });
+}
+
 /// `src/Demo.sw` (`Proj.Main`, which imports `Proj.Base`) open in a
 /// project with namespaces it doesn't import: `Proj.Other`, and
 /// `Proj.Uses`, which imports it.

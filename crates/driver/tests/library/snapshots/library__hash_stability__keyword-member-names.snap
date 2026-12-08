@@ -1,0 +1,11 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.swap 0e5992a9a9685a141909f4dafb4bb596224681a64ee05ebcf198ede97bec2d87
+Main.there 78eb5ba6b49280c390e57984c25e985c24191bc0ffd27c73648628ae2ef0e984
+Main.test "a dot call to a method named then" 39ba1fbbda5e7f09fbb85ee77fcc194058bd000d867f8a1f480054ea60426ed4
+Main.test "then as a method section" 0b898764edcff6b3b8ceefca95b4d2c1e9db216f189d508bac1cff9c5eb2f6df
+Main.test "a dot then inside an if's then" 32c900d7f583a61095b17f4d2350690dede9e80efae53e61421f685f53ba7b92
+Main.test "the qualified name still works" df2107fd45ad02fc374119c3e81d3570a364acc70298ddbd6e7cfc66ee551ed1
+Main.test "a spread of an if keeps its keywords" 5a21de9545d2451e703a4d9802fd4d2ae9b68217df1901a60ccf17da31c94b61

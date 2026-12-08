@@ -439,7 +439,7 @@ theorem dotsAfter ∀ (kind: Tok) (count: Nat) (dot: Parse.Located Lexeme)
       (() =>
         match Parse.mark().rest with
           | [next, .._] if next.isAsciiDigit => [dot, number True]
-          | [next, .._] if isWordStart next => [dot, word True]
+          | [next, .._] if isWordStart next => [dot, word (count == 1)]
           | _ => [dot])
       Foreign :=
   let first: dot.value.within = False := rewrite isDot then outside
@@ -451,7 +451,8 @@ theorem dotsAfter ∀ (kind: Tok) (count: Nat) (dot: Parse.Located Lexeme)
           | True => Parse.givesThen (soundNumber True) (lexeme _ => Parse.givesDone (foreignCons dot [lexeme] first))
           | False =>
             match starts: isWordStart next with
-              | True => Parse.givesThen (soundWord True) (lexeme _ => Parse.givesDone (foreignCons dot [lexeme] first))
+              | True =>
+                Parse.givesThen (soundWord (count == 1)) (lexeme _ => Parse.givesDone (foreignCons dot [lexeme] first))
               | False => Parse.givesDone (foreignCons dot [] first))
 
 theorem dotsFrom ∀ (kind: Tok) (count: Nat)
@@ -463,7 +464,7 @@ theorem dotsFrom ∀ (kind: Tok) (count: Nat)
         else
           match Parse.mark().rest with
             | [next, .._] if next.isAsciiDigit => [dot, number True]
-            | [next, .._] if isWordStart next => [dot, word True]
+            | [next, .._] if isWordStart next => [dot, word (count == 1)]
             | _ => [dot])
       Foreign :=
   Parse.readsThen (soundTokenOf kind count) (read dot isDot =>

@@ -166,8 +166,8 @@ def symbol (rest: List Char): Option (Tok, Nat) := match rest with
   | ['@', '[', .._] => Some (At, 1)
   | _ => None
 
---| A name or keyword. `afterDot` says a `.` comes just before it, where
---| `exists` and `forall` are names (`x.exists p`).
+--| A name or keyword. `afterDot` says a single `.` comes just before it, where
+--| a keyword is a name (`x.exists p`, `iso.then other`).
 def word (afterDot: Bool): {Parse Char} Parse.Located Lexeme := wordFrom afterDot Parse.mark()
 
 --| `word` from the mark where it starts (a function of its own so that the proofs can name it).
@@ -195,14 +195,15 @@ def qualifiedOn (more: Nat) (upper: Bool) (found: Option Bool) (input: List Char
       qualified more next.isAsciiUppercase (Some next.isAsciiUppercase)
     | _ => found
 
+--| What a word lexes to. `afterDot` says a single `.` comes just before it, where a keyword is a name
+--| (`iso.then other`, the section `.then`); after `..` it stays a keyword (`[..if c then xs else ys]`).
 def wordKind (afterDot: Bool) (word: Text): Tok := match word with
   | "_" => Underscore
-  | "exists" | "forall" if afterDot => Lower
   | "Type" => TypeU
   | "Prop" => PropU
   | _ =>
     match Tok.keyword word with
-      | Some keyword => keyword
+      | Some keyword => if afterDot then Lower else keyword
       | None => if word.toList.head.map Char.isAsciiUppercase |> .getOrElse False then Upper else Lower
 
 --| A number: digits, then a fraction and an exponent unless a `.` comes
@@ -265,7 +266,7 @@ def dots(): {Parse Char} List (Parse.Located Lexeme) :=
   else
     match Parse.mark().rest with
       | [next, .._] if next.isAsciiDigit => [dot, number True]
-      | [next, .._] if isWordStart next => [dot, word True]
+      | [next, .._] if isWordStart next => [dot, word (count == 1)]
       | _ => [dot]
 
 --| A character literal, holding exactly one character or escape.
