@@ -1,5 +1,5 @@
 {
-  "next": 6311,
+  "next": 6312,
   "tickets": [
     {
       "id": 47,
@@ -48132,6 +48132,22 @@
       ],
       "epic": "performance",
       "body": "Timing files from the AoC session in /Users/Shared/sw-6310/: t1.txt (cached, 1.9 s), t2.txt (after the one-line edit, 98.5 s), timings7.txt (the --no-project-cache run before them).",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6311,
+      "title": "Solver proofs check 4× faster: removeNewly's tests kept abstract (Aoc.Common.Proofs 69 s → 17.5 s; removeNewlyCounted 682M steps/47 s → 26M/1.7 s, removeNewlyShape 159M/12.3 s → 8.7M/0.6 s, removeNewlyAdmits 77M/6.9 s → 9M/0.6 s). Matching on newly.isEmpty and the size test made the checker compute set operations into ~300K-node terms once per hypothesis; proof-side removeNewlyPick takes the two tests as Bools, with a cases lemma. Optimisation only, statements unchanged (D3447); needs a performance-log entry (D3444). AoC 2018 session.",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:performance",
+        "impact:medium"
+      ],
+      "epic": "aoc-common",
+      "body": "",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": []
