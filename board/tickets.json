@@ -47318,21 +47318,23 @@
     {
       "id": 6265,
       "title": "[Sonnet] Multi-parameter interfaces stage 3: std Pair.instAdd/instSub/instNeg/instVectorSpace, tests at (Rat, Rat) (multi-parameter-interfaces.md §9; after SW-6054)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "std"
       ],
-      "body": "",
+      "body": "Merged 8 Dec. Pair Add/Sub/Neg in core AddMul.sw. Model result: Sonnet, worked, 10 min (est. 25).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "bb0904a70"
+      ]
     },
     {
       "id": 6266,
       "title": "[Sonnet] Multi-parameter interfaces stage 4: std Iso (refl, flipped, then) and Add/Sub/Neg/VectorSpace.transport; std part only — day 7's Place rewrite is the AoC session's (multi-parameter-interfaces.md §9; after SW-6261 and stage 3)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
