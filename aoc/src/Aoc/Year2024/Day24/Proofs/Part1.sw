@@ -15,7 +15,7 @@ def Sound (device: Device) (values: Values): Prop :=
 theorem initialSound ∀ (device: Device): Sound device (Map.fromList device.initial) :=
   (wire value found =>
     Starts
-      (lookupLastMem wire value device.initial (Eq.trans (Eq.flipped (Map.getFromList wire device.initial)) found)))
+      (Map.lookupLastMem wire device.initial value (Eq.trans (Eq.flipped (Map.getFromList wire device.initial)) found)))
 
 --| The program's gates are the puzzle's.
 theorem applyIsGateOutput ∀ (operation: Operation) (left right: Bool):
