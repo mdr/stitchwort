@@ -93,14 +93,6 @@ theorem Text.padRightExample: Text.padRight "ab" 5 '.' = "ab..." := byComputing
 
 theorem Text.padRightLongEnough: Text.padRight "ab" 1 '.' = "ab" := byComputing
 
---| The text made `width` characters long with copies of `char` before it: `Text.padLeft "7" 2 '0'` is `"07"`.
---| It is `text` itself when that is already `width` long or longer.
-def Text.padLeft (text: Text) (width: Nat) (char: Char): Text := text.toList.padLeft width char |> Text.fromList
-
-theorem Text.padLeftExample: Text.padLeft "7" 2 '0' = "07" := byComputing
-
-theorem Text.padLeftLongEnough: Text.padLeft "123" 2 '0' = "123" := byComputing
-
 --| Whether `a` comes before `b`, lexicographically by scalar value.
 def Text.less (a b: Text): Bool := Ordering.isLess (Text.compare a b)
 

@@ -71,6 +71,29 @@ in [../proposals/README.md](../proposals/README.md).
   against a recorded 21.2M, the test failing); re-recorded with this
   change, cause not traced.
 
+### SW-6300: importing `Float` stops loading `Text/Text.sw`'s List proofs: 36.7M -> 21.3M steps (-42%)
+
+- **Status:** kept (Sonnet lane). Statements and hashes unchanged
+  (`hash_stability::prelude`); one definition and its two theorems moved.
+- **When and why it rose.** Float was recorded at 21.2M on 8 Dec
+  (SW-6235, a decimal literal loads `Std.Rat`). `Rat.toText` then began
+  to call `Text.padLeft` (SW-6236, 5 Dec, decimal output). `Text.padLeft`
+  lived in `Text/Text.sw`, a 900-line file of list lemmas, so Float's load
+  gained `Text/Text.sw`, `List/Membership`, `Take`, `Zip`, `Filter`,
+  `SortLemmas` and `Result` (found by comparing `check --no-cache
+  --timings=1` library lists with the std at 74d28d725 and now; Omega,
+  Int/Lemmas and Nat/Divides were already loaded at the 21.2M recording,
+  through Rat, and are needed).
+- **Change.** `Text.padLeft`, `padLeftExample` and `padLeftLongEnough`
+  moved to `Text/Basics.sw`, which needs only `List.padLeft` from the
+  already-loaded `List/Toolkit.sw`.
+- **Results** (`IMPORT_COST_PRINT=1`, release): Float 35,777,742 ->
+  21,290,065 (the 36.7M before SW-6263's moves); List 1,503,136, Text
+  8,319,383 and Map 59,190,694 unchanged, Nat and Int within 0.2%.
+- **Test.** `import_cost` now asserts its bounds when `IMPORT_COST_PRINT=1`
+  is set too (it used to print and return, so the Float overrun never
+  failed).
+
 ---
 
 ## 7 Dec 2026
