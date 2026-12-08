@@ -47565,16 +47565,18 @@
     {
       "id": 6280,
       "title": "[DeepSeek] stitchwort fmt leaves 'theorem t∀ (n: Nat): …' without a space before ∀ (both formatters? check tools/fmt too); print 'theorem t ∀ …' as with any other binder (SW-6251 review: List.sumByFrom∀ slipped through)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "fmt"
       ],
-      "body": "",
+      "body": "Merged 8 Dec. tools/fmt already spaced it. Model result: DeepSeek, worked, ~15 min (est. 20).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "dec0c43a4"
+      ]
     },
     {
       "id": 6281,
