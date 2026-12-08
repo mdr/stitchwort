@@ -1,5 +1,5 @@
 {
-  "next": 6269,
+  "next": 6270,
   "tickets": [
     {
       "id": 47,
@@ -44177,15 +44177,17 @@
     {
       "id": 6054,
       "title": "Instances whose later (determined) parameter is fixed only by a prerequisite (instance [auto t: ToList c item]: ToList (Wrap c) item): allow via a fresh unknown the prerequisite solves",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-6037 stage 1 (refused today with E-INSTANCE-PARAMETER). Opus, 30 min.\n\nBecomes stage 2 of multi-parameter-interfaces.md (R3 + R4), after SW-6261; D4008 accepted 8 Dec.",
+      "body": "From SW-6037 stage 1 (refused today with E-INSTANCE-PARAMETER). Opus, 30 min.\n\nBecomes stage 2 of multi-parameter-interfaces.md (R3 + R4), after SW-6261; D4008 accepted 8 Dec.\n\nMerged 8 Dec. Cache FORMAT 53 -> 54. Model result: Opus, worked, 16 min (est. 40).",
       "created": "2026-12-04",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "8cc19a8a1"
+      ]
     },
     {
       "id": 6055,
@@ -47316,7 +47318,7 @@
     {
       "id": 6265,
       "title": "[Sonnet] Multi-parameter interfaces stage 3: std Pair.instAdd/instSub/instNeg/instVectorSpace, tests at (Rat, Rat) (multi-parameter-interfaces.md §9; after SW-6054)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -47370,6 +47372,20 @@
       "commits": [
         "6ee10c16f"
       ]
+    },
+    {
+      "id": 6269,
+      "title": "[DeepSeek] Determined-dictionary mismatch: show the dictionary on both sides ('gives Scaling Int Int' hides the canonical one); and E-INSTANCE-SUPER's note says 'a Origin Int' (should be 'an') (SW-6054 findings)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "diagnostics"
+      ],
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
     }
   ]
 }
