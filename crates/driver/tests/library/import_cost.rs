@@ -28,36 +28,40 @@ const TOLERANCE_PERCENT: u64 = 10;
 // their winner lemmas, Map.invert) made Map dearer; accidental loads (Float's dot
 // `.flatMap`, Int/Range.sw through List's toolkit) were removed. Float re-recorded 7 Dec 2026
 // (SW-6235): a decimal literal loads `Std.Rat` too, since one with no type is a `Rat` (D4004).
+// All re-recorded 8 Dec 2026 (SW-6245); Map had drifted 41.9M -> 62.8M in four deliberate steps:
+// 2 Dec Map.Raw's balanced field loads Nat/Bits (52.7M); 3 Dec declared times load Cost/Cost
+// (57.2M); 4 Dec Text's everyNth loads List/Stride and Nat/Divides (58.6M); 5 Dec NonEmptyList
+// parity lemmas load List/Grid (62.7M). The others only drifted a few percent with std's growth.
 const BOUNDS: &[(&str, &str, u64)] = &[
     (
         "List",
         "import Std (List, Nat)\ndef n : Nat := List.length (List.range 0 20)\n",
-        1376900,
+        1485840,
     ),
     (
         "Nat",
         "import Std (Nat)\ndef n : Nat := Nat.gcd (Nat.pow 3 4) (Nat.max 6 9)\n",
-        9808606,
+        10211000,
     ),
     (
         "Int",
         "import Std (Int, Nat)\ndef n : Int := Int.neg 5 + Nat.toInt (Nat.digitCount 12345)\n",
-        9933005,
+        10198504,
     ),
     (
         "Text",
         "import Std (Text, Nat)\ndef t : Text := Text.trim (Nat.toText (Text.length \"x\"))\n",
-        8112695,
+        8289514,
     ),
     (
         "Map",
         "import Std (Map, Nat)\ndef m : Map Nat Nat := Map.insert Map.empty 1 2\n",
-        41927656,
+        62833233,
     ),
     (
         "Float",
         "import Std (Float)\ndef x : Float := Float.ofNat 3 * 0.5 + Float.ofInt (-2)\n",
-        21211206,
+        21219658,
     ),
 ];
 
