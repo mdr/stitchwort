@@ -48624,7 +48624,7 @@
     {
       "id": 6340,
       "title": "Day 7: locate validates its instructions up front (validateInstructions), then solves; statements unchanged; proofs gain validateEach, validateResult, locateThen, and a rewrite in locateDeduced, locateFound, locateConflictFails (Matt asked and approved; AoC 2018 session)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -48632,10 +48632,12 @@
         "impact:low"
       ],
       "epic": "aoc-common",
-      "body": "",
+      "body": "Done by the AoC 2018 session 8 Dec (b8785ba89); day 7 checks clean, 25 tests pass.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "b8785ba89"
+      ]
     },
     {
       "id": 6341,
