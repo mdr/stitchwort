@@ -398,6 +398,8 @@ theorem squareFrom ∀ [n: Nat] (a b c: Mod n) (h: a = b + c): a * a = b * b + M
 theorem differenceOfSquares ∀ [auto ring: CommutativeRing c] (a b: c): (a + b) * (a - b) = a * a - b * b := algebra
 ```
 
+A field is a commutative ring where you can also divide by anything but 0: a type with a `Field` instance (`import Std (Field)`, with one for `Rat`) has the reciprocal `Field.inv`, with `Field.mulInv` saying `x * Field.inv x = Mul.one` when `x ≠ Add.zero`. `algebra` works there too, reading `Field.inv x` as an unknown, so the law comes in as a hypothesis: `c * (Field.inv c * d) = d` is `algebra [d * Field.mulInv c nonzero]`.
+
 `algebra` doesn't reduce the numbers modulo `n`: `x + x + x = Mod.zero` holds in `Mod 3` but isn't an identity of polynomials, so `algebra` refuses it.
 
 `(algebra: a = b)` states the equation, so it can be given to `rewrite`: `rewrite (algebra: i + (p + q) = i + p + q)`.
