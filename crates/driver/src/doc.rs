@@ -17,7 +17,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 use stitchwort_core::pretty::NameScope;
-use stitchwort_core::{DataId, DefId, Ev, Term};
+use stitchwort_core::{DataId, DefId, Ev, Icit, Term};
 use stitchwort_syntax::ast::{Decl, Expr, Import, Module};
 use stitchwort_syntax::docs::{
     Doc, docs, file_doc, file_doc_namespace, file_imports, link_candidates_with_imports,
@@ -1102,6 +1102,9 @@ pub struct EquationJson {
     pub name: String,
     /// The statement without the leading parameters that only later ones use.
     pub statement: String,
+    /// The parameters the statement leaves out, named and in the order a call
+    /// passes them (SW-6250); empty when there are none.
+    pub parameters: String,
     /// The line of the arm it came from.
     pub line: usize,
     pub file: String,
@@ -1257,6 +1260,7 @@ impl Session {
         EquationJson {
             name: shown(d.path()).to_string(),
             statement: statement(g, decider, d.ty()),
+            parameters: parameters(g, decider, d.ty()),
             line,
             file,
             stuck: !stitchwort_elab::is_function_induct(g, d.name())
@@ -1498,6 +1502,29 @@ fn rewrites(ty: &Term, x: DefId, iff: Option<DataId>) -> bool {
     matches!(lhs.spine().0, Term::Def(d) if *d == x)
 }
 
+/// The leading parameters [`statement`] leaves out, as written at a
+/// definition (`(x: Nat) (xs: List Nat)`; `{…}` implicit, `[…]` auto), in
+/// the order a call passes them; empty where there are none.
+fn parameters(g: &Ev, decider: &dyn NameScope, ty: &Term) -> String {
+    let mut names = Vec::new();
+    let mut shown = Vec::new();
+    let mut t = ty.strip_loc();
+    while let Term::Pi(name, icit, dom, cod, _) = t
+        && cod.mentions(0)
+        && !stitchwort_core::pretty::is_evident_proposition(g, &names, dom)
+    {
+        let dom = stitchwort_core::pretty::term_deciding(g, decider, &names, dom);
+        shown.push(match icit {
+            Icit::Explicit => format!("({name}: {dom})"),
+            Icit::Implicit => format!("{{{name}: {dom}}}"),
+            Icit::Auto => format!("[{name}: {dom}]"),
+        });
+        names.push(name.clone());
+        t = cod.strip_loc();
+    }
+    shown.join(" ")
+}
+
 /// A theorem's statement without its leading parameters that only later ones
 /// use (`[a: Type] → (xs: List a) → …`): the premises and the conclusion.
 fn statement(g: &Ev, decider: &dyn NameScope, ty: &Term) -> String {
@@ -1540,11 +1567,21 @@ pub fn equation_owner(name: &str) -> Option<&str> {
     None
 }
 
+/// An equation's parameters as a suffix to its line, `   takes (x: Nat)`.
+fn takes(parameters: &str) -> String {
+    if parameters.is_empty() {
+        String::new()
+    } else {
+        format!("   takes {parameters}")
+    }
+}
+
 /// A generated equation as `doc` shows it named on its own.
 pub fn render_equation(x: &EquationJson) -> String {
     let stuck = if x.stuck { "  [stuck]" } else { "" };
+    let takes = takes(&x.parameters);
     format!(
-        "{}  theorem\n  {}{stuck}\n  {}:{}\n",
+        "{}  theorem\n  {}{stuck}{takes}\n  {}:{}\n",
         x.name, x.statement, x.file, x.line
     )
 }
@@ -1696,8 +1733,12 @@ fn render_equations(q: &Equations) -> String {
     for x in listed {
         let stuck = if x.stuck { "  [stuck]" } else { "" };
         out.push_str(&format!(
-            "  {:width$}  {}{stuck}   ({}:{})\n",
-            x.name, x.statement, x.file, x.line
+            "  {:width$}  {}{stuck}   ({}:{}){}\n",
+            x.name,
+            x.statement,
+            x.file,
+            x.line,
+            takes(&x.parameters)
         ));
     }
     if q.total > q.shown.len() {
