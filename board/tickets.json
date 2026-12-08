@@ -1,5 +1,5 @@
 {
-  "next": 6289,
+  "next": 6291,
   "tickets": [
     {
       "id": 47,
@@ -47103,16 +47103,18 @@
     {
       "id": 6249,
       "title": "[Opus] match induct on Aoc.Common Network.propagate fails with E-INSTANCE-UNKNOWN-TYPE ('this needs Ord _v') even with every arm ?; generated induction principle keeps an unresolved Ord, probably from Set.empty (SW-6240 finding; the lane proved by the function's measure instead)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "bug"
       ],
-      "body": "",
+      "body": "Merged 8 Dec. Cause: check_induct inserted implicit/instance args on a copy used only to read the telescope; unsolved Ord ?v. Not Set.empty. Model result: Opus, worked, 22 min (est. 60).",
       "created": "2026-12-07",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "9ca54e342"
+      ]
     },
     {
       "id": 6250,
@@ -47723,6 +47725,38 @@
         "impact:low"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6289,
+      "title": "[Sonnet] fmt: a long match induct (f xs seen) header breaks inside the call's arguments ('(countNew xs' / 'seen) with') instead of moving below :=; see examples/accept/match-induct-instance.sw's last theorem; check against SW-6254's hug rule, both formatters",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6290,
+      "title": "[DeepSeek] docs/syntax.md: say clause definitions write the type as A → B → C, not named parameters (E-ARITY 'arms need an argument after the colon' otherwise)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "docs-tutorials",
       "body": "",
       "created": "2026-12-08",
       "updated": "2026-12-08",
