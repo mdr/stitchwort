@@ -16,48 +16,15 @@ theorem Rat.mulZero ∀ (x: Rat): x * Rat.zero = Rat.zero :=
 --| 0 times a number is 0.
 theorem Rat.zeroMul ∀ (x: Rat): Rat.zero * x = Rat.zero := Eq.trans (Rat.mulComm Rat.zero x) (Rat.mulZero x)
 
---| The reciprocal of 0 is 0.
-theorem Rat.invZero: Rat.zero.inv = Rat.zero := byComputing
-
 --| Dividing by 0 gives 0.
 theorem Rat.divZero ∀ (x: Rat): x.div Rat.zero = Rat.zero :=
   Eq.trans (Eq.cong (t => Rat.mul x t) Rat.invZero) (Rat.mulZero x)
 
---| The reciprocal of a number that isn't 0, as the fraction it computes.
-theorem Rat.invOfNonzero ∀ (x: Rat)
-    (nonzero: x ≠ Rat.zero):
-    x.inv
-      = Rat.fraction
-        (x.num.sign * x.den.toInt)
-        x.num.natAbs
-        [positive := Int.natAbsPos x.num (Rat.numNonzero x nonzero)] :=
-  Decidable.elimEq _ _ _ _ (h => byComputing) (r => Void.impossible (r nonzero))
-
---| A number times its reciprocal is 1.
-theorem Rat.mulInv ∀ (x: Rat) (nonzero: x ≠ Rat.zero): x * x.inv = Rat.one :=
-  let sign := Int.natAbsSign x.num
-  let positive := Int.natAbsPos x.num (Rat.numNonzero x nonzero)
-  Eq.trans
-    (Eq.cong (t => Rat.mul x t) (Rat.invOfNonzero x nonzero))
-    (Eq.trans
-      (Rat.mulFraction x (x.num.sign * x.den.toInt) x.num.natAbs positive)
-      (Rat.fractionOf
-        (x.num * (x.num.sign * x.den.toInt))
-        (x.den * x.num.natAbs)
-        (Nat.mulPos x.den x.num.natAbs x.denPos positive)
-        Rat.one
-        (algebra [x.den.toInt * sign])))
-
 --| The reciprocal times the number is 1.
-theorem Rat.invMul ∀ (x: Rat) (nonzero: x ≠ Rat.zero): x.inv * x = Rat.one :=
-  Eq.trans (Rat.mulComm x.inv x) (Rat.mulInv x nonzero)
+theorem Rat.invMul ∀ (x: Rat) (nonzero: x ≠ Rat.zero): x.inv * x = Rat.one := Field.invMul x nonzero
 
 --| The reciprocal of a number that isn't 0 isn't 0.
-theorem Rat.invNonzero ∀ (x: Rat) (nonzero: x ≠ Rat.zero): x.inv ≠ Rat.zero := zero =>
-  let one := Rat.mulInv x nonzero
-  let none: x * x.inv = Rat.zero := rewrite zero then Rat.mulZero x
-  let wrong: Rat.one.num = Rat.zero.num := Eq.cong Rat.num (Eq.trans one.flipped none)
-  Void.impossible (arithmetic [wrong])
+theorem Rat.invNonzero ∀ (x: Rat) (nonzero: x ≠ Rat.zero): x.inv ≠ Rat.zero := Field.invNonzero x nonzero
 
 --| Multiplying by the reciprocal and then by the number gives back what was
 --| multiplied: `(a * x.inv) * x = a`.
@@ -70,16 +37,7 @@ theorem Rat.mulMulInv ∀ (a x: Rat) (nonzero: x ≠ Rat.zero): a * x * x.inv = 
   Eq.trans (Rat.mulAssoc a x x.inv) (Eq.trans (Eq.cong (t => Rat.mul a t) (Rat.mulInv x nonzero)) (Rat.mulOne a))
 
 --| Taking the reciprocal twice gives back the number.
-theorem Rat.invInv ∀ (x: Rat): x.inv.inv = x :=
-  if nonzero: x = Rat.zero then rewrite nonzero then Eq.trans (Eq.cong Rat.inv Rat.invZero) Rat.invZero
-  else
-    let y := x.inv
-    let z := y.inv
-    calc z
-      _ = Rat.one * z := (Rat.oneMul z).flipped
-      _ = y * x * z := Eq.cong (t => Rat.mul t z) (Rat.invMul x nonzero).flipped
-      _ = x * y * z := Eq.cong (t => Rat.mul t z) (Rat.mulComm y x)
-      _ = x := Rat.mulMulInv x y (Rat.invNonzero x nonzero)
+theorem Rat.invInv ∀ (x: Rat): x.inv.inv = x := Field.invInv x
 
 --| Dividing is multiplying by the reciprocal.
 theorem Rat.divEq ∀ (x y: Rat): x.div y = x * y.inv := byComputing
@@ -92,15 +50,7 @@ theorem Rat.divMulCancel ∀ (a p: Rat) (nonzero: p ≠ Rat.zero): a.div p * p =
 theorem Rat.mulDivCancel ∀ (a p: Rat) (nonzero: p ≠ Rat.zero): (a * p).div p = a := Rat.mulMulInv a p nonzero
 
 --| A product is 0 only when a factor is.
-theorem Rat.mulEqZero ∀ (x y: Rat) (h: x * y = Rat.zero): x = Rat.zero ∨ y = Rat.zero :=
-  if zero: x = Rat.zero then Inl zero
-  else
-    Inr
-      (calc y
-        _ = y * x * x.inv := (Rat.mulMulInv y x zero).flipped
-        _ = x * y * x.inv := Eq.cong (t => Rat.mul t x.inv) (Rat.mulComm y x)
-        _ = Rat.zero * x.inv := Eq.cong (t => Rat.mul t x.inv) h
-        _ = Rat.zero := Rat.zeroMul x.inv)
+theorem Rat.mulEqZero ∀ (x y: Rat) (h: x * y = Rat.zero): x = Rat.zero ∨ y = Rat.zero := Field.mulEqZero x y h
 
 -- Whole numbers
 

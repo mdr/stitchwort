@@ -662,4 +662,36 @@ instance Rat.instCommutativeRing: CommutativeRing Rat := {
   powSucc = x k => byComputing
 }
 
+-- The inverse laws `Field` asks for, here rather than in Rat/Field.sw: the
+-- `Field` instance is built from them (std/Ring/Field.sw), and no file may
+-- depend on one that depends on it.
+
+--| The reciprocal of 0 is 0.
+theorem Rat.invZero: Rat.zero.inv = Rat.zero := byComputing
+
+--| The reciprocal of a number that isn't 0, as the fraction it computes.
+theorem Rat.invOfNonzero ∀ (x: Rat)
+    (nonzero: x ≠ Rat.zero):
+    x.inv
+      = Rat.fraction
+        (x.num.sign * x.den.toInt)
+        x.num.natAbs
+        [positive := Int.natAbsPos x.num (Rat.numNonzero x nonzero)] :=
+  Decidable.elimEq _ _ _ _ (h => byComputing) (r => Void.impossible (r nonzero))
+
+--| A number times its reciprocal is 1.
+theorem Rat.mulInv ∀ (x: Rat) (nonzero: x ≠ Rat.zero): x * x.inv = Rat.one :=
+  let sign := Int.natAbsSign x.num
+  let positive := Int.natAbsPos x.num (Rat.numNonzero x nonzero)
+  Eq.trans
+    (Eq.cong (t => Rat.mul x t) (Rat.invOfNonzero x nonzero))
+    (Eq.trans
+      (Rat.mulFraction x (x.num.sign * x.den.toInt) x.num.natAbs positive)
+      (Rat.fractionOf
+        (x.num * (x.num.sign * x.den.toInt))
+        (x.den * x.num.natAbs)
+        (Nat.mulPos x.den x.num.natAbs x.denPos positive)
+        Rat.one
+        (algebra [x.den.toInt * sign])))
+
 test "rat: pow" := Rat.pow (Rat.fraction 2 3) 3 == Rat.fraction 8 27 ∧ Rat.pow (Rat.fraction 2 3) 0 == Rat.one
