@@ -1,5 +1,5 @@
 {
-  "next": 6286,
+  "next": 6288,
   "tickets": [
     {
       "id": 47,
@@ -47660,6 +47660,34 @@
       "where": "",
       "labels": [
         "sweep"
+      ],
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6286,
+      "title": "AoC 2026 day 7: locate returns the rational Place; the 'isn't at a whole point' error is dropped (Matt, via the AoC 2018 session; answers unchanged)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "aoc"
+      ],
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6287,
+      "title": "AoC 2026 day 7 proof: when locate says the instructions don't fix where X is, two placements obeying every instruction put X in different places, or none obeys them all (Matt, via the AoC 2018 session)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "proof"
       ],
       "body": "",
       "created": "2026-12-08",
