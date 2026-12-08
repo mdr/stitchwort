@@ -103,7 +103,7 @@ Two findings that correct the ticket's framing:
 
 ### 1.1 Stage 0's counts (SW-6293)
 
-`STITCHWORT_RETRY_METRICS` (SW-6293) counts, for each of eight retry
+`STITCHWORT_RETRY_METRICS` (SW-6293) counts, for each of ten retry (eight at stage 0, the two root ones of SW-6299)
 sites, the fires (the first attempt failed and a second ran), the rescues
 (the second succeeded) and the fails (it failed too). On the repro
 [measured, SW-6293]:
@@ -116,9 +116,8 @@ sites, the fires (the first attempt failed and a second ran), the rescues
   `settle_body` (nothing settled); then `variables_body` (no variable
   plans), whose second attempt runs `settle_retried` again, the first
   pass with settling and one more without. So `local_retries` ×1,
-  `settle_body` ×2, `variables_body` ×1: 1 + 4 = 5. The ×3 is outside
-  `with_local_retries`, at the root of the declaration's check, and none
-  of the eight counted sites accounts for it (below).
+  `settle_body` ×2, `variables_body` ×1: 1 + 4 = 5. The ×3 is
+  `match_named` and `pure_first` at the body's own root (below).
 - **`pure_first` fired 155 times and `match_named` 965, with 0 rescues.**
   Every second attempt failed again, as on any error that is the
   program's. `unfold_path` again didn't matter.
@@ -128,17 +127,27 @@ factor of 15, fixed by the declaration, not by its depth; the growth
 with depth below that (×3, ×5, ×4, ×1.25, ×4 in §1's table, divided by
 the 15) is `pure_first` and `match_named` nested in each other.
 
-**Two uncounted retries at the root** [read, `lib.rs` around the member
-loop of a definition group, `in_body_of(… lifted_body …)`]: a body that
-failed is checked again while `make_wanted_cost_times` makes a time
-function a `M.cost` waited for (SW-5820), and again after
-`retype_total` when the attempt met a rigid divergence (a computation of
-a bare row `{e}` compared with a total row while `e` may be partial,
-`effects.rs:1249` and `:1268`, D1215, bounded by SW-439's rule). The
-second is the likely source of the ×3, since the flag is sticky across
-undo (SW-1147) and the run path of `pure_first` is what lifts bare-row
-computations into a total row; but that is unconfirmed, and a counter on
-each would settle it (§9).
+**Two retries at the root, now counted, and not the cause** [measured,
+SW-6299: `retries.rs` sites `cost_times` and `retype_total`, in the member
+loop of a definition group in `lib.rs`]: a body that failed is checked
+again while `make_wanted_cost_times` makes a time function a `M.cost`
+waited for (SW-5820), and again after `retype_total` when the attempt met
+a rigid divergence (a computation of a bare row `{e}` compared with a
+total row while `e` may be partial, `effects.rs:1249` and `:1268`, D1215,
+bounded by SW-439's rule). SW-6298 suspected the second of the ×3. Neither
+fires on the repro or on the four probes below (both 0). `retype_total`
+does fire, and rescue, on `viaJob` in `examples/reject/
+partial-row-total-body.sw` (kept as `examples/accept/
+retype-total-retried.sw`): a real retry that a few bodies pay, not the
+repro's factor.
+
+**The ×3 at the root** [measured, SW-6299]: it is `match_named` and
+`pure_first` at the body's own root, ordinary retries of a node that
+fails. In the repro's trace, at `Search.sw:715:3` (the body's `match
+zero`), `match_named` fires once and `pure_first` once per pass: the
+first attempt, the `match_named` one with the unfolded goal and the
+`pure_first` run are 1 + 1 + 1 = 3 elaborations of the whole body, times
+the 5 whole-body passes = 15. The same 3 shows at each level below.
 
 **One error, `pure_first` twice** [measured, SW-6298 probes, release
 binary at `6423cc8fc`, `--no-cache`]: `def a1 (xs: List Nat): List Nat :=
@@ -149,8 +158,14 @@ infer pass then a check pass: `check` (`check.rs:7330`) has no fallback
 to `infer`, and the two callers that run after a failure,
 `infer_inner` (`:3154`) and `check_special` (`:8050`), are each reached
 once per elaboration of the expression. The second fire is the whole
-body elaborated again at the root, the same uncounted retry as the
-repro's ×3, as far as the counts can tell. Its shape decides when it
+expression elaborated again, but not at the root: a backtrace at each
+fire (SW-6299) shows both inside one `check_special` call. Its
+`pure_first`'s plain attempt (`check_value`, `fallback_named`,
+`propagate`, `infer`) reaches `infer_inner`, which runs the expression in
+the empty row after the plain way failed (fire 1, fails again); the error
+comes out, `pure_first` returns `Run(Some(e))`, and `check_special` runs
+the same expression again (`run_after_plain`, fire 2). Neither
+`cost_times` nor `retype_total` fires. Its shape decides when it
 fires: the same error as a `let`'s value (`let ys := xs.map (…)`, then
 `ys.length`) fires once at the value and once at the `let` (2 in all,
 no doubling); as a dot call's receiver (`(xs.map (…)).length`) 4 times;
@@ -288,8 +303,8 @@ made this one fail [read]:
 Nested as they are, on an error that is the program's they always run
 all their passes: 5 on the repro (§1.1). They don't multiply with depth,
 since each is at the body's root, but they multiply everything below
-them, inner retries included, by that constant; and the two uncounted
-root retries of §1.1 multiply it again.
+them, inner retries included, by that constant; the ×3 of §1.1 is
+separate, at each node that fails.
 
 ### 2.7 The general shape
 
@@ -508,9 +523,8 @@ additions:
   and the root's retries, with the whole-body modes in its key only
   where a failure read them (§4 (b)). Its first measurement is the hit
   rate across passes 2 to 15, not only within one.
-- Before stage 1, a small Sonnet ticket counts the two root retries of
-  §1.1 (cost times, `retype_total`) as `retries.rs` sites, so that the
-  sweep below attributes every pass and the ×3 is confirmed or not.
+- The two root retries of §1.1 (cost times, `retype_total`) are counted
+  as `retries.rs` sites (SW-6299); they are not the ×3.
 - Stage 2's candidates now include the whole-body retries. One of them,
   `local_retries`, is not a fallback but how helpers become usable, and
   already rescues in std, so it stays whatever the sweep says. For

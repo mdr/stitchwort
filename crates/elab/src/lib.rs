@@ -4242,10 +4242,17 @@ impl Elaborator {
             // made yet is checked again once they are (`time.rs`,
             // `make_wanted_cost_times`), as below for a total row.
             while matches!(&checked, Err(d) if !undo::fatal(d)) && self.make_wanted_cost_times() {
+                let fired = checked
+                    .as_ref()
+                    .err()
+                    .map(|first| retries::fire(retries::Site::CostTimes, None, first));
                 self.clear_metas();
                 self.attempt.branch_errors.take();
                 self.attempt.take_rigid_divergence();
                 checked = self.in_body_of(*id, &ids, |e| e.lifted_body(*id, def_name, equations));
+                if let Some(fired) = fired {
+                    fired.outcome(&checked);
+                }
             }
             // A body that moves a computation in its bare row `{e}` into a
             // handler's row needs `e` total: checked again with it
@@ -4261,10 +4268,12 @@ impl Elaborator {
                 let at = d.labels.first().map(|l| l.span);
                 match self.retype_total(signature, *id) {
                     Ok(true) => {
+                        let fired = retries::fire(retries::Site::RetypeTotal, None, d);
                         self.clear_metas();
                         self.attempt.branch_errors.take();
                         checked =
                             self.in_body_of(*id, &ids, |e| e.lifted_body(*id, def_name, equations));
+                        fired.outcome(&checked);
                         if checked.is_ok()
                             && let Some(at) = at
                         {
