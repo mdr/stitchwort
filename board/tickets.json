@@ -48480,7 +48480,7 @@
     {
       "id": 6331,
       "title": "[Opus] Cache stage 2 (docs/proposals/cache-end-state.md): proof records with the blunt key (D4020-D4022), the walk, check --verify-cache, edit-sequence tests; settle SW-6321 by removing what a failed attempt declared; Fable review. After SW-6330",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -48488,7 +48488,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Progress (lane, 8 Dec 23:20): built per cache-end-state.md stage 2. Proof records in crates/elab/src/cache/proof_record.rs (key: build, closure, imports, prefix digest of everything checked before but other proofs, the component source with positions relative to its start, the fresh statements; V1 + V2 at every hit, then trusted admission), written past errors elsewhere (D4022), check --verify-cache (E-CACHE-STALE), lints kept in the record. Tests: check_cache::proof_records (9), whole check_cache set 139/139. Day 7 + appended theorem 6.49 s -> 0.75 s. SW-6321 not done (no reproducer since SW-6316; records refuse failed helpers anyway). Needs the Fable review before stage 3.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": []
