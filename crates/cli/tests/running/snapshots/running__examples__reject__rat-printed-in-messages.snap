@@ -1,0 +1,38 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+   ╭─[ reject/rat-printed-in-messages.sw:7:41 ]
+   │
+ 7 │ theorem quarters: (3 / 4: Rat) = 0.5 := byComputing
+   │                                         ─────┬─────  
+   │                                              ╰─────── `3 / 4` and `0.5` aren't equal
+   │ 
+   │ Note 1: this statement is false:
+   │         `3 / 4 = 0.5` is false:
+   │           left:  0.75
+   │           right: 0.5
+   │           first difference at .num: 3 vs 1
+   │ 
+   │ Note 2: computing the left side gives `0.75`
+   │ 
+   │ Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
+───╯
+[E-REFL] Error: `byComputing` can't prove this
+   ╭─[ reject/rat-printed-in-messages.sw:9:37 ]
+   │
+ 9 │ theorem thirds: (1 / 3: Rat) = 5 := byComputing
+   │                                     ─────┬─────  
+   │                                          ╰─────── `1 / 3` and `5` aren't equal
+   │ 
+   │ Note 1: this statement is false:
+   │         `1 / 3 = 5` is false:
+   │           left:  1/3
+   │           right: 5
+   │           first difference at .num: 1 vs 5
+   │ 
+   │ Note 2: computing the left side gives `1/3`
+   │ 
+   │ Note 3: (see the note above: "`byComputing` proves `a =…")
+───╯

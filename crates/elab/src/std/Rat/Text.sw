@@ -73,6 +73,23 @@ test "rat: ofText refuses what isn't a number" :=
     ∧ Rat.ofText " 1" == None
     ∧ Rat.ofText "1e3" == None
     ∧ Rat.ofText "1.2.3" == None
+-- The compiler's printer for goals and hovers (`rat_text` in `crates/core/src/pretty.rs`)
+-- has this table too (`rat_text_agrees_with_std` in `crates/core/tests/it/pretty.rs`).
+test "rat: toText of a spread of values" :=
+  Rat.toText Rat.zero == "0"
+    ∧ Rat.toText (Rat.ofInt 5) == "5"
+    ∧ Rat.toText (Rat.ofInt (-7)) == "-7"
+    ∧ Rat.toText (Rat.fraction 3 4) == "0.75"
+    ∧ Rat.toText (Rat.fraction (-3) 4) == "-0.75"
+    ∧ Rat.toText (Rat.fraction 1 2) == "0.5"
+    ∧ Rat.toText (Rat.fraction (-1) 2) == "-0.5"
+    ∧ Rat.toText (Rat.fraction 5 2) == "2.5"
+    ∧ Rat.toText (Rat.fraction 1 1024) == "0.0009765625"
+    ∧ Rat.toText (Rat.fraction 1 20) == "0.05"
+    ∧ Rat.toText (Rat.fraction 1001 1000) == "1.001"
+    ∧ Rat.toText (Rat.fraction 1 3) == "1/3"
+    ∧ Rat.toText (Rat.fraction (-1) 3) == "-1/3"
+    ∧ Rat.toText (Rat.fraction 22 7) == "22/7"
 test "rat: ofText reads back toText" :=
   [
     Rat.zero,

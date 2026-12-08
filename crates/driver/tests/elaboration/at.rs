@@ -732,3 +732,30 @@ def parsed (t: Text): {Fail} Nat := t |> (s => Std.Text.toNatOrFail s)
         .unwrap_or_default();
     assert!(!hover.is_empty(), "no hover on the pipe");
 }
+
+const RATS: &str = "namespace Demo
+
+import Std (Rat)
+
+def half: Rat := 1 / 2
+";
+
+/// A numeral at `Rat` says its type is `Rat`, which is what tells `1 / 2`
+/// A numeral at `Rat` says its type is `Rat`, which is what tells `1 / 2`
+/// there from the `Nat` division, and `/` there is `Rat.div` (SW-6227).
+#[test]
+fn hover_on_a_rat_numeral_gives_its_type() {
+    let file = answers(RATS);
+    let place = Place::Program("demo.sw".into());
+    let hover_over = |needle: &str, shift: usize, length: usize| {
+        let (line, col) = at_text(RATS, needle, shift);
+        let selection = [line, col, line, col + length as u32];
+        at::hover_at(&file, &place, Some(RATS), line, col, Some(selection))
+            .map(|h| h.markdown)
+            .unwrap_or_default()
+    };
+    let numeral = hover_over("1 / 2", 0, 1);
+    assert!(numeral.contains("Rat"), "{numeral}");
+    let quotient = hover_over("1 / 2", 0, 5);
+    assert!(quotient.contains("Rat"), "{quotient}");
+}

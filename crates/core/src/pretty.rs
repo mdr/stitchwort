@@ -1516,6 +1516,24 @@ impl<'g> Printer<'g> {
                 }
                 self.go_record(names, *d, args)
             }
+            // A closed `Rat`, as `Rat.toText` shows it (D4005): `0.75`,
+            // `1/3`, `5`; the proof fields have nothing to say.
+            Term::Ctor(d, 0, args)
+                if is_loaded(self.g, Builtin::Rat, *d)
+                    && args.len() == 4
+                    && let Some((negative, num)) = int_literal(self.g, &args[0])
+                    && let Some(den) = nat_literal(self.g, &args[1]) =>
+            {
+                let shown = rat_text(negative, &num, &den);
+                let prec = if shown.contains('/') {
+                    Prec::Mul
+                } else if negative {
+                    Prec::Neg
+                } else {
+                    Prec::Atom
+                };
+                (shown, prec)
+            }
             // A record, as a literal: `{ name = "A", age = 3 }`.
             // A `new` type's value is its constructor applied, `GuardId 10`,
             // as it's written, so it falls through to the constructors below.
@@ -2084,6 +2102,16 @@ impl<'g> Printer<'g> {
             }
             if self.g.env.registry().loaded_def(Builtin::NatToInt) == Some(*id) {
                 return Some((self.to_int(names, arg), Prec::Atom));
+            }
+            // A `Rat` numeral, `Rat.ofNat 3`, as `3`, and `-3` as `Rat.neg`
+            // of it.
+            if self.g.env.registry().loaded_def(Builtin::RatNeg) == Some(*id) {
+                return Some(self.negation(names, arg));
+            }
+            if self.g.env.registry().loaded_def(Builtin::RatOfNat) == Some(*id)
+                && let Some(n) = nat_literal(self.g, arg)
+            {
+                return Some((n.to_string(), Prec::Atom));
             }
         }
         // The library's `Neg` method, with its dictionary an `auto` argument
@@ -2671,7 +2699,9 @@ impl<'g> Printer<'g> {
             Builtin::Add | Builtin::IntAdd | Builtin::FloatAdd => Some(("+", Prec::Add)),
             Builtin::Sub | Builtin::IntSub | Builtin::FloatSub => Some(("-", Prec::Add)),
             Builtin::Mul | Builtin::IntMul | Builtin::FloatMul => Some(("*", Prec::Mul)),
-            Builtin::Div | Builtin::IntDiv | Builtin::FloatDiv => Some(("/", Prec::Mul)),
+            Builtin::Div | Builtin::IntDiv | Builtin::FloatDiv | Builtin::RatDiv => {
+                Some(("/", Prec::Mul))
+            }
             Builtin::Mod | Builtin::IntMod | Builtin::FloatRem => Some(("%", Prec::Mul)),
             Builtin::LessEq | Builtin::IntLessEq | Builtin::FloatLessEq => {
                 Some((self.sym("≤", "<="), Prec::Eq))
@@ -2728,6 +2758,11 @@ impl<'g> Printer<'g> {
             "Union.%union" if sets => ("∪", Prec::Union, true),
             "Set.intersect" | "Intersect.intersect" if sets => ("∩", Prec::Intersect, false),
             "Intersect.%intersect" if sets => ("∩", Prec::Intersect, true),
+            // `Rat`'s own arithmetic, called by name (`+` and `*` on a
+            // `Rat` go through the instances below).
+            "Rat.add" => ("+", Prec::Add, false),
+            "Rat.sub" => ("-", Prec::Add, false),
+            "Rat.mul" => ("*", Prec::Mul, false),
             "Add.add" => ("+", Prec::Add, false),
             "Add.%add" => ("+", Prec::Add, true),
             "Sub.sub" => ("-", Prec::Add, false),
@@ -4476,6 +4511,41 @@ fn nat_literal(g: &Ev, term: &Term) -> Option<BigUint> {
             _ => return None,
         }
     }
+}
+
+/// The text of the rational `±num/den` (`den` positive, in lowest terms), the
+/// same as std's `Rat.toText` (D4005): a whole number as itself (`5`), one
+/// whose decimal form ends in that decimal, in full (`0.75`, `-0.5`), any
+/// other as `1/3`. A test pins the two together.
+pub fn rat_text(negative: bool, num: &BigUint, den: &BigUint) -> String {
+    let sign = if negative && *num != BigUint::from(0u32) {
+        "-"
+    } else {
+        ""
+    };
+    let one = BigUint::from(1u32);
+    if *den == one {
+        return format!("{sign}{num}");
+    }
+    // Count the factors 2 and 5 of the denominator; anything left over means
+    // the decimal form doesn't end.
+    let (mut rest, mut twos, mut fives) = (den.clone(), 0usize, 0usize);
+    for (p, count) in [(2u32, &mut twos), (5u32, &mut fives)] {
+        let p = BigUint::from(p);
+        while (&rest % &p) == BigUint::from(0u32) {
+            rest /= &p;
+            *count += 1;
+        }
+    }
+    if rest != one {
+        return format!("{sign}{num}/{den}");
+    }
+    let places = twos.max(fives);
+    let scale = BigUint::from(10u32).pow(places as u32);
+    let scaled = num * &scale / den;
+    let whole = &scaled / &scale;
+    let fraction = (&scaled % &scale).to_string();
+    format!("{sign}{whole}.{fraction:0>places$}")
 }
 
 /// `OfNat 5` as `5` and `NegSucc 4` as `-5`: whether it's negative, and the
