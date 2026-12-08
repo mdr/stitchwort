@@ -609,6 +609,56 @@ impl LibraryIndex {
 
     /// Words for a cycle of files: "`a` needs `b`, which needs `a`".
     pub fn cycle_message(&self, cycle: &[usize]) -> String {
+        let mut message = self.cycle_words(cycle);
+        // An edge that no written name makes, only a decimal literal (which
+        // may elaborate to a `Float` or a `Rat`, so it needs both files),
+        // is easy to miss: say which literal.
+        for (i, &from) in cycle.iter().enumerate() {
+            let to = cycle[(i + 1) % cycle.len()];
+            if let Some(cause) = self.literal_edge(from, to) {
+                message.push_str(&format!("; {cause}"));
+            }
+        }
+        message
+    }
+
+    /// Why `from` needs `to`, when the only reason is a decimal literal
+    /// (the collector makes `Std.Float` and `Std.Rat` references of one:
+    /// `decl_refs`): the first such literal, with its declaration and line.
+    fn literal_edge(&self, from: usize, to: usize) -> Option<String> {
+        let literal_name = if self.owner("Std.Float") == Some(to) {
+            &*crate::module::FLOAT_TYPE
+        } else if self.owner("Std.Rat") == Some(to) {
+            &*crate::module::RAT_TYPE
+        } else {
+            return None;
+        };
+        let file = &self.files[from];
+        let is_decimal_ref =
+            |r: &Ref<'_>| matches!(r, Ref::Name(n) if std::ptr::eq(*n, literal_name));
+        for (decl, equations) in grouped(&file.module().decls) {
+            if !decl_refs(decl, equations)
+                .iter()
+                .any(|(r, _)| is_decimal_ref(r))
+            {
+                continue;
+            }
+            let start = decl.span().start as usize;
+            let end = equations.last().map_or(decl.span(), Decl::span).end as usize;
+            let text = file.text.get(start..end)?;
+            let (at, literal) = first_decimal(text)?;
+            let line = file.text[..start + at].matches('\n').count() + 1;
+            let head = text.lines().next().unwrap_or("").trim();
+            return Some(format!(
+                "`std/{}` needs `std/{}` only through the decimal literal `{literal}` in `{head}` \
+                 (line {line}), which may be a `Float` or a `Rat` and so needs both",
+                file.path, self.files[to].path
+            ));
+        }
+        None
+    }
+
+    fn cycle_words(&self, cycle: &[usize]) -> String {
         let name = |f: usize| format!("`std/{}`", self.files[f].path);
         match cycle {
             [a] => format!("the library file {} needs itself", name(*a)),
@@ -628,6 +678,51 @@ impl LibraryIndex {
             [] => String::new(),
         }
     }
+}
+
+/// The first decimal literal (`0.5`) in `text`, with its offset: digits, a
+/// point and digits, outside comments and strings and not part of a name or
+/// a longer number.
+fn first_decimal(text: &str) -> Option<(usize, &str)> {
+    let bytes = text.as_bytes();
+    let (mut i, mut in_string) = (0, false);
+    while i < bytes.len() {
+        match bytes[i] {
+            b'"' => in_string = !in_string,
+            b'\\' if in_string => i += 1,
+            b'-' if !in_string && bytes.get(i + 1) == Some(&b'-') => {
+                while i < bytes.len() && bytes[i] != b'\n' {
+                    i += 1;
+                }
+                continue;
+            }
+            b'0'..=b'9' if !in_string => {
+                let name_part = i > 0
+                    && (bytes[i - 1].is_ascii_alphanumeric()
+                        || bytes[i - 1] == b'_'
+                        || bytes[i - 1] == b'.');
+                let mut j = i;
+                while j < bytes.len() && bytes[j].is_ascii_digit() {
+                    j += 1;
+                }
+                if !name_part
+                    && bytes.get(j) == Some(&b'.')
+                    && bytes.get(j + 1).is_some_and(u8::is_ascii_digit)
+                {
+                    let mut k = j + 1;
+                    while k < bytes.len() && bytes[k].is_ascii_digit() {
+                        k += 1;
+                    }
+                    return Some((i, &text[i..k]));
+                }
+                i = j;
+                continue;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    None
 }
 
 /// What each short name's dot calls might mean ([`LibraryIndex::dot_targets`]),
@@ -1955,5 +2050,49 @@ mod tests {
         assert_eq!(index.explicit_arity("Std.Int.abs"), Some(1));
         // A constructor has no written type in the name index.
         assert_eq!(index.explicit_arity("Std.List.Nil"), None);
+    }
+
+    /// The library's index with `probe` added at the end of `Rat/Rat.sw`, and
+    /// what loading that file reports (SW-6264).
+    fn load_rat_with(probe: &str) -> Result<Vec<usize>, String> {
+        let rat = crate::library_files()
+            .iter()
+            .find(|(path, _)| *path == "Rat/Rat.sw")
+            .expect("Rat/Rat.sw")
+            .1;
+        let text = format!("{rat}\n{probe}\n");
+        let files: Vec<(&str, &str)> = crate::library_files()
+            .iter()
+            .map(|&(path, t)| {
+                (
+                    path,
+                    if path == "Rat/Rat.sw" {
+                        text.as_str()
+                    } else {
+                        t
+                    },
+                )
+            })
+            .collect();
+        let index = LibraryIndex::build(crate::prelude(), &files, stitchwort_syntax::DEFAULT_STACK)
+            .expect("the index");
+        let rat = index.owner("Std.Rat").expect("Std.Rat's file");
+        index
+            .load_order(&BTreeSet::from([rat]), &|_| false)
+            .map_err(|cycle| index.cycle_message(&cycle))
+    }
+
+    /// A decimal in `Rat.sw` makes a cycle with `Float.sw` (a decimal may be
+    /// either), and the error names the literal and where it is; one written
+    /// straight at `Rat` needs `Float` for nothing.
+    #[test]
+    fn a_decimal_cycle_names_the_literal() {
+        let message = load_rat_with("test \"probe\" := 0.25 == 0.25").unwrap_err();
+        assert!(message.contains("need each other"), "{message}");
+        assert!(
+            message.contains("the decimal literal `0.25` in `test \"probe\""),
+            "{message}"
+        );
+        assert!(load_rat_with("test \"probe\" := (0.25: Rat) == Rat.fraction 1 4").is_ok());
     }
 }

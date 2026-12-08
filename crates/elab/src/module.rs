@@ -4968,6 +4968,17 @@ fn names_and_proofs(work: Vec<Work<'_>>) -> Vec<Ref<'_>> {
                 steps.extend(binder.iter().map(|b| Work::Unbind(&b.text)));
                 then(&mut stack, steps);
             }
+            // A decimal written straight at `Rat` is a `Rat` and never
+            // looks at `Float`, so it needs only `Rat`'s file (which keeps
+            // `Rat.sw` and `Float.sw` free to use decimals).
+            Expr::Ann(e, t, _)
+                if (matches!(&**e, Expr::Float(..))
+                    || matches!(&**e, Expr::Neg(x, _, _) if matches!(&**x, Expr::Float(..))))
+                    && matches!(&**t, Expr::Var(n) if n.text == "Rat" || n.text == "Std.Rat") =>
+            {
+                out.push(Ref::Name(&RAT_TYPE));
+                then(&mut stack, vec![Work::Expr(t)]);
+            }
             Expr::Ann(e, t, _) | Expr::Tuple(e, t, _) => {
                 then(&mut stack, vec![Work::Expr(e), Work::Expr(t)]);
             }
