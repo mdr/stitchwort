@@ -609,6 +609,7 @@ fn the_hint_lints_fire_where_they_should() {
             vec!["L-CONJUNCTION-RECORD"; 2],
         ),
         ("lint-named-arguments.sw", vec!["L-NAMED-ARGUMENTS"; 2]),
+        ("lint-to-set-to-list.sw", vec!["L-TO-SET-TO-LIST"; 3]),
     ] {
         let (path, text) = example(name);
         let session = checked(&path, &text);
@@ -626,6 +627,7 @@ fn the_hint_lints_leave_a_users_own_names_and_other_shapes_alone() {
         "lint-insert-new-not-firing.sw",
         "lint-insert-new-other-uses.sw",
         "lint-named-arguments-not-firing.sw",
+        "lint-to-set-to-list-not-firing.sw",
     ] {
         let (path, text) = example(name);
         let session = checked(&path, &text);

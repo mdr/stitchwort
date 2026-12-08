@@ -164,6 +164,7 @@ pub const FACTS_UNUSED: &str = "L-FACTS-UNUSED";
 pub const WALK_UNUSED: &str = "L-WALK-UNUSED";
 pub const REWRITE_UNUSED: &str = "L-REWRITE-UNUSED";
 pub const TO_SET: &str = "L-TO-SET";
+pub const TO_SET_TO_LIST: &str = "L-TO-SET-TO-LIST";
 pub const OPTION_MAP: &str = "L-OPTION-MAP";
 pub const BOOL_COMPARE: &str = "L-BOOL-COMPARE";
 pub const IS_EMPTY: &str = "L-IS-EMPTY";
@@ -337,6 +338,18 @@ pub const LINTS: &[Lint] = &[
         fix: Some("Write `.toSet` or `.toMap`"),
         doc: "`Set.fromList xs` and `Map.fromList xs`, on a list that isn't a literal, are \
               `xs.toSet` and `xs.toMap`, which unfold to them",
+    },
+    Lint {
+        name: "to-set-to-list",
+        code: TO_SET_TO_LIST,
+        level: Level::Hint,
+        class: FixClass::None,
+        looks: "definitions' and theorems' bodies, and tests",
+        fix: None,
+        doc: "`xs.toSet.toList`, `xs |> .toSet |> .toList` and `(xs.toSet).toList` sort the \
+              list and remove its duplicates; if the order doesn't matter, or first-occurrence \
+              order is wanted, `xs.unique` keeps each element once in the order it appears. No \
+              fix: the two orders differ",
     },
     Lint {
         name: "option-map",
@@ -1638,6 +1651,14 @@ impl Elaborator {
                 {
                     found.push(to_set_diagnostic(what, n.span));
                 }
+                if let Some(d) = self.to_set_to_list(expr) {
+                    found.push(d);
+                }
+            }
+            Expr::Field(..) => {
+                if let Some(d) = self.to_set_to_list(expr) {
+                    found.push(d);
+                }
             }
             Expr::List(items, _) => {
                 for item in items {
@@ -1776,6 +1797,21 @@ impl Elaborator {
         } else {
             None
         }
+    }
+
+    /// `xs.toSet.toList`, `xs |> .toSet |> .toList` or `(xs.toSet).toList`,
+    /// with both names the library's: a list turned into a set and straight
+    /// back, which sorts it and removes its duplicates.
+    fn to_set_to_list(&self, expr: &Expr) -> Option<Diagnostic> {
+        let (to_list, mid) = dot_step(expr)?;
+        if !self.field_is_library_def(to_list.span, "Set.toList") {
+            return None;
+        }
+        let (to_set, _) = dot_step(strip_brackets(mid))?;
+        if !self.field_is_library_def(to_set.span, "List.toSet") {
+            return None;
+        }
+        Some(to_set_to_list_diagnostic(expr.span()))
     }
 
     /// For a `match` on an `Option` that is `.map` or `.flatMap`: whether it
@@ -3045,6 +3081,29 @@ pub fn strip_brackets(mut e: &Expr) -> &Expr {
     e
 }
 
+/// A chain step written `a.f` or `a |> .f`, with no arguments or further
+/// fields: the field's name and the value it is applied to.
+fn dot_step(expr: &Expr) -> Option<(&stitchwort_syntax::ast::Name, &Expr)> {
+    match expr {
+        Expr::Field(receiver, name, _) => Some((name, receiver)),
+        Expr::Pipe(value, section) => {
+            let Expr::Lam(names, body, _) = &**section else {
+                return None;
+            };
+            let [param] = &names[..] else {
+                return None;
+            };
+            let Expr::Field(receiver, name, _) = strip_brackets(body) else {
+                return None;
+            };
+            (param.text == stitchwort_syntax::ast::SECTION
+                && matches!(&**receiver, Expr::Var(v) if v.text == param.text))
+            .then_some((name, value))
+        }
+        _ => None,
+    }
+}
+
 /// A call of `union` or `intersect` on two operands, as written.
 pub struct SetOperatorCall<'a> {
     /// `union`, not `intersect`.
@@ -3407,6 +3466,24 @@ fn to_set_diagnostic(what: &str, span: Span) -> Diagnostic {
             "`List.{what}` is defined as `{from}`, so the two are the same {ty}; the quick fix \
              \"Write `.toSet` or `.toMap`\" does it"
         ))
+}
+
+fn to_set_to_list_diagnostic(span: Span) -> Diagnostic {
+    Diagnostic::hint(
+        TO_SET_TO_LIST,
+        "this list is turned into a set and straight back: `toSet.toList` sorts it and removes \
+         its duplicates",
+    )
+    .with_label(
+        span,
+        "if the order doesn't matter, or first-occurrence order is wanted, write `xs.unique`",
+    )
+    .with_note(
+        "`List.unique` keeps each element once, in the order it first appears, where \
+         `toSet.toList` sorts them: the two lists hold the same elements (`List.memUnique`, \
+         which takes the place of `Set.memToListFromList` in proofs), so pick the one you mean. \
+         No fix is offered, since the orders differ.",
+    )
 }
 
 fn option_map_diagnostic(flat: bool, span: Span) -> Diagnostic {
