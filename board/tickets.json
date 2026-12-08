@@ -48462,7 +48462,7 @@
     {
       "id": 6330,
       "title": "[Opus] Cache stage 1 (docs/proposals/cache-end-state.md): namespace-list questions (D4019, cache-namespace-list.md) built as the first use of the shared recorder; Opus review",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -48470,7 +48470,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Progress (Opus lane, 8 Dec, 21:23-21:58, est. 45 min): built in aa7da4630. ProjectNames (crates/elab/src/state/project_names.rs) holds the namespace tables with private fields; is_namespace/is_prefix/owner/names_of/syntax_error record a question, iter records Whole, doc links read an unrecorded view (never cached). Entries keep each question with its answer (FORMAT 55); validated in replay_namespace and plan_entry. Measured: check Aoc.Year2026.Day07 after adding an unrelated namespace 21.6 s (5 re-elaborated) -> 0.3 s (0); after removing it 21.0 s -> 0.3 s; no Whole in Day07's closure (39-140 questions per entry). Tests: check_cache::a_changed_configuration_is_a_miss, a_new_or_removed_unrelated_namespace_is_a_hit_for_the_others, a_new_namespace_that_takes_over_a_nested_name_is_a_miss (the P.Own.Parse.Deep case). Not done: cache-namespace-list.md §6 tests 3-6 (extension owner, wildcard target, plan/--jobs as unit tests: checked by hand on a probe instead), the source-level grep test (the compiler's privacy does it).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": []
