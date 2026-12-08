@@ -1,5 +1,5 @@
 {
-  "next": 6329,
+  "next": 6330,
   "tickets": [
     {
       "id": 47,
@@ -47804,7 +47804,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Note docs/proposals/error-retry-cost.md merged 8 Dec; D4011-D4013 on the decisions page. unfold_path::retried did not fire in the repro (SW-6256 inferred it).\n\nSW-6299 (8 Dec): the root ×3 is match_named + pure_first at the body root; pure_first's doubled fire is infer_inner running the expression in the empty row, failing, then check_special's run_after_plain running it again. A skip there halves pure_first fires; a stage-1 candidate under D4011.",
+      "body": "Note docs/proposals/error-retry-cost.md merged 8 Dec; D4011-D4013 on the decisions page. unfold_path::retried did not fire in the repro (SW-6256 inferred it).\n\nSW-6299 (8 Dec): the root ×3 is match_named + pure_first at the body root; pure_first's doubled fire is infer_inner running the expression in the empty row, failing, then check_special's run_after_plain running it again. A skip there halves pure_first fires; a stage-1 candidate under D4011.\n\nD4011 (count, then memo) and D4013 (no cap) taken back as orchestrator calls 8 Dec to lighten Matt s backlog (D3447). D4012 stays his.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": [
@@ -48254,7 +48254,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Note docs/proposals/cache-namespace-list.md merged 8 Dec; D4019 on the page (rec yes: record the list questions each entry asked; one Opus lane 60-90 min). Findings SW-6319, SW-6320.",
+      "body": "Note docs/proposals/cache-namespace-list.md merged 8 Dec; D4019 on the page (rec yes: record the list questions each entry asked; one Opus lane 60-90 min). Findings SW-6319, SW-6320.\n\nMatt 8 Dec in chat: trust the cache, get smarter (D4019 yes). Folded into SW-6329.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": [
@@ -48352,7 +48352,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "Note docs/proposals/declaration-cache.md merged 8 Dec; D4020-D4022 on the page. Rec: proof records (reuse theorems proofs singly; definitions and statements always fresh), trusted with two validations, saved even when the file has an error elsewhere. Stage 0 SW-6328; F3 SW-6327; F2 is SW-6315; supersedes incremental-recheck.md stage 4b if accepted.\n\nMatt 8 Dec: D4021 accepted (reused proofs trusted after the two validations, as D1660; kernel recheck under --recheck). D4020 and D4022 still open.",
+      "body": "Note docs/proposals/declaration-cache.md merged 8 Dec; D4020-D4022 on the page. Rec: proof records (reuse theorems proofs singly; definitions and statements always fresh), trusted with two validations, saved even when the file has an error elsewhere. Stage 0 SW-6328; F3 SW-6327; F2 is SW-6315; supersedes incremental-recheck.md stage 4b if accepted.\n\nMatt 8 Dec: D4021 accepted (reused proofs trusted after the two validations, as D1660; kernel recheck under --recheck). D4020 and D4022 still open.\n\nMatt 8 Dec in chat: D4020, D4022 yes. Folded into SW-6329.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": [
@@ -48432,6 +48432,22 @@
       "labels": [
         "kind:investigation",
         "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6329,
+      "title": "[Fable paper] Unified check-cache end state: recheck a minimal set as definitions change. Matt 8 Dec: \"yes, I do want you to trust the cache ... we need to get smarter at caching stuff. We should have a cache design that lets us check a fairly minimal set of things as definitions change. It feels we're not quite there yet. Can you figure out how to do it\". One design across namespace list (D4019, cache-namespace-list.md), proof records (D4020/D4022, declaration-cache.md), and definitions: fine-grained dependency graph with early cutoff (a rechecked definition whose interface/value hash is unchanged stops the cascade), red-green as in rustc/Salsa; staged lanes",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:design",
+        "impact:high"
       ],
       "epic": "performance",
       "body": "",
