@@ -1530,8 +1530,36 @@ fn replaced_by_match(cx: &Ctx, lhs: &Value, place: Place, error: Diagnostic) -> 
         let Ok(needle) = needle.shift(&g, level - base, 0) else {
             continue;
         };
-        if !crate::matching::same(&needle, &lhs_term) {
+        // A generated equation's left side (`classify xs`) is a call that
+        // computes to a term with the scrutinee inside (`match first xs
+        // with …`): the equation fits what the fact said before the `match`
+        // replaced it (SW-6257).
+        let inside = !crate::matching::same(&needle, &lhs_term)
+            && crate::matching::occurs(&needle, &lhs_term);
+        if !inside && !crate::matching::same(&needle, &lhs_term) {
             continue;
+        }
+        if inside {
+            let needle = written(cx, &needle);
+            let shown_lhs = shown(cx, lhs);
+            let with = match cx.refined_value(*var) {
+                Some(value) => format!("`{value}`"),
+                None => "a variable".to_string(),
+            };
+            let mut error = error.with_label(
+                *span,
+                format!("this `match` replaced `{needle}` with {with}"),
+            );
+            error.notes.insert(
+                0,
+                format!(
+                    "`{shown_lhs}` computes to a term with `{needle}` in it, which the `match` \
+                     replaced with {with} in the goal and in the hypotheses: the equation fits \
+                     what they said before the `match`, so a hypothesis it would have rewritten \
+                     is already refined: use it as it is"
+                ),
+            );
+            return error;
         }
         let with = match cx.refined_value(*var) {
             Some(value) => format!("`{value}`"),
