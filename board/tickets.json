@@ -47145,7 +47145,7 @@
     {
       "id": 6252,
       "title": "[Opus] ¬∀ (x: T) => … is a parse error (E-PARSE expected an expression, found ∀); ¬ should take a binder like other prefix operators, or the error should suggest ¬(∀ …) (SW-6242 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
