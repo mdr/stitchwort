@@ -15,5 +15,5 @@ test "other field" := (MA True [n := False] True) != (MA True [n := False] False
 test "ordered" := (MB [n := True] True) < (MC True True [n := False])
 test "led" := (LA [n := True] True True) < (LB True)
 test "shown" := "${LA [n := True] True True}".length > 0
-test "mid finite" := (Finite.all: List Mid).length == 8 + 2 + 4
+test "mid finite" := (Finite.all: List Mid).length == 8 + 4 + 8
 test "lead finite" := (Finite.all: List Lead).length == 8 + 2
