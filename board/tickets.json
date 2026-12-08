@@ -1,5 +1,5 @@
 {
-  "next": 6303,
+  "next": 6305,
   "tickets": [
     {
       "id": 47,
@@ -47987,12 +47987,46 @@
     {
       "id": 6302,
       "title": "[Fable] Design note: cut the boilerplate of carrying instances across an obvious isomorphism (Place ≅ (Rat, Rat) in day 7: hand Iso + Add/Sub/Neg/VectorSpace .transport lines): derive the record↔tuple iso, derive instances via an iso (DerivingVia-style), whether one VectorSpace line implies Add/Sub/Neg; compare other systems; fit with D3609 (Matt, via the AoC 2018 session)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:design",
         "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "Note docs/proposals/iso-transport.md merged 8 Dec; D4016-D4018 on the page. Rec: T.iso generated (1a) + instances supply their parents (3b); no deriving-via clause. Bug SW-6303 to fix first.",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": [
+        "9dcf4501e"
+      ]
+    },
+    {
+      "id": 6303,
+      "title": "[Opus] Bug: a second type with an Add.transport instance in the same file makes the first type's VectorSpace instance fail E-INSTANCE-SUPER ('the Neg Point inside Point.instVectorSpace … can't find one') though Point.instNeg is declared; repro in docs/proposals/iso-transport.md appendix (guess: validation order / valid flag, interfaces.rs ~1373) (SW-6302 finding)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6304,
+      "title": "[DeepSeek] std Iso: add Iso.both (an iso on each half of a pair) and pair associativity to std/Iso/Iso.sw, with tests (SW-6302 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
       ],
       "epic": "std-library",
       "body": "",
