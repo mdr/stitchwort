@@ -48480,7 +48480,7 @@
     {
       "id": 6331,
       "title": "[Opus] Cache stage 2 (docs/proposals/cache-end-state.md): proof records with the blunt key (D4020-D4022), the walk, check --verify-cache, edit-sequence tests; settle SW-6321 by removing what a failed attempt declared; Fable review. After SW-6330",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
