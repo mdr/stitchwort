@@ -47185,7 +47185,7 @@
     {
       "id": 6255,
       "title": "[DeepSeek] stitchwort lint FILE.sw on a project file fails with E-FILE-MODE; resolve the project or say to pass the namespace (SW-6242 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -47617,7 +47617,7 @@
     {
       "id": 6283,
       "title": "[DeepSeek] clippy --all-targets on stitchwort-elab fails: items_after_test_module in crates/elab/src/derive.rs:2673 (mod trace_tests before trace_derive/Source); move the test module to the end (SW-6282 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
