@@ -81,6 +81,50 @@ pub fn trimmed(text: &str, selection: Range) -> Range {
     }
 }
 
+/// The numeral literal the position is in or at the end of (`7`, `0.75`,
+/// `1_000`), as a range; none if it isn't on one.
+fn numeral_at(text: &str, line: u32, character: u32) -> Option<Range> {
+    let line_text = text.split('\n').nth(line as usize)?;
+    let units: Vec<u16> = line_text
+        .strip_suffix('\r')
+        .unwrap_or(line_text)
+        .encode_utf16()
+        .collect();
+    let is_digit = |i: usize| {
+        units
+            .get(i)
+            .is_some_and(|u| (b'0' as u16..=b'9' as u16).contains(u))
+    };
+    let is_part = |i: usize| {
+        is_digit(i)
+            || units.get(i) == Some(&(b'_' as u16))
+            || (units.get(i) == Some(&(b'.' as u16)) && is_digit(i + 1) && i > 0 && is_digit(i - 1))
+    };
+    let character = character as usize;
+    let at = if is_part(character) {
+        character
+    } else if character > 0 && is_part(character - 1) {
+        character - 1
+    } else {
+        return None;
+    };
+    let (mut start, mut end) = (at, at + 1);
+    while start > 0 && is_part(start - 1) {
+        start -= 1;
+    }
+    while is_part(end) {
+        end += 1;
+    }
+    // A numeral starts with a digit; a name such as `x1` or `_2` isn't one.
+    let word_before = start > 0 && {
+        let u = units[start - 1];
+        u == b'_' as u16
+            || u == b'\'' as u16
+            || char::from_u32(u as u32).is_some_and(char::is_alphabetic)
+    };
+    (is_digit(start) && !word_before).then_some([line, start as u32, line, end as u32])
+}
+
 /// The identifier (letters, digits, `_` and `'`) the position is in or at
 /// the end of, as a range; none if it isn't on one.
 pub fn word_at(text: &str, line: u32, character: u32) -> Option<Range> {
@@ -362,6 +406,14 @@ pub fn hover_at(
     }
     if let Some(shown) =
         text.and_then(|t| crate::comprehension_hover::hover_for(t, line, character))
+    {
+        return Some(shown);
+    }
+    // A numeral: its type, as a selection of it would give, which is what
+    // tells `7 / 2` at `Rat` from the one at `Nat` (rat-literals.md §7).
+    if let Some(text) = text
+        && let Some(numeral) = numeral_at(text, line, character)
+        && let Some(shown) = selection_hover(file, place, Some(text), numeral)
     {
         return Some(shown);
     }

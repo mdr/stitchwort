@@ -4513,6 +4513,16 @@ fn nat_literal(g: &Ev, term: &Term) -> Option<BigUint> {
     }
 }
 
+/// Whether `term` is a closed `Rat`, which the printer shows as a value
+/// (`0.75`) rather than as its record.
+pub fn is_closed_rat(g: &Ev, term: &Term) -> bool {
+    matches!(term.strip_loc(), Term::Ctor(d, 0, args)
+        if is_loaded(g, Builtin::Rat, *d)
+            && args.len() == 4
+            && int_literal(g, &args[0]).is_some()
+            && nat_literal(g, &args[1]).is_some())
+}
+
 /// The text of the rational `±num/den` (`den` positive, in lowest terms), the
 /// same as std's `Rat.toText` (D4005): a whole number as itself (`5`), one
 /// whose decimal form ends in that decimal, in full (`0.75`, `-0.5`), any
