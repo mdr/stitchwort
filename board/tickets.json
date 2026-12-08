@@ -48193,7 +48193,7 @@
     {
       "id": 6314,
       "title": "[Opus] Checker: splitting on a computed Bool must stay cheap. A match on newly.isEmpty / removed.size + newly.size == all.size computes the set operations into ~300K-node terms, read back once per hypothesis in scope (STITCHWORT_BIG_READBACK). Repro: aoc/src/Aoc/Common/Proofs/Constraints.sw + StoreCounts.sw at 244e36ac2^ (removeNewlyCounted 682M steps/47 s, removeNewlyShape 159M/12.3 s, removeNewlyAdmits 77M/6.9 s). Profile first. Acceptance: revert SW-6311's workarounds (removeNewlyPick, removeNewlyPicks, removeNewlyCases, removeNewlyPickAdmits, removeNewlyShrunkCounted) to the plain proofs, each ~1 s, kept as regression tests; perf-log entry. Matt via the AoC 2018 session: natural proofs should check cheaply, not be rewritten to dodge the checker.",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
