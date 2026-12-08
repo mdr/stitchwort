@@ -48059,7 +48059,7 @@
     {
       "id": 6306,
       "title": "[Opus] Generate T.iso for every record / one-constructor type with only data fields (D4016): Iso T (A0, A1, …) right-nested, proofs built as terms under a step budget (<2% of the type's own cost at 16 fields); a type's own iso wins; guide note (docs/proposals/iso-transport.md §1a)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -48067,7 +48067,7 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "Lane (Opus, 8 Dec 18:26-19:05): eager generation in derive.rs (derive_iso, called from records.rs after_record and lib.rs for one-constructor data). Iso type and Iso.flipped moved to core/Equality.sw (Builtin::Iso); refl/then/transports stay in std/Iso. Cost at 2/4/8/16 Rat fields: type 82.5K/172K/373K/1.15M steps, iso +200/+461/+1.4K/+6.1K (0.24%-0.53%); test generated_iso_stays_cheap (16 Nat fields: 6.1K of 953K). Import costs +0.01% to +0.15% (CLI decls totals, base vs lane). Recursive types get hidden T.%iso%to and T.%iso%fromTo. Commit 5a374e9fc.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": []
