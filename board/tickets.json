@@ -1,5 +1,5 @@
 {
-  "next": 6295,
+  "next": 6298,
   "tickets": [
     {
       "id": 47,
@@ -47267,16 +47267,18 @@
     {
       "id": 6259,
       "title": "[Opus] Field instance for Mod p, p prime: Field takes the type alone, so Field (Mod p) can't take a primality proof; design an instance with a proof argument or a wrapper type, plus the reciprocal (SW-6258 finding; the AoC session's mod-p Gauss-Jordan plan needs it)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "std"
       ],
-      "body": "",
+      "body": "Note docs/proposals/field-mod-prime.md merged 8 Dec; D4014, D4015 on the page; step 1 (SW-6295) goes ahead now (orchestrator call), steps 2-3 (SW-6296, SW-6297) wait.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "6b3df47db"
+      ]
     },
     {
       "id": 6260,
@@ -47837,6 +47839,54 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6295,
+      "title": "[Sonnet] std Mod.invOrZero and Mod.field (prime: Nat.Prime p): Field (Mod p) in Mod/Field.sw, per docs/proposals/field-mod-prime.md §9 step 1; tests solving 3 * x = 1 in Mod 7 through Field and through VectorSpace.ofField",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6296,
+      "title": "[Opus] R5: an instance may ask for a proof about its head's variables ([auto prime: Nat.Prime p]); Mod.instField, Mod.instVectorSpace; field-mod-prime.md §9 step 2. Waits for D4014",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6297,
+      "title": "[Sonnet] Nat.decPrime: Decidable (Nat.Prime n) from Nat.isPrime, so Mod 1000000007 is found as a field; field-mod-prime.md §9 step 3. Waits for D4015 and SW-6296",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "std-library",
       "body": "",
       "created": "2026-12-08",
       "updated": "2026-12-08",
