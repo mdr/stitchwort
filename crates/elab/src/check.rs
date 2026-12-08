@@ -7003,6 +7003,7 @@ fn implicit_arg_in_tree(
                 span: cx.span,
                 tree: budget_tree.unwrap_or(tree),
                 call,
+                note: None,
             });
     }
     meta

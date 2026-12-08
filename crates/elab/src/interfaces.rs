@@ -190,8 +190,10 @@ impl Elaborator {
     }
 
     /// An interface's header: one or more parameters, each a type, in
-    /// `Type` (D174, SW-6037). Instances are found by the first; the later
-    /// ones are determined by the instance found
+    /// `Type` (D174, SW-6037), then any `auto` parameters, each an
+    /// interface of one of them (docs/proposals/multi-parameter-interfaces.md
+    /// R2). Instances are found by the first; the later ones, the `auto`
+    /// ones included, are determined by the instance found
     /// (docs/proposals/type-former-interfaces.md, option (d1)). They are
     /// types, like the first, as no use of a value there is known.
     pub(crate) fn check_interface_header(
@@ -200,11 +202,29 @@ impl Elaborator {
         params: &[(Name, Term)],
         sort: stitchwort_core::Sort,
     ) -> Result<()> {
-        let Decl::Data { name, span, .. } = decl else {
+        let Decl::Data {
+            name,
+            span,
+            params: binders,
+            auto_params,
+            ..
+        } = decl
+        else {
             unreachable!()
         };
-        let types = !params.is_empty()
-            && params.iter().all(|(_, ty)| {
+        let n_types = auto_params.iter().take_while(|a| !**a).count();
+        if let Some(k) = (n_types..params.len()).find(|k| !auto_params[*k]) {
+            return Err(error(
+                "E-INTERFACE-SHAPE",
+                binders[k].name.span,
+                format!(
+                    "`{}`'s `auto` parameters come after its type parameters, but `{}` is after one",
+                    name.text, binders[k].name.text
+                ),
+            ));
+        }
+        let types = n_types > 0
+            && params[..n_types].iter().all(|(_, ty)| {
                 matches!(ty.strip_loc(), Term::Sort(stitchwort_core::Sort::Type(0)))
             });
         if !types || sort != stitchwort_core::Sort::Type(0) {
@@ -221,6 +241,39 @@ impl Elaborator {
                  types the instance determines, as in `interface ToList (c: Type) (item: Type)`; \
                  interfaces over type constructors aren't supported",
             ));
+        }
+        // Each `auto` parameter is an interface (`check_data_auto` made
+        // sure) of a type parameter.
+        let g = &self.ev();
+        let mut env: Vec<Value> = Vec::new();
+        for (k, (_, ty)) in params.iter().enumerate() {
+            if k >= n_types {
+                let on_type = match force(g, stitchwort_core::value::eval(g, &env, ty)?)? {
+                    Value::Data(_, args) => matches!(
+                        args.first().map(|a| force(g, a.clone())).transpose()?,
+                        Some(Value::Neutral(Head::Var(l, _, _), s)) if s.is_empty() && l < n_types
+                    ),
+                    _ => false,
+                };
+                if !on_type {
+                    let x = &binders[k].name.text;
+                    return Err(error(
+                        "E-INTERFACE-SHAPE",
+                        binders[k].ty.span(),
+                        format!(
+                            "the `auto` parameter `{x}` must ask for an interface of one of \
+                             `{}`'s type parameters",
+                            name.text
+                        ),
+                    )
+                    .with_note(format!(
+                        "it's found for the types `{}` is used at, as in `interface VectorSpace \
+                         (d k: Type) [auto field: Field k]`",
+                        name.text
+                    )));
+                }
+            }
+            env.push(Value::var(k));
         }
         Ok(())
     }
@@ -262,40 +315,72 @@ impl Elaborator {
         if !self.is_interface(j) {
             return Ok(());
         }
-        // A superclass path is followed on the first argument alone
-        // (`locals`, `check_supers`); with determined parameters it would
-        // also have to carry them, which nothing needs yet (SW-6037).
-        let own_params = self.kernel.data(d).params().len();
-        if own_params > 1 {
-            return Err(error(
+        // A parent is about the first parameter, which instances are found
+        // by; its later arguments, if it has any, may be anything
+        // (multi-parameter-interfaces.md R1).
+        let data = self.kernel.data(d);
+        // `auto_params` may be empty for a type with none.
+        let n_types = (0..data.params().len())
+            .take_while(|k| !data.auto_params().get(*k).copied().unwrap_or(false))
+            .count();
+        let first = match args.first() {
+            Some(a) => match force(g, a.clone())? {
+                Value::Neutral(Head::Var(l, _, _), s) if s.is_empty() => Some(l),
+                _ => None,
+            },
+            None => None,
+        };
+        match first {
+            Some(0) => Ok(()),
+            Some(l) if l < n_types => {
+                let params = data.params();
+                let (about, key) = (&params[l].0, &params[0].0);
+                let iface = data.name();
+                let names: Vec<Name> = params.iter().map(|(x, _)| x.clone()).collect();
+                let mut header = format!(
+                    "({}: Type)",
+                    names[..n_types]
+                        .iter()
+                        .map(|x| x.to_string())
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                );
+                for (k, (x, ty)) in params.iter().enumerate().skip(n_types) {
+                    header.push_str(&format!(
+                        " [auto {x}: {}]",
+                        pretty::term(g, &names[..k], ty)
+                    ));
+                }
+                header.push_str(&format!(
+                    " [auto {}: {}]",
+                    field.text,
+                    pretty::value_for_message_in(g, self, &names, ty)
+                ));
+                Err(error(
+                    "E-INTERFACE-SHAPE",
+                    field.span,
+                    format!(
+                        "the superclass field `{}` is about `{about}`, but instances of `{iface}` \
+                         are found by `{key}`",
+                        field.text
+                    ),
+                )
+                .with_note(format!(
+                    "ask for it as a parameter of the interface instead: `interface {iface} \
+                     {header} = {{ … }}`"
+                )))
+            }
+            _ => Err(error(
                 "E-INTERFACE-SHAPE",
                 field.span,
                 format!(
-                    "`{}` has {own_params} parameters, so it can't have a superclass; the field \
-                     `{}` is one, as its type is the interface `{}`",
-                    g.data(d).name(),
+                    "the superclass field `{}` must be `{}` applied to the interface's {}parameter",
                     field.text,
-                    g.data(j).name()
+                    g.data(j).name(),
+                    if n_types > 1 { "first " } else { "" }
                 ),
-            )
-            .with_note(
-                "only an interface with one parameter can have superclasses; ask for the other \
-                 interface as an `auto` parameter where it's used instead",
-            ));
+            )),
         }
-        let on_param = matches!(args.as_slice(), [a] if matches!(force(g, a.clone())?, Value::Neutral(Head::Var(0, _, _), s) if s.is_empty()));
-        if !on_param {
-            return Err(error(
-                "E-INTERFACE-SHAPE",
-                field.span,
-                format!(
-                    "the superclass field `{}` must be `{}` applied to the interface's parameter",
-                    field.text,
-                    g.data(j).name()
-                ),
-            ));
-        }
-        Ok(())
     }
 
     /// After interface `d`'s record is admitted, with its projections
@@ -310,6 +395,7 @@ impl Elaborator {
         // as `check_interface_field` made sure).
         let mut supers = Vec::new();
         let n_params = data.params().len();
+        let auto_params: Vec<bool> = data.auto_params().to_vec();
         let mut env: Vec<Value> = (0..n_params).map(Value::var).collect();
         for (i, (_, ty)) in fields.iter().enumerate() {
             // Earlier fields aren't needed: a superclass's type doesn't
@@ -339,12 +425,14 @@ impl Elaborator {
             // `Proj [a] … i`.
             let proj_ty = self.kernel.def(proj).ty().clone();
             let mut binders: Vec<(Name, Rc<Term>)> = Vec::new();
+            let mut proj_icits = Vec::new();
             let mut rest = &proj_ty;
             for _ in 0..n_params {
-                let Term::Pi(a, _, a_ty, cod, _) = rest else {
+                let Term::Pi(a, proj_icit, a_ty, cod, _) = rest else {
                     unreachable!("a projection's type")
                 };
                 binders.push((a.clone(), a_ty.clone()));
+                proj_icits.push(*proj_icit);
                 rest = cod;
             }
             let Term::Pi(_, _, r_ty, result, _) = rest else {
@@ -358,8 +446,18 @@ impl Elaborator {
                 result.clone(),
                 ProofMark::Unknown,
             );
+            // An interface's `auto` parameters stay `auto` in its methods
+            // (`VectorSpace.scale: [d k: Type] → [auto field: Field k] →
+            // [auto vectorSpace: VectorSpace d k] → …`).
+            let icit = |k: usize| {
+                if auto_params.get(k).copied().unwrap_or(false) {
+                    Icit::Auto
+                } else {
+                    Icit::Implicit
+                }
+            };
             let applied = (0..n_params).fold(Term::Def(proj), |t, k| {
-                Term::app_icit(t, Term::Var(n_params - k), Icit::Implicit)
+                Term::app_icit(t, Term::Var(n_params - k), proj_icits[k])
             });
             let mut body = Term::Lam(
                 dict_name,
@@ -367,15 +465,9 @@ impl Elaborator {
                 Rc::new(Term::app(applied, Term::Var(0))),
                 ProofMark::Unknown,
             );
-            for (a, a_ty) in binders.into_iter().rev() {
-                ty = Term::Pi(
-                    a.clone(),
-                    Icit::Implicit,
-                    a_ty,
-                    Rc::new(ty),
-                    ProofMark::Unknown,
-                );
-                body = Term::Lam(a, Icit::Implicit, Rc::new(body), ProofMark::Unknown);
+            for (k, (a, a_ty)) in binders.into_iter().enumerate().rev() {
+                ty = Term::Pi(a.clone(), icit(k), a_ty, Rc::new(ty), ProofMark::Unknown);
+                body = Term::Lam(a, icit(k), Rc::new(body), ProofMark::Unknown);
             }
             let method: Name = format!("{name}.{field}").into();
             let id = kernel::declare_def(
@@ -697,28 +789,28 @@ impl Elaborator {
             .fold(Term::Def(id), |t, (l, icit)| {
                 Term::app_icit(t, Term::Var(level - 1 - l), *icit)
             });
-        let arg = match force(g, ty)? {
-            Value::Data(_, args) => args[0].clone(),
+        let inst_args: Vec<Value> = match force(g, ty)? {
+            Value::Data(_, args) => args.to_vec(),
             _ => unreachable!("an instance's type is an interface"),
         };
+        let arg = inst_args[0].clone();
         for path in paths {
             self.clear_metas();
             let mut cx = Ctx::from_parts(self, env.clone(), types.clone(), names.clone(), span);
             // `N.p`, by the record's own projections.
             let mut term = inst.clone();
             let mut at = interface;
+            let mut args = inst_args.clone();
             let mut shown = Vec::new();
             for &(field, parent) in path {
                 let proj = self.tables.interfaces[&at].projections[field];
-                let arg_term = cx.quote_folded(&arg)?;
-                term = Term::app(
-                    Term::app_icit(Term::Def(proj), arg_term, Icit::Implicit),
-                    term,
-                );
+                let (next, rest) = parent_step(&cx, proj, parent, &args, &term)?;
+                term = next;
+                args = std::iter::once(arg.clone()).chain(rest).collect();
                 shown.push(g.data(at).ctors()[0].fields[field].0.to_string());
                 at = parent;
             }
-            let goal = Value::Data(at, vec![arg.clone()].into());
+            let goal = Value::Data(at, args.into());
             let shown_goal = cx.show(&goal);
             let shown_path = shown.join(".");
             let meta = implicit_arg(&mut cx, Icit::Auto, &goal);
@@ -970,6 +1062,13 @@ pub(crate) fn attempt(
     interface: DataId,
     arg: &Value,
 ) -> Result<Attempt> {
+    match (attempt_here(cx, ob, interface, arg), &ob.note) {
+        (Err(d), Some(note)) if d.code == "E-INSTANCE-NONE" => Err(d.with_note(note.clone())),
+        (result, _) => result,
+    }
+}
+
+fn attempt_here(cx: &mut Ctx, ob: &Obligation, interface: DataId, arg: &Value) -> Result<Attempt> {
     let g = cx.g();
     let placeholder = cx.eval(&ob.meta)?;
     // 1. Already solved, by unification.
@@ -1476,24 +1575,63 @@ fn locals(cx: &Ctx) -> Result<Vec<Candidate>> {
             let info = &cx.e.tables.interfaces[&c.interface];
             for &(field, parent) in &info.supers {
                 let proj = info.projections[field];
-                let arg_term = cx.quote_folded(&c.arg)?;
                 let field_name = &g.data(c.interface).ctors()[0].fields[field].0;
+                let mut all = vec![c.arg.clone()];
+                all.extend(c.rest.iter().cloned());
+                let (term, rest) = parent_step(cx, proj, parent, &all, &c.term)?;
                 pending.push(Candidate {
-                    term: Term::app(
-                        Term::app_icit(Term::Def(proj), arg_term, Icit::Implicit),
-                        c.term.clone(),
-                    ),
+                    term,
                     path: format!("{}.{field_name}", c.path),
                     interface: parent,
+                    // A parent is about the first parameter (R1).
                     arg: c.arg.clone(),
-                    // Only a one-parameter interface has superclasses.
-                    rest: Vec::new(),
+                    rest,
                 });
             }
             out.push(c);
         }
     }
     Ok(out)
+}
+
+/// The parent field `proj` (a projection, to interface `parent`) of the
+/// dictionary `dict`, whose interface is applied to `args`: the projection
+/// as a term, and the parent's arguments after the first (which is
+/// `args[0]`, R1). Only a parent with several parameters has those, so only
+/// then is the field's type evaluated.
+fn parent_step(
+    cx: &Ctx,
+    proj: DefId,
+    parent: DataId,
+    args: &[Value],
+    dict: &Term,
+) -> Result<(Term, Vec<Value>)> {
+    let g = cx.g();
+    if let ([arg], 1) = (args, g.data(parent).params().len()) {
+        let term = Term::app_icit(Term::Def(proj), cx.quote_folded(arg)?, Icit::Implicit);
+        return Ok((Term::app(term, dict.clone()), Vec::new()));
+    }
+    let mut term = Term::Def(proj);
+    let mut ty = g.def(proj).ty_value().clone();
+    for a in args {
+        let Value::Pi(_, icit, _, cod, _) = force(&g, ty)? else {
+            unreachable!("a projection's type")
+        };
+        term = Term::app_icit(term, cx.quote_folded(a)?, icit);
+        ty = cod.apply(&g, a.clone())?;
+    }
+    let rest = if g.data(parent).params().len() > 1 {
+        let Value::Pi(_, _, _, cod, _) = force(&g, ty)? else {
+            unreachable!("a projection's type")
+        };
+        match force(&g, cod.apply(&g, cx.eval(dict)?)?)? {
+            Value::Data(_, parent_args) => parent_args.iter().skip(1).cloned().collect(),
+            _ => unreachable!("a parent field's type is an interface"),
+        }
+    } else {
+        Vec::new()
+    };
+    Ok((Term::app(term, dict.clone()), rest))
 }
 
 /// Compares `a` and `b` without assigning any unknown that exists now
@@ -2154,8 +2292,13 @@ pub(crate) fn method_call_at(
             let method = cx.e.tables.interfaces[&interface].methods[index];
             note_operator_dictionary(cx, &meta, method, index, params.len());
             let mut head = Term::Def(method);
-            for param in params {
-                head = Term::app_icit(head, cx.quote_folded(param)?, Icit::Implicit);
+            let data = g.data(interface);
+            for (k, param) in params.iter().enumerate() {
+                let icit = match data.auto_params().get(k) {
+                    Some(true) => Icit::Auto,
+                    _ => Icit::Implicit,
+                };
+                head = Term::app_icit(head, cx.quote_folded(param)?, icit);
             }
             Term::app_icit(head, meta, Icit::Auto)
         }
