@@ -1,5 +1,5 @@
 {
-  "next": 6271,
+  "next": 6272,
   "tickets": [
     {
       "id": 47,
@@ -47334,16 +47334,18 @@
     {
       "id": 6266,
       "title": "[Sonnet] Multi-parameter interfaces stage 4: std Iso (refl, flipped, then) and Add/Sub/Neg/VectorSpace.transport; std part only — day 7's Place rewrite is the AoC session's (multi-parameter-interfaces.md §9; after SW-6261 and stage 3)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "std"
       ],
-      "body": "",
+      "body": "Merged 8 Dec. Record-vs-pair round trips are byComputing one-liners (note verified). Model result: Sonnet, worked, 10 min (est. 30).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "22c715eac"
+      ]
     },
     {
       "id": 6267,
@@ -47392,11 +47394,25 @@
     {
       "id": 6270,
       "title": "[Sonnet] Full examples sweep fails on main (8 Dec, after SW-6265 merge): accept/catch-all-facts.sw now E-TYPE-MISMATCH (inner match in guarded); reject snapshots stale: decreasing-dot-call-wrong-proof, decreasing-missing-proof (≤ notes), match-induct-or-case-error, operation-in-pure-function (underline span), unknown-name-bare-two-fit (Std.Rat.abs now listed, expected from SW-6229); hash_stability::examples effect-pass-computations (record update hashes moved, one <none> now hashed). Attribute each to its commit (bisect only what the log can't explain), re-record the expected ones, fix or report the regressions",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "bug"
+      ],
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6271,
+      "title": "[Opus] Iso.then can't be called with a dot (point.iso.then x: 'expected a field name after .') because then is a keyword: allow keywords as field/method names after '.', or rename (Iso.andThen); decide by how other keyword-named std functions are handled (SW-6266 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "syntax"
       ],
       "body": "",
       "created": "2026-12-08",
