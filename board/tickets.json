@@ -48193,7 +48193,7 @@
     {
       "id": 6314,
       "title": "[Opus] Checker: splitting on a computed Bool must stay cheap. A match on newly.isEmpty / removed.size + newly.size == all.size computes the set operations into ~300K-node terms, read back once per hypothesis in scope (STITCHWORT_BIG_READBACK). Repro: aoc/src/Aoc/Common/Proofs/Constraints.sw + StoreCounts.sw at 244e36ac2^ (removeNewlyCounted 682M steps/47 s, removeNewlyShape 159M/12.3 s, removeNewlyAdmits 77M/6.9 s). Profile first. Acceptance: revert SW-6311's workarounds (removeNewlyPick, removeNewlyPicks, removeNewlyCases, removeNewlyPickAdmits, removeNewlyShrunkCounted) to the plain proofs, each ~1 s, kept as regression tests; perf-log entry. Matt via the AoC 2018 session: natural proofs should check cheaply, not be rewritten to dodge the checker.",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -48201,7 +48201,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Progress (Opus lane, 8 Dec): profile: the match fell back to the usual generalisation because the search as written (partial unfold) ran over its fixed 1M-step budget checking a 534K-node copy; the usual copies/motive were then read back ~64 times and kernel-checked. Fix: as_written budget scales with the usual test's nodes (8/node); arithmetic finds a known atom by its folded read-back and reads a stuck call once. removeNewlyShape 159M/12.2 s -> 16M/1.1 s, removeNewlyAdmits 77M/5.7 s -> 10M/0.7 s, both back to plain proofs. Plain removeNewlyCounted 682M/44 s -> 94M/7.0 s: not ~1 s, so SW-6311's split for it (removeNewlyPick/Picks/Cases/ShrunkCounted) stays; remaining cost profiled in docs/performance/log.md. Regression: examples/accept/match-split-large-hypothesis.sw + library match_split_cost (116M -> 16M, bound 40M).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": []
