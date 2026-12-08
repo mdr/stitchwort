@@ -547,47 +547,6 @@ theorem Network.propagateRan ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network:
                     wf
                     [decreasing := Nat.LexLess3.Third byComputing byComputing shorter]
 
-theorem foldPreserves ∀ [q: b → Prop] (f: b → a → b) (xs: List a) (z: b)
-    (keeps: ∀ (acc: b) (y: a) => q acc → q (f acc y)) (start: q z):
-    q (xs.foldLeft z f) :=
-  match xs with
-    | [] => start
-    | [y, ..rest] => foldPreserves [q := q] f rest (f z y) keeps (keeps z y start)
-
-theorem foldHits ∀ [q: b → Prop] (f: b → a → b) (xs: List a) (z: b) (y: a)
-    (member: y ∈ xs)
-    (keeps: ∀ (acc: b) (x: a) => q acc → q (f acc x)) (hits: ∀ (acc: b) => q (f acc y)):
-    q (xs.foldLeft z f) :=
-  match xs with
-    | [first, ..rest] =>
-      match member with
-        | Inl same => foldPreserves [q := q] f rest (f z first) keeps (rewrite same then hits z)
-        | Inr inRest => foldHits [q := q] f rest (f z first) y inRest keeps hits
-
-theorem specFoldKeeps ∀ [q: b → Prop] (f: b → k → v → b) (xs: List (k, v)) (z: b)
-    (keeps: ∀ (acc: b) (kk: k) (vv: v) => q acc → q (f acc kk vv)) (start: q z):
-    q (Map.Spec.foldLeft f z xs) :=
-  match xs with
-    | [] => start
-    | [(kk, vv), ..rest] => specFoldKeeps [q := q] f rest (f z kk vv) keeps (keeps z kk vv start)
-
-theorem specFoldHits ∀ [q: b → Prop] (f: b → k → v → b) (xs: List (k, v)) (z: b) (kk: k) (vv: v)
-    (member: (kk, vv) ∈ xs)
-    (keeps: ∀ (acc: b) (x: k) (y: v) => q acc → q (f acc x y)) (hits: ∀ (acc: b) => q (f acc kk vv)):
-    q (Map.Spec.foldLeft f z xs) :=
-  match xs with
-    | [(k1, v1), ..rest] =>
-      match member with
-        | Inl same =>
-          specFoldKeeps
-            [q := q]
-            f
-            rest
-            (f z k1 v1)
-            keeps
-            (rewrite Eq.cong Pair.fst same, Eq.cong Pair.snd same then hits z)
-        | Inr inRest => specFoldHits [q := q] f rest (f z k1 v1) kk vv inRest keeps hits
-
 theorem lookupLastSome ∀ [auto ord: Ord k] (key: k) (xs: List (k, v)) (value: v)
     (member: (key, value) ∈ xs):
     ∃ (found: v) => Map.lookupLast key xs = Some found :=
@@ -666,31 +625,21 @@ theorem watchesInsert ∀ [auto ordV: Ord v] (m: Map v (List Aoc.Common.Propagat
     (before: Watches m x key):
     Watches (m.insertWith y [added] (new old => new ++ old)) x key :=
   let (ws, w, got, inWs, isKey) := before
-  if same: x = y then
-    let atY: m.get y = Some ws := rewrite <- same then got
-    ([added] ++ ws, w, (rewrite same, Map.getInsertWith m y [added] (new old => new ++ old), atY), Inr inWs, isKey)
-  else (ws, w, Eq.trans (Map.getInsertWithOther m y [added] x same (new old => new ++ old)) got, inWs, isKey)
+  let (grown, Both gotGrown kept) := Map.getInsertWithAppendKeeps m y added x ws got
+  (grown, w, gotGrown, kept w inWs, isKey)
 
 theorem watchesInsertHit ∀ [auto ordV: Ord v] (m: Map v (List Aoc.Common.Propagation.Watcher))
     (y: v) (added: Aoc.Common.Propagation.Watcher):
     Watches (m.insertWith y [added] (new old => new ++ old)) y added.key :=
-  match g: m.get y with
-    | Some old => (
-      [added] ++ old,
-      added,
-      (rewrite Map.getInsertWith m y [added] (new old => new ++ old), g),
-      Inl byComputing,
-      byComputing
-    )
-    | None =>
-      ([added], added, (rewrite Map.getInsertWith m y [added] (new old => new ++ old), g), Inl byComputing, byComputing)
+  let (ws, Both got member) := Map.getInsertWithAppendHit m y added
+  (ws, added, got, member, byComputing)
 
 theorem Problem.watchersHave ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
     (key: Aoc.Common.Propagation.Key) (scope: List v) (entry: Aoc.Common.Propagation.Entry v d)
     (member: (key, scope, entry) ∈ problem.keyed) (x: v)
     (inScope: x ∈ scope):
     Watches problem.network.watchers x key :=
-  foldHits
+  List.foldLeftHits
     [q := m => Watches m x key] _
     problem.keyed
     Map.empty
@@ -699,9 +648,9 @@ theorem Problem.watchersHave ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem:
     (acc item before =>
       match item with
         | (k', sc', e') =>
-          foldPreserves [q := m => Watches m x key] _ sc' acc (m y b => watchesInsert m x key y _ b) before)
+          List.foldLeftKeeps [q := m => Watches m x key] _ sc' acc (m y b => watchesInsert m x key y _ b) before)
     (acc =>
-      foldHits [q := m => Watches m x key] _ scope acc x inScope (m y b => watchesInsert m x key y _ b) (m =>
+      List.foldLeftHits [q := m => Watches m x key] _ scope acc x inScope (m y b => watchesInsert m x key y _ b) (m =>
         watchesInsertHit m x _))
 
 theorem Network.everythingHas ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network: Aoc.Common.Propagation.Network v d)
@@ -710,7 +659,7 @@ theorem Network.everythingHas ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network
     key ∈ network.everything.queue :=
   let (ws, w, got, inWs, isKey) := watches
   rewrite Map.foldLeftToList _ _ network.watchers then
-    specFoldHits
+    Map.Spec.foldLeftHits
       [q := (agenda: Aoc.Common.Propagation.Agenda v) => key ∈ agenda.queue] _
       network.watchers.toList _
       x
@@ -724,7 +673,7 @@ theorem Network.everythingHas ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network
           acc
           before)
       (acc =>
-        foldHits
+        List.foldLeftHits
           [q := (agenda: Aoc.Common.Propagation.Agenda v) => key ∈ agenda.queue] _
           ws
           acc
