@@ -47250,13 +47250,13 @@
     {
       "id": 6261,
       "title": "[Opus] Std: generic VectorSpace (k d: Type) next to Field (field: Field k, neg: Neg d, scale, scaleOne, scaleMul, scaleAdd, addScale), VectorSpace.instField (a field over itself), lemmas scaleZeroLeft/scaleZeroRight; keep the AoC session's names; std only, not aoc/ (AoC 2018 request, relaying Matt: 'vector space in its generic form should be moved to standard library')",
-      "status": "next",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
         "std"
       ],
-      "body": "",
+      "body": "Held 8 Dec: the AoC session found the requested shape inexpressible (two-parameter interfaces cannot have superclasses or auto parameters; first parameter determines the rest, so it would be VectorSpace (d k); laws cannot mention Mul/Add at k). Needs a language change (e.g. superclasses on multi-parameter interfaces); the AoC session is putting it to Matt. Do not start before his decision.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": []
