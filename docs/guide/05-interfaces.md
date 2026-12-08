@@ -360,4 +360,23 @@ test "a rational number is a vector over the rationals" := double (Rat.fraction 
 
 Why a parameter and not a superclass like `neg`? Two spaces written after the same `[auto field: Field k]` share that one field, so a law about both (a pair of vectors scales as each half does) can be proved. With the field inside each space, each would have its own, and nothing would say they agree. Every field is a vector space over itself, `VectorSpace.ofField`, and `Rat` has an instance made from it.
 
-The library's interfaces are `DecEq` (`==`), `Ord` (order), `Show` (text), `Add` (`+`), `Sub` (`-`), `Neg` (`-x`), `Mul` (`*`), `Union` (`∪`), `Intersect` (`∩`), `Finite` (every value), and the algebra interfaces `CommutativeRing`, `Field` and `VectorSpace`. More: [syntax.md, Interfaces](../syntax.md#interfaces), and the design note [interfaces.md](../proposals/interfaces.md).
+A record that is a pair under another name needs none of this written again. An `Iso a b` is a way across and a way back that lose nothing (`Iso.refl`, `Iso.flipped` and `Iso.then` make more of them), and `Add.transport`, `Sub.transport`, `Neg.transport` and `VectorSpace.transport` build an instance on `a` from one on `b`, laws included. Here `Point` is `(Rat, Rat)` renamed, and its round trips hold by computing:
+
+<!-- snippet: interfaces.sw#transport -->
+```stitchwort
+type Point = { x: Rat, y: Rat }
+
+def Point.iso: Iso Point (Rat, Rat) :=
+  { to = p => (p.x, p.y), from = q => { x = q.fst, y = q.snd }, fromTo = p => byComputing, toFrom = q => byComputing }
+
+instance Point.instAdd: Add Point := Add.transport Point.iso
+instance Point.instSub: Sub Point := Sub.transport Point.iso
+instance Point.instNeg: Neg Point := Neg.transport Point.iso
+instance Point.instVectorSpace: VectorSpace Point Rat := VectorSpace.transport Point.iso
+
+test "a point adds and scales as the pair does" :=
+  let p: Point := { x = 1, y = 3 }
+  p + p == { x = 2, y = 6 } ∧ VectorSpace.scale 2 p == { x = 2, y = 6 }
+```
+
+The library's interfaces are `DecEq` (`==`), `Ord` (order), `Show` (text), `Add` (`+`), `Sub` (`-`), `Neg` (`-x`), `Mul` (`*`), `Union` (`∪`), `Intersect` (`∩`), `Finite` (every value), and the algebra interfaces `CommutativeRing`, `Field` and `VectorSpace`, and `Iso` with the `transport` functions. More: [syntax.md, Interfaces](../syntax.md#interfaces), and the design note [interfaces.md](../proposals/interfaces.md).
