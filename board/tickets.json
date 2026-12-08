@@ -46775,16 +46775,18 @@
     {
       "id": 6229,
       "title": "[Sonnet] Std: Rat conversions: Rat.ofText, toDecimalText, Float.toRat, Rat.toFloat, floor/ceil/round (rat-literals.md §12 stage 6)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "feature"
       ],
-      "body": "docs/proposals/rat-literals.md §12.6.\n\nMoved up 7 Dec: with decimals defaulting to Rat, (2.5).floor and abs fail until Rat.floor/abs exist (SW-6235 finding 2).",
+      "body": "docs/proposals/rat-literals.md §12.6.\n\nMoved up 7 Dec: with decimals defaulting to Rat, (2.5).floor and abs fail until Rat.floor/abs exist (SW-6235 finding 2).\n\nMerged 8 Dec. round: ties up (as Float.round); toFloat correctly rounded via Float.Model.roundRatio. Model result: Sonnet, worked, 10 min (est. 45).",
       "created": "2026-12-07",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "fc023433f"
+      ]
     },
     {
       "id": 6230,
@@ -47254,7 +47256,7 @@
     {
       "id": 6261,
       "title": "[Opus] Multi-parameter interfaces stage 1: R1 (parents on the first parameter) + R2 (auto parameters on interfaces), std Ring/VectorSpace.sw (VectorSpace (d k) [auto field: Field k], ofField, Rat.instVectorSpace, scaleZeroLeft/Right, negScale) (multi-parameter-interfaces.md §9)",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
