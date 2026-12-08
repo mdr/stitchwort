@@ -1,5 +1,5 @@
 {
-  "next": 6256,
+  "next": 6258,
   "tickets": [
     {
       "id": 47,
@@ -47047,16 +47047,21 @@
     {
       "id": 6247,
       "title": "[Opus] Constraint solver proofs step 7: search soundness, then completeness, take and only; invariant 'non-pending variables stay settled' (constraint-solver-proofs.md)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "proof"
       ],
-      "body": "Matt 7 Dec (D4006, chat): yes, search should be proved correct as well; overnight after step 5. Statements are Fable's drafts: a false one stops the lane (D3688/D3682). ~90 min est.",
+      "body": "Matt 7 Dec (D4006, chat): yes, search should be proved correct as well; overnight after step 5. Statements are Fable's drafts: a false one stops the lane (D3688/D3682). ~90 min est.\n\nMerged 8 Dec. All 9 statements as drafted (orchestrator checked each conclusion); soundness needs no lawfulness; onlyUnbounded states the prose promise. Only non-proof change: Completeness.found accessor. Model result: Opus, worked, 44 min (est. 90).",
       "created": "2026-12-07",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "4c767ae8b",
+        "b2c156765",
+        "2b57fce9d",
+        "a6e6ca20d"
+      ]
     },
     {
       "id": 6248,
@@ -47109,7 +47114,7 @@
       "labels": [
         "std"
       ],
-      "body": "Also from SW-6242: Add.addRightComm (x + y + z = x + z + y), Map.insertAfterRemove, a fold-over-map-entries insert lemma.",
+      "body": "Also from SW-6242: Add.addRightComm (x + y + z = x + z + y), Map.insertAfterRemove, a fold-over-map-entries insert lemma.\n\nAlso from SW-6247: List takeAppendRest (+variant), foldKeeps, foldReaches, lookupLastAll.",
       "created": "2026-12-07",
       "updated": "2026-12-08",
       "commits": []
@@ -47164,6 +47169,34 @@
       "where": "",
       "labels": [
         "bug"
+      ],
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6256,
+      "title": "[Opus] match h: e inside a large goal can cost over a billion evaluation steps (narrowed.count chosen in searchDistinct, aoc/src/Aoc/Common/Proofs/Search.sw); find the expression in the goal more cheaply, or warn (SW-6247 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "perf"
+      ],
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6257,
+      "title": "[Sonnet] Error when a generated .eq.* equation doesn't fit because match r: already refined the goal: say the hypothesis was already rewritten, use it directly (SW-6247 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "diagnostics"
       ],
       "body": "",
       "created": "2026-12-08",
