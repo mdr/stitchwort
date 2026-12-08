@@ -47391,16 +47391,18 @@
     {
       "id": 6267,
       "title": "[Sonnet] Messages print an unknown interface dictionary argument as its type ('Scaling Int _k [ring := CommutativeRing _k]'); hide the canonical one (multi-parameter-interfaces.md §5.5); and drop the old type-variable note when the new 'add [auto field: …]' note is present (SW-6261 findings)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "diagnostics"
       ],
-      "body": "",
+      "body": "Lane: unknown auto dictionary hidden in pretty.rs; obligation note replaces the type-variable note (interfaces.rs attempt). Examples instance-dictionary-unknown-scalar; vector-space-no-field snapshot updated. Commit 5ad6b6e7e.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "5ad6b6e7e"
+      ]
     },
     {
       "id": 6268,
@@ -47421,16 +47423,18 @@
     {
       "id": 6269,
       "title": "[DeepSeek] Determined-dictionary mismatch: show the dictionary on both sides ('gives Scaling Int Int' hides the canonical one); and E-INSTANCE-SUPER's note says 'a Origin Int' (should be 'an') (SW-6054 findings)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "diagnostics"
       ],
-      "body": "",
+      "body": "Lane: unify_determined shows each side dictionary (show_hidden) when the differing arg is a dictionary; article() in E-INSTANCE-SUPER notes. Examples instance-dictionary-given-differs; instance-dictionary-noncanonical snapshot (an Origin). Commit 5ad6b6e7e.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "5ad6b6e7e"
+      ]
     },
     {
       "id": 6270,
