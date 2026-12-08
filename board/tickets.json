@@ -47219,7 +47219,7 @@
     {
       "id": 6256,
       "title": "[Opus] match h: e inside a large goal can cost over a billion evaluation steps (narrowed.count chosen in searchDistinct, aoc/src/Aoc/Common/Proofs/Search.sw); find the expression in the goal more cheaply, or warn (SW-6247 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
