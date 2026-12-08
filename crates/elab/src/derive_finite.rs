@@ -134,11 +134,8 @@ impl Elaborator {
             Err(e) if crate::undo::fatal(&e) => return Err(e),
             Err(e) => {
                 self.trace_derive_failure("`Finite`", d, &"(source not kept)", &e);
-                self.tables.no_finite.insert(
-                    &self.session.owners,
-                    d,
-                    format!("deriving it failed: {}", e.message),
-                );
+                let why = self.derivation_bug("Finite", d, &e);
+                self.tables.no_finite.insert(&self.session.owners, d, why);
             }
         }
         Ok(())
@@ -379,12 +376,8 @@ impl Elaborator {
         let ctor = |c: usize| s.var(&format!("{ty_name}.{}", ctors[c].name));
         let has_fields = |c: usize| !ctors[c].fields.is_empty();
         // `C %a0 …`, a value of constructor `c`.
-        let value = |c: usize| {
-            s.app(
-                ctor(c),
-                (0..ctors[c].fields.len()).map(|k| s.var(&a(k))).collect(),
-            )
-        };
+        let value =
+            |c: usize| crate::derive::ctor_app(&ctors[c], ctor(c), s.span, &|k| s.var(&a(k)));
         // The type of field `k` of `c`: `T.%C%F%k %p0 … %a0 …`.
         let field_ty = |c: usize, k: usize| {
             s.app(

@@ -100,11 +100,8 @@ impl Elaborator {
             Err(e) if crate::undo::fatal(&e) => Err(e),
             Err(e) => {
                 self.trace_derive_failure("`Decidable`", d, &"(source not kept)", &e);
-                self.tables.no_decide.insert(
-                    &self.session.owners,
-                    d,
-                    format!("deriving it failed: {}", e.message),
-                );
+                let why = self.derivation_bug("Decidable", d, &e);
+                self.tables.no_decide.insert(&self.session.owners, d, why);
                 Ok(())
             }
         }
