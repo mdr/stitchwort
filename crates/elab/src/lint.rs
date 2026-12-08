@@ -20,6 +20,8 @@ use stitchwort_core::registry::Builtin;
 use stitchwort_syntax::ast::{BinOp, Expr, MatchKind, Mode, Pattern};
 use stitchwort_syntax::{Diagnostic, Severity, Span};
 
+use num_bigint::BigUint;
+
 use crate::check::infer;
 use crate::module::{Ref, free_names_of};
 use crate::proof_chain::sub_expressions;
@@ -186,6 +188,8 @@ pub const UNUSED_IMPORT: &str = "L-UNUSED-IMPORT";
 pub const GUARD_REPEAT: &str = "L-GUARD-REPEAT";
 pub const OR_FAIL: &str = "L-OR-FAIL";
 pub const CONDITIONAL_ITEM: &str = "L-CONDITIONAL-ITEM";
+pub const LITERAL_DIVISION: &str = "L-LITERAL-DIVISION";
+pub const LITERAL_ZERO_DIVISOR: &str = "L-LITERAL-ZERO-DIVISOR";
 
 /// Every lint.
 pub const LINTS: &[Lint] = &[
@@ -627,6 +631,29 @@ pub const LINTS: &[Lint] = &[
               term. Not where nothing says a `Vec` is expected (the brackets would build a \
               `List`), `VCons` used as a function, or one that names its length, `[n := k]`",
     },
+    Lint {
+        name: "literal-division",
+        code: LITERAL_DIVISION,
+        level: Level::Warning,
+        class: FixClass::None,
+        looks: "definitions' and theorems' bodies, and tests",
+        fix: None,
+        doc: "`a / b` of two whole numerals where nothing says the type, so it is `Nat`'s \
+              division, which rounds down, and `b` doesn't divide `a`: `7 / 2` is `3`. Not \
+              where a type is written (`(7 / 2: Nat)`, a `Nat` parameter), since there the \
+              author chose rounding or exactness",
+    },
+    Lint {
+        name: "literal-zero-divisor",
+        code: LITERAL_ZERO_DIVISOR,
+        level: Level::Warning,
+        class: FixClass::None,
+        looks: "definitions' and theorems' bodies, and tests",
+        fix: None,
+        doc: "a `/` or `%` whose right operand is a written zero, `0` or `0.0`: division is \
+              total, so `/ 0` gives `0` on `Nat`, `Int` and `Rat`, and an infinity or the NaN \
+              on `Float`; `% 0` gives the dividend on `Nat` and `Int`, and the NaN on `Float`",
+    },
 ];
 
 /// The levels the standard library and the core give lints that differ
@@ -884,6 +911,9 @@ pub(crate) struct LintFacts {
     /// The lambdas shaped as compositions that take or make a proof
     /// ([`note_composition`]).
     proof_compositions: stitchwort_core::collections::HashSet<Span>,
+    /// The spans of number groups whose type the `Nat` default chose, where a
+    /// `/` of two whole numerals may have rounded down.
+    nat_defaulted_groups: stitchwort_core::collections::HashSet<Span>,
 }
 
 impl Elaborator {
@@ -1134,6 +1164,14 @@ impl Elaborator {
         }
     }
 
+    /// The number group at `span` was made `Nat` by the default, since
+    /// nothing said its type (`numbers::NumberGroup::apply_default`).
+    pub(crate) fn note_lint_nat_defaulted_group(&self, span: Span) {
+        if self.recording_facts() {
+            (self.goals.borrow_mut().lint_facts.nat_defaulted_groups).insert(span);
+        }
+    }
+
     /// Whether `expr` names the built-in constructor `b`.
     fn is_ctor_expr(&self, expr: &Expr, b: Builtin) -> bool {
         matches!(expr, Expr::Var(n) if self.names_builtin_ctor(&n.text, b))
@@ -1178,6 +1216,42 @@ impl Elaborator {
         };
         (n.text.ends_with("range") && self.names_library_def(&n.text, "List.range"))
             .then_some((&**start, &**end))
+    }
+
+    /// `a / b` of two whole numerals in a number group whose type the `Nat`
+    /// default chose, with `b` not dividing `a`: `Nat`'s division rounds
+    /// down, so the value is not the fraction `a / b` (D4000).
+    fn literal_division(&self, left: &Expr, right: &Expr, op: Span) -> Option<Diagnostic> {
+        let (Expr::Num(a, _), Expr::Num(b, _)) = (left, right) else {
+            return None;
+        };
+        // `7 / 0` is the zero-divisor lint's.
+        if b == &BigUint::default() {
+            return None;
+        }
+        if !(self.goals.borrow().lint_facts.nat_defaulted_groups.iter())
+            .any(|group| group.start <= op.start && op.end <= group.end)
+        {
+            return None;
+        }
+        let quotient = a / b;
+        if &quotient * b == *a {
+            return None;
+        }
+        Some(
+            Diagnostic::warning(
+                LITERAL_DIVISION,
+                format!("`{a} / {b}` is `Nat` division, which rounds down to `{quotient}`"),
+            )
+            .with_label(
+                left.span().to(right.span()),
+                "nothing here says the type, so it is `Nat`'s division",
+            )
+            .with_note(format!(
+                "for an exact fraction write `({a} / {b}: Rat)`; to say floor division is \
+                 meant, write `({a} / {b}: Nat)`"
+            )),
+        )
     }
 
     /// `NonEmptyList.singleton x`, or a record `{ head = x, tail = [..] }`,
@@ -1684,6 +1758,19 @@ impl Elaborator {
                 let fits = conditional_parts(r).is_some() && !skipped;
                 if fits {
                     found.push(conditional_item_diagnostic(l.span().to(r.span())));
+                }
+            }
+            Expr::Binary(BinOp::Div, l, r, op) => {
+                if let Some(d) = self.literal_division(l, r, *op) {
+                    found.push(d);
+                }
+                if let Some(d) = literal_zero_divisor_diagnostic(r, BinOp::Div) {
+                    found.push(d);
+                }
+            }
+            Expr::Binary(BinOp::Mod, _, r, _) => {
+                if let Some(d) = literal_zero_divisor_diagnostic(r, BinOp::Mod) {
+                    found.push(d);
                 }
             }
             Expr::Lam(..) => {
@@ -3483,6 +3570,37 @@ fn to_set_to_list_diagnostic(span: Span) -> Diagnostic {
          `toSet.toList` sorts them: the two lists hold the same elements (`List.memUnique`, \
          which takes the place of `Set.memToListFromList` in proofs), so pick the one you mean. \
          No fix is offered, since the orders differ.",
+    )
+}
+
+/// A `/` or `%` whose right operand is a written zero, `0` or `0.0`.
+fn literal_zero_divisor_diagnostic(divisor: &Expr, op: BinOp) -> Option<Diagnostic> {
+    let zero = match divisor {
+        Expr::Num(k, _) => k == &BigUint::default(),
+        Expr::Float(text, _) => text.parse::<f64>().is_ok_and(|x| x == 0.0),
+        _ => false,
+    };
+    if !zero {
+        return None;
+    }
+    let (message, note) = if op == BinOp::Mod {
+        (
+            "`a % 0` gives the dividend on `Nat` and `Int`, and the NaN on `Float`",
+            "`a % 0` is `a` on `Nat` and `Int` because `a % b` is `a - (a / b) * b` and \
+             `a / 0` is `0`; on `Float` it is the NaN, as `x % 0` is in JavaScript",
+        )
+    } else {
+        (
+            "dividing by zero gives `0` on `Nat`, `Int` and `Rat`, and an infinity or the NaN \
+             on `Float`",
+            "`/` is total on every number type (D2469), so this is a value rather than an \
+             error; `0 / 0` is the NaN on `Float` too",
+        )
+    };
+    Some(
+        Diagnostic::warning(LITERAL_ZERO_DIVISOR, message)
+            .with_label(divisor.span(), "the divisor is zero")
+            .with_note(note),
     )
 }
 

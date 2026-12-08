@@ -1,0 +1,58 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-LITERAL-ZERO-DIVISOR] Warning: dividing by zero gives `0` on `Nat`, `Int` and `Rat`, and an infinity or the NaN on `Float`
+   ╭─[ accept/lint-literal-zero-divisor.sw:7:35 ]
+   │
+ 7 │ def quotient (n: Nat): Nat := n / 0
+   │                                   ┬  
+   │                                   ╰── the divisor is zero
+   │ 
+   │ Note: `/` is total on every number type (D2469), so this is a value rather than an error; `0 / 0` is the NaN on `Float` too
+───╯
+[L-LITERAL-ZERO-DIVISOR] Warning: `a % 0` gives the dividend on `Nat` and `Int`, and the NaN on `Float`
+   ╭─[ accept/lint-literal-zero-divisor.sw:9:36 ]
+   │
+ 9 │ def remainder (n: Nat): Nat := n % 0
+   │                                    ┬  
+   │                                    ╰── the divisor is zero
+   │ 
+   │ Note: `a % 0` is `a` on `Nat` and `Int` because `a % b` is `a - (a / b) * b` and `a / 0` is `0`; on `Float` it is the NaN, as `x % 0` is in JavaScript
+───╯
+[L-LITERAL-ZERO-DIVISOR] Warning: dividing by zero gives `0` on `Nat`, `Int` and `Rat`, and an infinity or the NaN on `Float`
+    ╭─[ accept/lint-literal-zero-divisor.sw:11:38 ]
+    │
+ 11 │ def intQuotient (n: Int): Int := n / 0
+    │                                      ┬  
+    │                                      ╰── the divisor is zero
+    │ 
+    │ Note: `/` is total on every number type (D2469), so this is a value rather than an error; `0 / 0` is the NaN on `Float` too
+────╯
+[L-LITERAL-ZERO-DIVISOR] Warning: dividing by zero gives `0` on `Nat`, `Int` and `Rat`, and an infinity or the NaN on `Float`
+    ╭─[ accept/lint-literal-zero-divisor.sw:13:38 ]
+    │
+ 13 │ def ratQuotient (x: Rat): Rat := x / 0
+    │                                      ┬  
+    │                                      ╰── the divisor is zero
+    │ 
+    │ Note: `/` is total on every number type (D2469), so this is a value rather than an error; `0 / 0` is the NaN on `Float` too
+────╯
+[L-LITERAL-ZERO-DIVISOR] Warning: dividing by zero gives `0` on `Nat`, `Int` and `Rat`, and an infinity or the NaN on `Float`
+    ╭─[ accept/lint-literal-zero-divisor.sw:15:44 ]
+    │
+ 15 │ def floatQuotient (x: Float): Float := x / 0.0
+    │                                            ─┬─  
+    │                                             ╰─── the divisor is zero
+    │ 
+    │ Note: `/` is total on every number type (D2469), so this is a value rather than an error; `0 / 0` is the NaN on `Float` too
+────╯
+[L-LITERAL-ZERO-DIVISOR] Warning: `a % 0` gives the dividend on `Nat` and `Int`, and the NaN on `Float`
+    ╭─[ accept/lint-literal-zero-divisor.sw:17:45 ]
+    │
+ 17 │ def floatRemainder (x: Float): Float := x % 0.0
+    │                                             ─┬─  
+    │                                              ╰─── the divisor is zero
+    │ 
+    │ Note: `a % 0` is `a` on `Nat` and `Int` because `a % b` is `a - (a / b) * b` and `a / 0` is `0`; on `Float` it is the NaN, as `x % 0` is in JavaScript
+────╯
