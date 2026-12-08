@@ -45915,15 +45915,17 @@
     {
       "id": 6174,
       "title": "Goals print Vec with its implicit lengths (VCons (Succ n) x (VCons n x v)); hide them in display",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-6172; display-only, worth doing even without Vec literals.",
+      "body": "From SW-6172; display-only, worth doing even without Vec literals.\n\nMerged 8 Dec. go_ctor skips implicit fields unless show_hidden (user-defined indexed types; std Vec already prints as brackets). Model result: Sonnet, worked, 8 min (est. 35).",
       "created": "2026-12-06",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "03f577c43"
+      ]
     },
     {
       "id": 6175,
