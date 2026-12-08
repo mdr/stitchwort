@@ -46749,7 +46749,7 @@
     {
       "id": 6227,
       "title": "[Sonnet] Printing Rat in goals and hovers by D4005: closed values as decimals when they end (0.75, 2.5), else n/d, whole as 5; Rat.div as /, Rat.ofNat k as k (rat-literals.md §12 stage 4)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
