@@ -1,6 +1,6 @@
 namespace Aoc.Common.Proofs
 import Aoc.Common (..)
-import Std (Add, Bool, DecEq, Eq, Field, List, Map, Mul, Option, VectorSpace, Void)
+import Std (Add, Bool, DecEq, Eq, Field, List, Map, Mul, Option, Result, Set, VectorSpace, Void)
 
 --| No term has coefficient zero, so every variable in the terms takes part.
 def NonzeroTerms [auto ordV: Ord v] [auto field: Field k] (e: LinearEquation v k d): Prop :=
@@ -357,3 +357,55 @@ theorem Linear.givenSolveFree ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto fi
     Linear.solveFree (equations.map (.given known)) givenNonzeroAll values solved x missing value
   let (_, lifted) := givenLift equations known w balanced
   (known.union w, Both lifted (rewrite Map.getUnion known x w, unknown then atX))
+
+theorem fromTermsNonzero ∀ [auto ordV: Ord v] [auto field: Field k] (terms: List (v, k)) (constant: d):
+    NonzeroTerms (LinearEquation.fromTerms terms constant) :=
+  x c got =>
+    let filtered :=
+      Option.filterEqSome _ _ (Eq.trans (Map.getFilter _ x (_ coefficient => coefficient != Add.zero)).flipped got)
+    DecEq.neTrue filtered.right
+
+--| When the system's propagator ran and its result left a variable of its scope unsettled, the
+--| equations leave that variable free. It wasn't settled before the run, since runs keep settled
+--| variables settled, so it wasn't put in; and elimination didn't solve it, or the run would have
+--| settled it.
+theorem Constraint.linearSystemFree ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k]
+    [auto space: VectorSpace d k] (equations: List (LinearEquation v k d))
+    (nonzero: ∀ (e ∈ equations) => NonzeroTerms e) (p: Propagator v d)
+    (inPropagators: p ∈ (Constraint.linearSystem equations).propagators)
+    (s: Store v d) (changed: Set v) (next: Store v d) (narrowed: List v)
+    (applied: s.applyAll (p.narrow s changed) = Ok (next, narrowed))
+    (wf: Store.WellFormed v d s) (counted: s.Counted)
+    (declared: (Constraint.linearSystem equations).scope ⊆ s.variables) (x: v)
+    (inScope: x ∈ (Constraint.linearSystem equations).scope)
+    (unsettled: ¬next.Settled x) (wanted: d):
+    ∃ (a: Map v d) => (∀ (e ∈ equations) => Balanced a e) ∧ valueOr a x = wanted :=
+  let (_, _, keeps) := Store.applyAllCounted s next _ narrowed wf counted applied
+  match inPropagators with
+    | Inl same =>
+      rewrite <- same at applied then
+        let known := s.settled (Constraint.linearSystem equations).scope
+        match sv: Aoc.Common.Linear.solve (equations.map (.given known)) with
+          | Some values =>
+            let unknown: known.get x = None := match g: known.get x with
+              | None => byComputing
+              | Some w =>
+                let (_, reads) := settledGet s (Constraint.linearSystem equations).scope x w g
+                Void.impossible (unsettled (keeps x (Store.valueSettled s x w reads)))
+            let missing: values.get x = None := match h: values.get x with
+              | None => byComputing
+              | Some w =>
+                let listed: Keep x (Set.singleton w) ∈ values.toList.map ((variable, value) =>
+                  Keep variable (Set.singleton value)) :=
+                  List.memMap values.toList (x, w) ((Map.memToList values x w).backward h) ((variable, value) =>
+                    Keep variable (Set.singleton value))
+                Void.impossible
+                  (unsettled (Store.applyAllKeep s next _ narrowed x w wf counted (declared x inScope) listed applied))
+            Linear.givenSolveFree equations nonzero known values sv x unknown missing wanted
+          | None =>
+            match sc: (Constraint.linearSystem equations).scope with
+              | [y, ..rest] =>
+                let yIn: y ∈ s.variables := declared y (Inl byComputing)
+                let failed: s.applyAll [Keep y Set.empty] = Err y := rewrite yIn
+                Void.impossible (Result.errNotOk (Eq.trans failed.flipped applied))
+    | Inr nothing => Void.impossible nothing
