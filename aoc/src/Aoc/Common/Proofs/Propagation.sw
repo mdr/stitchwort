@@ -408,11 +408,14 @@ theorem Network.propagateRan ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network:
     (key: Aoc.Common.Propagation.Key) (entry: Aoc.Common.Propagation.Entry v d)
     (found: network.propagators.get key = Some entry)
     (queued: key ∈ agenda.queue)
-    (wf: Store.WellFormed v d store):
+    (wf: Store.WellFormed v d store) (counted: store.Counted):
     ∃ (s: Store v d) (changed: Set v) (next: Store v d) (narrowed: List v) => s.applyAll
       (entry.propagator.narrow s changed)
       = Ok (next, narrowed)
       ∧ s.variables = store.variables
+      ∧ Store.WellFormed v d s
+      ∧ s.Counted
+      ∧ next.KeepsSettled final
     decreasing (store.unbounded, store.size, agenda.queue.size)
 :=
   let pop := agenda.queue.popMin
@@ -437,6 +440,7 @@ theorem Network.propagateRan ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network:
             found
             (stays other)
             wf
+            counted
             [decreasing := Nat.LexLess3.Third byComputing byComputing shorter]
         | Some firstEntry =>
           let step :=
@@ -453,28 +457,84 @@ theorem Network.propagateRan ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network:
               if same: key = first then
                 let sameEntry: firstEntry = entry :=
                   Option.someInjective (Eq.trans isEntry.flipped (rewrite <- same then found))
+                let (countedNext, order, _) := Store.applyAllCounted store next _ narrowed wf counted applied
+                let (wfNext, _) := applyAllShape store next _ narrowed wf applied
+                let woken := narrowed.foldLeft rest (network.wake next)
+                let keepsFinal: next.KeepsSettled final :=
+                  if fewer: next.unbounded < store.unbounded then
+                    (Network.propagateSettled network woken next final
+                      (rewrite <- Aoc.Common.Propagation.Network.propagate.eq.alt2.some.alt2.ifTrue network agenda store
+                              first queue popped firstEntry isEntry next narrowed applied fewer then
+                        ran)
+                      wfNext
+                      countedNext).left
+                  else if equal: next.unbounded = store.unbounded then
+                    if smaller: next.size < store.size then
+                      (Network.propagateSettled network woken next final
+                        (rewrite <- Aoc.Common.Propagation.Network.propagate.eq.alt2.some.alt2.ifFalse.ifTrue.ifTrue
+                                network agenda store first queue popped firstEntry isEntry next narrowed applied fewer
+                                equal smaller then
+                          ran)
+                        wfNext
+                        countedNext).left
+                    else
+                      let unchanged: next = store := match order with
+                        | Inl kept => kept
+                        | Inr (Inl less) => Void.impossible (fewer less)
+                        | Inr (Inr (Both _ less)) => Void.impossible (smaller less)
+                      rewrite unchanged then
+                        (Network.propagateSettled network rest store final
+                          (rewrite <- Aoc.Common.Propagation.Network.propagate.eq.alt2.some.alt2.ifFalse.ifTrue.ifFalse
+                                  network agenda store first queue popped firstEntry isEntry next narrowed applied fewer
+                                  equal smaller then
+                            ran)
+                          wf
+                          counted).left
+                  else
+                    let unchanged: next = store := match order with
+                      | Inl kept => kept
+                      | Inr (Inl less) => Void.impossible (fewer less)
+                      | Inr (Inr (Both same _)) => Void.impossible (equal same)
+                    rewrite unchanged then
+                      (Network.propagateSettled network rest store final
+                        (rewrite <- Aoc.Common.Propagation.Network.propagate.eq.alt2.some.alt2.ifFalse.ifFalse network
+                                agenda store first queue popped firstEntry isEntry next narrowed applied fewer
+                                equal then
+                          ran)
+                        wf
+                        counted).left
                 (
                   store,
                   (agenda.changed.get first).getOrElse Set.empty,
                   next,
                   narrowed,
                   rewrite <- sameEntry then applied,
-                  byComputing
+                  byComputing,
+                  wf,
+                  counted,
+                  keepsFinal
                 )
               else
                 let woken := narrowed.foldLeft rest (network.wake next)
                 let (wfNext, variablesNext) := applyAllShape store next _ narrowed wf applied
+                let (countedNext, _, _) := Store.applyAllCounted store next _ narrowed wf counted applied
                 let onward: (∃ (s: Store v d) (changed: Set v) (after: Store v d) (more: List v) => s.applyAll
                   (entry.propagator.narrow s changed)
                   = Ok (after, more)
-                  ∧ s.variables = next.variables)
+                  ∧ s.variables = next.variables
+                  ∧ Store.WellFormed v d s
+                  ∧ s.Counted
+                  ∧ after.KeepsSettled final)
                   → ∃ (s: Store v d) (changed: Set v) (after: Store v d) (more: List v) => s.applyAll
                     (entry.propagator.narrow s changed)
                     = Ok (after, more)
-                    ∧ s.variables = store.variables :=
+                    ∧ s.variables = store.variables
+                    ∧ Store.WellFormed v d s
+                    ∧ s.Counted
+                    ∧ after.KeepsSettled final :=
                   later =>
-                    let (s, changed, after, more, ok, variables) := later
-                    (s, changed, after, more, ok, Eq.trans variables variablesNext)
+                    let (s, changed, after, more, ok, variables, wfS, countedS, keeps) := later
+                    (s, changed, after, more, ok, Eq.trans variables variablesNext, wfS, countedS, keeps)
                 let wokenQueued: key ∈ woken.queue :=
                   foldKeepsQueued key
                     (network.wake next)
@@ -492,7 +552,8 @@ theorem Network.propagateRan ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network:
                       entry
                       found
                       wokenQueued
-                      wfNext)
+                      wfNext
+                      countedNext)
                 else if equal: next.unbounded = store.unbounded then
                   if smaller: next.size < store.size then
                     onward
@@ -505,7 +566,8 @@ theorem Network.propagateRan ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network:
                         entry
                         found
                         wokenQueued
-                        wfNext)
+                        wfNext
+                        countedNext)
                   else
                     Network.propagateRan network rest store final
                       (rewrite <- Aoc.Common.Propagation.Network.propagate.eq.alt2.some.alt2.ifFalse.ifTrue.ifFalse
@@ -517,6 +579,7 @@ theorem Network.propagateRan ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network:
                       found
                       (stays same)
                       wf
+                      counted
                       [decreasing := Nat.LexLess3.Third byComputing byComputing shorter]
                 else
                   Network.propagateRan network rest store final
@@ -528,6 +591,7 @@ theorem Network.propagateRan ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network:
                     found
                     (stays same)
                     wf
+                    counted
                     [decreasing := Nat.LexLess3.Third byComputing byComputing shorter]
 
 --| The network's entries, keyed, as `Problem.network` builds them.
@@ -688,16 +752,29 @@ theorem Problem.deduceRan ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Pr
     (inConstraints: c ∈ problem.constraints) (p: Propagator v d)
     (inPropagators: p ∈ c.propagators) (x: v)
     (inScope: x ∈ c.scope):
-    ∃ (s: Store v d) (changed: Set v) (next: Store v d) (narrowed: List v) => s.applyAll (p.narrow s changed)
+    ∃ (s: Store v d) (changed: Set v) (next: Store v d) (narrowed: List v) (final: Store v d) => s.applyAll
+      (p.narrow s changed)
       = Ok (next, narrowed)
-      ∧ s.variables = problem.store.variables :=
+      ∧ s.variables = problem.store.variables
+      ∧ Store.WellFormed v d s
+      ∧ s.Counted
+      ∧ next.KeepsSettled final
+      ∧ Store.WellFormed v d final
+      ∧ final.settled problem.variables = known :=
   let (key, entry, found, isP, queued) := Problem.propagatorQueued problem c inConstraints p inPropagators x inScope
   let run := problem.network.propagate problem.network.everything problem.store
   match r: run with
     | Ok final =>
-      rewrite <- isP then
+      let same: final.settled problem.variables = known := deducedInjective deduced
+      let (_, wfFinal) :=
+        Network.propagateSettled problem.network problem.network.everything problem.store final r
+          (Problem.storeWellFormed problem)
+          (Problem.storeCounted problem)
+      let (s, changed, next, narrowed, ok, variables, wfS, countedS, keeps) :=
         Network.propagateRan problem.network problem.network.everything problem.store final r key entry found queued
           (Problem.storeWellFormed problem)
+          (Problem.storeCounted problem)
+      (s, changed, next, narrowed, final, rewrite <- isP then ok, variables, wfS, countedS, keeps, wfFinal, same)
 
 theorem Problem.deducedVariables ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (known: Assignment v d)
     (deduced: problem.deduce = Deduced known)
