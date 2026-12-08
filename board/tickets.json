@@ -1,5 +1,5 @@
 {
-  "next": 6352,
+  "next": 6353,
   "tickets": [
     {
       "id": 47,
@@ -48500,7 +48500,7 @@
     {
       "id": 6332,
       "title": "[Opus] Cache stage 3 (docs/proposals/cache-end-state.md): the read recorder in shadow (exact read lists beside the blunt key, deciding nothing; would-hit counters; kernel accessor cost gate ~2%); Fable review. After SW-6331",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -48795,12 +48795,30 @@
     {
       "id": 6350,
       "title": "[Opus] Cache stale accept through include (SW-6349 finding 1, high): a proof record's key doesn't cover files its proof includes (1a: replayed after in.txt changes; warm exit 0, --no-cache E-REFL), and a namespace entry written after a replay forgets the include (1b, cache/mod.rs:1945 copies include_trace which a replay doesn't fill). Fix: records keep the includes their component read, replay checks them (includes_unchanged) and restores include_trace; generally every PreOut by-product (includes, questions, dots, equations, needs_files) is in the record and restored at replay or shown not to depend on proofs. The review's two probes are the first failing tests (docs/reviews/SW-6349-cache-stages-1-2.md)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug",
         "impact:high"
+      ],
+      "epic": "performance",
+      "body": "Merged 8 Dec. Records keep includes + namespace-list questions (RECORD_FORMAT 2), checked at replay, restored. needs_files/dots/equations/library shown not to depend on proofs (module doc). Debug line with key-part hashes. Lane: check_cache 141/141, elab cache 20/20. Finding SW-6352. Model result: Opus, worked, 22 min (est. 45).",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": [
+        "d7e4a9766"
+      ]
+    },
+    {
+      "id": 6351,
+      "title": "[Sonnet] Cache small follow-ups (SW-6349 findings 5-8): proof-private on-demand equations decided by path prefix only (proof_record.rs:500-511); keep more than one record per theorem (undo / failed-fixed flips); prefix digest hashes imports' debug output incl. file numbers (module.rs:468); ProjectNames::syntax_error records Names(k) not covering the syntax-error table; --recheck help text; a debug line with a record key's parts (docs/reviews/SW-6349-cache-stages-1-2.md)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "performance",
       "body": "",
@@ -48809,8 +48827,8 @@
       "commits": []
     },
     {
-      "id": 6351,
-      "title": "[Sonnet] Cache small follow-ups (SW-6349 findings 5-8): proof-private on-demand equations decided by path prefix only (proof_record.rs:500-511); keep more than one record per theorem (undo / failed-fixed flips); prefix digest hashes imports' debug output incl. file numbers (module.rs:468); ProjectNames::syntax_error records Names(k) not covering the syntax-error table; --recheck help text; a debug line with a record key's parts (docs/reviews/SW-6349-cache-stages-1-2.md)",
+      "id": 6352,
+      "title": "[Sonnet] check_cache::digest::an_edited_walked_recursive_theorem_below_replays_what_uses_it takes over 60 s (most of the check_cache set's 7 min); shrink its fixture; and assert in proof_record_start that no nested unit wipes an outer component's pending record (SW-6350 findings)",
       "status": "backlog",
       "agent": "",
       "where": "",
