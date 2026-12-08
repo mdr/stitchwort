@@ -204,7 +204,7 @@ test "count what's inside" := howMany hand == 2 ∧ howMany (Some 3) == 1
 test "the item type comes from the instance" := (Contents.contents hand).map .suit == [Spades, Clubs]
 ```
 
-Nothing in `(Contents.contents hand).map .suit` says the items are cards until the compiler finds `Hand.instContents`, which says so. Because the first parameter decides the rest, a type has one instance whatever the others are: a second `Contents Hand …` is an error, as it would be for a one-parameter interface. An interface like this can't have superclasses.
+Nothing in `(Contents.contents hand).map .suit` says the items are cards until the compiler finds `Hand.instContents`, which says so. Because the first parameter decides the rest, a type has one instance whatever the others are: a second `Contents Hand …` is an error, as it would be for a one-parameter interface. Its superclasses, if it has any, are about the first parameter ([below](#interfaces-that-need-other-interfaces)).
 
 ## Interfaces with laws
 
@@ -321,4 +321,31 @@ test "a palette of both" := (Palette.of warm ∪ Palette.of bright).colours.size
 
 `Map` has no instance: `Map.union` keeps the first map's value where both maps have a key, so the order would matter, and `m1 ∪ m2` is an error that says so. Lists have none either, since `xs ++ ys` and `ys ++ xs` are different lists. The symbols have no ASCII spelling: in ASCII, call the function, `a.union b`.
 
-The library's interfaces are `DecEq` (`==`), `Ord` (order), `Show` (text), `Add` (`+`), `Sub` (`-`), `Neg` (`-x`), `Mul` (`*`), `Union` (`∪`), `Intersect` (`∩`) and `Finite` (every value). More: [syntax.md, Interfaces](../syntax.md#interfaces), and the design note [interfaces.md](../proposals/interfaces.md).
+## Interfaces that need other interfaces
+
+A vector space has two types, the vectors and the numbers that scale them, and its laws need both to have arithmetic: the numbers must be a field, and the vectors must add. The library's `VectorSpace` says so in two ways. Adding vectors is a superclass, `neg: Neg d`, as `Sub` has `Add`; a superclass is always about the first parameter, the one instances are found by. The field is an `auto` parameter of the interface itself, written after the type parameters as a type's `auto` parameter is, and the laws can use it:
+
+<!-- snippet: ../../../crates/elab/src/std/Ring/VectorSpace.sw@VectorSpace -->
+```stitchwort
+interface VectorSpace (d k: Type) [auto field: Field k] = {
+  neg: Neg d,
+  scale: k → d → d,
+  scaleOne: ∀ (x: d) => scale Mul.one x = x,
+  scaleMul: ∀ (p q: k) (x: d) => scale (Mul.mul p q) x = scale p (scale q x),
+  scaleAdd: ∀ (p: k) (x y: d) => scale p (Add.add x y) = Add.add (scale p x) (scale p y),
+  addScale: ∀ (p q: k) (x: d) => scale (Add.add p q) x = Add.add (scale p x) (scale q x)
+}
+```
+
+Generic code asks for the field first and then the space over it. Writing `VectorSpace d k` finds its field the way `[auto …]` finds anything, here the `field` just asked for; leave that out and the error says to add it:
+
+<!-- snippet: interfaces.sw#vector-space -->
+```stitchwort
+def double [auto field: Field k] [auto space: VectorSpace d k] (x: d): d := VectorSpace.scale (Mul.one + Mul.one) x
+
+test "a rational number is a vector over the rationals" := double (Rat.fraction 1 3) == Rat.fraction 2 3
+```
+
+Why a parameter and not a superclass like `neg`? Two spaces written after the same `[auto field: Field k]` share that one field, so a law about both (a pair of vectors scales as each half does) can be proved. With the field inside each space, each would have its own, and nothing would say they agree. Every field is a vector space over itself, `VectorSpace.ofField`, and `Rat` has an instance made from it.
+
+The library's interfaces are `DecEq` (`==`), `Ord` (order), `Show` (text), `Add` (`+`), `Sub` (`-`), `Neg` (`-x`), `Mul` (`*`), `Union` (`∪`), `Intersect` (`∩`), `Finite` (every value), and the algebra interfaces `CommutativeRing`, `Field` and `VectorSpace`. More: [syntax.md, Interfaces](../syntax.md#interfaces), and the design note [interfaces.md](../proposals/interfaces.md).

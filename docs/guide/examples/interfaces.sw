@@ -1,5 +1,5 @@
 -- Chapter 5: interfaces, instances, and what every type gets for free.
-import Std (Eq, Int, List, Nat, Ord, Set, Show, Text, Union)
+import Std (Eq, Field, Int, List, Nat, Ord, Rat, Set, Show, Text, Union, VectorSpace)
 
 -- begin derived
 type Suit = | Clubs | Diamonds | Hearts | Spades
@@ -200,3 +200,9 @@ instance Palette.instUnion: Union Palette := {
 
 test "a palette of both" := (Palette.of warm ∪ Palette.of bright).colours.size == 4
 -- end union
+
+-- begin vector-space
+def double [auto field: Field k] [auto space: VectorSpace d k] (x: d): d := VectorSpace.scale (Mul.one + Mul.one) x
+
+test "a rational number is a vector over the rationals" := double (Rat.fraction 1 3) == Rat.fraction 2 3
+-- end vector-space

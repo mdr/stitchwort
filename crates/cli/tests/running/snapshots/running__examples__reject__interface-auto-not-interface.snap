@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-DATA-AUTO] Error: an interface's `auto` parameter must ask for an interface, but `k = k` isn't one
+   ╭─[ reject/interface-auto-not-interface.sw:6:42 ]
+   │
+ 6 │ interface Scaled (d k: Type) [auto same: k = k] = { scale: k → d → d }
+   │                                          ──┬──  
+   │                                            ╰──── not an interface
+   │ 
+   │ Note: an interface's `auto` parameter is found by instance search wherever the interface is written, like `[auto field: Field k]` in `interface VectorSpace (d k: Type) [auto field: Field k]`
+───╯

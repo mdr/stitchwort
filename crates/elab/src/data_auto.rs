@@ -20,27 +20,46 @@ use crate::check::{Arg, Ctx, apply_args, check, implicit_arg};
 type Result<T> = std::result::Result<T, Diagnostic>;
 
 impl Elaborator {
-    /// An `auto` parameter of a data type must ask for an interface:
-    /// nothing else is found by instance search (`E-DATA-AUTO`).
-    pub(crate) fn check_data_auto(&self, cx: &mut Ctx, binder: &Binder, ty: &Term) -> Result<()> {
+    /// An `auto` parameter of a data type (`interface` if it's an
+    /// interface) must ask for an interface: nothing else is found by
+    /// instance search (`E-DATA-AUTO`).
+    pub(crate) fn check_data_auto(
+        &self,
+        cx: &mut Ctx,
+        binder: &Binder,
+        ty: &Term,
+        interface: bool,
+    ) -> Result<()> {
         let value = cx.eval(ty)?;
         if let Value::Data(i, _) = force(&cx.g(), value.clone())?
             && self.is_interface(i)
         {
             return Ok(());
         }
+        let (whose, note) = if interface {
+            (
+                "an interface's",
+                "an interface's `auto` parameter is found by instance search wherever the \
+                 interface is written, like `[auto field: Field k]` in `interface VectorSpace \
+                 (d k: Type) [auto field: Field k]`",
+            )
+        } else {
+            (
+                "a type's",
+                "a type's `auto` parameter is found by instance search wherever the type is \
+                 written, like `[auto ord: Ord k]`; a parameter that's always given is written \
+                 `(x: T)`",
+            )
+        };
         Err(Diagnostic::error(
             "E-DATA-AUTO",
             format!(
-                "a type's `auto` parameter must ask for an interface, but `{}` isn't one",
+                "{whose} `auto` parameter must ask for an interface, but `{}` isn't one",
                 cx.show(&value)
             ),
         )
         .with_label(binder.ty.span(), "not an interface")
-        .with_note(
-            "a type's `auto` parameter is found by instance search wherever the type is written, \
-             like `[auto ord: Ord k]`; a parameter that's always given is written `(x: T)`",
-        ))
+        .with_note(note))
     }
 
     /// For each of data type `decl`'s parameters (one per name), whether it's
@@ -114,8 +133,35 @@ pub(crate) fn data_app(cx: &mut Ctx, d: DataId, args: &[Arg]) -> Result<(Term, V
                     next += 1;
                     check(cx, value, &ty)?
                 }
-                _ if cx.e.decl.in_instance_signature.get() => {
+                // An interface's own `auto` parameter is found, in an
+                // instance's type too: it's determined by the instance for
+                // the first argument, not a variable of the head.
+                _ if cx.e.decl.in_instance_signature.get() && !cx.e.is_interface(d) => {
                     return Err(unwritten_in_head(cx, d, x));
+                }
+                _ if cx.e.is_interface(d) => {
+                    let meta = implicit_arg(cx, Icit::Auto, &ty);
+                    let needed = Value::Data(d, env.clone().into());
+                    let note = format!(
+                        "`{}` needs a `{}`: add `[auto {x}: {}]` before it",
+                        cx.show(&needed),
+                        cx.show(&ty),
+                        cx.show(&ty)
+                    );
+                    // Only about a type variable can the fix be to ask.
+                    let on_variable = match force(&g, ty.clone())? {
+                        Value::Data(_, a) => matches!(
+                            a.first().map(|a| force(&g, a.clone())).transpose()?,
+                            Some(Value::Neutral(stitchwort_core::value::Head::Var(..), _))
+                        ),
+                        _ => false,
+                    };
+                    if on_variable
+                        && let Some(ob) = cx.e.attempt.obligations.borrow_mut().last_mut()
+                    {
+                        ob.note = Some(note);
+                    }
+                    meta
                 }
                 _ => implicit_arg(cx, Icit::Auto, &ty),
             }

@@ -98,6 +98,10 @@ pub struct Obligation {
     pub tree: usize,
     /// The call the argument is for, named in a message if the proof fails.
     pub call: Option<String>,
+    /// A note for the message if no instance is found: where the goal came
+    /// from, when that isn't the code at `span` itself (an interface's
+    /// `auto` parameter, `data_auto.rs`).
+    pub note: Option<String>,
 }
 
 impl Elaborator {
@@ -249,6 +253,7 @@ impl Elaborator {
                     span: ob.span,
                     tree: ob.tree,
                     call: ob.call.clone(),
+                    note: ob.note.clone(),
                 }
             };
             let (goal, span) = (ob.goal.clone(), ob.span);

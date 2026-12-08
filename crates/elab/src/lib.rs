@@ -3055,7 +3055,14 @@ impl Elaborator {
         for (binder, auto) in params.iter().zip(auto_params) {
             let (ty, _) = check_type(&mut cx, &binder.ty)?;
             if *auto {
-                self.check_data_auto(&mut cx, binder, &ty)?;
+                let interface = matches!(
+                    decl,
+                    Decl::Data {
+                        interface: true,
+                        ..
+                    }
+                );
+                self.check_data_auto(&mut cx, binder, &ty, interface)?;
             }
             let ty = self.finish(&ty, cx.level())?;
             let value = cx.eval(&ty)?;

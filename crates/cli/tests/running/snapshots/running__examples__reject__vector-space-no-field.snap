@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-INSTANCE-NONE] Error: no `Field` instance for `k`
+   ╭─[ reject/vector-space-no-field.sw:8:23 ]
+   │
+ 8 │ def same [auto space: VectorSpace d k] (x: d): d := x
+   │                       ───────┬───────  
+   │                              ╰───────── this needs `Std.Field k`
+   │ 
+   │ Note 1: `k` is a type variable: ask for its instance with `[auto field: Std.Field k]`
+   │ 
+   │ Note 2: `VectorSpace d k` needs a `Std.Field k`: add `[auto field: Std.Field k]` before it
+───╯
