@@ -47539,16 +47539,18 @@
     {
       "id": 6279,
       "title": "[Sonnet] Std lemmas from the AoC solver proofs: List.foldHits / specFoldHits (a fold reaches P once it meets an element that sets it, given each step keeps P; aoc/src/Aoc/Common/Proofs/Propagation.sw) and Map.insertWith-append monotonicity (Problem.watchersHave); move to std with docs, keep aoc using them",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "std"
       ],
-      "body": "",
+      "body": "Merged 8 Dec. Six lemmas (List.foldLeftKeeps/Hits, Map.Spec.foldLeftKeeps/Hits, Map.getInsertWithAppendKeeps/Hit); aoc switch is the AoC session's. Model result: Sonnet, worked, 20 min (est. 30).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "567d66b9d"
+      ]
     }
   ]
 }
