@@ -1346,3 +1346,117 @@ theorem Problem.solutionsUpToComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] 
     | Inr (Inr (count, isLimit, enough)) =>
       let roomThere := rewrite same at room then room
       Void.impossible (arithmetic [Option.someInjective isLimit, enough, roomThere])
+
+theorem oneInjective ∀ [x y: a] (same: (OneSolution x: Uniqueness a) = OneSolution y): x = y := cases
+
+theorem severalFirst ∀ [x y z w: a] (same: (SeveralSolutions x y: Uniqueness a) = SeveralSolutions z w): x = z := cases
+
+theorem severalSecond ∀ [x y z w: a] (same: (SeveralSolutions x y: Uniqueness a) = SeveralSolutions z w): y = w := cases
+
+theorem noneNotOne ∀ [x: a] (same: (NoSolution: Uniqueness a) = OneSolution x): Void := cases
+
+theorem unboundedFound ∀ [auto ordV: Ord v] [variables others: Set v] [found more: List (Assignment v d)]
+    (same: (Unbounded variables found: Completeness v d r) = Unbounded others more):
+    found = more :=
+  cases
+
+--| Everything found under a limit is a solution.
+theorem upToSound ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (n: Nat) (s: Assignment v d)
+    (found: s ∈ problem.solutionsUpTo n |> Completeness.found):
+    problem.Solution s :=
+  Problem.searchFromSound problem (Some n) s found
+
+--| Nothing is found twice under a limit.
+theorem upToDistinct ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (n: Nat):
+    (problem.solutionsUpTo n |> Completeness.found).Distinct :=
+  let same: (problem.solutionsUpTo n |> Completeness.found)
+    = (problem.search problem.network (Some n) problem.variables.toSet problem.network.everything problem.store).fst :=
+    searchFromFound problem (Some n)
+  rewrite same then
+    searchDistinct problem problem.network
+      (Some n)
+      problem.variables.toSet
+      problem.network.everything
+      problem.store
+      (narrowedRefl problem.store)
+      (x member => (Set.containsFromListIff problem.variables x).forward member)
+
+--| The first two found under a limit of two are solutions, and differ.
+theorem firstTwo ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
+    (s t: Assignment v d) (rest: List (Assignment v d))
+    (listed: (problem.solutionsUpTo 2 |> Completeness.found) = [s, t, ..rest]):
+    problem.Solution s ∧ problem.Solution t ∧ s ≠ t :=
+  let distinct := upToDistinct problem 2
+  let (notLater, _) := rewrite listed at distinct then distinct
+  (
+    upToSound problem 2 s (rewrite listed then Inl byComputing),
+    upToSound problem 2 t (rewrite listed then Inr (Inl byComputing)),
+    same => notLater (Inl same.flipped)
+  )
+
+--| `only` finding one solution means it is the only one.
+theorem Problem.onlyOne ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
+    (s: Assignment v d) (lawful: problem.Lawful)
+    (one: problem.only = Complete (OneSolution s)):
+    problem.Solution s ∧ ∀ (t: Assignment v d) => problem.Solution t → t = s :=
+  match r: problem.solutionsUpTo 2 with
+    | Complete found =>
+      match found with
+        | [x] =>
+          let same: x = s := oneInjective (completeInjective one)
+          (
+            upToSound problem 2 s (rewrite r then Inl same),
+            t solution =>
+              match Problem.solutionsUpToComplete problem 2 [x] t lawful r byComputing solution with
+                | Inl isT => Eq.trans isT.flipped same
+                | Inr none => Void.impossible none
+          )
+    | Unbounded variables found =>
+      match found with
+        | [x] => Void.impossible (unboundedNotComplete one)
+
+--| `only` finding two means two different solutions; no lawfulness needed.
+theorem Problem.onlySeveral ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (s t: Assignment v d)
+    (two: problem.only = Complete (SeveralSolutions s t)):
+    problem.Solution s ∧ problem.Solution t ∧ s ≠ t :=
+  match r: problem.solutionsUpTo 2 with
+    | Complete found =>
+      match found with
+        | [x, y, ..rest] =>
+          let picked := completeInjective two
+          rewrite <- severalFirst picked, <- severalSecond picked then firstTwo problem x y rest (rewrite r)
+    | Unbounded variables found =>
+      match found with
+        | [x, y, ..rest] =>
+          let picked := completeInjective two
+          rewrite <- severalFirst picked, <- severalSecond picked then firstTwo problem x y rest (rewrite r)
+
+--| `only` finding none means there is none.
+theorem Problem.onlyNone ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
+    (a: Assignment v d) (lawful: problem.Lawful)
+    (none: problem.only = Complete NoSolution):
+    ¬problem.Solution a :=
+  solution =>
+    match r: problem.solutionsUpTo 2 with
+      | Complete found =>
+        match found with
+          | [] => Problem.solutionsUpToComplete problem 2 [] a lawful r byComputing solution
+          | [x] => noneNotOne (completeInjective none).flipped
+      | Unbounded variables found =>
+        match found with
+          | [x] => unboundedNotComplete none
+
+--| `Unbounded` from `only` promises only soundness and at most one solution found.
+theorem Problem.onlyUnbounded ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
+    (variables: Set v) (found: List (Assignment v d))
+    (unbounded: problem.only = Unbounded variables found):
+    found.length ≤ 1 ∧ ∀ (s: Assignment v d) => s ∈ found → problem.Solution s :=
+  match r: problem.solutionsUpTo 2 with
+    | Unbounded others result =>
+      match result with
+        | [] =>
+          let same := unboundedFound unbounded
+          rewrite <- same then (byComputing, s inNil => Void.impossible inNil)
+        | [x] =>
+          let same := unboundedFound unbounded
+          rewrite <- same then (byComputing, s member => upToSound problem 2 s (rewrite r then member))
