@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-TYPE-MISMATCH] Error: prefix `-` gives an `Int` or a `Float`
+[E-TYPE-MISMATCH] Error: prefix `-` works on `Int`, `Float` and `Rat`
     ╭─[ reject/operators-no-neg-instance.sw:28:33 ]
     │
  28 │ def back (p q: Point): Point := p - -q

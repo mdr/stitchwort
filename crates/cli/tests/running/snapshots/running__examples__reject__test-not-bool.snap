@@ -1,8 +1,8 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-TYPE-MISMATCH] Error: `+` gives a `Nat` or an `Int`
+[E-TYPE-MISMATCH] Error: `+` works on `Nat`, `Int`, `Float` and `Rat`
    ╭─[ reject/test-not-bool.sw:4:24 ]
    │
  4 │ test "two plus two" := 2 + 2

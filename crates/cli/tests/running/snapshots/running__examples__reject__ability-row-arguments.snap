@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-TYPE-MISMATCH] Error: `+` gives a `Nat` or an `Int`
+[E-TYPE-MISMATCH] Error: `+` works on `Nat`, `Int`, `Float` and `Rat`
     ╭─[ reject/ability-row-arguments.sw:15:43 ]
     │
  15 │ def bad: Nat := both (o => Nat) parser() (1 + 1)

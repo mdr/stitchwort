@@ -9,7 +9,7 @@ expression: output
    │                         ───────┬──────  
    │                                ╰──────── it's applied to an argument, but its type is `Type`
 ───╯
-[E-TYPE-MISMATCH] Error: `-` gives a `Nat` or an `Int`
+[E-TYPE-MISMATCH] Error: `-` works on `Nat`, `Int`, `Float` and `Rat`
    ╭─[ reject/instance-signature-error-note.sw:8:33 ]
    │
  8 │ def diff (a b: Point): Point := a - b

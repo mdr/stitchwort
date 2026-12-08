@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-TYPE-MISMATCH] Error: `+` gives a `Nat` or an `Int`
+[E-TYPE-MISMATCH] Error: `+` works on `Nat`, `Int`, `Float` and `Rat`
    ╭─[ reject/let-arrow-unwrapped.sw:6:3 ]
    │
  6 │   x + 1

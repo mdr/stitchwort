@@ -468,7 +468,7 @@ def next (counts: List Nat): Option Nat :=
 
 <!-- output: check errors/let-arrow-unwrapped.sw -->
 ```text
-[E-TYPE-MISMATCH] Error: `+` gives a `Nat` or an `Int`
+[E-TYPE-MISMATCH] Error: `+` works on `Nat`, `Int`, `Float` and `Rat`
    ╭─[ errors/let-arrow-unwrapped.sw:5:3 ]
    │
  5 │   first + 1

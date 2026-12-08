@@ -1,8 +1,8 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-TYPE-MISMATCH] Error: `+` gives a `Nat` or an `Int`
+[E-TYPE-MISMATCH] Error: `+` works on `Nat`, `Int`, `Float` and `Rat`
    ╭─[ reject/operators-no-instance.sw:3:39 ]
    │
  3 │ def both (x: Bool) (y: Bool): Bool := x + y

@@ -1577,9 +1577,9 @@ fn group_with(
                         _ => "-",
                     };
                     let title = if missing == Some("Neg") {
-                        "prefix `-` gives an `Int` or a `Float`".to_string()
+                        neg_title()
                     } else {
-                        format!("`{op}` gives a `Nat` or an `Int`")
+                        operator_title(op)
                     };
                     let error = cx.error(
                         "E-TYPE-MISMATCH",
