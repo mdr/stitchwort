@@ -1,5 +1,5 @@
 {
-  "next": 6298,
+  "next": 6299,
   "tickets": [
     {
       "id": 47,
@@ -47283,16 +47283,18 @@
     {
       "id": 6260,
       "title": "[DeepSeek] Rat/Field.sw's invMul, invNonzero, invInv, mulEqZero duplicate the generic Std.Field lemmas; make them one-liners over Field or drop them (SW-6258 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "std"
       ],
-      "body": "",
+      "body": "Merged 8 Dec. Broke a Rat/Field <-> Ring/Field cycle by moving the instance laws invZero, invOfNonzero, mulInv into Rat/Rat.sw (hashes unchanged); the four restated theorems are one-liners (new hashes). Model result: DeepSeek, worked, ~25 min.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "3149850c6"
+      ]
     },
     {
       "id": 6261,
@@ -47815,7 +47817,7 @@
     {
       "id": 6293,
       "title": "[Sonnet] Retry counters (SW-6291 stage 0): count, per retry site (pure_first run, check_match_named unfolded goal, unfold_path::retried, lambda re-check, late_literals), how often it fires, rescues, or fails again; print with an env var; find which retries elaborate searchDistinct's body 15 times; no behaviour change",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -47823,10 +47825,12 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Merged 8 Dec. Repro: pure_first 155 fires, match_named 965, 0 rescues; 15 body elaborations = 5 whole-body passes (local_retries, settle_body x2, variables_body) x 3 at the root. No pure_first/match_named rescue found yet; corpus sweep: STITCHWORT_RETRY_METRICS=1 check --no-cache. Model result: Sonnet, worked, 25 min (est. 50).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "a139d4425"
+      ]
     },
     {
       "id": 6294,
@@ -47847,7 +47851,7 @@
     {
       "id": 6295,
       "title": "[Sonnet] std Mod.invOrZero and Mod.field (prime: Nat.Prime p): Field (Mod p) in Mod/Field.sw, per docs/proposals/field-mod-prime.md §9 step 1; tests solving 3 * x = 1 in Mod 7 through Field and through VectorSpace.ofField",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -47887,6 +47891,22 @@
         "impact:low"
       ],
       "epic": "std-library",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6298,
+      "title": "[Opus] error-retry-cost.md: add the whole-body retries (variables_retried, settle_retried, local_retries in lib.rs; ×5 on the repro) to §2 and the options; look at pure_first firing twice for one error (infer then check pass) (SW-6293 findings)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:design",
+        "impact:low"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-08",
       "updated": "2026-12-08",
