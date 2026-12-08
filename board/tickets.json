@@ -47972,7 +47972,7 @@
     {
       "id": 6301,
       "title": "Day 7: an instruction that cancels itself out with a nonzero offset (\"A is 0,1 from A\") is reported as a contradiction, not as 'don't fix', and the 'don't fix' theorem loses its obeying-placement hypothesis (AoC 2018 session; relayed as Matt's approval)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -47981,10 +47981,12 @@
         "proof"
       ],
       "epic": "aoc-common",
-      "body": "",
+      "body": "Done by the AoC 2018 session 8 Dec (3f586097c): a self-cancelling instruction (A is 0,1 from A) fails as \"instruction N leaves A nowhere\"; locateContradiction covers every error but don't-fix; locateAmbiguous drops the obeying-placement hypothesis (a stronger theorem). Also moved day 7 parsers into parseInstructions (Matt).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "3f586097c"
+      ]
     },
     {
       "id": 6302,
