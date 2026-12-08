@@ -6129,6 +6129,17 @@ fn audit(
     cache: &CacheArgs,
 ) -> ExitCode {
     use stitchwort_driver::audit;
+    // Files that are source files of a project (with a namespace line) are
+    // audited in it, as the namespaces they declare: their imports of the
+    // project's other namespaces then resolve (SW-6248).
+    let in_project = match project_audit_targets(targets, project) {
+        Ok(found) => found,
+        Err(code) => return code,
+    };
+    let (targets, project) = match &in_project {
+        Some((dir, names)) => (names.as_slice(), Some(dir.as_path())),
+        None => (targets, project),
+    };
     // The allowlist from the flag, else the project's, else the default.
     let mut allowed: Option<Vec<String>> = args.allowed_axioms.as_ref().map(|list| {
         (list.split(','))
@@ -6312,6 +6323,60 @@ fn audit(
     let errors = session.errors().has.len().max(usize::from(!loaded));
     discard(session);
     print_audit(&audits, &options.allowed, errors, args)
+}
+
+/// For `audit FILE [NAME...]` where the file (or every file) is a source
+/// file of one project and starts with a `namespace` line: the project's
+/// folder and the targets to audit in it, the file's namespace, or the
+/// theorems `NAME...` as full names. `None` for files on their own, or in
+/// a project but with no namespace (file mode, whose error says what to
+/// do).
+fn project_audit_targets(
+    targets: &[String],
+    flag: Option<&Path>,
+) -> Result<Option<(PathBuf, Vec<String>)>, ExitCode> {
+    let files: Vec<&String> = targets.iter().filter(|t| is_file_target(t)).collect();
+    // Misuse is reported by the file mode below.
+    if files.is_empty()
+        || !is_file_target(&targets[0])
+        || (files.len() > 1 && files.len() < targets.len())
+    {
+        return Ok(None);
+    }
+    let mut dir: Option<PathBuf> = None;
+    let mut namespaces: Vec<String> = Vec::new();
+    for file in &files {
+        match project_of_file(Path::new(file.as_str()), flag) {
+            Ok(Some((found, _, Some(namespace)))) if dir.as_ref().is_none_or(|d| *d == found) => {
+                dir = Some(found);
+                if !namespaces.contains(&namespace) {
+                    namespaces.push(namespace);
+                }
+            }
+            Ok(_) => return Ok(None),
+            Err(message) => {
+                eprintln!("error: {message}");
+                return Err(ExitCode::FAILURE);
+            }
+        }
+    }
+    let Some(dir) = dir else { return Ok(None) };
+    let names = &targets[1..];
+    let audited = if names.is_empty() || files.len() > 1 {
+        namespaces
+    } else {
+        let namespace = &namespaces[0];
+        (names.iter())
+            .map(|n| {
+                if n.starts_with(&format!("{namespace}.")) {
+                    n.clone()
+                } else {
+                    format!("{namespace}.{n}")
+                }
+            })
+            .collect()
+    };
+    Ok(Some((dir, audited)))
 }
 
 /// `audit --coverage` (SW-5447): prints which definitions under `roots` are
