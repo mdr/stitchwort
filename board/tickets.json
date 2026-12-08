@@ -1,5 +1,5 @@
 {
-  "next": 6312,
+  "next": 6314,
   "tickets": [
     {
       "id": 47,
@@ -48059,7 +48059,7 @@
     {
       "id": 6306,
       "title": "[Opus] Generate T.iso for every record / one-constructor type with only data fields (D4016): Iso T (A0, A1, …) right-nested, proofs built as terms under a step budget (<2% of the type's own cost at 16 fields); a type's own iso wins; guide note (docs/proposals/iso-transport.md §1a)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -48067,10 +48067,12 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "Merged 8 Dec. Eager, built as kernel terms (record eta: refl round trips; recursive types get hidden %iso%to/%iso%fromTo). 16 fields: +6,087 steps = 0.53% of the type. Iso + Iso.flipped moved into std core (orchestrator call: needed where any type is declared; flipped kept out of std/Iso to avoid loading it on every .flipped). No iso for field-less types (orchestrator call). Std types now expose T.iso (Text.iso: Iso Text (List Char), Array, Map, Set) — nothing a record literal could not reach already (orchestrator call). Findings SW-6312, SW-6313. Model result: Opus, worked, 35 min (est. 60).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "5a374e9fc"
+      ]
     },
     {
       "id": 6307,
@@ -48153,6 +48155,38 @@
       "commits": [
         "244e36ac2"
       ]
+    },
+    {
+      "id": 6312,
+      "title": "[Sonnet] Lazy-loading gap: a library function in a core type's namespace (e.g. Iso.flipped before SW-6306) is loaded by every same-named dot call whose receiver type is unknown; audit std for other such names, consider a lint (SW-6306 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:performance",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6313,
+      "title": "[DeepSeek] std Iso.then: replace its calc proofs (~18K steps) with plain Eq.trans/Eq.cong (~10K), statements unchanged (SW-6306 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:performance",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
     }
   ]
 }
