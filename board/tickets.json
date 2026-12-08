@@ -47754,7 +47754,7 @@
     {
       "id": 6290,
       "title": "[DeepSeek] docs/syntax.md: say clause definitions write the type as A → B → C, not named parameters (E-ARITY 'arms need an argument after the colon' otherwise)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -47762,10 +47762,12 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "",
+      "body": "Merged 8 Dec. Confirmed E-ARITY first. Model result: DeepSeek, worked, ~8 min.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "02da6820c"
+      ]
     }
   ]
 }
