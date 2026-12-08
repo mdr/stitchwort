@@ -3155,7 +3155,8 @@ fn infer_inner(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
             PureFirst::Done(found) => Ok(found),
             PureFirst::Run(plain_error) => {
                 let _noted = plain_error.as_ref().map(crate::progress::retrying);
-                effects::run_pure(cx, expr, None).map_err(|e| PureFirst::error(plain_error, e))
+                run_after_plain(cx, expr, None, plain_error.as_ref())
+                    .map_err(|e| PureFirst::error(plain_error, e))
             }
         };
     }
@@ -3248,6 +3249,25 @@ pub(crate) fn pure_first(
             Ok(PureFirst::Run(Some(e)))
         }
     }
+}
+
+/// [`effects::run_pure`] after [`pure_first`]'s plain way failed with
+/// `plain_error`, counted as a retry (`STITCHWORT_RETRY_METRICS`); with no
+/// error (the plain way left a computation) it is the run as before.
+fn run_after_plain(
+    cx: &mut Ctx,
+    expr: &Expr,
+    expected: Option<&Value>,
+    plain_error: Option<&Diagnostic>,
+) -> Result<(Term, Value)> {
+    let fired = plain_error.map(|first| {
+        crate::retries::fire(crate::retries::Site::PureFirst, Some(expr.span()), first)
+    });
+    let result = effects::run_pure(cx, expr, expected);
+    if let Some(fired) = fired {
+        fired.outcome(&result);
+    }
+    result
 }
 
 /// What [`pure_first`] found.
@@ -4739,15 +4759,18 @@ fn retrying<T>(cx: &mut Ctx, f: impl Fn(&mut Ctx) -> Result<T>) -> Result<T> {
     }
     let first_try = crate::undo::Snapshot::take(cx);
     let result = f(cx);
-    if !matches!(&result, Err(e) if !crate::undo::fatal(e)) {
-        return result;
-    }
+    let first_error = match &result {
+        Err(e) if !crate::undo::fatal(e) => e,
+        _ => return result,
+    };
+    let fired = crate::retries::fire(crate::retries::Site::LateLiterals, None, first_error);
     first_try.restore(cx);
     crate::queue::note_retried(cx.e);
     let second_try = crate::undo::Snapshot::take(cx);
     cx.e.decl.late_literals.set(1);
     let again = f(cx);
     cx.e.decl.late_literals.set(0);
+    fired.outcome(&again);
     match again {
         Err(e) if crate::undo::fatal(&e) => Err(e),
         // Its error blames the literal that doesn't fit the type its
@@ -5100,17 +5123,19 @@ fn lambda_arg<'a>(
         Ok(value) => {
             ty = cod.apply_lazy(&cx.g(), || eval(&cx.g(), &cx.env, &value))?;
             term = Term::app(term, value);
-            return Ok((term, ty));
+            Ok((term, ty))
         }
-        Err(e) if crate::undo::fatal(&e) => return Err(e),
+        Err(e) if crate::undo::fatal(&e) => Err(e),
         Err(e) => {
             snapshot.restore(cx);
+            let failed = crate::retries::enabled().then(|| e.clone());
             first_error.get_or_insert_with(|| Box::new(e));
+            let (placeholder, id) = hold_argument(cx, &mut term, &mut ty, &dom, &cod)?;
+            held.failed_in_place.extend(failed.map(|e| (id, e)));
+            held.after_expected.push((value, dom, placeholder, id));
+            Ok((term, ty))
         }
     }
-    let (placeholder, id) = hold_argument(cx, &mut term, &mut ty, &dom, &cod)?;
-    held.after_expected.push((value, dom, placeholder, id));
-    Ok((term, ty))
 }
 
 /// `[name := value]`, an implicit or `auto` argument by name, of the
@@ -5686,6 +5711,10 @@ struct Deferred<'a> {
 struct Held<'a> {
     searches: Vec<(&'a Expr, Value, Value, usize)>,
     after_expected: Vec<(&'a Expr, Value, Value, usize)>,
+    /// For the held lambdas (by placeholder id) that failed in place, the
+    /// error, kept only under `STITCHWORT_RETRY_METRICS` to count the
+    /// check after the expected type as a retry.
+    failed_in_place: Vec<(usize, Diagnostic)>,
     deferred: Option<Box<Deferred<'a>>>,
     expecting: Option<Value>,
     /// `expecting` before it was forced.
@@ -5734,6 +5763,7 @@ impl<'a> Held<'a> {
             // what their goals are (rule 1 of stage 7).
             searches: Vec::new(),
             after_expected: Vec::new(),
+            failed_in_place: Vec::new(),
             deferred: None,
             expecting,
             expecting_named,
@@ -5766,6 +5796,7 @@ fn finish_application(
     let Held {
         searches,
         after_expected,
+        failed_in_place,
         deferred,
         expecting,
         expecting_named,
@@ -5908,8 +5939,14 @@ fn finish_application(
             // Held arguments inside are held again, not put off
             // (`explicit_arg_failed`).
             let put_off = cx.e.decl.holds_put_off.replace(false);
+            let fired = (failed_in_place.iter().find(|(f, _)| *f == id)).map(|(_, first)| {
+                crate::retries::fire(crate::retries::Site::LambdaLate, Some(value.span()), first)
+            });
             let checked = check_arg(cx, &head, value, &dom);
             cx.e.decl.holds_put_off.set(put_off);
+            if let Some(fired) = fired {
+                fired.outcome(&checked);
+            }
             let checked = checked?;
             let evaluated = cx.eval(&checked)?;
             if !cx.unify(&evaluated, &placeholder)? {
@@ -8014,7 +8051,7 @@ fn check_special(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Special>
             PureFirst::Done((term, _)) => Ok(Special::Done(term)),
             PureFirst::Run(plain_error) => {
                 let _noted = plain_error.as_ref().map(crate::progress::retrying);
-                effects::run_pure(cx, expr, Some(&expected))
+                run_after_plain(cx, expr, Some(&expected), plain_error.as_ref())
                     .map(|(term, _)| Special::Done(term))
                     .map_err(|e| PureFirst::error(plain_error, e))
             }

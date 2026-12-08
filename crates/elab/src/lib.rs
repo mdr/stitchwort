@@ -104,6 +104,7 @@ mod reading;
 mod records;
 mod redundant;
 mod reify;
+pub mod retries;
 mod rewind;
 mod rewrite;
 mod unfold_path;
@@ -3652,13 +3653,13 @@ impl Elaborator {
         );
         let first = attempt(self);
         let planned = self.decl.variable_plans.replace(outer_plans) > 0;
-        match first {
-            Err(e) if planned && !undo::fatal(&e) && e.code != goals::UNFINISHED => {}
+        let first_error = match first {
+            Err(e) if planned && !undo::fatal(&e) && e.code != goals::UNFINISHED => e,
             first => {
                 self.decl.variable_propagation.set(outer_on);
                 return first;
             }
-        }
+        };
         // Pending since `attempt`'s first `clear_metas`, so all its own.
         self.drop_goals_since(0);
         self.drop_local_types_since(0);
@@ -3676,7 +3677,9 @@ impl Elaborator {
         self.decl.failed_mentioned.set(flags.0);
         *self.decl.stuck_on_goal.borrow_mut() = flags.1;
         self.decl.variable_propagation.set(false);
+        let fired = retries::fire(retries::Site::VariablesBody, None, &first_error);
         let again = attempt(self);
+        fired.outcome(&again);
         self.decl.variable_propagation.set(outer_on);
         self.decl.variable_plans.set(outer_plans);
         again
@@ -3749,7 +3752,9 @@ impl Elaborator {
             self.decl.stuck_on_goal.replace(flags.1),
         );
         self.decl.settling.set(false);
+        let fired = retries::fire(retries::Site::SettleBody, None, &e);
         let again = attempt(self);
+        fired.outcome(&again);
         self.decl.settling.set(outer_settling);
         match again {
             Err(again) if !undo::fatal(&again) && settled_error_first(&e, &again) => {
@@ -3783,6 +3788,8 @@ impl Elaborator {
         // admitted early isn't elaborated again, so its warnings are kept,
         // as are the other warnings.
         let warned = self.attempt.lambda_warnings.borrow().len();
+        // The error that made the loop go round again, for the retry counts.
+        let mut previous: Option<Diagnostic> = None;
         loop {
             let mut warnings = self.attempt.lambda_warnings.borrow_mut();
             let kept = warned.min(warnings.len());
@@ -3802,13 +3809,19 @@ impl Elaborator {
             self.attempt.branch_errors.borrow_mut().truncate(others);
             build::start_attempt(self);
             self.decl.preadmitted.borrow().deferred.set(false);
+            let fired = (previous.take())
+                .map(|first| retries::fire(retries::Site::LocalRetries, None, &first));
             let result = attempt(self);
+            if let Some(fired) = fired {
+                fired.outcome(&result);
+            }
             self.decl.owner.borrow_mut().clear();
             let d = match result {
                 Ok(found) => return Ok(found),
                 Err(d) if undo::fatal(&d) => return Err(d),
                 Err(d) => d,
             };
+            previous = retries::enabled().then(|| d.clone());
             let again = {
                 let mut errors = self.attempt.branch_errors.borrow_mut();
                 build::again(self, d, &mut errors[others..])

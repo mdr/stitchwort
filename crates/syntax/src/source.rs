@@ -82,7 +82,10 @@ impl Span {
 fn describing() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     RECORDING.load(std::sync::atomic::Ordering::Relaxed)
-        || *ON.get_or_init(|| crate::env_flag::env_flag("STITCHWORT_BIG_READBACK"))
+        || *ON.get_or_init(|| {
+            crate::env_flag::env_flag("STITCHWORT_BIG_READBACK")
+                || crate::env_flag::env_flag("STITCHWORT_RETRY_METRICS")
+        })
 }
 
 static RECORDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);

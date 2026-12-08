@@ -704,7 +704,21 @@ one check per phase entry and the steps are unchanged (SW-4533). Set
 `STITCHWORT_ENV_METRICS=1` and the timings report ends with a table of the
 closure environments the evaluator extended: how many of each length, and the
 share that nothing else held (so could have grown in place); unset, it costs
-one cached read per extension (SW-4641). Set `STITCHWORT_PROOF_COUNTS=1` and the report
+one cached read per extension (SW-4641). Set `STITCHWORT_RETRY_METRICS=1` and
+`check` prints, per declaration that retried, a line `retries NAME: SITE
+fires=N rescues=N fails=N; …` to stderr, and `retries total: …` at the end,
+for the retries of docs/proposals/error-retry-cost.md §2 (`pure_first`,
+`match_named`, `unfold_path`, `lambda_late`, `late_literals`) and the three
+that redo a whole body (`variables_body`, `settle_body`, `local_retries`;
+only results not read from the cache count, so a sweep uses `check
+--no-cache`): a fire is a
+second attempt after the first failed, a rescue one that succeeded, a fail
+one that failed too (`pure_first`'s also say how many were `E-ABILITY`).
+`=trace` also prints a line per fire and outcome, indented by nesting, with
+the retried expression's position and the first error. A sweep greps
+`rescues=[1-9]`. The outcomes are `retry SITE: fired|rescued|failed again`
+lines an example's `-- metrics:` header can require. Unset, a retry pays one
+cached read (SW-6293). Set `STITCHWORT_PROOF_COUNTS=1` and the report
 ends with a table of what full proof irrelevance's rules would change,
 read off the proof marks (docs/core.md, "Proof marks"; SW-4671): two values
 marked proofs compared "different" (conversion and unifier, innermost
