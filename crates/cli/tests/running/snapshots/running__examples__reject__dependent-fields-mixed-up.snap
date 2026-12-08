@@ -1,8 +1,8 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-TYPE-MISMATCH] Error: `+` gives a `Nat` or an `Int`
+[E-TYPE-MISMATCH] Error: `+` works on `Nat`, `Int`, `Float` and `Rat`
     ╭─[ reject/dependent-fields-mixed-up.sw:15:45 ]
     │
  15 │   | Node False b rest => Succ (depth (rest (b + 1)))

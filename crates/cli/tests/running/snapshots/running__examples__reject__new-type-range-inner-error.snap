@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-TYPE-MISMATCH] Error: `+` gives a `Nat` or an `Int`
+[E-TYPE-MISMATCH] Error: `+` works on `Nat`, `Int`, `Float` and `Rat`
    ╭─[ reject/new-type-range-inner-error.sw:8:39 ]
    │
  8 │ def span (m: Minute): List Minute := (Minute 1 + true) ..< m

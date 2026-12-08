@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-TYPE-MISMATCH] Error: `%` gives a `Nat` or an `Int`
+[E-TYPE-MISMATCH] Error: `%` works on `Nat`, `Int` and `Float`
    ╭─[ reject/operators-numeric-only.sw:6:34 ]
    │
  6 │ def wrap (p q: Point): Point := (p + q) % p

@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-TYPE-MISMATCH] Error: `-` gives a `Nat` or an `Int`
+[E-TYPE-MISMATCH] Error: `-` works on `Nat`, `Int`, `Float` and `Rat`
     ╭─[ reject/operators-no-sub-instance.sw:21:33 ]
     │
  21 │ def diff (p q: Point): Point := p + q - p
