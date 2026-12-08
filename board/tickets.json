@@ -47920,7 +47920,7 @@
     {
       "id": 6299,
       "title": "[Sonnet] retries.rs: count the two root retries in lib.rs's definition-group loop (make_wanted_cost_times ~4245, the retype_total re-check ~4257) to confirm the ×3 at the root and pure_first's doubled fire (SW-6298 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -47928,10 +47928,12 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Lane: cost_times and retype_total sites added; neither fires on the repro or probes, so neither is the x3. The x3 is match_named + pure_first at the body root; the doubled pure_first is infer_inner run then check_special run, in one check_special call. Doc 1.1/2.6 updated; example retype-total-retried.sw. Commit 8aeb4e616.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "8aeb4e616"
+      ]
     }
   ]
 }
