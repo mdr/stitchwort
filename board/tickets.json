@@ -47394,16 +47394,18 @@
     {
       "id": 6270,
       "title": "[Sonnet] Full examples sweep fails on main (8 Dec, after SW-6265 merge): accept/catch-all-facts.sw now E-TYPE-MISMATCH (inner match in guarded); reject snapshots stale: decreasing-dot-call-wrong-proof, decreasing-missing-proof (≤ notes), match-induct-or-case-error, operation-in-pure-function (underline span), unknown-name-bare-two-fit (Std.Rat.abs now listed, expected from SW-6229); hash_stability::examples effect-pass-computations (record update hashes moved, one <none> now hashed). Attribute each to its commit (bisect only what the log can't explain), re-record the expected ones, fix or report the regressions",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "bug"
       ],
-      "body": "",
+      "body": "Lane notes (Sonnet, ~45 min): 1 catch-all-facts: SW-6159 (86dea354c) lifted the mark-based auto proof; fixed in lift.rs inline_proof. 2 reject snaps: SW-3241, SW-2693/3247 (a3b7477c0), SW-6211, SW-6229, re-recorded. 3 hash: SW-3861 (048d453fe) record-update receiver types; re-recorded.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "94ef31e69"
+      ]
     },
     {
       "id": 6271,
