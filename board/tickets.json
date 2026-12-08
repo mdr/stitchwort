@@ -47851,7 +47851,7 @@
     {
       "id": 6295,
       "title": "[Sonnet] std Mod.invOrZero and Mod.field (prime: Nat.Prime p): Field (Mod p) in Mod/Field.sw, per docs/proposals/field-mod-prime.md §9 step 1; tests solving 3 * x = 1 in Mod 7 through Field and through VectorSpace.ofField",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
