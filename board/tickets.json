@@ -47267,7 +47267,7 @@
     {
       "id": 6259,
       "title": "[Opus] Field instance for Mod p, p prime: Field takes the type alone, so Field (Mod p) can't take a primality proof; design an instance with a proof argument or a wrapper type, plus the reciprocal (SW-6258 finding; the AoC session's mod-p Gauss-Jordan plan needs it)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -47281,7 +47281,7 @@
     {
       "id": 6260,
       "title": "[DeepSeek] Rat/Field.sw's invMul, invNonzero, invInv, mulEqZero duplicate the generic Std.Field lemmas; make them one-liners over Field or drop them (SW-6258 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
