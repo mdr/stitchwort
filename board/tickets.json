@@ -1,5 +1,5 @@
 {
-  "next": 6265,
+  "next": 6267,
   "tickets": [
     {
       "id": 47,
@@ -44182,9 +44182,9 @@
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-6037 stage 1 (refused today with E-INSTANCE-PARAMETER). Opus, 30 min.",
+      "body": "From SW-6037 stage 1 (refused today with E-INSTANCE-PARAMETER). Opus, 30 min.\n\nBecomes stage 2 of multi-parameter-interfaces.md (R3 + R4), after SW-6261; D4008 accepted 8 Dec.",
       "created": "2026-12-04",
-      "updated": "2026-12-04",
+      "updated": "2026-12-08",
       "commits": []
     },
     {
@@ -47253,14 +47253,14 @@
     },
     {
       "id": 6261,
-      "title": "[Opus] Std: generic VectorSpace (k d: Type) next to Field (field: Field k, neg: Neg d, scale, scaleOne, scaleMul, scaleAdd, addScale), VectorSpace.instField (a field over itself), lemmas scaleZeroLeft/scaleZeroRight; keep the AoC session's names; std only, not aoc/ (AoC 2018 request, relaying Matt: 'vector space in its generic form should be moved to standard library')",
-      "status": "backlog",
+      "title": "[Opus] Multi-parameter interfaces stage 1: R1 (parents on the first parameter) + R2 (auto parameters on interfaces), std Ring/VectorSpace.sw (VectorSpace (d k) [auto field: Field k], ofField, Rat.instVectorSpace, scaleZeroLeft/Right, negScale) (multi-parameter-interfaces.md §9)",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [
         "std"
       ],
-      "body": "Held 8 Dec: the AoC session found the requested shape inexpressible (two-parameter interfaces cannot have superclasses or auto parameters; first parameter determines the rest, so it would be VectorSpace (d k); laws cannot mention Mul/Add at k). Needs a language change (e.g. superclasses on multi-parameter interfaces); the AoC session is putting it to Matt. Do not start before his decision.\n\nDesign: docs/proposals/multi-parameter-interfaces.md stage 1 absorbs this (D4008-D4010 pending).",
+      "body": "Held 8 Dec: the AoC session found the requested shape inexpressible (two-parameter interfaces cannot have superclasses or auto parameters; first parameter determines the rest, so it would be VectorSpace (d k); laws cannot mention Mul/Add at k). Needs a language change (e.g. superclasses on multi-parameter interfaces); the AoC session is putting it to Matt. Do not start before his decision.\n\nDesign: docs/proposals/multi-parameter-interfaces.md stage 1 absorbs this (D4008-D4010 pending).\n\nMatt 8 Dec: D4008, D4009, D4010 accepted (page). Absorbs the original request.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": []
@@ -47303,6 +47303,34 @@
       "where": "",
       "labels": [
         "bug"
+      ],
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6265,
+      "title": "[Sonnet] Multi-parameter interfaces stage 3: std Pair.instAdd/instSub/instNeg/instVectorSpace, tests at (Rat, Rat) (multi-parameter-interfaces.md §9; after SW-6054)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "std"
+      ],
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6266,
+      "title": "[Sonnet] Multi-parameter interfaces stage 4: std Iso (refl, flipped, then) and Add/Sub/Neg/VectorSpace.transport; std part only — day 7's Place rewrite is the AoC session's (multi-parameter-interfaces.md §9; after SW-6261 and stage 3)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "std"
       ],
       "body": "",
       "created": "2026-12-08",
