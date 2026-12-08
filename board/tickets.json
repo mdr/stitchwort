@@ -47175,7 +47175,7 @@
     {
       "id": 6254,
       "title": "[Sonnet] stitchwort fmt reflows let x: T := calc <long first term> badly (:= calc first, split across lines) (SW-6242 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
