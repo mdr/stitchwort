@@ -2669,22 +2669,6 @@ fn derive_failure_report(
     )
 }
 
-#[cfg(test)]
-mod trace_tests {
-    use super::*;
-
-    #[test]
-    fn derive_failure_report_names_declaration_source_and_diagnostic() {
-        let e = Diagnostic::error("E-TYPE-MISMATCH", "type mismatch".to_string());
-        let report = derive_failure_report("Main.Cell", "its enum index", &e, &"def Cell.index");
-        assert!(report.contains("STITCHWORT_TRACE_DERIVE"));
-        assert!(report.contains("its enum index for `Main.Cell`"));
-        assert!(report.contains("E-TYPE-MISMATCH"));
-        assert!(report.contains("type mismatch"));
-        assert!(report.contains("def Cell.index"));
-    }
-}
-
 /// Whether `STITCHWORT_TRACE_DERIVE=1`, read once.
 fn trace_derive() -> bool {
     static TRACE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -2707,4 +2691,20 @@ struct Source {
     /// `T.%sameReads` and `T.%sameReadsFalse`, then each container's: the
     /// readings of the tests, filed once the instance is.
     readings: Vec<(Decl, Vec<Decl>)>,
+}
+
+#[cfg(test)]
+mod trace_tests {
+    use super::*;
+
+    #[test]
+    fn derive_failure_report_names_declaration_source_and_diagnostic() {
+        let e = Diagnostic::error("E-TYPE-MISMATCH", "type mismatch".to_string());
+        let report = derive_failure_report("Main.Cell", "its enum index", &e, &"def Cell.index");
+        assert!(report.contains("STITCHWORT_TRACE_DERIVE"));
+        assert!(report.contains("its enum index for `Main.Cell`"));
+        assert!(report.contains("E-TYPE-MISMATCH"));
+        assert!(report.contains("type mismatch"));
+        assert!(report.contains("def Cell.index"));
+    }
 }
