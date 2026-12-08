@@ -40,5 +40,6 @@ mod records;
 mod signature_defaults;
 mod syntax_recovery;
 mod text_interpolation;
+mod update_lemmas;
 
 use stitchwort_test_alloc as _;
