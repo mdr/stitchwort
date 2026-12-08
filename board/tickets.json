@@ -45915,12 +45915,12 @@
     {
       "id": 6174,
       "title": "Goals print Vec with its implicit lengths (VCons (Succ n) x (VCons n x v)); hide them in display",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-6172; display-only, worth doing even without Vec literals.",
+      "body": "From SW-6172; display-only, worth doing even without Vec literals.\n\nLane: printer hides a constructor's implicit fields unless show_hidden (pretty.rs go_ctor); example goals/ctor-implicit-fields; 2 snapshots updated.\n",
       "created": "2026-12-06",
       "updated": "2026-12-08",
       "commits": []
