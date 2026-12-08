@@ -291,3 +291,11 @@ def Text.containsChars (needle: List Char): (chars: List Char) → Bool
 
 --| Whether `needle` occurs in the text. The empty text occurs in every text.
 def Text.contains (text needle: Text): Bool := Text.containsChars needle.toList text.toList
+
+--| The text made `width` characters long with copies of `char` before it: `Text.padLeft "7" 2 '0'` is `"07"`.
+--| It is `text` itself when that is already `width` long or longer.
+def Text.padLeft (text: Text) (width: Nat) (char: Char): Text := text.toList.padLeft width char |> Text.fromList
+
+theorem Text.padLeftExample: Text.padLeft "7" 2 '0' = "07" := byComputing
+
+theorem Text.padLeftLongEnough: Text.padLeft "123" 2 '0' = "123" := byComputing

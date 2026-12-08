@@ -36,6 +36,9 @@ const TOLERANCE_PERCENT: u64 = 10;
 // NonEmptyList/Lemmas.sw and Text.everyNth into Text/Stride.sw, so Map no longer loads NonEmptyList/Lemmas,
 // List/Grid, List/Stride or Nat/Divides (63.3M -> 59.2M). Float re-recorded too: it had already risen
 // to 36.7M on main (the test was failing on it; cause not traced), 35.8M after the same moves.
+// Float re-recorded 8 Dec 2026 (SW-6300): 21.2M -> 36.7M came from Rat.toText (SW-6236, 5 Dec) calling
+// Text.padLeft in Text/Text.sw, which loads List/Membership, Zip, Filter, SortLemmas and Take; padLeft
+// moved to Text/Basics.sw, and Float is back to 21.3M.
 const BOUNDS: &[(&str, &str, u64)] = &[
     (
         "List",
@@ -65,7 +68,7 @@ const BOUNDS: &[(&str, &str, u64)] = &[
     (
         "Float",
         "import Std (Float)\ndef x : Float := Float.ofNat 3 * 0.5 + Float.ofInt (-2)\n",
-        35777742,
+        21290065,
     ),
 ];
 
@@ -85,11 +88,11 @@ fn steps(program: &str) -> u64 {
 #[test]
 fn importing_std_namespaces_stays_within_recorded_step_counts() {
     let counts = par_map(STACK, BOUNDS, |&(_, program, _)| steps(program));
+    // Printing doesn't skip the comparison below: a bound that fails still fails.
     if std::env::var_os("IMPORT_COST_PRINT").is_some() {
-        for (&(name, ..), now) in BOUNDS.iter().zip(counts) {
+        for (&(name, ..), now) in BOUNDS.iter().zip(&counts) {
             println!("{name}: {now}");
         }
-        return;
     }
     let mut failures = Vec::new();
     for (&(name, _, bound), now) in BOUNDS.iter().zip(counts) {
