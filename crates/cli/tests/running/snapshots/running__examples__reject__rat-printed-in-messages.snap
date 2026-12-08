@@ -13,7 +13,6 @@ expression: output
    │         `3 / 4 = 0.5` is false:
    │           left:  0.75
    │           right: 0.5
-   │           first difference at .num: 3 vs 1
    │ 
    │ Note 2: computing the left side gives `0.75`
    │ 
@@ -30,7 +29,6 @@ expression: output
    │         `1 / 3 = 5` is false:
    │           left:  1/3
    │           right: 5
-   │           first difference at .num: 1 vs 5
    │ 
    │ Note 2: computing the left side gives `1/3`
    │ 

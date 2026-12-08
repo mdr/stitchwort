@@ -406,6 +406,13 @@ fn walk(
     if depth > WALK_DEPTH {
         return leaf(path);
     }
+    // A `Rat` is printed as a value, so it is compared as one: walking its
+    // fields would name a record the reader never sees.
+    if stitchwort_core::pretty::is_closed_rat(g, left)
+        && stitchwort_core::pretty::is_closed_rat(g, right)
+    {
+        return leaf(path);
+    }
     // Lists, then texts.
     if let (Some(a), Some(b)) = (list_terms(g, left), list_terms(g, right)) {
         let mark = path.len();
