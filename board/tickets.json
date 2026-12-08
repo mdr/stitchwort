@@ -1,5 +1,5 @@
 {
-  "next": 6327,
+  "next": 6329,
   "tickets": [
     {
       "id": 47,
@@ -48344,7 +48344,7 @@
     {
       "id": 6323,
       "title": "[Fable paper] Design note: per-declaration check-cache reuse within a namespace. An edit should recheck only the declarations it can affect: appending one trivial theorem to Day07/Proofs/Correct.sw rechecks all 74 declarations (17.1 s, 14.0 s in the unchanged equationHolds) vs ~5 ms for the new theorem (AoC session, 55bdce7f2). check-cache.md §4.1 chose per-namespace on purpose (recording every lookup is large and fragile; in-memory reuse from the first changed declaration, Lean-style). Revisit: prefix reuse (from the first changed declaration), per-declaration dependency recording, its relation to D4019's recorded list questions (SW-6317), soundness, cost, end state (Matt via the AoC 2018 session)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -48352,10 +48352,12 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Note docs/proposals/declaration-cache.md merged 8 Dec; D4020-D4022 on the page. Rec: proof records (reuse theorems proofs singly; definitions and statements always fresh), trusted with two validations, saved even when the file has an error elsewhere. Stage 0 SW-6328; F3 SW-6327; F2 is SW-6315; supersedes incremental-recheck.md stage 4b if accepted.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "33edb7e80"
+      ]
     },
     {
       "id": 6324,
@@ -48397,6 +48399,38 @@
       "where": "",
       "labels": [
         "kind:performance",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6327,
+      "title": "[Opus] A new definition silently hides a name brought in by import N (..) (no message), while a named import gives E-IMPORT-CLASH; in SW-6323's probe appending def helper changed an earlier unchanged def twice's meaning and made a theorem false without a word. Confirm intended; likely a warning or E-IMPORT-CLASH for (..) too (SW-6323 finding F3)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6328,
+      "title": "[Sonnet] Declaration cache stage 0 (docs/proposals/declaration-cache.md): measure the proof share of check time over whole projects (aoc, games/rogue, tools/fmt, std) and list the name-table readers (K5), incl. whether the two lints fire; verifier-scale run, not a lane-run suite (waits for D4020)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:investigation",
         "impact:medium"
       ],
       "epic": "performance",
