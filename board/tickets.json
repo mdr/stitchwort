@@ -1,5 +1,5 @@
 {
-  "next": 6258,
+  "next": 6259,
   "tickets": [
     {
       "id": 47,
@@ -47197,6 +47197,20 @@
       "where": "",
       "labels": [
         "diagnostics"
+      ],
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6258,
+      "title": "[Opus] Std: Field interface (CommutativeRing parent, total inv with inv 0 = 0, x ≠ 0 → x * inv x = 1, zero ≠ one, decidable equality) with Rat as the first instance; std only, not aoc/ (AoC 2018 session request, relayed as Matt-approved: generalise Aoc.Common.Linear's VectorSpace over any field, e.g. mod 2 / mod p)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "std"
       ],
       "body": "",
       "created": "2026-12-08",
