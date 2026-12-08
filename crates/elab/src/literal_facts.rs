@@ -271,3 +271,18 @@ fn differs(cx: &Ctx, x: &Value, lit: &Value) -> Result<Option<bool>> {
     }
     Ok(Some(false))
 }
+
+/// Whether `proof` holds a transport [`prove`] made: a `J` from `Trivial`
+/// along a motive written as `y q => …`. Its kernel check depends on the
+/// marks of the value it is about, which a theorem lifted out of the proof
+/// (`Elaborator::inline_proof`) would see as a plain variable.
+pub(crate) fn uses_marks(g: &stitchwort_core::Ev<'_>, proof: &Term) -> bool {
+    let Some((d, c)) = g.env.registry().ctor(Builtin::Trivial) else {
+        return false;
+    };
+    proof.subterms().any(|(t, _)| {
+        matches!(t.strip_loc(), Term::J(motive, base, _, _)
+            if matches!(motive.strip_loc(), Term::Lam(..))
+                && matches!(base.strip_loc(), Term::Ctor(bd, bc, f) if (*bd, *bc) == (d, c) && f.is_empty()))
+    })
+}

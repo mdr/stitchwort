@@ -1805,14 +1805,19 @@ impl Elaborator {
     /// `%respects` and `%irrel` pass the step other `%rec`s, under which a
     /// proof as written still checks, its type being inferred afresh, but a
     /// theorem's statement, fixed to one `%rec`, doesn't. And one that `auto`
-    /// solved with a variable, which mentions nothing. It stays where it was
+    /// solved with a variable, which mentions nothing. And one that holds
+    /// only through a value's marks ([`crate::literal_facts::uses_marks`]),
+    /// which the theorem's plain variable lacks. It stays where it was
     /// written instead, the term it was before lifting. Says whether it did.
     fn inline_proof(&self, d: &Draft, ordered: &[usize], joined: &HashSet<DefId>) -> Result<bool> {
         let proof = self.proof_in_spine(d, &|_| false)?;
         let rec = ordered
             .iter()
             .any(|&l| d.names[l].to_string() == crate::decreasing::REC);
-        if !rec && !matches!(proof.strip_loc(), Term::Var(_)) {
+        // A proof from a catch-all arm's marks (`literal_facts`) holds only
+        // where the marks are, not in a theorem that sees a plain variable.
+        let marked = crate::literal_facts::uses_marks(&self.ev(), &proof);
+        if !rec && !marked && !matches!(proof.strip_loc(), Term::Var(_)) {
             let (ty, lam, _) = self.parts(d, ordered, &|_| false, true)?;
             let unfinished = |t: &Term| {
                 defs(t).any(|p| joined.contains(&p) || self.kernel.def(p).state() == State::Pending)

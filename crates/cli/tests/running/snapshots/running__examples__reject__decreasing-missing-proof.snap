@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-DECREASING] Error: can't show `n - step < n` here, which `decreasing n` needs for this call
@@ -9,7 +9,7 @@ expression: output
     │        ──────────────────┬──────────────────  
     │                          ╰──────────────────── this recursive call
     │ 
-    │ Note 1: in scope: `big: (n <= 9) = False`
+    │ Note 1: in scope: `big: (n ≤ 9) = False`
     │ 
     │ Note 2: give a proof with `[decreasing := …]`, or test it with `if n - step < n then … else …`
 ────╯
