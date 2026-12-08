@@ -47175,16 +47175,20 @@
     {
       "id": 6254,
       "title": "[Sonnet] stitchwort fmt reflows let x: T := calc <long first term> badly (:= calc first, split across lines) (SW-6242 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "bug"
       ],
-      "body": "",
+      "body": "Merged 8 Dec. Rust (Sonnet, 30 min) then tools/fmt (Opus, 12 min; layout only, no proof statement changed); 11 std + 12 tools/fmt files reformatted; 6 aoc files left for the AoC session.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "5968275dc",
+        "3258c993e",
+        "0aaf1da8f"
+      ]
     },
     {
       "id": 6255,
