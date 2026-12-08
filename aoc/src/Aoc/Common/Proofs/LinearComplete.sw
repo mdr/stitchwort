@@ -87,15 +87,18 @@ theorem totalIndicator ∀ [auto ordV: Ord v] [auto field: Field k] (terms: Map 
               _ = coef (m.insert y c) x := kept.flipped)
     terms
 
+theorem coefMinusAdd ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k] [auto space: VectorSpace d k]
+    (e other: LinearEquation v k d) (factor: k) (x: v):
+    coef (e.minus factor other).terms x + factor * coef other.terms x = coef e.terms x :=
+  rewrite <- totalIndicator (e.minus factor other).terms x,
+      <- totalIndicator other.terms x,
+      <- totalIndicator e.terms x then
+    totalMinus [target := VectorSpace.ofField] e other (indicator x) factor
+
 theorem coefMinus ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k] [auto space: VectorSpace d k]
     (e other: LinearEquation v k d) (factor: k) (x: v):
     coef (e.minus factor other).terms x = coef e.terms x - factor * coef other.terms x :=
-  let split := totalMinus [target := VectorSpace.ofField] e other (indicator x) factor
-  let asCoefs: coef (e.minus factor other).terms x + factor * coef other.terms x = coef e.terms x :=
-    rewrite <- totalIndicator (e.minus factor other).terms x,
-        <- totalIndicator other.terms x,
-        <- totalIndicator e.terms x then
-      split
+  let asCoefs := coefMinusAdd e other factor x
   calc coef (e.minus factor other).terms x
     _ = coef (e.minus factor other).terms x + factor * coef other.terms x - factor * coef other.terms x :=
       (Sub.addSub _ _).flipped
@@ -534,31 +537,37 @@ theorem givenBack ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k
     _ = total a e.terms + result.constant := rewrite Add.zeroAdd result.constant then Add.comm _ _
   (Sub.addCancel _ _ result.constant swapped).flipped
 
+--| Values for the equations with `known` put in, together with `known`, balance the equations
+--| themselves.
+theorem givenLift ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k] [auto space: VectorSpace d k]
+    (equations: List (LinearEquation v k d)) (known w: Map v d)
+    (balanced: ∀ (e ∈ equations.map (.given known)) => Balanced w e):
+    (∀ (x: v) (value: d) => known.get x = Some value → (known.union w).get x = Some value)
+      ∧ ∀ (e ∈ equations) => Balanced (known.union w) e :=
+  let a := known.union w
+  let agree: ∀ (x: v) (value: d) => known.get x = Some value → a.get x = Some value := x value g =>
+    rewrite Map.getUnion known x w, g
+  Both agree (e member =>
+    let start: LinearEquation v k d := { terms = Map.empty, constant = e.constant }
+    let unfolded: e.given known = Map.Spec.foldLeft (givenStep known) start e.terms.toList :=
+      Map.foldLeftToList (givenStep known) start e.terms
+    let fresh: ∀ (x: v) (c: k) => (e.given known).terms.get x = Some c → known.get x = None :=
+      rewrite unfolded then
+        givenFoldFresh known start e.terms.toList (x c got => Void.impossible (Option.noneNotSome _ got))
+    let same: total a (e.given known).terms = total w (e.given known).terms :=
+      termsTotalAgree a w Add.zero (e.given known).terms.toList (x c member =>
+        let none := fresh x c ((Map.memToList (e.given known).terms x c).forward member)
+        rewrite Map.getUnion known x w, none)
+    givenBack e known a agree
+      (Eq.trans same (balanced (e.given known) (List.memMap equations e member (.given known)))))
+
 theorem Linear.givenSolveConsistent ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k]
     [auto space: VectorSpace d k] (equations: List (LinearEquation v k d)) (known values: Map v d)
     (solved: Aoc.Common.Linear.solve (equations.map (.given known)) = Some values):
     ∃ (a: Map v d) => (∀ (x: v) (value: d) => known.get x = Some value → a.get x = Some value)
       ∧ ∀ (e ∈ equations) => Balanced a e :=
   let (w, balanced) := Linear.solveConsistent (equations.map (.given known)) values solved
-  let a := known.union w
-  let agree: ∀ (x: v) (value: d) => known.get x = Some value → a.get x = Some value := x value g =>
-    rewrite Map.getUnion known x w, g
-  (
-    a,
-    Both agree (e member =>
-      let start: LinearEquation v k d := { terms = Map.empty, constant = e.constant }
-      let unfolded: e.given known = Map.Spec.foldLeft (givenStep known) start e.terms.toList :=
-        Map.foldLeftToList (givenStep known) start e.terms
-      let fresh: ∀ (x: v) (c: k) => (e.given known).terms.get x = Some c → known.get x = None :=
-        rewrite unfolded then
-          givenFoldFresh known start e.terms.toList (x c got => Void.impossible (Option.noneNotSome _ got))
-      let same: total a (e.given known).terms = total w (e.given known).terms :=
-        termsTotalAgree a w Add.zero (e.given known).terms.toList (x c member =>
-          let none := fresh x c ((Map.memToList (e.given known).terms x c).forward member)
-          rewrite Map.getUnion known x w, none)
-      givenBack e known a agree
-        (Eq.trans same (balanced (e.given known) (List.memMap equations e member (.given known)))))
-  )
+  (known.union w, givenLift equations known w balanced)
 
 --| The system's propagator succeeds only where the equations, with the store's settled values put
 --| in, have a solution: otherwise it empties the first variable of its scope.
