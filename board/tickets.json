@@ -46709,7 +46709,7 @@
     {
       "id": 6224,
       "title": "[Sonnet] Std files can't use algebra at Rat or Mod (only a program loads std/Ring/Generic.sw); give std files a way to ask for it, then shorten Rat/Field.sw's hand-chained proofs; meanwhile say so in docs/syntax.md's algebra section (SW-6219 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -46717,7 +46717,7 @@
       ],
       "body": "",
       "created": "2026-12-07",
-      "updated": "2026-12-07",
+      "updated": "2026-12-08",
       "commits": []
     },
     {
