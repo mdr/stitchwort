@@ -1217,25 +1217,17 @@ impl Elaborator {
 
     /// What an entry that holds a position in file `id`, which isn't one of
     /// its unit's own, records of it (rule 4 of
-    /// docs/proposals/interface-digest-cache.md, §1.4): a library file's
-    /// text hash, or for a project file the hash of every namespace's
-    /// sources, so the entry misses when any project file changes, as it
-    /// would have before digests. `None` for a file an entry can't name.
+    /// docs/proposals/interface-digest-cache.md, §1.4): the hash of the
+    /// file's text, so the entry misses when that file changes, which may
+    /// move the position, and not when another does (SW-6310). `None` for a
+    /// file an entry can't name.
     fn foreign_file_hash(&self, id: FileId) -> Option<Key> {
-        if self.session.include_locations.get(&id).is_none() {
-            let index = self.library_index()?;
-            let file = index.files.iter().find(|f| f.id == id)?;
-            return Some(*blake3::hash(file.text.as_bytes()).as_bytes());
+        if let Some(location) = self.session.include_locations.get(&id) {
+            return Some(location.text);
         }
-        let mut sources: Vec<(&String, &Key)> = self.session.namespace_sources.iter().collect();
-        sources.sort();
-        let mut h = blake3::Hasher::new();
-        for (ns, source) in sources {
-            h.update(&(ns.len() as u64).to_le_bytes());
-            h.update(ns.as_bytes());
-            h.update(source);
-        }
-        Some(*h.finalize().as_bytes())
+        let index = self.library_index()?;
+        let file = index.files.iter().find(|f| f.id == id)?;
+        Some(*blake3::hash(file.text.as_bytes()).as_bytes())
     }
 
     /// Whether the files outside its unit's own that an entry holds
@@ -1750,8 +1742,8 @@ impl Elaborator {
     /// the library's and the project's.
     fn namespace_file_names(&self) -> HashMap<FileId, String> {
         let mut names = self.std_file_names();
-        for (id, path) in self.session.include_locations.iter() {
-            names.insert(*id, project_file_name(path));
+        for (id, location) in self.session.include_locations.iter() {
+            names.insert(*id, project_file_name(&location.path));
         }
         names
     }
@@ -3096,6 +3088,9 @@ impl Elaborator {
                 let Some(hash) = self.foreign_file_hash(id) else {
                     return Err("a position in a file that can't be named".to_string());
                 };
+                if let Some(location) = self.session.include_locations.get(&id) {
+                    debug(&format!("  holds a position in {}", location.path));
+                }
                 foreign.push((i, hash));
             }
         }
@@ -5909,16 +5904,17 @@ mod tests {
 
     /// Rule 4 (docs/proposals/interface-digest-cache.md §1.4): a position an
     /// entry holds in a project file outside its unit's own is recorded with
-    /// every namespace's sources, so the entry stops fitting when any of
-    /// them changes, though the digests leave positions out.
+    /// that file's text, so the entry stops fitting when the file changes,
+    /// though the digests leave positions out, and not when another
+    /// namespace's sources do (SW-6310).
     #[test]
-    fn a_position_in_another_namespaces_file_stops_fitting_when_a_source_changes() {
+    fn a_position_in_another_namespaces_file_stops_fitting_only_when_that_file_changes() {
         let mut e = Elaborator::new();
         let mut sources = stitchwort_syntax::SourceMap::new();
         let file = sources.add("src/A.sw", "namespace A\n");
-        e.set_include_location(file, "src/A.sw".to_string());
-        let set = |e: &mut Elaborator, a: u8| {
-            let sources = [("A".to_string(), [a; 32]), ("B".to_string(), [9; 32])];
+        e.set_include_location(file, "src/A.sw".to_string(), "namespace A\n");
+        let set = |e: &mut Elaborator, b: u8| {
+            let sources = [("A".to_string(), [1; 32]), ("B".to_string(), [b; 32])];
             e.set_namespace_sources(HashMap::from_iter(sources));
         };
         set(&mut e, 1);
@@ -5931,6 +5927,8 @@ mod tests {
         };
         assert!(e.foreign_files_unchanged(&head).is_ok());
         set(&mut e, 2);
+        assert!(e.foreign_files_unchanged(&head).is_ok());
+        e.set_include_location(file, "src/A.sw".to_string(), "namespace A\n\n");
         assert!(e.foreign_files_unchanged(&head).is_err());
         assert_eq!(
             e.foreign_file_hash(stitchwort_syntax::FileId::SCRATCH),

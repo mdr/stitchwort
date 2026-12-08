@@ -1069,8 +1069,8 @@ const PINNED_A: &str = "146dbdf3b5772eff262c36198a054b320f907237f58f71e4c6dbf518
 const PINNED_B: &str = "76409290cc4425cb9b768944133c30720714a2a5688c3a233f0f0bd2cb925c8e";
 
 /// Rule 4 end to end: `W-MODULE-NAME` in `B` labels `A.a`'s position, so
-/// `B`'s entry holds a position in `A`'s file and records the project's
-/// sources. A comment above `a` leaves `A`'s digest as it was, but `B`
+/// `B`'s entry holds a position in `A`'s file and records its text. A
+/// comment above `a` leaves `A`'s digest as it was, but `B`
 /// misses, and its warning points where a check without the cache does.
 #[test]
 fn a_warning_pointing_into_the_edited_file_checks_what_holds_it_again() {

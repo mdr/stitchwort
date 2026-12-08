@@ -1037,8 +1037,8 @@ warnings, its navigation and its library-file and `include` records left
 out; it is kept in the entry's sealed header. Dependency records are by
 interface hash. So a proof edit or a comment re-checks its own namespace and
 replays the ones above it. An entry that holds a position in another
-project file records the hash of every namespace's sources and misses when
-any changes. `check --recheck` computes each replayed namespace's digest
+project file records that file's text hash and misses when it changes
+(SW-6310; it was every namespace's sources before). `check --recheck` computes each replayed namespace's digest
 again (`E-CACHE-DIGEST` on a mismatch). `FORMAT` 44. Library files' keys
 still cover text (stage B).
 
