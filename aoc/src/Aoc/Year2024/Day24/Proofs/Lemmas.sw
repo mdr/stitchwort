@@ -4,7 +4,7 @@ namespace Aoc.Year2024.Day24.Proofs
 import Aoc.Common (Bits)
 import Aoc.Common.Proofs (..)
 import Aoc.Year2024.Day24 (..)
-import Std (Bool, Eq, Exists, List, Map, Nat, Option, Ord, Void)
+import Std (Bool, Exists, List, Nat, Option, Void)
 
 --| A number below `2 ^ bit` has bit `bit` clear.
 theorem testBitSmall ∀ (n bit: Nat) (small: n < Nat.pow 2 bit): n.testBit bit = False :=
@@ -13,18 +13,6 @@ theorem testBitSmall ∀ (n bit: Nat) (small: n < Nat.pow 2 bit): n.testBit bit 
 --| A number below `2 ^ bits` has every bit from `bits` up clear.
 theorem testBitAbove ∀ (n bits bit: Nat) (small: n < Nat.pow 2 bits) (above: bits ≤ bit): n.testBit bit = False :=
   testBitSmall n bit (arithmetic [Nat.powMono 1 bits bit above])
-
---| What `Map.lookupLast` finds is one of the pairs.
-theorem lookupLastMem ∀ [auto ord: Ord k] (key: k) (value: v) (pairs: List (k, v))
-    (found: Map.lookupLast key pairs = Some value):
-    (key, value) ∈ pairs :=
-  match pairs with
-    | [(other, otherValue), ..rest] =>
-      match later: Map.lookupLast key rest with
-        | Some laterValue => Inr (lookupLastMem key value rest (Eq.trans later found))
-        | None =>
-          match same: Ord.compare key other with
-            | Equal => Inl (rewrite ord.equal key other same, Option.someInjective found)
 
 --| The lowest bit of a number written lowest first, and the rest.
 theorem fromBitsLow ∀ (bit: Bool) (rest: List Bool): Nat.testBit ((Bits.fromLowFirst [bit, ..rest]).value) 0 = bit :=
