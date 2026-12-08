@@ -47899,7 +47899,7 @@
     {
       "id": 6298,
       "title": "[Opus] error-retry-cost.md: add the whole-body retries (variables_retried, settle_retried, local_retries in lib.rs; ×5 on the repro) to §2 and the options; look at pure_first firing twice for one error (infer then check pass) (SW-6293 findings)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
