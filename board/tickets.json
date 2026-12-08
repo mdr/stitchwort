@@ -47715,7 +47715,7 @@
     {
       "id": 6288,
       "title": "[Sonnet] SW-6244's header-literal note fires on unrelated mismatches (guard-refined-written-in-arm, if-proof-untyped-let-mismatch say 'this literal defaulted to Nat' where Nat was right); match by type at the mismatch, not by printed text",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
