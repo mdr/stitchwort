@@ -47185,16 +47185,18 @@
     {
       "id": 6255,
       "title": "[DeepSeek] stitchwort lint FILE.sw on a project file fails with E-FILE-MODE; resolve the project or say to pass the namespace (SW-6242 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "bug"
       ],
-      "body": "",
+      "body": "Merged 8 Dec. check FILE refuses project files too, so lint now names lint NAMESPACE (computed from the file). Model result: DeepSeek, worked, ~10 min (est. 20).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "305166bb9"
+      ]
     },
     {
       "id": 6256,
@@ -47617,16 +47619,18 @@
     {
       "id": 6283,
       "title": "[DeepSeek] clippy --all-targets on stitchwort-elab fails: items_after_test_module in crates/elab/src/derive.rs:2673 (mod trace_tests before trace_derive/Source); move the test module to the end (SW-6282 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "chore"
       ],
-      "body": "",
+      "body": "Merged 8 Dec. Model result: DeepSeek, worked, ~5 min.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "186c0a53a"
+      ]
     }
   ]
 }
