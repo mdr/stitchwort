@@ -47122,16 +47122,18 @@
     {
       "id": 6251,
       "title": "[Sonnet] Std lemmas from the solver proofs: Set.any intro (setAnyOfMem), Bag toSet member has positive count, (x != x) = False, List.filterMap facts (Some/injective/agree/length lt), Map.lookupLast mem, filterMap+toMap get; move into std and use them from aoc/src/Aoc/Common/Proofs (SW-6240, SW-6241 findings)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "std"
       ],
-      "body": "Also from SW-6242: Add.addRightComm (x + y + z = x + z + y), Map.insertAfterRemove, a fold-over-map-entries insert lemma.\n\nAlso from SW-6247: List takeAppendRest (+variant), foldKeeps, foldReaches, lookupLastAll.",
+      "body": "Also from SW-6242: Add.addRightComm (x + y + z = x + z + y), Map.insertAfterRemove, a fold-over-map-entries insert lemma.\n\nAlso from SW-6247: List takeAppendRest (+variant), foldKeeps, foldReaches, lookupLastAll.\n\nMerged 8 Dec. 13 lemmas; notEqualSelf duplicates DecEq.neSelf; insertAfterRemove/fold-insert not generic or not found. Model result: Sonnet, worked, 10 min (est. 45).",
       "created": "2026-12-07",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "249b448b2"
+      ]
     },
     {
       "id": 6252,
