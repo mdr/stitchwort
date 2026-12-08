@@ -1771,7 +1771,7 @@ impl<'e> Ctx<'e> {
             ),
         };
         let d = self.unknown_notes(d, &[&expected_shown, &found_shown], &[expected, found]);
-        let d = crate::numbers::explain_header_default(self, d, &[expected, found]);
+        let d = crate::numbers::explain_header_default(self, d, expected, found);
         // The expected type shown as written: say what it computes to.
         let d = match self.written_form(expected) {
             Some(written) => {

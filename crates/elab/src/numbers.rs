@@ -1040,19 +1040,68 @@ fn shows_token(shown: &str, text: &str) -> bool {
     })
 }
 
-/// Adds a note to a mismatch whose types show a literal of the
-/// declaration's own type that took its default before the body was
-/// checked.
-pub(crate) fn explain_header_default(cx: &Ctx, d: Diagnostic, types: &[&Value]) -> Diagnostic {
+/// The types of numbers, which a literal can be at.
+const NUMBER_TYPES: [&str; 4] = ["Nat", "Int", "Rat", "Float"];
+
+/// The first pair of parts where two types differ: the same shape is
+/// walked together, anything else is a difference.
+fn first_parts<'a>(cx: &Ctx, a: &'a Term, b: &'a Term) -> Option<(&'a Term, &'a Term)> {
+    let rows = |xs: &'a [Rc<Term>], ys: &'a [Rc<Term>]| {
+        xs.iter().zip(ys).find_map(|(x, y)| first_parts(cx, x, y))
+    };
+    match (a, b) {
+        (Term::Data(i, xs), Term::Data(j, ys)) | (Term::Ctor(i, _, xs), Term::Ctor(j, _, ys))
+            if i == j && xs.len() == ys.len() =>
+        {
+            rows(xs, ys)
+        }
+        (Term::App(f, x, _), Term::App(g, y, _)) => {
+            first_parts(cx, f, g).or_else(|| first_parts(cx, x, y))
+        }
+        (Term::Eq(s, x, y), Term::Eq(t, u, v)) => match (s, t) {
+            (Some(s), Some(t)) => first_parts(cx, s, t),
+            _ => None,
+        }
+        .or_else(|| first_parts(cx, x, u))
+        .or_else(|| first_parts(cx, y, v)),
+        _ => (cx.show_term(a) != cx.show_term(b)).then_some((a, b)),
+    }
+}
+
+/// Adds a note to a mismatch caused by a literal of the declaration's own
+/// type that took its default before the body was checked: the two types
+/// first differ in the type that literal is at (`Nat` or `Rat`) against
+/// another number type, and the literal is shown in them.
+pub(crate) fn explain_header_default(
+    cx: &Ctx,
+    d: Diagnostic,
+    expected: &Value,
+    found: &Value,
+) -> Diagnostic {
     if d.code != "E-TYPE-MISMATCH" || d.notes.iter().any(|n| n.contains("defaulted to")) {
         return d;
     }
     let literals = cx.e.decl.header_literals.borrow();
-    let shown: Vec<String> = types.iter().map(|t| cx.show(t)).collect();
-    let Some(lit) = literals
-        .iter()
-        .find(|l| shown.iter().any(|s| shows_token(s, &l.text)))
-    else {
+    if literals.is_empty() {
+        return d;
+    }
+    let (g, level) = (cx.g(), cx.level());
+    let quote = |v: &Value| stitchwort_core::value::quote_shown(&g, level, v).ok();
+    let (Some(e), Some(f)) = (quote(expected), quote(found)) else {
+        return d;
+    };
+    let Some((x, y)) = first_parts(cx, &e, &f) else {
+        return d;
+    };
+    let (x, y) = (cx.show_term(x), cx.show_term(y));
+    let shown = [cx.show(expected), cx.show(found)];
+    let Some(lit) = literals.iter().find(|l| {
+        let other = if x == l.made { &y } else { &x };
+        (x == l.made || y == l.made)
+            && other.as_str() != l.made
+            && NUMBER_TYPES.contains(&other.as_str())
+            && shown.iter().any(|s| shows_token(s, &l.text))
+    }) else {
         return d;
     };
     let (k, made, other) = (&lit.text, lit.made, lit.other);
