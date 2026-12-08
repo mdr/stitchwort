@@ -39,6 +39,10 @@ test "a location described twice differently fails" :=
   trySolve1 "SHOVEL is +1,+1 from A\nA is at 0,0\nA is at 1,1\n" == Err "instruction 3 leaves A nowhere"
 test "a contradiction off the way still fails" :=
   trySolve1 "SHOVEL is at 0,0\nA is at 0,0\nA is at 1,1\n" == Err "instruction 3 leaves A nowhere"
+test "a location offset from itself fails" :=
+  trySolve1 "SHOVEL is at 0,0\nA is +0,+1 from A\n" == Err "instruction 2 leaves A nowhere"
+test "a location offset from itself by nothing is fine" :=
+  trySolve1 "SHOVEL is at 0,0\nA is +0,+0 from A\n" == Ok { x = 0, y = 0 }
 test "a shovel at a half point is found" :=
   trySolve1 "SHOVEL is between A and B\nA is at 0,0\nB is at 1,0\n" == Ok { x = 0.5, y = 0 }
 test "half points on the way are fine" :=

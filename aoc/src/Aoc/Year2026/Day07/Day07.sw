@@ -11,40 +11,6 @@ def main(): {IO, Fail} () :=
 
 type LocationName = new Text
 
-type Description =
-  | At (place: Place)
-  | OffsetFrom (offset: Place) (origin: LocationName)
-  | Between (first: LocationName) (second: LocationName)
-
-type Instruction = { location: LocationName, description: Description }
-
-def parseInstructions (input: Text): {Fail} List Instruction := Parse.eachLine input parseInstruction
-
-def parseInstruction(): {Parse Char} Instruction :=
-  let location := parseLocationName()
-  Parse.text " is "
-  { location, description = Parse.oneOf [parseAt, parseBetween, parseOffsetFrom] }
-
-def parseLocationName(): {Parse Char} LocationName :=
-  LocationName (Parse.takeWhile1 "a location name" Char.isAsciiUppercase)
-
-def parsePlace(): {Parse Char} Place :=
-  let x := Parse.int().toRat
-  Parse.char ','
-  { x, y = Parse.int().toRat }
-
-def parseAt(): {Parse Char} Description := At (Parse.text "at "; parsePlace())
-
-def parseBetween(): {Parse Char} Description :=
-  Between (Parse.text "between "; parseLocationName()) (Parse.text " and "; parseLocationName())
-
-def parseOffsetFrom(): {Parse Char} Description := OffsetFrom parsePlace() (Parse.text " from "; parseLocationName())
-
-def Description.mentions (description: Description): List LocationName := match description with
-  | At _ => []
-  | OffsetFrom _ origin => [origin]
-  | Between first second => [first, second]
-
 type Place = { x: Rat, y: Rat }
 
 def Place.iso: Iso Place (Rat, Rat) := {
@@ -62,12 +28,45 @@ instance Place.instNeg: Neg Place := Neg.transport Place.iso
 
 instance Place.instVectorSpace: VectorSpace Place Rat := VectorSpace.transport Place.iso
 
+type Description =
+  | At (place: Place)
+  | OffsetFrom (offset: Place) (origin: LocationName)
+  | Between (first: LocationName) (second: LocationName)
+
+def Description.mentions (description: Description): List LocationName := match description with
+  | At _ => []
+  | OffsetFrom _ origin => [origin]
+  | Between first second => [first, second]
+
+type Instruction = { location: LocationName, description: Description }
+
 def Instruction.equation (instruction: Instruction): LinearEquation LocationName Rat Place :=
   let location := instruction.location
   match instruction.description with
     | At place => LinearEquation.fromTerms [(location, 1)] place
     | OffsetFrom offset origin => LinearEquation.fromTerms [(location, 1), (origin, -1)] offset
     | Between first second => LinearEquation.fromTerms [(location, 2), (first, -1), (second, -1)] Add.zero
+
+def Instruction.impossible (instruction: Instruction): Bool :=
+  let equation := instruction.equation
+  equation.terms.isEmpty && equation.constant != Add.zero
+
+def parseInstructions (input: Text): {Fail} List Instruction :=
+  def locationName(): {Parse Char} LocationName :=
+    LocationName (Parse.takeWhile1 "a location name" Char.isAsciiUppercase)
+  def place(): {Parse Char} Place :=
+    let x := Parse.int().toRat
+    Parse.char ','
+    { x, y = Parse.int().toRat }
+  def at(): {Parse Char} Description := At (Parse.text "at "; place())
+  def between(): {Parse Char} Description :=
+    Between (Parse.text "between "; locationName()) (Parse.text " and "; locationName())
+  def offsetFrom(): {Parse Char} Description := OffsetFrom place() (Parse.text " from "; locationName())
+  def instruction(): {Parse Char} Instruction :=
+    let location := locationName()
+    Parse.text " is "
+    { location, description = Parse.oneOf [at, between, offsetFrom] }
+  Parse.eachLine input instruction
 
 def locationsProblem (instructions: List Instruction): Problem LocationName Place :=
   let equations := instructions.map (.equation)
@@ -78,12 +77,15 @@ def locationsProblem (instructions: List Instruction): Problem LocationName Plac
   }
 
 def locate (instructions: List Instruction) (location: LocationName): {Fail} Place :=
-  match (locationsProblem instructions).deduce with
-    | Deduced known => known.get location |> .orFail "the instructions don't fix where ${location.value} is"
-    | Conflict conflicted constraint =>
-      if constraint < instructions.length then
-        Fail.fail "instruction ${constraint + 1} leaves ${conflicted.value} nowhere"
-      else Fail.fail "the instructions together leave ${conflicted.value} nowhere"
+  match instructions.withIndex.find (.snd.impossible) with
+    | Some (index, instruction) => Fail.fail "instruction ${index + 1} leaves ${instruction.location.value} nowhere"
+    | None =>
+      match (locationsProblem instructions).deduce with
+        | Deduced known => known.get location |> .orFail "the instructions don't fix where ${location.value} is"
+        | Conflict conflicted constraint =>
+          if constraint < instructions.length then
+            Fail.fail "instruction ${constraint + 1} leaves ${conflicted.value} nowhere"
+          else Fail.fail "the instructions together leave ${conflicted.value} nowhere"
 
 def solvePart1 (instructions: List Instruction): {Fail} Place := locate instructions (LocationName "SHOVEL")
 
