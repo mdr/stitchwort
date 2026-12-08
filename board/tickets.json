@@ -1,5 +1,5 @@
 {
-  "next": 6288,
+  "next": 6289,
   "tickets": [
     {
       "id": 47,
@@ -47711,6 +47711,22 @@
       "commits": [
         "f1c3cfe47"
       ]
+    },
+    {
+      "id": 6288,
+      "title": "[Sonnet] SW-6244's header-literal note fires on unrelated mismatches (guard-refined-written-in-arm, if-proof-untyped-let-mismatch say 'this literal defaulted to Nat' where Nat was right); match by type at the mismatch, not by printed text",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
     }
   ]
 }
