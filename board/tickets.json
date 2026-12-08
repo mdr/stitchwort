@@ -46765,16 +46765,18 @@
     {
       "id": 6228,
       "title": "[DeepSeek] Lint: literal division that loses something (1 / 2 defaulting to Nat) and a literal zero divisor (D4000; rat-literals.md §12 stage 5)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "feature"
       ],
-      "body": "docs/proposals/rat-literals.md §12.5.",
+      "body": "docs/proposals/rat-literals.md §12.5.\n\nMerged 8 Dec. Guide REPL quote broke (values.sw tests): 7 / 2 annotated in the guide; zero divisor in tests → SW-6278. Model result: DeepSeek, needed fixes (lint fired in deliberate tests; no @[allow] on tests), ~40 min (est. 30).",
       "created": "2026-12-07",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "9bcebe174"
+      ]
     },
     {
       "id": 6229,
