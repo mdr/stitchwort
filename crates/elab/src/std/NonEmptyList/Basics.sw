@@ -43,6 +43,16 @@ def NonEmptyList.orEmpty (group: Option (NonEmptyList a)): List a := match group
   | None => []
   | Some g => g.toList
 
+--| `orEmpty` of what `nonEmpty` gives is the list again.
+theorem NonEmptyList.orEmptyNonEmpty ∀ (xs: List a): NonEmptyList.orEmpty (List.nonEmpty xs) = xs := match xs with
+  | [] | [_, .._] => byComputing
+
+--| `nonEmpty` of the elements `orEmpty` gives is the optional list again.
+theorem List.nonEmptyOrEmpty ∀ (group: Option (NonEmptyList a)): List.nonEmpty (NonEmptyList.orEmpty group) = group :=
+  match group with
+    | None => byComputing
+    | Some { head, tail } => byComputing
+
 --| The result of `List.toNonEmpty` is the list again.
 theorem List.toNonEmptyToList ∀ (xs: List a) [auto nonEmpty: xs ≠ []]: (List.toNonEmpty xs).toList = xs := match xs with
   | [] => (nonEmpty byComputing).impossible

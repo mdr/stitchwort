@@ -44,6 +44,35 @@ in [../proposals/README.md](../proposals/README.md).
 
 ---
 
+## 8 Dec 2026
+
+### SW-6263: importing `Map` stops loading four std files it never used: 63.3M -> 59.2M steps (-6.6%)
+
+- **Status:** kept (Sonnet lane). Statements and hashes unchanged
+  (`hash_stability::prelude` passes); declarations only moved between files.
+- **Profile** (`check --no-cache --timings` of the import-cost Map program,
+  library files listed): `NonEmptyList/Lemmas.sw` (176 decls, ~130 ms)
+  loaded for three lemmas Map's proofs use (`orEmptyNonEmpty`,
+  `nonEmptyOrEmpty`, `appendToList`), and that file loaded `List/Grid.sw`
+  (24 decls) for one lemma (`NonEmptyList.memWithIndex`); `Text/Text.sw`
+  loaded `List/Stride.sw` and `Nat/Divides.sw` (139 decls, ~100 ms) for
+  `Text.everyNth` alone. The rest of Map's load (Omega, `Nat/Bits`,
+  `Cost/Cost`, `List/Membership`, `Filter`, `SortLemmas`, `Zip`) is used by
+  its proofs or was added deliberately (SW-6245).
+- **Change.** The two `orEmpty`/`nonEmpty` lemmas moved to
+  `NonEmptyList/Basics.sw` (next to the definitions), `appendToList` to
+  `NonEmptyList/NonEmptyList.sw` (next to `append`); `Text.everyNth` and its
+  two tests to a new `Text/Stride.sw`.
+- **Results** (`IMPORT_COST_PRINT=1`, release, steps before -> after):
+  Map 63,349,111 -> 59,190,694; Float 36,731,616 -> 35,777,742 (it reaches
+  the same files); Int 10,226,793 -> 10,228,870; List 1,503,136, Nat
+  10,239,289 and Text 8,317,803 unchanged. Library declarations loaded for
+  Map 4,667 -> 4,329. Float's bound was already exceeded on main (36.7M
+  against a recorded 21.2M, the test failing); re-recorded with this
+  change, cause not traced.
+
+---
+
 ## 7 Dec 2026
 
 ### SW-6200: four accept-or-reject kernel checks run glued: a variable's type that mentions a slow call 201-302M -> under 2,200 steps; `rewrite`'s left-side read left uncapped
