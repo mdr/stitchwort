@@ -16,7 +16,6 @@ type Description =
   | OffsetFrom (offset: Place) (origin: LocationName)
   | Between (first: LocationName) (second: LocationName)
 
---| One line of the instructions. A location may be described more than once.
 type Instruction = { location: LocationName, description: Description }
 
 def parseInstructions (input: Text): {Fail} List Instruction := Parse.eachLine input parseInstruction
@@ -66,8 +65,6 @@ instance Place.instVectorSpace: VectorSpace Place Rat := VectorSpace.transport P
 def Place.whole (place: Place): Option (Int, Int) :=
   place.x.toIntChecked.flatMap (x => place.y.toIntChecked.map (y => (x, y)))
 
---| The instruction as an equation on places: `at` fixes the location, `from` fixes its
---| difference from the origin, and a midpoint doubled is the two ends added.
 def Instruction.equation (instruction: Instruction): LinearEquation LocationName Rat Place :=
   let location := instruction.location
   match instruction.description with
@@ -85,7 +82,6 @@ def locationsProblem (instructions: List Instruction): Problem LocationName Plac
     constraints = [..equations.map Constraint.linear, Constraint.linearSystem equations]
   }
 
---| Where the instructions put `location`, which must be a whole point.
 def locate (instructions: List Instruction) (location: LocationName): {Fail} (Int, Int) :=
   match (locationsProblem instructions).deduce with
     | Deduced known =>
