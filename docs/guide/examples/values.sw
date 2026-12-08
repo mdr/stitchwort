@@ -70,7 +70,7 @@ test "its lines" := example.lines == ["L68", "L30", "  R48"]
 -- begin nat
 test "no overflow" := 2 * 1000000000000 * 1000000000000 == 2000000000000000000000000
 test "subtraction stops at zero" := 3 - 5 == 0
-test "division rounds down" := 7 / 2 == 3 ∧ 7 % 2 == 1
+test "division rounds down" := (7 / 2: Nat) == 3 ∧ 7 % 2 == 1
 -- end nat
 
 -- begin int

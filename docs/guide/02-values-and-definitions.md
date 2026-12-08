@@ -145,8 +145,10 @@ To classify a character, use the tests `isAsciiDigit`, `isAsciiLetter`, `isAscii
 ```stitchwort
 test "no overflow" := 2 * 1000000000000 * 1000000000000 == 2000000000000000000000000
 test "subtraction stops at zero" := 3 - 5 == 0
-test "division rounds down" := 7 / 2 == 3 ∧ 7 % 2 == 1
+test "division rounds down" := (7 / 2: Nat) == 3 ∧ 7 % 2 == 1
 ```
+
+`(7 / 2: Nat)` says which division is meant. Written bare, a division of two numerals that doesn't come out even gets a warning, since at `Rat` (see [other number types](#other-number-types)) `7 / 2` is three and a half.
 
 `Int` is the integers, also unbounded. A literal is a `Nat` unless something says otherwise: the expected type, an `Int` operand, or a minus sign. There is no implicit conversion between the two:
 
