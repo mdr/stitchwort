@@ -3,7 +3,7 @@ import Aoc.Year2026.Day07 (..)
 import Aoc.Common (Constraint, Inference, LinearEquation, Problem)
 import Aoc.Common.Proofs (..)
 import Aoc.Common.Proofs.LinearEquation (fromTermsHolds, fromTermsTotal)
-import Std (Add, Bool, Eq, Fail, Int, List, Map, Option, Rat, Result, Set, VectorSpace, Void)
+import Std (Add, Bool, Eq, Fail, List, Map, Option, Rat, Result, Set, VectorSpace, Void)
 
 type Placement = LocationName → Place
 
@@ -193,31 +193,14 @@ theorem Placement.onSome ∀ (placement: Placement) (names: Set LocationName) (n
       rewrite Map.getFromKeys names placement name, Bool.falseOfNotTrue _ named
     Void.impossible (Option.noneNotSome _ (Eq.trans none.flipped got))
 
-theorem Place.ofWhole ∀ (place: Place) (x y: Int)
-    (whole: place.whole = Some (x, y)):
-    place = { x = x.toRat, y = y.toRat } :=
-  match cx: place.x.toIntChecked, cy: place.y.toIntChecked with
-    | Some px, Some py =>
-      let same: (px, py) = (x, y) := Option.someInjective whole
-      let sameX: px = x := Eq.cong Pair.fst same
-      let sameY: py = y := Eq.cong Pair.snd same
-      Place.ext place
-        { x = x.toRat, y = y.toRat }
-        (rewrite <- sameX then Rat.eqOfToIntChecked place.x px cx)
-        (rewrite <- sameY then Rat.eqOfToIntChecked place.y py cy)
-
 theorem locateDeduced ∀ (instructions: List Instruction) (location: LocationName) (known: Map LocationName Place)
     (deduced: (locationsProblem instructions).deduce = Deduced known):
     Fail.toResult (() => locate instructions location)
-      = (Option.toResult (known.get location) "the instructions don't fix where ${location.value} is").flatMap (place =>
-        Option.toResult place.whole "${location.value} isn't at a whole point") :=
+      = Option.toResult (known.get location) "the instructions don't fix where ${location.value} is" :=
   rewrite deduced then
     match g: known.get location with
       | None => byComputing
-      | Some place =>
-        match w: place.whole with
-          | None => byComputing
-          | Some _ => byComputing
+      | Some place => byComputing
 
 theorem locationsLawful ∀ (instructions: List Instruction): (locationsProblem instructions).Lawful :=
   let equations := instructions.map (.equation)
@@ -262,7 +245,7 @@ theorem locationsSolution ∀ (instructions: List Instruction)
   (admits, holdsAll)
 
 theorem locateConflicted ∀ (instructions: List Instruction) (location conflicted: LocationName) (constraint: Nat)
-    (conflict: (locationsProblem instructions).deduce = Conflict conflicted constraint) (answer: (Int, Int)):
+    (conflict: (locationsProblem instructions).deduce = Conflict conflicted constraint) (answer: Place):
     Fail.toResult (() => locate instructions location) ≠ Ok answer :=
   same =>
     let failed: ∃ (message: Text) => Fail.toResult (() => locate instructions location) = Err message :=
@@ -273,49 +256,46 @@ theorem locateConflicted ∀ (instructions: List Instruction) (location conflict
     let (message, err) := failed
     Result.errNotOk (Eq.trans err.flipped same)
 
-theorem locateForced ∀ (instructions: List Instruction) (location: LocationName) (x y: Int) (placement: Placement)
-    (answered: Fail.toResult (() => locate instructions location) = Ok (x, y))
+theorem locateForced ∀ (instructions: List Instruction) (location: LocationName) (answer: Place) (placement: Placement)
+    (answered: Fail.toResult (() => locate instructions location) = Ok answer)
     (obeys: ∀ (instruction ∈ instructions) => placement.Satisfies instruction):
-    placement location = { x = x.toRat, y = y.toRat } :=
+    placement location = answer :=
   let problem := locationsProblem instructions
   let names := problem.variables.toSet
   let byInference: ∀ (inference: Inference LocationName Place) => problem.deduce = inference
-    → placement location = { x = x.toRat, y = y.toRat } :=
+    → placement location = answer :=
     inference d =>
       match inference with
         | Deduced known =>
           let result := Eq.trans (locateDeduced instructions location known d).flipped answered
           match g: known.get location with
             | Some place =>
-              match w: place.whole with
-                | Some (wx, wy) =>
-                  let same: (wx, wy) = (x, y) := Result.okInjective result
-                  let forced :=
-                    Problem.deduceForced problem known
-                      (placement.on names)
-                      location
-                      place
-                      (locationsLawful instructions)
-                      d
-                      (locationsSolution instructions placement obeys)
-                      g
-                  rewrite Placement.onSome placement names location place forced then
-                    Place.ofWhole place x y (Eq.trans w (Eq.cong Some same))
+              let same: place = answer := Result.okInjective result
+              let forced :=
+                Problem.deduceForced problem known
+                  (placement.on names)
+                  location
+                  place
+                  (locationsLawful instructions)
+                  d
+                  (locationsSolution instructions placement obeys)
+                  g
+              rewrite Placement.onSome placement names location place forced then same
         | Conflict conflicted constraint =>
-          Void.impossible (locateConflicted instructions location conflicted constraint d (x, y) answered)
+          Void.impossible (locateConflicted instructions location conflicted constraint d answer answered)
   byInference problem.deduce byComputing
 
-theorem solvePart1Forced ∀ (instructions: List Instruction) (x y: Int) (placement: Placement)
-    (answered: Fail.toResult (() => solvePart1 instructions) = Ok (x, y))
+theorem solvePart1Forced ∀ (instructions: List Instruction) (answer: Place) (placement: Placement)
+    (answered: Fail.toResult (() => solvePart1 instructions) = Ok answer)
     (obeys: ∀ (instruction ∈ instructions) => placement.Satisfies instruction):
-    placement (LocationName "SHOVEL") = { x = x.toRat, y = y.toRat } :=
-  locateForced instructions (LocationName "SHOVEL") x y placement answered obeys
+    placement (LocationName "SHOVEL") = answer :=
+  locateForced instructions (LocationName "SHOVEL") answer placement answered obeys
 
-theorem solvePart2Forced ∀ (instructions: List Instruction) (x y: Int) (placement: Placement)
-    (answered: Fail.toResult (() => solvePart2 instructions) = Ok (x, y))
+theorem solvePart2Forced ∀ (instructions: List Instruction) (answer: Place) (placement: Placement)
+    (answered: Fail.toResult (() => solvePart2 instructions) = Ok answer)
     (obeys: ∀ (instruction ∈ instructions) => placement.Satisfies instruction):
-    placement (LocationName "X") = { x = x.toRat, y = y.toRat } :=
-  locateForced instructions (LocationName "X") x y placement answered obeys
+    placement (LocationName "X") = answer :=
+  locateForced instructions (LocationName "X") answer placement answered obeys
 
 theorem locateConflict ∀ (instructions: List Instruction) (conflicted: LocationName) (constraint: Nat)
     (conflict: (locationsProblem instructions).deduce = Conflict conflicted constraint) (placement: Placement):
@@ -330,29 +310,8 @@ theorem locateConflict ∀ (instructions: List Instruction) (conflicted: Locatio
       conflict
       (locationsSolution instructions placement obeys)
 
-theorem locateNotWhole ∀ (instructions: List Instruction) (location: LocationName)
-    (known: Map LocationName Place) (place: Place)
-    (deduced: (locationsProblem instructions).deduce = Deduced known)
-    (fixed: known.get location = Some place)
-    (notWhole: place.whole = None)
-    (placement: Placement) (obeys: ∀ (instruction ∈ instructions) => placement.Satisfies instruction):
-    (placement location).whole = None :=
-  let names := (locationsProblem instructions).variables.toSet
-  let forced :=
-    Problem.deduceForced
-      (locationsProblem instructions)
-      known
-      (placement.on names)
-      location
-      place
-      (locationsLawful instructions)
-      deduced
-      (locationsSolution instructions placement obeys)
-      fixed
-  rewrite Placement.onSome placement names location place forced then notWhole
-
-theorem locateConsistent ∀ (instructions: List Instruction) (location: LocationName) (x y: Int)
-    (answered: Fail.toResult (() => locate instructions location) = Ok (x, y)):
+theorem locateConsistent ∀ (instructions: List Instruction) (location: LocationName) (answer: Place)
+    (answered: Fail.toResult (() => locate instructions location) = Ok answer):
     ∃ (placement: Placement) => ∀ (instruction ∈ instructions) => placement.Satisfies instruction :=
   let problem := locationsProblem instructions
   let equations := instructions.map (.equation)
@@ -417,5 +376,5 @@ theorem locateConsistent ∀ (instructions: List Instruction) (location: Locatio
                     (holdsOfTotal equation (placement.on names) coversOn totalOn)
               )
         | Conflict conflicted constraint =>
-          Void.impossible (locateConflicted instructions location conflicted constraint d (x, y) answered)
+          Void.impossible (locateConflicted instructions location conflicted constraint d answer answered)
   byInference problem.deduce byComputing
