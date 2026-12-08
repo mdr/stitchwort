@@ -1,5 +1,5 @@
 {
-  "next": 6349,
+  "next": 6350,
   "tickets": [
     {
       "id": 47,
@@ -48662,7 +48662,7 @@
     {
       "id": 6342,
       "title": "[Sonnet] Std: Map's ten map-returning operations (insertWith, insert, remove, alter, adjust, map, filter, liftBinary, mapWithKey, mapMaybe) written as { raw = Map.xQuot … m.raw } with the lift as the helper's whole body so the checker keeps it folded (docs/proposals/quotient-readback.md stage 1); check Stream's two lifts; restate @[time] declarations (Map.insert, insertWith, Set/Time.sw give E-TIME-BOUND with a helper; stop and report if not declarable in std); re-record hashes and pins. Measured in the note: removeNewlyCounted plain 6.7 s -> 0.17 s",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -48764,6 +48764,22 @@
       "labels": [
         "kind:improvement",
         "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6349,
+      "title": "[Fable paper] Review cache stages 1-2 (SW-6330 aa7da4630, SW-6331 5d2444cdb) against docs/proposals/cache-end-state.md §5: can a replayed entry or proof record ever differ from a fresh check? Missed reads, key gaps, validation gaps, admission path, lints/diagnostics, positions, --jobs; findings ranked, with probes where possible (D4024 gate before stage 3)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:review",
+        "impact:high"
       ],
       "epic": "performance",
       "body": "",
