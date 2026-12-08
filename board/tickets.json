@@ -47424,16 +47424,18 @@
     {
       "id": 6272,
       "title": "[DeepSeek] Lint hint: a list converted to a set and straight back (xs.toSet.toList, xs |> .toSet |> .toList) suggests .unique (List.unique, std/List/Distinct.sw; List.memUnique replaces Set.memToListFromList in proofs); the hint says order differs: unique keeps first-occurrence order, toSet.toList sorts, so 'if the order doesn't matter, or first-occurrence order is wanted'. Hint only, no auto-fix (AoC 2018 session, relaying Matt)",
-      "status": "doing",
-      "agent": "",
-      "where": "",
+      "status": "review",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6272",
       "labels": [
         "lint"
       ],
       "body": "",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "8fed45df1"
+      ]
     },
     {
       "id": 6273,
