@@ -150,7 +150,7 @@ impl Elaborator {
             }
         }
         if home.is_some() {
-            for (ns, keys) in self.session.project_declared.iter() {
+            for (ns, keys) in self.session.project.for_doc_links().all_declared() {
                 if unused(ns) {
                     keys.iter().for_each(|key| consider(key));
                 }
@@ -189,7 +189,12 @@ impl Elaborator {
     fn project_owner<'k>(&self, key: &'k str) -> Option<&'k str> {
         let mut end = key.len();
         while let Some(dot) = key[..end].rfind('.') {
-            if self.session.project_namespaces.contains(&key[..dot]) {
+            if self
+                .session
+                .project
+                .for_doc_links()
+                .is_namespace(&key[..dot])
+            {
                 return Some(&key[..dot]);
             }
             end = dot;
@@ -213,12 +218,16 @@ impl Elaborator {
     /// Whether project namespace `ns`'s files declare `key`, or a key
     /// under it (`key` is then a namespace, a type's say).
     fn declares(&self, ns: &str, key: &str) -> bool {
-        self.session.project_declared.get(ns).is_some_and(|keys| {
-            keys.contains(key)
-                || keys
-                    .iter()
-                    .any(|k| k.strip_prefix(key).is_some_and(|r| r.starts_with('.')))
-        })
+        self.session
+            .project
+            .for_doc_links()
+            .declared(ns)
+            .is_some_and(|keys| {
+                keys.contains(key)
+                    || keys
+                        .iter()
+                        .any(|k| k.strip_prefix(key).is_some_and(|r| r.starts_with('.')))
+            })
     }
 
     /// Whether `key` is declared, or is a namespace, for the links of
@@ -228,7 +237,7 @@ impl Elaborator {
     /// and adds no dependency. Without a `home` (`doc`, the index), what
     /// is loaded counts too.
     fn is_known_key(&self, key: &str, home: Option<&Home>) -> bool {
-        if self.session.project_prefixes.contains(key) {
+        if self.session.project.for_doc_links().is_prefix(key) {
             return true;
         }
         if let Some(ns) = self.project_owner(key) {

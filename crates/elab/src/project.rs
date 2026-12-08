@@ -4,7 +4,6 @@
 //! which namespaces a namespace uses.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
 
 use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_syntax::ast::{Decl, Module};
@@ -232,25 +231,16 @@ impl Elaborator {
     /// Tells the elaborator which namespaces the project has (call before
     /// the pre-pass and before checking).
     pub fn set_project_namespaces(&mut self, names: impl IntoIterator<Item = String>) {
-        let namespaces: BTreeSet<String> = names.into_iter().collect();
-        self.session.project_prefixes = Arc::new(
-            (namespaces.iter())
-                .flat_map(|name| {
-                    name.match_indices('.')
-                        .map(|(i, _)| name[..i].to_string())
-                        .chain(std::iter::once(name.clone()))
-                        .collect::<Vec<_>>()
-                })
-                .collect(),
-        );
-        self.session.project_namespaces = Arc::new(namespaces);
+        self.session
+            .project
+            .set_namespaces(names.into_iter().collect());
     }
 
     /// What `import N (..)` brings from each project namespace (call after
     /// [`Self::set_project_namespaces`], before the pre-pass and checking).
     /// A namespace whose files didn't parse has no entry.
     pub fn set_project_names(&mut self, names: BTreeMap<String, BTreeSet<String>>) {
-        self.session.project_names = Arc::new(names);
+        self.session.project.set_names(names);
     }
 
     /// Where each project namespace's first syntax error is, if it has one:
@@ -261,11 +251,9 @@ impl Elaborator {
         &mut self,
         errors: BTreeMap<String, Option<stitchwort_syntax::Span>>,
     ) {
-        self.session.project_syntax_errors = Arc::new(errors);
+        self.session.project.set_syntax_errors(errors);
     }
 
-    /// What the project pre-pass says `import N (..)` brings from namespace
-    /// `ns`, if its files parsed.
     /// The keys each project namespace whose files parsed declares
     /// ([`sketch::declared_in`], with the namespace), for doc links (call
     /// with [`Self::set_project_names`]).
@@ -273,11 +261,13 @@ impl Elaborator {
         &mut self,
         declared: BTreeMap<String, stitchwort_core::collections::HashSet<String>>,
     ) {
-        self.session.project_declared = Arc::new(declared);
+        self.session.project.set_declared(declared);
     }
 
+    /// What the project pre-pass says `import N (..)` brings from namespace
+    /// `ns`, if its files parsed.
     pub fn project_names(&self, ns: &str) -> Option<&BTreeSet<String>> {
-        self.session.project_names.get(ns)
+        self.session.project.names_of(ns)
     }
 
     /// The project namespaces `ns` uses directly, each with the first place
@@ -355,8 +345,8 @@ impl Elaborator {
                         Some(k)
                             if self
                                 .session
-                                .project_prefixes
-                                .contains(&format!("{k}.{}", item.text)) =>
+                                .project
+                                .is_prefix(&format!("{k}.{}", item.text)) =>
                         {
                             qualifiers[f]
                                 .entry(local.as_str())
@@ -427,7 +417,7 @@ impl Elaborator {
                 for (item, _) in &import.items {
                     if let Some(k) = target {
                         let key = format!("{k}.{}", item.text);
-                        if self.session.project_namespaces.contains(&key) && key != ns_name {
+                        if self.session.project.is_namespace(&key) && key != ns_name {
                             found(key, item.span);
                         }
                     }
@@ -463,15 +453,10 @@ impl Elaborator {
     /// The longest project namespace `Q` with `path == Q` (if `equal`) or
     /// `path` starting with `Q.`.
     pub(crate) fn longest_namespace(&self, path: &str, equal: bool) -> Option<String> {
-        let namespaces = &self.session.project_namespaces;
-        if equal && namespaces.contains(path) {
+        if equal && self.session.project.is_namespace(path) {
             return Some(path.to_string());
         }
-        // Each `Q.` prefix ends just before a `.`; try the longest first.
-        path.rmatch_indices('.')
-            .map(|(i, _)| &path[..i])
-            .find(|q| namespaces.contains(*q))
-            .map(str::to_string)
+        self.session.project.owner(path)
     }
 }
 
@@ -586,7 +571,7 @@ impl QualifierLevels for PrePass<'_, '_> {
 
     fn own_namespace(&self, first: &str) -> bool {
         first != STD
-            && !self.e.session.project_prefixes.contains(first)
+            && !self.e.session.project.is_prefix(first)
             && !self.library_namespace(first)
             && self
                 .qualified
@@ -595,7 +580,7 @@ impl QualifierLevels for PrePass<'_, '_> {
     }
 
     fn project_namespace(&self, first: &str) -> bool {
-        self.e.session.project_prefixes.contains(first)
+        self.e.session.project.is_prefix(first)
     }
 
     fn library_namespace(&self, _: &str) -> bool {

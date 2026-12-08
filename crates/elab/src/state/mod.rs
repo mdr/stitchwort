@@ -36,6 +36,7 @@ mod options;
 mod owners;
 pub(crate) mod paths;
 mod presentation;
+pub(crate) mod project_names;
 mod session;
 mod table;
 mod tables;

@@ -1065,8 +1065,8 @@ fn the_digest_of_a_fixed_project_is_pinned() {
     );
 }
 
-const PINNED_A: &str = "146dbdf3b5772eff262c36198a054b320f907237f58f71e4c6dbf518094d3438";
-const PINNED_B: &str = "76409290cc4425cb9b768944133c30720714a2a5688c3a233f0f0bd2cb925c8e";
+const PINNED_A: &str = "8db7ec7365bca4e10283cf5c85316777a2d36ab639b885b9dff416701c5b34a8";
+const PINNED_B: &str = "85bdb2f11f01ad7c57972f1e932afb0a9017273aa38361217a1a3aa8e22a86ec";
 
 /// Rule 4 end to end: `W-MODULE-NAME` in `B` labels `A.a`'s position, so
 /// `B`'s entry holds a position in `A`'s file and records its text. A

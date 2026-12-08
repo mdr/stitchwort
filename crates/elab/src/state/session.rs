@@ -24,23 +24,12 @@ use crate::{cache, library, project};
 
 #[derive(Default)]
 pub struct Session {
-    /// The project's namespaces (`project::set_project_namespaces`). Set
-    /// whole, never changed: shared with the marks.
-    pub(crate) project_namespaces: Arc<BTreeSet<String>>,
-    /// Every prefix of a project namespace's name, the namespace included.
-    pub(crate) project_prefixes: Arc<BTreeSet<String>>,
-    /// What `import N (..)` brings from each project namespace whose files
-    /// parsed (`project::set_project_names`).
-    pub(crate) project_names: Arc<BTreeMap<String, BTreeSet<String>>>,
-    /// The keys each project namespace whose files parsed declares, as its
-    /// files' syntax tells (`project::set_project_declared`): what doc
-    /// links see of a project namespace, loaded or not (SW-4827).
-    pub(crate) project_declared: Arc<BTreeMap<String, HashSet<String>>>,
-    /// For each project namespace with syntax errors, where the first one is
-    /// (`project::set_project_syntax_errors`): an import from it that names
-    /// a declaration it no longer has says so, instead of that the name is
-    /// unknown (docs/proposals/tests-with-errors.md §4.2). Set whole.
-    pub(crate) project_syntax_errors: Arc<BTreeMap<String, Option<stitchwort_syntax::Span>>>,
+    /// The project's namespaces, what each brings and declares, and which
+    /// have syntax errors (`project::set_project_namespaces` and the
+    /// setters after it), read only through accessors that record what a
+    /// namespace's elaboration asked, for its cache entry. Set whole, never
+    /// changed: shared with the marks.
+    pub(crate) project: super::project_names::ProjectNames,
     /// Where `include` reads from, and where each source file is in it
     /// (`project::read_include`). Without them `include` is
     /// `E-INCLUDE-UNAVAILABLE`. The host sets it as it loads a project or
@@ -164,11 +153,7 @@ pub struct Session {
 /// What a rewind mark keeps of a [`Session`]: the bookkeeping a later load
 /// can change.
 pub(crate) struct Mark {
-    project_namespaces: Arc<BTreeSet<String>>,
-    project_prefixes: Arc<BTreeSet<String>>,
-    project_names: Arc<BTreeMap<String, BTreeSet<String>>>,
-    project_declared: Arc<BTreeMap<String, HashSet<String>>>,
-    project_syntax_errors: Arc<BTreeMap<String, Option<stitchwort_syntax::Span>>>,
+    project: super::project_names::Mark,
     include_files: Option<Rc<dyn project::IncludeFiles>>,
     library: Option<library::LibraryState>,
     namespace_sources: Arc<HashMap<String, cache::Key>>,
@@ -182,11 +167,7 @@ pub(crate) struct Mark {
 impl Session {
     pub(crate) fn mark(&self) -> Mark {
         let Session {
-            project_namespaces,
-            project_prefixes,
-            project_names,
-            project_declared,
-            project_syntax_errors,
+            project,
             include_files,
             library,
             namespace_sources,
@@ -224,11 +205,7 @@ impl Session {
             derive_waiting,
         } = self;
         Mark {
-            project_namespaces: project_namespaces.clone(),
-            project_prefixes: project_prefixes.clone(),
-            project_names: project_names.clone(),
-            project_declared: project_declared.clone(),
-            project_syntax_errors: project_syntax_errors.clone(),
+            project: project.mark(),
             include_files: include_files.clone(),
             library: library.clone(),
             namespace_sources: namespace_sources.clone(),
@@ -242,11 +219,7 @@ impl Session {
 
     pub(crate) fn rewind(&mut self, mark: &Mark) {
         let Session {
-            project_namespaces,
-            project_prefixes,
-            project_names,
-            project_declared,
-            project_syntax_errors,
+            project,
             include_files,
             library,
             namespace_sources,
@@ -280,11 +253,7 @@ impl Session {
             interface_entry: _,
             derive_waiting,
         } = self;
-        *project_namespaces = mark.project_namespaces.clone();
-        *project_prefixes = mark.project_prefixes.clone();
-        *project_names = mark.project_names.clone();
-        *project_declared = mark.project_declared.clone();
-        *project_syntax_errors = mark.project_syntax_errors.clone();
+        project.rewind(&mark.project);
         *include_files = mark.include_files.clone();
         *library = mark.library.clone();
         *namespace_sources = mark.namespace_sources.clone();
@@ -322,11 +291,7 @@ impl Session {
     pub(crate) fn fresh_mark(&self) -> FreshMark {
         let Session {
             // Put back by a rewind.
-            project_namespaces: _,
-            project_prefixes: _,
-            project_names: _,
-            project_declared: _,
-            project_syntax_errors: _,
+            project: _,
             include_files: _,
             include_locations: _,
             library: _,
@@ -386,11 +351,7 @@ impl Session {
     /// `broken_tests` and `failed_decls` whole), so the others are cut.
     pub(crate) fn rewind_fresh(&mut self, mark: &FreshMark) {
         let Session {
-            project_namespaces: _,
-            project_prefixes: _,
-            project_names: _,
-            project_declared: _,
-            project_syntax_errors: _,
+            project: _,
             include_files: _,
             include_locations: _,
             library: _,
