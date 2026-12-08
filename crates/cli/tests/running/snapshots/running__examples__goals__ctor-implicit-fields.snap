@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[GOAL] Goal: in `twoMore`
+    ╭─[ goals/ctor-implicit-fields.sw:10:91 ]
+    │
+ 10 │ theorem twoMore ∀ (x y: Nat) (v: Seq Nat n): SCons x (SCons y v) = SCons y (SCons x v) := ?
+    │                                                                                           ┬  
+    │                                                                                           ╰── n: Nat
+    │                                                                                               x: Nat
+    │                                                                                               y: Nat
+    │                                                                                               v: Seq Nat n
+    │                                                                                               ⊢ SCons x (SCons y v) = SCons y (SCons x v)
+────╯
+[GOAL] Goal: in `closed`
+    ╭─[ goals/ctor-implicit-fields.sw:12:81 ]
+    │
+ 12 │ theorem closed: (SCons 1 (SCons 2 SNil): Seq Nat 2) = SCons 1 (SCons 2 SNil) := ?
+    │                                                                                 ┬  
+    │                                                                                 ╰── ⊢ SCons 1 (SCons 2 SNil) = SCons 1 (SCons 2 SNil)
+────╯

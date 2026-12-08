@@ -1653,16 +1653,20 @@ impl<'g> Printer<'g> {
                 }
                 // After a constructor declared with brackets, braces are a
                 // record argument like any other: `Cons { x = 1 } rest`.
-                for arg in args {
+                // Implicit fields are filled in by the compiler, as an
+                // application's implicit arguments are, so they are left
+                // out unless asked for: `VCons x xs`, not `VCons n x xs`.
+                let mut shown_any = false;
+                for (k, arg) in args.iter().enumerate() {
+                    if !self.show_hidden.get() && ctor.implicit.get(k) == Some(&true) {
+                        continue;
+                    }
+                    shown_any = true;
                     let shown = self.print_part(names, arg, Prec::Atom);
                     text.push(' ');
                     text.push_str(&shown);
                 }
-                let prec = if args.is_empty() {
-                    Prec::Atom
-                } else {
-                    Prec::App
-                };
+                let prec = if !shown_any { Prec::Atom } else { Prec::App };
                 (text, prec)
             }
             _ => unreachable!("`go_node` sends only ctor forms here"),
