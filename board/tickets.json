@@ -47318,7 +47318,7 @@
     {
       "id": 6265,
       "title": "[Sonnet] Multi-parameter interfaces stage 3: std Pair.instAdd/instSub/instNeg/instVectorSpace, tests at (Rat, Rat) (multi-parameter-interfaces.md §9; after SW-6054)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
