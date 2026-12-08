@@ -48662,7 +48662,7 @@
     {
       "id": 6342,
       "title": "[Sonnet] Std: Map's ten map-returning operations (insertWith, insert, remove, alter, adjust, map, filter, liftBinary, mapWithKey, mapMaybe) written as { raw = Map.xQuot … m.raw } with the lift as the helper's whole body so the checker keeps it folded (docs/proposals/quotient-readback.md stage 1); check Stream's two lifts; restate @[time] declarations (Map.insert, insertWith, Set/Time.sw give E-TIME-BOUND with a helper; stop and report if not declarable in std); re-record hashes and pins. Measured in the note: removeNewlyCounted plain 6.7 s -> 0.17 s",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -48670,10 +48670,13 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "Orchestrator's call, 8 Dec: helpers add one real call, so the closed-form time bounds (Map.insertTimeAtMost +5→+6, insertWithTimeAtMost +4→+5, and the Set/Bag ones that follow) rise by the smallest constant that checks, with no other statement change (D2364: weakened statements are checked by the orchestrator line by line at review). Not option 2, which would hide a real call from the time model.",
+      "body": "Orchestrator's call, 8 Dec: helpers add one real call, so the closed-form time bounds (Map.insertTimeAtMost +5→+6, insertWithTimeAtMost +4→+5, and the Set/Bag ones that follow) rise by the smallest constant that checks, with no other statement change (D2364: weakened statements are checked by the orchestrator line by line at review). Not option 2, which would hide a real call from the time model.\n\nMerged 8 Dec. Ten helpers; Stream needs none. Statements +1 (extra real call), checked by orchestrator line by line: Map.insertTimeAtMost 5→6, insertWithTimeAtMost 4→5, Set.insertTimeAtMost 7→8, Set.foldInsert/fromList/fromListLength 8→9, Set.insertTimeBound/fromListTimeBound +1, method-cost example 4 theorems +1; aoc Day03 Cost.sw fromTreesAtMost 8→9, squareLogTotal/countFromTreesAtMost 571→572, part1/part2AtMost 575→576 (same O-class). Aoc.Common: removeNewlyShrunkCounted 1.10→0.07 s, Shape 1.05→0.01, Admits 0.64→0.04, Counted 0.45→0.01 s. Map import 59.2M→56.8M. Model result: Sonnet, worked (one stop for a statement call), 20 min (est. 60).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "0005830c7",
+        "4238daeab"
+      ]
     },
     {
       "id": 6343,
