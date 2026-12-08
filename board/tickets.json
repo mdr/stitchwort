@@ -1,5 +1,5 @@
 {
-  "next": 6309,
+  "next": 6310,
   "tickets": [
     {
       "id": 47,
@@ -48009,7 +48009,7 @@
     {
       "id": 6303,
       "title": "[Opus] Bug: a second type with an Add.transport instance in the same file makes the first type's VectorSpace instance fail E-INSTANCE-SUPER ('the Neg Point inside Point.instVectorSpace … can't find one') though Point.instNeg is declared; repro in docs/proposals/iso-transport.md appendix (guess: validation order / valid flag, interfaces.rs ~1373) (SW-6302 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -48017,10 +48017,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Merged 8 Dec. Cause: instance interfaces looked up before lazy std loads stayed Pending, so instance_edges had no VectorSpace->Neg/Sub/Add edges; reresolve_loaded_instance_names before instance_edges. Segment-from-Point now works. Follow-up SW-6309. Model result: Opus, worked, 18 min (est. 50).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "69f4566b8"
+      ]
     },
     {
       "id": 6304,
@@ -48097,6 +48099,22 @@
         "impact:low"
       ],
       "epic": "std-library",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6309,
+      "title": "[Sonnet] module.rs: is_super_of / mentions_global treat an unresolved (Pending) library item as having no parents; audit every read of item.interface/item.head before the loads, and assert or re-resolve (SW-6303 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-08",
       "updated": "2026-12-08",
