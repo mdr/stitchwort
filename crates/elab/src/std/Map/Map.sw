@@ -2794,7 +2794,7 @@ def Map.insertWithQuotTime [auto ord: Ord k] (key: k) (value: v) (f: v → v →
     (fTime: v → v → Nat) (compareTime: k → k → Nat):
     Nat :=
   let m: Map k v := { raw = q }
-  m.levels * (m.maxCost (kk vv => compareTime key kk + fTime value vv) + 35) + 2
+  m.levels * (m.maxCost (kk vv => compareTime key kk + fTime value vv) + 35) + 3
 
 --| `Map.insertWithQuotTime`, and the call of `Map.insertWith` itself (a
 --| record around the helper, and one more call to read its field).
@@ -2852,11 +2852,14 @@ theorem Map.sizeInsertWithAbove ∀ [auto ord: Ord k] (m: Map k v) (key: k) (val
 theorem Map.insertWithTimeAtMost ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v) (f: v → v → v)
     (fTime: v → v → Nat) (compareTime: k → k → Nat) (bound: Nat)
     (cheap: ∀ (kk: k) (vv: v) => compareTime key kk + fTime value vv ≤ bound):
-    Map.insertWithTime m key value f fTime compareTime ≤ (3 * Nat.log2 (m.size + 1) + 3) * (bound + 35) + 4 :=
-  let top := m.foldLeft 0 (most kk vv => Nat.max most (compareTime key kk + fTime value vv))
-  let most := Map.foldMaxAtMost m (kk vv => compareTime key kk + fTime value vv) bound cheap
-  let wider := Cost.mulLe (3 * Nat.log2 (m.size + 1) + 3) (top + 35) (bound + 35) (arithmetic [most])
-  arithmetic [wider]
+    Map.insertWithTime m key value f fTime compareTime ≤ (3 * Nat.log2 (m.size + 1) + 3) * (bound + 35) + 5 :=
+  match m with
+    | { raw = q } =>
+      let n: Map k v := { raw = q }
+      let top := n.foldLeft 0 (most kk vv => Nat.max most (compareTime key kk + fTime value vv))
+      let most := Map.foldMaxAtMost n (kk vv => compareTime key kk + fTime value vv) bound cheap
+      let wider := Cost.mulLe (3 * Nat.log2 (n.size + 1) + 3) (top + 35) (bound + 35) (arithmetic [most])
+      arithmetic [wider]
 
 -- Lookup, plain insertion and size
 
@@ -2960,15 +2963,17 @@ theorem Map.insertQuotTimeBound ∀ [auto ord: Ord k] (key: k) (value: v) (q: Qu
 theorem Map.insertTimeAtMost ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v)
     (compareTime: k → k → Nat) (bound: Nat)
     (cheap: ∀ (kk: k) => compareTime key kk ≤ bound):
-    Map.insert.time m key value compareTime ≤ (3 * Nat.log2 (m.size + 1) + 3) * (bound + 35) + 5 :=
-  let most := Map.foldMaxAtMost m (kk vv => compareTime key kk) bound (kk vv => cheap kk)
-  let wider :=
-    Cost.mulLe
-      (3 * Nat.log2 (m.size + 1) + 3)
-      (m.maxCost (kk vv => compareTime key kk) + 35)
-      (bound + 35)
-      (arithmetic [most])
-  arithmetic [wider]
+    Map.insert.time m key value compareTime ≤ (3 * Nat.log2 (m.size + 1) + 3) * (bound + 35) + 6 :=
+  match m with
+    | { raw = q } =>
+      let most := Map.foldMaxAtMost { raw = q } (kk vv => compareTime key kk) bound (kk vv => cheap kk)
+      let wider :=
+        Cost.mulLe
+          (3 * Nat.log2 (({ raw = q }: Map k v).size + 1) + 3)
+          (({ raw = q }: Map k v).maxCost (kk vv => compareTime key kk) + 35)
+          (bound + 35)
+          (arithmetic [most])
+      arithmetic [wider]
 
 --| Inserting never takes an entry away.
 theorem Map.sizeInsertAbove ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v): m.size ≤ (m.insert key value).size :=

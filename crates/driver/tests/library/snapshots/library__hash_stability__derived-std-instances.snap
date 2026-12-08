@@ -11,4 +11,4 @@ Main.test "the kinds of a path" c1c7539dfe2a63ce88fbe4da3fd0ceda25824dec03427ffa
 Main.test "file errors compare by constructor, then by what they carry" 49f72fd6339ff1ff51a32f373b84e9a3925cbd2d02e7ace71c8dcd54013f7d63
 Main.test "entries and file information compare" 6f92554aefd11c4350f66de1147325fca3132cbf9abaaaa8f54ce4e0f789bd41
 Main.test "paths order by parts, then relative before absolute" a0c1454ae29ee4a4a71a5b47a89297a79342518e56f5eb6b685068a4c9161d0c
-Main.test "disks compare" a26d227113321f08acd383a717ace5b716b747e6ebb526b74ca997b5fe6fad7e
+Main.test "disks compare" edff4c49265858a0cbf77a265fddbfe31634758eff5d11958aa813e1e11d04b5

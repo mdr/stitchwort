@@ -129,21 +129,21 @@ type Place = Spot
 
 theorem fromListAtMost ∀ (spots: Spots):
     Set.fromList.time spots Ord.compare.cost
-      ≤ ((3 * Nat.log2 (spots.length + 1) + 3) * (11 + 35) + 8) * spots.length + 6 :=
+      ≤ ((3 * Nat.log2 (spots.length + 1) + 3) * (11 + 35) + 9) * spots.length + 6 :=
   let bound := Set.fromListTimeAtMostLength spots Ord.compare.cost 11 (a b => Spot.compareCostAtMost a b)
   bound
 
 theorem placesAtMost ∀ (places: List Place):
     Set.fromList.time places Ord.compare.cost
-      ≤ ((3 * Nat.log2 (places.length + 1) + 3) * (11 + 35) + 8) * places.length + 6 :=
+      ≤ ((3 * Nat.log2 (places.length + 1) + 3) * (11 + 35) + 9) * places.length + 6 :=
   arithmetic [Set.fromListTimeAtMostLength places Ord.compare.cost 11 (a b => Spot.compareCostAtMost a b)]
 
 theorem placesAtMostApplied ∀ (places: List Place):
     Set.fromList.time places (a b => Ord.compare.cost a b)
-      ≤ ((3 * Nat.log2 (places.length + 1) + 3) * (11 + 35) + 8) * places.length + 6 :=
+      ≤ ((3 * Nat.log2 (places.length + 1) + 3) * (11 + 35) + 9) * places.length + 6 :=
   arithmetic [Set.fromListTimeAtMostLength places (a b => Ord.compare.cost a b) 11 (a b => Spot.compareCostAtMost a b)]
 
 theorem placesAtMostBare ∀ (places: List Place):
     Set.fromList.time places Ord.compare.cost
-      ≤ ((3 * Nat.log2 (places.length + 1) + 3) * (11 + 35) + 8) * places.length + 6 :=
+      ≤ ((3 * Nat.log2 (places.length + 1) + 3) * (11 + 35) + 9) * places.length + 6 :=
   arithmetic [Set.fromListTimeAtMostLength places Ord.compare.cost 11 Spot.compareCostAtMost]
