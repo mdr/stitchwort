@@ -250,6 +250,31 @@ fn rat_remainder(cx: &Ctx) -> Diagnostic {
     .with_note("`/` on `Rat` is exact, so there is no remainder")
 }
 
+/// The title for an operator that the type doesn't have: the std number
+/// types that have it out of the box, in the order "Numbers" in
+/// docs/syntax.md gives them (`Nat`, `Int`, `Float`, `Rat`).
+///
+/// The instances can't be the source: `+`, `-`, `*`, `<` and `<=` work on
+/// any type with the instance, including a type whose instance is in a file
+/// that isn't loaded, and the loaded ones include pairs, lists and the
+/// like. So this is std's static list of number types: `+ - * / < <=` on
+/// all four, and `%` on all but `Rat`. A custom type's own instance is the
+/// notes' business ("on other types `+` is `Add.add`, ...").
+fn operator_title(op: &str) -> String {
+    if op == "%" {
+        "`%` works on `Nat`, `Int` and `Float`".to_string()
+    } else {
+        format!("`{op}` works on `Nat`, `Int`, `Float` and `Rat`")
+    }
+}
+
+/// The title for a prefix `-` that the type doesn't have: `Nat` has no
+/// negatives, and nor has `Float` a `Neg` instance, but its `-x` is a
+/// primitive.
+fn neg_title() -> String {
+    "prefix `-` works on `Int`, `Float` and `Rat`".to_string()
+}
+
 // Literals
 
 /// `k` or `-k`, for a numeral `k`: the number, whether it's negative, and
@@ -2008,9 +2033,9 @@ impl crate::queue::Check for NumberGroup {
                 _ => top.map_or("-", op_text),
             };
             let title = if missing == Some("Neg") {
-                "prefix `-` works on `Int` and `Float`".to_string()
+                neg_title()
             } else {
-                format!("`{op}` works on `Nat` and `Int`")
+                operator_title(op)
             };
             let error = cx.error(
                 "E-TYPE-MISMATCH",
@@ -2205,13 +2230,13 @@ fn infer_leaf(
 fn unsupported_leaf(cx: &Ctx, g: &Group, i: usize, ty: &Value, why: Unsupported) -> Diagnostic {
     let (missing, notes) = why;
     let title = if missing == Some("Neg") {
-        "prefix `-` works on `Int` and `Float`".to_string()
+        neg_title()
     } else {
         let op = match g.leaves[i].op {
             "+" | "*" | "<" | "<=" => g.numeric_only.unwrap_or(g.leaves[i].op),
             op => op,
         };
-        format!("`{op}` works on `Nat` and `Int`")
+        operator_title(op)
     };
     let span = g.leaves[i].expr.span();
     let error = Diagnostic::error("E-TYPE-MISMATCH", title)
@@ -2654,7 +2679,7 @@ fn negation(cx: &mut Ctx, t: &Value, kind: Option<Kind>, x: Term) -> Result<Term
     if kind.is_none() {
         return Err(cx.error(
             "E-TYPE-MISMATCH",
-            "prefix `-` works on `Int` and `Float`",
+            neg_title(),
             format!("this is on `{}`", cx.show(t)),
         ));
     }
@@ -2754,7 +2779,7 @@ fn operator(
     let Some(kind) = kind else {
         return Err(cx.error(
             "E-TYPE-MISMATCH",
-            format!("`{}` works on `Nat` and `Int`", op_text(op)),
+            operator_title(op_text(op)),
             format!("this is on `{}`", cx.show(t)),
         ));
     };

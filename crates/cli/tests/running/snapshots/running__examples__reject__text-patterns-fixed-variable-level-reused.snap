@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-TYPE-MISMATCH] Error: `+` works on `Nat` and `Int`
+[E-TYPE-MISMATCH] Error: `+` works on `Nat`, `Int`, `Float` and `Rat`
    ╭─[ reject/text-patterns-fixed-variable-level-reused.sw:6:73 ]
    │
  6 │   let p := (fun x => match x with | "a" => 1 | _ => 0, fun (y: Text) => y + 1)
