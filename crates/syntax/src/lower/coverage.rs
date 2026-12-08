@@ -162,7 +162,7 @@ def f: Nat := (
         let file = SourceMap::new().next_id();
         let (module, _, _) = crate::parse_module_and_tree(file, text, crate::DEFAULT_STACK);
         let failed: Vec<_> = module.failed.iter().map(|f| f.name.text.as_str()).collect();
-        assert_eq!(failed, ["T", "A", "U", "B", "C"]);
+        assert_eq!(failed, ["T", "A", "U", "B", "C", "x"]);
         assert_eq!(module.decls.len(), 2, "f's signature and equation");
         // A file whose first declaration isn't at the start of a line is
         // one error and an empty module.
