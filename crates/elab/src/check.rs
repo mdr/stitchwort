@@ -11498,7 +11498,8 @@ struct Propagation<'a> {
     supply: Supply,
     snapshot: crate::undo::Snapshot,
     by_holes: bool,
-    /// Matched only against the expected type as written ([`as_named`]).
+    /// Matched only against the expected type as written ([`as_named`], or
+    /// by the unknown arguments of two calls of one definition).
     by_named: bool,
     /// Matched not by `_`s but by the arguments of the two calls, the plain
     /// comparison having failed.
@@ -11697,8 +11698,18 @@ fn propagation_plan<'a>(
     // ability's `t` in `Parse.readsThen`) among them, so each argument is
     // checked against a type that can't fail early, and a lambda is checked
     // in place, fails, and is checked again (SW-3281).
+    // A call of the same definition as the goal as written, an unknown of
+    // the call blocking what its type computes to, meets the goal by its
+    // arguments: `lawfulOfPermits _ _ (…)` against `X.Lawful holds`, with
+    // `X` a record, computes to a `?p.narrow s c` that no pattern solves
+    // from what `X.narrow s c` computes to, but `?p` is `X`. Left to the
+    // comparison at the end, the lambda would be checked with `?p` unknown,
+    // where a `match` inside it can't refine what mentions `?p`, and `?p`
+    // is left unsolved (SW-6253).
     let plain = crate::undo::unify(cx, &written, expected)?;
-    let by_named = !plain && as_named(cx, &written, expected, named)?;
+    let by_named = !plain
+        && (as_named(cx, &written, expected, named)?
+            || crate::undo::unify_by_unknown_arguments(cx, &written, named)?);
     let plain = plain || by_named;
     let by_arguments = !plain
         && (by_holes || cx.e.decl.no_argument_propagation.get() == 0)
