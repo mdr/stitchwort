@@ -504,6 +504,7 @@ impl Elaborator {
         // instances after what the rest of them uses: their uses of syntax
         // (`if`, `<=`) refer to declarations no name does.
         if !self.unit.loading_prelude {
+            self.reresolve_loaded_instance_names(&items);
             self.instance_edges(&items);
         }
         let order = self.components();
@@ -2494,6 +2495,41 @@ impl Elaborator {
             }
             _ => self.data_namespace(head),
         }
+    }
+
+    /// An instance's interface and head are looked up when the module's
+    /// declarations are collected, before the library files it needs are
+    /// loaded, so one in such a file is still `Pending` then. Looked up
+    /// again once loaded: `instance_edges` reads an interface's
+    /// superclasses from its checked declaration, and a `Pending` one has
+    /// none, which left `VectorSpace Point Rat` unordered against `Neg
+    /// Point` (SW-6303).
+    fn reresolve_loaded_instance_names(&mut self, items: &[Item]) {
+        for (index, item) in items.iter().enumerate() {
+            let Decl::Signature {
+                ty, instance: true, ..
+            } = item.decl
+            else {
+                continue;
+            };
+            let info = &self.unit.module.items[index];
+            let pending = |g: Option<Global>| matches!(g, Some(Global::Pending(..)));
+            if !pending(info.interface) && !pending(info.head) {
+                continue;
+            }
+            self.unit.module.file = Some(info.file);
+            if pending(self.unit.module.items[index].interface)
+                && let Some(head) = result_head(ty)
+            {
+                self.unit.module.items[index].interface = self.named(&head.text).map(|(g, _)| *g);
+            }
+            if pending(self.unit.module.items[index].head) {
+                self.unit.module.items[index].head = instance_head(ty)
+                    .and_then(|n| self.named(&n.text))
+                    .map(|(g, _)| *g);
+            }
+        }
+        self.unit.module.file = None;
     }
 
     /// Instances are found by type, so nothing names them where they're
