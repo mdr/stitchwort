@@ -26,7 +26,10 @@
 //! proofs, and the helpers private to them), the rows of the elaborator's
 //! tables (`Tables::encode_since`), the names it declared, the imports its
 //! lookups used, which item declared each helper, the hashes of its
-//! declarations, and its warnings. Declarations outside it are named by
+//! declarations, and its warnings; and what the proofs read besides
+//! declarations: the files they `include`d (path and text hash) and the
+//! questions they asked of the project's namespace list (with answers).
+//! Declarations outside it are named by
 //! path and interface hash; positions are kept from the start of the
 //! theorem's text, and one outside it can't be written. A record is written
 //! as soon as the component is checked (no error, no open goal, not relying
@@ -36,12 +39,32 @@
 //! (V3, V4); every declaration the record names is there, final, not a
 //! stand-in and not unfinished, with the interface hash it had (V2); the
 //! statements the record was made with hash as the ones just checked do
-//! (V1). Then the helpers are declared and every proof admitted through the
-//! kernel's trusted admission (`check::admit_trusted_def`,
-//! `check::admit_trusted_group`), and the rest is put back. A refusal is
+//! (V1); every file the record included has the text it had, and every
+//! question it asked has the answer it had (as a namespace entry's are
+//! checked). Then the helpers are declared and every proof admitted through
+//! the kernel's trusted admission (`check::admit_trusted_def`,
+//! `check::admit_trusted_group`), and the rest is put back, the included
+//! files and the questions too: they go into the unit's include trace and
+//! the namespace's recording, so the namespace's entry written afterwards
+//! lists them as if the proofs had been elaborated (SW-6350). A refusal is
 //! undone and the proof elaborated. `check --recheck` reads no record.
 //! The record's warnings include its lints, which aren't found again:
 //! some read facts noted while the proof was elaborated.
+//!
+//! **What a namespace entry's `PreOut` keeps, against a replay.** Each of
+//! its fields is either put back by replay or doesn't depend on proofs:
+//! - `includes` and `questions`: in the record, checked and put back
+//!   (above).
+//! - `needs_files`, `dots`, `equations`: the namespace's `Needs`, found
+//!   from its syntax by the dependency pass before anything is elaborated
+//!   (`module.rs`, `dependencies`), so the same whether a proof is
+//!   elaborated or replayed.
+//! - `library`: the roots those needs name and the library reach, set from
+//!   the same needs (`set_library_reach`), with their keys; the same. A
+//!   library file loaded part way through (by a proof, say) is no part of
+//!   it: the entry isn't written then (`namespace_parts`), and such a
+//!   file's declarations aren't private to the proof, so no record holds
+//!   them.
 //!
 //! **`check --verify-cache`** reads the record, elaborates the proof
 //! anyway, and compares the record it would write with the one kept: a
@@ -55,14 +78,51 @@ use stitchwort_syntax::ast::Decl;
 
 /// Part of every record's key: a change to what a record holds or how it
 /// is written bumps it.
-const RECORD_FORMAT: u32 = 1;
+const RECORD_FORMAT: u32 = 2;
 
 /// The prefix of a proof record's unit, before its first theorem's path.
 const UNIT_PREFIX: &str = "pr.";
 
-/// A record's unit, key, statement hashes, and origin: the file and the
-/// extent of the component's text, from whose start its positions count.
-type RecordKey = (String, Key, Vec<Key>, (FileId, u32, u32));
+/// A record's unit, key, statement hashes, origin (the file and the extent
+/// of the component's text, from whose start its positions count), and,
+/// under `STITCHWORT_CACHE_DEBUG`, a hash of each part of its key.
+type RecordKey = (String, Key, Vec<Key>, (FileId, u32, u32), String);
+
+/// A record's key being hashed: all of it, and, when `debugging`, each
+/// named part on its own, so that a miss can say which part differs from
+/// another run's.
+struct KeyParts {
+    all: blake3::Hasher,
+    debugging: bool,
+    part: blake3::Hasher,
+    parts: Vec<String>,
+}
+
+impl KeyParts {
+    fn new(debugging: bool) -> Self {
+        KeyParts {
+            all: blake3::Hasher::new(),
+            debugging,
+            part: blake3::Hasher::new(),
+            parts: Vec::new(),
+        }
+    }
+
+    fn part(&mut self, bytes: &[u8]) {
+        for h in std::iter::once(&mut self.all).chain(self.debugging.then_some(&mut self.part)) {
+            h.update(&(bytes.len() as u64).to_le_bytes());
+            h.update(bytes);
+        }
+    }
+
+    /// Ends the part named `name`.
+    fn end(&mut self, name: &str) {
+        if self.debugging {
+            let h = std::mem::replace(&mut self.part, blake3::Hasher::new()).finalize();
+            self.parts.push(format!("{name} {}", &h.to_hex()[..8]));
+        }
+    }
+}
 
 /// A theorem component whose proof may come from a record or go to one:
 /// made where its proof is about to be elaborated, and settled once its
@@ -82,6 +142,9 @@ pub(crate) struct ProofPending {
     table_logs: state::TablesPositions,
     scope_logs: crate::scope::Positions,
     used_imports: HashSet<Span>,
+    /// How long the unit's include trace was before the proofs: what they
+    /// included is the rest.
+    includes_from: usize,
     /// Replayed from a record: nothing to write.
     replayed: bool,
     /// How many of the component's diagnostics came before its proofs
@@ -115,6 +178,8 @@ struct RecordIn {
     imports: Vec<Span>,
     helpers: Vec<(usize, usize)>,
     warnings: Vec<(usize, Diagnostic)>,
+    includes: Vec<(String, Key)>,
+    questions: Vec<(Question, Key)>,
 }
 
 /// How a statement is hashed: other declarations by path and interface
@@ -196,7 +261,8 @@ impl Elaborator {
         skip: usize,
     ) -> Option<Vec<(usize, Diagnostic)>> {
         self.unit.module.proof_pending = None;
-        let (unit, key, statement_hashes, origin) = self.proof_record_key(members, ids, base)?;
+        let (unit, key, statement_hashes, origin, parts) =
+            self.proof_record_key(members, ids, base)?;
         let mut pending = ProofPending {
             unit,
             key,
@@ -211,6 +277,7 @@ impl Elaborator {
             table_logs: self.tables.positions(),
             scope_logs: self.scope.positions(),
             used_imports: self.scope.used_imports(),
+            includes_from: self.unit.include_trace.borrow().len(),
             replayed: false,
             skip,
             found: None,
@@ -218,6 +285,12 @@ impl Elaborator {
         };
         let store = self.options.check_cache.clone().expect("a cache is set");
         let found = store.read(&pending.unit, &pending.key);
+        if found.is_none() {
+            debug(&format!(
+                "{}: no record under its key ({parts})",
+                pending.unit
+            ));
+        }
         if self.options.verify_cache {
             pending.found = found;
         } else if let Some(bytes) = found
@@ -235,6 +308,7 @@ impl Elaborator {
             }
         }
         self.session.cache_stats.proof_misses += 1;
+        self.session.project.start_proof_recording();
         self.unit.module.proof_pending = Some(Rc::new(pending));
         None
     }
@@ -267,14 +341,18 @@ impl Elaborator {
     /// `E-CACHE-STALE` if they differ.
     pub(crate) fn finish_proof_record(&mut self, checked: bool) -> Option<Diagnostic> {
         let pending = self.unit.module.proof_pending.take()?;
+        if pending.replayed {
+            return None;
+        }
+        let questions = self.session.project.take_proof_recording()?;
         // A cancelled check isn't a result.
-        if pending.replayed || !checked || self.kernel.machine.budget.cancelled() {
+        if !checked || self.kernel.machine.budget.cancelled() {
             return None;
         }
         let warnings = pending.warnings.borrow_mut().take()?;
         let store = self.options.check_cache.clone().expect("a cache is set");
         let salt = store.salt();
-        let bytes = match self.encode_proof_record(&pending, &warnings, salt) {
+        let bytes = match self.encode_proof_record(&pending, &warnings, &questions, salt) {
             Ok(bytes) => bytes,
             Err(why) => {
                 debug(&format!("{}: can't be recorded: {why}", pending.unit));
@@ -383,80 +461,89 @@ impl Elaborator {
             h.update(&body.to_le_bytes());
             statement_hashes.push(*h.finalize().as_bytes());
         }
-        let mut h = blake3::Hasher::new();
-        let mut part = |bytes: &[u8]| {
-            h.update(&(bytes.len() as u64).to_le_bytes());
-            h.update(bytes);
-        };
-        part(b"stitchwort check cache: proof record");
-        part(&FORMAT.to_le_bytes());
-        part(&RECORD_FORMAT.to_le_bytes());
-        part(self.modes().as_bytes());
-        part(&self.library_interface());
-        part(store.compiler().as_bytes());
-        part(ns.as_bytes());
+        let mut k = KeyParts::new(cache_debug());
+        k.part(b"stitchwort check cache: proof record");
+        k.part(&FORMAT.to_le_bytes());
+        k.part(&RECORD_FORMAT.to_le_bytes());
+        k.part(self.modes().as_bytes());
+        k.part(&self.library_interface());
+        k.part(store.compiler().as_bytes());
+        k.part(ns.as_bytes());
+        k.end("build");
         // K1: what the namespace's key covers but its own text.
         for dependency in closure {
-            part(dependency.as_bytes());
+            k.part(dependency.as_bytes());
             let known = self.session.namespace_keys.get(dependency)?;
             match known.digest {
                 Some(digest) => {
-                    part(b"digest");
-                    part(&digest);
+                    k.part(b"digest");
+                    k.part(&digest);
                 }
                 None => {
-                    part(b"text");
-                    part(&known.key);
+                    k.part(b"text");
+                    k.part(&known.key);
                 }
             }
             match self.session.project.names_of(dependency) {
                 Some(names) => {
-                    part(&(names.len() as u64).to_le_bytes());
+                    k.part(&(names.len() as u64).to_le_bytes());
                     for name in names {
-                        part(name.as_bytes());
+                        k.part(name.as_bytes());
                     }
                 }
-                None => part(b"no names"),
+                None => k.part(b"no names"),
             }
         }
+        k.end("dependencies");
         let index = self.library_index();
         for path in self.loaded_library_files() {
-            part(path.as_bytes());
+            k.part(path.as_bytes());
             let f = index.as_ref()?.files.iter().position(|f| f.path == path)?;
-            part(&self.library_key(f));
+            k.part(&self.library_key(f));
         }
+        k.end("library files");
         // K4: the namespace's imports, everything checked before, and which
         // of that is written above the component.
-        part(module.proof_prefix.clone().finalize().as_bytes());
+        k.part(module.proof_prefix.clone().finalize().as_bytes());
         let position = module.items[members[0].0].position;
         for &(other_file, other) in &module.checked_at {
-            part(&[u8::from(other_file == file && other < position)]);
+            k.part(&[u8::from(other_file == file && other < position)]);
         }
+        k.end("prefix");
         // K2: the component itself, with its positions relative to its
         // start, which is where the record's positions are measured from.
-        part(module.files[file].name.as_bytes());
+        k.part(module.files[file].name.as_bytes());
         for (item, signature, equations) in members {
             for layout in [
                 stitchwort_syntax::equivalence::value_layout(*signature, file_id, origin.1),
                 stitchwort_syntax::equivalence::value_layout(*equations, file_id, origin.1),
             ] {
-                part(layout.as_bytes());
+                k.part(layout.as_bytes());
             }
             for dep in &module.items[*item].deps {
-                part(module.items[dep.item].name.as_bytes());
-                part(&[u8::from(dep.in_header), u8::from(dep.speculative.is_some())]);
+                k.part(module.items[dep.item].name.as_bytes());
+                k.part(&[u8::from(dep.in_header), u8::from(dep.speculative.is_some())]);
             }
         }
         for id in ids {
-            part(g.def(*id).path().as_bytes());
+            k.part(g.def(*id).path().as_bytes());
         }
+        k.end("source");
         // K3: the statements just checked.
         for s in &statement_hashes {
-            part(s);
+            k.part(s);
         }
+        k.end("statements");
         let nav = self.nav_tag();
         let unit = format!("{UNIT_PREFIX}{}{nav}", g.def(ids[0]).path());
-        Some((unit, *h.finalize().as_bytes(), statement_hashes, origin))
+        let parts = k.parts.join(", ");
+        Some((
+            unit,
+            *k.all.finalize().as_bytes(),
+            statement_hashes,
+            origin,
+            parts,
+        ))
     }
 
     /// The record of what elaborating `pending`'s proofs wrote, with
@@ -465,6 +552,7 @@ impl Elaborator {
         &self,
         pending: &ProofPending,
         warnings: &[(usize, Diagnostic)],
+        questions: &[(Question, Key)],
         salt: [u8; 16],
     ) -> Result<Vec<u8>, String> {
         let g = &self.ev();
@@ -664,6 +752,28 @@ impl Elaborator {
                 e.str(note);
             }
         }
+        // What the proofs read besides declarations, which replay checks
+        // and then notes as read, for the namespace's entry: the files
+        // they included and the questions they asked of the project's
+        // namespace list.
+        let trace = self.unit.include_trace.borrow();
+        let Some(included) = trace.get(pending.includes_from..) else {
+            return Err("the include trace was cleared".to_string());
+        };
+        let includes: BTreeSet<&(String, Key)> = included.iter().collect();
+        e.w.usize(includes.len());
+        for (path, hash) in includes {
+            e.str(path);
+            e.w.raw(hash);
+        }
+        drop(trace);
+        e.w.usize(questions.len());
+        for (question, answer) in questions {
+            let (tag, text) = question.parts();
+            e.w.u8(tag);
+            e.str(text);
+            e.w.raw(answer);
+        }
         if let Some(why) = e.out.problem.take() {
             return Err(why);
         }
@@ -733,6 +843,12 @@ impl Elaborator {
         }
         for (k, m) in record.helpers {
             self.unit.module.note_def(DefId(base + k), pending.items[m]);
+        }
+        // Read as elaborating the proofs would have, so that the
+        // namespace's entry written after this lists them.
+        self.unit.include_trace.borrow_mut().extend(record.includes);
+        for (question, _) in &record.questions {
+            self.session.project.note_asked(question);
         }
         Ok(record.warnings)
     }
@@ -922,9 +1038,23 @@ impl Elaborator {
             }
             warnings.push((item, d));
         }
+        let mut includes = Vec::new();
+        for _ in 0..body.count()? {
+            includes.push((body.string()?, body.r.array::<32>()?));
+        }
+        let mut questions = Vec::new();
+        for _ in 0..body.count()? {
+            let tag = body.r.u8()?;
+            let Some(question) = Question::from_parts(tag, body.string()?) else {
+                return bad("an unknown question about the project's namespaces");
+            };
+            questions.push((question, body.r.array::<32>()?));
+        }
         if !body.r.done() {
             return bad("bytes after the record");
         }
+        self.files_unchanged(&includes)?;
+        self.answers_unchanged(&questions)?;
         Ok(RecordIn {
             defs,
             tables,
@@ -932,6 +1062,8 @@ impl Elaborator {
             imports,
             helpers,
             warnings,
+            includes,
+            questions,
         })
     }
 

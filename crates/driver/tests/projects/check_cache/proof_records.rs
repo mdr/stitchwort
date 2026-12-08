@@ -186,6 +186,71 @@ theorem within (xs: List Nat) (ys: List Nat) (h: ∀ (x ∈ xs) => x ∈ ys): 1 
     let _ = std::fs::remove_dir_all(&cache);
 }
 
+/// `P.A` with a proof that reads `src/P/in.txt` (`x`) with `include`, and
+/// one that reads nothing.
+const INCLUDING: &str = "namespace P.A
+
+theorem viaFile: ∃ (n: Nat) => n = 1 := Witness (include \"in.txt\").length byComputing
+
+theorem other: 2 = 2 := byComputing
+";
+
+fn including_project(name: &str) -> PathBuf {
+    temp_project(name, &[("src/P/A.sw", INCLUDING), ("src/P/in.txt", "x")])
+}
+
+/// A proof's record holds the files its proof included: after one
+/// changes, the proof is elaborated again (and here fails, as a fresh check
+/// does), not replayed (SW-6349 finding 1a, SW-6350).
+#[test]
+fn a_change_to_a_file_a_proof_included_is_a_miss() {
+    let dir = including_project("include-proof");
+    let cache = temp_dir("include-proof-cache");
+    let cold = checked(&dir, &cache);
+    assert_eq!(proofs(&cold), (0, 2, 2), "{cold:?}");
+    write_file(&dir, "src/P/in.txt", "xy");
+    // `other` is elaborated too: an earlier theorem's status, now failed,
+    // is in its key.
+    let changed = checked(&dir, &cache);
+    assert_eq!(proofs(&changed), (0, 2, 1), "{changed:?}");
+    // Put back, the file is as the cold check's entry has it again.
+    write_file(&dir, "src/P/in.txt", "x");
+    let restored = checked(&dir, &cache);
+    assert_eq!(restored.namespace_hits, 1, "{restored:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cache);
+}
+
+/// The entry written after a namespace whose including proof was replayed
+/// still lists the file, so a change to it afterwards is noticed
+/// (SW-6349 finding 1b, SW-6350).
+#[test]
+fn an_entry_written_after_a_replay_keeps_the_proofs_includes() {
+    let dir = including_project("include-replayed");
+    let cache = temp_dir("include-replayed-cache");
+    checked(&dir, &cache);
+    let edited = INCLUDING.replace(
+        "2 = 2 := byComputing",
+        "2 = 2 :=\n  let _ := 1\n  byComputing",
+    );
+    write_file(&dir, "src/P/A.sw", &edited);
+    let replayed = checked(&dir, &cache);
+    assert_eq!(proofs(&replayed), (1, 1, 1), "{replayed:?}");
+    assert_eq!(replayed.namespace_written, 1, "{replayed:?}");
+    // The entry written after the replay is the one a fresh check writes.
+    let verified = run_with(&dir, &cache, |s| s.elab.set_verify_cache(true));
+    assert!(
+        !verified.dump.contains("E-CACHE-STALE"),
+        "{}",
+        verified.dump
+    );
+    write_file(&dir, "src/P/in.txt", "xy");
+    let changed = checked(&dir, &cache);
+    assert_eq!(changed.namespace_hits, 0, "{changed:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cache);
+}
+
 /// Runs the project at `dir` through the cache in `cache` with `set_up`
 /// applied to the session first.
 fn run_with(dir: &Path, cache: &Path, set_up: impl FnOnce(&mut Session) + Send) -> Run {
