@@ -47657,7 +47657,7 @@
     {
       "id": 6285,
       "title": "[DeepSeek] Drop brackets SW-6252 made unneeded: ¬(∃ …) / ¬(∀ …) → ¬∃ / ¬∀ in std (Nat/Divides.sw:58, List/Filter.sw:192,282, others by grep); aoc/ left to the AoC session (list its spots in the report)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
