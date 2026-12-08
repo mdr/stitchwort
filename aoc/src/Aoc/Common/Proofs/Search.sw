@@ -148,48 +148,61 @@ theorem Store.applyNarrows ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next
                     applied
                 | _, Unrestricted => rewrite <- Option.someInjective applied then narrowedRefl store
 
-theorem applyAllNarrowsFrom ∀ [auto ordV: Ord v] [auto ordD: Ord d] (prunings: List (Pruning v d))
-    (current next: Store v d) (narrowed after: List v)
+--| A relation between stores that every pruning makes, and that is reflexive and transitive,
+--| relates a store to what it becomes by any run of prunings.
+def Store.Stepwise (v d: Type) [auto ordV: Ord v] [auto ordD: Ord d] (relates: Store v d → Store v d → Prop): Prop :=
+  (∀ (store: Store v d) => relates store store)
+    ∧ (∀ (first second third: Store v d) => relates first second → relates second third → relates first third)
+    ∧ ∀ (store next: Store v d) (p: Pruning v d) => store.apply p = Some next → relates store next
+
+theorem applyAllRelatesFrom ∀ [auto ordV: Ord v] [auto ordD: Ord d] (relates: Store v d → Store v d → Prop)
+    (stepwise: Store.Stepwise v d relates)
+    (prunings: List (Pruning v d)) (current next: Store v d) (narrowed after: List v)
     (done: prunings.foldLeft (Ok (current, narrowed)) applyStep = Ok (next, after)):
-    current.NarrowedTo next :=
+    relates current next :=
+  let (refl, trans, step) := stepwise
   match prunings with
     | [] =>
       let same: current = next := Eq.cong Pair.fst (Result.okInjective done)
-      rewrite <- same then narrowedRefl current
+      rewrite <- same then refl current
     | [p, ..rest] =>
       match applied: current.apply p with
         | None => Void.impossible (Result.errNotOk (Eq.trans (applyStepErr rest p.variable).flipped done))
         | Some stepped =>
-          narrowedTrans current stepped next
-            (Store.applyNarrows current stepped p applied)
-            (applyAllNarrowsFrom rest stepped next _ after done)
+          trans current stepped next
+            (step current stepped p applied)
+            (applyAllRelatesFrom relates stepwise rest stepped next _ after done)
 
-theorem Store.applyAllNarrows ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next: Store v d)
-    (prunings: List (Pruning v d)) (narrowed: List v)
+theorem Store.applyAllRelates ∀ [auto ordV: Ord v] [auto ordD: Ord d] (relates: Store v d → Store v d → Prop)
+    (stepwise: Store.Stepwise v d relates)
+    (store next: Store v d) (prunings: List (Pruning v d)) (narrowed: List v)
     (applied: store.applyAll prunings = Ok (next, narrowed)):
-    store.NarrowedTo next :=
-  applyAllNarrowsFrom prunings store next [] narrowed applied
+    relates store next :=
+  applyAllRelatesFrom relates stepwise prunings store next [] narrowed applied
 
---| Propagation only narrows the store, lawful propagators or not. By induction along `propagate`
---| (the same measure), as `Network.propagateFrom`: each step is an `applyAll`.
-theorem Network.propagateNarrows ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network: Aoc.Common.Propagation.Network v d)
-    (agenda: Aoc.Common.Propagation.Agenda v) (store final: Store v d)
+--| Propagation relates the store to the one it ends in, by any relation every pruning makes. By
+--| induction along `propagate` (the same measure), as `Network.propagateFrom`: each step is an
+--| `applyAll`.
+theorem Network.propagateRelates ∀ [auto ordV: Ord v] [auto ordD: Ord d] (relates: Store v d → Store v d → Prop)
+    (stepwise: Store.Stepwise v d relates)
+    (network: Aoc.Common.Propagation.Network v d) (agenda: Aoc.Common.Propagation.Agenda v) (store final: Store v d)
     (ran: network.propagate agenda store = Ok final):
-    store.NarrowedTo final
+    relates store final
     decreasing (store.unbounded, store.size, agenda.queue.size)
 :=
+  let (refl, trans, _) := stepwise
   match popped: agenda.queue.popMin with
     | None =>
       let same: store = final :=
         Result.okInjective
           (rewrite Aoc.Common.Propagation.Network.propagate.eq.none network agenda store popped at ran then ran)
-      rewrite <- same then narrowedRefl store
+      rewrite <- same then refl store
     | Some (key, queue) =>
       let rest: Aoc.Common.Propagation.Agenda v := { queue, changed = agenda.changed.remove key }
       let shorter := Set.sizePopMin agenda.queue key queue popped
       match isEntry: network.propagators.get key with
         | None =>
-          Network.propagateNarrows network rest store final
+          Network.propagateRelates relates stepwise network rest store final
             (rewrite Aoc.Common.Propagation.Network.propagate.eq.alt2.none network agenda store key queue popped
                     isEntry at ran then
               ran)
@@ -205,34 +218,128 @@ theorem Network.propagateNarrows ∀ [auto ordV: Ord v] [auto ordD: Ord d] (netw
                     ran))
             | Ok (next, narrowed) =>
               let woken := narrowed.foldLeft rest (network.wake next)
-              let first := Store.applyAllNarrows store next _ narrowed applied
+              let first := Store.applyAllRelates relates stepwise store next _ narrowed applied
               if fewer: next.unbounded < store.unbounded then
-                narrowedTrans store next final first
-                  (Network.propagateNarrows network woken next final
+                trans store next final first
+                  (Network.propagateRelates relates stepwise network woken next final
                     (rewrite Aoc.Common.Propagation.Network.propagate.eq.alt2.some.alt2.ifTrue network agenda store key
                             queue popped entry isEntry next narrowed applied fewer at ran then
                       ran))
               else if same: next.unbounded = store.unbounded then
                 if smaller: next.size < store.size then
-                  narrowedTrans store next final first
-                    (Network.propagateNarrows network woken next final
+                  trans store next final first
+                    (Network.propagateRelates relates stepwise network woken next final
                       (rewrite Aoc.Common.Propagation.Network.propagate.eq.alt2.some.alt2.ifFalse.ifTrue.ifTrue network
                               agenda store key queue popped entry isEntry next narrowed applied fewer same
                               smaller at ran then
                         ran))
                 else
-                  Network.propagateNarrows network rest store final
+                  Network.propagateRelates relates stepwise network rest store final
                     (rewrite Aoc.Common.Propagation.Network.propagate.eq.alt2.some.alt2.ifFalse.ifTrue.ifFalse network
                             agenda store key queue popped entry isEntry next narrowed applied fewer same
                             smaller at ran then
                       ran)
                     [decreasing := Nat.LexLess3.Third byComputing byComputing shorter]
               else
-                Network.propagateNarrows network rest store final
+                Network.propagateRelates relates stepwise network rest store final
                   (rewrite Aoc.Common.Propagation.Network.propagate.eq.alt2.some.alt2.ifFalse.ifFalse network agenda
                           store key queue popped entry isEntry next narrowed applied fewer same at ran then
                     ran)
                   [decreasing := Nat.LexLess3.Third byComputing byComputing shorter]
+
+theorem narrowedStepwise [auto ordV: Ord v] [auto ordD: Ord d]: Store.Stepwise v d Store.NarrowedTo :=
+  (narrowedRefl, narrowedTrans, Store.applyNarrows)
+
+--| Propagation only narrows the store, lawful propagators or not.
+theorem Network.propagateNarrows ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network: Aoc.Common.Propagation.Network v d)
+    (agenda: Aoc.Common.Propagation.Agenda v) (store final: Store v d)
+    (ran: network.propagate agenda store = Ok final):
+    store.NarrowedTo final :=
+  Network.propagateRelates Store.NarrowedTo narrowedStepwise network agenda store final ran
+
+--| Every variable whose domain was a `Within` still has one.
+def Store.KeepsWithin [auto ordV: Ord v] [auto ordD: Ord d] (store next: Store v d): Prop :=
+  ∀ (x: v) (cs: Set d) => store.domains.get x = Some (Within cs)
+    → ∃ (kept: Set d) => next.domains.get x = Some (Within kept)
+
+--| A store that differs only in one variable's domain, a `Within` if it was one, keeps every
+--| `Within`.
+theorem updateKeepsWithin ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next: Store v d)
+    (variable: v) (domain: Domain d)
+    (domains: next.domains = store.domains.insert variable domain)
+    (atVariable: ∀ (cs: Set d) => store.domains.get variable = Some (Within cs)
+      → ∃ (kept: Set d) => domain = Within kept):
+    store.KeepsWithin next :=
+  x cs there =>
+    if same: x = variable then
+      let (kept, isWithin) := atVariable cs (rewrite same at there then there)
+      (kept, rewrite domains, same, Map.getInsert variable domain store.domains, isWithin)
+    else (cs, rewrite domains, Map.getInsertOther variable domain x same then there)
+
+theorem narrowKeepsWithin ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next: Store v d) (variable: v) (kept: Set d)
+    (narrowed: Store.apply.narrowTo store variable kept = Some next):
+    store.KeepsWithin next :=
+  match narrowToShape store next variable kept narrowed with
+    | Inl same => rewrite same then (x cs there => (cs, there))
+    | Inr (_, _, domains) => updateKeepsWithin store next variable (Within kept) domains (cs _ => (kept, byComputing))
+
+theorem removeAmongKeepsWithin ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next: Store v d) (variable: v)
+    (values removed all: Set d) (notWithin: ∀ (cs: Set d) => store.domains.get variable = Some (Within cs) → Void)
+    (removing: removeAmong store variable values removed all = Some next):
+    store.KeepsWithin next :=
+  let newly := values.filter (value => value ∈ all && value ∉ removed)
+  let shape := removeNewlyShape store next variable newly removed all removing
+  match shape with
+    | Inl same => rewrite same then (x cs there => (cs, there))
+    | Inr (most, _, _, domains) =>
+      updateKeepsWithin store next variable (goneDomain most all (removed.union newly)) domains (cs there =>
+        Void.impossible (notWithin cs there))
+
+--| A pruning keeps every `Within` domain one. By cases on the pruning, as in `Store.applyNarrows`:
+--| `narrowTo` makes one, and `removeNewly` runs only on a variable without one.
+theorem Store.applyKeepsWithin ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next: Store v d) (p: Pruning v d)
+    (applied: store.apply p = Some next):
+    store.KeepsWithin next :=
+  let unchanged := (same: next = store) => (rewrite same then (x cs there => (cs, there)): store.KeepsWithin next)
+  match p with
+    | Keep variable values =>
+      match m: variable ∈ store.variables with
+        | True => narrowKeepsWithin store next variable (values.filter (store.allows variable)) applied
+        | False => unchanged (Option.someInjective applied).flipped
+    | KeepWhere variable keep =>
+      match found: store.candidates variable with
+        | Some candidates =>
+          match m: variable ∈ store.variables with
+            | True => narrowKeepsWithin store next variable (candidates.filter keep) applied
+            | False => unchanged (Option.someInjective applied).flipped
+        | None => unchanged (Option.someInjective applied).flipped
+    | Remove variable values =>
+      match m: variable ∈ store.variables with
+        | False => unchanged (Option.someInjective applied).flipped
+        | True =>
+          match some: values.any (store.allows variable) with
+            | False => unchanged (Option.someInjective applied).flipped
+            | True =>
+              match dx: store.domains.get variable, vx: store.values variable with
+                | Some (Within candidates), _ =>
+                  narrowKeepsWithin store next variable (candidates.difference values) applied
+                | Some (Excluding removed), Among all =>
+                  removeAmongKeepsWithin store next variable values removed all
+                    (cs there => withinNotExcluding (Option.someInjective (Eq.trans there.flipped dx)))
+                    applied
+                | None, Among all =>
+                  removeAmongKeepsWithin store next variable values Set.empty all
+                    (cs there => Option.noneNotSome _ (Eq.trans dx.flipped there))
+                    applied
+                | _, Unrestricted => unchanged (Option.someInjective applied).flipped
+
+theorem keepsWithinStepwise [auto ordV: Ord v] [auto ordD: Ord d]: Store.Stepwise v d Store.KeepsWithin := (
+  store x cs there => (cs, there),
+  first second third one two x cs there =>
+    let (kept, middle) := one x cs there
+    two x kept middle,
+  Store.applyKeepsWithin
+)
 
 --| How many candidates search sees a variable have, as `Problem.search` counts them.
 def searchChoices [auto ordV: Ord v] [auto ordD: Ord d] (narrowed: Store v d) (variable: v): Nat :=
@@ -558,6 +665,20 @@ theorem keepOnly ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store child: Store v
         | Inl same => same
         | Inr none => Void.impossible (Bool.falseNotTrue none)
 
+--| Branching on a variable with more than one candidate gives it a `Within` domain.
+theorem keepWithin ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store child: Store v d) (chosen: v) (value: d) (count: Nat)
+    (counted: store.count chosen = Some count)
+    (several: 1 < count)
+    (member: chosen ∈ store.variables)
+    (applied: store.apply (Keep chosen (Set.singleton value)) = Some child):
+    ∃ (kept: Set d) => child.domains.get chosen = Some (Within kept) :=
+  let kept := (Set.singleton value).filter (store.allows chosen)
+  let one: (Set.singleton value).size = 1 := byComputing
+  let atMostOne := Set.sizeSubset (Set.singleton value) kept (key held =>
+    ((Set.containsFilterIff (Set.singleton value) key (store.allows chosen)).forward held).left)
+  match m: chosen ∈ store.variables with
+    | True => (kept, narrowToFewer store child chosen kept count counted (arithmetic [one, atMostOne, several]) applied)
+
 --| The fold of `search` over distinct values, whose branches each return distinct assignments
 --| with their value, returns distinct assignments. By induction on the values: a branch's
 --| assignments give `chosen` its value, which no earlier branch's and no later value is.
@@ -857,3 +978,371 @@ theorem Problem.solutionsUpToTake ∀ [auto ordV: Ord v] [auto ordD: Ord d] (pro
     searchFromFound problem None
   rewrite limited, unlimited then
     searchTake problem problem.network n problem.variables.toSet problem.network.everything problem.store
+
+--| What search, run to its end, shows about `a`: it found it, or it reached variables it had no
+--| finite candidates to try, or it reached its limit.
+def Reaches [auto ordV: Ord v] (a: Assignment v d) (limit: Option Nat) (result: (List (Assignment v d), Set v)): Prop :=
+  a ∈ result.fst ∨ (∃ (x: v) => x ∈ result.snd) ∨ ∃ (count: Nat) => limit = Some count ∧ count ≤ result.fst.length
+
+--| Every variable of the problem not pending has a `Within` domain that allows only `a`'s value:
+--| the invariant "non-pending variables stay settled".
+def SettledOff [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (pending: Set v)
+    (store: Store v d) (a: Assignment v d):
+    Prop :=
+  ∀ (x: v) => x ∈ problem.variables
+    → x ∉ pending
+    → (∃ (cs: Set d) => store.domains.get x = Some (Within cs)) ∧ ∀ (y: d) => store.allows x y → a.get x = Some y
+
+theorem settledOffAfter ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (pending: Set v)
+    (store next: Store v d) (a: Assignment v d)
+    (off: SettledOff problem pending store a)
+    (narrower: store.NarrowedTo next) (keeps: store.KeepsWithin next):
+    SettledOff problem pending next a :=
+  x listed out =>
+    let ((cs, there), only) := off x listed out
+    let (_, _, fewer) := narrower
+    (keeps x cs there, y allowed => only y (fewer x y allowed))
+
+theorem limitZero ∀ (limit: Option Nat) (zero: (limit == Some 0) = True): limit = Some 0 := match limit with
+  | Some count =>
+    match count with
+      | Zero => byComputing
+
+--| A count is the size of the candidates, in a well-formed store.
+theorem countCandidates ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (x: v) (count: Nat)
+    (wf: Store.WellFormed v d store)
+    (counted: store.count x = Some count):
+    ∃ (cs: Set d) => store.candidates x = Some cs ∧ cs.size = count :=
+  match dx: store.domains.get x, vx: store.values x with
+    | Some (Within cs), _ => (cs, byComputing, Option.someInjective counted)
+    | Some (Excluding removed), Among all =>
+      let (declaredAll, isDeclared, subset) := wf.excludingDeclared x removed dx
+      let same: declaredAll = all := amongInjective (Eq.trans isDeclared.flipped vx)
+      let sizes := Set.sizeDifferenceSubset all removed (rewrite <- same then subset)
+      (all.difference removed, byComputing, arithmetic [sizes, Option.someInjective counted])
+    | None, Among all => (all, byComputing, Option.someInjective counted)
+
+--| A variable with at most one candidate, in a well-formed store admitting an assignment, is
+--| settled: the assignment's value is a candidate, so there is exactly one.
+theorem settledOfFew ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (a: Assignment v d) (x: v) (count: Nat)
+    (wf: Store.WellFormed v d store) (within: store.Admits a)
+    (declared: x ∈ store.variables)
+    (counted: store.count x = Some count)
+    (few: count ≤ 1):
+    ∃ (value: d) => store.value x = Some value :=
+  let (cs, found, size) := countCandidates store x count wf counted
+  let (given, _, allowed) := within.left x declared
+  let held := candidatesOfAllows store x cs given found allowed
+  let one: count = 1 := arithmetic [Set.sizePositive cs given held, size, few]
+  let (least, isLeast) := Set.minOfContains cs given held
+  let reads: store.value x = (if store.count x == Some 1 then (store.candidates x).flatMap (.min) else None) :=
+    byComputing
+  (least, rewrite reads, counted, one, found then isLeast)
+
+--| A variable with a `Within` domain allowing only the assignment's value is settled.
+theorem settledOfOnly ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (a: Assignment v d) (x: v) (cs: Set d)
+    (wf: Store.WellFormed v d store) (within: store.Admits a)
+    (declared: x ∈ store.variables)
+    (there: store.domains.get x = Some (Within cs))
+    (only: ∀ (y: d) => store.allows x y → a.get x = Some y):
+    ∃ (value: d) => store.value x = Some value :=
+  let (given, got, _) := within.left x declared
+  let one: (Set.singleton given).size = 1 := byComputing
+  let atMostOne := Set.sizeSubset (Set.singleton given) cs (y held =>
+    let same: y = given := Option.someInjective (Eq.trans (only y (allowsWithin store x cs y there held)).flipped got)
+    (Set.containsInsertIff Set.empty given y).backward (Inl same))
+  settledOfFew store a x cs.size wf within declared (rewrite there) (arithmetic [one, atMostOne])
+
+--| A pending variable search found no branch for, nor left without finite candidates, is settled.
+theorem pendingSettled ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (pending: Set v)
+    (a: Assignment v d) (x: v)
+    (wf: Store.WellFormed v d store) (within: store.Admits a)
+    (declared: x ∈ store.variables)
+    (inPending: x ∈ pending)
+    (picked: pending.toList.filter (variable => searchChoices store variable > 1) |> .minBy (searchChoices store)
+      = None)
+    (none: (pending.filter (variable => store.count variable == None)).isEmpty = True):
+    ∃ (value: d) => store.value x = Some value :=
+  let empty := List.minByNone _ (searchChoices store) picked
+  let listed := (Set.memToList pending x).backward inPending
+  let notSeveral: (searchChoices store x > 1) = False := Bool.falseOfNotTrue _ (several =>
+    let filtered := List.memFilterIntro pending.toList (variable => searchChoices store variable > 1) listed several
+    rewrite empty at filtered then filtered)
+  match counted: store.count x with
+    | Some count =>
+      settledOfFew store a x count wf within declared counted (arithmetic [notSeveral, choicesOf store x count counted])
+    | None =>
+      let unbounded: x ∈ pending.filter (variable => store.count variable == None) :=
+        (Set.containsFilterIff pending x (variable => store.count variable == None)).backward
+          (Both inPending (rewrite counted))
+      Void.impossible
+        (Bool.falseNotTrue
+          (Eq.trans
+            (Set.notEmptyOfMem (pending.filter (variable => store.count variable == None)) x unbounded).flipped
+            none))
+
+theorem choicesOf ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (x: v) (count: Nat)
+    (counted: store.count x = Some count):
+    searchChoices store x = count :=
+  rewrite counted
+
+--| A store that admits a solution and has every variable settled has it as its leaf.
+theorem leafComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
+    (store: Store v d) (a: Assignment v d)
+    (wf: Store.WellFormed v d store)
+    (within: store.Admits a) (solution: problem.Solution a)
+    (variables: store.variables = problem.variables.toSet)
+    (allSettled: ∀ (x: v) => x ∈ problem.variables → ∃ (value: d) => store.value x = Some value):
+    a ∈ problem.leaf store :=
+  let assignment := store.settled problem.variables
+  let same: assignment = a := Map.ext assignment a (x =>
+    match got: assignment.get x with
+      | Some value =>
+        let (listed, settled) := settledGet store problem.variables x value got
+        let declared: x ∈ store.variables :=
+          rewrite variables then (Set.containsFromListIff problem.variables x).backward listed
+        (Store.valueAdmits store a x value wf within declared settled).flipped
+      | None =>
+        match m: x ∈ store.variables with
+          | True =>
+            let listed := (Set.containsFromListIff problem.variables x).forward (rewrite variables at m then m)
+            let (value, settled) := allSettled x listed
+            Void.impossible
+              (Option.noneNotSome value
+                (Eq.trans got.flipped (settledGetOf store problem.variables x value listed settled)))
+          | False => (within.right x (held => Bool.falseNotTrue (Eq.trans m.flipped held))).flipped)
+  let settledAll: problem.variables.all (variable => (store.value variable).isSome) = True :=
+    (List.allReads problem.variables _).backward (x listed =>
+      let (value, settled) := allSettled x listed
+      rewrite settled)
+  let holdAll: problem.constraints.all (.holds assignment) = True :=
+    (List.allReads problem.constraints _).backward (c member => rewrite same then solution.right c member)
+  rewrite settledAll, holdAll then Inl same
+
+--| A fold that reaches a property at one element, and keeps it at every step, ends with it.
+theorem foldReaches ∀ (holds: b → Prop) (step: b → a → b) (xs: List a) (start: b) (x: a)
+    (member: x ∈ xs)
+    (reach: ∀ (acc: b) => holds (step acc x)) (keep: ∀ (acc: b) (y: a) => holds acc → holds (step acc y)):
+    holds (xs.foldLeft start step) :=
+  match xs with
+    | [y, ..rest] =>
+      match member with
+        | Inl same =>
+          rewrite same then foldKeeps holds step rest (step start x) (reach start) (acc z _ h => keep acc z h)
+        | Inr later => foldReaches holds step rest (step start y) x later reach keep
+
+--| Each branch keeps what search has shown so far.
+theorem reachesStep ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
+    (network: Aoc.Common.Propagation.Network v d) (limit: Option Nat) (pending: Set v) (narrowed: Store v d) (chosen: v)
+    (a: Assignment v d) (acc: (List (Assignment v d), Set v)) (value: d)
+    (reached: Reaches a limit acc):
+    Reaches a limit (searchStep problem network limit pending narrowed chosen acc value) :=
+  match acc with
+    | (sofar, unbounded) =>
+      match applied: narrowed.apply (Keep chosen (Set.singleton value)) with
+        | None => reached
+        | Some child =>
+          let more := searchChild problem network (limit.map (enough => enough - sofar.length)) pending chosen child
+          match reached with
+            | Inl inSofar => Inl (List.memAppendLeft a sofar more.fst inSofar)
+            | Inr (Inl (x, inUnbounded)) => Inr (Inl (x, Set.containsUnionLeft unbounded more.snd x inUnbounded))
+            | Inr (Inr (count, isLimit, enough)) =>
+              Inr (Inr (count, isLimit, arithmetic [enough, List.lengthAppend sofar more.fst]))
+
+--| The branch whose search reaches `a` shows it, whatever was found before it.
+theorem reachesBranch ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
+    (network: Aoc.Common.Propagation.Network v d) (limit: Option Nat) (pending: Set v) (narrowed child: Store v d)
+    (chosen: v) (a: Assignment v d) (acc: (List (Assignment v d), Set v)) (value: d)
+    (applied: narrowed.apply (Keep chosen (Set.singleton value)) = Some child)
+    (below: ∀ (inner: Option Nat) => Reaches a inner (searchChild problem network inner pending chosen child)):
+    Reaches a limit (searchStep problem network limit pending narrowed chosen acc value) :=
+  match acc with
+    | (sofar, unbounded) =>
+      match again: narrowed.apply (Keep chosen (Set.singleton value)) with
+        | Some branch =>
+          rewrite Option.someInjective applied then
+            let inner := limit.map (enough => enough - sofar.length)
+            let more := searchChild problem network inner pending chosen child
+            match below inner with
+              | Inl inMore => Inl (List.memAppendRight a sofar more.fst inMore)
+              | Inr (Inl (x, inAlso)) => Inr (Inl (x, Set.containsUnionRight unbounded more.snd x inAlso))
+              | Inr (Inr (count, isLimit, enough)) =>
+                match limit with
+                  | Some total =>
+                    let same: total - sofar.length = count := Option.someInjective isLimit
+                    Inr (Inr (total, byComputing, arithmetic [same, enough, List.lengthAppend sofar more.fst]))
+
+--| Search from a store admitting a solution, of a lawful problem, finds it unless it stops at
+--| variables without finite candidates or at its limit. By induction on the pending variables, as
+--| `search` recurs, with the invariant "non-pending variables stay settled" (`SettledOff`):
+--| propagation keeps the solution (`propagateKeeps`); at a leaf every variable is settled, pending
+--| ones because search found nothing to branch on, the others by the invariant, so the leaf is the
+--| solution (`leafComplete`); else the branch at the solution's value keeps it, settles the
+--| variable branched on (`keepWithin`, `keepOnly`), and its search reaches it (`reachesBranch`).
+theorem searchComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (a: Assignment v d)
+    (lawful: problem.Lawful) (solution: problem.Solution a) (limit: Option Nat) (pending: Set v)
+    (agenda: Aoc.Common.Propagation.Agenda v) (store: Store v d)
+    (wf: Store.WellFormed v d store) (within: store.Admits a)
+    (variables: store.variables = problem.variables.toSet)
+    (declared: ∀ (x: v) => x ∈ pending → x ∈ problem.variables)
+    (off: SettledOff problem pending store a):
+    Reaches a limit (problem.search problem.network limit pending agenda store)
+    decreasing pending.size
+:=
+  let stop := limit == Some 0
+  match zero: stop with
+    | True =>
+      rewrite Problem.search.eq.ifTrue problem problem.network limit pending agenda store zero then
+        Inr (Inr (0, limitZero limit zero, arithmetic))
+    | False =>
+      let (next, ran, admits, wfNext) :=
+        Propagation.Network.propagateKeeps problem agenda store a lawful wf solution within
+      let narrower := Network.propagateNarrows problem.network agenda store next ran
+      let keeps := Network.propagateRelates Store.KeepsWithin keepsWithinStepwise problem.network agenda store next ran
+      let (_, variablesNext, _) := narrower
+      let variablesNow: next.variables = problem.variables.toSet := Eq.trans variablesNext variables
+      let offNext := settledOffAfter problem pending store next a off narrower keeps
+      let branching :=
+        pending.toList.filter (variable => searchChoices next variable > 1) |> .minBy (searchChoices next)
+      match picked: branching with
+        | None =>
+          let unbounded := pending.filter (variable => next.count variable == None)
+          match none: unbounded.isEmpty with
+            | True =>
+              rewrite Problem.search.eq.ifFalse.ok.none.ifTrue problem problem.network limit pending agenda store zero
+                      next ran picked none then
+                Inl
+                  (leafComplete problem next a wfNext admits solution variablesNow (x listed =>
+                    let declaredX: x ∈ next.variables :=
+                      rewrite variablesNow then (Set.containsFromListIff problem.variables x).backward listed
+                    match inPending: x ∈ pending with
+                      | True => pendingSettled next pending a x wfNext admits declaredX inPending picked none
+                      | False =>
+                        let ((cs, there), only) :=
+                          offNext x listed (held => Bool.falseNotTrue (Eq.trans inPending.flipped held))
+                        settledOfOnly next a x cs wfNext admits declaredX there only))
+            | False =>
+              rewrite Problem.search.eq.ifFalse.ok.none.ifFalse problem problem.network limit pending agenda store zero
+                      next ran picked none then
+                let (x, member) := Set.memOfNotEmpty unbounded none
+                Inr (Inl (x, member))
+        | Some chosen =>
+          let (filtered, _) := List.minBySome _ (searchChoices next) chosen picked
+          let (inPending, several) := List.memFilter pending.toList _ filtered
+          let present := (Set.memToList pending chosen).forward inPending
+          let listed := declared chosen present
+          let member: chosen ∈ next.variables :=
+            rewrite variablesNow then (Set.containsFromListIff problem.variables chosen).backward listed
+          let (count, counted, more) := choicesSeveral next chosen several
+          let (value, got, allowed) := admits.left chosen member
+          let (cs, found, _) := countCandidates next chosen count wfNext counted
+          let inValues: value ∈ ((next.candidates chosen).getOrElse Set.empty).toList :=
+            rewrite found then (Set.memToList cs value).backward (candidatesOfAllows next chosen cs value found allowed)
+          let permits: (Keep chosen (Set.singleton value): Pruning v d).Permits next a := _ other gotOther =>
+            (Set.containsInsertIff Set.empty value other).backward
+              (Inl (Option.someInjective (Eq.trans gotOther.flipped got)))
+          let (child, applied, childAdmits) :=
+            applyAdmits next (Keep chosen (Set.singleton value)) a wfNext admits permits
+          let childWf := Store.applyWellFormed next child (Keep chosen (Set.singleton value)) wfNext applied
+          let childNarrower := Store.applyNarrows next child (Keep chosen (Set.singleton value)) applied
+          let (_, childVariables, _) := childNarrower
+          let childOff: SettledOff problem (pending.remove chosen) child a := x listedX out =>
+            if same: x = chosen then
+              rewrite same then
+                (
+                  keepWithin next child chosen value count counted more member applied,
+                  y allowedY =>
+                    rewrite keepOnly next child chosen value count counted more member applied y allowedY then got
+                )
+            else
+              let wasOut: x ∉ pending := held => out (rewrite Set.containsRemoveOther pending chosen x same then held)
+              settledOffAfter problem pending next child a offNext childNarrower
+                (Store.applyKeepsWithin next child (Keep chosen (Set.singleton value)) applied)
+                x
+                listedX
+                wasOut
+          rewrite searchBranches problem problem.network limit pending agenda store next chosen zero ran picked then
+            foldReaches
+              (Reaches a limit)
+              (searchStep problem problem.network limit pending next chosen)
+              ((next.candidates chosen).getOrElse Set.empty).toList
+              ([], Set.empty)
+              value
+              inValues
+              (acc =>
+                reachesBranch problem problem.network limit pending next child chosen a acc value applied (inner =>
+                  searchComplete problem a lawful solution inner
+                    (pending.remove chosen)
+                    (problem.network.wake child { queue = Set.empty, changed = Map.empty } chosen)
+                    child
+                    childWf
+                    childAdmits
+                    (Eq.trans childVariables variablesNow)
+                    (x inRest =>
+                      if same: x = chosen then
+                        Void.impossible
+                          (Bool.falseNotTrue
+                            (Eq.trans (Set.containsRemove pending chosen).flipped (rewrite same at inRest then inRest)))
+                      else declared x (rewrite Set.containsRemoveOther pending chosen x same at inRest then inRest))
+                    childOff
+                    [decreasing := Set.removeSmaller pending chosen present]))
+              (acc other reached => reachesStep problem problem.network limit pending next chosen a acc other reached)
+
+--| Search from the problem's start reaches every solution of a lawful problem.
+theorem searchFromReaches ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (a: Assignment v d)
+    (lawful: problem.Lawful) (solution: problem.Solution a) (limit: Option Nat):
+    Reaches a limit
+      (problem.search problem.network limit problem.variables.toSet problem.network.everything problem.store) :=
+  searchComplete problem a lawful solution limit problem.variables.toSet problem.network.everything problem.store
+    (Problem.storeWellFormed problem)
+    solution.left
+    byComputing
+    (x member => (Set.containsFromListIff problem.variables x).forward member)
+    (x listed out => Void.impossible (out ((Set.containsFromListIff problem.variables x).backward listed)))
+
+theorem completeInjective ∀ [auto ordV: Ord v] [x y: r] (same: (Complete x: Completeness v d r) = Complete y): x = y :=
+  cases
+
+theorem unboundedNotComplete ∀ [auto ordV: Ord v] [variables: Set v] [found: List (Assignment v d)] [result: r]
+    (same: (Unbounded variables found: Completeness v d r) = Complete result):
+    Void :=
+  cases
+
+--| `searchFrom` finishing means search left no variable without finite candidates.
+theorem searchFromComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
+    (limit: Option Nat) (found: List (Assignment v d))
+    (finished: problem.searchFrom limit = Complete found):
+    found = (problem.search problem.network limit problem.variables.toSet problem.network.everything problem.store).fst
+      ∧ (problem.search problem.network limit problem.variables.toSet problem.network.everything
+          problem.store).snd.isEmpty :=
+  match r: problem.search problem.network limit problem.variables.toSet problem.network.everything problem.store with
+    | (result, unbounded) =>
+      match e: unbounded.isEmpty with
+        | True => ((completeInjective finished).flipped, byComputing)
+
+--| A finished unlimited search found every solution.
+theorem Problem.solutionsComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
+    (all: List (Assignment v d)) (a: Assignment v d) (lawful: problem.Lawful)
+    (finished: problem.solutions = Complete all) (solution: problem.Solution a):
+    a ∈ all :=
+  let (same, empty) := searchFromComplete problem None all finished
+  match searchFromReaches problem a lawful solution None with
+    | Inl inFound => rewrite same then inFound
+    | Inr (Inl (x, inUnbounded)) =>
+      Void.impossible (Bool.falseNotTrue (Eq.trans (Set.notEmptyOfMem _ x inUnbounded).flipped empty))
+    | Inr (Inr (count, isLimit, _)) => Void.impossible (Option.noneNotSome count isLimit)
+
+--| Under a limit, `Complete` means "all" only if the limit wasn't reached.
+theorem Problem.solutionsUpToComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (n: Nat)
+    (found: List (Assignment v d)) (a: Assignment v d) (lawful: problem.Lawful)
+    (finished: problem.solutionsUpTo n = Complete found)
+    (room: found.length < n) (solution: problem.Solution a):
+    a ∈ found :=
+  let (same, empty) := searchFromComplete problem (Some n) found finished
+  match searchFromReaches problem a lawful solution (Some n) with
+    | Inl inFound => rewrite same then inFound
+    | Inr (Inl (x, inUnbounded)) =>
+      Void.impossible (Bool.falseNotTrue (Eq.trans (Set.notEmptyOfMem _ x inUnbounded).flipped empty))
+    | Inr (Inr (count, isLimit, enough)) =>
+      let roomThere := rewrite same at room then room
+      Void.impossible (arithmetic [Option.someInjective isLimit, enough, roomThere])
