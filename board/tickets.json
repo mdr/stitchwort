@@ -47657,16 +47657,18 @@
     {
       "id": 6285,
       "title": "[DeepSeek] Drop brackets SW-6252 made unneeded: ¬(∃ …) / ¬(∀ …) → ¬∃ / ¬∀ in std (Nat/Divides.sw:58, List/Filter.sw:192,282, others by grep); aoc/ left to the AoC session (list its spots in the report)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "sweep"
       ],
-      "body": "",
+      "body": "Merged 8 Dec. Five std statements; prelude hashes unchanged; fmt also spaced two glued ∀ (mapConcat, gcdStep). aoc has eight, listed for the AoC session. Model result: DeepSeek, worked, ~10 min.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "58881f2d0"
+      ]
     },
     {
       "id": 6286,
