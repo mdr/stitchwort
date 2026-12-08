@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-TYPE-MISMATCH] Error: `<` works on `Nat` and `Int`
+[E-TYPE-MISMATCH] Error: `<` works on `Nat`, `Int`, `Float` and `Rat`
    ╭─[ reject/operators-no-ord.sw:3:55 ]
    │
  3 │ def earlier (f: Nat → Nat) (g: Nat → Nat): Bool := if f < g then True else False

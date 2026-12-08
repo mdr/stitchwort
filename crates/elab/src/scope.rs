@@ -3555,7 +3555,9 @@ impl Elaborator {
 }
 
 /// Printed terms name declarations as the module being checked would write
-/// them, from its namespace and the current file's imports.
+/// them, from its namespace and the current file's imports. The one that
+/// breaks the rule is the type a decimal literal defaults to, which a file
+/// may never have named (see the last arm of [`NameScope::names`]).
 impl NameScope for Elaborator {
     fn names(&self, written: &str, declaration: Declaration) -> bool {
         let (global, key, rest) = match self.scope.without_noting(|| self.resolve_any(written)) {
@@ -3574,7 +3576,16 @@ impl NameScope for Elaborator {
                         matches!(self.scope.stored(type_key), Some((Global::Data(t), _)) if *t == d)
                     });
             }
-            _ => return false,
+            _ => {
+                // The type a decimal literal defaults to is the compiler's,
+                // not the file's: `0.5` is a `Rat` though the file never
+                // imported `Rat`, so a message shows it as `Rat`
+                // (`numbers.rs`, `DECIMAL_DEFAULT`).
+                return match declaration {
+                    Declaration::Data(d) => crate::numbers::decimal_default_named(self, written, d),
+                    _ => false,
+                };
+            }
         };
         if !rest.is_empty() {
             return false;

@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-TYPE-MISMATCH] Error: `<` works on `Nat` and `Int`
+[E-TYPE-MISMATCH] Error: `<` works on `Nat`, `Int`, `Float` and `Rat`
     ╭─[ reject/derive-ord-none-lessthan.sw:21:35 ]
     │
  21 │ def before (x y: Tagged): Bool := x < y

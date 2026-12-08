@@ -103,6 +103,19 @@ impl DecimalDefault {
         }
     }
 
+    /// Whether `d` is this default's type, loaded, and `written` is how the
+    /// type is named: for the printer, which shows the type a decimal
+    /// literal took by its short name though the file may never have named
+    /// it (it wrote the literal), as it shows a prelude type.
+    pub(crate) fn named(self, e: &crate::Elaborator, written: &str, d: DataId) -> bool {
+        let registry = e.kernel.env.registry();
+        let data = match self {
+            DecimalDefault::Float => registry.loaded_data(Builtin::Float),
+            DecimalDefault::Rat => registry.loaded_data(Builtin::Rat),
+        };
+        written == self.name() && data == Some(d)
+    }
+
     fn data(self, cx: &Ctx) -> Result<DataId> {
         match self {
             DecimalDefault::Float => float_data(cx),
@@ -128,6 +141,12 @@ pub(crate) fn decimal_default(cx: &Ctx) -> Result<Value> {
 /// numeral's is `Nat` (`dot.rs`, `receiver_type`).
 pub(crate) fn decimal_receiver(cx: &Ctx) -> Result<DataId> {
     DECIMAL_DEFAULT.data(cx)
+}
+
+/// Whether `written` names `d`, the type a decimal literal defaults to
+/// ([`DecimalDefault::named`]).
+pub(crate) fn decimal_default_named(e: &crate::Elaborator, written: &str, d: DataId) -> bool {
+    DECIMAL_DEFAULT.named(e, written, d)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -248,6 +267,31 @@ fn rat_remainder(cx: &Ctx) -> Diagnostic {
         "this is on `Rat`",
     )
     .with_note("`/` on `Rat` is exact, so there is no remainder")
+}
+
+/// The title for an operator that the type doesn't have: the std number
+/// types that have it out of the box, in the order "Numbers" in
+/// docs/syntax.md gives them (`Nat`, `Int`, `Float`, `Rat`).
+///
+/// The instances can't be the source: `+`, `-`, `*`, `<` and `<=` work on
+/// any type with the instance, including a type whose instance is in a file
+/// that isn't loaded, and the loaded ones include pairs, lists and the
+/// like. So this is std's static list of number types: `+ - * / < <=` on
+/// all four, and `%` on all but `Rat`. A custom type's own instance is the
+/// notes' business ("on other types `+` is `Add.add`, ...").
+fn operator_title(op: &str) -> String {
+    if op == "%" {
+        "`%` works on `Nat`, `Int` and `Float`".to_string()
+    } else {
+        format!("`{op}` works on `Nat`, `Int`, `Float` and `Rat`")
+    }
+}
+
+/// The title for a prefix `-` that the type doesn't have: `Nat` has no
+/// negatives, and nor has `Float` a `Neg` instance, but its `-x` is a
+/// primitive.
+fn neg_title() -> String {
+    "prefix `-` works on `Int`, `Float` and `Rat`".to_string()
 }
 
 // Literals
@@ -2008,9 +2052,9 @@ impl crate::queue::Check for NumberGroup {
                 _ => top.map_or("-", op_text),
             };
             let title = if missing == Some("Neg") {
-                "prefix `-` works on `Int` and `Float`".to_string()
+                neg_title()
             } else {
-                format!("`{op}` works on `Nat` and `Int`")
+                operator_title(op)
             };
             let error = cx.error(
                 "E-TYPE-MISMATCH",
@@ -2205,13 +2249,13 @@ fn infer_leaf(
 fn unsupported_leaf(cx: &Ctx, g: &Group, i: usize, ty: &Value, why: Unsupported) -> Diagnostic {
     let (missing, notes) = why;
     let title = if missing == Some("Neg") {
-        "prefix `-` works on `Int` and `Float`".to_string()
+        neg_title()
     } else {
         let op = match g.leaves[i].op {
             "+" | "*" | "<" | "<=" => g.numeric_only.unwrap_or(g.leaves[i].op),
             op => op,
         };
-        format!("`{op}` works on `Nat` and `Int`")
+        operator_title(op)
     };
     let span = g.leaves[i].expr.span();
     let error = Diagnostic::error("E-TYPE-MISMATCH", title)
@@ -2654,7 +2698,7 @@ fn negation(cx: &mut Ctx, t: &Value, kind: Option<Kind>, x: Term) -> Result<Term
     if kind.is_none() {
         return Err(cx.error(
             "E-TYPE-MISMATCH",
-            "prefix `-` works on `Int` and `Float`",
+            neg_title(),
             format!("this is on `{}`", cx.show(t)),
         ));
     }
@@ -2754,7 +2798,7 @@ fn operator(
     let Some(kind) = kind else {
         return Err(cx.error(
             "E-TYPE-MISMATCH",
-            format!("`{}` works on `Nat` and `Int`", op_text(op)),
+            operator_title(op_text(op)),
             format!("this is on `{}`", cx.show(t)),
         ));
     };
