@@ -297,3 +297,65 @@ theorem Mod.powGcd ∀ [n: Nat]
     | Succ c =>
       rewrite Nat.gcdStep e c then
         Mod.powGcd i (Succ c) (e % Succ c) hf (Mod.powMod i e (Succ c) he hf) [decreasing := Nat.modLt e (Succ c)]
+
+--| The reciprocal, total: `Mod.inv`'s answer, and 0 for 0 (which has none,
+--| in any modulus above 1) and wherever [`Mod.inv`] finds nothing. In a prime
+--| modulus this is the `inv` of the field [`Mod.field`].
+def Mod.invOrZero [n: Nat] (i: Mod n): Mod n := if i.isZero then Mod.zero else (Mod.inv i).getOrElse Mod.zero
+
+--| 0 is its own [`Mod.invOrZero`], as dividing by 0 gives 0 elsewhere in std.
+theorem Mod.invOrZeroZero ∀ [n: Nat]: Mod.invOrZero (Mod.zero: Mod n) = Mod.zero := byComputing
+
+--| A number other than 0 isn't `isZero`.
+theorem Mod.isZeroFalse ∀ [n: Nat] (i: Mod n) (nonzero: i ≠ Mod.zero): i.isZero = False :=
+  let value: i.value ≠ 0 := Mod.valueNeZero i nonzero
+  match i.value with
+    | Zero => Void.impossible (value byComputing)
+    | Succ _ => byComputing
+
+--| A number other than 0 times its [`Mod.invOrZero`] is 1, in a prime
+--| modulus: it isn't `isZero`, so the reciprocal is the one [`Mod.invPrime`]
+--| says [`Mod.inv`] finds.
+theorem Mod.mulInvOrZero ∀ [p: Nat]
+    (prime: Nat.Prime p)
+    (i: Mod p)
+    (nonzero: i ≠ Mod.zero):
+    i * Mod.invOrZero i = Mod.one :=
+  let (j, found, inverse) := Mod.invPrime prime i nonzero
+  let notZero: i.isZero = False := Mod.isZeroFalse i nonzero
+  rewrite notZero, found then inverse
+
+--| `Mod p` is a field when `p` is prime, given the proof: the commutative
+--| ring and decidable equality `Mod p` already has, with [`Mod.invOrZero`]
+--| as the reciprocal. Generic code over `[auto field: Field k]` gets it by
+--| name, `Linear.solve [field := Mod.field prime]`, and
+--| `VectorSpace.ofField [field := Mod.field prime]` makes `Mod p` a vector
+--| space over itself. A literal modulus's proof is
+--| `Nat.primeOfIsPrime 7 byComputing`; a run-time one comes from testing
+--| `Nat.isPrime p`.
+def Mod.field [p: Nat] (prime: Nat.Prime p): Field (Mod p) := {
+  ring = Mod.instCommutativeRing,
+  decEq = Mod.instDecEq,
+  inv = Mod.invOrZero,
+  invZero = Mod.invOrZeroZero,
+  mulInv = x nonzero => Mod.mulInvOrZero prime x nonzero,
+  zeroNeOne = same => Mod.oneNeZero prime same.flipped
+}
+
+--| 7 is prime, the cheapest way: decide it.
+theorem Mod.prime7: Nat.Prime 7 := Nat.primeOfIsPrime 7 byComputing
+
+test "Mod.field: 3 * x = 1 in Mod 7 through generic Field code" :=
+  let field := Mod.field Mod.prime7
+  let x: Mod 7 := Field.inv [field := field] (Mod.ofNat 3) * Mod.one
+  x == Mod.ofNat 5 ∧ Mod.ofNat 3 * x == Mod.one
+
+test "Mod.field: 3 * x = 1 in Mod 7 through VectorSpace.ofField" :=
+  let field := Mod.field Mod.prime7
+  let x: Mod 7 :=
+    VectorSpace.scale
+      [field := field]
+      [vectorSpace := VectorSpace.ofField [field := field]]
+      (Field.inv [field := field] (Mod.ofNat 3))
+      Mod.one
+  x == Mod.ofNat 5 ∧ Mod.ofNat 3 * x == Mod.one

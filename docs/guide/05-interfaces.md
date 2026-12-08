@@ -358,7 +358,7 @@ def double [auto field: Field k] [auto space: VectorSpace d k] (x: d): d := Vect
 test "a rational number is a vector over the rationals" := double (Rat.fraction 1 3) == Rat.fraction 2 3
 ```
 
-Why a parameter and not a superclass like `neg`? Two spaces written after the same `[auto field: Field k]` share that one field, so a law about both (a pair of vectors scales as each half does) can be proved. With the field inside each space, each would have its own, and nothing would say they agree. Every field is a vector space over itself, `VectorSpace.ofField`, and `Rat` has an instance made from it.
+Why a parameter and not a superclass like `neg`? Two spaces written after the same `[auto field: Field k]` share that one field, so a law about both (a pair of vectors scales as each half does) can be proved. With the field inside each space, each would have its own, and nothing would say they agree. Every field is a vector space over itself, `VectorSpace.ofField`, and `Rat` has an instance made from it. `Mod p` is a field only when `p` is prime, which an instance can't ask for, so `Mod.field prime` (with `prime: Nat.Prime p`) is passed by name: `[field := Mod.field prime]`.
 
 A record that is a pair under another name needs none of this written again. An `Iso a b` is a way across and a way back that lose nothing (`Iso.refl`, `Iso.flipped` and `Iso.then` make more of them), and `Add.transport`, `Sub.transport`, `Neg.transport` and `VectorSpace.transport` build an instance on `a` from one on `b`, laws included. Here `Point` is `(Rat, Rat)` renamed, and its round trips hold by computing:
 
