@@ -47391,7 +47391,7 @@
     {
       "id": 6267,
       "title": "[Sonnet] Messages print an unknown interface dictionary argument as its type ('Scaling Int _k [ring := CommutativeRing _k]'); hide the canonical one (multi-parameter-interfaces.md §5.5); and drop the old type-variable note when the new 'add [auto field: …]' note is present (SW-6261 findings)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -47421,7 +47421,7 @@
     {
       "id": 6269,
       "title": "[DeepSeek] Determined-dictionary mismatch: show the dictionary on both sides ('gives Scaling Int Int' hides the canonical one); and E-INSTANCE-SUPER's note says 'a Origin Int' (should be 'an') (SW-6054 findings)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
