@@ -48212,7 +48212,7 @@
     {
       "id": 6315,
       "title": "[Opus] Checker: Rat unification in day 7's Instruction.equationHolds (aoc/src/Aoc/Year2026/Day07/Proofs/Correct.sw at HEAD): 282M steps/12.7 s; Between case 95M, 79M in unification (STITCHWORT_STEP_PHASES); read-backs show Rat records unfolded to num/den/denPos/reduced inside Add.zero + scale 2 here + scale (-1) one + scale (-1) other. Profile first, find the comparison. Acceptance: equationHolds ~1 s, kept as a regression test; perf-log entry. Matt via the AoC 2018 session (same request as SW-6314).",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -48220,7 +48220,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Lane (Opus, 8 Dec): profiled: 241M of 282M steps were unifies_with_instances first comparisons failing with Eq.cong function dictionaries (Add.zero, VectorSpace.scale) still to find, then succeeding in ~1M once found. Fix (check.rs): first comparison capped at READ_STEPS; past the cap, ready dictionaries found first in a transaction, then the full comparison as before. equationHolds 282.0M/13.8 s -> 49.8M/3.2 s (Between alone 248.1M -> 37.9M), proof unchanged. Not the ~1 s target: rest is capped tries (6M), interfaces::refresh read-backs (11.7M), other. Example cong-dictionary-found-late + library dictionary_found_late_cost guard (62.3M -> 5.3M). Commit 8dddb0913.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": []
