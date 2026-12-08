@@ -705,10 +705,10 @@ theorem Map.maxKeysByOfBeater ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k
 theorem Map.maxKeysByTie ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k v) (f: k → v → b)
     (first second: k) (rest: List k)
     (tied: m.maxKeysBy f = [first, second, ..rest]):
-    ¬(∃ (best: k) => ∃ (bestValue: v) => m.get best = Some bestValue
+    ¬∃ (best: k) => ∃ (bestValue: v) => m.get best = Some bestValue
       ∧ ∀ (other: k) (otherValue: v) => m.get other = Some otherValue
         → other ≠ best
-        → f other otherValue < f best bestValue) :=
+        → f other otherValue < f best bestValue :=
   match
     | Witness best (Witness bestValue (Both there beats)) =>
       let lone := Map.maxKeysByOfBeater m f best bestValue there beats
@@ -816,10 +816,10 @@ theorem Map.minKeysByOfBeater ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k
 theorem Map.minKeysByTie ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k v) (f: k → v → b)
     (first second: k) (rest: List k)
     (tied: m.minKeysBy f = [first, second, ..rest]):
-    ¬(∃ (best: k) => ∃ (bestValue: v) => m.get best = Some bestValue
+    ¬∃ (best: k) => ∃ (bestValue: v) => m.get best = Some bestValue
       ∧ ∀ (other: k) (otherValue: v) => m.get other = Some otherValue
         → other ≠ best
-        → f best bestValue < f other otherValue) :=
+        → f best bestValue < f other otherValue :=
   match
     | Witness best (Witness bestValue (Both there beats)) =>
       let lone := Map.minKeysByOfBeater m f best bestValue there beats
