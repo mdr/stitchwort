@@ -106,6 +106,17 @@ test('a comprehension\'s for, in and if are keywords; some is left to the server
   assert.deepStrictEqual(trimmed('f(a, some b)'), []);
 });
 
+// SW-6271: after a single `.` a keyword is a field or method name.
+test('a keyword after a single dot is a name', () => {
+  const trimmed = (text) => keywords(text).map((k) => k.trim());
+  assert.deepStrictEqual(trimmed('iso.then other'), []);
+  assert.deepStrictEqual(trimmed('Iso.then a b'), []);
+  assert.deepStrictEqual(trimmed('.then x'), []);
+  assert.deepStrictEqual(trimmed('o.exists p'), []);
+  assert.deepStrictEqual(trimmed('if c then x.then y else z'), ['if', 'then', 'else']);
+  assert.deepStrictEqual(trimmed('[..if c then xs else ys]'), ['if', 'then', 'else']);
+});
+
 // SW-5297: in `def Nap.minutes` the function is `minutes`; `Nap` names a type.
 test('a dotted definition name colours its last segment as the function', () => {
   const rule = grammar.repository.definition;

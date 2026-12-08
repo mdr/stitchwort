@@ -194,6 +194,8 @@ pub enum Tok {
 /// The one list of keywords. The lexer's word lookup, [`Tok::keyword`] and
 /// [`keywords`] are all generated from it, so a keyword is added here only.
 /// Keep it alphabetical: [`keywords`] returns the words in this order.
+/// Right after a single `.` each of these is an ordinary name instead
+/// (`iso.then other`, `Iso.then`).
 macro_rules! keyword_table {
     ($($word:literal => $tok:ident),* $(,)?) => {
         impl Tok {
@@ -723,12 +725,16 @@ fn lex_from(
                     Tok::Lower(qualified)
                 }
             } else {
+                // Right after a single `.`, a keyword is a field or a dot
+                // call's name (`x.exists p`, `iso.then other`, the section
+                // `.then`); after `..` it stays a keyword, as in the spread
+                // `[..if c then xs else ys]`.
+                let after_dot = start > 0
+                    && bytes[start - 1] == b'.'
+                    && (start < 2 || bytes[start - 2] != b'.');
                 match word {
                     "_" => Tok::Underscore,
-                    // After a `.`, a field or a dot call: `x.exists p`.
-                    "exists" | "forall" if start > 0 && bytes[start - 1] == b'.' => {
-                        Tok::Lower(word.to_string())
-                    }
+                    _ if after_dot && keyword_tok(word).is_some() => Tok::Lower(word.to_string()),
                     _ if let Some(tok) = keyword_tok(word) => tok,
                     "Type" => Tok::TypeU,
                     "Prop" => Tok::Prop,
@@ -2014,6 +2020,27 @@ mod tests {
             tokens("o.forall forall"),
             Ok(vec![lower("o"), Tok::Dot, lower("forall"), Tok::KwForall])
         );
+    }
+
+    #[test]
+    fn every_keyword_after_a_single_dot_is_a_name() {
+        let lower = |s: &str| Tok::Lower(s.into());
+        for &word in keywords() {
+            let field = tokens(&format!("x.{word}")).unwrap();
+            assert_eq!(field, vec![lower("x"), Tok::Dot, lower(word)], "{word}");
+            let section = tokens(&format!(".{word}")).unwrap();
+            assert_eq!(section, vec![Tok::Dot, lower(word)], "{word}");
+        }
+        // After `..` a keyword stays one: the spread `[..if c then a else b]`.
+        assert_eq!(
+            tokens("..if c then a").unwrap()[..2],
+            [Tok::DotDot, Tok::KwIf]
+        );
+        assert_eq!(
+            tokens("..exists").unwrap(),
+            vec![Tok::DotDot, Tok::KwExists]
+        );
+        assert_eq!(tokens("1.then").unwrap()[2], lower("then"));
     }
 
     #[test]
