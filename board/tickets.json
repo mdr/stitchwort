@@ -47112,16 +47112,18 @@
     {
       "id": 6250,
       "title": "[Sonnet] stitchwort doc should show the argument names/order of generated .eq.* equations, not only their types (SW-6240 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "tools"
       ],
-      "body": "",
+      "body": "Merged 8 Dec. doc shows takes (x: Nat) (xs: List Nat). Model result: Sonnet, worked, ~25 min for both (est. 45).",
       "created": "2026-12-07",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "ba4a26e09"
+      ]
     },
     {
       "id": 6251,
@@ -47215,16 +47217,18 @@
     {
       "id": 6257,
       "title": "[Sonnet] Error when a generated .eq.* equation doesn't fit because match r: already refined the goal: say the hypothesis was already rewritten, use it directly (SW-6247 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "diagnostics"
       ],
-      "body": "",
+      "body": "Merged 8 Dec. Covers rewrite only, not the equation applied as a term (Search.sw shape).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "54f1484d8"
+      ]
     },
     {
       "id": 6258,
