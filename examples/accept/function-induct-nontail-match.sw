@@ -21,17 +21,17 @@ def stands (owed: Nat) (xs: List Nat): Bool := match xs with
 -- Every 1 adds to what is owed and nothing pays it back, so only a start
 -- at 0 can stand. The `ih` of `eq2IfTrue` needs its premise: `still` is
 -- `owed + 1` only because `step owed 1 = Some still`.
-theorem standsOwesNothing ∀ (owed: Nat) (xs: List Nat) (ok: stands owed xs = True): owed = 0 := match induct (stands
-    owed xs) with
-  | eq1 owed => Nat.equalSound _ _ ok
-  | eq2IfTrue owed x rest h ih =>
-    let (_, matched) := Bool.andElim _ _ ok
-    match hs: step owed x with
-      | Some still =>
-        let zero := ih still byComputing matched
-        let one := Nat.equalSound _ _ h
-        rewrite one, zero at hs then cases
-  | eq2IfFalse owed x rest h ih => ih ok
+theorem standsOwesNothing ∀ (owed: Nat) (xs: List Nat) (ok: stands owed xs = True): owed = 0 :=
+  match induct (stands owed xs) with
+    | eq1 owed => Nat.equalSound _ _ ok
+    | eq2IfTrue owed x rest h ih =>
+      let (_, matched) := Bool.andElim _ _ ok
+      match hs: step owed x with
+        | Some still =>
+          let zero := ih still byComputing matched
+          let one := Nat.equalSound _ _ h
+          rewrite one, zero at hs then cases
+    | eq2IfFalse owed x rest h ih => ih ok
 
 def pop: List Nat → Option (List Nat)
   | [] => None
