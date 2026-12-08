@@ -114,6 +114,13 @@ test "count what's inside" := howMany hand == 2 ∧ howMany (Some 3) == 1
 test "the item type comes from the instance" := (Contents.contents hand).map .suit == [Spades, Clubs]
 -- end determined
 
+-- begin determined-by-context
+instance Contents.instList [auto inner: Contents c item]: Contents (List c) item :=
+  { contents = containers => containers.flatMap Contents.contents }
+
+test "a list of hands holds cards" := howMany [hand, hand] == 4
+-- end determined-by-context
+
 -- begin custom-order
 def highestFirst (cards: List Card): List Card := cards.sortBy (a b => Ord.compare b.rank a.rank)
 

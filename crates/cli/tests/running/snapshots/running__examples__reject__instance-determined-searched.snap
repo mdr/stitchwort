@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-INSTANCE-CONTEXT] Error: `[auto pretty: Pretty item]`: an instance may only ask for interfaces of the variables in `Items (Wrap c) item`
+    ╭─[ reject/instance-determined-searched.sw:12:10 ]
+    │
+ 12 │ instance Items.instWrap [auto inner: Items c item] [auto pretty: Pretty item]: Items (Wrap c) item :=
+    │          ───────┬──────  
+    │                 ╰──────── `[auto pretty: Pretty item]`: an instance may only ask for interfaces of the variables in `Items (Wrap c) item`
+    │ 
+    │ Note 1: each thing an instance asks for must be about a smaller type than the one it's for, so finding instances always ends
+    │ 
+    │ Note 2: `item` is fixed by the instance found for `inner`, not by `Items (Wrap c) item`, so nothing says it's smaller
+────╯

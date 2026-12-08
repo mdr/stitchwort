@@ -156,6 +156,7 @@ impl Codec for InstanceInfo {
                     e.w.usize(*k);
                 }
                 InstanceParam::Prerequisite => e.w.u8(1),
+                InstanceParam::Determined => e.w.u8(2),
             }
         }
         e.w.bool(self.valid);
@@ -170,6 +171,7 @@ impl Codec for InstanceInfo {
             params.push(match b.r.u8()? {
                 0 => InstanceParam::Head(b.r.usize()?),
                 1 => InstanceParam::Prerequisite,
+                2 => InstanceParam::Determined,
                 _ => return bad("an unknown kind of instance parameter"),
             });
         }

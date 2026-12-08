@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-INSTANCE-SUPER] Error: the `Origin Int` in `Scaling.instStep`'s type (its `origin`) isn't `Origin.instInt`
+    ╭─[ reject/instance-dictionary-noncanonical.sw:17:1 ]
+    │
+ 17 │ instance Scaling.instStep: Scaling Step Int [origin := one] := { scale = p s => { size = p * s.size } }
+    │ ─────────────────────────────┬─────────────────────────────  
+    │                              ╰─────────────────────────────── this instance
+    │ 
+    │ Note: a global instance's dictionary arguments must be the instances the compiler finds for them, so that every way of reaching a `Origin Int` agrees: leave `[origin := …]` out to have it filled in
+────╯
