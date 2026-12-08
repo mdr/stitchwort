@@ -40,7 +40,7 @@ expression: output
     │
  30 │   | MkWv (VCons x (VCons y rest)) => vecAgain (MkWv (VCons x (VCons y rest)))
     │                                      ──────────────────┬──────────────────  
-    │                                                        ╰──────────────────── this recursive call might not terminate: the 1st argument, `MkWv (VCons x (VCons y rest))`, stays the same
+    │                                                        ╰──────────────────── this recursive call might not terminate: the 1st argument, `MkWv (VCons (Succ n) x (VCons n y rest))`, stays the same
     │ 
     │ Note 1: (see the note above: "however the recursive calls…")
     │ 
@@ -51,7 +51,7 @@ expression: output
     │
  34 │   | MkWv (VCons x (VCons y rest)) => vecSameLength (MkWv (VCons y (VCons y rest)))
     │                                      ─────────────────────┬────────────────────  
-    │                                                           ╰────────────────────── this recursive call might not terminate: the 1st argument, `MkWv (VCons y (VCons y rest))`, isn't seen as smaller
+    │                                                           ╰────────────────────── this recursive call might not terminate: the 1st argument, `MkWv (VCons (Succ n) y (VCons n y rest))`, isn't seen as smaller
     │ 
     │ Note 1: (see the note above: "however the recursive calls…")
     │ 
