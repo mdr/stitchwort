@@ -47258,7 +47258,7 @@
       "labels": [
         "std"
       ],
-      "body": "Held 8 Dec: the AoC session found the requested shape inexpressible (two-parameter interfaces cannot have superclasses or auto parameters; first parameter determines the rest, so it would be VectorSpace (d k); laws cannot mention Mul/Add at k). Needs a language change (e.g. superclasses on multi-parameter interfaces); the AoC session is putting it to Matt. Do not start before his decision.",
+      "body": "Held 8 Dec: the AoC session found the requested shape inexpressible (two-parameter interfaces cannot have superclasses or auto parameters; first parameter determines the rest, so it would be VectorSpace (d k); laws cannot mention Mul/Add at k). Needs a language change (e.g. superclasses on multi-parameter interfaces); the AoC session is putting it to Matt. Do not start before his decision.\n\nDesign: docs/proposals/multi-parameter-interfaces.md stage 1 absorbs this (D4008-D4010 pending).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": []
@@ -47266,16 +47266,18 @@
     {
       "id": 6262,
       "title": "[Fable] Design note: superclasses and/or auto parameters on multi-parameter interfaces, so std can carry a law-bearing VectorSpace over any Field; determination rule (d → k?), product and transport-along-isomorphism instances (docs/proposals/)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "design"
       ],
-      "body": "AoC 2018 session relaying Matt 8 Dec: 'Yes, proceed' to the language change; note first, implementation waits on his decisions. Unblocks SW-6261.",
+      "body": "AoC 2018 session relaying Matt 8 Dec: 'Yes, proceed' to the language change; note first, implementation waits on his decisions. Unblocks SW-6261.\n\nMerged 8 Dec: docs/proposals/multi-parameter-interfaces.md. D4008-D4010 on the decisions page. Stages 1-5 filed after Matt answers. Model result: Fable, worked, ~9 min (est. 60).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "ab9838c5c"
+      ]
     },
     {
       "id": 6263,
