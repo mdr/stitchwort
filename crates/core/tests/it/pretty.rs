@@ -856,3 +856,33 @@ fn prints_float_order_keys_of_projected_bits_as_a_comparison() {
         "x < y"
     );
 }
+
+/// The same spread as std's `rat: toText of a spread of values`
+/// (`std/Rat/Text.sw`): a closed `Rat` prints in goals as `Rat.toText` shows it.
+#[test]
+fn rat_text_agrees_with_std() {
+    let big = |n: u64| stitchwort_core::BigUint::from(n);
+    for (negative, num, den, text) in [
+        (false, 0, 1, "0"),
+        (false, 5, 1, "5"),
+        (true, 7, 1, "-7"),
+        (false, 3, 4, "0.75"),
+        (true, 3, 4, "-0.75"),
+        (false, 1, 2, "0.5"),
+        (true, 1, 2, "-0.5"),
+        (false, 5, 2, "2.5"),
+        (false, 1, 1024, "0.0009765625"),
+        (false, 1, 20, "0.05"),
+        (false, 1001, 1000, "1.001"),
+        (false, 1, 3, "1/3"),
+        (true, 1, 3, "-1/3"),
+        (false, 22, 7, "22/7"),
+    ] {
+        assert_eq!(
+            pretty::rat_text(negative, &big(num), &big(den)),
+            text,
+            "{}{num}/{den}",
+            if negative { "-" } else { "" }
+        );
+    }
+}
