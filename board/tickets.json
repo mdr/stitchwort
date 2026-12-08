@@ -48380,7 +48380,7 @@
     {
       "id": 6325,
       "title": "[Fable paper] Design note: reading a hypothesis back unfolded expands the quotient-respect proofs inside Map/Set operations (Quot.lift … (a1 a2 same => Quot.ind …)), making simple map terms hundreds of thousands of nodes; read proof positions back folded? Touches core read-back and term hashes; end state, soundness, cost (SW-6314 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -48504,7 +48504,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "D4024 (Matt 8 Dec): overnight after stage 2 + its Fable review.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": []
