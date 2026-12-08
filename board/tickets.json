@@ -47331,16 +47331,18 @@
     {
       "id": 6263,
       "title": "[Sonnet] Map's import cost rose 41.9M → 62.8M steps (SW-6245): check whether Map really needs NonEmptyList/Lemmas (pulls in List/Grid) and Text.sw needs List/Stride and Nat/Divides; trim loads that aren't needed, measure with import_cost",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "perf"
       ],
-      "body": "",
+      "body": "Lane: Map import 63.3M -> 59.2M steps (Lemmas/Grid/Stride/Divides no longer loaded); logged in docs/performance/log.md. Float bound re-recorded (was already failing).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "bd1072819"
+      ]
     },
     {
       "id": 6264,
