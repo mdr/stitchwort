@@ -47098,13 +47098,13 @@
     {
       "id": 6249,
       "title": "[Opus] match induct on Aoc.Common Network.propagate fails with E-INSTANCE-UNKNOWN-TYPE ('this needs Ord _v') even with every arm ?; generated induction principle keeps an unresolved Ord, probably from Set.empty (SW-6240 finding; the lane proved by the function's measure instead)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "bug"
       ],
-      "body": "",
+      "body": "Lane (Opus, 15:20 8 Dec): cause was check_induct inserting implicits/instances on a throwaway copy of f.induct used only to read its telescope; the copy's Ord ?v obligation could never resolve. Not Set.empty: any recursive fn with an auto instance whose type no prefix arg fixes. Fix: read the uninserted type (crates/elab/src/induct_match.rs ~207). New accept example match-induct-instance + hash snapshot; propagate's match induct now lists its 7 cases. Est. 60 min, took ~30.",
       "created": "2026-12-07",
       "updated": "2026-12-08",
       "commits": []
