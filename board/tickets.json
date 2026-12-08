@@ -47256,13 +47256,13 @@
     {
       "id": 6261,
       "title": "[Opus] Multi-parameter interfaces stage 1: R1 (parents on the first parameter) + R2 (auto parameters on interfaces), std Ring/VectorSpace.sw (VectorSpace (d k) [auto field: Field k], ofField, Rat.instVectorSpace, scaleZeroLeft/Right, negScale) (multi-parameter-interfaces.md §9)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "std"
       ],
-      "body": "Held 8 Dec: the AoC session found the requested shape inexpressible (two-parameter interfaces cannot have superclasses or auto parameters; first parameter determines the rest, so it would be VectorSpace (d k); laws cannot mention Mul/Add at k). Needs a language change (e.g. superclasses on multi-parameter interfaces); the AoC session is putting it to Matt. Do not start before his decision.\n\nDesign: docs/proposals/multi-parameter-interfaces.md stage 1 absorbs this (D4008-D4010 pending).\n\nMatt 8 Dec: D4008, D4009, D4010 accepted (page). Absorbs the original request.",
+      "body": "Held 8 Dec: the AoC session found the requested shape inexpressible (two-parameter interfaces cannot have superclasses or auto parameters; first parameter determines the rest, so it would be VectorSpace (d k); laws cannot mention Mul/Add at k). Needs a language change (e.g. superclasses on multi-parameter interfaces); the AoC session is putting it to Matt. Do not start before his decision.\n\nDesign: docs/proposals/multi-parameter-interfaces.md stage 1 absorbs this (D4008-D4010 pending).\n\nMatt 8 Dec: D4008, D4009, D4010 accepted (page). Absorbs the original request.\n\nLane 8 Dec (Opus, 24 min against 45): R1 + R2 built (interfaces.rs check_interface_header/check_interface_field/parent_step, data_auto.rs), std Ring/VectorSpace.sw with ofField, Rat.instVectorSpace, scaleZeroLeft/Right, negScale and a test; examples interface-auto-parameter (accept), interface-determined-super (now the later-parameter reject), interface-auto-not-interface, vector-space-no-field; guide 05 and syntax.md. Prelude hashes: 18 additions, nothing moved. Self-hosted fmt refuses every interface (outside slice 6a), not just [auto]; its parser reads the file. Commit c772c3174.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": []
