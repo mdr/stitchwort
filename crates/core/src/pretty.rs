@@ -810,6 +810,7 @@ fn term_within_as(
         let printer = Printer::new(g, scope);
         printer.plain_fallback.set(plain_fallback);
         printer.equations.set(goal.is_some());
+        printer.omit_ctor_implicit.set(goal.is_some());
         *printer.predicates.borrow_mut() = goal.unwrap_or_default().to_vec();
         printer
     };
@@ -976,6 +977,10 @@ struct Printer<'g> {
     /// Write a decided equation as the `a == b` that elaborates to it
     /// ([`Printer::decided_equation`]): in a goal, which is pasted back.
     equations: Cell<bool>,
+    /// Leave out a constructor's implicit fields (`VCons x xs`, not
+    /// `VCons n x xs`): in a goal only. A message may be about exactly such
+    /// a field (a termination argument that grows in it), so it prints them.
+    omit_ctor_implicit: Cell<bool>,
     /// Write the next `p → Void` as an arrow instead of `¬p`
     /// ([`term_not_unfolded`]).
     unfold_not: Cell<bool>,
@@ -1013,6 +1018,7 @@ impl<'g> Printer<'g> {
             ascii: Cell::new(false),
             calls: Cell::new(false),
             equations: Cell::new(false),
+            omit_ctor_implicit: Cell::new(false),
             unfold_not: Cell::new(false),
             show_cases: Cell::new(false),
             scope,
@@ -1653,16 +1659,23 @@ impl<'g> Printer<'g> {
                 }
                 // After a constructor declared with brackets, braces are a
                 // record argument like any other: `Cons { x = 1 } rest`.
-                for arg in args {
+                // Implicit fields are filled in by the compiler, as an
+                // application's implicit arguments are, so they are left
+                // out of a goal: `VCons x xs`, not `VCons n x xs`.
+                let mut shown_any = false;
+                for (k, arg) in args.iter().enumerate() {
+                    if self.omit_ctor_implicit.get()
+                        && !self.show_hidden.get()
+                        && ctor.implicit.get(k) == Some(&true)
+                    {
+                        continue;
+                    }
+                    shown_any = true;
                     let shown = self.print_part(names, arg, Prec::Atom);
                     text.push(' ');
                     text.push_str(&shown);
                 }
-                let prec = if args.is_empty() {
-                    Prec::Atom
-                } else {
-                    Prec::App
-                };
+                let prec = if !shown_any { Prec::Atom } else { Prec::App };
                 (text, prec)
             }
             _ => unreachable!("`go_node` sends only ctor forms here"),
