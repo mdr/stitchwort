@@ -1,5 +1,5 @@
 {
-  "next": 6301,
+  "next": 6302,
   "tickets": [
     {
       "id": 47,
@@ -47962,6 +47962,23 @@
       "commits": [
         "0b71089f3"
       ]
+    },
+    {
+      "id": 6301,
+      "title": "Day 7: an instruction that cancels itself out with a nonzero offset (\"A is 0,1 from A\") is reported as a contradiction, not as 'don't fix', and the 'don't fix' theorem loses its obeying-placement hypothesis (AoC 2018 session; relayed as Matt's approval)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low",
+        "proof"
+      ],
+      "epic": "aoc-common",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
     }
   ]
 }
