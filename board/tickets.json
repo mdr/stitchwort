@@ -45915,14 +45915,14 @@
     {
       "id": 6174,
       "title": "Goals print Vec with its implicit lengths (VCons (Succ n) x (VCons n x v)); hide them in display",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
       "body": "From SW-6172; display-only, worth doing even without Vec literals.",
       "created": "2026-12-06",
-      "updated": "2026-12-06",
+      "updated": "2026-12-08",
       "commits": []
     },
     {
@@ -46579,14 +46579,14 @@
     {
       "id": 6216,
       "title": "Derivation errors say the derivation is at fault; check derive_rebuild/derive_index for implicit-field positions",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "diagnostics",
       "body": "From bug batch 3 (7 Dec): (1) a failed derivation's internal error reaches users as a note ('LA takes 2 arguments, but is given 3'); say the derivation, not the user's code, is at fault. (2) Check other derivers that build constructors in generated source (derive_rebuild, derive_index) for SW-3030's positional assumption about implicit fields. Sonnet, est. 25 min.\n",
       "created": "2026-12-07",
-      "updated": "2026-12-07",
+      "updated": "2026-12-08",
       "commits": []
     },
     {
