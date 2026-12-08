@@ -822,3 +822,85 @@ theorem Constraint.linearLawful ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto 
     [auto space: VectorSpace d k] (equation: LinearEquation v k d):
     (Constraint.linear equation: Constraint v d).Lawful :=
   Constraint.linearSystemLawful [equation]
+
+theorem totalInsertWith ∀ [auto ordV: Ord v] [auto field: Field k] [auto space: VectorSpace d k] (a: Map v d)
+    (terms: Map v k) (x: v) (c: k):
+    total a (Map.insertWith terms x c Add.add) = total a terms + space.scale c (valueOr a x) :=
+  let y := valueOr a x
+  let old := (terms.get x).getOrElse Add.zero
+  let new := Map.combine Add.add c (terms.get x)
+  let same: Map.insertWith terms x c Add.add = terms.insert x new := Map.ext _ _ (key =>
+    if at: key = x then
+      rewrite at then Eq.trans (Map.getInsertWithCombine terms x c Add.add) (Map.getInsert x new terms).flipped
+    else Eq.trans (Map.getInsertWithOther terms x c key at Add.add) (Map.getInsertOther x new key at terms).flipped)
+  let split: space.scale new y = space.scale c y + space.scale old y := match got: terms.get x with
+    | None => rewrite VectorSpace.scaleZeroLeft y, Add.addZero (space.scale c y)
+    | Some o => space.addScale c o y
+  let traded: total a (Map.insertWith terms x c Add.add) + space.scale old y
+    = total a terms + space.scale c y + space.scale old y :=
+    calc total a (Map.insertWith terms x c Add.add) + space.scale old y
+      _ = total a (terms.insert x new) + space.scale old y := rewrite same
+      _ = total a terms + space.scale new y := totalInsert a terms x new
+      _ = total a terms + (space.scale c y + space.scale old y) := rewrite split
+      _ = total a terms + space.scale c y + space.scale old y := (Add.assoc _ _ _).flipped
+  Sub.addCancel _ _ _ traded
+
+theorem totalFoldInsertWith ∀ [auto ordV: Ord v] [auto field: Field k] [auto space: VectorSpace d k] (a: Map v d)
+    (terms: Map v k) (entries: List (v, k)):
+    total a (List.foldLeft entries terms (m entry => Map.insertWith m entry.fst entry.snd Add.add))
+      = termsTotal a (total a terms) entries :=
+  match entries with
+    | [] => byComputing
+    | [(x, c), ..rest] =>
+      calc total a (List.foldLeft [(x, c), ..rest] terms (m entry => Map.insertWith m entry.fst entry.snd Add.add))
+        _ = total a
+            (List.foldLeft rest (Map.insertWith terms x c Add.add) (m entry =>
+              Map.insertWith m entry.fst entry.snd Add.add)) := byComputing
+        _ = termsTotal a (total a (Map.insertWith terms x c Add.add)) rest :=
+          totalFoldInsertWith a (Map.insertWith terms x c Add.add) rest
+        _ = termsTotal a (total a terms + space.scale c (valueOr a x)) rest := rewrite totalInsertWith a terms x c
+        _ = termsTotal a (total a terms) [(x, c), ..rest] := byComputing
+
+theorem LinearEquation.fromTermsTotal ∀ [auto ordV: Ord v] [auto field: Field k] [auto space: VectorSpace d k]
+    (a: Map v d) (terms: List (v, k)) (constant: d):
+    total a (LinearEquation.fromTerms terms constant).terms = termsTotal a Add.zero terms :=
+  let built := Map.fromListWith terms Add.add
+  let listed: (LinearEquation.fromTerms terms constant).terms.toList = built.toList.filter (.snd != Add.zero) :=
+    Map.toListFilterList built (_ coefficient => coefficient != Add.zero)
+  calc total a (LinearEquation.fromTerms terms constant).terms
+    _ = total a built :=
+      rewrite listed then
+        termsTotalFilter a Add.zero built.toList (.snd != Add.zero) (x c member kept => DecEq.neFalse c Add.zero kept)
+    _ = termsTotal a (total a Map.empty) terms := totalFoldInsertWith a Map.empty terms
+    _ = termsTotal a Add.zero terms := byComputing
+
+theorem termsTotalAgree ∀ [auto ordV: Ord v] [auto field: Field k] [auto space: VectorSpace d k] (a b: Map v d)
+    (z: d) (entries: List (v, k))
+    (agree: ∀ (x: v) (c: k) => (x, c) ∈ entries → valueOr a x = valueOr b x):
+    termsTotal a z entries = termsTotal b z entries :=
+  match entries with
+    | [] => byComputing
+    | [(x, c), ..rest] =>
+      calc termsTotal a z [(x, c), ..rest]
+        _ = termsTotal a (z + space.scale c (valueOr a x)) rest := byComputing
+        _ = termsTotal a (z + space.scale c (valueOr b x)) rest := rewrite agree x c (Inl byComputing)
+        _ = termsTotal b (z + space.scale c (valueOr b x)) rest :=
+          termsTotalAgree a b (z + space.scale c (valueOr b x)) rest (x' c' member => agree x' c' (Inr member))
+        _ = termsTotal b z [(x, c), ..rest] := byComputing
+
+theorem LinearEquation.fromTermsHolds ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k]
+    [auto space: VectorSpace d k] (terms: List (v, k)) (constant: d) (a: Map v d)
+    (covers: Covers a (LinearEquation.fromTerms terms constant).terms.toList):
+    (LinearEquation.fromTerms terms constant).holds a ↔ termsTotal a Add.zero terms = constant :=
+  {
+    forward = holds =>
+      Eq.trans
+        (LinearEquation.fromTermsTotal a terms constant).flipped
+        (totalOfHolds (LinearEquation.fromTerms terms constant) a holds).right,
+    backward = same =>
+      holdsOfTotal
+        (LinearEquation.fromTerms terms constant)
+        a
+        covers
+        (Eq.trans (LinearEquation.fromTermsTotal a terms constant) same)
+  }
