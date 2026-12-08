@@ -47581,16 +47581,18 @@
     {
       "id": 6281,
       "title": "[DeepSeek] aoc/src/Aoc/Year2024/Day24/Proofs/Lemmas.sw has its own lookupLastMem (key value argument order) duplicating std Map.lookupLastMem (SW-6251): switch day 24 to the std lemma and delete the local one; check Aoc.Year2024.Day24 only",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "aoc"
       ],
-      "body": "",
+      "body": "Merged 8 Dec. Model result: DeepSeek, worked, ~10 min (est. 15).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "4ab36c7a4"
+      ]
     }
   ]
 }
