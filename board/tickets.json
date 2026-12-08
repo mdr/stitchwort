@@ -1,5 +1,5 @@
 {
-  "next": 6324,
+  "next": 6327,
   "tickets": [
     {
       "id": 47,
@@ -48193,7 +48193,7 @@
     {
       "id": 6314,
       "title": "[Opus] Checker: splitting on a computed Bool must stay cheap. A match on newly.isEmpty / removed.size + newly.size == all.size computes the set operations into ~300K-node terms, read back once per hypothesis in scope (STITCHWORT_BIG_READBACK). Repro: aoc/src/Aoc/Common/Proofs/Constraints.sw + StoreCounts.sw at 244e36ac2^ (removeNewlyCounted 682M steps/47 s, removeNewlyShape 159M/12.3 s, removeNewlyAdmits 77M/6.9 s). Profile first. Acceptance: revert SW-6311's workarounds (removeNewlyPick, removeNewlyPicks, removeNewlyCases, removeNewlyPickAdmits, removeNewlyShrunkCounted) to the plain proofs, each ~1 s, kept as regression tests; perf-log entry. Matt via the AoC 2018 session: natural proofs should check cheaply, not be rewritten to dodge the checker.",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -48201,10 +48201,13 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Merged 8 Dec. as_written first_budget scales with goal size; omega reuses an atom read-back instead of re-reading stuck calls unfolded. removeNewlyShape 159M/12.2 s -> 16M/1.1 s plain; removeNewlyAdmits 77M/5.7 s -> 10M/0.7 s plain; removeNewlyCounted plain 682M/44 s -> 94M/7 s (split kept; SW-6324). Statements checked unchanged. Findings SW-6325, SW-6326. Model result: Opus, worked (partial acceptance), 40 min (est. 75).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "f5b00f9b9",
+        "64f5a9598"
+      ]
     },
     {
       "id": 6315,
@@ -48347,6 +48350,54 @@
       "labels": [
         "kind:design",
         "impact:high"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6324,
+      "title": "[Opus] removeNewlyCounted's plain proof still 94M steps / 7 s (SW-6314 got it from 44 s): share arithmetic atoms across calls in one declaration (4 calls × 4 atoms × 2 read-backs, 7.1M nodes), keep hypotheses' unfolded read-backs between matches in a scope (6M), rewrite nowLeft read-backs (2.9M); then revert removeNewlyPick/Picks/Cases/ShrunkCounted + count* lemmas to the plain proof (~1 s), statements unchanged (SW-6314 follow-up, Matt's acceptance)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:performance",
+        "impact:high"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6325,
+      "title": "[Fable paper] Design note: reading a hypothesis back unfolded expands the quotient-respect proofs inside Map/Set operations (Quot.lift … (a1 a2 same => Quot.ind …)), making simple map terms hundreds of thousands of nodes; read proof positions back folded? Touches core read-back and term hashes; end state, soundness, cost (SW-6314 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:design",
+        "impact:high"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6326,
+      "title": "[Sonnet] Other fixed 1M step budgets (rewrite::as_written, transport; search_budget rewrite.rs:81) may fall back on large hypotheses as match did; scale them by goal size like SW-6314's first_budget, with a probe showing the fallback first (SW-6314 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:performance",
+        "impact:medium"
       ],
       "epic": "performance",
       "body": "",
