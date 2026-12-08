@@ -1,5 +1,5 @@
 {
-  "next": 6275,
+  "next": 6277,
   "tickets": [
     {
       "id": 47,
@@ -46749,16 +46749,18 @@
     {
       "id": 6227,
       "title": "[Sonnet] Printing Rat in goals and hovers by D4005: closed values as decimals when they end (0.75, 2.5), else n/d, whole as 5; Rat.div as /, Rat.ofNat k as k (rat-literals.md §12 stage 4)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "feature"
       ],
-      "body": "docs/proposals/rat-literals.md §7.",
+      "body": "docs/proposals/rat-literals.md §7.\n\nMerged 8 Dec. Open Rat terms still print as records (needs evaluation; left). Model result: Sonnet, worked, 11 min (est. 35).",
       "created": "2026-12-07",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "1c1791baa"
+      ]
     },
     {
       "id": 6228,
@@ -46793,7 +46795,7 @@
     {
       "id": 6230,
       "title": "[Opus] Check: Rat at an export: proof fields check nothing at the JS boundary (D702), so JS could pass den 0 or unreduced and break == (rat-literals.md §12 stage 7)",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -46801,7 +46803,7 @@
       ],
       "body": "docs/proposals/rat-literals.md §12.7. Read first; if true, a checked codec as SafeNat has, or refuse at exports.",
       "created": "2026-12-07",
-      "updated": "2026-12-07",
+      "updated": "2026-12-08",
       "commits": []
     },
     {
@@ -47466,6 +47468,34 @@
       "commits": [
         "3752427a8"
       ]
+    },
+    {
+      "id": 6275,
+      "title": "[Sonnet] Point hover on a bare numeral returns nothing (only a selection gets its type); rat-literals.md §7 says a numeral's hover gives its type: make point hovers on literals show their type (SW-6227 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "lsp"
+      ],
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6276,
+      "title": "[Sonnet] byComputing failure on Rat says 'first difference at .num: 3 vs 1' (a record field); for types printed as values (Rat), report the values differ instead (SW-6227 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "diagnostics"
+      ],
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
     }
   ]
 }
