@@ -174,6 +174,9 @@ def NonEmptyList.reverse (xs: NonEmptyList a): NonEmptyList a :=
 def NonEmptyList.append (xs ys: NonEmptyList a): NonEmptyList a :=
   { head = xs.head, tail = List.append xs.tail ys.toList }
 
+theorem NonEmptyList.appendToList ∀ (xs ys: NonEmptyList a): (xs.append ys).toList = List.append xs.toList ys.toList :=
+  byComputing
+
 --| `xs` then the elements of a plain list ([`NonEmptyList.appendListToList`]).
 def NonEmptyList.appendList (xs: NonEmptyList a) (ys: List a): NonEmptyList a :=
   { head = xs.head, tail = List.append xs.tail ys }
