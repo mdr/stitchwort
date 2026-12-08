@@ -45915,12 +45915,12 @@
     {
       "id": 6174,
       "title": "Goals print Vec with its implicit lengths (VCons (Succ n) x (VCons n x v)); hide them in display",
-      "status": "done",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-6172; display-only, worth doing even without Vec literals.\n\nMerged 8 Dec. go_ctor skips implicit fields unless show_hidden (user-defined indexed types; std Vec already prints as brackets). Model result: Sonnet, worked, 8 min (est. 35).",
+      "body": "From SW-6172; display-only, worth doing even without Vec literals.\n\nMerged 8 Dec. go_ctor skips implicit fields unless show_hidden (user-defined indexed types; std Vec already prints as brackets). Model result: Sonnet, worked, 8 min (est. 35).\n\nReverted 8 Dec (b041ab290 amended): the verifier showed termination messages losing the argument they are about (termination-wrapper-implicit-field: Two (Two (Two rest xs) [x]) xs -> Two xs; implicit-proof: MkWi n -> MkWi; index-refines-proof: Step q -> Step). Redo: hide implicit ctor fields in goals, but print termination arguments (and anywhere the hidden field is the point) with show_hidden; lane commit 03f577c43 is the starting point.",
       "created": "2026-12-06",
       "updated": "2026-12-08",
       "commits": [
