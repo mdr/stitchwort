@@ -47416,7 +47416,7 @@
     {
       "id": 6271,
       "title": "[Opus] Iso.then can't be called with a dot (point.iso.then x: 'expected a field name after .') because then is a keyword: allow keywords as field/method names after '.', or rename (Iso.andThen); decide by how other keyword-named std functions are handled (SW-6266 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
