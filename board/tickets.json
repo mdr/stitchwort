@@ -48670,7 +48670,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Orchestrator's call, 8 Dec: helpers add one real call, so the closed-form time bounds (Map.insertTimeAtMost +5→+6, insertWithTimeAtMost +4→+5, and the Set/Bag ones that follow) rise by the smallest constant that checks, with no other statement change (D2364: weakened statements are checked by the orchestrator line by line at review). Not option 2, which would hide a real call from the time model.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": []
