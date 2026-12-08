@@ -1,5 +1,5 @@
 {
-  "next": 6274,
+  "next": 6275,
   "tickets": [
     {
       "id": 47,
@@ -47448,6 +47448,22 @@
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": []
+    },
+    {
+      "id": 6274,
+      "title": "Constraint solver proofs step 6: day 7's correctness (equationHolds, locateForced, conflict and whole-point theorems) in aoc/src/Aoc/Year2026/Day07/Proofs/Correct.sw, plus LinearEquation.fromTermsHolds (done by the AoC 2018 session)",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "proof"
+      ],
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": [
+        "3752427a8"
+      ]
     }
   ]
 }
