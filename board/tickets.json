@@ -1,5 +1,5 @@
 {
-  "next": 6273,
+  "next": 6274,
   "tickets": [
     {
       "id": 47,
@@ -47394,16 +47394,18 @@
     {
       "id": 6270,
       "title": "[Sonnet] Full examples sweep fails on main (8 Dec, after SW-6265 merge): accept/catch-all-facts.sw now E-TYPE-MISMATCH (inner match in guarded); reject snapshots stale: decreasing-dot-call-wrong-proof, decreasing-missing-proof (≤ notes), match-induct-or-case-error, operation-in-pure-function (underline span), unknown-name-bare-two-fit (Std.Rat.abs now listed, expected from SW-6229); hash_stability::examples effect-pass-computations (record update hashes moved, one <none> now hashed). Attribute each to its commit (bisect only what the log can't explain), re-record the expected ones, fix or report the regressions",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "bug"
       ],
-      "body": "",
+      "body": "Merged 8 Dec. #1 regression from SW-6159 (86dea354c) fixed in lift.rs; #2 intended (SW-2693/3247, SW-3241, SW-6211, SW-6229); #3 intended (SW-3861). Model result: Sonnet, worked, 50 min (est. 40).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "94ef31e69"
+      ]
     },
     {
       "id": 6271,
@@ -47422,11 +47424,25 @@
     {
       "id": 6272,
       "title": "[DeepSeek] Lint hint: a list converted to a set and straight back (xs.toSet.toList, xs |> .toSet |> .toList) suggests .unique (List.unique, std/List/Distinct.sw; List.memUnique replaces Set.memToListFromList in proofs); the hint says order differs: unique keeps first-occurrence order, toSet.toList sorts, so 'if the order doesn't matter, or first-occurrence order is wanted'. Hint only, no auto-fix (AoC 2018 session, relaying Matt)",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "lint"
+      ],
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6273,
+      "title": "[Sonnet] update_lemmas.rs swallows a generated update lemma's elaboration failure (Err(_) => scope.remove); add a debug note or a test that every expected T.f.update.g lemma exists (SW-6270 finding; Labelled.label.update.inner was silently missing until SW-3861)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "bug"
       ],
       "body": "",
       "created": "2026-12-08",
