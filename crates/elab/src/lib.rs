@@ -3959,6 +3959,7 @@ impl Elaborator {
             let site = lint::Site {
                 theorem: matches!(decl, Decl::Signature { theorem: true, .. }),
                 instance: matches!(decl, Decl::Signature { instance: true, .. }),
+                test: false,
                 name: match decl {
                     Decl::Signature { name, .. } => Some(name.text.as_str()),
                     _ => None,
