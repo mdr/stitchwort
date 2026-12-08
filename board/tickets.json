@@ -47047,13 +47047,13 @@
     {
       "id": 6247,
       "title": "[Opus] Constraint solver proofs step 7: search soundness, then completeness, take and only; invariant 'non-pending variables stay settled' (constraint-solver-proofs.md)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "proof"
       ],
-      "body": "Matt 7 Dec (D4006, chat): yes, search should be proved correct as well; overnight after step 5. Statements are Fable's drafts: a false one stops the lane (D3688/D3682). ~90 min est.",
+      "body": "Matt 7 Dec (D4006, chat): yes, search should be proved correct as well; overnight after step 5. Statements are Fable's drafts: a false one stops the lane (D3688/D3682). ~90 min est.\n\nProgress 8 Dec 01:15 (Opus lane): all of step 7 proved in aoc/src/Aoc/Common/Proofs/Search.sw. searchFromSound, solutionsComplete, solutionsDistinct, solutionsUpToTake, solutionsUpToComplete, onlyOne, onlySeveral and onlyNone are word for word as in the doc (plus auto Ord). Problem.onlyUnbounded states the Unbounded promise: found.length ≤ 1 and every found is a solution. The invariant is SettledOff in searchComplete. Soundness, onlySeveral and onlyUnbounded need no lawfulness. One plain accessor added, Completeness.found; the solver is not changed. The 9 theorems audit clean. Commits 4c767ae8b, b2c156765, 2b57fce9d, a6e6ca20d.",
       "created": "2026-12-07",
       "updated": "2026-12-08",
       "commits": []
