@@ -1,5 +1,5 @@
 {
-  "next": 6337,
+  "next": 6339,
   "tickets": [
     {
       "id": 47,
@@ -48212,7 +48212,7 @@
     {
       "id": 6315,
       "title": "[Opus] Checker: Rat unification in day 7's Instruction.equationHolds (aoc/src/Aoc/Year2026/Day07/Proofs/Correct.sw at HEAD): 282M steps/12.7 s; Between case 95M, 79M in unification (STITCHWORT_STEP_PHASES); read-backs show Rat records unfolded to num/den/denPos/reduced inside Add.zero + scale 2 here + scale (-1) one + scale (-1) other. Profile first, find the comparison. Acceptance: equationHolds ~1 s, kept as a regression test; perf-log entry. Matt via the AoC 2018 session (same request as SW-6314).",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -48220,10 +48220,12 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Merged 8 Dec. Cause: unifies_with_instances compared both sides in full while dictionaries were unknown (Eq.cong function checked before its type), failing after 195M steps, then succeeded in 1M once instances were found. Fix: first compare under a 2M cap, then instances first, then the old route. equationHolds 282M/13.8 s -> 49.8M/3.2 s. Past the cap search-found dictionaries are used (orchestrator call: only when the comparison then succeeds, so same result unless dictionaries are convertible). Follow-up SW-6337. Model result: Opus, worked (partial), 48 min (est. 60).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "8dddb0913"
+      ]
     },
     {
       "id": 6316,
@@ -48564,6 +48566,38 @@
         "impact:low"
       ],
       "epic": "performance",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6337,
+      "title": "[Opus] equationHolds still 49.8M steps / 3.2 s after SW-6315 (target ~1 s): skip interfaces::refresh for a side with no unsolved unknowns in unifies_with_instances (~11.7M of the Between case's 37.9M); avoid the 6M of capped first tries by checking first whether a side is stuck on a ready dictionary's unknown; look at the other 9.8M (SW-6315 follow-up)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:performance",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6338,
+      "title": "[DeepSeek] Debug env docs (docs/testing.md): STITCHWORT_TRACE_UNIFY costs steps and buffers output (use on a cut-down probe); it prints an unknown dictionary as its type (show it as an unknown); STITCHWORT_BIG_READBACK takes a node count (e.g. 50000), bare =1 backtraces every read-back; check --only wants the qualified declaration name, with an example (SW-6315 friction/finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "docs-tutorials",
       "body": "",
       "created": "2026-12-08",
       "updated": "2026-12-08",
