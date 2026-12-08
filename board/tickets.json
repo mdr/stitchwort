@@ -46709,16 +46709,18 @@
     {
       "id": 6224,
       "title": "[Sonnet] Std files can't use algebra at Rat or Mod (only a program loads std/Ring/Generic.sw); give std files a way to ask for it, then shorten Rat/Field.sw's hand-chained proofs; meanwhile say so in docs/syntax.md's algebra section (SW-6219 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "chore"
       ],
-      "body": "",
+      "body": "Merged 8 Dec. library.rs adds an edge to Ring/Generic.sw for std files using algebra that are built on the Rat or Mod instance file (not Generic deps). INSTANCE_NAMES in ring.rs is a hand list. Rat.mulInvMul/mulMulInv now one-line algebra. Float import unchanged. Model result: Sonnet, worked, 15 min (est. 50).",
       "created": "2026-12-07",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "5498cb67a"
+      ]
     },
     {
       "id": 6225,
