@@ -48225,7 +48225,7 @@
     {
       "id": 6316,
       "title": "[Opus] Aoc.Common is never cached: the helper Aoc.Common.Problem.search.%step.%match2 (match picked: in Problem.search) has no body, so its cache entry is refused; with it uncached the parallel pass leaves every namespace above it to the serial check (no parallelism for AoC; Aoc.Common checked 3× per changed run). Needs the local def choices, the match picked: arm, and the recursive call inside a match inside the foldLeft lambda; a further reduction gives a spurious E-NOT-A-FUNCTION on the inner match. Reduced copy: SW-6310 lane scratch probe3 (SW-6310 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -48233,7 +48233,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Lane 8 Dec: cause was lift.rs: a match helper binds its captures explicitly (parts), but Resolved.captures kept each variable's own kind, and admitted_match applied a match admitted early with those kinds; with an implicit parameter the kernel refused the caller (E-NOT-A-FUNCTION), leaving it declared without a body when a later attempt succeeded. Fix: capture_kind, one rule for both. Same cause as the E-NOT-A-FUNCTION in probe3. Not soundness: kernel admission refuses references to failed declarations. Test: examples/accept/match-admitted-early-implicit-capture.sw (fails before with E-NOT-A-FUNCTION). Day 7 warm check 1.20 s -> 0.15 s, Aoc.Common (cached); parallel pass 0 namespaces had entries, 5 left -> 2 had entries, 3 filled, 0 left.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": []
