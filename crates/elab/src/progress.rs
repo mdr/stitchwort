@@ -26,6 +26,7 @@ use std::thread::ThreadId;
 use stitchwort_core::budget::{Budget, PROGRESS_FIRST, Progress, with_commas};
 use stitchwort_core::globals::Def;
 use stitchwort_core::term::Name;
+use stitchwort_syntax::{Diagnostic, Span};
 
 static SINK: OnceLock<fn(&str)> = OnceLock::new();
 
@@ -62,6 +63,70 @@ fn set_current(label: Option<String>) {
 /// sink installed stays.
 pub fn report_to(sink: fn(&str)) {
     let _ = SINK.set(sink);
+    // So that a note can say where the error being retried was.
+    stitchwort_syntax::record_sources();
+}
+
+thread_local! {
+    /// The errors whose retries are running on this thread, outermost first:
+    /// each one's span, code and message.
+    static RETRIES: RefCell<Vec<(Option<Span>, &'static str, String)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Held while `first`'s failure is being re-elaborated (a retry without the
+/// partial unfold, or the run-mode pass after a plain one failed), so that a
+/// note says the time is going to re-checking after that error rather than
+/// to what the retry unfolds (SW-6256: a type error was re-elaborated at
+/// every enclosing `match`, and the notes named an unrelated definition).
+/// Records the error only if notes are wanted; the position is looked up
+/// when a note is printed.
+pub(crate) struct Retrying(bool);
+
+impl Drop for Retrying {
+    fn drop(&mut self) {
+        if self.0 {
+            RETRIES.with(|r| r.borrow_mut().pop());
+        }
+    }
+}
+
+pub(crate) fn retrying(first: &Diagnostic) -> Retrying {
+    if SINK.get().is_none() {
+        return Retrying(false);
+    }
+    let span = first.labels.first().map(|l| l.span);
+    RETRIES.with(|r| {
+        r.borrow_mut()
+            .push((span, first.code, first.message.clone()));
+    });
+    Retrying(true)
+}
+
+/// "re-checking after an error at FILE:LINE:COL (CODE: message)" for the
+/// outermost retry running, the error that started the re-elaboration, with
+/// how many retries are nested inside it.
+fn retry_note() -> Option<String> {
+    RETRIES.with(|r| {
+        let r = r.borrow();
+        let (span, code, message) = r.first()?;
+        let place = span.and_then(stitchwort_syntax::describe_span).map_or(
+            "an unplaced position".to_string(),
+            |s| {
+                s.split_once("  ")
+                    .map_or(s.clone(), |(at, _)| at.to_string())
+            },
+        );
+        let first_line = message.lines().next().unwrap_or("");
+        let shown: String = first_line.chars().take(80).collect();
+        let more = if r.len() > 1 {
+            format!(", {} more retries inside it", r.len() - 1)
+        } else {
+            String::new()
+        };
+        Some(format!(
+            "re-checking after an error at {place} ({code}: {shown}){more}"
+        ))
+    })
 }
 
 thread_local! {
@@ -86,12 +151,19 @@ fn refresh(names: &mut Vec<Name>, defs: &[Def]) {
 
 /// The note for `label`, which has taken more than `steps` of the `limit` it
 /// may, last unfolding definition `name`.
-pub fn message(label: &str, steps: u64, limit: u64, name: Option<&str>) -> String {
+pub fn message(
+    label: &str,
+    steps: u64,
+    limit: u64,
+    name: Option<&str>,
+    retry: Option<&str>,
+) -> String {
+    let retry = retry.map_or(String::new(), |r| format!(", {r}"));
     let unfolding = name
         .and_then(crate::module::unfolding)
         .map_or(String::new(), |u| format!(", {u}"));
     format!(
-        "still checking `{label}`: over {} evaluation steps so far{unfolding} (it stops at {})",
+        "still checking `{label}`: over {} evaluation steps so far{retry}{unfolding} (it stops at {})",
         with_commas(steps),
         with_commas(limit),
     )
@@ -116,7 +188,13 @@ pub(crate) fn begin(
     let note = move |steps: u64, entered: Option<usize>| {
         let names = names.borrow();
         let name = entered.and_then(|i| names.get(i)).map(|n| &**n);
-        sink(&message(&label, steps, limit, name));
+        sink(&message(
+            &label,
+            steps,
+            limit,
+            name,
+            retry_note().as_deref(),
+        ));
     };
     Some(budget.set_progress(Some(Rc::new(note)), after.unwrap_or(PROGRESS_FIRST)))
 }
@@ -137,12 +215,29 @@ mod tests {
     #[test]
     fn the_progress_note_names_the_declaration_and_what_it_unfolds() {
         assert_eq!(
-            message("Main.t", 250_000_000, 10_000_000_000, Some("countdown")),
+            message(
+                "Main.t",
+                250_000_000,
+                10_000_000_000,
+                Some("countdown"),
+                None
+            ),
             "still checking `Main.t`: over 250,000,000 evaluation steps so far, unfolding \
              `countdown` (it stops at 10,000,000,000)"
         );
         assert_eq!(
-            message("Main.t", 500_000_000, 10_000_000_000, None),
+            message(
+                "Main.t",
+                250_000_000,
+                10_000_000_000,
+                None,
+                Some("re-checking after an error at a.sw:3:5 (E-MISMATCH: no)")
+            ),
+            "still checking `Main.t`: over 250,000,000 evaluation steps so far, re-checking \
+             after an error at a.sw:3:5 (E-MISMATCH: no) (it stops at 10,000,000,000)"
+        );
+        assert_eq!(
+            message("Main.t", 500_000_000, 10_000_000_000, None, None),
             "still checking `Main.t`: over 500,000,000 evaluation steps so far (it stops \
              at 10,000,000,000)"
         );

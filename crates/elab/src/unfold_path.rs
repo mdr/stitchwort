@@ -115,6 +115,7 @@ pub(crate) fn retried<T>(
             snapshot.restore(cx);
             cx.written_goal = written;
             retrying();
+            let _noted = crate::progress::retrying(&e);
             without(|| once(cx))
         }
         done => done,

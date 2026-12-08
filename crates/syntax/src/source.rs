@@ -81,7 +81,20 @@ impl Span {
 /// elaborator doesn't have it). Unset, `add` pays one cached read.
 fn describing() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| crate::env_flag::env_flag("STITCHWORT_BIG_READBACK"))
+    RECORDING.load(std::sync::atomic::Ordering::Relaxed)
+        || *ON.get_or_init(|| crate::env_flag::env_flag("STITCHWORT_BIG_READBACK"))
+}
+
+static RECORDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Makes every [`SourceMap::add`] from now on record its file for
+/// [`describe_span`], as `STITCHWORT_BIG_READBACK` does. For a host that
+/// prints "still checking" notes, which name where a retried error was.
+/// Spans carry only an index, so with several source maps (the library's and
+/// the project's) a span may be described in the wrong file; the text shown
+/// beside the position is then the tell.
+pub fn record_sources() {
+    RECORDING.store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
 /// Name and text of each file added since `STITCHWORT_BIG_READBACK` was set,

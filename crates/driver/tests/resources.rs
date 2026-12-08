@@ -923,3 +923,30 @@ fn nested_calls_check_in_visits_linear_in_their_depth() {
         );
     }
 }
+
+/// While a failed attempt is being elaborated again (here the run-mode pass
+/// after the plain one failed on `xs.map`), a note says it is re-checking
+/// after that error, and where it was, instead of only naming what the
+/// retry unfolds (SW-6292; SW-6256's type error was re-elaborated at every
+/// enclosing `match`).
+#[test]
+fn a_note_during_a_retry_names_the_error_being_retried() {
+    static NOTES: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+    let source = format!(
+        "{REPLICATE}\n\
+         def bad (xs: List Nat): List Nat :=\n  \
+         let p: List.length (replicate 2000 1) = 2000 := byComputing\n  \
+         xs.map (x => True)\n"
+    );
+    let mut session = Session::new();
+    stitchwort_elab::progress::report_to(|note| NOTES.lock().unwrap().push(note.into()));
+    session.elab.options.progress_after = Some(20_000);
+    assert!(session.load("retry.sw", &source).is_err());
+    let notes = NOTES.lock().unwrap();
+    assert!(
+        notes
+            .iter()
+            .any(|n| n.contains("re-checking after an error at retry.sw:")),
+        "{notes:?}"
+    );
+}

@@ -3154,6 +3154,7 @@ fn infer_inner(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
         return match pure_first(cx, expr, None, |cx| infer_value(cx, expr))? {
             PureFirst::Done(found) => Ok(found),
             PureFirst::Run(plain_error) => {
+                let _noted = plain_error.as_ref().map(crate::progress::retrying);
                 effects::run_pure(cx, expr, None).map_err(|e| PureFirst::error(plain_error, e))
             }
         };
@@ -8011,9 +8012,12 @@ fn check_special(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Special>
         let plain = |cx: &mut Ctx| Ok((check_value(cx, expr, &expected, named)?, expected.clone()));
         return match pure_first(cx, expr, Some(&expected), plain)? {
             PureFirst::Done((term, _)) => Ok(Special::Done(term)),
-            PureFirst::Run(plain_error) => effects::run_pure(cx, expr, Some(&expected))
-                .map(|(term, _)| Special::Done(term))
-                .map_err(|e| PureFirst::error(plain_error, e)),
+            PureFirst::Run(plain_error) => {
+                let _noted = plain_error.as_ref().map(crate::progress::retrying);
+                effects::run_pure(cx, expr, Some(&expected))
+                    .map(|(term, _)| Special::Done(term))
+                    .map_err(|e| PureFirst::error(plain_error, e))
+            }
         };
     }
     name_unknown_type(cx, expr, named)?;
