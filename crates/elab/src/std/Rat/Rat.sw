@@ -695,3 +695,5 @@ theorem Rat.mulInv ∀ (x: Rat) (nonzero: x ≠ Rat.zero): x * x.inv = Rat.one :
         (algebra [x.den.toInt * sign])))
 
 test "rat: pow" := Rat.pow (Rat.fraction 2 3) 3 == Rat.fraction 8 27 ∧ Rat.pow (Rat.fraction 2 3) 0 == Rat.one
+
+test "rat: decimal literal" := (0.5: Rat) == Rat.fraction 1 2 ∧ (-0.25: Rat) == Rat.fraction (-1) 4
