@@ -47851,7 +47851,7 @@
     {
       "id": 6295,
       "title": "[Sonnet] std Mod.invOrZero and Mod.field (prime: Nat.Prime p): Field (Mod p) in Mod/Field.sw, per docs/proposals/field-mod-prime.md §9 step 1; tests solving 3 * x = 1 in Mod 7 through Field and through VectorSpace.ofField",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -47859,10 +47859,13 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "Merged 8 Dec. Mod.invOrZero, invOrZeroZero, isZeroFalse, mulInvOrZero, Mod.field (prime). Call: Linear.solve [field := f] [vectorSpace := VectorSpace.ofField [field := f]]. Model result: Sonnet, needed fixes (a public test helper), 15 min (est. 45).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "a313e13d3",
+        "0d60b7690"
+      ]
     },
     {
       "id": 6296,
