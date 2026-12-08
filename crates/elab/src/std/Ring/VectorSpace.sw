@@ -105,3 +105,49 @@ test "scaling a pair of Rats scales both halves" :=
 test "nested pairs add, negate and scale through both levels" :=
   let x: ((Rat, Rat), Rat) := ((1, 2), 3)
   x + x == ((2, 4), 6) ∧ -x == ((-1, -2), -3) ∧ VectorSpace.scale 2 x == ((2, 4), 6)
+
+--| A vector space on `d` from one on `e` along an isomorphism (`Iso`,
+--| `Iso/Iso.sw`), over the same scalars: scaling is the other side's, done
+--| there (`scale c x = from (scale c (to x))`), and `+`, `-` and negation
+--| come from `Neg.transport`. Here, not in `Iso/Iso.sw`, because the
+--| interface is declared in this file.
+def VectorSpace.transport (iso: Iso d e) [auto field: Field k] [auto space: VectorSpace e k]: VectorSpace d k := {
+  neg = Neg.transport iso,
+  scale = c x => iso.from (VectorSpace.scale c (iso.to x)),
+  scaleOne = x =>
+    calc iso.from (VectorSpace.scale Mul.one (iso.to x))
+      _ = iso.from (iso.to x) := Eq.cong (t => iso.from t) (VectorSpace.scaleOne (iso.to x))
+      _ = x := iso.fromTo x,
+  scaleMul = c e2 x =>
+    calc iso.from (VectorSpace.scale (Mul.mul c e2) (iso.to x))
+      _ = iso.from (VectorSpace.scale c (VectorSpace.scale e2 (iso.to x))) :=
+        Eq.cong (t => iso.from t) (VectorSpace.scaleMul c e2 (iso.to x))
+      _ = iso.from (VectorSpace.scale c (iso.to (iso.from (VectorSpace.scale e2 (iso.to x))))) :=
+        Eq.cong (t => iso.from (VectorSpace.scale c t)) (iso.toFrom (VectorSpace.scale e2 (iso.to x))).flipped,
+  scaleAdd = c x y =>
+    calc iso.from (VectorSpace.scale c (iso.to (iso.from (Add.add (iso.to x) (iso.to y)))))
+      _ = iso.from (VectorSpace.scale c (Add.add (iso.to x) (iso.to y))) :=
+        Eq.cong (t => iso.from (VectorSpace.scale c t)) (iso.toFrom (Add.add (iso.to x) (iso.to y)))
+      _ = iso.from (Add.add (VectorSpace.scale c (iso.to x)) (VectorSpace.scale c (iso.to y))) :=
+        Eq.cong (t => iso.from t) (VectorSpace.scaleAdd c (iso.to x) (iso.to y))
+      _ = iso.from
+          (Add.add
+            (iso.to (iso.from (VectorSpace.scale c (iso.to x))))
+            (iso.to (iso.from (VectorSpace.scale c (iso.to y))))) :=
+        Eq.cong2
+          (s t => iso.from (Add.add s t))
+          (iso.toFrom (VectorSpace.scale c (iso.to x))).flipped
+          (iso.toFrom (VectorSpace.scale c (iso.to y))).flipped,
+  addScale = c e2 x =>
+    calc iso.from (VectorSpace.scale (Add.add c e2) (iso.to x))
+      _ = iso.from (Add.add (VectorSpace.scale c (iso.to x)) (VectorSpace.scale e2 (iso.to x))) :=
+        Eq.cong (t => iso.from t) (VectorSpace.addScale c e2 (iso.to x))
+      _ = iso.from
+          (Add.add
+            (iso.to (iso.from (VectorSpace.scale c (iso.to x))))
+            (iso.to (iso.from (VectorSpace.scale e2 (iso.to x))))) :=
+        Eq.cong2
+          (s t => iso.from (Add.add s t))
+          (iso.toFrom (VectorSpace.scale c (iso.to x))).flipped
+          (iso.toFrom (VectorSpace.scale e2 (iso.to x))).flipped
+}

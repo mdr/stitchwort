@@ -1,5 +1,5 @@
 -- Chapter 5: interfaces, instances, and what every type gets for free.
-import Std (Eq, Field, Int, List, Nat, Ord, Rat, Set, Show, Text, Union, VectorSpace)
+import Std (Add, Eq, Field, Int, Iso, List, Nat, Neg, Ord, Rat, Set, Show, Sub, Text, Union, VectorSpace)
 
 -- begin derived
 type Suit = | Clubs | Diamonds | Hearts | Spades
@@ -213,3 +213,19 @@ def double [auto field: Field k] [auto space: VectorSpace d k] (x: d): d := Vect
 
 test "a rational number is a vector over the rationals" := double (Rat.fraction 1 3) == Rat.fraction 2 3
 -- end vector-space
+
+-- begin transport
+type Point = { x: Rat, y: Rat }
+
+def Point.iso: Iso Point (Rat, Rat) :=
+  { to = p => (p.x, p.y), from = q => { x = q.fst, y = q.snd }, fromTo = p => byComputing, toFrom = q => byComputing }
+
+instance Point.instAdd: Add Point := Add.transport Point.iso
+instance Point.instSub: Sub Point := Sub.transport Point.iso
+instance Point.instNeg: Neg Point := Neg.transport Point.iso
+instance Point.instVectorSpace: VectorSpace Point Rat := VectorSpace.transport Point.iso
+
+test "a point adds and scales as the pair does" :=
+  let p: Point := { x = 1, y = 3 }
+  p + p == { x = 2, y = 6 } ∧ VectorSpace.scale 2 p == { x = 2, y = 6 }
+-- end transport
