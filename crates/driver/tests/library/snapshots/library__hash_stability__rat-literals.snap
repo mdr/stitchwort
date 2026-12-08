@@ -21,6 +21,10 @@ Main.test "minus three quarters" d6f4838f4aa7fd414261736b879b21d5d80e1435ed3144c
 Main.test "an exponent" 456b549aa4e0c87efbc102e0c3b3e7d45cc202fc3c726187bf8e6c5da77c6004
 Main.test "trailing zeros" fcaebe00f1ed75c5e2a5f2485f2031c62e39220e2a7850c4c929fc9f0feeaa84
 Main.test "forty digits survive" 5dfdbf447bc8169d52a6b5f2913b08a85a558079b6ef6b6af43cd67a61b9b017
+Main.test "a sum shows as a decimal" 52d7d5af10df5731d78d2a06c6d8b92121c3cc8ded57f94701935ab888bb832a
+Main.test "decimals show in full" 1a5fc2513a463fe2e4f45b6a31f52b0032e69807030b4310e6ac26c71e0ac4e1
+Main.test "a quotient shows as a decimal or a fraction" 938d6410eac709ad3c90d0599c339d8cf09d280625696112889e3566094a488d
+Main.test "what shows as a decimal reads back as the same Rat" 4fd8213dc900eedc6427151bf906b4c0b941a2b88c72360a5fa7a1877a94d78c
 Main.plusHalf 3d0429a571d7cc7e3473a972e9f3cd74673eca657ca9114a0406b6b872e3f3c4
 Main.test "r + 0.5" 342e6b5b8504a6f147d186af124857abd97d6210e0e0b8ea7f3058e22452c68f
 Main.belowAQuarter c347963dac4afa8f3e55791251d7857caf52b40cda0104c2b49e6181c597aac2

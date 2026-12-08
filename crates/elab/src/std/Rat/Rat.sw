@@ -11,8 +11,8 @@
 --| work through the `Add`, `Sub`, `Mul` and `Neg` instances; dividing is
 --| [`Rat.div`] and the reciprocal [`Rat.inv`], total as `Nat`'s and `Int`'s
 --| division is: dividing by 0 gives 0 ([`Rat.divChecked`] gives an `Option`
---| instead). `${x}` shows `3/4`,
---| `-1/2` or `5`. Where a `Rat` is expected, a numeral is that number, a
+--| instead). `${x}` shows `0.75` or `-0.5` where the decimal form ends (the denominator has
+--| no prime factor but 2 and 5), `1/3` where it doesn't, and `5` for a whole number. Where a `Rat` is expected, a numeral is that number, a
 --| decimal is that fraction exactly, and `/` is [`Rat.div`]: `(0.1 + 0.2: Rat)
 --| == 0.3`, `let half: Rat := 1 / 2`.
 --|
@@ -260,8 +260,34 @@ theorem Rat.eqOfToIntChecked ∀ (x: Rat) (n: Int) (checked: x.toIntChecked = So
 theorem Rat.toIntCheckedOfEq ∀ (x: Rat) (n: Int) (same: x = Rat.ofInt n): x.toIntChecked = Some n :=
   rewrite same then Rat.toIntCheckedOfInt n
 
---| `"3/4"`, `"-1/2"`, or just the numerator for a whole number: `"5"`.
-def Rat.toText (x: Rat): Text := if x.den == 1 then x.num.toText else "${x.num}/${x.den}"
+--| How many times `p` goes into `n` (at most `fuel` times), and what is left: for `p = 2`,
+--| `Rat.stripFactor 9 2 12 0` is `(2, 3)`. `fuel` keeps it structurally recursive; `n` is enough.
+def Rat.stripFactor: (fuel: Nat) → (p: Nat) → (n: Nat) → (count: Nat) → Pair Nat Nat
+  | Zero, p, n, count => MkPair count n
+  | Succ fuel, p, n, count => if n % p == 0 then Rat.stripFactor fuel p (n / p) (Succ count) else MkPair count n
+
+--| The digits after the point in the decimal form of a rational with denominator `d`, if that form
+--| ends: `Some 3` for 8, `Some 1` for 10, `None` for 3. It ends exactly when `d` has no prime
+--| factor but 2 and 5, and then it has as many digits as the larger of their counts.
+def Rat.decimalPlaces (d: Nat): Option Nat :=
+  let twos := Rat.stripFactor d 2 d 0
+  let fives := Rat.stripFactor d 5 twos.snd 0
+  if fives.snd == 1 then Some (if twos.fst < fives.fst then fives.fst else twos.fst) else None
+
+--| The number as text, always exactly and never rounded. A whole number is itself: `"5"`. A
+--| rational whose decimal form ends is that decimal, in full: `"0.3"`, `"2.5"`, `"-0.75"`,
+--| `"0.125"`. Any other is `"1/3"` or `"-1/3"`. Each reads back as the same `Rat`: a decimal
+--| literal is a `Rat` where nothing says otherwise, and `1/3` needs a `Rat` expected.
+def Rat.toText (x: Rat): Text :=
+  if x.den == 1 then x.num.toText
+  else
+    match Rat.decimalPlaces x.den with
+      | None => "${x.num}/${x.den}"
+      | Some places =>
+        let scale := Nat.pow 10 places
+        let scaled := x.num.natAbs * scale / x.den
+        let sign := if x.num < 0 then "-" else ""
+        "${sign}${scaled / scale}.${Text.padLeft (Nat.toText (scaled % scale)) places '0'}"
 
 -- Arithmetic
 
@@ -486,7 +512,7 @@ instance Rat.instSub: Sub Rat := { add = Rat.instAdd, sub = Rat.sub, addSub = Ra
 --| Prefix `-` on rationals (`Rat.neg`).
 instance Rat.instNeg: Neg Rat := { sub = Rat.instSub, neg = Rat.neg, addNeg = Rat.addNeg }
 
---| `${x}` shows `3/4`, `-1/2`, or `5` for a whole number ([`Rat.toText`]).
+--| `${x}` shows `0.75`, `-0.5`, `1/3`, or `5` for a whole number ([`Rat.toText`]).
 instance Rat.instShow: Show Rat := Show.fromText Rat.toText
 
 -- Order: `x < y` when `x.num * y.den < y.num * x.den`, the denominators being positive.
@@ -553,10 +579,24 @@ test "rat: divChecked" :=
 test "rat: <" :=
   Rat.fraction 1 3 < Rat.fraction 1 2 ∧ Rat.fraction (-1) 2 < Rat.zero ∧ Rat.fraction 2 4 ≤ Rat.fraction 1 2
 test "rat: show" :=
-  "${Rat.fraction 3 4}" == "3/4"
-    ∧ "${Rat.fraction (-1) 2}" == "-1/2"
+  "${Rat.fraction 3 4}" == "0.75"
+    ∧ "${Rat.fraction (-1) 2}" == "-0.5"
     ∧ "${Rat.ofInt 5}" == "5"
     ∧ "${Rat.fraction 10 2}" == "5"
+test "rat: show a decimal that ends" :=
+  "${Rat.fraction 3 10}" == "0.3"
+    ∧ "${Rat.fraction 5 2}" == "2.5"
+    ∧ "${Rat.fraction (-3) 4}" == "-0.75"
+    ∧ "${Rat.fraction 1 8}" == "0.125"
+    ∧ "${Rat.fraction 1 20}" == "0.05"
+    ∧ "${Rat.fraction (-1) 100}" == "-0.01"
+    ∧ "${Rat.fraction 1001 1000}" == "1.001"
+    ∧ "${Rat.fraction 1 1024}" == "0.0009765625"
+test "rat: show a fraction" :=
+  "${Rat.fraction 1 3}" == "1/3" ∧ "${Rat.fraction (-1) 3}" == "-1/3" ∧ "${Rat.fraction 7 6}" == "7/6"
+test "rat: show a whole number" :=
+  "${Rat.fraction 5 1}" == "5" ∧ "${Rat.fraction (-5) 1}" == "-5" ∧ "${Rat.zero}" == "0"
+test "rat: show quotients" := "${(1 / 8: Rat)}" == "0.125" ∧ "${(1 / 3: Rat)}" == "1/3"
 test "rat: whole numbers" :=
   (Rat.fraction 10 2).isInteger
     ∧ !(Rat.fraction 1 2).isInteger

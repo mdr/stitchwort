@@ -359,7 +359,10 @@ I did not run (paper lane); by the general rule for records it is the fields
 
 **The change.**
 
-- `${x}`, `IO.print` and `Show` stay as SW-6219 made them: `3/4`, `-1/2`, `5`. With §3
+- **Superseded by D4005 (7 Dec 2026, docs/proposals/rat-default-decimals.md §4.4, SW-6236):
+  a `Rat` whose decimal form ends now prints as that decimal (`0.75`, `-0.5`), others
+  as `1/3`, whole numbers as `5`; "one form always" below no longer holds.**
+  `${x}`, `IO.print` and `Show` stay as SW-6219 made them: `3/4`, `-1/2`, `5`. With §3
   and §5 this form now reads back wherever a `Rat` is expected (`-1/2` is `(-1) / 2`,
   since prefix minus binds tighter than `/`, `docs/syntax.md:2536`), as `3` does for an
   `Int`. One form always: never a decimal for some values and a fraction for others.

@@ -171,7 +171,7 @@ def third: Rat := Rat.fraction 1 3
 
 test "exact sums" := half + third == Rat.fraction 5 6
 test "lowest terms" := Rat.fraction 2 4 == half ∧ (Rat.fraction (-4) 6).num == -2
-test "shown" := "${half - Rat.one}" == "-1/2" ∧ "${Rat.fraction 10 2}" == "5"
+test "shown" := "${half - Rat.one}" == "-0.5" ∧ "${third}" == "1/3" ∧ "${Rat.fraction 10 2}" == "5"
 test "divided" := half.div third == Rat.fraction 3 2
 test "whole numbers" := (Rat.fraction 10 2).toIntChecked == Some 5 ∧ half.toIntChecked == None
 test "in order" := third < half ∧ [half, third, half].toSet.size == 2
