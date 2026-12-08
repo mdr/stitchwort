@@ -47734,7 +47734,7 @@
     {
       "id": 6289,
       "title": "[Sonnet] fmt: a long match induct (f xs seen) header breaks inside the call's arguments ('(countNew xs' / 'seen) with') instead of moving below :=; see examples/accept/match-induct-instance.sw's last theorem; check against SW-6254's hug rule, both formatters",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -47742,10 +47742,12 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Merged 8 Dec. Induct had no hug; now shares match_hugs. tools/fmt has no Induct rule in its slices (to confirm with twin). Model result: Sonnet, worked, 6 min (est. 40).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "852a26368"
+      ]
     },
     {
       "id": 6290,
