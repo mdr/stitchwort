@@ -47811,7 +47811,7 @@
     {
       "id": 6293,
       "title": "[Sonnet] Retry counters (SW-6291 stage 0): count, per retry site (pure_first run, check_match_named unfolded goal, unfold_path::retried, lambda re-check, late_literals), how often it fires, rescues, or fails again; print with an env var; find which retries elaborate searchDistinct's body 15 times; no behaviour change",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -47819,10 +47819,12 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Lane: STITCHWORT_RETRY_METRICS added (crates/elab/src/retries.rs): 8 sites (the 5 of the note plus variables_body, settle_body, local_retries, the whole-body retries). Repro: searchDistinct is elaborated 5 whole-body passes x 3 (plain, match_named, pure_first at 715:3) = 15; the 5 passes are local_retries 2nd iteration, settle_body, variables_body and settle_body inside it. pure_first 155 fires 0 rescues, match_named 965 fires 0 rescues. Commit a139d4425.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "a139d4425"
+      ]
     }
   ]
 }
