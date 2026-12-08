@@ -48352,7 +48352,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "Note docs/proposals/declaration-cache.md merged 8 Dec; D4020-D4022 on the page. Rec: proof records (reuse theorems proofs singly; definitions and statements always fresh), trusted with two validations, saved even when the file has an error elsewhere. Stage 0 SW-6328; F3 SW-6327; F2 is SW-6315; supersedes incremental-recheck.md stage 4b if accepted.",
+      "body": "Note docs/proposals/declaration-cache.md merged 8 Dec; D4020-D4022 on the page. Rec: proof records (reuse theorems proofs singly; definitions and statements always fresh), trusted with two validations, saved even when the file has an error elsewhere. Stage 0 SW-6328; F3 SW-6327; F2 is SW-6315; supersedes incremental-recheck.md stage 4b if accepted.\n\nMatt 8 Dec: D4021 accepted (reused proofs trusted after the two validations, as D1660; kernel recheck under --recheck). D4020 and D4022 still open.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": [
