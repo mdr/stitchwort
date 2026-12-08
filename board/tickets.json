@@ -1,5 +1,5 @@
 {
-  "next": 6300,
+  "next": 6301,
   "tickets": [
     {
       "id": 47,
@@ -47331,16 +47331,18 @@
     {
       "id": 6263,
       "title": "[Sonnet] Map's import cost rose 41.9M → 62.8M steps (SW-6245): check whether Map really needs NonEmptyList/Lemmas (pulls in List/Grid) and Text.sw needs List/Stride and Nat/Divides; trim loads that aren't needed, measure with import_cost",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "perf"
       ],
-      "body": "",
+      "body": "Merged 8 Dec. Map 63.3M -> 59.2M steps (-6.6%); moved 3 lemmas into NonEmptyList Basics/NonEmptyList, Text.everyNth into Text/Stride.sw; hashes unchanged. Float bound re-recorded (was failing silently): SW-6300. Model result: Sonnet, worked, 10 min (est. 45).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "bd1072819"
+      ]
     },
     {
       "id": 6264,
@@ -47938,6 +47940,22 @@
       "commits": [
         "8aeb4e616"
       ]
+    },
+    {
+      "id": 6300,
+      "title": "[Sonnet] Float's import cost is 36.7M steps against a recorded 21.2M bound that never failed under IMPORT_COST_PRINT=1; find the commit that raised it (bisect the import_cost test) and whether Float's load really needs Omega, List/Membership, Zip, Filter, SortLemmas, Int/Lemmas (SW-6263 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
     }
   ]
 }
