@@ -648,10 +648,11 @@ pub const LINTS: &[Lint] = &[
         code: LITERAL_ZERO_DIVISOR,
         level: Level::Warning,
         class: FixClass::None,
-        looks: "definitions' and theorems' bodies, and tests",
+        looks: "definitions' and theorems' bodies, not tests",
         fix: None,
-        doc: "a `/` or `%` whose right operand is a written zero, `0` or `0.0`: division is \
-              total, so `/ 0` gives `0` on `Nat`, `Int` and `Rat`, and an infinity or the NaN \
+        doc: "a `/` or `%` whose right operand is a written zero, `0` or `0.0`, not in a \
+              `test` (which can't take an `@[allow]`, and may pin this rule on purpose): \
+              division is total, so `/ 0` gives `0` on `Nat`, `Int` and `Rat`, and an infinity or the NaN \
               on `Float`; `% 0` gives the dividend on `Nat` and `Int`, and the NaN on `Float`",
     },
 ];
@@ -1707,7 +1708,7 @@ impl Elaborator {
     }
 
     /// The lints that fire on `expr` itself, not on what it holds.
-    fn expression_lints(&self, expr: &Expr) -> Vec<Diagnostic> {
+    fn expression_lints(&self, expr: &Expr, site: &Site) -> Vec<Diagnostic> {
         let mut found = Vec::new();
         match expr {
             Expr::App(f, arg) => {
@@ -1764,12 +1765,16 @@ impl Elaborator {
                 if let Some(d) = self.literal_division(l, r, *op) {
                     found.push(d);
                 }
-                if let Some(d) = literal_zero_divisor_diagnostic(r, BinOp::Div) {
+                if !site.test
+                    && let Some(d) = literal_zero_divisor_diagnostic(r, BinOp::Div)
+                {
                     found.push(d);
                 }
             }
             Expr::Binary(BinOp::Mod, _, r, _) => {
-                if let Some(d) = literal_zero_divisor_diagnostic(r, BinOp::Mod) {
+                if !site.test
+                    && let Some(d) = literal_zero_divisor_diagnostic(r, BinOp::Mod)
+                {
                     found.push(d);
                 }
             }
@@ -2047,13 +2052,9 @@ impl Elaborator {
     }
 
     /// The lints a declaration that checked has of its own, found in the
-    /// expressions `bodies` it is made of. Names are resolved as in the
-    /// item being elaborated.
-    pub(crate) fn lints(&self, bodies: &[&Expr]) -> Vec<Diagnostic> {
-        self.lints_at(&Site::default(), bodies)
-    }
-
-    /// [`Self::lints`] for a declaration whose signature is `site`'s.
+    /// expressions `bodies` it is made of, for a declaration of the kind and
+    /// signature `site` says. Names are resolved as in the item being
+    /// elaborated.
     pub(crate) fn lints_at(&self, site: &Site, bodies: &[&Expr]) -> Vec<Diagnostic> {
         if !self.lints_on() {
             return Vec::new();
@@ -2107,7 +2108,7 @@ impl Elaborator {
                 covered.extend(nest.inner);
                 found.push(comprehension_diagnostic(expr.span(), nest.spread));
             }
-            found.extend(self.expression_lints(expr));
+            found.extend(self.expression_lints(expr, site));
             // `x in List.range a b` is a membership test of the list, which
             // `x in a ..< b` is not (it is `List.inRange`): not the same term.
             if let Expr::Binary(BinOp::In, _, range, _) = expr {
@@ -2264,6 +2265,9 @@ pub(crate) struct Site<'a> {
     pub theorem: bool,
     /// Whether it's an `instance`, whose type the interface's field gives.
     pub instance: bool,
+    /// Whether it is a `test`, which can't take an `@[allow]`: a lint that
+    /// would only ever push a test's author to restate it stays quiet there.
+    pub test: bool,
     /// The name it is declared with, as written.
     pub name: Option<&'a str>,
     /// Its signature's type, parameters and result.

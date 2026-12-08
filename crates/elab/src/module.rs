@@ -2993,7 +2993,11 @@ impl Elaborator {
                     result = self.test(name, expr, *span);
                 }
                 if result.is_ok() {
-                    let mut lints = self.lints(&[expr]);
+                    let site = crate::lint::Site {
+                        test: true,
+                        ..Default::default()
+                    };
+                    let mut lints = self.lints_at(&site, &[expr]);
                     if self.lints_on() {
                         lints.extend(self.shadowing_expr(expr));
                         lints.extend(self.unused_patterns_expr(expr));
