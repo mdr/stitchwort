@@ -47790,7 +47790,7 @@
     {
       "id": 6292,
       "title": "[Sonnet] 'still checking …' notes name the definition being unfolded, not that an error is being retried; say 're-elaborating after an error at FILE:LINE' (SW-6256 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
