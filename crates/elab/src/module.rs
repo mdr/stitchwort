@@ -226,6 +226,17 @@ pub(crate) struct ModuleState {
     /// aren't elaborated (they run under the library test target), with
     /// their files; noted as references once the module is checked.
     pub test_names: Vec<(usize, ast::Name)>,
+    /// For proof records' keys (`cache::proof_record`): a running hash of
+    /// the namespace's imports and of everything checked so far, in check
+    /// order, but the proofs of theorems that may have records
+    /// ([`Elaborator::note_checked_component`]).
+    pub proof_prefix: blake3::Hasher,
+    /// The file and position of each component's first item, in check
+    /// order: which are written above a theorem is part of its record's key.
+    pub checked_at: Vec<(usize, usize)>,
+    /// The component being checked, if its proofs may come from a record
+    /// or go to one.
+    pub proof_pending: Option<Rc<crate::cache::ProofPending>>,
 }
 
 impl ModuleState {
@@ -447,6 +458,17 @@ impl Elaborator {
             first_test,
             ..ModuleState::default()
         };
+        // Proof records' keys cover the files' imports, with where they are
+        // (a record keeps which import items its proof used).
+        if self.records_possible() {
+            let prefix = &mut self.unit.module.proof_prefix;
+            for f in files {
+                prefix.update(f.name.as_bytes());
+                prefix.update(&[0]);
+                prefix.update(format!("{:?}", f.module.imports).as_bytes());
+                prefix.update(&[0]);
+            }
+        }
         // Until set below, after the loads: not the last module's.
         self.unit.omega_for_auto = false;
         self.scope.clear_imports();
@@ -532,6 +554,7 @@ impl Elaborator {
                 self.options.progress_after,
             );
             self.unit.module.current = component.clone();
+            self.unit.module.proof_pending = None;
             crate::retries::begin_declaration();
             let before = diagnostics.len();
             let (defs_before, datas_before) =
@@ -599,6 +622,12 @@ impl Elaborator {
                     (true, false) => Status::Failed,
                 };
             }
+            // Its proof record, written as soon as it is checked, whatever
+            // the rest of the namespace does (D4022).
+            if let Some(d) = self.finish_proof_record(!failed && !relying) {
+                diagnostics.push((items[component[0]].position, d));
+            }
+            self.note_checked_component(&items, &component);
             let rest = diagnostics.split_off(before);
             diagnostics.extend(
                 rest.into_iter()
@@ -2894,6 +2923,71 @@ impl Elaborator {
     }
 
     /// Checks one component, adding its errors (by source position).
+    /// Whether the namespace being checked may read or write proof records
+    /// (`cache::proof_record`): a project namespace with a check cache. The
+    /// record's own conditions are checked where it is made.
+    fn records_possible(&self) -> bool {
+        self.unit.module.closure.is_some()
+            && self.options.check_cache.is_some()
+            && !self.unit.loading_prelude
+            && self.present.nav.is_none()
+    }
+
+    /// Adds `component`, just checked, to the prefix digest of proof
+    /// records' keys: each item's status and source without positions, and
+    /// the interface hashes of what it declared. Of a component of plain
+    /// theorems (whose proofs nothing else reads, Lemma B′), only the
+    /// statements and the theorems themselves, so an edited proof leaves
+    /// the other records' keys alone.
+    fn note_checked_component(&mut self, items: &[Item], component: &[usize]) {
+        if !self.records_possible() {
+            return;
+        }
+        let plain = component
+            .iter()
+            .all(|&i| crate::cache::may_defer(items[i].decl));
+        let mut prefix = std::mem::take(&mut self.unit.module.proof_prefix);
+        self.add_to_prefix(&mut prefix, items, component, plain);
+        let first = &self.unit.module.items[component[0]];
+        let at = (first.file, first.position);
+        self.unit.module.proof_prefix = prefix;
+        self.unit.module.checked_at.push(at);
+    }
+
+    /// [`Self::note_checked_component`]'s additions to the prefix digest.
+    fn add_to_prefix(
+        &self,
+        prefix: &mut blake3::Hasher,
+        items: &[Item],
+        component: &[usize],
+        plain: bool,
+    ) {
+        let g = &self.ev();
+        let _op = g.machine.budget.operation(self.options.limits);
+        for &i in component {
+            let info = &self.unit.module.items[i];
+            prefix.update(&[info.status as u8]);
+            prefix.update(stitchwort_syntax::equivalence::value_shape(items[i].decl).as_bytes());
+            if !plain {
+                prefix.update(
+                    stitchwort_syntax::equivalence::value_shape(items[i].equations).as_bytes(),
+                );
+            }
+            let own = self.unit.module.item_keys.get(&i);
+            for &id in self.unit.module.item_defs.get(&i).into_iter().flatten() {
+                let def = g.def(id);
+                if plain && own.is_none_or(|key| **def.path() != **key) {
+                    continue;
+                }
+                prefix.update(def.path().as_bytes());
+                match stitchwort_core::hash::interface_hash(g, id) {
+                    Ok(Some(h)) => prefix.update(&h.0),
+                    _ => prefix.update(b"none"),
+                };
+            }
+        }
+    }
+
     fn check_component(
         &mut self,
         items: &[Item],

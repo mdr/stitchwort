@@ -46,6 +46,30 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 8 Dec 2026
 
+### SW-6331: proof records: an appended or edited proof re-checks only itself (check-cache stage 2)
+
+- **Status:** kept (Opus lane), pending a Fable review: a new caller of the
+  trusted admission. Design: [../proposals/declaration-cache.md](../proposals/declaration-cache.md)
+  §5 (D4020 to D4022), stage 2 of [../proposals/cache-end-state.md](../proposals/cache-end-state.md);
+  as built in [../proposals/check-cache.md](../proposals/check-cache.md#as-built-proof-records-sw-6331).
+- **Change.** A namespace that misses its entry still checks its
+  definitions and statements, but takes each plain theorem's proof from a
+  record keyed by the statement and a digest of everything checked before
+  it but other proofs, validated (V1, V2) and admitted trusted. Records are
+  written past errors elsewhere in the file. `check --verify-cache` checks
+  every entry and record against a fresh check.
+- **Measured** (release, `STITCHWORT_JOBS=2`, wall time, one run each, a
+  warm cache in the worktree's `aoc/`; `Correct.sw` restored after):
+  `check Aoc.Year2026.Day07` with a trivial theorem appended to
+  `Day07/Proofs/Correct.sw`: 6.49 s before, 0.75 s after (27 proofs
+  replayed, 1 elaborated; 250 ms of the 0.75 s is outside the units). A
+  theorem with an error added: 6.31 s before, 0.66 s after, the error
+  reported the same; fixed: 6.39 s, 0.73 s. A warm check is unchanged
+  (0.17 s and 0.16 s); a cold fill 30.8 s before, 31.9 s after (one run
+  each; writing 28 records).
+- **Not done:** recursive and `decreasing` theorems, and definitions, are
+  always elaborated (stages 4 and 5).
+
 ### SW-6330: a new or removed namespace re-checks only what asked about it (check-cache stage 1)
 
 - **Status:** kept (Opus lane). Cache only; nothing the kernel checks

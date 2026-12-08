@@ -3959,7 +3959,11 @@ impl Elaborator {
         let failed = found
             .iter()
             .any(|(_, d)| d.severity == stitchwort_syntax::Severity::Error);
-        for (index, decl, equations) in members.iter().filter(|_| !failed) {
+        let replayed = self.proofs_replayed();
+        if replayed {
+            self.goals.borrow_mut().lint_facts = lint::LintFacts::default();
+        }
+        for (index, decl, equations) in members.iter().filter(|_| !failed && !replayed) {
             if !matches!(decl, Decl::Signature { .. }) {
                 continue;
             }
@@ -4006,7 +4010,7 @@ impl Elaborator {
                 );
             }
         }
-        for (index, _, equations) in members {
+        for (index, _, equations) in members.iter().filter(|_| !replayed) {
             found.extend(
                 crate::proof_chain::warnings(equations)
                     .into_iter()
@@ -4020,6 +4024,7 @@ impl Elaborator {
                 _ => None,
             })
             .collect();
+        self.note_proof_diagnostics(&found);
         if !failed {
             self.apply_allows(&attrs, &mut found);
         }
@@ -4033,6 +4038,7 @@ impl Elaborator {
     ) -> Vec<(usize, Diagnostic)> {
         // A library file's own definitions' equations its proofs name.
         self.ensure_loading_file_equations();
+        let start = (self.kernel.env.defs().len(), self.kernel.env.datas().len());
         // `Builtins.sw`'s documentation of the names the checker knows.
         if let Some(done) = self.builtin_group(members) {
             return done;
@@ -4222,6 +4228,15 @@ impl Elaborator {
                 out.extend(Self::blame_group(members, d));
                 return out;
             }
+        }
+        // A proof record (`cache::proof_record`): the proofs replayed from
+        // one, or elaborated and recorded once the component is checked.
+        if !deferred
+            && !recursive
+            && let Some(found) = self.proof_record_start(members, &ids, start, out.len())
+        {
+            out.extend(found);
+            return out;
         }
         let mut bodies = Vec::new();
         let mut helpers = Vec::new();

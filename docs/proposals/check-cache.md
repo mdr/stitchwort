@@ -1045,6 +1045,70 @@ project file records that file's text hash and misses when it changes
 again (`E-CACHE-DIGEST` on a mismatch). `FORMAT` 44. Library files' keys
 still cover text (stage B).
 
+## As built: proof records (SW-6331)
+
+Stage 2 of [cache-end-state.md](cache-end-state.md), as
+[declaration-cache.md](declaration-cache.md) §5 designed it (D4020 to D4022).
+This reverses D278 for proofs: a single theorem's proof is now a cached
+unit too, beside the namespace entry. Everything is in
+`crates/elab/src/cache/proof_record.rs`, whose module doc is the reference.
+
+- **The walk.** A namespace that misses its entry is elaborated as before,
+  except that a component of plain theorems (those `cache::may_defer`
+  defers) looks up a record once its statements are checked
+  (`Elaborator::proof_record_start`, called from `group_checked` in
+  `crates/elab/src/lib.rs`). Definitions, statements, recursive and
+  `decreasing` theorems are always checked fresh.
+- **The key** (blunt, D4020): the build, the modes and the closure's
+  digests, as an entry's; the file's imports; a digest of everything checked
+  before the component in check order except other proofs (each item's
+  status and shape without positions, and the interface hashes of what it
+  made: `ModuleState::proof_prefix`, `module.rs`, `add_to_prefix`), with
+  one bit for each earlier component saying whether it is above in the
+  file; the members' parsed source, with positions measured from the
+  component's start, where the record's positions are measured from (a
+  comment moving a token inside the theorem misses, one above it doesn't);
+  and the hashes of the statements just checked. So editing a proof re-checks only it, and editing a statement or
+  a definition re-checks it and every proof after it.
+- **Two validations at every hit** (D4021). V2: every declaration the
+  record mentions outside it is found by path, final, not an assumption, not
+  unfinished, with the interface hash it had. V1: the record's statements
+  are the ones just checked, by hash, path and kind. The record is then
+  admitted through the trusted admission (`kernel::admit_trusted_def` and
+  `admit_trusted_group`, D1660), its table rows and scope entries
+  replayed, the imports it used marked used, and its diagnostics, lints
+  included, given back. Any failure rewinds to before the record and
+  elaborates the proofs.
+- **Written past errors** (D4022): a component's record is written as soon
+  as it checks, whatever else in the file fails (`finish_proof_record`,
+  called from the module loop). Errors are never recorded, and a proof that
+  relies on a failed or unfinished declaration isn't recorded. The
+  namespace entry itself is still written only without errors (D284).
+- **Not recorded** (the encoder refuses, and the proofs are elaborated
+  each time): a proof that makes a data type, an instance, a fold, an
+  opaque, a `tailrec`, a primitive or an assumption, a helper not named
+  under a member, anything new in the library tables but rows for its own
+  declarations, a position outside the theorem, and anything under
+  navigation (the editor), the prelude or a library file.
+- **Units** are `pr.<first member's path>`; the CLI store keeps one record
+  per unit, as for entries.
+- **`check --verify-cache`** (D2802) elaborates every namespace and every
+  proof, reads no namespace entry or proof record, and compares what it would write
+  with what is stored: a namespace entry or a proof record that differs is
+  `E-CACHE-STALE`, and the check fails. It runs with one job.
+- `check --recheck` elaborates every proof as well; `--no-cache` never
+  reads or writes a record.
+- **Lints.** Some lints read facts noted while a proof was elaborated
+  (`L-SUBSET`), so a replayed component doesn't lint again: its record
+  holds the lints it had.
+
+Measured (release, `STITCHWORT_JOBS=2`, one run each, a warm cache in
+`aoc/`), `check Aoc.Year2026.Day07` after a trivial theorem appended to
+`Day07/Proofs/Correct.sw`: 6.49 s before, 0.75 s after, with 27 proofs
+replayed and one elaborated. Adding a theorem with an error, then fixing it:
+6.31 s and 6.39 s before, 0.66 s and 0.73 s after. The tests are in
+`crates/driver/tests/projects/check_cache/proof_records.rs`.
+
 ## An entry's layout (FORMAT 46; SW-4712, SW-4714, SW-4735)
 
 Written by `seal` and `Elaborator::encode_pass` in
@@ -1117,7 +1181,7 @@ built (stage C)" in interface-digest-cache.md.
 | ID | Question | Recommendation |
 |---|---|---|
 | D277 | When we reuse a cached result, do we still run the kernel's check on it? | **Reversed by D1660.** [**Yes.** We skip only elaboration (option A), so a cache file can never make a false proof accepted. Skipping the kernel too (option B) would save about another fifth of the time. Reconsider that only after stage 2's measurements, and then only for local interactive runs, with the gate always checking.] |
-| D278 | What unit is cached? | [**One project namespace, and one standard library file.** Not single declarations. Reusing single declarations is a job for the future language server, in memory.] |
+| D278 | What unit is cached? | [**One project namespace, and one standard library file.** Not single declarations. Reusing single declarations is a job for the future language server, in memory.] **Reversed for proofs** by D4020 to D4022: a theorem's proof has its own record too ([As built: proof records](#as-built-proof-records-sw-6331), SW-6331). |
 | D279 | What decides whether a cached namespace is still valid? | [A hash, computed before elaborating, of: the compiler build (including `Cargo.lock`), the modes and limits, the namespace's files and their text, files it `include`s, the list of project namespaces and `stitchwort.yaml`, and the same hash of everything it imports. Any edit re-checks that namespace and everything that uses it.] |
 | D280 | Should a comment-only edit in a namespace avoid re-checking the namespaces that use it ("early cutoff")? | [**Later, stage 4.** It needs dependents keyed by what a namespace *produces*, not its text, and navigation targets stored by declaration (planned from the start).] |
 | D281 | Where are cache files kept? | [**In the project**, under `.stitchwort/cache/check/`, next to the test cache. No shared per-user cache until there are compiler releases.] |

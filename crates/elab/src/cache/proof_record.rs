@@ -1,0 +1,1011 @@
+//! Proof records (docs/proposals/cache-end-state.md §4.2, §4.5, stage 2;
+//! docs/proposals/declaration-cache.md §5; D4020 to D4022): a theorem's
+//! proof, kept on its own, so that an edit to a project namespace
+//! elaborates again only the proofs it can affect. Definitions and
+//! statements are always checked fresh; a record replaces only what
+//! elaborating the proof would do.
+//!
+//! **Which theorems.** A component of theorems whose proofs an interface
+//! pass may leave out (`deferral.rs`: plain theorems only), not recursive,
+//! in a project namespace checked with a check cache, without navigation.
+//!
+//! **The key** (§4.4's coarse questions, the "blunt key"): the format, the
+//! modes, the build's library index; the namespace, its dependencies'
+//! digests (or keys) and imported names, the library files it loaded with
+//! their keys, its files' imports; the members' paths, file and parsed
+//! source with positions measured from the component's start (so a comment
+//! that moves a token within it misses, and one above it doesn't), with
+//! the names their dependency pass found;
+//! the hashes of the statements just checked; and the prefix digest, a
+//! running hash of everything checked before the component in check order
+//! but the proofs of such theorems (`note_checked_component`), with which of
+//! those are written above it in its file (`auto` reads that).
+//!
+//! **What a record holds**: everything checking the proof wrote, measured
+//! from just after the statements: the kernel's new definitions (the
+//! proofs, and the helpers private to them), the rows of the elaborator's
+//! tables (`Tables::encode_since`), the names it declared, the imports its
+//! lookups used, which item declared each helper, the hashes of its
+//! declarations, and its warnings. Declarations outside it are named by
+//! path and interface hash; positions are kept from the start of the
+//! theorem's text, and one outside it can't be written. A record is written
+//! as soon as the component is checked (no error, no open goal, not relying
+//! on one), whatever the rest of the namespace does (D4022).
+//!
+//! **At a hit** (D4021), before anything changes: the seal and the build
+//! (V3, V4); every declaration the record names is there, final, not a
+//! stand-in and not unfinished, with the interface hash it had (V2); the
+//! statements the record was made with hash as the ones just checked do
+//! (V1). Then the helpers are declared and every proof admitted through the
+//! kernel's trusted admission (`check::admit_trusted_def`,
+//! `check::admit_trusted_group`), and the rest is put back. A refusal is
+//! undone and the proof elaborated. `check --recheck` reads no record.
+//! The record's warnings include its lints, which aren't found again:
+//! some read facts noted while the proof was elaborated.
+//!
+//! **`check --verify-cache`** reads the record, elaborates the proof
+//! anyway, and compares the record it would write with the one kept: a
+//! difference is `E-CACHE-STALE`.
+
+use std::cell::RefCell;
+
+use super::*;
+use crate::state::Logs;
+use stitchwort_syntax::ast::Decl;
+
+/// Part of every record's key: a change to what a record holds or how it
+/// is written bumps it.
+const RECORD_FORMAT: u32 = 1;
+
+/// The prefix of a proof record's unit, before its first theorem's path.
+const UNIT_PREFIX: &str = "pr.";
+
+/// A record's unit, key, statement hashes, and origin: the file and the
+/// extent of the component's text, from whose start its positions count.
+type RecordKey = (String, Key, Vec<Key>, (FileId, u32, u32));
+
+/// A theorem component whose proof may come from a record or go to one:
+/// made where its proof is about to be elaborated, and settled once its
+/// status is known ([`Elaborator::finish_proof_record`]).
+pub(crate) struct ProofPending {
+    unit: String,
+    key: Key,
+    /// The definitions and data types there were before the statements.
+    base: (usize, usize),
+    /// How many of the component's own definitions came before its proofs.
+    statements: usize,
+    statement_hashes: Vec<Key>,
+    origin: (FileId, u32, u32),
+    /// The members' items, in order.
+    items: Vec<usize>,
+    tables: state::TablesMark,
+    table_logs: state::TablesPositions,
+    scope_logs: crate::scope::Positions,
+    used_imports: HashSet<Span>,
+    /// Replayed from a record: nothing to write.
+    replayed: bool,
+    /// How many of the component's diagnostics came before its proofs
+    /// (the statements'), which are made fresh at every run.
+    skip: usize,
+    /// In verify mode, the record found, to compare with the one this
+    /// check would write.
+    found: Option<Vec<u8>>,
+    /// The diagnostics elaborating the component gave, once it has
+    /// returned with no error.
+    warnings: RefCell<Option<Vec<(usize, Diagnostic)>>>,
+}
+
+/// A record's own definition, read.
+struct RecordDef {
+    name: Name,
+    path: Name,
+    theorem: bool,
+    span: Span,
+    ty: Term,
+    body: Term,
+    group: Vec<usize>,
+    hash: Option<ContentHash>,
+}
+
+/// A record, read and validated, before anything is changed.
+struct RecordIn {
+    defs: Vec<RecordDef>,
+    tables: state::TablesDelta,
+    names: Vec<(String, usize, Span)>,
+    imports: Vec<Span>,
+    helpers: Vec<(usize, usize)>,
+    warnings: Vec<(usize, Diagnostic)>,
+}
+
+/// How a statement is hashed: other declarations by path and interface
+/// hash, the component's own by their place, positions left out.
+struct StatementRefs<'g> {
+    g: &'g Ev<'g>,
+    base: (usize, usize),
+    failed: bool,
+}
+
+impl codec::Refs for StatementRefs<'_> {
+    fn def(&mut self, w: &mut Writer, id: DefId) {
+        if id.0 >= self.base.0 {
+            w.u8(0);
+            w.usize(id.0 - self.base.0);
+            return;
+        }
+        w.u8(1);
+        w.str(self.g.def(id).path());
+        match interface_hash(self.g, id) {
+            Ok(Some(h)) => w.raw(&h.0),
+            _ => self.failed = true,
+        }
+    }
+
+    fn data(&mut self, w: &mut Writer, id: DataId) {
+        if id.0 >= self.base.1 {
+            w.u8(0);
+            w.usize(id.0 - self.base.1);
+            return;
+        }
+        w.u8(1);
+        w.str(self.g.data(id).path());
+        match data_hash(self.g, id) {
+            Ok(Some(h)) => w.raw(&h.0),
+            _ => self.failed = true,
+        }
+    }
+
+    fn span(&mut self, _: &mut Writer, _: Span) {}
+
+    fn span_after(&mut self, _: &mut Writer, _: Span, _: &mut u32) {}
+}
+
+impl Elaborator {
+    /// `check --verify-cache` (D2802): from now on nothing is replayed from
+    /// the check cache and no namespace is left out; each namespace and
+    /// each theorem with a proof record is elaborated, and what the cache
+    /// holds for it is compared with the result: a namespace entry or proof
+    /// record that differs is `E-CACHE-STALE`. Nothing is written.
+    pub fn set_verify_cache(&mut self, on: bool) {
+        self.options.verify_cache = on;
+    }
+
+    /// Whether [`Self::set_verify_cache`] is on.
+    pub fn verifies_cache(&self) -> bool {
+        self.options.verify_cache
+    }
+
+    /// For tests: each proof record written from now on holds a warning
+    /// its theorem never gave (`W-TEST-CORRUPT`), as a record made wrong
+    /// would, so that replaying it shows, and verifying it differs.
+    #[doc(hidden)]
+    pub fn corrupt_proof_records(&mut self) {
+        self.options.corrupt_proof_records = true;
+    }
+
+    /// Whether the component being checked, `members` with statements
+    /// `ids` made from `base` on, may have a proof record: if so, what its
+    /// record is filed under, and, outside verify mode and `--recheck`,
+    /// whether one fits. `Some` with the proofs' diagnostics if a record was
+    /// replayed (the component is then checked); `None` to elaborate them,
+    /// with the record to write noted for [`Self::finish_proof_record`].
+    pub(crate) fn proof_record_start(
+        &mut self,
+        members: &[(usize, &Decl, &[Decl])],
+        ids: &[DefId],
+        base: (usize, usize),
+        skip: usize,
+    ) -> Option<Vec<(usize, Diagnostic)>> {
+        self.unit.module.proof_pending = None;
+        let (unit, key, statement_hashes, origin) = self.proof_record_key(members, ids, base)?;
+        let mut pending = ProofPending {
+            unit,
+            key,
+            base,
+            statements: self.kernel.env.defs().len() - base.0,
+            statement_hashes,
+            origin,
+            items: members.iter().map(|(item, ..)| *item).collect(),
+            // A row the proofs write for a statement is one for an older
+            // declaration, which a record can't hold.
+            tables: self.tables.mark(self.ids()),
+            table_logs: self.tables.positions(),
+            scope_logs: self.scope.positions(),
+            used_imports: self.scope.used_imports(),
+            replayed: false,
+            skip,
+            found: None,
+            warnings: RefCell::new(None),
+        };
+        let store = self.options.check_cache.clone().expect("a cache is set");
+        let found = store.read(&pending.unit, &pending.key);
+        if self.options.verify_cache {
+            pending.found = found;
+        } else if let Some(bytes) = found
+            && !self.options.recheck
+        {
+            match self.replay_proof_record(&pending, &bytes, store.salt()) {
+                Ok(warnings) => {
+                    self.session.cache_stats.proof_hits += 1;
+                    debug(&format!("{}: replayed", pending.unit));
+                    pending.replayed = true;
+                    self.unit.module.proof_pending = Some(Rc::new(pending));
+                    return Some(warnings);
+                }
+                Err(Bad(why)) => debug(&format!("{}: a miss: {why}", pending.unit)),
+            }
+        }
+        self.session.cache_stats.proof_misses += 1;
+        self.unit.module.proof_pending = Some(Rc::new(pending));
+        None
+    }
+
+    /// After `group_checked` returned `found` for the component being
+    /// checked: kept with its record to write, if it gave no error.
+    /// Whether the component being checked took its proofs from a record,
+    /// whose diagnostics hold its lints: they read facts noted while the
+    /// proofs were elaborated, which replay doesn't note.
+    pub(crate) fn proofs_replayed(&self) -> bool {
+        self.unit
+            .module
+            .proof_pending
+            .as_ref()
+            .is_some_and(|p| p.replayed)
+    }
+
+    pub(crate) fn note_proof_diagnostics(&self, found: &[(usize, Diagnostic)]) {
+        let Some(pending) = &self.unit.module.proof_pending else {
+            return;
+        };
+        if !found.iter().any(|(_, d)| d.severity == Severity::Error) {
+            *pending.warnings.borrow_mut() = found.get(pending.skip..).map(<[_]>::to_vec);
+        }
+    }
+
+    /// Once the component's status is known: writes its proof record if it
+    /// was elaborated and `checked` (no error, no open goal, not relying on
+    /// one), or in verify mode compares it with the one kept, giving
+    /// `E-CACHE-STALE` if they differ.
+    pub(crate) fn finish_proof_record(&mut self, checked: bool) -> Option<Diagnostic> {
+        let pending = self.unit.module.proof_pending.take()?;
+        // A cancelled check isn't a result.
+        if pending.replayed || !checked || self.kernel.machine.budget.cancelled() {
+            return None;
+        }
+        let warnings = pending.warnings.borrow_mut().take()?;
+        let store = self.options.check_cache.clone().expect("a cache is set");
+        let salt = store.salt();
+        let bytes = match self.encode_proof_record(&pending, &warnings, salt) {
+            Ok(bytes) => bytes,
+            Err(why) => {
+                debug(&format!("{}: can't be recorded: {why}", pending.unit));
+                self.session.cache_stats.proof_uncacheable += 1;
+                return None;
+            }
+        };
+        if self.options.verify_cache {
+            let found = pending.found.as_ref()?;
+            if *found == bytes {
+                return None;
+            }
+            self.session.cache_stats.proof_stale += 1;
+            let path = self.kernel.def(DefId(pending.base.0)).path().to_string();
+            return Some(
+                Diagnostic::error(
+                    "E-CACHE-STALE",
+                    format!(
+                        "the check cache's record of `{path}`'s proof isn't what checking it gives"
+                    ),
+                )
+                .with_note(format!(
+                    "the cache's record (unit `{}`) would have been used in its place; \
+                     `check --no-cache` is the full check",
+                    pending.unit
+                )),
+            );
+        }
+        store.write(&pending.unit, &pending.key, &bytes);
+        self.session.cache_stats.proof_written += 1;
+        None
+    }
+
+    /// The record of the component `members`, if it may have one.
+    fn proof_record_key(
+        &self,
+        members: &[(usize, &Decl, &[Decl])],
+        ids: &[DefId],
+        base: (usize, usize),
+    ) -> Option<RecordKey> {
+        let ns = self.unit.module.namespace.as_deref()?;
+        let closure = self.unit.module.closure.as_deref()?;
+        if !self.cache_usable()
+            || self.unit.loading_prelude
+            || !self.library_stack_is_empty()
+            || self.interface_pass_of(ns)
+            || self.present.nav.is_some()
+            || self.options.skip_theorems.contains_key(ns)
+            || self.carried_anything()
+            || !members.iter().all(|(_, s, _)| deferral::may_defer(s))
+        {
+            return None;
+        }
+        let store = self.options.check_cache.as_ref()?;
+        let module = &self.unit.module;
+        let file = module.items[members[0].0].file;
+        if members
+            .iter()
+            .any(|(item, ..)| module.items[*item].file != file)
+        {
+            return None;
+        }
+        let file_id = module.files.get(file)?.id?;
+        let spans = || {
+            (members.iter())
+                .flat_map(|(_, s, eqs)| std::iter::once(s.span()).chain(eqs.iter().map(Decl::span)))
+        };
+        let origin = (
+            file_id,
+            spans().map(|s| s.start).min()?,
+            spans().map(|s| s.end).max()?,
+        );
+        let g = &self.ev();
+        let _op = g.machine.budget.operation(self.options.limits);
+        // Every declaration made so far in the component: the statements,
+        // and what elaborating them made (a `match` lifted out of one).
+        if ids.iter().any(|id| id.0 < base.0) {
+            return None;
+        }
+        let mut statement_hashes = Vec::with_capacity(ids.len());
+        for id in (base.0..g.env.defs().len()).map(DefId) {
+            let mut refs = StatementRefs {
+                g,
+                base,
+                failed: false,
+            };
+            let mut terms = TermWriter::by_content();
+            let def = g.def(id);
+            let ty = terms.term(&mut refs, def.ty()).ok()?;
+            let body = match def.body() {
+                Some(body) => terms.term(&mut refs, body).ok()?,
+                None => u32::MAX,
+            };
+            if refs.failed {
+                return None;
+            }
+            let mut h = blake3::Hasher::new();
+            h.update(def.path().as_bytes());
+            h.update(&[u8::from(def.theorem()), def.state() as u8]);
+            for s in &terms.strings {
+                h.update(s.as_bytes());
+                h.update(&[0]);
+            }
+            h.update(&terms.nodes.bytes);
+            h.update(&ty.to_le_bytes());
+            h.update(&body.to_le_bytes());
+            statement_hashes.push(*h.finalize().as_bytes());
+        }
+        let mut h = blake3::Hasher::new();
+        let mut part = |bytes: &[u8]| {
+            h.update(&(bytes.len() as u64).to_le_bytes());
+            h.update(bytes);
+        };
+        part(b"stitchwort check cache: proof record");
+        part(&FORMAT.to_le_bytes());
+        part(&RECORD_FORMAT.to_le_bytes());
+        part(self.modes().as_bytes());
+        part(&self.library_interface());
+        part(store.compiler().as_bytes());
+        part(ns.as_bytes());
+        // K1: what the namespace's key covers but its own text.
+        for dependency in closure {
+            part(dependency.as_bytes());
+            let known = self.session.namespace_keys.get(dependency)?;
+            match known.digest {
+                Some(digest) => {
+                    part(b"digest");
+                    part(&digest);
+                }
+                None => {
+                    part(b"text");
+                    part(&known.key);
+                }
+            }
+            match self.session.project.names_of(dependency) {
+                Some(names) => {
+                    part(&(names.len() as u64).to_le_bytes());
+                    for name in names {
+                        part(name.as_bytes());
+                    }
+                }
+                None => part(b"no names"),
+            }
+        }
+        let index = self.library_index();
+        for path in self.loaded_library_files() {
+            part(path.as_bytes());
+            let f = index.as_ref()?.files.iter().position(|f| f.path == path)?;
+            part(&self.library_key(f));
+        }
+        // K4: the namespace's imports, everything checked before, and which
+        // of that is written above the component.
+        part(module.proof_prefix.clone().finalize().as_bytes());
+        let position = module.items[members[0].0].position;
+        for &(other_file, other) in &module.checked_at {
+            part(&[u8::from(other_file == file && other < position)]);
+        }
+        // K2: the component itself, with its positions relative to its
+        // start, which is where the record's positions are measured from.
+        part(module.files[file].name.as_bytes());
+        for (item, signature, equations) in members {
+            for layout in [
+                stitchwort_syntax::equivalence::value_layout(*signature, file_id, origin.1),
+                stitchwort_syntax::equivalence::value_layout(*equations, file_id, origin.1),
+            ] {
+                part(layout.as_bytes());
+            }
+            for dep in &module.items[*item].deps {
+                part(module.items[dep.item].name.as_bytes());
+                part(&[u8::from(dep.in_header), u8::from(dep.speculative.is_some())]);
+            }
+        }
+        for id in ids {
+            part(g.def(*id).path().as_bytes());
+        }
+        // K3: the statements just checked.
+        for s in &statement_hashes {
+            part(s);
+        }
+        let nav = self.nav_tag();
+        let unit = format!("{UNIT_PREFIX}{}{nav}", g.def(ids[0]).path());
+        Some((unit, *h.finalize().as_bytes(), statement_hashes, origin))
+    }
+
+    /// The record of what elaborating `pending`'s proofs wrote, with
+    /// `warnings`, or why there can be none.
+    fn encode_proof_record(
+        &self,
+        pending: &ProofPending,
+        warnings: &[(usize, Diagnostic)],
+        salt: [u8; 16],
+    ) -> Result<Vec<u8>, String> {
+        let g = &self.ev();
+        let _op = g.machine.budget.operation(self.options.limits);
+        let (base, base_datas) = pending.base;
+        let defs = base..g.env.defs().len();
+        if g.env.datas().len() != base_datas {
+            return Err("a data type was declared".to_string());
+        }
+        let member_paths: Vec<String> = (base..base + pending.statements)
+            .map(|i| g.def(DefId(i)).path().to_string())
+            .collect();
+        for id in defs.clone().map(DefId) {
+            let def = g.def(id);
+            if def.state() != State::Final || def.body().is_none() {
+                return Err(format!("`{}` isn't admitted with a body", def.path()));
+            }
+            if def.instance()
+                || def.fold()
+                || def.opaque()
+                || def.tailrec()
+                || def.export()
+                || !def.validators().is_empty()
+                || !def.unfolding().is_empty()
+                || def.own_run_body().is_some()
+                || def.stated()
+                || def.assumption().is_some()
+                || g.env.builtins().primitive(id).is_some()
+                || g.env.builtins().float_primitive(id).is_some()
+            {
+                return Err(format!("`{}` has a mark a record can't hold", def.path()));
+            }
+            // A helper is its proof's own: named under its theorem. What
+            // another declaration names first (a library equation, a time
+            // function) can't be in a record.
+            if id.0 >= base + pending.statements
+                && !member_paths.iter().any(|p| {
+                    def.path()
+                        .strip_prefix(p.as_str())
+                        .is_some_and(|r| r.starts_with('.'))
+                })
+            {
+                return Err(format!("`{}` isn't private to the proof", def.path()));
+            }
+            if def
+                .group()
+                .as_ref()
+                .is_none_or(|group| group.iter().any(|m| m.0 < base))
+            {
+                return Err(format!("`{}`'s group is older", def.path()));
+            }
+        }
+        if !bound_builtins(g, base, base_datas).is_empty() {
+            return Err("a built-in was bound".to_string());
+        }
+        let file_names = self.namespace_file_names();
+        self.session.paths.borrow_mut().sync(g.env);
+        let mut e = Encoding {
+            out: Out {
+                g,
+                base_defs: base,
+                base_datas,
+                ext_defs: HashMap::default(),
+                ext_datas: HashMap::default(),
+                deps: Vec::new(),
+                paths: self.session.paths.borrow(),
+                names: file_names,
+                files: Vec::new(),
+                file_ids: HashMap::default(),
+                problem: None,
+                digest: false,
+                span_bytes: 0,
+                stage: None,
+                origin: Some(pending.origin),
+            },
+            terms: TermWriter::default(),
+            w: Writer::default(),
+        };
+        e.w.usize(pending.statements);
+        for h in &pending.statement_hashes {
+            e.w.raw(h);
+        }
+        e.w.usize(defs.len());
+        for id in defs.clone().map(DefId) {
+            let def = g.def(id);
+            e.str(def.name());
+            e.str(def.path());
+            e.w.bool(def.theorem());
+            e.span(def.span());
+            e.term(def.ty());
+            e.term(def.body().expect("checked above"));
+            let group = def.group().as_ref().expect("checked above");
+            e.w.usize(group.len());
+            for m in group.iter() {
+                e.w.usize(m.0 - base);
+            }
+            e.hash(def_hash(g, id));
+        }
+        // The tables' rows and the names, as an entry's write-set holds
+        // them (§4.8.3), from just after the statements.
+        let table_writes = self
+            .tables
+            .writes(|pick| vec![(pick(&pending.table_logs), None)]);
+        self.tables
+            .encode_since(&pending.tables, &table_writes, &mut e, |_| {})?;
+        let scope_writes = self
+            .scope
+            .writes(|pick| vec![(pick(&pending.scope_logs), None)]);
+        if !scope_writes.members.is_empty() {
+            return Err("a follower was declared".to_string());
+        }
+        let mut names = Vec::new();
+        for (key, old) in &scope_writes.entries {
+            if old.is_some() {
+                return Err(format!("`{key}` was declared again"));
+            }
+            match self.scope.stored(key) {
+                Some(&(Global::Def(id), span)) if id.0 >= base + pending.statements => {
+                    names.push((key.as_str(), id, span));
+                }
+                // Declared and gone again: nothing to put back.
+                None => {}
+                Some(_) => return Err(format!("`{key}` isn't a helper of the proof")),
+            }
+        }
+        names.sort_by_key(|(key, ..)| *key);
+        e.w.usize(names.len());
+        for (key, id, span) in names {
+            e.str(key);
+            e.def(id);
+            e.span(span);
+        }
+        // The import items the proofs' lookups reached: what
+        // `L-UNUSED-IMPORT` asks. Where the imports are is in the key.
+        let files = &self.unit.module.files;
+        let mut imports: Vec<(usize, Span)> = Vec::new();
+        for span in self.scope.used_imports() {
+            if pending.used_imports.contains(&span) {
+                continue;
+            }
+            let Some(f) = files.iter().position(|f| f.id == Some(span.file)) else {
+                return Err("an import outside the namespace's files".to_string());
+            };
+            imports.push((f, span));
+        }
+        imports.sort_by_key(|(f, span)| (*f, span.start, span.end));
+        e.w.usize(imports.len());
+        for (f, span) in imports {
+            e.w.usize(f);
+            e.w.uint(u64::from(span.start));
+            e.w.uint(u64::from(span.end));
+        }
+        // Which member declared each helper.
+        let mut helpers = Vec::new();
+        for id in (base + pending.statements..defs.end).map(DefId) {
+            if let Some(item) = self.unit.module.def_items.get(&id) {
+                let Some(m) = pending.items.iter().position(|i| i == item) else {
+                    return Err(format!(
+                        "`{}` was declared by another item",
+                        g.def(id).path()
+                    ));
+                };
+                helpers.push((id.0 - base, m));
+            }
+        }
+        e.w.usize(helpers.len());
+        for (k, m) in helpers {
+            e.w.usize(k);
+            e.w.usize(m);
+        }
+        let corrupt = self.options.corrupt_proof_records.then(|| {
+            (
+                pending.items[0],
+                Diagnostic::warning("W-TEST-CORRUPT", "a warning only a corrupt record gives"),
+            )
+        });
+        let warnings: Vec<&(usize, Diagnostic)> = warnings.iter().chain(&corrupt).collect();
+        e.w.usize(warnings.len());
+        for (item, d) in warnings {
+            let Some(m) = pending.items.iter().position(|i| i == item) else {
+                return Err("a warning for another item".to_string());
+            };
+            if !matches!(d.severity, Severity::Warning | Severity::Hint) || d.detail.is_some() {
+                return Err("a message a record can't hold".to_string());
+            }
+            e.w.usize(m);
+            e.w.bool(d.severity == Severity::Hint);
+            e.str(d.code);
+            e.str(&d.message);
+            e.w.usize(d.labels.len());
+            for label in &d.labels {
+                e.span(label.span);
+                e.str(&label.message);
+            }
+            e.w.usize(d.notes.len());
+            for note in &d.notes {
+                e.str(note);
+            }
+        }
+        if let Some(why) = e.out.problem.take() {
+            return Err(why);
+        }
+        let mut body = Writer::default();
+        body.usize(e.terms.strings.len());
+        for s in &e.terms.strings {
+            body.str(s);
+        }
+        body.usize(e.terms.node_count());
+        body.raw(&e.terms.nodes.bytes);
+        body.raw(&e.w.bytes);
+        let store = self.options.check_cache.as_ref().expect("a cache is set");
+        let stamp = Stamp {
+            kernel: store.kernel().to_string(),
+            compiler: store.compiler().to_string(),
+            interface: self.library_interface(),
+            exact: true,
+            digest: [0; 32],
+        };
+        Ok(seal(&pending.key, salt, &stamp, &e.out.deps, &body.bytes))
+    }
+
+    /// Replays the record `bytes` for `pending`'s component, whose
+    /// statements were just checked: its diagnostics. On any problem,
+    /// nothing has changed.
+    fn replay_proof_record(
+        &mut self,
+        pending: &ProofPending,
+        bytes: &[u8],
+        salt: [u8; 16],
+    ) -> Read<Vec<(usize, Diagnostic)>> {
+        let store = self.options.check_cache.clone().expect("a cache is set");
+        let (stamp, deps, body) = open(bytes, &pending.key, salt)?;
+        // V3, V4.
+        self.exact_hit(&stamp, &*store)?;
+        let record = self.read_proof_record(pending, &deps, body)?;
+        let (base, base_datas) = pending.base;
+        let mark = self.kernel.mark();
+        let admitted = self.admit_proof_record(pending, &record.defs);
+        if let Err(why) = admitted {
+            if !self.kernel.machine.budget.cancelled() {
+                self.session.cache_stats.refused += 1;
+            }
+            self.kernel.forget_since(&mark);
+            let ids = state::Ids {
+                defs: base + pending.statements,
+                datas: base_datas,
+            };
+            self.session.owners.truncate(ids);
+            self.session.paths.get_mut().truncate(ids);
+            return Err(why);
+        }
+        let mut hashes = self.kernel.caches.hashes.borrow_mut();
+        for (k, def) in record.defs.iter().enumerate() {
+            if let Some(h) = def.hash {
+                hashes.insert(HashKey::Def(DefId(base + k)), h);
+            }
+        }
+        drop(hashes);
+        self.tables.replay(record.tables, &self.session.owners);
+        for (key, k, span) in &record.names {
+            self.scope
+                .insert(key, Global::Def(DefId(base + k)), *span, false);
+        }
+        for span in record.imports {
+            self.scope.note_import_used(span);
+        }
+        for (k, m) in record.helpers {
+            self.unit.module.note_def(DefId(base + k), pending.items[m]);
+        }
+        Ok(record.warnings)
+    }
+
+    /// The record `body` read against this session: every dependency is
+    /// there as it was (V2), and the statements are the ones just checked
+    /// (V1).
+    fn read_proof_record(
+        &self,
+        pending: &ProofPending,
+        deps: &[Dep],
+        body: &[u8],
+    ) -> Read<RecordIn> {
+        let g = &self.ev();
+        let _op = g.machine.budget.operation(self.options.limits);
+        let (base, base_datas) = pending.base;
+        if g.env.defs().len() != base + pending.statements || g.env.datas().len() != base_datas {
+            return bad("the statements made other declarations");
+        }
+        // V2.
+        self.session.paths.borrow_mut().sync(g.env);
+        let paths = self.session.paths.borrow();
+        let mut ext_defs = vec![DefId(usize::MAX); deps.len()];
+        let mut ext_datas = vec![DataId(usize::MAX); deps.len()];
+        for (i, (kind, path, hash)) in deps.iter().enumerate() {
+            let found = match kind {
+                0 => paths.unique_def(path).map(DefId).and_then(|id| {
+                    ext_defs[i] = id;
+                    let def = g.def(id);
+                    let usable = def.state() == State::Final
+                        && def.assumption().is_none()
+                        && !self.tables.is_unfinished(HashKey::Def(id));
+                    usable
+                        .then(|| interface_hash(g, id).ok().flatten())
+                        .flatten()
+                }),
+                1 => paths.unique_data(path).map(DataId).and_then(|id| {
+                    ext_datas[i] = id;
+                    let usable = g.data(id).state() == State::Final
+                        && !self.tables.is_unfinished(HashKey::Data(id));
+                    usable.then(|| data_hash(g, id).ok().flatten()).flatten()
+                }),
+                _ => return bad("an unknown kind of dependency"),
+            };
+            if found != Some(*hash) {
+                return bad(format!("`{path}` isn't what the record was made with"));
+            }
+        }
+        drop(paths);
+        let mut r = Reader::new(body);
+        let strings = Terms::read_strings(&mut r)?;
+        let node_count = r.count(1)?;
+        let (file, start, _) = pending.origin;
+        let mut body = Body {
+            r,
+            terms: Terms {
+                nodes: Vec::new(),
+                strings,
+            },
+            refs: In {
+                base_defs: base,
+                base_datas,
+                n_defs: usize::MAX >> 2,
+                n_datas: 0,
+                ext_defs,
+                ext_datas,
+                files: Vec::new(),
+                origin: Some((file, start)),
+            },
+        };
+        let Body { r, terms, refs } = &mut body;
+        terms.read_nodes(r, refs, node_count)?;
+        // V1.
+        if body.count()? != pending.statements {
+            return bad("other statements");
+        }
+        for h in &pending.statement_hashes {
+            if body.r.array::<32>()? != *h {
+                return bad("a statement isn't the one checked now");
+            }
+        }
+        let n = body.count()?;
+        if n < pending.statements {
+            return bad("fewer definitions than statements");
+        }
+        let mut defs = Vec::with_capacity(n);
+        for k in 0..n {
+            let def = RecordDef {
+                name: body.str()?,
+                path: body.str()?,
+                theorem: body.r.bool()?,
+                span: body.span()?,
+                ty: body.term()?,
+                body: body.term()?,
+                group: {
+                    let m = body.count()?;
+                    let mut group = Vec::with_capacity(m);
+                    for _ in 0..m {
+                        let i = body.r.usize()?;
+                        if i >= n {
+                            return bad("a group member out of range");
+                        }
+                        group.push(i);
+                    }
+                    group
+                },
+                hash: body.hash()?,
+            };
+            if !def.group.contains(&k) {
+                return bad("a definition outside its own group");
+            }
+            if k < pending.statements {
+                let fresh = g.def(DefId(base + k));
+                if **fresh.path() != *def.path || fresh.theorem() != def.theorem {
+                    return bad("a statement isn't the one checked now");
+                }
+            }
+            defs.push(def);
+        }
+        // Every reference to the record's own definitions is in range.
+        for def in &defs {
+            let (mut def_out, mut data_out) = (false, false);
+            for t in [&def.ty, &def.body] {
+                codec::references(t, &mut |id| def_out |= id.0 >= base + n, &mut |d| {
+                    data_out |= d.0 >= base_datas
+                });
+            }
+            if def_out || data_out {
+                return bad("a reference out of range");
+            }
+        }
+        let tables = state::Tables::decode(&mut body, |_| Ok(()))?;
+        if !tables.tests.is_empty() || !tables.abilities.is_empty() {
+            return bad("a record with tests or abilities");
+        }
+        let mut names = Vec::new();
+        for _ in 0..body.count()? {
+            let key = body.string()?;
+            let id = body.def()?;
+            if id.0 < base + pending.statements || id.0 >= base + n {
+                return bad("a name for something not the record's");
+            }
+            if self.scope.get(&key).is_some() {
+                return bad(format!("`{key}` is in scope already"));
+            }
+            names.push((key, id.0 - base, body.span()?));
+        }
+        let files = &self.unit.module.files;
+        let mut imports = Vec::new();
+        for _ in 0..body.count()? {
+            let Some(Some(file)) = files.get(body.r.usize()?).map(|f| f.id) else {
+                return bad("an import in a file out of range");
+            };
+            let start = body.r.u32()?;
+            let end = body.r.u32()?;
+            imports.push(Span::new(file, start, end));
+        }
+        let mut helpers = Vec::new();
+        for _ in 0..body.count()? {
+            let k = body.r.usize()?;
+            let m = body.r.usize()?;
+            if k < pending.statements || k >= n || m >= pending.items.len() {
+                return bad("a helper out of range");
+            }
+            helpers.push((k, m));
+        }
+        let mut warnings = Vec::new();
+        for _ in 0..body.count()? {
+            let m = body.r.usize()?;
+            let Some(&item) = pending.items.get(m) else {
+                return bad("a warning for an item out of range");
+            };
+            let hint = body.r.bool()?;
+            let code = static_code(&body.string()?);
+            let message = body.string()?;
+            let mut d = if hint {
+                Diagnostic::hint(code, message)
+            } else {
+                Diagnostic::warning(code, message)
+            };
+            for _ in 0..body.count()? {
+                let span = body.span()?;
+                d = d.with_label(span, body.string()?);
+            }
+            for _ in 0..body.count()? {
+                d = d.with_note(body.string()?);
+            }
+            warnings.push((item, d));
+        }
+        if !body.r.done() {
+            return bad("bytes after the record");
+        }
+        Ok(RecordIn {
+            defs,
+            tables,
+            names,
+            imports,
+            helpers,
+            warnings,
+        })
+    }
+
+    /// Declares the record's helpers and admits every proof, in an order
+    /// where what each group's bodies name of the record is admitted first,
+    /// through the kernel's trusted admission.
+    fn admit_proof_record(&mut self, pending: &ProofPending, defs: &[RecordDef]) -> Read<()> {
+        let base = pending.base.0;
+        let refused = |d: Diagnostic| Bad(format!("refused: {}", d.message));
+        for (k, def) in defs.iter().enumerate().skip(pending.statements) {
+            let id = self
+                .kernel_op(|g| {
+                    kernel::admit_trusted_def(
+                        g,
+                        &def.name,
+                        &def.path,
+                        &def.ty,
+                        def.theorem,
+                        def.span,
+                    )
+                })
+                .map_err(refused)?;
+            if id.0 != base + k {
+                return bad("a helper declared out of order");
+            }
+        }
+        // What checking the statements made final already (a `match`
+        // lifted out of one) is the session's own.
+        let mut done: Vec<bool> = (0..defs.len())
+            .map(|k| {
+                k < pending.statements && self.kernel.def(DefId(base + k)).state() == State::Final
+            })
+            .collect();
+        loop {
+            let mut progress = false;
+            for (k, def) in defs.iter().enumerate() {
+                if done[k] || def.group[0] != k {
+                    continue;
+                }
+                if def.group.iter().any(|&m| defs[m].group != def.group) {
+                    return bad("members disagree about their group");
+                }
+                let mut ready = true;
+                for &m in &def.group {
+                    codec::references(
+                        &defs[m].body,
+                        &mut |id| {
+                            if id.0 >= base {
+                                let j = id.0 - base;
+                                ready &= done[j] || def.group.contains(&j);
+                            }
+                        },
+                        &mut |_| {},
+                    );
+                }
+                if !ready {
+                    continue;
+                }
+                let members: Vec<(DefId, Term)> = (def.group.iter())
+                    .map(|&m| (DefId(base + m), defs[m].body.clone()))
+                    .collect();
+                self.kernel_op(|g| kernel::admit_trusted_group(g, &members))
+                    .map_err(refused)?;
+                for &m in &def.group {
+                    done[m] = true;
+                }
+                progress = true;
+            }
+            if done.iter().all(|d| *d) {
+                return Ok(());
+            }
+            if !progress {
+                return bad("groups that can't be ordered");
+            }
+        }
+    }
+}

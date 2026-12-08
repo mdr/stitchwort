@@ -28,12 +28,22 @@ thread_local! {
     /// Whether spans print as `_` in debug output, for comparing syntax
     /// trees without their positions ([`crate::equivalence`]).
     pub(crate) static HIDE_SPANS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// A file and a position in it: spans there from that position on
+    /// print as offsets from it ([`crate::equivalence::value_layout`]).
+    pub(crate) static SPANS_FROM: std::cell::Cell<Option<(FileId, u32)>> =
+        const { std::cell::Cell::new(None) };
 }
 
 impl std::fmt::Debug for Span {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         if HIDE_SPANS.with(std::cell::Cell::get) {
             return f.write_str("_");
+        }
+        if let Some((file, origin)) = SPANS_FROM.with(std::cell::Cell::get)
+            && file == self.file
+            && origin <= self.start
+        {
+            return write!(f, "@{}..{}", self.start - origin, self.end - origin);
         }
         f.debug_struct("Span")
             .field("file", &self.file)

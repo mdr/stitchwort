@@ -1,0 +1,250 @@
+//! Proof records (docs/proposals/cache-end-state.md stage 2, D4020 to
+//! D4022): a namespace that misses its entry checks its definitions and
+//! statements again, and takes each theorem's proof from its record when
+//! nothing it was made with changed. Each test takes a small project
+//! through edits; every warm run must give exactly what a fresh one gives
+//! (the canonical dump and the diagnostics), and the counts say which
+//! proofs were elaborated. Navigation is off: records aren't made with it.
+
+use super::*;
+
+/// `P.A`: a definition, then four theorems: one whose statement has a
+/// `match` lifted out of it, and one whose proof has one.
+const PROOFS: &str = "namespace P.A
+
+def double (n: Nat): Nat := n + n
+
+theorem first: double 1 = 2 := byComputing
+
+theorem doubleTwo: double 2 = 4 := byComputing
+
+theorem inStatement: (match 3 with
+  | 0 => 0
+  | _ => 1) = 1 := byComputing
+
+theorem viaMatch (n: Nat): double n = n + n := match n with
+  | 0 => byComputing
+  | _ => byComputing
+";
+
+fn project(name: &str, text: &str) -> PathBuf {
+    temp_project(name, &[("src/P/A.sw", text)])
+}
+
+/// [`fresh_and_cached`] without navigation, which proof records need.
+fn checked(dir: &Path, cache: &Path) -> Stats {
+    let source = Source::Project("p".to_string(), dir.to_path_buf());
+    let fresh = run(&source, false, None);
+    let cached = run(&source, false, Some(cache));
+    assert!(
+        cached.dump == fresh.dump,
+        "the cache changed the result: {}",
+        first_difference(&fresh.dump, &cached.dump)
+    );
+    cached.stats
+}
+
+/// Hits, misses and records written.
+fn proofs(stats: &Stats) -> (usize, usize, usize) {
+    (stats.proof_hits, stats.proof_misses, stats.proof_written)
+}
+
+/// A cold check records every proof; a theorem appended is the only proof
+/// elaborated the next time.
+#[test]
+fn appending_a_theorem_checks_only_its_proof() {
+    let dir = project("append", PROOFS);
+    let cache = temp_dir("append-cache");
+    let cold = checked(&dir, &cache);
+    assert_eq!(proofs(&cold), (0, 4, 4), "{cold:?}");
+    assert_eq!(cold.proof_uncacheable, 0);
+    write_file(
+        &dir,
+        "src/P/A.sw",
+        &format!("{PROOFS}\ntheorem appended: double 5 = 10 := byComputing\n"),
+    );
+    let warm = checked(&dir, &cache);
+    assert_eq!(proofs(&warm), (4, 1, 1), "{warm:?}");
+    assert_eq!(warm.namespace_written, 1);
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cache);
+}
+
+/// An edited proof is elaborated; the others, the ones after it moved down
+/// the file included, are replayed.
+#[test]
+fn editing_a_proof_checks_only_that_proof() {
+    let dir = project("edit-proof", PROOFS);
+    let cache = temp_dir("edit-proof-cache");
+    checked(&dir, &cache);
+    let edited = PROOFS.replace(
+        "doubleTwo: double 2 = 4 := byComputing",
+        "doubleTwo: double 2 = 4 :=\n  let _ := 1\n  byComputing",
+    );
+    write_file(&dir, "src/P/A.sw", &edited);
+    let warm = checked(&dir, &cache);
+    assert_eq!(proofs(&warm), (3, 1, 1), "{warm:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cache);
+}
+
+/// An edited statement is elaborated, and so is every proof checked after
+/// it (the blunt key: everything checked before a proof, but other proofs);
+/// the one before it is replayed.
+#[test]
+fn editing_a_statement_checks_it_and_the_proofs_after_it() {
+    let dir = project("edit-statement", PROOFS);
+    let cache = temp_dir("edit-statement-cache");
+    checked(&dir, &cache);
+    let edited = PROOFS.replace("double 2 = 4", "double 2 = 2 + 2");
+    write_file(&dir, "src/P/A.sw", &edited);
+    let warm = checked(&dir, &cache);
+    assert_eq!(proofs(&warm), (1, 3, 3), "{warm:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cache);
+}
+
+/// A definition edited above the proofs: every proof is elaborated again.
+#[test]
+fn editing_a_definition_checks_the_proofs_after_it() {
+    let dir = project("edit-definition", PROOFS);
+    let cache = temp_dir("edit-definition-cache");
+    checked(&dir, &cache);
+    let edited = PROOFS.replace("(n: Nat): Nat := n + n", "(m: Nat): Nat := m + m");
+    write_file(&dir, "src/P/A.sw", &edited);
+    let warm = checked(&dir, &cache);
+    assert_eq!(proofs(&warm), (0, 4, 4), "{warm:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cache);
+}
+
+/// With an error in another theorem, the namespace has no entry, but its
+/// good proofs are recorded (D4022) and replayed while the error stays;
+/// the error is reported fresh every time. Fixing it elaborates only it.
+#[test]
+fn a_file_with_an_error_elsewhere_records_and_replays_its_good_proofs() {
+    let broken = format!("{PROOFS}\ntheorem wrong: double 2 = 5 := byComputing\n");
+    let dir = project("error-elsewhere", &broken);
+    let cache = temp_dir("error-elsewhere-cache");
+    let cold = checked(&dir, &cache);
+    assert_eq!(proofs(&cold), (0, 5, 4), "{cold:?}");
+    assert_eq!(cold.namespace_written, 0);
+    let again = checked(&dir, &cache);
+    assert_eq!(proofs(&again), (4, 1, 0), "{again:?}");
+    write_file(&dir, "src/P/A.sw", &broken.replace("= 5", "= 4"));
+    let fixed = checked(&dir, &cache);
+    assert_eq!(proofs(&fixed), (4, 1, 1), "{fixed:?}");
+    assert_eq!(fixed.namespace_written, 1);
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cache);
+}
+
+/// A proof that uses a declaration that failed is never recorded.
+#[test]
+fn a_proof_using_a_failed_declaration_is_not_recorded() {
+    let text = format!(
+        "{PROOFS}\ndef broken: Nat := True\n\ntheorem usesBroken: broken = broken := byComputing\n"
+    );
+    let dir = project("uses-failed", &text);
+    let cache = temp_dir("uses-failed-cache");
+    let cold = checked(&dir, &cache);
+    assert_eq!(proofs(&cold), (0, 5, 4), "{cold:?}");
+    let again = checked(&dir, &cache);
+    assert_eq!(proofs(&again), (4, 1, 0), "{again:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cache);
+}
+
+/// A lint in a proof that reads what elaborating the proof noted (here
+/// that both sides of a `∀ (x ∈ a) => x ∈ b` are collections, for
+/// `L-SUBSET`) is kept in the record: replay notes nothing, so linting the
+/// replayed proof would miss it.
+#[test]
+fn a_replayed_proof_keeps_its_lints() {
+    let text = "namespace P.A
+
+theorem within (xs: List Nat) (ys: List Nat) (h: ∀ (x ∈ xs) => x ∈ ys): 1 = 1 :=
+  let again: ∀ (x ∈ xs) => x ∈ ys := h
+  byComputing
+";
+    let dir = project("lints", text);
+    let cache = temp_dir("lints-cache");
+    let source = Source::Project("p".to_string(), dir.clone());
+    let fresh = run(&source, false, None);
+    assert!(fresh.dump.contains("L-SUBSET"), "{}", fresh.dump);
+    checked(&dir, &cache);
+    write_file(&dir, "src/P/A.sw", &format!("{text}\n-- a comment\n"));
+    let warm = checked(&dir, &cache);
+    assert_eq!(proofs(&warm), (1, 0, 0), "{warm:?}");
+    // A comment inside the proof moves the lint within the theorem, where
+    // the record measures its positions from: the proof is checked again.
+    let moved = text.replace("  let again", "  -- a comment\n  let again");
+    write_file(&dir, "src/P/A.sw", &moved);
+    let warm = checked(&dir, &cache);
+    assert_eq!(proofs(&warm), (0, 1, 1), "{warm:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cache);
+}
+
+/// Runs the project at `dir` through the cache in `cache` with `set_up`
+/// applied to the session first.
+fn run_with(dir: &Path, cache: &Path, set_up: impl FnOnce(&mut Session) + Send) -> Run {
+    let source = Source::Project("p".to_string(), dir.to_path_buf());
+    with_stack(STACK, || {
+        let mut session = Session::for_stack(STACK);
+        session.use_check_cache(cache);
+        set_up(&mut session);
+        finish_run(session, &source)
+    })
+}
+
+/// `check --verify-cache` elaborates every proof and finds a record that
+/// isn't what checking gives (a test hook writes each record with a
+/// warning its theorem never gave): `E-CACHE-STALE`. An ordinary warm
+/// check would have used it, and shows the warning. Over records that are
+/// right, verifying finds nothing, and reports what a fresh check does.
+#[test]
+fn verifying_the_cache_finds_a_corrupt_record() {
+    let dir = project("verify", PROOFS);
+    let cache = temp_dir("verify-cache");
+    let source = Source::Project("p".to_string(), dir.clone());
+    let fresh = run(&source, false, None);
+    let cold = run_with(&dir, &cache, |_| {});
+    assert_eq!(proofs(&cold.stats), (0, 4, 4));
+    let clean = run_with(&dir, &cache, |s| s.elab.set_verify_cache(true));
+    assert_eq!(clean.stats.proof_stale, 0, "{:?}", clean.stats);
+    assert_eq!(clean.stats.namespace_hits, 0);
+    assert!(
+        clean.dump == fresh.dump,
+        "verifying changed the result: {}",
+        first_difference(&fresh.dump, &clean.dump)
+    );
+    // Records written by a session that corrupts them.
+    let corrupt_cache = temp_dir("verify-corrupt-cache");
+    run_with(&dir, &corrupt_cache, |s| s.elab.corrupt_proof_records());
+    write_file(&dir, "src/P/A.sw", &format!("{PROOFS}\n-- a comment\n"));
+    let used = run_with(&dir, &corrupt_cache, |_| {});
+    assert_eq!(proofs(&used.stats), (4, 0, 0));
+    assert!(used.dump.contains("W-TEST-CORRUPT"), "{}", used.dump);
+    let verified = run_with(&dir, &corrupt_cache, |s| s.elab.set_verify_cache(true));
+    assert_eq!(verified.stats.proof_stale, 4, "{:?}", verified.stats);
+    assert!(verified.dump.contains("E-CACHE-STALE"), "{}", verified.dump);
+    assert!(!verified.dump.contains("W-TEST-CORRUPT"));
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cache);
+    let _ = std::fs::remove_dir_all(&corrupt_cache);
+}
+
+/// Without a check cache (`--no-cache`), no record is read or written,
+/// whatever a cache directory holds.
+#[test]
+fn without_a_cache_no_record_is_read() {
+    let dir = project("no-cache", PROOFS);
+    let cache = temp_dir("no-cache-cache");
+    checked(&dir, &cache);
+    let source = Source::Project("p".to_string(), dir.clone());
+    let fresh = run(&source, false, None);
+    assert_eq!(proofs(&fresh.stats), (0, 0, 0));
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cache);
+}

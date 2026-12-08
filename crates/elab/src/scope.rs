@@ -687,6 +687,12 @@ impl Scope {
         self.used_imports.borrow_mut().insert(item);
     }
 
+    /// Notes that a lookup in a proof replayed from a record reached the
+    /// import item at `item` (`cache::proof_record`).
+    pub(crate) fn note_import_used(&self, item: Span) {
+        self.use_import(item);
+    }
+
     /// Whether a name lookup has reached the import item at `item`.
     pub(crate) fn import_used(&self, item: Span) -> bool {
         self.used_imports.borrow().contains(&item)
