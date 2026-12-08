@@ -52,15 +52,6 @@ theorem linkHolds ∀ [auto ordV: Ord v] [auto ordD: Ord d] (first second: v) (r
     ∃ (one other: d) => a.get first = Some one ∧ a.get second = Some other ∧ related one other :=
   match g1: a.get first, g2: a.get second with | Some x, Some y => (x, y, g1, g2, held)
 
---| A `Set.any` is true when a member passes.
-theorem setAnyOfMem ∀ [auto ord: Ord k] (s: Set k) (p: k → Bool) (x: k)
-    (held: x ∈ s)
-    (passes: p x = True):
-    s.any p = True :=
-  rewrite Map.anyToList s.items (key unit => p key) then
-    (List.anyReads (Map.toList s.items) (e => p e.fst)).backward
-      (((x, ()), (Set.containsToList s x).forward held, passes))
-
 --| A pruning list made of two optional prunings permits `a` if each pruning does.
 theorem permitsOfOptions ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (a: Assignment v d)
     (forward backward: Option (Pruning v d))
@@ -102,7 +93,7 @@ theorem Propagator.forwardLawful ∀ [auto ordV: Ord v] [auto ordD: Ord d] (firs
 
 --| `full` is lawful for a `link`'s `holds`: the assignment's value for each variable is among its
 --| candidates (it is allowed, `candidatesOfAllows`), and is related to the other's value, so the
---| other's candidates have one related to it (`setAnyOfMem`).
+--| other's candidates have one related to it (`Set.anyOfMem`).
 theorem Propagator.fullLawful ∀ [auto ordV: Ord v] [auto ordD: Ord d] (first second: v)
     (related: d → d → Bool) (enforcedBy: List (v → v → (d → d → Bool) → Propagator v d)):
     (Propagator.full first second related).Lawful (Constraint.link first second related enforcedBy).holds :=
@@ -121,12 +112,12 @@ theorem Propagator.fullLawful ∀ [auto ordV: Ord v] [auto ordD: Ord d] (first s
             rewrite <- same then
               (m value got =>
                 let sameValue: y = value := Option.someInjective (Eq.trans gy.flipped got)
-                setAnyOfMem firsts (one => related one value) x xIn (rewrite <- sameValue then r))
+                Set.anyOfMem firsts (one => related one value) x xIn (rewrite <- sameValue then r))
           | Inr (Inl same) =>
             rewrite <- same then
               (m value got =>
                 let sameValue: x = value := Option.someInjective (Eq.trans gx.flipped got)
-                setAnyOfMem seconds (other => related value other) y yIn (rewrite <- sameValue then r))
+                Set.anyOfMem seconds (other => related value other) y yIn (rewrite <- sameValue then r))
           | Inr (Inr none) => Void.impossible none)
 
 --| `byNeighbours` is lawful for a `link`'s `holds` when related values are each other's neighbours
@@ -162,10 +153,6 @@ theorem Propagator.byNeighboursLawful ∀ [auto ordV: Ord v] [auto ordD: Ord d] 
                 rewrite <- sameValue, <- sameOther then
                   (Set.containsFilterIff (neighboursOf y) x (one => related one y)).backward
                     (Both (near x y r).right r))))
-
-theorem notEqualSelf ∀ [auto ord: Ord d] (x: d): ((x != x): Bool) = False := match DecEq.decide x x with
-  | { holds = True, sound = _, complete = _ } => byComputing
-  | { holds = False, sound = _, complete = missed } => Void.impossible (Bool.falseNotTrue (missed byComputing))
 
 theorem Constraint.isLawful ∀ [auto ordV: Ord v] [auto ordD: Ord d] (variable: v) (value: d) (p: Propagator v d)
     (member: p ∈ (Constraint.is variable value).propagators):
@@ -210,7 +197,7 @@ theorem Constraint.differentLawful ∀ [auto ordV: Ord v] [auto ordD: Ord d] (fi
                             | Inl equal =>
                               let same: x = y := Eq.trans sameOne (Eq.trans equal.flipped sameValue.flipped)
                               rewrite <- same at r then
-                                Void.impossible (Bool.falseNotTrue (Eq.trans (notEqualSelf x).flipped r))
+                                Void.impossible (Bool.falseNotTrue (Eq.trans (DecEq.neSelf x).flipped r))
                             | Inr absent => Void.impossible (Bool.falseNotTrue absent)))))
             (q found =>
               match sv: store.value second with
@@ -226,7 +213,7 @@ theorem Constraint.differentLawful ∀ [auto ordV: Ord v] [auto ordD: Ord d] (fi
                             | Inl equal =>
                               let same: x = y := Eq.trans sameValue (Eq.trans equal sameOther.flipped)
                               rewrite <- same at r then
-                                Void.impossible (Bool.falseNotTrue (Eq.trans (notEqualSelf x).flipped r))
+                                Void.impossible (Bool.falseNotTrue (Eq.trans (DecEq.neSelf x).flipped r))
                             | Inr absent => Void.impossible (Bool.falseNotTrue absent)))))))
     | Inr none => Void.impossible none
 
@@ -236,26 +223,6 @@ theorem Constraint.checkOnlyLawful ∀ [auto ordV: Ord v] [auto ordD: Ord d] (c:
     p.Lawful c.checkOnly.holds :=
   Void.impossible member
 
---| Two `filterMap`s that keep every element, and agree wherever both give a value, are equal. By
---| induction on the list: a `None` would make its result shorter than the list.
-theorem filterMapAgree ∀ (f g: a → Option b) (xs: List a)
-    (lengthF: (xs.filterMap f).length = xs.length)
-    (lengthG: (xs.filterMap g).length = xs.length)
-    (same: ∀ (x: a) (u w: b) => x ∈ xs → f x = Some u → g x = Some w → u = w):
-    xs.filterMap f = xs.filterMap g :=
-  match xs with
-    | [] => byComputing
-    | [x, ..rest] =>
-      match cf: f x, cg: g x with
-        | Some u, Some w =>
-          let sameHead: u = w := same x u w (Inl byComputing) cf cg
-          rewrite sameHead then
-            Eq.cong
-              (List.Cons w)
-              (filterMapAgree f g rest arithmetic arithmetic (y u2 w2 inRest => same y u2 w2 (Inr inRest)))
-        | Some _, None => Void.impossible (arithmetic [List.lengthFilterMapLe g rest])
-        | None, _ => Void.impossible (arithmetic [List.lengthFilterMapLe f rest])
-
 --| What `Constraint.equation`'s propagator does for one deduction, as its `narrow` writes it.
 def equationPrune [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (deduction: Deduction v d):
     Option (Pruning v d) :=
@@ -264,7 +231,7 @@ def equationPrune [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (dedu
   else None
 
 --| The propagator of `equation` is lawful. A deduction whose sources are all settled keeps only
---| the value it gives; the assignment's sources are the settled ones' values (`filterMapAgree`
+--| the value it gives; the assignment's sources are the settled ones' values (`List.filterMapAgree`
 --| with `Store.valueGet`), so the deduction gives the assignment's target there.
 theorem Constraint.equationLawful ∀ [auto ordV: Ord v] [auto ordD: Ord d]
     (deductions: List (Deduction v d)) (p: Propagator v d)
@@ -285,7 +252,7 @@ theorem Constraint.equationLawful ∀ [auto ordV: Ord v] [auto ordD: Ord d]
                 | True =>
                   let lengthS: (d.sources.filterMap store.value).length = d.sources.length := DecEq.sound lenS
                   let sameKnown: d.sources.filterMap store.value = d.sources.filterMap a.get :=
-                    filterMapAgree store.value a.get d.sources lengthS lengthA (x u w inSources fu gw =>
+                    List.filterMapAgree store.value a.get d.sources lengthS lengthA (x u w inSources fu gw =>
                       (Store.valueGet store a x w u wf within gw fu).flipped)
                   let sameQ: Keep d.target (d.value (d.sources.filterMap store.value)).toList.toSet = q :=
                     Option.someInjective produced
@@ -295,72 +262,6 @@ theorem Constraint.equationLawful ∀ [auto ordV: Ord v] [auto ordD: Ord d]
                       rewrite sameKnown, valueA, sameValue then
                         (Set.containsFromListIff [value] value).backward (Inl byComputing))))
     | Inr none => Void.impossible none
-
---| A key the map built from pairs has is among the pairs.
-theorem toMapMem ∀ [auto ord: Ord k] (pairs: List (k, v)) (key: k) (value: v)
-    (found: pairs.toMap.get key = Some value):
-    (key, value) ∈ pairs :=
-  lookupLastMem key pairs value (Eq.trans (Map.getFromList key pairs).flipped found)
-
---| A `filterMap` drops an element the function gives `None` for. By induction on the list.
-theorem lengthFilterMapLt ∀ (f: a → Option b) (xs: List a) (x: a)
-    (member: x ∈ xs)
-    (none: f x = None):
-    (xs.filterMap f).length < xs.length :=
-  match xs with
-    | [y, ..rest] =>
-      match member with
-        | Inl same =>
-          let noneHead: f y = None := rewrite same then none
-          match cf: f y with
-            | None => arithmetic [List.lengthFilterMapLe f rest]
-        | Inr inRest =>
-          match cf: f y with
-            | None => arithmetic [List.lengthFilterMapLe f rest]
-            | Some _ => arithmetic [lengthFilterMapLt f rest x inRest none]
-
---| A `filterMap` that drops nothing gives a value for every element.
-theorem filterMapSome ∀ (f: a → Option b) (xs: List a) (x: a)
-    (member: x ∈ xs)
-    (full: (xs.filterMap f).length = xs.length):
-    ∃ (y: b) => f x = Some y :=
-  match cf: f x with
-    | Some y => (y, cf)
-    | None => Void.impossible (arithmetic [lengthFilterMapLt f xs x member cf])
-
---| Elements `filterMap` keeps as one value are the same element, when the kept values have no
---| repeats. By induction on the list: a repeat of the head's value would be in the rest's.
-theorem filterMapInjective ∀ (f: a → Option b) (xs: List a)
-    (distinct: List.Distinct (xs.filterMap f))
-    (u w: a) (y: b)
-    (inU: u ∈ xs)
-    (inW: w ∈ xs)
-    (fu: f u = Some y)
-    (fw: f w = Some y):
-    u = w :=
-  match xs with
-    | [x, ..rest] =>
-      match cf: f x with
-        | None =>
-          match inU, inW with
-            | Inl sameU, _ =>
-              let atHead: f x = Some y := rewrite sameU then fu
-              Void.impossible (Option.noneNotSome y (Eq.trans cf.flipped atHead))
-            | Inr _, Inl sameW =>
-              let atHead: f x = Some y := rewrite sameW then fw
-              Void.impossible (Option.noneNotSome y (Eq.trans cf.flipped atHead))
-            | Inr restU, Inr restW => filterMapInjective f rest distinct u w y restU restW fu fw
-        | Some z =>
-          let (fresh, restDistinct) := distinct
-          match inU, inW with
-            | Inl sameU, Inl sameW => Eq.trans sameU.flipped sameW
-            | Inl sameU, Inr restW =>
-              let sameY: z = y := Option.someInjective (Eq.trans cf.flipped (rewrite sameU then fu))
-              Void.impossible (fresh (rewrite sameY then List.memFilterMapIntro f w y rest restW fw))
-            | Inr restU, Inl sameW =>
-              let sameY: z = y := Option.someInjective (Eq.trans cf.flipped (rewrite sameW then fw))
-              Void.impossible (fresh (rewrite sameY then List.memFilterMapIntro f u y rest restU fu))
-            | Inr restU, Inr restW => filterMapInjective f rest restDistinct u w y restU restW fu fw
 
 --| What `allDifferent` holding says: every variable has a value, and no two have the same.
 theorem allDifferentHolds ∀ [auto ordV: Ord v] [auto ordD: Ord d] (variables: List v)
@@ -390,7 +291,7 @@ theorem newlySettledGet ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store 
       (variable => (store.value variable).map (value => (variable, value)))
       (u, w)
       (variables.filter (variable => variable ∈ changed))).forward
-      (toMapMem _ u w found)
+      (Map.getFromListMem _ u w found)
   let inVariables: x ∈ variables := (List.memFilter variables (variable => variable ∈ changed) inFiltered).left
   match sv: store.value x with
     | Some settled =>
@@ -430,14 +331,6 @@ theorem countOfDistinct ∀ [auto ord: Ord d] (xs: List d)
     xs.toBag.count y = Bool.toNat (xs.contains y) :=
   Eq.trans (Bag.countFromList xs y) (List.countEqDistinct y xs distinct)
 
---| An item in a bag's `toSet` is held at least once.
-theorem bagToSetPositive ∀ [auto ord: Ord k] (bag: Bag k) (x: k) (member: x ∈ bag.toSet): 0 < bag.count x :=
-  let ((key, n), listed, sameKey) :=
-    List.memMapElim Pair.fst x bag.entries ((Bag.memEntriesItems bag x).backward member)
-  let (positive, counted) := (Bag.memEntries bag key n).forward listed
-  let same: key = x := sameKey
-  rewrite <- same then arithmetic [positive, counted]
-
 --| `allDifferent`'s propagator is lawful. A variable it prunes is told to lose every value the
 --| changed settled variables hold (the others', or, at a changed one, its own only if two share
 --| it). An admitted solution gives each variable a value, all different, and a settled variable's
@@ -452,8 +345,8 @@ theorem Constraint.allDifferentLawful ∀ [auto ordV: Ord v] [auto ordD: Ord d] 
       lawfulOfSame _ _ _ same
         (lawfulOfPermits _ _ (store changed a wf within held q inPrunings =>
           let (full, distinct) := allDifferentHolds variables a held
-          let has := (x inVariables => filterMapSome a.get variables x inVariables full)
-          let apart := (u w y inU inW gu gw => filterMapInjective a.get variables distinct u w y inU inW gu gw)
+          let has := (x inVariables => List.filterMapSomeOfFull a.get variables x inVariables full)
+          let apart := (u w y inU inW gu gw => List.filterMapInjective a.get variables distinct u w y inU inW gu gw)
           let settledDistinct := newlySettledDistinct store a variables changed wf within has apart
           match empty: (newlySettled store variables changed).values.toBag.toSet.isEmpty with
             | False =>
@@ -478,7 +371,7 @@ theorem Constraint.allDifferentLawful ∀ [auto ordV: Ord v] [auto ordD: Ord d] 
                       Bool.notOfFalse _
                         (Bool.falseOfNotTrue _ (ruledOut =>
                           let positive :=
-                            bagToSetPositive (newlySettled store variables changed).values.toBag given ruledOut
+                            Bag.toSetPositive (newlySettled store variables changed).values.toBag given ruledOut
                           let counted :=
                             countOfDistinct (newlySettled store variables changed).values settledDistinct given
                           match c: (newlySettled store variables changed).values.contains given with
@@ -536,7 +429,7 @@ theorem Constraint.isNeedsScope ∀ [auto ordV: Ord v] [auto ordD: Ord d] (varia
 theorem Constraint.allDifferentNeedsScope ∀ [auto ordV: Ord v] [auto ordD: Ord d] (variables: List v):
     (Constraint.allDifferent variables: Constraint v d).NeedsScope :=
   a x member none =>
-    let shorter := lengthFilterMapLt a.get variables x member none
+    let shorter := List.lengthFilterMapLt a.get variables x member none
     match e: (variables.filterMap a.get).length == variables.length with
       | True => Void.impossible (arithmetic [DecEq.sound e, shorter])
       | False => byComputing
@@ -621,7 +514,8 @@ theorem Constraint.equationNeedsScope ∀ [auto ordV: Ord v] [auto ordD: Ord d] 
           | None => byComputing
           | Some t =>
             match e: (d.sources.filterMap a.get).length == d.sources.length with
-              | True => Void.impossible (arithmetic [DecEq.sound e, lengthFilterMapLt a.get d.sources x inSources none])
+              | True =>
+                Void.impossible (arithmetic [DecEq.sound e, List.lengthFilterMapLt a.get d.sources x inSources none])
               | False => byComputing
     Bool.falseOfNotTrue _ (allTrue =>
       Bool.falseNotTrue

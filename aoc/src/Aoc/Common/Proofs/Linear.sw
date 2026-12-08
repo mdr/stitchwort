@@ -10,13 +10,6 @@ import Std (Add, Bool, DecEq, Eq, Field, List, Map, Neg, Option, Ordering, Set, 
 
 -- Scaling and adding, from the `VectorSpace` laws.
 
-theorem addRightComm ∀ [auto field: Field k] [auto space: VectorSpace d k] (x y z: d): x + y + z = x + z + y := calc x
-  + y
-  + z
-  _ = x + (y + z) := Add.assoc x y z
-  _ = x + (z + y) := rewrite Add.comm y z
-  _ = x + z + y := (Add.assoc x z y).flipped
-
 -- Sums of terms as plain values.
 
 --| `x`'s value, or zero where `a` has none.
@@ -46,7 +39,7 @@ theorem termsTotalShift ∀ [auto ordV: Ord v] [auto field: Field k] [auto space
       let s := space.scale c (valueOr a x)
       calc termsTotal a (z + t) [(x, c), ..rest]
         _ = termsTotal a (z + t + s) rest := byComputing
-        _ = termsTotal a (z + s + t) rest := rewrite addRightComm z t s
+        _ = termsTotal a (z + s + t) rest := rewrite Add.addRightComm z t s
         _ = termsTotal a (z + s) rest + t := termsTotalShift a (z + s) t rest
         _ = termsTotal a z [(x, c), ..rest] + t := byComputing
 
@@ -167,7 +160,7 @@ theorem totalInsert ∀ [auto ordV: Ord v] [auto field: Field k] [auto space: Ve
         _ = total a base + space.scale c (valueOr a x) + space.scale old (valueOr a x) :=
           rewrite replaced, totalInsertNew a base x c gone
         _ = total a base + space.scale old (valueOr a x) + space.scale c (valueOr a x) :=
-          addRightComm (total a base) (space.scale c (valueOr a x)) (space.scale old (valueOr a x))
+          Add.addRightComm (total a base) (space.scale c (valueOr a x)) (space.scale old (valueOr a x))
         _ = total a (base.insert x old) + space.scale c (valueOr a x) := rewrite totalInsertNew a base x old gone
         _ = total a terms + space.scale c (valueOr a x) :=
           Eq.cong (t => total a t + space.scale c (valueOr a x)) restored.flipped
@@ -262,7 +255,7 @@ theorem givenFoldTotal ∀ [auto ordV: Ord v] [auto field: Field k] [auto space:
           calc total a result.terms + acc.constant
             _ = total a acc.terms + s + result.constant + termsTotal a Add.zero rest := rewrite before, inserted
             _ = total a acc.terms + result.constant + s + termsTotal a Add.zero rest :=
-              rewrite addRightComm (total a acc.terms) s result.constant
+              rewrite Add.addRightComm (total a acc.terms) s result.constant
             _ = total a acc.terms + result.constant + (termsTotal a Add.zero rest + s) :=
               rewrite Add.assoc (total a acc.terms + result.constant) s (termsTotal a Add.zero rest),
                   Add.comm s (termsTotal a Add.zero rest)
@@ -395,7 +388,7 @@ theorem minusFoldTotal ∀ [auto ordV: Ord v] [auto field: Field k] [auto space:
       let before: total a result + mappedRest = total a next := minusFoldTotal a factor next rest
       let traded: total a next + space.scale (factor * c) y + space.scale old y = total a acc + space.scale old y :=
         calc total a next + space.scale (factor * c) y + space.scale old y
-          _ = total a next + space.scale old y + space.scale (factor * c) y := addRightComm _ _ _
+          _ = total a next + space.scale old y + space.scale (factor * c) y := Add.addRightComm _ _ _
           _ = total a acc + space.scale new y + space.scale (factor * c) y := rewrite totalInsert a acc x new
           _ = total a acc + (space.scale new y + space.scale (factor * c) y) := Add.assoc _ _ _
           _ = total a acc + space.scale (new + factor * c) y := rewrite space.addScale new (factor * c) y
@@ -727,7 +720,7 @@ theorem Linear.solveForced ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field
         _ = values.get x := rewrite <- made
         _ = Some value := fixed
       let (row, inRows, picked) :=
-        (List.memFilterMap pickFixed (x, value) rows.values).forward (lookupLastMem x fixedList value found)
+        (List.memFilterMap pickFixed (x, value) rows.values).forward (Map.lookupLastMem x fixedList value found)
       let (c, single, one, constant) := pickFixedSome row x value picked
       rewrite <- constant then fixedByRow row a x c (rowsHold row inRows) single one
 

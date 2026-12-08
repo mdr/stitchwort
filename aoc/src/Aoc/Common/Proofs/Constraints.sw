@@ -23,19 +23,6 @@ def Pruning.Permits [auto ordV: Ord v] [auto ordD: Ord d] (pruning: Pruning v d)
     Prop :=
   pruning.variable ∈ store.variables → ∀ (value: d) => a.get pruning.variable = Some value → pruning.keeps value
 
---| A set of one key holds only its least.
-theorem sizeOneOnlyMin ∀ [auto ord: Ord k] (s: Set k) (least key: k)
-    (one: Set.size s = 1)
-    (found: Set.min s = Some least)
-    (held: key ∈ s):
-    key = least :=
-  if same: key = least then same
-  else
-    let leastHeld := Set.containsMin s least found
-    let rest: key ∈ Set.remove s least := rewrite Set.containsRemoveOther s least key same then held
-    Void.impossible
-      (arithmetic [Set.sizeRemovePresent s least leastHeld, Set.sizePositive (Set.remove s least) key rest])
-
 --| `allows` reads only the variable's domain and declared values.
 theorem allowsSame ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next: Store v d) (x: v) (value: d)
     (domain: next.domains.get x = store.domains.get x)
@@ -74,7 +61,7 @@ theorem Store.valueAdmits ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Stor
   match dx: store.domains.get x, vx: store.values x with
     | Some (Within cs), _ =>
       let (one, least) := settledOne cs cs.size value settled
-      rewrite got, sizeOneOnlyMin cs value given one least allowed
+      rewrite got, Set.sizeOneOnlyMin cs value given one least allowed
     | Some (Excluding removed), Among all =>
       let (one, least) := settledOne (all.difference removed) (all.size - removed.size) value settled
       let (declaredAll, isDeclared, subset) := wf.excludingDeclared x removed dx
@@ -83,10 +70,10 @@ theorem Store.valueAdmits ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Stor
       let left: given ∈ all.difference removed :=
         (Set.containsDifferenceIff all given removed).backward
           (Both (Bool.andLeft allowed) (Bool.notTrue _ (Bool.andRight allowed)))
-      rewrite got, sizeOneOnlyMin (all.difference removed) value given arithmetic least left
+      rewrite got, Set.sizeOneOnlyMin (all.difference removed) value given arithmetic least left
     | None, Among all =>
       let (one, least) := settledOne all all.size value settled
-      rewrite got, sizeOneOnlyMin all value given one least allowed
+      rewrite got, Set.sizeOneOnlyMin all value given one least allowed
 
 --| A store that differs from a well-formed one only in a variable's domain, which fits the
 --| variable's declared values, is well formed: at the variable by the fits, elsewhere as before.
