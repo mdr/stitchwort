@@ -935,13 +935,13 @@ fn rat_decimal(cx: &Ctx, text: &str, negative: bool, expected: &Value) -> Result
         return Err(cx
             .error(
                 "E-RAT-LITERAL",
-                format!("`{sign}{text}` is too large to build as a `Rat`"),
-                "the exact fraction this writes is too large to build",
+                format!("`{sign}{text}` is past the compiler's limit for exact decimals"),
+                format!("its exponent, {exponent}, is over {RAT_EXPONENT_LIMIT}"),
             )
             .with_note(format!(
-                "a `Rat` holds a decimal exactly, and with the exponent {exponent} its digits \
-                 would run past the limit of 10^{RAT_EXPONENT_LIMIT}; use a `Float` \
-                 (`({sign}{text}: Float)`) if an approximation is fine"
+                "a decimal at `Rat` is built exactly while compiling, and one this large would \
+                 take too long and too much memory to build; write `({sign}{text}: Float)` if \
+                 an approximation is fine"
             )));
     };
     let ten = BigUint::from(10u32);

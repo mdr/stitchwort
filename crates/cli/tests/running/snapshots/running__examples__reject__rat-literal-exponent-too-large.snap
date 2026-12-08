@@ -2,12 +2,12 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-RAT-LITERAL] Error: `1e99999999` is too large to build as a `Rat`
+[E-RAT-LITERAL] Error: `1e99999999` is past the compiler's limit for exact decimals
    ╭─[ reject/rat-literal-exponent-too-large.sw:7:18 ]
    │
  7 │ def huge: Rat := 1e99999999
    │                  ─────┬────  
-   │                       ╰────── the exact fraction this writes is too large to build
+   │                       ╰────── its exponent, 99999999, is over 100000
    │ 
-   │ Note: a `Rat` holds a decimal exactly, and with the exponent 99999999 its digits would run past the limit of 10^100000; use a `Float` (`(1e99999999: Float)`) if an approximation is fine
+   │ Note: a decimal at `Rat` is built exactly while compiling, and one this large would take too long and too much memory to build; write `(1e99999999: Float)` if an approximation is fine
 ───╯
