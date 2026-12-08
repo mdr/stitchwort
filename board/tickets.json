@@ -47112,7 +47112,7 @@
     {
       "id": 6250,
       "title": "[Sonnet] stitchwort doc should show the argument names/order of generated .eq.* equations, not only their types (SW-6240 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -47120,7 +47120,7 @@
       ],
       "body": "",
       "created": "2026-12-07",
-      "updated": "2026-12-07",
+      "updated": "2026-12-08",
       "commits": []
     },
     {
@@ -47215,7 +47215,7 @@
     {
       "id": 6257,
       "title": "[Sonnet] Error when a generated .eq.* equation doesn't fit because match r: already refined the goal: say the hypothesis was already rewritten, use it directly (SW-6247 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
