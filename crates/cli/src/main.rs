@@ -2979,7 +2979,8 @@ fn load_project_counting(
 /// If `path` is in a project, what `E-FILE-MODE` needs to say why the file
 /// can't use it: the project's namespaces, found by reading only its
 /// configuration and the namespace line of each file (anything that can't
-/// be read is ignored). `verb` is "run", "checked", "tested" or "built".
+/// be read is ignored). `verb` is "run", "checked", "linted", "tested" or
+/// "built".
 fn file_mode_context(path: &Path, text: &str, verb: &'static str) -> Option<FileModeContext> {
     let absolute = std::path::absolute(path).ok()?;
     let dir = find_project(absolute.parent()?)?;
@@ -3005,6 +3006,10 @@ fn file_mode_context(path: &Path, text: &str, verb: &'static str) -> Option<File
         ),
         (Some(n), "checked") => format!(
             "to use the project, check the namespace: `stitchwort check {}`",
+            n.path.text
+        ),
+        (Some(n), "linted") => format!(
+            "to use the project, lint the namespace: `stitchwort lint {}`",
             n.path.text
         ),
         (Some(n), "tested") => format!(
@@ -3039,11 +3044,13 @@ fn load_file(session: &mut Session, path: &Path, verb: Option<&'static str>) -> 
 
 /// Says why a folder given where a file is expected can't be read, and how
 /// to name what to read instead. `verb` is the file's mode (`"checked"`,
-/// `"tested"`, `"run"`, `"built"`), which names the command in the fix.
+/// `"linted"`, `"tested"`, `"run"`, `"built"`), which names the command in
+/// the fix.
 fn report_folder_target(path: &Path, verb: Option<&'static str>) {
     let dir = path.display();
     let command = match verb {
         Some("tested") => "test",
+        Some("linted") => "lint",
         Some("run") => "run",
         Some("built") => "build",
         _ => "check",
@@ -3253,7 +3260,7 @@ fn check(
             let loaded = load_file_into(
                 &mut session,
                 Path::new(path),
-                Some("checked"),
+                Some(if lint_mode() { "linted" } else { "checked" }),
                 &mut reported,
             );
             let goals = goals_open(&reported);

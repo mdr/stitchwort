@@ -35,7 +35,8 @@ pub struct SourceUnit<'a> {
 pub struct FileModeContext {
     /// The file's display name.
     pub file: String,
-    /// What's being done to it: "run", "checked", "tested" or "built".
+    /// What's being done to it: "run", "checked", "linted", "tested" or
+    /// "built".
     pub verb: &'static str,
     /// The project's name.
     pub project: String,

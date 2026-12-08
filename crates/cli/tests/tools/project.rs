@@ -1142,8 +1142,33 @@ fn lint_a_project_file_names_its_namespace_and_counts_no_hints() {
     assert_eq!(output.status.code(), Some(1), "{}", err(&output));
     let message = err(&output);
     assert!(message.contains("[E-FILE-MODE]"), "{message}");
-    assert!(message.contains("`stitchwort check Day`"), "{message}");
+    assert!(message.contains("`stitchwort lint Day`"), "{message}");
+    assert!(!message.contains("`stitchwort check Day`"), "{message}");
     assert!(!message.contains("0 hints"), "{message}");
+}
+
+/// The namespace `lint` names is the file's own, however deep it is
+/// (SW-6255).
+#[test]
+fn lint_a_nested_project_file_names_the_namespace_to_lint() {
+    let dir = project(
+        "lint_nested_file",
+        &[
+            ("stitchwort.yaml", ""),
+            ("src/helpers.sw", "namespace Helpers\n\ndef x: Nat := 1\n"),
+            (
+                "src/Deep/Inner.sw",
+                "namespace Deep.Inner\n\nimport Helpers (x)\n\ndef y: Nat := x\n",
+            ),
+        ],
+    );
+    let output = lint(&dir, &["src/Deep/Inner.sw"]);
+    assert_eq!(output.status.code(), Some(1), "{}", err(&output));
+    let message = err(&output);
+    assert!(
+        message.contains("`stitchwort lint Deep.Inner`"),
+        "{message}"
+    );
 }
 
 #[test]
