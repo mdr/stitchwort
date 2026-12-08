@@ -48059,7 +48059,7 @@
     {
       "id": 6306,
       "title": "[Opus] Generate T.iso for every record / one-constructor type with only data fields (D4016): Iso T (A0, A1, …) right-nested, proofs built as terms under a step budget (<2% of the type's own cost at 16 fields); a type's own iso wins; guide note (docs/proposals/iso-transport.md §1a)",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
