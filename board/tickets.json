@@ -1,5 +1,5 @@
 {
-  "next": 6319,
+  "next": 6321,
   "tickets": [
     {
       "id": 47,
@@ -48241,7 +48241,7 @@
     {
       "id": 6317,
       "title": "[Opus paper] Design note: adding a namespace leaves other check-cache entries valid. Today every entry's key includes the sorted list of all namespace names (a_new_namespace_or_configuration_is_a_miss), so a new AoC day or scratch file rechecks Aoc.Common.Proofs. Lane's proposal: each entry records the namespace-list lookups it made and their answers; replay re-checks those. Soundness argument, cost, alternatives (SW-6310 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -48249,10 +48249,12 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Note docs/proposals/cache-namespace-list.md merged 8 Dec; D4019 on the page (rec yes: record the list questions each entry asked; one Opus lane 60-90 min). Findings SW-6319, SW-6320.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "a3669eb81"
+      ]
     },
     {
       "id": 6318,
@@ -48265,6 +48267,38 @@
         "impact:medium"
       ],
       "epic": "performance",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6319,
+      "title": "[Sonnet] Checker decides 'is A a project qualifier' from what's loaded (scope.rs:368-372) while dependency finding reads the namespace list (project.rs:597-599); make both read the list (no wrong result known) (SW-6317 finding F2)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6320,
+      "title": "[Sonnet] Misleading error: a new namespace P.Own.Parse.Deep makes P.Own's Parse.one 'unknown name', suggesting import Std (Parse); say P.Own.Parse now starts a namespace, or catch it with the clash check up front (SW-6317 finding F3)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
       "body": "",
       "created": "2026-12-08",
       "updated": "2026-12-08",
