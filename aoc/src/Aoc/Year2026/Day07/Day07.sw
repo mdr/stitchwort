@@ -76,16 +76,18 @@ def locationsProblem (instructions: List Instruction): Problem LocationName Plac
     constraints = [..equations.map Constraint.linear, Constraint.linearSystem equations]
   }
 
+def validateInstructions (instructions: List Instruction): {Fail} () := instructions.withIndex.forEach (match
+  | (index, instruction) =>
+    Fail.ensure (!instruction.impossible) "instruction ${index + 1} leaves ${instruction.location.value} nowhere")
+
 def locate (instructions: List Instruction) (location: LocationName): {Fail} Place :=
-  match instructions.withIndex.find (.snd.impossible) with
-    | Some (index, instruction) => Fail.fail "instruction ${index + 1} leaves ${instruction.location.value} nowhere"
-    | None =>
-      match (locationsProblem instructions).deduce with
-        | Deduced known => known.get location |> .orFail "the instructions don't fix where ${location.value} is"
-        | Conflict conflicted constraint =>
-          if constraint < instructions.length then
-            Fail.fail "instruction ${constraint + 1} leaves ${conflicted.value} nowhere"
-          else Fail.fail "the instructions together leave ${conflicted.value} nowhere"
+  validateInstructions instructions
+  match (locationsProblem instructions).deduce with
+    | Deduced known => known.get location |> .orFail "the instructions don't fix where ${location.value} is"
+    | Conflict conflicted constraint =>
+      if constraint < instructions.length then
+        Fail.fail "instruction ${constraint + 1} leaves ${conflicted.value} nowhere"
+      else Fail.fail "the instructions together leave ${conflicted.value} nowhere"
 
 def solvePart1 (instructions: List Instruction): {Fail} Place := locate instructions (LocationName "SHOVEL")
 
