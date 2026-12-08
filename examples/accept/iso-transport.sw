@@ -1,16 +1,12 @@
--- A record that is a pair renamed gets the pair's instances from an `Iso`
--- and the `transport` functions (docs/proposals/multi-parameter-interfaces.md
--- §6): `Point` is `(Rat, Rat)`, so `+`, `-`, negation and scaling are the
--- pair's, in one line each.
+-- A record that is a pair renamed gets the pair's instances from its
+-- generated `Iso` and the `transport` functions
+-- (docs/proposals/multi-parameter-interfaces.md §6): `Point` is `(Rat,
+-- Rat)`, as `Point.iso` says (D4016), so `+`, `-`, negation and scaling are
+-- the pair's, in one line each.
 
-import Std (Add, Eq, Iso, Neg, Rat, Sub, VectorSpace)
+import Std (Add, Iso, Neg, Rat, Sub, VectorSpace)
 
 type Point = { x: Rat, y: Rat }
-
--- Both round trips are `byComputing`: a record built from a pair's halves
--- is that pair, and the other way round.
-def Point.iso: Iso Point (Rat, Rat) :=
-  { to = p => (p.x, p.y), from = q => { x = q.fst, y = q.snd }, fromTo = p => byComputing, toFrom = q => byComputing }
 
 instance Point.instAdd: Add Point := Add.transport Point.iso
 instance Point.instSub: Sub Point := Sub.transport Point.iso

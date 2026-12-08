@@ -360,14 +360,11 @@ test "a rational number is a vector over the rationals" := double (Rat.fraction 
 
 Why a parameter and not a superclass like `neg`? Two spaces written after the same `[auto field: Field k]` share that one field, so a law about both (a pair of vectors scales as each half does) can be proved. With the field inside each space, each would have its own, and nothing would say they agree. Every field is a vector space over itself, `VectorSpace.ofField`, and `Rat` has an instance made from it. `Mod p` is a field only when `p` is prime, which an instance can't ask for, so `Mod.field prime` (with `prime: Nat.Prime p`) is passed by name: `[field := Mod.field prime]`.
 
-A record that is a pair under another name needs none of this written again. An `Iso a b` is a way across and a way back that lose nothing (`Iso.refl`, `Iso.flipped` and `Iso.then` make more of them), and `Add.transport`, `Sub.transport`, `Neg.transport` and `VectorSpace.transport` build an instance on `a` from one on `b`, laws included. Here `Point` is `(Rat, Rat)` renamed, and its round trips hold by computing:
+A record that is a pair under another name needs none of this written again. An `Iso a b` is a way across and a way back that lose nothing (`Iso.refl`, `Iso.flipped` and `Iso.then` make more of them), and `Add.transport`, `Sub.transport`, `Neg.transport` and `VectorSpace.transport` build an instance on `a` from one on `b`, laws included. Every record whose fields are all data comes with one, generated: `T.iso`, from the record to the tuple of its fields, nested to the right (`(A, B, C)` is `(A, (B, C))`), or to the field's own type when there is only one. Here `Point` is `(Rat, Rat)` renamed, so `Point.iso: Iso Point (Rat, Rat)` is there without being written:
 
 <!-- snippet: interfaces.sw#transport -->
 ```stitchwort
 type Point = { x: Rat, y: Rat }
-
-def Point.iso: Iso Point (Rat, Rat) :=
-  { to = p => (p.x, p.y), from = q => { x = q.fst, y = q.snd }, fromTo = p => byComputing, toFrom = q => byComputing }
 
 instance Point.instAdd: Add Point := Add.transport Point.iso
 instance Point.instSub: Sub Point := Sub.transport Point.iso
@@ -378,5 +375,7 @@ test "a point adds and scales as the pair does" :=
   let p: Point := { x = 1, y = 3 }
   p + p == { x = 2, y = 6 } ∧ VectorSpace.scale 2 p == { x = 2, y = 6 }
 ```
+
+A record with a proof field gets no `iso`, since the tuple would lose the proof, and nor does a type with several constructors. A record can also be like something other than its tuple: a `def T.iso` of your own, in the record's module, takes the generated one's place.
 
 The library's interfaces are `DecEq` (`==`), `Ord` (order), `Show` (text), `Add` (`+`), `Sub` (`-`), `Neg` (`-x`), `Mul` (`*`), `Union` (`∪`), `Intersect` (`∩`), `Finite` (every value), and the algebra interfaces `CommutativeRing`, `Field` and `VectorSpace`, and `Iso` with the `transport` functions. More: [syntax.md, Interfaces](../syntax.md#interfaces), and the design note [interfaces.md](../proposals/interfaces.md).

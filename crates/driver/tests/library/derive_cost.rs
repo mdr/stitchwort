@@ -182,3 +182,47 @@ fn derived_instances_of_wide_constructors_stay_cheap() {
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
+
+/// Guards the generated `T.iso` (D4016): built as terms, its round trips
+/// by record eta, it must stay a small part of what declaring the type
+/// costs. Hand-written with projections it was 857 K steps at 16 fields
+/// beside the type's 1.15 M (docs/proposals/iso-transport.md §2.3). Its
+/// cost is a record's with it against the same record whose module
+/// declares its own `iso` (which stops the generated one), each beside
+/// one small definition.
+#[test]
+fn generated_iso_stays_cheap() {
+    let record = |fields: usize, extra: &str| {
+        let fields: Vec<String> = (0..fields).map(|k| format!("f{k}: Nat")).collect();
+        format!(
+            "type Wide = {{ {} }}\n\ndef Wide.{extra}: Nat := 0\n",
+            fields.join(", ")
+        )
+    };
+    let cases = [
+        record(8, "iso"),
+        record(8, "other"),
+        record(16, "iso"),
+        record(16, "other"),
+    ];
+    let counts = par_map(STACK, &cases, |text| steps(text));
+    let [own8, with8, own16, with16] = counts[..] else {
+        unreachable!()
+    };
+    let (iso8, iso16) = (with8.saturating_sub(own8), with16.saturating_sub(own16));
+    println!("record of 8 fields {own8} steps, its iso {iso8}; of 16 {own16}, its iso {iso16}");
+    let mut failures = Vec::new();
+    // About 0.5% at 16 fields (SW-6306): the target is 2%.
+    if iso16 * 50 > own16 {
+        failures.push(format!(
+            "the iso of a record of 16 fields took {iso16} steps, over 2% of the type's {own16}"
+        ));
+    }
+    if iso16 * 10 > iso8 * 55 {
+        failures.push(format!(
+            "the iso of a record of 16 fields took {iso16} steps, {:.1} times 8's {iso8}",
+            iso16 as f64 / iso8 as f64
+        ));
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}

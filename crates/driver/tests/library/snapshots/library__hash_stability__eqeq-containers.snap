@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Entry bfc4f6a733c997ea3dcc7ec9e61b3b1c38f7ac500391ae1b37fe089250e80f20
 data Main.Tagged 601c24e0886da54b2e991d0ff57b28efd9699bbc7f3cb291086061da42700707
@@ -51,6 +51,7 @@ Main.Entry.%equal c0058a00d6dc6b482f34e8aa7aeb8ec89b03732bb85680afb2f84fa501c208
 Main.Entry.%flip a305d6d5efc4836c0fb52ccb1e8e35aa8c5f641b0a85bdd663d0672ef1d1d05e
 Main.Entry.%trans fbe90600e965e6a753eccb0ecf3621b1a3a71189cccd6425ddb59a3785351b80
 Main.Entry.%instOrd 656cdf12408c87d3dacda94633ed3f04bc05aea621ec069e503f670cfe2b559f
+Main.Entry.iso 35335e70103f2ee91dc6d1db5c23851ad8c39ea4b368bb78e11baa948018bd21
 Main.Entry.ext c33723b50199a92d3e0b1d0fa4fce96cb9a9ec101b7b35fdd304e41f57fc44b1
 Main.entry 084cf6a47789c2f5c734472916bf0344eb94449463d089fe79048311d48cc94d
 Main.test "record with containers" 8ab5574c01d4bc966017ed5a7819aabcc4bd2625aa915b11e376fbc5e1d0ca7d
@@ -78,6 +79,7 @@ Main.Tagged.%equal 17d78bbd39a903418fe0c4646f8f261fafc1e4839712fd62ad47dbd699567
 Main.Tagged.%flip 20605985814c6b0e5b74174d369c7ef1edbd046ca97494c3209f8d9f17ecc8f5
 Main.Tagged.%trans bfe72827488a13ea75135238f9287c1e15ec99c164b1b2780377cb68de1c0146
 Main.Tagged.%instOrd e655e0a8f3635bd438ce8ac46eb948ce14b842dae623db7134d0fc4df637b0c1
+Main.Tagged.iso 6dc6b39ca2c9b9547956c5dbade1bcf12f1eebb4d6034ebbdc169be8f72a1f87
 Main.Tagged.ext 0e2f4fd0ab12063db48cdca74bdf222b44990815c3f138079b70452a956ce67f
 Main.tagged cfae7000f4aa4ad5e6c60bd1da4766daa87e2bada904fa158c7c02e89255847b
 Main.test "nested record" 171675a9b8282f28b746a8cf89c16facc90afd61c401576ed5c99b5f1f867ce2

@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Packet d0756ea353430c72484beddcdbb003e107792db167f942b45ea75fcf158804e5
 data Main.Rose ff6bce0cd3fa9e527fabac90c44c4de05f36cc8bfe53664c3df3eb5e55cf9563
@@ -138,6 +138,9 @@ Main.Rose.%m1%flip 878cb17e7d5f60a4917f0d18fd64cdc54482f774e7fb6ac34225cb7df1a32
 Main.Rose.%trans 7ef1f4da95924e45e04fa9524a15fa7794b93a7c42b673c84305bf7e5dc7a32c
 Main.Rose.%m1%trans 73f0ddd7c25a8422e9930b862682a4468e0fb70a374bf0dd6ee7fd464fe07527
 Main.Rose.%instOrd 4e2484054e0474eda7735bfde67a0d86e68f56c2caddb81f383594a5bc492fc2
+Main.Rose.%iso%to 4a007ee4f8abef47fcc83dd906ee07151294fa031b2451aca1fd1ac9c6ea3615
+Main.Rose.%iso%fromTo 3b9fde7e19d863477fb828a7489ad10b5246512c77db90375e59c05f90099493
+Main.Rose.iso dd84270854be5e409dbd4166ac7e01c901df4e0368b43f7a96514450dd77f6f3
 Main.Rose.size 1b4a358ed339a51b6d5f47c31de317df233b018334d66213fa2d1188f9623b6d
 Main.Rose.%m1%size 5da3ca15ba3d261232cd4e806980e41beaf47d75326878b0b3d64c0522c2b486
 Main.Rose.%m1%sizeMem 9776796f9ddd354363d7ce5506c40c1db9ce08211bbb5415a19d305907b15c82
@@ -554,6 +557,9 @@ Main.Node.%%mk%1%sizeMem 02cd219cc4efeeea636f2ef525086cb6a8995cead489c5d8f9242b4
 Main.Node.induct 6a130c15cefd64f50da9206694bbe5215d77b6b45c7aee664a3231909c028393
 Main.Node.%m1%induct 91a5cce139fc19d7bb8b1da7d1ceef8db5d32d2c0d4eeb628439a005f64bd229
 Main.Node.inductMem 9bcf524b951e1461fe16fe6c51174c4e71177ecf19122b6773c4624f4a7077c9
+Main.Node.%iso%to 89ab51c5a930a0353c09a77d8f8699a89401dbbfa05e58b187f4acfe14ae4ee2
+Main.Node.%iso%fromTo 0da7c0e45d54b22edfab83ec1be2e9c035ac7a5f3a735693afbe859bf8cd9d17
+Main.Node.iso f18a35bc7b5d383291d5fafec78d482b47fed63f73f0578b33b2b8cee35ea9eb
 Main.Node.ext d92206f33f4c2eb5145c777730f5c8d753ef8f016755b68cc2ee34738d89e8a2
 Main.Node.total 4e692695f757f95abbacecd12063bdfefb1857c40a47f3c91e5fbafc88948979
 Main.Node.total.%step b6ff48ca1ee0e02d2997e364493dbf2260bd57786ec98e89cc163b5685e8c1aa

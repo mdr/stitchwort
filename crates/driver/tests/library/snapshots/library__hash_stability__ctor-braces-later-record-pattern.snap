@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Person 7ef823eb5d0be4f494678189439c6b2e378badc6766e0713f3f7df9bf88f95cd
 data Main.Entry eff146e46760ad19a7a8194477e36f1055a8c065b95c0651d52ee2158431b58b
@@ -25,6 +25,7 @@ Main.Person.%equal 7d2fda38675a0bd0158662ee26324e19a49868cbe81df74805a81c4d56dcb
 Main.Person.%flip 81baec64d0db06aa33b755ef57ed2fd5e4ad1fc3bc92511de8c0fdd09f954632
 Main.Person.%trans f227813072fe473160e94af0238feaa1f24c294d3b379ce3607cc28372facf61
 Main.Person.%instOrd 0b6be70a2592777691f78e3635b957fc9c4656ebc7840d884ac73e6de901d650
+Main.Person.iso 61d63dcb4d40bad1495c39855ffeecd39481f00f093dd0652fd4c357ceacdd54
 Main.Person.ext b02faa64fcccfefe4e1d136ddbfcd44b3c3846861e2308c27326dad1ed3eaee7
 Main.Entry.rank 4a6f1ce2dc7e6f4bd3ccbdbe28169c39c793b52c779c7e25f02f2258fa4ef96a
 Main.Entry.person bc2cda9233ffd94fcd9bdcc29a59dbe946bba4a94d5b49200c90d089a6ff9d4c
@@ -47,6 +48,7 @@ Main.Entry.%equal 0db85a9195bb6f70d98b4b21171d44aa6f04840f539b3c1df2acd9def2c5e2
 Main.Entry.%flip b4fb0616f6ea49b3880a3fee97ccfbe0b03f004e512ce61f448064dac59e0a8c
 Main.Entry.%trans 5571d041a3a03753d85fd0b03106db055b34d13a70f0138bff67fdfc479287b3
 Main.Entry.%instOrd 8c4ffc39dfaff498c6d1c890bff39eedae8ff02c8d80dd6c0117caa1f2c90c18
+Main.Entry.iso 5967be74f3c1b575b738f7575e7484a05a11a40dec678ed911b882aef58d3fa8
 Main.Entry.rank.update.rank.%match1 549fff1521b89d16775dfecac5e0deab70ff4a8b7f18c2e15d1489d8fb6e4249
 Main.Entry.rank.update.rank 698df909acea4a3e37f4188ef57a2dd6397a85a49a2f5f0b4bfd82c628ea5582
 Main.Entry.rank.update.person.%match1 549fff1521b89d16775dfecac5e0deab70ff4a8b7f18c2e15d1489d8fb6e4249

@@ -1330,6 +1330,202 @@ impl Elaborator {
         self.declare_member(owner, d, &pack_name, pack_ty, pack_body)
     }
 
+    /// After data type or record `d` is admitted, once its group is final:
+    /// for each type `T` of the group with one constructor, no indices and
+    /// only data fields, none of them depending on an earlier one,
+    ///
+    /// ```text
+    /// T.iso : [params] -> Iso (T params) (A0, (A1, … An))
+    /// ```
+    ///
+    /// its isomorphism with the tuple of its fields, nested to the right
+    /// (one field: that field's type), unless `T` already has a member
+    /// `iso` (a field, or its module's own `def T.iso`). Built as terms,
+    /// never elaborated, for the kernel to check: under 1% of what
+    /// declaring the type costs at 16 fields, where the same iso written in
+    /// source cost 75% (docs/proposals/iso-transport.md §2, D4016;
+    /// `derive_cost::generated_iso_stays_cheap`). `to` takes the fields out
+    /// with projections and `from` puts them in the constructor, and both
+    /// round trips are `Refl` by record eta. A recursive `T` has no eta:
+    /// there `to` and `fromTo` are case trees of their own, `T.%iso%to` and
+    /// `T.%iso%fromTo`. Nothing is declared for an interface, an abstract
+    /// type, a type the compiler declared, one without fields, or before
+    /// the core's `Iso` exists ([`Self::iso_refusal`] says why, for the
+    /// message when `T.iso` is named).
+    pub(crate) fn derive_iso(&mut self, d: DataId) -> Result<()> {
+        let reg = self.kernel.env.registry();
+        let (Some(iso), Some(pair)) = (reg.data(Builtin::Iso), reg.data(Builtin::Pair)) else {
+            return Ok(());
+        };
+        let group = self.kernel.data(d).group().clone();
+        if group.last() != Some(&d) {
+            return Ok(());
+        }
+        for &t in group.iter() {
+            if self.iso_refusal(t).is_none() {
+                self.declare_iso(t, iso, pair)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Why `T.iso` isn't generated for `d`, or `None` if it is: for the
+    /// message when source names a `T.iso` that doesn't exist. Empty when
+    /// there's nothing to explain: a member of that name exists, or `T` is
+    /// an interface, abstract, or declared by the compiler.
+    pub(crate) fn iso_refusal(&self, d: DataId) -> Option<String> {
+        let data = self.kernel.data(d);
+        let generated = !data.record() && data.ctors().iter().any(|c| c.name.starts_with('%'));
+        if generated || self.has_member(d, "iso") || self.is_abstract(d) || self.is_interface(d) {
+            return Some(String::new());
+        }
+        let why = if data.ctors().len() != 1 {
+            "it has more than one constructor"
+        } else if !data.indices().is_empty() {
+            "it has indices"
+        } else if data.sort() != Sort::Type(0) {
+            "it isn't a type in `Type`"
+        } else {
+            let ctor = &data.ctors()[0];
+            if ctor.fields.is_empty() {
+                "it has no fields"
+            } else if ctor.field_erased.iter().any(|e| *e) {
+                "it has a proof or type field, which a tuple would lose"
+            } else if (0..ctor.fields.len()).any(|k| (0..k).any(|i| ctor.fields[k].1.mentions(i))) {
+                "the type of one of its fields depends on an earlier field"
+            } else {
+                return None;
+            }
+        };
+        Some(why.to_string())
+    }
+
+    /// Declares `T.iso` for `d` (see [`Self::derive_iso`]).
+    fn declare_iso(&mut self, d: DataId, iso: DataId, pair: DataId) -> Result<()> {
+        let (np, n, eta, names, tuple, tuple_under) = {
+            let g = &self.ev();
+            let data = g.data(d);
+            let np = data.params().len();
+            let ctor = &data.ctors()[0];
+            let n = ctor.fields.len();
+            let mut fields = Vec::with_capacity(n);
+            for (k, (_, ty)) in ctor.fields.iter().enumerate() {
+                let env: Vec<Value> = (0..np)
+                    .map(Value::var)
+                    .chain((0..k).map(|_| unused()))
+                    .collect();
+                fields.push(eval(g, &env, ty)?);
+            }
+            // The tuple type, in a context `depth` deep.
+            let tuple = |depth: usize| -> Result<Term> {
+                let mut ty = quote_internal(g, depth, &fields[n - 1])?;
+                for k in (0..n - 1).rev() {
+                    ty = Term::data(pair, vec![quote_internal(g, depth, &fields[k])?, ty]);
+                }
+                Ok(ty)
+            };
+            let names: Vec<Name> = ctor.fields.iter().map(|(x, _)| x.clone()).collect();
+            (np, n, data.eta(), names, tuple(np)?, tuple(np + 1)?)
+        };
+        let params =
+            |depth: usize| -> Vec<Term> { (0..np).map(|j| Term::Var(depth - 1 - j)).collect() };
+        // The components paired up to the right; one is itself.
+        let pairs = |mut parts: Vec<Term>| -> Term {
+            let mut t = parts.pop().expect("at least one field");
+            while let Some(part) = parts.pop() {
+                t = Term::ctor(pair, 0, vec![part, t]);
+            }
+            t
+        };
+        let lam = |x: &str, body: Term| -> Term {
+            Term::Lam(x.into(), Icit::Explicit, Rc::new(body), ProofMark::Unknown)
+        };
+        // `from`, closed: `p => C p.fst p.snd.fst … p.snd…snd`.
+        let from_of = |p: Term| -> Term {
+            let mut rest = p;
+            let mut parts = Vec::with_capacity(n);
+            for _ in 0..n - 1 {
+                parts.push(Term::Proj(pair, 0, Rc::new(rest.clone())));
+                rest = Term::Proj(pair, 1, Rc::new(rest));
+            }
+            parts.push(rest);
+            Term::ctor(d, 0, parts)
+        };
+        let from = || lam("p", from_of(Term::Var(0)));
+        let data_ty = |depth: usize| Term::data(d, params(depth));
+        let (to, from_to) = if eta {
+            let to = lam(
+                "r",
+                pairs(
+                    (0..n)
+                        .map(|k| Term::Proj(d, k, Rc::new(Term::Var(0))))
+                        .collect(),
+                ),
+            );
+            (to, lam("x", Term::Refl))
+        } else {
+            // `T.%iso%to : [params] -> T params -> (A0, …)`, a case tree.
+            let to_ty = Term::Pi(
+                "r".into(),
+                Icit::Explicit,
+                Rc::new(data_ty(np)),
+                Rc::new(tuple_under),
+                ProofMark::Unknown,
+            );
+            let to_body = lam(
+                "r",
+                Term::Case(
+                    0,
+                    d,
+                    Rc::from([Branch {
+                        names: names.clone(),
+                        body: Some(Rc::new(pairs(
+                            (0..n).map(|k| Term::Var(n - 1 - k)).collect(),
+                        ))),
+                    }]),
+                ),
+            );
+            self.declare_member(d, d, "%iso%to", to_ty, to_body)?;
+            let to_def = self.member_def(d, "%iso%to").expect("just declared");
+            // `T.%iso%fromTo : [params] -> (x : T params) -> from (to x) = x`.
+            let x = Term::Var(0);
+            // `from (to x)`, the application of `from` reduced: a
+            // lambda's type can't be inferred.
+            let round = from_of(Term::app(Self::at_params(to_def, np, np + 1), x.clone()));
+            let from_to_ty = Term::Pi(
+                "x".into(),
+                Icit::Explicit,
+                Rc::new(data_ty(np)),
+                Rc::new(Term::Eq(
+                    Some(Rc::new(data_ty(np + 1))),
+                    Rc::new(round),
+                    Rc::new(x),
+                )),
+                ProofMark::Unknown,
+            );
+            let from_to_body = lam(
+                "x",
+                Term::Case(
+                    0,
+                    d,
+                    Rc::from([Branch {
+                        names: names.clone(),
+                        body: Some(Rc::new(Term::Refl)),
+                    }]),
+                ),
+            );
+            self.declare_member(d, d, "%iso%fromTo", from_to_ty, from_to_body)?;
+            let from_to_def = self.member_def(d, "%iso%fromTo").expect("just declared");
+            (
+                Self::at_params(to_def, np, np),
+                Self::at_params(from_to_def, np, np),
+            )
+        };
+        let ty = Term::data(iso, vec![data_ty(np), tuple]);
+        let body = Term::ctor(iso, 0, vec![to, from(), from_to, lam("y", Term::Refl)]);
+        self.declare_member(d, d, "iso", ty, body)
+    }
+
     /// The definition `T.member` in `T`'s (`owner`'s) namespace.
     fn member_def(&self, owner: DataId, member: &str) -> Option<DefId> {
         let key = Self::member_key(&self.data_key(owner), member);

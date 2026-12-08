@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Point eead5a79f199bec77eb3ae5522e06b9095f513805bfdf4900b525ca9987a48c3
 data Main.Verdict 93e44f1f7b882e6f27207987301d1874830d55fff88c449143b986495f8a77b2
@@ -29,6 +29,7 @@ Main.Point.%equal 4f51e0adb95081c670ff46c3f7d2c0e9aa79e7777e0e39e45923d48e1c58f7
 Main.Point.%flip 535051854796f3ad5195ec417f6ce755e40ff35a86a2ad4aba7cdaa497c481d6
 Main.Point.%trans c40e5b4d0500282b198ac78f94f3b1164885df248ac26dee8f5d33fe76ed872a
 Main.Point.%instOrd 313cb97ccfcbd0ad23c2bf6340da93e0031ef2eda6edf31ef8a36f45c15dd093
+Main.Point.iso 1955f24f9231f865354fb4695ac4067033deb2186fed92ca81ac0236dee339a5
 Main.Point.x.update.x.%match1 919920dd9ea06bc528185712c0afdfca5e855042f213f5873a396d219dfcdd72
 Main.Point.x.update.x 1d08e84c1093feef1ac7dd46c501af23a5995d3eecd947e21cefa98c540ce417
 Main.Point.x.update.y.%match1 919920dd9ea06bc528185712c0afdfca5e855042f213f5873a396d219dfcdd72
@@ -113,6 +114,7 @@ Main.Segment.%equal f22c2972a0dfe7a1fe4fabaafaa73308f49086a04fe0c8651153d4c4af36
 Main.Segment.%flip 7af3dda70bd6450f58229fe9fcd404ab447c1dc68d60743280c45125b707feb9
 Main.Segment.%trans e736f3ecb71cb1c4bf82a2ca9537df0c249191907fa49e2bec05a94a0be8c004
 Main.Segment.%instOrd f07bb0e97d878a996e234b400e06083d1d44ec25c8801e0c4bc4743a3f76a2bf
+Main.Segment.iso aeebe9a3bf4e1aca1484dffc371dbbcbe38d0d22b1f1d718158d3464ed4face3
 Main.Segment.from.update.from.%match1 fbed6bc0b70409056c122b392918c8001a9a15da782028ec725dfd514e5ceb87
 Main.Segment.from.update.from 97be58660272ed894286712ad9af89912215f9cf14d572a0b2e5d8515d2d1553
 Main.Segment.from.update.to.%match1 fbed6bc0b70409056c122b392918c8001a9a15da782028ec725dfd514e5ceb87

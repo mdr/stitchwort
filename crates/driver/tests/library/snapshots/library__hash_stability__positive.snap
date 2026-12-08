@@ -1,11 +1,14 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Stream 85e6b5d682288ea9d48e2fddc020cecdac461ae57adafde0b22a12e66e26c9bf
 data Main.Tree 9c084fba2f6a921d462794435059351f59847f7cfde31fed65b9cbef7d7c2202
 Main.Stream.head 23382abfeed02f2561b5d9c3ba03dbaeae63d6f3a82c108692c034df1f6e58fb
 Main.Stream.rest f3bbe87152b3d3df411abb0e5717c0aa94a4352ee8f5f550fd67f27776bd7287
+Main.Stream.%iso%to 29ef33fa110c65c6714f980c17e796b0aeee719102260864ab081722eae666da
+Main.Stream.%iso%fromTo 4b72338b2c48a8f956d1a992ba0e8254f6e3d0fafab065bfc8fb66faed53956b
+Main.Stream.iso 7ee4db72b1d901e2e96aaba4b43563053c69783921248331166bdc94ac53ae6e
 Main.Stream.head.update.head.%match1 ac61b58b2a345eec9031685250710c698eb96d3e41c79aeffab72d43da08839e
 Main.Stream.head.update.head 8198486b84f30f287863a1bf2668ceb813eacb32f7850d2e2f9fefb6b6505743
 Main.Stream.head.update.rest.%match1 ac61b58b2a345eec9031685250710c698eb96d3e41c79aeffab72d43da08839e

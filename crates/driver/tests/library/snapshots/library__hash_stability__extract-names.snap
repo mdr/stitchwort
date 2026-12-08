@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Awkward 0590ca76fc1f71361993168faf49537f5a4355193927be98af80033f4c834fa6
 data Main.Labelled c379b3e8a78f138bb373e0888cca18d9617c83f7f14eb56340e22a9ca84498df
@@ -75,6 +75,7 @@ Main.Labelled.%equal ed4ddb8cfd5ee1400704c545172d85c4eb974fd1ef7b2497d6d574cb69b
 Main.Labelled.%flip e7e0feb8da1f964a87738433d63b8a0cab63f19cacdb0999cf67390758a92032
 Main.Labelled.%trans c1df7de94914e07f7eecb7379391159a516eedf3956ef002f4f50a0b8ea381e7
 Main.Labelled.%instOrd 284b08f8ecf81b7f20c6a2f9f685744e5cb6fe4e43dcdb46043daa9acb746fdf
+Main.Labelled.iso 85b064f98373a763bd826c3d66d72d8d3b5609d0f47d3aa82ebe88bcc8a9f382
 Main.Labelled.tag.update.tag.%match1 75a6888af495c1bbe4fda463be4fea15a1028c95c87991c72bb85b6e829815de
 Main.Labelled.tag.update.tag cbb60371e993747a58b0f9e3fdbe6187333fbb9e41f0ac9ba63a354335e97dd7
 Main.Labelled.tag.update.count.%match1 75a6888af495c1bbe4fda463be4fea15a1028c95c87991c72bb85b6e829815de
@@ -104,6 +105,7 @@ Main.Box'.%equal c8fc3249ec243e96b088ee80e9d36c8fa4b90bfefe457972546025667208ced
 Main.Box'.%flip 1f4e7f729244b76d2348715048907aed7390be7e53cdda538b349061fd99e63b
 Main.Box'.%trans c433bc22984ce0a80572f00662199e2a6d5c4f3fd2618a504e1272bdec04df58
 Main.Box'.%instOrd 12fe902bafdeb985f09af47f0cf1a78f3f894761b4295c79246ddda19524d36b
+Main.Box'.iso c2f624a4e2f2ba70df17cb07725378d84fbfbade21195c3f78a2f0b1709fb730
 Main.Box'.value.update.value.%match1 fc7d86805499e931d5087db130dcd868eb670c7b69740f04fe22c73463063035
 Main.Box'.value.update.value 1466d0a3a5072f62914336a555f5945cfef6c3a6fa6b0ed8ddfefec12a037845
 Main.unbox ec187994511dfdbfa99d8ce9f4755c7eecee188bcff0d99dd793972c07e9d242
@@ -138,6 +140,7 @@ Main.Tagged'.%mem%0 975bfba90eddcb5cdde1987d4a7d55b73c3739e6595789050644eaa33aa1
 Main.Tagged'.%cover a74b26bb0dd50df48b257950b5959e27fd99b9d72ba6edbd635b4429b5da5373
 Main.Tagged'.%complete 4a7fd20f9cd9da186d0ae80cd3c46680f21e094f946fd84990c1c8b87c56a2f5
 Main.Tagged'.%instFinite 12192dc995d57d115299f11a9f1a980c155adba4d7b364f311b9d41f96b82590
+Main.Tagged'.iso 7e35d6e23993057d8bc028c270bb567dfd877d06699ee95143d1c071bccda1c0
 Main.Tagged'.tag.update.tag.%match1 64a2fc18c2959f0c39f713bbefce3e2e0dee440506d0a3a1300db5013ca599a1
 Main.Tagged'.tag.update.tag 083b98ea7dadd10b7b3cd31408d804a22ec4e18421e56e5e65cbc910c930b23d
 Main.Tagged'.tag.update.tag'.%match1 64a2fc18c2959f0c39f713bbefce3e2e0dee440506d0a3a1300db5013ca599a1
@@ -177,6 +180,7 @@ Main.Error.%equal 887c4cb52e6b27154e29ca21b6c78089fe21101715421f84cec61dcd040c9d
 Main.Error.%flip f37340d00fda58a73ae99e97860d6d01386e1067646b42384a4c48a132aca2b3
 Main.Error.%trans 4e967c2242d2be9ac141238a387d3fbf7f8b443db4b7baf0d0b1b4d5614f8c09
 Main.Error.%instOrd a11de1dca836694f396e6944b259cef7d314e2b699e9e2c6385a0ee5352e52fe
+Main.Error.iso 6537aa6cf4002a52cff69998d8019f2c065c1efd8832d16b1542ed445917b061
 Main.Error.tag.update.tag.%match1 f7f72e8b5cbbb0819395b1c3fbf5563de8974ee3df08fd81483b52e40a08fda8
 Main.Error.tag.update.tag 420e29db8732afc481a7626921b3d0c0e9353c8f6e414f64648720cca4eccc44
 Main.RangeError 5037865946f0f1c70438214ea53fa5a4ecb715730f89b93b640f44c676985e94

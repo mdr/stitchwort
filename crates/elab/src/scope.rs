@@ -2003,6 +2003,16 @@ impl Elaborator {
         if !suggestions.is_empty() {
             d = d.with_note(format!("did you mean {}?", or_list(&suggestions)));
         }
+        // Why the generated `T.iso` isn't there (D4016).
+        if member == "iso"
+            && let Some((Global::Data(data), _)) = self.scope.get(key)
+            && let Some(why) = self.iso_refusal(data).filter(|w| !w.is_empty())
+        {
+            d = d.with_note(format!(
+                "`{shown}` has no generated `iso` (its isomorphism with the tuple of its \
+                 fields): {why}. Declare `def {shown}.iso` to give it one"
+            ));
+        }
         d
     }
 

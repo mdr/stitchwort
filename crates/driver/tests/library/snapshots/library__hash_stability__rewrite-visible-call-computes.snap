@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Printer 4abd8522f824a3204feecf8a4da28e728f6ac73823f07a1b3f720ba1361d55cd
 Main.Printer.written 9a7f9cea859e7d4799325c60669963e0a39fe60c145677c5db3d8938c11fe2ce
@@ -24,6 +24,7 @@ Main.Printer.%equal 65f5feefe4c65775f72d1dfa43ee34c0b00beccec875b048ed09cd87df6c
 Main.Printer.%flip e5b41e6775bf94595a623a1aa198e1882a297d480611e6113c4e0c43a8912e8f
 Main.Printer.%trans 5aae9f516c152ea1499dfbffa3636c21c9d30e4403f785cb624f2243f5357e2a
 Main.Printer.%instOrd 2cfc2560a17ee74cbca86ba211321fa1c9aecdaa2c65625cf1a7cfe381047a67
+Main.Printer.iso 75047540100e3b77fd45ee21f3f4edf360a93ea83ed4fb3f937adbd8d7fefe48
 Main.Printer.ext 48d4bae8a3f73d902bed6a39942c0747882ea1fca401e378b3591b138fcfa90f
 Main.Printer.words 049012d84181c9f4df83fe11d2bf293026f760a2103a009b960771f924b468f1
 Main.Printer.write e4b32bbe17a5338b7cec9cdf40f6b8c146d05ea5620f2b227148927b12e685a5

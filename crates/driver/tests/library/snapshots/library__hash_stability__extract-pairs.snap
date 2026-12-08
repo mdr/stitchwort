@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.NatPair 871f0cf97298bd94f20b30488ab7a5a9905f975e2522bf9ee8e92f5aeaf26234
 Main.NatPair.left 4a047a2906d61f3ee92b2e69a918ca8ac474eabc834d1d896613f94399bb5c4b
@@ -24,6 +24,7 @@ Main.NatPair.%equal a499c4c2554f500536e3825d0d65d95e118da5062c155b41a204a4d5dbf4
 Main.NatPair.%flip 82f4da8540b635db40305f13dd6bd482f4ed642090e070b5ad3da911754bfc89
 Main.NatPair.%trans e78ca871c13ab94cddd82b9b9bf9636147ca236af6fe55ff8328447ea8681b9f
 Main.NatPair.%instOrd a8650634b7b486e0a9079527b43292e6a7289546d5c351afaf53e91bfd6c3542
+Main.NatPair.iso afe3719b32800d5ea2e99913944ae39c551f56cc6f3c8451e2886222baa70be8
 Main.NatPair.left.update.left.%match1 2d94fec29d895ccbb99e8ca6657ebef9e547c46bd92b6c8d8c2b08b427e057bf
 Main.NatPair.left.update.left f2349617887bcb9b0b043a2b9b07880d4bb21444de244619ecc0baf4d9be6cbc
 Main.NatPair.left.update.right.%match1 2d94fec29d895ccbb99e8ca6657ebef9e547c46bd92b6c8d8c2b08b427e057bf

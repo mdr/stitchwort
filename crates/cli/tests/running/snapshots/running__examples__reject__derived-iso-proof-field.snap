@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: no function `iso` in `Small`
+    ╭─[ reject/derived-iso-proof-field.sw:10:34 ]
+    │
+ 10 │ def Small.pair: Iso Small Nat := Small.iso
+    │                                  ────┬────  
+    │                                      ╰────── `Small` has no `iso`
+    │ 
+    │ Note: `Small` has no generated `iso` (its isomorphism with the tuple of its fields): it has a proof or type field, which a tuple would lose. Declare `def Small.iso` to give it one
+────╯

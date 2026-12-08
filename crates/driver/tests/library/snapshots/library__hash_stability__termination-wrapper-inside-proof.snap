@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.PBox 929da5755b27c0534248d154aa0c5673fec16bb108d45f4e3485056f81291f2a
 data Main.W 8208e716612d7d515950fcadd33c68d6a3924771ce3d0d08155f39ba0fc00bad
@@ -14,6 +14,9 @@ Main.W2.%m1%show 6e7f3fad5a02de18073680614803952b38cfd28ced401865189b7aaac0a94fb
 Main.W2.%m1%items 587916abea966d93cf731c60e68bffff599865bf0c984b91175afe3bb344eddb
 Main.W.%instShow cd054fe768c5301d55f0ab21c58acfb6f8127e2ecbbba5cf6cfb0f617dfd5bd5
 Main.W2.%instShow ff85bd8deccd18246f1042a572fe828734abd5ed1c392ad8a5b8500131a37265
+Main.W2.%iso%to 2726adc64cdf9e67ad191df5ec9d712c3ba357fd61bdb7befc77a874cef549a1
+Main.W2.%iso%fromTo 7ef788a51f3ed5335bea36ec0bcf4326e11fcc23927641d457d4e35c627d638f
+Main.W2.iso 80394eddd118e4bbade3aefc54ca7e282c769f27219c2a0de4a5f06441f5de46
 Main.W2.w.update.w.%match1 71d30f9929370281b6c0f4bb23d1d3ae491dd7b9b646e731bd1813f48f10494c
 Main.W2.w.update.w a15aa5eebc295b0838a98c65898fd5c791646ce04dd30225ec1d7ae55a5d8682
 Main.g 00c06a7e3337c9b2f5743a240e0efdb7d2fe2a645199cc7aad43bf4e4d641ff9

@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Frame 8c9387ae6a80fed05558b663f7e4c2c8e00797d873da2502c45ebd0221bddda7
 data Main.Shape bbb166b0f3e591909f8f9a0d6b26dc7c3dee624edd40ad03d08bd909ada032b7
@@ -68,6 +68,9 @@ Main.Frame.%trans e89f179d209a8b40137df946d12416d4ab0f77c7d3a8bbb1cb82e50e50ec95
 Main.Shape.%trans b87e990e9c25eba32e0edddcf3c6885da248ac4320ffbdcb24edbb942bce6d8c
 Main.Frame.%m1%trans b31cc5a4ea5bc0a41bdb1617da03097f619f3ae323db09a107820149e4df360f
 Main.Shape.%instOrd f4fc5dedddb4eae5f371797893d087f596f833817c738d06d45f7612c9fb388f
+Main.Frame.%iso%to 28c5b04b51c594d8ccc9ad39107e277adec74a526dec7418a681aa87fd984bfa
+Main.Frame.%iso%fromTo df5723a8388b70154c52879d28192a849baa42d7eff9ba5cce26776f732ea7d1
+Main.Frame.iso 51b485741500fd95491f6dcdea2288e9f42506ffc28e25e17605267696bfa5cf
 Main.Frame.sameParts 22080668b44a9cbcbf0fc92f32b33be4e23e5114a09e2da52b2a2bb2b3577623
 Main.Frame.decide dd8e8773c4e70710bdc1824d304e34696aa7c15ece1f056d98d05d9e88594f60
 Main.Frame.decide.eq.ifTrue a3d564fa1f4d8962fff4e76980caff4c6c8309d1ea79afe33f79cabe7f58a28a

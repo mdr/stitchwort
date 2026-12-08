@@ -479,6 +479,9 @@ builtins! {
     VecAppend = "Vec.append": Def => "[a] [n] [m] u v",
     Pair = "Pair": Data,
     MkPair = "MkPair": Ctor(Builtin::Pair),
+    // Every record and one-constructor type of data fields gets `T.iso`,
+    // its isomorphism with the tuple of its fields (`derive.rs`, D4016)
+    Iso = "Iso": Data,
     Fst = "Pair.fst": Def,
     Snd = "Pair.snd": Def,
     // Characters and text

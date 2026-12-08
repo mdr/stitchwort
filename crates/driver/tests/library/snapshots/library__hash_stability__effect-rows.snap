@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Log 81059c4c5dcce55d38b91d239bd3d30e0cf21e8686fe7ecd2e6d51d19ebdfe22
 data Main.Point f4a725f1b4a5bfa507ae7ee4e8e6a6348b154287ef127f901e3b890b2e786870
@@ -42,6 +42,7 @@ Main.Point.%equal c8849a9cf03cba07f359bdc6597997e42bee31e5b331e57ed8d3bc184b176e
 Main.Point.%flip 593969ca6755f981a1c3165d3453fc9db9c23020bae99c20864942ff950acd11
 Main.Point.%trans f891b54ed6edbf8fab570e4482b4cd1f6682fcfe46c16c997d8088723542a368
 Main.Point.%instOrd b57b0e65369f3bf5aa9248c4f95a32cba1695de832c35ae0fe3711e0770483e5
+Main.Point.iso bffd236be932773a4bac8ee486ffa84f95afc99ead3f446f1fcb72b4731099a3
 Main.Point.ext 78cd091d3df11177a3f9526af12946ea48df21a909c36713adcb37b630856376
 Main.onDiagonal aeaffd5b58b66f7092184d1c0ec9fe9c83ec8f28845e0f097aaee16a0243f436
 Main.test "a callback returning records" fc80b8092bf7c58cc9057b73513b9c1c9851a710e699b336eec9ddb77f4acd5f
@@ -72,6 +73,7 @@ Main.Tagged.%equal 1df3f4681ba6670131bf5ebdb2f796e4fd369b4b9968e112feb51de2a7bc4
 Main.Tagged.%flip 1e89d65dce57da1998deba34597b0bf5771a96d3ef39d32ef56dc8fec2888bbd
 Main.Tagged.%trans 461bdd7e3116c42094c7b304de18c875d78da855527ef6bd4384d04901f81906
 Main.Tagged.%instOrd ffe61d71102e7380b4355fd6d2ea9f520ea81f1729934584d54fd086c4b8c430
+Main.Tagged.iso f103230d63079de49c07af099024d9076cdcc551d654810d165dff47e643b842
 Main.Tagged.n.update.n.%match1 a4754f1808a15c7d39448dd7d9ceaff48c074c4eea60019dd1cee0e962d489eb
 Main.Tagged.n.update.n 42de22e37fd8f7237c0f9ce55113868725b902c883956a79249de14b402b46ee
 Main.answerOf 0f3cf92002eaeb187e693e649cc4cf7a568d86f3e6c28e4ebcd620c73280e066
