@@ -1423,6 +1423,31 @@ theorem Map.getInsertWithOther ∀ [auto ord: Ord k] (m: Map k v) (key: k) (valu
     (r => Map.Raw.getInsertWithOther f key value other ne r)
     m
 
+--| A map of lists built by `insertWith (new old => new ++ old)` only grows: if
+--| `x` has the list `ws`, then after adding `[added]` under any key `y`, `x`
+--| still has a list that contains every element of `ws`. Use it to carry
+--| "this element is listed under `x`" through a fold of such inserts.
+theorem Map.getInsertWithAppendKeeps ∀ [auto ord: Ord k] (m: Map k (List a)) (y: k) (added: a) (x: k) (ws: List a)
+    (got: Map.get m x = Some ws):
+    ∃ (ws': List a) => Map.get (Map.insertWith m y [added] (new old => new ++ old)) x = Some ws'
+      ∧ ∀ (w ∈ ws) => w ∈ ws' :=
+  if same: x = y then
+    let atY: Map.get m y = Some ws := rewrite <- same then got
+    (
+      [added] ++ ws,
+      Both (rewrite same, Map.getInsertWith m y [added] (new old => new ++ old), atY) (w inWs => Inr inWs)
+    )
+  else (ws, Both (Eq.trans (Map.getInsertWithOther m y [added] x same (new old => new ++ old)) got) (w inWs => inWs))
+
+--| After `insertWith (new old => new ++ old)` with `[added]` under `y`, `y` has
+--| a list that contains `added`, whether or not it had one before.
+theorem Map.getInsertWithAppendHit ∀ [auto ord: Ord k] (m: Map k (List a)) (y: k) (added: a):
+    ∃ (ws: List a) => Map.get (Map.insertWith m y [added] (new old => new ++ old)) y = Some ws ∧ added ∈ ws :=
+  match g: Map.get m y with
+    | Some old =>
+      ([added] ++ old, Both (rewrite Map.getInsertWith m y [added] (new old => new ++ old), g) (Inl byComputing))
+    | None => ([added], Both (rewrite Map.getInsertWith m y [added] (new old => new ++ old), g) (Inl byComputing))
+
 --| What a map holds after an insert: the new entry, or what it held before.
 theorem Map.getInsertCases ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v) (other: k) (found: v)
     (there: Map.get (Map.insert m key value) other = Some found):
