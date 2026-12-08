@@ -1,13 +1,13 @@
 namespace Aoc.Year2026.Day07
-import Std (Add, Char, Fail, IO, Int, Iso, List, Neg, Option, Parse, Rat, Sub, Text, VectorSpace)
+import Std (Add, Char, Fail, IO, Iso, List, Neg, Parse, Rat, Sub, Text, VectorSpace)
 import Aoc.Common (Constraint, Inference, LinearEquation, Problem, Values)
 
 def main(): {IO, Fail} () :=
   let instructions := IO.readAll() |> parseInstructions
-  let (shovelX, shovelY) := solvePart1 instructions
-  IO.print "Part 1: ${shovelX},${shovelY}"
-  let (treasureX, treasureY) := solvePart2 instructions
-  IO.print "Part 2: ${treasureX},${treasureY}"
+  let shovel := solvePart1 instructions
+  IO.print "Part 1: ${shovel.x},${shovel.y}"
+  let treasure := solvePart2 instructions
+  IO.print "Part 2: ${treasure.x},${treasure.y}"
 
 type LocationName = new Text
 
@@ -62,9 +62,6 @@ instance Place.instNeg: Neg Place := Neg.transport Place.iso
 
 instance Place.instVectorSpace: VectorSpace Place Rat := VectorSpace.transport Place.iso
 
-def Place.whole (place: Place): Option (Int, Int) :=
-  place.x.toIntChecked.flatMap (x => place.y.toIntChecked.map (y => (x, y)))
-
 def Instruction.equation (instruction: Instruction): LinearEquation LocationName Rat Place :=
   let location := instruction.location
   match instruction.description with
@@ -80,16 +77,14 @@ def locationsProblem (instructions: List Instruction): Problem LocationName Plac
     constraints = [..equations.map Constraint.linear, Constraint.linearSystem equations]
   }
 
-def locate (instructions: List Instruction) (location: LocationName): {Fail} (Int, Int) :=
+def locate (instructions: List Instruction) (location: LocationName): {Fail} Place :=
   match (locationsProblem instructions).deduce with
-    | Deduced known =>
-      let place := known.get location |> .orFail "the instructions don't fix where ${location.value} is"
-      place.whole |> .orFail "${location.value} isn't at a whole point"
+    | Deduced known => known.get location |> .orFail "the instructions don't fix where ${location.value} is"
     | Conflict conflicted constraint =>
       if constraint < instructions.length then
         Fail.fail "instruction ${constraint + 1} leaves ${conflicted.value} nowhere"
       else Fail.fail "the instructions together leave ${conflicted.value} nowhere"
 
-def solvePart1 (instructions: List Instruction): {Fail} (Int, Int) := locate instructions (LocationName "SHOVEL")
+def solvePart1 (instructions: List Instruction): {Fail} Place := locate instructions (LocationName "SHOVEL")
 
-def solvePart2 (instructions: List Instruction): {Fail} (Int, Int) := locate instructions (LocationName "X")
+def solvePart2 (instructions: List Instruction): {Fail} Place := locate instructions (LocationName "X")
