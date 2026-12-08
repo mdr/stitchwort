@@ -92,7 +92,7 @@ expression: output
     │                     ╰── p: (n: Nat) → Vec Bool n → Prop
     │                         n✝: Nat
     │                         xs✝: Vec Bool n✝
-    │                         ⊢ p (Succ n✝) (VCons n✝ True xs✝)
+    │                         ⊢ p (Succ n✝) (VCons True xs✝)
 ────╯
 [GOAL] Goal: in `family`
     ╭─[ goals/arm-as-written-gaps.sw:34:10 ]
@@ -122,7 +122,7 @@ expression: output
     │                              ╰── p: (n: Nat) → Vec (Option Bool) n → Prop
     │                                  n✝: Nat
     │                                  xs✝: Vec (Option Bool) n✝
-    │                                  ⊢ p (Succ n✝) (VCons n✝ (Some True) xs✝)
+    │                                  ⊢ p (Succ n✝) (VCons (Some True) xs✝)
 ────╯
 [GOAL] Goal: in `familyElement`
     ╭─[ goals/arm-as-written-gaps.sw:42:20 ]
@@ -133,7 +133,7 @@ expression: output
     │                        n✝: Nat
     │                        x✝: Option Bool
     │                        xs✝: Vec (Option Bool) n✝
-    │                        ⊢ p (Succ n✝) (VCons n✝ x✝ xs✝)
+    │                        ⊢ p (Succ n✝) (VCons x✝ xs✝)
     │ 
     │ Note: this arm is checked in 2 cases; the goal shown is the arm as written, not any one case
 ────╯
