@@ -47641,13 +47641,13 @@
     {
       "id": 6284,
       "title": "[Opus] tools/fmt reads and prints ¬∀ / ¬∃ as the Rust formatter does since SW-6252 (inside slices 4a, 4c, 6a): unaryNext in Syntax/Parser.sw takes a quantifier after ¬, and its proofs follow (readsUnaryNext ParseWalkLadder.sw, readsKeptUnaryNext ParseKept.sw, followsUnaryNext FollowsLadder.sw with AtomFacts/QuantifierFacts reshaped, runsUnary* ReadBackRuns.sw); twin harness not-quantifier mismatch clears. Never accept less; no top theorem changes",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "fmt"
       ],
-      "body": "",
+      "body": "Progress (8 Dec, lane): a533299fe. Parser: unaryNext reads ! + quantifier via prefixOperand (mirrors Rust unary). Proofs extended: readsUnaryNext (quantifiers moved OutsideCompared -> OutsideAtoms), readsKeptUnaryNext (+ OutsideAtoms arg), followsUnaryNext (quantifiers moved into AtomFacts; QuantifierFacts -> ResultFacts; atomFactsOf/matchFactsOf take HeaderFacts), runsUnaryPrefix/UnaryReads (no quantifier next, from leadNotQuantifier in unaryHung). No top or acceptance theorem changed. Printer: no change needed. fmt-twin text goldens 72 -> 74 of 180 identical (not-quantifier before/after); tokens/tree 3/3 on the goldens and examples/accept/not-quantifier.sw. Whole tools/fmt check: 150 namespaces, 0 errors. Audit of touched namespaces: 525 theorems + 222 generated, 0 failed, 5 pre-existing warnings. Tests added: Syntax.Tests (Exprs.sw), Fmt.Tests Slice6a (2).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": []
