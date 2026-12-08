@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-INSTANCE-PARAMETER] Error: `other` isn't fixed by `Items (Wrap c) other`; an instance can't have other parameters
+    ╭─[ reject/instance-determined-unfixed.sw:11:10 ]
+    │
+ 11 │ instance Items.instWrap [auto inner: Items c item]: Items (Wrap c) other := { items = w => [] }
+    │          ───────┬──────  
+    │                 ╰──────── `other` isn't fixed by `Items (Wrap c) other`; an instance can't have other parameters
+    │ 
+    │ Note 1: the compiler finds an instance by its type alone, so it couldn't choose `other`; a function that builds a dictionary from arguments can be a plain `def`, passed by name
+    │ 
+    │ Note 2: a later argument may also be fixed by an `auto` parameter of the instance whose type has it as a later argument, as `item` is by `inner` in `[auto inner: ToList c item]: ToList (Wrap c) item`; none here has `other`
+────╯

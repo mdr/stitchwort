@@ -206,6 +206,18 @@ test "the item type comes from the instance" := (Contents.contents hand).map .su
 
 Nothing in `(Contents.contents hand).map .suit` says the items are cards until the compiler finds `Hand.instContents`, which says so. Because the first parameter decides the rest, a type has one instance whatever the others are: a second `Contents Hand …` is an error, as it would be for a one-parameter interface. Its superclasses, if it has any, are about the first parameter ([below](#interfaces-that-need-other-interfaces)).
 
+An instance can also leave a later parameter to an instance it asks for. A list of containers holds whatever its containers hold: `item` isn't in `List c`, but the instance found for `Contents c` says what it is:
+
+<!-- snippet: interfaces.sw#determined-by-context -->
+```stitchwort
+instance Contents.instList [auto inner: Contents c item]: Contents (List c) item :=
+  { contents = containers => containers.flatMap Contents.contents }
+
+test "a list of hands holds cards" := howMany [hand, hand] == 4
+```
+
+A parameter fixed this way is never searched for, so the instance can't ask for an interface of `item` itself; and a parameter nothing fixes is an error, since nothing could choose it.
+
 ## Interfaces with laws
 
 An interface can include **laws**: fields whose types are statements, which every instance must prove. The library's `Add` (what `+` and `List.sum` use) says that adding is associative and commutative, with `zero` as its unit:

@@ -72,6 +72,10 @@ pub(crate) enum InstanceParam {
     /// A prerequisite: an `auto` parameter of an interface applied to a head
     /// variable.
     Prerequisite,
+    /// Fixed by a prerequisite: a later argument of one's type, so a new
+    /// unknown when the instance is used, solved by finding the
+    /// prerequisite (multi-parameter-interfaces.md R3).
+    Determined,
 }
 
 /// A global instance (§5.6).
@@ -626,25 +630,69 @@ impl Elaborator {
                 _ => return Err(head_error()),
             }
         }
+        // The variable a value is, if it's one.
+        let bare = |v: &Value| -> Result<Option<usize>> {
+            Ok(match force(g, v.clone())? {
+                Value::Neutral(Head::Var(m, _, _), s) if s.is_empty() => Some(m),
+                _ => None,
+            })
+        };
+        // Prerequisites: `auto` parameters of an interface of a head
+        // variable. Each is searched for, about a smaller type than the
+        // head, so finding instances ends (§5.5).
+        let mut prerequisite = vec![false; params.len()];
+        for (l, (_, icit, dom)) in params.iter().enumerate() {
+            if position[l].is_none()
+                && *icit == Icit::Auto
+                && let Value::Data(j, a) = force(g, dom.clone())?
+                && self.is_interface(j)
+                && bare(&a[0])?.is_some_and(|m| position[m].is_some())
+            {
+                prerequisite[l] = true;
+            }
+        }
+        // Determined parameters (multi-parameter-interfaces.md R3): each is a
+        // later argument of a prerequisite's type, as a bare variable, so the
+        // instance found for that prerequisite fixes it. They're unknowns
+        // when the instance is used, never searched for: a search on one
+        // could go on for ever.
+        let mut fixed_by: Vec<Option<usize>> = vec![None; params.len()];
+        for (l, (_, _, dom)) in params.iter().enumerate() {
+            if !prerequisite[l] {
+                continue;
+            }
+            if let Value::Data(_, a) = force(g, dom.clone())? {
+                for v in a.iter().skip(1) {
+                    if let Some(m) = bare(v)?
+                        && position[m].is_none()
+                        && !prerequisite[m]
+                        && fixed_by[m].is_none()
+                    {
+                        fixed_by[m] = Some(l);
+                    }
+                }
+            }
+        }
         let mut kinds = Vec::new();
         for (l, (x, icit, dom)) in params.iter().enumerate() {
             match (position[l], icit) {
                 (Some(k), _) => kinds.push(InstanceParam::Head(k)),
+                (None, _) if fixed_by[l].is_some() => kinds.push(InstanceParam::Determined),
                 (None, Icit::Auto) => {
-                    let on_head = match force(g, dom.clone())? {
-                        Value::Data(j, a) if self.is_interface(j) => matches!(
-                            force(g, a[0].clone())?,
-                            Value::Neutral(Head::Var(m, _, _), s) if s.is_empty() && position[m].is_some()
-                        ),
-                        _ => false,
-                    };
-                    if !on_head {
+                    if !prerequisite[l] {
+                        // About a determined variable: say what fixes it.
+                        let on_determined = match force(g, dom.clone())? {
+                            Value::Data(j, a) if self.is_interface(j) => {
+                                bare(&a[0])?.and_then(|m| fixed_by[m].map(|p| (m, p)))
+                            }
+                            _ => None,
+                        };
                         let shown_param = if **x == *ast::NAMELESS {
                             format!("[auto {}]", show(dom))
                         } else {
                             format!("[auto {x}: {}]", show(dom))
                         };
-                        return Err(error(
+                        let d = error(
                             "E-INSTANCE-CONTEXT",
                             span,
                             format!(
@@ -655,12 +703,20 @@ impl Elaborator {
                         .with_note(
                             "each thing an instance asks for must be about a smaller type than \
                              the one it's for, so finding instances always ends",
-                        ));
+                        );
+                        return Err(match on_determined {
+                            Some((m, p)) => d.with_note(format!(
+                                "`{}` is fixed by the instance found for `{}`, not by `{goal}`, so \
+                                 nothing says it's smaller",
+                                names[m], names[p]
+                            )),
+                            None => d,
+                        });
                     }
                     kinds.push(InstanceParam::Prerequisite);
                 }
                 (None, _) => {
-                    return Err(error(
+                    let d = error(
                         "E-INSTANCE-PARAMETER",
                         span,
                         format!(
@@ -672,7 +728,25 @@ impl Elaborator {
                          `x`; a function that builds a dictionary from arguments can be a plain \
                          `def`, passed by name"
                             .replace("`x`", &format!("`{x}`")),
-                    ));
+                    );
+                    // A later argument of the instance's type: it could
+                    // come from what the instance asks for.
+                    let mut later = false;
+                    if let Value::Data(_, a) = &ty {
+                        for v in a.iter().skip(1) {
+                            later |= bare(v)? == Some(l);
+                        }
+                    }
+                    return Err(if later {
+                        d.with_note(format!(
+                            "a later argument may also be fixed by an `auto` parameter of the \
+                             instance whose type has it as a later argument, as `item` is by \
+                             `inner` in `[auto inner: ToList c item]: ToList (Wrap c) item`; \
+                             none here has `{x}`"
+                        ))
+                    } else {
+                        d
+                    });
                 }
             }
         }
@@ -753,9 +827,111 @@ impl Elaborator {
         if !paths.is_empty() {
             self.check_supers(id, interface, &paths)?;
         }
+        self.check_dictionary_args(id, interface)?;
         (self.tables.instances).update(&self.session.owners, (interface, head), |info| {
             info.valid = true;
         });
+        Ok(())
+    }
+
+    /// Instance `id`'s own context, for checking it: its parameters as
+    /// variables (their values, types, names and kinds of binder), and the
+    /// arguments of its type in that context.
+    #[allow(clippy::type_complexity)]
+    fn instance_context(
+        &self,
+        id: DefId,
+    ) -> Result<(Vec<Value>, Vec<Value>, Vec<Name>, Vec<Icit>, Vec<Value>)> {
+        let g = &self.ev();
+        let mut env = Vec::new();
+        let mut types = Vec::new();
+        let mut names = Vec::new();
+        let mut icits = Vec::new();
+        let mut ty = g.def(id).ty_value().clone();
+        while let Value::Pi(x, icit, dom, cod, _) = force(g, ty.clone())? {
+            let level = env.len();
+            env.push(Value::var(level));
+            types.push((*dom).clone());
+            names.push(x);
+            icits.push(icit);
+            ty = cod.apply(g, Value::var(level))?;
+        }
+        let inst_args: Vec<Value> = match force(g, ty)? {
+            Value::Data(_, args) => args.to_vec(),
+            _ => unreachable!("an instance's type is an interface"),
+        };
+        Ok((env, types, names, icits, inst_args))
+    }
+
+    /// Each dictionary among instance `id`'s arguments (an `auto` parameter
+    /// of the interface, `[field := …]`) must be the one resolution finds
+    /// for it in the instance's own context, by computation, as a
+    /// superclass must (§5.8 (b); multi-parameter-interfaces.md R4). So at
+    /// concrete types every way to a `Field Rat` is the same one.
+    fn check_dictionary_args(&self, id: DefId, interface: DataId) -> Result<()> {
+        let g = &self.ev();
+        let data = g.data(interface);
+        if !data.auto_params().iter().any(|a| *a) {
+            return Ok(());
+        }
+        let def = g.def(id);
+        let span = def.span();
+        let inst_name = def.name().to_string();
+        let (env, types, names, _, inst_args) = self.instance_context(id)?;
+        let level = env.len();
+        for (p, (x, param_ty)) in data.params().iter().enumerate() {
+            if !data.auto_params().get(p).copied().unwrap_or(false) {
+                continue;
+            }
+            self.clear_metas();
+            let mut cx = Ctx::from_parts(self, env.clone(), types.clone(), names.clone(), span);
+            let goal = stitchwort_core::value::eval(g, &inst_args[..p], param_ty)?;
+            let shown_goal = cx.show(&goal);
+            let meta = implicit_arg(&mut cx, Icit::Auto, &goal);
+            let found = match self.solve_obligations() {
+                Ok(()) => self.zonk(&meta, level)?,
+                Err(e) if crate::undo::fatal(&e) => return Err(e),
+                Err(e) => {
+                    return Err(Diagnostic::error(
+                        "E-INSTANCE-SUPER",
+                        format!(
+                            "the `{shown_goal}` in `{inst_name}`'s type (its `{x}`) must be the \
+                             instance the compiler finds for `{shown_goal}`, but it can't find one"
+                        ),
+                    )
+                    .with_label(span, "this instance")
+                    .with_note(e.message));
+                }
+            };
+            let want = cx.eval(&found)?;
+            if !conv(g, level, &inst_args[p], &want)? {
+                let global = match force(g, goal.clone())? {
+                    Value::Data(j, a) => match force(g, a[0].clone())? {
+                        Value::Data(h, _) => {
+                            self.tables.instances.get(&(j, h)).map(|i| i.name.clone())
+                        }
+                        _ => None,
+                    },
+                    _ => None,
+                };
+                let shown_found = global.unwrap_or_else(|| pretty::term(g, &names, &found));
+                self.clear_metas();
+                return Err(Diagnostic::error(
+                    "E-INSTANCE-SUPER",
+                    format!(
+                        "the `{shown_goal}` in `{inst_name}`'s type (its `{x}`) isn't \
+                         `{shown_found}`"
+                    ),
+                )
+                .with_label(span, "this instance")
+                .with_note(format!(
+                    "a global instance's dictionary arguments must be the instances the compiler \
+                     finds for them, so that every way of reaching a `{shown_goal}` agrees: leave \
+                     `[{x} := …]` out to have it filled in"
+                )));
+            }
+        }
+        self.clear_metas();
         Ok(())
     }
 
@@ -769,19 +945,7 @@ impl Elaborator {
         let def = g.def(id);
         let span = def.span();
         let inst_name = def.name().to_string();
-        let mut env = Vec::new();
-        let mut types = Vec::new();
-        let mut names = Vec::new();
-        let mut icits = Vec::new();
-        let mut ty = def.ty_value().clone();
-        while let Value::Pi(x, icit, dom, cod, _) = force(g, ty.clone())? {
-            let level = env.len();
-            env.push(Value::var(level));
-            types.push((*dom).clone());
-            names.push(x);
-            icits.push(icit);
-            ty = cod.apply(g, Value::var(level))?;
-        }
+        let (env, types, names, icits, inst_args) = self.instance_context(id)?;
         let level = env.len();
         let inst = icits
             .iter()
@@ -789,10 +953,6 @@ impl Elaborator {
             .fold(Term::Def(id), |t, (l, icit)| {
                 Term::app_icit(t, Term::Var(level - 1 - l), *icit)
             });
-        let inst_args: Vec<Value> = match force(g, ty)? {
-            Value::Data(_, args) => args.to_vec(),
-            _ => unreachable!("an instance's type is an interface"),
-        };
         let arg = inst_args[0].clone();
         for path in paths {
             self.clear_metas();
@@ -1272,6 +1432,11 @@ fn attempt_here(cx: &mut Ctx, ob: &Obligation, interface: DataId, arg: &Value) -
             ),
             InstanceParam::Prerequisite => {
                 let meta = crate::check::prerequisite_arg(cx, &dom, ob.tree);
+                let value = cx.eval(&meta)?;
+                (meta, value)
+            }
+            InstanceParam::Determined => {
+                let meta = cx.fresh_meta_of(&dom);
                 let value = cx.eval(&meta)?;
                 (meta, value)
             }

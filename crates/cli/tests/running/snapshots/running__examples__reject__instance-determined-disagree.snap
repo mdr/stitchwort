@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: `Scaling.instNat` gives `Scaling Nat Nat`, but `Scaling Nat Int` is needed
+    ╭─[ reject/instance-determined-disagree.sw:23:28 ]
+    │
+ 23 │ def doubled: (Int, Nat) := Scaling.scale 2 ((1: Int), (2: Nat))
+    │                            ──────────────────┬─────────────────  
+    │                                              ╰─────────────────── this needs `Scaling Nat Int`
+    │ 
+    │ Note: `Scaling`'s parameters after the first are determined by the instance found for the first
+────╯
