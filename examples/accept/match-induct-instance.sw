@@ -14,8 +14,8 @@ theorem countNewLe ∀ [auto ordV: Ord v] (xs: List v) (seen: Set v): countNew x
     | eq2IfFalse _ _ _ _ _ => arithmetic
 
 -- At a type with a global instance.
-theorem countNewNatLe ∀ (xs: List Nat) (seen: Set Nat): countNew xs seen ≤ xs.length := match induct (countNew xs
-    seen) with
-  | eq1 _ => arithmetic
-  | eq2IfTrue _ _ _ _ _ => arithmetic
-  | eq2IfFalse _ _ _ _ _ => arithmetic
+theorem countNewNatLe ∀ (xs: List Nat) (seen: Set Nat): countNew xs seen ≤ xs.length :=
+  match induct (countNew xs seen) with
+    | eq1 _ => arithmetic
+    | eq2IfTrue _ _ _ _ _ => arithmetic
+    | eq2IfFalse _ _ _ _ _ => arithmetic

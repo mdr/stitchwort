@@ -1146,7 +1146,9 @@ impl<'a> Rules<'a> {
         if let [el] = value {
             let el = *el;
             let match_hug = match el {
-                Element::Node(node) if node.kind() == NodeKind::Match => {
+                Element::Node(node)
+                    if matches!(node.kind(), NodeKind::Match | NodeKind::Induct) =>
+                {
                     self.match_hugs.get(&node.token_range().start).cloned()
                 }
                 _ => None,
@@ -1155,8 +1157,7 @@ impl<'a> Rules<'a> {
                 && matches!(
                     Self::kind(el),
                     Some(
-                        NodeKind::Induct
-                            | NodeKind::Reify
+                        NodeKind::Reify
                             | NodeKind::ClauseLambda
                             | NodeKind::Calc
                             | NodeKind::List
@@ -2309,7 +2310,7 @@ impl<'a> Rules<'a> {
         }
         self.arm_depth -= 1;
         let arms = Doc::nest(2, Doc::concat(lines));
-        if node.kind() == NodeKind::Match {
+        if matches!(node.kind(), NodeKind::Match | NodeKind::Induct) {
             // The form that hugs a `:=` line: its head can't wrap there.
             let hug = Doc::concat([Doc::flat(head.clone()), arms.clone()]);
             let hug = if many { hug } else { Doc::group(hug) };
