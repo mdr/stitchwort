@@ -1,5 +1,5 @@
 {
-  "next": 6293,
+  "next": 6294,
   "tickets": [
     {
       "id": 47,
@@ -47800,6 +47800,22 @@
         "impact:low"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6293,
+      "title": "[Sonnet] Retry counters (SW-6291 stage 0): count, per retry site (pure_first run, check_match_named unfolded goal, unfold_path::retried, lambda re-check, late_literals), how often it fires, rescues, or fails again; print with an env var; find which retries elaborate searchDistinct's body 15 times; no behaviour change",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-08",
       "updated": "2026-12-08",
