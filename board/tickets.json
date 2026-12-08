@@ -1,5 +1,5 @@
 {
-  "next": 6267,
+  "next": 6268,
   "tickets": [
     {
       "id": 47,
@@ -44177,7 +44177,7 @@
     {
       "id": 6054,
       "title": "Instances whose later (determined) parameter is fixed only by a prerequisite (instance [auto t: ToList c item]: ToList (Wrap c) item): allow via a fresh unknown the prerequisite solves",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
@@ -47256,16 +47256,18 @@
     {
       "id": 6261,
       "title": "[Opus] Multi-parameter interfaces stage 1: R1 (parents on the first parameter) + R2 (auto parameters on interfaces), std Ring/VectorSpace.sw (VectorSpace (d k) [auto field: Field k], ofField, Rat.instVectorSpace, scaleZeroLeft/Right, negScale) (multi-parameter-interfaces.md §9)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "std"
       ],
-      "body": "Held 8 Dec: the AoC session found the requested shape inexpressible (two-parameter interfaces cannot have superclasses or auto parameters; first parameter determines the rest, so it would be VectorSpace (d k); laws cannot mention Mul/Add at k). Needs a language change (e.g. superclasses on multi-parameter interfaces); the AoC session is putting it to Matt. Do not start before his decision.\n\nDesign: docs/proposals/multi-parameter-interfaces.md stage 1 absorbs this (D4008-D4010 pending).\n\nMatt 8 Dec: D4008, D4009, D4010 accepted (page). Absorbs the original request.",
+      "body": "Held 8 Dec: the AoC session found the requested shape inexpressible (two-parameter interfaces cannot have superclasses or auto parameters; first parameter determines the rest, so it would be VectorSpace (d k); laws cannot mention Mul/Add at k). Needs a language change (e.g. superclasses on multi-parameter interfaces); the AoC session is putting it to Matt. Do not start before his decision.\n\nDesign: docs/proposals/multi-parameter-interfaces.md stage 1 absorbs this (D4008-D4010 pending).\n\nMatt 8 Dec: D4008, D4009, D4010 accepted (page). Absorbs the original request.\n\nMerged 8 Dec. Accepts more only (one-parameter interfaces may have superclasses with later arguments). tools/fmt refuses every interface (outside slice 6a), unchanged. Model result: Opus, worked, 25 min (est. 45).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "c772c3174"
+      ]
     },
     {
       "id": 6262,
@@ -47333,6 +47335,20 @@
       "where": "",
       "labels": [
         "std"
+      ],
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6267,
+      "title": "[Sonnet] Messages print an unknown interface dictionary argument as its type ('Scaling Int _k [ring := CommutativeRing _k]'); hide the canonical one (multi-parameter-interfaces.md §5.5); and drop the old type-variable note when the new 'add [auto field: …]' note is present (SW-6261 findings)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "diagnostics"
       ],
       "body": "",
       "created": "2026-12-08",
