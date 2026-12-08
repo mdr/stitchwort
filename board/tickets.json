@@ -47416,16 +47416,18 @@
     {
       "id": 6271,
       "title": "[Opus] Iso.then can't be called with a dot (point.iso.then x: 'expected a field name after .') because then is a keyword: allow keywords as field/method names after '.', or rename (Iso.andThen); decide by how other keyword-named std functions are handled (SW-6266 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "syntax"
       ],
-      "body": "",
+      "body": "Merged 8 Dec. Option (a): widens the exists/forall rule to every keyword after a single dot; ..exists now lexes as the keyword (no uses). Model result: Opus, worked, 15 min (est. 40).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "afe6aa9d6"
+      ]
     },
     {
       "id": 6272,
