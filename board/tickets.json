@@ -47347,16 +47347,18 @@
     {
       "id": 6264,
       "title": "[Sonnet] A decimal literal in std Rat.sw (even typed Rat) gives E-NAMESPACE-CYCLE between Float.sw and Rat.sw, and the error doesn't name the literal; name it in the error, and decide whether Rat.sw's decimals should depend only on Std.Rat (SW-6236 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "bug"
       ],
-      "body": "",
+      "body": "Merged 8 Dec. Collector: an annotated (x: Rat) decimal references only Std.Rat; unannotated decimals still reference both (decided only at elaboration), and the cycle error now names the literal and declaration. Model result: Sonnet, worked, 75 min (est. 45; ran past the 1.5x stop).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "0167d376e"
+      ]
     },
     {
       "id": 6265,
