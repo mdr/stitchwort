@@ -1,5 +1,5 @@
 {
-  "next": 6350,
+  "next": 6352,
   "tickets": [
     {
       "id": 47,
@@ -48508,7 +48508,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "D4024 (Matt 8 Dec): overnight after stage 2 + its Fable review.",
+      "body": "D4024 (Matt 8 Dec): overnight after stage 2 + its Fable review.\n\nFold in SW-6349 findings 2-4 (docs/reviews/SW-6349-cache-stages-1-2.md): records carry no namespace-list questions and an entry written after a replay holds only the elaborated part's questions; --verify-cache gives no E-CACHE-STALE when the fresh check fails or can't be recorded, and never sees a session where earlier proofs were replayed; missing tests for an included file, two jobs, verify mode per fixture. Starts after SW-6350.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": []
@@ -48774,12 +48774,46 @@
     {
       "id": 6349,
       "title": "[Fable paper] Review cache stages 1-2 (SW-6330 aa7da4630, SW-6331 5d2444cdb) against docs/proposals/cache-end-state.md §5: can a replayed entry or proof record ever differ from a fresh check? Missed reads, key gaps, validation gaps, admission path, lints/diagnostics, positions, --jobs; findings ranked, with probes where possible (D4024 gate before stage 3)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:review",
         "impact:high"
+      ],
+      "epic": "performance",
+      "body": "Merged 8 Dec. One stale accept (include) -> SW-6350, high, before stage 3; findings 2-4 into SW-6332; 5-8 -> SW-6351. Kernel not misled (statement checked fresh, replayed term proves it). Body edits under computing theorems, wildcard takeover, lifted helpers, two jobs all matched --no-cache.",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": [
+        "a0b37400f"
+      ]
+    },
+    {
+      "id": 6350,
+      "title": "[Opus] Cache stale accept through include (SW-6349 finding 1, high): a proof record's key doesn't cover files its proof includes (1a: replayed after in.txt changes; warm exit 0, --no-cache E-REFL), and a namespace entry written after a replay forgets the include (1b, cache/mod.rs:1945 copies include_trace which a replay doesn't fill). Fix: records keep the includes their component read, replay checks them (includes_unchanged) and restores include_trace; generally every PreOut by-product (includes, questions, dots, equations, needs_files) is in the record and restored at replay or shown not to depend on proofs. The review's two probes are the first failing tests (docs/reviews/SW-6349-cache-stages-1-2.md)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6351,
+      "title": "[Sonnet] Cache small follow-ups (SW-6349 findings 5-8): proof-private on-demand equations decided by path prefix only (proof_record.rs:500-511); keep more than one record per theorem (undo / failed-fixed flips); prefix digest hashes imports' debug output incl. file numbers (module.rs:468); ProjectNames::syntax_error records Names(k) not covering the syntax-error table; --recheck help text; a debug line with a record key's parts (docs/reviews/SW-6349-cache-stages-1-2.md)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "performance",
       "body": "",
