@@ -259,11 +259,8 @@ impl Elaborator {
             Err(e) => {
                 self.trace_derive_failure("`Ord`", d, &"(source not kept)", &e);
                 for &r in &group {
-                    self.tables.no_ord.insert(
-                        &self.session.owners,
-                        r,
-                        format!("deriving it failed: {}", e.message),
-                    );
+                    let why = self.derivation_bug("Ord", r, &e);
+                    self.tables.no_ord.insert(&self.session.owners, r, why);
                 }
             }
         }
@@ -306,11 +303,8 @@ impl Elaborator {
             Err(e) if crate::undo::fatal(&e) => Err(e),
             Err(e) => {
                 self.trace_derive_failure("`Ord`", d, &"(source not kept)", &e);
-                self.tables.no_ord.insert(
-                    &self.session.owners,
-                    d,
-                    format!("deriving it failed: {}", e.message),
-                );
+                let why = self.derivation_bug("Ord", d, &e);
+                self.tables.no_ord.insert(&self.session.owners, d, why);
                 Ok(())
             }
         }
@@ -339,11 +333,8 @@ impl Elaborator {
             Err(e) if crate::undo::fatal(&e) => Err(e),
             Err(e) => {
                 self.trace_derive_failure("`Ord`", d, &"(source not kept)", &e);
-                self.tables.no_ord.insert(
-                    &self.session.owners,
-                    d,
-                    format!("deriving it failed: {}", e.message),
-                );
+                let why = self.derivation_bug("Ord", d, &e);
+                self.tables.no_ord.insert(&self.session.owners, d, why);
                 Ok(())
             }
         }

@@ -412,7 +412,8 @@ impl Elaborator {
             Err(e) if crate::undo::fatal(&e) => return Err(e),
             Err(e) => {
                 self.trace_derive_failure("`==`", d, &"(source not kept)", &e);
-                refuse(self, format!("deriving it failed: {}", e.message))
+                let why = self.derivation_bug("DecEq", d, &e);
+                refuse(self, why)
             }
         }
         Ok(())
@@ -981,6 +982,14 @@ impl Elaborator {
                 derive_failure_report(self.kernel.data(d).name(), what, e, source)
             );
         }
+    }
+
+    /// The reason recorded when the source a derivation of `interface` for
+    /// `d` generated fails to check: that is the derivation's fault, so it
+    /// says so, with the internal error kept in brackets. Without this the
+    /// internal error reads as if the user's own code were wrong.
+    pub(crate) fn derivation_bug(&self, interface: &str, d: DataId, e: &Diagnostic) -> String {
+        derivation_bug_text(interface, self.kernel.data(d).name(), &e.message)
     }
 
     /// Declares `T.%tag : [params] -> T params -> Nat`.
@@ -2656,6 +2665,14 @@ pub(crate) fn let_in(span: Span, x: &str, ty: Option<Expr>, value: Expr, body: E
 /// A signature and its equations.
 type Definition = (Decl, Vec<Decl>);
 
+/// See [`Elaborator::derivation_bug`].
+fn derivation_bug_text(interface: &str, data: &str, inner: &str) -> String {
+    format!(
+        "the derivation of `{interface}` for `{data}` failed. This is a bug in Stitchwort, \
+         not a problem in your code (internal error: {inner})"
+    )
+}
+
 /// What `STITCHWORT_TRACE_DERIVE` prints for a failed derivation.
 fn derive_failure_report(
     data: &str,
@@ -2706,5 +2723,13 @@ mod trace_tests {
         assert!(report.contains("E-TYPE-MISMATCH"));
         assert!(report.contains("type mismatch"));
         assert!(report.contains("def Cell.index"));
+    }
+
+    #[test]
+    fn derivation_bug_text_blames_the_derivation_and_keeps_the_inner_error() {
+        let text = derivation_bug_text("Finite", "Mid", "`MA` takes 2 arguments, but is given 3");
+        assert!(text.contains("derivation of `Finite` for `Mid` failed"));
+        assert!(text.contains("bug in Stitchwort, not a problem in your code"));
+        assert!(text.contains("`MA` takes 2 arguments, but is given 3"));
     }
 }

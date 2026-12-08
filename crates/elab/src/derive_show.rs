@@ -127,7 +127,8 @@ impl Elaborator {
             Err(e) if crate::undo::fatal(&e) => return Err(e),
             Err(e) => {
                 self.trace_derive_failure("`Show`", d, &"(source not kept)", &e);
-                refuse(self, format!("deriving it failed: {}", e.message))
+                let why = self.derivation_bug("Show", d, &e);
+                refuse(self, why)
             }
         }
         Ok(())
