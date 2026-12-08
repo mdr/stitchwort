@@ -47098,7 +47098,7 @@
     {
       "id": 6249,
       "title": "[Opus] match induct on Aoc.Common Network.propagate fails with E-INSTANCE-UNKNOWN-TYPE ('this needs Ord _v') even with every arm ?; generated induction principle keeps an unresolved Ord, probably from Set.empty (SW-6240 finding; the lane proved by the function's measure instead)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -47106,7 +47106,7 @@
       ],
       "body": "",
       "created": "2026-12-07",
-      "updated": "2026-12-07",
+      "updated": "2026-12-08",
       "commits": []
     },
     {
