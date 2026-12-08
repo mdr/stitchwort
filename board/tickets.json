@@ -48662,7 +48662,7 @@
     {
       "id": 6342,
       "title": "[Sonnet] Std: Map's ten map-returning operations (insertWith, insert, remove, alter, adjust, map, filter, liftBinary, mapWithKey, mapMaybe) written as { raw = Map.xQuot … m.raw } with the lift as the helper's whole body so the checker keeps it folded (docs/proposals/quotient-readback.md stage 1); check Stream's two lifts; restate @[time] declarations (Map.insert, insertWith, Set/Time.sw give E-TIME-BOUND with a helper; stop and report if not declarable in std); re-record hashes and pins. Measured in the note: removeNewlyCounted plain 6.7 s -> 0.17 s",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -48670,10 +48670,13 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Lane done (23:5x): Map ops around Quot helpers (commit 0005830c7); times declared on Map.insertQuot / insertWithQuot; closed-form constants +1 per orchestrator call (Map.insertTimeAtMost 5->6, insertWithTimeAtMost 4->5, Set.insertTimeAtMost 7->8 and dependants); examples/accept/method-cost.sw updated; Aoc Day03 Proofs/Cost.sw fromTreesAtMost needs a follow-up (+1 cascade, 284*log slack); import_cost Map 59.19M -> 56.76M; removeNewlyShape 15.98M -> 0.19M steps.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "0005830c7",
+        "b18114e21"
+      ]
     },
     {
       "id": 6343,
