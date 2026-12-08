@@ -759,3 +759,33 @@ fn hover_on_a_rat_numeral_gives_its_type() {
     let quotient = hover_over("1 / 2", 0, 5);
     assert!(quotient.contains("Rat"), "{quotient}");
 }
+
+/// A point hover, with no selection, on a numeral gives its type too
+/// (SW-6275); one on a decimal numeral covers all of it.
+#[test]
+fn point_hover_on_a_numeral_gives_its_type() {
+    let source = "namespace Demo
+
+import Std (Rat)
+
+def half: Rat := 1 / 2
+
+def quarter: Rat := 0.25
+";
+    let file = answers(source);
+    let place = Place::Program("demo.sw".into());
+    let point = |needle: &str, shift: usize| {
+        let (line, col) = at_text(source, needle, shift);
+        at::hover_at(&file, &place, Some(source), line, col, None)
+    };
+    let numeral = point("1 / 2", 0).map(|h| h.markdown).unwrap_or_default();
+    assert!(numeral.contains("Rat"), "{numeral}");
+    let decimal = point("0.25", 2).expect("a hover on the decimal's fraction digits");
+    assert!(decimal.markdown.contains("Rat"), "{}", decimal.markdown);
+    assert_eq!(
+        decimal.range[1] + 4,
+        decimal.range[3],
+        "{:?}",
+        decimal.range
+    );
+}
