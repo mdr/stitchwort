@@ -47790,7 +47790,7 @@
     {
       "id": 6292,
       "title": "[Sonnet] 'still checking …' notes name the definition being unfolded, not that an error is being retried; say 're-elaborating after an error at FILE:LINE' (SW-6256 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -47801,7 +47801,9 @@
       "body": "",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "f06906ca7"
+      ]
     }
   ]
 }
