@@ -47946,7 +47946,7 @@
     {
       "id": 6300,
       "title": "[Sonnet] Float's import cost is 36.7M steps against a recorded 21.2M bound that never failed under IMPORT_COST_PRINT=1; find the commit that raised it (bisect the import_cost test) and whether Float's load really needs Omega, List/Membership, Zip, Filter, SortLemmas, Int/Lemmas (SW-6263 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -47954,10 +47954,12 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Merged 8 Dec. Rise was Rat.toText (SW-6236) calling Text.padLeft in Text/Text.sw; padLeft moved to Text/Basics.sw. Float 35.8M -> 21.3M. Model result: Sonnet, worked, 3 min (est. 50).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "0b71089f3"
+      ]
     }
   ]
 }
