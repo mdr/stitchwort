@@ -1362,6 +1362,33 @@ theorem List.filterMapCongMem ∀ (xs: List a) (f1 f2: a → Option b)
     | [] => byComputing
     | [x, ..xs] => rewrite ef x (Inl byComputing), List.filterMapCongMem xs f1 f2 (y m => ef y (Inr m))
 
+--| A property of the accumulator that every step keeps holds at the end of a
+--| `foldLeft` if it holds at the start. Use it to carry an invariant through a
+--| fold, `q := acc => acc.size ≤ n`, say, when no single element matters
+--| ([`List.foldLeftHits`] is the version where one element establishes it).
+theorem List.foldLeftKeeps ∀ [q: b → Prop] (f: b → a → b) (xs: List a) (z: b)
+    (keeps: ∀ (acc: b) (y: a) => q acc → q (f acc y)) (start: q z):
+    q (xs.foldLeft z f) :=
+  match xs with
+    | [] => start
+    | [y, ..rest] => List.foldLeftKeeps [q := q] f rest (f z y) keeps (keeps z y start)
+
+--| A fold reaches a property `q` once it meets an element that sets it: if
+--| every step keeps `q` and the step on `y` makes `q` true whatever the
+--| accumulator was, then `q` holds at the end of the `foldLeft` whenever
+--| `y ∈ xs`, even if `q` didn't hold at the start. Use it to show that a
+--| fold which adds the contribution of each element, such as a set or map
+--| built by inserting, has the contribution of a particular member.
+theorem List.foldLeftHits ∀ [q: b → Prop] (f: b → a → b) (xs: List a) (z: b) (y: a)
+    (member: y ∈ xs)
+    (keeps: ∀ (acc: b) (x: a) => q acc → q (f acc x)) (hits: ∀ (acc: b) => q (f acc y)):
+    q (xs.foldLeft z f) :=
+  match xs with
+    | [first, ..rest] =>
+      match member with
+        | Inl same => List.foldLeftKeeps [q := q] f rest (f z first) keeps (rewrite same then hits z)
+        | Inr inRest => List.foldLeftHits [q := q] f rest (f z first) y inRest keeps hits
+
 -- These write `List.range from until`, not `from ..< until`: a file that writes
 -- a range needs `Int/Range.sw`, which every program importing `List` would
 -- then load (L-RANGE's hint on them is deliberate).

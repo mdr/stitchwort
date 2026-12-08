@@ -323,8 +323,41 @@ theorem Map.Tree.foldLeftOnto ∀ (f: b → k → v → b) (z: b) (t: Map.Tree k
         (Map.Tree.foldLeftOnto f z l [(kk, vv), ..Map.Tree.toListOnto r acc])
         (Map.Tree.foldLeftOnto f (f (Map.Tree.foldLeft f z l) kk vv) r acc)
 
+--| A property of the accumulator that every step keeps holds at the end of a
+--| `Map.Spec.foldLeft` if it holds at the start ([`Map.Spec.foldLeftHits`] is
+--| the version where one entry establishes it).
+theorem Map.Spec.foldLeftKeeps ∀ [q: b → Prop] (f: b → k → v → b) (xs: List (k, v)) (z: b)
+    (keeps: ∀ (acc: b) (kk: k) (vv: v) => q acc → q (f acc kk vv)) (start: q z):
+    q (Map.Spec.foldLeft f z xs) :=
+  match xs with
+    | [] => start
+    | [(kk, vv), ..rest] => Map.Spec.foldLeftKeeps [q := q] f rest (f z kk vv) keeps (keeps z kk vv start)
+
+--| A fold over entries reaches a property `q` once it meets an entry that sets
+--| it: if every step keeps `q` and the step on `(kk, vv)` makes `q` true
+--| whatever the accumulator was, `q` holds at the end of `Map.Spec.foldLeft`
+--| whenever `(kk, vv) ∈ xs`. With `Map.foldLeftToList` it speaks of
+--| `Map.foldLeft` on a map: use it to show the fold has the contribution of
+--| a particular entry (found by `Map.memToList`).
+theorem Map.Spec.foldLeftHits ∀ [q: b → Prop] (f: b → k → v → b) (xs: List (k, v)) (z: b) (kk: k) (vv: v)
+    (member: (kk, vv) ∈ xs)
+    (keeps: ∀ (acc: b) (x: k) (y: v) => q acc → q (f acc x y)) (hits: ∀ (acc: b) => q (f acc kk vv)):
+    q (Map.Spec.foldLeft f z xs) :=
+  match xs with
+    | [(k1, v1), ..rest] =>
+      match member with
+        | Inl same =>
+          Map.Spec.foldLeftKeeps
+            [q := q]
+            f
+            rest
+            (f z k1 v1)
+            keeps
+            (rewrite Eq.cong Pair.fst same, Eq.cong Pair.snd same then hits z)
+        | Inr inRest => Map.Spec.foldLeftHits [q := q] f rest (f z k1 v1) kk vv inRest keeps hits
+
 --| With the stored sizes right, a tree has `size` entries.
-theorem Map.Tree.lengthOnto ∀ (t: Map.Tree k v) (acc: List (k, v))
+theorem Map.Tree.lengthOnto∀ (t: Map.Tree k v) (acc: List (k, v))
     (st: Map.Tree.Sized t):
     List.length (Map.Tree.toListOnto t acc) = Map.Tree.size t + List.length acc :=
   match t, st with
