@@ -46,6 +46,60 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 8 Dec 2026
 
+### SW-6314: a `match` on a test inside a large hypothesis refines it opened one step; `arithmetic` finds a stuck call's atom without computing it again
+
+- **Status:** kept (Opus lane). Elaborator only (`matching/as_written.rs`,
+  `omega.rs`); nothing the kernel checks changed. `removeNewlyShape` and
+  `removeNewlyAdmits` are back to the plain proofs (SW-6311's
+  `removeNewlyPickAdmits` removed); `removeNewlyCounted` keeps SW-6311's
+  split (below).
+- **Profile** (`--timings`, `STITCHWORT_STEP_PHASES`,
+  `STITCHWORT_BIG_READBACK`, `STITCHWORT_MATCH_METRICS`, release, measured).
+  The hypothesis `removing: removeNewly store variable newly removed all =
+  Some next` reads back unfolded to 534K nodes: maps and sets are
+  quotients, and `Map.insert` unfolds into the proofs that it respects
+  them. A `match e: newly.isEmpty` first tries the search as written
+  (goal-as-written.md); with `removeNewly` opened one step it finds the
+  test, but check 2 (compare with the usual test's unfolded result) reads
+  the copy back unfolded again, about 1.3M steps a reading (2.6M for the
+  second `match`), over the search's fixed 1M-step budget. So it fell
+  back to the usual generalisation, whose copies and motive are the
+  unfolded 300K-node terms, read back again by `captures`, `parts`,
+  `compile_top`, `substitute_in`, … (64 read-backs over 50K nodes in
+  `removeNewlyShape`) and checked by the kernel (3.7 s). In
+  `removeNewlyCounted`, `arithmetic` also read each stuck call in the
+  facts (`sizeOf shrunk variable`, 222K nodes unfolded) three times per
+  occurrence: twice in `recomputed`, once in `atom`, 42 times per call.
+- **Change.** (1) `as_written::first` gives each reading
+  `max(1M, 8 × nodes)` steps, the nodes being those of the usual test's
+  goal and copied types (`first_budget`; a test's own `rewrite_budget`
+  still wins). The result is checked as before (checks 2-4 and the
+  kernel). (2) `omega`'s `Quoter` looks a stuck call up by its folded
+  read-back first (`Quoter::known`): one with no unknown that reads back
+  folded as an atom's value did is that atom, since it has the same normal
+  form; `recomputed` hands its unfolded read-back to `atom_read` rather
+  than reading it again.
+- **Results** (release, `check --no-project-cache --only`, measured):
+
+  | Theorem | before | after |
+  |---|---|---|
+  | `removeNewlyShape`, plain proof | 159M steps, 12.2 s | 16.0M, 1.1 s |
+  | `removeNewlyAdmits`, plain proof | 77M, 5.7 s | 10.4M, 0.7 s |
+  | `removeNewlyCounted`, plain proof | 682M, 44 s | 94M, 7.0 s |
+  | `removeNewlyCounted` + `removeNewlyShrunkCounted` (SW-6311 split, kept) | 0.5 s + 1.2 s | 0.5 s + 1.2 s |
+
+  `examples/accept/match-split-large-hypothesis.sw`: `dropShape` 111M ->
+  15.4M steps, `dropSizes` (arithmetic) 5.4M -> 0.8M; guarded by
+  `library` `match_split_cost`.
+- **Not done:** the plain `removeNewlyCounted` still takes 7 s, so its
+  SW-6311 split stays. What is left there (`STITCHWORT_BIG_READBACK`,
+  16M nodes of read-backs over 50K): `arithmetic`'s first read of each
+  stuck call, per call (4 calls x 4 atoms x 2 read-backs, 7.1M nodes);
+  later `match`es in scope reading the 300K-node hypotheses for the
+  occurrence test (6M); `rewrite nowLeft` (2.9M). A fix for the first
+  would share atoms across `arithmetic` calls; for the second, keep
+  hypotheses' read-backs between `match`es.
+
 ### SW-6311: the solver's `removeNewly` proofs split on its two tests as Bools: `Aoc.Common.Proofs` 69 s -> 17.5 s
 
 - **Status:** kept (main session, AoC). Proof-side only: statements

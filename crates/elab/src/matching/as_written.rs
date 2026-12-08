@@ -208,6 +208,34 @@ fn report_as(what: &str, outcome: Outcome, span: stitchwort_syntax::Span) {
     );
 }
 
+/// Evaluation steps each reading of [`first`] may take per node of what the
+/// usual test read back unfolded and would generalise: the goal and the
+/// types of the variables it copies. Check 2 reads each copy back unfolded
+/// once more to compare it with the usual test's, which for a hypothesis of
+/// a few hundred thousand nodes (`removing: removeNewly store … = Some
+/// next`, over quotient maps, SW-6314) is a few million steps, several
+/// times [`search_budget`]. Falling back costs far more: the usual way's
+/// motive and copies are those unfolded terms, read back again a dozen
+/// times or more as the arms are made, and checked by the kernel. Measured
+/// there at about 5 steps a node for a reading.
+const STEPS_PER_NODE: u64 = 8;
+
+/// The budget for each reading of [`first`]: [`search_budget`], or
+/// [`STEPS_PER_NODE`] for each node of the usual test's goal and copied
+/// types if that is more. A test's own `rewrite_budget` is kept as it is.
+fn first_budget(cx: &Ctx, today: &Today) -> u64 {
+    let budget = search_budget(cx);
+    if cx.e.options.rewrite_budget.is_some() && !cx.e.unit.loading_prelude {
+        return budget;
+    }
+    let nodes = crate::search::size(today.goal_term)
+        + (today.copied.iter())
+            .filter_map(|&l| today.type_terms.get(l))
+            .map(crate::search::size)
+            .sum::<usize>();
+    budget.max(STEPS_PER_NODE.saturating_mul(nodes as u64))
+}
+
 /// The generalisation as written, if it found something and passes checks
 /// 1, 2 and 4 of the module's list (the caller makes check 3). Whatever it
 /// solved or bound is undone either way: what it returns are terms.
@@ -222,12 +250,13 @@ pub(super) fn first(
     span: stitchwort_syntax::Span,
 ) -> Result<Option<Written>> {
     let mut outcome = Outcome::Failed;
+    let budget = first_budget(cx, today);
     for &reading in readings() {
         let g = cx.g();
         let snapshot = Snapshot::take(cx);
         // Each attempt with its own budget: a failed one costs the next,
         // and the usual test, nothing.
-        let mut remaining = search_budget(cx);
+        let mut remaining = budget;
         let tried = g.machine.budget.limited(&mut remaining, || {
             search(cx, exprs, Some(today), goal, base, skip, reading)
         });
