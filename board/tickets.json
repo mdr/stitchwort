@@ -47480,30 +47480,34 @@
     {
       "id": 6275,
       "title": "[Sonnet] Point hover on a bare numeral returns nothing (only a selection gets its type); rat-literals.md §7 says a numeral's hover gives its type: make point hovers on literals show their type (SW-6227 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "lsp"
       ],
-      "body": "",
+      "body": "Merged 8 Dec. Model result: Sonnet, worked, 35 min for both (est. 40).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "cf6344feb"
+      ]
     },
     {
       "id": 6276,
       "title": "[Sonnet] byComputing failure on Rat says 'first difference at .num: 3 vs 1' (a record field); for types printed as values (Rat), report the values differ instead (SW-6227 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "diagnostics"
       ],
-      "body": "",
+      "body": "Merged 8 Dec with SW-6275.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "083df938b"
+      ]
     },
     {
       "id": 6277,
