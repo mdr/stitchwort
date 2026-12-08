@@ -48131,7 +48131,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Timing files from the AoC session in /Users/Shared/sw-6310/: t1.txt (cached, 1.9 s), t2.txt (after the one-line edit, 98.5 s), timings7.txt (the --no-project-cache run before them).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": []
