@@ -47902,7 +47902,7 @@
     {
       "id": 6298,
       "title": "[Opus] error-retry-cost.md: add the whole-body retries (variables_retried, settle_retried, local_retries in lib.rs; ×5 on the repro) to §2 and the options; look at pure_first firing twice for one error (infer then check pass) (SW-6293 findings)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -47910,15 +47910,17 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Merged 8 Dec. No recommendation changed; dated updates under D4011 (memo lives for the whole declaration) and D4012 (local_retries exempt; it rescues in std). Model result: Opus, worked, 8 min (est. 30).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "3c710cc78"
+      ]
     },
     {
       "id": 6299,
       "title": "[Sonnet] retries.rs: count the two root retries in lib.rs's definition-group loop (make_wanted_cost_times ~4245, the retype_total re-check ~4257) to confirm the ×3 at the root and pure_first's doubled fire (SW-6298 finding)",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
