@@ -1,5 +1,23 @@
 -- Chapter 6: a tour of the standard library.
-import Std (Array, Bag, BiMap, Each, Either, Int, List, Map, NonEmptyList, Nat, Option, Rat, Result, Set, Text, Vec)
+import Std (
+  Array,
+  Bag,
+  BiMap,
+  Each,
+  Either,
+  Float,
+  Int,
+  List,
+  Map,
+  NonEmptyList,
+  Nat,
+  Option,
+  Rat,
+  Result,
+  Set,
+  Text,
+  Vec
+)
 import Std (Graph, InfiniteGraph, UndirectedGraph)
 import Std.Each (each)
 
@@ -175,6 +193,9 @@ test "shown" := "${half - Rat.one}" == "-0.5" ∧ "${third}" == "1/3" ∧ "${Rat
 test "divided" := half.div third == Rat.fraction 3 2
 test "whole numbers" := (Rat.fraction 10 2).toIntChecked == Some 5 ∧ half.toIntChecked == None
 test "in order" := third < half ∧ [half, third, half].toSet.size == 2
+test "whole parts" := (2.5).floor == 2 ∧ (2.5).round == 3 ∧ (-2.5).abs == 2.5 ∧ (-2.5).sign == -1
+test "text" := Rat.ofText "0.75" == Some 0.75 ∧ third.toDecimalText 4 == "0.3333"
+test "doubles" := Float.toRat (0.1: Float) == Some (Rat.fraction 3602879701896397 36028797018963968)
 -- end rat
 
 -- begin nonempty

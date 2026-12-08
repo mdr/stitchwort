@@ -1,5 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
+assertion_line: 455
 expression: lines
 ---
 Main.next 045ddbf8ae8be7e9701e3514ebc551f30c906103ef59f35caca33b7b8c9b46f7
@@ -46,3 +47,14 @@ Main.test "a negative decimal next to a Rat" ef340ef69ec1ce7dea66930bf77024ee0e6
 Main.test "methods on decimals" 890cc3906bc37f5e07a7accdc13461aca8b53df266461517c2598b4e270a7520
 Main.test "a Set of Rats" 4c1dce0078a476cd12d93609076fb6928f1e46bffd78901aef945a050444e804
 Main.square 8897232d0b8bd724faab76e84451e4b3a9ec72a40aa74a2f3954bc3427d7347e
+Main.test "floor and ceil of a decimal" 11389fb6748752d4a79f1b2dcade34bc626c6a1077e1c128c53b2a779d098afc
+Main.test "trunc of a decimal" 0f2b1c8d65c0674afd2af15b65d43b85101ef00245319513c4171545e752d7ac
+Main.test "round of a decimal, a half going up" e8b1804cecf11f212b7e25c7c8c3ab9709cffa175d2dcf2ffee7d086f7fe58b4
+Main.test "round agrees with Float.round on the same numbers" 7a4353e7cd63f82a789a586c1cd267a6a77c21db768fe4c1b45850e4c3cd98ce
+Main.test "abs and sign of a decimal" 2db0dd9b39888220cb695774574e265ba627763e69d300cc15aa666cdebcb061
+Main.test "ofText" 65e403da289b007bbf2158edef5c1402d3ecb8790ad24109d9e204a16b4a4b1d
+Main.test "ofText reads back toText" 75a11c96c392e156beb37c29020df91c2a9a35a2d2ca90196f171500279e0ea8
+Main.test "toDecimalText" 30809dfea2c9352ff2b0394422df227a4f7fcb1642aa85139136b0f2e4bff37e
+Main.test "Float.toRat 0.1 is not 1/10" 1c07ee0b9b79ece2da79a8537282cc346cb3fe001dc127d77bc2f447944a986b
+Main.test "Float.toRat has no value for the NaN or an infinity" be15a2628381bf35a2a194be86149e8d70b520fb780dddc7a866b5dbf3671f21
+Main.test "Rat.toFloat rounds to the nearest double" e0aa1a7301407fa777ded2677952c34efd7314179476461ae99c980a5a59bc01

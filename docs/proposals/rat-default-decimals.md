@@ -69,8 +69,9 @@ to support a conclusion.
   it (`rat_leaf_decides`, `numbers.rs:2076`) **[read]**.
 - A decimal literal makes its file depend on `Std.Float`, whether or not it ends up a
   `Float` (`crates/elab/src/module.rs:4867`) **[read]**.
-- `Rat` prints as `3/4`, `-1/2` or `5` (`crates/elab/src/std/Rat/Rat.sw:251`). It has no
-  `toFloat`, `toDecimalText`, `floor` or `abs` yet (SW-6229, backlog) **[read]**.
+- `Rat` prints as `3/4`, `-1/2` or `5` (`crates/elab/src/std/Rat/Rat.sw:251`). It had no
+  `toFloat`, `toDecimalText`, `floor` or `abs` when this was written; SW-6229 added them
+  **[read]**.
 
 So rat-literals.md §4 was wrong in one place: "`let h := 0.5` followed by `r + h` makes
 `h` a `Rat`" holds for whole numerals and not for decimals. SW-6226 recorded that as a

@@ -94,3 +94,31 @@ test "a Set of Rats" := ([0.5, 1 / 2, 2 / 4, 0.25]: List Rat).toSet.size == 2
 
 -- Ring identities with numerals.
 theorem square ∀ (x: Rat): (x + 1) * (x + 1) = x * x + 2 * x + 1 := algebra
+
+-- Whole parts, absolute value and sign, written with decimals.
+test "floor and ceil of a decimal" :=
+  (2.5).floor == 2 ∧ (-2.5).floor == -3 ∧ (2.5).ceil == 3 ∧ (-2.5).ceil == -2 ∧ (2.0).floor == 2
+test "trunc of a decimal" := (2.5).trunc == 2 ∧ (-2.5).trunc == -2
+test "round of a decimal, a half going up" :=
+  (2.5).round == 3 ∧ (-2.5).round == -2 ∧ (2.4).round == 2 ∧ (-2.6).round == -3 ∧ (0.5).round == 1
+test "round agrees with Float.round on the same numbers" :=
+  ([2.5, -2.5, 0.4, -0.5, 1.5, -1.5, 3.7, -3.7]: List Float).all (d =>
+    (Float.toRat d).map Rat.round == Float.toInt (Float.round d))
+test "abs and sign of a decimal" :=
+  (-2.5).abs == 2.5 ∧ (2.5).abs == 2.5 ∧ (-0.75).abs == 0.75 ∧ (-2.5).sign == -1 ∧ (0.0).sign == 0 ∧ (0.1).sign == 1
+
+-- Reading and writing a `Rat` as text.
+test "ofText" := Rat.ofText "0.75" == Some 0.75 ∧ Rat.ofText "-0.75" == Some (-0.75) ∧ Rat.ofText "3/4" == Some 0.75
+test "ofText reads back toText" := [0.75, -0.75, 1 / 3, 5, 0.0009765625].all (x => Rat.ofText x.toText == Some x)
+test "toDecimalText" :=
+  (1 / 3: Rat).toDecimalText 4 == "0.3333" ∧ (2.5: Rat).toDecimalText 0 == "3" ∧ (0.125: Rat).toDecimalText 2 == "0.13"
+
+-- Between `Rat` and `Float`: a double is its exact value, with no rounding.
+test "Float.toRat 0.1 is not 1/10" :=
+  Float.toRat (0.1: Float) == Some (Rat.fraction 3602879701896397 36028797018963968)
+    ∧ Float.toRat (0.1: Float) != Some (1 / 10)
+    ∧ Float.toRat (0.5: Float) == Some (1 / 2)
+test "Float.toRat has no value for the NaN or an infinity" :=
+  Float.toRat Float.nan == None ∧ Float.toRat Float.infinity == None
+test "Rat.toFloat rounds to the nearest double" :=
+  Rat.toFloat (1 / 10) == (0.1: Float) ∧ Rat.toFloat 0.5 == (0.5: Float) ∧ Rat.toFloat (1 / 3) == (1.0 / 3.0: Float)
