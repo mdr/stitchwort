@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Flag 3fa36d075172f7115cb4c2c95ced87312a3abfcb4c7d267875c2fb8bb7efb936
 data Main.Flags b2b79e0774644fdde32bc6d8f321c1d99d66a99e7b3143df085e80e89555cca4
@@ -59,6 +59,7 @@ Main.Flag.%mem%0 d3f6b9647c03ee047f3b9a006d887caa8a0648a1addbd162f48e280d679b5e1
 Main.Flag.%cover 365c2fe5e1b698f1edc62332e0a6b44aab07b7ed3abd549a24e2703c1662ea53
 Main.Flag.%complete 3ba8521f407e983925fc54dd8d9d3950e42ccbe6ecaa5f7a29eb00fda62ffbc7
 Main.Flag.%instFinite 2aee8b24d94965c126c4e820a151221262d3fe16f588e6d9f1f27bb05d67e976
+Main.Flag.iso d2ac999a28cbee54d2aff88e735ebe608af97f4282a4e4871d31bf7b5b45881e
 Main.Flag.b.update.b.%match1 0183763ce9a0a8aca297bafa69c38330c77c880888174c136410429519d88fbd
 Main.Flag.b.update.b 220f104aaeee98d7df198b2f853b6de95d0c5c598c1d54a8e0ce794f964990cd
 Main.Flags.n ec8c727e78781a52240b5d1c3ad6bd96952eb00fd192b39af840d7d56238b03b
@@ -82,6 +83,7 @@ Main.Flags.%equal 9f867bab8ef1a54f7e0f9076c3f2b0d92384179ae652388fa9dd160524d2d7
 Main.Flags.%flip 82874f7d61f563ed17c7926a7308104d2552615cb2d508111fd25710091b0c1f
 Main.Flags.%trans 8fa5420870332be4d55543622e49040b84d5b4b0f9bc640ec6cb529d3b86b00b
 Main.Flags.%instOrd fb329bb4393b5f0adfab2248e820528dc3a3c1176bf33c78bf72aa7bb96db38f
+Main.Flags.iso a3e1136e5d386e635793c736d07509f3846b8b4313a4372e33788c50063f1eb3
 Main.Flags.n.update.n.%match1 a68ba1b167493fe68f42fe07a170dabfe4183469ce75f0ed2be3381b59e7b976
 Main.Flags.n.update.n 5c72ff0d0bbc9003a5f920204c6aa5fa062278b58d7baebd04e7623a24a9cdff
 Main.Flags.n.update.b.%match1 a68ba1b167493fe68f42fe07a170dabfe4183469ce75f0ed2be3381b59e7b976

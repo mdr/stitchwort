@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Shape d8695c0e978dc7ad070302e1df65c5d6822e7686f5473026b4d145475ed36017
 data Main.Item fd9b6def53d1661265591dcc18b3659e986de06b6ba11bcc791f2308e16042be
@@ -70,6 +70,7 @@ Main.Item.%equal 8cdc061ffa6ed1cefa7c9823152f0d2deca8d229c3ced3a71bbfb9f7e27b2cd
 Main.Item.%flip df2068b92e8f2e444c76ef2a7dca74401696ff5d5e9c937395110a5a927f968f
 Main.Item.%trans 2a8e1c29a1b4eb38fef58c73a1e40d6229dee794887c09034e5634f84d1c2c45
 Main.Item.%instOrd ebb8766b5afc1463c3512b19dcc67eb6d4443743ba6f7f13135d1faba36995eb
+Main.Item.iso 31e15185d92d4717fc5569dda8472fa26e342426f5f52a23fbf23c247a571e21
 Main.Item.ext 08a519c892e78d6da923156db4786e5034568d888745a1459f942a98548d76c8
 Main.Purchase.item 7e8a05c403d6d58271dc1d0e1fc987f533188cf0b29049bcf50616b85ced3f2e
 Main.Purchase.note f726178f767ea91c04e0b708cc17498ff9d941bffdbce4e8051764d0f13b5848
@@ -92,6 +93,7 @@ Main.Purchase.%equal 5015f05ba3be590ed369bd46388224624eb30ced2845c463d9d9938bef7
 Main.Purchase.%flip ea36dfd65e5d93d3521a088323df580bb4d62e27553d97a4a3b655a2f1d4bad9
 Main.Purchase.%trans 9ff1e6022e8e1b2ee00b57ca5739ef25e67748549d628aa72cb3800a45487218
 Main.Purchase.%instOrd f9f71b57c59235193ac9edfcf6a7ad021976e4c16601059dc6ffcb2abb573e5b
+Main.Purchase.iso eb63baee2fdb1fd99f820fb64e7b92a5af76b8379601f0b9cc44eaa7fd35115a
 Main.Purchase.item.update.item.%match1 6a6f63fd57cf172f8ca0181a514c099fb41955d8850e93d4b0d176b4d2c126fb
 Main.Purchase.item.update.item 0dce5db16780cccd3f1bc9a20e30996b04369b434d322df0882aad73ec08dff1
 Main.Purchase.item.update.note.%match1 6a6f63fd57cf172f8ca0181a514c099fb41955d8850e93d4b0d176b4d2c126fb

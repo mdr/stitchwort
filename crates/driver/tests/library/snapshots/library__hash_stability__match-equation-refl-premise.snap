@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Slot 0ef58d2fe29a7b0527940269a74cb30ccc1c17d9ad91eccec4c0429badcc9641
 Main.Slot.field 480de22cb0e020eed10442967bbfd34c7aa04df069b0ef63727e533b54945c1a
@@ -24,6 +24,7 @@ Main.Slot.%equal 12a78aa7b8f785f37b38371827ee112af4cb7149dfc2a04441cef3bd01a502a
 Main.Slot.%flip 03133d79d6aeee4a5a2822381a2f39dd9c9a1c2d8179693abcde29002e8a0f60
 Main.Slot.%trans cadc30e2ecfdf72c8e64b716438bb7e5b7ab8e56bf343e57b1d1f26a53cbb45c
 Main.Slot.%instOrd fc011fae4b4dba84a55ecd701f3062c2943bc2d769b1117bdb02eee2abd7374f
+Main.Slot.iso 4642456258eed3154c56864df1288ede2e4c8531ed9d5ad0039aa43779f4745b
 Main.Slot.ext 78391fa633285b1bae4fda89fa1df853c7596397c9242df3f88a7bdba189a83b
 Main.width 9b11d11ac22f4bc91eab4eda3a1845768118f02dc3bc88d11eb968ee17211c3d
 Main.width.eq1 ee72a70bdc648700a0a714b94e85e7f3bfff7c3d75b4bfc9f7e1a339e08bef8c

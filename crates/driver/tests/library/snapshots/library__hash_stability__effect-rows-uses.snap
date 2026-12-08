@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Log 81059c4c5dcce55d38b91d239bd3d30e0cf21e8686fe7ecd2e6d51d19ebdfe22
 data Main.Tagged eefba2d396b5daff93c54f018a1cec894e9d764303d85b4d3e5b633e5eb36b02
@@ -38,6 +38,7 @@ Main.Tagged.%equal 1df3f4681ba6670131bf5ebdb2f796e4fd369b4b9968e112feb51de2a7bc4
 Main.Tagged.%flip 1e89d65dce57da1998deba34597b0bf5771a96d3ef39d32ef56dc8fec2888bbd
 Main.Tagged.%trans 461bdd7e3116c42094c7b304de18c875d78da855527ef6bd4384d04901f81906
 Main.Tagged.%instOrd ffe61d71102e7380b4355fd6d2ea9f520ea81f1729934584d54fd086c4b8c430
+Main.Tagged.iso f103230d63079de49c07af099024d9076cdcc551d654810d165dff47e643b842
 Main.Tagged.n.update.n.%match1 a4754f1808a15c7d39448dd7d9ceaff48c074c4eea60019dd1cee0e962d489eb
 Main.Tagged.n.update.n 42de22e37fd8f7237c0f9ce55113868725b902c883956a79249de14b402b46ee
 Main.answerOf 0f3cf92002eaeb187e693e649cc4cf7a568d86f3e6c28e4ebcd620c73280e066
@@ -73,6 +74,7 @@ Main.Hit.%equal 14385fd3d3835e056c4f118c7fbcc858d750e6d5e3eb692385efc81920687a41
 Main.Hit.%flip 9e64bb72c05693732e127648d2e9559cbdf372f4f02ab018764cc256df449657
 Main.Hit.%trans 8e149e2423f2ad949b9bded1f3d30041b1bab0dab3f4cc8c1e777273585981d1
 Main.Hit.%instOrd cb5ead5021c93eb1a48a52625bd0dfddaeb0d68357301259737fc3ae1eddbf5b
+Main.Hit.iso 1c77ab8658b02f16536b03e99fdb37da5fae55f805478976ab56845073a48def
 Main.Hit.ext ee58889506f62a40b48106923311e149bf0dc69496a1f57ce26d2e5f912775cd
 Main.prefixed 529cae7a7175bb74c10419271ecb2dd5d900cb4324a31512769a36e79cf82622
 Main.test "a constructor with a record literal, in a computation" 046fa042e94d0ff19b4638b420c90e0e3e95fc9f472a1f2fcaa672fd20acc562

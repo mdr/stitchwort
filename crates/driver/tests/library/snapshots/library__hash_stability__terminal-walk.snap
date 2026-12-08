@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Position db747cbf0cb136d27f1a5f306e0b8dcc3087e30dc362ecea4760b9dc442eb481
 Main.Position.column 80d94bc750ad374f232822e923cbf316e8ebbae5f2f18e63b81d7723de6727b8
@@ -24,6 +24,7 @@ Main.Position.%equal 4dcd7edcb20e1a18a9d1f87ff9deaad5a28ef4faf10b42cd3d1d03b80ed
 Main.Position.%flip 4f895b2d844c335e1cede53a725acbfa6e170a133b05fdb99a93963998601a79
 Main.Position.%trans 758b35da454d03dbb3b2ba82ad01634924774d59e920c30e926cab508e1cf6a2
 Main.Position.%instOrd b3393668961023b59316c24ce412f38ca301923f914186a304079fb213fe9aa1
+Main.Position.iso 02581e0d6c48214e99bfe038ff0103067c8a5f3a3371a8f162f74ae41cb30791
 Main.Position.ext 276e86c40064f294f5343977389f90e11c962338ac13c934c203e867b7f0cc16
 Main.roomWidth 9998cdf51375dbdd249dbfda00bf2112fe4311b7de70a023e67cea5ed04057e0
 Main.roomHeight 154701bc9d68e75e1696aca987b094864c8cb5469c17db320473504afb07ba7e

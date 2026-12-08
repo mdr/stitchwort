@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Tally f218a7340466c82479f2d0e0c60613f205b4f9a4c170711fadd59ab7f37b43d5
 Main.Tally.seen f7a8b1bdd2cc27668d92b9ab0e73021bad943e189fd5cec315e9e82b555d7b96
@@ -24,6 +24,7 @@ Main.Tally.%equal e50bc75c2c9721ad18f0bf3a69d47fa75bea5a80955c16d22d5eaa6efa87da
 Main.Tally.%flip 4c7628914796c9cb19fb21bd4bdb35036d6e64b79c650a77e385c356894ff237
 Main.Tally.%trans 27cb2425f718a5f95dff9bdc5049d451f33c4299c20d55a99df4f9161a3dc97e
 Main.Tally.%instOrd f817a14d0eaa50152770c853f9999c6835d5b6a64a23e478eb8813ad0ebf0dd3
+Main.Tally.iso 9f893877a8801b4196de7dc53f526cd70448a4780125bbe1bcf3e7384dcdbdbf
 Main.Tally.ext 4cc3c928aadb53a79809d48659a04986412ea82eb73137c7c61d6b0dbab62d04
 Main.count 2b59b4d772f41a6d4060e154036119ed1a494bc48fca0e5f8670428f8377c9ab
 Main.count.eq1 3e745eccea855c7e0ae4536c833bc7b15fe13969767a597962942f27c948ba6a

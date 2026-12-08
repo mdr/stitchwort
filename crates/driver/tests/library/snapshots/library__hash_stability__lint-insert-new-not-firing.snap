@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Set e709eca0b5c48afc17f41bdb484a7243233e55ebe68ae4205495b610a0b5f7de
 Main.Set.items 4ae3c15090fb991cca106ab3ba3658a3202850eac44448b7f23bf8f876941ac6
@@ -22,6 +22,7 @@ Main.Set.%equal 33e4ea9a7fa4a679fdce2cb4c4c5ceb5f8a4e45cf11292ba4727100f880f1711
 Main.Set.%flip 870824f849b49f5130f2a0b568f4ce348620f0a944045308b47916ab54f193a9
 Main.Set.%trans 713c5a6527b1212fe04dc491f373eca98931509fd5e476fcb55dc2689fa61809
 Main.Set.%instOrd dd779f3a51cd464febacbc0a6bb5ed002617c6c09c0cc60d92ac58862d4fa032
+Main.Set.iso a8350539ad3c63abaf2d7ff29952a10b605f7af095aacca818cb71b6a8b1f9be
 Main.Set.items.update.items.%match1 16a90c6782519b93a47ee011a91019d0da856ae0931a0b0f072b967f69cda675
 Main.Set.items.update.items 2a359bb1068b1a31b1518a3e5208360d4292ed5129245c5a47d4ca4c78385461
 Main.Set.contains 812eb7607ee4a70235e471d90c2289558b97abc5e2e2dab86b48180d6888d9a4

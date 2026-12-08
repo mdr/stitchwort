@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Velocity 28e0f01f39e5453259b5e6b4ccfd9b94f661cd0c7d4d0f0a29a72916ce44ff12
 data Main.Tree 951153d813b60e751e2cdbb16429c156eca1b077617e6ddf86f54c569da19b8c
@@ -25,6 +25,7 @@ Main.Velocity.%equal 964e01d6997623f9f39edd486d00d022c4c2ac64999436d56ca42170ec4
 Main.Velocity.%flip cfeb3f417f6f7599b9f3c5a4db3a05747d0991e5772599c034a14cd4755a9eba
 Main.Velocity.%trans f4af284d73e7e8b9ba5d35d831d65204c83aff33926fd1997975350d5d09d89d
 Main.Velocity.%instOrd c6193b784722ee34b5c264deebe3843338b8cee33775c2c5cd7d01f16f9748b6
+Main.Velocity.iso 4db4b02929c6adf6dff5becf1722dcd80958f0f5628f266c6f6d93acf8ff84f7
 Main.Velocity.ext 6639d5f12d0c828a5e28af25d25e8dc42305115c46be7c090776c4111aa7bacd
 Main.velocities cb7bef939bcbf76671ad6a361cd8b7d6fbd73dd0363ee0cf77623f2640eda543
 Main.test "negative kept" c2dd8f637b8a511593207cc454e582d9a553c3ad072a1f1d259882684533e2f4
@@ -73,6 +74,9 @@ Main.Tree.%m1%flip 62d08eb4c7ed236a56e3433e18c0ee06a89af860f274436856c9f895858f8
 Main.Tree.%trans dffa8e81ee5a8f39ad87f8b3ea25b02c983056e04300b83a52c3c69310929374
 Main.Tree.%m1%trans e735fe490f0da35293f21942d5e14e0b5911a14ed441583c5d858739a8e6573c
 Main.Tree.%instOrd be894230486c1e96fb2b5b6d89d58f9dc04d21a9f53ee95300a6d60a51d6f060
+Main.Tree.%iso%to 762fb8294c8b83f2abdae0df699d74dd9340a288bcf87b86b727321e7312a3fe
+Main.Tree.%iso%fromTo 506ed1eab26e2529b6f092459f3a87682912ef357250903d2aea90f2f87ccc6e
+Main.Tree.iso 36b0b90c2e0353eb2b8bba3ccf7818d6f880ebf209c9fdd01dabf19fca0f7de0
 Main.Tree.size 80923c448c593406941af6a8187bf0e88f8e828d744966c28e572cb1cbe39445
 Main.Tree.%m1%size 91d16cdd3ebca94c289221f5fcefbf93974600e09e978a168b2bd7c11767e70b
 Main.Tree.%m1%sizeMem 608c5fed6d387ee2fb485cfc238df3f24012d5fcb3d9efef29f15763e2dc0941

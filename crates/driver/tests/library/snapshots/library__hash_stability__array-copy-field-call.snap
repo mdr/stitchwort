@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Table 118e460f9707b8fe7c50b6864148d12a7c259a6e1c245372a1f75daedfa327fe
 Main.Table.cells 9a426c2fc2ba63d49e86c64aa490d36e8a3050b0a5690e3b9e5fc6cc5e949b86
@@ -24,5 +24,6 @@ Main.Table.%equal 0c51d4a3ef43db7321cadc2a710b1bdabf1bcd0fd3cccad82345c44b47c235
 Main.Table.%flip 80886a3f891f420d452b8d33818bda238f875cd73651cd4033ecbf355784a369
 Main.Table.%trans 1ff919db4abef0898c70902ea6bf293ed909b57ec59a501962992985398c9eb6
 Main.Table.%instOrd a6fb16254bb4c058798637cac9d97a219dd174bcd48ce9f67f7940f5bf9342a9
+Main.Table.iso 451ff2095d37f7666dea8a620a58e9433e03932523cadd5c14fc8273203572a1
 Main.Table.ext ca7067d95b0d04d7a455a857fec88c2bbdbb5889095a379587e936d84fd05b8b
 Main.markKeep bb85d3d4e32b4c50daf2d57f6c856f459194c1507507592b62d34f094a6b275c

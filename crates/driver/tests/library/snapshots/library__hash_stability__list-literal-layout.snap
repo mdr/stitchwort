@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Person 7ef823eb5d0be4f494678189439c6b2e378badc6766e0713f3f7df9bf88f95cd
 data Main.Pet 91701e03b60b50c2cdc0321aa7678f7c8de21bdd57f463702aec16bb832c2a44
@@ -26,6 +26,7 @@ Main.Person.%equal 7d2fda38675a0bd0158662ee26324e19a49868cbe81df74805a81c4d56dcb
 Main.Person.%flip 81baec64d0db06aa33b755ef57ed2fd5e4ad1fc3bc92511de8c0fdd09f954632
 Main.Person.%trans f227813072fe473160e94af0238feaa1f24c294d3b379ce3607cc28372facf61
 Main.Person.%instOrd 0b6be70a2592777691f78e3635b957fc9c4656ebc7840d884ac73e6de901d650
+Main.Person.iso 61d63dcb4d40bad1495c39855ffeecd39481f00f093dd0652fd4c357ceacdd54
 Main.Person.ext b02faa64fcccfefe4e1d136ddbfcd44b3c3846861e2308c27326dad1ed3eaee7
 Main.ann 9e6f11b86970e07448f028f59de581dab5463a66f865fb991a569b4d2f3029a4
 Main.grid 55cd984af5eaa53a2656adaf12c3d357aa3df430be3e4ce73ddd499b4b15f7a0
@@ -54,6 +55,7 @@ Main.Pet.%equal a4adbdd20aead0a27e75f9d45763d55759938027a5d7385279c4474755048298
 Main.Pet.%flip 5d0f576d52c8a68a66c484a20abf90e7e7a6660807bebc0ea3cdb4a05727adfc
 Main.Pet.%trans 5ca1884ddc3bec47f468430cf890853d7115dec4658c20f798770c136f64744c
 Main.Pet.%instOrd 1291f61b5ababb5c8893868399e921785269344cb824a758ee3c8541ddc2ff32
+Main.Pet.iso 8e2d70e51287629f2440b69e02340bd34662cd6a73c28edf5cc40cd6931ae61b
 Main.Pet.ext fa8c53ce4cc4f447c72ff9171e828f67c8d712f7c0ec4dc157c3d68ab2a85f1c
 Main.bob 05329aae55ac596b9e296cc0c5d0fd6ed642ad0ee3927d85b5c7fbdbb6dd0adf
 Main.first 505c6f9b06e11ec388dc189714a6f582badf1623e3dd0e15575ef76a1e75c6a4

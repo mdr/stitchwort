@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Wrapper a238da0d538981c1ad9ae16e302d1a72ccc13705115b8992ae2b9c747060c985
 Main.swap d29c861c1e4fa04e6769810c40a6b6fd466622c094c4de1dbb93fd633a33b21d
@@ -35,6 +35,7 @@ Main.Wrapper.%equal 730809805eaa0d6510cfd7c304ddc8d5819c359d4b197caea8577a4ed18b
 Main.Wrapper.%flip 06e87f264f5d62a0555c4e2e58b44628ab9b93e206e1c4055a11e474d1d6abd0
 Main.Wrapper.%trans eb0a075f7a3126610ded30cdf771cc36929487daf57051c959c7809f1c26514c
 Main.Wrapper.%instOrd 4a2528d25384829278dc0e66ca4745544dc7b4d04fb98f249e1af923cdfcd34a
+Main.Wrapper.iso 8455299194c7b2503526d0740c41131ce49f92ff67ecfdf89d8ee18b9790b12c
 Main.Wrapper.inner.update.inner.%match1 60f20216adf5fc8be7b99a05b911e47c6cc63513a57db5db087120c8bc73e39d
 Main.Wrapper.inner.update.inner 6b4d5236484fe0dd8e2674af2b7319e538ac47bffed0df279223ea63af5c6d69
 Main.wrapperIsItsField f6eea78346394ded9b74bf34bc249664d7ca2e48737e89828b25a08aba6cae3f

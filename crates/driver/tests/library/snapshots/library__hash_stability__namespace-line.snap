@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Demo.Point 58b3b1281c7cf03dbcf3424a2cd09df87e1ee6df44ccaa70494eea17d8835f90
 data Demo.Shape 8b8ba7686b67d1ed20b9a14db3852f42ebef6c2b2a85708c0ba7cfd7aba9ac94
@@ -26,6 +26,7 @@ Demo.Point.%equal 3d4b6967e5f922afc8e3172876c9ecdd9a01c19af277442692f37f88cf2ab0
 Demo.Point.%flip 96cecbf088256a30b8f826d89ff37486888210633446549b875be3d66cc497c2
 Demo.Point.%trans 422b645b79c76e6d973017953d9ed4bb8e29fb822072cc316805e8da13cce314
 Demo.Point.%instOrd 01752be0f86b33b7d8c888d9f0d8fed59aade02d99c5e06b8a9dd24e434bcb1b
+Demo.Point.iso 3e044fda0872d49084254dd86aae0fe464532c8209d747fdd1162a77d1122bc2
 Demo.Point.ext 303ddeba9cadc40975faddf18867dbd1982e245d9f4066352c97683de676de90
 Demo.Shape.%tag d6bd2077aa7c320a00a166282958f5201a37855530133f142839a24771dfabaa
 Demo.Shape.%Square%0 27c8d32290426e3d4dce6985eedc606421187a7df36fc741d3be87ab9c0dce31

@@ -1,25 +1,15 @@
---| `Iso`: two types with the same values, a way across and a way back that
---| lose nothing. Handy for giving a record the structure of a type that
---| already has it: a `Point = { x: Rat, y: Rat }` is `(Rat, Rat)` renamed, so
---| `Add.transport`, `Sub.transport` and `Neg.transport` (here) and
---| `VectorSpace.transport` (`Ring/VectorSpace.sw`, where the interface is
---| declared) carry the pair's instances across in one line each.
--- (docs/proposals/multi-parameter-interfaces.md §6; SW-6266)
-
---| An isomorphism between `a` and `b`: `to` and `from` are inverse, in both
---| orders (`fromTo`, `toFrom`).
-type Iso (a b: Type) = {
-  to: a → b,
-  from: b → a,
-  fromTo: ∀ (x: a) => from (to x) = x,
-  toFrom: ∀ (y: b) => to (from y) = y
-}
+--| Instances along an `Iso`. Handy for giving a record the structure of a
+--| type that already has it: a `Point = { x: Rat, y: Rat }` is `(Rat, Rat)`
+--| renamed, as its generated `Point.iso` says, so `Add.transport`,
+--| `Sub.transport` and `Neg.transport` (here) and `VectorSpace.transport`
+--| (`Ring/VectorSpace.sw`, where the interface is declared) carry the pair's
+--| instances across in one line each.
+-- (docs/proposals/multi-parameter-interfaces.md §6; SW-6266.) The type and
+-- `Iso.flipped` are in the core (`core/Equality.sw`), since every record's
+-- `T.iso` is one (docs/proposals/iso-transport.md §2, D4016).
 
 --| A type is isomorphic to itself, by the identity.
 def Iso.refl: Iso a a := { to = x => x, from = x => x, fromTo = x => byComputing, toFrom = x => byComputing }
-
---| The isomorphism the other way round.
-def Iso.flipped (iso: Iso a b): Iso b a := { to = iso.from, from = iso.to, fromTo = iso.toFrom, toFrom = iso.fromTo }
 
 --| Two isomorphisms in a row: first `first`, then `second`.
 def Iso.then (first: Iso a b) (second: Iso b c): Iso a c := {

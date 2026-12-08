@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Limits 060c5d100061332848378d5fb1cd2e6c42f27aff99e9715b29c6c377e78ad69a
 Main.Limits.bytes a963b61b4288972fb376ed080e68b948a5e7fc3856f1a93d792383fe3ceff104
@@ -24,6 +24,7 @@ Main.Limits.%equal 244994684ab7d71cdf841df8eed48a9569b7131b5917da34ee6b6a1e49dfc
 Main.Limits.%flip 75d09b21443072673077973e66e6cdd11776dc9a86bef45d89b29883579b3fac
 Main.Limits.%trans 9c6f00d78e5a74475844ef97bcf6a5e64f0e14df5ada56687be8bd619070517a
 Main.Limits.%instOrd a0ab12d585fab061a352ca9a3a095e2bf6fd143225e57fc8043989f9df55efa5
+Main.Limits.iso 470195f64d8d7f0b8f06cd3a4a3d33cc3c49a3a4f82e57d0a5d8bd3b98b54795
 Main.Limits.ext 3c038900eee5a840e0cb1748ec5f61423c7766738adca3a906fa9cd6efd99fd4
 Main.limits 5d1c25decc1d0d705fc169af92b615a2c0eee9281bf1b507a18d69bdd5438cee
 Main.largest 2cb122d9ac338da2748f14fea10219a4d49d270de427f34f5b59d6a1469d32de

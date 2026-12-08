@@ -217,9 +217,6 @@ test "a rational number is a vector over the rationals" := double (Rat.fraction 
 -- begin transport
 type Point = { x: Rat, y: Rat }
 
-def Point.iso: Iso Point (Rat, Rat) :=
-  { to = p => (p.x, p.y), from = q => { x = q.fst, y = q.snd }, fromTo = p => byComputing, toFrom = q => byComputing }
-
 instance Point.instAdd: Add Point := Add.transport Point.iso
 instance Point.instSub: Sub Point := Sub.transport Point.iso
 instance Point.instNeg: Neg Point := Neg.transport Point.iso

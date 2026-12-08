@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Coords 368251a58f42761c21c0a51a289962cece639842b336bbbc0c2112325eda6ad4
 data Main.Box ce3a012430711f595dc37d6584076f16b29719b4269bbe3069f51629750eaa0c
@@ -37,6 +37,7 @@ Main.Coords.%equal c9a57ea69a1f0382a062db23f09cfe233c0565b7eb6415876c9570cb30f06
 Main.Coords.%flip ed6280768cece24440927bc57db75612ae3cbfabfe3fce3930bc14b5595ab6b3
 Main.Coords.%trans 5eda1da1150a654bd3ffb2d1f9bef5a9503e8eb0060e402fc48e10acc1926f30
 Main.Coords.%instOrd 6b37ec1f719a8c6bd5c295b8cd787ca638b5a92d03fabc1594a5e535529af089
+Main.Coords.iso 0ed7dd9fc8057b1efbd06c13b91648ec35557d7c42471f4965db8c8fd621e639
 Main.Coords.ext 6397bb0265dce638ea58739e73dad6e096aacc48e2a9305f4456b9de4404e1b6
 Main.Box.low 08fcc9c867a53de14f8423233bc6df3a21b3aebd543aa652a0e8f3d1eb9932be
 Main.Box.high d5be0eb5534272714c0e214493399b6eacae88128a834f37311889daec3470cf
@@ -59,6 +60,7 @@ Main.Box.%equal 68c90e38a4057c8f645f68b7c75d4c184ee61d00405d2400236db62961ccf668
 Main.Box.%flip e1d35bcb12a05c83475dbef5cf0e8ae221fd7a754ecb5ea0024c24235ee3e3e3
 Main.Box.%trans 0003f63e1a9f75d9d6fb5722797b85c9139cca762f002722add74bdb6fe46aea
 Main.Box.%instOrd 8e1a6f086f0df605705dcbd3bf188fc8775c5f33a8506ba6e23a7149ecc39b87
+Main.Box.iso aa36c3518be1ee4bbb33ac833ed92b3468ab864fd5ea0bb28c6a6644815b5fad
 Main.Box.ext 3507fafc6d38a6d21fb7b31cd5f7dbff9bc842c4bc4ce3171fffdaa65bdd3dfa
 Main.Box.locations ada4a51c5081554bc0b7c49f68f539748f494cee875ca13fa5c65de178a5cdc1
 Main.test "box" cf3b7302a75de045d57a829679ca885c0b7178294c7ab9db70447f6396e21ad6

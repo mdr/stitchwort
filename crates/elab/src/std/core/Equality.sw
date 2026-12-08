@@ -29,6 +29,30 @@ theorem Eq.trans ∀ [x y z: a] (p: x = y) (q: y = z): x = z := J (z' q' => x = 
 --| it is always written out.
 theorem Eq.subst ∀ (motive: a → Prop) [x y: a] (h: x = y) (fact: motive x): motive y := J (y' p' => motive y') fact h
 
+--| An isomorphism between `a` and `b` (`import Std (Iso)`): two types with
+--| the same values, a way across and a way back that lose nothing. `to` and
+--| `from` are inverse, in both orders (`fromTo`, `toFrom`). Every record,
+--| and every type with one constructor, whose fields are all data has one
+--| with the tuple of its fields, generated: `Point.iso: Iso Point (Rat,
+--| Rat)` for `type Point = { x: Rat, y: Rat }`. `Add.transport` and the
+--| other `transport` functions carry instances along one (`std/Iso`).
+-- In the core because each of those `T.iso` is one (`derive.rs`, D4016);
+-- the types declared before it here get none. `Iso.flipped` is here too:
+-- in a library file, every dot call `.flipped` whose receiver's type isn't
+-- known where it's written (an equation's proof, mostly) would load that
+-- file, since `Iso`'s namespace is now the core's (std-library.md's
+-- `DotTarget`). `Iso.refl` and `Iso.then` stay in `std/Iso`: `.then` and
+-- `.refl` are rare.
+type Iso (a b: Type) = {
+  to: a → b,
+  from: b → a,
+  fromTo: ∀ (x: a) => from (to x) = x,
+  toFrom: ∀ (y: b) => to (from y) = y
+}
+
+--| The isomorphism the other way round.
+def Iso.flipped (iso: Iso a b): Iso b a := { to = iso.from, from = iso.to, fromTo = iso.toFrom, toFrom = iso.fromTo }
+
 -- Different constructors are different. Each proof transports along the
 -- equation into a family that's `Unit` at one constructor and `Void` at the other.
 

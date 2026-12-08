@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.UserId 181206861a775feb50a87cdfc3d567babbe197399a3c7d863e2a15dc3a942c45
 data Main.OrderId 555d90a6391647e8c328eb29aa193229a046398de1b1d152bb278eb61a15ceb6
@@ -22,6 +22,7 @@ Main.UserId.%equal 20c0d6d4e2fa12d973bb949509a8b0dd318aef9f3a95e718037890616d188
 Main.UserId.%flip ab7cd62a88d463a14517f6b0abd8e0dcad5c7b88a46c075238ab2fcb2d9e350e
 Main.UserId.%trans 3dae7561ecfc2cf1fd48dab76cae89c424282f73e28701fab13ce225de3f2058
 Main.UserId.%instOrd 411e0d791a2b31a01a133f5123ad3a175c4b6e09efedb6aab9810fd08933a7e8
+Main.UserId.iso 8a6d23aca98a42ceef57fc8828b3b72cf2595dfb100c3a9de18f8df1397506a3
 Main.UserId.ext 6ac1075c673d0f3f18123f2bd3c7b748ffbcda62d6e63c9fec8c24f3d68611fe
 Main.OrderId.value 99c31b5bd1c847a9461ec082366fcf6301bc39555bfc196c59d334aee1c8e40f
 Main.OrderId.%%mk%0 ddea5f2c29bf1e4755011daf81f8cc0d2cc60e16a5799956100e8c99eb142467
@@ -40,6 +41,7 @@ Main.OrderId.%equal d0f5646e974d81dc9560ec8fc5423062c1b096006e71fa8c22844e85a864
 Main.OrderId.%flip 4bae5c223532ba177993c0618eee59e51e5fe2f39d9494e42e414e303024e2bd
 Main.OrderId.%trans b6d68fc8f4b9e49af04f164b6eef4e739f294de853a614365ba6637dd7b6a0cd
 Main.OrderId.%instOrd ee2e748ce2a6ea1309724689b48dedf65e203245535ff3060e549b7ed2edb515
+Main.OrderId.iso 568ea3d3484f1bc97f7163b8fa1e815502e12db6a96e7b63e3bed7377a64aeb2
 Main.OrderId.ext 43086a966547a37466f05820a59e3c6796ab409456103f1fefaa9e9f278f4a70
 Main.UserId.instShow caf71aeaaada97493916221b9d6f7694116fb24d3ea2b743d65ee5be003d49ea
 Main.OrderId.instShow 3be669465d3c663958979d6249f93b3b229e14c832acad9119ffbd2ce8a68550

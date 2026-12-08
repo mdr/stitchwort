@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Grid 2d5d94250740f1497e1807d36561ff5057208778e64526e511059bf51da3d03a
 data Main.Cavern f47d721c27d7e8a926e3413be5dd6f559e1ce452ff83802c985b66ae9e10ff1c
@@ -24,6 +24,7 @@ Main.Grid.%equal bc3153376026f9ac16b30d5d21a63e821c0bff827f772d64fa160a4dd793170
 Main.Grid.%flip b971e7175f24f8ce3d42d179fe6807bb2df4a0d6508db11302408361918a7b83
 Main.Grid.%trans baa5a7e7289b3de9d7a2cf794e439c8b6a4ca9c863bd22b7f9627bacedb9330a
 Main.Grid.%instOrd abcc8bd6c2040d93fc391acc2b70b0eba94c22da68805445714dc13080a05e5e
+Main.Grid.iso fe49e5cd34eb5ba315ce184a2b19e2e8bae997c20c783f5808e44cae1692706c
 Main.Grid.ext 2d0c785a8a20a5b02760baa6e2943d25ce3cf039dbd1d6051a0b4a3ac2e53374
 Main.Cavern.grid f36a48810c6fd509f7957f9b0d82b9faf3374ecb87be544cf189afbd81f18ab4
 Main.Cavern.%%mk%0 aa0259e60b913f2d78a9a51e597c4595e586af2fc8f85a1745117ab55cb389a8
@@ -44,6 +45,7 @@ Main.Cavern.%equal 4f94c53b3152a68da7c3073d8832740d54d411feb7f34c6c1e00ad318dd3c
 Main.Cavern.%flip 058074c7156bb01e7375c7781b8f71097768b1afffcd5aee1870abfd7cd2b730
 Main.Cavern.%trans e8c6f0f499fce4d218e02c3ed1125ac9c96f31ed9a9defc6bee162511dc679ca
 Main.Cavern.%instOrd 4b5a3fa2d5345468f8c52d3a1e5d8dbc6f3636f6450808689ce9370c26516354
+Main.Cavern.iso 9f42c73f200e6bb41f0a58609e5304ab7bdf5ac455fc2156e8fba60482321cf8
 Main.Cavern.ext a49692e2afa433c1a8893b8195fc656d380f8a5bf47f424bb491926812e849e8
 Main.Grid.cells 56c8c5824037feaa278db6a6a5cb8f1fd02116e32c37a1385e5ca19da4a7a15c
 Main.Closed 7c1e3b37ace0de4af0421fc0abae8a70c59acfe630b9792145af70d0dac368f3

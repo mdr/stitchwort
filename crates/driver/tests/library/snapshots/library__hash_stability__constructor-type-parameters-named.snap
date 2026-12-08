@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Pair ba67217354f9fb1d38323afd4e09d4c94b7a3ea5af5e6ee20b41bb8310af29aa
 data Main.Vec 4cc4104f40e64ca89957132f93fe7cb53692d7d69310cda043fe66224774bb54
@@ -34,6 +34,7 @@ Main.Pair.%mem%0 3c36dbf899a927282c8ab0b53fb2e987799e082296912725ef4a0c1439cb33e
 Main.Pair.%cover cdb7dd6483182978c2706e69eacc357ff564f41b446c5e748e9cde796bcc7862
 Main.Pair.%complete 58e059d1adc020ab175cfbbe69122c0fc2b3c104de3ba1948d2aee502f7abcde
 Main.Pair.%instFinite f3fefbc7352a5af669db6e926b4f4c4624738c71bd885100746d902fe41ef52a
+Main.Pair.iso 030fa9ccf4f2555ccebf344150f9aee71d3401439b7b491f79772443330ae3ce
 Main.Pair.first.update.first.%match1 dcb80f3000f8ecd2c3a1b65264b6acf626779d22dc1e36e6cbefa36a3ae2c9ea
 Main.Pair.first.update.first d72d6ef12caaf2955b3fb55394aa3d03147ef51c52780c801b581a1f5aa9679d
 Main.Pair.first.update.second.%match1 dcb80f3000f8ecd2c3a1b65264b6acf626779d22dc1e36e6cbefa36a3ae2c9ea
