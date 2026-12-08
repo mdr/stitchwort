@@ -11,6 +11,15 @@ with Fable's recommendation, I've not scrutinised in detail"). Work steps 1-5
 per-propagator laws, linear elimination) go ahead now; 6-8 (day 7, search,
 witness) later.
 
+**Outcome (8 Dec 2026):** all eight steps are proved (SW-6238 to SW-6243,
+SW-6247, SW-6274, SW-6277). Decision 3 was reversed: Matt said to prove the
+algorithms as written and never add code to ease a proof (relayed by the AoC
+2018 session). So no witness was added to `locate`; instead step 8 proved
+elimination complete (`Linear.solveConsistent`: when `solve` answers, some
+assignment balances every equation, in `aoc/src/Aoc/Common/Proofs/LinearComplete.sw`),
+and `locateConsistent` follows from it. The sections below keep the original
+plan; where they say "witness", read "elimination completeness".
+
 
 ## 1. Solver, generic (`Aoc.Common.Proofs/Constraints.sw`)
 
@@ -241,7 +250,7 @@ Std lemmas I didn't find by name (flag for std): `Rat.toIntChecked x = Some n â†
 5. Linear: `sum` under `given`, `minus` and `scale` is the hard part (folds over maps rebuilt by inserts): Opus, 90 min. `reduceConsequences`, `solveForced` and `linearSystemLawful` follow: 30 min.
 6. Day 7 (`equationHolds`, `locateForced`, conflict and whole-point theorems): Sonnet, 40 min. It can start on step 3's statements.
 7. Search soundness, then completeness, `take` and `only`. The invariant is "non-pending variables stay settled": Opus, 90 min. Day 7 doesn't need it.
-8. Witness and `locateConsistent`: Sonnet, 30 min.
+8. Witness and `locateConsistent`: Sonnet, 30 min. (Done instead as elimination completeness plus `locateConsistent`, no witness: SW-6277.)
 
 Later: elimination completeness and "doesn't fix where" (Opus, hard).
 
@@ -249,7 +258,7 @@ Later: elimination completeness and "doesn't fix where" (Opus, hard).
 
 1. Is `Solution` defined by `holds` alone, with "undeclared never holds" a per-constructor law? [rec: yes]
 2. Does `VectorSpace` carry its laws as fields with `Neg` as parent, so `Place` gets `+` and `-`? [rec: yes]
-3. Existence: add the checked witness to `locate`, with its new failure? [rec: yes, and remove the check once completeness is proved]
+3. Existence: add the checked witness to `locate`, with its new failure? [rec: yes, and remove the check once completeness is proved] **Reversed (Matt, 8 Dec): prove the code as written; done through elimination completeness, SW-6277.**
 4. G5: reword the doc, or add a `Limited` outcome? [rec: doc only, since `only` is unaffected]
 5. Prove search completeness now, though day 7 only needs `deduce`? [rec: yes, after day 7's theorems, since day 6's swap waits on it]
 6. Should the conflict message stop naming an instruction as the culprit? [rec: keep, reworded "at instruction N"]
