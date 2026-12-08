@@ -1409,6 +1409,64 @@ theorem Map.lookupLastConsSame ∀ [auto ord: Ord k] (key: k) (vv: v) (rest: Lis
     Map.lookupLast key [(key, vv), ..rest] = Some vv :=
   rewrite missing, Ord.compareSelf key
 
+--| The value `lookupLast` finds is in the list, under the key looked up.
+theorem Map.lookupLastMem ∀ [auto ord: Ord k] (key: k) (xs: List (k, v)) (value: v)
+    (found: Map.lookupLast key xs = Some value):
+    (key, value) ∈ xs :=
+  match xs with
+    | [(kk, vv), ..rest] =>
+      match r: Map.lookupLast key rest with
+        | Some x =>
+          let same: x = value := Option.someInjective found
+          Inr (Map.lookupLastMem key rest value (rewrite <- same then r))
+        | None =>
+          match c: Ord.compare key kk with
+            | Equal =>
+              let sameKey: key = kk := ord.equal key kk c
+              let sameValue: vv = value := Option.someInjective found
+              Inl (rewrite <- sameKey, <- sameValue)
+
+--| A key with a pair in the list has a last pair.
+theorem Map.lookupLastSome ∀ [auto ord: Ord k] (key: k) (xs: List (k, v)) (value: v)
+    (member: (key, value) ∈ xs):
+    ∃ (found: v) => Map.lookupLast key xs = Some found :=
+  match xs with
+    | [(kk, vv), ..rest] =>
+      match r: Map.lookupLast key rest with
+        | Some x => (x, byComputing)
+        | None =>
+          match member with
+            | Inl same => (vv, rewrite <- Eq.cong Pair.fst same, Ord.compareSelf kk)
+            | Inr inRest =>
+              let (x, e) := Map.lookupLastSome key rest value inRest
+              Void.impossible (Option.noneNotSome _ (Eq.trans r.flipped e))
+
+--| A key whose pairs all carry one value has that value last.
+theorem Map.lookupLastAll ∀ [auto ord: Ord k] (key: k) (xs: List (k, v)) (value: v)
+    (member: (key, value) ∈ xs)
+    (same: ∀ (other: v) => (key, other) ∈ xs → other = value):
+    Map.lookupLast key xs = Some value :=
+  match xs with
+    | [(kk, vv), ..rest] =>
+      match r: Map.lookupLast key rest with
+        | Some other => rewrite same other (Inr (Map.lookupLastMem key rest other r))
+        | None =>
+          match member with
+            | Inl pair =>
+              let sameKey: key = kk := (Eq.cong Pair.fst pair).flipped
+              let sameValue: value = vv := (Eq.cong Pair.snd pair).flipped
+              rewrite <- sameKey, <- sameValue then Map.lookupLastConsSame key value rest r
+            | Inr later =>
+              Void.impossible
+                (Option.someNotNone value
+                  (Eq.trans (Map.lookupLastAll key rest value later (other held => same other (Inr held))).flipped r))
+
+--| A key the map built from pairs has is among the pairs.
+theorem Map.getFromListMem ∀ [auto ord: Ord k] (pairs: List (k, v)) (key: k) (value: v)
+    (found: Map.get (Map.fromList pairs) key = Some value):
+    (key, value) ∈ pairs :=
+  Map.lookupLastMem key pairs value (Eq.trans (Map.getFromList key pairs).flipped found)
+
 --| In a map's own list each key appears once, so the last pair for a key is
 --| what `get` finds.
 theorem Map.lookupLastToList ∀ [auto ord: Ord k] (m: Map k v) (key: k):

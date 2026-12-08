@@ -392,6 +392,14 @@ theorem Bag.memEntriesItems ∀ [auto ord: Ord k] (bag: Bag k) (x: k): x ∈ bag
   backward = inSet => (Map.memKeys bag.counts x).backward (rewrite Map.containsKeySet bag.counts x at inSet then inSet)
 }
 
+--| An item in a bag's `toSet` is held at least once.
+theorem Bag.toSetPositive ∀ [auto ord: Ord k] (bag: Bag k) (x: k) (member: x ∈ bag.toSet): 0 < bag.count x :=
+  let ((key, n), listed, sameKey) :=
+    List.memMapElim Pair.fst x bag.entries ((Bag.memEntriesItems bag x).backward member)
+  let (positive, counted) := (Bag.memEntries bag key n).forward listed
+  let same: key = x := sameKey
+  rewrite <- same then arithmetic [positive, counted]
+
 --| The counts in `entries` add up to `size`.
 theorem Bag.sumEntries ∀ (bag: Bag k [ord := o]): bag.entries.sumBy Pair.snd = bag.size := byComputing
 

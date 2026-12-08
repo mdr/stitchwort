@@ -441,7 +441,13 @@ theorem Add.addLeftComm ∀ [auto add: Add a] (x y z: a): x + (y + z) = y + (x +
   _ = (y + x) + z := Eq.cong (t => t + z) (add.comm x y)
   _ = y + (x + z) := add.assoc y x z
 
-theorem List.sumByFrom ∀ [auto add: Add b] (xs: List a) (z: b) (f: a → b):
+--| The last two terms of a sum swap, for any `Add`.
+theorem Add.addRightComm ∀ [auto add: Add a] (x y z: a): x + y + z = x + z + y := calc x + y + z
+  _ = x + (y + z) := add.assoc x y z
+  _ = x + (z + y) := Eq.cong (t => x + t) (add.comm y z)
+  _ = x + z + y := (add.assoc x z y).flipped
+
+theorem List.sumByFrom∀ [auto add: Add b] (xs: List a) (z: b) (f: a → b):
     List.foldLeft xs z (acc x => acc + f x) = z + List.sumBy xs f :=
   match xs with
     | [] => (Add.addZero z).flipped

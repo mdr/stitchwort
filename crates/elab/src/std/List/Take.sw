@@ -8,6 +8,17 @@ theorem List.dropAppend ∀ (start rest: List a): List.drop (List.append start r
     | [] => byComputing
     | [x, ..xs] => List.dropAppend xs rest
 
+--| Taking `count` of a list joined to another: what the first gives, then the rest from the
+--| second.
+theorem List.takeAppendRest ∀ (xs ys: List a) (count: Nat):
+    xs.take count ++ ys.take (count - (xs.take count).length) = (xs ++ ys).take count :=
+  match count with
+    | Zero => byComputing
+    | Succ fewer =>
+      match xs with
+        | [] => byComputing
+        | [x, ..rest] => rewrite List.takeAppendRest rest ys fewer
+
 --| A list split into `read` and `later`, where `read` is the list's first element or nothing at all,
 --| is taken one more element on by taking `count` of `later`.
 theorem List.takeAfterFirst ∀ (whole read later: List a) (count: Nat)

@@ -426,7 +426,16 @@ theorem Set.containsToList ∀ [auto ord: Ord k] (s: Set k) (key: k): (key ∈ s
   backward = mem => rewrite (Map.memToList s.items key ()).forward mem
 }
 
-theorem Set.isSubsetElim ∀ [auto ord: Ord k] (a b: Set k)
+--| A `Set.any` is true when a member passes.
+theorem Set.anyOfMem ∀ [auto ord: Ord k] (s: Set k) (p: k → Bool) (x: k)
+    (held: x ∈ s)
+    (passes: p x = True):
+    s.any p = True :=
+  rewrite Map.anyToList s.items (key unit => p key) then
+    (List.anyReads (Map.toList s.items) (e => p e.fst)).backward
+      (((x, ()), (Set.containsToList s x).forward held, passes))
+
+theorem Set.isSubsetElim∀ [auto ord: Ord k] (a b: Set k)
     (h: Set.isSubset a b = True) (key: k)
     (inA: key ∈ a):
     key ∈ b :=
@@ -823,6 +832,19 @@ theorem Set.sizePositive ∀ [auto ord: Ord k] (s: Set k) (key: k) (present: key
   match c: Set.toList s with
     | [] => Void.impossible (rewrite c at ((Set.memToList s key).backward present: key ∈ Set.toList s))
     | [first, ..rest] => rewrite Set.sizeToList s, c then arithmetic
+
+--| A set of one key holds only its least.
+theorem Set.sizeOneOnlyMin ∀ [auto ord: Ord k] (s: Set k) (least key: k)
+    (one: Set.size s = 1)
+    (found: Set.min s = Some least)
+    (held: key ∈ s):
+    key = least :=
+  if same: key = least then same
+  else
+    let leastHeld := Set.containsMin s least found
+    let rest: key ∈ Set.remove s least := rewrite Set.containsRemoveOther s least key same then held
+    Void.impossible
+      (arithmetic [Set.sizeRemovePresent s least leastHeld, Set.sizePositive (Set.remove s least) key rest])
 
 --| Removing a key the set holds leaves strictly fewer keys: the measure that a loop removing a key per step
 --| decreases on ([`Set.sizeRemovePresent`]).
