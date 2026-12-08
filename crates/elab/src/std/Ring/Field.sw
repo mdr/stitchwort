@@ -3,9 +3,9 @@
 --| facts every field shares (`inv x * x = 1`, a product is 0 only when a
 --| factor is, `inv (inv x) = x`, …) are proved once from the interface's
 --| laws. `Rat` has an instance here.
--- Rat's own field lemmas are in std/Rat/Field.sw, a different file from this
--- one; the instance is here, in the interface's file, so that `Rat`'s
--- programs don't load them.
+-- The laws the `Rat` instance is built from (`Rat.invZero`, `Rat.invOfNonzero`
+-- and `Rat.mulInv`) are in std/Rat/Rat.sw, with the type, so that this file
+-- needn't load Rat's field lemmas, which are in std/Rat/Field.sw.
 
 --| Numbers you can add, subtract, multiply and divide by anything but 0 (a
 --| field): the operations of the parent `CommutativeRing`, equality decided
