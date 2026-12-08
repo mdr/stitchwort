@@ -1471,18 +1471,81 @@ fn a_change_to_an_included_file_is_a_miss() {
     let _ = std::fs::remove_dir_all(&cache);
 }
 
-/// The configuration and the list of namespaces are in every key.
+/// The configuration is in every key.
 #[test]
-fn a_new_namespace_or_configuration_is_a_miss() {
+fn a_changed_configuration_is_a_miss() {
     let dir = temp_project("config", ABC);
     let cache = temp_dir("config-cache");
     fresh_and_cached(&dir, &cache);
-    write_file(&dir, "src/D.sw", "namespace D\n");
-    let added = fresh_and_cached(&dir, &cache);
-    assert_eq!((added.namespace_hits, added.namespace_misses), (0, 4));
     write_file(&dir, "stitchwort.yaml", "# the same\nsources: [src]\n");
     let configured = fresh_and_cached(&dir, &cache);
     assert_eq!(configured.namespace_hits, 0);
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cache);
+}
+
+/// The list of namespaces isn't in the key: a namespace nothing asked
+/// about, added or removed, leaves every other entry valid
+/// (docs/proposals/cache-namespace-list.md).
+#[test]
+fn a_new_or_removed_unrelated_namespace_is_a_hit_for_the_others() {
+    let dir = temp_project("unrelated", ABC);
+    let cache = temp_dir("unrelated-cache");
+    fresh_and_cached(&dir, &cache);
+    write_file(&dir, "src/D.sw", "namespace D\n\ndef four: Nat := 4\n");
+    let added = fresh_and_cached(&dir, &cache);
+    assert_eq!(
+        (
+            added.namespace_hits,
+            added.namespace_misses,
+            added.namespace_written
+        ),
+        (3, 1, 1)
+    );
+    std::fs::remove_file(dir.join("src/D.sw")).unwrap();
+    let removed = fresh_and_cached(&dir, &cache);
+    assert_eq!((removed.namespace_hits, removed.namespace_misses), (3, 0));
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cache);
+}
+
+/// `P.Own`'s `Parse.one` is its own nested name until a project namespace
+/// starts `P.Own.Parse`: an empty `P.Own.Parse.Deep`, which nothing
+/// imports, makes it unknown. The entry asked whether `P.Own.Parse` starts
+/// a namespace, so it misses, and the warm check reports the error as a
+/// fresh one does; `P.Types`, which asked nothing that changed, still hits.
+#[test]
+fn a_new_namespace_that_takes_over_a_nested_name_is_a_miss() {
+    let dir = temp_project(
+        "takeover",
+        &[
+            (
+                "src/P/Own/Own.sw",
+                "namespace P.Own\n\ndef Parse.one: Nat := 1\n\ndef two: Nat := Parse.one + 1\n",
+            ),
+            (
+                "src/P/Types/Types.sw",
+                "namespace P.Types\n\ndef three: Nat := 3\n",
+            ),
+        ],
+    );
+    let cache = temp_dir("takeover-cache");
+    fresh_and_cached(&dir, &cache);
+    write_file(
+        &dir,
+        "src/P/Own/Parse/Deep/Deep.sw",
+        "namespace P.Own.Parse.Deep\n\ndef four: Nat := 4\n",
+    );
+    let source = Source::Project("p".to_string(), dir.clone());
+    let fresh = run(&source, true, None);
+    assert!(
+        fresh.dump.contains("E-UNKNOWN-NAME"),
+        "the new namespace takes `Parse` over: {}",
+        fresh.dump
+    );
+    let added = fresh_and_cached(&dir, &cache);
+    assert_eq!(added.namespace_hits, 1);
+    assert_eq!(added.namespace_misses, 2);
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&cache);
 }

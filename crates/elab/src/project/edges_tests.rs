@@ -14,7 +14,7 @@ use crate::Elaborator;
 /// The first version of `longest_namespace`: every namespace is tried.
 fn longest_namespace_reference(e: &Elaborator, path: &str, equal: bool) -> Option<String> {
     e.session
-        .project_namespaces
+        .project
         .iter()
         .filter(|q| (equal && q.as_str() == path) || path.starts_with(&format!("{q}.")))
         .max_by_key(|q| q.len())

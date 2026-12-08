@@ -1,0 +1,385 @@
+//! [`ProjectNames`]: what the host tells the elaborator about a project's
+//! namespaces, and the one way to read it.
+//!
+//! A project namespace's check-cache entry isn't keyed to the list of the
+//! project's namespaces. Instead, while the namespace is elaborated, every
+//! read of the list is recorded as a [`Question`], and the entry keeps each
+//! question with its answer; the entry is reused only while every question
+//! has the same answer (docs/proposals/cache-namespace-list.md §4,
+//! docs/proposals/cache-end-state.md §4.3, row N). So a new namespace that
+//! nothing asked about leaves every entry valid, and one that changes what
+//! existing code means (an empty `P.Own.Parse.Deep` makes `Parse.one` in
+//! `P.Own` stop meaning `P.Own`'s own) misses.
+//!
+//! That is only sound if every read is recorded. The tables are private to
+//! this module, and each accessor records the question it answers; a read
+//! that can't be put as a narrower question ([`ProjectNames::iter`]) records
+//! [`Question::Whole`], which any change to the list answers differently.
+//! The one unrecorded view is [`ProjectNames::for_doc_links`]: doc links
+//! are worked out afresh at every check and replay, never taken from an
+//! entry.
+
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+
+use stitchwort_core::collections::HashSet;
+use stitchwort_syntax::Span;
+
+/// A question put to the project's namespace list. Its answer is a
+/// function of the tables the host set ([`ProjectNames::answer`]).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub(crate) enum Question {
+    /// Whether `k` is a project namespace.
+    Namespace(String),
+    /// Whether `p` is a project namespace or the start of one (`P` of
+    /// `P.Own`).
+    Prefix(String),
+    /// The longest project namespace `Q` with `key` starting `Q.`.
+    Owner(String),
+    /// What `import k (..)` brings from project namespace `k`, if its files
+    /// parsed (which is also whether it has a syntax error).
+    Names(String),
+    /// The whole sorted list: a read no narrower question describes.
+    Whole,
+}
+
+impl Question {
+    fn tag(&self) -> u8 {
+        match self {
+            Question::Namespace(_) => 0,
+            Question::Prefix(_) => 1,
+            Question::Owner(_) => 2,
+            Question::Names(_) => 3,
+            Question::Whole => 4,
+        }
+    }
+
+    fn text(&self) -> &str {
+        match self {
+            Question::Namespace(s)
+            | Question::Prefix(s)
+            | Question::Owner(s)
+            | Question::Names(s) => s,
+            Question::Whole => "",
+        }
+    }
+
+    /// The question's encoding in an entry: a tag and a string.
+    pub(crate) fn parts(&self) -> (u8, &str) {
+        (self.tag(), self.text())
+    }
+
+    /// The question [`Self::parts`] encoded, if it is one.
+    pub(crate) fn from_parts(tag: u8, text: String) -> Option<Question> {
+        Some(match tag {
+            0 => Question::Namespace(text),
+            1 => Question::Prefix(text),
+            2 => Question::Owner(text),
+            3 => Question::Names(text),
+            4 if text.is_empty() => Question::Whole,
+            _ => return None,
+        })
+    }
+}
+
+impl std::fmt::Display for Question {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Question::Namespace(k) => write!(f, "is `{k}` a project namespace"),
+            Question::Prefix(p) => write!(f, "does a project namespace start `{p}`"),
+            Question::Owner(k) => write!(f, "which project namespace owns `{k}`"),
+            Question::Names(k) => write!(f, "what does `import {k} (..)` bring"),
+            Question::Whole => write!(f, "the whole list of project namespaces"),
+        }
+    }
+}
+
+/// The tables, set whole by the host before the pre-pass and checking.
+#[derive(Default, Clone)]
+struct Tables {
+    namespaces: BTreeSet<String>,
+    /// Every prefix of a namespace's name, the name included.
+    prefixes: BTreeSet<String>,
+    /// What `import N (..)` brings from each namespace whose files parsed.
+    names: BTreeMap<String, BTreeSet<String>>,
+    /// The keys each namespace whose files parsed declares, as its files'
+    /// syntax tells: what doc links see of a project namespace, loaded or
+    /// not (SW-4827).
+    declared: BTreeMap<String, HashSet<String>>,
+    /// For each namespace with syntax errors, where the first one is.
+    syntax_errors: BTreeMap<String, Option<Span>>,
+}
+
+/// The project's namespaces, as the host set them, behind accessors that
+/// record what they are asked (module doc).
+#[derive(Default)]
+pub(crate) struct ProjectNames {
+    tables: Arc<Tables>,
+    /// The questions asked since [`Self::start_recording`], while a
+    /// namespace whose entry may be written is elaborated.
+    recording: RefCell<Option<BTreeSet<Question>>>,
+}
+
+/// What a rewind mark keeps of [`ProjectNames`]: the tables, shared.
+#[derive(Clone)]
+pub(crate) struct Mark(Arc<Tables>);
+
+impl ProjectNames {
+    pub(crate) fn mark(&self) -> Mark {
+        Mark(self.tables.clone())
+    }
+
+    /// Puts back the tables; what is being recorded is kept (a question
+    /// asked by an attempt that was rewound is still asked).
+    pub(crate) fn rewind(&mut self, mark: &Mark) {
+        self.tables = mark.0.clone();
+    }
+
+    pub(crate) fn set_namespaces(&mut self, namespaces: BTreeSet<String>) {
+        let tables = Arc::make_mut(&mut self.tables);
+        tables.prefixes = (namespaces.iter())
+            .flat_map(|name| {
+                name.match_indices('.')
+                    .map(|(i, _)| name[..i].to_string())
+                    .chain(std::iter::once(name.clone()))
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        tables.namespaces = namespaces;
+    }
+
+    pub(crate) fn set_names(&mut self, names: BTreeMap<String, BTreeSet<String>>) {
+        Arc::make_mut(&mut self.tables).names = names;
+    }
+
+    pub(crate) fn set_declared(&mut self, declared: BTreeMap<String, HashSet<String>>) {
+        Arc::make_mut(&mut self.tables).declared = declared;
+    }
+
+    pub(crate) fn set_syntax_errors(&mut self, errors: BTreeMap<String, Option<Span>>) {
+        Arc::make_mut(&mut self.tables).syntax_errors = errors;
+    }
+
+    /// Starts recording the questions asked, dropping any being recorded.
+    pub(crate) fn start_recording(&self) {
+        *self.recording.borrow_mut() = Some(BTreeSet::new());
+    }
+
+    /// Stops recording: the questions asked since [`Self::start_recording`],
+    /// with their answers now, sorted; `None` if nothing was recording.
+    pub(crate) fn take_recording(&self) -> Option<Vec<(Question, [u8; 32])>> {
+        let asked = self.recording.borrow_mut().take()?;
+        Some(
+            asked
+                .into_iter()
+                .map(|q| {
+                    let answer = self.answer(&q);
+                    (q, answer)
+                })
+                .collect(),
+        )
+    }
+
+    /// Sets aside what is being recorded while a nested unit (a library
+    /// file loaded part way through a namespace) is elaborated: that unit's
+    /// reads are its own, not the namespace's, and whether it is replayed
+    /// or elaborated mustn't change the namespace's entry. For
+    /// [`Self::resume`].
+    pub(crate) fn pause(&self) -> Option<BTreeSet<Question>> {
+        self.recording.borrow_mut().take()
+    }
+
+    /// Puts back what [`Self::pause`] set aside.
+    pub(crate) fn resume(&self, recording: Option<BTreeSet<Question>>) {
+        *self.recording.borrow_mut() = recording;
+    }
+
+    fn record(&self, question: impl FnOnce() -> Question) {
+        if let Some(asked) = self.recording.borrow_mut().as_mut() {
+            asked.insert(question());
+        }
+    }
+
+    /// The answer to `question` from the tables now, hashed; never
+    /// recorded. What an entry's recorded answers are compared with.
+    pub(crate) fn answer(&self, question: &Question) -> [u8; 32] {
+        let t = &*self.tables;
+        let mut h = blake3::Hasher::new();
+        let mut part = |bytes: &[u8]| {
+            h.update(&(bytes.len() as u64).to_le_bytes());
+            h.update(bytes);
+        };
+        match question {
+            Question::Namespace(k) => part(&[t.namespaces.contains(k) as u8]),
+            Question::Prefix(p) => part(&[t.prefixes.contains(p) as u8]),
+            Question::Owner(k) => match longest_owner(&t.namespaces, k) {
+                Some(q) => part(q.as_bytes()),
+                None => part(b"\xffnone"),
+            },
+            Question::Names(k) => match t.names.get(k) {
+                Some(names) => {
+                    part(&(names.len() as u64).to_le_bytes());
+                    names.iter().for_each(|n| part(n.as_bytes()));
+                }
+                None => part(b"\xffnone"),
+            },
+            Question::Whole => {
+                part(&(t.namespaces.len() as u64).to_le_bytes());
+                t.namespaces.iter().for_each(|n| part(n.as_bytes()));
+            }
+        }
+        *h.finalize().as_bytes()
+    }
+
+    /// Whether `k` is a project namespace.
+    pub(crate) fn is_namespace(&self, k: &str) -> bool {
+        self.record(|| Question::Namespace(k.to_string()));
+        self.tables.namespaces.contains(k)
+    }
+
+    /// Whether `p` is a project namespace or the start of one.
+    pub(crate) fn is_prefix(&self, p: &str) -> bool {
+        self.record(|| Question::Prefix(p.to_string()));
+        self.tables.prefixes.contains(p)
+    }
+
+    /// The longest project namespace `Q` with `key` starting `Q.`.
+    pub(crate) fn owner(&self, key: &str) -> Option<String> {
+        self.record(|| Question::Owner(key.to_string()));
+        longest_owner(&self.tables.namespaces, key).map(str::to_string)
+    }
+
+    /// What `import k (..)` brings from project namespace `k`, if its files
+    /// parsed.
+    pub(crate) fn names_of(&self, k: &str) -> Option<&BTreeSet<String>> {
+        self.record(|| Question::Names(k.to_string()));
+        self.tables.names.get(k)
+    }
+
+    /// Where namespace `k`'s first syntax error is, if it has one (`Some`
+    /// of `None` for an error without a place). Recorded as
+    /// [`Question::Names`]: a namespace has names exactly when its files
+    /// parsed; the place itself is only ever shown in an error, and an
+    /// entry is never written for a namespace with an error.
+    pub(crate) fn syntax_error(&self, k: &str) -> Option<Option<Span>> {
+        self.record(|| Question::Names(k.to_string()));
+        self.tables.syntax_errors.get(k).copied()
+    }
+
+    /// Every project namespace, sorted. Depends on the whole list.
+    pub(crate) fn iter(&self) -> impl Iterator<Item = &String> {
+        self.record(|| Question::Whole);
+        self.tables.namespaces.iter()
+    }
+
+    /// The tables as doc links read them, unrecorded: links are never
+    /// taken from an entry, but worked out at every check and replay
+    /// (SW-1045), so no entry depends on them.
+    pub(crate) fn for_doc_links(&self) -> DocLinkView<'_> {
+        DocLinkView(&self.tables)
+    }
+}
+
+/// [`ProjectNames::for_doc_links`].
+pub(crate) struct DocLinkView<'a>(&'a Tables);
+
+impl<'a> DocLinkView<'a> {
+    pub(crate) fn is_namespace(&self, k: &str) -> bool {
+        self.0.namespaces.contains(k)
+    }
+
+    pub(crate) fn is_prefix(&self, p: &str) -> bool {
+        self.0.prefixes.contains(p)
+    }
+
+    pub(crate) fn declared(&self, ns: &str) -> Option<&'a HashSet<String>> {
+        self.0.declared.get(ns)
+    }
+
+    pub(crate) fn all_declared(&self) -> impl Iterator<Item = (&'a String, &'a HashSet<String>)> {
+        self.0.declared.iter()
+    }
+}
+
+/// The longest of `namespaces` that `key` starts with followed by a `.`.
+fn longest_owner<'a>(namespaces: &'a BTreeSet<String>, key: &str) -> Option<&'a str> {
+    key.rmatch_indices('.')
+        .map(|(i, _)| &key[..i])
+        .find_map(|q| namespaces.get(q).map(String::as_str))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn names(list: &[&str]) -> ProjectNames {
+        let mut p = ProjectNames::default();
+        p.set_namespaces(list.iter().map(|s| s.to_string()).collect());
+        p
+    }
+
+    #[test]
+    fn reads_are_recorded_only_while_recording() {
+        let p = names(&["P.Own", "P.Types"]);
+        assert!(p.is_namespace("P.Own"));
+        p.start_recording();
+        assert!(p.is_prefix("P"));
+        assert_eq!(p.owner("P.Types.Grid.area").as_deref(), Some("P.Types"));
+        let asked: Vec<Question> = p
+            .take_recording()
+            .unwrap()
+            .into_iter()
+            .map(|(q, _)| q)
+            .collect();
+        assert_eq!(
+            asked,
+            vec![
+                Question::Prefix("P".into()),
+                Question::Owner("P.Types.Grid.area".into())
+            ]
+        );
+        assert!(p.take_recording().is_none());
+    }
+
+    #[test]
+    fn a_scan_records_the_whole_list() {
+        let p = names(&["P.Own"]);
+        p.start_recording();
+        let _ = p.iter().count();
+        let asked = p.take_recording().unwrap();
+        assert_eq!(asked.len(), 1);
+        assert_eq!(asked[0].0, Question::Whole);
+        // Any change to the list changes its answer.
+        let q = names(&["P.Own", "P.Other"]);
+        assert_ne!(q.answer(&Question::Whole), asked[0].1);
+    }
+
+    #[test]
+    fn answers_change_only_with_what_they_ask() {
+        let before = names(&["P.Own", "P.Types"]);
+        let unrelated = names(&["P.Own", "P.Types", "P.Other"]);
+        let nested = names(&["P.Own", "P.Types", "P.Own.Parse.Deep"]);
+        let prefix = Question::Prefix("P.Own.Parse".into());
+        let owner = Question::Owner("P.Types.Grid.area".into());
+        assert_eq!(before.answer(&prefix), unrelated.answer(&prefix));
+        assert_eq!(before.answer(&owner), unrelated.answer(&owner));
+        assert_ne!(before.answer(&prefix), nested.answer(&prefix));
+        let moved = names(&["P.Own", "P.Types", "P.Types.Grid"]);
+        assert_ne!(before.answer(&owner), moved.answer(&owner));
+    }
+
+    #[test]
+    fn questions_round_trip_through_their_parts() {
+        for q in [
+            Question::Namespace("A".into()),
+            Question::Prefix("A.B".into()),
+            Question::Owner("A.B.c".into()),
+            Question::Names("A".into()),
+            Question::Whole,
+        ] {
+            let (tag, text) = q.parts();
+            assert_eq!(Question::from_parts(tag, text.to_string()), Some(q.clone()));
+        }
+    }
+}

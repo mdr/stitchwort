@@ -166,9 +166,12 @@ A namespace's key is a hash, computed before elaborating it, of:
    full text;
 4. the path and text of every file it reads with `include` (found by parsing,
    before elaboration);
-5. the sorted list of all namespace names in the project, plus
-   `stitchwort.yaml` (elaboration reads `project_namespaces`,
-   `project_prefixes` and `project_names`, `crates/elab/src/lib.rs:122-127`);
+5. `stitchwort.yaml`. (Until SW-6330 this item also held the sorted list
+   of all namespace names in the project. Now the entry records the
+   questions its elaboration asked of that list, such as "does a project
+   namespace start `P.Own.Parse`?", with their answers, and replay asks
+   them again: `crates/elab/src/state/project_names.rs`,
+   [cache-namespace-list.md](cache-namespace-list.md).)
 6. the keys of the namespaces it imports, and of the library files they and it
    load, in canonical order.
 
@@ -623,8 +626,8 @@ Stage 3 then changed that one place.
   That last part is the Merkle chain. The driver's hash
   (`Session::namespace_sources`, `crates/driver/src/project.rs`) covers
   each of the namespace's files (its name, such as `aoc/src/Aoc/Year2025/Day05/Day05.sw`,
-  and its text), the sorted names of all the project's namespaces, and
-  `stitchwort.yaml`. The whole library is in the key rather than the
+  and its text), and `stitchwort.yaml` (the sorted names of all the
+  project's namespaces too, until SW-6330: see item 5 above). The whole library is in the key rather than the
   files the namespace loads, because which files those are is only known
   once its names are resolved; the build fingerprint covers the library
   anyway.

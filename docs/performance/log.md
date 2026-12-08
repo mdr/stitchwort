@@ -46,6 +46,28 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 8 Dec 2026
 
+### SW-6330: a new or removed namespace re-checks only what asked about it (check-cache stage 1)
+
+- **Status:** kept (Opus lane). Cache only; nothing the kernel checks
+  changed. Design: [../proposals/cache-namespace-list.md](../proposals/cache-namespace-list.md)
+  (D4019), stage 1 of [../proposals/cache-end-state.md](../proposals/cache-end-state.md).
+- **Change.** The sorted list of the project's namespaces left every
+  namespace's key; each entry records the questions its elaboration asked
+  of the list (`crates/elab/src/state/project_names.rs`) with their
+  answers, and replay and plans ask them again first. `FORMAT` 54 -> 55.
+- **Measured** (release, `STITCHWORT_JOBS=2`, wall time, one run each, a
+  warm cache in the worktree's `aoc/`): `check Aoc.Year2026.Day07` after
+  adding an unrelated namespace (`Aoc.Scratch.Probe`): 21.6 s, 5 namespaces
+  re-elaborated, before; 0.3 s, none, after. After removing it again:
+  21.0 s before, 0.3 s after. Its closure's five entries ask 39 to 140
+  questions each, none of them the whole list. A cold fill took 31.0 s
+  before and 28.0 s after (one run each, under other load: noise;
+  recording is a set insert per read, not measured on its own).
+- **Probe project** (4 namespaces): adding a namespace re-elaborated 5
+  before and 1 (itself) after; removing it re-elaborated 4 before, 0
+  after; adding an empty `P.Own.Parse.Deep` still re-checks `P.Own` and
+  reports its `E-UNKNOWN-NAME`, with and without `--jobs 2`.
+
 ### SW-6315: a comparison past 2M steps finds the dictionaries ready to find first: day 7's `equationHolds` 282M -> 50M steps
 
 - **Status:** kept (Opus lane). Elaborator only (`check.rs`,

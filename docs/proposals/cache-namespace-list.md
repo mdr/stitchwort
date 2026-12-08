@@ -1,7 +1,11 @@
 # A new namespace leaves other cache entries valid (SW-6317)
 
-**Status:** design note, 8 December 2026, Opus paper lane, for Matt's decision (D4019, at
-the [end](#10-decision-for-matt)). Found by SW-6310. Nothing is built.
+**Status:** design note, 8 December 2026, Opus paper lane. Found by SW-6310. D4019 accepted;
+stage 1 built in SW-6330 (`crates/elab/src/state/project_names.rs`), with two differences
+from §4: an entry keeps each question's own answer (so a miss names the question that
+changed) rather than one hash over them all, and `names_of`/`syntax_error` record a fifth
+question, `Names(k)` (what `import k (..)` brings), instead of nothing or `Whole`.
+Stages 2 and 3 are not built.
 Marks: **[read]** read in the code (file:line, at `6e002cbc0`); **[measured]** measured
 today with main's release binary on a probe project in the lane's scratch folder (§2.3), or
 by a named source; **[estimated]** my reasoning.

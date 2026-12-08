@@ -1214,6 +1214,9 @@ struct Outer {
     lambda_warnings: Vec<Diagnostic>,
     /// The outer unit (`state::Session::owners`).
     unit_id: crate::state::UnitId,
+    /// The questions the outer unit has asked of the project's namespace
+    /// list so far (`state::project_names`): the nested unit's aren't its.
+    project_questions: Option<std::collections::BTreeSet<crate::state::project_names::Question>>,
 }
 
 impl Elaborator {
@@ -1982,6 +1985,7 @@ impl Elaborator {
             imports: self.scope.take_imports(),
             lambda_warnings: self.attempt.lambda_warnings.take(),
             unit_id: self.session.owners.enter(self.ids()),
+            project_questions: self.session.project.pause(),
         };
         self.unit_changed();
         outer
@@ -1994,7 +1998,9 @@ impl Elaborator {
             imports,
             lambda_warnings,
             unit_id,
+            project_questions,
         } = outer;
+        self.session.project.resume(project_questions);
         self.session.owners.leave(self.ids(), unit_id);
         self.unit_changed();
         self.unit.leave(unit);

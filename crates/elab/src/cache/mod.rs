@@ -28,10 +28,15 @@
 //!   and the unit's text. For a library file: its path and text, and the keys
 //!   of the library files it needs. For a project namespace: the hash of
 //!   its sources the host gives ([`Elaborator::set_namespace_sources`]: its
-//!   files' names and text, the project's namespaces and `stitchwort.yaml`)
+//!   files' names and text, and `stitchwort.yaml`)
 //!   and, for each namespace it depends on, its interface digest if this
 //!   session wrote or replayed its entry, or else its key, with what
-//!   `import` brings from it (docs/proposals/interface-digest-cache.md). The
+//!   `import` brings from it (docs/proposals/interface-digest-cache.md).
+//!   The list of the project's namespaces isn't in it: the entry holds the
+//!   questions its elaboration asked of the list, with their answers
+//!   (`state::project_names`), and replay (and a plain `check` deciding to
+//!   leave the namespace out) asks them again first
+//!   (docs/proposals/cache-namespace-list.md). The
 //!   digest is the hash of the entry without sealed theorems' proofs,
 //!   positions, warnings and navigation (`Elaborator::encode_pass`), so a
 //!   proof edit or a comment replays the namespaces above. Which
@@ -103,6 +108,7 @@ use crate::library::{Needs, PendingKind};
 use crate::nav::{LocalUse, NamedUse, Noted, ParamBinder};
 use crate::project::SourceUnit;
 use crate::scope::ScopeOp;
+use crate::state::project_names::Question;
 use crate::state::{self, Transaction, UnitId};
 use crate::{Elaborator, Global};
 pub(crate) use codec::Read;
@@ -111,7 +117,7 @@ use stitchwort_syntax::{Diagnostic, Label, Severity};
 
 /// The version of the entry format, part of every key: a change to what an
 /// entry holds or how it is written bumps it, and old entries are misses.
-pub const FORMAT: u32 = 54;
+pub const FORMAT: u32 = 55;
 
 const MAGIC: &[u8; 8] = b"SWCHECK\0";
 
@@ -1193,6 +1199,7 @@ impl Elaborator {
             .map(|(id, name)| (name, id))
             .collect();
         let head = self.read_head(body, &file_ids)?;
+        self.questions_unchanged(&head.pre)?;
         self.includes_unchanged(&head.pre)?;
         self.library_unchanged(&head.pre)?;
         self.foreign_files_unchanged(&head)?;
@@ -1392,7 +1399,7 @@ impl Elaborator {
             };
             // What `import D (..)` brings, from a pre-pass over `D`'s
             // syntax: no entry holds it, so no digest covers it.
-            let names = match self.session.project_names.get(dependency) {
+            let names = match self.session.project.names_of(dependency) {
                 Some(names) => {
                     part(b"names");
                     part(&(names.len() as u64).to_le_bytes());
@@ -1549,7 +1556,9 @@ impl Elaborator {
             segments: 0,
         });
         let unfinished = self.tables.unfinished_count();
+        self.session.project.start_recording();
         let diagnostics = self.elaborate_namespace_untimed(Some(ns), files, Some(closure));
+        let questions = self.finish_recording();
         let capture = self
             .unit
             .namespace_capture
@@ -1586,13 +1595,18 @@ impl Elaborator {
                 .filter(|d| d.code != crate::doc_links::CODE)
                 .cloned()
                 .collect();
-            match self.encode_namespace(ns, files, &capture, &cached, key, store.salt()) {
+            match self.encode_namespace(ns, files, &capture, &questions, &cached, key, store.salt())
+            {
                 // As for a library file (`cache_after`).
                 _ if self.kernel.machine.budget.cancelled() => {
                     debug(&format!("{ns}: cancelled while encoding"));
                 }
                 Ok((entry, digest, shape)) => {
-                    debug(&format!("{ns}: written, digest {}, {shape}", hex(&digest)));
+                    debug(&format!(
+                        "{ns}: written, digest {}, {shape}, {}",
+                        hex(&digest),
+                        questions_shape(&questions)
+                    ));
                     (self.session.namespace_keys).insert(ns.to_string(), known(Some(digest)));
                     store.write(unit, key, &entry);
                     self.session.cache_stats.namespace_written += 1;
@@ -1638,7 +1652,9 @@ impl Elaborator {
             segments: 0,
         });
         let unfinished = self.tables.unfinished_count();
+        self.session.project.start_recording();
         let diagnostics = self.elaborate_namespace_untimed(Some(ns), files, Some(closure));
+        let questions = self.finish_recording();
         let capture = self
             .unit
             .namespace_capture
@@ -1661,7 +1677,7 @@ impl Elaborator {
         });
         if ok && !broken_dependency {
             // Its own warnings aren't kept: workers report nothing.
-            match self.encode_namespace(ns, files, &capture, &[], key, store.salt()) {
+            match self.encode_namespace(ns, files, &capture, &questions, &[], key, store.salt()) {
                 _ if self.kernel.machine.budget.cancelled() => {
                     debug(&format!("{ns}: cancelled while encoding its interface"));
                 }
@@ -1750,11 +1766,13 @@ impl Elaborator {
 
     /// The entry for the namespace just elaborated without errors from
     /// `files`, or why it can't be cached (see [`Self::encode`]).
+    #[allow(clippy::too_many_arguments)]
     fn encode_namespace(
         &self,
         ns: &str,
         files: &[SourceUnit],
         capture: &Capture,
+        questions: &[(Question, Key)],
         warnings: &[Diagnostic],
         key: &Key,
         salt: [u8; 16],
@@ -1774,8 +1792,34 @@ impl Elaborator {
             segments: capture.segments,
         };
         self.namespace_parts(ns, files, &view, |unit, before, writes, names, pre| {
-            self.encode(unit, before, writes, names, pre, warnings, key, salt)
+            let pre = PreOut {
+                questions: questions.to_vec(),
+                ..pre.clone()
+            };
+            self.encode(unit, before, writes, names, &pre, warnings, key, salt)
         })
+    }
+
+    /// Stops recording the questions asked of the project's namespace list
+    /// (`state::project_names`): those the namespace just elaborated asked,
+    /// with their answers. Writing its entry asks some more (which
+    /// extensions in scope are its own, `encode_extensions`), so they are
+    /// asked first.
+    fn finish_recording(&self) -> Vec<(Question, Key)> {
+        let _ = self.own_extensions(false);
+        self.session.project.take_recording().unwrap_or_default()
+    }
+
+    /// Whether the questions an entry asked of the project's namespace list
+    /// have the answers they had when it was written. The first that
+    /// doesn't is the miss's reason.
+    fn questions_unchanged(&self, pre: &Pre) -> Read<()> {
+        for (question, answer) in &pre.questions {
+            if self.session.project.answer(question) != *answer {
+                return bad(format!("another answer to: {question}"));
+            }
+        }
+        Ok(())
     }
 
     /// What a namespace's entry is written from, once it has been
@@ -1875,6 +1919,8 @@ impl Elaborator {
                     .collect()
             },
             includes: self.unit.include_trace.borrow().clone(),
+            // Set by `encode_namespace`: the digest leaves them out.
+            questions: Vec::new(),
         };
         let unit = UnitOut {
             file_names: self.namespace_file_names(),
@@ -1918,6 +1964,7 @@ impl Elaborator {
             .map(|(id, name)| (name, id))
             .collect();
         let mut head = self.read_head(body, &file_ids).map_err(early)?;
+        self.questions_unchanged(&head.pre).map_err(early)?;
         self.includes_unchanged(&head.pre).map_err(early)?;
         self.foreign_files_unchanged(&head).map_err(early)?;
         // A carried-over entry relies on the content hashes of what it
@@ -2731,7 +2778,7 @@ struct NamesOut {
 /// files it needs (by path) and the fields of its dot calls, the files it
 /// `include`d with a hash of their text, and the names it declares before
 /// its library files load.
-#[derive(Default)]
+#[derive(Default, Clone)]
 struct PreOut {
     needs_files: Vec<String>,
     dots: Vec<String>,
@@ -2740,6 +2787,26 @@ struct PreOut {
     /// each had: replay checks them before it changes anything.
     library: Vec<(String, Key)>,
     includes: Vec<(String, Key)>,
+    /// The questions its elaboration asked of the project's namespace
+    /// list, each with its answer: replay asks them again before it
+    /// changes anything.
+    questions: Vec<(Question, Key)>,
+}
+
+/// For `STITCHWORT_CACHE_DEBUG`: how many questions about the project's
+/// namespace list an entry holds, and whether one is the whole list (any
+/// new or removed namespace then misses it).
+fn questions_shape(questions: &[(Question, Key)]) -> String {
+    let whole = questions.iter().any(|(q, _)| *q == Question::Whole);
+    format!(
+        "{} questions about the namespace list{}",
+        questions.len(),
+        if whole {
+            ", the whole list among them"
+        } else {
+            ""
+        }
+    )
 }
 
 /// [`Elaborator::library_interface`] of a session whose core's text hashes
@@ -3428,6 +3495,13 @@ impl Elaborator {
                 e.str(path);
                 e.w.raw(hash);
             }
+            e.w.usize(pre.questions.len());
+            for (question, answer) in &pre.questions {
+                let (tag, text) = question.parts();
+                e.w.u8(tag);
+                e.str(text);
+                e.w.raw(answer);
+            }
         }
         let early: Vec<&(String, bool)> = (names.early.iter())
             .filter(|(k, _)| e.keeps_key(k))
@@ -3916,15 +3990,21 @@ impl Elaborator {
         })
     }
 
-    fn encode_extensions(&self, e: &mut Encoding, unit: &UnitOut) {
-        // The extensions the namespace declares (a library file has none).
-        let own = self.current_namespace().filter(|_| !unit.library);
+    /// The extensions the namespace being written declares (a library file
+    /// has none), sorted.
+    fn own_extensions(&self, library: bool) -> Vec<(&String, &String)> {
+        let own = self.current_namespace().filter(|_| !library);
         let mut extensions: Vec<(&String, &String)> = self
             .scope
             .all_extended()
             .filter(|(k, _)| own.is_some() && self.longest_namespace(k, false).as_deref() == own)
             .collect();
         extensions.sort();
+        extensions
+    }
+
+    fn encode_extensions(&self, e: &mut Encoding, unit: &UnitOut) {
+        let extensions = self.own_extensions(unit.library);
         e.w.usize(extensions.len());
         for (k, target) in extensions {
             e.str(k);
@@ -4359,6 +4439,7 @@ struct Pre {
     needs: Needs,
     library: Vec<(usize, Key)>,
     includes: Vec<(String, Key)>,
+    questions: Vec<(Question, Key)>,
     early: Vec<(String, Span, bool)>,
     warnings: Vec<Diagnostic>,
 }
@@ -4370,6 +4451,7 @@ impl Pre {
             && self.needs.equations.is_empty()
             && self.library.is_empty()
             && self.includes.is_empty()
+            && self.questions.is_empty()
             && self.early.is_empty()
             && self.warnings.is_empty()
     }
@@ -4477,6 +4559,14 @@ impl Elaborator {
         let n = body.count()?;
         for _ in 0..n {
             pre.includes.push((body.string()?, body.r.array::<32>()?));
+        }
+        let n = body.count()?;
+        for _ in 0..n {
+            let tag = body.r.u8()?;
+            let Some(question) = Question::from_parts(tag, body.string()?) else {
+                return bad("an unknown question about the project's namespaces");
+            };
+            pre.questions.push((question, body.r.array::<32>()?));
         }
         let n = body.count()?;
         for _ in 0..n {

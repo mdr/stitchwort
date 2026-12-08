@@ -361,7 +361,7 @@ impl<'e> QualifierLevels for CheckingLevels<'e> {
         let key = format!("{}{first}", self.0.root());
         // A project namespace below this one is reached by its full name
         // only (nesting is by name, not by scope): it isn't "own".
-        let nested = !self.0.root().is_empty() && self.0.session.project_prefixes.contains(&key);
+        let nested = !self.0.root().is_empty() && self.0.session.project.is_prefix(&key);
         !nested && self.0.scope.is_namespace(&key)
     }
 
@@ -1716,7 +1716,7 @@ impl Elaborator {
                 {
                     let owner = self
                         .session
-                        .project_namespaces
+                        .project
                         .iter()
                         .filter(|q| key.starts_with(&format!("{q}.")))
                         .max_by_key(|q| q.len())
@@ -1734,7 +1734,7 @@ impl Elaborator {
                     )));
                 }
                 Resolved::Missing
-                    if self.session.project_prefixes.contains(first)
+                    if self.session.project.is_prefix(first)
                         || ns == first
                         || ns.starts_with(&format!("{first}.")) =>
                 {
@@ -1742,7 +1742,7 @@ impl Elaborator {
                         "E-FOREIGN-NAMESPACE",
                         format!(
                             "`{first}` is a namespace {}, and {ns} can't add to it",
-                            if self.session.project_prefixes.contains(first) {
+                            if self.session.project.is_prefix(first) {
                                 "of the project"
                             } else {
                                 "of this file"
@@ -2688,7 +2688,7 @@ impl Elaborator {
             // Those sharing the most leading components with this one first.
             let mut found: Vec<(usize, &String)> = self
                 .session
-                .project_namespaces
+                .project
                 .iter()
                 .filter(|q| q.ends_with(&suffix))
                 .map(|q| {
@@ -3304,7 +3304,7 @@ impl Elaborator {
                 if self.scope.wildcards.len() <= file {
                     self.scope.wildcards.resize_with(file + 1, BTreeMap::new);
                 }
-                if self.session.project_namespaces.contains(k) {
+                if self.session.project.is_namespace(k) {
                     if self.scope.extenders.len() <= file {
                         self.scope.extenders.resize_with(file + 1, BTreeSet::new);
                     }
@@ -3381,8 +3381,8 @@ impl Elaborator {
         if own == Some(k) {
             return Some(WildcardSource::Refused(Refusal::Own));
         }
-        if self.session.project_namespaces.contains(k) {
-            return Some(match self.session.project_names.get(k) {
+        if self.session.project.is_namespace(k) {
+            return Some(match self.session.project.names_of(k) {
                 Some(names) => WildcardSource::Names(names.iter().cloned().collect()),
                 None => WildcardSource::Unknown,
             });
@@ -3397,7 +3397,7 @@ impl Elaborator {
         if let Some(q) = self.longest_namespace(k, false) {
             return Some(WildcardSource::Refused(Refusal::PartOf(q)));
         }
-        if self.session.project_prefixes.contains(k) {
+        if self.session.project.is_prefix(k) {
             return Some(WildcardSource::Refused(Refusal::Prefix));
         }
         None
@@ -3470,7 +3470,7 @@ impl Elaborator {
                 let prefix = format!("{k}.");
                 let mut inside: Vec<String> = self
                     .session
-                    .project_namespaces
+                    .project
                     .iter()
                     .filter(|q| q.starts_with(&prefix))
                     .take(4)
@@ -3501,7 +3501,7 @@ impl Elaborator {
     /// namespace when it imports `(..)`.
     fn import_unparsed_path(&self, import: &Import) -> Option<Vec<Diagnostic>> {
         if import.everything.is_some() {
-            let error_at = *self.session.project_syntax_errors.get(&import.path.text)?;
+            let error_at = self.session.project.syntax_error(&import.path.text)?;
             let mut d = Diagnostic::error(
                 "E-USES-FAILED",
                 format!(
@@ -3526,7 +3526,7 @@ impl Elaborator {
     /// (docs/proposals/tests-with-errors.md §4.2): `None` when the
     /// namespace has no syntax error, so the name is simply unknown.
     fn import_unparsed_at(&self, namespace: &str, item: &ast::Name) -> Option<Diagnostic> {
-        let error_at = *self.session.project_syntax_errors.get(namespace)?;
+        let error_at = self.session.project.syntax_error(namespace)?;
         let mut d = Diagnostic::error(
             "E-USES-FAILED",
             format!(

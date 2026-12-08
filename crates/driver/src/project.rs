@@ -909,12 +909,9 @@ pub fn namespace_keys(
         h.update(&(bytes.len() as u64).to_le_bytes());
         h.update(bytes);
     };
-    part(&mut common, b"namespaces");
-    let mut names: Vec<&str> = namespaces.iter().map(|n| n.name).collect();
-    names.sort_unstable();
-    for name in &names {
-        part(&mut common, name.as_bytes());
-    }
+    // Not the list of the project's namespaces: an entry records the
+    // questions its elaboration asked of it instead, and is replayed only
+    // while they have the same answers (docs/proposals/cache-namespace-list.md).
     match config {
         Some(text) => {
             part(&mut common, b"config");
