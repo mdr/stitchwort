@@ -46813,16 +46813,18 @@
     {
       "id": 6231,
       "title": "[Sonnet] Rat decimal too large: 1e99999999 at Rat says 'a value was too large to write out (over 100,000 parts)'; give it its own message (SW-6226 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "bug"
       ],
-      "body": "",
+      "body": "Lane: E-RAT-LITERAL (own code, docs/codes page) names the literal, its exponent and suggests Float; example rat-literal-exponent-too-large re-snapshotted. In review.",
       "created": "2026-12-07",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "0fc7907f1"
+      ]
     },
     {
       "id": 6232,
@@ -47019,16 +47021,18 @@
     {
       "id": 6244,
       "title": "[Sonnet] A declaration's type takes its literal defaults before the body is checked: def d: Decidable (1.5 = 1.5) := Float.decEq 1.5 1.5 is a mismatch (same for numerals); add a note pointing at the header literal, or let header literals wait for the body (SW-6235 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "bug"
       ],
-      "body": "",
+      "body": "Lane: a mismatch whose types show a header literal that defaulted (Nat/Rat, singles and number groups) gets a label and a note; examples rat-default-in-header-float-body and nat-default-in-header-int-body. When defaults are applied is unchanged. In review.",
       "created": "2026-12-07",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "0fc7907f1"
+      ]
     },
     {
       "id": 6245,
