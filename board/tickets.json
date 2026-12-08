@@ -1,5 +1,5 @@
 {
-  "next": 6305,
+  "next": 6309,
   "tickets": [
     {
       "id": 47,
@@ -3839,7 +3839,7 @@
     {
       "id": 1662,
       "title": "Constructor field defaults aren't filled by position: Mark \"m\" with | Mark (id: Text) (size: Nat := 3) fails, while a def with the same parameters fills it (SW-1632 review)",
-      "status": "backlog",
+      "status": "next",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -3850,9 +3850,9 @@
         "sev:minor"
       ],
       "epic": "syntax-language",
-      "body": "From the SW-1632 Opus review, 6 Nov 2026; same on main.\n\nAudit note (22 Nov): Audit 22 Nov: still plausible: examples/accept/field-defaults.sw covers named construction; no example covers a positional constructor call with a defaulted field. Not re-run.\n\nTriage (D3799, 2026-11-29): Positional constructor call doesn't fill a default. Size S. Evidence: probe: `type Mk = | Mark (id: Text) (size: Nat := 3)`; `Mark \"m\"` is E-CANNOT-INFER 'missing 1 argument(s)'; `Mark (id := \"m\")` checks (run)\n\nReproduced 7 Dec (bug batch 1): docs/syntax.md ~602 and field-defaults.sw say positional constructor calls give every explicit field by design; ticket asks for parity with defs. D3997.",
+      "body": "From the SW-1632 Opus review, 6 Nov 2026; same on main.\n\nAudit note (22 Nov): Audit 22 Nov: still plausible: examples/accept/field-defaults.sw covers named construction; no example covers a positional constructor call with a defaulted field. Not re-run.\n\nTriage (D3799, 2026-11-29): Positional constructor call doesn't fill a default. Size S. Evidence: probe: `type Mk = | Mark (id: Text) (size: Nat := 3)`; `Mark \"m\"` is E-CANNOT-INFER 'missing 1 argument(s)'; `Mark (id := \"m\")` checks (run)\n\nReproduced 7 Dec (bug batch 1): docs/syntax.md ~602 and field-defaults.sw say positional constructor calls give every explicit field by design; ticket asks for parity with defs. D3997.\n\nMatt 8 Dec: D3997 accepted: positional constructor calls fill trailing defaulted fields, as defs do; update syntax.md, guide, field-defaults.sw.",
       "created": "2026-11-06",
-      "updated": "2026-12-07",
+      "updated": "2026-12-08",
       "commits": []
     },
     {
@@ -46685,9 +46685,9 @@
       "labels": [
         "design"
       ],
-      "body": "Matt 7 Dec: 'Have Fable do a design note, comparing how other languages do this, numerics can be fiddly to get right.' Follows SW-6219 (Rat in std).\n\nMerged 7 Dec: docs/proposals/rat-literals.md. Rec: numerals and exact / at Rat, no new syntax, total Rat division. D3999-D4003 on the decisions page. Stages wait on D3999-D4001. Model result: Fable, worked.",
+      "body": "Matt 7 Dec: 'Have Fable do a design note, comparing how other languages do this, numerics can be fiddly to get right.' Follows SW-6219 (Rat in std).\n\nMerged 7 Dec: docs/proposals/rat-literals.md. Rec: numerals and exact / at Rat, no new syntax, total Rat division. D3999-D4003 on the decisions page. Stages wait on D3999-D4001. Model result: Fable, worked.\n\nMatt 8 Dec: D4002 accepted (numerals at every ring type) -> SW-6305.",
       "created": "2026-12-07",
-      "updated": "2026-12-07",
+      "updated": "2026-12-08",
       "commits": [
         "55a4b2723"
       ]
@@ -47989,7 +47989,7 @@
     {
       "id": 6302,
       "title": "[Fable] Design note: cut the boilerplate of carrying instances across an obvious isomorphism (Place ≅ (Rat, Rat) in day 7: hand Iso + Add/Sub/Neg/VectorSpace .transport lines): derive the record↔tuple iso, derive instances via an iso (DerivingVia-style), whether one VectorSpace line implies Add/Sub/Neg; compare other systems; fit with D3609 (Matt, via the AoC 2018 session)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -47997,7 +47997,7 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Note docs/proposals/iso-transport.md merged 8 Dec; D4016-D4018 on the page. Rec: T.iso generated (1a) + instances supply their parents (3b); no deriving-via clause. Bug SW-6303 to fix first.",
+      "body": "Note docs/proposals/iso-transport.md merged 8 Dec; D4016-D4018 on the page. Rec: T.iso generated (1a) + instances supply their parents (3b); no deriving-via clause. Bug SW-6303 to fix first.\n\nMatt 8 Dec: D4016, D4017, D4018 accepted. Lanes: SW-6306 (T.iso), SW-6307 (supplied parents), then SW-6308.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": [
@@ -48028,6 +48028,70 @@
       "where": "",
       "labels": [
         "kind:feature",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6305,
+      "title": "[Opus] Whole numerals at every CommutativeRing type (D4002): a numeral checked against a type with a CommutativeRing instance (Mod n, user rings) is ofNat n; lint for numerals ≥ a Mod modulus; guide + syntax.md (SW-6222 follow-up)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6306,
+      "title": "[Opus] Generate T.iso for every record / one-constructor type with only data fields (D4016): Iso T (A0, A1, …) right-nested, proofs built as terms under a step budget (<2% of the type's own cost at 16 fields); a type's own iso wins; guide note (docs/proposals/iso-transport.md §1a)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6307,
+      "title": "[Opus] Instances supply their parents (D4017): declaring VectorSpace T k registers its neg/sub/add as Neg/Sub/Add T when the module declares or derives none; declared win and must agree; two suppliers refused; coherence review (docs/proposals/iso-transport.md §3b; after SW-6303)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6308,
+      "title": "[Sonnet] Day 7 and the transport examples to T.iso + one VectorSpace line, once SW-6306 and SW-6307 land (docs/proposals/iso-transport.md; AoC session for aoc/)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:refactor",
         "impact:low"
       ],
       "epic": "std-library",
