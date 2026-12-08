@@ -47448,16 +47448,18 @@
     {
       "id": 6273,
       "title": "[Sonnet] update_lemmas.rs swallows a generated update lemma's elaboration failure (Err(_) => scope.remove); add a debug note or a test that every expected T.f.update.g lemma exists (SW-6270 finding; Labelled.label.update.inner was silently missing until SW-3861)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "bug"
       ],
-      "body": "",
+      "body": "Merged 8 Dec. None fail on main today. Model result: Sonnet, worked, 10 min (est. 30).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "c8e36c35e"
+      ]
     },
     {
       "id": 6274,
