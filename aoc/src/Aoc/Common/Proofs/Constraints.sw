@@ -243,11 +243,13 @@ theorem removeNewlyShape ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next: 
       ∨ ∃ (most: Bool) => next.values = store.values
         ∧ next.variables = store.variables
         ∧ next.domains = store.domains.insert variable (goneDomain most all (removed ∪ newly)) :=
-  let picked := Eq.trans (removeNewlyPicks store variable newly removed all).flipped removing
-  match removeNewlyCases _ _ store next variable newly removed all picked with
-    | Inl (_, same) => Inl same
-    | Inr (_, _, made) =>
-      Inr ((removed ∪ newly).size * 2 >= all.size, rewrite made then (byComputing, byComputing, byComputing))
+  match e: newly.isEmpty with
+    | True => Inl (Option.someInjective removing).flipped
+    | False =>
+      match s: removed.size + newly.size == all.size with
+        | False =>
+          let same := Option.someInjective removing
+          Inr ((removed ∪ newly).size * 2 >= all.size, rewrite <- same then (byComputing, byComputing, byComputing))
 
 --| The domain `removeNewly` chooses fits the declared values.
 theorem goneFits ∀ [auto ordD: Ord d] (most: Bool) (all gone: Set d) (values: Values d)
@@ -466,8 +468,8 @@ theorem goneAllows ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) 
 --| Ruling out values the assignment doesn't take keeps it within the store: some value is left, so
 --| the store doesn't fail. By counting: `removed` and `newly` are apart, within `all`, and miss
 --| the assignment's value.
-theorem removeNewlyPickAdmits ∀ [auto ordV: Ord v] [auto ordD: Ord d] (empty full: Bool) (store: Store v d)
-    (variable: v) (newly removed all: Set d) (a: Assignment v d) (value: d) (within: store.Admits a)
+theorem removeNewlyAdmits ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (variable: v)
+    (newly removed all: Set d) (a: Assignment v d) (value: d) (within: store.Admits a)
     (declared: store.values variable = Among all)
     (removedDeclared: removed ⊆ all)
     (newlyDeclared: newly ⊆ all)
@@ -475,11 +477,9 @@ theorem removeNewlyPickAdmits ∀ [auto ordV: Ord v] [auto ordD: Ord d] (empty f
     (got: a.get variable = Some value)
     (inAll: value ∈ all)
     (notRemoved: removed.contains value = False)
-    (notNewly: newly.contains value = False)
-    (emptyIs: newly.isEmpty = empty)
-    (fullIs: (removed.size + newly.size == all.size) = full):
-    ∃ (next: Store v d) => removeNewlyPick empty full store variable newly removed all = Some next ∧ next.Admits a :=
-  match empty with
+    (notNewly: newly.contains value = False):
+    ∃ (next: Store v d) => removeNewly store variable newly removed all = Some next ∧ next.Admits a :=
+  match e: newly.isEmpty with
     | True => (store, byComputing, within)
     | False =>
       let disjoint := (key: d) (inRemoved: key ∈ removed) =>
@@ -501,8 +501,8 @@ theorem removeNewlyPickAdmits ∀ [auto ordV: Ord v] [auto ordD: Ord d] (empty f
           Set.sizeRemovePresent all value inAll,
           Set.sizePositive all value inAll
         ]
-      match full with
-        | True => Void.impossible (arithmetic [Nat.equalSound _ _ fullIs])
+      match s: removed.size + newly.size == all.size with
+        | True => Void.impossible (arithmetic [Nat.equalSound _ _ s])
         | False =>
           let most := gone.size * 2 >= all.size
           let next: Store v d := { store |
@@ -525,22 +525,6 @@ theorem removeNewlyPickAdmits ∀ [auto ordV: Ord v] [auto ordD: Ord d] (empty f
                 let same: value = other := Option.someInjective (Eq.trans got.flipped gotOther)
                 rewrite <- same then goneAllows next variable most all gone value there declared inAll notGone)
           )
-
-theorem removeNewlyAdmits ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (variable: v)
-    (newly removed all: Set d) (a: Assignment v d) (value: d) (within: store.Admits a)
-    (declared: store.values variable = Among all)
-    (removedDeclared: removed ⊆ all)
-    (newlyDeclared: newly ⊆ all)
-    (newlyFresh: ∀ (key ∈ newly) => removed.contains key = False)
-    (got: a.get variable = Some value)
-    (inAll: value ∈ all)
-    (notRemoved: removed.contains value = False)
-    (notNewly: newly.contains value = False):
-    ∃ (next: Store v d) => removeNewly store variable newly removed all = Some next ∧ next.Admits a :=
-  let (next, picked, admits) :=
-    removeNewlyPickAdmits _ _ store variable newly removed all a value within declared removedDeclared newlyDeclared
-        newlyFresh got inAll notRemoved notNewly byComputing byComputing
-  (next, Eq.trans (removeNewlyPicks store variable newly removed all) picked, admits)
 
 theorem removeAmongAdmits ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (variable: v)
     (values removed all: Set d) (a: Assignment v d) (value: d) (within: store.Admits a)
