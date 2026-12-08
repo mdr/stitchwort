@@ -1148,8 +1148,19 @@ theorem readsAtomArgument ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) 
 
 -- Unary.
 
+--| A sign's operand: a quantifier, outside the grammar, or what `self` reads at the unary level.
+theorem readsKeptPrefixOperand ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (quantified: Bool)
+    (nested: NestedKept self)
+    (outside: OutsideAtoms self):
+    Parse.ReadsIn GoodItems (() => prefixOperand self modes quantified) KeptTree :=
+  match quantified with
+    | True => readsOut (outside.quantifiers modes)
+    | False => start fine =>
+      Parse.readsAtWeaken (nested { modes, level = LevelUnary } start fine) (read value kept => kept)
+
 theorem readsKeptUnaryNext ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: NestedKept self)
+    (outside: OutsideAtoms self)
     (app: Parse.ReadsIn GoodItems (() => app self modes) KeptTree)
     (start: Parse.Mark Item) (item: Item) (later items: List Item)
     (shape: start.rest = [item, ..later])
@@ -1162,8 +1173,12 @@ theorem readsKeptUnaryNext ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
         | True =>
           let prefix := prefixItemOf item signed (goodHead fine shape)
           readsAtBumpRead shape fine (after tail fits =>
-            Parse.readsAtThen (nested { modes, level = LevelUnary } after fits) (read operand after2 starts kept =>
-              Parse.readsAtDone after2 _ (rewrite List.appendNil read then keptPrefix item read operand prefix kept)))
+            Parse.readsAtAfter0 (reads0QuantifierAhead modes) fits (quantified after2 same fits2 =>
+              Parse.readsAtThen
+                (readsKeptPrefixOperand self modes (quantified && item.kind == Bang) nested outside after2 fits2)
+                (read operand after3 starts kept =>
+                  Parse.readsAtDone after3 _
+                    (rewrite List.appendNil read then keptPrefix item read operand prefix kept))))
         | False => app start fine
 
 theorem readsKeptUnaryBar ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
@@ -1178,7 +1193,7 @@ theorem readsKeptUnaryBar ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     | True => readsAtBumpRead shape fine (after tail fits =>
       readsOutAfter [item] (outside.clauseLambdas modes item.leaf.word) after fits)
     | False => Parse.readsAtAfter0 reads0Left fine (found after same fits =>
-      readsKeptUnaryNext self modes nested app after item later found (rewrite same then shape) fits)
+      readsKeptUnaryNext self modes nested outside app after item later found (rewrite same then shape) fits)
 
 theorem readsUnarySome ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: NestedKept self)

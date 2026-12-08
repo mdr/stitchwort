@@ -93,7 +93,7 @@ theorem followsMatchPiped ∀ [self selfTwin: Goal → {Parse Item} Expr]
         (matched matchedTwin matcheds =>
           followsThenEq (followsAtPipe modes) (piped =>
             followsMatchedPiped
-              (lambdaFactsOf (matchFactsOf facts.below.knot facts.inducts facts.reifies) facts.below)
+              (lambdaFactsOf (matchFactsOf facts.below facts.inducts facts.reifies) facts.below)
               modes
               indent
               matched
@@ -174,8 +174,8 @@ theorem followsExprPi ∀ [self selfTwin: Goal → {Parse Item} Expr]
     | True => facts.pis modes False
     | False =>
       let header := facts.below.below
-      let matched := matchFactsOf header.knot facts.below.inducts facts.below.reifies
-      followsOperatorExpr (quantifierFactsOf (ifFactsOf (lambdaFactsOf matched header)) header facts.results) modes
+      let matched := matchFactsOf header facts.below.inducts facts.below.reifies
+      followsOperatorExpr (resultFactsOf (ifFactsOf (lambdaFactsOf matched header)) facts.results) modes
 
 theorem followsExprImplicit ∀ [self selfTwin: Goal → {Parse Item} Expr]
     (facts: PiFacts self selfTwin)
@@ -593,12 +593,12 @@ theorem followsExpressionRule ∀ [self selfTwin: Goal → {Parse Item} Expr]
   goal =>
     let inducts := facts.below.below.below.below
     let header := inducts.below
-    let matched := matchFactsOf header.knot inducts.inducts inducts.reifies
+    let matched := matchFactsOf header inducts.inducts inducts.reifies
     let ifs := ifFactsOf (lambdaFactsOf matched header)
     match goal.level with
       | LevelFull => followsExpr facts.below goal.modes
       | LevelInline => followsExprInline facts.below.below goal.modes
-      | LevelLogic => followsLogicLevel (quantifierFactsOf ifs header facts.below.below.below.results) goal.modes
+      | LevelLogic => followsLogicLevel (resultFactsOf ifs facts.below.below.below.results) goal.modes
       | LevelComparison => followsCmpExpr ifs goal.modes
       | LevelAppend => followsAppendExpr matched goal.modes
       | LevelAdditive => followsAddExpr matched goal.modes

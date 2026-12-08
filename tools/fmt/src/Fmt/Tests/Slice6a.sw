@@ -75,3 +75,13 @@ test "a `calc` after an own-line comment before `:=` puts `:=` at 2 and its step
 
 test "a cost bound's `where` after a theorem's statement is outside the slices (SW-5565)" :=
   refuses "theorem a: f.time ∈ O (n) where n := xs.length := h\n"
+
+test "a quantifier after `¬` needs no brackets, as the Rust formatter's golden `not-quantifier` has it (SW-6284)" :=
+  formats
+      "theorem a:   ¬∀ (n:Nat) => n = 0 := sorry\n\ntheorem b: ¬ ∃ (n: Nat)=>n+1 = 0 := sorry\n\ntheorem c: 1 = 1 ∧ ¬∀ (n: Nat) => n = 0 := sorry\n\ntheorem d: (¬∀ (n: Nat) => n = 0) ∧ 1 = 1 := sorry\n\ntheorem e: ¬¬∀ (n: Nat) => n = n := sorry\n\ntheorem f: ¬(∀ (n: Nat) => n = 0) := sorry\n"
+      "theorem a: ¬∀ (n: Nat) => n = 0 := sorry\n\ntheorem b: ¬∃ (n: Nat) => n + 1 = 0 := sorry\n\ntheorem c: 1 = 1 ∧ ¬∀ (n: Nat) => n = 0 := sorry\n\ntheorem d: (¬∀ (n: Nat) => n = 0) ∧ 1 = 1 := sorry\n\ntheorem e: ¬¬∀ (n: Nat) => n = n := sorry\n\ntheorem f: ¬(∀ (n: Nat) => n = 0) := sorry\n"
+
+test "a long `¬∀` breaks as the Rust formatter's golden `not-quantifier` has it (SW-6284)" :=
+  formats
+      "theorem g: ¬∀ (someVeryLongName: Nat) (anotherVeryLongName: Nat) => someVeryLongName + anotherVeryLongName = anotherVeryLongName + someVeryLongName ∧ someVeryLongName = 0 := sorry\n"
+      "theorem g: ¬∀ (someVeryLongName anotherVeryLongName: Nat) => someVeryLongName + anotherVeryLongName\n      = anotherVeryLongName + someVeryLongName\n      ∧ someVeryLongName = 0 :=\n  sorry\n"

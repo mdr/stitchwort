@@ -1330,7 +1330,22 @@ theorem runsUnaryNumeral ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (
           (runsLeftOn [item, ..more ++ rest])
           (rewrite minus, numeral then appRuns)))
 
---| `unary` on a sign that isn't a glued numeral's: the sign, then `self` at the unary level.
+--| `quantifierAhead` where neither quantifier comes next.
+theorem runsQuantifierNone ∀ (modes: Modes) (items: List Item)
+    (noExists: isSome KwExists (peekIn modes 0 items) = False)
+    (noForall: isSome KwForall (peekIn modes 0 items) = False):
+    Parse.Runs (() => quantifierAhead modes) [] items False :=
+  runsLook
+    (() => modes.at KwExists)
+    (found => found || modes.at KwForall)
+    False
+    []
+    items
+    False
+    (runsSame _ [] _ _ False noExists (runsAtOn modes KwExists items))
+    (runsSame _ [] _ _ False noForall (runsAtOn modes KwForall items))
+
+--| `unary` on a sign that isn't a glued numeral's and no quantifier follows: the sign, then `self` at the unary level.
 theorem runsUnaryPrefix ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (sign: Item)
     (read rest: List Item) (operand: Expr)
     (open: modes.stops sign = False)
@@ -1338,6 +1353,8 @@ theorem runsUnaryPrefix ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (s
     (notMatch: (sign.kind == KwMatch) = False)
     (noBar: matchesBarOn modes [sign, ..read ++ rest] = False)
     (notNumeral: (sign.kind == Minus && negativeNumeral [sign, ..read ++ rest]) = False)
+    (noExists: isSome KwExists (peekIn modes 0 (read ++ rest)) = False)
+    (noForall: isSome KwForall (peekIn modes 0 (read ++ rest)) = False)
     (operandRuns: Parse.Runs (() => self { modes, level = LevelUnary }) read rest operand):
     Parse.Runs (() => unary self modes) [sign, ..read] rest (Prefix sign.leaf.word operand) :=
   runsLook
@@ -1372,13 +1389,20 @@ theorem runsUnaryPrefix ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (s
               sign.leaf.word _
               byComputing
               (runsBump sign (read ++ rest))
-              (Parse.runsMap
-                (() => self { modes, level = LevelUnary })
-                (Prefix sign.leaf.word)
+              (runsLook
+                (() => quantifierAhead modes)
+                (quantified => Prefix sign.leaf.word (prefixOperand self modes (quantified && sign.kind == Bang)))
+                False
                 read
-                rest
-                operand
-                operandRuns))))
+                rest _
+                (runsQuantifierNone modes (read ++ rest) noExists noForall)
+                (Parse.runsMap
+                  (() => self { modes, level = LevelUnary })
+                  (Prefix sign.leaf.word)
+                  read
+                  rest
+                  operand
+                  operandRuns)))))
 
 -- Ranges, pipes and comparisons.
 
@@ -1582,21 +1606,6 @@ theorem runsCmpCompare ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (re
                     | None, noChain => Parse.runsPure (Infix InfixBinary lhs operator.leaf.word second) rest)))))))
 
 -- `&&` and `||`.
-
---| `quantifierAhead` where neither quantifier comes next.
-theorem runsQuantifierNone ∀ (modes: Modes) (items: List Item)
-    (noExists: isSome KwExists (peekIn modes 0 items) = False)
-    (noForall: isSome KwForall (peekIn modes 0 items) = False):
-    Parse.Runs (() => quantifierAhead modes) [] items False :=
-  runsLook
-    (() => modes.at KwExists)
-    (found => found || modes.at KwForall)
-    False
-    []
-    items
-    False
-    (runsSame _ [] _ _ False noExists (runsAtOn modes KwExists items))
-    (runsSame _ [] _ _ False noForall (runsAtOn modes KwForall items))
 
 --| Each link is a `&&` or `||` the modes don't stop at, then a comparison that isn't a quantifier; after the last, no
 --| `&&` or `||` comes next.

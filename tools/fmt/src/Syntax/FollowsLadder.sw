@@ -15,7 +15,7 @@
 --|   `chainAfter`, `chainLinks`, `chainOn`, `chainLink`;
 --| - ranges: `rangeExpr`, `rangeFrom`, `rangeOn`, `rangeHigh`, `rangeEnd`, `rangeChained`;
 --| - the arithmetic ladder: `appendExpr`, `operatorLinks`, `addExpr`, `mulExpr`;
---| - `unary`, `unaryOn`, `unarySome`, `unaryBar`, `unaryNext`;
+--| - `unary`, `unaryOn`, `unarySome`, `unaryBar`, `unaryNext`, `prefixOperand`;
 --| - applications: `app`, `appAt`, `appHead`, `appCalls`, `appEnd`, `appliedTo`, `arguments`, `argumentStep`,
 --|   `argument`, `argumentAt`, `argumentBrace`, `startsAtom`, `bareCases`.
 --|
@@ -31,7 +31,7 @@
 --| `modes` (the ladder calls the same function at changed modes, `modes.inBrackets` or a `sectionHead`); the
 --| functions are in `Syntax/Parser.sw` and `Syntax/DeclParser.sw`, the facts are proved in `Syntax/FollowsForms.sw`
 --| and its continuations, and `Syntax/FollowsParse.sw` supplies them. A lemma takes them as one tier record
---| (`AtomFacts` up to `QuantifierFacts`, below), the lowest that holds what it calls:
+--| (`AtomFacts` up to `ResultFacts`, below), the lowest that holds what it calls:
 --|
 --| - `AtomFollows`: `atom self modes True`;
 --| - `BraceFollows`: `braceArgument self modes`;
@@ -146,11 +146,13 @@ def ResultTypeFollows (self selfTwin: Goal → {Parse Item} Expr): Prop :=
 -- `selfTwin`; `.below` reaches the tier under. `atomFactsOf` and the builders after it (in `FollowsForms`) make a tier
 -- from the facts about the other files' functions.
 
---| The tier 0 of the ladder's facts: the knot, atoms, and `C { … }` arguments, which every expression lemma needs.
+--| The tier 0 of the ladder's facts: the knot, atoms, and `C { … }` arguments, which every expression lemma needs, and
+--| quantifiers, which a `!` reads (`¬∀ x => …`).
 type AtomFacts (self selfTwin: Goal → {Parse Item} Expr) = {
   knot: SelfFollows self selfTwin,
   atoms: AtomFollows self selfTwin,
-  braces: BraceFollows self selfTwin
+  braces: BraceFollows self selfTwin,
+  quantifiers: QuantifierFollows self selfTwin
 }
 
 --| The tier 1 of the ladder's facts: `match` and clause lambdas, which the unary level reads.
@@ -172,10 +174,9 @@ type IfFacts (self selfTwin: Goal → {Parse Item} Expr) = {
   ifs: IfFollows self selfTwin
 }
 
---| The tier 4 of the ladder's facts, all of them: quantifiers and result types.
-type QuantifierFacts (self selfTwin: Goal → {Parse Item} Expr) = {
+--| The tier 4 of the ladder's facts, all of them: result types.
+type ResultFacts (self selfTwin: Goal → {Parse Item} Expr) = {
   below: IfFacts self selfTwin,
-  quantifiers: QuantifierFollows self selfTwin,
   results: ResultTypeFollows self selfTwin
 }
 
@@ -323,6 +324,15 @@ theorem followsApp ∀ [self selfTwin: Goal → {Parse Item} Expr]
 theorem headKindDeaf ∀ (items: List Item): items.head.map Item.kind = (items.map Item.stripped).head.map Item.kind :=
   match items with | [] | [_, .._] => byComputing
 
+theorem followsPrefixOperand ∀ [self selfTwin: Goal → {Parse Item} Expr]
+    (facts: AtomFacts self selfTwin)
+    (modes: Modes) (quantified: Bool):
+    Parse.Follows SameCode ExprsAlike (() => prefixOperand self modes quantified) (() =>
+      prefixOperand selfTwin modes quantified) :=
+  match quantified with
+    | True => facts.quantifiers modes
+    | False => facts.knot { modes, level = LevelUnary }
+
 theorem followsUnaryNext ∀ [self selfTwin: Goal → {Parse Item} Expr]
     (facts: AtomFacts self selfTwin)
     (modes: Modes) (kind: Tok) (items others: List Item)
@@ -337,18 +347,17 @@ theorem followsUnaryNext ∀ [self selfTwin: Goal → {Parse Item} Expr]
       | False =>
         match kind == Minus || kind == Bang with
           | True => Parse.followsThen followsBump (operator operatorTwin operators =>
-            Parse.followsMap
-              (operand => Prefix operator operand)
-              (operand => Prefix operatorTwin operand)
-              (facts.knot { modes, level = LevelUnary })
-              (operand operandTwin operands =>
-                alikePrefix operator operatorTwin operators operand operandTwin operands))
+            followsThenEq (followsQuantifierAhead modes) (quantified =>
+              Parse.followsMap
+                (operand => Prefix operator operand)
+                (operand => Prefix operatorTwin operand)
+                (followsPrefixOperand facts modes (quantified && kind == Bang))
+                (operand operandTwin operands =>
+                  alikePrefix operator operatorTwin operators operand operandTwin operands)))
           | False => followsApp facts modes
 
 theorem followsUnaryBar ∀ [self selfTwin: Goal → {Parse Item} Expr]
-    (knot: SelfFollows self selfTwin)
-    (atoms: AtomFollows self selfTwin)
-    (braces: BraceFollows self selfTwin)
+    (facts: AtomFacts self selfTwin)
     (clauses: ClauseLambdaFollows self selfTwin)
     (modes: Modes) (kind: Tok) (bar: Bool):
     Parse.Follows SameCode ExprsAlike (() => unaryBar self modes kind bar) (() => unaryBar selfTwin modes kind bar) :=
@@ -358,8 +367,7 @@ theorem followsUnaryBar ∀ [self selfTwin: Goal → {Parse Item} Expr]
       followsOn
         (seen => unaryNext self modes kind seen)
         (seen => unaryNext selfTwin modes kind seen)
-        (seen others same =>
-          followsUnaryNext { knot = knot, atoms = atoms, braces = braces } modes kind seen others same)
+        (seen others same => followsUnaryNext facts modes kind seen others same)
 
 theorem followsUnarySome ∀ [self selfTwin: Goal → {Parse Item} Expr]
     (facts: MatchFacts self selfTwin)
@@ -368,8 +376,8 @@ theorem followsUnarySome ∀ [self selfTwin: Goal → {Parse Item} Expr]
   match kind == KwMatch with
     | True =>
       Parse.followsThen followsBump (keyword keywordTwin keywords => facts.matches modes keyword keywordTwin keywords)
-    | False => followsThenEq (followsMatchesBarAhead modes) (bar =>
-      followsUnaryBar facts.below.knot facts.below.atoms facts.below.braces facts.clauses modes kind bar)
+    | False =>
+      followsThenEq (followsMatchesBarAhead modes) (bar => followsUnaryBar facts.below facts.clauses modes kind bar)
 
 theorem followsUnaryOn ∀ [self selfTwin: Goal → {Parse Item} Expr]
     (facts: MatchFacts self selfTwin)
@@ -776,7 +784,7 @@ theorem followsCmpExpr ∀ [self selfTwin: Goal → {Parse Item} Expr]
 -- Logic and the end of an expression.
 
 theorem followsLogicOperand ∀ [self selfTwin: Goal → {Parse Item} Expr]
-    (facts: QuantifierFacts self selfTwin)
+    (facts: ResultFacts self selfTwin)
     (modes: Modes) (operator operatorTwin: Word)
     (operators: WordsAlike operator operatorTwin) (quantified: Bool):
     Parse.Follows SameCode
@@ -788,7 +796,7 @@ theorem followsLogicOperand ∀ [self selfTwin: Goal → {Parse Item} Expr]
       Parse.followsMap
         (operand => Some (operator, operand))
         (operand => Some (operatorTwin, operand))
-        (facts.quantifiers modes)
+        (facts.below.below.below.below.quantifiers modes)
         (operand operandTwin operands => (operators, operands))
     | False =>
       Parse.followsMap
@@ -798,20 +806,20 @@ theorem followsLogicOperand ∀ [self selfTwin: Goal → {Parse Item} Expr]
         (operand operandTwin operands => (operators, operands))
 
 theorem followsLogicLink ∀ [self selfTwin: Goal → {Parse Item} Expr]
-    (facts: QuantifierFacts self selfTwin) (modes: Modes):
+    (facts: ResultFacts self selfTwin) (modes: Modes):
     Parse.Follows SameCode (Option.Alike (PairAlike WordsAlike ExprsAlike)) (() => logicLink self modes) (() =>
       logicLink selfTwin modes) :=
   byWalking [followsQuantifierAhead, followsLogicOperand]
 
 theorem followsLogicOn ∀ [self selfTwin: Goal → {Parse Item} Expr]
-    (facts: QuantifierFacts self selfTwin)
+    (facts: ResultFacts self selfTwin)
     (modes: Modes) (seen: Option Tok):
     Parse.Follows SameCode (Option.Alike (PairAlike WordsAlike ExprsAlike)) (() => logicOn self modes seen) (() =>
       logicOn selfTwin modes seen) :=
   byWalking [followsLogicLink]
 
 theorem followsLogicLinks ∀ [self selfTwin: Goal → {Parse Item} Expr]
-    (facts: QuantifierFacts self selfTwin) (modes: Modes):
+    (facts: ResultFacts self selfTwin) (modes: Modes):
     Parse.Follows SameCode (List.All2 (PairAlike WordsAlike ExprsAlike)) (() => logicLinks self modes) (() =>
       logicLinks selfTwin modes) :=
   Parse.followsLoop
@@ -819,7 +827,7 @@ theorem followsLogicLinks ∀ [self selfTwin: Goal → {Parse Item} Expr]
       followsLogicOn facts modes seen))
 
 theorem followsLogicChain ∀ [self selfTwin: Goal → {Parse Item} Expr]
-    (facts: QuantifierFacts self selfTwin)
+    (facts: ResultFacts self selfTwin)
     (modes: Modes) (first firstTwin: Expr)
     (firsts: ExprsAlike first firstTwin):
     Parse.Follows SameCode ExprsAlike (() => logicChain self modes first) (() => logicChain selfTwin modes firstTwin) :=
@@ -836,7 +844,7 @@ theorem followsLogicChain ∀ [self selfTwin: Goal → {Parse Item} Expr]
           (linksAlike links linksTwin alike)))
 
 theorem followsLogicOf ∀ [self selfTwin: Goal → {Parse Item} Expr]
-    (facts: QuantifierFacts self selfTwin)
+    (facts: ResultFacts self selfTwin)
     (modes: Modes) (compared comparedTwin: Expr)
     (compareds: ExprsAlike compared comparedTwin) (ahead: Bool):
     Parse.Follows SameCode ExprsAlike (() => logicOf self modes compared ahead) (() =>
@@ -844,7 +852,7 @@ theorem followsLogicOf ∀ [self selfTwin: Goal → {Parse Item} Expr]
   byWalking [followsLogicChain]
 
 theorem followsLogicAfter ∀ [self selfTwin: Goal → {Parse Item} Expr]
-    (facts: QuantifierFacts self selfTwin)
+    (facts: ResultFacts self selfTwin)
     (modes: Modes) (compared comparedTwin: Expr)
     (compareds: ExprsAlike compared comparedTwin):
     Parse.Follows SameCode ExprsAlike (() => logicAfter self modes compared) (() =>
@@ -852,7 +860,7 @@ theorem followsLogicAfter ∀ [self selfTwin: Goal → {Parse Item} Expr]
   byWalking [followsAndOrAhead, followsLogicOf]
 
 theorem followsLogicLevel ∀ [self selfTwin: Goal → {Parse Item} Expr]
-    (facts: QuantifierFacts self selfTwin) (modes: Modes):
+    (facts: ResultFacts self selfTwin) (modes: Modes):
     Parse.Follows SameCode ExprsAlike (() => logicLevel self modes) (() => logicLevel selfTwin modes) :=
   Parse.followsThen (followsCmpExpr facts.below modes) (compared comparedTwin compareds =>
     followsLogicAfter facts modes compared comparedTwin compareds)
@@ -869,17 +877,17 @@ theorem followsIffEnd ∀ (left leftTwin: Expr)
       rightTwin rights)
 
 theorem followsIffRight ∀ [self selfTwin: Goal → {Parse Item} Expr]
-    (facts: QuantifierFacts self selfTwin)
+    (facts: ResultFacts self selfTwin)
     (modes: Modes) (quantified: Bool):
     Parse.Follows SameCode ExprsAlike (() => iffRight self modes quantified) (() =>
       iffRight selfTwin modes quantified) :=
   match quantified with
-    | True => facts.quantifiers modes
+    | True => facts.below.below.below.below.quantifiers modes
     | False => Parse.followsThen (followsCmpExpr facts.below modes) (compared comparedTwin compareds =>
       followsLogicAfter facts modes compared comparedTwin compareds)
 
 theorem followsIffAfter ∀ [self selfTwin: Goal → {Parse Item} Expr]
-    (facts: QuantifierFacts self selfTwin)
+    (facts: ResultFacts self selfTwin)
     (modes: Modes) (left leftTwin: Expr)
     (lefts: ExprsAlike left leftTwin) (operator operatorTwin: Word)
     (operators: WordsAlike operator operatorTwin) (quantified: Bool):
@@ -888,14 +896,14 @@ theorem followsIffAfter ∀ [self selfTwin: Goal → {Parse Item} Expr]
   byWalking [followsIffRight, followsIffEnd]
 
 theorem followsIff ∀ [self selfTwin: Goal → {Parse Item} Expr]
-    (facts: QuantifierFacts self selfTwin)
+    (facts: ResultFacts self selfTwin)
     (modes: Modes) (left leftTwin: Expr)
     (lefts: ExprsAlike left leftTwin):
     Parse.Follows SameCode ExprsAlike (() => iff self modes left) (() => iff selfTwin modes leftTwin) :=
   byWalking [followsQuantifierAhead, followsIffAfter]
 
 theorem followsIffOf ∀ [self selfTwin: Goal → {Parse Item} Expr]
-    (facts: QuantifierFacts self selfTwin)
+    (facts: ResultFacts self selfTwin)
     (modes: Modes) (logic logicTwin: Expr)
     (logics: ExprsAlike logic logicTwin) (ahead: Bool):
     Parse.Follows SameCode ExprsAlike (() => iffOf self modes logic ahead) (() =>
@@ -980,7 +988,7 @@ theorem followsOpIffed ∀ [self selfTwin: Goal → {Parse Item} Expr]
       sequence)
 
 theorem followsOpLogic ∀ [self selfTwin: Goal → {Parse Item} Expr]
-    (facts: QuantifierFacts self selfTwin)
+    (facts: ResultFacts self selfTwin)
     (modes: Modes) (section: Bool) (logic logicTwin: Expr)
     (logics: ExprsAlike logic logicTwin):
     Parse.Follows SameCode ExprsAlike (() => opLogic self modes section logic) (() =>
@@ -990,7 +998,7 @@ theorem followsOpLogic ∀ [self selfTwin: Goal → {Parse Item} Expr]
       followsOpIffed facts.below.below.below.below.knot facts.results modes section iffed iffedTwin iffeds))
 
 theorem followsOpCompared ∀ [self selfTwin: Goal → {Parse Item} Expr]
-    (facts: QuantifierFacts self selfTwin)
+    (facts: ResultFacts self selfTwin)
     (modes: Modes) (section: Bool) (compared comparedTwin: Expr)
     (compareds: ExprsAlike compared comparedTwin):
     Parse.Follows SameCode ExprsAlike (() => opCompared self modes section compared) (() =>
@@ -998,7 +1006,7 @@ theorem followsOpCompared ∀ [self selfTwin: Goal → {Parse Item} Expr]
   byWalking [followsLogicAfter, followsOpLogic]
 
 theorem followsOpSection ∀ [self selfTwin: Goal → {Parse Item} Expr]
-    (facts: QuantifierFacts self selfTwin)
+    (facts: ResultFacts self selfTwin)
     (modes: Modes) (start: Nat) (section: Bool):
     Parse.Follows SameCode ExprsAlike (() => opSection self modes start section) (() =>
       opSection selfTwin modes start section) :=
@@ -1007,13 +1015,13 @@ theorem followsOpSection ∀ [self selfTwin: Goal → {Parse Item} Expr]
     (compared comparedTwin compareds => followsOpCompared facts modes section compared comparedTwin compareds)
 
 theorem followsOpStart ∀ [self selfTwin: Goal → {Parse Item} Expr]
-    (facts: QuantifierFacts self selfTwin)
+    (facts: ResultFacts self selfTwin)
     (modes: Modes) (start: Nat):
     Parse.Follows SameCode ExprsAlike (() => opStart self modes start) (() => opStart selfTwin modes start) :=
   byWalking [followsOpSection]
 
 theorem followsOperatorExpr ∀ [self selfTwin: Goal → {Parse Item} Expr]
-    (facts: QuantifierFacts self selfTwin) (modes: Modes):
+    (facts: ResultFacts self selfTwin) (modes: Modes):
     Parse.Follows SameCode ExprsAlike (() => operatorExpr self modes) (() => operatorExpr selfTwin modes) :=
   followsThenEq followsOffset (start => followsOpStart facts modes start)
 

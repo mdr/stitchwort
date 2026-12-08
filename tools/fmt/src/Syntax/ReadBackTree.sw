@@ -449,8 +449,8 @@ def AppReads (sub: Goal → List Item → List Item → Expr → Prop) (modes: M
 
 -- Unary.
 
---| What `unary` reads: a sign and what `self` reads at the unary level; or an application, after a `-1` or after
---| no sign.
+--| What `unary` reads: a sign, no quantifier next, and what `self` reads at the unary level; or an application,
+--| after a `-1` or after no sign.
 def UnaryReads (sub: Goal → List Item → List Item → Expr → Prop) (modes: Modes) (read rest: List Item) (value: Expr):
     Prop :=
   (∃ (sign: Item) (more: List Item) (operand: Expr) => read = [sign, ..more]
@@ -459,6 +459,8 @@ def UnaryReads (sub: Goal → List Item → List Item → Expr → Prop) (modes:
     ∧ (sign.kind == Minus || sign.kind == Bang) = True
     ∧ matchesBarOn modes [sign, ..more ++ rest] = False
     ∧ (sign.kind == Minus && negativeNumeral [sign, ..more ++ rest]) = False
+    ∧ isSome KwExists (peekIn modes 0 (more ++ rest)) = False
+    ∧ isSome KwForall (peekIn modes 0 (more ++ rest)) = False
     ∧ sub { modes, level = LevelUnary } more rest operand)
     ∨ (∃ (item: Item) (more: List Item) => read = [item, ..more]
       ∧ modes.stops item = False
@@ -744,13 +746,15 @@ theorem runsUnaryTree ∀ (sub: Goal → List Item → List Item → Expr → Pr
     (reads: UnaryReads sub modes read rest value):
     Parse.Runs (() => unary self modes) read rest value :=
   match reads with
-    | Inl (sign, more, operand, isRead, isValue, open, signed, noBar, notNumeral, operandReads) =>
+    | Inl (sign, more, operand, isRead, isValue, open, signed, noBar, notNumeral, noExists, noForall, operandReads) =>
       let shorter: more.length < bound := arithmetic [small, Eq.cong List.length isRead]
       rewrite isRead, isValue then
         runsUnaryPrefix self modes sign more rest operand open signed
           (signNotMatch sign.kind signed)
           noBar
           notNumeral
+          noExists
+          noForall
           (selfRuns { modes, level = LevelUnary } more rest operand operandReads shorter)
     | Inr (item, more, isRead, open, notMatch, noBar, route, appReads) =>
       let appRuns := runsAppTree sub self bound modes read rest value selfRuns small appReads

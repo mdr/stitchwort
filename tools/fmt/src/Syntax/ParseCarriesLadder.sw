@@ -408,7 +408,7 @@ theorem readsLogicOperand ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) 
     Parse.ReadsIn GoodItems (() => logicOperand self modes item.leaf.word quantified) (read link =>
       Parse.Maybe LinkKept ([item] ++ read) link) :=
   match quantified with
-    | True => Parse.readsThen (outside.below.below.quantifiers modes) (r1 operand out =>
+    | True => Parse.readsThen (outside.below.below.below.below.below.quantifiers modes) (r1 operand out =>
       Parse.readsDone (Some (item.leaf.word, operand)) (
         item,
         r1 ++ [],
@@ -831,7 +831,11 @@ theorem readsExprBinder ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (start item later shape fine stopped =>
       match isQuantifier: item.kind == KwExists || item.kind == KwForall with
         | True =>
-          readsOutFull [p := () => Syntax.quantifier self modes] (outside.below.below.quantifiers modes) start fine
+          readsOutFull
+            [p := () => Syntax.quantifier self modes]
+            (outside.below.below.below.below.below.quantifiers modes)
+            start
+            fine
         | False =>
           match isIf: item.kind == KwIf with
             | True => readsOutFull [p := () => ifKeyword self modes] (outside.ifKeywords modes) start fine
