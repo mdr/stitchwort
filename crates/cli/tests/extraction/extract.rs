@@ -1286,6 +1286,63 @@ console.log("ok");
     );
 }
 
+/// The library's `Rat` crosses as the record it is, `{ num, den }`, so its
+/// proof fields are checked on the way in as any record's are: a zero
+/// denominator, or a pair not in lowest terms, is refused naming the argument
+/// and the field, wherever the `Rat` is. Code given a decoded `Rat` can rely
+/// on its invariant, which `==` (field by field) and every theorem about
+/// `Rat` need (SW-6230).
+#[test]
+fn rats_are_checked_at_the_boundary() {
+    let source = "\
+import Std (Rat)
+
+type Point = { x: Rat, y: Rat }
+
+export def same (a: Rat) (b: Rat): Bool := a == b
+export def half: Rat := 1 / 2
+export def sum (a: Rat) (b: Rat): Rat := a + b
+export def xOf (p: Point): Rat := p.x
+export def count (xs: List Rat): Nat := xs.length
+";
+    let mut session = new_session();
+    session
+        .load("rats.sw", source)
+        .unwrap_or_else(|e| panic!("{e:?}"));
+    let script = r#"
+import * as m from "./rats.mjs";
+import assert from "node:assert/strict";
+
+const refused = (f, pattern) =>
+  assert.throws(f, (e) => e instanceof m.StitchwortInputError && pattern.test(e.message), pattern.source);
+
+// Out: lowest terms, sign on the numerator, no proofs.
+assert.deepEqual(m.half(), { num: 1n, den: 2n });
+assert.deepEqual(Object.keys(m.half()), ["num", "den"]);
+assert.deepEqual(m.sum({ num: 1n, den: 3n }, { num: 1n, den: 6n }), { num: 1n, den: 2n });
+assert.deepEqual(m.sum({ num: -1n, den: 2n }, { num: 1n, den: 2n }), { num: 0n, den: 1n });
+assert.equal(m.same({ num: -3n, den: 4n }, { num: -3n, den: 4n }), true);
+
+// In: a zero denominator and an unreduced pair are refused, not normalised.
+const denPos = /proof field `denPos` \(`0 < den`\) doesn't hold$/;
+const reduced = /proof field `reduced` \(`Nat\.gcd \(Int\.natAbs num\) den = 1`\) doesn't hold$/;
+refused(() => m.same({ num: 1n, den: 0n }, { num: 1n, den: 2n }), new RegExp("^a: " + denPos.source));
+refused(() => m.same({ num: 0n, den: 0n }, { num: 0n, den: 1n }), new RegExp("^a: " + denPos.source));
+refused(() => m.same({ num: 1n, den: 2n }, { num: 2n, den: 4n }), new RegExp("^b: " + reduced.source));
+refused(() => m.same({ num: 0n, den: 5n }, { num: 0n, den: 1n }), new RegExp("^a: " + reduced.source));
+refused(() => m.same({ num: -2n, den: 2n }, { num: -1n, den: 1n }), new RegExp("^a: " + reduced.source));
+refused(() => m.same({ num: 1n, den: -2n }, { num: 1n, den: 2n }), /^a\.den: expected a non-negative bigint$/);
+refused(() => m.same({ num: 1n }, { num: 1n, den: 2n }), /^a\.den: missing$/);
+// Inside records and lists too, with the path.
+refused(() => m.xOf({ x: { num: 2n, den: 2n }, y: { num: 0n, den: 1n } }), new RegExp("^p\\.x: " + reduced.source));
+refused(() => m.count([{ num: 1n, den: 1n }, { num: 1n, den: 0n }]), new RegExp("^xs\\[1\\]: " + denPos.source));
+// Proofs passed in anyway are ignored, not trusted.
+refused(() => m.same({ num: 2n, den: 4n, denPos: true, reduced: true }, { num: 1n, den: 2n }), new RegExp("^a: " + reduced.source));
+console.log("ok");
+"#;
+    run_script("rats", &[("rats.mjs", &session)], script);
+}
+
 /// Attributes at the boundary (docs/proposals/attributes.md §9.2,
 /// `examples/extract/attributes.sw`): the codec reads and writes the names
 /// they give, each property once, and messages name the JS keys; a tag value
