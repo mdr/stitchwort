@@ -1,5 +1,5 @@
 {
-  "next": 6283,
+  "next": 6284,
   "tickets": [
     {
       "id": 47,
@@ -47601,11 +47601,27 @@
     {
       "id": 6282,
       "title": "[DeepSeek] More stale operator titles: '% gives a Nat or an Int' (operators-numeric-only.sw; % also works on Float) and 'prefix - gives an Int or a Float' (also Rat); same fix as SW-6232's operator_title (SW-6232 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "diagnostics"
+      ],
+      "body": "Merged 8 Dec. 11 reject snapshots + one guide quote. Model result: DeepSeek, worked, ~20 min (est. 20).",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": [
+        "99442cab5"
+      ]
+    },
+    {
+      "id": 6283,
+      "title": "[DeepSeek] clippy --all-targets on stitchwort-elab fails: items_after_test_module in crates/elab/src/derive.rs:2673 (mod trace_tests before trace_derive/Source); move the test module to the end (SW-6282 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "chore"
       ],
       "body": "",
       "created": "2026-12-08",
