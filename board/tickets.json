@@ -1,5 +1,5 @@
 {
-  "next": 6323,
+  "next": 6324,
   "tickets": [
     {
       "id": 47,
@@ -48333,6 +48333,22 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6323,
+      "title": "[Fable paper] Design note: per-declaration check-cache reuse within a namespace. An edit should recheck only the declarations it can affect: appending one trivial theorem to Day07/Proofs/Correct.sw rechecks all 74 declarations (17.1 s, 14.0 s in the unchanged equationHolds) vs ~5 ms for the new theorem (AoC session, 55bdce7f2). check-cache.md §4.1 chose per-namespace on purpose (recording every lookup is large and fragile; in-memory reuse from the first changed declaration, Lean-style). Revisit: prefix reuse (from the first changed declaration), per-declaration dependency recording, its relation to D4019's recorded list questions (SW-6317), soundness, cost, end state (Matt via the AoC 2018 session)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:design",
+        "impact:high"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-08",
       "updated": "2026-12-08",
