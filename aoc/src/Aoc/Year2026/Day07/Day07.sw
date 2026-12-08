@@ -75,7 +75,7 @@ def Instruction.equation (instruction: Instruction): LinearEquation LocationName
 def locationsProblem (instructions: List Instruction): Problem LocationName Place :=
   let equations := instructions.map (.equation)
   {
-    variables = equations.flatMap (.terms.keys) |> .toSet |> .toList,
+    variables = equations.flatMap (.terms.keys) |> .unique,
     values = _ => Unrestricted,
     constraints = [..equations.map Constraint.linear, Constraint.linearSystem equations]
   }

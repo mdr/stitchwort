@@ -756,11 +756,11 @@ theorem linearSystemAgrees ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field
     (equations: List (LinearEquation v k d)) (store: Store v d) (a: Assignment v d) (x: v) (value: d)
     (wf: Store.WellFormed v d store)
     (within: store.Admits a) (holds: ∀ (e: LinearEquation v k d) => e ∈ equations → e.holds a)
-    (got: (store.settled (equations.flatMap (.terms.keys) |> .toSet |> .toList)).get x = Some value):
+    (got: (store.settled (equations.flatMap (.terms.keys) |> .unique)).get x = Some value):
     a.get x = Some value :=
-  let (inScope, settled) := settledGet store (equations.flatMap (.terms.keys) |> .toSet |> .toList) x value got
+  let (inScope, settled) := settledGet store (equations.flatMap (.terms.keys) |> .unique) x value got
   let (equation, inEquations, named) :=
-    (List.memFlatMap (.terms.keys) x equations).forward ((Set.memToListFromList _ x).forward inScope)
+    (List.memFlatMap (.terms.keys) x equations).forward ((List.memUnique x _).forward inScope)
   match g: a.get x with
     | Some given =>
       let declared := Store.memOfGet store a x given within g
@@ -784,7 +784,7 @@ theorem linearSystemPermits ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto fiel
     q.Permits store a :=
   match member with
     | Inl same =>
-      let known := store.settled (equations.flatMap (.terms.keys) |> .toSet |> .toList)
+      let known := store.settled (equations.flatMap (.terms.keys) |> .unique)
       let allHold: ∀ (e: LinearEquation v k d) => e ∈ equations → e.holds a :=
         (List.allReads equations (.holds a)).forward held
       let givenAll: ∀ (e: LinearEquation v k d) => e ∈ equations.map (.given known) → e.holds a := e inGiven =>
