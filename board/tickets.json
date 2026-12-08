@@ -1,5 +1,5 @@
 {
-  "next": 6321,
+  "next": 6323,
   "tickets": [
     {
       "id": 47,
@@ -48225,7 +48225,7 @@
     {
       "id": 6316,
       "title": "[Opus] Aoc.Common is never cached: the helper Aoc.Common.Problem.search.%step.%match2 (match picked: in Problem.search) has no body, so its cache entry is refused; with it uncached the parallel pass leaves every namespace above it to the serial check (no parallelism for AoC; Aoc.Common checked 3× per changed run). Needs the local def choices, the match picked: arm, and the recursive call inside a match inside the foldLeft lambda; a further reduction gives a spurious E-NOT-A-FUNCTION on the inner match. Reduced copy: SW-6310 lane scratch probe3 (SW-6310 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -48233,10 +48233,12 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Merged 8 Dec. Cause: lift.rs Resolved records kept each capture kind (implicit) while a match helper binds all captures explicitly; admitted_match passed implicit args -> E-NOT-A-FUNCTION, failed %match2 left bodiless. Fix capture_kind(). Day 7 warm check 1.20 s -> 0.155 s; parallel pass 5 left -> 0. Kernel refuses references to failed decls, so no soundness exposure. Findings SW-6321, SW-6322. Model result: Opus, worked, 20 min (est. 50).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "92d4300fa"
+      ]
     },
     {
       "id": 6317,
@@ -48299,6 +48301,38 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6321,
+      "title": "[Opus] A failed attempt leaves every helper it declared in the kernel environment, failed and bodiless; any path that refuses a helper after declaring it and then succeeds on retry makes its namespace uncacheable. Design call: cache skips unreferenced failed declarations, or a failed attempt removes what it declared (SW-6316 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6322,
+      "title": "[DeepSeek] dev term shows the first declaration with a name; after a retry there can be a failed one and the final one: prefer the admitted one, or list both. Also document STITCHWORT_DUMP_KERNEL in docs/testing.md beside dev term (SW-6316 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "docs-tutorials",
       "body": "",
       "created": "2026-12-08",
       "updated": "2026-12-08",
