@@ -1,5 +1,5 @@
 {
-  "next": 6347,
+  "next": 6349,
   "tickets": [
     {
       "id": 47,
@@ -48322,7 +48322,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "SW-6331 (8 Dec): proof records refuse any helper that isn't final with a body, and V2 refuses failed dependencies, so records are safe without this; no reproducer since SW-6316. Candidate to close unless one turns up.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": []
@@ -48482,7 +48482,7 @@
     {
       "id": 6331,
       "title": "[Opus] Cache stage 2 (docs/proposals/cache-end-state.md): proof records with the blunt key (D4020-D4022), the walk, check --verify-cache, edit-sequence tests; settle SW-6321 by removing what a failed attempt declared; Fable review. After SW-6330",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -48490,10 +48490,12 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Merged 8 Dec. Proof records (cache/proof_record.rs): blunt key (build, modes, closure, imports, prefix digest excluding proofs, layout-relative source, statement hashes); V1 statements match, V2 named outside decls final with same interface hash; admitted via admit_trusted_def/group. Records written past errors (D4022). check --verify-cache -> E-CACHE-STALE. Day 7 append 6.49 s -> 0.75 s; error/fix 6.3 -> 0.7 s. Lane ran check_cache 139/139. Not covered: recursive/decreasing theorems, definitions, on-demand library equations/time functions. SW-6321 not done (records refuse failed helpers). Findings SW-6347, SW-6348. Fable review next. Model result: Opus, worked, 70 min (est. 75).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "5d2444cdb"
+      ]
     },
     {
       "id": 6332,
@@ -48732,6 +48734,38 @@
         "impact:low"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6347,
+      "title": "[Sonnet] STITCHWORT_LINTS isn't in any cache key (namespace entries or proof records): a warm run can show lints stored with the switch in another state; put it in the key (SW-6331 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6348,
+      "title": "[Sonnet] Check cache keeps one entry per unit, so an edit and its undo lose the original entry (restored cost 0.74 s via records); keep two entries per unit so undo is free; also check --help --jobs should list --verify-cache among options forcing one job (SW-6331 findings)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-08",
       "updated": "2026-12-08",
