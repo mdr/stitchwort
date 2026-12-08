@@ -47733,7 +47733,7 @@
     {
       "id": 6289,
       "title": "[Sonnet] fmt: a long match induct (f xs seen) header breaks inside the call's arguments ('(countNew xs' / 'seen) with') instead of moving below :=; see examples/accept/match-induct-instance.sw's last theorem; check against SW-6254's hug rule, both formatters",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -47741,7 +47741,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Fixed in crates/fmt/src/printer/rules.rs: match induct gets a match_hug like match (header flat or below). tools/fmt does not cover Induct (outside the slices). Golden match-induct-long-header; 3 examples reformatted.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": []
