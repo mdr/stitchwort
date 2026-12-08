@@ -193,12 +193,48 @@ theorem Placement.onSome ∀ (placement: Placement) (names: Set LocationName) (n
       rewrite Map.getFromKeys names placement name, Bool.falseOfNotTrue _ named
     Void.impossible (Option.noneNotSome _ (Eq.trans none.flipped got))
 
+--| Checking each numbered instruction fails at the first impossible one, with its message.
+theorem validateEach ∀ (numbered: List (Nat, Instruction)):
+    Fail.toResult (() =>
+      numbered.forEach ((index, instruction) =>
+        Fail.ensure (!instruction.impossible) "instruction ${index + 1} leaves ${instruction.location.value} nowhere"))
+      = match numbered.find (.snd.impossible) with
+        | Some (index, instruction) => Err "instruction ${index + 1} leaves ${instruction.location.value} nowhere"
+        | None => Ok () :=
+  match numbered with
+    | [] => byComputing
+    | [(index, instruction), ..rest] =>
+      match i: instruction.impossible with
+        | True => byComputing
+        | False => rewrite <- validateEach rest
+
+theorem validateResult ∀ (instructions: List Instruction):
+    Fail.toResult (() => validateInstructions instructions)
+      = match instructions.withIndex.find (.snd.impossible) with
+        | Some (index, instruction) => Err "instruction ${index + 1} leaves ${instruction.location.value} nowhere"
+        | None => Ok () :=
+  validateEach instructions.withIndex
+
+def locateAfter (instructions: List Instruction) (location: LocationName): {Fail} Place :=
+  match (locationsProblem instructions).deduce with
+    | Deduced known => known.get location |> .orFail "the instructions don't fix where ${location.value} is"
+    | Conflict conflicted constraint =>
+      if constraint < instructions.length then
+        Fail.fail "instruction ${constraint + 1} leaves ${conflicted.value} nowhere"
+      else Fail.fail "the instructions together leave ${conflicted.value} nowhere"
+
+theorem locateThen ∀ (instructions: List Instruction) (location: LocationName):
+    Fail.toResult (() => locate instructions location)
+      = Result.flatMap (Fail.toResult (() => validateInstructions instructions)) (_ =>
+        Fail.toResult (() => locateAfter instructions location)) :=
+  Fail.toResultThen (() => validateInstructions instructions) (_ => locateAfter instructions location)
+
 theorem locateDeduced ∀ (instructions: List Instruction) (location: LocationName) (known: Map LocationName Place)
     (clear: instructions.withIndex.find (.snd.impossible) = None)
     (deduced: (locationsProblem instructions).deduce = Deduced known):
     Fail.toResult (() => locate instructions location)
       = Option.toResult (known.get location) "the instructions don't fix where ${location.value} is" :=
-  rewrite clear, deduced then
+  rewrite locateThen instructions location, validateResult instructions, clear, deduced then
     match g: known.get location with
       | None => byComputing
       | Some place => byComputing
@@ -253,7 +289,7 @@ theorem locateFound ∀ (instructions: List Instruction) (location: LocationName
     (found: instructions.withIndex.find (.snd.impossible) = Some (index, instruction)):
     Fail.toResult (() => locate instructions location)
       = Err "instruction ${index + 1} leaves ${instruction.location.value} nowhere" :=
-  rewrite found
+  rewrite locateThen instructions location, validateResult instructions, found
 
 --| The errors other than "don't fix" don't start as it does.
 theorem locateConflictFails ∀ (instructions: List Instruction) (location conflicted: LocationName) (constraint: Nat)
@@ -261,7 +297,7 @@ theorem locateConflictFails ∀ (instructions: List Instruction) (location confl
     (conflict: (locationsProblem instructions).deduce = Conflict conflicted constraint):
     ∃ (message: Text) => Fail.toResult (() => locate instructions location) = Err message
       ∧ message.startsWith "the instructions don't" = False :=
-  rewrite clear, conflict then
+  rewrite locateThen instructions location, validateResult instructions, clear, conflict then
     match s: constraint < instructions.length with
       | True => ("instruction ${constraint + 1} leaves ${conflicted.value} nowhere", byComputing, byComputing)
       | False => ("the instructions together leave ${conflicted.value} nowhere", byComputing, byComputing)
