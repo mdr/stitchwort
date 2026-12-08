@@ -47168,7 +47168,7 @@
     {
       "id": 6253,
       "title": "[Opus] lawfulOfPermits _ _ (lambda) as an argument: the propagator argument isn't solved from the expected type before the lambda is checked, giving E-UNSOLVED (SW-6242 finding; worked round with a separate theorem)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
