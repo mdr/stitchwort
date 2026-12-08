@@ -1,5 +1,5 @@
 {
-  "next": 6316,
+  "next": 6319,
   "tickets": [
     {
       "id": 47,
@@ -48125,7 +48125,7 @@
     {
       "id": 6310,
       "title": "[Opus] Check cache: editing Day07/Proofs/Correct.sw (appending a trivial theorem) makes `check Aoc.Year2026.Day07` recheck Aoc.Common (interface), Aoc.Common twice and Aoc.Common.Proofs in full (98.5 s vs 1.9 s cached); Common.Proofs doesn't import day 7, so only Day07.Proofs (14 s) should recheck. Also Aoc.Common itself is never marked cached (0.66 s). Repro from aoc/: STITCHWORT_TIMINGS=1 STITCHWORT_JOBS=4 check Aoc.Year2026.Day07, then append 'theorem timingProbe: 1 = 1 := byComputing' to Day07/Proofs/Correct.sw and rerun; previous run was --no-project-cache (may matter). Reported by the AoC 2018 session 8 Dec on 3f586097c; Matt worried about long check cycles.",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -48133,10 +48133,12 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "Timing files from the AoC session in /Users/Shared/sw-6310/: t1.txt (cached, 1.9 s), t2.txt (after the one-line edit, 98.5 s), timings7.txt (the --no-project-cache run before them).\n\nAoC session, 8 Dec: adding a new namespace (a scratch probe under aoc/src/Aoc/Scratch) also made Aoc.Common.Proofs recheck in full, not only a downstream edit.",
+      "body": "Timing files from the AoC session in /Users/Shared/sw-6310/: t1.txt (cached, 1.9 s), t2.txt (after the one-line edit, 98.5 s), timings7.txt (the --no-project-cache run before them).\n\nAoC session, 8 Dec: adding a new namespace (a scratch probe under aoc/src/Aoc/Scratch) also made Aoc.Common.Proofs recheck in full, not only a downstream edit.\n\nMerged 8 Dec. Cause: foreign_file_hash (cache/mod.rs ~1224) hashed every namespace source for an entry holding a position in another namespace file (Aoc.Common.Coords.x.time in Plane.sw); now the file own hash. Day 7 edit: 33.4 s -> 16.3 s at 2 jobs (Common.Proofs cached). Not done: Aoc.Common uncacheable (SW-6316); adding a namespace still rechecks all by design (SW-6317). Model result: Opus, worked, 28 min (est. 60).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "04bf1cc6b"
+      ]
     },
     {
       "id": 6311,
@@ -48213,6 +48215,54 @@
       "labels": [
         "kind:performance",
         "impact:high"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6316,
+      "title": "[Opus] Aoc.Common is never cached: the helper Aoc.Common.Problem.search.%step.%match2 (match picked: in Problem.search) has no body, so its cache entry is refused; with it uncached the parallel pass leaves every namespace above it to the serial check (no parallelism for AoC; Aoc.Common checked 3× per changed run). Needs the local def choices, the match picked: arm, and the recursive call inside a match inside the foldLeft lambda; a further reduction gives a spurious E-NOT-A-FUNCTION on the inner match. Reduced copy: SW-6310 lane scratch probe3 (SW-6310 finding)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6317,
+      "title": "[Opus paper] Design note: adding a namespace leaves other check-cache entries valid. Today every entry's key includes the sorted list of all namespace names (a_new_namespace_or_configuration_is_a_miss), so a new AoC day or scratch file rechecks Aoc.Common.Proofs. Lane's proposal: each entry records the namespace-list lookups it made and their answers; replay re-checks those. Soundness argument, cost, alternatives (SW-6310 finding)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:design",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6318,
+      "title": "[DeepSeek] Run STITCHWORT_CACHE_DEBUG=1 check once on games/rogue and tools/fmt (warm, then rerun) and list namespaces whose cache entry is refused; any refused entry disables the parallel check above it (SW-6310 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:investigation",
+        "impact:medium"
       ],
       "epic": "performance",
       "body": "",
