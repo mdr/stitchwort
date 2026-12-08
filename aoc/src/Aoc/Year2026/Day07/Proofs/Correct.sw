@@ -3,7 +3,7 @@ import Aoc.Year2026.Day07 (..)
 import Aoc.Common (Constraint, Inference, LinearEquation, Problem, Store)
 import Aoc.Common.Proofs (..)
 import Aoc.Common.Proofs.LinearEquation (fromTermsHolds, fromTermsTotal)
-import Std (Add, Bool, DecEq, Eq, Fail, List, Map, Option, Rat, Result, Set, VectorSpace, Void)
+import Std (Add, Bool, DecEq, Eq, Fail, List, Map, Nat, Option, Rat, Result, Set, Text, VectorSpace, Void)
 
 type Placement = LocationName → Place
 
@@ -194,10 +194,11 @@ theorem Placement.onSome ∀ (placement: Placement) (names: Set LocationName) (n
     Void.impossible (Option.noneNotSome _ (Eq.trans none.flipped got))
 
 theorem locateDeduced ∀ (instructions: List Instruction) (location: LocationName) (known: Map LocationName Place)
+    (clear: instructions.withIndex.find (.snd.impossible) = None)
     (deduced: (locationsProblem instructions).deduce = Deduced known):
     Fail.toResult (() => locate instructions location)
       = Option.toResult (known.get location) "the instructions don't fix where ${location.value} is" :=
-  rewrite deduced then
+  rewrite clear, deduced then
     match g: known.get location with
       | None => byComputing
       | Some place => byComputing
@@ -244,22 +245,62 @@ theorem locationsSolution ∀ (instructions: List Instruction)
       | Inr (Inr none) => none.impossible
   (admits, holdsAll)
 
+def failureOf (result: Result Place Text): Text := match result with
+  | Ok _ => ""
+  | Err message => message
+
+theorem locateFound ∀ (instructions: List Instruction) (location: LocationName) (index: Nat) (instruction: Instruction)
+    (found: instructions.withIndex.find (.snd.impossible) = Some (index, instruction)):
+    Fail.toResult (() => locate instructions location)
+      = Err "instruction ${index + 1} leaves ${instruction.location.value} nowhere" :=
+  rewrite found
+
+--| The errors other than "don't fix" don't start as it does.
+theorem locateConflictFails ∀ (instructions: List Instruction) (location conflicted: LocationName) (constraint: Nat)
+    (clear: instructions.withIndex.find (.snd.impossible) = None)
+    (conflict: (locationsProblem instructions).deduce = Conflict conflicted constraint):
+    ∃ (message: Text) => Fail.toResult (() => locate instructions location) = Err message
+      ∧ message.startsWith "the instructions don't" = False :=
+  rewrite clear, conflict then
+    match s: constraint < instructions.length with
+      | True => ("instruction ${constraint + 1} leaves ${conflicted.value} nowhere", byComputing, byComputing)
+      | False => ("the instructions together leave ${conflicted.value} nowhere", byComputing, byComputing)
+
 theorem locateConflicted ∀ (instructions: List Instruction) (location conflicted: LocationName) (constraint: Nat)
+    (clear: instructions.withIndex.find (.snd.impossible) = None)
     (conflict: (locationsProblem instructions).deduce = Conflict conflicted constraint) (answer: Place):
     Fail.toResult (() => locate instructions location) ≠ Ok answer :=
   same =>
-    let failed: ∃ (message: Text) => Fail.toResult (() => locate instructions location) = Err message :=
-      rewrite conflict then
-        match s: constraint < instructions.length with
-          | True => ("instruction ${constraint + 1} leaves ${conflicted.value} nowhere", byComputing)
-          | False => ("the instructions together leave ${conflicted.value} nowhere", byComputing)
-    let (message, err) := failed
+    let (message, err, _) := locateConflictFails instructions location conflicted constraint clear conflict
     Result.errNotOk (Eq.trans err.flipped same)
+
+theorem locateClear ∀ (instructions: List Instruction) (location: LocationName) (answer: Place)
+    (answered: Fail.toResult (() => locate instructions location) = Ok answer):
+    instructions.withIndex.find (.snd.impossible) = None :=
+  let byFound: ∀ (f: Option (Nat, Instruction)) => instructions.withIndex.find (.snd.impossible) = f
+    → instructions.withIndex.find (.snd.impossible) = None :=
+    f found =>
+      match f with
+        | None => found
+        | Some (index, instruction) =>
+          Void.impossible
+            (Result.errNotOk (Eq.trans (locateFound instructions location index instruction found).flipped answered))
+  byFound _ byComputing
+
+theorem notDontFix ∀ (location: LocationName) (message: Text)
+    (same: message = "the instructions don't fix where ${location.value} is")
+    (starts: message.startsWith "the instructions don't" = False):
+    Void :=
+  let dontFix: Text.startsWith "the instructions don't fix where ${location.value} is" "the instructions don't"
+    = True :=
+    byComputing
+  Bool.trueNotFalse (Eq.trans dontFix.flipped (rewrite <- same then starts))
 
 theorem locateForced ∀ (instructions: List Instruction) (location: LocationName) (answer: Place) (placement: Placement)
     (answered: Fail.toResult (() => locate instructions location) = Ok answer)
     (obeys: ∀ (instruction ∈ instructions) => placement.Satisfies instruction):
     placement location = answer :=
+  let clear := locateClear instructions location answer answered
   let problem := locationsProblem instructions
   let names := problem.variables.toSet
   let byInference: ∀ (inference: Inference LocationName Place) => problem.deduce = inference
@@ -267,7 +308,7 @@ theorem locateForced ∀ (instructions: List Instruction) (location: LocationNam
     inference d =>
       match inference with
         | Deduced known =>
-          let result := Eq.trans (locateDeduced instructions location known d).flipped answered
+          let result := Eq.trans (locateDeduced instructions location known clear d).flipped answered
           match g: known.get location with
             | Some place =>
               let same: place = answer := Result.okInjective result
@@ -282,7 +323,7 @@ theorem locateForced ∀ (instructions: List Instruction) (location: LocationNam
                   g
               rewrite Placement.onSome placement names location place forced then same
         | Conflict conflicted constraint =>
-          Void.impossible (locateConflicted instructions location conflicted constraint d answer answered)
+          Void.impossible (locateConflicted instructions location conflicted constraint clear d answer answered)
   byInference problem.deduce byComputing
 
 theorem solvePart1Forced ∀ (instructions: List Instruction) (answer: Place) (placement: Placement)
@@ -349,6 +390,7 @@ theorem balancedObeys ∀ (instructions: List Instruction) (a: Map LocationName 
 theorem locateConsistent ∀ (instructions: List Instruction) (location: LocationName) (answer: Place)
     (answered: Fail.toResult (() => locate instructions location) = Ok answer):
     ∃ (placement: Placement) => ∀ (instruction ∈ instructions) => placement.Satisfies instruction :=
+  let clear := locateClear instructions location answer answered
   let problem := locationsProblem instructions
   let equations := instructions.map (.equation)
   let names := problem.variables.toSet
@@ -358,7 +400,7 @@ theorem locateConsistent ∀ (instructions: List Instruction) (location: Locatio
     inference d =>
       match inference with
         | Deduced known =>
-          let result := Eq.trans (locateDeduced instructions location known d).flipped answered
+          let result := Eq.trans (locateDeduced instructions location known clear d).flipped answered
           match g: known.get location with
             | Some place =>
               let named: location ∈ problem.variables := Problem.deducedVariables problem known d location place g
@@ -381,7 +423,7 @@ theorem locateConsistent ∀ (instructions: List Instruction) (location: Locatio
                   named
               (name => valueOr a name, balancedObeys instructions a balanced)
         | Conflict conflicted constraint =>
-          Void.impossible (locateConflicted instructions location conflicted constraint d answer answered)
+          Void.impossible (locateConflicted instructions location conflicted constraint clear d answer answered)
   byInference problem.deduce byComputing
 
 theorem Instruction.equationNonzero ∀ (instruction: Instruction): NonzeroTerms instruction.equation :=
@@ -392,88 +434,195 @@ theorem Instruction.equationNonzero ∀ (instruction: Instruction): NonzeroTerms
         | OffsetFrom offset origin => fromTermsNonzero [(location, 1), (origin, -1)] offset
         | Between first second => fromTermsNonzero [(location, 2), (first, -1), (second, -1)] Add.zero
 
---| `locate` says the instructions don't fix where a location is only when they don't: if any
---| placement obeys them all, then for every place there is one that obeys them all and puts the
---| location there.
+theorem Instruction.impossibleUnsatisfied ∀ (instruction: Instruction)
+    (impossible: instruction.impossible = True) (placement: Placement):
+    ¬placement.Satisfies instruction :=
+  satisfied =>
+    let equation := instruction.equation
+    let (empty, nonzero) := Bool.andElim _ _ impossible
+    let none: equation.terms.size = 0 := Nat.equalSound _ _ empty
+    let noKeys: equation.terms.keys = [] := List.lengthZero _ (Eq.trans (Map.lengthKeys equation.terms) none)
+    let noTerms: equation.terms.toList = [] := List.lengthZero _ (Eq.trans (Map.sizeToList equation.terms).flipped none)
+    let covers: equation.terms.keys ⊆ Set.empty := name inKeys => Void.impossible (rewrite noKeys at inKeys then inKeys)
+    let holds := (Instruction.equationHolds instruction placement Set.empty covers).backward satisfied
+    let (_, balanced) := totalOfHolds equation (placement.on Set.empty) holds
+    let zeroTotal: termsTotal (placement.on Set.empty) Add.zero equation.terms.toList = Add.zero := rewrite noTerms
+    DecEq.neTrue nonzero (Eq.trans balanced.flipped zeroTotal)
+
+--| Every error but "don't fix" is honest: no placement obeys every instruction.
+theorem locateContradiction ∀ (instructions: List Instruction) (location: LocationName) (message: Text)
+    (answered: Fail.toResult (() => locate instructions location) = Err message)
+    (other: message ≠ "the instructions don't fix where ${location.value} is") (placement: Placement):
+    ¬(∀ (instruction ∈ instructions) => placement.Satisfies instruction) :=
+  obeys =>
+    let byFound: ∀ (f: Option (Nat, Instruction)) => instructions.withIndex.find (.snd.impossible) = f → Void :=
+      f found =>
+        match f with
+          | Some (index, instruction) =>
+            let (impossible, listed) :=
+              List.findSome instructions.withIndex (.snd.impossible) (index, instruction) found
+            let inInstructions: instruction ∈ instructions :=
+              List.memOfGet instructions index instruction
+                ((List.memWithIndex instructions index instruction).forward listed)
+            Instruction.impossibleUnsatisfied instruction impossible placement (obeys instruction inInstructions)
+          | None =>
+            let byInference: ∀ (inference: Inference LocationName Place) => (locationsProblem instructions).deduce
+              = inference
+              → Void :=
+              inference d =>
+                match inference with
+                  | Conflict conflicted constraint =>
+                    locateConflict instructions conflicted constraint d placement obeys
+                  | Deduced known =>
+                    let result := Eq.trans (locateDeduced instructions location known found d).flipped answered
+                    match g: known.get location with
+                      | None => other (Eq.cong failureOf result).flipped
+            byInference _ byComputing
+    byFound _ byComputing
+
+--| `locate` says the instructions don't fix where a location is only when they don't: for every
+--| place, some placement obeys every instruction and puts the location there.
 theorem locateAmbiguous ∀ (instructions: List Instruction) (location: LocationName)
     (answered: Fail.toResult (() => locate instructions location)
-      = Err "the instructions don't fix where ${location.value} is")
-    (placement: Placement) (obeys: ∀ (instruction ∈ instructions) => placement.Satisfies instruction) (wanted: Place):
+      = Err "the instructions don't fix where ${location.value} is") (wanted: Place):
     ∃ (other: Placement) => (∀ (instruction ∈ instructions) => other.Satisfies instruction) ∧ other location = wanted :=
   let problem := locationsProblem instructions
   let equations := instructions.map (.equation)
   let names := problem.variables.toSet
   let system := Constraint.linearSystem equations
-  let byInference: ∀ (inference: Inference LocationName Place) => problem.deduce = inference
+  let inSystem: system ∈ problem.constraints :=
+    List.memAppendRight system (equations.map Constraint.linear) [system] (Inl byComputing)
+  let keysNamed: ∀ (e ∈ equations) (name ∈ e.terms.keys) => name ∈ problem.variables := e member name inKeys =>
+    (List.memUnique name _).backward ((List.memFlatMap (.terms.keys) name equations).backward (e, member, inKeys))
+  let byFound: ∀ (f: Option (Nat, Instruction)) => instructions.withIndex.find (.snd.impossible) = f
     → ∃ (other: Placement) => (∀ (instruction ∈ instructions) => other.Satisfies instruction)
       ∧ other location = wanted :=
-    inference d =>
-      match inference with
-        | Deduced known =>
-          let result := Eq.trans (locateDeduced instructions location known d).flipped answered
-          match g: known.get location with
-            | None =>
-              if named: location ∈ names then
-                let inVariables: location ∈ problem.variables :=
-                  (Set.containsFromListIff problem.variables location).forward named
-                let inSystem: system ∈ problem.constraints :=
-                  List.memAppendRight system (equations.map Constraint.linear) [system] (Inl byComputing)
-                let (s, changed, next, narrowed, final, applied, sameVariables, wfS, countedS, keeps, wfFinal, same) :=
-                  Problem.deduceRan problem known d system inSystem _ (Inl byComputing) location inVariables
-                let declared: system.scope ⊆ s.variables := name member =>
-                  rewrite sameVariables then (Set.containsFromListIff problem.variables name).backward member
-                let unsettled: ¬next.Settled location := settledNext =>
-                  let (value, has) := Store.settledValue final location wfFinal (keeps location settledNext)
-                  let got: known.get location = Some value :=
-                    rewrite <- same then settledGetOf final problem.variables location value inVariables has
-                  Option.noneNotSome _ (Eq.trans g.flipped got)
-                let nonzero: ∀ (e ∈ equations) => NonzeroTerms e := e member =>
-                  let (instruction, _, made) := List.memMapElim (.equation) e instructions member
-                  rewrite <- made then Instruction.equationNonzero instruction
-                let (a, balanced, at) :=
-                  Constraint.linearSystemFree equations nonzero _
-                    (Inl byComputing)
-                    s
-                    changed
-                    next
-                    narrowed
-                    applied
-                    wfS
-                    countedS
-                    declared
-                    location
-                    inVariables
-                    unsettled
-                    wanted
-                (name => valueOr a name, balancedObeys instructions a balanced, at)
-              else
-                let other: Placement := name => if name == location then wanted else placement name
-                let sameOn: other.on names = placement.on names := Map.ext _ _ (name =>
-                  if here: name ∈ names then
-                    match e: name == location with
-                      | True => Void.impossible (named (rewrite <- DecEq.sound e then here))
-                      | False => rewrite Map.getFromKeys names other name, Map.getFromKeys names placement name, here, e
-                  else
-                    rewrite Map.getFromKeys names other name,
-                        Map.getFromKeys names placement name,
-                        Bool.falseOfNotTrue _ here)
-                (
-                  other,
-                  instruction inInstructions =>
-                    let covers: instruction.equation.terms.keys ⊆ names := name inKeys =>
-                      (Set.containsFromListIff _ name).backward
-                        ((List.memUnique name _).backward
-                          ((List.memFlatMap (.terms.keys) name equations).backward (
-                            instruction.equation,
-                            List.memMap instructions instruction inInstructions (.equation),
-                            inKeys
-                          )))
-                    (Instruction.equationHolds instruction other names covers).forward
-                      (rewrite sameOn then
-                        (Instruction.equationHolds instruction placement names covers).backward
-                          (obeys instruction inInstructions)),
-                  rewrite DecEq.refl location
-                )
-        | Conflict conflicted constraint =>
-          Void.impossible (locateConflict instructions conflicted constraint d placement obeys)
-  byInference problem.deduce byComputing
+    f found =>
+      match f with
+        | Some (index, instruction) =>
+          Void.impossible
+            (notDontFix location _
+              (Eq.cong failureOf
+                (Eq.trans (locateFound instructions location index instruction found).flipped answered))
+              byComputing)
+        | None =>
+          let byInference: ∀ (inference: Inference LocationName Place) => problem.deduce = inference
+            → ∃ (other: Placement) => (∀ (instruction ∈ instructions) => other.Satisfies instruction)
+              ∧ other location = wanted :=
+            inference d =>
+              match inference with
+                | Deduced known =>
+                  let result := Eq.trans (locateDeduced instructions location known found d).flipped answered
+                  match g: known.get location with
+                    | None =>
+                      if named: location ∈ names then
+                        let inVariables: location ∈ problem.variables :=
+                          (Set.containsFromListIff problem.variables location).forward named
+                        let (s, changed, next, narrowed, final, applied, sameVariables, wfS, countedS, keeps, wfFinal,
+                          same) :=
+                          Problem.deduceRan problem known d system inSystem _ (Inl byComputing) location inVariables
+                        let declared: system.scope ⊆ s.variables := name member =>
+                          rewrite sameVariables then (Set.containsFromListIff problem.variables name).backward member
+                        let unsettled: ¬next.Settled location := settledNext =>
+                          let (value, has) := Store.settledValue final location wfFinal (keeps location settledNext)
+                          let got: known.get location = Some value :=
+                            rewrite <- same then settledGetOf final problem.variables location value inVariables has
+                          Option.noneNotSome _ (Eq.trans g.flipped got)
+                        let nonzero: ∀ (e ∈ equations) => NonzeroTerms e := e member =>
+                          let (instruction, _, made) := List.memMapElim (.equation) e instructions member
+                          rewrite <- made then Instruction.equationNonzero instruction
+                        let (a, balanced, at) :=
+                          Constraint.linearSystemFree equations nonzero _
+                            (Inl byComputing)
+                            s
+                            changed
+                            next
+                            narrowed
+                            applied
+                            wfS
+                            countedS
+                            declared
+                            location
+                            inVariables
+                            unsettled
+                            wanted
+                        (name => valueOr a name, balancedObeys instructions a balanced, at)
+                      else
+                        let fresh: ∀ (e ∈ equations) => e.terms.get location = None := e member =>
+                          match h: e.terms.get location with
+                            | None => byComputing
+                            | Some c =>
+                              Void.impossible
+                                (named
+                                  ((Set.containsFromListIff problem.variables location).backward
+                                    (keysNamed e member location
+                                      (Map.memKeysOfContains e.terms location
+                                        (Map.containsOfGet e.terms location c h)))))
+                        let base: ∃ (a: Map LocationName Place) => ∀ (e ∈ equations) => Balanced a e :=
+                          match v: problem.variables with
+                            | [y, ..rest] =>
+                              let inY: y ∈ problem.variables := rewrite v then Inl byComputing
+                              let (s, changed, next, narrowed, _, applied, sameVariables, _) :=
+                                Problem.deduceRan problem known d system inSystem _ (Inl byComputing) y inY
+                              let declared: system.scope ⊆ s.variables := name member =>
+                                rewrite sameVariables then
+                                  (Set.containsFromListIff problem.variables name).backward member
+                              Constraint.linearSystemRan equations _
+                                (Inl byComputing)
+                                s
+                                changed
+                                next
+                                narrowed
+                                applied
+                                declared
+                                y
+                                inY
+                            | [] => (
+                              Map.empty,
+                              e member =>
+                                let (instruction, inInstructions, made) :=
+                                  List.memMapElim (.equation) e instructions member
+                                let noTerms: e.terms.toList = [] := match t: e.terms.toList with
+                                  | [] => byComputing
+                                  | [(key, c), ..more] =>
+                                    let inKeys: key ∈ e.terms.keys :=
+                                      Map.memKeysOfContains e.terms key
+                                        (Map.containsOfMemToList e.terms key
+                                          (key, c)
+                                          (rewrite t then Inl byComputing)
+                                          byComputing)
+                                    let named := keysNamed e member key inKeys
+                                    Void.impossible named
+                                let empty: e.terms.isEmpty = True := rewrite Map.sizeToList e.terms, noTerms
+                                let (position, at) := List.getOfMem instructions instruction inInstructions
+                                let possible: instruction.impossible = False :=
+                                  List.findNoneFails instructions.withIndex
+                                    (.snd.impossible)
+                                    found
+                                    (position, instruction)
+                                    ((List.memWithIndex instructions position instruction).backward at)
+                                let possibleHere: (e.terms.isEmpty && ((e.constant != Add.zero): Bool)) = False :=
+                                  rewrite <- made then possible
+                                let rest: ((e.constant != Add.zero): Bool) = False :=
+                                  rewrite empty at possibleHere then possibleHere
+                                let zero: e.constant = Add.zero := match z: e.constant == Add.zero with
+                                  | True => DecEq.sound z
+                                let zeroTotal: termsTotal Map.empty Add.zero e.terms.toList = Add.zero :=
+                                  rewrite noTerms
+                                Eq.trans zeroTotal zero.flipped
+                            )
+                        let (start, balancedStart) := base
+                        let a := start.insert location wanted
+                        let balanced: ∀ (e ∈ equations) => Balanced a e := e member =>
+                          balancedInsertFresh start e location wanted (fresh e member) (balancedStart e member)
+                        (
+                          name => valueOr a name,
+                          balancedObeys instructions a balanced,
+                          rewrite Map.getInsert location wanted start
+                        )
+                | Conflict conflicted constraint =>
+                  let (message, err, starts) := locateConflictFails instructions location conflicted constraint found d
+                  Void.impossible
+                    (notDontFix location message (Eq.cong failureOf (Eq.trans err.flipped answered)) starts)
+          byInference problem.deduce byComputing
+  byFound _ byComputing
