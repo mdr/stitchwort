@@ -501,7 +501,11 @@ pub(crate) fn check_match_named(
         Err(e) if !crate::undo::fatal(&e) => {
             snapshot.restore(cx);
             cx.written_goal = written;
-            check_match(cx, expr, expected)
+            let fired =
+                crate::retries::fire(crate::retries::Site::MatchNamed, Some(expr.span()), &e);
+            let result = check_match(cx, expr, expected);
+            fired.outcome(&result);
+            result
         }
         done => done,
     }

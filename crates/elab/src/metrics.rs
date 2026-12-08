@@ -60,6 +60,21 @@ pub(crate) fn trace(var: &str, outcome: &str, at: impl Display) {
     }
 }
 
+/// Whether this thread is collecting outcome lines.
+pub(crate) fn collecting() -> bool {
+    COLLECTED.with(|c| c.borrow().is_some())
+}
+
+/// Collects `outcome` if this thread is collecting, printing nothing: for
+/// a switch that prints its own lines.
+pub(crate) fn collect(outcome: &str) {
+    COLLECTED.with(|c| {
+        if let Some(lines) = c.borrow_mut().as_mut() {
+            lines.push(outcome.to_string());
+        }
+    });
+}
+
 /// Prints `outcome at=<at>` if `var` is set, and collects `outcome` if this
 /// thread is collecting.
 pub(crate) fn emit(var: &str, outcome: &str, at: impl Display) {

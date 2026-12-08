@@ -103,7 +103,7 @@ must reach, on leading comment lines:
 ```
 
 While the example elaborates, the test collects the lines that
-`STITCHWORT_MATCH_METRICS` and `STITCHWORT_REWRITE_METRICS` print
+`STITCHWORT_MATCH_METRICS`, `STITCHWORT_REWRITE_METRICS` and `STITCHWORT_RETRY_METRICS` print
 (`crates/elab/src/metrics.rs`), without their ` at=` position, and fails
 unless each declared line occurs at least once (`match-as-written: folded`,
 `rewrite-retried: without-partial-unfold`, and so on). A later change that

@@ -531,6 +531,7 @@ impl Elaborator {
                 self.options.progress_after,
             );
             self.unit.module.current = component.clone();
+            crate::retries::begin_declaration();
             let before = diagnostics.len();
             let (defs_before, datas_before) =
                 (self.kernel.env.defs().len(), self.kernel.env.datas().len());
@@ -556,6 +557,7 @@ impl Elaborator {
                 stitchwort_core::budget::set_current_declaration(previous);
             }
             crate::progress::end(&self.kernel.machine.budget, progress);
+            crate::retries::end_declaration(|| self.component_label(&items, &component));
             self.kernel.machine.budget.restore(saved);
             if let Some(frame) = frame {
                 let label = current.unwrap_or_else(|| self.component_label(&items, &component));

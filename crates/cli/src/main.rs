@@ -1703,6 +1703,7 @@ fn main() -> ExitCode {
             internal_error_on_panic(|| run(cli))
         };
         stitchwort_elab::timings::report();
+        stitchwort_elab::retries::print_totals();
         stitchwort_syntax::stack::probe::report_deepest();
         code
     });
