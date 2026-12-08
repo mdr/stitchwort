@@ -447,7 +447,7 @@ theorem Add.addRightComm ∀ [auto add: Add a] (x y z: a): x + y + z = x + z + y
   _ = x + (z + y) := Eq.cong (t => x + t) (add.comm y z)
   _ = x + z + y := (add.assoc x z y).flipped
 
-theorem List.sumByFrom∀ [auto add: Add b] (xs: List a) (z: b) (f: a → b):
+theorem List.sumByFrom ∀ [auto add: Add b] (xs: List a) (z: b) (f: a → b):
     List.foldLeft xs z (acc x => acc + f x) = z + List.sumBy xs f :=
   match xs with
     | [] => (Add.addZero z).flipped

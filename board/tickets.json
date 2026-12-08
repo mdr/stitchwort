@@ -1,5 +1,5 @@
 {
-  "next": 6280,
+  "next": 6281,
   "tickets": [
     {
       "id": 47,
@@ -47560,6 +47560,20 @@
         "567d66b9d",
         "254985db1"
       ]
+    },
+    {
+      "id": 6280,
+      "title": "[DeepSeek] stitchwort fmt leaves 'theorem t∀ (n: Nat): …' without a space before ∀ (both formatters? check tools/fmt too); print 'theorem t ∀ …' as with any other binder (SW-6251 review: List.sumByFrom∀ slipped through)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "fmt"
+      ],
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
     }
   ]
 }
