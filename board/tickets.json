@@ -46973,15 +46973,15 @@
     {
       "id": 6242,
       "title": "[Opus] Constraint solver proofs step 5: Linear givenHolds/scaleHolds/minusHolds, reduceConsequences, reduceNone, solveForced, solveNone, linearSystemLawful",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "proof"
       ],
-      "body": "Matt 7 Dec (docs/reviews/constraint-solver-proofs.md, Decisions): proceed with steps 1-5. Requested by the AoC 2018 session. Statements are Fable's drafts: a false one stops the lane and goes to Matt (D3688/D3682). ~2 h. After step 4.",
+      "body": "Matt 7 Dec (docs/reviews/constraint-solver-proofs.md, Decisions): proceed with steps 1-5. Requested by the AoC 2018 session. Statements are Fable's drafts: a false one stops the lane and goes to Matt (D3688/D3682). ~2 h. After step 4.\n\nLane (Opus, 7-8 Dec, ~25 min): all of step 5 proved in aoc/src/Aoc/Common/Proofs/Linear.sw, as the doc states them (full names Aoc.Common.Linear.reduce/solve in the statements; ¬(∀ …) bracketed; elided binders filled). givenHolds, scaleHolds, minusHolds, Linear.reduceConsequences, reduceNone, solveForced, solveNone, Constraint.linearSystemLawful (as Constraint.Lawful) and Constraint.linearLawful. Audit 9/9 pass (axioms: Quot.sound). Break checks: minus constant sign, solve coefficient 2, reduce None branch swapped, given constant sign each fail a proof. No program change.",
       "created": "2026-12-07",
-      "updated": "2026-12-07",
+      "updated": "2026-12-08",
       "commits": []
     },
     {
