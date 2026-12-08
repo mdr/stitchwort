@@ -1,5 +1,5 @@
 {
-  "next": 6282,
+  "next": 6283,
   "tickets": [
     {
       "id": 47,
@@ -46827,16 +46827,18 @@
     {
       "id": 6232,
       "title": "[DeepSeek] Operator error titles name too few types: '/ works on Nat and Int' leaves out Float and Rat; list them from the registry (SW-6226 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "bug"
       ],
-      "body": "",
+      "body": "Merged 8 Dec. Static number-type list (registry would list pairs, lists, user instances). Model result: DeepSeek, worked, ~20 min for both (est. 30).",
       "created": "2026-12-07",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "6a46cc70c"
+      ]
     },
     {
       "id": 6233,
@@ -47047,16 +47049,18 @@
     {
       "id": 6246,
       "title": "[DeepSeek] Mismatch with an untyped decimal prints Std.Rat when Rat isn't imported ('has type Std.Rat'); print Rat (SW-6235 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "bug"
       ],
-      "body": "",
+      "body": "Merged 8 Dec with SW-6232. Goals print the decimal default as Rat too.",
       "created": "2026-12-07",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "2c44d3cf5"
+      ]
     },
     {
       "id": 6247,
@@ -47593,6 +47597,20 @@
       "commits": [
         "4ab36c7a4"
       ]
+    },
+    {
+      "id": 6282,
+      "title": "[DeepSeek] More stale operator titles: '% gives a Nat or an Int' (operators-numeric-only.sw; % also works on Float) and 'prefix - gives an Int or a Float' (also Rat); same fix as SW-6232's operator_title (SW-6232 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "diagnostics"
+      ],
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
     }
   ]
 }
