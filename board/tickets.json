@@ -1,5 +1,5 @@
 {
-  "next": 6299,
+  "next": 6300,
   "tickets": [
     {
       "id": 47,
@@ -47907,6 +47907,22 @@
       "where": "",
       "labels": [
         "kind:design",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6299,
+      "title": "[Sonnet] retries.rs: count the two root retries in lib.rs's definition-group loop (make_wanted_cost_times ~4245, the retype_total re-check ~4257) to confirm the ×3 at the root and pure_first's doubled fire (SW-6298 finding)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
         "impact:low"
       ],
       "epic": "performance",
