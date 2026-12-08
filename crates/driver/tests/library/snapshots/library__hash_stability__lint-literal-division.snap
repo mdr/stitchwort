@@ -1,0 +1,6 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.test "a half rounds down to zero" 612022234461d939049291723851f08aa8ef396bb58939696325492514d458d9
+Main.test "seven halves round down to three" 8b054d8b5f91700f70a212df33e2316ac9e0a8c7c396b7ffb068c2d04dde9e83

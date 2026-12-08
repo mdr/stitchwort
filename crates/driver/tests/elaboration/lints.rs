@@ -636,6 +636,38 @@ fn the_hint_lints_leave_a_users_own_names_and_other_shapes_alone() {
 }
 
 #[test]
+fn the_literal_division_lints_fire_where_they_should() {
+    for (name, codes) in [
+        ("lint-literal-division.sw", vec!["L-LITERAL-DIVISION"; 2]),
+        (
+            "lint-literal-zero-divisor.sw",
+            vec!["L-LITERAL-ZERO-DIVISOR"; 6],
+        ),
+    ] {
+        let (path, text) = example(name);
+        let session = checked(&path, &text);
+        let found: Vec<(&str, Severity)> = (lints(&session).iter())
+            .map(|d| (d.code, d.severity))
+            .collect();
+        let want: Vec<(&str, Severity)> =
+            codes.into_iter().map(|c| (c, Severity::Warning)).collect();
+        assert_eq!(found, want, "{name}");
+    }
+}
+
+#[test]
+fn the_literal_division_lints_leave_other_shapes_alone() {
+    for name in [
+        "lint-literal-division-not-firing.sw",
+        "lint-literal-zero-divisor-not-firing.sw",
+    ] {
+        let (path, text) = example(name);
+        let session = checked(&path, &text);
+        assert!(lints(&session).is_empty(), "{name}: {:#?}", lints(&session));
+    }
+}
+
+#[test]
 fn a_style_warning_that_became_a_lint_has_its_level_and_its_allow() {
     let text = "import Std (Eq)\n\
         theorem a ∀ (p q r s: Nat) (pq: p = q) (qr: q = r) (rs: r = s): p = s := Eq.trans pq (Eq.trans qr rs)\n\

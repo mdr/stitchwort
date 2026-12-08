@@ -2054,6 +2054,9 @@ impl crate::queue::Check for NumberGroup {
         if !cx.unify(&default, &self.t)? {
             return Ok(false);
         }
+        if !self.decimal {
+            cx.e.note_lint_nat_defaulted_group(self.expr.span());
+        }
         if let Some(meta) = meta {
             cx.e.attempt.defaulted.borrow_mut().push(Defaulted {
                 meta,
@@ -2091,6 +2094,7 @@ impl crate::queue::Check for GroupType {
         if !cx.unify(&num_type(cx, Kind::Nat)?, &self.t)? {
             return Ok(false);
         }
+        cx.e.note_lint_nat_defaulted_group(self.span);
         if let Some(meta) = meta {
             cx.e.attempt.defaulted.borrow_mut().push(Defaulted {
                 meta,

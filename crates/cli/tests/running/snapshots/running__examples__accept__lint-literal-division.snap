@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-LITERAL-DIVISION] Warning: `1 / 2` is `Nat` division, which rounds down to `0`
+   ╭─[ accept/lint-literal-division.sw:6:38 ]
+   │
+ 6 │ test "a half rounds down to zero" := 1 / 2 == 0
+   │                                      ──┬──  
+   │                                        ╰──── nothing here says the type, so it is `Nat`'s division
+   │ 
+   │ Note: for an exact fraction write `(1 / 2: Rat)`; to say floor division is meant, write `(1 / 2: Nat)`
+───╯
+[L-LITERAL-DIVISION] Warning: `7 / 2` is `Nat` division, which rounds down to `3`
+   ╭─[ accept/lint-literal-division.sw:8:44 ]
+   │
+ 8 │ test "seven halves round down to three" := 7 / 2 == 3
+   │                                            ──┬──  
+   │                                              ╰──── nothing here says the type, so it is `Nat`'s division
+   │ 
+   │ Note: for an exact fraction write `(7 / 2: Rat)`; to say floor division is meant, write `(7 / 2: Nat)`
+───╯
