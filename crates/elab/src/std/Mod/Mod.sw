@@ -342,17 +342,17 @@ theorem Mod.subNatSubNat ∀ [n: Nat] (i: Mod n) (j k: Nat): (i.subNat j).subNat
         (Int.addAssoc i.toInt (Int.neg j.toInt) (Int.neg k.toInt))
         (Eq.cong (Int.add i.toInt) (Int.negAdd j.toInt k.toInt).flipped)))
 
-theorem Mod.addNatSubNat ∀ [n: Nat] (i: Mod n) (k: Nat): (i.addNat k).subNat k = i := calc Mod.ofInt
-  ((Mod.ofInt (i.toInt + k.toInt)).toInt + (-k.toInt))
-  _ = Mod.ofInt (i.toInt + k.toInt + (-k.toInt)) := Mod.ofIntAdd (Int.add i.toInt k.toInt) (Int.neg k.toInt)
-  _ = Mod.ofInt i.toInt := Eq.cong (t => (Mod.ofInt t: Mod n)) (Int.addAddNeg i.toInt k.toInt)
-  _ = i := Mod.ofIntToInt i
+theorem Mod.addNatSubNat ∀ [n: Nat] (i: Mod n) (k: Nat): (i.addNat k).subNat k = i :=
+  calc Mod.ofInt ((Mod.ofInt (i.toInt + k.toInt)).toInt + (-k.toInt))
+    _ = Mod.ofInt (i.toInt + k.toInt + (-k.toInt)) := Mod.ofIntAdd (Int.add i.toInt k.toInt) (Int.neg k.toInt)
+    _ = Mod.ofInt i.toInt := Eq.cong (t => (Mod.ofInt t: Mod n)) (Int.addAddNeg i.toInt k.toInt)
+    _ = i := Mod.ofIntToInt i
 
-theorem Mod.subNatAddNat ∀ [n: Nat] (i: Mod n) (k: Nat): (i.subNat k).addNat k = i := calc Mod.ofInt
-  ((Mod.ofInt (i.toInt - k.toInt)).toInt + k.toInt)
-  _ = Mod.ofInt (i.toInt - k.toInt + k.toInt) := Mod.ofIntAdd (Int.sub i.toInt k.toInt) k.toInt
-  _ = Mod.ofInt i.toInt := Eq.cong (t => (Mod.ofInt t: Mod n)) (Int.addNegAdd i.toInt k.toInt)
-  _ = i := Mod.ofIntToInt i
+theorem Mod.subNatAddNat ∀ [n: Nat] (i: Mod n) (k: Nat): (i.subNat k).addNat k = i :=
+  calc Mod.ofInt ((Mod.ofInt (i.toInt - k.toInt)).toInt + k.toInt)
+    _ = Mod.ofInt (i.toInt - k.toInt + k.toInt) := Mod.ofIntAdd (Int.sub i.toInt k.toInt) k.toInt
+    _ = Mod.ofInt i.toInt := Eq.cong (t => (Mod.ofInt t: Mod n)) (Int.addNegAdd i.toInt k.toInt)
+    _ = i := Mod.ofIntToInt i
 
 --| Zero negated is zero.
 theorem Mod.negZero [n: Nat]: -(Mod.zero: Mod n) = Mod.zero :=
@@ -368,27 +368,27 @@ theorem Mod.negNeg ∀ [n: Nat] (i: Mod n): -(-i) = i := calc Mod.neg (Mod.neg i
   _ = i := Mod.ofIntToInt i
 
 --| Turning back is the mirror image of turning forward.
-theorem Mod.negSubNat ∀ [n: Nat] (i: Mod n) (k: Nat): Mod.neg (i.subNat k) = (Mod.neg i).addNat k := calc Mod.neg
-  (i.subNat k)
-  _ = Mod.ofInt (Int.neg (i.subNat k).toInt) := Mod.negOfInt (i.subNat k)
-  _ = Mod.ofInt (Int.neg (Int.sub i.toInt k.toInt)) := Mod.ofIntNeg (Int.sub i.toInt k.toInt)
-  _ = Mod.ofInt (Int.add (Int.neg i.toInt) (Int.neg (Int.neg k.toInt))) :=
-    Eq.cong (t => (Mod.ofInt t: Mod n)) (Int.negAdd i.toInt (Int.neg k.toInt))
-  _ = Mod.ofInt (Int.add (Int.neg i.toInt) k.toInt) :=
-    Eq.cong (t => (Mod.ofInt (Int.add (Int.neg i.toInt) t): Mod n)) (Int.negNeg k.toInt)
-  _ = Mod.ofInt (Int.add (Mod.ofInt (Int.neg i.toInt): Mod n).toInt k.toInt) :=
-    Eq.flipped (Mod.ofIntAdd (Int.neg i.toInt) k.toInt)
-  _ = (Mod.neg i).addNat k := Eq.cong (j => Mod.addNat j k) (Mod.negOfInt i).flipped
+theorem Mod.negSubNat ∀ [n: Nat] (i: Mod n) (k: Nat): Mod.neg (i.subNat k) = (Mod.neg i).addNat k :=
+  calc Mod.neg (i.subNat k)
+    _ = Mod.ofInt (Int.neg (i.subNat k).toInt) := Mod.negOfInt (i.subNat k)
+    _ = Mod.ofInt (Int.neg (Int.sub i.toInt k.toInt)) := Mod.ofIntNeg (Int.sub i.toInt k.toInt)
+    _ = Mod.ofInt (Int.add (Int.neg i.toInt) (Int.neg (Int.neg k.toInt))) :=
+      Eq.cong (t => (Mod.ofInt t: Mod n)) (Int.negAdd i.toInt (Int.neg k.toInt))
+    _ = Mod.ofInt (Int.add (Int.neg i.toInt) k.toInt) :=
+      Eq.cong (t => (Mod.ofInt (Int.add (Int.neg i.toInt) t): Mod n)) (Int.negNeg k.toInt)
+    _ = Mod.ofInt (Int.add (Mod.ofInt (Int.neg i.toInt): Mod n).toInt k.toInt) :=
+      Eq.flipped (Mod.ofIntAdd (Int.neg i.toInt) k.toInt)
+    _ = (Mod.neg i).addNat k := Eq.cong (j => Mod.addNat j k) (Mod.negOfInt i).flipped
 
-theorem Mod.negAddNat ∀ [n: Nat] (i: Mod n) (k: Nat): Mod.neg (i.addNat k) = (Mod.neg i).subNat k := calc Mod.neg
-  (i.addNat k)
-  _ = Mod.ofInt (Int.neg (i.addNat k).toInt) := Mod.negOfInt (i.addNat k)
-  _ = Mod.ofInt (Int.neg (Int.add i.toInt k.toInt)) := Mod.ofIntNeg (Int.add i.toInt k.toInt)
-  _ = Mod.ofInt (Int.add (Int.neg i.toInt) (Int.neg k.toInt)) :=
-    Eq.cong (t => (Mod.ofInt t: Mod n)) (Int.negAdd i.toInt k.toInt)
-  _ = Mod.ofInt (Int.add (Mod.ofInt (Int.neg i.toInt): Mod n).toInt (Int.neg k.toInt)) :=
-    Eq.flipped (Mod.ofIntAdd (Int.neg i.toInt) (Int.neg k.toInt))
-  _ = (Mod.neg i).subNat k := Eq.cong (j => Mod.subNat j k) (Mod.negOfInt i).flipped
+theorem Mod.negAddNat ∀ [n: Nat] (i: Mod n) (k: Nat): Mod.neg (i.addNat k) = (Mod.neg i).subNat k :=
+  calc Mod.neg (i.addNat k)
+    _ = Mod.ofInt (Int.neg (i.addNat k).toInt) := Mod.negOfInt (i.addNat k)
+    _ = Mod.ofInt (Int.neg (Int.add i.toInt k.toInt)) := Mod.ofIntNeg (Int.add i.toInt k.toInt)
+    _ = Mod.ofInt (Int.add (Int.neg i.toInt) (Int.neg k.toInt)) :=
+      Eq.cong (t => (Mod.ofInt t: Mod n)) (Int.negAdd i.toInt k.toInt)
+    _ = Mod.ofInt (Int.add (Mod.ofInt (Int.neg i.toInt): Mod n).toInt (Int.neg k.toInt)) :=
+      Eq.flipped (Mod.ofIntAdd (Int.neg i.toInt) (Int.neg k.toInt))
+    _ = (Mod.neg i).subNat k := Eq.cong (j => Mod.subNat j k) (Mod.negOfInt i).flipped
 
 -- Powers and inverses.
 

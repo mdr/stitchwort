@@ -494,11 +494,11 @@ theorem passesUnstarted ∀ (one two: List Leaf) (end: Trivia)
         letsOf (commasFrom [] None one end).leaves,
         letsOf (commasFrom [] None two end).leaves,
         commasSame
-  let endEq: (commasFrom [] None one end).end = (commasFrom [] None two end).end := calc (commasFrom [] None one
-      end).end
-    _ = (commasFrom [] None (one.map Leaf.unstarted) end).end := oneEnd.flipped
-    _ = (commasFrom [] None (two.map Leaf.unstarted) end).end := rewrite same
-    _ = (commasFrom [] None two end).end := twoEnd
+  let endEq: (commasFrom [] None one end).end = (commasFrom [] None two end).end :=
+    calc (commasFrom [] None one end).end
+      _ = (commasFrom [] None (one.map Leaf.unstarted) end).end := oneEnd.flipped
+      _ = (commasFrom [] None (two.map Leaf.unstarted) end).end := rewrite same
+      _ = (commasFrom [] None two end).end := twoEnd
   (leavesEq, endEq)
 
 -- Comment placement.

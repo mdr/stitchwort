@@ -33,6 +33,11 @@ test "a `calc` after a comment ending the header puts `:=` at 2 and its steps at
       "theorem a (x: Nat): x = x -- note\n:= calc x\n    _ = x\ntheorem b (x: Nat): x = x -- note\n:=\n  calc x\n    _ = x\n"
       "theorem a ∀ (x: Nat): x = x -- note\n  := calc x\n    _ = x\ntheorem b ∀ (x: Nat): x = x -- note\n  := calc x\n    _ = x\n"
 
+test "a `calc` joins the `:=` line only with its whole first expression on it, as the golden `calc-first-term-too-long` has it (SW-6254)" :=
+  formats
+      "theorem inLet ∀ (a b: Nat) (h: a = b): a = b :=\n  let balanced: total a (e.minus factor other).terms = (e.minus factor other).constant := calc total a (e.minus factor other).terms\n    _ = a := Nat.addZero a\n    _ = b := h\n  balanced\n\ntheorem fits ∀ (a b: Nat) (h: a = b): a = b :=\n  let short: a + 0 = b := calc a + 0\n    _ = a := Nat.addZero a\n    _ = b := h\n  short\n\ntheorem top ∀ (a b: Nat) (h: a = b): a = b := calc total a (e.minus factor other).terms (e.minus factor other).constant (e.minus factor other).terms\n  _ = a := Nat.addZero a\n  _ = b := h\n"
+      "theorem inLet ∀ (a b: Nat) (h: a = b): a = b :=\n  let balanced: total a (e.minus factor other).terms = (e.minus factor other).constant :=\n    calc total a (e.minus factor other).terms\n      _ = a := Nat.addZero a\n      _ = b := h\n  balanced\n\ntheorem fits ∀ (a b: Nat) (h: a = b): a = b :=\n  let short: a + 0 = b := calc a + 0\n    _ = a := Nat.addZero a\n    _ = b := h\n  short\n\ntheorem top ∀ (a b: Nat) (h: a = b): a = b :=\n  calc total a (e.minus factor other).terms (e.minus factor other).constant (e.minus factor other).terms\n    _ = a := Nat.addZero a\n    _ = b := h\n"
+
 test "`cases` with names to split, as the Rust formatter's golden `cases-named` has it" :=
   formats
       "theorem t ∀ (a b: Bool): (a || b) = (b || a) :=   cases   a ,b   then   byComputing\n\ntheorem u ∀ (a: Bool): (a || a) = a := cases   a\n\ntheorem v ∀ (a b: Bool): (a || b) = (b || a) :=\n  cases a,  b then\n    byComputing\n"

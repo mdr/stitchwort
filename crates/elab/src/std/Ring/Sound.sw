@@ -16,17 +16,17 @@ import Ring.Mono (MkMono)
 
 -- Rearranging sums and products
 
-theorem Ring.addLeftComm ∀ (a b c: Int): Int.add a (Int.add b c) = Int.add b (Int.add a c) := calc Int.add a
-  (Int.add b c)
-  _ = Int.add (Int.add a b) c := (Int.addAssoc a b c).flipped
-  _ = Int.add (Int.add b a) c := Eq.cong (t => Int.add t c) (Int.addComm a b)
-  _ = Int.add b (Int.add a c) := Int.addAssoc b a c
+theorem Ring.addLeftComm ∀ (a b c: Int): Int.add a (Int.add b c) = Int.add b (Int.add a c) :=
+  calc Int.add a (Int.add b c)
+    _ = Int.add (Int.add a b) c := (Int.addAssoc a b c).flipped
+    _ = Int.add (Int.add b a) c := Eq.cong (t => Int.add t c) (Int.addComm a b)
+    _ = Int.add b (Int.add a c) := Int.addAssoc b a c
 
-theorem Ring.mulLeftComm ∀ (a b c: Int): Int.mul a (Int.mul b c) = Int.mul b (Int.mul a c) := calc Int.mul a
-  (Int.mul b c)
-  _ = Int.mul (Int.mul a b) c := (Int.mulAssoc a b c).flipped
-  _ = Int.mul (Int.mul b a) c := Eq.cong (t => Int.mul t c) (Int.mulComm a b)
-  _ = Int.mul b (Int.mul a c) := Int.mulAssoc b a c
+theorem Ring.mulLeftComm ∀ (a b c: Int): Int.mul a (Int.mul b c) = Int.mul b (Int.mul a c) :=
+  calc Int.mul a (Int.mul b c)
+    _ = Int.mul (Int.mul a b) c := (Int.mulAssoc a b c).flipped
+    _ = Int.mul (Int.mul b a) c := Eq.cong (t => Int.mul t c) (Int.mulComm a b)
+    _ = Int.mul b (Int.mul a c) := Int.mulAssoc b a c
 
 theorem Ring.mulMulSwap ∀ (a b c d: Int): Int.mul (Int.mul a b) (Int.mul c d) = Int.mul (Int.mul a c) (Int.mul b d) :=
   calc a * b * (c * d)
@@ -197,18 +197,17 @@ theorem Ring.evalNeg ∀ (env: Ring.Env) (p: List Ring.Mono):
     Ring.Poly.eval env (Ring.neg p) = Int.neg (Ring.Poly.eval env p) :=
   Eq.trans (Ring.evalScale env (NegSucc 0) [] p) (Int.negOneMul (Ring.Poly.eval env p))
 
-theorem Ring.evalConst ∀ (env: Ring.Env) (c: Int): Ring.Poly.eval env (Ring.const c) = c := calc Ring.Poly.eval env
-  (Ring.const c)
-  _ = Int.add (Int.mul c (Ring.prod env [])) (Ring.Poly.eval env []) := Ring.evalCons env c [] []
-  _ = Int.mul c (OfNat 1) := Int.addZero (Int.mul c (OfNat 1))
-  _ = c := Int.mulOne c
+theorem Ring.evalConst ∀ (env: Ring.Env) (c: Int): Ring.Poly.eval env (Ring.const c) = c :=
+  calc Ring.Poly.eval env (Ring.const c)
+    _ = Int.add (Int.mul c (Ring.prod env [])) (Ring.Poly.eval env []) := Ring.evalCons env c [] []
+    _ = Int.mul c (OfNat 1) := Int.addZero (Int.mul c (OfNat 1))
+    _ = c := Int.mulOne c
 
-theorem Ring.evalSingle ∀ (env: Ring.Env) (v: Nat): Ring.Poly.eval env (Ring.single v) = Ring.var env v := calc 1
-  * (Ring.var env v * 1)
-  + 0
-  _ = 1 * (Ring.var env v * 1) := Int.addZero (Int.mul (OfNat 1) (Int.mul (Ring.var env v) (OfNat 1)))
-  _ = Ring.var env v * 1 := Int.oneMul (Int.mul (Ring.var env v) (OfNat 1))
-  _ = Ring.var env v := Int.mulOne (Ring.var env v)
+theorem Ring.evalSingle ∀ (env: Ring.Env) (v: Nat): Ring.Poly.eval env (Ring.single v) = Ring.var env v :=
+  calc 1 * (Ring.var env v * 1) + 0
+    _ = 1 * (Ring.var env v * 1) := Int.addZero (Int.mul (OfNat 1) (Int.mul (Ring.var env v) (OfNat 1)))
+    _ = Ring.var env v * 1 := Int.oneMul (Int.mul (Ring.var env v) (OfNat 1))
+    _ = Ring.var env v := Int.mulOne (Ring.var env v)
 
 -- The normal form of a side means the side.
 

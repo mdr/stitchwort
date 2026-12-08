@@ -1926,11 +1926,11 @@ theorem flushTokens ∀ (current other: List Leaf) (groups others: List (List Le
   match current, other with
     | [], [] => sameGroups
     | [first, ..more], [second, ..later] =>
-      let reversed: tokens [first, ..more].reverse = tokens [second, ..later].reverse := calc tokens
-        [first, ..more].reverse
-        _ = (tokens [first, ..more]).reverse := tokensReverse [first, ..more]
-        _ = (tokens [second, ..later]).reverse := Eq.cong (all => all.reverse) sameCurrent
-        _ = tokens [second, ..later].reverse := Eq.flipped (tokensReverse [second, ..later])
+      let reversed: tokens [first, ..more].reverse = tokens [second, ..later].reverse :=
+        calc tokens [first, ..more].reverse
+          _ = (tokens [first, ..more]).reverse := tokensReverse [first, ..more]
+          _ = (tokens [second, ..later]).reverse := Eq.cong (all => all.reverse) sameCurrent
+          _ = tokens [second, ..later].reverse := Eq.flipped (tokensReverse [second, ..later])
       List.consEqOfEq _ _ _ _ reversed sameGroups
 
 -- Standing, group by group.

@@ -357,7 +357,7 @@ theorem Map.Spec.foldLeftHits ∀ [q: b → Prop] (f: b → k → v → b) (xs: 
         | Inr inRest => Map.Spec.foldLeftHits [q := q] f rest (f z k1 v1) kk vv inRest keeps hits
 
 --| With the stored sizes right, a tree has `size` entries.
-theorem Map.Tree.lengthOnto∀ (t: Map.Tree k v) (acc: List (k, v))
+theorem Map.Tree.lengthOnto ∀ (t: Map.Tree k v) (acc: List (k, v))
     (st: Map.Tree.Sized t):
     List.length (Map.Tree.toListOnto t acc) = Map.Tree.size t + List.length acc :=
   match t, st with

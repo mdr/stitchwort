@@ -52,11 +52,11 @@ theorem CommutativeRing.addZero ∀ [auto ring: CommutativeRing a] (x: a): x + A
   Eq.trans (Add.comm x Add.zero) (Add.zeroAdd x)
 
 --| The first two of three summands swap.
-theorem CommutativeRing.addLeftComm ∀ [auto ring: CommutativeRing a] (x y z: a): x + (y + z) = y + (x + z) := calc x
-  + (y + z)
-  _ = x + y + z := (Add.assoc x y z).flipped
-  _ = y + x + z := Eq.cong (t => t + z) (Add.comm x y)
-  _ = y + (x + z) := Add.assoc y x z
+theorem CommutativeRing.addLeftComm ∀ [auto ring: CommutativeRing a] (x y z: a): x + (y + z) = y + (x + z) :=
+  calc x + (y + z)
+    _ = x + y + z := (Add.assoc x y z).flipped
+    _ = y + x + z := Eq.cong (t => t + z) (Add.comm x y)
+    _ = y + (x + z) := Add.assoc y x z
 
 --| Adding `y` and then `-y` gives back `x`.
 theorem CommutativeRing.addNegCancel ∀ [auto ring: CommutativeRing a] (x y: a): x + y + -y = x := Neg.addNegCancel x y
@@ -86,11 +86,11 @@ theorem CommutativeRing.subEq ∀ [auto ring: CommutativeRing a] (x y: a): x - y
 -- Multiplying
 
 --| Multiplying distributes over adding, from the right.
-theorem CommutativeRing.addMul ∀ [auto ring: CommutativeRing a] (x y z: a): (x + y) * z = x * z + y * z := calc (x + y)
-  * z
-  _ = z * (x + y) := CommutativeRing.mulComm (x + y) z
-  _ = z * x + z * y := CommutativeRing.mulAdd z x y
-  _ = x * z + y * z := Eq.cong2 (t u => t + u) (CommutativeRing.mulComm z x) (CommutativeRing.mulComm z y)
+theorem CommutativeRing.addMul ∀ [auto ring: CommutativeRing a] (x y z: a): (x + y) * z = x * z + y * z :=
+  calc (x + y) * z
+    _ = z * (x + y) := CommutativeRing.mulComm (x + y) z
+    _ = z * x + z * y := CommutativeRing.mulAdd z x y
+    _ = x * z + y * z := Eq.cong2 (t u => t + u) (CommutativeRing.mulComm z x) (CommutativeRing.mulComm z y)
 
 --| Anything times zero is zero.
 theorem CommutativeRing.mulZero ∀ [auto ring: CommutativeRing a] (x: a): x * Add.zero = Add.zero :=
@@ -123,11 +123,11 @@ theorem CommutativeRing.negMul ∀ [auto ring: CommutativeRing a] (x y: a): -x *
   _ = -(x * y) := Eq.cong (Neg.neg: a → a) (CommutativeRing.mulComm y x)
 
 --| The first two of three factors swap.
-theorem CommutativeRing.mulLeftComm ∀ [auto ring: CommutativeRing a] (x y z: a): x * (y * z) = y * (x * z) := calc x
-  * (y * z)
-  _ = x * y * z := (Mul.assoc x y z).flipped
-  _ = y * x * z := Eq.cong (t => t * z) (CommutativeRing.mulComm x y)
-  _ = y * (x * z) := Mul.assoc y x z
+theorem CommutativeRing.mulLeftComm ∀ [auto ring: CommutativeRing a] (x y z: a): x * (y * z) = y * (x * z) :=
+  calc x * (y * z)
+    _ = x * y * z := (Mul.assoc x y z).flipped
+    _ = y * x * z := Eq.cong (t => t * z) (CommutativeRing.mulComm x y)
+    _ = y * (x * z) := Mul.assoc y x z
 
 --| The middle two of four factors swap.
 theorem CommutativeRing.mulMulSwap ∀ [auto ring: CommutativeRing a] (w x y z: a): w * x * (y * z) = w * y * (x * z) :=

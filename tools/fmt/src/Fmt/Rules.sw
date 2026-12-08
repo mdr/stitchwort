@@ -1150,13 +1150,15 @@ def Expr.opensBracket: Expr → Bool
   | Tuple _ _ _ _ | ListOf _ _ _ _ | Record _ _ _ _ _ => True
   | _ => False
 
---| A lambda's opened form, with its body below; a `calc` joins the line when `calc` and its first expression fit
---| there, as a comma bracket does, but never goes one line below (`doc` is the value's document).
+--| A lambda's opened form, with its body below; a `calc` joins the line only when `calc` and its whole first
+--| expression fit there (flat), never one line below: one that would wrap there goes below with the calc rather
+--| than split across the steps' column.
 def Expr.lambdaHug (value: Expr) (semi: Bool) (inside: Around) (doc: Doc): Option Doc := match value with
   | Binding BindsLambda _ params arrow body =>
     let (_, opened) := lambdaBoth params arrow body semi inside
     Some opened
-  | Calc _ _ _ => Some doc
+  | Calc keyword first steps =>
+    Some (Doc.concat [Flatten (calcHead keyword first inside), calcStepsDoc first steps inside])
   | _ => None
 
 -- Layout: blocks, `let`, `if` and `match` (slice 3).
@@ -1981,13 +1983,15 @@ def RewriteRule.el (rule: RewriteRule) (around: Around): Doc :=
 --| it opened downwards would share the steps' column, so the slice keeps
 --| out a first expression that could (`hugsNowhere`).
 def calcDoc (keyword: Comments) (first: Expr) (steps: List CalcStep) (around: Around): Doc :=
+  Doc.concat [calcHead keyword first around, calcStepsDoc first steps around]
+
+--| `calc e0`, the line the steps follow.
+def calcHead (keyword: Comments) (first: Expr) (around: Around): Doc :=
   let calcWord := fixedWord "calc" keyword
-  Doc.concat [
-    calcWord.leaf around around.at,
-    Doc.text " ",
-    first.el (around.next calcWord.trails 1),
-    Nest 2 (Doc.concat (stepLines first.trails (around.at + 1 + first.size) around.inArm steps))
-  ]
+  Doc.concat [calcWord.leaf around around.at, Doc.text " ", first.el (around.next calcWord.trails 1)]
+
+def calcStepsDoc (first: Expr) (steps: List CalcStep) (around: Around): Doc :=
+  Nest 2 (Doc.concat (stepLines first.trails (around.at + 1 + first.size) around.inArm steps))
 
 def stepLines (before: Bool) (at: Nat) (arm: Bool): List CalcStep → List Doc
   | [] => []

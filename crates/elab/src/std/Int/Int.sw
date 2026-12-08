@@ -225,12 +225,12 @@ theorem Int.modNatAddMul ∀ (x: Int) (d k: Nat): Int.modNat (x + Nat.toInt (k *
       _ = x.modNat d := Int.modNatAddSize x d
 
 --| One click left of 0 is the top of the dial: `Int.modNat (0 - 1) (Succ h) = h`.
-theorem Int.modNatNegOne ∀ (h: Nat): Int.modNat (Int.subNatNat 0 1) (Succ h) = h := calc (Int.subNatNat 0 1).modNat
-  (Succ h)
-  _ = (Int.subNatNat 0 1 + (Succ h).toInt).modNat (Succ h) :=
-    Eq.flipped (Int.modNatAddSize (Int.subNatNat 0 1) (Succ h))
-  _ = h % Succ h := Eq.cong (x => Int.modNat x (Succ h)) (Eq.trans (Int.subNatNatSucc h 0) (Int.subNatNatZeroRight h))
-  _ = h := Nat.modSmall h (Succ h) (Nat.leRefl h)
+theorem Int.modNatNegOne ∀ (h: Nat): Int.modNat (Int.subNatNat 0 1) (Succ h) = h :=
+  calc (Int.subNatNat 0 1).modNat (Succ h)
+    _ = (Int.subNatNat 0 1 + (Succ h).toInt).modNat (Succ h) :=
+      Eq.flipped (Int.modNatAddSize (Int.subNatNat 0 1) (Succ h))
+    _ = h % Succ h := Eq.cong (x => Int.modNat x (Succ h)) (Eq.trans (Int.subNatNatSucc h 0) (Int.subNatNatZeroRight h))
+    _ = h := Nat.modSmall h (Succ h) (Nat.leRefl h)
 
 -- Adding a multiple of the size, positive or negative, keeps the remainder,
 -- so wrapping before adding or negating changes nothing.
@@ -276,12 +276,11 @@ theorem Int.divAddModNat ∀ (x: Int) (d: Nat)
     (Int.divAddMod x (Nat.toInt d))
 
 --| Only the remainder of `x` matters to the remainders of `x + y` and `-x`.
-theorem Int.addSwapOf ∀ (m r x y: Int) (h: Int.add m r = x): Int.add (Int.add r y) m = Int.add x y := calc Int.add
-  (Int.add r y)
-  m
-  _ = Int.add m (Int.add r y) := Int.addComm (Int.add r y) m
-  _ = Int.add (Int.add m r) y := (Int.addAssoc m r y).flipped
-  _ = Int.add x y := Eq.cong (t => Int.add t y) h
+theorem Int.addSwapOf ∀ (m r x y: Int) (h: Int.add m r = x): Int.add (Int.add r y) m = Int.add x y :=
+  calc Int.add (Int.add r y) m
+    _ = Int.add m (Int.add r y) := Int.addComm (Int.add r y) m
+    _ = Int.add (Int.add m r) y := (Int.addAssoc m r y).flipped
+    _ = Int.add x y := Eq.cong (t => Int.add t y) h
 
 theorem Int.modNatModAdd ∀ (x y: Int) (d: Nat)
     [auto ok: d ≠ 0]:
@@ -297,12 +296,11 @@ theorem Int.modNatModAdd ∀ (x y: Int) (d: Nat)
         y
         (Int.divAddModNat x d [ok := ok])))
 
-theorem Int.negAddOf ∀ (m r x: Int) (h: Int.add m r = x): Int.add (Int.neg r) (Int.neg m) = Int.neg x := calc Int.add
-  (Int.neg r)
-  (Int.neg m)
-  _ = Int.add (Int.neg m) (Int.neg r) := Int.addComm (Int.neg r) (Int.neg m)
-  _ = Int.neg (Int.add m r) := (Int.negAdd m r).flipped
-  _ = Int.neg x := Eq.cong Int.neg h
+theorem Int.negAddOf ∀ (m r x: Int) (h: Int.add m r = x): Int.add (Int.neg r) (Int.neg m) = Int.neg x :=
+  calc Int.add (Int.neg r) (Int.neg m)
+    _ = Int.add (Int.neg m) (Int.neg r) := Int.addComm (Int.neg r) (Int.neg m)
+    _ = Int.neg (Int.add m r) := (Int.negAdd m r).flipped
+    _ = Int.neg x := Eq.cong Int.neg h
 
 theorem Int.modNatModNeg ∀ (x: Int) (d: Nat)
     [auto ok: d ≠ 0]:
@@ -422,13 +420,12 @@ theorem Int.mulDistribLeft ∀ (a b c: Int): Int.mul a (Int.add b c) = Int.add (
             (Eq.cong (t => Int.add t (Int.mul (NegSucc k) c)) (Int.mulNegSucc k b))
             (Eq.cong (Int.add (Int.neg (Int.mul (OfNat (Succ k)) b))) (Int.mulNegSucc k c)))
 
-theorem Int.mulDistribRight ∀ (a b c: Int): Int.mul (Int.add a b) c = Int.add (Int.mul a c) (Int.mul b c) := calc (a
-  + b)
-  * c
-  _ = c * (a + b) := Int.mulComm (Int.add a b) c
-  _ = c * a + (c * b) := Int.mulDistribLeft c a b
-  _ = a * c + (c * b) := Eq.cong (t => Int.add t (Int.mul c b)) (Int.mulComm c a)
-  _ = a * c + (b * c) := Eq.cong (Int.add (Int.mul a c)) (Int.mulComm c b)
+theorem Int.mulDistribRight ∀ (a b c: Int): Int.mul (Int.add a b) c = Int.add (Int.mul a c) (Int.mul b c) :=
+  calc (a + b) * c
+    _ = c * (a + b) := Int.mulComm (Int.add a b) c
+    _ = c * a + (c * b) := Int.mulDistribLeft c a b
+    _ = a * c + (c * b) := Eq.cong (t => Int.add t (Int.mul c b)) (Int.mulComm c a)
+    _ = a * c + (b * c) := Eq.cong (Int.add (Int.mul a c)) (Int.mulComm c b)
 
 theorem Int.mulCommExample: (-3) * 4 = 4 * (-3) := byComputing
 

@@ -548,12 +548,13 @@ theorem followsExprBlock ∀ [self selfTwin: Goal → {Parse Item} Expr]
             (seen => exprRuns self modes item limit (runsOutAt modes item limit seen))
             (seen => exprRuns selfTwin modes other limit (runsOutAt modes other limit seen))
             (seen others samed =>
-              let runs: runsOutAt modes item limit seen = runsOutAt modes other limit others := calc runsOutAt modes
-                  item limit seen
-                _ = runsOutAt modes item.stripped limit (seen.map Item.stripped) := runsOutAtDeaf modes item limit seen
-                _ = runsOutAt modes other.stripped limit (others.map Item.stripped) :=
-                  rewrite same, sameCodeMap seen others samed
-                _ = runsOutAt modes other limit others := Eq.flipped (runsOutAtDeaf modes other limit others)
+              let runs: runsOutAt modes item limit seen = runsOutAt modes other limit others :=
+                calc runsOutAt modes item limit seen
+                  _ = runsOutAt modes item.stripped limit (seen.map Item.stripped) :=
+                    runsOutAtDeaf modes item limit seen
+                  _ = runsOutAt modes other.stripped limit (others.map Item.stripped) :=
+                    rewrite same, sameCodeMap seen others samed
+                  _ = runsOutAt modes other limit others := Eq.flipped (runsOutAtDeaf modes other limit others)
               rewrite runs then followsExprRuns facts modes item other same limit (runsOutAt modes other limit others))
 
 theorem followsExprOn ∀ [self selfTwin: Goal → {Parse Item} Expr]
