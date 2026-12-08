@@ -204,8 +204,12 @@ pub(crate) fn check_induct(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Te
     // above) already noted: noting it too would replace that reference.
     let looked_up =
         crate::Elaborator::unnoted_in(cx, |cx| infer(cx, &Expr::Var(induct_name.clone())));
+    // Only its telescope is read, so its implicit and instance arguments are
+    // left uninserted: inserted here, they would be unknowns that nothing
+    // solves, and an instance argument's search would fail on its unknown
+    // type (`Ord _v`; SW-6249).
     let (_, induct_ty) = match looked_up {
-        Ok(found) => insert(cx, found.0, found.1)?,
+        Ok(found) => found,
         Err(d) => return Err(no_induct(d, &head.text, call.span())),
     };
     // The fixed prefix: the explicit parameters before the motive.
