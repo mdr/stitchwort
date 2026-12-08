@@ -48225,7 +48225,7 @@
     {
       "id": 6316,
       "title": "[Opus] Aoc.Common is never cached: the helper Aoc.Common.Problem.search.%step.%match2 (match picked: in Problem.search) has no body, so its cache entry is refused; with it uncached the parallel pass leaves every namespace above it to the serial check (no parallelism for AoC; Aoc.Common checked 3× per changed run). Needs the local def choices, the match picked: arm, and the recursive call inside a match inside the foldLeft lambda; a further reduction gives a spurious E-NOT-A-FUNCTION on the inner match. Reduced copy: SW-6310 lane scratch probe3 (SW-6310 finding)",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -48241,7 +48241,7 @@
     {
       "id": 6317,
       "title": "[Opus paper] Design note: adding a namespace leaves other check-cache entries valid. Today every entry's key includes the sorted list of all namespace names (a_new_namespace_or_configuration_is_a_miss), so a new AoC day or scratch file rechecks Aoc.Common.Proofs. Lane's proposal: each entry records the namespace-list lookups it made and their answers; replay re-checks those. Soundness argument, cost, alternatives (SW-6310 finding)",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
