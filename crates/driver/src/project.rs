@@ -1247,7 +1247,7 @@ pub fn parse_files(
 pub fn parse_file(session: &mut Session, project: &str, path: String, text: String) -> ParsedFile {
     let display = format!("{project}/{path}");
     let id = session.sources.add(display.clone(), text.clone());
-    session.elab.set_include_location(id, path.clone());
+    session.elab.set_include_location(id, path.clone(), &text);
     let (module, errors) = parse_module_recovering(id, &text, session.elab.options.limits.stack);
     ParsedFile {
         path,
@@ -1651,7 +1651,9 @@ pub fn analyse_scan(session: &mut Session, project: &str, scan: &Scan) -> Analys
         .map(|f| {
             let display = format!("{project}/{}", f.path);
             let id = session.sources.add(display.clone(), f.text.clone());
-            session.elab.set_include_location(id, f.path.clone());
+            session
+                .elab
+                .set_include_location(id, f.path.clone(), &f.text);
             let sketched = (f.sketch.as_deref())
                 .and_then(|mut b| FileSketch::decode(&mut b, id).filter(|_| b.is_empty()));
             let read = match sketched {

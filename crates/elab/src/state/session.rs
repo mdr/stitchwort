@@ -46,7 +46,7 @@ pub struct Session {
     /// `E-INCLUDE-UNAVAILABLE`. The host sets it as it loads a project or
     /// a file on its own, so it is put back by a rewind.
     pub(crate) include_files: Option<Rc<dyn project::IncludeFiles>>,
-    pub(crate) include_locations: Logged<FileId, String>,
+    pub(crate) include_locations: Logged<FileId, project::IncludeLocation>,
     /// The standard library's files, once the core is loaded
     /// (`library.rs`).
     pub(crate) library: Option<library::LibraryState>,
@@ -450,7 +450,7 @@ pub(crate) struct Positions {
 /// The maps of a [`Session`] its journal puts back: split from it, as the
 /// journal is in the session too.
 pub(crate) struct SessionLogs<'a> {
-    include_locations: &'a mut Logged<FileId, String>,
+    include_locations: &'a mut Logged<FileId, project::IncludeLocation>,
     namespace_keys: &'a mut Logged<String, cache::NamespaceKey>,
     failed_namespaces: &'a mut Logged<String, ()>,
 }

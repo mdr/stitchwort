@@ -58,6 +58,15 @@ pub trait IncludeFiles {
     fn read(&self, path: &str) -> std::io::Result<String>;
 }
 
+/// Where a source file is in the include root, and the BLAKE3 hash of its
+/// text: what a check cache entry holding a position in the file records
+/// of it (`cache::Elaborator::foreign_file_hash`).
+#[derive(Clone, Debug)]
+pub(crate) struct IncludeLocation {
+    pub(crate) path: String,
+    pub(crate) text: crate::cache::Key,
+}
+
 /// The path an `include` written in the file at `from` names, relative to
 /// the include root, or `None` if it leaves the root. `from` is that file's
 /// own path in the root, so the path is relative to its folder.
@@ -94,10 +103,11 @@ impl Elaborator {
         self.unit.next_include_location.take()
     }
 
-    /// Records that source file `file` is at `path` in the include root, so
-    /// an `include` in it is relative to there.
-    pub fn set_include_location(&mut self, file: FileId, path: String) {
-        self.session.include_locations.insert(file, path);
+    /// Records that source file `file`, with `text`, is at `path` in the
+    /// include root, so an `include` in it is relative to there.
+    pub fn set_include_location(&mut self, file: FileId, path: String, text: &str) {
+        let text = *blake3::hash(text.as_bytes()).as_bytes();
+        (self.session.include_locations).insert(file, IncludeLocation { path, text });
     }
 
     /// The text of the file that `include "path"` at `span` names, read now
@@ -127,7 +137,7 @@ impl Elaborator {
                  the file's folder); the path is relative to the file that includes it",
             )
         };
-        let Some(full) = resolve_include(from, path) else {
+        let Some(full) = resolve_include(&from.path, path) else {
             return Err(outside());
         };
         let read = files.read(&full);

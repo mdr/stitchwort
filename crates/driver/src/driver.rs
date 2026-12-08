@@ -1441,7 +1441,7 @@ impl Session {
     ) -> Result<FileId, Vec<Diagnostic>> {
         let file = self.sources.add(name, text);
         if let Some(location) = self.elab.take_next_include_location() {
-            self.elab.set_include_location(file, location);
+            self.elab.set_include_location(file, location, text);
         }
         // A syntax error doesn't stop the declarations that parsed from
         // being checked, so one run reports every error; the file never

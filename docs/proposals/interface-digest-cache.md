@@ -522,10 +522,12 @@ both.
   `--recheck` can compute it again from decoded terms. A body left out is marked by a
   flag, so a sealed theorem and a stand-in can't write the same stream. Own declarations
   write their `interface_hash`.
-- *Rule 4 for a project file* records the hash of every namespace's sources rather than
-  that one file's text, which the elaborator doesn't have (the host gives hashes per
-  namespace): such an entry misses when any project source changes, which is coarser than
-  needed. A library file's position records that file's text hash. `W-MODULE-NAME` is a
+- *Rule 4 for a project file* records that file's text hash, which the host gives with
+  the file's include location (SW-6310). Until SW-6310 it was the hash of every
+  namespace's sources, so such an entry missed when any project source changed: a time
+  function of another namespace's record field in `Aoc.Common.Proofs` made it check again
+  in full after an edit to a day it doesn't import. A library file's position records
+  that file's text hash. `W-MODULE-NAME` is a
   construct that needs it (its warning labels a type definition in the namespace it
   comes from; found by the Fable review): tested end to end
   (`a_warning_pointing_into_the_edited_file_checks_what_holds_it_again`) and at the unit

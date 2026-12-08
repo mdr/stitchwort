@@ -1226,6 +1226,45 @@ fn an_edit_re_elaborates_the_namespace_and_what_uses_it() {
     let _ = std::fs::remove_dir_all(&cache);
 }
 
+/// `B` names the time function of `A`'s `Pair2.sum`, which `B` makes, so
+/// `B`'s entry holds a position in `A`'s file (rule 4 of
+/// interface-digest-cache.md §1.4). `C` uses neither.
+const TIMED: &[(&str, &str)] = &[
+    (
+        "src/A.sw",
+        "namespace A\n\ntype Pair2 = { x: Nat, y: Nat }\n\n\
+         def Pair2.sum (p: Pair2): Nat := p.x + p.y\n",
+    ),
+    (
+        "src/B.sw",
+        "namespace B\nimport A (Pair2)\n\n\
+         theorem sumTime: Pair2.sum.time { x = 1, y = 2 } = Pair2.sum.time { x = 1, y = 2 } := \
+         byComputing\n",
+    ),
+    ("src/C.sw", "namespace C\n\ndef three: Nat := 3\n"),
+];
+
+/// An entry holding a position in another namespace's file misses when that
+/// file changes, which may move the position, and only then: an edit to a
+/// namespace neither uses leaves it replayed (SW-6310).
+#[test]
+fn a_position_in_another_namespaces_file_misses_only_when_that_file_changes() {
+    let dir = temp_project("foreign", TIMED);
+    let cache = temp_dir("foreign-cache");
+    let cold = fresh_and_cached(&dir, &cache);
+    assert_eq!((cold.namespace_hits, cold.namespace_written), (0, 3));
+    // An edit to `C`: only `C`.
+    write_file(&dir, "src/C.sw", &format!("-- a comment\n{}", TIMED[2].1));
+    let edited = fresh_and_cached(&dir, &cache);
+    assert_eq!((edited.namespace_hits, edited.namespace_misses), (2, 1));
+    // A comment in `A` keeps its digest but moves `Pair2`: `B` too.
+    write_file(&dir, "src/A.sw", &format!("-- a comment\n{}", TIMED[0].1));
+    let edited = fresh_and_cached(&dir, &cache);
+    assert_eq!((edited.namespace_hits, edited.namespace_misses), (1, 2));
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cache);
+}
+
 /// `A` declares a test and its reading, `B` takes a fact apart through it,
 /// `C` uses neither.
 const READING: &[(&str, &str)] = &[
@@ -2413,8 +2452,7 @@ fn a_check_with_the_cache_holds_no_log_between_units() {
 /// doesn't import, with an order of its own, leaves it replayed
 /// (SW-5820). The key type is `A`'s own: an entry that holds a time
 /// function of another project file's definition holds a position there,
-/// and misses when any project file changes (rule 4), with plain `f.time`
-/// too.
+/// and misses when that file changes (rule 4), with plain `f.time` too.
 #[test]
 fn a_namespace_naming_a_method_cost_is_replayed_after_an_unrelated_edit() {
     let dir = temp_project(

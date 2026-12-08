@@ -2198,7 +2198,7 @@ fn parse_namespace(
     for (path, text) in files {
         let display = format!("{project}/{path}");
         let id = session.sources.add(display.clone(), text.clone());
-        session.elab.set_include_location(id, path.clone());
+        session.elab.set_include_location(id, path.clone(), text);
         let (module, errors) = parse_module_recovering(id, text, session.elab.options.limits.stack);
         ids.push(id);
         displays.push(display);
