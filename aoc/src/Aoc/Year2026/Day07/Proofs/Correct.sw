@@ -365,13 +365,12 @@ theorem locateConsistent ∀ (instructions: List Instruction) (location: Locatio
                     (placement name, Placement.onGet placement names name (inNames name c member))
                   let balancedHere: Balanced a equation :=
                     balanced equation (List.memMap instructions instruction inInstructions (.equation))
-                  let totalOn: total (placement.on names) equation.terms = equation.constant := calc total
-                    (placement.on names)
-                    equation.terms
-                    _ = total a equation.terms :=
-                      termsTotalAgree (placement.on names) a Add.zero equation.terms.toList (name c member =>
-                        Placement.onValue placement names name (inNames name c member))
-                    _ = equation.constant := balancedHere
+                  let totalOn: total (placement.on names) equation.terms = equation.constant :=
+                    calc total (placement.on names) equation.terms
+                      _ = total a equation.terms :=
+                        termsTotalAgree (placement.on names) a Add.zero equation.terms.toList (name c member =>
+                          Placement.onValue placement names name (inNames name c member))
+                      _ = equation.constant := balancedHere
                   (Instruction.equationHolds instruction placement names covers).forward
                     (holdsOfTotal equation (placement.on names) coversOn totalOn)
               )

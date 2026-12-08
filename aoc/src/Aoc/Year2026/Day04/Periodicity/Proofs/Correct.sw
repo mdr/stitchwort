@@ -27,12 +27,12 @@ theorem goodShiftAt ∀ (barcode: Barcode) (shift: Nat)
   let lengths: counts.length = barcode.length :=
     rewrite List.lengthMap (0 ..< barcode.length) (mismatchCount codes), List.lengthRange 0 barcode.length then
       arithmetic
-  let read: (goodShifts barcode).getOr shift False = (mismatchCount codes shift == 0) := calc (goodShifts barcode).getOr
-      shift False
-    _ = (counts.map isZero).getOr shift False := byComputing
-    _ = isZero (counts.getOr shift 0) := List.getOrMapLt counts shift 0 False (arithmetic [lengths, below]) isZero
-    _ = (mismatchCount codes shift == 0) :=
-      rewrite List.getOrMapRange (mismatchCount codes) 0 barcode.length 0 shift below
+  let read: (goodShifts barcode).getOr shift False = (mismatchCount codes shift == 0) :=
+    calc (goodShifts barcode).getOr shift False
+      _ = (counts.map isZero).getOr shift False := byComputing
+      _ = isZero (counts.getOr shift 0) := List.getOrMapLt counts shift 0 False (arithmetic [lengths, below]) isZero
+      _ = (mismatchCount codes shift == 0) :=
+        rewrite List.getOrMapRange (mismatchCount codes) 0 barcode.length 0 shift below
   let free := mismatchFreeIff barcode shift
   rewrite read then
     {
