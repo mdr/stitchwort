@@ -47122,7 +47122,7 @@
     {
       "id": 6251,
       "title": "[Sonnet] Std lemmas from the solver proofs: Set.any intro (setAnyOfMem), Bag toSet member has positive count, (x != x) = False, List.filterMap facts (Some/injective/agree/length lt), Map.lookupLast mem, filterMap+toMap get; move into std and use them from aoc/src/Aoc/Common/Proofs (SW-6240, SW-6241 findings)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
