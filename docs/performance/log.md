@@ -46,6 +46,56 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 8 Dec 2026
 
+### SW-6315: a comparison past 2M steps finds the dictionaries ready to find first: day 7's `equationHolds` 282M -> 50M steps
+
+- **Status:** kept (Opus lane). Elaborator only (`check.rs`,
+  `unifies_with_instances`); nothing the kernel checks changed; the proof
+  is unchanged.
+- **Profile** (`check --timings`, `STITCHWORT_STEP_PHASES`,
+  `STITCHWORT_TRACE_UNIFY`, a temporary count of steps per outermost
+  `unify` by call site, `?` holes to split the theorem; release,
+  measured). 235M of the 282M steps were unification, and 241M of those
+  were five comparisons at one site, `unifies_with_instances`' first
+  `unify`, which all failed (195M, 24M, 12M, 10M, 1M); the retry after
+  `solve_ready_instances` then succeeded in about 1M each. The Between
+  case is most of it (248M alone; its three `Eq.cong` calc steps). Each
+  `Eq.cong (t => Add.zero + VectorSpace.scale 2 t + …) p` checks its
+  function before its type is known, so the dictionaries of `Add.zero`
+  and `VectorSpace.scale` are still to be found (obligations) when `f x =
+  f y` is compared with the expected equation. That computes to `Place`
+  and `Rat` records (`Add.transport`, `VectorSpace.transport`, `Rat.add`
+  normalising by `gcd`), so the comparison walks both sides field by
+  field, sets aside each pair stuck on a dictionary (`VectorSpace.%scale
+  ?v 2 x` against a record), and fails at the end; then the dictionaries
+  are found and the same comparison takes 1M. Not lazy delta or the
+  `same_calls` cap: committing auto arguments regardless of unfold cost
+  (SW-6198's gate removed, measured) saved only 60.6M -> 56.5M on the
+  probe.
+- **Change.** `unifies_with_instances` runs its first comparison under
+  `READ_STEPS` (2M, `Budget::limited`, undone if it runs out). Past the
+  cap it finds the dictionaries ready to find and compares again, in a
+  transaction (`instances_first`); only if that fails does it compare in
+  full as before, then go on to its old routes. A comparison within the
+  cap, or failing within it, is unchanged. One past the cap that
+  succeeds with the dictionaries found takes search's dictionaries
+  rather than unification's (the same where the instance is the one
+  search finds); otherwise its answer is what it was.
+- **Results** (release, `check --no-project-cache --only`, measured):
+
+  | | before | after |
+  |---|---|---|
+  | `Instruction.equationHolds` | 282.0M steps, 13.8 s | 49.8M, 3.2 s |
+  | its Between case alone (others `?`) | 248.1M, 10.5 s | 37.9M, 2.6 s |
+  | `examples/accept/cong-dictionary-found-late.sw` (library guard) | 62.3M | 5.3M |
+
+  Guarded by `library` `dictionary_found_late_cost`.
+- **Not done:** `equationHolds` is 3.2 s, not about 1 s. Of the Between
+  case's 37.9M: unification 16M (three capped first tries, 2M each,
+  that run out; the retries, 3.2M the largest), read-back 11.7M
+  (`interfaces::refresh` reading both sides back as written, about 100K
+  nodes each, 6 times: the expected side has no unknowns to refresh),
+  other 9.8M.
+
 ### SW-6314: a `match` on a test inside a large hypothesis refines it opened one step; `arithmetic` finds a stuck call's atom without computing it again
 
 - **Status:** kept (Opus lane). Elaborator only (`matching/as_written.rs`,

@@ -11157,6 +11157,41 @@ fn decide_results(
     Ok(decided)
 }
 
+/// Whether `found` and `expected` unify within [`READ_STEPS`] steps:
+/// `None` if that ran out, with nothing solved (as when they don't).
+fn unify_within_read_steps(cx: &mut Ctx, found: &Value, expected: &Value) -> Result<Option<bool>> {
+    let g = cx.g();
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let mut steps = READ_STEPS;
+    match g
+        .machine
+        .budget
+        .limited(&mut steps, || cx.unify(found, expected))
+    {
+        Ok(Some(true)) => Ok(Some(true)),
+        Err(e) if crate::undo::fatal(&e) => Err(e),
+        outcome => {
+            snapshot.restore(cx);
+            outcome
+        }
+    }
+}
+
+/// Whether `found` and `expected` unify once the dictionaries ready to find
+/// are found: `false`, with nothing solved, if there are none or they then
+/// don't.
+fn instances_first(cx: &mut Ctx, found: &Value, expected: &Value) -> Result<bool> {
+    Ok(crate::undo::transaction(cx, |cx| {
+        if !cx.e.solve_ready_instances()? {
+            return Ok(None);
+        }
+        let found = crate::interfaces::refresh(cx, found)?;
+        let expected = crate::interfaces::refresh(cx, expected)?;
+        Ok(cx.unify(&found, &expected)?.then_some(()))
+    })?
+    .is_some())
+}
+
 /// Whether `found` and `expected` unify, once the dictionaries they need
 /// are found, if that is what was in the way ([`compare`]'s first ways; and
 /// a waiting comparison's, resumed, `queue::Comparison`). Nothing is solved
@@ -11166,8 +11201,26 @@ pub(crate) fn unifies_with_instances(
     found: &Value,
     expected: &Value,
 ) -> Result<bool> {
-    if crate::undo::unify(cx, found, expected)? {
-        return Ok(true);
+    match unify_within_read_steps(cx, found, expected)? {
+        Some(true) => return Ok(true),
+        Some(false) => {}
+        // Past the cap, the dictionaries ready to find are found first, if
+        // there are any, then the two compared again: a dictionary still to
+        // be found, which only search can find, leaves a side stuck on it,
+        // and the comparison fails only after reading both sides to the
+        // end (day 7's `equationHolds`, SW-6315: `Add.zero` in an
+        // `Eq.cong` function, with its type known only by now, against the
+        // expected equation computed in full to `Rat` records, 59 M steps
+        // to fail, then 1 M with the dictionary found). Only if that fails
+        // as well is the comparison done in full, as it was.
+        None => {
+            if instances_first(cx, found, expected)? {
+                return Ok(true);
+            }
+            if crate::undo::unify(cx, found, expected)? {
+                return Ok(true);
+            }
+        }
     }
     // A dictionary still to be found may be what's in the way (`List.sort xs`
     // against its value for `Nat`): find those whose type is known by now,
