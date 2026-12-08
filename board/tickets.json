@@ -1,5 +1,5 @@
 {
-  "next": 6294,
+  "next": 6295,
   "tickets": [
     {
       "id": 47,
@@ -47170,16 +47170,18 @@
     {
       "id": 6253,
       "title": "[Opus] lawfulOfPermits _ _ (lambda) as an argument: the propagator argument isn't solved from the expected type before the lambda is checked, giving E-UNSOLVED (SW-6242 finding; worked round with a separate theorem)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "bug"
       ],
-      "body": "",
+      "body": "Merged 8 Dec. propagation_plan now falls back to unify_by_unknown_arguments when the plain result comparison fails (guarded, undone on failure). No hash changed. Model result: Opus, worked, 50 min (est. 60).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "221919a24"
+      ]
     },
     {
       "id": 6254,
@@ -47819,6 +47821,22 @@
         "impact:medium"
       ],
       "epic": "performance",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6294,
+      "title": "[Opus] compare_named at the end of an application can't recover an unknown argument once a lambda solved a sibling to a different but computation-equal form; fall back to unify_by_unknown_arguments on a postponed stuck constraint, not only on outright failure (SW-6253 finding; heads with defaults, nested holds)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-08",
       "updated": "2026-12-08",
