@@ -2396,6 +2396,15 @@ struct Quoter {
     products: Vec<(usize, Value, Value, bool)>,
 }
 
+/// What [`recomputed`] made of a value.
+enum Recomputed {
+    /// A stuck call that computed further once computed again.
+    Further(Value),
+    /// The value as it was, with its read-back for [`Quoter::atom`] if one
+    /// was made.
+    Same(Option<Term>),
+}
+
 /// Steps a folded call may take to unfold in [`Quoter::unfolded_arithmetic`]
 /// before it stays an atom, as small as the comparisons that find an atom
 /// again.
@@ -2565,10 +2574,10 @@ impl Quoter {
         if let Some(unfolded) = self.unfolded_arithmetic(cx, lib, &base, false)? {
             return Ok(QuoteStep::Within(Around::Nothing, unfolded));
         }
-        if let Some(reduced) = recomputed(cx, &base)? {
-            return Ok(QuoteStep::Within(Around::Nothing, reduced));
-        }
-        Ok(QuoteStep::Done(NTerm::V(self.atom(cx, base, None, false)?)))
+        Ok(match self.stuck(cx, base, false)? {
+            Ok(i) => QuoteStep::Done(NTerm::V(i)),
+            Err(reduced) => QuoteStep::Within(Around::Nothing, reduced),
+        })
     }
 
     /// An `Int` term, mirroring what it computes to as `quote` does for `Nat`.
@@ -2668,10 +2677,10 @@ impl Quoter {
         if let Some(unfolded) = self.unfolded_arithmetic(cx, lib, &value, true)? {
             return self.quote_int(cx, lib, &unfolded, span);
         }
-        if let Some(reduced) = recomputed(cx, &value)? {
-            return self.quote_int(cx, lib, &reduced, span);
+        match self.stuck(cx, value, true)? {
+            Ok(i) => Ok(Ok(ITerm::V(i))),
+            Err(reduced) => self.quote_int(cx, lib, &reduced, span),
         }
-        Ok(Ok(ITerm::V(self.atom(cx, value, None, true)?)))
     }
 
     /// `Int.subNatNat m n`, or what it computes to when `n - m` is stuck:
@@ -2970,7 +2979,60 @@ impl Quoter {
         unsupported: Option<&'static str>,
         int: bool,
     ) -> Result<usize> {
-        let term = cx.quote_or_written(&value)?;
+        let written = cx.quote_folded(&value)?;
+        self.atom_read(cx, value, written, None, unsupported, int)
+    }
+
+    /// The atom `written`, `value` read back with its calls kept, already is,
+    /// if it has no unknown. A value read back the same way as an atom's
+    /// value has the same normal form, so it is that atom, found without
+    /// reading it back unfolded: a stuck call in a fact about a store built
+    /// by inserting into a map reads back unfolded to a few hundred thousand
+    /// nodes, and several facts in scope can share it (SW-6314).
+    fn known(&self, written: &Term, int: bool) -> Option<usize> {
+        if has_meta(written) {
+            return None;
+        }
+        (self.atoms.iter()).position(|a| a.int == int && crate::matching::same(&a.written, written))
+    }
+
+    /// The atom for a stuck call met at the end of [`Quoter::quote_step`]
+    /// or [`Quoter::quote_int`]: one already [`Quoter::known`], or what
+    /// [`recomputed`] makes of it, as an atom if nothing.
+    fn stuck(
+        &mut self,
+        cx: &mut Ctx,
+        value: Value,
+        int: bool,
+    ) -> Result<std::result::Result<usize, Value>> {
+        let written = cx.quote_folded(&value)?;
+        if let Some(i) = self.known(&written, int) {
+            return Ok(Ok(i));
+        }
+        Ok(match recomputed(cx, &value)? {
+            Recomputed::Further(reduced) => Err(reduced),
+            Recomputed::Same(read) => Ok(self.atom_read(cx, value, written, read, None, int)?),
+        })
+    }
+
+    /// [`Quoter::atom`], with `value` read back with its calls kept, and
+    /// unfolded as [`Ctx::quote_or_written`] reads it if `read` is given.
+    fn atom_read(
+        &mut self,
+        cx: &mut Ctx,
+        value: Value,
+        written: Term,
+        read: Option<Term>,
+        unsupported: Option<&'static str>,
+        int: bool,
+    ) -> Result<usize> {
+        if let Some(i) = self.known(&written, int) {
+            return Ok(i);
+        }
+        let term = match read {
+            Some(term) => term,
+            None => cx.quote_or_written(&value)?,
+        };
         if let Some(i) = self
             .atoms
             .iter()
@@ -3009,7 +3071,6 @@ impl Quoter {
             }
             snapshot.restore(cx);
         }
-        let written = cx.quote_folded(&value)?;
         self.atoms.push(Atom {
             value,
             term,
@@ -3041,24 +3102,24 @@ pub(crate) fn same_atom(cx: &Ctx, earlier: &Value, value: &Value) -> bool {
 
 /// A stuck call computed again, if that gets further: it was stuck on an
 /// unknown solved since, as `r.row` is once `r` is known to be
-/// `{ row = 1, column = 0 }`. `None` if it's no different, or if it is too
-/// large to read back unfolded: computed again it would be as large, and an
-/// atom either way.
-fn recomputed(cx: &Ctx, value: &Value) -> Result<Option<Value>> {
+/// `{ row = 1, column = 0 }`. [`Recomputed::Same`] if it's no different, or
+/// if it is too large to read back unfolded: computed again it would be as
+/// large, and an atom either way.
+fn recomputed(cx: &Ctx, value: &Value) -> Result<Recomputed> {
     if !matches!(value, Value::Neutral(Head::Def(_), _)) {
-        return Ok(None);
+        return Ok(Recomputed::Same(None));
     }
     let (term, written) = crate::check::quote_or_written(&cx.g(), cx.level(), value)?;
     if written {
-        return Ok(None);
+        return Ok(Recomputed::Same(Some(term)));
     }
     let again = force(&cx.g(), cx.eval(&term)?)?;
     if matches!(&again, Value::Neutral(Head::Def(_), _))
         && crate::matching::same(&cx.quote_or_written(&again)?, &term)
     {
-        return Ok(None);
+        return Ok(Recomputed::Same(Some(term)));
     }
-    Ok(Some(again))
+    Ok(Recomputed::Further(again))
 }
 
 /// `value` as an `Int` number, if it is one that fits in an `i128`.

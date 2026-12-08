@@ -9,6 +9,7 @@ mod derive_cost;
 mod fmt_hashes;
 mod hash_stability;
 mod import_cost;
+mod match_split_cost;
 mod pinned_hashes;
 mod reads_chain_cost;
 mod search_at;
