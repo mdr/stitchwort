@@ -77,3 +77,31 @@ theorem VectorSpace.negScale ∀ [auto field: Field k] [auto space: VectorSpace 
 test "Rat as a space over itself: scaling multiplies" :=
   VectorSpace.scale (Rat.fraction 1 2) (Rat.fraction 2 3) == Rat.fraction 1 3
     ∧ VectorSpace.scale (-(Mul.one: Rat)) (Rat.fraction 2 3) == -Rat.fraction 2 3
+
+--| A pair of spaces over one field is a space over it: add, negate and scale
+--| componentwise. The second half must be over the same `k` the first half's
+--| instance found. Here, not beside `Pair.instAdd` (`core/AddMul.sw`),
+--| because the interface is declared in this file.
+instance Pair.instVectorSpace [auto field: Field k] [auto first: VectorSpace d1 k] [auto second: VectorSpace d2 k]:
+    VectorSpace (d1, d2) k :=
+  {
+    neg = Pair.instNeg,
+    scale = c p => (VectorSpace.scale c p.fst, VectorSpace.scale c p.snd),
+    scaleOne = p => Eq.cong2 MkPair (VectorSpace.scaleOne p.fst) (VectorSpace.scaleOne p.snd),
+    scaleMul = c e p => Eq.cong2 MkPair (VectorSpace.scaleMul c e p.fst) (VectorSpace.scaleMul c e p.snd),
+    scaleAdd = c p q => Eq.cong2 MkPair (VectorSpace.scaleAdd c p.fst q.fst) (VectorSpace.scaleAdd c p.snd q.snd),
+    addScale = c e p => Eq.cong2 MkPair (VectorSpace.addScale c e p.fst) (VectorSpace.addScale c e p.snd)
+  }
+
+test "pairs of Rats add, subtract and negate componentwise" :=
+  let x: (Rat, Rat) := (1, 3)
+  let y: (Rat, Rat) := (4, 1)
+  x + y == (5, 4) ∧ x - y == (-3, 2) ∧ -x == (-1, -3)
+
+test "scaling a pair of Rats scales both halves" :=
+  let x: (Rat, Rat) := (1, 3)
+  VectorSpace.scale 2 x == (2, 6)
+
+test "nested pairs add, negate and scale through both levels" :=
+  let x: ((Rat, Rat), Rat) := ((1, 2), 3)
+  x + x == ((2, 4), 6) ∧ -x == ((-1, -2), -3) ∧ VectorSpace.scale 2 x == ((2, 4), 6)
