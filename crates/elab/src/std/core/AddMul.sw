@@ -72,3 +72,27 @@ theorem Int.addCong ∀ [a a2 b b2: Int] (p: a = a2) (q: b = b2): a + b = a2 + b
 
 --| Equal factors give equal products.
 theorem Int.mulCong ∀ [a a2 b b2: Int] (p: a = a2) (q: b = b2): Int.mul a b = Int.mul a2 b2 := Eq.cong2 Int.mul p q
+
+--| Pairs add componentwise, from `(0, 0)`: `(a, b) + (c, d) = (a + c, b + d)`.
+--| Each law holds because it holds in both halves.
+instance Pair.instAdd [auto first: Add a] [auto second: Add b]: Add (a, b) := {
+  zero = (Add.zero, Add.zero),
+  add = p q => (p.fst + q.fst, p.snd + q.snd),
+  zeroAdd = p => Eq.cong2 MkPair (Add.zeroAdd p.fst) (Add.zeroAdd p.snd),
+  assoc = p q r => Eq.cong2 MkPair (Add.assoc p.fst q.fst r.fst) (Add.assoc p.snd q.snd r.snd),
+  comm = p q => Eq.cong2 MkPair (Add.comm p.fst q.fst) (Add.comm p.snd q.snd)
+}
+
+--| Pairs subtract componentwise: `(a, b) - (c, d) = (a - c, b - d)`.
+instance Pair.instSub [auto first: Sub a] [auto second: Sub b]: Sub (a, b) := {
+  add = Pair.instAdd,
+  sub = p q => (p.fst - q.fst, p.snd - q.snd),
+  addSub = p q => Eq.cong2 MkPair (Sub.addSub p.fst q.fst) (Sub.addSub p.snd q.snd)
+}
+
+--| Pairs negate componentwise: `-(a, b) = (-a, -b)`.
+instance Pair.instNeg [auto first: Neg a] [auto second: Neg b]: Neg (a, b) := {
+  sub = Pair.instSub,
+  neg = p => (-p.fst, -p.snd),
+  addNeg = p => Eq.cong2 MkPair (Neg.addNeg p.fst) (Neg.addNeg p.snd)
+}
