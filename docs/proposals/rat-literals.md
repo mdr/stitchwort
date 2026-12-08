@@ -530,5 +530,11 @@ In order. Stages 1 and 2 need D3999 to D4001; stage 3 needs D4002.
    `export`"), so an exported function taking a `Rat` could be handed `{ num: 1n, den:
    0n }` or an unreduced pair, breaking `==`. Not verified; if true, `Rat` needs a
    checked codec as `SafeNat` has, or exports refuse it.
+   **Checked (SW-6230): not a hole.** D702's sentence is about proofs inside a program;
+   at the boundary a record's proof fields are re-established by their decision
+   procedures (records.md §11.3), and `Rat`'s two (`0 < den`, the gcd equation) have
+   them, so `{ num: 1n, den: 0n }` and `{ num: 2n, den: 4n }` are refused with
+   `StitchwortInputError` naming the argument and field, nested ones with their path.
+   Test: `extract::rats_are_checked_at_the_boundary`; `docs/syntax.md` now says so.
 8. **Backlog:** `with arithmetic` over `Rat`; number patterns on `Rat`; a `Field`
    interface when a second field arrives.
