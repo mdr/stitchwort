@@ -9,7 +9,7 @@
 --| (docs/reviews/constraint-solver-review.md).
 
 namespace Aoc.Common
-import Std (List, Map, Nat, Option, Result, Set)
+import Std (Field, List, Map, Nat, Option, Result, Set, VectorSpace)
 
 --| A complete assignment: a value for every variable.
 type Assignment (v d: Type) [auto ordV: Ord v] = Map v d
@@ -323,8 +323,8 @@ def Constraint.equation [auto ordV: Ord v] [auto ordD: Ord d] (deductions: List 
 --| Every equation holds. Its propagator puts in the settled values and solves the equations
 --| together, so it settles what no single equation does; if they contradict each other, it leaves
 --| a variable no value.
-def Constraint.linearSystem [auto ordV: Ord v] [auto ordD: Ord d]
-    [auto space: VectorSpace d] (equations: List (LinearEquation v d)):
+def Constraint.linearSystem [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k]
+    [auto space: VectorSpace d k] (equations: List (LinearEquation v k d)):
     Constraint v d :=
   let scope := equations.flatMap (.terms.keys) |> .toSet |> .toList
   {
@@ -343,7 +343,8 @@ def Constraint.linearSystem [auto ordV: Ord v] [auto ordD: Ord d]
   }
 
 --| The equation holds: once all its variables but one are settled, that one is too.
-def Constraint.linear [auto ordV: Ord v] [auto ordD: Ord d] [auto space: VectorSpace d] (equation: LinearEquation v d):
+def Constraint.linear [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k]
+    [auto space: VectorSpace d k] (equation: LinearEquation v k d):
     Constraint v d :=
   Constraint.linearSystem [equation]
 

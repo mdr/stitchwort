@@ -3,10 +3,11 @@ import Aoc.Common (Completeness, Constraint, Inference, Linear, LinearEquation, 
 import Std (List, Map, Nat, Rat)
 
 --| `Σ coefficient · variable = constant`, from whole numbers.
-def equation (terms: List (Nat, Rat)) (constant: Rat): LinearEquation Nat Rat := LinearEquation.fromTerms terms constant
+def equation (terms: List (Nat, Rat)) (constant: Rat): LinearEquation Nat Rat Rat :=
+  LinearEquation.fromTerms terms constant
 
 --| x + y = 4 and x - y = 2: neither alone fixes either variable.
-def crossing: List (LinearEquation Nat Rat) := [equation [(0, 1), (1, 1)] 4, equation [(0, 1), (1, -1)] 2]
+def crossing: List (LinearEquation Nat Rat Rat) := [equation [(0, 1), (1, 1)] 4, equation [(0, 1), (1, -1)] 2]
 
 test "elimination solves equations together" := Linear.solve crossing == Some [(0, 3), (1, 1)].toMap
 test "elimination fixes nothing that's free" := Linear.solve [equation [(0, 1), (1, 1)] 4] == Some Map.empty

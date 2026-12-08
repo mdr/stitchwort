@@ -4,7 +4,7 @@
 
 namespace Aoc.Common.Proofs
 import Aoc.Common (..)
-import Std (Bag, Bool, DecEq, Eq, List, Map, Nat, Option, Rat, Result, Set, Void)
+import Std (Bag, Bool, DecEq, Eq, Field, List, Map, Nat, Option, Result, Set, VectorSpace, Void)
 
 --| A propagator whose every pruning permits `a`, whenever `a` is within the store and satisfies
 --| `holds`, is lawful.
@@ -543,20 +543,21 @@ theorem Constraint.allDifferentNeedsScope ∀ [auto ordV: Ord v] [auto ordD: Ord
 
 --| `LinearEquation.sum`'s step: add one term's contribution, if there is one and so far every
 --| variable had a value.
-def sumStep [auto ordV: Ord v] [auto space: VectorSpace d] (values: Map v d) (acc: Option d)
-    (variable: v) (coefficient: Rat):
+def sumStep [auto ordV: Ord v] [auto field: Field k] [auto space: VectorSpace d k] (values: Map v d) (acc: Option d)
+    (variable: v) (coefficient: k):
     Option d :=
   acc.flatMap (total => (values.get variable).map (value => total + space.scale coefficient value))
 
-theorem sumStepMissing ∀ [auto ordV: Ord v] [auto space: VectorSpace d] (values: Map v d) (acc: Option d)
-    (variable: v) (coefficient: Rat)
+theorem sumStepMissing ∀ [auto ordV: Ord v] [auto field: Field k] [auto space: VectorSpace d k] (values: Map v d)
+    (acc: Option d) (variable: v) (coefficient: k)
     (missing: values.get variable = None):
     sumStep values acc variable coefficient = None :=
   match acc with
     | None => byComputing
     | Some total => rewrite missing
 
-theorem sumFoldNone ∀ [auto ordV: Ord v] [auto space: VectorSpace d] (values: Map v d) (entries: List (v, Rat)):
+theorem sumFoldNone ∀ [auto ordV: Ord v] [auto field: Field k] [auto space: VectorSpace d k]
+    (values: Map v d) (entries: List (v, k)):
     Map.Spec.foldLeft (sumStep values) None entries = None :=
   match entries with
     | [] => byComputing
@@ -564,8 +565,8 @@ theorem sumFoldNone ∀ [auto ordV: Ord v] [auto space: VectorSpace d] (values: 
 
 --| The sum is missing once a term's variable has no value. By induction on the entries: the step
 --| at that variable is missing (`sumStepMissing`), and a missing sum stays so (`sumFoldNone`).
-theorem sumFoldMissing ∀ [auto ordV: Ord v] [auto space: VectorSpace d] (values: Map v d) (entries: List (v, Rat))
-    (acc: Option d) (x: v) (coefficient: Rat)
+theorem sumFoldMissing ∀ [auto ordV: Ord v] [auto field: Field k] [auto space: VectorSpace d k] (values: Map v d)
+    (entries: List (v, k)) (acc: Option d) (x: v) (coefficient: k)
     (member: (x, coefficient) ∈ entries)
     (missing: values.get x = None):
     Map.Spec.foldLeft (sumStep values) acc entries = None :=
@@ -579,8 +580,8 @@ theorem sumFoldMissing ∀ [auto ordV: Ord v] [auto space: VectorSpace d] (value
         | Inr inRest => sumFoldMissing values rest (sumStep values acc variable other) x coefficient inRest missing
 
 --| An equation holds of no assignment that gives one of its variables no value.
-theorem LinearEquation.holdsMissing ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto space: VectorSpace d]
-    (equation: LinearEquation v d) (a: Map v d) (x: v)
+theorem LinearEquation.holdsMissing ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k]
+    [auto space: VectorSpace d k] (equation: LinearEquation v k d) (a: Map v d) (x: v)
     (named: x ∈ equation.terms.keys)
     (missing: a.get x = None):
     equation.holds a = False :=
@@ -592,8 +593,8 @@ theorem LinearEquation.holdsMissing ∀ [auto ordV: Ord v] [auto ordD: Ord d] [a
       sumFoldMissing a equation.terms.toList (Some Add.zero) key coefficient listed (rewrite same then missing)
   rewrite none
 
-theorem Constraint.linearSystemNeedsScope ∀ [auto ordV: Ord v] [auto ordD: Ord d]
-    [auto space: VectorSpace d] (equations: List (LinearEquation v d)):
+theorem Constraint.linearSystemNeedsScope ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k]
+    [auto space: VectorSpace d k] (equations: List (LinearEquation v k d)):
     (Constraint.linearSystem equations: Constraint v d).NeedsScope :=
   a x member none =>
     let (equation, inEquations, named) :=
@@ -627,8 +628,8 @@ theorem Constraint.equationNeedsScope ∀ [auto ordV: Ord v] [auto ordD: Ord d] 
         (Eq.trans notAgreed.flipped
           ((List.allReads deductions (Constraint.equation.agrees a)).forward allTrue d inDeductions)))
 
-theorem Constraint.linearNeedsScope ∀ [auto ordV: Ord v] [auto ordD: Ord d]
-    [auto space: VectorSpace d] (equation: LinearEquation v d):
+theorem Constraint.linearNeedsScope ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k]
+    [auto space: VectorSpace d k] (equation: LinearEquation v k d):
     (Constraint.linear equation: Constraint v d).NeedsScope :=
   Constraint.linearSystemNeedsScope [equation]
 
