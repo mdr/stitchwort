@@ -1,5 +1,5 @@
 {
-  "next": 6302,
+  "next": 6303,
   "tickets": [
     {
       "id": 47,
@@ -47979,6 +47979,22 @@
         "proof"
       ],
       "epic": "aoc-common",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6302,
+      "title": "[Fable] Design note: cut the boilerplate of carrying instances across an obvious isomorphism (Place ≅ (Rat, Rat) in day 7: hand Iso + Add/Sub/Neg/VectorSpace .transport lines): derive the record↔tuple iso, derive instances via an iso (DerivingVia-style), whether one VectorSpace line implies Add/Sub/Neg; compare other systems; fit with D3609 (Matt, via the AoC 2018 session)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:design",
+        "impact:medium"
+      ],
+      "epic": "std-library",
       "body": "",
       "created": "2026-12-08",
       "updated": "2026-12-08",
