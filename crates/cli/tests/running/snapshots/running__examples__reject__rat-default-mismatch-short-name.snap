@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/rat-default-mismatch-short-name.sw:6:15 ]
+   │
+ 6 │ test "t" := f 0.5 == 0
+   │               ─┬─  
+   │                ╰─── expected `Nat`, but this has type `Rat`
+   │ 
+   │ Note: a decimal or exponent literal is a `Rat` or a `Float`; a `Nat` becomes one with `.toRat` or `Float.ofNat`, as in `n.toRat` or `Float.ofNat n`
+───╯

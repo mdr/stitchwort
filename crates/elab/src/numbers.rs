@@ -103,6 +103,19 @@ impl DecimalDefault {
         }
     }
 
+    /// Whether `d` is this default's type, loaded, and `written` is how the
+    /// type is named: for the printer, which shows the type a decimal
+    /// literal took by its short name though the file may never have named
+    /// it (it wrote the literal), as it shows a prelude type.
+    pub(crate) fn named(self, e: &crate::Elaborator, written: &str, d: DataId) -> bool {
+        let registry = e.kernel.env.registry();
+        let data = match self {
+            DecimalDefault::Float => registry.loaded_data(Builtin::Float),
+            DecimalDefault::Rat => registry.loaded_data(Builtin::Rat),
+        };
+        written == self.name() && data == Some(d)
+    }
+
     fn data(self, cx: &Ctx) -> Result<DataId> {
         match self {
             DecimalDefault::Float => float_data(cx),
@@ -128,6 +141,12 @@ pub(crate) fn decimal_default(cx: &Ctx) -> Result<Value> {
 /// numeral's is `Nat` (`dot.rs`, `receiver_type`).
 pub(crate) fn decimal_receiver(cx: &Ctx) -> Result<DataId> {
     DECIMAL_DEFAULT.data(cx)
+}
+
+/// Whether `written` names `d`, the type a decimal literal defaults to
+/// ([`DecimalDefault::named`]).
+pub(crate) fn decimal_default_named(e: &crate::Elaborator, written: &str, d: DataId) -> bool {
+    DECIMAL_DEFAULT.named(e, written, d)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
