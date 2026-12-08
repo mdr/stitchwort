@@ -120,23 +120,6 @@ theorem applyAllShape ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next: Sto
     Store.WellFormed v d next ∧ next.variables = store.variables :=
   applyAllFromShape prunings store next [] narrowed wf applied
 
---| The value `lookupLast` finds is in the list, under the key looked up.
-theorem lookupLastMem ∀ [auto ord: Ord k] (key: k) (xs: List (k, v)) (value: v)
-    (found: Map.lookupLast key xs = Some value):
-    (key, value) ∈ xs :=
-  match xs with
-    | [(kk, vv), ..rest] =>
-      match r: Map.lookupLast key rest with
-        | Some x =>
-          let same: x = value := Option.someInjective found
-          Inr (lookupLastMem key rest value (rewrite <- same then r))
-        | None =>
-          match c: Ord.compare key kk with
-            | Equal =>
-              let sameKey: key = kk := ord.equal key kk c
-              let sameValue: vv = value := Option.someInjective found
-              Inl (rewrite <- sameKey, <- sameValue)
-
 --| Every propagator, with its constraint's place and scope, as `Problem.network` lists them.
 def Problem.parts [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d): List (Nat, List v, Propagator v d) :=
   [ for (place, constraint) in problem.constraints.withIndex,
@@ -144,14 +127,14 @@ def Problem.parts [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d): 
     (place, constraint.scope, propagator) ]
 
 --| A propagator the network runs belongs to one of the problem's constraints. The network's map is
---| `fromList` of its entries, so a found entry is in the list (`lookupLastMem`); peeling the `map`s
+--| `fromList` of its entries, so a found entry is in the list (`Map.lookupLastMem`); peeling the `map`s
 --| and the `withIndex` the list is built with leaves a pair of the comprehension over the
 --| constraints and their propagators.
 theorem Problem.networkEntry ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
     (key: Aoc.Common.Propagation.Key) (entry: Aoc.Common.Propagation.Entry v d)
     (found: problem.network.propagators.get key = Some entry):
     ∃ (c: Constraint v d) => c ∈ problem.constraints ∧ entry.propagator ∈ c.propagators :=
-  let mem := lookupLastMem key _ entry (Eq.trans (Map.getFromList key _).flipped found)
+  let mem := Map.lookupLastMem key _ entry (Eq.trans (Map.getFromList key _).flipped found)
   let (x, inKeyed, same) := List.memMapElim _ (key, entry) _ mem
   let (y, inParts, sameY) := List.memMapElim _ x _ inKeyed
   let (index, (place, scope, propagator)) := y
@@ -352,7 +335,7 @@ theorem Problem.deduceRuns ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: P
 theorem settledGet ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (variables: List v) (x: v) (value: d)
     (found: (store.settled variables).get x = Some value):
     x ∈ variables ∧ store.value x = Some value :=
-  let listed := lookupLastMem x _ value (Eq.trans (Map.getFromList x _).flipped found)
+  let listed := Map.lookupLastMem x _ value (Eq.trans (Map.getFromList x _).flipped found)
   let (variable, inVariables, reads) := (List.memFilterMap _ (x, value) variables).forward listed
   match c: store.value variable with
     | Some settledValue =>
@@ -547,20 +530,6 @@ theorem Network.propagateRan ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network:
                     wf
                     [decreasing := Nat.LexLess3.Third byComputing byComputing shorter]
 
-theorem lookupLastSome ∀ [auto ord: Ord k] (key: k) (xs: List (k, v)) (value: v)
-    (member: (key, value) ∈ xs):
-    ∃ (found: v) => Map.lookupLast key xs = Some found :=
-  match xs with
-    | [(kk, vv), ..rest] =>
-      match r: Map.lookupLast key rest with
-        | Some x => (x, byComputing)
-        | None =>
-          match member with
-            | Inl same => (vv, rewrite <- Eq.cong Pair.fst same, Ord.compareSelf kk)
-            | Inr inRest =>
-              let (x, e) := lookupLastSome key rest value inRest
-              Void.impossible (Option.noneNotSome _ (Eq.trans r.flipped e))
-
 --| The network's entries, keyed, as `Problem.network` builds them.
 def Problem.keyed [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d):
     List (Aoc.Common.Propagation.Key, List v, Aoc.Common.Propagation.Entry v d) :=
@@ -592,9 +561,9 @@ theorem Problem.keyedEntry ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: P
     (item.fst, item.snd.snd)
   let projected: (key, entry) ∈ problem.keyed.map project :=
     List.memMap problem.keyed (key, scope, entry) member project
-  let (found, look) := lookupLastSome key (problem.keyed.map project) entry projected
+  let (found, look) := Map.lookupLastSome key (problem.keyed.map project) entry projected
   let got: problem.network.propagators.get key = Some found := Eq.trans (Map.getFromList key _) look
-  let mem := lookupLastMem key _ found look
+  let mem := Map.lookupLastMem key _ found look
   let ((k1, s1, e1), inKeyed, sameY) := List.memMapElim project (key, found) problem.keyed mem
   let ((i1, (pl1, sc1, pr1)), inIndexed1, same1) := List.memMapElim _ (k1, s1, e1) problem.parts.withIndex inKeyed
   let ((i0, (pl0, sc0, pr0)), inIndexed0, same0) := List.memMapElim _ (key, scope, entry) problem.parts.withIndex member

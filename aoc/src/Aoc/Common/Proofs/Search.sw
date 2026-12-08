@@ -402,26 +402,6 @@ theorem valueAllows ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d)
       let (_, least) := settledOne all all.size value settled
       Set.containsMin all value least
 
---| A key whose pairs all carry one value has that value last.
-theorem lookupLastAll ∀ [auto ord: Ord k] (key: k) (xs: List (k, v)) (value: v)
-    (member: (key, value) ∈ xs)
-    (same: ∀ (other: v) => (key, other) ∈ xs → other = value):
-    Map.lookupLast key xs = Some value :=
-  match xs with
-    | [(kk, vv), ..rest] =>
-      match r: Map.lookupLast key rest with
-        | Some other => rewrite same other (Inr (lookupLastMem key rest other r))
-        | None =>
-          match member with
-            | Inl pair =>
-              let sameKey: key = kk := (Eq.cong Pair.fst pair).flipped
-              let sameValue: value = vv := (Eq.cong Pair.snd pair).flipped
-              rewrite <- sameKey, <- sameValue then Map.lookupLastConsSame key value rest r
-            | Inr later =>
-              Void.impossible
-                (Option.someNotNone value
-                  (Eq.trans (lookupLastAll key rest value later (other held => same other (Inr held))).flipped r))
-
 --| `settled` gives a settled variable of the list its value.
 theorem settledGetOf ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (variables: List v) (x: v) (value: d)
     (member: x ∈ variables)
@@ -430,7 +410,7 @@ theorem settledGetOf ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d
   let pairs := variables.filterMap (variable => (store.value variable).map (value => (variable, value)))
   let listed: (x, value) ∈ pairs := (List.memFilterMap _ (x, value) variables).backward (x, member, rewrite settled)
   rewrite Map.getFromList x pairs then
-    lookupLastAll x pairs value listed (other held =>
+    Map.lookupLastAll x pairs value listed (other held =>
       let (variable, _, reads) := (List.memFilterMap _ (x, other) variables).forward held
       match c: store.value variable with
         | Some got =>
@@ -817,17 +797,6 @@ theorem Problem.solutionsDistinct ∀ [auto ordV: Ord v] [auto ordD: Ord d] (pro
       (narrowedRefl problem.store)
       (x member => (Set.containsFromListIff problem.variables x).forward member)
 
---| Taking `count` of a list joined to another: what the first gives, then the rest from the
---| second.
-theorem takeAppendRest ∀ (xs ys: List a) (count: Nat):
-    xs.take count ++ ys.take (count - (xs.take count).length) = (xs ++ ys).take count :=
-  match count with
-    | Zero => byComputing
-    | Succ fewer =>
-      match xs with
-        | [] => byComputing
-        | [x, ..rest] => rewrite takeAppendRest rest ys fewer
-
 --| A leaf has at most one assignment.
 theorem leafShort ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (store: Store v d):
     (problem.leaf store).length ≤ 1 :=
@@ -840,7 +809,7 @@ theorem leafShort ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v 
     | False => byComputing
 
 --| The fold of a search under a limit keeps the first `limit` of the unlimited fold's, when each
---| branch does. By induction on the values, with `takeAppendRest` for each branch.
+--| branch does. By induction on the values, with `List.takeAppendRest` for each branch.
 theorem foldTake ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
     (network: Aoc.Common.Propagation.Network v d) (limit: Nat) (pending: Set v) (narrowed: Store v d) (chosen: v)
     (values: List d) (limitedSofar sofar: List (Assignment v d)) (limitedUnbounded unbounded: Set v)
@@ -865,7 +834,7 @@ theorem foldTake ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d
           let more := (searchChild problem network None pending chosen child).fst
           let joined: limitedSofar ++ limitedMore = (sofar ++ more).take limit :=
             rewrite children value child (limit - limitedSofar.length) applied, sameSofar then
-              takeAppendRest sofar more limit
+              List.takeAppendRest sofar more limit
           foldTake problem network limit pending narrowed chosen rest
             (limitedSofar ++ limitedMore)
             (sofar ++ more)
