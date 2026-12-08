@@ -47416,13 +47416,13 @@
     {
       "id": 6271,
       "title": "[Opus] Iso.then can't be called with a dot (point.iso.then x: 'expected a field name after .') because then is a keyword: allow keywords as field/method names after '.', or rename (Iso.andThen); decide by how other keyword-named std functions are handled (SW-6266 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "syntax"
       ],
-      "body": "",
+      "body": "Lane (Opus, 11:37-11:52, est. 40 min): chose (a), keywords as member names. A keyword right after a single `.` lexes as a name in both lexers (crates/syntax, tools/fmt wordKind; afterDot now only after a lone `.`), so `iso.then other`, the section `.then` and `Iso.then` all work; after `..` a keyword stays one (`[..if c then xs else ys]` is valid today and still reads). Extends the old exists/forall rule. Formatters: output unchanged (fmt of the new example is a no-op; tools/fmt proofs: two wordKind theorems split on afterDot, LexReadsProofs restates dots with `word (count == 1)`; Syntax + Syntax.Tests check clean). TextMate grammar and playground colouring follow. Example examples/accept/keyword-member-names.sw. Commit afe6aa9d6.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": []
