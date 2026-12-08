@@ -199,6 +199,28 @@ fn prefix_minus_and_bang_apply_to_one_operand_or_argument() {
     );
 }
 
+/// `¬∀ x => P x ∧ Q x` is `¬(∀ x => P x ∧ Q x)`, as in Lean: the
+/// quantifier after `¬` takes the rest of the expression (SW-6252).
+#[test]
+fn not_takes_a_quantifier_that_extends_to_the_right() {
+    assert_eq!(
+        sexp("def f: Prop := ¬∀ x => p x ∧ q x"),
+        "(Def def f (ResultType : Prop) (Body := (Prefix ¬ (Forall ∀ x => (Binary (App p x) ∧ (App q x))))))"
+    );
+    assert_eq!(
+        sexp("def f: Prop := a ∧ ¬∃ (n: Nat) => n = 0"),
+        "(Def def f (ResultType : Prop) (Body := (Binary a ∧ (Prefix ¬ (Exists ∃ (LambdaParam ( n : Nat )) => (Binary n = 0))))))"
+    );
+    assert_eq!(
+        sexp("def f: Prop := (¬∀ x => p x) ∧ q"),
+        "(Def def f (ResultType : Prop) (Body := (Binary (Paren ( (Prefix ¬ (Forall ∀ x => (App p x))) )) ∧ q)))"
+    );
+    assert_eq!(
+        sexp("def f: Prop := ¬¬∀ x => p x"),
+        "(Def def f (ResultType : Prop) (Body := (Prefix ¬ (Prefix ¬ (Forall ∀ x => (App p x))))))"
+    );
+}
+
 #[test]
 fn an_else_takes_the_closest_if() {
     assert_eq!(
