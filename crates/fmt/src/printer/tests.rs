@@ -67,6 +67,16 @@ fn the_theorem_forall_is_added() {
 }
 
 #[test]
+fn a_forall_glued_to_the_theorem_name_is_separated() {
+    // SW-6280: `t∀` is the name `t` then `∀`, so it prints as the spaced
+    // form does.
+    check(
+        "theorem t∀ (a: Nat): a = a := byComputing\n",
+        "theorem t ∀ (a: Nat): a = a := byComputing\n",
+    );
+}
+
+#[test]
 fn a_match_opens_on_the_header_line_and_two_arms_go_one_a_line() {
     // D3553, S20, D3566.
     check(
