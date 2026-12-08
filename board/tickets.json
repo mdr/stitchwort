@@ -47669,16 +47669,18 @@
     {
       "id": 6286,
       "title": "AoC 2026 day 7: locate returns the rational Place; the 'isn't at a whole point' error is dropped (Matt, via the AoC 2018 session; answers unchanged)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "aoc"
       ],
-      "body": "",
+      "body": "Done by the AoC session 8 Dec; whole-point theorems removed, locateForced/solvePart*Forced/locateConsistent restated over Place (read: same meaning, answer is the Place).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "3edd99fd9"
+      ]
     },
     {
       "id": 6287,
