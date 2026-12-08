@@ -1370,8 +1370,14 @@ def unaryNext (self: Goal → {Parse Item} Expr) (modes: Modes) (kind: Tok) (ite
   if kind == Minus && negativeNumeral items then app self modes
   else if kind == Minus || kind == Bang then
     let operator := bump()
-    Prefix operator (self { modes, level = LevelUnary })
+    let quantified := quantifierAhead modes
+    Prefix operator (prefixOperand self modes (quantified && kind == Bang))
   else app self modes
+
+--| A sign's operand. After `!` a quantifier takes the rest of the expression, as after `&&`: `¬∀ x => P x ∧ Q x` is
+--| `¬(∀ x => P x ∧ Q x)`.
+def prefixOperand (self: Goal → {Parse Item} Expr) (modes: Modes) (quantified: Bool): {Parse Item} Expr :=
+  if quantified then quantifier self modes else self { modes, level = LevelUnary }
 
 --| `f a b`: one `App` however many arguments.
 def app (self: Goal → {Parse Item} Expr) (modes: Modes): {Parse Item} Expr := appAt self modes offset()

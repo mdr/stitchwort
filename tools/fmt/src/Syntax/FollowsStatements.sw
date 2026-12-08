@@ -1512,15 +1512,20 @@ theorem reifyFollows ∀ [self selfTwin: Goal → {Parse Item} Expr]
 
 theorem appendExprFollows ∀ [self selfTwin: Goal → {Parse Item} Expr]
     (knot: SelfFollows self selfTwin)
-    (expects: ExpectFixedFollows) (lowers: LowerQualifiedFollows):
+    (expects: ExpectFixedFollows) (lowers: LowerQualifiedFollows)
+    (groups: HeaderGroupFollows self selfTwin)
+    (binders: BinderTypeFollows self selfTwin):
     AppendExprFollows self selfTwin :=
-  modes => followsAppendExpr (matchFactsOf knot (inductFollows knot expects) (reifyFollows knot expects lowers)) modes
+  let header: HeaderFacts self selfTwin := { knot = knot, groups = groups, binders = binders }
+  modes => followsAppendExpr (matchFactsOf header (inductFollows knot expects) (reifyFollows knot expects lowers)) modes
 
 theorem rewriteFollows ∀ [self selfTwin: Goal → {Parse Item} Expr]
     (knot: SelfFollows self selfTwin)
-    (expects: ExpectFixedFollows) (lowers: LowerQualifiedFollows):
+    (expects: ExpectFixedFollows) (lowers: LowerQualifiedFollows)
+    (groups: HeaderGroupFollows self selfTwin)
+    (binders: BinderTypeFollows self selfTwin):
     RewriteFollows self selfTwin :=
-  followsRewriteExpr knot expects (appendExprFollows knot expects lowers)
+  followsRewriteExpr knot expects (appendExprFollows knot expects lowers groups binders)
 
 theorem calcOperandFollows ∀ [self selfTwin: Goal → {Parse Item} Expr]
     (knot: SelfFollows self selfTwin)
@@ -1530,11 +1535,11 @@ theorem calcOperandFollows ∀ [self selfTwin: Goal → {Parse Item} Expr]
     (results: ResultTypeFollows self selfTwin):
     CalcOperandFollows self selfTwin :=
   let header: HeaderFacts self selfTwin := { knot = knot, groups = groups, binders = binders }
-  let matched := matchFactsOf knot (inductFollows knot expects) (reifyFollows knot expects lowers)
+  let matched := matchFactsOf header (inductFollows knot expects) (reifyFollows knot expects lowers)
   let lambdas := lambdaFactsOf matched header
   modes =>
     Parse.followsThen (followsPipedRange lambdas modes) (piped pipedTwin pipeds =>
-      followsLogicAfter (quantifierFactsOf (ifFactsOf lambdas) header results) modes piped pipedTwin pipeds)
+      followsLogicAfter (resultFactsOf (ifFactsOf lambdas) results) modes piped pipedTwin pipeds)
 
 theorem calcFollows ∀ [self selfTwin: Goal → {Parse Item} Expr]
     (knot: SelfFollows self selfTwin)
@@ -1569,7 +1574,7 @@ def keywordFactsOf [self selfTwin: Goal → {Parse Item} Expr]
     lets = letStatementFollows knot expects,
     bodies = letBodyFollows knot,
     calcs = calcFollows knot expects lowers groups binders results,
-    rewrites = rewriteFollows knot expects lowers,
+    rewrites = rewriteFollows knot expects lowers groups binders,
     casings = followsCasesExpr knot,
     walks = followsWalkExpr knot
   }

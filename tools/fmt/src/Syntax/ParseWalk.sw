@@ -198,7 +198,8 @@ def StatementOk (statement: Statement): Prop := match statement with
   | ExprStatement value => Parsed 1 value
   | other => True
 
---| The tier 0 of what the parsers outside slice 1 give: atoms, brackets, prefixes and the parsers the atoms hand to.
+--| The tier 0 of what the parsers outside slice 1 give: atoms, brackets, prefixes and the parsers the atoms and
+--| prefixes hand to, among them the quantifier that a `!` takes (`¬∀ x => …`).
 type OutsideAtoms (self: Goal → {Parse Item} Expr) = {
   matches: ∀ (modes: Modes) (keyword: Word) => Parse.Gives GoodItems (() => matchExpr self modes keyword) Out,
   clauseLambdas: ∀ (modes: Modes) (keyword: Word) => Parse.Gives GoodItems
@@ -216,7 +217,8 @@ type OutsideAtoms (self: Goal → {Parse Item} Expr) = {
     Out,
   namedArguments: ∀ (modes: Modes) (closer: Tok) (closeText: Text) => Parse.Gives GoodItems
     (() => namedArgument self modes closer closeText)
-    Out
+    Out,
+  quantifiers: ∀ (modes: Modes) => Parse.Gives GoodItems (() => Syntax.quantifier self modes) Out
 }
 
 --| The tier 1 of what the parsers outside slice 1 give: `C { … }` arguments.
@@ -233,7 +235,7 @@ type OutsidePiped (self: Goal → {Parse Item} Expr) = {
     (result => result = value ∨ Out result)
 }
 
---| The tier 3 of what the parsers outside slice 1 give: comparisons, memberships, quantifiers and the logic ladder.
+--| The tier 3 of what the parsers outside slice 1 give: comparisons, memberships and the logic ladder.
 type OutsideCompared (self: Goal → {Parse Item} Expr) = {
   below: OutsidePiped self,
   memberships: ∀ (modes: Modes) (first: Option Tok) (element: Expr) => Parse.Gives GoodItems
@@ -244,8 +246,7 @@ type OutsideCompared (self: Goal → {Parse Item} Expr) = {
     Out,
   cmpIfs: ∀ (modes: Modes) (lhs: Expr) (operator: Word) => Parse.Gives GoodItems
     (() => cmpIf self modes lhs operator)
-    Out,
-  quantifiers: ∀ (modes: Modes) => Parse.Gives GoodItems (() => Syntax.quantifier self modes) Out
+    Out
 }
 
 --| The tier 4 of what the parsers outside slice 1 give: `<->`, effect results and sequences.

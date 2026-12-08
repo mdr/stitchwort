@@ -952,20 +952,27 @@ theorem altPatternFollows: AltPatternFollows := modes =>
 
 -- The ladder's tiers, built from the facts proved above and the statement-level facts they need.
 
---| The ladder's tier 0, from the knot.
-def atomFactsOf [self selfTwin: Goal → {Parse Item} Expr] (knot: SelfFollows self selfTwin): AtomFacts self selfTwin :=
-  { knot = knot, atoms = atomFollows knot, braces = braceFollows knot }
+--| The ladder's tier 0, from the header's facts (the knot, and what a quantifier's binders read).
+def atomFactsOf [self selfTwin: Goal → {Parse Item} Expr]
+    (header: HeaderFacts self selfTwin):
+    AtomFacts self selfTwin :=
+  {
+    knot = header.knot,
+    atoms = atomFollows header.knot,
+    braces = braceFollows header.knot,
+    quantifiers = quantifierFollows header patternOfFollows
+  }
 
---| The ladder's tier 1, from the knot and the `induct` and `reify` facts that `match` reads.
+--| The ladder's tier 1, from the header's facts and the `induct` and `reify` facts that `match` reads.
 def matchFactsOf [self selfTwin: Goal → {Parse Item} Expr]
-    (knot: SelfFollows self selfTwin)
+    (header: HeaderFacts self selfTwin)
     (inducts: InductFollows self selfTwin)
     (reifies: ReifyFollows self selfTwin):
     MatchFacts self selfTwin :=
   {
-    below = atomFactsOf knot,
-    matches = matchFollows knot altPatternFollows inducts reifies,
-    clauses = clauseLambdaFollows knot altPatternFollows
+    below = atomFactsOf header,
+    matches = matchFollows header.knot altPatternFollows inducts reifies,
+    clauses = clauseLambdaFollows header.knot altPatternFollows
   }
 
 --| The ladder's tier 2, from tier 1 and the header's facts.
@@ -979,10 +986,9 @@ def lambdaFactsOf [self selfTwin: Goal → {Parse Item} Expr]
 def ifFactsOf [self selfTwin: Goal → {Parse Item} Expr] (lambdas: LambdaFacts self selfTwin): IfFacts self selfTwin :=
   { below = lambdas, ifs = ifFollows lambdas.below.below.knot }
 
---| The whole ladder's facts, from tier 3, the header's facts and the result-type fact.
-def quantifierFactsOf [self selfTwin: Goal → {Parse Item} Expr]
+--| The whole ladder's facts, from tier 3 and the result-type fact.
+def resultFactsOf [self selfTwin: Goal → {Parse Item} Expr]
     (ifs: IfFacts self selfTwin)
-    (header: HeaderFacts self selfTwin)
     (results: ResultTypeFollows self selfTwin):
-    QuantifierFacts self selfTwin :=
-  { below = ifs, quantifiers = quantifierFollows header patternOfFollows, results = results }
+    ResultFacts self selfTwin :=
+  { below = ifs, results = results }

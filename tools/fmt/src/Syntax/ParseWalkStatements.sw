@@ -370,7 +370,8 @@ def outsideAtomsOf (self: Goal → {Parse Item} Expr) (nested: Nested self): Out
   parenOthers = (modes second third => givesParenOther self modes second third nested),
   namedArguments = (modes closer closeText => givesNamedArgument self modes closer closeText nested),
   rests = (modes kind => givesAtomRest self modes kind nested),
-  missings = (modes => givesAtomMissing self modes)
+  missings = (modes => givesAtomMissing self modes),
+  quantifiers = (modes => givesQuantifier self modes nested)
 }
 
 def outsideBracedOf (self: Goal → {Parse Item} Expr) (nested: Nested self): OutsideBraced self := {
@@ -396,8 +397,7 @@ def outsideComparedOf (self: Goal → {Parse Item} Expr) (nested: Nested self): 
   memberships = (modes first element =>
     givesMembership self modes first element nested
       (outsidePipedOf self nested)
-      (givesAtomBases self nested (outsideAtomsOf self nested))),
-  quantifiers = (modes => givesQuantifier self modes nested)
+      (givesAtomBases self nested (outsideAtomsOf self nested)))
 }
 
 def outsideIffedOf (self: Goal → {Parse Item} Expr) (nested: Nested self): OutsideIffed self := {

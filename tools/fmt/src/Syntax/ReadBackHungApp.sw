@@ -558,6 +558,9 @@ theorem unaryHung ∀ (modes: Modes)
           let boundMore: bounds modes (s1.enters more) = True := rewrite isMore then enteredOperand
           let noBar := noBarLine modes sign (more ++ rest) (lineJoin more rest lineMore facts.lineRest)
           let numeralAfter: negativeNumeral [sign, ..more ++ rest] = negativeNumeral [sign, ..more] := rewrite isMore
+          let peekOperand: peekIn modes 0 (more ++ rest) = Some first.kind :=
+            rewrite isMore then peekFirst modes first (others ++ rest) openOperand
+          let (notExists, notForall) := leadNotQuantifier first.kind lead
           match negative: negativeNumeral [sign, ..more] with
             | False => Inl (
               sign,
@@ -569,6 +572,8 @@ theorem unaryHung ∀ (modes: Modes)
               signOr sign.kind isSign,
               noBar,
               (rewrite numeralAfter then Bool.andFalseRight _ _ negative),
+              (rewrite peekOperand then notExists),
+              (rewrite peekOperand then notForall),
               unaryHung modes quiet operand more rest below s1
                 (belowLess below (Succ below) (arithmetic []) inner)
                 (arithmetic [deep])

@@ -48,7 +48,7 @@
 --|
 --| Hypotheses. A lemma takes the knot (`SelfFollows self selfTwin`, or `PatternSelfFollows`), alike arguments, and the
 --| `Follows` fact of each function in another file that it calls, each as a `def` below or in `FollowsLadder`; the
---| facts come bundled in tier records (`HeaderFacts` up to `ThenFacts`, and `AtomFacts` up to `QuantifierFacts`):
+--| facts come bundled in tier records (`HeaderFacts` up to `ThenFacts`, and `AtomFacts` up to `ResultFacts`):
 --|
 --| - `Syntax/FollowsDecl.sw`: `HeaderGroupFollows` (`headerGroup`), `BinderTypeFollows` (`binderType`),
 --|   `PiExprFollows` (`piExpr`), `ResultTypeFollows` (`resultType`, in `FollowsLadder`);

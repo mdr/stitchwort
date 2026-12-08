@@ -67,3 +67,21 @@ test "patterns nested 200 deep" :=
 --| at the end of the text's last line, not a text's length after its start.
 test "a field access on a block text" :=
   dumped "f \"\"\"\n  x\n  \"\"\".lines" == "App\n  f\n  FieldAccess\n    \"\"\"\n  x\n  \"\"\"\n    .\n    lines\n"
+
+test "after `¬` or `!` a quantifier takes the rest of the expression: `¬∀ x => p x ∧ q x` is `¬(∀ x => p x ∧ q x)`" :=
+  (match parsed "¬∀ x => p x ∧ q x" with
+    | Ok (Prefix _ (Binding _ _ _ _ (Infix _ _ _ _))) => True
+    | _ => False)
+    && (match parsed "!∃ x => p x" with
+      | Ok (Prefix _ (Binding _ _ _ _ _)) => True
+      | _ => False)
+    && (match parsed "¬¬∀ x => p x" with
+      | Ok (Prefix _ (Prefix _ (Binding _ _ _ _ _))) => True
+      | _ => False)
+    && (match parsed "a ∧ ¬∀ x => p x" with
+      | Ok (Infix _ _ _ (Prefix _ (Binding _ _ _ _ _))) => True
+      | _ => False)
+
+test "a `-` takes no quantifier, as in the Rust parser" := match parsed "-∀ x => p x" with
+  | Err _ => True
+  | Ok _ => False

@@ -276,6 +276,12 @@ theorem startLead ∀ (kind: Tok) (starts: startKind kind = True): leadKind kind
 
 theorem signLead ∀ (kind: Tok) (signed: signKind kind = True): leadKind kind = True := cases
 
+--| No expression of this part starts with a quantifier, which a `!` would read whole.
+theorem leadNotQuantifier ∀ (kind: Tok)
+    (lead: leadKind kind = True):
+    (kind == KwExists) = False ∧ (kind == KwForall) = False :=
+  cases
+
 --| An atom or a bracket is no prefix.
 theorem atomicUnsigned ∀ (expr: Expr) (atomic: expr.primary = True): expr.signed = False := match expr, atomic with
   | Atom _ _ | Paren _ _ _ | Tuple _ _ _ _ | ListOf _ _ _ _, _ => byComputing

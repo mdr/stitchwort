@@ -95,6 +95,22 @@ theorem peekNone ∀ (modes: Modes) (items: List Item)
 
 -- Unary.
 
+theorem reads0QuantifierAhead ∀ (modes: Modes): Reads0 (() => quantifierAhead modes) :=
+  Parse.reads0Then (reads0At modes KwExists) (found =>
+    match found with
+      | True => Parse.reads0Done True
+      | False => reads0At modes KwForall)
+
+--| A sign's operand: a quantifier, outside the slice, or what `self` reads at the unary level.
+theorem givesPrefixOperand ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (quantified: Bool)
+    (nested: Nested self)
+    (outside: OutsideAtoms self):
+    Parse.Gives GoodItems (() => prefixOperand self modes quantified) (Parsed 18) :=
+  match quantified with
+    | True => givesOutIn (expr => 18 <= expr.level) (outside.quantifiers modes)
+    | False => start fine =>
+      Parse.readsAtWeaken (nested { modes, level = LevelUnary } start fine) (read value parsed => parsed)
+
 theorem readsUnaryNext ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self)
     (outside: OutsideBraced self)
@@ -116,11 +132,18 @@ theorem readsUnaryNext ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     | False =>
       match signed: item.kind == Minus || item.kind == Bang with
         | True => readsAtBumpThen shape fine (after fits =>
-          Parse.readsAtThen (nested { modes, level = LevelUnary } after fits) (read operand after2 starts parsed =>
-            Parse.readsAtDone after2 _
-              (prefixParsed item.leaf.word operand
-                (operatorOfItem item (goodHead fine shape) (minusBangSymbolic item.kind signed))
-                parsed)))
+          Parse.givesAfter0
+            (reads0QuantifierAhead modes)
+            (quantified =>
+              Parse.givesThen
+                (givesPrefixOperand self modes (quantified && item.kind == Bang) nested outside.below)
+                (operand parsed =>
+                  Parse.givesDone
+                    (prefixParsed item.leaf.word operand
+                      (operatorOfItem item (goodHead fine shape) (minusBangSymbolic item.kind signed))
+                      parsed)))
+            after
+            fits)
         | False => readsAppAt self modes nested outside start fine (here same fits =>
           readsAtomHeadPlain self modes outside.below bases here item later (Eq.trans same shape) signed fits)
 
@@ -527,12 +550,6 @@ theorem groupLogicParsed ∀ (fuel: Nat) (first: Expr) (links: List (Word, Expr)
         (conjunctionParsed first links firstParsed ok)
         (following rest followingParsed restOk => groupLogicParsed more following rest followingParsed restOk)
 
-theorem reads0QuantifierAhead ∀ (modes: Modes): Reads0 (() => quantifierAhead modes) :=
-  Parse.reads0Then (reads0At modes KwExists) (found =>
-    match found with
-      | True => Parse.reads0Done True
-      | False => reads0At modes KwForall)
-
 theorem givesLogicOperand ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (operator: Word) (quantified: Bool)
     (nested: Nested self)
     (outside: OutsideCompared self)
@@ -541,7 +558,7 @@ theorem givesLogicOperand ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) 
     (logic: LogicText operator.text):
     Parse.Gives GoodItems (() => logicOperand self modes operator quantified) (Parse.Perhaps LogicLink) :=
   match quantified with
-    | True => Parse.givesThen (outside.quantifiers modes) (operand out =>
+    | True => Parse.givesThen (outside.below.below.below.quantifiers modes) (operand out =>
       Parse.givesDone (spelled, logic, inSliceOut (expr => 6 <= expr.level) out))
     | False => Parse.givesThen (givesCmpOf self modes nested outside bases) (operand parsed =>
       Parse.givesDone (spelled, logic, parsed))
@@ -771,7 +788,7 @@ theorem givesExprBinder ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
           givesOutIn
             [p := () => Syntax.quantifier self modes]
             (expr => 1 <= expr.level)
-            (outside.below.below.quantifiers modes)
+            (outside.below.below.below.below.below.quantifiers modes)
             start
             fine
         | False =>
