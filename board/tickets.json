@@ -48795,7 +48795,7 @@
     {
       "id": 6350,
       "title": "[Opus] Cache stale accept through include (SW-6349 finding 1, high): a proof record's key doesn't cover files its proof includes (1a: replayed after in.txt changes; warm exit 0, --no-cache E-REFL), and a namespace entry written after a replay forgets the include (1b, cache/mod.rs:1945 copies include_trace which a replay doesn't fill). Fix: records keep the includes their component read, replay checks them (includes_unchanged) and restores include_trace; generally every PreOut by-product (includes, questions, dots, equations, needs_files) is in the record and restored at replay or shown not to depend on proofs. The review's two probes are the first failing tests (docs/reviews/SW-6349-cache-stages-1-2.md)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -48803,7 +48803,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Lane (Opus, 8 Dec, ~35 min): fixed in d7e4a9766. Records hold the includes and namespace-list questions their proofs read (RECORD_FORMAT 2); replay checks them like a namespace entry and adds them to include_trace and the recording; entries list includes sorted and once, so the entry after a replay equals a fresh one (checked with --verify-cache in the 1b test). needs_files/dots/equations/library are from the syntactic dependency pass, so proof-independent (module doc). Debug: a record not found names a hash per key part. Tests: two new probes in check_cache/proof_records.rs failed before (cache changed the result) and pass after; check_cache:: 141/141; elab cache::|project_names:: 20/20.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": []
