@@ -18,7 +18,7 @@ def Shape.area: Shape → Nat
 test "area" := (Rect 3 4).area == 12
 ```
 
-A function over a variant is written as a list of **arms**, one per case. Each arm starts with `|`, matches a pattern, and gives the result after `=>`. The arms replace the `:=` body.
+A function over a variant is written as a list of **arms**, one per case. Each arm starts with `|`, matches a pattern, and gives the result after `=>`. The arms replace the `:=` body. Those arms take apart the arguments written after the colon, so a function written as arms needs at least one of them: `def Shape.area: Shape → Nat` as above, not `def area (shape: Shape): Nat` with the same arms, which is `E-ARITY` ("arms need an argument after the colon to match") because a parameter in brackets is fixed and no arm can match it. A named parameter can still come before the colon when an argument is left after it, `def area (scale: Nat): Shape → Nat`, and a function with every parameter named gives its body after `:=` as a `match`.
 
 `def Shape.area` puts `area` in the namespace of `Shape`, which is what lets you call it with dot notation: `(Rect 3 4).area` means `Shape.area (Rect 3 4)` ([chapter 4](04-functions.md)).
 
