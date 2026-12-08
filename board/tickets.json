@@ -46775,13 +46775,13 @@
     {
       "id": 6229,
       "title": "[Sonnet] Std: Rat conversions: Rat.ofText, toDecimalText, Float.toRat, Rat.toFloat, floor/ceil/round (rat-literals.md §12 stage 6)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "feature"
       ],
-      "body": "docs/proposals/rat-literals.md §12.6.\n\nMoved up 7 Dec: with decimals defaulting to Rat, (2.5).floor and abs fail until Rat.floor/abs exist (SW-6235 finding 2).",
+      "body": "docs/proposals/rat-literals.md §12.6.\n\nMoved up 7 Dec: with decimals defaulting to Rat, (2.5).floor and abs fail until Rat.floor/abs exist (SW-6235 finding 2).\n\nDone on lane/SW-6229 (fc023433f): std/Rat/Rounding.sw (floor, ceil, trunc, round to Int, abs, sign, lemmas), Rat/Text.sw (ofText, toDecimalText), Rat/Convert.sw (Float.toRat exact, Rat.toFloat via Float.Model.roundRatio, ties to even). round and toDecimalText ties go up as Float.round. Tests in each file, examples/accept/rat-literals.sw, guide library.sw; prelude and rat-literals hash snapshots only gain lines. Not proved: ofText round trip (tested over a spread).",
       "created": "2026-12-07",
       "updated": "2026-12-08",
       "commits": []
