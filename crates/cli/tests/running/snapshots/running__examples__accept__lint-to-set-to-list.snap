@@ -1,0 +1,31 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-TO-SET-TO-LIST] Hint: this list is turned into a set and straight back: `toSet.toList` sorts it and removes its duplicates
+   ╭─[ accept/lint-to-set-to-list.sw:8:45 ]
+   │
+ 8 │ def dotted (numbers: List Nat): List Nat := numbers.toSet.toList
+   │                                             ──────────┬─────────  
+   │                                                       ╰─────────── if the order doesn't matter, or first-occurrence order is wanted, write `xs.unique`
+   │ 
+   │ Note: `List.unique` keeps each element once, in the order it first appears, where `toSet.toList` sorts them: the two lists hold the same elements (`List.memUnique`, which takes the place of `Set.memToListFromList` in proofs), so pick the one you mean. No fix is offered, since the orders differ.
+───╯
+[L-TO-SET-TO-LIST] Hint: this list is turned into a set and straight back: `toSet.toList` sorts it and removes its duplicates
+    ╭─[ accept/lint-to-set-to-list.sw:10:44 ]
+    │
+ 10 │ def piped (numbers: List Nat): List Nat := numbers |> .toSet |> .toList
+    │                                            ──────────────┬─────────────  
+    │                                                          ╰─────────────── if the order doesn't matter, or first-occurrence order is wanted, write `xs.unique`
+    │ 
+    │ Note: `List.unique` keeps each element once, in the order it first appears, where `toSet.toList` sorts them: the two lists hold the same elements (`List.memUnique`, which takes the place of `Set.memToListFromList` in proofs), so pick the one you mean. No fix is offered, since the orders differ.
+────╯
+[L-TO-SET-TO-LIST] Hint: this list is turned into a set and straight back: `toSet.toList` sorts it and removes its duplicates
+    ╭─[ accept/lint-to-set-to-list.sw:12:49 ]
+    │
+ 12 │ def bracketed (numbers: List Nat): List Nat := (numbers.toSet).toList
+    │                                                 ──────────┬──────────  
+    │                                                           ╰──────────── if the order doesn't matter, or first-occurrence order is wanted, write `xs.unique`
+    │ 
+    │ Note: `List.unique` keeps each element once, in the order it first appears, where `toSet.toList` sorts them: the two lists hold the same elements (`List.memUnique`, which takes the place of `Set.memToListFromList` in proofs), so pick the one you mean. No fix is offered, since the orders differ.
+────╯
