@@ -46879,13 +46879,13 @@
     {
       "id": 6236,
       "title": "[Sonnet] Rat prints a terminating decimal as a decimal (0.3, 2.5), others as 1/3 (D4005; rat-default-decimals.md §9.3); SW-6227 follows",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "feature"
       ],
-      "body": "Needs D4005.\n\nMatt answered D4005 yes, 7 Dec.",
+      "body": "Needs D4005.\n\nMatt answered D4005 yes, 7 Dec.\n\nLane: Rat.toText prints terminating decimals (Rat.decimalPlaces, Rat.stripFactor); std tests, rat-literals example, prelude and rat-literals snapshots, docs. In review. Hovers/goals untouched (SW-6227).\n",
       "created": "2026-12-07",
       "updated": "2026-12-08",
       "commits": []
