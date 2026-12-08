@@ -1,5 +1,5 @@
 {
-  "next": 6281,
+  "next": 6282,
   "tickets": [
     {
       "id": 47,
@@ -47132,7 +47132,8 @@
       "created": "2026-12-07",
       "updated": "2026-12-08",
       "commits": [
-        "249b448b2"
+        "249b448b2",
+        "67df03d0b"
       ]
     },
     {
@@ -47569,6 +47570,20 @@
       "where": "",
       "labels": [
         "fmt"
+      ],
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6281,
+      "title": "[DeepSeek] aoc/src/Aoc/Year2024/Day24/Proofs/Lemmas.sw has its own lookupLastMem (key value argument order) duplicating std Map.lookupLastMem (SW-6251): switch day 24 to the std lemma and delete the local one; check Aoc.Year2024.Day24 only",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "aoc"
       ],
       "body": "",
       "created": "2026-12-08",
