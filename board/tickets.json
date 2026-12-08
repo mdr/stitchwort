@@ -44177,12 +44177,12 @@
     {
       "id": 6054,
       "title": "Instances whose later (determined) parameter is fixed only by a prerequisite (instance [auto t: ToList c item]: ToList (Wrap c) item): allow via a fresh unknown the prerequisite solves",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-6037 stage 1 (refused today with E-INSTANCE-PARAMETER). Opus, 30 min.\n\nBecomes stage 2 of multi-parameter-interfaces.md (R3 + R4), after SW-6261; D4008 accepted 8 Dec.",
+      "body": "From SW-6037 stage 1 (refused today with E-INSTANCE-PARAMETER). Opus, 30 min.\n\nBecomes stage 2 of multi-parameter-interfaces.md (R3 + R4), after SW-6261; D4008 accepted 8 Dec.\n\nStage 2 done (Opus, ~16 min against 40): R3 determined instance parameters (InstanceParam::Determined, fresh unknown solved by the prerequisites), R4 canonical dictionary arguments (E-INSTANCE-SUPER), cache FORMAT 54 with repinned digests. Examples: accept/instance-determined-parameter.sw; reject/instance-determined-{unfixed,disagree,searched}.sw, instance-dictionary-noncanonical.sw. Prelude hashes unchanged. Commit 8cc19a8a1.",
       "created": "2026-12-04",
       "updated": "2026-12-08",
       "commits": []
