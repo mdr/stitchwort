@@ -47733,7 +47733,7 @@
     {
       "id": 6289,
       "title": "[Sonnet] fmt: a long match induct (f xs seen) header breaks inside the call's arguments ('(countNew xs' / 'seen) with') instead of moving below :=; see examples/accept/match-induct-instance.sw's last theorem; check against SW-6254's hug rule, both formatters",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
