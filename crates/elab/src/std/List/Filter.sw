@@ -1235,8 +1235,89 @@ theorem List.lengthFilterMapBool ∀ (f: a → Option Bool) (xs: List a):
           | Some True => rewrite List.lengthFilterMapBool f rest
           | Some False => rewrite List.lengthFilterMapBool f rest then arithmetic
 
+--| A `filterMap` drops an element the function gives `None` for, so it is shorter than the list.
+--| By induction on the list.
+theorem List.lengthFilterMapLt ∀ (f: a → Option b) (xs: List a) (x: a)
+    (member: x ∈ xs)
+    (none: f x = None):
+    (xs.filterMap f).length < xs.length :=
+  match xs with
+    | [y, ..rest] =>
+      match member with
+        | Inl same =>
+          let noneHead: f y = None := rewrite same then none
+          match cf: f y with
+            | None => arithmetic [List.lengthFilterMapLe f rest]
+        | Inr inRest =>
+          match cf: f y with
+            | None => arithmetic [List.lengthFilterMapLe f rest]
+            | Some _ => arithmetic [List.lengthFilterMapLt f rest x inRest none]
+
+--| A `filterMap` that drops nothing gives a value for every element.
+theorem List.filterMapSomeOfFull ∀ (f: a → Option b) (xs: List a) (x: a)
+    (member: x ∈ xs)
+    (full: (xs.filterMap f).length = xs.length):
+    ∃ (y: b) => f x = Some y :=
+  match cf: f x with
+    | Some y => (y, cf)
+    | None => Void.impossible (arithmetic [List.lengthFilterMapLt f xs x member cf])
+
+--| Two `filterMap`s that keep every element, and agree wherever both give a value, are equal. By
+--| induction on the list: a `None` would make its result shorter than the list.
+theorem List.filterMapAgree ∀ (f g: a → Option b) (xs: List a)
+    (lengthF: (xs.filterMap f).length = xs.length)
+    (lengthG: (xs.filterMap g).length = xs.length)
+    (same: ∀ (x: a) (u w: b) => x ∈ xs → f x = Some u → g x = Some w → u = w):
+    xs.filterMap f = xs.filterMap g :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] =>
+      match cf: f x, cg: g x with
+        | Some u, Some w =>
+          let sameHead: u = w := same x u w (Inl byComputing) cf cg
+          rewrite sameHead then
+            Eq.cong
+              (List.Cons w)
+              (List.filterMapAgree f g rest arithmetic arithmetic (y u2 w2 inRest => same y u2 w2 (Inr inRest)))
+        | Some _, None => Void.impossible (arithmetic [List.lengthFilterMapLe g rest])
+        | None, _ => Void.impossible (arithmetic [List.lengthFilterMapLe f rest])
+
+--| Elements `filterMap` keeps as one value are the same element, when the kept values have no
+--| repeats. By induction on the list: a repeat of the head's value would be in the rest's.
+theorem List.filterMapInjective ∀ (f: a → Option b) (xs: List a)
+    (distinct: List.Distinct (xs.filterMap f))
+    (u w: a) (y: b)
+    (inU: u ∈ xs)
+    (inW: w ∈ xs)
+    (fu: f u = Some y)
+    (fw: f w = Some y):
+    u = w :=
+  match xs with
+    | [x, ..rest] =>
+      match cf: f x with
+        | None =>
+          match inU, inW with
+            | Inl sameU, _ =>
+              let atHead: f x = Some y := rewrite sameU then fu
+              Void.impossible (Option.noneNotSome y (Eq.trans cf.flipped atHead))
+            | Inr _, Inl sameW =>
+              let atHead: f x = Some y := rewrite sameW then fw
+              Void.impossible (Option.noneNotSome y (Eq.trans cf.flipped atHead))
+            | Inr restU, Inr restW => List.filterMapInjective f rest distinct u w y restU restW fu fw
+        | Some z =>
+          let (fresh, restDistinct) := distinct
+          match inU, inW with
+            | Inl sameU, Inl sameW => Eq.trans sameU.flipped sameW
+            | Inl sameU, Inr restW =>
+              let sameY: z = y := Option.someInjective (Eq.trans cf.flipped (rewrite sameU then fu))
+              Void.impossible (fresh (rewrite sameY then List.memFilterMapIntro f w y rest restW fw))
+            | Inr restU, Inl sameW =>
+              let sameY: z = y := Option.someInjective (Eq.trans cf.flipped (rewrite sameW then fw))
+              Void.impossible (fresh (rewrite sameY then List.memFilterMapIntro f u y rest restU fu))
+            | Inr restU, Inr restW => List.filterMapInjective f rest restDistinct u w y restU restW fu fw
+
 --| Mapping over a `concat` is the `concat` of mapping over each part.
-theorem List.mapConcat ∀ (xss: List (List a)) (k: a → b): xss.concat.map k = (xss.map (xs => xs.map k)).concat :=
+theorem List.mapConcat∀ (xss: List (List a)) (k: a → b): xss.concat.map k = (xss.map (xs => xs.map k)).concat :=
   match xss with
     | [] => byComputing
     | [xs, ..rest] => rewrite List.mapAppend xs (List.concat rest) k, List.mapConcat rest k
