@@ -46827,7 +46827,7 @@
     {
       "id": 6232,
       "title": "[DeepSeek] Operator error titles name too few types: '/ works on Nat and Int' leaves out Float and Rat; list them from the registry (SW-6226 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -46835,7 +46835,7 @@
       ],
       "body": "",
       "created": "2026-12-07",
-      "updated": "2026-12-07",
+      "updated": "2026-12-08",
       "commits": []
     },
     {
@@ -47047,7 +47047,7 @@
     {
       "id": 6246,
       "title": "[DeepSeek] Mismatch with an untyped decimal prints Std.Rat when Rat isn't imported ('has type Std.Rat'); print Rat (SW-6235 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -47055,7 +47055,7 @@
       ],
       "body": "",
       "created": "2026-12-07",
-      "updated": "2026-12-07",
+      "updated": "2026-12-08",
       "commits": []
     },
     {
