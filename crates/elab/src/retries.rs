@@ -2,7 +2,7 @@
 //! fires, and what it comes to (SW-6293, stage 0 of
 //! docs/proposals/error-retry-cost.md).
 //!
-//! A retry is elaborating something again after it failed. Eight sites do:
+//! A retry is elaborating something again after it failed. Ten sites do:
 //!
 //! | [`Site`] | The second attempt |
 //! |---|---|
@@ -14,6 +14,8 @@
 //! | `variables_body` | the whole body, with variable propagation off (`variables_retried`) |
 //! | `settle_body` | the whole body, with no call's type arguments settled from its expected type (`settle_retried`) |
 //! | `local_retries` | the whole body again, after a helper or test fact was admitted (`local_retries`'s loop) |
+//! | `cost_times` | the whole body again, once the time functions a `M.cost` waited for are made (`make_wanted_cost_times`, in a definition group's member loop) |
+//! | `retype_total` | the whole body again, with the computation of a bare row `{e}` typed total, after a rigid divergence (`retype_total`, same loop) |
 //!
 //! For each, a count of fires (the first attempt failed, the second ran),
 //! rescues (the second succeeded) and fails-again (it failed too); for
@@ -50,9 +52,11 @@ pub(crate) enum Site {
     VariablesBody,
     SettleBody,
     LocalRetries,
+    CostTimes,
+    RetypeTotal,
 }
 
-const N: usize = 8;
+const N: usize = 10;
 
 const NAMES: [&str; N] = [
     "pure_first",
@@ -63,6 +67,8 @@ const NAMES: [&str; N] = [
     "variables_body",
     "settle_body",
     "local_retries",
+    "cost_times",
+    "retype_total",
 ];
 
 #[derive(Clone, Copy, Default)]

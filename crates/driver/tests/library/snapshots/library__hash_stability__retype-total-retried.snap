@@ -1,0 +1,11 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+data Main.Job e49aa7c138389ea37df46ae68b9dcc41735a7bde8a216a0105dbe20e965c5dd9
+Main.Job.run 5fcb2c8cadde1f46524e702f063e94408680489abfcb998f6847bce0f707db03
+Main.Job.run.update.run.%match1 7ba2d83be5bad7b35659c97970b527f8ce9b1a7580ba7e3d305c11682c5e60ed
+Main.Job.run.update.run d6b4561c5c1b0c1a1b66842d565ca455108eff966e662e3afb5b6fcf105bcddb
+Main.runJob 10a3969320cff070b7a9fd2130f1a4dd5aecf51fd2435acfbd26afc1b4367f0e
+Main.viaJob a8805e9b8760de755d9e2120a669e9697d16d936d655446890a7d162975cc643
+Main.test "a total callback" 86c1745700d8133589db1084553a5d420f01d54000e41c21130c399d5a43a23b
