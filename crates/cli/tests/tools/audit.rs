@@ -440,6 +440,42 @@ fn a_project_audits_namespaces_and_names_with_its_own_allowlist() {
     );
 }
 
+/// `audit FILE` on a source file of a project audits it in the project
+/// (SW-6248): its `import Lib (..)` resolves, instead of every theorem
+/// waiting for an import that failed. Names after the file are the
+/// theorems as written in it.
+#[test]
+fn audit_of_a_project_file_resolves_the_projects_imports() {
+    let dir = folder("project-file");
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
+    std::fs::write(
+        dir.join("src/lib.sw"),
+        "namespace Lib\n\ndef two: Nat := 2\n\ntheorem twoIsTwo: two = 2 := byComputing\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("src/use.sw"),
+        "namespace Use\n\nimport Lib (..)\n\ntheorem usesLib: two = 2 := twoIsTwo\n\n\
+         theorem other: two + 0 = 2 := byComputing\n",
+    )
+    .unwrap();
+    let whole = stitchwort(&dir, &["audit", "src/use.sw"]);
+    let named = stitchwort(&dir, &["audit", "src/use.sw", "usesLib"]);
+    let _ = std::fs::remove_dir_all(&dir);
+    let stdout = |o: &Output| String::from_utf8_lossy(&o.stdout).to_string();
+    assert_eq!(whole.status.code(), Some(0), "{}", stdout(&whole));
+    assert_eq!(
+        stdout(&whole),
+        "audited 2 theorems: 0 failed, 0 with warnings, 2 passed\n"
+    );
+    assert_eq!(named.status.code(), Some(0), "{}", stdout(&named));
+    assert_eq!(
+        stdout(&named),
+        "audited 1 theorem: 0 failed, 0 with warnings, 1 passed\n"
+    );
+}
+
 /// A lane runs `audit:touched` over the namespaces it touched, and some
 /// (an AoC day's program namespace, say) have no theorems: that is a note,
 /// not a failure. A namespace the project doesn't have is still an error.

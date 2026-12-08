@@ -2779,6 +2779,8 @@ stitchwort audit Std.List              # the standard library's
 stitchwort audit --coverage Std.List   # which definitions have theorems or tests
 ```
 
+A file on its own is audited alone, with only the library. A source file of a project that starts with a `namespace` line is audited in the project instead (SW-6248): `stitchwort audit src/Proofs/Foo.sw` audits the namespace the file declares (every file of it, as files with one namespace are one module), so its imports of the project's other namespaces resolve; `NAME...` after it are theorems as written in the file, and only those are audited.
+
 For each theorem:
 
 - **Axioms** (fails): any axiom it depends on, through everything it uses, that isn't allowed, as `stitchwort axioms` finds them. The core has one axiom, `Quot.sound`, and by default it is allowed: it is part of the trusted base, as `propext`, `Quot.sound` and `Classical.choice` are Lean's. A project narrows the list in `stitchwort.yaml`, and `--allowed-axioms LIST` (comma-separated; `''` for none) overrides both:
