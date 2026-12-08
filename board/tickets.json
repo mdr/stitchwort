@@ -47518,16 +47518,18 @@
     {
       "id": 6278,
       "title": "[Sonnet] L-LITERAL-ZERO-DIVISOR skips test bodies: a test with a literal zero divisor pins the total-division rule on purpose (guide values.sw 'dividing by 0', examples divide-by-zero.sw, float-operations.sw); @[allow] can't go on a test. Fixes the guide REPL quote (01-getting-started.md:107) broken by SW-6228",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "lint"
       ],
-      "body": "",
+      "body": "Merged 8 Dec. Model result: Sonnet, worked, 16 min (est. 20).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "9fa5e5af1"
+      ]
     }
   ]
 }
