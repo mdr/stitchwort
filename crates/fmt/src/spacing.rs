@@ -135,6 +135,11 @@ pub(crate) fn gap(pair: &Pair) -> Gap {
     if matches!(left, LParen | LBracket) || matches!(right, RParen | RBracket) {
         return Gap::Rule(false);
     }
+    // `∀` stands apart from the word before it: `theorem t∀ (a: Nat)` is
+    // the name `t` then `∀`, but glued it reads as one name (SW-6280).
+    if *right == KwForall {
+        return Gap::Rule(true);
+    }
     // `..base`: the spread touches its name.
     if *left == DotDot {
         // `[x, ..xs]`, in a pattern or an expression (list-spread.md).
