@@ -1,5 +1,5 @@
 {
-  "next": 6268,
+  "next": 6269,
   "tickets": [
     {
       "id": 47,
@@ -47354,6 +47354,22 @@
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": []
+    },
+    {
+      "id": 6268,
+      "title": "Multi-parameter interfaces stage 5: Aoc.Common.Linear and its proofs over Field k; Aoc.Common VectorSpace deleted for std's (done by the AoC 2018 session)",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "aoc"
+      ],
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": [
+        "6ee10c16f"
+      ]
     }
   ]
 }
