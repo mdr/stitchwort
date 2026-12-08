@@ -47944,7 +47944,7 @@
     {
       "id": 6300,
       "title": "[Sonnet] Float's import cost is 36.7M steps against a recorded 21.2M bound that never failed under IMPORT_COST_PRINT=1; find the commit that raised it (bisect the import_cost test) and whether Float's load really needs Omega, List/Membership, Zip, Filter, SortLemmas, Int/Lemmas (SW-6263 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
