@@ -9,5 +9,5 @@ expression: output
     │ ─────────────────────────────┬─────────────────────────────  
     │                              ╰─────────────────────────────── this instance
     │ 
-    │ Note: a global instance's dictionary arguments must be the instances the compiler finds for them, so that every way of reaching a `Origin Int` agrees: leave `[origin := …]` out to have it filled in
+    │ Note: a global instance's dictionary arguments must be the instances the compiler finds for them, so that every way of reaching an `Origin Int` agrees: leave `[origin := …]` out to have it filled in
 ────╯

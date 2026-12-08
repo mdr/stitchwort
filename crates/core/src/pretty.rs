@@ -1434,11 +1434,17 @@ impl<'g> Printer<'g> {
                 let mut text = self.data_name(names, *d);
                 for (k, arg) in args.iter().enumerate() {
                     text.push(' ');
+                    // A dictionary not yet found (an unknown, as in a goal
+                    // `Scaling Int _k`) is the one search will find, so it is
+                    // left out too; `show_hidden` shows every one, for two
+                    // types that print the same.
                     let default = data.auto_params.get(k) == Some(&true)
-                        && self.scope.is_some_and(|scope| {
-                            let earlier: Vec<&Term> = args[..k].iter().map(|a| &**a).collect();
-                            scope.is_default_dictionary(*d, k, &earlier, arg)
-                        });
+                        && !self.show_hidden.get()
+                        && (matches!(arg.spine().0, Term::Meta(_))
+                            || self.scope.is_some_and(|scope| {
+                                let earlier: Vec<&Term> = args[..k].iter().map(|a| &**a).collect();
+                                scope.is_default_dictionary(*d, k, &earlier, arg)
+                            }));
                     if default {
                         text.pop();
                     } else if data.auto_params.get(k) == Some(&true) {

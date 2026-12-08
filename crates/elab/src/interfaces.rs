@@ -926,8 +926,9 @@ impl Elaborator {
                 .with_label(span, "this instance")
                 .with_note(format!(
                     "a global instance's dictionary arguments must be the instances the compiler \
-                     finds for them, so that every way of reaching a `{shown_goal}` agrees: leave \
-                     `[{x} := …]` out to have it filled in"
+                     finds for them, so that every way of reaching {} `{shown_goal}` agrees: leave \
+                     `[{x} := …]` out to have it filled in",
+                    crate::article(&shown_goal)
                 )));
             }
         }
@@ -1012,8 +1013,9 @@ impl Elaborator {
                 .with_label(span, "this instance")
                 .with_note(format!(
                     "a global instance's superclasses must be the instances the compiler finds \
-                     for them, so that every way of reaching a `{shown_goal}` agrees: leave \
+                     for them, so that every way of reaching {} `{shown_goal}` agrees: leave \
                      `{}` out to have it filled in, or give `{shown_found}`",
+                    crate::article(&shown_goal),
                     shown[0]
                 )));
             }
@@ -1167,20 +1169,25 @@ fn unify_determined(
     wanted: &[Value],
     source: &str,
 ) -> Result<()> {
-    for (f, w) in found.iter().zip(wanted) {
+    for (i, (f, w)) in found.iter().zip(wanted).enumerate() {
         if !cx.unify(f, w)? {
             let mut args = vec![first.clone()];
             args.extend(found.iter().cloned());
             let gives = Value::Data(interface, args.into());
+            // A printed type leaves out the canonical dictionary, so when
+            // the argument that differs is a dictionary (or both sides print
+            // the same) each side shows its own.
+            let dictionary = cx.g().data(interface).auto_params().get(i + 1) == Some(&true);
+            let (shown_gives, shown_goal) = if dictionary || cx.show(&gives) == cx.show(goal) {
+                (cx.show_hidden(&gives), cx.show_hidden(goal))
+            } else {
+                (cx.show(&gives), cx.show(goal))
+            };
             return Err(cx
                 .error(
                     "E-TYPE-MISMATCH",
-                    format!(
-                        "`{source}` gives `{}`, but `{}` is needed",
-                        cx.show(&gives),
-                        cx.show(goal)
-                    ),
-                    format!("this needs `{}`", cx.show(goal)),
+                    format!("`{source}` gives `{shown_gives}`, but `{shown_goal}` is needed"),
+                    format!("this needs `{shown_goal}`"),
                 )
                 .with_note(format!(
                     "`{}`'s parameters after the first are determined by the instance found \
@@ -1223,7 +1230,13 @@ pub(crate) fn attempt(
     arg: &Value,
 ) -> Result<Attempt> {
     match (attempt_here(cx, ob, interface, arg), &ob.note) {
-        (Err(d), Some(note)) if d.code == "E-INSTANCE-NONE" => Err(d.with_note(note.clone())),
+        (Err(mut d), Some(note)) if d.code == "E-INSTANCE-NONE" => {
+            // The obligation's note names the right `[auto …]` to add, so
+            // the general "ask for its instance" note (`none`) says less.
+            d.notes
+                .retain(|n| !n.contains(" is a type variable: ask for its instance"));
+            Err(d.with_note(note.clone()))
+        }
         (result, _) => result,
     }
 }
