@@ -47206,13 +47206,13 @@
     {
       "id": 6258,
       "title": "[Opus] Std: Field interface (CommutativeRing parent, total inv with inv 0 = 0, x ≠ 0 → x * inv x = 1, zero ≠ one, decidable equality) with Rat as the first instance; std only, not aoc/ (AoC 2018 session request, relayed as Matt-approved: generalise Aoc.Common.Linear's VectorSpace over any field, e.g. mod 2 / mod p)",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "std"
       ],
-      "body": "",
+      "body": "Matt 8 Dec (D4007, chat): \"add Field interface\". Expected: 30 min.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": []
