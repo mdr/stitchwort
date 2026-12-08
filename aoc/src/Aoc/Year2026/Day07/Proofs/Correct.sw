@@ -350,3 +350,72 @@ theorem locateNotWhole ∀ (instructions: List Instruction) (location: LocationN
       (locationsSolution instructions placement obeys)
       fixed
   rewrite Placement.onSome placement names location place forced then notWhole
+
+theorem locateConsistent ∀ (instructions: List Instruction) (location: LocationName) (x y: Int)
+    (answered: Fail.toResult (() => locate instructions location) = Ok (x, y)):
+    ∃ (placement: Placement) => ∀ (instruction ∈ instructions) => placement.Satisfies instruction :=
+  let problem := locationsProblem instructions
+  let equations := instructions.map (.equation)
+  let names := problem.variables.toSet
+  let system := Constraint.linearSystem equations
+  let byInference: ∀ (inference: Inference LocationName Place) => problem.deduce = inference
+    → ∃ (placement: Placement) => ∀ (instruction ∈ instructions) => placement.Satisfies instruction :=
+    inference d =>
+      match inference with
+        | Deduced known =>
+          let result := Eq.trans (locateDeduced instructions location known d).flipped answered
+          match g: known.get location with
+            | Some place =>
+              let named: location ∈ problem.variables := Problem.deducedVariables problem known d location place g
+              let inSystem: system ∈ problem.constraints :=
+                List.memAppendRight system (equations.map Constraint.linear) [system] (Inl byComputing)
+              let (s, changed, next, narrowed, applied, sameVariables) :=
+                Problem.deduceRan problem known d system inSystem _ (Inl byComputing) location named
+              let declared: system.scope ⊆ s.variables := name member =>
+                rewrite sameVariables then (Set.containsFromListIff problem.variables name).backward member
+              let (a, balanced) :=
+                Constraint.linearSystemRan equations _
+                  (Inl byComputing)
+                  s
+                  changed
+                  next
+                  narrowed
+                  applied
+                  declared
+                  location
+                  named
+              let placement: Placement := name => valueOr a name
+              (
+                placement,
+                instruction inInstructions =>
+                  let equation := instruction.equation
+                  let covers: equation.terms.keys ⊆ names := name inKeys =>
+                    (Set.containsFromListIff _ name).backward
+                      ((List.memUnique name _).backward
+                        ((List.memFlatMap (.terms.keys) name equations).backward (
+                          equation,
+                          List.memMap instructions instruction inInstructions (.equation),
+                          inKeys
+                        )))
+                  let inNames: ∀ (name: LocationName) (c: Rat) => (name, c) ∈ equation.terms.toList → name ∈ names :=
+                    name c member =>
+                      covers name
+                        (Map.memKeysOfContains equation.terms name
+                          (Map.containsOfMemToList equation.terms name (name, c) member byComputing))
+                  let coversOn: Covers (placement.on names) equation.terms.toList := name c member =>
+                    (placement name, Placement.onGet placement names name (inNames name c member))
+                  let balancedHere: Balanced a equation :=
+                    balanced equation (List.memMap instructions instruction inInstructions (.equation))
+                  let totalOn: total (placement.on names) equation.terms = equation.constant := calc total
+                    (placement.on names)
+                    equation.terms
+                    _ = total a equation.terms :=
+                      termsTotalAgree (placement.on names) a Add.zero equation.terms.toList (name c member =>
+                        Placement.onValue placement names name (inNames name c member))
+                    _ = equation.constant := balancedHere
+                  (Instruction.equationHolds instruction placement names covers).forward
+                    (holdsOfTotal equation (placement.on names) coversOn totalOn)
+              )
+        | Conflict conflicted constraint =>
+          Void.impossible (locateConflicted instructions location conflicted constraint d (x, y) answered)
+  byInference problem.deduce byComputing

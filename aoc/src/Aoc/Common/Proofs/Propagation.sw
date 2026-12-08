@@ -5,7 +5,7 @@
 
 namespace Aoc.Common.Proofs
 import Aoc.Common (..)
-import Std (Bool, Eq, List, Map, Nat, Option, Result, Set, Void)
+import Std (Bool, Eq, List, Map, Nat, Option, Ord, Result, Set, Void)
 
 --| The propagator law, as the `Propagator` doc words it: whatever it is told changed, its
 --| prunings keep every assignment within the store that satisfies `holds`.
@@ -384,3 +384,410 @@ theorem Problem.deduceConflict ∀ [auto ordV: Ord v] [auto ordD: Ord d] (proble
   solution =>
     let (next, ran, _) := Problem.deduceRuns problem a lawful solution
     deducedNotConflict (Eq.trans ran.flipped conflict)
+
+theorem foldKeepsQueued ∀ [auto ordV: Ord v]
+    (key: Aoc.Common.Propagation.Key) (step: Aoc.Common.Propagation.Agenda v → a → Aoc.Common.Propagation.Agenda v)
+    (keeps: ∀ (acc: Aoc.Common.Propagation.Agenda v) (x: a) => key ∈ acc.queue → key ∈ (step acc x).queue)
+    (xs: List a) (acc: Aoc.Common.Propagation.Agenda v)
+    (queued: key ∈ acc.queue):
+    key ∈ (xs.foldLeft acc step).queue :=
+  match xs with
+    | [] => queued
+    | [x, ..rest] => foldKeepsQueued key step keeps rest (step acc x) (keeps acc x queued)
+
+theorem wakeKeepsQueued ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network: Aoc.Common.Propagation.Network v d)
+    (store: Store v d) (key: Aoc.Common.Propagation.Key) (agenda: Aoc.Common.Propagation.Agenda v) (variable: v)
+    (queued: key ∈ agenda.queue):
+    key ∈ (network.wake store agenda variable).queue :=
+  foldKeepsQueued key _
+    (acc watcher member =>
+      match watcher.wake with
+        | WhenNarrowed => Set.containsInsertMono acc.queue watcher.key key member
+        | WhenSettled =>
+          match store.count variable == Some 1 with
+            | True => Set.containsInsertMono acc.queue watcher.key key member
+            | False => member) _
+    agenda
+    queued
+
+theorem popMinKeeps ∀ [auto ord: Ord k] (s rest: Set k) (least key: k)
+    (popped: s.popMin = Some (least, rest))
+    (member: key ∈ s)
+    (other: key ≠ least):
+    key ∈ rest :=
+  let (_, same) := Set.popMinSome s least rest popped
+  rewrite same, Set.containsRemoveOther s least key other then member
+
+--| A propagator queued when propagation starts runs, and succeeds, before propagation ends well.
+theorem Network.propagateRan ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network: Aoc.Common.Propagation.Network v d)
+    (agenda: Aoc.Common.Propagation.Agenda v) (store final: Store v d)
+    (ran: network.propagate agenda store = Ok final)
+    (key: Aoc.Common.Propagation.Key) (entry: Aoc.Common.Propagation.Entry v d)
+    (found: network.propagators.get key = Some entry)
+    (queued: key ∈ agenda.queue)
+    (wf: Store.WellFormed v d store):
+    ∃ (s: Store v d) (changed: Set v) (next: Store v d) (narrowed: List v) => s.applyAll
+      (entry.propagator.narrow s changed)
+      = Ok (next, narrowed)
+      ∧ s.variables = store.variables
+    decreasing (store.unbounded, store.size, agenda.queue.size)
+:=
+  let pop := agenda.queue.popMin
+  match popped: pop with
+    | None =>
+      let (_, least) := Set.minOfContains agenda.queue key queued
+      Void.impossible (Option.noneNotSome _ (Eq.trans (Set.popMinNone agenda.queue popped).flipped least))
+    | Some (first, queue) =>
+      let rest: Aoc.Common.Propagation.Agenda v := { queue, changed = agenda.changed.remove first }
+      let shorter := Set.sizePopMin agenda.queue first queue popped
+      let stays: key ≠ first → key ∈ rest.queue := popMinKeeps agenda.queue queue first key popped queued
+      let lookup := network.propagators.get first
+      match isEntry: lookup with
+        | None =>
+          let other: key ≠ first := same => Option.someNotNone _ (Eq.trans found.flipped (rewrite same then isEntry))
+          Network.propagateRan network rest store final
+            (rewrite <- Aoc.Common.Propagation.Network.propagate.eq.alt2.none network agenda store first queue popped
+                    isEntry then
+              ran)
+            key
+            entry
+            found
+            (stays other)
+            wf
+            [decreasing := Nat.LexLess3.Third byComputing byComputing shorter]
+        | Some firstEntry =>
+          let step :=
+            store.applyAll (firstEntry.propagator.narrow store ((agenda.changed.get first).getOrElse Set.empty))
+          match applied: step with
+            | Err variable =>
+              Void.impossible
+                (Result.errNotOk
+                  (Eq.trans
+                    (Aoc.Common.Propagation.Network.propagate.eq.alt2.some.err network agenda store first queue popped
+                        firstEntry isEntry variable applied).flipped
+                    ran))
+            | Ok (next, narrowed) =>
+              if same: key = first then
+                let sameEntry: firstEntry = entry :=
+                  Option.someInjective (Eq.trans isEntry.flipped (rewrite <- same then found))
+                (
+                  store,
+                  (agenda.changed.get first).getOrElse Set.empty,
+                  next,
+                  narrowed,
+                  rewrite <- sameEntry then applied,
+                  byComputing
+                )
+              else
+                let woken := narrowed.foldLeft rest (network.wake next)
+                let (wfNext, variablesNext) := applyAllShape store next _ narrowed wf applied
+                let onward: (∃ (s: Store v d) (changed: Set v) (after: Store v d) (more: List v) => s.applyAll
+                  (entry.propagator.narrow s changed)
+                  = Ok (after, more)
+                  ∧ s.variables = next.variables)
+                  → ∃ (s: Store v d) (changed: Set v) (after: Store v d) (more: List v) => s.applyAll
+                    (entry.propagator.narrow s changed)
+                    = Ok (after, more)
+                    ∧ s.variables = store.variables :=
+                  later =>
+                    let (s, changed, after, more, ok, variables) := later
+                    (s, changed, after, more, ok, Eq.trans variables variablesNext)
+                let wokenQueued: key ∈ woken.queue :=
+                  foldKeepsQueued key
+                    (network.wake next)
+                    (acc x member => wakeKeepsQueued network next key acc x member)
+                    narrowed
+                    rest
+                    (stays same)
+                if fewer: next.unbounded < store.unbounded then
+                  onward
+                    (Network.propagateRan network woken next final
+                      (rewrite <- Aoc.Common.Propagation.Network.propagate.eq.alt2.some.alt2.ifTrue network agenda store
+                              first queue popped firstEntry isEntry next narrowed applied fewer then
+                        ran)
+                      key
+                      entry
+                      found
+                      wokenQueued
+                      wfNext)
+                else if equal: next.unbounded = store.unbounded then
+                  if smaller: next.size < store.size then
+                    onward
+                      (Network.propagateRan network woken next final
+                        (rewrite <- Aoc.Common.Propagation.Network.propagate.eq.alt2.some.alt2.ifFalse.ifTrue.ifTrue
+                                network agenda store first queue popped firstEntry isEntry next narrowed applied fewer
+                                equal smaller then
+                          ran)
+                        key
+                        entry
+                        found
+                        wokenQueued
+                        wfNext)
+                  else
+                    Network.propagateRan network rest store final
+                      (rewrite <- Aoc.Common.Propagation.Network.propagate.eq.alt2.some.alt2.ifFalse.ifTrue.ifFalse
+                              network agenda store first queue popped firstEntry isEntry next narrowed applied fewer
+                              equal smaller then
+                        ran)
+                      key
+                      entry
+                      found
+                      (stays same)
+                      wf
+                      [decreasing := Nat.LexLess3.Third byComputing byComputing shorter]
+                else
+                  Network.propagateRan network rest store final
+                    (rewrite <- Aoc.Common.Propagation.Network.propagate.eq.alt2.some.alt2.ifFalse.ifFalse network
+                            agenda store first queue popped firstEntry isEntry next narrowed applied fewer equal then
+                      ran)
+                    key
+                    entry
+                    found
+                    (stays same)
+                    wf
+                    [decreasing := Nat.LexLess3.Third byComputing byComputing shorter]
+
+theorem foldPreserves ∀ [q: b → Prop] (f: b → a → b) (xs: List a) (z: b)
+    (keeps: ∀ (acc: b) (y: a) => q acc → q (f acc y)) (start: q z):
+    q (xs.foldLeft z f) :=
+  match xs with
+    | [] => start
+    | [y, ..rest] => foldPreserves [q := q] f rest (f z y) keeps (keeps z y start)
+
+theorem foldHits ∀ [q: b → Prop] (f: b → a → b) (xs: List a) (z: b) (y: a)
+    (member: y ∈ xs)
+    (keeps: ∀ (acc: b) (x: a) => q acc → q (f acc x)) (hits: ∀ (acc: b) => q (f acc y)):
+    q (xs.foldLeft z f) :=
+  match xs with
+    | [first, ..rest] =>
+      match member with
+        | Inl same => foldPreserves [q := q] f rest (f z first) keeps (rewrite same then hits z)
+        | Inr inRest => foldHits [q := q] f rest (f z first) y inRest keeps hits
+
+theorem specFoldKeeps ∀ [q: b → Prop] (f: b → k → v → b) (xs: List (k, v)) (z: b)
+    (keeps: ∀ (acc: b) (kk: k) (vv: v) => q acc → q (f acc kk vv)) (start: q z):
+    q (Map.Spec.foldLeft f z xs) :=
+  match xs with
+    | [] => start
+    | [(kk, vv), ..rest] => specFoldKeeps [q := q] f rest (f z kk vv) keeps (keeps z kk vv start)
+
+theorem specFoldHits ∀ [q: b → Prop] (f: b → k → v → b) (xs: List (k, v)) (z: b) (kk: k) (vv: v)
+    (member: (kk, vv) ∈ xs)
+    (keeps: ∀ (acc: b) (x: k) (y: v) => q acc → q (f acc x y)) (hits: ∀ (acc: b) => q (f acc kk vv)):
+    q (Map.Spec.foldLeft f z xs) :=
+  match xs with
+    | [(k1, v1), ..rest] =>
+      match member with
+        | Inl same =>
+          specFoldKeeps
+            [q := q]
+            f
+            rest
+            (f z k1 v1)
+            keeps
+            (rewrite Eq.cong Pair.fst same, Eq.cong Pair.snd same then hits z)
+        | Inr inRest => specFoldHits [q := q] f rest (f z k1 v1) kk vv inRest keeps hits
+
+theorem lookupLastSome ∀ [auto ord: Ord k] (key: k) (xs: List (k, v)) (value: v)
+    (member: (key, value) ∈ xs):
+    ∃ (found: v) => Map.lookupLast key xs = Some found :=
+  match xs with
+    | [(kk, vv), ..rest] =>
+      match r: Map.lookupLast key rest with
+        | Some x => (x, byComputing)
+        | None =>
+          match member with
+            | Inl same => (vv, rewrite <- Eq.cong Pair.fst same, Ord.compareSelf kk)
+            | Inr inRest =>
+              let (x, e) := lookupLastSome key rest value inRest
+              Void.impossible (Option.noneNotSome _ (Eq.trans r.flipped e))
+
+--| The network's entries, keyed, as `Problem.network` builds them.
+def Problem.keyed [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d):
+    List (Aoc.Common.Propagation.Key, List v, Aoc.Common.Propagation.Entry v d) :=
+  problem.parts.withIndex
+    |> .map ((index, (place, scope, propagator)) =>
+      ((scope.length, index), scope, ({ constraint = place, propagator }: Aoc.Common.Propagation.Entry v d)))
+
+theorem Problem.partsMem ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (c: Constraint v d)
+    (inConstraints: c ∈ problem.constraints) (p: Propagator v d)
+    (inPropagators: p ∈ c.propagators):
+    ∃ (place: Nat) => (place, c.scope, p) ∈ problem.parts :=
+  let (i, got) := List.getOfMem problem.constraints c inConstraints
+  (
+    i,
+    List.memFlatMapIntro _
+      (i, c)
+      (i, c.scope, p)
+      problem.constraints.withIndex
+      ((List.memWithIndex problem.constraints i c).backward got)
+      (List.memMap c.propagators p inPropagators (propagator => (i, c.scope, propagator)))
+  )
+
+theorem Problem.keyedEntry ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
+    (key: Aoc.Common.Propagation.Key) (scope: List v) (entry: Aoc.Common.Propagation.Entry v d)
+    (member: (key, scope, entry) ∈ problem.keyed):
+    ∃ (found: Aoc.Common.Propagation.Entry v d) => problem.network.propagators.get key = Some found
+      ∧ found.propagator = entry.propagator :=
+  let project := (item: (Aoc.Common.Propagation.Key, List v, Aoc.Common.Propagation.Entry v d)) =>
+    (item.fst, item.snd.snd)
+  let projected: (key, entry) ∈ problem.keyed.map project :=
+    List.memMap problem.keyed (key, scope, entry) member project
+  let (found, look) := lookupLastSome key (problem.keyed.map project) entry projected
+  let got: problem.network.propagators.get key = Some found := Eq.trans (Map.getFromList key _) look
+  let mem := lookupLastMem key _ found look
+  let ((k1, s1, e1), inKeyed, sameY) := List.memMapElim project (key, found) problem.keyed mem
+  let ((i1, (pl1, sc1, pr1)), inIndexed1, same1) := List.memMapElim _ (k1, s1, e1) problem.parts.withIndex inKeyed
+  let ((i0, (pl0, sc0, pr0)), inIndexed0, same0) := List.memMapElim _ (key, scope, entry) problem.parts.withIndex member
+  let index: i1 = i0 := calc i1
+    _ = k1.snd := Eq.cong (.fst.snd) same1
+    _ = key.snd := Eq.cong (.fst.snd) sameY
+    _ = i0 := (Eq.cong (.fst.snd) same0).flipped
+  let get1 := (List.memWithIndex problem.parts i1 (pl1, sc1, pr1)).forward inIndexed1
+  let get0 := (List.memWithIndex problem.parts i0 (pl0, sc0, pr0)).forward inIndexed0
+  let samePart: (pl1, sc1, pr1) = (pl0, sc0, pr0) :=
+    Option.someInjective (Eq.trans get1.flipped (rewrite index then get0))
+  let sameProp: found.propagator = entry.propagator := calc found.propagator
+    _ = e1.propagator := (Eq.cong (.snd.propagator) sameY).flipped
+    _ = pr1 := (Eq.cong (.snd.snd.propagator) same1).flipped
+    _ = pr0 := Eq.cong (.snd.snd) samePart
+    _ = entry.propagator := Eq.cong (.snd.snd.propagator) same0
+  (found, got, sameProp)
+
+def Watches [auto ordV: Ord v] (m: Map v (List Aoc.Common.Propagation.Watcher))
+    (x: v) (key: Aoc.Common.Propagation.Key):
+    Prop :=
+  ∃ (ws: List Aoc.Common.Propagation.Watcher) (w: Aoc.Common.Propagation.Watcher) => m.get x = Some ws
+    ∧ w ∈ ws
+    ∧ w.key = key
+
+theorem watchesInsert ∀ [auto ordV: Ord v] (m: Map v (List Aoc.Common.Propagation.Watcher)) (x: v)
+    (key: Aoc.Common.Propagation.Key) (y: v) (added: Aoc.Common.Propagation.Watcher)
+    (before: Watches m x key):
+    Watches (m.insertWith y [added] (new old => new ++ old)) x key :=
+  let (ws, w, got, inWs, isKey) := before
+  if same: x = y then
+    let atY: m.get y = Some ws := rewrite <- same then got
+    ([added] ++ ws, w, (rewrite same, Map.getInsertWith m y [added] (new old => new ++ old), atY), Inr inWs, isKey)
+  else (ws, w, Eq.trans (Map.getInsertWithOther m y [added] x same (new old => new ++ old)) got, inWs, isKey)
+
+theorem watchesInsertHit ∀ [auto ordV: Ord v] (m: Map v (List Aoc.Common.Propagation.Watcher))
+    (y: v) (added: Aoc.Common.Propagation.Watcher):
+    Watches (m.insertWith y [added] (new old => new ++ old)) y added.key :=
+  match g: m.get y with
+    | Some old => (
+      [added] ++ old,
+      added,
+      (rewrite Map.getInsertWith m y [added] (new old => new ++ old), g),
+      Inl byComputing,
+      byComputing
+    )
+    | None =>
+      ([added], added, (rewrite Map.getInsertWith m y [added] (new old => new ++ old), g), Inl byComputing, byComputing)
+
+theorem Problem.watchersHave ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
+    (key: Aoc.Common.Propagation.Key) (scope: List v) (entry: Aoc.Common.Propagation.Entry v d)
+    (member: (key, scope, entry) ∈ problem.keyed) (x: v)
+    (inScope: x ∈ scope):
+    Watches problem.network.watchers x key :=
+  foldHits
+    [q := m => Watches m x key] _
+    problem.keyed
+    Map.empty
+    (key, scope, entry)
+    member
+    (acc item before =>
+      match item with
+        | (k', sc', e') =>
+          foldPreserves [q := m => Watches m x key] _ sc' acc (m y b => watchesInsert m x key y _ b) before)
+    (acc =>
+      foldHits [q := m => Watches m x key] _ scope acc x inScope (m y b => watchesInsert m x key y _ b) (m =>
+        watchesInsertHit m x _))
+
+theorem Network.everythingHas ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network: Aoc.Common.Propagation.Network v d)
+    (x: v) (key: Aoc.Common.Propagation.Key)
+    (watches: Watches network.watchers x key):
+    key ∈ network.everything.queue :=
+  let (ws, w, got, inWs, isKey) := watches
+  rewrite Map.foldLeftToList _ _ network.watchers then
+    specFoldHits
+      [q := (agenda: Aoc.Common.Propagation.Agenda v) => key ∈ agenda.queue] _
+      network.watchers.toList _
+      x
+      ws
+      ((Map.memToList network.watchers x ws).backward got)
+      (acc variable watchers before =>
+        foldKeepsQueued key
+          (acc' watcher => acc'.add watcher.key (Set.singleton variable))
+          (acc' watcher member => Set.containsInsertMono acc'.queue watcher.key key member)
+          watchers
+          acc
+          before)
+      (acc =>
+        foldHits
+          [q := (agenda: Aoc.Common.Propagation.Agenda v) => key ∈ agenda.queue] _
+          ws
+          acc
+          w
+          inWs
+          (acc' watcher member => Set.containsInsertMono acc'.queue watcher.key key member)
+          (acc' => rewrite <- isKey then Set.containsInsert w.key acc'.queue))
+
+--| A propagator of a constraint with a variable is on the agenda propagation starts from.
+theorem Problem.propagatorQueued ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (c: Constraint v d)
+    (inConstraints: c ∈ problem.constraints) (p: Propagator v d)
+    (inPropagators: p ∈ c.propagators) (x: v)
+    (inScope: x ∈ c.scope):
+    ∃ (key: Aoc.Common.Propagation.Key) (entry: Aoc.Common.Propagation.Entry v d) => problem.network.propagators.get key
+      = Some entry
+      ∧ entry.propagator = p
+      ∧ key ∈ problem.network.everything.queue :=
+  let (place, inParts) := Problem.partsMem problem c inConstraints p inPropagators
+  let (index, got) := List.getOfMem problem.parts _ inParts
+  let inKeyed: (
+    (c.scope.length, index),
+    c.scope,
+    ({ constraint = place, propagator = p }: Aoc.Common.Propagation.Entry v d)
+  ) ∈ problem.keyed :=
+    List.memMap problem.parts.withIndex
+      (index, (place, c.scope, p))
+      ((List.memWithIndex problem.parts index (place, c.scope, p)).backward got)
+      ((index, (place, scope, propagator)) =>
+        ((scope.length, index), scope, ({ constraint = place, propagator }: Aoc.Common.Propagation.Entry v d)))
+  let (found, isFound, sameProp) := Problem.keyedEntry problem _ c.scope _ inKeyed
+  (
+    (c.scope.length, index),
+    found,
+    isFound,
+    sameProp,
+    Network.everythingHas problem.network x _ (Problem.watchersHave problem _ c.scope _ inKeyed x inScope)
+  )
+
+--| `deduce` answers only after every propagator of a constraint with a variable has run, and
+--| succeeded, on a store over the problem's variables.
+theorem Problem.deduceRan ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (known: Assignment v d)
+    (deduced: problem.deduce = Deduced known) (c: Constraint v d)
+    (inConstraints: c ∈ problem.constraints) (p: Propagator v d)
+    (inPropagators: p ∈ c.propagators) (x: v)
+    (inScope: x ∈ c.scope):
+    ∃ (s: Store v d) (changed: Set v) (next: Store v d) (narrowed: List v) => s.applyAll (p.narrow s changed)
+      = Ok (next, narrowed)
+      ∧ s.variables = problem.store.variables :=
+  let (key, entry, found, isP, queued) := Problem.propagatorQueued problem c inConstraints p inPropagators x inScope
+  let run := problem.network.propagate problem.network.everything problem.store
+  match r: run with
+    | Ok final =>
+      rewrite <- isP then
+        Network.propagateRan problem.network problem.network.everything problem.store final r key entry found queued
+          (Problem.storeWellFormed problem)
+
+theorem Problem.deducedVariables ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (known: Assignment v d)
+    (deduced: problem.deduce = Deduced known)
+    (x: v) (value: d)
+    (got: known.get x = Some value):
+    x ∈ problem.variables :=
+  let run := problem.network.propagate problem.network.everything problem.store
+  match r: run with
+    | Ok final =>
+      let same: final.settled problem.variables = known := deducedInjective deduced
+      (settledGet final problem.variables x value (rewrite same then got)).left

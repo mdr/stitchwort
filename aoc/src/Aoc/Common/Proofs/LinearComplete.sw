@@ -1,6 +1,23 @@
 namespace Aoc.Common.Proofs
 import Aoc.Common (..)
-import Std (Add, Bool, CommutativeRing, DecEq, Eq, Field, List, Map, Mul, Neg, Option, Set, Sub, VectorSpace, Void)
+import Std (
+  Add,
+  Bool,
+  CommutativeRing,
+  DecEq,
+  Eq,
+  Field,
+  List,
+  Map,
+  Mul,
+  Neg,
+  Option,
+  Result,
+  Set,
+  Sub,
+  VectorSpace,
+  Void
+)
 
 theorem totalMinus ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k] [auto space: VectorSpace d k]
     [auto target: VectorSpace t k] (e other: LinearEquation v k d) (a: Map v t) (factor: k):
@@ -52,14 +69,13 @@ theorem totalIndicator ∀ [auto ordV: Ord v] [auto field: Field k] (terms: Map 
             let one: valueOr [space := VectorSpace.ofField] (indicator x) x = Mul.one :=
               rewrite Map.getInsert x Mul.one Map.empty
             let got: coef (m.insert y c) x = c := rewrite same, Map.getInsert x c m
-            let sum: total [space := VectorSpace.ofField] (indicator x) m
+            calc total [space := VectorSpace.ofField] (indicator x) m
               + c * valueOr [space := VectorSpace.ofField] (indicator x) y
-              = Add.zero + c * Mul.one :=
-              calc total [space := VectorSpace.ofField] (indicator x) m
-                + c * valueOr [space := VectorSpace.ofField] (indicator x) y
-                _ = Add.zero + c * valueOr [space := VectorSpace.ofField] (indicator x) x := rewrite before, none, same
-                _ = Add.zero + c * Mul.one := Eq.cong ((t: k) => (Add.zero: k) + c * t) one
-            Eq.trans sum (Eq.trans (Add.zeroAdd (c * Mul.one)) (Eq.trans (Mul.mulOne c) got.flipped))
+              _ = Add.zero + c * valueOr [space := VectorSpace.ofField] (indicator x) x := rewrite before, none, same
+              _ = Add.zero + c * Mul.one := Eq.cong ((t: k) => (Add.zero: k) + c * t) one
+              _ = c * Mul.one := Add.zeroAdd (c * Mul.one)
+              _ = c := Mul.mulOne c
+              _ = coef (m.insert y c) x := got.flipped
           else
             let zero: valueOr [space := VectorSpace.ofField] (indicator x) y = Add.zero :=
               rewrite Map.getInsertOther x Mul.one y same Map.empty
@@ -274,9 +290,12 @@ theorem reducedInsert ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Fie
     if atPivot: p = pivot.variable then
       let same: row = r :=
         Option.someInjective
-          (Eq.trans
-            (Map.getInsert pivot.variable row cleared).flipped
-            (Eq.trans (Eq.cong (x => (cleared.insert pivot.variable row).get x) atPivot).flipped got))
+          (calc Some row
+            _ = (cleared.insert pivot.variable row).get pivot.variable :=
+              (Map.getInsert pivot.variable row cleared).flipped
+            _ = (cleared.insert pivot.variable row).get p :=
+              (Eq.cong (x => (cleared.insert pivot.variable row).get x) atPivot).flipped
+            _ = Some r := got)
       Both (rewrite <- same, atPivot then rowOne) (q o gotQ ne =>
         let (old, Both gotOld _) := before q o gotQ (eq => ne (Eq.trans eq atPivot.flipped))
         rewrite <- same then rowZeros q old gotOld)
@@ -481,3 +500,89 @@ theorem Linear.solveConsistent ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto f
       constants rows,
       e member => Linear.reduceConsistent sorted rows r e (List.memPerm equations sorted back e member)
     )
+
+theorem givenFoldFresh ∀ [auto ordV: Ord v] [auto field: Field k] [auto space: VectorSpace d k] (known: Map v d)
+    (acc: LinearEquation v k d) (entries: List (v, k))
+    (fresh: ∀ (x: v) (c: k) => acc.terms.get x = Some c → known.get x = None):
+    ∀ (x: v) (c: k) => (Map.Spec.foldLeft (givenStep known) acc entries).terms.get x = Some c → known.get x = None :=
+  match entries with
+    | [] => fresh
+    | [(y, c), ..rest] =>
+      match g: known.get y with
+        | Some value => givenFoldFresh known { acc | constant = acc.constant - space.scale c value } rest fresh
+        | None => givenFoldFresh known { acc | terms = acc.terms.insert y c } rest (x c' got =>
+          match Map.getInsertCases acc.terms y c x c' got with
+            | Inl (Both same _) => rewrite same then g
+            | Inr old => fresh x c' old)
+
+theorem givenBack ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k] [auto space: VectorSpace d k]
+    (e: LinearEquation v k d) (known a: Map v d)
+    (agree: ∀ (x: v) (value: d) => known.get x = Some value → a.get x = Some value)
+    (balanced: Balanced a (e.given known)):
+    Balanced a e :=
+  let start: LinearEquation v k d := { terms = Map.empty, constant = e.constant }
+  let unfolded: e.given known = Map.Spec.foldLeft (givenStep known) start e.terms.toList :=
+    Map.foldLeftToList (givenStep known) start e.terms
+  let result := Map.Spec.foldLeft (givenStep known) start e.terms.toList
+  let resultBalanced: total a result.terms = result.constant := rewrite <- unfolded then balanced
+  let swapped: e.constant + result.constant = total a e.terms + result.constant := calc e.constant + result.constant
+    _ = result.constant + e.constant := Add.comm _ _
+    _ = total a result.terms + e.constant := rewrite resultBalanced
+    _ = total a Map.empty + result.constant + termsTotal a Add.zero e.terms.toList :=
+      givenFoldTotal known a start e.terms.toList agree (Map.keysDistinct e.terms) (x c member => Map.getEmpty x)
+    _ = Add.zero + result.constant + total a e.terms := byComputing
+    _ = total a e.terms + result.constant := rewrite Add.zeroAdd result.constant then Add.comm _ _
+  (Sub.addCancel _ _ result.constant swapped).flipped
+
+theorem Linear.givenSolveConsistent ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k]
+    [auto space: VectorSpace d k] (equations: List (LinearEquation v k d)) (known values: Map v d)
+    (solved: Aoc.Common.Linear.solve (equations.map (.given known)) = Some values):
+    ∃ (a: Map v d) => (∀ (x: v) (value: d) => known.get x = Some value → a.get x = Some value)
+      ∧ ∀ (e ∈ equations) => Balanced a e :=
+  let (w, balanced) := Linear.solveConsistent (equations.map (.given known)) values solved
+  let a := known.union w
+  let agree: ∀ (x: v) (value: d) => known.get x = Some value → a.get x = Some value := x value g =>
+    rewrite Map.getUnion known x w, g
+  (
+    a,
+    Both agree (e member =>
+      let start: LinearEquation v k d := { terms = Map.empty, constant = e.constant }
+      let unfolded: e.given known = Map.Spec.foldLeft (givenStep known) start e.terms.toList :=
+        Map.foldLeftToList (givenStep known) start e.terms
+      let fresh: ∀ (x: v) (c: k) => (e.given known).terms.get x = Some c → known.get x = None :=
+        rewrite unfolded then
+          givenFoldFresh known start e.terms.toList (x c got => Void.impossible (Option.noneNotSome _ got))
+      let same: total a (e.given known).terms = total w (e.given known).terms :=
+        termsTotalAgree a w Add.zero (e.given known).terms.toList (x c member =>
+          let none := fresh x c ((Map.memToList (e.given known).terms x c).forward member)
+          rewrite Map.getUnion known x w, none)
+      givenBack e known a agree
+        (Eq.trans same (balanced (e.given known) (List.memMap equations e member (.given known)))))
+  )
+
+--| The system's propagator succeeds only where the equations, with the store's settled values put
+--| in, have a solution: otherwise it empties the first variable of its scope.
+theorem Constraint.linearSystemRan ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k]
+    [auto space: VectorSpace d k] (equations: List (LinearEquation v k d)) (p: Propagator v d)
+    (inPropagators: p ∈ (Constraint.linearSystem equations).propagators)
+    (s: Store v d) (changed: Set v) (next: Store v d) (narrowed: List v)
+    (applied: s.applyAll (p.narrow s changed) = Ok (next, narrowed))
+    (declared: (Constraint.linearSystem equations).scope ⊆ s.variables) (x: v)
+    (inScope: x ∈ (Constraint.linearSystem equations).scope):
+    ∃ (a: Map v d) => ∀ (e ∈ equations) => Balanced a e :=
+  match inPropagators with
+    | Inl same =>
+      rewrite <- same at applied then
+        match sv: Aoc.Common.Linear.solve
+          (equations.map (.given (s.settled (Constraint.linearSystem equations).scope))) with
+          | Some values =>
+            let (a, Both _ balanced) :=
+              Linear.givenSolveConsistent equations (s.settled (Constraint.linearSystem equations).scope) values sv
+            (a, balanced)
+          | None =>
+            match sc: (Constraint.linearSystem equations).scope with
+              | [y, ..rest] =>
+                let yIn: y ∈ s.variables := declared y (Inl byComputing)
+                let failed: s.applyAll [Keep y Set.empty] = Err y := rewrite yIn
+                Void.impossible (Result.errNotOk (Eq.trans failed.flipped applied))
+    | Inr nothing => Void.impossible nothing
