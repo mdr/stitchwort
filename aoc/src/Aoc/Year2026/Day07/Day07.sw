@@ -72,8 +72,6 @@ def Instruction.equation (instruction: Instruction): LinearEquation LocationName
     | OffsetFrom offset origin => LinearEquation.fromTerms [(location, 1), (origin, -1)] offset
     | Between first second => LinearEquation.fromTerms [(location, 2), (first, -1), (second, -1)] Add.zero
 
---| Every instruction holds, each as a constraint of its own, so a conflict names it, and all
---| together, so what only the instructions taken together fix is settled too.
 def locationsProblem (instructions: List Instruction): Problem LocationName Place :=
   let equations := instructions.map (.equation)
   {
