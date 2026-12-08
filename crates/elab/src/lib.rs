@@ -4638,6 +4638,7 @@ impl Elaborator {
         // kernel checks the finished one.)
         let unfinished = ty;
         let ty = self.finish(&unfinished, 0).map_err(with_notes)?;
+        *self.decl.header_literals.borrow_mut() = numbers::header_literals(self);
         Ok((ty, notes))
     }
 
