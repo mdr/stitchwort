@@ -47773,8 +47773,8 @@
     },
     {
       "id": 6291,
-      "title": "[Opus] Design note: a failed elaboration is retried at every enclosing level (pure_first's run-mode retry, unfold_path::retried), so one type error costs ~3x per match level (1.76B steps, 145 s in searchDistinct, SW-6256); options: cap nesting, retry only for computation types, memoise failures; must not change which programs are accepted",
-      "status": "doing",
+      "title": "[Opus] Design note: a failed elaboration is retried at every enclosing level (pure_first, check_match_named, …), ×3-5 per match level (1.76B steps, 145 s in searchDistinct, SW-6256); D4011-D4013 waiting",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -47782,10 +47782,12 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Note docs/proposals/error-retry-cost.md merged 8 Dec; D4011-D4013 on the decisions page. unfold_path::retried did not fire in the repro (SW-6256 inferred it).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "7e46b1ca1"
+      ]
     },
     {
       "id": 6292,
