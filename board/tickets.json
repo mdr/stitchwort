@@ -1,5 +1,5 @@
 {
-  "next": 6340,
+  "next": 6342,
   "tickets": [
     {
       "id": 47,
@@ -48616,6 +48616,38 @@
         "impact:low"
       ],
       "epic": "performance",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6340,
+      "title": "Day 7: locate validates its instructions up front (validateInstructions), then solves; statements unchanged; proofs gain validateEach, validateResult, locateThen, and a rewrite in locateDeduced, locateFound, locateConflictFails (Matt asked and approved; AoC 2018 session)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:refactor",
+        "impact:low"
+      ],
+      "epic": "aoc-common",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6341,
+      "title": "[Sonnet] fmt: a def whose body is a call taking a clause lambda joins the head onto the def line (def … := xs.withIndex.forEach (match / | (index, x) => …); with a tuple-pattern lambda it breaks inside the pattern (forEach ((index, / x) =>). Expected: break after := and keep the pattern whole. Both formatters (tools/fmt refuses outside its slices). Repro: validateInstructions in aoc/src/Aoc/Year2026/Day07/Day07.sw (AoC 2018 session)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
       "body": "",
       "created": "2026-12-08",
       "updated": "2026-12-08",
