@@ -48212,7 +48212,7 @@
     {
       "id": 6315,
       "title": "[Opus] Checker: Rat unification in day 7's Instruction.equationHolds (aoc/src/Aoc/Year2026/Day07/Proofs/Correct.sw at HEAD): 282M steps/12.7 s; Between case 95M, 79M in unification (STITCHWORT_STEP_PHASES); read-backs show Rat records unfolded to num/den/denPos/reduced inside Add.zero + scale 2 here + scale (-1) one + scale (-1) other. Profile first, find the comparison. Acceptance: equationHolds ~1 s, kept as a regression test; perf-log entry. Matt via the AoC 2018 session (same request as SW-6314).",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
