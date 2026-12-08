@@ -3,6 +3,10 @@
 **Status:** design note, 8 December 2026 (SW-6291, an Opus paper lane,
 from SW-6256's diagnosis). Nothing is built. The decisions in
 [§8](#8-decisions-for-matt) are Matt's. Read against `main` at `8a63fe5d3`.
+Updated the same day with stage 0's counts (SW-6293, merged as
+`91fb078d1`) and probes of them (SW-6298, against `6423cc8fc`): §1.1,
+the whole-body rows of §2 and §2.6-2.7, §4's notes on (b) and (f), §5's
+sweep, and dated updates under D4011 and D4012.
 
 How claims are marked:
 
@@ -94,7 +98,71 @@ Two findings that correct the ticket's framing:
   Something above `match zero` retries too: `check_match_named` (the goal
   `….fst.Distinct` is a call of a `Prop` definition, §2.2) and `pure_first`
   (the body performs through bare-row calls, §2.1) are the candidates I can
-  see [read]; the attribution needs counters (stage 0, §6).
+  see [read]; the attribution needs counters (stage 0, §6). *Stage 0
+  found otherwise: it is the whole-body retries, §1.1.*
+
+### 1.1 Stage 0's counts (SW-6293)
+
+`STITCHWORT_RETRY_METRICS` (SW-6293) counts, for each of eight retry
+sites, the fires (the first attempt failed and a second ran), the rescues
+(the second succeeded) and the fails (it failed too). On the repro
+[measured, SW-6293]:
+
+- **15 body elaborations = 5 whole-body passes × 3 at the root.** The 5
+  passes are the first and one per fire of the three retries that redo a
+  whole body (§2.6), nested as `variables_retried(settle_retried(
+  local_retries loop))`: the first pass; `local_retries` once (the loop
+  admitted a local definition or helper and went round again); then
+  `settle_body` (nothing settled); then `variables_body` (no variable
+  plans), whose second attempt runs `settle_retried` again, the first
+  pass with settling and one more without. So `local_retries` ×1,
+  `settle_body` ×2, `variables_body` ×1: 1 + 4 = 5. The ×3 is outside
+  `with_local_retries`, at the root of the declaration's check, and none
+  of the eight counted sites accounts for it (below).
+- **`pure_first` fired 155 times and `match_named` 965, with 0 rescues.**
+  Every second attempt failed again, as on any error that is the
+  program's. `unfold_path` again didn't matter.
+
+So the ×3 at the root and ×5 for the whole-body passes are a constant
+factor of 15, fixed by the declaration, not by its depth; the growth
+with depth below that (×3, ×5, ×4, ×1.25, ×4 in §1's table, divided by
+the 15) is `pure_first` and `match_named` nested in each other.
+
+**Two uncounted retries at the root** [read, `lib.rs` around the member
+loop of a definition group, `in_body_of(… lifted_body …)`]: a body that
+failed is checked again while `make_wanted_cost_times` makes a time
+function a `M.cost` waited for (SW-5820), and again after
+`retype_total` when the attempt met a rigid divergence (a computation of
+a bare row `{e}` compared with a total row while `e` may be partial,
+`effects.rs:1249` and `:1268`, D1215, bounded by SW-439's rule). The
+second is the likely source of the ×3, since the flag is sticky across
+undo (SW-1147) and the run path of `pure_first` is what lifts bare-row
+computations into a total row; but that is unconfirmed, and a counter on
+each would settle it (§9).
+
+**One error, `pure_first` twice** [measured, SW-6298 probes, release
+binary at `6423cc8fc`, `--no-cache`]: `def a1 (xs: List Nat): List Nat :=
+xs.map (x => x + True)` fires `pure_first` twice at the same position,
+one after the other (the trace's indent shows neither inside the
+other's second attempt), and no whole-body site fires. It is not an
+infer pass then a check pass: `check` (`check.rs:7330`) has no fallback
+to `infer`, and the two callers that run after a failure,
+`infer_inner` (`:3154`) and `check_special` (`:8050`), are each reached
+once per elaboration of the expression. The second fire is the whole
+body elaborated again at the root, the same uncounted retry as the
+repro's ×3, as far as the counts can tell. Its shape decides when it
+fires: the same error as a `let`'s value (`let ys := xs.map (…)`, then
+`ys.length`) fires once at the value and once at the `let` (2 in all,
+no doubling); as a dot call's receiver (`(xs.map (…)).length`) 4 times;
+as a test's whole body 3 times, after one `late_literals`. `List.map (x
+=> …) xs`, without the dot, fires none. Would the memo absorb it? Yes,
+for everything under the root that the retype doesn't change: a hit
+needs the same expected type and context, and the second pass at the
+root has `e` total in the declaration's type, so keys that mention the
+row miss and those that don't (here `x + True` against `Nat` with `x:
+Nat`) hit. That needs the memo to live for the whole declaration,
+across `in_body_of` calls, not only within `with_local_retries` (§4
+(b)).
 
 ## 2. The retries, and what each rescues
 
@@ -110,6 +178,11 @@ after a failure are these [read]:
 | partial unfold on, then off | `unfold_path::retried` (`unfold_path.rs:102`): `check_match`, goal `rewrite`, `rewrite … at` as a term | a non-fatal error after the step kept a result | the whole `match`/`rewrite` with the step off everywhere inside | SW-4419, SW-4444 (`90199d6b0`) |
 | lambda in place, then after the expected type | `apply_args_postponing`, `late_able` / `after_expected` (`check.rs:~5049`) | a lambda argument failing where the application's type is known | the lambda again, later | SW-427 (`4a9566954`) |
 | literals as written, then last | `check::retrying` (`check.rs:4735`) | any non-fatal error in an application | the whole application with `late_literals` on | postponement stage 5 kept it ([postponement.md §2](postponement.md#2-stitchwort-today)) |
+| variables first, then not | `Elaborator::variables_retried` (`lib.rs:3641`), counted as `variables_body` | a non-fatal body error after `check::propagate` made a plan | the whole body with variable propagation off; that result stands | SW-5220 (`24cec7b64`) |
+| settled, then not | `Elaborator::settle_retried` (`lib.rs:3716`), counted as `settle_body` | a non-fatal body error after `settle_from_expected` gave a call type arguments | the whole body with nothing settled | SW-3282 (`d975482b7`), one retry per body since SW-3311 (`9d9c98ee3`) |
+| helpers admitted, then again | `Elaborator::local_retries` (`lib.rs:3776`), counted as `local_retries` | a non-fatal body error after which a local definition, helper or test fact can be admitted | the whole body, with what was admitted final, until nothing more can be | local definitions step 5 (`5f4bb81e6`), SW-3087 test facts (`1dff2c3d0`), SW-5213 |
+| cost times made, then again | the member loop of a definition group (`lib.rs:~4245`), not counted | a non-fatal body error once `make_wanted_cost_times` makes a time function | the whole body | SW-5820 (`0c3895164`) |
+| as written, then total | the same loop (`lib.rs:~4257`), after `retype_total`; not counted | a non-fatal body error after a rigid divergence was noted | the whole body with its bare row total | partial stage 3 (`a018bc0cf`), D1215 |
 
 ### 2.1 `pure_first`: plain calls, then running
 
@@ -184,7 +257,41 @@ last (`retrying`). The second switches itself off inside its retry
 both multiply the levels below them; `searchDistinct`'s error sits inside
 two lambda arguments, where the counts in §1 grow ×4.
 
-### 2.5 The general shape
+### 2.6 The whole-body retries
+
+Three retries redo a whole definition body (a definition's, a test's, a
+default's, a partial or `decreasing` body: everything through
+`with_local_retries`), each once a mode that only helps most bodies has
+made this one fail [read]:
+
+- **`variables_body`** rescues a body where checking a call's variables
+  first with its `_`s (SW-5220's plan) fixed an unknown in an order that
+  made a call further away fail: AoC 2020 day 16's `runsRule`, kept as
+  `examples/accept/variable-plan-retried-without.sw`. Its rule is "the
+  plan never makes a body fail that checks without it".
+- **`settle_body`** rescues a body where taking a call's type arguments
+  from its expected type (SW-3282) picked ones that only match by
+  unfolding (`Ph Nat 0` against `Ph Char 0`);
+  `examples/accept/settle-from-expected-in-a-plan.sw` and
+  `examples/goals/settle-from-expected-retried.sw` (SW-3311). Same rule:
+  a body is accepted whenever it is without settling.
+- **`local_retries`** is how local definitions and helpers become usable:
+  a body that fails before a `def` or `theorem` line in it (or a lifted
+  `match`) is admitted is elaborated again with it final, and a body that
+  fails where a test fact is expected, with a proof of its reading, is
+  elaborated again with the fact built (SW-3087,
+  `examples/accept/build-from-reading.sw`). It rescues routinely: loading
+  std with `--no-cache` for a two-line probe showed two rescues already,
+  in `Std.List.isSortedByIff` and `Std.List.countZeroOfNotContains`
+  [measured, SW-6298].
+
+Nested as they are, on an error that is the program's they always run
+all their passes: 5 on the repro (§1.1). They don't multiply with depth,
+since each is at the body's root, but they multiply everything below
+them, inner retries included, by that constant; and the two uncounted
+root retries of §1.1 multiply it again.
+
+### 2.7 The general shape
 
 Every retry above is sound and each was added to keep a program checking.
 The cost appears only on the error path, and only when retries nest: if
@@ -269,6 +376,27 @@ The memo must outlive the retry's undo, which is the point:
 back (`meta_epoch`), which every retry does. Failures with ground keys
 don't need that rule, since they read no metavariable.
 
+**The whole-body passes (added after stage 0).** The memo covers them
+only if it lives for the whole declaration: across `local_retries`'
+`clear_metas`, across `settle_retried` and `variables_retried`, and
+across the root's `in_body_of` calls (§1.1), not inside any of them. The
+key then needs the whole-body modes too: variable propagation on or off,
+settling on or off, which local definitions and helpers are admitted
+(`preadmitted`), and the declaration's type after `retype_total`. Put in
+the key as they are, they differ in every pass, so each of the 15 passes
+misses at every level: the memo still bounds each pass's nesting, but
+the error costs 15 bounded passes. To hit across passes, an entry
+records instead which of those modes its failure *read*: whether it
+settled a call (`decl.settled` grew), made a variable plan
+(`variable_plans` grew), or referred to a local helper; a failure that
+read none of them is keyed without them. That is the same "record what
+it depends on" rule as the rest of the key, and the shadow mode checks
+it the same way. Most of the repro's work is then one pass plus a hit
+per pass [estimated]. What `local_retries` admitted is the one mode a
+failure can depend on without reading a flag (a helper's body became
+visible), so a failure that mentions a helper keeps the admitted set in
+its key.
+
 - **Can it change acceptance?** Only through a false hit: a key equal
   where some input the key misses differs. A miss only costs time.
   `STITCHWORT_SHADOW_RETRY=1` (like `STITCHWORT_SHADOW_MEMO`) re-elaborates
@@ -330,6 +458,14 @@ acceptance:** yes, for a program that needs two different rescues at two
 levels (a forced goal outside and a run inside). Stage 0 can count those.
 Cheap.
 
+Applied to the whole-body passes (§2.6), (f) would switch off
+`pure_first`, `match_named` and the rest inside passes 2 to 5, and it
+could not switch off `local_retries`, whose next pass is how a local
+helper becomes usable at all: a body needing a helper admitted *and* a
+forced goal or a run inside would be refused. So (f) cuts the inner work
+of the later passes but not the number of passes, and its acceptance
+risk grows with them. It doesn't change the recommendation.
+
 ### Side by side
 
 | Option | Acceptance can change | Cost | Fixes the repro |
@@ -364,6 +500,63 @@ I don't recommend (a), (c), (e) or (f) as the fix: each trades a silent
 change in what checks for speed on a path that only errors take, and (b)
 gets the speed without that trade.
 
+**After stage 0 (8 Dec 2026).** The counters are in (SW-6293) and
+attribute the repro: §1.1. The recommendation stands, with three
+additions:
+
+- Stage 1's memo is per declaration, outliving every whole-body pass
+  and the root's retries, with the whole-body modes in its key only
+  where a failure read them (§4 (b)). Its first measurement is the hit
+  rate across passes 2 to 15, not only within one.
+- Before stage 1, a small Sonnet ticket counts the two root retries of
+  §1.1 (cost times, `retype_total`) as `retries.rs` sites, so that the
+  sweep below attributes every pass and the ×3 is confirmed or not.
+- Stage 2's candidates now include the whole-body retries. One of them,
+  `local_retries`, is not a fallback but how helpers become usable, and
+  already rescues in std, so it stays whatever the sweep says. For
+  `variables_body` and `settle_body` the sweep may show the four
+  combinations they try (propagation and settling each on and off) need
+  not all be tried: going straight from both on to both off is two
+  passes instead of four, but refuses a body that checks only with one of
+  them on, so it is a D4012 question for whichever combination rescues
+  nothing.
+
+#### The corpus sweep (stage 0's evidence)
+
+`check --no-cache` prints a `retries NAME: …` line for every declaration
+that retried, and a `retries total:` line [read, `docs/workflow.md`]. A
+sweep keeps the lines with a rescue:
+
+```sh
+# in each of aoc/, games/rogue/, tools/fmt/
+STITCHWORT_RETRY_METRICS=1 STITCHWORT_JOBS=2 nice -n 19 \
+  stitchwort check --no-cache 2>&1 | grep '^retries ' > retries-$(basename $PWD).log
+grep 'rescues=[1-9]' retries-*.log
+
+# std on its own, from the repository root
+STITCHWORT_RETRY_METRICS=1 nice -n 19 stitchwort check --std --no-cache \
+  --std-dir crates/elab/src/std <each top-level folder or file of the library> \
+  2>&1 | grep '^retries ' > retries-std.log
+
+# the examples, one file each (they aren't a project)
+ls examples/accept/*.sw examples/goals/*.sw | xargs -I{} sh -c \
+  'STITCHWORT_RETRY_METRICS=1 nice -n 19 stitchwort check --no-cache {} 2>&1 | grep "^retries "' \
+  > retries-examples.log
+```
+
+Two things to read the logs by. With `--no-cache`, every project run
+also elaborates the std files it loads, so std's declarations
+(`retries Std.…`) appear once per run: count them from
+`retries-std.log` and drop them from the others. And a fire only says a
+retry ran; the evidence for D4012 is a site's rescues, by declaration,
+with the second attempt's success standing for a program the retry
+keeps.
+
+Where: it is a broad run (whole AoC, the roguelike, `tools/fmt`, all of
+std and the examples, uncached), so it is Overmind's, or Speedwell's in
+compute mode, one heavy job at a time; never a lane's. A lane that wants
+a sample runs it on the one namespace it is working on.
+
 ## 6. The end state
 
 One way to elaborate each construct where possible, and retries only
@@ -380,7 +573,12 @@ declaration costs, and the editor shows it as fast as it shows success.
   (the unfold retry), `examples/accept/handlers-pure-context.sw`,
   `examples/accept/effect-rows-uses.sw` (`pure_first`), and the `match`
   against `Prop` calls in the `Parse.Follows` proofs that SW-4453 moved
-  (check the one `tools/fmt` namespace they live in).
+  (check the one `tools/fmt` namespace they live in). For the whole-body
+  passes: `examples/accept/variable-plan-retried-without.sw`,
+  `examples/accept/settle-from-expected-in-a-plan.sw`,
+  `examples/goals/settle-from-expected-retried.sw`,
+  `examples/accept/build-from-reading.sw` and
+  `examples/accept/proof-through-local-def-match.sw`.
 - **Messages unchanged**: `examples/reject/map-effectful-callback-pure.sw`,
   `examples/reject/map-callback-effectful-later.sw`,
   `examples/reject/row-defaulted.sw`, and the reject snapshots of any
@@ -407,6 +605,14 @@ declaration costs, and the editor shows it as fast as it shows success.
   counts what each retry rescues? [rec: yes]** It removes the
   multiplication without changing what checks; the other cheap options
   each change what checks in principle.
+
+  *Update, 8 December 2026 (SW-6298):* the recommendation is unchanged.
+  Stage 0 (§1.1) found that the repro's 15 body elaborations come from
+  whole-body retries (5 passes) and the declaration's root (×3), not from
+  the per-expression retries this question had in view. The memo covers
+  them only if it lives for the whole declaration and keys the
+  whole-body modes by what a failure read (§4 (b)); that is part of
+  what "option b" means here, not an extra decision.
 - **D4012: If stage 0 finds that a retry rescues no program in std,
   examples, AoC, the roguelike and `tools/fmt` (for `pure_first`: running
   an expression after the plain way failed), may a later lane remove it,
@@ -415,6 +621,14 @@ declaration costs, and the editor shows it as fast as it shows success.
   without the retry. [rec: yes]** That is the end state of §6: fewer ways
   to elaborate the same code, each one tested. It changes what checks
   only for programs not in the corpus, which is why it is yours.
+
+  *Update, 8 December 2026 (SW-6298):* the recommendation is unchanged.
+  The retries stage 0 counts now include the three whole-body ones
+  (§2.6). `local_retries` already rescues in std, so it is never a
+  candidate; the others, and each combination of `variables_body` and
+  `settle_body`, are, by the same rule. On the repro, `pure_first` and
+  `match_named` rescued nothing in 155 and 965 fires, but that is one
+  failing declaration; the corpus sweep of §5 is the evidence.
 - **D4013: Add a per-declaration cap on retries (option e) as a backstop,
   so that a program needing more retries than the cap fails? [rec: no]**
   Revisit only if the memo's hit rate turns out poor on real errors.
@@ -423,7 +637,15 @@ declaration costs, and the editor shows it as fast as it shows success.
 
 - The top-level body of `searchDistinct` is elaborated 15 times on the
   error path before any nesting [measured]; which retries do it is
-  stage 0's first question.
+  stage 0's first question. *Answered by SW-6293: 5 whole-body passes ×
+  3 at the root (§1.1).*
+- Count the two root retries (`make_wanted_cost_times`' loop and the
+  check again after `retype_total`, `lib.rs` around 4245 and 4257) as
+  `retries.rs` sites, and confirm that they are the ×3 on the repro and
+  the second `pure_first` fire on `xs.map (x => x + True)` (§1.1). A
+  Sonnet ticket, before the sweep.
+- Run the corpus sweep of §5 on Overmind (or Speedwell in compute
+  mode), and file each rescue found by site and declaration.
 - SW-6256's attribution to `unfold_path::retried` doesn't hold for this
   repro: it fired 0 times inside `searchDistinct` [measured]. The ticket
   title of SW-6291 names it; the fix is the same either way.
