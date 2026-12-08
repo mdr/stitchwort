@@ -7,6 +7,11 @@ definitions change." Nothing is built. One decision for Matt, D4023, at the
 [end](#11-decision-for-matt); everything else is the orchestrator's call and is listed as
 such in §10.
 
+**Built so far:** stage 1 (SW-6330) and stage 2, proof records with the blunt key and
+`check --verify-cache` (SW-6331; as built in
+[check-cache.md](check-cache.md#as-built-proof-records-sw-6331)). Day 7 with a theorem
+appended: 6.5 s to 0.75 s **[measured]**, against under 1 s estimated in §7.
+
 Marks: **[read]** read in the code (file:line, at `1ce0a577f`); **[measured]** measured
 today with main's release binary on a probe project in the lane's scratch folder,
 `STITCHWORT_JOBS=2` (§2), or by a named source; **[estimated]** my reasoning, including

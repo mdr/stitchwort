@@ -98,6 +98,13 @@ pub struct Options {
     /// For tests: the check is cancelled part way through encoding each
     /// entry (`cancel_while_encoding_entries`).
     pub(crate) cancel_while_encoding: bool,
+    /// `check --verify-cache` (D2802): nothing is replayed or left out;
+    /// every namespace and theorem is elaborated, and what the cache holds
+    /// for it is compared with the fresh result (`set_verify_cache`).
+    pub(crate) verify_cache: bool,
+    /// For tests: each proof record written holds a warning its theorem
+    /// never gave, as a wrong record would (`corrupt_proof_records`).
+    pub(crate) corrupt_proof_records: bool,
     /// For tests: generating the plain form of `f.unfold` for the
     /// `decreasing` definition with this name fails, as a compiler bug in
     /// it would (`decreasing.rs`, `plain_view_or_not`).
@@ -200,6 +207,9 @@ impl Options {
             fail_replays_late: _,
             refuse_replays_after: _,
             cancel_while_encoding: _,
+            // Which entries are read and compared, not what checking gives.
+            verify_cache: _,
+            corrupt_proof_records: _,
             // Names a test's own definition.
             refuse_plain_view: _,
             // Drives the rewind test.

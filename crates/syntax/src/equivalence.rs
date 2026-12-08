@@ -9,7 +9,7 @@
 use crate::SourceMap;
 use crate::ast::{CHAIN, Decl, Module};
 use crate::parser::{DEFAULT_STACK, parse_module_within};
-use crate::source::HIDE_SPANS;
+use crate::source::{HIDE_SPANS, SPANS_FROM};
 
 /// `module` printed without spans or arm markers: two modules mean the same
 /// to everything after the parser when these are equal.
@@ -23,6 +23,33 @@ pub fn shape(module: &Module) -> String {
     let hidden = HIDE_SPANS.with(|h| h.replace(true));
     let text = format!("{module:#?}");
     HIDE_SPANS.with(|h| h.set(hidden));
+    renumber_chains(&text)
+}
+
+/// `value` (a declaration, its equations, a file's imports) printed
+/// without spans, as [`shape`] prints a module: two values with the same
+/// shape are written the same, wherever they are in their files. For the
+/// check cache's proof records, whose key leaves positions out.
+pub fn value_shape<T: std::fmt::Debug + ?Sized>(value: &T) -> String {
+    let hidden = HIDE_SPANS.with(|h| h.replace(true));
+    let text = format!("{value:?}");
+    HIDE_SPANS.with(|h| h.set(hidden));
+    renumber_chains(&text)
+}
+
+/// `value`'s debug output with each span in `file` from `origin` on
+/// printed as offsets from `origin`: two values with the same layout are
+/// written the same, with the same text between their tokens but for
+/// comments and spacing, wherever they start. For the check cache's proof
+/// records, which keep positions relative to their theorem.
+pub fn value_layout<T: std::fmt::Debug + ?Sized>(
+    value: &T,
+    file: crate::source::FileId,
+    origin: u32,
+) -> String {
+    let from = SPANS_FROM.with(|s| s.replace(Some((file, origin))));
+    let text = format!("{value:?}");
+    SPANS_FROM.with(|s| s.set(from));
     renumber_chains(&text)
 }
 

@@ -267,7 +267,7 @@ impl Elaborator {
     }
 
     /// How an entry stamped `stamp` may be used, if only as an exact hit.
-    fn exact_hit(&self, stamp: &Stamp, store: &dyn Store) -> Read<Hit> {
+    pub(super) fn exact_hit(&self, stamp: &Stamp, store: &dyn Store) -> Read<Hit> {
         match self.usable(stamp, store)? {
             hit if hit.exact => Ok(hit),
             _ => bad("not written by this build in a session that carried nothing over"),

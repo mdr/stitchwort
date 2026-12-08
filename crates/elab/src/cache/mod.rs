@@ -87,6 +87,7 @@ mod core_entry;
 mod deferral;
 mod dump;
 mod equations_entry;
+mod proof_record;
 mod rows;
 mod type_index_entry;
 
@@ -113,6 +114,7 @@ use crate::state::{self, Transaction, UnitId};
 use crate::{Elaborator, Global};
 pub(crate) use codec::Read;
 use codec::{Bad, ReadRefs, Reader, Refs, TermWriter, Terms, Writer, bad};
+pub(crate) use proof_record::ProofPending;
 use stitchwort_syntax::{Diagnostic, Label, Severity};
 
 /// The version of the entry format, part of every key: a change to what an
@@ -355,6 +357,15 @@ pub struct Stats {
     /// one was ([`Elaborator::set_replay_only`]). Not counted in `misses`
     /// or `namespace_misses`.
     pub held: usize,
+    /// Proof records (`proof_record`): theorems whose proofs were replayed
+    /// from one, theorems that may have one and were elaborated, records
+    /// written, theorems that checked but whose record couldn't be written,
+    /// and (`check --verify-cache`) records that differ from a fresh check.
+    pub proof_hits: usize,
+    pub proof_misses: usize,
+    pub proof_written: usize,
+    pub proof_uncacheable: usize,
+    pub proof_stale: usize,
 }
 
 impl Stats {
@@ -1169,7 +1180,7 @@ impl Elaborator {
         // Only an exact entry: a carried-over one is loaded, so that its
         // references are compared with the declarations now.
         // Nor with `--recheck`, which loads every entry to check it again.
-        if self.options.recheck {
+        if self.options.recheck || self.options.verify_cache {
             return None;
         }
         let (bytes, Hit { exact: true, .. }) = self.cache_read(&*store, &unit, &key)? else {
@@ -1451,6 +1462,7 @@ impl Elaborator {
         // A namespace with the probed position in it is checked, not
         // replayed: only checking notes the context.
         if !self.probes_one_of(files)
+            && !self.options.verify_cache
             && stitchwort_core::registry::check_complete_core(&self.ev()).is_ok()
             && let Some((bytes, hit)) = (self.cache_read(&*store, unit, key))
                 .or_else(|| self.interface_read(&*store, unit, key))
@@ -1557,7 +1569,7 @@ impl Elaborator {
         });
         let unfinished = self.tables.unfinished_count();
         self.session.project.start_recording();
-        let diagnostics = self.elaborate_namespace_untimed(Some(ns), files, Some(closure));
+        let mut diagnostics = self.elaborate_namespace_untimed(Some(ns), files, Some(closure));
         let questions = self.finish_recording();
         let capture = self
             .unit
@@ -1608,8 +1620,20 @@ impl Elaborator {
                         questions_shape(&questions)
                     ));
                     (self.session.namespace_keys).insert(ns.to_string(), known(Some(digest)));
-                    store.write(unit, key, &entry);
-                    self.session.cache_stats.namespace_written += 1;
+                    if !self.options.verify_cache {
+                        store.write(unit, key, &entry);
+                        self.session.cache_stats.namespace_written += 1;
+                    } else if store.read(unit, key).is_some_and(|kept| kept != entry) {
+                        // `check --verify-cache`: the entry a plain check
+                        // would have replayed isn't what checking gives.
+                        diagnostics.push(Diagnostic::error(
+                            "E-CACHE-STALE",
+                            format!("the check cache's entry for `{ns}` isn't what checking it gives"),
+                        ).with_note(format!(
+                            "the entry (unit `{unit}`) would have been used in its place; \
+                             `check --no-cache` is the full check"
+                        )));
+                    }
                 }
                 Err(why) => {
                     debug(&format!("{ns} can't be cached: {why}"));
@@ -2118,9 +2142,25 @@ struct Out<'g> {
     /// or the plan of stage C (docs/proposals/interface-digest-cache.md
     /// C.1, C.2).
     stage: Option<Stage>,
+    /// For a proof record (`proof_record`): the theorem's file and the
+    /// extent of its text. Every position written must be inside it, and
+    /// is written from its start, so the record holds wherever the theorem
+    /// moves to.
+    origin: Option<(FileId, u32, u32)>,
 }
 
 impl Out<'_> {
+    /// [`Refs::span`]'s and [`Refs::span_after`]'s start for a proof
+    /// record: `span`'s offset from the origin, or a failure if it is
+    /// outside the theorem.
+    fn offset_in_origin(&mut self, span: Span) -> Option<u32> {
+        let (file, start, end) = self.origin?;
+        if span.file != file || span.start < start || span.end > end || span.end < span.start {
+            self.fail("a position outside the theorem".to_string());
+        }
+        Some(span.start.saturating_sub(start))
+    }
+
     fn fail(&mut self, why: String) {
         if self.problem.is_none() {
             self.problem = Some(why);
@@ -2362,6 +2402,11 @@ impl Refs for Out<'_> {
         if self.digest {
             return;
         }
+        if let Some(start) = self.offset_in_origin(span) {
+            w.uint(u64::from(start));
+            w.uint(u64::from(span.end.saturating_sub(span.start)));
+            return;
+        }
         let at = w.bytes.len();
         let file = self.file_index(span);
         w.usize(file);
@@ -2372,6 +2417,12 @@ impl Refs for Out<'_> {
 
     fn span_after(&mut self, w: &mut Writer, span: Span, prev: &mut u32) {
         if self.digest {
+            return;
+        }
+        if let Some(start) = self.offset_in_origin(span) {
+            w.uint(codec::zigzag(i64::from(start) - i64::from(*prev)));
+            w.uint(u64::from(span.end.saturating_sub(span.start)));
+            *prev = start;
             return;
         }
         let at = w.bytes.len();
@@ -3456,6 +3507,7 @@ impl Elaborator {
                         plan: Some(plan),
                     },
                 }),
+                origin: None,
             },
             // By content: the digest mustn't depend on which terms happen
             // to share memory.
@@ -4122,6 +4174,22 @@ struct In {
     ext_defs: Vec<DefId>,
     ext_datas: Vec<DataId>,
     files: Vec<FileId>,
+    /// For a proof record: the theorem's file and where its text starts
+    /// now; positions are read from there ([`Out::origin`]).
+    origin: Option<(FileId, u32)>,
+}
+
+impl In {
+    /// A proof record's position, `start` from the origin.
+    fn at_origin(file: FileId, origin: u32, start: u64, len: u32) -> Read<Span> {
+        let start = u32::try_from(start)
+            .ok()
+            .and_then(|s| s.checked_add(origin));
+        match start.and_then(|s| Some((s, s.checked_add(len)?))) {
+            Some((start, end)) => Ok(Span::new(file, start, end)),
+            None => bad("a span out of range"),
+        }
+    }
 }
 
 impl ReadRefs for In {
@@ -4156,6 +4224,10 @@ impl ReadRefs for In {
     }
 
     fn span(&self, r: &mut Reader) -> Read<Span> {
+        if let Some((file, origin)) = self.origin {
+            let start = r.uint()?;
+            return In::at_origin(file, origin, start, r.u32()?);
+        }
         let Some(&file) = self.files.get(r.usize()?) else {
             return bad("a file out of range");
         };
@@ -4168,6 +4240,14 @@ impl ReadRefs for In {
     }
 
     fn span_after(&self, r: &mut Reader, prev: &mut u32) -> Read<Span> {
+        if let Some((file, origin)) = self.origin {
+            let start = i64::from(*prev) + codec::unzigzag(r.uint()?);
+            let Ok(start) = u32::try_from(start) else {
+                return bad("a span out of range");
+            };
+            *prev = start;
+            return In::at_origin(file, origin, u64::from(start), r.u32()?);
+        }
         let Some(&file) = self.files.get(r.usize()?) else {
             return bad("a file out of range");
         };
@@ -4527,6 +4607,7 @@ impl Elaborator {
                 ext_defs: Vec::new(),
                 ext_datas: Vec::new(),
                 files,
+                origin: None,
             },
         };
         let mut pre = Pre::default();
@@ -4710,6 +4791,7 @@ impl Elaborator {
                 ext_defs,
                 ext_datas,
                 files,
+                origin: None,
             },
         };
         let Body { r, terms, refs } = &mut body;

@@ -601,6 +601,13 @@ enum Command {
         /// from a build with another kernel side always are)
         #[arg(long, conflicts_with_all = ["std", "expand_repeatedly", "expand_walk", "expand_facts", "no_cache"])]
         recheck: bool,
+        /// Check the check cache itself: elaborate every namespace and every
+        /// proof as --no-cache does, and compare each with what the cache
+        /// holds for it. An entry or proof record that isn't what checking
+        /// gives is an error (E-CACHE-STALE), so the check fails. Writes
+        /// nothing; one job
+        #[arg(long, conflicts_with_all = ["std", "expand_repeatedly", "expand_walk", "expand_facts", "no_cache", "recheck", "carry_over"])]
+        verify_cache: bool,
         /// After the check, print stderr tables of where the time went: each
         /// namespace (a cached one is marked, not timed), then each
         /// declaration checked with its elaboration, kernel and total time,
@@ -1885,6 +1892,7 @@ fn run(mut cli: Cli) -> ExitCode {
             cache,
             carry_over,
             recheck,
+            verify_cache,
             timings: _,
             jobs,
             fix: _,
@@ -1899,7 +1907,11 @@ fn run(mut cli: Cli) -> ExitCode {
             (expand_repeatedly, expand_walk, expand_facts, stdout),
             &counterexamples,
             &cache,
-            (carry_over || carry_over_from_environment(), recheck),
+            (
+                carry_over || carry_over_from_environment(),
+                recheck,
+                verify_cache,
+            ),
             jobs_asked(jobs),
         ),
         Command::Lint {
@@ -1962,7 +1974,7 @@ fn run(mut cli: Cli) -> ExitCode {
                 (false, false, false, false),
                 &CounterexampleArgs::default(),
                 &cache,
-                (false, false),
+                (false, false, false),
                 jobs_asked(jobs),
             )
         }
@@ -3223,7 +3235,7 @@ fn check(
     (expand, expand_walk, expand_facts, to_stdout): (bool, bool, bool, bool),
     counterexamples: &CounterexampleArgs,
     cache: &CacheArgs,
-    (carry_over, recheck): (bool, bool),
+    (carry_over, recheck, verify_cache): (bool, bool, bool),
     jobs: usize,
 ) -> ExitCode {
     if to_stdout && !expand_walk && !expand_facts {
@@ -3328,6 +3340,7 @@ fn check(
         use_cache(&mut session, cache, &project.dir);
         session.elab.set_carry_over(carry_over);
         session.elab.set_recheck(recheck);
+        session.elab.set_verify_cache(verify_cache);
     }
     // Each folder and file is read once, by whichever of the passes below
     // comes first, and all of them see the same text.
@@ -3336,6 +3349,7 @@ fn check(
     // Quietly one job, so a default of more can't break these.
     let one = [
         (recheck, "--recheck re-checks every entry it loads"),
+        (verify_cache, "--verify-cache checks everything itself"),
         (
             carry_over,
             "entries carried over make those after them inexact",
