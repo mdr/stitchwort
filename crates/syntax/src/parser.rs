@@ -4940,7 +4940,8 @@ impl<'t> Parser<'t> {
 
     /// A prefix minus or `!` (which may repeat), tighter than `*` and looser
     /// than application and dots: `-x.abs` is `-(x.abs)`, `-f x` is `-(f x)`,
-    /// `!xs.isEmpty` is `!(xs.isEmpty)`.
+    /// `!xs.isEmpty` is `!(xs.isEmpty)`. A `¬` (or `!`) may be followed by
+    /// a quantifier, which extends to the right as far as it can.
     fn unary(&mut self) -> Result<()> {
         // A `match` as an operand: `1 + match n with | …`. Its last
         // alternative's body takes whatever follows.
@@ -4957,10 +4958,17 @@ impl<'t> Parser<'t> {
         if self.peek() == Some(&Tok::Minus) && negative_numeral(self.tokens, self.pos) {
             return self.app();
         }
-        if let Some(Tok::Minus | Tok::Bang) = self.peek() {
+        if let Some(tok @ (Tok::Minus | Tok::Bang)) = self.peek() {
+            let bang = *tok == Tok::Bang;
             self.deeper()?;
             self.bump();
-            self.unary()?;
+            // `¬∀ x => P x ∧ Q x` is `¬(∀ x => P x ∧ Q x)`: the quantifier
+            // takes the rest of the expression, as it does after `∧`.
+            if bang && self.at_quantifier() {
+                self.quantifier()?;
+            } else {
+                self.unary()?;
+            }
             self.node(start, NodeKind::Prefix);
             return Ok(());
         }
