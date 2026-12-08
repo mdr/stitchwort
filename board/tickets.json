@@ -48125,7 +48125,7 @@
     {
       "id": 6310,
       "title": "[Opus] Check cache: editing Day07/Proofs/Correct.sw (appending a trivial theorem) makes `check Aoc.Year2026.Day07` recheck Aoc.Common (interface), Aoc.Common twice and Aoc.Common.Proofs in full (98.5 s vs 1.9 s cached); Common.Proofs doesn't import day 7, so only Day07.Proofs (14 s) should recheck. Also Aoc.Common itself is never marked cached (0.66 s). Repro from aoc/: STITCHWORT_TIMINGS=1 STITCHWORT_JOBS=4 check Aoc.Year2026.Day07, then append 'theorem timingProbe: 1 = 1 := byComputing' to Day07/Proofs/Correct.sw and rerun; previous run was --no-project-cache (may matter). Reported by the AoC 2018 session 8 Dec on 3f586097c; Matt worried about long check cycles.",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
