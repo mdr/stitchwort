@@ -119,6 +119,10 @@ pub(crate) struct ProjectNames {
     /// The questions asked since [`Self::start_recording`], while a
     /// namespace whose entry may be written is elaborated.
     recording: RefCell<Option<BTreeSet<Question>>>,
+    /// The questions asked since [`Self::start_proof_recording`], while a
+    /// proof whose record may be written is elaborated: kept beside the
+    /// namespace's recording, which goes on unchanged.
+    proof_recording: RefCell<Option<BTreeSet<Question>>>,
 }
 
 /// What a rewind mark keeps of [`ProjectNames`]: the tables, shared.
@@ -195,9 +199,45 @@ impl ProjectNames {
         *self.recording.borrow_mut() = recording;
     }
 
+    /// Starts recording the questions a proof asks, for its record
+    /// (`cache::proof_record`), dropping any being recorded.
+    pub(crate) fn start_proof_recording(&self) {
+        *self.proof_recording.borrow_mut() = Some(BTreeSet::new());
+    }
+
+    /// Stops recording a proof's questions: those asked since
+    /// [`Self::start_proof_recording`], with their answers now, sorted.
+    pub(crate) fn take_proof_recording(&self) -> Option<Vec<(Question, [u8; 32])>> {
+        let asked = self.proof_recording.borrow_mut().take()?;
+        Some(
+            asked
+                .into_iter()
+                .map(|q| {
+                    let answer = self.answer(&q);
+                    (q, answer)
+                })
+                .collect(),
+        )
+    }
+
+    /// Records `question` as asked, as if it had been: a replayed proof's
+    /// questions, which its namespace's entry must hold too.
+    pub(crate) fn note_asked(&self, question: &Question) {
+        self.record(|| question.clone());
+    }
+
     fn record(&self, question: impl FnOnce() -> Question) {
-        if let Some(asked) = self.recording.borrow_mut().as_mut() {
-            asked.insert(question());
+        let mut recording = self.recording.borrow_mut();
+        let mut proof = self.proof_recording.borrow_mut();
+        if recording.is_none() && proof.is_none() {
+            return;
+        }
+        let question = question();
+        if let Some(asked) = proof.as_mut() {
+            asked.insert(question.clone());
+        }
+        if let Some(asked) = recording.as_mut() {
+            asked.insert(question);
         }
     }
 

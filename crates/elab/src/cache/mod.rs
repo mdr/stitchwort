@@ -1279,7 +1279,13 @@ impl Elaborator {
     /// Whether the files a namespace's entry says it included are as they
     /// were.
     fn includes_unchanged(&self, pre: &Pre) -> Read<()> {
-        for (path, hash) in &pre.includes {
+        self.files_unchanged(&pre.includes)
+    }
+
+    /// Whether each included file, by path, has text with the hash kept
+    /// with it.
+    fn files_unchanged(&self, includes: &[(String, Key)]) -> Read<()> {
+        for (path, hash) in includes {
             let same = self
                 .session
                 .include_files
@@ -1838,7 +1844,13 @@ impl Elaborator {
     /// have the answers they had when it was written. The first that
     /// doesn't is the miss's reason.
     fn questions_unchanged(&self, pre: &Pre) -> Read<()> {
-        for (question, answer) in &pre.questions {
+        self.answers_unchanged(&pre.questions)
+    }
+
+    /// Whether each question has the answer kept with it; the first that
+    /// doesn't is the miss's reason.
+    fn answers_unchanged(&self, questions: &[(Question, Key)]) -> Read<()> {
+        for (question, answer) in questions {
             if self.session.project.answer(question) != *answer {
                 return bad(format!("another answer to: {question}"));
             }
@@ -1942,7 +1954,13 @@ impl Elaborator {
                     .map(|&f| (index.files[f].path.clone(), keys[&f]))
                     .collect()
             },
-            includes: self.unit.include_trace.borrow().clone(),
+            // Sorted, each once: a replayed proof's includes are added
+            // in its record's order, not when they were read
+            // (`proof_record`), and the entry mustn't depend on which.
+            includes: (self.unit.include_trace.borrow().iter().cloned())
+                .collect::<BTreeSet<_>>()
+                .into_iter()
+                .collect(),
             // Set by `encode_namespace`: the digest leaves them out.
             questions: Vec::new(),
         };
