@@ -66,6 +66,9 @@ pub(crate) struct Rules<'a> {
     /// A `match`'s doc with its head flat, by the match's first token, for a
     /// body that hugs the `:=` line.
     match_hugs: BTreeMap<usize, Doc>,
+    /// A `calc`'s doc with `calc` and its first expression flat, by the
+    /// calc's first token, for a body that joins the `:=` line.
+    calc_hugs: BTreeMap<usize, Doc>,
     /// Start tokens of the `{ … }` fields of record types and interfaces,
     /// which join one line only within [`TYPE_WIDTH`].
     narrow_fields: BTreeSet<usize>,
@@ -205,6 +208,7 @@ impl<'a> Rules<'a> {
             arm_depth: 0,
             hugs: BTreeMap::new(),
             match_hugs: BTreeMap::new(),
+            calc_hugs: BTreeMap::new(),
             narrow_fields: BTreeSet::new(),
             next_id: 0,
             unexpected: None,
@@ -1176,6 +1180,14 @@ impl<'a> Rules<'a> {
                 // D3553, S12: a `match` joins the `:=` line only when its
                 // whole `match … with` fits there; the scrutinee must not
                 // wrap level with the arms.
+                options.push(Doc::concat([Doc::text(" "), hug]));
+            } else if let Element::Node(node) = el
+                && node.kind() == NodeKind::Calc
+                && let Some(hug) = self.calc_hugs.get(&node.token_range().start).cloned()
+            {
+                // `calc` joins the `:=` line only with its first expression
+                // whole on it; one that wraps there goes below with the
+                // calc, not split across the steps' column.
                 options.push(Doc::concat([Doc::text(" "), hug]));
             } else if opens {
                 options.push(Doc::concat([Doc::text(" "), doc.clone()]));
@@ -2363,7 +2375,12 @@ impl<'a> Rules<'a> {
             lines.push(Doc::HardLine);
             lines.push(self.el(step));
         }
-        Doc::concat([head, Doc::nest(2, Doc::concat(lines))])
+        let steps = Doc::nest(2, Doc::concat(lines));
+        self.calc_hugs.insert(
+            node.token_range().start,
+            Doc::concat([Doc::flat(head.clone()), steps.clone()]),
+        );
+        Doc::concat([head, steps])
     }
 
     /// `_ R e := proof` (S35): on one line if it fits, otherwise the proof
