@@ -8,4 +8,6 @@ expression: output
  13 │     | Succ k => counter.down k [decreasing := Nat.leSucc k]
     │                                               ──────┬─────  
     │                                                     ╰─────── expected `k < Succ k`, but this has type `k ≤ Succ k`
+    │ 
+    │ Note: `k ≤ k` as written
 ────╯

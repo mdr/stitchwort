@@ -9,5 +9,5 @@ expression: output
    │                   ─┬─  
    │                    ╰─── not in scope
    │ 
-   │ Note: the library has `Std.Float.abs` or `Std.Int.abs`: write it in full, or `import Std.Float (abs)`
+   │ Note: the library has `Std.Float.abs`, `Std.Int.abs` or `Std.Rat.abs`: write it in full, or `import Std.Float (abs)`
 ───╯

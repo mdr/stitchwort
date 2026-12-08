@@ -9,5 +9,7 @@ expression: output
     │                                                   ─┬  
     │                                                    ╰── expected `countAbove k xs ≤ Succ xs.length`, but this has type `countAbove k xs ≤ xs.length`
     │ 
-    │ Note: this error is in the alternative `eq2IfFalse x xs h ih`
+    │ Note 1: `countAbove k xs ≤ [x, ..xs].length` as written
+    │ 
+    │ Note 2: this error is in the alternative `eq2IfFalse x xs h ih`
 ────╯
