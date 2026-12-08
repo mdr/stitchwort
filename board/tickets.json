@@ -47564,7 +47564,7 @@
     {
       "id": 6280,
       "title": "[DeepSeek] stitchwort fmt leaves 'theorem t∀ (n: Nat): …' without a space before ∀ (both formatters? check tools/fmt too); print 'theorem t ∀ …' as with any other binder (SW-6251 review: List.sumByFrom∀ slipped through)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
