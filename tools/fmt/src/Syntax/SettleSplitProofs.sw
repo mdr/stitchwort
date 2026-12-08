@@ -185,13 +185,16 @@ theorem splitFromConcat ∀ (state: Splitter) (current: List Leaf) (groups: List
 theorem groupsConcat ∀ (leaves: List Leaf): (groupsOf leaves).concat = leaves :=
   Eq.trans (splitFromConcat Splitter.start [] [] leaves) byComputing
 
-theorem codeWordsAppend ∀ (xs ys: List Leaf): codeWords (xs ++ ys) = codeWords xs ++ codeWords ys := calc codeWords
-  (xs ++ ys)
-  _ = (List.filter (xs ++ ys) (leaf => leaf.kind != Comma)).map Leaf.word := byComputing
-  _ = (List.filter xs (leaf => leaf.kind != Comma) ++ List.filter ys (leaf => leaf.kind != Comma)).map Leaf.word :=
-    rewrite List.filterAppend xs ys (leaf => leaf.kind != Comma)
-  _ = codeWords xs ++ codeWords ys :=
-    List.mapAppend (List.filter xs (leaf => leaf.kind != Comma)) (List.filter ys (leaf => leaf.kind != Comma)) Leaf.word
+theorem codeWordsAppend ∀ (xs ys: List Leaf): codeWords (xs ++ ys) = codeWords xs ++ codeWords ys :=
+  calc codeWords (xs ++ ys)
+    _ = (List.filter (xs ++ ys) (leaf => leaf.kind != Comma)).map Leaf.word := byComputing
+    _ = (List.filter xs (leaf => leaf.kind != Comma) ++ List.filter ys (leaf => leaf.kind != Comma)).map Leaf.word :=
+      rewrite List.filterAppend xs ys (leaf => leaf.kind != Comma)
+    _ = codeWords xs ++ codeWords ys :=
+      List.mapAppend
+        (List.filter xs (leaf => leaf.kind != Comma))
+        (List.filter ys (leaf => leaf.kind != Comma))
+        Leaf.word
 
 --| The words of the groups, joined, are the words of the leaves.
 theorem groupWordsConcat ∀ (groups: List (List Leaf)): (groups.map codeWords).concat = codeWords groups.concat :=

@@ -37,11 +37,11 @@ theorem groupWalkAttributes ∀ (group: Group):
 theorem groupAttributesEmpty ∀ (group twin: Group)
     (alike: GroupsAlike group twin):
     group.attributes.isEmpty = twin.attributes.isEmpty :=
-  let same: walkAttributes blankPure group.attributes = walkAttributes blankPure twin.attributes := calc walkAttributes
-      blankPure group.attributes
-    _ = (group.walk blankPure).blank.attributes := Eq.flipped (groupWalkAttributes group)
-    _ = (twin.walk blankPure).blank.attributes := Eq.cong (found => found.attributes) alike
-    _ = walkAttributes blankPure twin.attributes := groupWalkAttributes twin
+  let same: walkAttributes blankPure group.attributes = walkAttributes blankPure twin.attributes :=
+    calc walkAttributes blankPure group.attributes
+      _ = (group.walk blankPure).blank.attributes := Eq.flipped (groupWalkAttributes group)
+      _ = (twin.walk blankPure).blank.attributes := Eq.cong (found => found.attributes) alike
+      _ = walkAttributes blankPure twin.attributes := groupWalkAttributes twin
   calc group.attributes.isEmpty
     _ = (walkAttributes blankPure group.attributes).isEmpty := Eq.flipped (walkAttributesEmpty group.attributes)
     _ = (walkAttributes blankPure twin.attributes).isEmpty := rewrite same

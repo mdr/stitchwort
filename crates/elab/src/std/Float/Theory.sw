@@ -4726,12 +4726,12 @@ theorem Float.Theory.remExact ∀ (a b: Nat)
       (arithmetic [lt, dd])
   let rb: Float.Model.remBits a b = Float.Model.roundRatio (Int.signed s r) 1 (-1074) s :=
     Float.Theory.remFiniteBits a b fa fb zb
-  let size: Int.natAbs (Float.Model.units (Float.Model.remBits a b)) = r := calc Int.natAbs
-    (Float.Model.units (Float.Model.remBits a b))
-    _ = Int.natAbs (Float.Model.units (Float.Model.roundRatio (Int.signed s r) 1 (-1074) s)) :=
-      Eq.cong (w => Int.natAbs (Float.Model.units w)) rb
-    _ = Int.natAbs (Int.signed s r) := Eq.cong Int.natAbs ex.right
-    _ = r := Float.Theory.natAbsSigned s r
+  let size: Int.natAbs (Float.Model.units (Float.Model.remBits a b)) = r :=
+    calc Int.natAbs (Float.Model.units (Float.Model.remBits a b))
+      _ = Int.natAbs (Float.Model.units (Float.Model.roundRatio (Int.signed s r) 1 (-1074) s)) :=
+        Eq.cong (w => Int.natAbs (Float.Model.units w)) rb
+      _ = Int.natAbs (Int.signed s r) := Eq.cong Int.natAbs ex.right
+      _ = r := Float.Theory.natAbsSigned s r
   J
     (y w =>
       (Float.Theory.FiniteBits (Float.Model.remBits a b)
@@ -6728,20 +6728,20 @@ theorem Float.Theory.unitsNeg ∀ (x: Float)
     Float.Theory.units (-x) = Int.neg (Float.Theory.units x) :=
   let n: Nat := x.bits
   let v: n < 18446744073709551616 := Float.Theory.bitsBelow x
-  let flip: Float.Model.units (Float.flipSignBits n) = Int.neg (Float.Model.units n) := calc Float.Model.units
-    (Float.flipSignBits n)
-    _ = Int.signed
-        (Float.Model.signBit (Float.flipSignBits n))
-        (Float.Theory.magUnits (Float.Model.magnitude (Float.flipSignBits n))) :=
-      Float.Theory.unitsMag (Float.flipSignBits n)
-    _ = Int.signed (¬(Float.Model.signBit n)) (Float.Theory.magUnits (Float.Model.magnitude n)) :=
-      Eq.cong2
-        (s m => Int.signed s (Float.Theory.magUnits m))
-        (Float.Theory.signFlipBits n v)
-        (Float.Theory.magFlip n v)
-    _ = Int.neg (Int.signed (Float.Model.signBit n) (Float.Theory.magUnits (Float.Model.magnitude n))) :=
-      Float.Theory.signedNot (Float.Model.signBit n) (Float.Theory.magUnits (Float.Model.magnitude n))
-    _ = Int.neg (Float.Model.units n) := Eq.cong Int.neg (Float.Theory.unitsMag n).flipped
+  let flip: Float.Model.units (Float.flipSignBits n) = Int.neg (Float.Model.units n) :=
+    calc Float.Model.units (Float.flipSignBits n)
+      _ = Int.signed
+          (Float.Model.signBit (Float.flipSignBits n))
+          (Float.Theory.magUnits (Float.Model.magnitude (Float.flipSignBits n))) :=
+        Float.Theory.unitsMag (Float.flipSignBits n)
+      _ = Int.signed (¬(Float.Model.signBit n)) (Float.Theory.magUnits (Float.Model.magnitude n)) :=
+        Eq.cong2
+          (s m => Int.signed s (Float.Theory.magUnits m))
+          (Float.Theory.signFlipBits n v)
+          (Float.Theory.magFlip n v)
+      _ = Int.neg (Int.signed (Float.Model.signBit n) (Float.Theory.magUnits (Float.Model.magnitude n))) :=
+        Float.Theory.signedNot (Float.Model.signBit n) (Float.Theory.magUnits (Float.Model.magnitude n))
+      _ = Int.neg (Float.Model.units n) := Eq.cong Int.neg (Float.Theory.unitsMag n).flipped
   J (b w => Float.Model.units b = Int.neg (Float.Model.units n)) flip (Float.Theory.negBits x nx).flipped
 
 --| `<=` on doubles is transitive.

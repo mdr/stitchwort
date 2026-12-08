@@ -107,11 +107,11 @@ theorem trailingTrimmed ∀ (leaf: Leaf): leaf.trimmed.trivia.trailing.isNone = 
 theorem leadingTrimmed ∀ (leaf: Leaf): leaf.trimmed.trivia.leading.isEmpty = leaf.trivia.leading.isEmpty :=
   match leaf.trivia.leading with | [] | [_, .._] => byComputing
 
-theorem trimmedQuiet ∀ (sign next: Leaf): glueQuiet sign.trimmed next.trimmed = glueQuiet sign next := calc glueQuiet
-    sign.trimmed next.trimmed
-  _ = quietOf sign.kind.signLike next.token.lineStart next.kind.opensAtom sign.trimmed.trivia.trailing.isNone
-        next.trimmed.trivia.leading.isEmpty := byComputing
-  _ = glueQuiet sign next := rewrite trailingTrimmed sign, leadingTrimmed next
+theorem trimmedQuiet ∀ (sign next: Leaf): glueQuiet sign.trimmed next.trimmed = glueQuiet sign next :=
+  calc glueQuiet sign.trimmed next.trimmed
+    _ = quietOf sign.kind.signLike next.token.lineStart next.kind.opensAtom sign.trimmed.trivia.trailing.isNone
+          next.trimmed.trivia.leading.isEmpty := byComputing
+    _ = glueQuiet sign next := rewrite trailingTrimmed sign, leadingTrimmed next
 
 theorem trimmedQuietAfter ∀ (previous: Leaf) (rest: List Leaf)
     (quiet: gluesQuietAfter previous rest = True):

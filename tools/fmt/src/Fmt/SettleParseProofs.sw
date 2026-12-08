@@ -142,12 +142,12 @@ theorem groupsKeepTokens1 ∀ (seen: Seen) (groups others: List (List Leaf)) (fo
     | [], [] =>
       let done: (Ok found.reverse: Result (List Decl) Text) = Ok decls := runs
       let isDecls: found.reverse = decls := Result.okInjective done
-      let alike: walkDecls blankPure founds.reverse = walkDecls blankPure decls := calc walkDecls blankPure
-          founds.reverse
-        _ = (walkDecls blankPure founds).reverse := walkDeclsReverse blankPure founds
-        _ = (walkDecls blankPure found).reverse := rewrite sameFound
-        _ = walkDecls blankPure found.reverse := Eq.flipped (walkDeclsReverse blankPure found)
-        _ = walkDecls blankPure decls := rewrite isDecls
+      let alike: walkDecls blankPure founds.reverse = walkDecls blankPure decls :=
+        calc walkDecls blankPure founds.reverse
+          _ = (walkDecls blankPure founds).reverse := walkDeclsReverse blankPure founds
+          _ = (walkDecls blankPure found).reverse := rewrite sameFound
+          _ = walkDecls blankPure found.reverse := Eq.flipped (walkDeclsReverse blankPure found)
+          _ = walkDecls blankPure decls := rewrite isDecls
       (founds.reverse, byComputing, alike, List.allReverseTrue Decl.grammar1 founds foundsGrammar)
     | [group, ..rest], [other, ..later] =>
       let headSame: tokens group = tokens other := Eq.cong (all => all.headOr (tokens group)) same

@@ -32,24 +32,19 @@ theorem Nat.cycleCycle ∀ (i j k n: Nat): ((i + j) % n + k) % n = (i + (j + k))
   _ = (i + (j + k)) % n := Eq.cong (t => t % n) (Nat.addAssoc i j k)
 
 --| `k` places on and then `n - k % n` more is back at the start.
-theorem Nat.cycleBackAfter ∀ (i k n: Nat) (ok: n ≠ 0) (h: i < n): ((i + k) % n + (n - k % n)) % n = i := calc ((i + k)
-  % n
-  + (n - k % n))
-  % n
-  _ = (i + k + (n - k % n)) % n := Nat.modAddMod (i + k) (n - k % n) n
-  _ = (i + (n - k % n) + k) % n := Eq.cong (t => t % n) (arithmetic [])
-  _ = i % n := Nat.cycleBack i k n ok
-  _ = i := Nat.modSmall i n h
+theorem Nat.cycleBackAfter ∀ (i k n: Nat) (ok: n ≠ 0) (h: i < n): ((i + k) % n + (n - k % n)) % n = i :=
+  calc ((i + k) % n + (n - k % n)) % n
+    _ = (i + k + (n - k % n)) % n := Nat.modAddMod (i + k) (n - k % n) n
+    _ = (i + (n - k % n) + k) % n := Eq.cong (t => t % n) (arithmetic [])
+    _ = i % n := Nat.cycleBack i k n ok
+    _ = i := Nat.modSmall i n h
 
 --| `n - k % n` places on and then `k` more is back at the start.
-theorem Nat.cycleAfterBack ∀ (i k n: Nat) (ok: n ≠ 0) (h: i < n): ((i + (n - k % n)) % n + k) % n = i := calc ((i
-  + (n - k % n))
-  % n
-  + k)
-  % n
-  _ = (i + (n - k % n) + k) % n := Nat.modAddMod (i + (n - k % n)) k n
-  _ = i % n := Nat.cycleBack i k n ok
-  _ = i := Nat.modSmall i n h
+theorem Nat.cycleAfterBack ∀ (i k n: Nat) (ok: n ≠ 0) (h: i < n): ((i + (n - k % n)) % n + k) % n = i :=
+  calc ((i + (n - k % n)) % n + k) % n
+    _ = (i + (n - k % n) + k) % n := Nat.modAddMod (i + (n - k % n)) k n
+    _ = i % n := Nat.cycleBack i k n ok
+    _ = i := Nat.modSmall i n h
 
 --| `k % n` places on is `k` places on.
 theorem Nat.cycleMod ∀ (i k n: Nat): (i + k % n) % n = (i + k) % n := Nat.addModMod i k n

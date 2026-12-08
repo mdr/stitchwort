@@ -223,14 +223,14 @@ theorem allKeepRead ∀ (before after: List Word)
         _ = first.comments.views ++ wordsViews more := byComputing
         _ = second.comments.views ++ wordsViews others := rewrite views, restViews
         _ = wordsViews [second, ..others] := byComputing
-      let holdersHere: wordsHolders [first, ..more] = wordsHolders [second, ..others] := calc wordsHolders
-        [first, ..more]
-        _ = (List.consSome first.holder (more.filterMap Word.holder)).map Holder.forDocs := byComputing
-        _ = List.consSome (first.holder.map Holder.forDocs) (wordsHolders more) := consSomeForDocs _ _
-        _ = List.consSome (second.holder.map Holder.forDocs) (wordsHolders others) := rewrite holder, restHolders
-        _ = (List.consSome second.holder (others.filterMap Word.holder)).map Holder.forDocs :=
-          (consSomeForDocs _ _).flipped
-        _ = wordsHolders [second, ..others] := byComputing
+      let holdersHere: wordsHolders [first, ..more] = wordsHolders [second, ..others] :=
+        calc wordsHolders [first, ..more]
+          _ = (List.consSome first.holder (more.filterMap Word.holder)).map Holder.forDocs := byComputing
+          _ = List.consSome (first.holder.map Holder.forDocs) (wordsHolders more) := consSomeForDocs _ _
+          _ = List.consSome (second.holder.map Holder.forDocs) (wordsHolders others) := rewrite holder, restHolders
+          _ = (List.consSome second.holder (others.filterMap Word.holder)).map Holder.forDocs :=
+            (consSomeForDocs _ _).flipped
+          _ = wordsHolders [second, ..others] := byComputing
       (viewsHere, holdersHere)
 
 theorem itemsKeepAll ∀ (items: List Expr) (item: Bool)
@@ -480,12 +480,12 @@ theorem sourceComments ∀ (source: Text) (lexed: Lexed) (parsed: SourceFile)
       Eq.trans (groupWordsConcat (groupsOf lexed.settledOnce.leaves)) (rewrite groupsConcat lexed.settledOnce.leaves)
   let (leavesEq, endEq) := bareSettles lexed alphabet plain
   let dropped := dropF [] lexed.settledOnce.leaves
-  let bareWords: wordsOf lexed.settledOnce.leaves = wordsOf lexed.settledBare.leaves := calc wordsOf
-      lexed.settledOnce.leaves
-    _ = wordsOf dropped := (wordsOfDropF [] lexed.settledOnce.leaves).flipped
-    _ = wordsOf (dropped.map Leaf.unstarted) := (wordsOfUnstarted dropped).flipped
-    _ = wordsOf (lexed.settledBare.leaves.map Leaf.unstarted) := rewrite leavesEq
-    _ = wordsOf lexed.settledBare.leaves := wordsOfUnstarted lexed.settledBare.leaves
+  let bareWords: wordsOf lexed.settledOnce.leaves = wordsOf lexed.settledBare.leaves :=
+    calc wordsOf lexed.settledOnce.leaves
+      _ = wordsOf dropped := (wordsOfDropF [] lexed.settledOnce.leaves).flipped
+      _ = wordsOf (dropped.map Leaf.unstarted) := (wordsOfUnstarted dropped).flipped
+      _ = wordsOf (lexed.settledBare.leaves.map Leaf.unstarted) := rewrite leavesEq
+      _ = wordsOf lexed.settledBare.leaves := wordsOfUnstarted lexed.settledBare.leaves
   let (tidyWords, tidyEnd) := commaKeepsComments parsed within
   let tidied: (parsed.tidy1.decls.map Decl.words).concat = wordsOf lexed.settledBare.leaves :=
     calc (parsed.tidy1.decls.map Decl.words).concat
@@ -500,13 +500,13 @@ theorem sourceComments ∀ (source: Text) (lexed: Lexed) (parsed: SourceFile)
     _ = lexed.settledBare.end.comments := rewrite endEq
   let (views, holders) :=
     lexedWords lexed.settledBare (settledCommasBare { lexed | leaves = withoutLastCommas [] lexed.leaves })
-  let viewsHere: unheaded lexed.settledBare.commentViews = fileViews parsed.tidy1 := calc unheaded
-      lexed.settledBare.commentViews
-    _ = unheaded (wordsViews (wordsOf lexed.settledBare.leaves) ++ lexed.settledBare.end.comments.views) :=
-      rewrite views
-    _ = unheaded (wordsViews (parsed.tidy1.decls.map Decl.words).concat ++ parsed.tidy1.end.views) :=
-      rewrite tidied, ended
-    _ = fileViews parsed.tidy1 := byComputing
+  let viewsHere: unheaded lexed.settledBare.commentViews = fileViews parsed.tidy1 :=
+    calc unheaded lexed.settledBare.commentViews
+      _ = unheaded (wordsViews (wordsOf lexed.settledBare.leaves) ++ lexed.settledBare.end.comments.views) :=
+        rewrite views
+      _ = unheaded (wordsViews (parsed.tidy1.decls.map Decl.words).concat ++ parsed.tidy1.end.views) :=
+        rewrite tidied, ended
+      _ = fileViews parsed.tidy1 := byComputing
   let holdersHere: lexed.settledBare.holders.map Holder.forDocs = fileHolders parsed.tidy1 :=
     calc lexed.settledBare.holders.map Holder.forDocs
       _ = wordsHolders (wordsOf lexed.settledBare.leaves) := holders
@@ -543,12 +543,12 @@ theorem outputComments ∀ (file: SourceFile)
     _ = ((groupsOf settledLeaves).map codeWords).concat := (groupWordsConcat (groupsOf settledLeaves)).flipped
     _ = (file.calmTop.decls.map Decl.words).concat := rewrite words
   let (views, holders) := lexedWords file.lexed.settled (settledCommasBare file.lexed)
-  let viewsHere: unheaded file.lexed.settled.commentViews = fileViews file.calmTop := calc unheaded
-      file.lexed.settled.commentViews
-    _ = unheaded (wordsViews (wordsOf settledLeaves) ++ file.lexed.settled.end.comments.views) := rewrite views
-    _ = unheaded (wordsViews (file.calmTop.decls.map Decl.words).concat ++ file.calmTop.end.views) :=
-      rewrite joined, ends
-    _ = fileViews file.calmTop := byComputing
+  let viewsHere: unheaded file.lexed.settled.commentViews = fileViews file.calmTop :=
+    calc unheaded file.lexed.settled.commentViews
+      _ = unheaded (wordsViews (wordsOf settledLeaves) ++ file.lexed.settled.end.comments.views) := rewrite views
+      _ = unheaded (wordsViews (file.calmTop.decls.map Decl.words).concat ++ file.calmTop.end.views) :=
+        rewrite joined, ends
+      _ = fileViews file.calmTop := byComputing
   let holdersHere: file.lexed.settled.holders.map Holder.forDocs = fileHolders file.calmTop :=
     calc file.lexed.settled.holders.map Holder.forDocs
       _ = wordsHolders (wordsOf settledLeaves) := holders
@@ -583,11 +583,11 @@ theorem formatKeepsComments1 ∀ (source out: Text) (lexed lexedOut: Lexed)
   let (outViews, outHolders) := outputComments file facts declsUnreturned unreturned
   let (fileWithin, _, _, fileLexical, _) := facts
   let (topViews, topHolders) := calmTopKeeps file fileWithin fileLexical
-  let viewsKept: unheaded lexedD.settledBare.commentViews = unheaded file.lexed.settled.commentViews := calc unheaded
-      lexedD.settledBare.commentViews
-    _ = fileViews file := sourceViews
-    _ = fileViews file.calmTop := topViews.flipped
-    _ = unheaded file.lexed.settled.commentViews := outViews.flipped
+  let viewsKept: unheaded lexedD.settledBare.commentViews = unheaded file.lexed.settled.commentViews :=
+    calc unheaded lexedD.settledBare.commentViews
+      _ = fileViews file := sourceViews
+      _ = fileViews file.calmTop := topViews.flipped
+      _ = unheaded file.lexed.settled.commentViews := outViews.flipped
   let holdersKept: lexedD.settledBare.holders.map Holder.forDocs = file.lexed.settled.holders.map Holder.forDocs :=
     calc lexedD.settledBare.holders.map Holder.forDocs
       _ = fileHolders file := sourceHolders

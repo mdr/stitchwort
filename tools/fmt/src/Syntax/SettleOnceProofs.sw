@@ -672,14 +672,11 @@ def trimChars (chars: List Char): List Char := (chars.reverse.dropWhile (char =>
 theorem trimCharsSecond ∀ (first second: Char) (rest: List Char)
     (stops: (second == ' ') = False):
     trimChars [first, second, ..rest] = [first, second, ..trimChars rest] :=
-  let reversed: [first, second, ..rest].reverse = rest.reverse ++ [second, first] := calc [
-    first,
-    second,
-    ..rest
-  ].reverse
-    _ = [second, ..rest].reverse ++ [first] := List.reverseCons first [second, ..rest]
-    _ = (rest.reverse ++ [second]) ++ [first] := rewrite List.reverseCons second rest
-    _ = rest.reverse ++ [second, first] := List.appendAssoc rest.reverse [second] [first]
+  let reversed: [first, second, ..rest].reverse = rest.reverse ++ [second, first] :=
+    calc [first, second, ..rest].reverse
+      _ = [second, ..rest].reverse ++ [first] := List.reverseCons first [second, ..rest]
+      _ = (rest.reverse ++ [second]) ++ [first] := rewrite List.reverseCons second rest
+      _ = rest.reverse ++ [second, first] := List.appendAssoc rest.reverse [second] [first]
   calc trimChars [first, second, ..rest]
     _ = ((rest.reverse ++ [second, first]).dropWhile (char => char == ' ')).reverse := rewrite reversed
     _ = (rest.reverse.dropWhile (char => char == ' ') ++ [second, first]).reverse :=

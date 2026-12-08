@@ -1459,13 +1459,13 @@ theorem relBare ∀ (leaves: List Leaf): DropRel (withoutLastCommas [] leaves) (
     dropRelOfRev (withMarkedR [] leaves) (withoutR [] leaves) eq.flipped bare
 
 --| Making the last commas bare keeps every token.
-theorem tokensBare ∀ (leaves: List Leaf): tokens (withBareLastCommas [] leaves) = tokens leaves := calc tokens
-  (withBareLastCommas [] leaves)
-  _ = tokens ((withBareR [] leaves).reverseOnto []) := rewrite withBareFromR [] leaves
-  _ = (tokens (withBareR [] leaves)).reverseOnto [] := tokensReverseOnto (withBareR [] leaves) []
-  _ = (tokens (leaves.reverseOnto [])).reverseOnto [] := rewrite withBareRTokens [] leaves
-  _ = ((tokens leaves).reverseOnto []).reverseOnto [] := rewrite tokensReverseOnto leaves []
-  _ = tokens leaves := List.reverseReverse (tokens leaves)
+theorem tokensBare ∀ (leaves: List Leaf): tokens (withBareLastCommas [] leaves) = tokens leaves :=
+  calc tokens (withBareLastCommas [] leaves)
+    _ = tokens ((withBareR [] leaves).reverseOnto []) := rewrite withBareFromR [] leaves
+    _ = (tokens (withBareR [] leaves)).reverseOnto [] := tokensReverseOnto (withBareR [] leaves) []
+    _ = (tokens (leaves.reverseOnto [])).reverseOnto [] := rewrite withBareRTokens [] leaves
+    _ = ((tokens leaves).reverseOnto []).reverseOnto [] := rewrite tokensReverseOnto leaves []
+    _ = tokens leaves := List.reverseReverse (tokens leaves)
 
 -- Deleting a last comma moves no token, line starts aside: a comma that starts its line gives its line start to the
 -- closer after it (`commaDeleted`).

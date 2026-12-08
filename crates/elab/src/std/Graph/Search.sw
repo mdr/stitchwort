@@ -1493,7 +1493,7 @@ theorem Graph.visitSize ∀ [auto ord: Ord v] (depth: Nat) (edges: List (v, Nat)
           arithmetic [after, inserted]
 
 --| Visiting edges keeps what was on the list on it.
-theorem Graph.visitListed∀ [auto ord: Ord v] (depth: Nat) (edges: List (v, Nat)) (settled: Map v Nat)
+theorem Graph.visitListed ∀ [auto ord: Ord v] (depth: Nat) (edges: List (v, Nat)) (settled: Map v Nat)
     (next: List v) (vertex: v)
     (member: vertex ∈ next):
     vertex ∈ (Graph.visitEdges depth edges settled next).snd :=

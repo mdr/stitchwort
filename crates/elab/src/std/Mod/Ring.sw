@@ -187,18 +187,18 @@ theorem Mod.eqNegOfAddEqZero ∀ [n: Nat] (i j: Mod n) (h: i + j = Mod.zero): i 
   _ = -j := Mod.zeroAdd (-j)
 
 --| `(i + 1) * (i - 1) = i * i - 1`, with the subtraction written as adding `-1`.
-theorem Mod.mulSelfSubOne ∀ [n: Nat] (i: Mod n): (i + Mod.one) * (i + -Mod.one) = i * i + -Mod.one := calc (i + Mod.one)
-  * (i + -Mod.one)
-  _ = i * (i + -Mod.one) + Mod.one * (i + -Mod.one) := Mod.addMul i Mod.one (i + -Mod.one)
-  _ = (i * i + i * -Mod.one) + (i + -Mod.one) :=
-    Eq.cong2 Mod.add (Mod.mulAdd i i (-Mod.one)) (Mod.oneMul (i + -Mod.one))
-  _ = (i * i + -i) + (i + -Mod.one) :=
-    Eq.cong (t => (i * i + t) + (i + -Mod.one)) (Eq.trans (Mod.mulNeg i Mod.one) (Eq.cong Mod.neg (Mod.mulOne i)))
-  _ = i * i + (-i + (i + -Mod.one)) := Mod.addAssoc (i * i) (-i) (i + -Mod.one)
-  _ = i * i + ((-i + i) + -Mod.one) := Eq.cong (t => i * i + t) (Mod.addAssoc (-i) i (-Mod.one)).flipped
-  _ = i * i + (Mod.zero + -Mod.one) :=
-    Eq.cong (t => i * i + (t + -Mod.one)) (Eq.trans (Mod.addComm (-i) i) (Mod.addNeg i))
-  _ = i * i + -Mod.one := Eq.cong (t => i * i + t) (Mod.zeroAdd (-Mod.one))
+theorem Mod.mulSelfSubOne ∀ [n: Nat] (i: Mod n): (i + Mod.one) * (i + -Mod.one) = i * i + -Mod.one :=
+  calc (i + Mod.one) * (i + -Mod.one)
+    _ = i * (i + -Mod.one) + Mod.one * (i + -Mod.one) := Mod.addMul i Mod.one (i + -Mod.one)
+    _ = (i * i + i * -Mod.one) + (i + -Mod.one) :=
+      Eq.cong2 Mod.add (Mod.mulAdd i i (-Mod.one)) (Mod.oneMul (i + -Mod.one))
+    _ = (i * i + -i) + (i + -Mod.one) :=
+      Eq.cong (t => (i * i + t) + (i + -Mod.one)) (Eq.trans (Mod.mulNeg i Mod.one) (Eq.cong Mod.neg (Mod.mulOne i)))
+    _ = i * i + (-i + (i + -Mod.one)) := Mod.addAssoc (i * i) (-i) (i + -Mod.one)
+    _ = i * i + ((-i + i) + -Mod.one) := Eq.cong (t => i * i + t) (Mod.addAssoc (-i) i (-Mod.one)).flipped
+    _ = i * i + (Mod.zero + -Mod.one) :=
+      Eq.cong (t => i * i + (t + -Mod.one)) (Eq.trans (Mod.addComm (-i) i) (Mod.addNeg i))
+    _ = i * i + -Mod.one := Eq.cong (t => i * i + t) (Mod.zeroAdd (-Mod.one))
 
 --| If `x * y = 1` then `y ^ e * x ^ e = 1`: powers of inverses are inverses.
 theorem Mod.powMulInv ∀ [n: Nat] (x y: Mod n) (h: x * y = Mod.one) (e: Nat): Mod.pow y e * Mod.pow x e = Mod.one :=

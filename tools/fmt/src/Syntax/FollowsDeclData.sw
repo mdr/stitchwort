@@ -1035,12 +1035,12 @@ theorem followsDeclarationRefusal ∀ (rule: ExpressionRule) (alts: AltPatternFo
     (attributeses: List.All2 AttributeGroupAlike attributes attributesTwin) (next: Option Tok):
     Parse.Follows SameCode DeclsAlike (() => declarationRefusal seen modes attributes next) (() =>
       declarationRefusal seen modes attributesTwin next) :=
-  let refused: attributesRefused attributes next = attributesRefused attributesTwin next := calc attributesRefused
-      attributes next
-    _ = attributesRefused (walkAttributes blankPure attributes) next := attributesRefusedDeaf attributes next
-    _ = attributesRefused (walkAttributes blankPure attributesTwin) next :=
-      rewrite walkAttributesAlike attributes attributesTwin attributeses
-    _ = attributesRefused attributesTwin next := Eq.flipped (attributesRefusedDeaf attributesTwin next)
+  let refused: attributesRefused attributes next = attributesRefused attributesTwin next :=
+    calc attributesRefused attributes next
+      _ = attributesRefused (walkAttributes blankPure attributes) next := attributesRefusedDeaf attributes next
+      _ = attributesRefused (walkAttributes blankPure attributesTwin) next :=
+        rewrite walkAttributesAlike attributes attributesTwin attributeses
+      _ = attributesRefused attributesTwin next := Eq.flipped (attributesRefusedDeaf attributesTwin next)
   rewrite refused then
     match attributesRefused attributesTwin next with
       | Some message => followsFatalAny _ (() => Syntax.fatal message)

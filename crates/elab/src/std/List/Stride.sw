@@ -291,11 +291,10 @@ theorem List.everyNthFromRangeFrom ∀ (p n s: Nat):
 
 --| Keeping every `p`-th number of `a ..< b` is `List.stepRange a b p`; the right side
 --| builds only the numbers it keeps.
-theorem List.everyNthRange ∀ (a b p: Nat): List.everyNth (List.range a b) p = List.stepRange a b p := calc List.everyNth
-  (List.range a b)
-  p
-  _ = List.everyNthFrom p (List.rangeFrom (b - a) a) := byComputing
-  _ = List.stepRange a b p := List.everyNthFromRangeFrom p (b - a) a
+theorem List.everyNthRange ∀ (a b p: Nat): List.everyNth (List.range a b) p = List.stepRange a b p :=
+  calc List.everyNth (List.range a b) p
+    _ = List.everyNthFrom p (List.rangeFrom (b - a) a) := byComputing
+    _ = List.stepRange a b p := List.everyNthFromRangeFrom p (b - a) a
 
 test "List.everyNthRange" :=
   List.everyNth (List.range 2 11) 4 == List.stepRange 2 11 4

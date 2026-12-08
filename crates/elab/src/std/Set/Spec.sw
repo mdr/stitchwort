@@ -435,7 +435,7 @@ theorem Set.anyOfMem ∀ [auto ord: Ord k] (s: Set k) (p: k → Bool) (x: k)
     (List.anyReads (Map.toList s.items) (e => p e.fst)).backward
       (((x, ()), (Set.containsToList s x).forward held, passes))
 
-theorem Set.isSubsetElim∀ [auto ord: Ord k] (a b: Set k)
+theorem Set.isSubsetElim ∀ [auto ord: Ord k] (a b: Set k)
     (h: Set.isSubset a b = True) (key: k)
     (inA: key ∈ a):
     key ∈ b :=
@@ -856,7 +856,7 @@ theorem Set.removeSmaller ∀ [auto ord: Ord k] (set: Set k) (key: k)
   arithmetic
 
 --| A set that isn't empty has an element.
-theorem Set.memOfNotEmpty∀ [auto ord: Ord k] (s: Set k) (notEmpty: s.isEmpty = False): ∃ (x: k) => x ∈ s :=
+theorem Set.memOfNotEmpty ∀ [auto ord: Ord k] (s: Set k) (notEmpty: s.isEmpty = False): ∃ (x: k) => x ∈ s :=
   Map.memOfNotEmpty s.items notEmpty
 
 --| A set with an element isn't empty.
