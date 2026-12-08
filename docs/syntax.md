@@ -1735,10 +1735,12 @@ take by `rewrite`, `match` or `cases`, and `countFresh.eq2.ifFalse (b) (rest)
   went over the kernel's step budget.
   Naming one is `E-NO-EQUATION` with the reason.
 - **Where they are listed.** `stitchwort doc f` has an **Equations** section
-  before the theorems: each statement with the line of its arm (`[stuck]`
+  before the theorems: each statement with the line of its arm and, after it, `takes (x: Nat)
+  (xs: List Nat)`: the leading parameters the statement leaves out, named and
+  in the order a call passes them (SW-6250) (`[stuck]`
   marks the ones whose left side doesn't compute), then the equations that
   weren't generated and why; `--json` has `equations` with `total`, `shown`
-  (`name`, `statement`, `line`, `file`, `stuck`), `skipped` (`name`,
+  (`name`, `statement`, `parameters`, `line`, `file`, `stuck`), `skipped` (`name`,
   `reason`) and `command`. At most 16 are shown. `search` lists them like any
   theorem, after the written theorems of the same relation and place, with
   `"generated": true` in JSON (and `· generated` in the text). Hover on a

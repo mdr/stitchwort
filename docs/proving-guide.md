@@ -1072,6 +1072,10 @@ scratch file on 19 Nov 2026).
   the `match` replaced it. Use `found` as it is. (The example's `True` arm
   gets `W-UNREACHABLE`, since `found` is already `None = Some m` there; that
   is a warning, not a failure.) §4, `E-REWRITE-NOTHING`, has the example file.
+  The same goes for a generated equation (`rewrite classify.eq.none xs r at
+  found`) whose left side computes to a term with the scrutinee in it: the
+  error says `found` was already refined by the `match`
+  (`examples/reject/rewrite-equation-refined-by-match.sw`, SW-6257).
 
   ```
   theorem asIs (n: Nat) (m: Nat) (found: pick n = Some m): n = m :=

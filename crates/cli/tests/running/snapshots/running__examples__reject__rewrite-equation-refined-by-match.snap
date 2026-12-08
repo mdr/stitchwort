@@ -1,0 +1,40 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ reject/rewrite-equation-refined-by-match.sw:10:11 ]
+    │
+ 10 │   | [x, ..rest] => Some x
+    │           ──┬─  
+    │             ╰─── `rest` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+[E-REWRITE-NOTHING] Error: `rewrite` found no `classify xs` in the type of `found`
+    ╭─[ reject/rewrite-equation-refined-by-match.sw:17:38 ]
+    │
+ 12 │ ╭─▶ def classify (xs: List Nat): Option Nat := match r: first xs with
+    ┆ ┆   
+ 14 │ ├─▶   | Some n => Some (n + 1)
+    │ │                                
+    │ ╰──────────────────────────────── this `match`
+    │ 
+ 16 │     theorem classifyNone ∀ (xs: List Nat) (found: classify xs = Some 3): True := match r: first xs with
+    │                                                                                           ────┬───  
+    │                                                                                               ╰───── this `match` replaced `first xs` with `None`
+ 17 │       | None => Void.impossible (rewrite classify.eq.none xs r at found then Option.noneNotSome 3 found)
+    │                                          ──────────┬──────────  
+    │                                                    ╰──────────── looking for `classify xs`
+    │     
+    │     Note 1: `classify xs` computes to a term with `first xs` in it, which the `match` replaced with `None` in the goal and in the hypotheses: the equation fits what they said before the `match`, so a hypothesis it would have rewritten is already refined: use it as it is
+    │     
+    │     Note 2: to replace the right side by the left, write `rewrite <- …`
+    │     
+    │     Note 3: `found`: `None = Some 3`
+    │     
+    │     Note 4: the search compares what terms compute to: it looked for `(match first xs with …)`, what `classify xs` computes to, in what the type of `found` computes to
+    │     
+    │     Note 5: `(match …)` is a `match` written inside `classify`, marked "this `match`" above; the compiler turned it into a function that source can't name. The same `match` written again can be that function, but only if it is alike in every arm and captures the same variables (a `let` or parameter in scope before the copy that the original didn't see makes it another), and the original is in a definition this declaration names; otherwise it is another such function, equal to it only if neither calls the definition it's written in. To state a lemma about it, make it a local `def` in its arm and refer to it as `owner.name`, where `owner` is the definition it is written in (docs/syntax.md, "Proving things about a definition with an inner `match`")
+────╯

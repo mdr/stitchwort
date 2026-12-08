@@ -371,3 +371,26 @@ fn search_matches_explicit_binders_against_implicit_ones() {
     assert!(names.contains(&"Std.DecEq.falseOfNe"), "{names:?}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// An equation's line names its parameters in call order, which its
+/// statement leaves out (SW-6250).
+#[test]
+fn doc_names_an_equations_parameters_in_order() {
+    let dir = folder("parameters");
+    let source = "\
+import Std (Nat, List)
+
+def f: List Nat → Nat
+  | [] => 0
+  | [x, ..xs] => x
+";
+    std::fs::write(dir.join("a.sw"), source).unwrap();
+    let (code, out, err) = run("doc", &dir, &["f", "a.sw"]);
+    assert_eq!(code, 0, "{out}\n{err}");
+    assert!(out.contains("f [] = 0   (a.sw:4)\n"), "{out}");
+    assert!(
+        out.contains("f [x, ..xs] = x   (a.sw:5)   takes (x: Nat) (xs: List Nat)\n"),
+        "{out}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
