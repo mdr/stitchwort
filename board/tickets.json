@@ -47752,7 +47752,7 @@
     {
       "id": 6290,
       "title": "[DeepSeek] docs/syntax.md: say clause definitions write the type as A → B → C, not named parameters (E-ARITY 'arms need an argument after the colon' otherwise)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
