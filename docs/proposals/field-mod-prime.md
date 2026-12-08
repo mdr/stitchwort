@@ -80,7 +80,7 @@ Five files in a scratch project, checked with `target/release/stitchwort` at `20
 |---|---|
 | `instance instFieldMod [p: Nat] [auto prime: Nat.Prime p]: Field (Mod p)` | `E-INSTANCE-CONTEXT`, as quoted in §1 |
 | `Mod.field prime` as a `def` (names without the `Mod.` prefix, since a program can't add to std's namespace), with `invOrZero`, `invZero` by `byComputing`, `mulInv` from `Mod.invPrime` in four lines | checks, no errors |
-| A generic `solve [auto field: Field k]` and a `VectorSpace` function, called with `[field := Mod.field sevenPrime]` and `[space := VectorSpace.ofField [field := …]]` at `Mod 7` | tests pass |
+| A generic `solve [auto field: Field k]` and a `VectorSpace` function, called with `[field := Mod.field sevenPrime]` and `[vectorSpace := VectorSpace.ofField [field := …]]` at `Mod 7` | tests pass |
 | A run-time modulus: `if prime: Nat.isPrime p then solve [field := Mod.field (Nat.primeOfIsPrime p prime)] …` | test passes (11 is a field, 12 gives `None`) |
 | `theorem: Nat.Prime 998244353 := Nat.primeOfIsPrime 998244353 byComputing`, and the same for 1000000007 | 4.1 s and 4.3 s against 2.7 s for `Nat.Prime 7`, `check --no-cache`: about 1.5 s to decide a 30-bit prime |
 
@@ -224,7 +224,7 @@ implementer is trusted. Both of those accept a composite modulus silently; (b) r
 
   ```
   let field := Mod.field prime
-  Linear.solve [field := field] [space := VectorSpace.ofField [field := field]] equations
+  Linear.solve [field := field] [vectorSpace := VectorSpace.ofField [field := field]] equations
   ```
 
   Sound (the proof is an argument), coherent (both names are the same term). Cost: about 15
@@ -265,7 +265,7 @@ After step 1 (c2):
 def solveModPrime (p: Nat) (prime: Nat.Prime p) (equations: List (LinearEquation Var (Mod p) (Mod p))):
     Option (Map Var (Mod p)) :=
   let field := Mod.field prime
-  Linear.solve [field := field] [space := VectorSpace.ofField [field := field]] equations
+  Linear.solve [field := field] [vectorSpace := VectorSpace.ofField [field := field]] equations
 ```
 
 After step 2 (b), D4014 yes:
@@ -318,7 +318,7 @@ exactly when a proof that `p` is prime can be found?** [rec: yes]
 - *The problem.* `Mod p` is a field only for prime `p`, but an instance can only ask for
   other interfaces, so std can't say "`Mod p` is a field when `p` is prime". Code over a
   prime modulus has to pass the field by hand at every generic call (`Linear.solve [field :=
-  …] [space := …]`).
+  …] [vectorSpace := …]`).
 - *The change.* `instance Mod.instField [p: Nat] [auto prime: Nat.Prime p]: Field (Mod p)`
   becomes legal: the proof is looked for as any `[auto h: P]` argument is (a hypothesis in
   scope, a passed `if Nat.isPrime p` test, or a decision procedure), and if none is found
