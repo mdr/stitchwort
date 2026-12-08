@@ -1,6 +1,6 @@
 namespace Aoc.Year2026.Day07
-import Std (Char, Fail, IO, Int, List, Option, Parse, Rat, Text)
-import Aoc.Common (Constraint, Inference, LinearEquation, Problem, Values, VectorSpace)
+import Std (Char, Fail, IO, Int, List, Option, Parse, Rat, Text, VectorSpace)
+import Aoc.Common (Constraint, Inference, LinearEquation, Problem, Values)
 
 def main(): {IO, Fail} () :=
   let instructions := IO.readAll() |> parseInstructions
@@ -85,7 +85,7 @@ instance Place.instSub: Sub Place := { add = Place.instAdd, sub = Place.minus, a
 
 instance Place.instNeg: Neg Place := { sub = Place.instSub, neg = Place.negate, addNeg = Place.negatePlus }
 
-instance Place.instVectorSpace: VectorSpace Place := {
+instance Place.instVectorSpace: VectorSpace Place Rat := {
   neg = Place.instNeg,
   scale = Place.scale,
   scaleOne = place => Place.ext _ _ (algebra) (algebra),
@@ -100,7 +100,7 @@ def Place.whole (place: Place): Option (Int, Int) :=
 
 --| The instruction as an equation on places: `at` fixes the location, `from` fixes its
 --| difference from the origin, and a midpoint doubled is the two ends added.
-def Instruction.equation (instruction: Instruction): LinearEquation LocationName Place :=
+def Instruction.equation (instruction: Instruction): LinearEquation LocationName Rat Place :=
   let location := instruction.location
   match instruction.description with
     | At place => LinearEquation.fromTerms [(location, 1)] place
