@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: `Scaling.instInt` gives `Scaling Int Int [origin := Origin.instInt]`, but `Scaling Int Int [origin := one]` is needed
+    ╭─[ reject/instance-dictionary-given-differs.sw:19:19 ]
+    │
+ 19 │ def useIt: Int := viaOne 3
+    │                   ────┬───  
+    │                       ╰───── this needs `Scaling Int Int [origin := one]`
+    │ 
+    │ Note: `Scaling`'s parameters after the first are determined by the instance found for the first
+────╯

@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-INSTANCE-NONE] Error: no `Scaling` instance for `Bool`
+    ╭─[ reject/instance-dictionary-unknown-scalar.sw:12:26 ]
+    │
+ 12 │ def h (x: Bool): Bool := Scaling.scale 2 x
+    │                          ────────┬────────  
+    │                                  ╰────────── this needs `Scaling Bool _k`
+    │ 
+    │ Note: an instance of `Scaling` for `Bool` can be declared in `Main`
+────╯

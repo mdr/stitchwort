@@ -47788,7 +47788,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Note docs/proposals/error-retry-cost.md merged 8 Dec; D4011-D4013 on the decisions page. unfold_path::retried did not fire in the repro (SW-6256 inferred it).",
+      "body": "Note docs/proposals/error-retry-cost.md merged 8 Dec; D4011-D4013 on the decisions page. unfold_path::retried did not fire in the repro (SW-6256 inferred it).\n\nSW-6299 (8 Dec): the root ×3 is match_named + pure_first at the body root; pure_first's doubled fire is infer_inner running the expression in the empty row, failing, then check_special's run_after_plain running it again. A skip there halves pure_first fires; a stage-1 candidate under D4011.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": [
