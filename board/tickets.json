@@ -47718,7 +47718,7 @@
     {
       "id": 6288,
       "title": "[Sonnet] SW-6244's header-literal note fires on unrelated mismatches (guard-refined-written-in-arm, if-proof-untyped-let-mismatch say 'this literal defaulted to Nat' where Nat was right); match by type at the mismatch, not by printed text",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -47726,10 +47726,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Merged 8 Dec. Walks expected/found in parallel to the first difference; note only when it is the defaulted number type against another. Model result: Sonnet, worked, 12 min (est. 40).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "79623c902"
+      ]
     },
     {
       "id": 6289,
@@ -47742,7 +47744,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Merged 8 Dec. Induct had no hug; now shares match_hugs. tools/fmt has no Induct rule in its slices (to confirm with twin). Model result: Sonnet, worked, 6 min (est. 40).",
+      "body": "Merged 8 Dec. Induct had no hug; now shares match_hugs. tools/fmt has no Induct rule in its slices (to confirm with twin). Model result: Sonnet, worked, 6 min (est. 40).\n\ntwin: tools/fmt refuses match induct (outside slice 6a), so the formatters agree as required.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": [
