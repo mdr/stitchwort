@@ -1,5 +1,5 @@
 {
-  "next": 6342,
+  "next": 6347,
   "tickets": [
     {
       "id": 47,
@@ -48372,7 +48372,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "SW-6325 (8 Dec): std helpers alone take the plain removeNewlyCounted 6.7 s -> 0.17 s (measured); re-measure after SW-6342 before doing these elaborator items.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": []
@@ -48380,7 +48380,7 @@
     {
       "id": 6325,
       "title": "[Fable paper] Design note: reading a hypothesis back unfolded expands the quotient-respect proofs inside Map/Set operations (Quot.lift … (a1 a2 same => Quot.ind …)), making simple map terms hundreds of thousands of nodes; read proof positions back folded? Touches core read-back and term hashes; end state, soundness, cost (SW-6314 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -48388,10 +48388,12 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Note docs/proposals/quotient-readback.md merged 8 Dec; D4025 on the page (rec: no kernel change, std helpers + lint). Lanes SW-6342 (std), SW-6343 (AoC plain proofs), SW-6344 (lint), SW-6345 (profile). Finding SW-6346. equationHolds not helped (Rat is a record with proofs, not a quotient).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "a249671e8"
+      ]
     },
     {
       "id": 6326,
@@ -48650,6 +48652,86 @@
         "impact:low"
       ],
       "epic": "syntax-language",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6342,
+      "title": "[Sonnet] Std: Map's ten map-returning operations (insertWith, insert, remove, alter, adjust, map, filter, liftBinary, mapWithKey, mapMaybe) written as { raw = Map.xQuot … m.raw } with the lift as the helper's whole body so the checker keeps it folded (docs/proposals/quotient-readback.md stage 1); check Stream's two lifts; restate @[time] declarations (Map.insert, insertWith, Set/Time.sw give E-TIME-BOUND with a helper; stop and report if not declarable in std); re-record hashes and pins. Measured in the note: removeNewlyCounted plain 6.7 s -> 0.17 s",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:performance",
+        "impact:high"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6343,
+      "title": "[Sonnet] AoC: removeNewly* back to the plain proofs (244e36ac2^), SW-6311's workaround definitions removed, statements unchanged, perf-log entry; after SW-6342 (closes SW-6314's acceptance, supersedes most of SW-6324)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:refactor",
+        "impact:medium"
+      ],
+      "epic": "aoc-common",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6344,
+      "title": "[DeepSeek] Lint: a Quot.lift under a constructor (the shape that defeats lift-leaf folding), with examples (docs/proposals/quotient-readback.md; waits for D4025)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6345,
+      "title": "[Opus] Profile day 7 equationHolds and the solver proofs after SW-6342; pilot reading proof positions back as written (option a) on one reader if proof positions are over half (docs/proposals/quotient-readback.md stage 3)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:investigation",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6346,
+      "title": "[Sonnet] A W-DOC-LINK warning in a std file surfaces as E-STD-BROKEN and every project declaration then fails with unrelated-looking errors; make std doc-link warnings non-fatal or report once (SW-6325 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
       "body": "",
       "created": "2026-12-08",
       "updated": "2026-12-08",
