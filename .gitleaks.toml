@@ -1,0 +1,7 @@
+# Gitleaks: default rules, plus known false positives.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Benchmark settings in the performance log, not keys"
+regexes = ['''SW\d+_QUIET''']
