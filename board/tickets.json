@@ -47168,13 +47168,13 @@
     {
       "id": 6253,
       "title": "[Opus] lawfulOfPermits _ _ (lambda) as an argument: the propagator argument isn't solved from the expected type before the lambda is checked, giving E-UNSOLVED (SW-6242 finding; worked round with a separate theorem)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "bug"
       ],
-      "body": "",
+      "body": "Lane 8 Dec (Opus, ~50 min, est. 60): reproduced (SW-6242 inline form, E-UNSOLVED at lawfulOfPermits first _). Cause: propagation_plan compared the call result as written (Propagator.Lawful ?p ?h) with the goal computed; ?p.narrow s c against what X.narrow s c computes to fails, so no plan, and the lambda was checked with ?p unknown (a match inside cannot refine what mentions ?p; ?h solved in place to an unfolded form, so the end comparison cannot fill ?p from the arguments). Fix: after as_named, unify_by_unknown_arguments(written, named) (only when the plain comparison failed; solves only whole-argument unknowns). Test: examples/accept/lambda-after-expected-record-argument.sw (E-UNSOLVED before, checks after) + its hash snapshot; existing example hashes unchanged.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": []
