@@ -1,5 +1,5 @@
 {
-  "next": 6284,
+  "next": 6286,
   "tickets": [
     {
       "id": 47,
@@ -47145,16 +47145,18 @@
     {
       "id": 6252,
       "title": "[Opus] ¬∀ (x: T) => … is a parse error (E-PARSE expected an expression, found ∀); ¬ should take a binder like other prefix operators, or the error should suggest ¬(∀ …) (SW-6242 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "bug"
       ],
-      "body": "",
+      "body": "Merged 8 Dec. Rust side only; tools/fmt follows in SW-6284 (until then tools/fmt refuses ¬∀, accepting nothing less). Model result: Opus, worked, ~20 min (est. 40).",
       "created": "2026-12-08",
       "updated": "2026-12-08",
-      "commits": []
+      "commits": [
+        "27da6d51b"
+      ]
     },
     {
       "id": 6253,
@@ -47635,6 +47637,34 @@
       "commits": [
         "186c0a53a"
       ]
+    },
+    {
+      "id": 6284,
+      "title": "[Opus] tools/fmt reads and prints ¬∀ / ¬∃ as the Rust formatter does since SW-6252 (inside slices 4a, 4c, 6a): unaryNext in Syntax/Parser.sw takes a quantifier after ¬, and its proofs follow (readsUnaryNext ParseWalkLadder.sw, readsKeptUnaryNext ParseKept.sw, followsUnaryNext FollowsLadder.sw with AtomFacts/QuantifierFacts reshaped, runsUnary* ReadBackRuns.sw); twin harness not-quantifier mismatch clears. Never accept less; no top theorem changes",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "fmt"
+      ],
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6285,
+      "title": "[DeepSeek] Drop brackets SW-6252 made unneeded: ¬(∃ …) / ¬(∀ …) → ¬∃ / ¬∀ in std (Nat/Divides.sw:58, List/Filter.sw:192,282, others by grep); aoc/ left to the AoC session (list its spots in the report)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "sweep"
+      ],
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
     }
   ]
 }
