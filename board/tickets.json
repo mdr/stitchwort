@@ -46795,13 +46795,13 @@
     {
       "id": 6230,
       "title": "[Opus] Check: Rat at an export: proof fields check nothing at the JS boundary (D702), so JS could pass den 0 or unreduced and break == (rat-literals.md §12 stage 7)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "feature"
       ],
-      "body": "docs/proposals/rat-literals.md §12.7. Read first; if true, a checked codec as SafeNat has, or refuse at exports.",
+      "body": "docs/proposals/rat-literals.md §12.7. Read first; if true, a checked codec as SafeNat has, or refuse at exports.\n\n8 Dec (Opus lane): not a hole. Record proof fields are re-established by decision procedures at decode (records.md §11.3); Rat's denPos and reduced have them, so den 0 / unreduced from JS are StitchwortInputError naming arg and field (nested: path). Pinned by extract::rats_are_checked_at_the_boundary (fails with the emitter's field checks off). syntax.md's D702 sentence corrected (true inside a program, not at the boundary); Rat's JS shape documented. Other std records with proof fields: Graph, UndirectedGraph refused at exports (E-EXPORT, no decision procedure); Mod n and Fin/ExitStatus refused (non-type parameter / indexed family); SafeNat, SafeInt, Float have their own codecs; Iso, Decidable, Map internals not exportable data.\n",
       "created": "2026-12-07",
       "updated": "2026-12-08",
       "commits": []
