@@ -1,5 +1,5 @@
 {
-  "next": 6330,
+  "next": 6337,
   "tickets": [
     {
       "id": 47,
@@ -48434,7 +48434,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Widened by SW-6329 as cache stage 0: also run the mention-graph simulation over all of aoc and tools/fmt (verifier or Overmind scale). Scripts: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/keep-6329/analyse.py, compare.py.",
       "created": "2026-12-08",
       "updated": "2026-12-08",
       "commits": []
@@ -48442,12 +48442,126 @@
     {
       "id": 6329,
       "title": "[Fable paper] Unified check-cache end state: recheck a minimal set as definitions change. Matt 8 Dec: \"yes, I do want you to trust the cache ... we need to get smarter at caching stuff. We should have a cache design that lets us check a fairly minimal set of things as definitions change. It feels we're not quite there yet. Can you figure out how to do it\". One design across namespace list (D4019, cache-namespace-list.md), proof records (D4020/D4022, declaration-cache.md), and definitions: fine-grained dependency graph with early cutoff (a rechecked definition whose interface/value hash is unchanged stops the cascade), red-green as in rustc/Salsa; staged lanes",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:design",
         "impact:high"
+      ],
+      "epic": "performance",
+      "body": "Note docs/proposals/cache-end-state.md merged 8 Dec. Stages: 0 SW-6328, 1 SW-6330, 2 SW-6331, 3 SW-6332, 4 SW-6333, 5 SW-6334 (D4023). Findings SW-6335, SW-6336; F3 verify-cache in stage 2; F2 noted. Probe: one helper edit changes 6 of 1,078 declarations (7 ms) vs 34 s rechecked today.",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": [
+        "42b792712"
+      ]
+    },
+    {
+      "id": 6330,
+      "title": "[Opus] Cache stage 1 (docs/proposals/cache-end-state.md): namespace-list questions (D4019, cache-namespace-list.md) built as the first use of the shared recorder; Opus review",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6331,
+      "title": "[Opus] Cache stage 2 (docs/proposals/cache-end-state.md): proof records with the blunt key (D4020-D4022), the walk, check --verify-cache, edit-sequence tests; settle SW-6321 by removing what a failed attempt declared; Fable review. After SW-6330",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6332,
+      "title": "[Opus] Cache stage 3 (docs/proposals/cache-end-state.md): the read recorder in shadow (exact read lists beside the blunt key, deciding nothing; would-hit counters; kernel accessor cost gate ~2%); Fable review. After SW-6331",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6333,
+      "title": "[Opus] Cache stage 4 (docs/proposals/cache-end-state.md): proofs hit by what they read once shadow counters are clean; library-name questions (D3989) decide. After SW-6332",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6334,
+      "title": "[Opus] Cache stage 5 (docs/proposals/cache-end-state.md): definition records, switched on only after shadow counts stay zero on Overmind runs; Fable review. Waits for D4023. After SW-6333",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6335,
+      "title": "[Sonnet] check --jobs: may_defer should have a threshold; Aoc.Common gets an interface pass (1.37 s cold) then its whole check (0.67 s) though only 16 of 242 declarations are theorems (0.03 s of proofs) (SW-6329 finding F1)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:performance",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-08",
+      "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6336,
+      "title": "[DeepSeek] hash --json --uses: separate statement mentions from proof mentions (statementUses), and list hash --json --uses under developer tools in docs/testing.md (SW-6329 findings F5, friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
       ],
       "epic": "performance",
       "body": "",
