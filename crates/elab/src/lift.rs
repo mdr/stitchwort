@@ -1200,6 +1200,18 @@ pub(crate) fn defs(term: &Term) -> impl Iterator<Item = DefId> + '_ {
     })
 }
 
+/// How the helper lifted from `draft` binds its capture of level `l`: a
+/// local definition keeps the variable's kind; a `match` can't be named in
+/// source, so it binds them all explicitly. A call made later from a
+/// [`Resolved`]'s captures (a `match` admitted early, `admitted_match`)
+/// applies each with this kind, or the kernel refuses it (SW-6316).
+fn capture_kind(draft: &Draft, l: usize) -> Icit {
+    match &draft.local {
+        Some(_) => draft.kinds[l],
+        None => Icit::Explicit,
+    }
+}
+
 /// How a draft is named in a message: "this `match`", or "`go`".
 fn described(draft: &Draft) -> String {
     match &draft.local {
@@ -1621,7 +1633,7 @@ impl Elaborator {
                     key: keys[i].clone(),
                     captures: ordered[i]
                         .iter()
-                        .map(|&l| (l, d.kinds[l], d.names[l].clone()))
+                        .map(|&l| (l, capture_kind(d, l), d.names[l].clone()))
                         .collect(),
                 });
                 continue;
@@ -1766,7 +1778,7 @@ impl Elaborator {
                     key: keys[i].clone(),
                     captures: ordered[i]
                         .iter()
-                        .map(|&l| (l, d.kinds[l], d.names[l].clone()))
+                        .map(|&l| (l, capture_kind(d, l), d.names[l].clone()))
                         .collect(),
                 });
             }
@@ -2817,12 +2829,7 @@ impl Elaborator {
                 )),
             })
         };
-        // A local definition's captures keep their kinds; a `match` can't be
-        // named in source, so its are all explicit.
-        let kind = |l: usize| match &draft.local {
-            Some(_) => draft.kinds[l],
-            None => Icit::Explicit,
-        };
+        let kind = |l: usize| capture_kind(draft, l);
         let k = ordered.len();
         let mut ty = into(&goal, n, k)?;
         let mut lam = into(&body, n, k)?;
