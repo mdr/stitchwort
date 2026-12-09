@@ -49425,7 +49425,7 @@
     {
       "id": 6384,
       "title": "[Opus] hidden_extenders (E-UNKNOWN-FIELD 'ns adds T.f; import it', crates/elab/src/scope.rs) reads the session's loaded scope (all_extensions_of), so it may differ alone vs whole project; use SW-6378's project-index Ending question. Also guard alias_fits/alias_members_answer by the member's own auto::visible (left from SW-6378's title) (SW-6378 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -49441,7 +49441,7 @@
     {
       "id": 6385,
       "title": "[Sonnet] Field hints from unimported namespaces (SW-6378) also offer constructors, record fields and interface methods ending in .f: record each key's kind in the project sketch and offer only functions (SW-6378 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
