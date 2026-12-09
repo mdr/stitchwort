@@ -49763,7 +49763,7 @@
     {
       "id": 6401,
       "title": "[Opus] Check cache: switch read-list reuse on — proofs, and definitions too: a declaration is reused when its text and the answers on its read list are unchanged (cache-end-state.md stages 4 and 5; Matt 9 Dec: smarter cache, no shadow stage)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -49771,7 +49771,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Lane (Opus), 9 Dec: stage 4 for proofs done in 566418cc7: a proof record is filed under the hash of its component's read list and found only when every answer holds, within and across namespaces; up to three lists kept per text so edit-and-undo hits. Day 7, body edit to Description.mentions (no proof reads it): 26/28 proofs elaborated, 6.52 s before; 0/28, 0.69 s after. --verify-cache after edit+undo: would_hit=927 agree=927 differ=0. Tests: check_cache:: (184) run once, the 14 shadow tests whose counts moved updated; proof_records + shadow rerun green. Stage 5 (definition records) NOT started: needs a per-component write-set encoder and a mid-namespace replay (data types, instances, equations, tests, module item state), beyond this lane; recommended as its own Opus lane with a Fable review, as the design's table has it.",
       "created": "2026-12-09",
       "updated": "2026-12-09",
       "commits": []
