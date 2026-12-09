@@ -1,5 +1,5 @@
 {
-  "next": 6355,
+  "next": 6358,
   "tickets": [
     {
       "id": 47,
@@ -48580,7 +48580,7 @@
     {
       "id": 6337,
       "title": "[Opus] equationHolds still 49.8M steps / 3.2 s after SW-6315 (target ~1 s): skip interfaces::refresh for a side with no unsolved unknowns in unifies_with_instances (~11.7M of the Between case's 37.9M); avoid the 6M of capped first tries by checking first whether a side is stuck on a ready dictionary's unknown; look at the other 9.8M (SW-6315 follow-up)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -48588,10 +48588,12 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Merged 9 Dec. Hotspot was ignorable_arguments re-reading 78K-node types 142x (10.8M); context_type_mentions memo (check.rs ~7135) reused when unknowns' solutions unchanged; shadow-checked 483 reuses, no diff. equationHolds 46.6M/2.89 s -> 36.0M/2.10 s; hashes unchanged on 12 examples; guard type_in_scope_cost. Leads 1-2 -> SW-6355 (hash risk). Model result: Opus, worked, 34 min (est. 45).",
       "created": "2026-12-08",
       "updated": "2026-12-09",
-      "commits": []
+      "commits": [
+        "85ee6ca6e"
+      ]
     },
     {
       "id": 6338,
@@ -48865,6 +48867,54 @@
     {
       "id": 6354,
       "title": "[Sonnet] Cache shadow small fixes (SW-6353 findings 7-12): Def Clone copies the read stamp; unproved_count/builtins/registry unmarked; start_reads replaces silently; verify-cache counter for records found but not compared; helper_keys/time_skips notes; answers computed at finish not at read; written counter / unchanged-list shortcut not firing; source-level accessor test; stop recording on unwind (docs/reviews/SW-6353-cache-stage-3.md)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6355,
+      "title": "[Opus] equationHolds leads 1-2 from SW-6337 (~11M of 36M steps): go straight to instance search when a side is stuck on a ready dictionary (skip the four 2M capped first tries) and skip refresh on a side with no unknowns; both may change which term solves a dictionary (Add.transport Place.iso vs Place.instAdd), so hashes may change: needs a D question to Matt (D3447 covers only hash-unchanged optimisations) with a hash-sweep measurement of how many hashes move",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:performance",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6356,
+      "title": "[Opus] Profile the kernel on examples/accept/large-type-in-scope-dictionaries.sw: 335 ms for one theorem (~40% of its time) (SW-6337 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:investigation",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6357,
+      "title": "[Sonnet] Tooling from SW-6337: a built-in per-call-site step report (like STITCHWORT_BIG_READBACK, for steps); docs/testing.md lines on timing one theorem (check --carry-over --only) and sampling a check run without &",
       "status": "backlog",
       "agent": "",
       "where": "",
