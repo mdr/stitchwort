@@ -49179,7 +49179,7 @@
     {
       "id": 6371,
       "title": "[Sonnet] Return Map/Set operations to their one-block definitions once the checker folds wrapped lifts (D4025, after SW-6369): remove the ten ...Quot helpers from SW-6342 and their +1 time constants; check removeNewlyShape etc. stay fast",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -49187,7 +49187,7 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "Helpers removed; Map/Set restored to pre-SW-6342 text and constants (Map.insertTimeAtMost +5, insertWithTimeAtMost +4, Set bounds -1, method-cost, AoC day 3 Cost.sw). Checked: Map.sw, Set/Time.sw, std tests Map (106) and Set (36), method-cost, Day03, import_cost, hash snapshots re-recorded. Aoc.Common removeNewly* proofs unchanged vs main (Counted 146 vs 144 ms).",
       "created": "2026-12-09",
       "updated": "2026-12-09",
       "commits": []
