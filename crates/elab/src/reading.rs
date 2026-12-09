@@ -356,12 +356,46 @@ fn written_head_args(g: &Ev, test: &Term) -> Option<(TestHead, Vec<(Term, usize)
 
 impl Elaborator {
     /// The reading filed under `polarity` and `head`, if any.
+    /// To the read recorder, [`crate::reads::Ask::Reading`] of the key:
+    /// the theorems filed under it, then a read of the one found.
     fn reading_for(&self, polarity: bool, head: TestHead) -> Option<(DefId, Rc<ReadingInfo>)> {
-        self.tables
-            .readings
-            .iter()
-            .find(|(_, r)| r.polarity == polarity && r.head == head)
-            .map(|(id, r)| (*id, Rc::clone(r)))
+        if crate::reads::on() {
+            let key = self.reading_head_key(head);
+            crate::reads::note(|| crate::reads::Ask::Reading(polarity, key), || [0; 32]);
+        }
+        let (id, _) = (self.tables.readings.rows_unrecorded().iter())
+            .find(|(_, r)| r.polarity == polarity && r.head == head)?;
+        let id = *id;
+        Some((id, Rc::clone(self.tables.readings.get(&id)?)))
+    }
+
+    /// `head` as [`crate::reads::Ask::Reading`] names it: a definition by
+    /// path, not a read of it.
+    pub(crate) fn reading_head_key(&self, head: TestHead) -> String {
+        match head {
+            TestHead::Def(f) => {
+                let paused = self.kernel.env.pause_reads();
+                let path = self.kernel.def(f).path().to_string();
+                self.kernel.env.resume_reads(paused);
+                path
+            }
+            TestHead::And => "&&".into(),
+            TestHead::Or => "||".into(),
+        }
+    }
+
+    /// The paths of the readings filed under `polarity` and the head
+    /// [`Self::reading_head_key`] gives `head`, among the theorems before
+    /// `below`, sorted: [`crate::reads::Ask::Reading`]'s answer.
+    pub(crate) fn readings_before(&self, polarity: bool, head: &str, below: usize) -> Vec<String> {
+        let mut found: Vec<String> = (self.tables.readings.rows_unrecorded().iter())
+            .filter(|(id, r)| {
+                id.0 < below && r.polarity == polarity && self.reading_head_key(r.head) == head
+            })
+            .map(|(id, _)| self.ev().def(*id).path().to_string())
+            .collect();
+        found.sort();
+        found
     }
 
     /// Files theorem `id`, written `@[reading]` at `at`, as a reading,
@@ -1909,7 +1943,12 @@ impl Elaborator {
             let Some(head) = prop_head(&prop) else {
                 return Ok(Vec::new());
             };
-            let mut instances: Vec<DefId> = (g.env.def_ids())
+            // To the read recorder the search is one scan, which reads only
+            // the instances it finds: the others are the session's, more
+            // than the module sees.
+            let ids = g.env.def_ids();
+            let paused = g.env.pause_reads();
+            let mut instances: Vec<DefId> = ids
                 .filter(|&id| {
                     g.def(id).instance()
                         && g.def(id).defined()
@@ -1918,6 +1957,7 @@ impl Elaborator {
                 })
                 .collect();
             instances.sort_by(|a, b| g.def(*a).path().cmp(g.def(*b).path()));
+            g.env.resume_reads(paused);
             let mut out = Vec::new();
             for instance in instances {
                 if decided(g, instance)?.as_ref().and_then(prop_head) == Some(head)

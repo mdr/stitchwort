@@ -65,6 +65,35 @@
 //!   are none, and they change only when an earlier component made a
 //!   library definition's equations first.
 //!
+//! **Searches asked as their result** (SW-6360). Four more readers, each
+//! a scan before, ask one question whose answer is what they find among
+//! the rows there were when the component started:
+//!
+//! - [`Ask::Reading`], the `@[reading]` theorems filed under a test's
+//!   head (`Elaborator::reading_for`), by path.
+//! - [`Ask::Deciders`], the decision procedures `auto` tries from the item
+//!   being checked (`auto::decision_procedures`), by path in order; each
+//!   is read when it is tried.
+//! - [`Ask::Test`], whether the namespace has a test of a name
+//!   (`E-DUPLICATE`).
+//! - [`Ask::AliasMembers`], the keys of a name whose owner is a definition
+//!   the module sees (`dot::alias_fits`): a key whose owner it doesn't see
+//!   is never a fit, so what is read of it is left off the list.
+//!
+//! And [`Ask::Opaque`]: a walk that looks for opaque definitions skips
+//! itself when the session has none (`opaque::none_opaque`), and asks
+//! whether the module sees one.
+//!
+//! **A scan reads nothing else.** A loop over the whole session (every
+//! definition, data type or key) reads more than the module sees; noting
+//! each of those as read would put the session's other namespaces on the
+//! list, so another session asking it would miss (day 7's lists of
+//! `Aoc.Common.Proofs` read `Aoc.Year2026.Day07.Description` when written
+//! after day 7 was loaded). Such a loop notes the scan, whose answer covers
+//! what the module sees, and pauses the recorders while it reads
+//! (`equation_notes.rs`, `records.rs`' field-name rule, `interfaces.rs`'
+//! hints, `reading.rs`' decision warnings).
+//!
 //! And one scan made a row read: `L-UNUSED-ABILITY`'s test of whether a
 //! definition is an interface's method (`lint_unused_ability.rs`) looks
 //! through the interfaces declaring it (`Tables::interfaces_declaring`),
@@ -79,7 +108,7 @@ use stitchwort_syntax::ast::Decl;
 
 /// Part of every list's key: a change to what a list holds, or to what
 /// the recorder records, bumps it.
-const SHADOW_FORMAT: u32 = 4;
+const SHADOW_FORMAT: u32 = 5;
 
 /// The prefix of a list's unit.
 const UNIT_PREFIX: &str = "sh.";
@@ -107,6 +136,8 @@ pub(crate) struct ShadowPending {
     /// before these, which no component changes (the tables only grow).
     abilities_at: usize,
     skips_at: usize,
+    /// How many tests there were: [`Ask::Test`] is answered from those.
+    tests_at: usize,
     /// Where the helper keys' log was: a key added since is the
     /// component's own ([`Ask::HelperKey`] is answered as before it).
     helper_keys_at: usize,
@@ -165,6 +196,11 @@ fn put_ask(out: &mut Vec<u8>, ask: &Ask) {
         Ask::Made(k) => (21, k.as_str(), 0),
         Ask::Abilities => (22, "", 0),
         Ask::Skips(s) => (23, s, 0),
+        Ask::Reading(polarity, head) => (24, head, usize::from(*polarity)),
+        Ask::Deciders(item) => (25, item, 0),
+        Ask::Test(name) => (26, name, 0),
+        Ask::AliasMembers(x) => (27, x, 0),
+        Ask::Opaque => (28, "", 0),
     };
     out.push(tag);
     out.extend_from_slice(&(n as u32).to_le_bytes());
@@ -230,6 +266,11 @@ impl Cursor<'_> {
             21 => Ask::Made(s),
             22 => Ask::Abilities,
             23 => Ask::Skips(s),
+            24 => Ask::Reading(n != 0, s),
+            25 => Ask::Deciders(s),
+            26 => Ask::Test(s),
+            27 => Ask::AliasMembers(s),
+            28 => Ask::Opaque,
             _ => return None,
         })
     }
@@ -352,6 +393,7 @@ impl Elaborator {
             instances_at: self.tables.instances.rows().position(),
             abilities_at: self.tables.abilities.count(),
             skips_at: self.tables.equation_skips.count(),
+            tests_at: self.tables.tests.count(),
             helper_keys_at: self.tables.helper_keys.position(),
         };
         match found {
@@ -472,6 +514,15 @@ impl Elaborator {
             match ask {
                 Ask::Abilities => *answer = self.abilities_answer(pending.abilities_at),
                 Ask::Skips(path) => *answer = self.skips_answer(path, pending.skips_at),
+                Ask::Reading(polarity, head) => {
+                    *answer = self.readings_answer(*polarity, head, base);
+                }
+                Ask::Deciders(item) => *answer = self.deciders_answer(item, base),
+                Ask::Test(name) => *answer = self.test_answer(name, pending.tests_at),
+                Ask::Opaque => *answer = self.opaque_answer(base),
+                Ask::AliasMembers(x) => {
+                    *answer = self.alias_members_answer(x, Some(&pending.names_at));
+                }
                 Ask::HelperKey(key) => {
                     let own = (self
                         .tables
@@ -628,6 +679,13 @@ impl Elaborator {
             }
             Ask::Abilities => self.abilities_answer(self.tables.abilities.count()),
             Ask::Skips(path) => self.skips_answer(path, self.tables.equation_skips.count()),
+            Ask::Reading(polarity, head) => {
+                self.readings_answer(*polarity, head, g.env.def_count())
+            }
+            Ask::Deciders(item) => self.deciders_answer(item, g.env.def_count()),
+            Ask::Test(name) => self.test_answer(name, self.tables.tests.count()),
+            Ask::AliasMembers(x) => self.alias_members_answer(x, None),
+            Ask::Opaque => self.opaque_answer(g.env.def_count()),
             Ask::HelperKey(k) => {
                 reads::answer_of([
                     &[u8::from(self.tables.helper_keys.contains_key(k.as_str()))][..],
@@ -736,6 +794,67 @@ impl Elaborator {
             .filter(|(f, ..)| &**g.def(*f).path() == path)
             .flat_map(|(_, suffix, why)| [suffix.as_str(), why.as_str()]);
         reads::answer_strs(found)
+    }
+
+    /// [`Ask::Reading`]'s answer: the readings filed under the key among
+    /// the theorems before `below`, by path.
+    fn readings_answer(&self, polarity: bool, head: &str, below: usize) -> Key {
+        let found = self.readings_before(polarity, head, below);
+        reads::answer_strs(found.iter().map(String::as_str))
+    }
+
+    /// [`Ask::Deciders`]' answer: the procedures `auto` tries from item
+    /// `item`, of the definitions before `below`, by path in order.
+    fn deciders_answer(&self, item: &str, below: usize) -> Key {
+        let found = crate::auto::deciders_before(self, item, below);
+        reads::answer_strs(found.iter().map(String::as_str))
+    }
+
+    /// [`Ask::Test`]'s answer: whether the namespace's first `upto` tests
+    /// have one called `name`.
+    fn test_answer(&self, name: &str, upto: usize) -> Key {
+        let tests = self.tables.tests.rows_unrecorded();
+        let from = self.unit.module.first_test.min(upto).min(tests.len());
+        let there = tests[from..upto.min(tests.len())]
+            .iter()
+            .any(|t| t.name == name);
+        reads::answer_of([&[u8::from(there)][..]])
+    }
+
+    /// [`Ask::AliasMembers`]' answer: the keys called `x` whose owner is a
+    /// definition the module can see, sorted, leaving out the keys
+    /// declared since `at` (the component's own).
+    fn alias_members_answer(&self, x: &str, at: Option<&crate::scope::NamesAt>) -> Key {
+        let mut keys: Vec<&String> = (self.scope.keys_unrecorded())
+            .filter(|k| {
+                k.rsplit_once('.')
+                    .is_some_and(|(owner, member)| member == x && self.alias_owner_visible(owner))
+            })
+            .filter(|k| at.is_none_or(|at| !self.scope.new_since(k, at)))
+            .collect();
+        keys.sort();
+        reads::answer_strs(keys.into_iter().map(String::as_str))
+    }
+
+    /// [`Ask::Opaque`]'s answer: whether a definition before `below` that
+    /// the module can see is opaque.
+    fn opaque_answer(&self, below: usize) -> Key {
+        let defs = self.kernel.env.defs();
+        let any = (0..below.min(defs.len()))
+            .any(|i| defs[i].opaque() && crate::auto::visible(self, DefId(i)));
+        reads::answer_of([&[u8::from(any)][..]])
+    }
+
+    /// Whether `owner` names a definition the module can see
+    /// (`auto::visible`), read without recording.
+    pub(crate) fn alias_owner_visible(&self, owner: &str) -> bool {
+        let Some((Global::Def(alias), _)) = self.scope.stored_unrecorded(owner) else {
+            return false;
+        };
+        let paused = self.kernel.env.pause_reads();
+        let seen = crate::auto::visible(self, *alias);
+        self.kernel.env.resume_reads(paused);
+        seen
     }
 
     /// The coarse question's answer (§4.4): everything the namespace

@@ -61,6 +61,7 @@ use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::check::{Ctx, builtin_ctor, builtin_data, builtin_def};
 use crate::interfaces::{self, Attempt};
+use crate::reads::Ask;
 use crate::{Elaborator, Global};
 
 type Result<T> = std::result::Result<T, Diagnostic>;
@@ -1571,17 +1572,51 @@ fn decidable(cx: &Ctx) -> Result<DataId> {
 /// remembered (`DecisionOrder`): the search runs for every `auto` argument,
 /// and sorting the library's definitions each time was most of its cost
 /// (SW-913).
+///
+/// To the read recorder this is one question, [`Ask::Deciders`] of the
+/// item being checked: the procedures declared before the component, by
+/// path in this order (`Elaborator::deciders_before`). Working the list out
+/// reads every candidate, and which of them a namespace's range holds
+/// depends on the session (SW-6362), so it reads nothing else; each
+/// procedure is read when it is tried.
 fn decision_procedures(cx: &Ctx, decidable: DataId) -> Result<Vec<DefId>> {
+    if crate::reads::on() {
+        let module = &cx.e.unit.module;
+        let item = module
+            .item
+            .map_or(String::new(), |i| module.items[i].name.clone());
+        crate::reads::note(|| Ask::Deciders(item), || [0; 32]);
+    }
+    let paused = cx.e.kernel.env.pause_reads();
+    let saved = crate::reads::take();
+    let found = procedures_before(cx, decidable, cx.e.unit.module.item, usize::MAX);
+    if let Some(saved) = saved {
+        crate::reads::resume(saved);
+    }
+    cx.e.kernel.env.resume_reads(paused);
+    found
+}
+
+/// [`decision_procedures`]' list as item `item` would see it, of the
+/// definitions before `below` only. Records nothing: the caller has the
+/// recorder off.
+pub(crate) fn procedures_before(
+    cx: &Ctx,
+    decidable: DataId,
+    item: Option<usize>,
+    below: usize,
+) -> Result<Vec<DefId>> {
     let g = cx.g();
     // Until the core has declared `DecEq`, every procedure is a candidate,
     // as before D163: the core's own uses of `==` come before it.
     let bootstrap = interfaces::dec_eq(cx.e).is_none();
-    let first_def = cx.e.unit.module.first_def.min(g.env.def_count());
+    let count = g.env.def_count().min(below);
+    let first_def = cx.e.unit.module.first_def.min(count);
     let earlier = earlier_candidates(cx.e, first_def, bootstrap);
-    let own = g.env.def_ids_from(first_def).rev();
+    let own = (first_def..count).rev().map(DefId);
     let mut found = Vec::new();
     for id in own.chain(earlier.iter().copied()) {
-        if !(g.def(id).instance() || bootstrap) || !cx.e.auto_eligible(id) {
+        if !(g.def(id).instance() || bootstrap) || !cx.e.auto_eligible_from(id, item) {
             continue; // not marked, not checked yet, or below the use
         }
         if result_head(cx, id)? == Some(decidable) {
@@ -1589,6 +1624,25 @@ fn decision_procedures(cx: &Ctx, decidable: DataId) -> Result<Vec<DefId>> {
         }
     }
     Ok(found)
+}
+
+/// [`Ask::Deciders`]' answer: the procedures item `item` (by name, empty
+/// for none) would try, of the definitions before `below`, by path in
+/// order. The caller has the read recorder off.
+pub(crate) fn deciders_before(e: &Elaborator, item: &str, below: usize) -> Vec<String> {
+    let cx = Ctx::new(e, Span::NOWHERE);
+    let item = match item {
+        "" => None,
+        name => e.unit.module.items.iter().position(|i| i.name == name),
+    };
+    let found = decidable(&cx).and_then(|d| procedures_before(&cx, d, item, below));
+    match found {
+        Ok(ids) => ids
+            .iter()
+            .map(|id| e.ev().def(*id).path().to_string())
+            .collect(),
+        Err(_) => vec!["%error".to_string()],
+    }
 }
 
 /// Decision procedure `id` applied to make a decision of `prop`, with its
@@ -1673,27 +1727,14 @@ impl DecisionOrder {
 }
 
 /// `DecisionOrder::candidates` for the elaborator as it is now, remembered.
+/// Its callers have the read recorder off ([`decision_procedures`]).
 fn earlier_candidates(e: &Elaborator, first_def: usize, bootstrap: bool) -> Rc<[DefId]> {
     if let Some(order) = &*e.caches.decision_order.borrow()
         && order.matches(e, first_def, bootstrap)
     {
-        // The result of a scan, remembered: a hit is the scan.
-        crate::reads::note_scan();
         return order.candidates.clone();
     }
-    // Sorting and filtering the namespaces' definitions below reads every
-    // one of them, each marked as a read of its own. Which definitions a
-    // namespace's range holds, and which library definitions are loaded,
-    // depends on the session (helpers made on demand, files another
-    // namespace needed), so those reads would put declarations on the list
-    // that the namespace can't see (SW-6362). The result is a scan, as a
-    // remembered one is above; the instances the search then tries are
-    // read one by one in `decision_procedures`.
-    crate::reads::note_scan();
-    let paused = e.kernel.env.pause_reads();
-    let found = earlier_candidates_unrecorded(e, first_def, bootstrap);
-    e.kernel.env.resume_reads(paused);
-    found
+    earlier_candidates_unrecorded(e, first_def, bootstrap)
 }
 
 fn earlier_candidates_unrecorded(e: &Elaborator, first_def: usize, bootstrap: bool) -> Rc<[DefId]> {

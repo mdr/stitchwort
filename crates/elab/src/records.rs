@@ -1013,6 +1013,18 @@ fn with_field_names(cx: &Ctx, fields: &[(ast::Name, Expr)]) -> Vec<(DataId, Stri
     if written.len() != fields.len() {
         return Vec::new();
     }
+    // To the read recorder one scan, which reads nothing else: the data
+    // types and keys it reads one by one are the session's, more than the
+    // module sees, and the scan's answer covers those it does.
+    crate::reads::note_scan();
+    crate::reads::unrecorded_unless(false, g.env, || with_field_names_unrecorded(cx, &written))
+}
+
+fn with_field_names_unrecorded(
+    cx: &Ctx,
+    written: &std::collections::BTreeSet<&str>,
+) -> Vec<(DataId, String)> {
+    let g = cx.g();
     (g.env.data_ids())
         .filter(|&d| {
             let data = g.data(d);

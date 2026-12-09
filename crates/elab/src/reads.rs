@@ -97,6 +97,29 @@ pub(crate) enum Ask {
     /// the component, with their reasons
     /// (`Elaborator::equation_skips_of`).
     Skips(String),
+    /// R: the `@[reading]` theorems declared before the component for
+    /// polarity `.0` and test head `.1` (a definition's path, or `&&` or
+    /// `||`), by path (`Elaborator::reading_for`). Each theorem's own
+    /// content is a read of its rows.
+    Reading(bool, String),
+    /// R: the decision procedures `auto` tries from item `.0` (by name;
+    /// empty outside an item), declared before the component, by path in
+    /// the order tried (`auto::decision_procedures`). A procedure's content
+    /// is read when it is tried.
+    Deciders(String),
+    /// R: whether the namespace declared a test called `name` before the
+    /// component (`E-DUPLICATE`).
+    Test(String),
+    /// N: the keys `owner.x` the module can see whose owner is a
+    /// definition (an alias's functions called `x`, `dot::alias_fits`),
+    /// declared before the component, sorted.
+    AliasMembers(String),
+    /// D: whether a definition the module can see (`auto::visible`),
+    /// declared before the component, is opaque: asked by the shortcut
+    /// that finds none in the session ([`crate::opaque::none_opaque`]),
+    /// where reading the terms' definitions one by one would have found
+    /// none either.
+    Opaque,
     /// The project's namespace list (stage 1's questions).
     Project(crate::state::project_names::Question),
     /// S, P, and any read nothing narrower describes: everything the
@@ -153,6 +176,28 @@ pub(crate) fn note(ask: impl FnOnce() -> Ask, answer: impl FnOnce() -> [u8; 32])
             reads.asked.entry(ask()).or_insert_with(answer);
         }
     });
+}
+
+/// `f`'s result, with both recorders (this one and `env`'s read mark) off
+/// while it runs, unless `record`: for a read that can't change what the
+/// component makes, so must not put the session's other contents on its
+/// list.
+pub(crate) fn unrecorded_unless<T>(
+    record: bool,
+    env: &stitchwort_core::env::Env,
+    f: impl FnOnce() -> T,
+) -> T {
+    if record {
+        return f();
+    }
+    let paused = env.pause_reads();
+    let saved = take();
+    let result = f();
+    if let Some(saved) = saved {
+        resume(saved);
+    }
+    env.resume_reads(paused);
+    result
 }
 
 /// Records a read of `key`'s rows (R).

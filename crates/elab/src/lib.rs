@@ -2255,7 +2255,11 @@ impl Elaborator {
         } else {
             0
         };
-        if let Some(earlier) = self.tables.tests[from..].iter().find(|t| t.name == name) {
+        // To the read recorder, one question of this name: the tests are
+        // the namespace's, so the rows before `from` aren't asked about.
+        crate::reads::note(|| crate::reads::Ask::Test(name.to_string()), || [0; 32]);
+        let tests = self.tables.tests.rows_unrecorded();
+        if let Some(earlier) = tests[from..].iter().find(|t| t.name == name) {
             return Err(error(
                 "E-DUPLICATE",
                 span,

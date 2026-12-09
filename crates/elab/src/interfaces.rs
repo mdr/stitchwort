@@ -1693,7 +1693,12 @@ fn none(cx: &Ctx, interface: DataId, goal: &Value, head: Option<DataId>) -> Diag
              depends on it: move what it needs out of this declaration, or pass it by name"
         ));
     }
-    // Named alternatives of the right type.
+    // Named alternatives of the right type. To the read recorder one scan,
+    // which reads nothing else: the definitions are the session's, more
+    // than the module sees, and the scan's answer covers those it does.
+    crate::reads::note_scan();
+    let paused = g.env.pause_reads();
+    let saved = crate::reads::take();
     let mut hints = 0;
     for (k, def) in g.env.defs().iter().enumerate() {
         if hints == 3 {
@@ -1719,6 +1724,10 @@ fn none(cx: &Ctx, interface: DataId, goal: &Value, head: Option<DataId>) -> Diag
             hints += 1;
         }
     }
+    if let Some(saved) = saved {
+        crate::reads::resume(saved);
+    }
+    g.env.resume_reads(paused);
     d
 }
 
