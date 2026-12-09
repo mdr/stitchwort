@@ -48952,7 +48952,7 @@
     {
       "id": 6359,
       "title": "[Opus] A namespace entry's namespace-list questions depend on what the session loaded (Day07.Tests: 3 questions at --jobs 8, 110 at --jobs 1, about Aoc.Common.Proofs/Day07.Proofs theorems it doesn't import); find the loop asking about every loaded name and narrow it; also the coarse Scan answer includes library files loaded (differs worker vs session) (SW-6358 findings 1-2)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -48960,7 +48960,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Lane notes (Opus, 9 Dec, est. 40 min, ~30 min):\n- Loop: cache/mod.rs finish_recording -> own_extensions asked Owner(k) of every extension in the session (scope.all_extended); visible_extension asked it of every extension of x.f's target. Fix: Scope::extended keeps each extension's declaring namespace; x.f asks Extensions(target, ns) for own + each imported ns (SHADOW_FORMAT 4).\n- Day 7 questions per entry, any session: Common 39, Common.Proofs 34 (was 138 in one session), Day07 6 (110), Day07.Proofs 13 (120), Tests 3 (110).\n- same_but_questions removed; verify byte-exact; day 7 --verify-cache clean after plain check at --jobs 1 and 2.\n- Coarse Scan answer: library_reach instead of loaded files. Verify --jobs 1 after --jobs 2 check: would_miss 121 -> 7 (Scan 114 -> 0); 7 left are Def/Data reads of Day07.Description / Std.Float.LessEq by Common.Proofs (finding).\n- Test parallel::an_entry_asks_nothing_of_extensions_it_cannot_see (failed before on entry + both lists). check_cache:: 156/156.\n",
       "created": "2026-12-09",
       "updated": "2026-12-09",
       "commits": []
