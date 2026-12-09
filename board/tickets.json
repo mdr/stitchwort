@@ -48934,7 +48934,7 @@
     {
       "id": 6358,
       "title": "[Opus] Cache shadow: narrow the scans that cause most would-misses (6 of day 7's 10: effects.rs:425, effects.rs:2144, equations.rs:2527); drop DefId numbers from row dumps in lists; keep more than one list per component (edit+restore misses again) (SW-6332 findings)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
