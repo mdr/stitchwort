@@ -1,5 +1,5 @@
 {
-  "next": 6353,
+  "next": 6354,
   "tickets": [
     {
       "id": 47,
@@ -48681,7 +48681,7 @@
     {
       "id": 6343,
       "title": "[Sonnet] AoC: removeNewly* back to the plain proofs (244e36ac2^), SW-6311's workaround definitions removed, statements unchanged, perf-log entry; after SW-6342 (closes SW-6314's acceptance, supersedes most of SW-6324)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -48691,7 +48691,7 @@
       "epic": "aoc-common",
       "body": "",
       "created": "2026-12-08",
-      "updated": "2026-12-08",
+      "updated": "2026-12-09",
       "commits": []
     },
     {
@@ -48840,6 +48840,22 @@
       "body": "",
       "created": "2026-12-08",
       "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6353,
+      "title": "[Fable paper] Review cache stage 3 (SW-6332, lane/SW-6332 170ff0b9b) before merge: the accessor list against cache-end-state.md §4.3 (missed reads, exact vs coarse, self-reads answered as at component start, the net), the kernel crate's read mark (crates/core env.rs: does it leave acceptance and hashing untouched; Cell stamps under --jobs), verify-cache's new E-CACHE-STALE rules, shadow compare soundness (would a differ ever go uncounted?)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:review",
+        "impact:high"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
       "commits": []
     }
   ]
