@@ -48454,9 +48454,9 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "Note docs/proposals/cache-end-state.md merged 8 Dec. Stages: 0 SW-6328, 1 SW-6330, 2 SW-6331, 3 SW-6332, 4 SW-6333, 5 SW-6334 (D4023). Findings SW-6335, SW-6336; F3 verify-cache in stage 2; F2 noted. Probe: one helper edit changes 6 of 1,078 declarations (7 ms) vs 34 s rechecked today.",
+      "body": "Note docs/proposals/cache-end-state.md merged 8 Dec. Stages: 0 SW-6328, 1 SW-6330, 2 SW-6331, 3 SW-6332, 4 SW-6333, 5 SW-6334 (D4023). Findings SW-6335, SW-6336; F3 verify-cache in stage 2; F2 noted. Probe: one helper edit changes 6 of 1,078 declarations (7 ms) vs 34 s rechecked today.\n\nD4023 answered 9 Dec 08:18 (Matt, decisions page): accept the recommendation, definition records as the end state (stage 5), switched on only after clean shadow counts.\n",
       "created": "2026-12-08",
-      "updated": "2026-12-08",
+      "updated": "2026-12-09",
       "commits": [
         "42b792712"
       ]
@@ -49078,7 +49078,7 @@
     {
       "id": 6366,
       "title": "[Opus] Keep more than one proof record per theorem (one per dependency key): after a 4-job fill where a worker records Par.Uses against Par.Facts' interface, the sequential recheck above the failed Par.Facts overwrites them (evict keeps one entry per name, crates/driver/src/check_cache.rs:170), so the next edit rechecks all its proofs; parallel::statements_first_a_false_promise_never_reaches_a_checked_and_a_fixed_proof_is_reused fails on main until this lands (SW-6364 test 3, from SW-6331). Also covers undo/failed-fixed flips (SW-6351) and two lists per component (SW-6360)",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
