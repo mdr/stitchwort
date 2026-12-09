@@ -210,7 +210,7 @@ The home's functions are sealed outside it as well: they compute on values, not 
 
 The library's source is in `crates/elab/src/std/`, and `stitchwort std-source List/Toolkit.sw` prints a file; in the editor, go to definition opens it. To find out what a function does without reading its file, `stitchwort doc List.filterMap` prints its header, the comment above it, the tests and theorems named after it as examples, and the theorems about it; `stitchwort doc List` lists what a namespace declares, with a line on each (`--theorems 0` skips the check, for an instant answer). A few conventions run through it:
 
-- The main argument comes first, then the other arguments, then any function arguments: `List.map xs f`, `Text.split line ','`, `Map.get map key`, `xs.foldLeft 0 (total n => total + n)`. Dot notation and pipes put the value there (`xs.map f`, `xs |> .map f`), and a function ending in a lambda suits a lambda that spans lines. A function with two arguments of the same type is named so that the dot reads as a sentence: `t.startsWith p`, `a.sub b`, `xs.append ys`.
+- The main argument comes first, then the other arguments, then any function arguments: `List.map xs f`, `Text.split line ','`, `Map.get map key`, `xs.foldLeft 0 (sum n => sum + n)`. Dot notation and pipes put the value there (`xs.map f`, `xs |> .map f`), and a function ending in a lambda suits a lambda that spans lines. A function with two arguments of the same type is named so that the dot reads as a sentence: `t.startsWith p`, `a.sub b`, `xs.append ys`.
 - Functions are total. Where an answer may not exist, the result is an `Option` (`List.maximum`, `Text.toNat`, `Map.get`), or the function takes a default (`getOrElse`, `List.headOr`).
 - Most functions come with theorems about them, named after what they say (`List.lengthMap`, `Nat.addComm`), for use in proofs.
 
@@ -221,7 +221,7 @@ The library's source is in `crates/elab/src/std/`, and `stitchwort std-source Li
 def scores: List Nat := [7, 3, 9, 3, 5]
 
 test "map and filter" := (scores.filter (n => n > 4)).map (n => n * 10) == [70, 90, 50]
-test "folds" := scores.foldLeft 0 (total n => total + n) == scores.sum
+test "folds" := scores.foldLeft 0 (sum n => sum + n) == scores.sum
 test "searching" := scores.find (n => n > 7) == Some 9 ∧ scores.findIndex (n => n == 9) == Some 2
 test "exactly one" := scores.filter (n => n > 8) |> .only == Some 9 ∧ scores.only == None
 test "sorting and dedup" := scores.sort.dedupAdjacent == [3, 5, 7, 9]
