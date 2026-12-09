@@ -49008,7 +49008,7 @@
     {
       "id": 6362,
       "title": "[Sonnet] Shadow: 7 between-session misses on day 7 come from reads of declarations a namespace doesn't import (Day07.Description.%At%0, Std.Float.LessEq) that happen to be loaded, likely instance search or kernel read mark touching every loaded candidate; ask by closure/reach. Also E-EXTENSION suggestions list whichever extenders happen to be loaded (SW-6359 findings 1, 4)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -49016,10 +49016,12 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Lane (Sonnet, 9 Dec): the path is auto.rs earlier_candidates: its sort and filter of every def in the closure namespaces and reachable library read each one individually. Now paused + note_scan (as the remembered-order hit already did). Test parallel::read_lists_do_not_name_declarations_a_namespace_cannot_see (failed 54685 vs 204519 bytes of questions before, passes). Day 7 at --jobs 2 vs 1: lists differing by questions 2 -> 4 in different lists, now only Std.Array.toList/Std.List.get (Grid.lookup) and Std.Int.subNatNat.time (library defs made on demand); the 7 misses did not reproduce at --jobs 2 then verify --jobs 1 (0 before and after). E-EXTENSION item not done: hidden_extenders can only list loaded namespaces; a stable list needs an answer change.",
       "created": "2026-12-09",
       "updated": "2026-12-09",
-      "commits": []
+      "commits": [
+        "bb9ba8081"
+      ]
     },
     {
       "id": 6363,
