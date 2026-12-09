@@ -48870,7 +48870,7 @@
     {
       "id": 6354,
       "title": "[Sonnet] Cache shadow small fixes (SW-6353 findings 7-12): Def Clone copies the read stamp; unproved_count/builtins/registry unmarked; start_reads replaces silently; verify-cache counter for records found but not compared; helper_keys/time_skips notes; answers computed at finish not at read; written counter / unchanged-list shortcut not firing; source-level accessor test; stop recording on unwind (docs/reviews/SW-6353-cache-stage-3.md)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -48881,7 +48881,10 @@
       "body": "",
       "created": "2026-12-09",
       "updated": "2026-12-09",
-      "commits": []
+      "commits": [
+        "a546e3433",
+        "eaa7652ef"
+      ]
     },
     {
       "id": 6355,
