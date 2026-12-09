@@ -2233,24 +2233,51 @@ impl Elaborator {
         let Some(unfold) = self.lookup_def(&format!("{key}.unfold")) else {
             return Ok(());
         };
-        let g = &self.ev();
-        let generated = |suffix: &str| {
-            let name = format!("{}.{suffix}", crate::scope::display(&key));
-            (g.env.def_ids())
-                .rev()
-                .find(|id| &**g.def(*id).name() == name.as_str())
-        };
-        let Some(step) = generated("%step") else {
-            return Ok(());
-        };
-        // Where `f.unfold` shows plain `if`s (`decreasing/plain.rs`), the
-        // equation about `f.%step`'s own tree is `f.%unfoldStep`.
-        let unfold = generated("%unfoldStep")
-            .filter(|u| *u > step)
-            .unwrap_or(unfold);
-        let (tel, _) = split_pis(g.def(step).ty(), None);
-        let Some(header) = tel.iter().position(|b| &*b.name == crate::decreasing::REC) else {
-            return Ok(());
+        let (step, unfold, header) = {
+            // Indexing what is declared is no read: each definition found below
+            // is one.
+            let paused = self.kernel.env.pause_reads();
+            self.session.paths.borrow_mut().sync(&self.kernel.env);
+            self.kernel.env.resume_reads(paused);
+            let paths = self.session.paths.borrow();
+            let g = &self.ev();
+            // By path, a read of the definition found: a search of every
+            // definition's name would be a scan on the read list.
+            let by_path = |suffix: &str| {
+                let name = format!("{}.{suffix}", crate::scope::display(&key));
+                let id = DefId(paths.last_def(&self.unit.path(&name.into()))?);
+                g.def(id);
+                Some(id)
+            };
+            // Generated for another module's definition (`key` from outside
+            // this unit), they have that module's path: searched by name.
+            let by_name = |suffix: &str| {
+                let name = format!("{}.{suffix}", crate::scope::display(&key));
+                (g.env.def_ids())
+                    .rev()
+                    .find(|id| &**g.def(*id).name() == name.as_str())
+            };
+            let foreign = by_path("%step").is_none();
+            let generated = |suffix: &str| {
+                if foreign {
+                    by_name(suffix)
+                } else {
+                    by_path(suffix)
+                }
+            };
+            let Some(step) = generated("%step") else {
+                return Ok(());
+            };
+            // Where `f.unfold` shows plain `if`s (`decreasing/plain.rs`), the
+            // equation about `f.%step`'s own tree is `f.%unfoldStep`.
+            let unfold = generated("%unfoldStep")
+                .filter(|u| *u > step)
+                .unwrap_or(unfold);
+            let (tel, _) = split_pis(g.def(step).ty(), None);
+            let Some(header) = tel.iter().position(|b| &*b.name == crate::decreasing::REC) else {
+                return Ok(());
+            };
+            (step, unfold, header)
         };
         self.generate_equations_keyed(
             f,

@@ -124,7 +124,7 @@ use stitchwort_syntax::ast::Decl;
 const RECORD_FORMAT: u32 = 2;
 
 /// The prefix of a proof record's unit, before its first theorem's path.
-const UNIT_PREFIX: &str = "pr.";
+pub const UNIT_PREFIX: &str = "pr.";
 
 /// A record's unit, key, statement hashes, origin (the file and the extent
 /// of the component's text, from whose start its positions count), and,

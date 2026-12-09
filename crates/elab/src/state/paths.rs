@@ -114,6 +114,12 @@ impl DeclPaths {
         self.defs.unique(path)
     }
 
+    /// The newest definition with `path`.
+    pub(crate) fn last_def(&self, path: &str) -> Option<usize> {
+        let h = self.defs.by_path.get(path)?;
+        Some(h.more.last().copied().unwrap_or(h.first))
+    }
+
     pub(crate) fn unique_data(&self, path: &str) -> Option<usize> {
         self.datas.unique(path)
     }
