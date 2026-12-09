@@ -49066,7 +49066,7 @@
     {
       "id": 6365,
       "title": "[Opus] Shadow lists and result fingerprints differ between sessions where a library definition is made or loaded on demand (Std.Array.toList / Std.List.get in Common.Grid.lookup; Std.Int.subNatNat.time in coordsMinusTimeAtMost): whether it exists depends on who made it first; would show as false would_miss or differ (SW-6362 findings 2-3)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -49133,8 +49133,8 @@
     },
     {
       "id": 6369,
-      "title": "[Opus] Kernel: a record around a stuck Quot.lift folds like a bare lift (docs/proposals/wrapped-lift-folding.md stage 1; waits for D4026); then Fable kernel review",
-      "status": "backlog",
+      "title": "[Opus] Kernel: a record around a stuck Quot.lift folds like a bare lift (docs/proposals/wrapped-lift-folding.md stage 1; D4026 yes, 9 Dec); then Fable kernel review; then SW-6371",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [
