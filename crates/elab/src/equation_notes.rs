@@ -202,7 +202,7 @@ fn quoted(names: &[String]) -> Vec<String> {
 }
 
 /// The generated equations among the theorems before `below` that the
-/// module sees ([`sees_equation`]) whose proofs go through a branch of one
+/// module sees (`auto::visible`) whose proofs go through a branch of one
 /// of the lifted `match`es' helpers called `helpers`, by name in
 /// declaration order, read without recording.
 ///
@@ -236,36 +236,12 @@ fn branch_equations(e: &crate::Elaborator, helpers: &[&str], below: usize) -> Ve
             Term::Def(id) => is_lemma(id),
             Term::Ann(_, ty) => states_helper(ty),
             _ => false,
-        }) && sees_equation(e, id)
+        }) && crate::auto::visible(e, id)
         {
             found.push(d.name().to_string());
         }
     }
     found
-}
-
-/// Whether the module sees generated equation `id`: one it can see
-/// (`auto::visible`), and, if it is a library definition's, made on demand
-/// by whichever module names it first, one that a check of the module
-/// alone makes too (`ModuleState::equation_reach`), not only one that a
-/// namespace it doesn't depend on happened to make first.
-fn sees_equation(e: &crate::Elaborator, id: DefId) -> bool {
-    if !crate::auto::visible(e, id) {
-        return false;
-    }
-    let module = &e.unit.module;
-    let Some(reach) = &module.equation_reach else {
-        return true;
-    };
-    if id.0 >= module.first_def || id.0 < e.tables.prelude_defs {
-        return true;
-    }
-    let path = e.kernel.def(id).path();
-    let Some((owner, _)) = crate::equations::reserved_suffix(path) else {
-        return true;
-    };
-    let on_demand = e.tables.equations_done.iter().any(|k| k == owner);
-    !on_demand || reach.contains(owner)
 }
 
 /// The answer to [`crate::reads::Ask::BranchEquations`] `key` from the

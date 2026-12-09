@@ -1655,7 +1655,9 @@ pub(crate) fn instance_for(cx: &mut Ctx, id: DefId, prop: &Value) -> Result<Opti
 /// Whether definition `id` is one the current module can see, by the rule
 /// `auto` uses for its candidates ([`earlier_candidates`]): the module's
 /// own, those of the namespaces it depends on, the library files it needs,
-/// and the prelude. Never one only because the run happened to load it.
+/// and the prelude. Never one only because the run happened to load it,
+/// nor a library definition's generated equation that a check of the
+/// module alone wouldn't make ([`library_equation_made`]).
 pub(crate) fn visible(e: &Elaborator, id: DefId) -> bool {
     let first_def = e.unit.module.first_def;
     if id.0 >= first_def {
@@ -1664,6 +1666,13 @@ pub(crate) fn visible(e: &Elaborator, id: DefId) -> bool {
     if id.0 < e.tables.prelude_defs {
         return true;
     }
+    reached(e, id) && library_equation_made(e, id)
+}
+
+/// [`visible`]'s test for a definition below the module's own and above
+/// the prelude: its library file is in reach, or its namespace is one the
+/// module depends on.
+fn reached(e: &Elaborator, id: DefId) -> bool {
     let g = &e.ev();
     let reachable = match (e.library_index(), &e.unit.module.library_reach) {
         (Some(index), Some(reach)) => index
@@ -1684,6 +1693,22 @@ pub(crate) fn visible(e: &Elaborator, id: DefId) -> bool {
             !project && reachable
         }
     }
+}
+
+/// Whether `id`, unless it is a library definition's generated equation
+/// made on demand (by whichever module names it first), is one a check of
+/// the module alone makes too: one of the module's equation reach
+/// (`ModuleState::equation_reach`), not only one that a namespace it
+/// doesn't depend on happened to make first (SW-6380, SW-6382).
+fn library_equation_made(e: &Elaborator, id: DefId) -> bool {
+    let Some(reach) = &e.unit.module.equation_reach else {
+        return true;
+    };
+    let path = e.kernel.def(id).path();
+    let Some((owner, _)) = crate::equations::reserved_suffix(path) else {
+        return true;
+    };
+    reach.contains(owner) || !e.tables.equations_done.iter().any(|k| k == owner)
 }
 
 /// What `decision_procedures` tries after the current module's own
