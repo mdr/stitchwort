@@ -49008,7 +49008,7 @@
     {
       "id": 6362,
       "title": "[Sonnet] Shadow: 7 between-session misses on day 7 come from reads of declarations a namespace doesn't import (Day07.Description.%At%0, Std.Float.LessEq) that happen to be loaded, likely instance search or kernel read mark touching every loaded candidate; ask by closure/reach. Also E-EXTENSION suggestions list whichever extenders happen to be loaded (SW-6359 findings 1, 4)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
