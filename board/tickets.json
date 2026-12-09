@@ -49138,7 +49138,7 @@
     {
       "id": 6369,
       "title": "[Opus] Kernel: a record around a stuck Quot.lift folds like a bare lift (docs/proposals/wrapped-lift-folding.md stage 1; D4026 yes, 9 Dec); then Fable kernel review; then SW-6371",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -49149,7 +49149,13 @@
       "body": "",
       "created": "2026-12-09",
       "updated": "2026-12-09",
-      "commits": []
+      "commits": [
+        "111c6d043",
+        "17abe063f",
+        "4d2e11488",
+        "0f50c329d",
+        "aac0fd86d"
+      ]
     },
     {
       "id": 6370,
