@@ -587,6 +587,17 @@ impl Elaborator {
             let previous = current
                 .as_ref()
                 .map(|name| stitchwort_core::budget::set_current_declaration(Some(name.clone())));
+            // With a check cache, each component starts a new journal
+            // generation (a segment of the same unit): the logs then hold
+            // every key it writes, its own names (entered when the
+            // namespace's names were collected) included, whatever the
+            // components before it wrote or rolled back. A record's write
+            // set and a read list's fingerprint are cut from them, so they
+            // depend on the component alone (`cache::def_record`,
+            // `cache::shadow`).
+            if self.options.check_cache.is_some() && self.session.journal.is_open() {
+                self.unit_changed();
+            }
             let (shadow, def_record) = {
                 let started = std::time::Instant::now();
                 let members: Vec<(usize, &Decl, &[Decl])> = (component.iter())

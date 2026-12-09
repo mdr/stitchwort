@@ -284,14 +284,11 @@ impl Elaborator {
             self.nav_tag()
         );
         // The record is what the logs hold from here, which is all the
-        // component wrote only if they log every key it writes: a key
-        // logged before in the same generation (its own name, entered
-        // when the namespace's names were collected) isn't logged again.
-        // A new segment of the same unit starts a new generation.
+        // component wrote only if they log every key it writes: the module
+        // loop started a new generation for it.
         if !self.session.journal.is_open() {
             return None;
         }
-        self.unit_changed();
         let mut pending = DefPending {
             unit,
             key: (self.unit.module.shadow_hit.as_ref()).map(|list| filed_under(&own, list)),
