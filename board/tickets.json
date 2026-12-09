@@ -49129,7 +49129,7 @@
     },
     {
       "id": 6369,
-      "title": "[Opus] Build the automatic fold of a record-wrapped Quot.lift from the design (D4025)",
+      "title": "[Opus] Kernel: a record around a stuck Quot.lift folds like a bare lift (docs/proposals/wrapped-lift-folding.md stage 1; waits for D4026); then Fable kernel review",
       "status": "backlog",
       "agent": "",
       "where": "",
@@ -49146,7 +49146,7 @@
     {
       "id": 6370,
       "title": "[Opus paper] Fold a Quot.lift wrapped in a record automatically (D4025): pick elaborator hoist (generated helper, as body-match lifting) vs kernel lift-leaf rule under a constructor (quotient-readback.md 4.2); show what users see (uses, axioms, goals, @[time]), how time bounds avoid the +1 of SW-6342, and the stages; any kernel or user-visible choice comes back as a D question",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6370",
       "labels": [
@@ -49157,7 +49157,10 @@
       "body": "",
       "created": "2026-12-09",
       "updated": "2026-12-09",
-      "commits": []
+      "commits": [
+        "99c64b7a4",
+        "01ffa6987"
+      ]
     },
     {
       "id": 6371,
