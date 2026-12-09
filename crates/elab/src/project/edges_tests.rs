@@ -162,3 +162,23 @@ fn longest_namespace_equals_the_reference() {
         }
     }
 }
+
+#[test]
+fn typed_definitions_keep_their_written_heads_through_encoding() {
+    let text = "namespace Areas\n\nimport Shapes (Shape, Area)\n\n\
+                def shapeArea: Area Shape := { area = shape => 4 }\n\n\
+                def listArea [a: Type] [auto d: Area a]: Area (List a) := { area = xs => 0 }\n\n\
+                def count (x: Shape): Nat := 1\n\n\
+                theorem t: 1 = 1 := refl\n";
+    let sketch = &sketches(&[text])[0];
+    let heads: Vec<(&str, &str)> = (sketch.typed.iter())
+        .map(|(k, h)| (k.as_str(), h.as_str()))
+        .collect();
+    assert_eq!(heads, [("shapeArea", "Area"), ("listArea", "Area")]);
+    let mut bytes = Vec::new();
+    sketch.encode(&mut bytes);
+    let mut rest = bytes.as_slice();
+    let back = FileSketch::decode(&mut rest, FileId::SCRATCH).unwrap();
+    assert!(rest.is_empty());
+    assert_eq!(back.typed, sketch.typed);
+}

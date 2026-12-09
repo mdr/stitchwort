@@ -42,6 +42,17 @@ pub(crate) enum Question {
     Names(String),
     /// The whole sorted list: a read no narrower question describes.
     Whole,
+    /// Which keys the project's namespaces declare, as their files' syntax
+    /// tells, whose last part is `f`: what an unknown field's note offers
+    /// from namespaces the module doesn't import.
+    Ending(String),
+    /// Which definitions the project's namespaces declare with a written
+    /// type headed by a name whose last part is `i`: what a missing
+    /// instance's note offers from namespaces the module doesn't import.
+    Headed(String),
+    /// Which project namespaces project namespace `k` uses directly: so
+    /// those notes don't offer a namespace that would make a cycle.
+    Uses(String),
 }
 
 impl Question {
@@ -52,6 +63,9 @@ impl Question {
             Question::Owner(_) => 2,
             Question::Names(_) => 3,
             Question::Whole => 4,
+            Question::Ending(_) => 5,
+            Question::Headed(_) => 6,
+            Question::Uses(_) => 7,
         }
     }
 
@@ -60,7 +74,10 @@ impl Question {
             Question::Namespace(s)
             | Question::Prefix(s)
             | Question::Owner(s)
-            | Question::Names(s) => s,
+            | Question::Names(s)
+            | Question::Ending(s)
+            | Question::Headed(s)
+            | Question::Uses(s) => s,
             Question::Whole => "",
         }
     }
@@ -78,6 +95,9 @@ impl Question {
             2 => Question::Owner(text),
             3 => Question::Names(text),
             4 if text.is_empty() => Question::Whole,
+            5 => Question::Ending(text),
+            6 => Question::Headed(text),
+            7 => Question::Uses(text),
             _ => return None,
         })
     }
@@ -91,6 +111,9 @@ impl std::fmt::Display for Question {
             Question::Owner(k) => write!(f, "which project namespace owns `{k}`"),
             Question::Names(k) => write!(f, "what does `import {k} (..)` bring"),
             Question::Whole => write!(f, "the whole list of project namespaces"),
+            Question::Ending(n) => write!(f, "which project keys end `.{n}`"),
+            Question::Headed(i) => write!(f, "which project definitions have a type headed `{i}`"),
+            Question::Uses(k) => write!(f, "which project namespaces does `{k}` use"),
         }
     }
 }
@@ -107,6 +130,12 @@ struct Tables {
     /// syntax tells: what doc links see of a project namespace, loaded or
     /// not (SW-4827).
     declared: BTreeMap<String, HashSet<String>>,
+    /// The definitions each namespace whose files parsed declares with a
+    /// written type headed by a name, as `(key, head as written)`
+    /// (`project::typed_in`, with the namespace).
+    typed: BTreeMap<String, Vec<(String, String)>>,
+    /// The project namespaces each one uses directly.
+    uses: BTreeMap<String, BTreeSet<String>>,
     /// For each namespace with syntax errors, where the first one is.
     syntax_errors: BTreeMap<String, Option<Span>>,
 }
@@ -159,6 +188,14 @@ impl ProjectNames {
 
     pub(crate) fn set_declared(&mut self, declared: BTreeMap<String, HashSet<String>>) {
         Arc::make_mut(&mut self.tables).declared = declared;
+    }
+
+    pub(crate) fn set_typed(&mut self, typed: BTreeMap<String, Vec<(String, String)>>) {
+        Arc::make_mut(&mut self.tables).typed = typed;
+    }
+
+    pub(crate) fn set_uses(&mut self, uses: BTreeMap<String, BTreeSet<String>>) {
+        Arc::make_mut(&mut self.tables).uses = uses;
     }
 
     pub(crate) fn set_syntax_errors(&mut self, errors: BTreeMap<String, Option<Span>>) {
@@ -275,8 +312,46 @@ impl ProjectNames {
                 part(&(t.namespaces.len() as u64).to_le_bytes());
                 t.namespaces.iter().for_each(|n| part(n.as_bytes()));
             }
+            Question::Ending(_) | Question::Headed(_) => {
+                let found = found(t, question);
+                part(&(found.len() as u64).to_le_bytes());
+                for (ns, key) in &found {
+                    part(ns.as_bytes());
+                    part(key.as_bytes());
+                }
+            }
+            Question::Uses(k) => {
+                let uses = t.uses.get(k).into_iter().flatten();
+                part(&(uses.clone().count() as u64).to_le_bytes());
+                uses.for_each(|n| part(n.as_bytes()));
+            }
         }
         *h.finalize().as_bytes()
+    }
+
+    /// The keys project namespaces declare whose last part is `f`, as
+    /// `(namespace, key)`, sorted by key.
+    pub(crate) fn ending(&self, f: &str) -> Vec<(String, String)> {
+        let question = Question::Ending(f.to_string());
+        self.record(|| question.clone());
+        found(&self.tables, &question)
+    }
+
+    /// The definitions project namespaces declare with a written type
+    /// headed by a name whose last part is `i`, as `(namespace, key)`,
+    /// sorted by key.
+    pub(crate) fn headed(&self, i: &str) -> Vec<(String, String)> {
+        let question = Question::Headed(i.to_string());
+        self.record(|| question.clone());
+        found(&self.tables, &question)
+    }
+
+    /// The project namespaces project namespace `k` uses directly, sorted.
+    pub(crate) fn uses(&self, k: &str) -> Vec<String> {
+        self.record(|| Question::Uses(k.to_string()));
+        (self.tables.uses.get(k).into_iter().flatten())
+            .cloned()
+            .collect()
     }
 
     /// Whether `k` is a project namespace.
@@ -347,6 +422,32 @@ impl<'a> DocLinkView<'a> {
     pub(crate) fn all_declared(&self) -> impl Iterator<Item = (&'a String, &'a HashSet<String>)> {
         self.0.declared.iter()
     }
+}
+
+/// The answer to [`Question::Ending`] or [`Question::Headed`], as
+/// `(namespace, key)` sorted by key; empty for any other question.
+fn found(t: &Tables, question: &Question) -> Vec<(String, String)> {
+    let last = |s: &str| s.rsplit('.').next().unwrap_or(s).to_string();
+    let mut out: Vec<(String, String)> = match question {
+        Question::Ending(f) => (t.declared.iter())
+            .flat_map(|(ns, keys)| {
+                (keys.iter())
+                    .filter(|k| k.contains('.') && last(k) == *f)
+                    .map(move |k| (ns.clone(), k.clone()))
+            })
+            .collect(),
+        Question::Headed(i) => (t.typed.iter())
+            .flat_map(|(ns, defs)| {
+                (defs.iter())
+                    .filter(|(_, head)| last(head) == *i)
+                    .map(move |(k, _)| (ns.clone(), k.clone()))
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    out.sort_by(|a, b| a.1.cmp(&b.1));
+    out.dedup();
+    out
 }
 
 /// The longest of `namespaces` that `key` starts with followed by a `.`.
@@ -424,6 +525,9 @@ mod tests {
             Question::Owner("A.B.c".into()),
             Question::Names("A".into()),
             Question::Whole,
+            Question::Ending("extra".into()),
+            Question::Headed("Area".into()),
+            Question::Uses("A".into()),
         ] {
             let (tag, text) = q.parts();
             assert_eq!(Question::from_parts(tag, text.to_string()), Some(q.clone()));

@@ -8,4 +8,6 @@ expression: output
  5 │ def joinedExtra (barcodes: List Barcode): Nat := barcodes.concat.extra
    │                                                                  ──┬──  
    │                                                                    ╰──── looked in `List`
+   │ 
+   │ Note: `Scanner.Spec.Barcode.extra`, in `Scanner.Spec`, which this namespace doesn't import, may take a `List`: if it does, write `|> Scanner.Spec.Barcode.extra`
 ───╯

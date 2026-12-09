@@ -1734,6 +1734,20 @@ fn none(cx: &Ctx, interface: DataId, goal: &Value, head: Option<DataId>) -> Diag
         crate::reads::resume(saved);
     }
     g.env.resume_reads(paused);
+    // Definitions of namespaces the module doesn't import, which a check
+    // of it alone hasn't loaded: their types are known only as written, so
+    // the note says what to look for. Writing the full path imports it.
+    if e.unit.module.closure.is_some() {
+        let name = g.data(interface).name().to_string();
+        let short = name.rsplit('.').next().unwrap_or(&name);
+        for (ns, key) in e.unimported(e.session.project.headed(short)) {
+            d = d.with_note(format!(
+                "`{key}`, in `{ns}`, which this namespace doesn't import, is declared as \
+                 an `{short}`: if it has type `{}`, pass it with `[{dict} := {key}]`",
+                cx.show(goal)
+            ));
+        }
+    }
     d
 }
 

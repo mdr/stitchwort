@@ -2054,11 +2054,29 @@ fn unknown_member(
     {
         d = d.with_note(note);
     }
+    let elsewhere = elsewhere_taking(cx, field, tried, &receiver_ty);
+    // Failing one the module sees, those of namespaces it doesn't import,
+    // which a check of it alone hasn't loaded: their types are unknown, so
+    // the note says what to look for. Writing the full path imports it.
+    if elsewhere.is_none() && cx.e.unit.module.closure.is_some() && !cx.e.only_tested() {
+        let owner = scope::display(&ns);
+        let owner = owner.rsplit('.').next().unwrap_or(owner);
+        for (home, key) in cx.e.unimported(cx.e.session.project.ending(&field.text)) {
+            let call = match recv {
+                Expr::Var(n) if written(n) => format!("`{key} {}`", n.text),
+                _ => format!("`|> {key}`"),
+            };
+            d = d.with_note(format!(
+                "`{key}`, in `{home}`, which this namespace doesn't import, may take a \
+                 `{owner}`: if it does, write {call}"
+            ));
+        }
+    }
     if let Some(Elsewhere {
         full,
         param_heads,
         more,
-    }) = elsewhere_taking(cx, field, tried, &receiver_ty)
+    }) = elsewhere
     {
         let rest = if more { " …" } else { "" };
         let call = match recv {

@@ -1,4 +1,5 @@
 # expect-error: E-UNKNOWN-FIELD
-# `Till` doesn't import `Scanner.Spec`, so its `Barcode.extra` isn't suggested
-# for `.extra`, though the project check has checked `Scanner.Spec` first (SW-6373).
+# `Till` doesn't import `Scanner.Spec`, so its `Barcode.extra` is offered for
+# `.extra` from the project's index, not from what the check loaded: the note
+# is the same checked alone as with the project (SW-6373, SW-6378).
 sources: [src]

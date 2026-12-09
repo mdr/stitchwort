@@ -264,6 +264,59 @@ impl Elaborator {
         self.session.project.set_declared(declared);
     }
 
+    /// The definitions each project namespace whose files parsed declares
+    /// with a written type headed by a name ([`sketch::typed_in`], keys
+    /// with the namespace): what a missing instance's note offers from a
+    /// namespace the module doesn't import (call with
+    /// [`Self::set_project_names`]).
+    pub fn set_project_typed(&mut self, typed: BTreeMap<String, Vec<(String, String)>>) {
+        self.session.project.set_typed(typed);
+    }
+
+    /// The project namespaces each one uses directly ([`Self::namespace_edges`]'s
+    /// targets): so a note never suggests importing a namespace that uses
+    /// the module's, which would make a cycle (call once the edges are
+    /// found, before checking).
+    pub fn set_project_uses(&mut self, uses: BTreeMap<String, BTreeSet<String>>) {
+        self.session.project.set_uses(uses);
+    }
+
+    /// Up to three of `found` (`(namespace, key)` from the project's index,
+    /// sorted by key) in a project namespace other than the module's own
+    /// that the module doesn't depend on, and that doesn't depend on it
+    /// (importing it would make a cycle). Unlike what the session has
+    /// loaded, the index is the same whether the module is checked alone or
+    /// with the whole project, so a note built from these is too.
+    pub(crate) fn unimported(&self, found: Vec<(String, String)>) -> Vec<(String, String)> {
+        let module = &self.unit.module;
+        let Some(own) = module.namespace.as_deref() else {
+            return Vec::new();
+        };
+        let closure = module.closure.as_deref().unwrap_or(&[]);
+        (found.into_iter())
+            .filter(|(ns, _)| ns != own && !closure.contains(ns) && !self.reaches(ns, own))
+            .take(3)
+            .collect()
+    }
+
+    /// Whether project namespace `from` uses `to`, directly or not.
+    fn reaches(&self, from: &str, to: &str) -> bool {
+        let mut seen: BTreeSet<String> = BTreeSet::new();
+        let mut todo = vec![from.to_string()];
+        while let Some(ns) = todo.pop() {
+            if !seen.insert(ns.clone()) {
+                continue;
+            }
+            for next in self.session.project.uses(&ns) {
+                if next == to {
+                    return true;
+                }
+                todo.push(next);
+            }
+        }
+        false
+    }
+
     /// What the project pre-pass says `import N (..)` brings from namespace
     /// `ns`, if its files parsed.
     pub fn project_names(&self, ns: &str) -> Option<&BTreeSet<String>> {

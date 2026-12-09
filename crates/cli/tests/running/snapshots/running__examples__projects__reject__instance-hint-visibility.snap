@@ -9,5 +9,7 @@ expression: output
    │                  ────────┬───────  
    │                          ╰───────── this needs `Area Shape`
    │ 
-   │ Note: an instance of `Shapes.Area` for `Shapes.Shape` can be declared in `Shapes`
+   │ Note 1: an instance of `Shapes.Area` for `Shapes.Shape` can be declared in `Shapes`
+   │ 
+   │ Note 2: `Areas.shapeArea`, in `Areas`, which this namespace doesn't import, is declared as an `Area`: if it has type `Area Shape`, pass it with `[area := Areas.shapeArea]`
 ───╯

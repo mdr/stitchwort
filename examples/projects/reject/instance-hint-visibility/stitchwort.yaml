@@ -1,4 +1,5 @@
 # expect-error: E-INSTANCE-NONE
-# `Draw` doesn't import `Areas`, so `Areas.shapeArea` isn't offered as the
-# missing instance, though the project check has checked `Areas` first (SW-6373).
+# `Draw` doesn't import `Areas`, so `Areas.shapeArea` is offered from the
+# project's index, by its written type, not from what the check loaded: the
+# note is the same checked alone as with the project (SW-6373, SW-6378).
 sources: [src]
