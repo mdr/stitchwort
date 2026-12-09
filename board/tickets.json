@@ -1,5 +1,5 @@
 {
-  "next": 6374,
+  "next": 6376,
   "tickets": [
     {
       "id": 47,
@@ -49066,7 +49066,7 @@
     {
       "id": 6365,
       "title": "[Opus] Shadow lists and result fingerprints differ between sessions where a library definition is made or loaded on demand (Std.Array.toList / Std.List.get in Common.Grid.lookup; Std.Int.subNatNat.time in coordsMinusTimeAtMost): whether it exists depends on who made it first; would show as false would_miss or differ (SW-6362 findings 2-3)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -49077,7 +49077,11 @@
       "body": "",
       "created": "2026-12-09",
       "updated": "2026-12-09",
-      "commits": []
+      "commits": [
+        "8908ed692",
+        "8594a856c",
+        "dc7b0f5f6"
+      ]
     },
     {
       "id": 6366,
@@ -49209,6 +49213,38 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6374,
+      "title": "[Opus] Cache shadow: Ask::Made and equation definitions made on demand inside a component depend on check order, like SW-6365's time functions; reproduce (remove the first maker in one namespace) then mirror the library-product fix",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:performance",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6375,
+      "title": "[Opus] Cache shadow: library definitions loaded inside a component drop off its list as its own output, and a session without them loaded answers them as absent; reproduce first. Also check library_interface_of hashes only names and kinds, not contents, and whether the coarse answer relying on it is intended (SW-6365 findings)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-09",
       "updated": "2026-12-09",
