@@ -126,6 +126,26 @@ fn editing_a_statement_checks_it_and_the_proofs_after_it() {
     let _ = std::fs::remove_dir_all(&cache);
 }
 
+/// An edited statement, then the edit undone: the records the first check
+/// wrote are still there for the proofs after it, so every proof is replayed
+/// (SW-6366: a unit keeps a record per key, not only the newest).
+#[test]
+fn undoing_an_edit_replays_the_records_from_before_it() {
+    let dir = project("undo", PROOFS);
+    let cache = temp_dir("undo-cache");
+    checked(&dir, &cache);
+    let edited = PROOFS.replace("double 2 = 4", "double 2 = 2 + 2");
+    write_file(&dir, "src/P/A.sw", &edited);
+    let warm = checked(&dir, &cache);
+    assert_eq!(proofs(&warm), (1, 3, 3), "{warm:?}");
+    write_file(&dir, "src/P/A.sw", PROOFS);
+    let undone = checked(&dir, &cache);
+    assert_eq!(proofs(&undone), (4, 0, 0), "{undone:?}");
+    assert_verifies(&dir, &cache);
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cache);
+}
+
 /// A definition edited above the proofs: every proof is elaborated again.
 #[test]
 fn editing_a_definition_checks_the_proofs_after_it() {

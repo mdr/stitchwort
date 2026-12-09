@@ -20,10 +20,11 @@
 //!   process id, a counter for the process and the thread's id, so writers
 //!   in one process don't share one either.
 //! - **Eviction (D283).** Writing an entry deletes the unit's other entries
-//!   for this build; the first write of a run deletes entries of other
-//!   builds that are more than a day old (two builds may share a project
-//!   folder, hence the grace period), except each unit's newest entry,
-//!   which a later build may carry over.
+//!   for this build, but for a proof record unit, whose newest few are
+//!   kept, one per key ([`PROOF_RECORDS_PER_UNIT`]); the first write of a
+//!   run deletes entries of other builds that are more than a day old
+//!   (two builds may share a project folder, hence the grace period),
+//!   except each unit's newest entry, which a later build may carry over.
 //!
 //! The elaborator encodes, checks and replays entries; this only stores
 //! them.
@@ -164,7 +165,8 @@ impl CheckCache {
         names
     }
 
-    /// Deletes this unit's other entries for this build, and on the first
+    /// Deletes this unit's other entries for this build (all but the newest
+    /// few of a proof record unit's: [`entries_kept`]), and on the first
     /// write of a run, other builds' entries older than [`GRACE`] and
     /// temporary files left behind.
     fn evict(&self, unit: &str, keep: &Path) {
@@ -175,6 +177,11 @@ impl CheckCache {
         let own = format!("{}-{unit}-", self.build);
         let mine = format!("{}-", self.build);
         let now = SystemTime::now();
+        let kept_per_unit = entries_kept(unit);
+        // This unit's other entries for this build, with when each was
+        // written, where more than one is kept: all but the newest are
+        // deleted.
+        let mut siblings: Vec<(SystemTime, PathBuf)> = Vec::new();
         // Other builds' entries past the grace period, by unit, with when
         // each was written: all but each unit's newest are deleted.
         let mut old: std::collections::BTreeMap<String, Vec<(SystemTime, PathBuf)>> =
@@ -191,6 +198,12 @@ impl CheckCache {
                 continue;
             }
             if name.starts_with(&own) {
+                if kept_per_unit > 1
+                    && let Ok(modified) = entry.metadata().and_then(|m| m.modified())
+                {
+                    siblings.push((modified, path));
+                    continue;
+                }
                 let _ = std::fs::remove_file(&path);
                 continue;
             }
@@ -215,6 +228,10 @@ impl CheckCache {
                     .or_default()
                     .push((modified, path.clone()));
             }
+        }
+        siblings.sort_by_key(|(modified, _)| std::cmp::Reverse(*modified));
+        for (_, path) in siblings.into_iter().skip(kept_per_unit - 1) {
+            let _ = std::fs::remove_file(&path);
         }
         for (unit, entries) in old {
             for (modified, path) in entries {
@@ -270,6 +287,28 @@ impl Store for CheckCache {
         if write_atomically(&self.dir, &path, entry).is_ok() {
             self.evict(unit, &path);
         }
+    }
+}
+
+/// How many of a proof record unit's entries (`pr.`) a build keeps: one
+/// per dependency key, the newest by write time. A component's proofs are
+/// recorded against what is checked before them, and that flips back and
+/// forth more often than a namespace's text does: an edit and its undo, a
+/// failed declaration below and its fix, a parallel fill's worker and the
+/// sequential recheck after it reading another interface (SW-6366). Each of
+/// those needs the earlier record still there to be a hit. Each needs two;
+/// three cover two at once (a fill's two keys, then an edit and its undo),
+/// at up to three times the records' disk space (day 7 of AoC 2026: 75 KB a
+/// record on average, 1.4 MB at most).
+const PROOF_RECORDS_PER_UNIT: usize = 3;
+
+/// How many entries of `unit` a build keeps (D283: one, the newest, but for
+/// proof records).
+fn entries_kept(unit: &str) -> usize {
+    if unit.starts_with("pr.") {
+        PROOF_RECORDS_PER_UNIT
+    } else {
+        1
     }
 }
 
