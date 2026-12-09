@@ -95,8 +95,9 @@ fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
 }
 
 /// Code-shaped strings in the sources that are not diagnostics: the test
-/// inputs of the renderer.
-const NOT_CODES: [&str; 1] = ["W-X"];
+/// inputs of the renderer, and the prefix `E-IMPORT` that module.rs tests
+/// import errors' codes for.
+const NOT_CODES: [&str; 2] = ["W-X", "E-IMPORT"];
 
 #[test]
 fn every_code_is_listed() {
