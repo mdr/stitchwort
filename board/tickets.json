@@ -49215,7 +49215,7 @@
     {
       "id": 6373,
       "title": "[Opus] Output that depends on what else the session holds: instance hints suggest definitions from namespaces the module cannot see; reading_for finds readings declared in unseen namespaces; an alias function whose key lives in an unseen namespace can still fit (SW-6360 findings; like SW-6361)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
