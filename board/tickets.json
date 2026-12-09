@@ -1,5 +1,5 @@
 {
-  "next": 6407,
+  "next": 6411,
   "tickets": [
     {
       "id": 47,
@@ -49862,6 +49862,70 @@
         "kind:feature"
       ],
       "epic": "performance",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6407,
+      "title": "[Opus] rewrite VectorSpace.scaleOne here finds nothing (E-REWRITE-NOTHING) when the vector space is VectorSpace.transport T.iso with the generated T.iso (SW-6306), but works with a hand-written Iso; the rule's left side shows computed out ({ x = Mul.one * here.x, … }). Blocks day 7 dropping its hand-written Place.iso (Proofs/Correct.sw:83). Repro: scratchpad sw6407-repro.sw theorem t2 (SW-6307 finding)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6408,
+      "title": "[Sonnet] Sub declared beside a VectorSpace with no Add: refused as two suppliers of Add (E-INSTANCE-OVERLAP) by design (§3.3 'refused, never chosen by order'); consider accepting when the two suppliers compute equal (iso-transport.md later option) (SW-6307 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6409,
+      "title": "[DeepSeek] LSP hover on + for a type whose Add is supplied by an instance (D4017): check it names the supplier (Place.instVectorSpace.neg.sub.add), not Place.instVectorSpace.%instAdd; add a server test (SW-6307 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6410,
+      "title": "[DeepSeek] stitchwort dev term refuses a single file (needs a project): accept a file path, or document the project requirement in docs/testing.md (SW-6307 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
       "body": "",
       "created": "2026-12-09",
       "updated": "2026-12-09",
