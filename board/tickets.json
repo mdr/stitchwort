@@ -49044,7 +49044,7 @@
     {
       "id": 6364,
       "title": "[Opus] Three driver parallel:: tests fail on main (9 Dec; seen by SW-6362, fail without its change too): a_load_without_proofs_holds_all_but_the_proofs_and_never_reaches_a_command_that_reads_them (L-UNUSED-IMPORT hint for Iff in Par.Facts, as SW-6363), four_jobs_report_and_write_what_one_job_does (trip-journal: 'entries differ with interface jobs' — possibly tonight's cache work), statements_first_a_false_promise_never_reaches_a_checked_and_a_fixed_proof_is_reused; find the commit for each, fix",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -49052,7 +49052,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Lane (Opus, 9 Dec): 2 of 3 fixed in c0fb1420a. (1) a_load_without_proofs: test source imported Iff (Par.Facts) and Nat, Eq (Par.Side) unused; L-UNUSED-IMPORT hints since SW-5852 (8768d1aaa); imports dropped. (2) four_jobs trip-journal: shadow read lists (sh.Trip.Proofs.inCombined, sh.Trip.Tests.baseWellFormed) held extra Def reads (Std.Nat.pow, Std.Int.LessEq, ...) in interface-job workers: auto.rs result_head noted a row read on a memo hit but recorded the evaluation reads on a miss, so a cold session wrote a longer list. Since SW-6332 (170ff0b9b). Fixed: a miss is the same row read, its evaluation unrecorded. (3) statements_first_a_false_promise: NOT fixed, stopped (design). Since SW-6331 (5d2444cdb, proof records): in par_w the worker writes Par.Uses proof records keyed by Facts interface digest, then the sequential check after the fill re-elaborates Uses above the failed Facts and writes text-keyed records under the same units; DiskStore::evict keeps one entry per unit, so the worker records go. The reuse check replays Uses/Top from namespace entries and writes no records, so dir_w lacks the fresh check pr. entries. Options for the orchestrator/Matt in the lane report.",
       "created": "2026-12-09",
       "updated": "2026-12-09",
       "commits": []
