@@ -58,9 +58,10 @@ pub(crate) enum Question {
     Uses(String),
     /// Which definitions and theorems the project's namespaces declare, as
     /// their files' syntax tells, written `T.f` for a `T` the namespace
-    /// doesn't declare itself: the functions they add to another
-    /// namespace's type `T`, which an unknown field's note offers to
-    /// import.
+    /// doesn't declare itself, that add `f` to exactly the type of the
+    /// target `ty.f` asked (`T` imported as `ty`, or, for a `ty` no project
+    /// namespace owns, written as `ty`'s last part): what an unknown
+    /// field's note offers to import.
     Extends(String),
 }
 
@@ -75,7 +76,7 @@ impl Question {
             Question::Ending(_) => 5,
             Question::Headed(_) => 6,
             Question::Uses(_) => 7,
-            Question::Extends(_) => 8,
+            Question::Extends(_) => 9,
         }
     }
 
@@ -109,7 +110,9 @@ impl Question {
             5 => Question::Ending(text),
             6 => Question::Headed(text),
             7 => Question::Uses(text),
-            8 => Question::Extends(text),
+            // 8 was `Extends` of a field's name alone, matched by the type's
+            // short name; an entry that asked it is a miss.
+            9 => Question::Extends(text),
             _ => return None,
         })
     }
@@ -124,7 +127,7 @@ impl std::fmt::Display for Question {
             Question::Names(k) => write!(f, "what does `import {k} (..)` bring"),
             Question::Whole => write!(f, "the whole list of project namespaces"),
             Question::Ending(n) => write!(f, "which project definitions end `.{n}`"),
-            Question::Extends(n) => write!(f, "which project namespaces add `.{n}` to a type"),
+            Question::Extends(t) => write!(f, "which project namespaces add `{t}`"),
             Question::Headed(i) => write!(f, "which project definitions have a type headed `{i}`"),
             Question::Uses(k) => write!(f, "which project namespaces does `{k}` use"),
         }
@@ -149,6 +152,10 @@ struct Tables {
     typed: BTreeMap<String, Vec<(String, String)>>,
     /// The project namespaces each one uses directly.
     uses: BTreeMap<String, BTreeSet<String>>,
+    /// The type each key written `T.f` for another namespace's `T`
+    /// extends: the project type its file imports as `T`, or `None` for
+    /// none (`Elaborator::namespace_extensions_of`).
+    extended: BTreeMap<String, Option<String>>,
     /// For each namespace with syntax errors, where the first one is.
     syntax_errors: BTreeMap<String, Option<Span>>,
 }
@@ -209,6 +216,10 @@ impl ProjectNames {
 
     pub(crate) fn set_uses(&mut self, uses: BTreeMap<String, BTreeSet<String>>) {
         Arc::make_mut(&mut self.tables).uses = uses;
+    }
+
+    pub(crate) fn set_extended(&mut self, extended: BTreeMap<String, Option<String>>) {
+        Arc::make_mut(&mut self.tables).extended = extended;
     }
 
     pub(crate) fn set_syntax_errors(&mut self, errors: BTreeMap<String, Option<Span>>) {
@@ -360,10 +371,11 @@ impl ProjectNames {
     }
 
     /// The definitions and theorems project namespaces declare as `T.f`
-    /// for a `T` of another namespace ([`Question::Extends`]), as
-    /// `(namespace, key)`, sorted by key.
-    pub(crate) fn extends(&self, f: &str) -> Vec<(String, String)> {
-        let question = Question::Extends(f.to_string());
+    /// for a `T` of another namespace that add `f` to the type of
+    /// `target`, `ty.f` ([`Question::Extends`]), as `(namespace, key)`,
+    /// sorted by key.
+    pub(crate) fn extends(&self, target: &str) -> Vec<(String, String)> {
+        let question = Question::Extends(target.to_string());
         self.record(|| question.clone());
         found(&self.tables, &question)
     }
@@ -464,25 +476,37 @@ fn found(t: &Tables, question: &Question) -> Vec<(String, String)> {
             })
             .collect(),
         // `ns.T.f`, where `ns.T` isn't one of `ns`'s own keys: `T` is
-        // another namespace's.
-        Question::Extends(f) => (t.declared.iter())
-            .flat_map(|(ns, keys)| {
-                (keys.iter())
-                    .filter(move |(k, kind)| {
-                        matches!(kind, KeyKind::Definition | KeyKind::Theorem)
-                            && (k.strip_prefix(ns.as_str()))
+        // another namespace's. It extends `ty` if its file imports `ty` as
+        // `T`, or, when no project import brings a `T`, if `ty` is no
+        // project namespace's (a std type) and is called `T`.
+        Question::Extends(target) => {
+            let Some((ty, f)) = target.rsplit_once('.') else {
+                return Vec::new();
+            };
+            let std_type = longest_owner(&t.namespaces, ty).is_none();
+            (t.declared.iter())
+                .flat_map(|(ns, keys)| {
+                    (keys.iter())
+                        .filter(move |(k, kind)| {
+                            let Some(written) = (k.strip_prefix(ns.as_str()))
                                 .and_then(|r| r.strip_prefix('.'))
-                                .and_then(|r| r.strip_suffix(f.as_str()))
+                                .and_then(|r| r.strip_suffix(f))
                                 .and_then(|r| r.strip_suffix('.'))
-                                .is_some_and(|ty| {
-                                    !ty.is_empty()
-                                        && !ty.contains('.')
-                                        && !keys.contains_key(&format!("{ns}.{ty}"))
-                                })
-                    })
-                    .map(move |(k, _)| (ns.clone(), k.clone()))
-            })
-            .collect(),
+                                .filter(|w| !w.is_empty() && !w.contains('.'))
+                            else {
+                                return false;
+                            };
+                            matches!(kind, KeyKind::Definition | KeyKind::Theorem)
+                                && !keys.contains_key(&format!("{ns}.{written}"))
+                                && match t.extended.get(k.as_str()) {
+                                    Some(Some(full)) => full == ty,
+                                    _ => std_type && last(ty) == written,
+                                }
+                        })
+                        .map(move |(k, _)| (ns.clone(), k.clone()))
+                })
+                .collect()
+        }
         Question::Headed(i) => (t.typed.iter())
             .flat_map(|(ns, defs)| {
                 (defs.iter())
@@ -516,7 +540,7 @@ mod tests {
 
     #[test]
     fn endings_offer_definitions_and_extensions_other_namespaces_types() {
-        let mut p = names(&["P.Shapes", "P.Area"]);
+        let mut p = names(&["P.Shapes", "P.Area", "P.Tiles", "P.Tiling"]);
         let keys = |list: &[(&str, KeyKind)]| -> HashMap<String, KeyKind> {
             list.iter()
                 .map(|(k, kind)| (k.to_string(), *kind))
@@ -537,7 +561,31 @@ mod tests {
                     ("P.Area.Shape.area", KeyKind::Definition),
                     ("P.Area.Shape.areaPos", KeyKind::Theorem),
                     ("P.Area.Grid.area", KeyKind::Constructor),
+                    ("P.Area.List.area", KeyKind::Definition),
                 ]),
+            ),
+            (
+                "P.Tiles".to_string(),
+                keys(&[("P.Tiles.Shape", KeyKind::Type)]),
+            ),
+            (
+                "P.Tiling".to_string(),
+                keys(&[("P.Tiling.Shape.area", KeyKind::Definition)]),
+            ),
+        ]));
+        p.set_extended(BTreeMap::from([
+            (
+                "P.Area.Shape.area".to_string(),
+                Some("P.Shapes.Shape".to_string()),
+            ),
+            (
+                "P.Area.Shape.areaPos".to_string(),
+                Some("P.Shapes.Shape".to_string()),
+            ),
+            ("P.Area.List.area".to_string(), None),
+            (
+                "P.Tiling.Shape.area".to_string(),
+                Some("P.Tiles.Shape".to_string()),
             ),
         ]));
         let pairs = |list: &[(&str, &str)]| -> Vec<(String, String)> {
@@ -545,18 +593,39 @@ mod tests {
                 .map(|(ns, k)| (ns.to_string(), k.to_string()))
                 .collect()
         };
-        assert_eq!(p.ending("area"), pairs(&[("P.Area", "P.Area.Shape.area")]));
+        assert_eq!(
+            p.ending("area"),
+            pairs(&[
+                ("P.Area", "P.Area.List.area"),
+                ("P.Area", "P.Area.Shape.area"),
+                ("P.Tiling", "P.Tiling.Shape.area")
+            ])
+        );
         assert_eq!(
             p.ending("size"),
             pairs(&[("P.Shapes", "P.Shapes.Shape.size")])
         );
-        assert_eq!(p.extends("area"), pairs(&[("P.Area", "P.Area.Shape.area")]));
+        // Each `Shape.area` is offered only for the `Shape` it extends.
         assert_eq!(
-            p.extends("areaPos"),
+            p.extends("P.Shapes.Shape.area"),
+            pairs(&[("P.Area", "P.Area.Shape.area")])
+        );
+        assert_eq!(
+            p.extends("P.Tiles.Shape.area"),
+            pairs(&[("P.Tiling", "P.Tiling.Shape.area")])
+        );
+        assert_eq!(
+            p.extends("P.Shapes.Shape.areaPos"),
             pairs(&[("P.Area", "P.Area.Shape.areaPos")])
         );
+        // A `T` no project import brings is a std type's.
+        assert_eq!(
+            p.extends("List.area"),
+            pairs(&[("P.Area", "P.Area.List.area")])
+        );
+        assert_eq!(p.extends("P.Tiles.List.area"), pairs(&[]));
         // `P.Shapes` declares `Shape`: its `Shape.size` is its own type's.
-        assert_eq!(p.extends("size"), pairs(&[]));
+        assert_eq!(p.extends("P.Shapes.Shape.size"), pairs(&[]));
     }
 
     #[test]

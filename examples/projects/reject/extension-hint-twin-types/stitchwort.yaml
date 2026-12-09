@@ -1,0 +1,7 @@
+# expect-error: E-UNKNOWN-FIELD
+# `Shelf.Spec` adds `Barcode.extra` to `Shelf`'s `Barcode`, not to the
+# `Scanner.Barcode` that `Till` calls it on, so the note names `Tags`, which
+# adds it to `Scanner.Barcode`, and not `Shelf.Spec`, though `Shelf.Spec`
+# comes first by name. Extensions are matched by the type they extend, from
+# the project's index, not by its short name (SW-6386).
+sources: [src]

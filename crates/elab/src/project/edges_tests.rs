@@ -218,3 +218,34 @@ fn sketch_keys_keep_their_kinds_through_encoding() {
     let old = &bytes[..bytes.len() - 4 - sketch.declared.len()];
     assert!(FileSketch::decode(&mut &*old, FileId::SCRATCH).is_none());
 }
+
+#[test]
+fn extensions_name_the_type_their_file_imports() {
+    let mut e = Elaborator::new();
+    e.set_project_namespaces(["Scanner", "Shelf", "Till"].map(String::from));
+    e.set_project_names(BTreeMap::from([
+        ("Scanner".to_string(), ["Barcode".to_string()].into()),
+        ("Shelf".to_string(), ["Barcode".to_string()].into()),
+    ]));
+    let files = sketches(&[
+        "namespace Till\n\nimport Scanner (Barcode)\n\n\
+         def Barcode.extra (b: Barcode): Nat := 1\n\n\
+         def List.extra (xs: List Nat): Nat := 1\n",
+        "namespace Till\n\nimport Shelf (..)\n\n\
+         def Barcode.spare (b: Barcode): Nat := 1\n\n\
+         type Stamp = | Stamp\n\n\
+         def Stamp.extra (s: Stamp): Nat := 1\n",
+    ]);
+    let files: Vec<&FileSketch> = files.iter().collect();
+    let mut found = e.namespace_extensions_of("Till", &files);
+    found.sort();
+    let some = |s: &str| Some(s.to_string());
+    assert_eq!(
+        found,
+        [
+            ("Till.Barcode.extra".to_string(), some("Scanner.Barcode")),
+            ("Till.Barcode.spare".to_string(), some("Shelf.Barcode")),
+            ("Till.List.extra".to_string(), None),
+        ]
+    );
+}

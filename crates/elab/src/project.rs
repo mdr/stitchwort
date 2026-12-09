@@ -282,6 +282,15 @@ impl Elaborator {
         self.session.project.set_uses(uses);
     }
 
+    /// The type each project namespace's functions added to another
+    /// namespace's type extend ([`Self::namespace_extensions_of`], for
+    /// every namespace whose files parsed), by key: so an unknown field's
+    /// note offers only those of the type looked in (call with
+    /// [`Self::set_project_declared`]).
+    pub fn set_project_extended(&mut self, extended: BTreeMap<String, Option<String>>) {
+        self.session.project.set_extended(extended);
+    }
+
     /// Up to three of `found` (`(namespace, key)` from the project's index,
     /// sorted by key) in a project namespace other than the module's own
     /// that the module doesn't depend on, and that doesn't depend on it
@@ -353,48 +362,8 @@ impl Elaborator {
         files: &[&FileSketch],
         longest_namespace: impl Fn(&Self, &str, bool) -> Option<String>,
     ) -> Vec<Edge> {
-        // What each file of the namespace declares and imports.
-        let mut declared: HashSet<&str> = HashSet::default();
-        // Qualified declarations: the first component of the written name,
-        // and the file.
-        let mut qualified: Vec<(&str, usize)> = Vec::new();
-        for (f, unit) in files.iter().enumerate() {
-            for text in &unit.names {
-                match text.split_once('.') {
-                    None => {
-                        declared.insert(text.as_str());
-                    }
-                    Some((first, _)) => qualified.push((first, f)),
-                }
-            }
-        }
-        // Each import's namespace, read without any imports, as checking
-        // reads it.
-        let own_root = format!("{ns_name}.");
-        let no_names: Vec<HashSet<&str>> = vec![HashSet::default(); files.len()];
-        let no_qualifiers: Vec<HashMap<&str, Vec<String>>> = vec![HashMap::default(); files.len()];
-        let none: Vec<HashSet<String>> = vec![HashSet::default(); files.len()];
-        let targets: Vec<Vec<Option<String>>> = files
-            .iter()
-            .enumerate()
-            .map(|(f, unit)| {
-                let path_levels = PrePass {
-                    e: self,
-                    declared: &declared,
-                    qualified: &qualified,
-                    imported: &no_names,
-                    qualifiers: &no_qualifiers,
-                    wildcard: &none,
-                    file: f,
-                    imports: false,
-                    ns: ns_name,
-                };
-                unit.imports
-                    .iter()
-                    .map(|i| import_target(&path_levels, &i.path.text, &own_root))
-                    .collect()
-            })
-            .collect();
+        let (declared, qualified) = declared_parts(files);
+        let targets = self.import_targets(ns_name, files, &declared, &qualified);
         // The names each file imports by name, and the namespaces it
         // imports as qualifiers (`import Shop (Spec)` for `Shop.Spec`).
         let mut imported: Vec<HashSet<&str>> = vec![HashSet::default(); files.len()];
@@ -511,6 +480,86 @@ impl Elaborator {
             .collect()
     }
 
+    /// Each import's namespace in each of a namespace's files, read without
+    /// any imports, as checking reads it.
+    fn import_targets(
+        &self,
+        ns_name: &str,
+        files: &[&FileSketch],
+        declared: &HashSet<&str>,
+        qualified: &[(&str, usize)],
+    ) -> Vec<Vec<Option<String>>> {
+        let own_root = format!("{ns_name}.");
+        let no_names: Vec<HashSet<&str>> = vec![HashSet::default(); files.len()];
+        let no_qualifiers: Vec<HashMap<&str, Vec<String>>> = vec![HashMap::default(); files.len()];
+        let none: Vec<HashSet<String>> = vec![HashSet::default(); files.len()];
+        (files.iter().enumerate())
+            .map(|(f, unit)| {
+                let path_levels = PrePass {
+                    e: self,
+                    declared,
+                    qualified,
+                    imported: &no_names,
+                    qualifiers: &no_qualifiers,
+                    wildcard: &none,
+                    file: f,
+                    imports: false,
+                    ns: ns_name,
+                };
+                (unit.imports.iter())
+                    .map(|i| import_target(&path_levels, &i.path.text, &own_root))
+                    .collect()
+            })
+            .collect()
+    }
+
+    /// The functions and theorems project namespace `ns_name` (with these
+    /// files) adds to another namespace's type, written `T.f` for a `T` it
+    /// doesn't declare, each as its key with the full name of the type `T`
+    /// is: the project type the file imports as `T`, by name or with
+    /// `(..)`, or `None` when no project import brings a `T` (a std type).
+    /// What an unknown field's note matches against the type looked in, so
+    /// it never offers another type's function of the same short name.
+    pub fn namespace_extensions_of(
+        &self,
+        ns_name: &str,
+        files: &[&FileSketch],
+    ) -> Vec<(String, Option<String>)> {
+        let (declared, qualified) = declared_parts(files);
+        let targets = self.import_targets(ns_name, files, &declared, &qualified);
+        let own: HashSet<&str> = (files.iter())
+            .flat_map(|s| &s.declared)
+            .map(|(k, _)| k.as_str())
+            .collect();
+        let mut out = Vec::new();
+        for (unit, targets) in files.iter().zip(&targets) {
+            for (key, kind) in &unit.declared {
+                if !matches!(kind, KeyKind::Definition | KeyKind::Theorem) {
+                    continue;
+                }
+                let Some((ty, f)) = key.split_once('.') else {
+                    continue;
+                };
+                if f.contains('.') || own.contains(ty) {
+                    continue;
+                }
+                let by_name = (unit.imports.iter().zip(targets)).find_map(|(import, target)| {
+                    let (item, _) = import.items.iter().find(|(_, local)| local == ty)?;
+                    Some(format!("{}.{}", target.as_ref()?, item.text))
+                });
+                let by_everything = || {
+                    (unit.imports.iter().zip(targets)).find_map(|(import, target)| {
+                        let k = target.as_ref().filter(|_| import.everything)?;
+                        let names = self.session.project.names_of(k)?;
+                        names.contains(ty).then(|| format!("{k}.{ty}"))
+                    })
+                };
+                out.push((format!("{ns_name}.{key}"), by_name.or_else(by_everything)));
+            }
+        }
+        out
+    }
+
     /// The longest project namespace `Q` with `path == Q` (if `equal`) or
     /// `path` starting with `Q.`.
     pub(crate) fn longest_namespace(&self, path: &str, equal: bool) -> Option<String> {
@@ -576,6 +625,25 @@ pub(crate) fn grouped(decls: &[Decl]) -> Vec<(&Decl, &[Decl])> {
 /// What the pre-pass knows about names, reading one file of a namespace
 /// (docs/proposals/multi-file.md §4.6): the same routine as checking, over
 /// what can be known before anything is checked.
+/// What a namespace's files declare unqualified, and the first part of
+/// each qualified declaration with its file: what [`PrePass`] reads names
+/// against.
+fn declared_parts<'a>(files: &[&'a FileSketch]) -> (HashSet<&'a str>, Vec<(&'a str, usize)>) {
+    let mut declared: HashSet<&str> = HashSet::default();
+    let mut qualified: Vec<(&str, usize)> = Vec::new();
+    for (f, unit) in files.iter().enumerate() {
+        for text in &unit.names {
+            match text.split_once('.') {
+                None => {
+                    declared.insert(text.as_str());
+                }
+                Some((first, _)) => qualified.push((first, f)),
+            }
+        }
+    }
+    (declared, qualified)
+}
+
 struct PrePass<'e, 'a> {
     e: &'e Elaborator,
     /// The unqualified names the namespace declares, in any file.
