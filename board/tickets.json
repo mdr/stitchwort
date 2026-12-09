@@ -1,5 +1,5 @@
 {
-  "next": 6378,
+  "next": 6379,
   "tickets": [
     {
       "id": 47,
@@ -49215,7 +49215,7 @@
     {
       "id": 6373,
       "title": "[Opus] Output that depends on what else the session holds: instance hints suggest definitions from namespaces the module cannot see; reading_for finds readings declared in unseen namespaces; an alias function whose key lives in an unseen namespace can still fit (SW-6360 findings; like SW-6361)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -49226,7 +49226,11 @@
       "body": "",
       "created": "2026-12-09",
       "updated": "2026-12-09",
-      "commits": []
+      "commits": [
+        "6d4473deb",
+        "92741765c",
+        "a7e2a93fe"
+      ]
     },
     {
       "id": 6374,
@@ -49287,6 +49291,22 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6378,
+      "title": "[Opus] Hints for things in namespaces the module does not import: SW-6373 dropped them so output does not depend on the session; instead offer them from every project namespace in a fixed order (writing the full path makes the namespace a dependency), deterministic either way. Also guard alias_fits/alias_members_answer by the member's own auto::visible (SW-6373 findings)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
       "body": "",
       "created": "2026-12-09",
       "updated": "2026-12-09",
