@@ -1,5 +1,5 @@
 {
-  "next": 6366,
+  "next": 6368,
   "tickets": [
     {
       "id": 47,
@@ -49044,7 +49044,7 @@
     {
       "id": 6364,
       "title": "[Opus] Three driver parallel:: tests fail on main (9 Dec; seen by SW-6362, fail without its change too): a_load_without_proofs_holds_all_but_the_proofs_and_never_reaches_a_command_that_reads_them (L-UNUSED-IMPORT hint for Iff in Par.Facts, as SW-6363), four_jobs_report_and_write_what_one_job_does (trip-journal: 'entries differ with interface jobs' — possibly tonight's cache work), statements_first_a_false_promise_never_reaches_a_checked_and_a_fixed_proof_is_reused; find the commit for each, fix",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -49052,10 +49052,12 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Merged 9 Dec. (1) stale imports after SW-5852 lint; (2) result_head memo recorded unfolding reads on a miss only (from SW-6332) -> one read either way; (3) not fixed: proof records evicted by a later recheck under another key -> SW-6366 (orchestrator's call: fix the cache, don't weaken the test). SW-6367. Model result: Opus, worked (stopped correctly on 3), 19 min (est. 40).",
       "created": "2026-12-09",
       "updated": "2026-12-09",
-      "commits": []
+      "commits": [
+        "c0fb1420a"
+      ]
     },
     {
       "id": 6365,
@@ -49066,6 +49068,38 @@
       "labels": [
         "kind:bug",
         "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6366,
+      "title": "[Opus] Keep more than one proof record per theorem (one per dependency key): after a 4-job fill where a worker records Par.Uses against Par.Facts' interface, the sequential recheck above the failed Par.Facts overwrites them (evict keeps one entry per name, crates/driver/src/check_cache.rs:170), so the next edit rechecks all its proofs; parallel::statements_first_a_false_promise_never_reaches_a_checked_and_a_fixed_proof_is_reused fails on main until this lands (SW-6364 test 3, from SW-6331). Also covers undo/failed-fixed flips (SW-6351) and two lists per component (SW-6360)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6367,
+      "title": "[Sonnet] Sweep caches.* memos keyed by a declaration where a hit and a miss record different reads (as result_head did, SW-6364); add stitchwort debug tools: decode a cache entry (sh./pr./ns.) and an env-gated 'trace reads of PATH' (SW-6364 findings)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "performance",
       "body": "",
