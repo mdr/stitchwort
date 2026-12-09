@@ -84,6 +84,17 @@
 //! itself when the session has none (`opaque::none_opaque`), and asks
 //! whether the module sees one.
 //!
+//! **Library products** (SW-6365). A library definition's time function
+//! (`Std.List.reverse.time`) is made on demand by whichever component
+//! names it first, and read by the ones after. Whether it exists yet says
+//! only which came first, so it is read the same either way: making it is
+//! unrecorded (`time.rs`' `time_of`), it is on the list by path, as a name
+//! ([`Ask::Key`]) and a declaration ([`Ask::Def`]), and every such question
+//! gets one answer whether it is made or not, the key of its owner's
+//! library file ([`Elaborator::library_product`]); and it is left out of
+//! its maker's fingerprint, with the names inside the library that making
+//! it wrote.
+//!
 //! **A scan reads nothing else.** A loop over the whole session (every
 //! definition, data type or key) reads more than the module sees; noting
 //! each of those as read would put the session's other namespaces on the
@@ -108,7 +119,7 @@ use stitchwort_syntax::ast::Decl;
 
 /// Part of every list's key: a change to what a list holds, or to what
 /// the recorder records, bumps it.
-const SHADOW_FORMAT: u32 = 5;
+const SHADOW_FORMAT: u32 = 6;
 
 /// The prefix of a list's unit.
 const UNIT_PREFIX: &str = "sh.";
@@ -540,22 +551,34 @@ impl Elaborator {
             if let Some(before) = self.scope.answer_before(ask, &pending.names_at) {
                 *answer = before;
             }
+            if let Ask::Key(k) | Ask::HelperKey(k) = ask
+                && let Some(product) = self.library_product(k)
+            {
+                *answer = product;
+            }
         }
         let mut keys: Vec<HashKey> = (kernel.defs.iter().map(|&d| HashKey::Def(d)))
             .chain(kernel.datas.iter().map(|&d| HashKey::Data(d)))
             .chain(recorded.rows)
             .collect();
+        let g = &self.ev();
+        // A library product the component made is read, as it is where
+        // another component made it first.
+        let products = self.library_products_since(base);
         keys.retain(|k| match k {
-            HashKey::Def(d) => d.0 < base,
+            HashKey::Def(d) => d.0 < base || products.contains(d),
             HashKey::Data(d) => d.0 < base_datas,
         });
         let read: HashSet<HashKey> = keys.iter().copied().collect();
         // The net: what the component's terms mention from before it.
-        let g = &self.ev();
         // Defaults and other terms kept in rows are definitions of their
-        // own (`%default` helpers), so in this range.
+        // own (`%default` helpers), so in this range. A library product's
+        // own terms are the library's, read while making it unrecorded.
         let mut terms: Vec<&Term> = Vec::new();
         for id in (base..g.env.def_count()).map(DefId) {
+            if products.contains(&id) {
+                continue;
+            }
             let def = g.def(id);
             terms.push(def.ty());
             terms.extend(def.body().map(|b| &**b));
@@ -574,7 +597,7 @@ impl Elaborator {
             codec::references(
                 t,
                 &mut |d| {
-                    if d.0 < base && !read.contains(&HashKey::Def(d)) {
+                    if (d.0 < base || products.contains(&d)) && !read.contains(&HashKey::Def(d)) {
                         hole.set(hole.get().or(Some(HashKey::Def(d))));
                     }
                 },
@@ -599,7 +622,13 @@ impl Elaborator {
                 HashKey::Def(d) => Ask::Def(g.def(d).path().to_string()),
                 HashKey::Data(d) => Ask::Data(g.data(d).path().to_string()),
             };
-            asked.entry(ask).or_insert_with(|| self.decl_answer(k));
+            let product = match &ask {
+                Ask::Def(path) => self.library_product(path),
+                _ => None,
+            };
+            asked
+                .entry(ask)
+                .or_insert_with(|| product.unwrap_or_else(|| self.decl_answer(k)));
         }
         let instances = self.tables.instances.rows();
         let written = instances.changed_since(pending.instances_at);
@@ -636,6 +665,11 @@ impl Elaborator {
 
     /// The answer `ask` gets now. `coarse` is [`Self::shadow_coarse_answer`].
     fn shadow_answer(&self, ask: &Ask, coarse: &Key) -> Key {
+        if let Ask::Def(k) | Ask::Key(k) | Ask::HelperKey(k) = ask
+            && let Some(product) = self.library_product(k)
+        {
+            return product;
+        }
         let g = &self.ev();
         match ask {
             Ask::Scan => *coarse,
@@ -693,6 +727,38 @@ impl Elaborator {
             }
             _ => self.scope.answer(ask),
         }
+    }
+
+    /// If `path` names a library product, the time function (or
+    /// `failTime`) of a library or core definition, made on demand by
+    /// whichever component names it first: the answer every question about
+    /// it gets, read as a declaration ([`Ask::Def`]) or as a name
+    /// ([`Ask::Key`], [`Ask::HelperKey`]), whether it is made yet or not.
+    /// Its content is a function of the library's source and this build
+    /// (part of every list's key), so the answer is the key of the owner's
+    /// library file, which covers the text of every file it needs, and of
+    /// the core.
+    pub(crate) fn library_product(&self, path: &str) -> Option<Key> {
+        let (owner, _) = crate::time::owner_path(path)?;
+        let index = self.library_index()?;
+        let file = index.owner_of_path(owner)?;
+        let core = self.session.core_digest;
+        Some(reads::answer_of([
+            &b"library product"[..],
+            path.as_bytes(),
+            &self.library_key(file)[..],
+            core.as_ref().map_or(&[][..], |d| &d[..]),
+        ]))
+    }
+
+    /// The library products ([`Self::library_product`]) among the
+    /// definitions from `base` on.
+    fn library_products_since(&self, base: usize) -> HashSet<DefId> {
+        let g = &self.ev();
+        (base..g.env.def_count())
+            .map(DefId)
+            .filter(|&id| self.library_product(g.def(id).path()).is_some())
+            .collect()
     }
 
     /// The answer to a read of declaration `key` (rows D and R): its
@@ -926,7 +992,13 @@ impl Elaborator {
         for item in items {
             part(&[self.unit.module.items[*item].status as u8]);
         }
+        // A library product it made is the library's, not its own: where
+        // another component made it first, this one only read it.
+        let products = self.library_products_since(base);
         for id in (base..g.env.def_count()).map(DefId) {
+            if products.contains(&id) {
+                continue;
+            }
             part(g.def(id).path().as_bytes());
             match def_hash(g, id) {
                 Ok(Some(c)) => part(&c.0),
@@ -944,7 +1016,15 @@ impl Elaborator {
             part(&unhashed(g, HashKey::Data(d), true));
             part(self.row_dump_by_path(HashKey::Data(d)).as_bytes());
         }
+        // Names inside the library (a library product's key, and its owner
+        // made a namespace by it) are the library's too.
+        let index = self.library_index();
         for ask in self.scope.asks_written_since(&pending.names_at) {
+            if let Ask::Key(k) | Ask::Namespace(k) = &ask
+                && index.as_ref().is_some_and(|i| i.owner_of_path(k).is_some())
+            {
+                continue;
+            }
             part(format!("{ask:?}").as_bytes());
             part(&self.scope.answer(&ask));
             if let Ask::Key(key) = &ask {

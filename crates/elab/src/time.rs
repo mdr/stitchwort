@@ -529,6 +529,33 @@ impl Elaborator {
             self.tables.helper_keys.add(key);
             return Ok(t);
         }
+        // A library definition's time function is the library's, whichever
+        // component makes it first: what making it reads isn't the
+        // component's, and the read lists ask for it as a library product
+        // (`cache/shadow.rs`), with the same answer made or not.
+        if self
+            .library_product(&self.time_key(owner, failing))
+            .is_some()
+        {
+            let paused = self.kernel.env.pause_reads();
+            let saved = crate::reads::take();
+            let made = self.make_time_of_group(owner, failing, making);
+            if let Some(saved) = saved {
+                crate::reads::resume(saved);
+            }
+            self.kernel.env.resume_reads(paused);
+            return made;
+        }
+        self.make_time_of_group(owner, failing, making)
+    }
+
+    /// [`Self::time_of`] for a time function not made yet.
+    fn make_time_of_group(
+        &mut self,
+        owner: DefId,
+        failing: bool,
+        making: &mut Vec<(DefId, bool)>,
+    ) -> std::result::Result<DefId, Why> {
         // One level per callee not yet made, down a chain of calls.
         nesting(self)?;
         if making.contains(&(owner, failing)) {
