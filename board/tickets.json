@@ -49666,7 +49666,7 @@
     {
       "id": 6396,
       "title": "[Opus] Check cache: LibraryIndex::owner_of_path strips trailing parts until a library key matches; a project declaration whose path starts with a library key (e.g. an extension Std.List.x) could be taken for the library's by the fingerprint's library skip and the library-product test. Probe; fix if it reproduces (SW-6375 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
