@@ -1,5 +1,5 @@
 {
-  "next": 6381,
+  "next": 6383,
   "tickets": [
     {
       "id": 47,
@@ -49343,7 +49343,7 @@
     {
       "id": 6380,
       "title": "[Opus] Errors built only to be tested (deriving, findable, quiet_refl) still pay for their notes, including scans (branch_note, opaque notes): one 'only tested' flag on Ctx instead of per-case counters; and equation_notes::branch_note searches the whole session, not what the module sees (last 4 day-7 scans) (SW-6372 findings)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -49351,6 +49351,42 @@
         "impact:low"
       ],
       "epic": "performance",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": [
+        "a37953203",
+        "f532e31ed",
+        "9e637fa8a"
+      ]
+    },
+    {
+      "id": 6381,
+      "title": "[Opus] Perf: flagging the rewrite search's discarded errors as only tested (rewrite/as_written.rs attempt) makes kernel time ~15% slower on Aoc.Common with identical steps and terms; find what the note path prepares that the kernel relies on, then flag it (SW-6380 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:performance",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6382,
+      "title": "[Opus] auto::visible counts on-demand library equations made by an unrelated namespace as visible; fold SW-6380's per-namespace record of equations a module would make into auto::visible so every user gets the whole-project = alone answer (SW-6380 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
       "body": "",
       "created": "2026-12-09",
       "updated": "2026-12-09",
