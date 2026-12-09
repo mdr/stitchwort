@@ -49509,7 +49509,7 @@
     {
       "id": 6388,
       "title": "[Opus] An own definition named like a default name (def not, def length) hides it as silently as a (..) import was hidden; extend SW-6327's note (hidden_by looks only at import and (..) levels) under D3671's logic (SW-6327 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
