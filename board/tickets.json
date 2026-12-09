@@ -49650,7 +49650,7 @@
     {
       "id": 6395,
       "title": "[Sonnet] Project index: record type synonyms as their own kind, so the hedged 'may take a Barcode' extension note skips extensions of a known, different data type (twin Barcode case, SW-6386 finding); keep extensions on a synonym of List offered for List",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -49658,10 +49658,14 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "KeyKind::Synonym; Question::EndingOn; SCAN_MAGIC 3->4, cache FORMAT 56->57, digests re-pinned. New reject project extension-hint-twin-types-hedged. Model result: Sonnet, worked, 14 min (est. 35)",
       "created": "2026-12-09",
       "updated": "2026-12-09",
-      "commits": []
+      "commits": [
+        "acddb9025",
+        "2b772070f",
+        "749797cf9"
+      ]
     },
     {
       "id": 6396,
