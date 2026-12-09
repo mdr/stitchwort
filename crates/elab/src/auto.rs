@@ -1658,6 +1658,12 @@ pub(crate) fn instance_for(cx: &mut Ctx, id: DefId, prop: &Value) -> Result<Opti
 /// and the prelude. Never one only because the run happened to load it,
 /// nor a library definition's generated equation that a check of the
 /// module alone wouldn't make ([`library_equation_made`]).
+///
+/// A library definition's time function (`Std.List.reverse.time`), also
+/// made on demand by whichever module names it first, needs no such test:
+/// no caller can meet one (SW-6383). It is declared plain, never opaque,
+/// an instance, a reading or a walk lemma, and isn't an equation; and the
+/// searches by key skip helper keys, which every time function is.
 pub(crate) fn visible(e: &Elaborator, id: DefId) -> bool {
     let first_def = e.unit.module.first_def;
     if id.0 >= first_def {
