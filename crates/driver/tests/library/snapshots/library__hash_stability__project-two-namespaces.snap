@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Lib.Range 53e4fef7ea0e6373daf2d017b80fa460425c84fc916c83ebf074ec202e8c7b6d
 Lib.Range.lo 87e4b7c8aeca7cd544eb550455f801968e1f09d953d4e2ca431f626a360f24e0
@@ -24,6 +24,7 @@ Lib.Range.%equal c438071a0dfa90a2e93ef9a2edf7299c37013e819b9f95003bc8a3f8d3ab4a7
 Lib.Range.%flip ae56a30a0f78d7e084a1f256829a16e90837b6c18dfa38ead310d17f72ea7c14
 Lib.Range.%trans f137a121aed250b41f3ab48e346ec4895e6af77a0acdcd226b3ede22583dc751
 Lib.Range.%instOrd 5d8774496fad8def5d400870d0980d712939ed3ffd06fd3cc6751bafb78b9af5
+Lib.Range.iso 0ea337b254d48ccab58b29b5b57bff843b112731f6e2efcb679d91fb2c52416e
 Lib.Range.ext ee0230e3263faeec2fa3672c4a8590e7baa0568e7270a842375221668a9e3e7c
 Lib.Range.size ebc21bd3f8dc16d7b3ca46ee1adc7be0d4b02bac4d46edf29f69ab529d187ce7
 Lib.Range.parse 16162ec408b0ec0305a3b8e82a8f7934658abbc79bcda5e71995806b06dcf6a5

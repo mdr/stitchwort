@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data P.Grid 3b279bedd177d392f334e8c74cfdeed97f91454f068b3dad4ad16874ef2eddc3
 P.Grid.width affca777f144732aee8443e845a697a8a8c7cb4d9f24af5348f95d67fb22c3a9
@@ -22,6 +22,7 @@ P.Grid.%equal 279316ccec53b69fff33a5c001871e285fa01d77728f09dc9f38d10e38b5ec36
 P.Grid.%flip c5ccf17d196047f5a972520cf4287e7c63d754de18fef7f2c7d4592de80d90a0
 P.Grid.%trans 6e0bf0d2e5fb846fc279948696ee363c040cf55f4978e4b7d0d852b7ecd75e35
 P.Grid.%instOrd ca6a95a93c5735278749c5fa2671e41c65aab2b0656cc4489920025e152137b8
+P.Grid.iso cff0abe6e9c1181baa5286fb787b2fb736235d660d140dbc1da2e3e9d9afd51b
 P.Grid.ext 0f57b521eeed4cd1c2a1d5cb45725351bc277358e66bec6852bc0c60142e34d2
 P.Area 5efd6172429747ad936fb3d802d1cb14c72a470b061c93bdc961d76cc8fd30da
 P.Grid.size 97af9b98c4497197ace4c13519fc4d0060ff6672112b4a9e4218ab4ddc24da44

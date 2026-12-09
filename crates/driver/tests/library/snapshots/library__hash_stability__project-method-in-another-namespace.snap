@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Types.Path 91bcbe215c4a8491de9054dcef4335d8bb8f79942b9443549817d161fcece40c
 Types.Path.caves 1b5eff9f500e293d0d4712a9173c375475212706153a31860ce25b833719fcb0
@@ -22,6 +22,7 @@ Types.Path.%equal 10689e274eda50f73ddccfb46a63e7ce387e0be269611cdc0edd224a886bb2
 Types.Path.%flip d4fc40ea9d41cfb8a841f2f3f3cb1833c6915311f63d1e121cf354e012b9f27a
 Types.Path.%trans c6622660e21d13d456ed3a22e294043199da3f54d83fcd991ef863089df0b7c3
 Types.Path.%instOrd 449108afb2707e53dd20b38ef50dafd36115f6b75e7424725c32a3024681b076
+Types.Path.iso 9556a7893be26cb2a30726533e227b487a900d6c59d31b1e1e7c323631dd499e
 Types.Path.ext 60d72671a59d10c1550d61389ff03c3ebf37ea6a617bce13cf64c745ae1c1eec
 Proofs.Path.extend fca2a1f78c54ae83216d4f4fa088d11dd88542f1186a50948170e0dbd8840294
 Proofs.Completes 4ad8977860b9ce1eb984d8370ad24f12ea8545a6d4b0a25c72a5c36e337ddf53
