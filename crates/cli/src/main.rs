@@ -4430,7 +4430,9 @@ fn print_tests_json(
                         "difference": c.difference,
                     })
                 });
-                test["failure"] = serde_json::json!({"part": part, "comparison": comparison});
+                test["failure"] = serde_json::json!({
+                    "part": part, "comparison": comparison, "notes": detail.notes,
+                });
             }
             test
         })
@@ -4531,6 +4533,9 @@ fn print_tests(results: &[TestResult], grouped: bool) -> ExitCode {
             }
             if let Some(p) = &detail.part {
                 println!("      in: {}  ({}:{}:{})", p.text, p.file, p.line, p.column);
+            }
+            for note in &detail.notes {
+                println!("      note: {note}");
             }
         }
     }

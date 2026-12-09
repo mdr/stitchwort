@@ -663,6 +663,9 @@ impl Dump for TestDecl {
         if let Some(name) = &self.unfinished {
             let _ = write!(out, " unfinished {name}");
         }
+        for note in &self.hidden_imports {
+            let _ = write!(out, " hidden {note:?}");
+        }
     }
 }
 

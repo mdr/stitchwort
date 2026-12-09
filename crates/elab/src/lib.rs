@@ -303,6 +303,10 @@ pub struct TestDecl {
     /// For a test that uses a declaration with an open goal (`?`), the open
     /// goal's declaration: `stitchwort test` fails it, saying so (SW-2909).
     pub unfinished: Option<String>,
+    /// For a test that uses a declaration of its module that hides an
+    /// import, what `stitchwort test` says of it when the test fails
+    /// (SW-6387).
+    pub hidden_imports: Vec<String>,
 }
 
 /// A test that couldn't be checked because it uses a declaration with an
@@ -2375,6 +2379,10 @@ impl Elaborator {
                 .and_then(|a| self.unfinished_use(id).or_else(|| self.assumption_owner(a))),
             _ => None,
         };
+        let hidden_imports = match self.unit.module.item {
+            Some(item) => self.hidden_import_notes(&[item]),
+            None => Vec::new(),
+        };
         let test = TestDecl {
             library: self.unit.loading_prelude,
             name: name.to_string(),
@@ -2383,6 +2391,7 @@ impl Elaborator {
             span,
             probe,
             unfinished,
+            hidden_imports,
         };
         match defined {
             Ok(()) => self.tables.tests.push(test),
