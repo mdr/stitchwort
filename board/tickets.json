@@ -49477,7 +49477,7 @@
     {
       "id": 6386,
       "title": "[Opus] Hints from unimported namespaces: check the |> K path SW-6378 shows for an extension (Scanner.Spec.Barcode.extra) is what a user must write; and make the extension match exact by putting each namespace's imports in the project index (today by type short name only, so a different type with the same short name could be suggested) (SW-6384 findings)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -49485,7 +49485,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Lane (Opus, 9 Dec): (1) checked by writing them: `|> Scanner.Spec.Barcode.extra` in dot-hint-visibility's Till and `import Area (..)` in extension-hint-visibility's Draw both check, alone and whole; text unchanged. (2) fixed: the index records each extension's extended type from its file's imports (namespace_extensions_of); Question::Extends now asks the full target (tag 8 -> 9, old entries miss). New reject project extension-hint-twin-types: before named Shelf.Spec (wrong Barcode), after names Tags. Left: the hedged 'may take a T' Ending note still offers another type's extension (needs synonyms told from data types in the index).",
       "created": "2026-12-09",
       "updated": "2026-12-09",
       "commits": []
