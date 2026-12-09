@@ -1,5 +1,5 @@
 {
-  "next": 6368,
+  "next": 6369,
   "tickets": [
     {
       "id": 47,
@@ -49078,7 +49078,7 @@
     {
       "id": 6366,
       "title": "[Opus] Keep more than one proof record per theorem (one per dependency key): after a 4-job fill where a worker records Par.Uses against Par.Facts' interface, the sequential recheck above the failed Par.Facts overwrites them (evict keeps one entry per name, crates/driver/src/check_cache.rs:170), so the next edit rechecks all its proofs; parallel::statements_first_a_false_promise_never_reaches_a_checked_and_a_fixed_proof_is_reused fails on main until this lands (SW-6364 test 3, from SW-6331). Also covers undo/failed-fixed flips (SW-6351) and two lists per component (SW-6360)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -49086,10 +49086,14 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "\nMerged 9 Dec. Newest 3 proof records kept per pr. unit (my call, reversible); namespace entries stay one. Day 7 insert near top then undo: 5.66 s -> 0.85 s (seen states). New test undoing_an_edit_replays_the_records_from_before_it. Model result: Opus, worked, 23 min (est. 45).\n",
       "created": "2026-12-09",
       "updated": "2026-12-09",
-      "commits": []
+      "commits": [
+        "79ac15fb6",
+        "57357b0f5",
+        "27d2c5ada"
+      ]
     },
     {
       "id": 6367,
@@ -49099,6 +49103,22 @@
       "where": "",
       "labels": [
         "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6368,
+      "title": "[Sonnet] Export the proof-record unit prefix \"pr.\" from elab (UNIT_PREFIX in crates/elab/src/cache/proof_record.rs) and use it in check_cache.rs entries_kept, so the two cannot drift (SW-6366 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
         "impact:low"
       ],
       "epic": "performance",
