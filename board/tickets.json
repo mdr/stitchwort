@@ -1,5 +1,5 @@
 {
-  "next": 6398,
+  "next": 6399,
   "tickets": [
     {
       "id": 47,
@@ -49666,7 +49666,26 @@
     {
       "id": 6396,
       "title": "[Opus] Check cache: LibraryIndex::owner_of_path strips trailing parts until a library key matches; a project declaration whose path starts with a library key (e.g. an extension Std.List.x) could be taken for the library's by the fingerprint's library skip and the library-product test. Probe; fix if it reproduces (SW-6375 finding)",
-      "status": "doing",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "Not reproduced: library names all start Std. and project names never can (E-STD-NAMESPACE, E-NAMESPACE-RESERVED); two tests pin it. Model result: Opus, worked, 12 min (est. 35)",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": [
+        "323b2003a",
+        "aee383ed8"
+      ]
+    },
+    {
+      "id": 6397,
+      "title": "[Opus] Check cache: load_needs resolves dot-call targets against what is already loaded while reach assumes nothing loaded, so a namespace may load a file outside its reach depending on order. Reproduce first (SW-6375 finding)",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -49680,8 +49699,8 @@
       "commits": []
     },
     {
-      "id": 6397,
-      "title": "[Opus] Check cache: load_needs resolves dot-call targets against what is already loaded while reach assumes nothing loaded, so a namespace may load a file outside its reach depending on order. Reproduce first (SW-6375 finding)",
+      "id": 6398,
+      "title": "[Sonnet] E-NAMESPACE-RESERVED looks up Std.{first} in the scope as loaded, and library files load on demand, so a project namespace named after a not-yet-loaded library namespace may be accepted depending on load order. Reproduce first; decide from the library index, not the loaded scope (SW-6396 finding)",
       "status": "backlog",
       "agent": "",
       "where": "",
@@ -49689,7 +49708,7 @@
         "kind:bug",
         "impact:low"
       ],
-      "epic": "performance",
+      "epic": "diagnostics",
       "body": "",
       "created": "2026-12-09",
       "updated": "2026-12-09",
