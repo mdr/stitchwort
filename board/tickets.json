@@ -49650,7 +49650,7 @@
     {
       "id": 6395,
       "title": "[Sonnet] Project index: record type synonyms as their own kind, so the hedged 'may take a Barcode' extension note skips extensions of a known, different data type (twin Barcode case, SW-6386 finding); keep extensions on a synonym of List offered for List",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
