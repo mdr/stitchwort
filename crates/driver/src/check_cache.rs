@@ -305,7 +305,7 @@ const PROOF_RECORDS_PER_UNIT: usize = 3;
 /// How many entries of `unit` a build keeps (D283: one, the newest, but for
 /// proof records).
 fn entries_kept(unit: &str) -> usize {
-    if unit.starts_with("pr.") {
+    if unit.starts_with(stitchwort_elab::cache::PROOF_RECORD_UNIT_PREFIX) {
         PROOF_RECORDS_PER_UNIT
     } else {
         1

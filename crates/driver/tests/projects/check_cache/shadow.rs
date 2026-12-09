@@ -789,6 +789,31 @@ def zzfresh [auto eq: DecEq a] (seen xs: List a): List a := xs.filter (item => n
     assert_eq!(shadow(&warm), (1, 1, 0, 1), "{warm:?}");
 }
 
+/// A `decreasing` definition's equations find its `%step` and
+/// `%unfoldStep` by path, a read of each (SW-6379; a search of every
+/// definition's name, a scan, before): a body edited above it leaves its
+/// list hitting.
+#[test]
+fn a_decreasing_definitions_step_is_asked_by_its_path() {
+    let warm = filler_edited(
+        "shadow-decreasing-step",
+        "namespace P.A
+
+def zzfiller (n: Nat): Nat := n + 41
+
+def zzhalve (n: Nat): Nat
+    decreasing n
+:=
+  match n with
+    | 0 => 0
+    | 1 => 0
+    | Succ (Succ k) => Succ (zzhalve k)
+",
+    );
+    // `zzhalve` would hit.
+    assert_eq!(shadow(&warm), (1, 1, 0, 1), "{warm:?}");
+}
+
 /// Printing a type asks whether each `auto` argument is the default
 /// dictionary, remembered; a use of what the same component worked out is
 /// on its list already (SW-6372; a scan before). A body edited above a
