@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: `/` works on `Nat`, `Int`, `Float` and `Rat`
+   ╭─[ reject/ring-literal-division.sw:6:31 ]
+   │
+ 6 │ def half (x: Mod 7): Mod 7 := x / 2
+   │                               ──┬──  
+   │                                 ╰──── but `Mod 7` is expected here
+───╯

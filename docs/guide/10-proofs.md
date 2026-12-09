@@ -383,16 +383,15 @@ theorem scaledUp ∀ (a b: Int) (half: a = 2 * b): 4 * a = 8 * b := algebra [2 *
 1 error: in `scaledUp`
 ```
 
-`algebra` works the same way in `Mod n`, the numbers that wrap around, and in generic code over any commutative ring: a type with a `CommutativeRing` instance (`import Std (CommutativeRing)`), which says that its `+`, `-` and `*` obey the usual laws, multiplication included in any order. There `Mod.zero`, `Mod.one`, `Mod.ofNat k` and `Mod.pow x k` with a literal `k` of at most 64 are read as the numbers and powers they are, and a coefficient in `algebra [c * h]` is any value of the type:
+`algebra` works the same way in `Mod n`, the numbers that wrap around, and in generic code over any commutative ring: a type with a `CommutativeRing` instance (`import Std (CommutativeRing)`), which says that its `+`, `-` and `*` obey the usual laws, multiplication included in any order. There numerals (a numeral where a ring's type is expected is its `ofNat`, so `3 * a * b` is `Mod.ofNat 3 * a * b`), `Mod.zero`, `Mod.one`, `Mod.ofNat k` and `Mod.pow x k` with a literal `k` of at most 64 are read as the numbers and powers they are, and a coefficient in `algebra [c * h]` is any value of the type:
 
 <!-- snippet: proofs.sw#ring-commutative -->
 ```stitchwort
 theorem butterfly ∀ [n: Nat] (u v w x: Mod n): (u + v * w) * x = u * x + v * w * x := algebra
 
-theorem cube ∀ [n: Nat] (a b: Mod n): Mod.pow (a + b) 3 = Mod.pow a 3 + Mod.ofNat 3 * a * b * (a + b) + Mod.pow b 3 :=
-  algebra
+theorem cube ∀ [n: Nat] (a b: Mod n): Mod.pow (a + b) 3 = Mod.pow a 3 + 3 * a * b * (a + b) + Mod.pow b 3 := algebra
 
-theorem squareFrom ∀ [n: Nat] (a b c: Mod n) (h: a = b + c): a * a = b * b + Mod.ofNat 2 * b * c + c * c :=
+theorem squareFrom ∀ [n: Nat] (a b c: Mod n) (h: a = b + c): a * a = b * b + 2 * b * c + c * c :=
   algebra [(a + b + c) * h]
 
 theorem differenceOfSquares ∀ [auto ring: CommutativeRing c] (a b: c): (a + b) * (a - b) = a * a - b * b := algebra

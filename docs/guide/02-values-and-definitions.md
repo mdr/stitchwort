@@ -232,4 +232,4 @@ test "fits a JS number" := small.isSome
 test "too big for a JS number" := (SafeNat.ofNat 9007199254740992).isNone
 ```
 
-Two more number types appear later: `Fin n`, the numbers below `n`, used as positions in a vector of length `n`, and `Mod n`, the numbers below `n` where `+` and `*` wrap around, as on a clock. Both are in [syntax.md](../syntax.md#numbers).
+Two more number types appear later: `Fin n`, the numbers below `n`, used as positions in a vector of length `n`, and `Mod n`, the numbers below `n` where `+` and `*` wrap around, as on a clock. Both are in [syntax.md](../syntax.md#numbers). A numeral where a `Mod n` is expected is that number, wrapped: `(3: Mod 7)`, `x * 2 + 1` for `x: Mod 7`, and `(-1: Mod 7)` is 6. The same goes for any type with a `CommutativeRing` instance, your own included ([chapter 5](05-interfaces.md)), so generic code over a ring writes `2 * x`.

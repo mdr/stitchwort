@@ -190,6 +190,7 @@ pub const OR_FAIL: &str = "L-OR-FAIL";
 pub const CONDITIONAL_ITEM: &str = "L-CONDITIONAL-ITEM";
 pub const LITERAL_DIVISION: &str = "L-LITERAL-DIVISION";
 pub const LITERAL_ZERO_DIVISOR: &str = "L-LITERAL-ZERO-DIVISOR";
+pub const NUMERAL_WRAPS: &str = "L-NUMERAL-WRAPS";
 
 /// Every lint.
 pub const LINTS: &[Lint] = &[
@@ -655,6 +656,17 @@ pub const LINTS: &[Lint] = &[
               division is total, so `/ 0` gives `0` on `Nat`, `Int` and `Rat`, and an infinity or the NaN \
               on `Float`; `% 0` gives the dividend on `Nat` and `Int`, and the NaN on `Float`",
     },
+    Lint {
+        name: "numeral-wraps",
+        code: NUMERAL_WRAPS,
+        level: Level::Hint,
+        class: FixClass::None,
+        looks: "definitions' and theorems' bodies, and tests",
+        fix: None,
+        doc: "a numeral `k` (or `-k`) at `Mod n`, for a known `n`, with `k` at or past `n`: \
+              it is the ring's `ofNat k`, so it wraps, and `(150: Mod 100)` is `50`. Not a \
+              numeral below `n`, or at a `Mod n` whose `n` isn't a known number",
+    },
 ];
 
 /// The levels the standard library and the core give lints that differ
@@ -915,6 +927,9 @@ pub(crate) struct LintFacts {
     /// The spans of number groups whose type the `Nat` default chose, where a
     /// `/` of two whole numerals may have rounded down.
     nat_defaulted_groups: stitchwort_core::collections::HashSet<Span>,
+    /// The numerals at a `Mod n` at or past its size, which wrap, with the
+    /// value each wraps to.
+    numeral_wraps: stitchwort_core::collections::HashMap<Span, BigUint>,
 }
 
 impl Elaborator {
@@ -1173,6 +1188,14 @@ impl Elaborator {
         }
     }
 
+    /// The numeral written at `span` is at a `Mod n` and at or past its size,
+    /// so it is `value` (`numbers::ring_literal`).
+    pub(crate) fn note_lint_numeral_wraps(&self, span: Span, value: BigUint) {
+        if self.recording_facts() {
+            (self.goals.borrow_mut().lint_facts.numeral_wraps).insert(span, value);
+        }
+    }
+
     /// Whether `expr` names the built-in constructor `b`.
     fn is_ctor_expr(&self, expr: &Expr, b: Builtin) -> bool {
         matches!(expr, Expr::Var(n) if self.names_builtin_ctor(&n.text, b))
@@ -1252,6 +1275,35 @@ impl Elaborator {
                 "for an exact fraction write `({a} / {b}: Rat)`; to say floor division is \
                  meant, write `({a} / {b}: Nat)`"
             )),
+        )
+    }
+
+    /// A numeral at `Mod n` at or past `n`, which the ring's `ofNat` wraps
+    /// (D4002): `(150: Mod 100)` is `50`.
+    fn numeral_wraps(&self, expr: &Expr) -> Option<Diagnostic> {
+        let written = match expr {
+            Expr::Num(k, _) => k.to_string(),
+            Expr::Neg(inner, _, _) if let Expr::Num(k, _) = &**inner => format!("-{k}"),
+            _ => return None,
+        };
+        let value = (self.goals.borrow().lint_facts.numeral_wraps)
+            .get(&expr.span())?
+            .clone();
+        Some(
+            Diagnostic::hint(
+                NUMERAL_WRAPS,
+                format!("`{written}` wraps around to `{value}` here"),
+            )
+            .with_label(
+                expr.span(),
+                "a numeral at `Mod n` is wrapped into 0 to n - 1",
+            )
+            .with_note(match expr {
+                Expr::Num(..) => {
+                    format!("write `{value}`, or `Mod.ofNat {written}` to say the wrap is meant")
+                }
+                _ => format!("write `{value}`"),
+            }),
         )
     }
 
@@ -1710,6 +1762,9 @@ impl Elaborator {
     /// The lints that fire on `expr` itself, not on what it holds.
     fn expression_lints(&self, expr: &Expr, site: &Site) -> Vec<Diagnostic> {
         let mut found = Vec::new();
+        if let Some(d) = self.numeral_wraps(expr) {
+            found.push(d);
+        }
         match expr {
             Expr::App(f, arg) => {
                 if let Expr::Var(n) = &**f

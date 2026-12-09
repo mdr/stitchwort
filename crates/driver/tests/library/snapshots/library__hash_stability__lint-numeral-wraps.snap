@@ -1,0 +1,8 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.hour 57c7876e78b66fb38e44e19db20a08c862d70436e9105f0f8ea957a0cf820c1d
+Main.minutes 402b999f79d6aa1d8c62dde913b01c51e5209882256b1a8ec381b6bea1c04aaa
+Main.back bf787f7a83050cc59a0fd4285b354a150a05e27839f2ff5e23b8f79afaf0d592
+Main.test "they wrap" a424db30547a070fe135b79a0ab042f7f3ab944b3211ef455824a92868a25181
