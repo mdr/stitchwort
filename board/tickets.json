@@ -1,5 +1,5 @@
 {
-  "next": 6383,
+  "next": 6384,
   "tickets": [
     {
       "id": 47,
@@ -49379,7 +49379,27 @@
     {
       "id": 6382,
       "title": "[Opus] auto::visible counts on-demand library equations made by an unrelated namespace as visible; fold SW-6380's per-namespace record of equations a module would make into auto::visible so every user gets the whole-project = alone answer (SW-6380 finding)",
-      "status": "doing",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": [
+        "db9178e37",
+        "2985b96e4",
+        "fa8dee6d2"
+      ]
+    },
+    {
+      "id": 6383,
+      "title": "[Sonnet] Check that on-demand library time functions (f.time, SW-6365) can never reach a caller of auto::visible; if one can, give them the same whole-project = alone treatment as equations (SW-6382 finding)",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
