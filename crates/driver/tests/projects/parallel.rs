@@ -658,6 +658,81 @@ fn an_entry_is_the_same_whatever_the_session_loaded_before() {
     let _ = std::fs::remove_dir_all(&alone);
 }
 
+/// `Par.Use`'s entry and read lists are the same bytes whether or not the
+/// session had loaded `Par.Ext`, which it doesn't import but which adds
+/// `Grid.area` and a second `Grid.perim` to the type `Par.Use` uses, and
+/// loads the library's `Map` (SW-6359: writing an entry asked which
+/// namespace owns every extension loaded, and `g.perim` asked it of every
+/// `Grid.perim`, so day 7's `Tests` kept 3 namespace-list questions from a
+/// worker and 110 from one session; and a test's scan was answered with
+/// every library file the session had loaded).
+#[test]
+fn an_entry_asks_nothing_of_extensions_it_cannot_see() {
+    let file = |ns: &str, imports: &[&str], body: &str| {
+        let mut text = format!("namespace Par.{ns}\nimport Std (Nat)\n");
+        for import in imports {
+            text.push_str(&format!("import Par.{import} (..)\n"));
+        }
+        (format!("src/Par/{ns}.sw"), format!("{text}\n{body}\n"))
+    };
+    let files = MemoryFiles {
+        files: [
+            ("stitchwort.yaml".to_string(), CONFIG.to_string()),
+            file("Types", &[], "type Grid = { w: Nat, h: Nat }"),
+            file(
+                "Ext",
+                &["Types"],
+                "import Std (Map)\n\n\
+                 def Grid.area (g: Grid): Nat := g.w * g.h\n\n\
+                 def Grid.perim (g: Grid): Nat := g.w + g.w\n\n\
+                 def Grid.keyed (g: Grid) (m: Map Nat Nat): Nat := g.w",
+            ),
+            file(
+                "More",
+                &["Types"],
+                "def Grid.perim (g: Grid): Nat := g.w + g.h",
+            ),
+            file(
+                "Use",
+                &["Types", "More"],
+                "def edge (g: Grid): Nat := g.perim\n\n\
+                 test \"edge\" := edge { w = 1, h = 2 } == 3",
+            ),
+        ]
+        .into_iter()
+        .collect(),
+        reversed: false,
+    };
+    let both = temp_dir("extensions-both");
+    let all = check(&files, &Kept::Dir(both.clone()), 1, None, Load::Diagnostics);
+    assert!(all.report.starts_with("accepted true"), "{}", all.report);
+    let alone = salted_like(&both, "extensions-alone");
+    let only_use = Target::Namespaces(vec!["Par.Use".to_string()]);
+    check_target(
+        &files,
+        &Kept::Dir(alone.clone()),
+        1,
+        None,
+        Load::Diagnostics,
+        &only_use,
+    );
+    let uses = |dir: &Path| -> Vec<(String, Vec<u8>)> {
+        entries(dir)
+            .into_iter()
+            .filter(|(name, _)| name.contains("Par.Use"))
+            .collect()
+    };
+    let (from_both, from_alone) = (uses(&both), uses(&alone));
+    assert!(!from_both.is_empty(), "no entry for Par.Use");
+    assert!(
+        from_both == from_alone,
+        "Par.Use's entries depend on Par.Ext being loaded:{}",
+        entry_diff(&from_both, &from_alone)
+    );
+    let _ = std::fs::remove_dir_all(&both);
+    let _ = std::fs::remove_dir_all(&alone);
+}
+
 /// Stage 2 (parallel-checking.md §10.4): theorems over four namespaces,
 /// `Par.Uses` and `Par.Side` both over `Par.Facts`, so that a worker that
 /// didn't check `Par.Facts` loads it from its entry without the proofs.

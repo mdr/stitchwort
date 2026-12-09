@@ -79,7 +79,7 @@ use stitchwort_syntax::ast::Decl;
 
 /// Part of every list's key: a change to what a list holds, or to what
 /// the recorder records, bumps it.
-const SHADOW_FORMAT: u32 = 3;
+const SHADOW_FORMAT: u32 = 4;
 
 /// The prefix of a list's unit.
 const UNIT_PREFIX: &str = "sh.";
@@ -127,7 +127,12 @@ fn put_ask(out: &mut Vec<u8>, ask: &Ask) {
         Ask::StdRoot(s) => (2, s, 0),
         Ask::Namespace(s) => (3, s, 0),
         Ask::Member(s) => (4, s, 0),
-        Ask::Extensions(s) => (5, s, 0),
+        Ask::Extensions(target, ns) => {
+            out.push(5);
+            put_str(out, target);
+            put_str(out, ns);
+            return;
+        }
         Ask::Extended(s) => (6, s, 0),
         Ask::HelperKey(s) => (7, s, 0),
         Ask::Import(f, s) => (8, s, *f),
@@ -190,6 +195,7 @@ impl Cursor<'_> {
     fn ask(&mut self) -> Option<Ask> {
         let tag = self.u8()?;
         match tag {
+            5 => return Some(Ask::Extensions(self.str()?, self.str()?)),
             13 => return Some(Ask::Instance(self.str()?, self.str()?)),
             17 => {
                 let t = self.u8()?;
@@ -205,7 +211,6 @@ impl Cursor<'_> {
             2 => Ask::StdRoot(s),
             3 => Ask::Namespace(s),
             4 => Ask::Member(s),
-            5 => Ask::Extensions(s),
             6 => Ask::Extended(s),
             7 => Ask::HelperKey(s),
             8 => Ask::Import(n, s),
@@ -721,7 +726,8 @@ impl Elaborator {
 
     /// The coarse question's answer (§4.4): everything the namespace
     /// admitted so far, which of it is written above, the namespaces it
-    /// imports by their digests and names, and the library files loaded.
+    /// imports by their digests and names, and the library files it
+    /// reaches.
     fn shadow_coarse_answer(&self) -> Key {
         let mut h = blake3::Hasher::new();
         h.update(&self.library_interface());
@@ -743,8 +749,18 @@ impl Elaborator {
                 None => h.update(b"none"),
             };
         }
-        for path in self.loaded_library_files() {
-            h.update(path.as_bytes());
+        // The library files the namespace can reach, not those the session
+        // happens to have loaded (which a `--jobs` worker and one session
+        // checking everything differ in, SW-6359): elaboration sees a
+        // library declaration only through the reach (`auto::visible`), and
+        // the reach is a function of the namespace's needs and its
+        // closure's (`set_library_reach`).
+        if let (Some(index), Some(reach)) = (self.library_index(), &module.library_reach) {
+            h.update(&(reach.len() as u64).to_le_bytes());
+            for &f in reach.iter() {
+                h.update(index.files[f].path.as_bytes());
+                h.update(&[0]);
+            }
         }
         *h.finalize().as_bytes()
     }

@@ -46,6 +46,34 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 9 Dec 2026
 
+### SW-6359: an entry's questions no longer depend on what the session loaded
+
+- **Status:** kept (Opus lane). Code in `crates/elab/src/scope.rs`
+  (`extended` keeps each extension's namespace, `extensions_by`,
+  `visible_extension`), `cache/mod.rs` (`own_extensions`,
+  `finish_recording`; `same_but_questions` removed) and `cache/shadow.rs`
+  (`shadow_coarse_answer`).
+- **The loop.** Writing a namespace entry asked `Owner(k)` of every
+  extension the session held, to pick out its own
+  (`finish_recording` → `own_extensions`, `cache/mod.rs`), and `x.f` asked
+  it of every extension of `f`'s target (`visible_extension`). One session
+  checking all of day 7 holds `Aoc.Common.Proofs`' and `Day07.Proofs`'
+  extension theorems, so `Day07.Tests` kept 110 questions where a `--jobs`
+  worker kept 3. An extension now keeps the namespace that declared it,
+  and `x.f` asks `Extensions(target, ns)` (a read-list question, format 4)
+  for its own namespace and each it imports. Day 7's entries, one session
+  and two jobs alike: `Common` 39, `Common.Proofs` 34 (was 138 in one
+  session), `Day07` 6 (110), `Day07.Proofs` 13 (120), `Tests` 3 (110).
+  `--verify-cache` compares bytes again: SW-6358's tolerance is gone, and
+  day 7 verifies clean after a plain check at `--jobs 1` and `--jobs 2`.
+- **The coarse `Scan` answer** hashes the library files the namespace
+  reaches (`library_reach`, set from its needs and its closure's), not the
+  ones the session has loaded. `--verify-cache` at `--jobs 1` after a
+  `--jobs 2` check: would miss 121 → 7 (114 `Scan` → 0); the 7 left are
+  `Def`/`Data` answers about `Day07.Description` and `Std.Float.LessEq`
+  that `Common.Proofs` reads when they happen to be loaded (filed
+  separately). `differ=0` throughout.
+
 ### SW-6358: read lists the same in every session, and three scans narrowed
 
 - **Status:** kept (Opus lane). Code in `crates/elab/src/cache/shadow.rs`

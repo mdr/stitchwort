@@ -5,7 +5,10 @@ stage 1 built in SW-6330 (`crates/elab/src/state/project_names.rs`), with two di
 from §4: an entry keeps each question's own answer (so a miss names the question that
 changed) rather than one hash over them all, and `names_of`/`syntax_error` record a fifth
 question, `Names(k)` (what `import k (..)` brings), instead of nothing or `Whole`.
-Stages 2 and 3 are not built.
+Stages 2 and 3 are not built. Since SW-6359, row 4 asks nothing of the list: each
+extension keeps the namespace that declared it, so neither `x.f` nor writing an entry asks
+`Owner(k)` of extensions the namespace can't see (asking it of every extension the session
+held made day 7's `Tests` keep 3 questions from a `--jobs` worker and 110 from one session).
 Marks: **[read]** read in the code (file:line, at `6e002cbc0`); **[measured]** measured
 today with main's release binary on a probe project in the lane's scratch folder (§2.3), or
 by a named source; **[estimated]** my reasoning.

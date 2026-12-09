@@ -3251,7 +3251,7 @@ fn receiver_members(cx: &mut Ctx, recv: &Expr) -> Result<Vec<crate::nav::ScopeNa
         let mut keys: Vec<(String, String)> = (cx.e.scope.keys())
             .filter_map(|k| Some((member(k)?, k.clone())))
             .collect();
-        for (extension, target) in cx.e.scope.all_extended() {
+        for (extension, target, _) in cx.e.scope.all_extended() {
             if let Some(m) = member(target)
                 && matches!(cx.e.visible_extension(target), scope::Extension::Found(e) if e == *extension)
             {

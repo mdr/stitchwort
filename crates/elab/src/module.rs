@@ -1812,7 +1812,10 @@ impl Elaborator {
             };
             match self.check_extension(item.decl, &main, &target) {
                 Ok(()) => match self.declaration_key(&main) {
-                    Ok(key) => self.scope.add_extension(&key, &target),
+                    Ok(key) => {
+                        let ns = self.current_namespace().unwrap_or_default().to_string();
+                        self.scope.add_extension(&key, &target, &ns)
+                    }
                     Err(d) => {
                         diagnostics.push((item.position, d));
                         self.unit.module.items[index].status = Status::Failed;
@@ -1919,7 +1922,8 @@ impl Elaborator {
                 }
                 self.scope.insert(&key, Global::Failed, name.span, false);
                 if let Some(target) = self.extension_target(name) {
-                    self.scope.add_extension(&key, &target);
+                    let ns = self.current_namespace().unwrap_or_default().to_string();
+                    self.scope.add_extension(&key, &target, &ns);
                 }
                 (self.unit.module.parse_failed)
                     .insert(key.clone(), (name.text.clone(), failed.error_at));
