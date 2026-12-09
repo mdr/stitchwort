@@ -712,6 +712,36 @@ type Zzpair = { zzleft: Nat, zzright: Nat }
     assert_eq!(shadow(&warm), (1, 1, 0, 1), "{warm:?}");
 }
 
+/// A generalised `match` whose first try's motive mentions a lifted
+/// `match` (`Decidable`'s, here) builds an error it then drops, whose note
+/// lists that `match`'s branch equations: the ones the module sees, asked
+/// as one question (SW-6380; a scan of every theorem before). A body
+/// edited above leaves the theorem's list hitting.
+#[test]
+fn a_dropped_motive_error_asks_for_branch_equations() {
+    let warm = filler_edited(
+        "shadow-branch-equations",
+        "namespace P.A
+
+import Std (Bool, DecEq, Decidable, Eq, Fail, List, Nat, Option, Result)
+
+def zzfiller (n: Nat): Nat := n + 41
+
+def zzcheck (rows: List Nat): {Fail} List Nat :=
+  if empty: rows.length = 0 then Fail.fail \"no rows\"
+  else rows
+
+theorem zzkeeps ∀ (rows: List Nat) (out: List Nat)
+    (h: Fail.toResult (() => zzcheck rows) = Ok out):
+    rows = out :=
+  match Nat.decEq rows.length 0 with
+    | { holds = False, sound = _, complete = _ } => Result.okInjective h
+",
+    );
+    // `zzcheck` and `zzkeeps` would hit.
+    assert_eq!(shadow(&warm), (2, 2, 0, 1), "{warm:?}");
+}
+
 /// The field-name rule asks for the record types with the literal's
 /// field names that the module sees, `FieldNames` (SW-6372; a scan of
 /// every data type before): a body edited above leaves its list hitting,

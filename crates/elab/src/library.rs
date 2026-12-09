@@ -1518,23 +1518,35 @@ impl Elaborator {
     pub(crate) fn set_library_reach(&mut self, needs: &Needs) {
         let Some(lib) = &self.session.library else {
             self.unit.module.library_reach = None;
+            self.unit.module.equation_reach = None;
             return;
         };
         let index = &lib.index;
         let roots = index.resolve_needs(needs, &|_| false);
         let mut reach = index.closure(&roots, &|_| false);
+        let mut equations = needs.equations.clone();
         for namespace in self.unit.module.closure.iter().flatten() {
             if let Some(theirs) = self.session.library_reach.get(namespace) {
                 reach.extend(theirs.iter().copied());
             }
+            if let Some(theirs) = self.session.equation_reach.get(namespace) {
+                equations.extend(theirs.iter().cloned());
+            }
+        }
+        for &f in &reach {
+            equations.extend(index.files[f].equation_needs.iter().cloned());
         }
         let reach = Rc::new(reach);
+        let equations = Rc::new(equations);
         if let Some(namespace) = &self.unit.module.namespace
             && !self.unit.loading_prelude
         {
             Rc::make_mut(&mut self.session.library_reach).insert(namespace.clone(), reach.clone());
+            Rc::make_mut(&mut self.session.equation_reach)
+                .insert(namespace.clone(), equations.clone());
         }
         self.unit.module.library_reach = Some(reach);
+        self.unit.module.equation_reach = Some(equations);
     }
 
     /// Whether the files `needs` names, with the files those need, declare

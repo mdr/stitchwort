@@ -103,6 +103,16 @@
 //!   (`interfaces::findable`, as deriving does) doesn't look for named
 //!   alternatives, the scan that only its notes needed.
 //!
+//! SW-6380 narrowed day 7's last scan, and made errors only tested skip
+//! their notes:
+//!
+//! - [`Ask::BranchEquations`], the branch equations of a lifted `match`
+//!   that an error's note lists (`equation_notes::branch_note`): those the
+//!   module sees, by name, rather than every one in the session.
+//! - An error made only to be tested (`check::only_tested`, set by
+//!   `findable` and `rewrite repeatedly`'s closers) leaves out its notes,
+//!   so none of the searches they make is on the list.
+//!
 //! **Library products** (SW-6365). A library definition's time function
 //! (`Std.List.reverse.time`) is made on demand by whichever component
 //! names it first, and read by the ones after. Whether it exists yet says
@@ -121,8 +131,7 @@
 //! `Aoc.Common.Proofs` read `Aoc.Year2026.Day07.Description` when written
 //! after day 7 was loaded). Such a loop notes the scan, whose answer covers
 //! what the module sees, and pauses the recorders while it reads
-//! (`equation_notes.rs`, `interfaces.rs`' hints, `reading.rs`' decision
-//! warnings).
+//! (`interfaces.rs`' hints, `reading.rs`' decision warnings).
 //!
 //! And one scan made a row read: `L-UNUSED-ABILITY`'s test of whether a
 //! definition is an interface's method (`lint_unused_ability.rs`) looks
@@ -138,7 +147,7 @@ use stitchwort_syntax::ast::Decl;
 
 /// Part of every list's key: a change to what a list holds, or to what
 /// the recorder records, bumps it.
-const SHADOW_FORMAT: u32 = 7;
+const SHADOW_FORMAT: u32 = 8;
 
 /// The prefix of a list's unit.
 const UNIT_PREFIX: &str = "sh.";
@@ -232,6 +241,7 @@ fn put_ask(out: &mut Vec<u8>, ask: &Ask) {
         Ask::AliasMembers(x) => (27, x, 0),
         Ask::Opaque => (28, "", 0),
         Ask::FieldNames(names) => (29, names, 0),
+        Ask::BranchEquations(helpers) => (30, helpers, 0),
     };
     out.push(tag);
     out.extend_from_slice(&(n as u32).to_le_bytes());
@@ -303,6 +313,7 @@ impl Cursor<'_> {
             27 => Ask::AliasMembers(s),
             28 => Ask::Opaque,
             29 => Ask::FieldNames(s),
+            30 => Ask::BranchEquations(s),
             _ => return None,
         })
     }
@@ -555,6 +566,9 @@ impl Elaborator {
                 Ask::FieldNames(key) => {
                     *answer = crate::records::field_names_answer(self, key, base_datas);
                 }
+                Ask::BranchEquations(key) => {
+                    *answer = crate::equation_notes::branch_equations_answer(self, key, base);
+                }
                 Ask::AliasMembers(x) => {
                     *answer = self.alias_members_answer(x, Some(&pending.names_at));
                 }
@@ -746,6 +760,9 @@ impl Elaborator {
             Ask::Opaque => self.opaque_answer(g.env.def_count()),
             Ask::FieldNames(key) => {
                 crate::records::field_names_answer(self, key, g.env.data_count())
+            }
+            Ask::BranchEquations(key) => {
+                crate::equation_notes::branch_equations_answer(self, key, g.env.def_count())
             }
             Ask::HelperKey(k) => {
                 reads::answer_of([

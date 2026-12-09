@@ -159,6 +159,9 @@ pub(crate) fn computed_equation_note(equation: &str) -> String {
 /// stepping through it by hand fails to do (§1.2). `None` if no helper is
 /// mentioned or none of its branches has an equation.
 pub(crate) fn branch_note(e: &crate::Elaborator, terms: &[&Term]) -> Option<String> {
+    if e.only_tested() {
+        return None;
+    }
     let g = &e.ev();
     let mut helpers: Vec<DefId> = Vec::new();
     for t in terms {
@@ -172,18 +175,47 @@ pub(crate) fn branch_note(e: &crate::Elaborator, terms: &[&Term]) -> Option<Stri
         }
     }
     let first = *helpers.first()?;
-    // A branch through the `match` uses the helper's equation for its
-    // alternative: the hidden lemma `f.%match1.eq2`, or that equation
-    // inline, `(proof : … → f.%match1 … = …)`. (Its statement may name the
-    // helper without stepping through it: `(match …) || …`.)
-    let lemmas: Vec<String> = helpers
-        .iter()
-        .map(|h| format!("{}.eq", g.def(*h).name()))
-        .collect();
+    let names: Vec<&str> = helpers.iter().map(|h| &**g.def(*h).name()).collect();
+    let key = names.join(" ");
+    // To the read recorder one question, which reads nothing else: the
+    // theorems it reads one by one are the session's, more than the module
+    // sees.
+    crate::reads::note(|| crate::reads::Ask::BranchEquations(key), || [0; 32]);
+    let found = crate::reads::unrecorded_unless(false, g.env, || {
+        branch_equations(e, &names, g.env.def_count())
+    });
+    let owner = g.def(first).name().rsplit_once(".%match")?.0.to_string();
+    let listed = match found.len() {
+        0 => return None,
+        1..=4 => quoted(&found).join(", "),
+        n => format!("{}, … ({n} in all)", quoted(&found[..3]).join(", ")),
+    };
+    Some(format!(
+        "the `match` inside `{owner}` has generated equations, one for each way through it: \
+         {listed}, each under the hypothesis its branch is taken under; `stitchwort doc \
+         {owner}` lists them"
+    ))
+}
+
+fn quoted(names: &[String]) -> Vec<String> {
+    names.iter().map(|n| format!("`{n}`")).collect()
+}
+
+/// The generated equations among the theorems before `below` that the
+/// module sees ([`sees_equation`]) whose proofs go through a branch of one
+/// of the lifted `match`es' helpers called `helpers`, by name in
+/// declaration order, read without recording.
+///
+/// A branch uses the helper's equation for its alternative: the hidden
+/// lemma `f.%match1.eq2`, or that equation inline, `(proof : … →
+/// f.%match1 … = …)`. (Its statement may name the helper without stepping
+/// through it: `(match …) || …`.)
+fn branch_equations(e: &crate::Elaborator, helpers: &[&str], below: usize) -> Vec<String> {
+    let g = &e.ev();
+    let lemmas: Vec<String> = helpers.iter().map(|h| format!("{h}.eq")).collect();
     let is_lemma = |id: &DefId| {
-        lemmas
-            .iter()
-            .any(|n| g.def(*id).name().starts_with(n.as_str()))
+        let name = g.def(*id).name();
+        lemmas.iter().any(|n| name.starts_with(n.as_str()))
     };
     let states_helper = |ty: &Term| {
         let mut t = ty.strip_loc();
@@ -191,21 +223,10 @@ pub(crate) fn branch_note(e: &crate::Elaborator, terms: &[&Term]) -> Option<Stri
             t = cod.strip_loc();
         }
         matches!(t, Term::Eq(_, lhs, _)
-            if matches!(lhs.spine().0, Term::Def(id) if helpers.contains(id)))
+            if matches!(lhs.spine().0, Term::Def(id) if helpers.contains(&&**g.def(*id).name())))
     };
-    // Reads every theorem's proof in the session, not only this
-    // namespace's. That is fine: the result is only the text of an error's
-    // note, and a namespace with an error is never written to the check
-    // cache (D284; `encode_pass` refuses an error), so a proof edited in
-    // another namespace can't change what an entry holds, nor a key.
-    //
-    // To the read recorder the loop is one scan, and reads nothing else:
-    // the definitions it reads one by one are the session's, more than the
-    // namespace sees, and the scan's answer covers those it does.
-    crate::reads::note_scan();
-    let paused = g.env.pause_reads();
-    let mut found: Vec<String> = Vec::new();
-    for id in g.env.def_ids() {
+    let mut found = Vec::new();
+    for id in g.env.def_ids().take(below) {
         let d = g.def(id);
         if !d.theorem() || d.name().contains('%') || !crate::equations::is_equation_name(d.name()) {
             continue;
@@ -215,22 +236,46 @@ pub(crate) fn branch_note(e: &crate::Elaborator, terms: &[&Term]) -> Option<Stri
             Term::Def(id) => is_lemma(id),
             Term::Ann(_, ty) => states_helper(ty),
             _ => false,
-        }) {
-            found.push(format!("`{}`", d.name()));
+        }) && sees_equation(e, id)
+        {
+            found.push(d.name().to_string());
         }
     }
-    g.env.resume_reads(paused);
-    let owner = g.def(first).name().rsplit_once(".%match")?.0.to_string();
-    let listed = match found.len() {
-        0 => return None,
-        1..=4 => found.join(", "),
-        n => format!("{}, … ({n} in all)", found[..3].join(", ")),
+    found
+}
+
+/// Whether the module sees generated equation `id`: one it can see
+/// (`auto::visible`), and, if it is a library definition's, made on demand
+/// by whichever module names it first, one that a check of the module
+/// alone makes too (`ModuleState::equation_reach`), not only one that a
+/// namespace it doesn't depend on happened to make first.
+fn sees_equation(e: &crate::Elaborator, id: DefId) -> bool {
+    if !crate::auto::visible(e, id) {
+        return false;
+    }
+    let module = &e.unit.module;
+    let Some(reach) = &module.equation_reach else {
+        return true;
     };
-    Some(format!(
-        "the `match` inside `{owner}` has generated equations, one for each way through it: \
-         {listed}, each under the hypothesis its branch is taken under; `stitchwort doc \
-         {owner}` lists them"
-    ))
+    if id.0 >= module.first_def || id.0 < e.tables.prelude_defs {
+        return true;
+    }
+    let path = e.kernel.def(id).path();
+    let Some((owner, _)) = crate::equations::reserved_suffix(path) else {
+        return true;
+    };
+    let on_demand = e.tables.equations_done.iter().any(|k| k == owner);
+    !on_demand || reach.contains(owner)
+}
+
+/// The answer to [`crate::reads::Ask::BranchEquations`] `key` from the
+/// definitions before `below`: [`branch_equations`]' names.
+pub(crate) fn branch_equations_answer(e: &crate::Elaborator, key: &str, below: usize) -> [u8; 32] {
+    let helpers: Vec<&str> = key.split(' ').collect();
+    let found = crate::reads::unrecorded_unless(false, &e.kernel.env, || {
+        branch_equations(e, &helpers, below)
+    });
+    crate::reads::answer_strs(found.iter().map(String::as_str))
 }
 
 fn join_names(names: &[String]) -> String {

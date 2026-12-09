@@ -125,6 +125,11 @@ pub(crate) enum Ask {
     /// out, that the module sees by their short name, by path in
     /// declaration order (the field-name rule, `records::with_field_names`).
     FieldNames(String),
+    /// R, D: the generated equations declared before the component that
+    /// the module sees (`equation_notes::sees_equation`) whose proofs go
+    /// through a branch of the lifted `match`es' helpers named (joined by
+    /// spaces), by name in declaration order (`equation_notes::branch_note`).
+    BranchEquations(String),
     /// The project's namespace list (stage 1's questions).
     Project(crate::state::project_names::Question),
     /// S, P, and any read nothing narrower describes: everything the
