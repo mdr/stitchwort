@@ -1141,9 +1141,10 @@ recursive or mutual theorems) is a cached unit too. The code is
   end, in the namespace entry's own format, with every position measured
   from the component's start; which item declared each definition; the
   imports it used; its warnings; the files it included and the questions
-  it asked about the namespace list. Each such component starts a new
-  journal generation, so the slice holds every key it wrote, its own names
-  included.
+  it asked about the namespace list. With a check cache, every component
+  starts a new journal generation, so the slice holds every key it wrote,
+  its own names included, and a read list's fingerprint doesn't depend on
+  what the components before it did.
 - **The key**: the build, the modes, the library and the compiler; the
   namespace; the component's text (the read list's own text key); the
   names its dependency pass found; and the hash of the read list that held,
