@@ -1,5 +1,5 @@
 {
-  "next": 6359,
+  "next": 6361,
   "tickets": [
     {
       "id": 47,
@@ -48934,7 +48934,41 @@
     {
       "id": 6358,
       "title": "[Opus] Cache shadow: narrow the scans that cause most would-misses (6 of day 7's 10: effects.rs:425, effects.rs:2144, equations.rs:2527); drop DefId numbers from row dumps in lists; keep more than one list per component (edit+restore misses again) (SW-6332 findings)",
-      "status": "doing",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:performance",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "Merged 9 Dec. Fixed stage 3's main verifier failure: (A) DefIds in row dumps + stated/unproved marks made answers session-dependent (differ=2, ~500 false misses) -> by_path rows, marks dropped; (B) Day07.Tests E-CACHE-STALE was stage 1 questions depending on loaded namespaces + stage 2 byte compare, exposed by scheduling -> verify re-encodes with kept questions (same_but_questions). Scans: Ask::Abilities, Ask::Skips. Day 7 binder rename would_miss 10 -> 2, body edit 10 -> 3. check_cache 158/158. Not done: two lists per component -> SW-6360. Findings SW-6359. Model result: Opus, worked, 47 min (est. 45, plus priority fix).",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": [
+        "075072cbb"
+      ]
+    },
+    {
+      "id": 6359,
+      "title": "[Opus] A namespace entry's namespace-list questions depend on what the session loaded (Day07.Tests: 3 questions at --jobs 8, 110 at --jobs 1, about Aoc.Common.Proofs/Day07.Proofs theorems it doesn't import); find the loop asking about every loaded name and narrow it; also the coarse Scan answer includes library files loaded (differs worker vs session) (SW-6358 findings 1-2)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6360,
+      "title": "[Opus] Cache shadow next scans on day 7: auto.rs:1681 (60 lists), reading.rs:360 (58), dot.rs:1734 (17), check.rs:1354 (13); and answers taken at component end (SW-6353 #10) causing the 7 remaining between-session misses; two lists per component (SW-6358 not done)",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
