@@ -1062,6 +1062,55 @@ def zzg (n: Nat): {Zzua} Nat := if n == 3 then Zzua.zzstop() else 1
     clean(&[&dir, &cache]);
 }
 
+/// The abilities table is asked about only as far as the module sees it
+/// (SW-6399). `Zzx.sw`'s ability is loaded by the unrelated `P.A`, which
+/// `P.B` neither imports nor reaches: `zzg`'s list, which asks of the
+/// table, is written the same checked after `P.A` as alone, so a check of
+/// `P.B` alone hits it.
+#[test]
+fn the_abilities_answer_leaves_out_abilities_the_module_cannot_see() {
+    let library = [
+        (
+            "Zzx.sw",
+            "--| X.\ntype Zzt = | MkZzt (n: Nat)\n\n--| An ability.\nability Zzxa where\n  zzgo: () → {Zzxa} Nat\n",
+        ),
+        (
+            "Zzu.sw",
+            "--| An ability.\nability Zzua where\n  zzstop: () → {Zzua} Nat\n",
+        ),
+    ];
+    let a = "namespace P.A\n\nimport Std (Zzt)\n\ndef zza: Zzt := MkZzt 1\n";
+    let b = "namespace P.B\n\nimport Std (Zzua)\n\ndef zzg (n: Nat): {Zzua} Nat := if n == 3 then Zzua.zzstop() else 1\n";
+    let dir = temp_project("shadow-abilities", &[("src/P/A.sw", a), ("src/P/B.sw", b)]);
+    let cache = temp_dir("shadow-abilities-cache");
+    let run = |target: &Target| {
+        with_stack(STACK, || {
+            let mut session =
+                Session::with_library_files(&library, false, false).expect("a session");
+            session.use_check_cache(&cache);
+            let files = DiskFiles {
+                root: dir.to_path_buf(),
+            };
+            let loaded = session.load_project(&files, "p", target);
+            let checked = loaded.map(|l| l.checked).unwrap_or_default();
+            (session.elab.check_cache_stats(), checked)
+        })
+    };
+    let (both, checked) = run(&Target::Everything);
+    assert_eq!(checked, ["P.A", "P.B"], "{both:?}");
+    assert_eq!(both.shadow_written, 2, "{both:?}");
+    for entry in walk(&cache) {
+        let name = entry.to_string_lossy().to_string();
+        if name.contains("-ns.P.B-") || name.contains("-pr.P.B.") {
+            std::fs::remove_file(&entry).unwrap();
+        }
+    }
+    let (alone, checked) = run(&target(&["P.B"]));
+    assert_eq!(checked, ["P.B"], "{alone:?}");
+    assert_eq!(shadow(&alone), (1, 1, 0, 0), "{alone:?}");
+    clean(&[&dir, &cache]);
+}
+
 /// The coarse question covers the text of every library file the namespace
 /// reaches, as the blunt key does, and not only their names (SW-6375): a
 /// scan may read any declaration there. A body edited in the library file
