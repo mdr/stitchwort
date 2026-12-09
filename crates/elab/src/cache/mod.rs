@@ -6282,6 +6282,7 @@ mod tests {
             files: vec![file],
             foreign: vec![(file, e.foreign_file_hash(file).expect("a project file"))],
             pre: super::Pre::default(),
+            origin: None,
         };
         assert!(e.foreign_files_unchanged(&head).is_ok());
         set(&mut e, 2);

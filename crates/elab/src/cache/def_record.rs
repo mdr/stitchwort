@@ -80,6 +80,14 @@ const DEF_RECORD_FORMAT: u32 = 1;
 /// The prefix of a definition record's unit, before its namespace.
 pub const UNIT_PREFIX: &str = "dr.";
 
+/// A component's pending record, and the diagnostics of the record
+/// replayed in its place, if one was.
+type Started = (DefPending, Option<Vec<(usize, Diagnostic)>>);
+
+/// A record read back: what to replay, its extras, the files it included
+/// and the namespace-list questions it asked, each with its answer.
+type FoundRecord = (Decoded, Extras, Vec<(String, Key)>, Vec<(Question, Key)>);
+
 /// A component whose result may come from a definition record or go to
 /// one: made before it is checked, settled once its status is known
 /// ([`Elaborator::finish_def_record`]).
@@ -194,7 +202,7 @@ impl Elaborator {
         members: &[(usize, &Decl, &[Decl])],
         positions: &[usize],
         text: Option<Key>,
-    ) -> Option<(DefPending, Option<Vec<(usize, Diagnostic)>>)> {
+    ) -> Option<Started> {
         let text = text?;
         // The lookup and the replay read for the cache, not for the
         // component's elaboration: no part of its read list.
@@ -218,7 +226,7 @@ impl Elaborator {
         members: &[(usize, &Decl, &[Decl])],
         positions: &[usize],
         text: Key,
-    ) -> Option<(DefPending, Option<Vec<(usize, Diagnostic)>>)> {
+    ) -> Option<Started> {
         let ns = self.unit.module.namespace.clone()?;
         // Plain theorems are proof records' (`proof_record.rs`), except a
         // recursive component's, which a proof record doesn't take: the
@@ -678,7 +686,7 @@ impl Elaborator {
         pending: &DefPending,
         bytes: &[u8],
         salt: [u8; 16],
-    ) -> Read<(Decoded, Extras, Vec<(String, Key)>, Vec<(Question, Key)>)> {
+    ) -> Read<FoundRecord> {
         let Some(key) = &pending.key else {
             return bad("no read list held");
         };
