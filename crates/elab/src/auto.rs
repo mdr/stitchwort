@@ -1824,11 +1824,27 @@ fn unrelated_hints(
 /// must be final (`auto_eligible`), so the answer never changes.
 fn result_head(cx: &Ctx, id: DefId) -> Result<Option<DataId>> {
     let e = cx.e;
+    // A memo keyed by a declaration: a hit is a read of it, and so is a
+    // miss, whose answer the declaration's interface hash covers. What
+    // working it out reads (the definitions its type unfolds to reach the
+    // head) isn't recorded, or a read list would depend on whether this
+    // session had worked it out before (SW-6364).
+    crate::reads::note_row(stitchwort_core::globals::HashKey::Def(id));
     if let Some(Some(head)) = e.caches.result_heads.borrow().get(id.0) {
-        // A memo keyed by a declaration: a hit is a read of it.
-        crate::reads::note_row(stitchwort_core::globals::HashKey::Def(id));
         return Ok(*head);
     }
+    let paused = e.kernel.env.pause_reads();
+    let saved = crate::reads::take();
+    let head = result_head_unrecorded(cx, id);
+    if let Some(saved) = saved {
+        crate::reads::resume(saved);
+    }
+    e.kernel.env.resume_reads(paused);
+    head
+}
+
+fn result_head_unrecorded(cx: &Ctx, id: DefId) -> Result<Option<DataId>> {
+    let e = cx.e;
     let g = cx.g();
     // A kept type is glued, so a type written through a nickname is a call
     // until forced.

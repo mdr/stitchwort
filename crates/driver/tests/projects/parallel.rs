@@ -371,7 +371,8 @@ fn four_jobs_report_and_write_what_one_job_does() {
         assert_eq!(stage3.fill.mismatches, 0, "{what}: {:?}", stage3.fill);
         assert!(
             entries(&one) == entries(&first),
-            "{what}: the entries differ with interface jobs"
+            "{what}: the entries differ with interface jobs:{}",
+            entry_diff(&entries(&one), &entries(&first))
         );
         let _ = std::fs::remove_dir_all(&first);
         // A plain check over the cache the fill made reports the same.
@@ -822,7 +823,7 @@ fn theorems_project() -> MemoryFiles {
         file(
             "Facts",
             "namespace Par.Facts\n\
-             import Std (Nat, Eq, Bool, Iff)\n\n\
+             import Std (Nat, Eq, Bool)\n\n\
              def bump (n: Nat): Nat := match n with\n  \
                | Zero => Zero\n  \
                | Succ k => Succ (bump k)\n\n\
@@ -876,7 +877,6 @@ fn theorems_project() -> MemoryFiles {
         file(
             "Side",
             "namespace Par.Side\n\
-             import Std (Nat, Eq)\n\
              import Par.Facts (..)\n\n\
              theorem bumpFour: bump 4 = 4 := bumpFn 4\n",
         ),
@@ -1638,7 +1638,8 @@ fn statements_first_a_false_promise_never_reaches_a_checked_and_a_fixed_proof_is
         assert_eq!(reuse.stats.namespace_hits > 0, above_w, "seed {seed:?}");
         assert!(
             includes(&entries(&dir_w), &entries(&fresh_r)),
-            "seed {seed:?}"
+            "seed {seed:?}:{}",
+            entry_diff(&entries(&fresh_r), &entries(&dir_w))
         );
     }
     assert!(
