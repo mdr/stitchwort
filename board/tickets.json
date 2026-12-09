@@ -48500,7 +48500,7 @@
     {
       "id": 6332,
       "title": "[Opus] Cache stage 3 (docs/proposals/cache-end-state.md): the read recorder in shadow (exact read lists beside the blunt key, deciding nothing; would-hit counters; kernel accessor cost gate ~2%); Fable review. After SW-6331",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -48508,9 +48508,9 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "D4024 (Matt 8 Dec): overnight after stage 2 + its Fable review.\n\nFold in SW-6349 findings 2-4 (docs/reviews/SW-6349-cache-stages-1-2.md): records carry no namespace-list questions and an entry written after a replay holds only the elaborated part's questions; --verify-cache gives no E-CACHE-STALE when the fresh check fails or can't be recorded, and never sees a session where earlier proofs were replayed; missing tests for an included file, two jobs, verify mode per fixture. Starts after SW-6350.",
+      "body": "D4024 (Matt 8 Dec): overnight after stage 2 + its Fable review.\n\nFold in SW-6349 findings 2-4 (docs/reviews/SW-6349-cache-stages-1-2.md): records carry no namespace-list questions and an entry written after a replay holds only the elaborated part's questions; --verify-cache gives no E-CACHE-STALE when the fresh check fails or can't be recorded, and never sees a session where earlier proofs were replayed; missing tests for an included file, two jobs, verify mode per fixture. Starts after SW-6350.\n\nLane notes (Opus, 9 Dec 2026, started 23:58, ~80 min to review):\n- Built: the read recorder (crates/elab/src/reads.rs) and read lists in shadow (crates/elab/src/cache/shadow.rs), one list per component of a project namespace, written beside the blunt key under unit `sh.{ns}.{item}`; counts in `check cache shadow: would_hit= agree= differ= replayed= would_miss= no_list= written= coarse= holes= ms=` (STITCHWORT_CACHE_DEBUG or --verify-cache; --jobs adds the workers' counts).\n- Kernel: a read mark on Env::def/data (per-declaration epoch stamp, not hashed; get_def/get_data for lookups by id); defs()/datas() note a scan. Changes nothing the kernel accepts; docs/core.md has a sentence. Cost alone +0.7% (recording on), under the 2% gate.\n- Whole recorder +4.1% on day 7's cold check with --no-project-cache; with the cache on, cold 22.0 -> 23.4 s, append 0.58 -> 0.64 s, a body edit 2.48 -> 2.60 s. Over the 2% that applied to the kernel mark: decision for Matt whether to keep it on by default while in shadow (perf log, 9 Dec).\n- Would-hit on day 7: append 32 (26 replayed, 6 agree), body edit 21 would hit (10 agree) and 10 miss; differ 0, holes 0 everywhere.\n- SW-6349 finding 3: verify gives E-CACHE-STALE for a kept record or entry a plain check would use (its checks pass) where checking now fails or can't be recorded; a record or entry whose files or dependencies changed is not called stale (that was a false alarm in the old compare too). Replayed sessions: the shadow compares every would-hit component checked after earlier replays (proof_record.rs module doc).\n- Tests: check_cache::shadow (8: rows D, N (SW-6327 probe), R, I, P, F, replayed+verify, damaged list), parallel::two_jobs_write_and_compare_read_lists; elab cache::/reads:: unit tests.\n",
       "created": "2026-12-08",
-      "updated": "2026-12-08",
+      "updated": "2026-12-09",
       "commits": []
     },
     {
