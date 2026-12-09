@@ -1,16 +1,15 @@
 -- A record that is a pair renamed gets the pair's instances from its
 -- generated `Iso` and the `transport` functions
 -- (docs/proposals/multi-parameter-interfaces.md §6): `Point` is `(Rat,
--- Rat)`, as `Point.iso` says (D4016), so `+`, `-`, negation and scaling are
--- the pair's, in one line each.
+-- Rat)`, as `Point.iso` says (D4016), so the vector space is the pair's, in
+-- one line, and it supplies `+`, `-` and negation, which it contains
+-- (D4017). `Bearing` is the pair the other way round, by an `Iso` written
+-- by hand.
 
-import Std (Add, Iso, Neg, Rat, Sub, VectorSpace)
+import Std (Add, Iso, Rat, VectorSpace)
 
 type Point = { x: Rat, y: Rat }
 
-instance Point.instAdd: Add Point := Add.transport Point.iso
-instance Point.instSub: Sub Point := Sub.transport Point.iso
-instance Point.instNeg: Neg Point := Neg.transport Point.iso
 instance Point.instVectorSpace: VectorSpace Point Rat := VectorSpace.transport Point.iso
 
 def Point.of (x y: Rat): Point := { x = x, y = y }
@@ -29,3 +28,19 @@ test "zero is the origin" := (Add.zero: Point) == Point.of 0 0
 test "Iso.then and Iso.flipped go there and back" :=
   let both := Iso.then Point.iso Point.iso.flipped
   both.to (Point.of 1 2) == Point.of 1 2 ∧ Point.iso.flipped.to (1, 2) == Point.of 1 2
+
+-- East first, as `(x, y)` is, though the record lists north first.
+type Bearing = { north: Rat, east: Rat }
+
+def Bearing.iso: Iso Bearing (Rat, Rat) := {
+  to = b => (b.east, b.north),
+  from = p => { north = p.snd, east = p.fst },
+  fromTo = b => byComputing,
+  toFrom = p => byComputing
+}
+
+instance Bearing.instVectorSpace: VectorSpace Bearing Rat := VectorSpace.transport Bearing.iso
+
+test "a bearing adds as its pair, east first" :=
+  let b: Bearing := { north = 1, east = 2 }
+  Bearing.iso.to (b + b) == (4, 2) ∧ (b - b) == Add.zero

@@ -7,7 +7,8 @@
 [As built (stage 4)](#as-built-stage-4),
 [As built (stage 5)](#as-built-stage-5),
 [As built (stage 6)](#as-built-stage-6),
-[As built (stage 7)](#as-built-stage-7)).
+[As built (stage 7)](#as-built-stage-7)), and superclasses an instance
+supplies ([As built: superclasses an instance supplies](#as-built-superclasses-an-instance-supplies), D4017).
 Review closed and decisions D154-D174, D178-D182, D186, D187 accepted as recommended (D188, Matt, 20 October 2026).
 Build decisions (21 Oct 2026, Matt deferred to Claude): D194, D196-D205 accepted as recommended; D206 (derived Show for nested self-reference) not now; D207-D209 accepted (D208's unsolved-dictionary test passed: a dictionary variable in scope turns off the direct Nat/Int lowering). Instances stay folded by name (D195, As built stage 1 item 13); folding also covers helpers such as `Ord.fromCompare`, for clearer names in messages and JS. Stage 5 raised the examples benchmark by 14.6%, mostly from the larger core checked once per session; accepted for now.
 Ticket SW-4, decision D152 (Matt, 20 October 2026: write this note).
@@ -2536,6 +2537,42 @@ What differs from the text above, or wasn't settled by it:
    before and after: 497.9 M to 527.2 M steps (+5.9%), 74.6 M to 78.1 M
    visits (+4.7%), 510.6 M to 536.7 M allocations (+5.1%), 28.3 s to 30.0 s
    (+6%); peak heap unchanged. (The new examples add 28 M steps more.)
+
+## As built: superclasses an instance supplies
+
+Built in SW-6307 (9 December 2026), from
+[iso-transport.md](iso-transport.md) §3b and §3.3 (D4017). It changes
+§5.8 (b): a superclass whose type has no instance of it is supplied by the
+instance, instead of being `E-INSTANCE-SUPER`.
+
+1. **Where.** `validate_instance` (`interfaces.rs`). `check_supers` walks
+   the instance `N`'s superclass paths as before. For a path to `P` where
+   the table has no `(P, D)` row and search finds nothing, and the module
+   owns `P` or `D` (§5.6 rule 2), the path is kept as supplied instead of
+   refused. A later path to the same `P` (a diamond) must be convertible
+   with the kept one. Once `N`'s superclass and dictionary checks pass,
+   each kept path becomes a definition `N.%instP := N.p` with `N`'s
+   parameters, marked an instance and folded, and is registered under
+   `(P, D)` already valid, with `N`'s parameter kinds. Then `N` is marked
+   valid.
+2. **Order and agreement.** Declared instances, and derived ones, are
+   registered before `N` is checked (stage 1 item 1's ordering puts an
+   instance after the instances of its superclasses), so they are found and
+   compared as before; only absence supplies. So a program that checked
+   before supplies nothing and checks the same.
+3. **Own body.** The supplied rows are registered after `N` is checked, so
+   `N`'s literal can't leave out a superclass it would supply: still
+   `E-INSTANCE-NONE` (`examples/reject/supplied-parent-own-body.sw`).
+4. **Two suppliers.** `InstanceInfo` has a `supplier` field (cache format
+   58). A path whose `(P, D)` row another instance supplied is
+   `E-INSTANCE-OVERLAP`, naming both, never chosen by order
+   (`examples/reject/supplied-parent-twice.sw`); declaring `P` once fixes
+   it. A `Sub Place` declared alongside a `VectorSpace Place Rat` with no
+   `Add Place` is this case too: both would supply `Add Place`.
+5. **Names.** The row's name, used in messages, is the supplier and path,
+   `Place.instVectorSpace.neg.sub`; the definition is
+   `Place.instVectorSpace.%instSub`, named after the supplier so that a
+   module may name it whoever owns the type.
 
 ---
 

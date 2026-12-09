@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-INSTANCE-OVERLAP] Error: `Item.instOther` and `Item.instChild` would both supply `Base Item`
+    ╭─[ reject/supplied-parent-twice.sw:17:1 ]
+    │
+ 15 │ instance Item.instChild: Child Item := { base = { op = i => i }, name = i => "item" }
+    │ ─────────────────┬─────────────────  
+    │                  ╰─────────────────── `Item.instChild.base` supplies it
+    │ 
+ 17 │ instance Item.instOther: Other Item := { base = { op = i => i }, size = i => 1 }
+    │ ─────────────────┬─────────────────  
+    │                  ╰─────────────────── this instance
+    │ 
+    │ Note: an instance supplies the parents its type has no instance of, but two instances can't supply the same one; declare `Base Item` once, and both must agree with it
+────╯

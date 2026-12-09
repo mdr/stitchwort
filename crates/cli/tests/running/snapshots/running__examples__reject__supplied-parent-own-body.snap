@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-INSTANCE-NONE] Error: no `Base` instance for `Item`
+    ╭─[ reject/supplied-parent-own-body.sw:14:40 ]
+    │
+ 14 │ instance Item.instChild: Child Item := { name = i => "item" }
+    │                                        ───────────┬──────────  
+    │                                                   ╰──────────── this needs `Base Item`
+    │ 
+    │ Note: an instance of `Base` for `Item` can be declared in `Main`
+────╯

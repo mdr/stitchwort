@@ -217,12 +217,9 @@ test "a rational number is a vector over the rationals" := double (Rat.fraction 
 -- begin transport
 type Point = { x: Rat, y: Rat }
 
-instance Point.instAdd: Add Point := Add.transport Point.iso
-instance Point.instSub: Sub Point := Sub.transport Point.iso
-instance Point.instNeg: Neg Point := Neg.transport Point.iso
 instance Point.instVectorSpace: VectorSpace Point Rat := VectorSpace.transport Point.iso
 
-test "a point adds and scales as the pair does" :=
+test "a point adds, subtracts and scales as the pair does" :=
   let p: Point := { x = 1, y = 3 }
-  p + p == { x = 2, y = 6 } ∧ VectorSpace.scale 2 p == { x = 2, y = 6 }
+  p + p == { x = 2, y = 6 } ∧ p - p == Add.zero ∧ -p == { x = -1, y = -3 } ∧ VectorSpace.scale 2 p == { x = 2, y = 6 }
 -- end transport
