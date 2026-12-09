@@ -1,5 +1,5 @@
 {
-  "next": 6379,
+  "next": 6381,
   "tickets": [
     {
       "id": 47,
@@ -49199,7 +49199,7 @@
     {
       "id": 6372,
       "title": "[Opus] Cache shadow: remaining scans on day 7 (50 of 927 lists): interfaces.rs:1699 instance hints (23; build hints lazily), time.rs:1403 (5), congruence.rs:93 (5), goals.rs:640 default dictionaries memo (4), interfaces.rs:2647 (4), equation_notes.rs:205 (4), records.rs:1019 (3), decreasing/plain.rs:847 (2); add an Ask::Opaque test and a between-session test (SW-6360 findings)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -49210,7 +49210,11 @@
       "body": "",
       "created": "2026-12-09",
       "updated": "2026-12-09",
-      "commits": []
+      "commits": [
+        "9d1114914",
+        "85a0f0168",
+        "5595b7bbf"
+      ]
     },
     {
       "id": 6373,
@@ -49307,6 +49311,38 @@
         "impact:low"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6379,
+      "title": "[Sonnet] Cache shadow: decreasing_equations finds f.%step/f.%unfoldStep by searching every definition by name (equations.rs ~2239); use a keyed lookup (a name index next to DeclPaths). Removes 2 of day 7's last 6 scans (SW-6372 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:performance",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6380,
+      "title": "[Opus] Errors built only to be tested (deriving, findable, quiet_refl) still pay for their notes, including scans (branch_note, opaque notes): one 'only tested' flag on Ctx instead of per-case counters; and equation_notes::branch_note searches the whole session, not what the module sees (last 4 day-7 scans) (SW-6372 findings)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:performance",
+        "impact:low"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-09",
       "updated": "2026-12-09",
