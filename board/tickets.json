@@ -1,5 +1,5 @@
 {
-  "next": 6377,
+  "next": 6378,
   "tickets": [
     {
       "id": 47,
@@ -49253,7 +49253,7 @@
     {
       "id": 6376,
       "title": "[Fable paper] Review SW-6369's kernel change (record around a stuck Quot.lift folds)",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": ".claude/worktrees/SW-6369",
       "labels": [
@@ -49261,6 +49261,22 @@
         "impact:high"
       ],
       "epic": "performance",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6377,
+      "title": "[Opus] Kernel: alike definitions with a lift leaf (bare or wrapped) under a match are unequal when stuck on the match; and (wrapA q x).at 3 = (wrapB q x).at 3 refused though the unapplied field equality passes (SW-6376 finding 5, both on main; probes in docs/reviews/SW-6376-wrapped-lift-kernel.md)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-09",
       "updated": "2026-12-09",
