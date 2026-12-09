@@ -491,6 +491,48 @@ theorem zzother: 1 + 1 = 2 := byComputing
     clean(&[&dir, &cache]);
 }
 
+/// A project definition's time function is the project's, not a library
+/// product (SW-6396): made by the theorem in another namespace that names
+/// it, it is read with its content, so editing the definition's body makes
+/// that theorem's list miss. Library products are told by their owner's
+/// path, which can't be a project's: every library name starts `Std.`
+/// (`std_library`'s `every_library_name_is_under_std`) and no project
+/// declaration's does (`E-STD-NAMESPACE`; extending a library type, as
+/// `List.zzproj`, is refused the same way).
+#[test]
+fn a_project_time_function_is_read_with_its_content() {
+    let a = "namespace P.A
+
+import Std (List)
+
+def zzproj (xs: List Nat): Nat := xs.length
+";
+    let b = "namespace P.B
+
+import Std (List)
+import P.A (..)
+
+theorem zztime: zzproj.time [1] = zzproj.time [1] := byComputing
+
+theorem zzother: 1 + 1 = 2 := byComputing
+";
+    let dir = project("shadow-project-time", a);
+    write_file(&dir, "src/P/B.sw", b);
+    let cache = temp_dir("shadow-project-time-cache");
+    checked(&dir, &cache);
+    write_file(
+        &dir,
+        "src/P/A.sw",
+        &a.replace("xs.length\n", "xs.length + xs.length\n"),
+    );
+    let warm = checked(&dir, &cache);
+    // `zzother` would hit; `zztime` reads the edited extension's time
+    // function, so it would miss; the extension's own key changed.
+    assert_eq!(shadow(&warm), (1, 1, 1, 1), "{warm:?}");
+    assert_verifies(&dir, &cache);
+    clean(&[&dir, &cache]);
+}
+
 /// The same source in another session: `P.B` elaborated the first time
 /// and replayed from its entry the second, with `P.A`'s entry and proof
 /// records gone so that `P.A` is checked again. Every list must hit and
