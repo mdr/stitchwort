@@ -48508,9 +48508,9 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "D4024 (Matt 8 Dec): overnight after stage 2 + its Fable review.\n\nFold in SW-6349 findings 2-4 (docs/reviews/SW-6349-cache-stages-1-2.md): records carry no namespace-list questions and an entry written after a replay holds only the elaborated part's questions; --verify-cache gives no E-CACHE-STALE when the fresh check fails or can't be recorded, and never sees a session where earlier proofs were replayed; missing tests for an included file, two jobs, verify mode per fixture. Starts after SW-6350.",
+      "body": "D4024 (Matt 8 Dec): overnight after stage 2 + its Fable review.\n\nFold in SW-6349 findings 2-4 (docs/reviews/SW-6349-cache-stages-1-2.md): records carry no namespace-list questions and an entry written after a replay holds only the elaborated part's questions; --verify-cache gives no E-CACHE-STALE when the fresh check fails or can't be recorded, and never sees a session where earlier proofs were replayed; missing tests for an included file, two jobs, verify mode per fixture. Starts after SW-6350.\n\nOrchestrator's call, 9 Dec: the recorder costs +4% on a cached check (kernel mark alone +0.7%, under the 2% gate); kept on by default while in shadow so real edits give counts for stage 4; revisit at stage 4 (lists inside the record/entry should cut the 0.7 s of 906 file writes). Fable review SW-6353 before merge (kernel crate change).",
       "created": "2026-12-08",
-      "updated": "2026-12-08",
+      "updated": "2026-12-09",
       "commits": []
     },
     {
