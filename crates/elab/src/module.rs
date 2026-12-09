@@ -184,7 +184,8 @@ pub(crate) struct ModuleState {
     /// The library definitions (by key) whose generated equations, made on
     /// demand, a check of this module makes whatever else the run checked:
     /// those its references name, and those its `library_reach`'s files and
-    /// the namespaces it depends on name. `None` without a library.
+    /// the namespaces it depends on name: the others' equations aren't
+    /// ones it sees (`auto::visible`). `None` without a library.
     pub equation_reach: Option<std::rc::Rc<std::collections::BTreeSet<String>>>,
     /// The first definition and test the module declares.
     pub first_def: usize,

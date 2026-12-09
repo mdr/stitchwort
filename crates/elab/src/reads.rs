@@ -126,7 +126,7 @@ pub(crate) enum Ask {
     /// declaration order (the field-name rule, `records::with_field_names`).
     FieldNames(String),
     /// R, D: the generated equations declared before the component that
-    /// the module sees (`equation_notes::sees_equation`) whose proofs go
+    /// the module sees (`auto::visible`) whose proofs go
     /// through a branch of the lifted `match`es' helpers named (joined by
     /// spaces), by name in declaration order (`equation_notes::branch_note`).
     BranchEquations(String),
