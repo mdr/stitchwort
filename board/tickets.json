@@ -49343,7 +49343,7 @@
     {
       "id": 6380,
       "title": "[Opus] Errors built only to be tested (deriving, findable, quiet_refl) still pay for their notes, including scans (branch_note, opaque notes): one 'only tested' flag on Ctx instead of per-case counters; and equation_notes::branch_note searches the whole session, not what the module sees (last 4 day-7 scans) (SW-6372 findings)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
