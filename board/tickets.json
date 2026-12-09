@@ -1,5 +1,5 @@
 {
-  "next": 6389,
+  "next": 6393,
   "tickets": [
     {
       "id": 47,
@@ -48043,7 +48043,7 @@
     {
       "id": 6305,
       "title": "[Opus] Whole numerals at every CommutativeRing type (D4002): a numeral checked against a type with a CommutativeRing instance (Mod n, user rings) is ofNat n; lint for numerals ≥ a Mod modulus; guide + syntax.md (SW-6222 follow-up)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -48054,7 +48054,11 @@
       "body": "",
       "created": "2026-12-08",
       "updated": "2026-12-09",
-      "commits": []
+      "commits": [
+        "ba7b3c363",
+        "cc4f71f26",
+        "d8120e4fc"
+      ]
     },
     {
       "id": 6306,
@@ -49509,6 +49513,70 @@
         "impact:low"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6389,
+      "title": "[DeepSeek] codes::every_code_is_listed fails on main: E-CACHE-STALE, E-IMPORT and W-TEST-CORRUPT are missing from docs/codes/codes.txt (and their docs/codes entries if required); add them (SW-6305 finding)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6390,
+      "title": "[DeepSeek] The numeral-mismatch note 'a numeral can only be the prelude's Nat or Int' is stale since Fin, SafeNat, Rat and now CommutativeRing numerals (D4002); reword (e.g. 'a numeral is a number type's, or a CommutativeRing instance's ofNat') and re-record the ~10 reject snapshots (SW-6305 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6391,
+      "title": "[Sonnet] Operator-mismatch message names the leaf's operator instead of the cause: x / 2 + -1 at Mod 7 says '+ works on Nat, Int, Float and Rat' though / caused it (g.numeric_only.unwrap_or(op)) (SW-6305 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6392,
+      "title": "[Sonnet] Std cleanup: write numerals where std writes CommutativeRing.ofNat 2 or Mod.ofNat 3 at a known ring type, now numerals work there (D4002); terms unchanged where the instance is global (SW-6305 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "std-library",
       "body": "",
       "created": "2026-12-09",
       "updated": "2026-12-09",
