@@ -146,7 +146,7 @@ pub(crate) struct Tables {
     pub(crate) instances: Instances,
     /// Every local definition's key, so dot notation never finds one
     /// (docs/proposals/syntax-conveniences.md §3.6).
-    pub(crate) helper_keys: LoggedSet<String>,
+    pub(crate) helper_keys: HelperKeys,
     /// In a project: the definitions each namespace checked so far made.
     pub(crate) namespace_defs: BTreeMap<String, Range<usize>>,
     /// How many definitions the prelude made.
@@ -1013,11 +1013,11 @@ impl Tables {
             namespace_defs: _,
             prelude_defs: _,
         } = self;
-        [&mut instances.rows, helper_keys]
+        [&mut instances.rows, &mut helper_keys.set]
     }
 
     fn logged_ref(&self) -> [&dyn Logs<Positions = usize>; 2] {
-        [&self.instances.rows, &self.helper_keys]
+        [&self.instances.rows, &self.helper_keys.set]
     }
 }
 
@@ -1054,6 +1054,37 @@ impl Logs for Tables {
 
     fn distinct_keys(&self) -> usize {
         self.logged_ref().iter().map(|t| t.distinct_keys()).sum()
+    }
+}
+
+/// The keys dot notation never finds ([`Tables::helper_keys`]). Whether
+/// one key is among them is one question to the read recorder
+/// ([`crate::reads::Ask::HelperKey`], answered at the end of the component
+/// from the set as it stands); reading the set any other way is a scan.
+#[derive(Default)]
+pub(crate) struct HelperKeys {
+    set: LoggedSet<String>,
+}
+
+impl std::ops::Deref for HelperKeys {
+    type Target = LoggedSet<String>;
+    #[track_caller]
+    fn deref(&self) -> &Self::Target {
+        crate::reads::note_scan();
+        &self.set
+    }
+}
+
+impl HelperKeys {
+    /// Whether `key` is one, a read of that question.
+    pub(crate) fn contains_key(&self, key: &str) -> bool {
+        // The answer is taken at the end, as `Ask::Abilities`' is.
+        crate::reads::note(|| crate::reads::Ask::HelperKey(key.to_string()), || [0; 32]);
+        self.set.contains_key(key)
+    }
+
+    pub(crate) fn add(&mut self, key: String) -> bool {
+        self.set.add(key)
     }
 }
 

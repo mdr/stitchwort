@@ -384,6 +384,10 @@ pub struct Stats {
     pub shadow_holes: usize,
     pub shadow_written: usize,
     pub shadow_coarse: usize,
+    /// `check --verify-cache`: entries and proof records found under their
+    /// key that a plain check wouldn't have used (their files or
+    /// dependencies changed), so weren't compared with the fresh result.
+    pub verify_not_held: usize,
     /// Microseconds spent asking stored lists and making new ones (not the
     /// recorder's notes during elaboration).
     pub shadow_micros: u64,
@@ -402,7 +406,7 @@ impl Stats {
     pub fn shadow_line(&self) -> String {
         format!(
             "check cache shadow: would_hit={} agree={} differ={} replayed={} would_miss={} \
-             no_list={} written={} coarse={} holes={} ms={}",
+             no_list={} written={} coarse={} holes={} verify_not_held={} ms={}",
             self.shadow_would_hit,
             self.shadow_agree,
             self.shadow_differ,
@@ -412,6 +416,7 @@ impl Stats {
             self.shadow_written,
             self.shadow_coarse,
             self.shadow_holes,
+            self.verify_not_held,
             self.shadow_micros / 1000,
         )
     }
@@ -425,6 +430,7 @@ impl Stats {
         self.shadow_agree += s.shadow_agree;
         self.shadow_differ += s.shadow_differ;
         self.shadow_holes += s.shadow_holes;
+        self.verify_not_held += s.verify_not_held;
         self.shadow_written += s.shadow_written;
         self.shadow_coarse += s.shadow_coarse;
         self.shadow_micros += s.shadow_micros;
@@ -1709,7 +1715,9 @@ impl Elaborator {
                         store.write(unit, key, &entry);
                         self.session.cache_stats.namespace_written += 1;
                     } else if (store.read(unit, key)).is_some_and(|kept| {
-                        kept != entry && self.entry_holds(&kept, key, store.salt())
+                        let holds = self.entry_holds(&kept, key, store.salt());
+                        self.session.cache_stats.verify_not_held += usize::from(!holds);
+                        kept != entry && holds
                     }) {
                         // `check --verify-cache`: the entry a plain check
                         // would have replayed isn't what checking gives.
@@ -1731,8 +1739,11 @@ impl Elaborator {
         if self.options.verify_cache
             && !compared
             && !self.kernel.machine.budget.cancelled()
-            && (store.read(unit, key))
-                .is_some_and(|kept| self.entry_holds(&kept, key, store.salt()))
+            && (store.read(unit, key)).is_some_and(|kept| {
+                let holds = self.entry_holds(&kept, key, store.salt());
+                self.session.cache_stats.verify_not_held += usize::from(!holds);
+                holds
+            })
         {
             diagnostics.push(
                 Diagnostic::error(

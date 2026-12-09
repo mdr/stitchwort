@@ -1707,7 +1707,7 @@ fn none(cx: &Ctx, interface: DataId, goal: &Value, head: Option<DataId>) -> Diag
         if let Ok(Value::Data(i, args)) = force(&g, def.ty_value().clone())
             && i == interface
             && conv(&g, cx.level(), &args[0], &arg).unwrap_or(false)
-            && !e.tables.helper_keys.contains_key(&def.name().to_string())
+            && !e.tables.helper_keys.contains_key(def.name().as_ref())
         {
             let _ = k;
             d = d.with_note(format!(

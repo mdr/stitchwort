@@ -315,6 +315,9 @@ impl Elaborator {
             }
         }
         for (id, failing) in owners {
+            // A memo keyed by the declaration: a hit reads it, as making
+            // its time would.
+            crate::reads::note_row(stitchwort_core::globals::HashKey::Def(id));
             if (self.caches.time_skips.borrow()).contains_key(&(id, failing)) {
                 continue;
             }
@@ -407,6 +410,9 @@ impl Elaborator {
         wanted.dedup();
         let mut any = false;
         for id in wanted {
+            // The memo's hit is a read of the declaration, as in
+            // `ensure_named_times`.
+            crate::reads::note_row(stitchwort_core::globals::HashKey::Def(id));
             if self.scope.get(&self.time_key(id, false)).is_some()
                 || (self.caches.time_skips.borrow()).contains_key(&(id, false))
             {
@@ -482,6 +488,9 @@ impl Elaborator {
         if let Some(&id) = missing.first() {
             let name = self.kernel.def(id).name();
             let skips = self.caches.time_skips.borrow();
+            for &id in &missing {
+                crate::reads::note_row(stitchwort_core::globals::HashKey::Def(id));
+            }
             return Err(
                 match missing.iter().find_map(|id| skips.get(&(*id, false))) {
                     Some(why) => format!("`{name}`'s time isn't made: {why}"),
@@ -3196,6 +3205,7 @@ fn number(n: u32) -> Term {
 /// for ([`Elaborator::ensure_named_times`]).
 pub(crate) fn no_time(e: &Elaborator, name: &ast::Name) -> Option<Diagnostic> {
     let (owner, failing) = e.named_time_owner(&name.text)?;
+    crate::reads::note_row(stitchwort_core::globals::HashKey::Def(owner));
     let why = (e.caches.time_skips.borrow())
         .get(&(owner, failing))?
         .clone();

@@ -281,6 +281,24 @@ theorem second: double 2 = 4 := byComputing
     clean(&[&dir, &cache]);
 }
 
+/// `--verify-cache` compares only the records a plain check would replay;
+/// the others are counted (`verify_not_held`), so that a suppression shows.
+#[test]
+fn verifying_counts_the_records_it_does_not_compare() {
+    let dir = temp_project(
+        "shadow-not-held",
+        &[("src/P/A.sw", INCLUDING), ("src/P/in.txt", "x")],
+    );
+    let cache = temp_dir("shadow-not-held-cache");
+    checked(&dir, &cache);
+    let same = run_with(&dir, &cache, |s| s.elab.set_verify_cache(true));
+    assert_eq!(same.stats.verify_not_held, 0, "{:?}", same.stats);
+    write_file(&dir, "src/P/in.txt", "xy");
+    let edited = run_with(&dir, &cache, |s| s.elab.set_verify_cache(true));
+    assert!(edited.stats.verify_not_held > 0, "{:?}", edited.stats);
+    clean(&[&dir, &cache]);
+}
+
 /// Fail-closed: a list file that is damaged reads as no list (never a
 /// hit), and is replaced by the next check. (The edit above the theorem
 /// makes its blunt key miss, so it is elaborated, not replayed.)

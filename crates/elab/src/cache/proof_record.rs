@@ -360,8 +360,11 @@ impl Elaborator {
         if self.options.verify_cache {
             // Only a record a plain check would replay can be stale: one
             // whose files or dependencies changed is a miss there.
-            pending.found =
-                found.filter(|bytes| self.proof_record_holds(&pending, bytes, store.salt()));
+            pending.found = found.filter(|bytes| {
+                let holds = self.proof_record_holds(&pending, bytes, store.salt());
+                self.session.cache_stats.verify_not_held += usize::from(!holds);
+                holds
+            });
         } else if let Some(bytes) = found
             && !self.options.recheck
         {
