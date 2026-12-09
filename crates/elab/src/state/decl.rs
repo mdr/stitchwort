@@ -170,6 +170,9 @@ pub(crate) struct Decl {
     /// The effects pre-pass's answers for the declaration
     /// (`crate::performs_memo`).
     pub(crate) performs_memo: RefCell<crate::performs_memo::Memo>,
+    /// The variables that large types in scope mention, kept for
+    /// `check::ignorable_arguments` (`check::context_type_mentions`).
+    pub(crate) context_mentions: RefCell<Vec<ContextMentions>>,
     /// Above zero while an application is elaborated again after failing,
     /// with an argument that is a list of numbers checked after the
     /// arguments after it, so they can say its element type
@@ -405,6 +408,16 @@ pub(crate) struct Settled {
     pub(crate) note: Option<String>,
 }
 
+/// [`Decl::context_mentions`]: a type of a variable in scope, the unknowns
+/// its read-back depends on with their solutions then
+/// (`check::unknowns_in`), and the levels of the variables it mentions read
+/// back.
+pub(crate) struct ContextMentions {
+    pub(crate) ty: Value,
+    pub(crate) unknowns: Vec<(usize, Option<Value>)>,
+    pub(crate) levels: Rc<[usize]>,
+}
+
 pub(crate) struct Conjunction {
     /// The address of the condition's left operand.
     pub(crate) lhs: usize,
@@ -475,6 +488,7 @@ impl Decl {
             proof_depth,
             bare_rows_pure,
             performs_memo,
+            context_mentions,
             late_literals,
             condition,
             not_coerced,
@@ -548,6 +562,7 @@ impl Decl {
             ("proof_depth", proof_depth.get() == 0),
             ("bare_rows_pure", !bare_rows_pure.get()),
             ("performs_memo", performs_memo.borrow().is_empty()),
+            ("context_mentions", context_mentions.borrow().is_empty()),
             ("late_literals", late_literals.get() == 0),
             ("condition", condition.get() == 0),
             ("not_coerced", not_coerced.borrow().is_empty()),

@@ -46,6 +46,49 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 9 Dec 2026
 
+### SW-6337: the variables a large type in scope mentions are read once per declaration: day 7's `equationHolds` 46.6M -> 36.0M steps
+
+- **Status:** kept (Opus lane). Elaborator only (`check.rs`,
+  `ignorable_arguments`); nothing the kernel checks changed, and the
+  ignorable flags it sets are the same.
+- **Profile** (`check --timings`, `STITCHWORT_STEP_PHASES`,
+  `STITCHWORT_BIG_READBACK`, temporary step counts around each part of
+  `unifies_with_instances` and per type in `ignorable_arguments`; release,
+  measured). `equationHolds` was 46.6M steps: unify 21.0M, read-back
+  13.9M, other 11.3M. `unifies_with_instances` came to about 24M: four
+  capped first tries that ran out (2M each), first tries that succeeded
+  (about 4M), `instances_first` 9.4M (its two `refresh`es 5.3M). The
+  largest single cost was elsewhere: `ignorable_arguments`, run for every
+  `auto` argument, reads back every type in scope, and the unannotated
+  `same` and the `summed` equation (78K nodes folded) were read back 142
+  times, 10.8M steps (99 read-backs over 20K nodes from this one site).
+- **Change.** `context_type_mentions` keeps, for the declaration, the
+  levels a type of over 1,000 nodes mentions, and gives them again for a
+  type `value::same_value` finds exactly like it whose unknowns (and those
+  of their solutions, found by `unknowns_in`, a walk that computes
+  nothing) are solved alike or not at all, as they were: the read-back is
+  then the same. Least recently used of 64 dropped. A first version keyed
+  on the store's `meta_epoch` never hit (every failed comparison takes
+  solutions back); one keeping only types with no unknowns at all, solved
+  or not, never hit either (every elaborated type has some).
+- **Results** (release, `check --carry-over --only`, measured):
+
+  | | before | after |
+  |---|---|---|
+  | `Instruction.equationHolds` | 46.6M steps, 2.89 s (elab 2.65 s) | 36.0M, 2.10 s (elab 1.85 s) |
+  | its read-back phase | 13.9M | 3.3M |
+  | `examples/accept/large-type-in-scope-dictionaries.sw` (CLI) | 28.2M, 1.26 s elab | 17.6M, 0.46 s |
+
+  Guarded by `library` `type_in_scope_cost`.
+- **Not done:** `equationHolds` is 2.1 s, not about 1 s. Left: the four
+  capped first tries (8M; skipping them when a side is stuck on a ready
+  dictionary would let search choose a dictionary unification would have
+  solved, perhaps to another term, so hashes could change), and the
+  `refresh` of a side with no unknowns in `instances_first` (2.8M; the
+  value read back as written and computed again is not the same
+  representation, so solutions taken from it could be different terms).
+  Both change more than counts and were left for a decision.
+
 ### SW-6343: `removeNewlyCounted` back to its plain proof; SW-6311's split definitions removed
 
 - **Status:** kept (Sonnet lane). Proof-side only: statements and
