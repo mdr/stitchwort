@@ -2185,6 +2185,14 @@ fn elsewhere_taking(
                 let Some((Global::Def(f), _)) = cx.e.scope.get(key) else {
                     return None;
                 };
+                // Only what the module sees (`auto::visible`), so the note
+                // doesn't depend on what else the run checked.
+                let paused = cx.e.kernel.env.pause_reads();
+                let seen = crate::auto::visible(cx.e, f);
+                cx.e.kernel.env.resume_reads(paused);
+                if !seen {
+                    return None;
+                }
                 let all = params(&g, f);
                 let depth = all.iter().position(|p| p.icit == Icit::Explicit)?;
                 let env: Vec<Value> = (0..depth).map(|j| Value::var(level + j)).collect();

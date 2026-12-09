@@ -1696,6 +1696,8 @@ fn none(cx: &Ctx, interface: DataId, goal: &Value, head: Option<DataId>) -> Diag
     // Named alternatives of the right type. To the read recorder one scan,
     // which reads nothing else: the definitions are the session's, more
     // than the module sees, and the scan's answer covers those it does.
+    // Only those it sees are offered (`auto::visible`), so the notes don't
+    // depend on what else the run checked.
     crate::reads::note_scan();
     let paused = g.env.pause_reads();
     let saved = crate::reads::take();
@@ -1713,8 +1715,8 @@ fn none(cx: &Ctx, interface: DataId, goal: &Value, head: Option<DataId>) -> Diag
             && i == interface
             && conv(&g, cx.level(), &args[0], &arg).unwrap_or(false)
             && !e.tables.helper_keys.contains_key(def.name().as_ref())
+            && crate::auto::visible(e, DefId(k))
         {
-            let _ = k;
             d = d.with_note(format!(
                 "`{}` has type `{}`: pass it with `[{dict} := {}]`",
                 def.name(),
