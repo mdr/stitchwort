@@ -48952,7 +48952,7 @@
     {
       "id": 6359,
       "title": "[Opus] A namespace entry's namespace-list questions depend on what the session loaded (Day07.Tests: 3 questions at --jobs 8, 110 at --jobs 1, about Aoc.Common.Proofs/Day07.Proofs theorems it doesn't import); find the loop asking about every loaded name and narrow it; also the coarse Scan answer includes library files loaded (differs worker vs session) (SW-6358 findings 1-2)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
