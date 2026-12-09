@@ -48414,7 +48414,7 @@
     {
       "id": 6327,
       "title": "[Opus] A new definition silently hides a name brought in by import N (..) (no message), while a named import gives E-IMPORT-CLASH; in SW-6323's probe appending def helper changed an earlier unchanged def twice's meaning and made a theorem false without a word. Confirm intended; likely a warning or E-IMPORT-CLASH for (..) too (SW-6323 finding F3)",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -48424,7 +48424,7 @@
       "epic": "diagnostics",
       "body": "",
       "created": "2026-12-08",
-      "updated": "2026-12-08",
+      "updated": "2026-12-09",
       "commits": []
     },
     {
