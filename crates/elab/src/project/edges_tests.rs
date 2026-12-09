@@ -188,6 +188,7 @@ fn sketch_keys_keep_their_kinds_through_encoding() {
     let text = "namespace Areas\n\nimport Shapes (Shape)\n\n\
                 type Pt = { x: Nat }\n\n\
                 type Kind = | Big | Small\n\n\
+                type Pair = (Nat, Nat)\n\n\
                 def Shape.area (s: Shape): Nat := 1\n\n\
                 theorem t: 1 = 1 := refl\n";
     let sketch = &sketches(&[text])[0];
@@ -201,6 +202,7 @@ fn sketch_keys_keep_their_kinds_through_encoding() {
             ("Kind", KeyKind::Type),
             ("Kind.Big", KeyKind::Constructor),
             ("Kind.Small", KeyKind::Constructor),
+            ("Pair", KeyKind::Synonym),
             ("Pt", KeyKind::Type),
             ("Pt.x", KeyKind::Field),
             ("Shape.area", KeyKind::Definition),

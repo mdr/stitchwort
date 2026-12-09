@@ -63,6 +63,11 @@ pub(crate) enum Question {
     /// namespace owns, written as `ty`'s last part): what an unknown
     /// field's note offers to import.
     Extends(String),
+    /// [`Question::Ending`] of the target `ty.f`'s `f`, leaving out the
+    /// extensions of a project data type other than `ty` (a type synonym,
+    /// or a type whose kind isn't known, such as a std one, may be `ty`
+    /// under another name): what an unknown field's hedged note offers.
+    EndingOn(String),
 }
 
 impl Question {
@@ -77,6 +82,7 @@ impl Question {
             Question::Headed(_) => 6,
             Question::Uses(_) => 7,
             Question::Extends(_) => 9,
+            Question::EndingOn(_) => 10,
         }
     }
 
@@ -89,7 +95,8 @@ impl Question {
             | Question::Ending(s)
             | Question::Headed(s)
             | Question::Uses(s)
-            | Question::Extends(s) => s,
+            | Question::Extends(s)
+            | Question::EndingOn(s) => s,
             Question::Whole => "",
         }
     }
@@ -113,6 +120,7 @@ impl Question {
             // 8 was `Extends` of a field's name alone, matched by the type's
             // short name; an entry that asked it is a miss.
             9 => Question::Extends(text),
+            10 => Question::EndingOn(text),
             _ => return None,
         })
     }
@@ -128,6 +136,7 @@ impl std::fmt::Display for Question {
             Question::Whole => write!(f, "the whole list of project namespaces"),
             Question::Ending(n) => write!(f, "which project definitions end `.{n}`"),
             Question::Extends(t) => write!(f, "which project namespaces add `{t}`"),
+            Question::EndingOn(t) => write!(f, "which project definitions may be `{t}`"),
             Question::Headed(i) => write!(f, "which project definitions have a type headed `{i}`"),
             Question::Uses(k) => write!(f, "which project namespaces does `{k}` use"),
         }
@@ -336,7 +345,10 @@ impl ProjectNames {
                 part(&(t.namespaces.len() as u64).to_le_bytes());
                 t.namespaces.iter().for_each(|n| part(n.as_bytes()));
             }
-            Question::Ending(_) | Question::Headed(_) | Question::Extends(_) => {
+            Question::Ending(_)
+            | Question::Headed(_)
+            | Question::Extends(_)
+            | Question::EndingOn(_) => {
                 let found = found(t, question);
                 part(&(found.len() as u64).to_le_bytes());
                 for (ns, key) in &found {
@@ -355,6 +367,7 @@ impl ProjectNames {
 
     /// The definitions project namespaces declare whose key's last part is
     /// `f`, as `(namespace, key)`, sorted by key.
+    #[cfg(test)]
     pub(crate) fn ending(&self, f: &str) -> Vec<(String, String)> {
         let question = Question::Ending(f.to_string());
         self.record(|| question.clone());
@@ -366,6 +379,15 @@ impl ProjectNames {
     /// sorted by key.
     pub(crate) fn headed(&self, i: &str) -> Vec<(String, String)> {
         let question = Question::Headed(i.to_string());
+        self.record(|| question.clone());
+        found(&self.tables, &question)
+    }
+
+    /// [`Self::ending`] of the field of `target`, `ty.f`, leaving out the
+    /// extensions of a project data type other than `ty`
+    /// ([`Question::EndingOn`]).
+    pub(crate) fn ending_on(&self, target: &str) -> Vec<(String, String)> {
+        let question = Question::EndingOn(target.to_string());
         self.record(|| question.clone());
         found(&self.tables, &question)
     }
@@ -466,15 +488,11 @@ impl<'a> DocLinkView<'a> {
 fn found(t: &Tables, question: &Question) -> Vec<(String, String)> {
     let last = |s: &str| s.rsplit('.').next().unwrap_or(s).to_string();
     let mut out: Vec<(String, String)> = match question {
-        Question::Ending(f) => (t.declared.iter())
-            .flat_map(|(ns, keys)| {
-                (keys.iter())
-                    .filter(|(k, kind)| {
-                        **kind == KeyKind::Definition && k.contains('.') && last(k) == *f
-                    })
-                    .map(move |(k, _)| (ns.clone(), k.clone()))
-            })
-            .collect(),
+        Question::Ending(f) => ending(t, f, None),
+        Question::EndingOn(target) => {
+            let (ty, f) = target.rsplit_once('.').unwrap_or(("", target));
+            ending(t, f, Some(ty))
+        }
         // `ns.T.f`, where `ns.T` isn't one of `ns`'s own keys: `T` is
         // another namespace's. It extends `ty` if its file imports `ty` as
         // `T`, or, when no project import brings a `T`, if `ty` is no
@@ -521,6 +539,34 @@ fn found(t: &Tables, question: &Question) -> Vec<(String, String)> {
     out
 }
 
+/// The definitions whose key's last part is `f`, as `(namespace, key)`;
+/// with `on`, not those that extend a project data type other than it.
+fn ending(t: &Tables, f: &str, on: Option<&str>) -> Vec<(String, String)> {
+    let last = |s: &str| s.rsplit('.').next().unwrap_or(s).to_string();
+    // Whether `full` is a type project namespaces declare, as data.
+    let data = |full: &str| {
+        longest_owner(&t.namespaces, full)
+            .and_then(|ns| t.declared.get(ns))
+            .and_then(|keys| keys.get(full))
+            == Some(&KeyKind::Type)
+    };
+    (t.declared.iter())
+        .flat_map(|(ns, keys)| {
+            (keys.iter())
+                .filter(|(k, kind)| {
+                    **kind == KeyKind::Definition
+                        && k.contains('.')
+                        && last(k) == f
+                        && on.is_none_or(|ty| match t.extended.get(k.as_str()) {
+                            Some(Some(full)) => full == ty || !data(full),
+                            _ => true,
+                        })
+                })
+                .map(move |(k, _)| (ns.clone(), k.clone()))
+        })
+        .collect()
+}
+
 /// The longest of `namespaces` that `key` starts with followed by a `.`.
 fn longest_owner<'a>(namespaces: &'a BTreeSet<String>, key: &str) -> Option<&'a str> {
     key.rmatch_indices('.')
@@ -562,11 +608,15 @@ mod tests {
                     ("P.Area.Shape.areaPos", KeyKind::Theorem),
                     ("P.Area.Grid.area", KeyKind::Constructor),
                     ("P.Area.List.area", KeyKind::Definition),
+                    ("P.Area.Alias.area", KeyKind::Definition),
                 ]),
             ),
             (
                 "P.Tiles".to_string(),
-                keys(&[("P.Tiles.Shape", KeyKind::Type)]),
+                keys(&[
+                    ("P.Tiles.Shape", KeyKind::Type),
+                    ("P.Tiles.Grid", KeyKind::Synonym),
+                ]),
             ),
             (
                 "P.Tiling".to_string(),
@@ -584,6 +634,10 @@ mod tests {
             ),
             ("P.Area.List.area".to_string(), None),
             (
+                "P.Area.Alias.area".to_string(),
+                Some("P.Tiles.Grid".to_string()),
+            ),
+            (
                 "P.Tiling.Shape.area".to_string(),
                 Some("P.Tiles.Shape".to_string()),
             ),
@@ -596,6 +650,7 @@ mod tests {
         assert_eq!(
             p.ending("area"),
             pairs(&[
+                ("P.Area", "P.Area.Alias.area"),
                 ("P.Area", "P.Area.List.area"),
                 ("P.Area", "P.Area.Shape.area"),
                 ("P.Tiling", "P.Tiling.Shape.area")
@@ -604,6 +659,18 @@ mod tests {
         assert_eq!(
             p.ending("size"),
             pairs(&[("P.Shapes", "P.Shapes.Shape.size")])
+        );
+        // Of `Shape.area`s, only the extensions that may be of the type
+        // asked: not those of another data type (`P.Tiles.Shape`), but
+        // those of a std type (`List`, unknown) or a synonym (`P.Tiles.Grid`)
+        // are kept.
+        assert_eq!(
+            p.ending_on("P.Shapes.Shape.area"),
+            pairs(&[
+                ("P.Area", "P.Area.Alias.area"),
+                ("P.Area", "P.Area.List.area"),
+                ("P.Area", "P.Area.Shape.area")
+            ])
         );
         // Each `Shape.area` is offered only for the `Shape` it extends.
         assert_eq!(
@@ -690,6 +757,7 @@ mod tests {
             Question::Headed("Area".into()),
             Question::Uses("A".into()),
             Question::Extends("area".into()),
+            Question::EndingOn("P.Shape.area".into()),
         ] {
             let (tag, text) = q.parts();
             assert_eq!(Question::from_parts(tag, text.to_string()), Some(q.clone()));

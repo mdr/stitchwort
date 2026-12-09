@@ -1451,7 +1451,7 @@ impl Store for ScanMemory {
 }
 
 /// What the scan cache's entry for a project starts with.
-const SCAN_MAGIC: &[u8; 8] = b"SWSCAN\x03\0";
+const SCAN_MAGIC: &[u8; 8] = b"SWSCAN\x04\0";
 
 /// Where a project's scan is kept in a check cache store: the unit (a
 /// letter, so the name is parsed as the store's own) and the key.

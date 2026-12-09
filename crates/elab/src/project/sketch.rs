@@ -17,7 +17,7 @@ const THINGS: [&str; 3] = ["type", "ability", "definition"];
 /// tells.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum KeyKind {
-    /// A data type, or a type synonym (`type T = …`).
+    /// A data type.
     Type,
     /// An interface.
     Interface,
@@ -42,10 +42,12 @@ pub enum KeyKind {
     Equation,
     /// A set of rewrite rules (`rules`).
     Rules,
+    /// A type synonym (`type T = …`), which may stand for another type.
+    Synonym,
 }
 
 impl KeyKind {
-    const ALL: [KeyKind; 12] = [
+    const ALL: [KeyKind; 13] = [
         KeyKind::Type,
         KeyKind::Interface,
         KeyKind::Ability,
@@ -58,6 +60,7 @@ impl KeyKind {
         KeyKind::Instance,
         KeyKind::Equation,
         KeyKind::Rules,
+        KeyKind::Synonym,
     ];
 
     fn number(self) -> u8 {
@@ -358,7 +361,7 @@ pub fn declared_in(module: &Module) -> Vec<(String, KeyKind)> {
             } => (KeyKind::Interface, KeyKind::Method),
             Decl::Data { .. } => (KeyKind::Type, KeyKind::Constructor),
             Decl::Ability { .. } => (KeyKind::Ability, KeyKind::Operation),
-            Decl::Signature { synonym: true, .. } => (KeyKind::Type, KeyKind::Equation),
+            Decl::Signature { synonym: true, .. } => (KeyKind::Synonym, KeyKind::Equation),
             Decl::Signature { theorem: true, .. } => (KeyKind::Theorem, KeyKind::Equation),
             Decl::Signature { instance: true, .. } => (KeyKind::Instance, KeyKind::Equation),
             Decl::Signature { .. } => (KeyKind::Definition, KeyKind::Equation),
