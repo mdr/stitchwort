@@ -24,6 +24,7 @@ use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::check::{Arg, Ctx, Result, apply_args, implicit_arg, infer, insert};
 use crate::named::Slot;
+use crate::reads::Ask;
 use crate::{Global, scope};
 
 /// A variable's type as written.
@@ -1730,8 +1731,21 @@ fn alias_fits(
     // By name and head first, which needs no unification: a function `f`
     // of an alias taking the alias first, which unfolds to a head the view
     // has tried.
-    let mut candidates: Vec<(DefId, DefId, usize, String, String)> = Vec::new();
-    for key in cx.e.scope.keys() {
+    let mut candidates: Vec<(DefId, DefId, usize, String, String, bool)> = Vec::new();
+    // With a name, to the read recorder one question, [`Ask::AliasMembers`]:
+    // the keys called that whose owner the module can see
+    // (`Elaborator::alias_members_before`). A key whose owner it can't see
+    // is never a fit (its alias doesn't resolve below), so what is read of
+    // it is left off the list, which would otherwise depend on what else
+    // the session holds.
+    let keys: Box<dyn Iterator<Item = &String>> = match name {
+        Some(n) => {
+            crate::reads::note(|| Ask::AliasMembers(n.to_string()), || [0; 32]);
+            Box::new(cx.e.scope.keys_unrecorded())
+        }
+        None => Box::new(cx.e.scope.keys()),
+    };
+    for key in keys {
         let Some((owner, member)) = key.rsplit_once('.') else {
             continue;
         };
@@ -1739,29 +1753,30 @@ fn alias_fits(
             || member.starts_with('%')
             || owner.contains('%')
             || tried_namespaces.iter().any(|ns| ns == owner)
-            || cx.e.tables.helper_keys.contains_key(key)
         {
             continue;
         }
-        let (Some((Global::Def(alias), _)), Some((Global::Def(f), _))) =
-            (cx.e.scope.get(owner), cx.e.scope.get(key))
-        else {
-            continue;
-        };
-        if !is_alias(&g, alias) {
-            continue;
-        }
-        let all = params(&g, f);
-        let Some(depth) = all.iter().position(|p| p.icit == Icit::Explicit) else {
-            continue;
-        };
-        let env: Vec<Value> = (0..depth).map(|j| Value::var(level + j)).collect();
-        let Ok(hs) = heads(&g, Ty::Term(all[depth].ty.clone(), env)) else {
-            continue;
-        };
-        if hs.first() == Some(&TyHead::Def(alias)) && hs.iter().any(|h| tried.contains(h)) {
-            candidates.push((alias, f, depth, owner.to_string(), member.to_string()));
-        }
+        let seen = name.is_none() || cx.e.alias_owner_visible(owner);
+        let candidate = crate::reads::unrecorded_unless(seen, &cx.e.kernel.env, || {
+            if cx.e.tables.helper_keys.contains_key(key) {
+                return None;
+            }
+            let (Some((Global::Def(alias), _)), Some((Global::Def(f), _))) =
+                (cx.e.scope.get(owner), cx.e.scope.get(key))
+            else {
+                return None;
+            };
+            if !is_alias(&g, alias) {
+                return None;
+            }
+            let all = params(&g, f);
+            let depth = all.iter().position(|p| p.icit == Icit::Explicit)?;
+            let env: Vec<Value> = (0..depth).map(|j| Value::var(level + j)).collect();
+            let hs = heads(&g, Ty::Term(all[depth].ty.clone(), env)).ok()?;
+            (hs.first() == Some(&TyHead::Def(alias)) && hs.iter().any(|h| tried.contains(h)))
+                .then(|| (alias, f, depth, owner.to_string(), member.to_string(), seen))
+        });
+        candidates.extend(candidate);
     }
     if candidates.is_empty() {
         return Ok((Vec::new(), None));
@@ -1771,21 +1786,27 @@ fn alias_fits(
         Ty::Term(term, env) => eval(&g, env, term)?,
     };
     let mut fits: Vec<AliasFit> = Vec::new();
-    for (alias, f, depth, owner, member) in candidates {
-        if !takes_receiver(cx, f, depth, &receiver)? {
+    for (alias, f, depth, owner, member, seen) in candidates {
+        let own =
+            crate::reads::unrecorded_unless(seen, &cx.e.kernel.env, || -> Result<Option<bool>> {
+                if !takes_receiver(cx, f, depth, &receiver)? {
+                    return Ok(None);
+                }
+                Ok(match cx.e.resolve_short(scope::short(&owner), false) {
+                    scope::Resolved::Found {
+                        global: Global::Def(id),
+                        level,
+                        ..
+                    } if id == alias => match level {
+                        scope::Level::Module => Some(true),
+                        scope::Level::Import | scope::Level::Wildcard => Some(false),
+                        _ => None,
+                    },
+                    _ => None,
+                })
+            })?;
+        let Some(own) = own else {
             continue;
-        }
-        let own = match cx.e.resolve_short(scope::short(&owner), false) {
-            scope::Resolved::Found {
-                global: Global::Def(id),
-                level,
-                ..
-            } if id == alias => match level {
-                scope::Level::Module => true,
-                scope::Level::Import | scope::Level::Wildcard => false,
-                _ => continue,
-            },
-            _ => continue,
         };
         let key = format!("{owner}.{member}");
         let shown = cx.e.shortest_written(&key);

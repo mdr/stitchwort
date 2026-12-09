@@ -1051,6 +1051,24 @@ impl Scope {
         self.entries.keys()
     }
 
+    /// Every key, not noted: for a reader that records its own question
+    /// ([`Ask::AliasMembers`]).
+    pub(crate) fn keys_unrecorded(&self) -> impl Iterator<Item = &String> {
+        self.entries.keys()
+    }
+
+    /// Whether `key` was written since `at` with no row before it: the
+    /// component's own name, which a question asked before it doesn't see.
+    pub(crate) fn new_since(&self, key: &str, at: &NamesAt) -> bool {
+        (self.entries.changed_since(at.entries).iter())
+            .any(|(k, before)| k.as_str() == key && before.is_none())
+    }
+
+    /// What `key` names, not noted and whether out of the way or not.
+    pub(crate) fn stored_unrecorded(&self, key: &str) -> Option<&(Global, Span)> {
+        self.entries.get(key)
+    }
+
     /// Everything that outlives a module, in a canonical order: for the
     /// check cache's differential test (`cache::dump`).
     pub(crate) fn dump(&self, out: &mut String) {

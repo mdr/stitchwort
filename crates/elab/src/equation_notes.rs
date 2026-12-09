@@ -198,6 +198,12 @@ pub(crate) fn branch_note(e: &crate::Elaborator, terms: &[&Term]) -> Option<Stri
     // note, and a namespace with an error is never written to the check
     // cache (D284; `encode_pass` refuses an error), so a proof edited in
     // another namespace can't change what an entry holds, nor a key.
+    //
+    // To the read recorder the loop is one scan, and reads nothing else:
+    // the definitions it reads one by one are the session's, more than the
+    // namespace sees, and the scan's answer covers those it does.
+    crate::reads::note_scan();
+    let paused = g.env.pause_reads();
     let mut found: Vec<String> = Vec::new();
     for id in g.env.def_ids() {
         let d = g.def(id);
@@ -213,6 +219,7 @@ pub(crate) fn branch_note(e: &crate::Elaborator, terms: &[&Term]) -> Option<Stri
             found.push(format!("`{}`", d.name()));
         }
     }
+    g.env.resume_reads(paused);
     let owner = g.def(first).name().rsplit_once(".%match")?.0.to_string();
     let listed = match found.len() {
         0 => return None,

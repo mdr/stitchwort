@@ -3742,13 +3742,14 @@ impl Elaborator {
         }
     }
 
-    /// Whether `auto` may use definition `id` where it's being elaborated:
-    /// it's final, and (if it's from this module) declared above.
-    pub(crate) fn auto_eligible(&self, id: DefId) -> bool {
+    /// Whether `auto` may use definition `id` where item `current` is
+    /// being elaborated: it's final, and (if it's from this module)
+    /// declared above.
+    pub(crate) fn auto_eligible_from(&self, id: DefId, current: Option<usize>) -> bool {
         if !self.kernel.def(id).defined() {
             return false; // not finished checking (e.g. one being defined)
         }
-        match (self.unit.module.def_items.get(&id), self.unit.module.item) {
+        match (self.unit.module.def_items.get(&id), current) {
             (Some(item), Some(current)) => {
                 let (item, current) = (
                     &self.unit.module.items[*item],

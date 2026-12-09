@@ -1351,7 +1351,7 @@ impl<'e> Ctx<'e> {
     /// [`Ctx::with_opaque_notes`] over sides already (or yet to be) read back.
     pub(crate) fn with_opaque_notes_in(&self, d: Diagnostic, sides: &[NoteSide]) -> Diagnostic {
         let g = self.g();
-        if !g.env.defs().iter().any(|def| def.opaque()) {
+        if crate::opaque::none_opaque(&g) {
             return d;
         }
         let terms: Vec<Term> = sides

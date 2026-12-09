@@ -497,7 +497,7 @@ fn has_case(term: &Term) -> bool {
 /// closed: with a variable among them (`h.left`, `h` a hypothesis) the
 /// computation would wait on the variable even if the proof were unsealed.
 pub(crate) fn declined_in<'t>(g: &Ev, terms: impl IntoIterator<Item = &'t Term>) -> Vec<DefId> {
-    if !g.env.defs().iter().any(|d| d.opaque()) {
+    if none_opaque(g) {
         return Vec::new();
     }
     let mut found = Vec::new();
@@ -546,6 +546,21 @@ pub(crate) fn declined_in<'t>(g: &Ev, terms: impl IntoIterator<Item = &'t Term>)
         pending[first..].reverse();
     }
     found
+}
+
+/// Whether no definition in the session is opaque: a shortcut for a walk
+/// over terms that looks for opaque definitions, which would find none.
+/// The session holds more than the module sees, so to the read recorder
+/// "none" is [`crate::reads::Ask::Opaque`], and "some" is nothing: the walk
+/// that follows reads each definition it tests.
+pub(crate) fn none_opaque(g: &Ev) -> bool {
+    let paused = g.env.pause_reads();
+    let none = !g.env.defs().iter().any(|d| d.opaque());
+    g.env.resume_reads(paused);
+    if none {
+        crate::reads::note(|| crate::reads::Ask::Opaque, || [0; 32]);
+    }
+    none
 }
 
 /// Whether `term` mentions no variable bound outside it.

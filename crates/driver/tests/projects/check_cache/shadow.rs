@@ -191,11 +191,12 @@ def box:",
     clean(&[&dir, &cache]);
 }
 
-/// Row P, coarse: `auto` asks which lemmas are written above it, a scan.
-/// Moving a lemma above a theorem whose proof asks `auto` makes that
-/// theorem's list miss, though its proof never uses the lemma.
+/// Row P: `auto` asks which decision procedures it may try from where it
+/// is, those written above among them (`Deciders`, SW-6360; a scan
+/// before). Moving a lemma that is no procedure above a theorem whose
+/// proof asks `auto` leaves that theorem's list hitting.
 #[test]
-fn moving_a_lemma_above_an_auto_proof_misses_it() {
+fn moving_a_lemma_above_an_auto_proof_leaves_it_hitting() {
     let text = "namespace P.A
 
 import Std (byDecision)
@@ -209,7 +210,7 @@ theorem moved: 2 + 2 = 4 := byComputing
     let dir = project("shadow-moved", text);
     let cache = temp_dir("shadow-moved-cache");
     let cold = checked(&dir, &cache);
-    assert!(cold.shadow_coarse >= 1, "{cold:?}");
+    assert_eq!(cold.shadow_coarse, 0, "{cold:?}");
     let lemma = "theorem moved: 2 + 2 = 4 := byComputing\n";
     let moved = text
         .replace(lemma, "")
@@ -217,9 +218,9 @@ theorem moved: 2 + 2 = 4 := byComputing
     write_file(&dir, "src/P/A.sw", &moved);
     let warm = checked(&dir, &cache);
     // `plain` is replayed from its record; `moved` would hit (its own
-    // text, measured from its start, is the same) and agrees; `viaAuto`
-    // would miss.
-    assert_eq!(shadow(&warm), (2, 1, 1, 0), "{warm:?}");
+    // text, measured from its start, is the same) and agrees, and so does
+    // `viaAuto`.
+    assert_eq!(shadow(&warm), (3, 2, 0, 0), "{warm:?}");
     assert_eq!(warm.shadow_replayed, 1, "{warm:?}");
     assert_verifies(&dir, &cache);
     clean(&[&dir, &cache]);
@@ -567,6 +568,96 @@ theorem zzpicked: zzpick 0 = 1 := byComputing
     assert_eq!((hit, missed, new), (2, 0, 1), "{warm:?}");
     assert_verifies(&dir, &cache);
     clean(&[&dir, &cache]);
+}
+
+/// Checks `text` as `P.A`, then again with `zzfiller`'s body (above
+/// everything else) edited: what the warm check's lists said.
+fn filler_edited(name: &str, text: &str) -> Stats {
+    let dir = project(name, text);
+    let cache = temp_dir(&format!("{name}-cache"));
+    checked(&dir, &cache);
+    write_file(&dir, "src/P/A.sw", &text.replace("n + 41", "41 + n"));
+    let warm = checked(&dir, &cache);
+    assert_verifies(&dir, &cache);
+    clean(&[&dir, &cache]);
+    warm
+}
+
+/// `auto`'s decision procedures are one question, `Deciders` of the item
+/// (SW-6360; a scan before, and a read of every definition above): a body
+/// edited above an `auto` proof leaves its list hitting.
+#[test]
+fn auto_searches_are_asked_as_their_procedures() {
+    let warm = filler_edited(
+        "shadow-deciders",
+        "namespace P.A
+
+import Std (byDecision)
+
+def zzfiller (n: Nat): Nat := n + 41
+
+theorem zzviaAuto: 3 ≠ 4 := byDecision
+",
+    );
+    // `zzviaAuto` would hit; `zzfiller`'s text changed.
+    assert_eq!(shadow(&warm), (1, 1, 0, 1), "{warm:?}");
+}
+
+/// A lookup of the readings filed under a test's head is one question,
+/// `Reading` of the key (SW-6360; a scan before): a body edited above a
+/// data type, whose derived equality asks it, leaves its list hitting.
+#[test]
+fn readings_are_asked_by_their_key() {
+    let warm = filler_edited(
+        "shadow-readings",
+        "namespace P.A
+
+def zzfiller (n: Nat): Nat := n + 41
+
+type Zzstripe = | Zzthin | Zzwide
+",
+    );
+    assert_eq!(shadow(&warm), (1, 1, 0, 1), "{warm:?}");
+}
+
+/// A dot call that falls back to an alias's functions asks for the keys
+/// of that name whose owner the module sees, `AliasMembers` (SW-6360; a
+/// scan of every name before): a body edited above it leaves its list
+/// hitting.
+#[test]
+fn alias_fallbacks_are_asked_by_the_name() {
+    let warm = filler_edited(
+        "shadow-alias-members",
+        "namespace P.A
+
+def zzfiller (n: Nat): Nat := n + 41
+
+type Zzbarcode = List Bool
+
+def Zzbarcode.zzwidth (barcode: Zzbarcode): Nat := barcode.length
+
+def zzjoined (barcodes: List Zzbarcode): Nat := barcodes.concat.zzwidth
+",
+    );
+    // `Zzbarcode`, `Zzbarcode.zzwidth` and `zzjoined` would hit.
+    assert_eq!(shadow(&warm), (3, 3, 0, 1), "{warm:?}");
+}
+
+/// A test's duplicate check asks whether the namespace has a test of its
+/// name, `Test` (SW-6360; a scan of the tests before): a body edited above
+/// a test leaves its list hitting.
+#[test]
+fn test_names_are_asked_one_by_one() {
+    let warm = filler_edited(
+        "shadow-test-names",
+        "namespace P.A
+
+def zzfiller (n: Nat): Nat := n + 41
+
+test \"zzone\" := 1 + 1 == 2
+",
+    );
+    assert_eq!(shadow(&warm), (1, 1, 0, 1), "{warm:?}");
 }
 
 /// Every file under `dir`.
