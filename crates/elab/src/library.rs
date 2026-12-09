@@ -1780,6 +1780,12 @@ impl Elaborator {
             }
             LoadState::NotLoaded => {}
         }
+        // A project namespace's files load for its needs before its first
+        // component, so no component's read list sees one load. One that
+        // did would leave the file's declarations off its list as its own
+        // output, and answer their names as before it loaded: to the read
+        // recorder it is a scan, whose answer covers the files in reach.
+        crate::reads::note_scan();
         // A unit of its own, whether it is elaborated or replayed, for what
         // loading it does outside the file's own elaboration: replaying its
         // entry, dropping the index's entries it didn't declare. So none of

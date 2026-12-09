@@ -124,6 +124,18 @@
 //! its maker's fingerprint, with the names inside the library that making
 //! it wrote.
 //!
+//! **Library files load before the components** (SW-6375). A project
+//! namespace's library files load for its needs (`module.rs`' `load_needs`)
+//! before its first component's recorder starts, so every library
+//! declaration a component reads, but for the products above, is from
+//! before it and on its list with its content. A file loaded inside a component would be a scan
+//! (`library.rs`' `load_library_file`).
+//!
+//! **The coarse question** ([`Elaborator::shadow_coarse_answer`]), which a
+//! list with a scan asks, covers the library files in reach by their keys,
+//! their text with that of the files they need, as the blunt key does: the
+//! library's interface digest covers only its names (SW-6375).
+//!
 //! **A scan reads nothing else.** A loop over the whole session (every
 //! definition, data type or key) reads more than the module sees; noting
 //! each of those as read would put the session's other namespaces on the
@@ -147,7 +159,7 @@ use stitchwort_syntax::ast::Decl;
 
 /// Part of every list's key: a change to what a list holds, or to what
 /// the recorder records, bumps it.
-const SHADOW_FORMAT: u32 = 8;
+const SHADOW_FORMAT: u32 = 9;
 
 /// The prefix of a list's unit.
 const UNIT_PREFIX: &str = "sh.";
@@ -354,6 +366,14 @@ fn decode(bytes: &[u8]) -> Option<List> {
 }
 
 impl Elaborator {
+    /// For tests: from now on, every component whose reads are recorded
+    /// notes a scan as it starts, so that its list asks the coarse
+    /// question, which few components reach otherwise.
+    #[doc(hidden)]
+    pub fn scan_in_every_component(&mut self) {
+        self.options.scan_in_every_component = true;
+    }
+
     /// Whether components of the namespace being checked record their
     /// reads in shadow.
     fn shadow_possible(&self) -> bool {
@@ -461,6 +481,9 @@ impl Elaborator {
         }
         self.kernel.env.start_reads();
         reads::start();
+        if self.options.scan_in_every_component {
+            reads::note_scan();
+        }
         Some(pending)
     }
 
@@ -972,7 +995,7 @@ impl Elaborator {
     /// The coarse question's answer (§4.4): everything the namespace
     /// admitted so far, which of it is written above, the namespaces it
     /// imports by their digests and names, and the library files it
-    /// reaches.
+    /// reaches with their keys.
     fn shadow_coarse_answer(&self) -> Key {
         let mut h = blake3::Hasher::new();
         h.update(&self.library_interface());
@@ -999,12 +1022,17 @@ impl Elaborator {
         // checking everything differ in, SW-6359): elaboration sees a
         // library declaration only through the reach (`auto::visible`), and
         // the reach is a function of the namespace's needs and its
-        // closure's (`set_library_reach`).
+        // closure's (`set_library_reach`). Each with its key, the text of
+        // the file and of those it needs, as the blunt key has them: the
+        // library's interface covers only its names, and a scan may read
+        // any declaration in reach (SW-6375).
         if let (Some(index), Some(reach)) = (self.library_index(), &module.library_reach) {
+            let keys = self.library_keys(reach);
             h.update(&(reach.len() as u64).to_le_bytes());
             for &f in reach.iter() {
                 h.update(index.files[f].path.as_bytes());
                 h.update(&[0]);
+                h.update(&keys[&f]);
             }
         }
         *h.finalize().as_bytes()
