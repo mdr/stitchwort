@@ -959,6 +959,53 @@ type Zzpair = { zzleft: Nat, zzright: Nat }
     clean(&[&dir, &cache]);
 }
 
+/// The coarse question covers the text of every library file the namespace
+/// reaches, as the blunt key does, and not only their names (SW-6375): a
+/// scan may read any declaration there. A body edited in the library file
+/// `P.A` uses, of a definition `zzuse` doesn't read, makes `zzuse`'s list
+/// miss when it scanned (here every list does, `scan_in_every_component`),
+/// and leaves it hitting when it didn't.
+#[test]
+fn a_library_body_edit_misses_lists_that_scanned() {
+    let library = "def Nat.zzlib (n: Nat): Nat := n\n\ndef Nat.zzother (n: Nat): Nat := n + 1\n";
+    let edited = library.replace("n + 1", "n + 2");
+    let dir = project(
+        "shadow-library-scan",
+        "namespace P.A\n\nimport Std (Nat)\n\ndef zzuse: Nat := Nat.zzlib 1\n",
+    );
+    for (scan, expected) in [(true, (0, 0, 1, 0)), (false, (1, 1, 0, 0))] {
+        let cache = temp_dir("shadow-library-scan-cache");
+        let run = |library: &str| {
+            with_stack(STACK, || {
+                let mut session = Session::with_library_files(&[("A.sw", library)], false, false)
+                    .expect("a session");
+                if scan {
+                    session.elab.scan_in_every_component();
+                }
+                session.use_check_cache(&cache);
+                finish_run(session, &Source::Project("p".to_string(), dir.clone()))
+            })
+        };
+        let cold = run(library);
+        assert!(cold.dump.contains("accepted true"), "{}", cold.dump);
+        assert_eq!(
+            cold.stats.shadow_coarse,
+            usize::from(scan),
+            "{:?}",
+            cold.stats
+        );
+        let warm = run(&edited);
+        assert_eq!(
+            shadow(&warm.stats),
+            expected,
+            "scan {scan}: {:?}",
+            warm.stats
+        );
+        clean(&[&cache]);
+    }
+    clean(&[&dir]);
+}
+
 /// Checks `target` of the project at `dir` through the cache in `cache`,
 /// without navigation (which keeps no read lists): the counts, and the
 /// namespaces it checked.

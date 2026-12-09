@@ -98,6 +98,9 @@ pub struct Options {
     /// For tests: the check is cancelled part way through encoding each
     /// entry (`cancel_while_encoding_entries`).
     pub(crate) cancel_while_encoding: bool,
+    /// For tests: every component whose reads are recorded notes a scan
+    /// (`scan_in_every_component`).
+    pub(crate) scan_in_every_component: bool,
     /// `check --verify-cache` (D2802): nothing is replayed or left out;
     /// every namespace and theorem is elaborated, and what the cache holds
     /// for it is compared with the fresh result (`set_verify_cache`).
@@ -207,6 +210,8 @@ impl Options {
             fail_replays_late: _,
             refuse_replays_after: _,
             cancel_while_encoding: _,
+            // What a read list asks, not what checking gives.
+            scan_in_every_component: _,
             // Which entries are read and compared, not what checking gives.
             verify_cache: _,
             corrupt_proof_records: _,
