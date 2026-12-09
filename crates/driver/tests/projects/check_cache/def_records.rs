@@ -129,6 +129,21 @@ test \"colors\" := Red != Green
     clean(&dir, &cache);
 }
 
+/// A component with an error is never recorded (D4022), and the namespace
+/// with it isn't either: fixing it finds the namespace's entry from before.
+#[test]
+fn an_error_is_never_recorded() {
+    let (dir, cache) = cold("def-error");
+    edit(&dir, "n + 1", "n + true");
+    let broken = checked(&dir, &cache);
+    assert_eq!(defs(&broken), (COMPONENTS - 1, 1, 0), "{broken:?}");
+    write_file(&dir, "src/P/A.sw", DEFS);
+    let fixed = checked(&dir, &cache);
+    assert_eq!(defs(&fixed), (0, 0, 0), "{fixed:?}");
+    assert_verifies(&dir, &cache);
+    clean(&dir, &cache);
+}
+
 /// An edit to an instance changes the answer to the instance search a
 /// reader made: that reader, and what read it, are elaborated.
 #[test]
@@ -142,6 +157,28 @@ fn an_edited_instance_elaborates_what_searched_for_it() {
     let warm = checked(&dir, &cache);
     // The instance, `shown` (which found it), and the test of `shown`.
     assert_eq!(defs(&warm), (COMPONENTS - 3, 3, 3), "{warm:?}");
+    assert_verifies(&dir, &cache);
+    clean(&dir, &cache);
+}
+
+/// A recursive theorem, which no proof record takes, has a definition
+/// record: an edit it doesn't read replays it.
+#[test]
+fn a_recursive_theorem_is_replayed_from_its_definition_record() {
+    let (dir, cache) = cold("def-recursive");
+    let recursive = format!(
+        "{DEFS}
+theorem addZero ∀ (n: Nat): n + 0 = n := match n with
+  | Zero => byComputing
+  | Succ m => Std.Eq.cong Succ (addZero m)
+"
+    );
+    write_file(&dir, "src/P/A.sw", &recursive);
+    let added = checked(&dir, &cache);
+    assert_eq!(defs(&added), (COMPONENTS, 1, 1), "{added:?}");
+    write_file(&dir, "src/P/A.sw", &recursive.replace("n + 1", "1 + n"));
+    let unread = checked(&dir, &cache);
+    assert_eq!(defs(&unread), (COMPONENTS, 1, 1), "{unread:?}");
     assert_verifies(&dir, &cache);
     clean(&dir, &cache);
 }

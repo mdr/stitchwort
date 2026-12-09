@@ -16,9 +16,16 @@ proofs (SW-6401): a proof record is filed under the hash of the read list
 its check wrote and found only when every answer on that list holds, within
 and across namespaces; up to three lists are kept per text. Day 7 with a
 body edit to a definition no proof reads: 26 of 28 proofs elaborated and
-6.52 s before, none and 0.71 s after **[measured]**. Library-name questions
-deciding for namespace entries (D3989's stage 2, the other half of stage 4)
-and stage 5 are not built.
+6.52 s before, none and 0.71 s after **[measured]**. Stage 5 (SW-6402,
+D4023), switched on: every other component (data types, definitions,
+instances, tests, recursive theorems) is reused from a definition record
+the same way, so an edit elaborates only what read what changed. An edit
+to `Constraint.linear` in `Aoc.Common`, checking day 7: 459 components
+elaborated and 6.78 s before, 51 and 3.70 s after; its undo 4.78 s before,
+1.66 s after **[measured]** (as built in
+[check-cache.md](check-cache.md#as-built-definition-records-sw-6402)).
+Library-name questions deciding for namespace entries (D3989's stage 2, the
+other half of stage 4) are not built.
 
 Marks: **[read]** read in the code (file:line, at `1ce0a577f`); **[measured]** measured
 today with main's release binary on a probe project in the lane's scratch folder,

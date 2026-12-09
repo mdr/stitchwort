@@ -9,10 +9,11 @@
 //! is replayed.
 //!
 //! **Which components.** Data types, abilities, definitions, instances,
-//! rule sets, tests, and theorems a proof record can't hold (an instance
-//! or a group with a definition): every component of a project namespace
-//! whose reads are recorded (`Elaborator::shadow_possible`), but those of
-//! plain theorems, outside `check --only` and `--recheck`.
+//! rule sets, tests, and theorems a proof record can't hold (an instance,
+//! a group with a definition, a recursive or mutual group): every
+//! component of a project namespace whose reads are recorded
+//! (`Elaborator::shadow_possible`), but a lone plain theorem's, outside
+//! `check --only` and `--recheck`.
 //!
 //! **The key**: the format, the modes, the build's library index and
 //! compiler; the namespace; the component's text as the read list's own
@@ -219,7 +220,12 @@ impl Elaborator {
         text: Key,
     ) -> Option<(DefPending, Option<Vec<(usize, Diagnostic)>>)> {
         let ns = self.unit.module.namespace.clone()?;
-        if members.iter().all(|(_, s, _)| deferral::may_defer(s))
+        // Plain theorems are proof records' (`proof_record.rs`), except a
+        // recursive component's, which a proof record doesn't take: the
+        // same test as `check_component`'s.
+        let recursive = members.len() > 1
+            || (self.unit.module.items[members[0].0].deps.iter()).any(|d| d.item == members[0].0);
+        if (!recursive && members.iter().all(|(_, s, _)| deferral::may_defer(s)))
             || self.options.skip_theorems.contains_key(&ns)
             || !self.library_stack_is_empty()
         {

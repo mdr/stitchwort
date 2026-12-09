@@ -2299,21 +2299,21 @@ struct Out<'g> {
     /// or the plan of stage C (docs/proposals/interface-digest-cache.md
     /// C.1, C.2).
     stage: Option<Stage>,
-    /// For a proof record (`proof_record`): the theorem's file and the
-    /// extent of its text. Every position written must be inside it, and
-    /// is written from its start, so the record holds wherever the theorem
-    /// moves to.
+    /// For a proof or definition record (`proof_record`, `def_record`):
+    /// the component's file and the extent of its text. Every position
+    /// written must be inside it, and is written from its start, so the
+    /// record holds wherever the component moves to.
     origin: Option<(FileId, u32, u32)>,
 }
 
 impl Out<'_> {
-    /// [`Refs::span`]'s and [`Refs::span_after`]'s start for a proof
-    /// record: `span`'s offset from the origin, or a failure if it is
-    /// outside the theorem.
+    /// [`Refs::span`]'s and [`Refs::span_after`]'s start for a record:
+    /// `span`'s offset from the origin, or a failure if it is outside the
+    /// component.
     fn offset_in_origin(&mut self, span: Span) -> Option<u32> {
         let (file, start, end) = self.origin?;
         if span.file != file || span.start < start || span.end > end || span.end < span.start {
-            self.fail("a position outside the theorem".to_string());
+            self.fail("a position outside the record's text".to_string());
         }
         Some(span.start.saturating_sub(start))
     }
@@ -4349,8 +4349,8 @@ struct In {
     ext_defs: Vec<DefId>,
     ext_datas: Vec<DataId>,
     files: Vec<FileId>,
-    /// For a proof record: the theorem's file and where its text starts
-    /// now; positions are read from there ([`Out::origin`]).
+    /// For a proof or definition record: the component's file and where
+    /// its text starts now; positions are read from there ([`Out::origin`]).
     origin: Option<(FileId, u32)>,
 }
 
