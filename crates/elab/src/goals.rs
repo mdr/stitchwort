@@ -637,21 +637,22 @@ impl NameScope for GoalScope<'_> {
         let key = format!("{data:?} {param} {earlier:?} {arg:?}");
         let world = (
             self.e.ev().env.def_count(),
-            self.e.tables.instances.len(),
+            self.e.tables.instances.count(),
             self.e.unit.module.first_def,
         );
+        let env = &self.e.kernel.env;
         {
-            // The results of scans, remembered: using them is the scan.
-            crate::reads::note_scan();
             let mut known = self.e.caches.default_dictionaries.borrow_mut();
             if known.world != world {
                 known.answers.clear();
                 known.world = world;
             }
-            if let Some(&same) = known.answers.get(&key) {
+            if let Some(&(same, filled)) = known.answers.get(&key) {
+                crate::reads::note_memo_hit(filled, env);
                 return same;
             }
         }
+        let filled = crate::reads::recording(env);
         let mut cx = Ctx::new(self.e, self.span);
         let mut same = false;
         let mut settled = false;
@@ -671,7 +672,7 @@ impl NameScope for GoalScope<'_> {
         });
         if settled {
             let mut known = self.e.caches.default_dictionaries.borrow_mut();
-            known.answers.insert(key, same);
+            known.answers.insert(key, (same, filled));
         }
         same
     }

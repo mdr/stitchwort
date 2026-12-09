@@ -120,6 +120,11 @@ pub(crate) enum Ask {
     /// where reading the terms' definitions one by one would have found
     /// none either.
     Opaque,
+    /// R, N: the record types declared before the component whose fields
+    /// are exactly these names (sorted, joined by spaces), interfaces left
+    /// out, that the module sees by their short name, by path in
+    /// declaration order (the field-name rule, `records::with_field_names`).
+    FieldNames(String),
     /// The project's namespace list (stage 1's questions).
     Project(crate::state::project_names::Question),
     /// S, P, and any read nothing narrower describes: everything the
@@ -142,15 +147,50 @@ pub(crate) struct Reads {
     pub(crate) instances: Vec<(DataId, DataId)>,
     /// Where the first scan was, if one was made.
     pub(crate) scanned: Option<&'static std::panic::Location<'static>>,
+    /// Which recording this is, unique in the thread ([`recording`]).
+    id: u64,
 }
 
 thread_local! {
     static READS: RefCell<Option<Reads>> = const { RefCell::new(None) };
+    static RECORDINGS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
 /// Starts a recording, replacing any.
 pub(crate) fn start() {
-    READS.with(|r| *r.borrow_mut() = Some(Reads::default()));
+    let id = RECORDINGS.with(|n| {
+        n.set(n.get() + 1);
+        n.get()
+    });
+    READS.with(|r| {
+        *r.borrow_mut() = Some(Reads {
+            id,
+            ..Reads::default()
+        })
+    });
+}
+
+/// Which recording is on, if one is and `env`'s read mark is too: for a
+/// memo to keep with what it remembers, so that a later use can tell
+/// whether the reads that worked it out are on this recording's list
+/// already ([`note_memo_hit`]).
+pub(crate) fn recording(env: &stitchwort_core::env::Env) -> Option<u64> {
+    if !env.recording_reads() {
+        return None;
+    }
+    READS.with(|r| r.borrow().as_ref().map(|reads| reads.id))
+}
+
+/// Records the use of a memo's result worked out in recording `filled`
+/// ([`recording`] then): nothing if that is the recording on now, whose
+/// list has the reads that worked it out; otherwise a scan, the coarse
+/// question, since what the result depends on wasn't recorded here.
+#[track_caller]
+pub(crate) fn note_memo_hit(filled: Option<u64>, env: &stitchwort_core::env::Env) {
+    let now = READS.with(|r| r.borrow().as_ref().map(|reads| reads.id));
+    if now.is_some() && (filled != now || !env.recording_reads()) {
+        note_scan();
+    }
 }
 
 /// Ends the recording: what it gathered.

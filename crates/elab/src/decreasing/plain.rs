@@ -844,10 +844,7 @@ impl Elaborator {
     ) -> Result<Option<Twin>> {
         // Only a lifted `match`: a local `def` keeps its own name in
         // `f.unfold`, which its local equations are about.
-        let Some(span) = (self.tables.lifted.iter())
-            .find(|(id, _)| *id == h)
-            .map(|(_, span)| *span)
-        else {
+        let Some(span) = self.tables.lifted_from(h) else {
             return Ok(None);
         };
         let g = &self.ev();

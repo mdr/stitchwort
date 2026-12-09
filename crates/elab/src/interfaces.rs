@@ -1697,7 +1697,11 @@ fn none(cx: &Ctx, interface: DataId, goal: &Value, head: Option<DataId>) -> Diag
     // which reads nothing else: the definitions are the session's, more
     // than the module sees, and the scan's answer covers those it does.
     // Only those it sees are offered (`auto::visible`), so the notes don't
-    // depend on what else the run checked.
+    // depend on what else the run checked. A search whose error is only
+    // tested (`findable`, as deriving does) doesn't look.
+    if e.decl.quiet_instance.get() > 0 {
+        return d;
+    }
     crate::reads::note_scan();
     let paused = g.env.pause_reads();
     let saved = crate::reads::take();
@@ -2146,11 +2150,14 @@ pub(crate) fn decide_eq_of(cx: &mut Ctx, ty: &Value, xt: Term, yt: Term) -> Resu
 
 /// Whether an instance of `goal` (an interface applied to a type) can be
 /// found in `cx` now: `Ok(None)` if so (or if it has to wait), the error if
-/// not. What it found is undone.
+/// not. What it found is undone. The error is for its code and message: an
+/// `E-INSTANCE-NONE` leaves out the named alternatives (`quiet_instance`).
 pub(crate) fn findable(cx: &mut Ctx, goal: &Value) -> Result<Option<Diagnostic>> {
     cx.e.decl.failed_instance.take();
     let mut why = None;
-    crate::undo::transaction(cx, |cx| {
+    let quiet = &cx.e.decl.quiet_instance;
+    quiet.set(quiet.get() + 1);
+    let tried = crate::undo::transaction(cx, |cx| {
         let meta = implicit_arg(cx, Icit::Auto, goal);
         match cx.e.solve_tree(&meta, true) {
             Ok(()) => {}
@@ -2158,7 +2165,10 @@ pub(crate) fn findable(cx: &mut Ctx, goal: &Value) -> Result<Option<Diagnostic>>
             Err(e) => why = Some(e),
         }
         Ok(None::<()>)
-    })?;
+    });
+    let quiet = &cx.e.decl.quiet_instance;
+    quiet.set(quiet.get() - 1);
+    tried?;
     Ok(why)
 }
 
@@ -2646,7 +2656,8 @@ pub(crate) fn relation_decider(cx: &Ctx, prop: &Value) -> Result<Option<Term>> {
     let Value::Neutral(Head::Def(p), spine) = force(&cx.g(), prop.clone())? else {
         return Ok(None);
     };
-    for info in cx.e.tables.interfaces.values() {
+    // Only the interface that declared `p` can have it as a relation.
+    for (_, info) in cx.e.tables.interfaces_declaring(p) {
         let Some(&(_, d)) = info
             .relations
             .iter()

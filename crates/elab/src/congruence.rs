@@ -86,13 +86,13 @@ pub(crate) type Candidates = Rc<[Rc<Contextual>]>;
 /// up once per definition until another declaration is added.
 pub(crate) fn candidates(e: &Elaborator, f: DefId) -> Result<Candidates> {
     let defs = e.kernel.env.def_count();
-    if let Some((at, found)) = e.caches.cong_candidates.borrow().get(&f)
+    if let Some((at, filled, found)) = e.caches.cong_candidates.borrow().get(&f)
         && *at == defs
     {
-        // The result of a scan, remembered: a hit is the scan.
-        crate::reads::note_scan();
+        crate::reads::note_memo_hit(*filled, &e.kernel.env);
         return Ok(found.clone());
     }
+    let filled = crate::reads::recording(&e.kernel.env);
     let g = &e.ev();
     let r = &g.env.registry();
     let lemmas: Vec<DefId> = if Some(f) == r.def(Builtin::ElimDec) {
@@ -123,7 +123,7 @@ pub(crate) fn candidates(e: &Elaborator, f: DefId) -> Result<Candidates> {
     e.caches
         .cong_candidates
         .borrow_mut()
-        .insert(f, (defs, found.clone()));
+        .insert(f, (defs, filled, found.clone()));
     Ok(found)
 }
 
