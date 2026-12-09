@@ -48081,7 +48081,7 @@
     {
       "id": 6307,
       "title": "[Opus] Instances supply their parents (D4017): declaring VectorSpace T k registers its neg/sub/add as Neg/Sub/Add T when the module declares or derives none; declared win and must agree; two suppliers refused; coherence review (docs/proposals/iso-transport.md §3b; after SW-6303)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6307",
       "labels": [
@@ -48089,10 +48089,15 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 22:55 on Opus, est. 45 min. Day 7's own lines are the orchestrator's to change after merge (SW-6308).",
+      "body": "Started 22:55 on Opus, est. 45 min. Day 7's own lines are the orchestrator's to change after merge (SW-6308).\n\nOne VectorSpace line now gives Add/Sub/Neg (D4017). Verifier: examples by name, hash_stability, digest pins, guide tests; fixups 1409f55c1 (digest re-pin for FORMAT 58, two example hashes, guide lambda shadowing Std total from an earlier merge). Day 7 checks with Add/Sub/Neg lines removed; hand-written Iso stays until SW-6407. Model result: Opus, worked, 23 min (est. 45)",
       "created": "2026-12-08",
       "updated": "2026-12-09",
-      "commits": []
+      "commits": [
+        "6da7ffd13",
+        "546b7985a",
+        "eb7a3ed1b",
+        "1409f55c1"
+      ]
     },
     {
       "id": 6308,
@@ -49870,15 +49875,15 @@
     {
       "id": 6407,
       "title": "[Opus] rewrite VectorSpace.scaleOne here finds nothing (E-REWRITE-NOTHING) when the vector space is VectorSpace.transport T.iso with the generated T.iso (SW-6306), but works with a hand-written Iso; the rule's left side shows computed out ({ x = Mul.one * here.x, … }). Blocks day 7 dropping its hand-written Place.iso (Proofs/Correct.sw:83). Repro: scratchpad sw6407-repro.sw theorem t2 (SW-6307 finding)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6407",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 23:30 on Opus, est. 40 min; includes day 7 to the type + one VectorSpace line (SW-6308).",
       "created": "2026-12-09",
       "updated": "2026-12-09",
       "commits": []
