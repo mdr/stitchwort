@@ -174,10 +174,11 @@ def box:",
     // hit, and agree; the three new ones have no list.
     assert_eq!(shadow(&warm), (9, 9, 0, 3), "{warm:?}");
     assert_verifies(&dir, &cache);
-    // `Box`'s instance changed: the searches for it (`boxSize`'s, and the
-    // clashing instance's overlap check) have another answer; `bagSize`'s
-    // doesn't. The edited instance, and the clashing one (which failed, so
-    // wrote none), have no list.
+    // `Box`'s instance changed: the search for it (`boxSize`'s) has
+    // another answer; `bagSize`'s doesn't. The edited instance, and the
+    // clashing one (which failed, so wrote none), have no list. (`Cup`
+    // missed too while its derives' failed searches scanned for named
+    // alternatives, SW-6372.)
     write_file(
         &dir,
         "src/P/A.sw",
@@ -185,7 +186,7 @@ def box:",
     );
     let changed = checked(&dir, &cache);
     let (hit, agree, missed, new) = shadow(&changed);
-    assert_eq!((missed, new), (2, 2), "{changed:?}");
+    assert_eq!((missed, new), (1, 2), "{changed:?}");
     assert_eq!(hit, agree, "{changed:?}");
     assert_verifies(&dir, &cache);
     clean(&[&dir, &cache]);
@@ -691,6 +692,232 @@ test \"zzone\" := 1 + 1 == 2
 ",
     );
     assert_eq!(shadow(&warm), (1, 1, 0, 1), "{warm:?}");
+}
+
+/// Deriving tries each field's instances and keeps only whether one was
+/// found: a failed search there offers no named alternatives, whose search
+/// is a scan of every definition (SW-6372). A body edited above a record
+/// whose `Finite` isn't derived leaves its list hitting.
+#[test]
+fn a_derive_that_fails_reads_no_hints() {
+    let warm = filler_edited(
+        "shadow-derive-hints",
+        "namespace P.A
+
+def zzfiller (n: Nat): Nat := n + 41
+
+type Zzpair = { zzleft: Nat, zzright: Nat }
+",
+    );
+    assert_eq!(shadow(&warm), (1, 1, 0, 1), "{warm:?}");
+}
+
+/// The field-name rule asks for the record types with the literal's
+/// field names that the module sees, `FieldNames` (SW-6372; a scan of
+/// every data type before): a body edited above leaves its list hitting,
+/// and another record with the same fields makes it miss.
+#[test]
+fn record_literals_ask_for_their_field_names() {
+    let text = "namespace P.A
+
+def zzfiller (n: Nat): Nat := n + 41
+
+type Zzpoint = { zzx: Nat, zzy: Nat }
+
+def zzsum: Nat :=
+  let p := { zzx = 1, zzy = 2 }
+  p.zzx + p.zzy
+";
+    let dir = project("shadow-field-names", text);
+    let cache = temp_dir("shadow-field-names-cache");
+    checked(&dir, &cache);
+    let edited = text.replace("n + 41", "41 + n");
+    write_file(&dir, "src/P/A.sw", &edited);
+    let warm = checked(&dir, &cache);
+    // `Zzpoint` and `zzsum` would hit; `zzfiller`'s text changed.
+    assert_eq!(shadow(&warm), (2, 2, 0, 1), "{warm:?}");
+    let other = edited.replace(
+        "def zzsum",
+        "type Zzother = { zzy: Nat, zzx: Nat }\n\ndef zzsum",
+    );
+    write_file(&dir, "src/P/A.sw", &other);
+    let warm = checked(&dir, &cache);
+    // `zzsum` would miss: its literal could now be either; `Zzother` is
+    // new.
+    assert_eq!(shadow(&warm), (2, 2, 1, 1), "{warm:?}");
+    assert_verifies(&dir, &cache);
+    clean(&[&dir, &cache]);
+}
+
+/// A method's time function finds its interface through the method, a
+/// read of it (SW-6372; a scan of the interfaces before): a body edited
+/// above leaves the list of a theorem about it hitting.
+#[test]
+fn a_method_time_asks_its_own_interface() {
+    let warm = filler_edited(
+        "shadow-method-time",
+        "namespace P.A
+
+def zzfiller (n: Nat): Nat := n + 41
+
+interface Zzframe (f: Type) = {
+  zzup: Nat
+}
+
+theorem zzupTimeIs ∀ (frame: Zzframe f): Zzframe.zzup.time [zzframe := frame] = 1 := match frame with
+  | { zzup } => byComputing
+",
+    );
+    // `Zzframe` and `zzupTimeIs` would hit.
+    assert_eq!(shadow(&warm), (2, 2, 0, 1), "{warm:?}");
+}
+
+/// Deciding a relation through a dictionary finds the decider in the
+/// interface that declared the relation, a read of it (SW-6372; a scan of
+/// the interfaces before): a body edited above leaves the list hitting.
+#[test]
+fn a_relation_decider_asks_its_own_interface() {
+    let warm = filler_edited(
+        "shadow-relation-decider",
+        "namespace P.A
+
+def zzfiller (n: Nat): Nat := n + 41
+
+def zzfresh [auto eq: DecEq a] (seen xs: List a): List a := xs.filter (item => not (item ∈ seen))
+",
+    );
+    assert_eq!(shadow(&warm), (1, 1, 0, 1), "{warm:?}");
+}
+
+/// Printing a type asks whether each `auto` argument is the default
+/// dictionary, remembered; a use of what the same component worked out is
+/// on its list already (SW-6372; a scan before). A body edited above a
+/// record whose field type is printed leaves its list hitting.
+#[test]
+fn default_dictionaries_remembered_in_the_component_are_no_scan() {
+    let warm = filler_edited(
+        "shadow-default-dictionaries",
+        "namespace P.A
+
+import Std (Map)
+
+def zzfiller (n: Nat): Nat := n + 41
+
+type Zzsums = { zzsums: Map Nat (Map Nat Nat) }
+",
+    );
+    assert_eq!(shadow(&warm), (1, 1, 0, 1), "{warm:?}");
+}
+
+/// `rewrite` under a binder looks up the congruence lemmas, remembered; a
+/// use of what the same component looked up is on its list already
+/// (SW-6372; a scan before). A body edited above leaves the lists hitting.
+#[test]
+fn congruence_lemmas_remembered_in_the_component_are_no_scan() {
+    let warm = filler_edited(
+        "shadow-congruence",
+        "namespace P.A
+
+import Std (Nat, List)
+
+def zzfiller (n: Nat): Nat := n + 41
+
+def zzdouble (x: Nat): Nat := x + x
+
+theorem zzdoubled ∀ (x: Nat): zzdouble x = x + x := byComputing
+
+theorem zzmapped ∀ (xs: List Nat): xs.map (x => zzdouble x) = xs.map (x => x + x) := rewrite zzdoubled
+
+theorem zzmapped2 ∀ (xs: List Nat): xs.map (x => zzdouble (x + 1)) = xs.map (x => (x + 1) + (x + 1)) := rewrite zzdoubled
+",
+    );
+    assert_eq!(shadow(&warm), (4, 4, 0, 1), "{warm:?}");
+}
+
+/// A comparison's notes look for opaque definitions only when the session
+/// has one; finding none is the question `Opaque` (SW-6360). A body edited
+/// above leaves the list hitting; an opaque definition the module sees,
+/// added above, makes it miss, as the walk would now read what it finds.
+#[test]
+fn no_opaque_definition_is_asked_as_one_question() {
+    let text = "namespace P.A
+
+def zzfiller (n: Nat): Nat := n + 41
+
+def zzsmall (n: Nat): Bool := n < 3 && n != 1
+";
+    let dir = project("shadow-opaque", text);
+    let cache = temp_dir("shadow-opaque-cache");
+    checked(&dir, &cache);
+    let edited = text.replace("n + 41", "41 + n");
+    write_file(&dir, "src/P/A.sw", &edited);
+    let warm = checked(&dir, &cache);
+    assert_eq!(shadow(&warm), (1, 1, 0, 1), "{warm:?}");
+    let hidden = edited.replace(
+        "def zzsmall",
+        "opaque def zzhidden (n: Nat): Nat := n\n\ndef zzsmall",
+    );
+    write_file(&dir, "src/P/A.sw", &hidden);
+    let warm = checked(&dir, &cache);
+    // `zzfiller` would hit, `zzsmall` miss; `zzhidden` is new.
+    assert_eq!(shadow(&warm), (1, 1, 1, 1), "{warm:?}");
+    assert_verifies(&dir, &cache);
+    clean(&[&dir, &cache]);
+}
+
+/// A list written in a session that loaded an unrelated namespace first
+/// hits in one that didn't load it: no answer says what else a session
+/// holds (SW-6360). `P.A` has a record with the same field names as
+/// `P.B`'s, which the field-name rule's question must not see, as `P.B`
+/// doesn't import it.
+#[test]
+fn a_list_written_beside_an_unrelated_namespace_hits_without_it() {
+    let a = "namespace P.A
+
+type Zzpoint = { zzx: Nat, zzy: Nat }
+
+def zzorigin: Zzpoint := { zzx = 0, zzy = 0 }
+";
+    let b = "namespace P.B
+
+type Zzspot = { zzx: Nat, zzy: Nat }
+
+def zzsum: Nat :=
+  let p := { zzx = 1, zzy = 2 }
+  p.zzx + p.zzy
+
+type Zzpair = { zzleft: Nat, zzright: Nat }
+";
+    let dir = temp_project("shadow-unrelated", &[("src/P/A.sw", a), ("src/P/B.sw", b)]);
+    let cache = temp_dir("shadow-unrelated-cache");
+    let (both, _) = checked_target(&dir, &cache, &Target::Everything);
+    assert_eq!(both.shadow_written, 5, "{both:?}");
+    for entry in walk(&cache) {
+        let name = entry.to_string_lossy().to_string();
+        if name.contains("-ns.P.B-") || name.contains("-pr.P.B.") {
+            std::fs::remove_file(&entry).unwrap();
+        }
+    }
+    let (alone, checked) = checked_target(&dir, &cache, &target(&["P.B"]));
+    assert!(!checked.iter().any(|n| n == "P.A"), "{checked:?}");
+    assert_eq!(shadow(&alone), (3, 3, 0, 0), "{alone:?}");
+    clean(&[&dir, &cache]);
+}
+
+/// Checks `target` of the project at `dir` through the cache in `cache`,
+/// without navigation (which keeps no read lists): the counts, and the
+/// namespaces it checked.
+fn checked_target(dir: &Path, cache: &Path, target: &Target) -> (Stats, Vec<String>) {
+    with_stack(STACK, || {
+        let mut session = Session::for_stack(STACK);
+        session.use_check_cache(cache);
+        let files = DiskFiles {
+            root: dir.to_path_buf(),
+        };
+        let loaded = session.load_project(&files, "p", target);
+        let checked = loaded.map(|l| l.checked).unwrap_or_default();
+        (session.elab.check_cache_stats(), checked)
+    })
 }
 
 /// Every file under `dir`.

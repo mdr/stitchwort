@@ -1013,19 +1013,46 @@ fn with_field_names(cx: &Ctx, fields: &[(ast::Name, Expr)]) -> Vec<(DataId, Stri
     if written.len() != fields.len() {
         return Vec::new();
     }
-    // To the read recorder one scan, which reads nothing else: the data
-    // types and keys it reads one by one are the session's, more than the
-    // module sees, and the scan's answer covers those it does.
-    crate::reads::note_scan();
-    crate::reads::unrecorded_unless(false, g.env, || with_field_names_unrecorded(cx, &written))
+    // To the read recorder one question, which reads nothing else: the
+    // data types and keys it reads one by one are the session's, more than
+    // the module sees.
+    crate::reads::note(
+        || crate::reads::Ask::FieldNames(field_names_key(&written)),
+        || [0; 32],
+    );
+    crate::reads::unrecorded_unless(false, g.env, || {
+        with_field_names_before(cx.e, &written, g.env.data_count())
+    })
 }
 
-fn with_field_names_unrecorded(
-    cx: &Ctx,
+/// [`crate::reads::Ask::FieldNames`]' key: the field names, sorted.
+fn field_names_key(written: &std::collections::BTreeSet<&str>) -> String {
+    written.iter().copied().collect::<Vec<_>>().join(" ")
+}
+
+/// [`with_field_names`] among the data types before `below`, read without
+/// recording; `key` is [`field_names_key`]'s. The answer to
+/// [`crate::reads::Ask::FieldNames`]: their paths.
+pub(crate) fn field_names_answer(e: &crate::Elaborator, key: &str, below: usize) -> [u8; 32] {
+    let written: std::collections::BTreeSet<&str> = key.split(' ').collect();
+    let g = &e.ev();
+    let found = crate::reads::unrecorded_unless(false, g.env, || {
+        with_field_names_before(e, &written, below)
+    });
+    let paths: Vec<String> = (found.iter())
+        .map(|(d, _)| g.data(*d).path().to_string())
+        .collect();
+    crate::reads::answer_strs(paths.iter().map(String::as_str))
+}
+
+fn with_field_names_before(
+    e: &crate::Elaborator,
     written: &std::collections::BTreeSet<&str>,
+    below: usize,
 ) -> Vec<(DataId, String)> {
-    let g = cx.g();
+    let g = &e.ev();
     (g.env.data_ids())
+        .take(below)
         .filter(|&d| {
             let data = g.data(d);
             // A record still being declared has no constructor yet.
@@ -1034,14 +1061,14 @@ fn with_field_names_unrecorded(
             };
             data.record()
                 && data.indices().is_empty()
-                && !cx.e.tables.interfaces.contains_key(&d)
+                && !e.tables.interfaces.contains_key(&d)
                 && ctor.fields.len() == written.len()
                 && ctor.fields.iter().all(|(f, _)| written.contains(&**f))
         })
         .filter_map(|d| {
-            let key = cx.e.data_key(d);
+            let key = e.data_key(d);
             let visible = matches!(
-                cx.e.resolve(crate::scope::short(&key)),
+                e.resolve(crate::scope::short(&key)),
                 crate::scope::Resolved::Found { global: crate::Global::Data(found), rest, .. }
                     if found == d && rest.is_empty()
             );

@@ -39,8 +39,9 @@ pub(crate) struct Caches {
     pub(crate) dot_failed: RefCell<HashSet<(dot::CallKey, usize, usize)>>,
     /// Each definition's congruence lemmas for `rewrite`
     /// (`congruence::candidates`), with how many definitions there were
-    /// when they were looked up: a later declaration may add one.
-    pub(crate) cong_candidates: RefCell<HashMap<DefId, (usize, congruence::Candidates)>>,
+    /// when they were looked up: a later declaration may add one; and the
+    /// read recording that looked them up (`reads::recording`).
+    pub(crate) cong_candidates: RefCell<HashMap<DefId, CongMemo>>,
     /// For each definition, by `DefId`, once worked out: the data type its
     /// result type is (after all its parameters), if it is one. The decision
     /// search (`auto::decision_procedures`) reads it instead of evaluating
@@ -171,9 +172,15 @@ impl Caches {
     }
 }
 
+/// A [`Caches::cong_candidates`] entry: how many definitions there were,
+/// the read recording, and the lemmas.
+pub(crate) type CongMemo = (usize, Option<u64>, congruence::Candidates);
+
 /// [`Caches::default_dictionaries`]: the world the answers are for, and them.
 #[derive(Default)]
 pub(crate) struct DefaultDictionaries {
     pub(crate) world: (usize, usize, usize),
-    pub(crate) answers: HashMap<String, bool>,
+    /// Each answer, with the read recording that worked it out
+    /// (`reads::recording`).
+    pub(crate) answers: HashMap<String, (bool, Option<u64>)>,
 }

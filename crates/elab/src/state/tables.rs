@@ -416,6 +416,17 @@ impl Tables {
         self.interfaces.rows_unrecorded().iter()
     }
 
+    /// Where the `match` that helper `def` was lifted from is, if `def` is
+    /// a lifted helper. A helper's row is pushed by the component that
+    /// declares it, so the answer is fixed once `def` is: a read of `def`
+    /// to the read recorder, not a scan.
+    pub(crate) fn lifted_from(&self, def: DefId) -> Option<Span> {
+        crate::reads::note_row(HashKey::Def(def));
+        (self.lifted.rows_unrecorded().iter())
+            .find(|(id, _)| *id == def)
+            .map(|(_, span)| *span)
+    }
+
     /// Every abstract type's home: one question to the read recorder
     /// ([`crate::reads::Ask::AbstractHomes`]), whatever is looked up in it.
     pub(crate) fn abstract_homes_all(
@@ -1115,6 +1126,12 @@ impl Instances {
     pub(crate) fn get(&self, key: &(DataId, DataId)) -> Option<&InstanceInfo> {
         crate::reads::note_instance(*key);
         self.rows.get(key)
+    }
+
+    /// How many instances there are: not a read of any, for a memo's
+    /// key.
+    pub(crate) fn count(&self) -> usize {
+        self.rows.len()
     }
 
     /// The rows, for writers and the cache: not a read.

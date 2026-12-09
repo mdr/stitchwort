@@ -341,6 +341,11 @@ pub(crate) struct Decl {
     /// closers): a failure is a bare `E-REFL`, without the message's
     /// read-backs and printing, which cost more than the comparison.
     pub(crate) quiet_refl: Cell<usize>,
+    /// Above zero while an instance search is made only to see whether it
+    /// succeeds (`interfaces::findable`), its error's notes thrown away: a
+    /// failure leaves out the named alternatives, whose search reads every
+    /// definition of the session (to the read recorder, a scan).
+    pub(crate) quiet_instance: Cell<usize>,
     /// The scrutinees (by span) of unnamed generalised `match`es whose
     /// arms met a comparison that the `match`'s equation would have
     /// carried a proof across: such a `match` checks its arms again with a
@@ -525,6 +530,7 @@ impl Decl {
             errors_only,
             coverage_only,
             quiet_refl,
+            quiet_instance,
             equation_wanted,
             guard_refined,
             unrefined_guards,
@@ -599,6 +605,7 @@ impl Decl {
             ("errors_only", errors_only.get() == 0),
             ("coverage_only", coverage_only.get() == 0),
             ("quiet_refl", quiet_refl.get() == 0),
+            ("quiet_instance", quiet_instance.get() == 0),
             ("equation_wanted", equation_wanted.borrow().is_empty()),
             ("guard_refined", guard_refined.borrow().is_empty()),
             ("unrefined_guards", unrefined_guards.get() == 0),

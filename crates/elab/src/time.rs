@@ -1427,7 +1427,7 @@ impl Elaborator {
     /// projection (`Ord.%compare`): the interface, the field, and whether a
     /// call of it is counted (a method is; a `.%` projection isn't).
     fn interface_member(&self, id: DefId) -> Option<(DataId, usize, bool)> {
-        self.tables.interfaces.iter().find_map(|(d, info)| {
+        self.tables.interfaces_declaring(id).find_map(|(d, info)| {
             if let Some(field) = info.methods.iter().position(|m| *m == id) {
                 Some((*d, field, true))
             } else {
