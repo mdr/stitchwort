@@ -48043,7 +48043,7 @@
     {
       "id": 6305,
       "title": "[Opus] Whole numerals at every CommutativeRing type (D4002): a numeral checked against a type with a CommutativeRing instance (Mod n, user rings) is ofNat n; lint for numerals ≥ a Mod modulus; guide + syntax.md (SW-6222 follow-up)",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -48053,7 +48053,7 @@
       "epic": "syntax-language",
       "body": "",
       "created": "2026-12-08",
-      "updated": "2026-12-08",
+      "updated": "2026-12-09",
       "commits": []
     },
     {
