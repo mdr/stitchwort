@@ -49701,7 +49701,7 @@
     {
       "id": 6398,
       "title": "[Sonnet] E-NAMESPACE-RESERVED looks up Std.{first} in the scope as loaded, and library files load on demand, so a project namespace named after a not-yet-loaded library namespace may be accepted depending on load order. Reproduce first; decide from the library index, not the loaded scope (SW-6396 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -49709,7 +49709,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Not reproduced, no change: install_library enters every index name as Pending before any check and Scope::insert records every prefix as a namespace, so is_namespace(Std.X) holds whether or not the file is loaded. Swept all 47 std folders and core names, both file orders: all refused except Logic (no Std.Logic.* names, so correctly accepted) and the types String/Type. Model result: DeepSeek, worked, 12 min (est. 15)",
       "created": "2026-12-09",
       "updated": "2026-12-09",
       "commits": []
