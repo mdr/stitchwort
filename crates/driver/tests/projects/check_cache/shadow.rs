@@ -457,6 +457,39 @@ theorem zzother: 1 + 1 = 2 := byComputing
     clean(&[&dir, &cache]);
 }
 
+/// A library definition's time function is made on demand by whichever
+/// component names it first, and read by the ones after (SW-6365). Its
+/// questions get the same answer either way, and it is no component's own
+/// result: with the first namer gone, the second makes it and its list
+/// still hits and agrees, and with the first namer back, so does the list
+/// the second wrote as its maker.
+#[test]
+fn a_library_time_function_is_the_same_read_made_or_not() {
+    let text = "namespace P.A
+
+import Std (List)
+
+theorem zzfirst: List.reverse.time [1] = List.reverse.time [1] := byComputing
+
+theorem zzsecond: List.reverse.time [2] = List.reverse.time [2] := byComputing
+
+theorem zzother: 1 + 1 = 2 := byComputing
+";
+    let dir = project("shadow-product", text);
+    let cache = temp_dir("shadow-product-cache");
+    checked(&dir, &cache);
+    let first = "theorem zzfirst: List.reverse.time [1] = List.reverse.time [1] := byComputing\n\n";
+    write_file(&dir, "src/P/A.sw", &text.replace(first, ""));
+    let without = checked(&dir, &cache);
+    assert_eq!(shadow(&without), (2, 2, 0, 0), "{without:?}");
+    let verify = run_with(&dir, &cache, |s| s.elab.set_verify_cache(true));
+    assert_eq!(shadow(&verify.stats), (2, 2, 0, 0), "{:?}", verify.stats);
+    write_file(&dir, "src/P/A.sw", text);
+    let back = run_with(&dir, &cache, |s| s.elab.set_verify_cache(true));
+    assert_eq!(shadow(&back.stats), (3, 3, 0, 0), "{:?}", back.stats);
+    clean(&[&dir, &cache]);
+}
+
 /// The same source in another session: `P.B` elaborated the first time
 /// and replayed from its entry the second, with `P.A`'s entry and proof
 /// records gone so that `P.A` is checked again. Every list must hit and
