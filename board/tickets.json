@@ -49787,7 +49787,7 @@
     {
       "id": 6402,
       "title": "[Opus] Check cache stage 5 (D4023): definitions reused one at a time on their read lists, switched on: encode a component's whole result (types, instances, equations, time functions, tests, abilities, defaults, scope, module state) and replay it partway through a namespace; then a Fable review (cache-end-state.md stage 5; SW-6401 findings)",
-      "status": "next",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -49795,7 +49795,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Progress (lane, 9 Dec): definition records built and switched on (crates/elab/src/cache/def_record.rs): every component a proof record doesn't take (data types, definitions, instances, tests, recursive theorems) is reused when its text and read list hold. Measured, release, one job, check Aoc.Year2026.Day07: an edit to Constraint.linear in Aoc.Common elaborated 459 of 927 components in 6.78 s before, 51 in 3.70 s after (undo 4.78 s -> 1.66 s); a day 7 parser edit 56 of 82 -> 31, 0.78 s both. --verify-cache after a cold fill: 435 definition records verified, 0 stale, differ=0. Tests: check_cache/def_records.rs (6).\n\nLane finish (9 Dec): recursive or mutual theorem groups (which no proof record takes) get definition records too. With a check cache every component now starts its own journal generation, so its write set and its read list's fingerprint depend on it alone (check_cache::shadow::a_new_definition_hiding_an_import_misses_its_readers caught a differ=1 otherwise). In aoc/: check then --verify-cache of Aoc.Year2026.Day07 (435 definition records verified, differ=0, stale 0) and Aoc.Common (556 verified, differ=0, stale 0). Not recorded: 4 components in Aoc.Common with a position outside their text (valueAt, Linear.reduce, settle, Propagation.Network.propagate). No FORMAT bump: dr. is a new unit.",
       "created": "2026-12-09",
       "updated": "2026-12-09",
       "commits": []
