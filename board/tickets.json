@@ -49741,7 +49741,7 @@
     {
       "id": 6400,
       "title": "[Sonnet] Check cache: abilities_answer, opaque_answer and alias_owner_visible each filter by 'visible to the module' their own way; share one Elaborator::sees_def helper that pauses kernel reads (SW-6399 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
