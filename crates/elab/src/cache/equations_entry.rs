@@ -10,7 +10,7 @@
 //! itself among them.
 //!
 //! Only commands that list every equation read these entries (`search`,
-//! `doc`); a program's on-demand equations (`load_needs`) are always made
+//! `doc`); a program's on-demand equations (`load_reach`) are always made
 //! fresh (§2.5). A segment is admitted only where making it fresh would
 //! give the same declarations in the same order:
 //!
