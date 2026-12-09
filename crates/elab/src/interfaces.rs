@@ -2304,7 +2304,7 @@ pub(crate) fn find_ready_dictionaries(
 /// has the instance's method already applied (`Nat.decEq (a + a) n`), while
 /// `ty` is `DecEq.decide ?d ?x ?y`, stuck on a dictionary whose type only
 /// `?x` and `?y` could say, and only the comparison can solve those. Each
-/// instance without prerequisites is tried, and the comparison is made with
+/// instance without prerequisites that the module can see is tried, and the comparison is made with
 /// the one that fits only if exactly one does, so nothing is chosen that the
 /// expected type doesn't force. Only instances without prerequisites or head
 /// variables are tried: `List Nat` and `Fin n` operands are not found. A dictionary whose type is known is just
@@ -2336,12 +2336,22 @@ pub(crate) fn unify_guessing_instance(
         return Ok(false);
     };
     // A type that is known needs no guess for its head, only its instance.
+    // Only instances the module can see are tried (`auto::visible`): one
+    // that a library file outside its reach, or a namespace outside its
+    // closure, declares would be tried only in a run that happened to load
+    // it, so whether a guess is made (and the steps trials spend) would
+    // depend on what else is in the run.
     let heads: Vec<Option<DataId>> = if matches!(
         force(&g, refresh(cx, arg)?)?,
         Value::Neutral(Head::Meta(_), _)
     ) {
         (cx.e.tables.instances.iter())
-            .filter(|((i, _), info)| i == interface && info.valid && info.params.is_empty())
+            .filter(|((i, _), info)| {
+                i == interface
+                    && info.valid
+                    && info.params.is_empty()
+                    && crate::auto::visible(cx.e, info.def)
+            })
             .map(|((_, head), _)| Some(*head))
             .collect()
     } else {
