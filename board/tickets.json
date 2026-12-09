@@ -49489,7 +49489,7 @@
     {
       "id": 6387,
       "title": "[Sonnet] A failing test (stitchwort test) gets no 'helper here means App.helper, which hides Lib.helper' note; add SW-6327's hidden-import note to the test runner's failures (SW-6327 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
