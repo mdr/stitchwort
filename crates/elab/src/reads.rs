@@ -20,7 +20,10 @@
 //!   each declaration's interface hash ([`Ask::Def`], [`Ask::Data`]).
 //! - **R**, table rows keyed by a declaration: `OwnedBy`'s reads, and the
 //!   memo tables keyed by a declaration, note the declaration
-//!   ([`note_row`]); its answer covers its rows.
+//!   ([`note_row`]); its answer covers its rows. Two tables not keyed by
+//!   a declaration have whole-table questions instead of a scan: the
+//!   abilities ([`Ask::Abilities`]) and a definition's skipped equations
+//!   ([`Ask::Skips`]).
 //! - **I**, instances: `Instances`' keyed reads ([`Ask::Instance`]); a loop
 //!   over them is a scan.
 //! - **S** and **P**, scans: the environment's slices
@@ -85,6 +88,13 @@ pub(crate) enum Ask {
     /// (`Elaborator::ensure_equations`). A time function made on demand is
     /// a name, so asked as [`Ask::Key`].
     Made(String),
+    /// R: every ability declared before the component, whole and in order
+    /// (`state::tables::Abilities`): any read of the abilities table.
+    Abilities,
+    /// R: the equations of definition `path` recorded as skipped before
+    /// the component, with their reasons
+    /// (`Elaborator::equation_skips_of`).
+    Skips(String),
     /// The project's namespace list (stage 1's questions).
     Project(crate::state::project_names::Question),
     /// S, P, and any read nothing narrower describes: everything the

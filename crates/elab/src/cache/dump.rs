@@ -7,7 +7,8 @@
 //! encoder forgets shows up as a difference: `state::Tables::dump` prints
 //! each table whole through its kind, and each row's text is written here
 //! ([`Dump`]), apart from its bytes (`rows.rs`). A session's load order is the
-//! same with and without the cache, so ids are printed as they are.
+//! same with and without the cache, so ids are printed as they are, except
+//! under [`by_path`], for answers compared across sessions.
 
 use std::fmt::Write;
 
@@ -24,10 +25,118 @@ use crate::lift::MatchColumns;
 use crate::reading::{ReadingInfo, TestHead};
 use crate::records::RecordInfo;
 use crate::state::Dump;
+use crate::state::paths::DeclPaths;
 use std::rc::Rc;
 use stitchwort_core::{DataId, DefId};
 
+thread_local! {
+    /// Set while [`by_path`] runs: declarations are written by path and
+    /// positions left out.
+    static PATHS: std::cell::RefCell<Option<DeclPaths>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Runs `f` with every dump written the same in every session that holds
+/// the same declarations, whatever order they were loaded in, for the read
+/// lists' answers (`cache/shadow.rs`): each declaration by its path rather
+/// than its load-order number, and positions left out (a reader's
+/// diagnostic pointing at a row is the reader's own, cache-end-state.md
+/// §4.3 row D). `paths` is synced with `env` first, and lent to the dump
+/// meanwhile.
+pub(crate) fn by_path<R>(
+    paths: &std::cell::RefCell<DeclPaths>,
+    env: &stitchwort_core::env::Env,
+    f: impl FnOnce() -> R,
+) -> R {
+    if PATHS.with(|p| p.borrow().is_some()) {
+        return f();
+    }
+    paths.borrow_mut().sync(env);
+    PATHS.with(|p| *p.borrow_mut() = Some(std::mem::take(&mut *paths.borrow_mut())));
+    // Lent back even if `f` unwinds.
+    struct Back<'p>(&'p std::cell::RefCell<DeclPaths>);
+    impl Drop for Back<'_> {
+        fn drop(&mut self) {
+            if let Some(lent) = PATHS.with(|p| p.borrow_mut().take()) {
+                *self.0.borrow_mut() = lent;
+            }
+        }
+    }
+    let _back = Back(paths);
+    f()
+}
+
+fn by_path_on() -> bool {
+    PATHS.with(|p| p.borrow().is_some())
+}
+
+/// Definition `id`: its number, or under [`by_path`] its path.
+fn def_ref(id: DefId) -> String {
+    PATHS.with(
+        |p| match p.borrow().as_ref().and_then(|p| p.def_path(id.0)) {
+            Some(path) => path.to_string(),
+            None => id.0.to_string(),
+        },
+    )
+}
+
+/// Data type `id`, as [`def_ref`].
+fn data_ref(id: DataId) -> String {
+    PATHS.with(
+        |p| match p.borrow().as_ref().and_then(|p| p.data_path(id.0)) {
+            Some(path) => path.to_string(),
+            None => id.0.to_string(),
+        },
+    )
+}
+
+/// `text`, a `Debug` print, with each `DefId(n)` and `DataId(n)` in it
+/// written as [`def_ref`] and [`data_ref`] write them.
+fn debug_ids(text: String) -> String {
+    if !by_path_on() {
+        return text;
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text.as_str();
+    while let Some(at) = rest.find("Id(") {
+        let (kind, start) = if rest[..at].ends_with("Def") {
+            (Some(true), at - 3)
+        } else if rest[..at].ends_with("Data") {
+            (Some(false), at - 4)
+        } else {
+            (None, at)
+        };
+        let digits = &rest[at + 3..];
+        let n_len = digits
+            .find(|c: char| !c.is_ascii_digit())
+            .unwrap_or(digits.len());
+        match (
+            kind,
+            digits[..n_len].parse::<usize>(),
+            digits[n_len..].starts_with(')'),
+        ) {
+            (Some(def), Ok(n), true) => {
+                out.push_str(&rest[..start]);
+                out.push_str(&if def {
+                    def_ref(DefId(n))
+                } else {
+                    data_ref(DataId(n))
+                });
+                rest = &digits[n_len + 1..];
+            }
+            _ => {
+                out.push_str(&rest[..at + 3]);
+                rest = &rest[at + 3..];
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
 fn span(out: &mut String, s: Span) {
+    if by_path_on() {
+        return;
+    }
     let _ = write!(out, "@{}:{}-{}", s.file.index(), s.start, s.end);
 }
 
@@ -67,7 +176,7 @@ fn dump_probe(out: &mut String, p: &crate::Probe) {
             marker,
             arms,
         } => {
-            let _ = write!(out, "arms d{} ", marker.0);
+            let _ = write!(out, "arms d{} ", data_ref(*marker));
             term(out, t);
             for (op, at) in arms {
                 let _ = write!(out, " {op}");
@@ -98,14 +207,14 @@ fn term(out: &mut String, t: &Term) {
                 let _ = write!(out, "v{i}");
             }
             Term::Def(id) => {
-                let _ = write!(out, "d{}", id.0);
+                let _ = write!(out, "d{}", def_ref(*id));
             }
             Term::Data(d, args) => {
-                let _ = write!(out, "(D{}", d.0);
+                let _ = write!(out, "(D{}", data_ref(*d));
                 children.extend(args.iter().map(|a| &**a));
             }
             Term::Ctor(d, c, args) => {
-                let _ = write!(out, "(C{}.{c}", d.0);
+                let _ = write!(out, "(C{}.{c}", data_ref(*d));
                 children.extend(args.iter().map(|a| &**a));
             }
             Term::Nat(n) => {
@@ -139,7 +248,7 @@ fn term(out: &mut String, t: &Term) {
                 children.extend([&**ty, &**v, &**b]);
             }
             Term::Case(x, d, branches) => {
-                let _ = write!(out, "(Case v{x} D{}", d.0);
+                let _ = write!(out, "(Case v{x} D{}", data_ref(*d));
                 for b in branches.iter() {
                     let _ = write!(out, " [{}]", b.names.join(" "));
                     match &b.body {
@@ -169,7 +278,7 @@ fn term(out: &mut String, t: &Term) {
                 children.extend([&**m, &**b, &**p]);
             }
             Term::Proj(d, i, t) => {
-                let _ = write!(out, "(Proj D{}.{i}", d.0);
+                let _ = write!(out, "(Proj D{}.{i}", data_ref(*d));
                 children.push(t);
             }
             Term::Quot(form, args, erased, _) => {
@@ -384,13 +493,13 @@ pub(super) fn declarations(g: &Ev, out: &mut String, proofs: bool) {
 
 impl Dump for DefId {
     fn dump(&self, out: &mut String) {
-        let _ = write!(out, "{}", self.0);
+        out.push_str(&def_ref(*self));
     }
 }
 
 impl Dump for DataId {
     fn dump(&self, out: &mut String) {
-        let _ = write!(out, "{}", self.0);
+        out.push_str(&data_ref(*self));
     }
 }
 
@@ -426,8 +535,8 @@ impl<A: Dump, B: Dump, C: Dump> Dump for (A, B, C) {
 
 impl Dump for RecordInfo {
     fn dump(&self, out: &mut String) {
-        let projections: Vec<Option<usize>> =
-            self.projections.iter().map(|p| p.map(|p| p.0)).collect();
+        let projections: Vec<Option<String>> =
+            self.projections.iter().map(|p| p.map(def_ref)).collect();
         let _ = write!(out, "{projections:?}");
     }
 }
@@ -440,10 +549,13 @@ impl Dump for InterfaceInfo {
             self.dict,
             self.supers
                 .iter()
-                .map(|(k, s)| (k, s.0))
+                .map(|(k, s)| (k, data_ref(*s)))
                 .collect::<Vec<_>>(),
-            self.projections.iter().map(|p| p.0).collect::<Vec<_>>(),
-            self.methods.iter().map(|p| p.0).collect::<Vec<_>>(),
+            self.projections
+                .iter()
+                .map(|p| def_ref(*p))
+                .collect::<Vec<_>>(),
+            self.methods.iter().map(|p| def_ref(*p)).collect::<Vec<_>>(),
             self.relations,
         );
     }
@@ -453,8 +565,11 @@ impl Dump for InstanceInfo {
     fn dump(&self, out: &mut String) {
         let _ = write!(
             out,
-            "def {} {} {:?} valid {} ",
-            self.def.0, self.name, self.params, self.valid
+            "def {} {} {} valid {} ",
+            def_ref(self.def),
+            self.name,
+            debug_ids(format!("{:?}", self.params)),
+            self.valid
         );
         span(out, self.span);
     }
@@ -466,13 +581,13 @@ impl Dump for () {
 
 impl Dump for Rc<FieldDefaults> {
     fn dump(&self, out: &mut String) {
-        let _ = write!(out, "{:?}", **self);
+        out.push_str(&debug_ids(format!("{:?}", **self)));
     }
 }
 
 impl Dump for Rc<ParamDefaults> {
     fn dump(&self, out: &mut String) {
-        let _ = write!(out, "{:?}", **self);
+        out.push_str(&debug_ids(format!("{:?}", **self)));
     }
 }
 
@@ -489,7 +604,7 @@ impl Dump for Rc<UpdateShown> {
 
 impl Dump for Rc<JsRepr> {
     fn dump(&self, out: &mut String) {
-        let _ = write!(out, "{:?}", **self);
+        out.push_str(&debug_ids(format!("{:?}", **self)));
     }
 }
 
@@ -502,7 +617,7 @@ impl Dump for Rc<MatchColumns> {
 impl Dump for Rc<ReadingInfo> {
     fn dump(&self, out: &mut String) {
         let head = match self.head {
-            TestHead::Def(f) => format!("def {}", f.0),
+            TestHead::Def(f) => format!("def {}", def_ref(f)),
             TestHead::And => "and".to_string(),
             TestHead::Or => "or".to_string(),
         };
@@ -519,7 +634,12 @@ impl Dump for AbilityInfo {
         let _ = write!(
             out,
             "{} op_data {} res {} elim {} ops {:?} order {:?}",
-            self.name, self.op_data.0, self.res.0, self.elim.0, self.ops, self.order
+            self.name,
+            data_ref(self.op_data),
+            def_ref(self.res),
+            def_ref(self.elim),
+            self.ops,
+            self.order
         );
     }
 }
@@ -529,7 +649,10 @@ impl Dump for TestDecl {
         let _ = write!(
             out,
             "{} {} {} def {} ",
-            self.library, self.namespace, self.name, self.def.0
+            self.library,
+            self.namespace,
+            self.name,
+            def_ref(self.def)
         );
         span(out, self.span);
         if let Some(probe) = &self.probe {

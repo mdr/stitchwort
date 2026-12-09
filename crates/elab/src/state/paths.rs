@@ -118,6 +118,16 @@ impl DeclPaths {
         self.datas.unique(path)
     }
 
+    /// Definition `id`'s path, if it is indexed.
+    pub(crate) fn def_path(&self, id: usize) -> Option<&Name> {
+        self.defs.paths.get(id)
+    }
+
+    /// Data type `id`'s path, if it is indexed.
+    pub(crate) fn data_path(&self, id: usize) -> Option<&Name> {
+        self.datas.paths.get(id)
+    }
+
     /// Whether any definition has `path`.
     pub(crate) fn has_def(&self, path: &str) -> bool {
         self.defs.by_path.contains_key(path)

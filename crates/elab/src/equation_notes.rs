@@ -33,12 +33,8 @@ pub(crate) fn unknown_equation(cx: &Ctx, name: &ast::Name) -> Option<Diagnostic>
     if suffix == "induct" {
         let written = def.name();
         if crate::equations::calls_itself(e, *f) {
-            let why = e
-                .tables
-                .equation_skips
-                .iter()
-                .rev()
-                .find(|(g, s, _)| g == f && s == "induct")
+            let why = (e.equation_skips_of(*f).rev())
+                .find(|(_, s, _)| s == "induct")
                 .map_or_else(
                     || {
                         "its induction principle wasn't generated, and the reason wasn't recorded"

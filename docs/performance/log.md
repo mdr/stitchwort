@@ -46,6 +46,51 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 9 Dec 2026
 
+### SW-6358: read lists the same in every session, and three scans narrowed
+
+- **Status:** kept (Opus lane). Code in `crates/elab/src/cache/shadow.rs`
+  (module doc: each narrowed site and why its question covers the reads),
+  `cache/dump.rs` (`by_path`) and `cache/mod.rs` (`same_but_questions`).
+- **Stage 3's lists weren't stable across sessions.** Main's verifier ran
+  day 7's `check --verify-cache` after a plain check: `differ=2`
+  (`Day07.LocationName`, `Day07.Place`) and 487 to 513 misses on unchanged
+  source. Two causes, both measured with the answers' parts dumped from a
+  cold session and a verify session: rows were written by load-order number
+  (`records [Some(9529), …]` against `[Some(10253), …]`: a `--jobs` worker
+  holds fewer declarations than one session checking everything), and a
+  theorem's `stated` and `unproved` marks, which say whether the session
+  proved it or took it from an interface entry, were in its answer. Rows are
+  now written by path with no positions under `dump::by_path`, and the two
+  marks are left out. After: `differ=0`, misses 121, all but 7 of them the
+  coarse `Scan` answer, whose library-files part legitimately differs
+  between a worker and the whole session.
+- **`E-CACHE-STALE` for `Day07.Tests`** in the same run: the namespace
+  entry's namespace-list questions depend on what else the checking session
+  held (3 questions in a `--jobs 8` worker, 110 in one session; the extra
+  107 name theorems of `Aoc.Common.Proofs` and `Day07.Proofs`, which
+  `Tests` doesn't import, so some loop over every loaded name asks about
+  each: not identified), and verify
+  compared the bytes. Reproduced with main's binary: cold `--jobs 8` writes
+  the 3-question entry, `--jobs 1` the 110 one. Verify now re-encodes the
+  fresh check with the kept entry's questions (which `entry_holds` has
+  asked) before calling it stale. From stage 1's questions (SW-6330) and
+  stage 2's byte compare, exposed by scheduling, not by stage 3 or SW-6337.
+- **Scans narrowed.** The abilities table is one question, `Abilities`,
+  answered with every row by path as it was when the component started; a
+  definition's skipped equations are `Skips(path)` through one accessor
+  (`Elaborator::equation_skips_of`); `L-UNUSED-ABILITY`'s method test reads
+  the definition (`interfaces_declaring`). Day 7, release, one run each,
+  `--jobs 1`, `Correct.sw` restored after; before, after: cold 36.0 s,
+  23.6 s (the before run shared the machine with a build; `ms=1862`,
+  `1272`), 896 lists, 233 and 166 scanning; a theorem appended 1.19 s,
+  0.65 s, 32 would hit both times; the binder rename in `failureOf` 2.56 s,
+  2.40 s, would hit 21 → 29, would miss 10 → 2 (8 on `Scan` → none; the 2
+  left read `failureOf` and `failureOf.eq2`, whose binder names changed);
+  `failureOf`'s body edited 2.54 s, 2.44 s, would miss 10 → 3 (all
+  `Def`). Each edit undone misses as the edit did, before and after: a
+  component still keeps one list (the ticket's third item, not done).
+  `differ=0`, `holes=0` throughout. `SHADOW_FORMAT` 3.
+
 ### SW-6332: read lists in shadow (check-cache stage 3): what they cost, and what they would hit
 
 - **Status:** kept (Opus lane), pending a Fable review: it adds a read

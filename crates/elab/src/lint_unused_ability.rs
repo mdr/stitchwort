@@ -51,11 +51,7 @@ impl Elaborator {
         // isn't the author's to change.
         if let Some(name) = site.name
             && let Some((Global::Def(id), _)) = self.named(name)
-            && self
-                .tables
-                .interfaces
-                .values()
-                .any(|i| i.methods.contains(id))
+            && (self.tables.interfaces_declaring(*id)).any(|(_, i)| i.methods.contains(id))
         {
             return Vec::new();
         }
