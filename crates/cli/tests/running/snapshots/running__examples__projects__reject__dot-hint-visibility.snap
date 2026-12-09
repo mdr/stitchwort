@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-FIELD] Error: `List` has no field or function `extra`
+   ╭─[ dot-hint-visibility/src/till.sw:5:66 ]
+   │
+ 5 │ def joinedExtra (barcodes: List Barcode): Nat := barcodes.concat.extra
+   │                                                                  ──┬──  
+   │                                                                    ╰──── looked in `List`
+───╯

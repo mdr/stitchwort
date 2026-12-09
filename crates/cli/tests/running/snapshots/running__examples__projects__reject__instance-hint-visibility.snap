@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-INSTANCE-NONE] Error: no `Shapes.Area` instance for `Shape`
+   ╭─[ instance-hint-visibility/src/draw.sw:5:18 ]
+   │
+ 5 │ def size: Nat := Area.area Circle
+   │                  ────────┬───────  
+   │                          ╰───────── this needs `Area Shape`
+   │ 
+   │ Note: an instance of `Shapes.Area` for `Shapes.Shape` can be declared in `Shapes`
+───╯

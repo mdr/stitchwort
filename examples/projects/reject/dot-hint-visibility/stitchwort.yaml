@@ -1,0 +1,4 @@
+# expect-error: E-UNKNOWN-FIELD
+# `Till` doesn't import `Scanner.Spec`, so its `Barcode.extra` isn't suggested
+# for `.extra`, though the project check has checked `Scanner.Spec` first (SW-6373).
+sources: [src]
