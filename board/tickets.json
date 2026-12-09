@@ -49620,7 +49620,7 @@
     {
       "id": 6394,
       "title": "[Sonnet] Hidden-name notes in a file with no namespace line read '`not` here means `not`'; say 'this file's `not`' instead, for import, (..) and default notes alike (SW-6388 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
