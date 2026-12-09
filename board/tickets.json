@@ -49021,7 +49021,7 @@
     {
       "id": 6363,
       "title": "[Sonnet] projects test namespaces::non_default_library_namespaces_need_an_import fails on main (9 Dec): the 'import Std.Effect (Comp)' case now has a code (L-UNUSED-IMPORT hint in session.warnings per SW-6359's lane, which says the pre-SW-6359 binary gives the same hint); find the commit that broke it (git log of lints/codes collection since SW-5347) and fix the test or the classification; show it failing then passing",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
