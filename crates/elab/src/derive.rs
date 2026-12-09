@@ -1345,7 +1345,7 @@ impl Elaborator {
     /// declaring the type costs at 16 fields, where the same iso written in
     /// source cost 75% (docs/proposals/iso-transport.md §2, D4016;
     /// `derive_cost::generated_iso_stays_cheap`). `to` takes the fields out
-    /// with projections and `from` puts them in the constructor, and both
+    /// with their accessors and `from` puts them in the constructor, and both
     /// round trips are `Refl` by record eta. A recursive `T` has no eta:
     /// there `to` and `fromTo` are case trees of their own, `T.%iso%to` and
     /// `T.%iso%fromTo`. Nothing is declared for an interface, an abstract
@@ -1400,7 +1400,16 @@ impl Elaborator {
         Some(why.to_string())
     }
 
-    /// Declares `T.iso` for `d` (see [`Self::derive_iso`]).
+    /// Declares `T.iso` for `d` (see [`Self::derive_iso`]). `to` takes
+    /// the fields out with their accessors (`r.x`, as source writes it), not
+    /// primitive projections, which compute at once even where calls are
+    /// kept folded: chaining operations transported along the iso, `to
+    /// (from (f (to x)))`, a projection would take apart the record `from`
+    /// builds, and a `rewrite` by a rule about `f` looks for that record
+    /// (`VectorSpace.scaleOne`, `examples/accept/derived-iso.sw`). `from`
+    /// takes the tuple apart with primitive projections: `Pair.fst` calls
+    /// would carry the rest of the tuple's type at every level, quadratic
+    /// in the fields.
     fn declare_iso(&mut self, d: DataId, iso: DataId, pair: DataId) -> Result<()> {
         let (np, n, eta, names, tuple, tuple_under) = {
             let g = &self.ev();
@@ -1454,14 +1463,14 @@ impl Elaborator {
         let from = || lam("p", from_of(Term::Var(0)));
         let data_ty = |depth: usize| Term::data(d, params(depth));
         let (to, from_to) = if eta {
-            let to = lam(
-                "r",
-                pairs(
-                    (0..n)
-                        .map(|k| Term::Proj(d, k, Rc::new(Term::Var(0))))
-                        .collect(),
-                ),
-            );
+            // A field without an accessor is projected.
+            let field = |k: usize| match self.member_def(d, &names[k]) {
+                Some(get) if self.kernel.def(get).arity() == np + 1 => {
+                    Term::app(Self::at_params(get, np, np + 1), Term::Var(0))
+                }
+                _ => Term::Proj(d, k, Rc::new(Term::Var(0))),
+            };
+            let to = lam("r", pairs((0..n).map(field).collect()));
             (to, lam("x", Term::Refl))
         } else {
             // `T.%iso%to : [params] -> T params -> (A0, …)`, a case tree.
