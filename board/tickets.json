@@ -48986,7 +48986,7 @@
     {
       "id": 6361,
       "title": "[Opus] Proof-record key hashes loaded_library_files() (proof_record.rs:541), so a record written by a --jobs worker isn't found in another session (446 'no record under its key' in a --jobs 1 verify); key on library_reach instead, with a soundness argument (a real key, not shadow) and a test that records hit across sessions (SW-6359 finding 2)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -48994,7 +48994,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "9 Dec (lane, Opus): stopped before changing the key, as the brief asks. Survey of what a proof's elaboration reads from the library: name lookup, dot calls, auto/decision procedures, walk lemmas, readings, instance search by (interface, head), the kernel's unfolding: all bounded by the reach (or keyed by a declaration already in hand). One path isn't: `unify_guessing_instance` (interfaces.rs:2343) tries every valid parameterless instance of the interface in `tables.instances`, unfiltered, so instances from loaded library files outside the reach, and from project namespaces outside the closure, are tried (a second fit cancels the guess; each trial spends the shared step budget). Proposed: filter the heads with `auto::visible`, then key on the reach. Waiting for the orchestrator.\n",
+      "body": "9 Dec (lane, Opus): stopped before changing the key, as the brief asks. Survey of what a proof's elaboration reads from the library: name lookup, dot calls, auto/decision procedures, walk lemmas, readings, instance search by (interface, head), the kernel's unfolding: all bounded by the reach (or keyed by a declaration already in hand). One path isn't: `unify_guessing_instance` (interfaces.rs:2343) tries every valid parameterless instance of the interface in `tables.instances`, unfiltered, so instances from loaded library files outside the reach, and from project namespaces outside the closure, are tried (a second fit cancels the guess; each trial spends the shared step budget). Proposed: filter the heads with `auto::visible`, then key on the reach. Waiting for the orchestrator.\n\n9 Dec (orchestrator's call: both steps, as SW-1362). f9d56c679: guessed heads filtered by `auto::visible`; examples/projects/accept/guessed-instance-visibility failed with E-RESOURCE before (Sums unfolded an instance of Aside, which it doesn't import). e01527f40: proof-record key covers the reach's files and keys; explicit refusal of a library file loaded during a proof; module doc \"Why the reach\". New tests a_record_is_found_in_a_session_that_loaded_fewer_library_files (before: 0 hits, 3 misses) and a_change_to_a_library_file_in_the_reach_misses_the_records. Day 7 alone doesn't show the bug: verify at --jobs 1 after --jobs 2: 1 \"no record\" before and after (the uncacheable coordsCompareCostAtMost); plain check replays entries, 0 proofs read either way.\n",
       "created": "2026-12-09",
       "updated": "2026-12-09",
       "commits": []
