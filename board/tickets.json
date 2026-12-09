@@ -49179,7 +49179,7 @@
     {
       "id": 6371,
       "title": "[Sonnet] Return Map/Set operations to their one-block definitions once the checker folds wrapped lifts (D4025, after SW-6369): remove the ten ...Quot helpers from SW-6342 and their +1 time constants; check removeNewlyShape etc. stay fast",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
