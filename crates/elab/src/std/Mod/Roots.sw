@@ -14,8 +14,7 @@ def Mod.evalPoly [n: Nat] (x: Mod n) (coefficients: List (Mod n)): Mod n :=
 
 test "Mod.evalPoly" :=
   -- 2x² + 3x + 4 at x = 5 is 69, which is 6 modulo 7.
-  Mod.evalPoly (Mod.ofNat 5: Mod 7) [Mod.ofNat 2, Mod.ofNat 3, Mod.ofNat 4] == Mod.ofNat 6
-    ∧ Mod.evalPoly (Mod.ofNat 5: Mod 7) [] == Mod.zero
+  Mod.evalPoly (5: Mod 7) [2, 3, 4] == 6 ∧ Mod.evalPoly (5: Mod 7) [] == Mod.zero
 
 --| Dividing by `x - a` (synthetic division): `Mod.divideRoot a lead rest` is
 --| the quotient of `[lead, ..rest]`, as long as `rest`, with the same leading

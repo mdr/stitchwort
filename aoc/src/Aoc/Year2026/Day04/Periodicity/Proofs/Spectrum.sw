@@ -67,10 +67,10 @@ theorem sumCombination ∀ [n: Nat] (xs: List a)
     xs.sumBy (x => first x - squares x - squares x + last x)
       = xs.sumBy first - xs.sumBy squares - xs.sumBy squares + xs.sumBy last :=
   calc xs.sumBy (x => first x - squares x - squares x + last x)
-    _ = xs.sumBy (x => first x + (last x + -Mod.ofNat 2 * squares x)) := List.sumByCong _ _ _ (x =>
-      (algebra: first x - squares x - squares x + last x = first x + (last x + -Mod.ofNat 2 * squares x)))
-    _ = xs.sumBy first + (xs.sumBy last + -Mod.ofNat 2 * xs.sumBy squares) :=
-      rewrite List.sumByAdd xs first _, List.sumByAdd xs last _, Mod.sumByMulLeft xs (-Mod.ofNat 2) squares
+    _ = xs.sumBy (x => first x + (last x + -2 * squares x)) := List.sumByCong _ _ _ (x =>
+      (algebra: first x - squares x - squares x + last x = first x + (last x + -2 * squares x)))
+    _ = xs.sumBy first + (xs.sumBy last + -2 * xs.sumBy squares) :=
+      rewrite List.sumByAdd xs first _, List.sumByAdd xs last _, Mod.sumByMulLeft xs (-2) squares
     _ = xs.sumBy first - xs.sumBy squares - xs.sumBy squares + xs.sumBy last := algebra
 
 --| The transform is linear: transforming the combination is combining the transforms.

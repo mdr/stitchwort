@@ -213,10 +213,10 @@ theorem Mod.powInvMul ∀ [n: Nat] (x y: Mod n) (h: x * y = Mod.one) (e: Nat): M
   Eq.trans (Mod.mulComm (Mod.pow x e) (Mod.pow y e)) (Mod.powMulInv x y h e)
 
 test "mod: pow laws on a small modulus" :=
-  Mod.pow (Mod.ofNat 3: Mod 100) 13 == Mod.pow (Mod.ofNat 3) 6 * Mod.pow (Mod.ofNat 3) 7
-    ∧ Mod.pow (Mod.ofNat 3: Mod 100) 12 == Mod.pow (Mod.pow (Mod.ofNat 3) 3) 4
-    ∧ (Mod.ofNat (Nat.pow 7 5): Mod 100) == Mod.pow (Mod.ofNat 7) 5
+  Mod.pow (3: Mod 100) 13 == Mod.pow 3 6 * Mod.pow 3 7
+    ∧ Mod.pow (3: Mod 100) 12 == Mod.pow (Mod.pow 3 3) 4
+    ∧ (Mod.ofNat (Nat.pow 7 5): Mod 100) == Mod.pow 7 5
 
 test "mod: sum of wrapped numbers and powers of an inverse" :=
   (Mod.ofNat ([1, 2, 3].sumBy (x => x * 40)): Mod 7) == [1, 2, 3].sumBy (x => Mod.ofNat (x * 40))
-    ∧ Mod.pow (Mod.ofNat 9: Mod 17) 5 * Mod.pow (Mod.ofNat 2) 5 == Mod.one
+    ∧ Mod.pow (9: Mod 17) 5 * Mod.pow 2 5 == Mod.one
