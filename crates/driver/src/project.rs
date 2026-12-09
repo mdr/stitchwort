@@ -1805,6 +1805,18 @@ fn analyse_units(
         })
         .collect();
     elab.set_project_declared(declared);
+    let typed: BTreeMap<String, Vec<(String, String)>> = (0..namespaces.len())
+        .filter(|i| namespaces[*i].parse_errors.is_empty())
+        .map(|i| {
+            let name = &namespaces[i].name;
+            let defs = (sketches[i].iter())
+                .flat_map(|s| &s.typed)
+                .map(|(k, head)| (format!("{name}.{k}"), head.clone()))
+                .collect();
+            (name.clone(), defs)
+        })
+        .collect();
+    elab.set_project_typed(typed);
     let edges: Vec<Vec<Edge>> = (0..namespaces.len())
         .map(|i| {
             if namespaces[i].files.is_empty() {
@@ -1818,6 +1830,14 @@ fn analyse_units(
     for (ns, edges) in namespaces.iter_mut().zip(edges) {
         ns.edges = edges;
     }
+    elab.set_project_uses(
+        (namespaces.iter())
+            .map(|n| {
+                let targets = n.edges.iter().map(|e| e.target.clone()).collect();
+                (n.name.clone(), targets)
+            })
+            .collect(),
+    );
     let by_name: BTreeMap<String, usize> = (0..namespaces.len())
         .map(|i| (namespaces[i].name.clone(), i))
         .collect();

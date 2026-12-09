@@ -4,7 +4,7 @@
 //! alone, so a file whose text hasn't changed needn't be parsed to find
 //! them: the driver keeps a sketch by the text's hash (SW-4813).
 
-use stitchwort_syntax::ast::{Decl, Module, Name};
+use stitchwort_syntax::ast::{Decl, Expr, Module, Name};
 use stitchwort_syntax::{FileId, Span};
 
 use super::{grouped, written};
@@ -44,6 +44,12 @@ pub struct FileSketch {
     /// The keys its declarations put in scope that a doc link may name,
     /// without the namespace and its `.` ([`declared_in`]).
     pub declared: Vec<String>,
+    /// Each definition whose written type is a named type applied to
+    /// arguments, past any implicit or `auto` parameters, as `(key, head)`:
+    /// the key as in [`Self::declared`], and the head as written
+    /// ([`typed_in`]). What a missing instance's note offers from a
+    /// namespace the module doesn't import, unloaded.
+    pub typed: Vec<(String, String)>,
 }
 
 impl FileSketch {
@@ -91,6 +97,7 @@ impl FileSketch {
             things,
             refs,
             declared: declared_in(module),
+            typed: typed_in(module),
         }
     }
 
@@ -154,6 +161,11 @@ impl FileSketch {
         num(out, self.declared.len());
         for d in &self.declared {
             text(out, d);
+        }
+        num(out, self.typed.len());
+        for (key, head) in &self.typed {
+            text(out, key);
+            text(out, head);
         }
     }
 
@@ -234,6 +246,11 @@ impl FileSketch {
         for _ in 0..r.count()? {
             declared.push(r.text()?);
         }
+        let mut typed = Vec::new();
+        for _ in 0..r.count()? {
+            let key = r.text()?;
+            typed.push((key, r.text()?));
+        }
         Some(FileSketch {
             namespace,
             names,
@@ -241,6 +258,7 @@ impl FileSketch {
             things,
             refs,
             declared,
+            typed,
         })
     }
 }
@@ -260,11 +278,7 @@ impl FileSketch {
 /// project namespace's keys up here, loaded or not, so that what one
 /// resolves to never depends on what else a check loads (SW-4827).
 pub fn declared_in(module: &Module) -> Vec<String> {
-    let renamed: Vec<&str> = (module.imports.iter())
-        .flat_map(|i| &i.items)
-        .filter(|item| item.local().text != item.name.text)
-        .map(|item| item.local().text.as_str())
-        .collect();
+    let renamed = renamed_locals(module);
     let mut out = Vec::new();
     for decl in &module.decls {
         let (Some(main), members) = crate::module::declared_names(decl) else {
@@ -291,6 +305,62 @@ pub fn declared_in(module: &Module) -> Vec<String> {
             }
         }
         out.push(main.text.clone());
+    }
+    out
+}
+
+/// The local names a file's imports give something of another name
+/// (`import N (T as U)`).
+fn renamed_locals(module: &Module) -> Vec<&str> {
+    (module.imports.iter())
+        .flat_map(|i| &i.items)
+        .filter(|item| item.local().text != item.name.text)
+        .map(|item| item.local().text.as_str())
+        .collect()
+}
+
+/// [`FileSketch::typed`]: each definition (not a theorem or a type
+/// synonym) whose written type, past its implicit and `auto` parameters,
+/// is a name applied to arguments, with that name as written: `Area` for
+/// `def shapeArea: Area Shape`, and for `instance listArea [Area a]: Area
+/// (List a)`. Keys under an import's local name for something else are
+/// left out, as in [`declared_in`].
+pub fn typed_in(module: &Module) -> Vec<(String, String)> {
+    let renamed = renamed_locals(module);
+    let mut out = Vec::new();
+    for decl in &module.decls {
+        let Decl::Signature {
+            name,
+            ty,
+            theorem: false,
+            synonym: false,
+            ..
+        } = decl
+        else {
+            continue;
+        };
+        if let Some((first, _)) = name.text.split_once('.')
+            && renamed.contains(&first)
+        {
+            continue;
+        }
+        let mut ty = ty;
+        let head = loop {
+            match ty {
+                Expr::Pi {
+                    implicit: true,
+                    cod,
+                    ..
+                } => ty = cod,
+                Expr::App(f, _) => ty = f,
+                Expr::Bracketed(e, _) => ty = e,
+                Expr::Var(n) => break Some(n.text.clone()),
+                _ => break None,
+            }
+        };
+        if let Some(head) = head {
+            out.push((name.text.clone(), head));
+        }
     }
     out
 }
