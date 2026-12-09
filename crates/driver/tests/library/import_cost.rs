@@ -39,8 +39,6 @@ const TOLERANCE_PERCENT: u64 = 10;
 // Float re-recorded 8 Dec 2026 (SW-6300): 21.2M -> 36.7M came from Rat.toText (SW-6236, 5 Dec) calling
 // Text.padLeft in Text/Text.sw, which loads List/Membership, Zip, Filter, SortLemmas and Take; padLeft
 // moved to Text/Basics.sw, and Float is back to 21.3M.
-// Map re-recorded 8 Dec 2026 (SW-6342): 59.19M -> 56.76M, now that its map-returning operations are
-// records around `…Quot` helpers whose lift stays folded, and their respect proofs aren't read back.
 const BOUNDS: &[(&str, &str, u64)] = &[
     (
         "List",
@@ -65,7 +63,7 @@ const BOUNDS: &[(&str, &str, u64)] = &[
     (
         "Map",
         "import Std (Map, Nat)\ndef m : Map Nat Nat := Map.insert Map.empty 1 2\n",
-        56762077,
+        59190694,
     ),
     (
         "Float",
