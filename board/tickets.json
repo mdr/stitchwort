@@ -49378,7 +49378,7 @@
     {
       "id": 6381,
       "title": "[Opus] Perf: flagging the rewrite search's discarded errors as only tested (rewrite/as_written.rs attempt) makes kernel time ~15% slower on Aoc.Common with identical steps and terms; find what the note path prepares that the kernel relies on, then flag it (SW-6380 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
