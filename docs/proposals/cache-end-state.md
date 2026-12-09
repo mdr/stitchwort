@@ -11,6 +11,14 @@ such in §10.
 `check --verify-cache` (SW-6331; as built in
 [check-cache.md](check-cache.md#as-built-proof-records-sw-6331)). Day 7 with a theorem
 appended: 6.5 s to 0.75 s **[measured]**, against under 1 s estimated in §7.
+Stage 3, the recorder in shadow (SW-6332 and its follow-ups). Stage 4 for
+proofs (SW-6401): a proof record is filed under the hash of the read list
+its check wrote and found only when every answer on that list holds, within
+and across namespaces; up to three lists are kept per text. Day 7 with a
+body edit to a definition no proof reads: 26 of 28 proofs elaborated and
+6.52 s before, none and 0.71 s after **[measured]**. Library-name questions
+deciding for namespace entries (D3989's stage 2, the other half of stage 4)
+and stage 5 are not built.
 
 Marks: **[read]** read in the code (file:line, at `1ce0a577f`); **[measured]** measured
 today with main's release binary on a probe project in the lane's scratch folder,

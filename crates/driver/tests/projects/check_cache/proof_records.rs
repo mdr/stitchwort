@@ -56,6 +56,8 @@ pub(super) fn assert_verifies(dir: &Path, cache: &Path) {
         "{}",
         verified.dump
     );
+    // Every list that held agrees with elaborating its component afresh.
+    assert_eq!(verified.stats.shadow_differ, 0, "{:?}", verified.stats);
     assert!(
         verified.dump == fresh.dump,
         "verifying changed the result: {}",
@@ -109,18 +111,18 @@ fn editing_a_proof_checks_only_that_proof() {
     let _ = std::fs::remove_dir_all(&cache);
 }
 
-/// An edited statement is elaborated, and so is every proof checked after
-/// it (the blunt key: everything checked before a proof, but other proofs);
-/// the one before it is replayed.
+/// An edited statement is elaborated; the proofs after it, which don't
+/// read it, are replayed (stage 4: a proof's record is found by what it
+/// read, not by everything checked before it).
 #[test]
-fn editing_a_statement_checks_it_and_the_proofs_after_it() {
+fn editing_a_statement_checks_only_it() {
     let dir = project("edit-statement", PROOFS);
     let cache = temp_dir("edit-statement-cache");
     checked(&dir, &cache);
     let edited = PROOFS.replace("double 2 = 4", "double 2 = 2 + 2");
     write_file(&dir, "src/P/A.sw", &edited);
     let warm = checked(&dir, &cache);
-    assert_eq!(proofs(&warm), (1, 3, 3), "{warm:?}");
+    assert_eq!(proofs(&warm), (3, 1, 1), "{warm:?}");
     assert_verifies(&dir, &cache);
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&cache);
@@ -137,6 +139,26 @@ fn undoing_an_edit_replays_the_records_from_before_it() {
     let edited = PROOFS.replace("double 2 = 4", "double 2 = 2 + 2");
     write_file(&dir, "src/P/A.sw", &edited);
     let warm = checked(&dir, &cache);
+    assert_eq!(proofs(&warm), (3, 1, 1), "{warm:?}");
+    write_file(&dir, "src/P/A.sw", PROOFS);
+    let undone = checked(&dir, &cache);
+    assert_eq!(proofs(&undone), (4, 0, 0), "{undone:?}");
+    assert_verifies(&dir, &cache);
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cache);
+}
+
+/// A definition edited, then the edit undone: the proofs that read it
+/// were elaborated against the edit, with a new read list each beside the
+/// one from before, so after the undo every proof is replayed again.
+#[test]
+fn undoing_a_definition_edit_replays_every_proof() {
+    let dir = project("undo-definition", PROOFS);
+    let cache = temp_dir("undo-definition-cache");
+    checked(&dir, &cache);
+    let edited = PROOFS.replace("(n: Nat): Nat := n + n", "(m: Nat): Nat := m + m");
+    write_file(&dir, "src/P/A.sw", &edited);
+    let warm = checked(&dir, &cache);
     assert_eq!(proofs(&warm), (1, 3, 3), "{warm:?}");
     write_file(&dir, "src/P/A.sw", PROOFS);
     let undone = checked(&dir, &cache);
@@ -146,16 +168,98 @@ fn undoing_an_edit_replays_the_records_from_before_it() {
     let _ = std::fs::remove_dir_all(&cache);
 }
 
-/// A definition edited above the proofs: every proof is elaborated again.
+/// A definition edited above the proofs: the three proofs that read it
+/// are elaborated again, and the one that doesn't is replayed.
 #[test]
-fn editing_a_definition_checks_the_proofs_after_it() {
+fn editing_a_definition_checks_the_proofs_that_read_it() {
     let dir = project("edit-definition", PROOFS);
     let cache = temp_dir("edit-definition-cache");
     checked(&dir, &cache);
     let edited = PROOFS.replace("(n: Nat): Nat := n + n", "(m: Nat): Nat := m + m");
     write_file(&dir, "src/P/A.sw", &edited);
     let warm = checked(&dir, &cache);
-    assert_eq!(proofs(&warm), (0, 4, 4), "{warm:?}");
+    assert_eq!(proofs(&warm), (1, 3, 3), "{warm:?}");
+    assert_verifies(&dir, &cache);
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cache);
+}
+
+/// `P.A` with a definition no proof reads above [`PROOFS`]' own.
+fn with_unread(body: &str) -> String {
+    PROOFS.replace(
+        "def double",
+        &format!("def unread (n: Nat): Nat := {body}\n\ndef double"),
+    )
+}
+
+/// A definition no proof read, edited: every proof is replayed, though
+/// the namespace's entry misses and its definitions are checked again.
+#[test]
+fn editing_a_definition_no_proof_read_replays_every_proof() {
+    let dir = project("edit-unread", &with_unread("n"));
+    let cache = temp_dir("edit-unread-cache");
+    checked(&dir, &cache);
+    write_file(&dir, "src/P/A.sw", &with_unread("n + 1"));
+    let warm = checked(&dir, &cache);
+    assert_eq!(proofs(&warm), (4, 0, 0), "{warm:?}");
+    assert_eq!(warm.namespace_written, 1);
+    assert_verifies(&dir, &cache);
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cache);
+}
+
+/// A definition whose body a statement computes with, edited so that the
+/// statement's text is the same but its meaning isn't: the theorem is
+/// elaborated again (its statement and its read list both changed), the
+/// other replayed.
+#[test]
+fn a_definition_edit_that_changes_a_statement_checks_its_proof() {
+    let text = |body: &str| {
+        format!(
+            "namespace P.A\n\ndef double (n: Nat): Nat := {body}\n\n\
+             theorem first: double 1 = 2 := byComputing\n\n\
+             theorem other: 3 = 3 := byComputing\n"
+        )
+    };
+    let dir = project("edit-meaning", &text("n + n"));
+    let cache = temp_dir("edit-meaning-cache");
+    checked(&dir, &cache);
+    write_file(&dir, "src/P/A.sw", &text("2 * n"));
+    let warm = checked(&dir, &cache);
+    assert_eq!(proofs(&warm), (1, 1, 1), "{warm:?}");
+    assert_verifies(&dir, &cache);
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cache);
+}
+
+/// Across namespaces: `P.B`'s proofs, one reading `P.A.double` and one
+/// reading nothing of `P.A`. An edit to a definition of `P.A` that neither
+/// reads replays both, though `P.A`'s digest changed; an edit to `double`
+/// elaborates only the proof that reads it.
+#[test]
+fn an_edit_in_a_namespace_below_checks_only_the_proofs_that_read_it() {
+    let below = |unread: &str, double: &str| {
+        format!(
+            "namespace P.A\n\ndef unread (n: Nat): Nat := {unread}\n\n\
+             def double (n: Nat): Nat := {double}\n"
+        )
+    };
+    let above = "namespace P.B\n\nimport P.A (double)\n\n\
+                 theorem doubled: double 2 = 4 := byComputing\n\n\
+                 theorem alone: 5 = 5 := byComputing\n";
+    let dir = temp_project(
+        "edit-below",
+        &[("src/P/A.sw", &below("n", "n + n")), ("src/P/B.sw", above)],
+    );
+    let cache = temp_dir("edit-below-cache");
+    let cold = checked(&dir, &cache);
+    assert_eq!(proofs(&cold), (0, 2, 2), "{cold:?}");
+    write_file(&dir, "src/P/A.sw", &below("n + 1", "n + n"));
+    let warm = checked(&dir, &cache);
+    assert_eq!(proofs(&warm), (2, 0, 0), "{warm:?}");
+    write_file(&dir, "src/P/A.sw", &below("n + 1", "2 * n"));
+    let warm = checked(&dir, &cache);
+    assert_eq!(proofs(&warm), (1, 1, 1), "{warm:?}");
     assert_verifies(&dir, &cache);
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&cache);
@@ -255,10 +359,9 @@ fn a_change_to_a_file_a_proof_included_is_a_miss() {
     let cold = checked(&dir, &cache);
     assert_eq!(proofs(&cold), (0, 2, 2), "{cold:?}");
     write_file(&dir, "src/P/in.txt", "xy");
-    // `other` is elaborated too: an earlier theorem's status, now failed,
-    // is in its key.
+    // `other` reads nothing of `viaFile`, now failed, and is replayed.
     let changed = checked(&dir, &cache);
-    assert_eq!(proofs(&changed), (0, 2, 1), "{changed:?}");
+    assert_eq!(proofs(&changed), (1, 1, 0), "{changed:?}");
     // Put back, the file is as the cold check's entry has it again.
     write_file(&dir, "src/P/in.txt", "x");
     let restored = checked(&dir, &cache);
@@ -472,10 +575,11 @@ fn a_record_is_found_in_a_session_that_loaded_fewer_library_files() {
     let _ = std::fs::remove_dir_all(&cache);
 }
 
-/// A change to a library file inside the reach misses every record, even
-/// one that changes no name (here, a comment).
+/// A change to a library file inside the reach that changes nothing the
+/// proofs read (here, a comment) replays them: a record is found by what
+/// its proof read, not by the files' text.
 #[test]
-fn a_change_to_a_library_file_in_the_reach_misses_the_records() {
+fn a_comment_in_a_library_file_in_the_reach_replays_the_records() {
     let dir = reach_project("reach-change", REACH_PROOFS);
     let cache = temp_dir("reach-change-cache");
     let (_, cold, _) = run_reach(&near_and_far(NEAR), &dir, &["P.Proofs"], Some(&cache));
@@ -485,7 +589,27 @@ fn a_change_to_a_library_file_in_the_reach_misses_the_records() {
     let library = near_and_far(&format!("-- Doubles.\n{NEAR}"));
     let (fresh, _, _) = run_reach(&library, &dir, &["P.Proofs"], None);
     let (warm, stats, _) = run_reach(&library, &dir, &["P.Proofs"], Some(&cache));
-    assert_eq!(proofs(&stats), (0, 3, 3), "{stats:?}");
+    assert_eq!(proofs(&stats), (2, 1, 1), "{stats:?}");
+    assert!(
+        warm == fresh,
+        "the cache changed the result: {}",
+        first_difference(&fresh, &warm)
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cache);
+}
+
+/// A change to a library definition the proofs read misses their records.
+#[test]
+fn a_change_to_a_library_definition_the_proofs_read_misses_the_records() {
+    let dir = reach_project("reach-read", REACH_PROOFS);
+    let cache = temp_dir("reach-read-cache");
+    let (_, cold, _) = run_reach(&near_and_far(NEAR), &dir, &["P.Proofs"], Some(&cache));
+    assert_eq!(proofs(&cold), (0, 2, 2), "{cold:?}");
+    let library = near_and_far(&NEAR.replace("n + n", "2 * n"));
+    let (fresh, _, _) = run_reach(&library, &dir, &["P.Proofs"], None);
+    let (warm, stats, _) = run_reach(&library, &dir, &["P.Proofs"], Some(&cache));
+    assert_eq!(proofs(&stats), (0, 2, 2), "{stats:?}");
     assert!(
         warm == fresh,
         "the cache changed the result: {}",

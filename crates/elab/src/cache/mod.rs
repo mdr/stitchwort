@@ -6170,6 +6170,7 @@ pub use deferral::may_defer;
 #[doc(hidden)]
 pub use dump::{canonical_dump, canonical_dump_without_proofs};
 pub use proof_record::UNIT_PREFIX as PROOF_RECORD_UNIT_PREFIX;
+pub use shadow::UNIT_PREFIX as READ_LIST_UNIT_PREFIX;
 
 #[cfg(test)]
 mod tests {

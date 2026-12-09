@@ -1059,17 +1059,25 @@ unit too, beside the namespace entry. Everything is in
   (`Elaborator::proof_record_start`, called from `group_checked` in
   `crates/elab/src/lib.rs`). Definitions, statements, recursive and
   `decreasing` theorems are always checked fresh.
-- **The key** (blunt, D4020): the build, the modes and the closure's
-  digests, as an entry's; the file's imports; a digest of everything checked
-  before the component in check order except other proofs (each item's
-  status and shape without positions, and the interface hashes of what it
-  made: `ModuleState::proof_prefix`, `module.rs`, `add_to_prefix`), with
-  one bit for each earlier component saying whether it is above in the
-  file; the members' parsed source, with positions measured from the
-  component's start, where the record's positions are measured from (a
-  comment moving a token inside the theorem misses, one above it doesn't);
-  and the hashes of the statements just checked. So editing a proof re-checks only it, and editing a statement or
-  a definition re-checks it and every proof after it.
+- **The key** (stage 4, SW-6401): the build and the modes; the members'
+  parsed source, with positions measured from the component's start,
+  where the record's positions are measured from (a comment moving a token
+  inside the theorem misses, one above it doesn't); the hashes of the
+  statements just checked; and the hash of the component's **read list**,
+  the questions its check asked (names looked up, declarations read with
+  their interface hashes, instances searched for, files included, tables
+  asked whole), with their answers (`cache/shadow.rs`). Before the
+  component is checked, the lists kept for its text (up to three) are
+  asked again, and only one whose every answer holds finds a record. So
+  editing a proof re-checks only it, and editing a statement or a
+  definition re-checks the proofs that read it, in this namespace and in
+  every namespace above it; the rest are replayed. A list that scanned (a
+  read that can't be put as one question) asks the stage 2 blunt key
+  instead: the closure's digests, the library files in reach with their
+  keys, and a digest of everything checked before the component except
+  other proofs (`ModuleState::proof_prefix`), with one bit for each
+  earlier component saying whether it is above in the file. A component
+  whose list has a hole (`shadow_holes`) gets no record.
 - **Two validations at every hit** (D4021). V2: every declaration the
   record mentions outside it is found by path, final, not an assumption, not
   unfinished, with the interface hash it had. V1: the record's statements
@@ -1090,8 +1098,9 @@ unit too, beside the namespace entry. Everything is in
   under a member, anything new in the library tables but rows for its own
   declarations, a position outside the theorem, and anything under
   navigation (the editor), the prelude or a library file.
-- **Units** are `pr.<first member's path>`; the CLI store keeps one record
-  per unit, as for entries.
+- **Units** are `pr.<first member's path>` and, for the read lists,
+  `sh.<namespace>.<first member's name>`; the CLI store keeps the newest
+  three of each unit (one per key), so an edit and its undo both hit.
 - **`check --verify-cache`** (D2802) elaborates every namespace and every
   proof, reads no namespace entry or proof record, and compares what it would write
   with what is stored: a namespace entry or a proof record that differs is
@@ -1108,6 +1117,11 @@ Measured (release, `STITCHWORT_JOBS=2`, one run each, a warm cache in
 replayed and one elaborated. Adding a theorem with an error, then fixing it:
 6.31 s and 6.39 s before, 0.66 s and 0.73 s after. The tests are in
 `crates/driver/tests/projects/check_cache/proof_records.rs`.
+
+With the read lists deciding (SW-6401), a body edit to a definition no
+proof reads (`Description.mentions`, near the top of
+`Aoc.Year2026.Day07`): 6.52 s and 26 of 28 proofs elaborated before, 0.71 s
+and none elaborated after (release, one job, one run each).
 
 ## An entry's layout (FORMAT 46; SW-4712, SW-4714, SW-4735)
 

@@ -243,6 +243,10 @@ pub(crate) struct ModuleState {
     /// The component being checked, if its proofs may come from a record
     /// or go to one.
     pub proof_pending: Option<Rc<crate::cache::ProofPending>>,
+    /// The hash of the component's read list (`cache::shadow`), if one
+    /// was found for it and every answer on it held: its proof record is
+    /// filed under it.
+    pub shadow_hit: Option<crate::cache::Key>,
 }
 
 impl ModuleState {
@@ -561,6 +565,7 @@ impl Elaborator {
             );
             self.unit.module.current = component.clone();
             self.unit.module.proof_pending = None;
+            self.unit.module.shadow_hit = None;
             crate::retries::begin_declaration();
             let before = diagnostics.len();
             let (defs_before, datas_before) =
@@ -647,12 +652,10 @@ impl Elaborator {
             }
             // Its proof record, written as soon as it is checked, whatever
             // the rest of the namespace does (D4022).
+            // The read list first: the record is filed under its hash.
             let replayed = self.proofs_replayed();
-            if let Some(d) = self.finish_proof_record(!failed && !relying) {
-                diagnostics.push((items[component[0]].position, d));
-            }
             let started = std::time::Instant::now();
-            self.shadow_finish(
+            let list = self.shadow_finish(
                 shadow,
                 gathered,
                 &component,
@@ -660,6 +663,9 @@ impl Elaborator {
                 (!failed && !relying, replayed),
             );
             self.session.cache_stats.shadow_micros += started.elapsed().as_micros() as u64;
+            if let Some(d) = self.finish_proof_record(!failed && !relying, list) {
+                diagnostics.push((items[component[0]].position, d));
+            }
             self.note_checked_component(&items, &component);
             let rest = diagnostics.split_off(before);
             diagnostics.extend(
