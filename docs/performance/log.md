@@ -44,6 +44,27 @@ in [../proposals/README.md](../proposals/README.md).
 
 ---
 
+## 9 Dec 2026
+
+### SW-6343: `removeNewlyCounted` back to its plain proof; SW-6311's split definitions removed
+
+- **Status:** kept (Sonnet lane). Proof-side only: statements and
+  `removeNewly` unchanged.
+- **Change.** With SW-6342's std read-back fix and SW-6314's `match` fix, the
+  split is no longer needed. `removeNewlyCounted` is the pre-SW-6311 proof
+  again (`removeNewlyShape` and `removeNewlyAdmits` were restored in
+  SW-6314). Removed: `removeNewlyPick`, `removeNewlyPicks`,
+  `removeNewlyCases`, `removeNewlyShrunkCounted`, `countKept`, `countShrunk`,
+  `countShrinks`, `lastValueLeft`, `sizeOfSome`, `unboundedOfSome`.
+- **Results** (release, `STITCHWORT_TIMINGS=decls`, `check --no-cache
+  Aoc.Common`, `STITCHWORT_JOBS=2`): the split cost 94 ms in all
+  (`removeNewlyShrunkCounted` 72.8, `removeNewlyCounted` 12.3,
+  `removeNewlyPick` 4.7, `removeNewlyCases` 3.4, `removeNewlyPicks` 1.1;
+  about 1.4M steps); plain `removeNewlyCounted` costs 153.8 ms (2.8M steps),
+  about 1.6x the split in time and 2x in steps. `Aoc.Common.Proofs`
+  elaboration 7509 -> 7667 ms (noise level). `removeNewlyShape` (9.5 -> 9.7
+  ms) and `removeNewlyAdmits` (37.3 -> 36.5 ms) unchanged.
+
 ## 8 Dec 2026
 
 ### SW-6331: proof records: an appended or edited proof re-checks only itself (check-cache stage 2)
