@@ -50,6 +50,15 @@ test('a failing run is JSON on standard output, not an error', async () => {
   assert.strictEqual(run.summary(result.tests), '1 passed, 1 failed (1 from the cache)');
 });
 
+test('a failure\'s notes follow the other lines, one `note:` each', () => {
+  const base = {message: '`==` is False', failure: {comparison: {left: '2', right: '3'}}};
+  const plain = run.failureText(base);
+  assert.strictEqual(plain, '`==` is False\nleft:  2\nright: 3');
+  const withNotes = {...base, failure: {...base.failure, notes: ['`twice` uses `helper`: hides `Lib.helper`', 'second']}};
+  assert.strictEqual(run.failureText(withNotes), `${plain}\nnote: \`twice\` uses \`helper\`: hides \`Lib.helper\`\nnote: second`);
+  assert.strictEqual(run.failureText({...base, failure: {...base.failure, notes: []}}), plain);
+});
+
 test('no JSON means the program\'s own error is shown', async () => {
   const cli = stub('echo "error: no such file" >&2\nexit 1');
   const result = await run.runTestsJson(cli, ['test', 'x.sw', '--json'], os.tmpdir());

@@ -103,7 +103,8 @@ function fileDescription(total, passed) {
   return passed === undefined ? plural(total, 'test', 'tests') : `${passed}/${total}`;
 }
 
-// The text of a failed test for a message: why, then the two sides.
+// The text of a failed test for a message: why, then the two sides, then the
+// failure's notes (hints) as `note:` lines, as the terminal prints them.
 function failureText(t) {
   const lines = [t.message || 'failed'];
   const c = t.failure && t.failure.comparison;
@@ -113,6 +114,8 @@ function failureText(t) {
   }
   const p = t.failure && t.failure.part;
   if (p) lines.push(`in: ${p.text}`);
+  const notes = (t.failure && t.failure.notes) || [];
+  for (const n of notes) lines.push(`note: ${n}`);
   return lines.join('\n');
 }
 
