@@ -133,6 +133,22 @@ fn every_guard_lemma_resolves_after_the_library_loads() {
     });
 }
 
+/// Every name the index holds, the core's included, starts `Std.`, which
+/// no project declaration's path or key can (`E-STD-NAMESPACE`). So
+/// `LibraryIndex::owner_of_path`, which drops a path's last parts until a
+/// name matches, never takes a project declaration for the library's: the
+/// check cache's library products and read-list fingerprints rely on it
+/// (SW-6396).
+#[test]
+fn every_library_name_is_under_std() {
+    let index = standard_index();
+    let outside: Vec<&str> = (index.names())
+        .map(|(k, _)| k)
+        .filter(|k| !k.starts_with("Std."))
+        .collect();
+    assert!(outside.is_empty(), "{outside:?}");
+}
+
 #[test]
 fn library_files_do_not_form_a_cycle() {
     let index = standard_index();

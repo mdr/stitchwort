@@ -477,6 +477,11 @@ impl LibraryIndex {
     /// The file that declares the definition with full path `path`, or the
     /// declaration it was generated for (`Std.Map.decEq.%match1` is
     /// `Std.Map.decEq`'s): `None` for a path outside the library.
+    ///
+    /// Matching by prefix can't take a program's declaration for the
+    /// library's: every name here starts `Std.`, and a program can neither
+    /// name a namespace `Std` nor declare into one (`E-STD-NAMESPACE`), so
+    /// no prefix of a program's path is a library name (SW-6396).
     pub fn owner_of_path(&self, path: &str) -> Option<usize> {
         let mut path = path;
         loop {
