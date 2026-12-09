@@ -6,8 +6,9 @@
 //! together with a fingerprint of what checking it gave. For theorems the
 //! list decides (stage 4, SW-6401): a proof record is filed under the hash
 //! of the list its check wrote, and found only when every answer on that
-//! list holds (`proof_record.rs`, `filed_under`). For every other
-//! component the list is still only compared.
+//! list holds (`proof_record.rs`, `filed_under`); for every other
+//! component, so does its definition record (stage 5, SW-6402:
+//! `def_record.rs`).
 //!
 //! **What is counted.** Before a component is checked, the list written
 //! for its source last time (filed under its own text: the build, the
@@ -15,12 +16,12 @@
 //! its start) is looked up and each question asked of the session as it
 //! stands. If every answer is the recorded one, the list *would have hit*.
 //! When it would have, and the component is then elaborated anyway (its
-//! proof record missed, or it isn't a theorem), the fresh result is
+//! record missed or couldn't be written, or verify mode), the fresh result is
 //! compared with the recorded fingerprint: equal is `agree`, different is
 //! `differ`, a recorder bug (a read the recorder missed, or an answer that
 //! covers too little), counted at no cost because the elaboration happened
-//! regardless. `would hit` with `agree` is what reusing definitions on
-//! their lists would gain; `replayed` counts the proofs that did reuse.
+//! regardless. `replayed` counts the components that were reused from
+//! their proof or definition record.
 //!
 //! **The net** (§4.3): before a list is written, every declaration the
 //! component's terms mention from before it must be on it (read through
@@ -201,6 +202,15 @@ pub(crate) struct ShadowPending {
     /// Where the helper keys' log was: a key added since is the
     /// component's own ([`Ask::HelperKey`] is answered as before it).
     helper_keys_at: usize,
+}
+
+impl ShadowPending {
+    /// The key the component's lists are kept under: its text, with the
+    /// build and the namespace. A definition record's key holds it
+    /// (`def_record.rs`).
+    pub(crate) fn text_key(&self) -> Key {
+        self.key
+    }
 }
 
 /// A list as written: its questions with answers, and the fingerprint.

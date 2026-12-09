@@ -1057,8 +1057,9 @@ unit too, beside the namespace entry. Everything is in
   except that a component of plain theorems (those `cache::may_defer`
   defers) looks up a record once its statements are checked
   (`Elaborator::proof_record_start`, called from `group_checked` in
-  `crates/elab/src/lib.rs`). Definitions, statements, recursive and
-  `decreasing` theorems are always checked fresh.
+  `crates/elab/src/lib.rs`). Statements are always checked fresh;
+  definitions and recursive theorems have definition records (SW-6402,
+  below).
 - **The key** (stage 4, SW-6401): the build and the modes; the members'
   parsed source, with positions measured from the component's start,
   where the record's positions are measured from (a comment moving a token
@@ -1122,6 +1123,61 @@ With the read lists deciding (SW-6401), a body edit to a definition no
 proof reads (`Description.mentions`, near the top of
 `Aoc.Year2026.Day07`): 6.52 s and 26 of 28 proofs elaborated before, 0.71 s
 and none elaborated after (release, one job, one run each).
+
+## As built: definition records (SW-6402)
+
+Stage 5 of [cache-end-state.md](cache-end-state.md) (D4023), switched on.
+Every component of a project namespace that a proof record doesn't take
+(data types, abilities, definitions, instances, rule sets, tests, and
+recursive or mutual theorems) is a cached unit too. The code is
+`crates/elab/src/cache/def_record.rs`, whose module doc is the reference.
+
+- **Where.** In the module loop (`crates/elab/src/module.rs`), right after
+  the component's read list is asked (`shadow_start`) and before it is
+  checked. On a hit, the record is replayed in place of the check;
+  everything after it in the namespace then sees what the record put back.
+- **What a record holds.** What checking the component wrote: its slice of
+  the session's logged tables and scope, cut at the component's start and
+  end, in the namespace entry's own format, with every position measured
+  from the component's start; which item declared each definition; the
+  imports it used; its warnings; the files it included and the questions
+  it asked about the namespace list. With a check cache, every component
+  starts a new journal generation, so the slice holds every key it wrote,
+  its own names included, and a read list's fingerprint doesn't depend on
+  what the components before it did.
+- **The key**: the build, the modes, the library and the compiler; the
+  namespace; the component's text (the read list's own text key); the
+  names its dependency pass found; and the hash of the read list that held,
+  as for proof records. A list with a hole gets no record; a list that
+  scanned asks the coarse question.
+- **Checks at every hit**: the seal, the declaration and data counts before
+  it, every declaration it mentions outside itself found, final, not an
+  assumption, not unfinished, with its interface hash; the included files
+  unchanged; the namespace-list answers unchanged. Then it is admitted
+  through the trusted admission, as namespace entries and proof records
+  are. A failed check rewinds and elaborates the component.
+- **Not recorded**: errors (D4022), and so anything with an error; a
+  component that loads a library file part way, writes a table the slice
+  doesn't cover, or holds a position outside its own text (a time function
+  or a helper placed elsewhere: 4 of 435 components in day 7's reach).
+- **Units** are `dr.<namespace>.<first member's name>`; the CLI store keeps
+  three per unit, so an edit and its undo both hit.
+- `check --verify-cache` elaborates every component and compares the
+  record it would write with the stored one (`def_verified`, `def_stale` on
+  the `check cache shadow:` line); a difference is `E-CACHE-STALE`.
+  `--recheck` elaborates everything; `--no-cache` reads and writes nothing.
+
+Measured (release, one job, one run each, a warm cache in `aoc/`, then the
+edit, then its undo), `check Aoc.Year2026.Day07`:
+
+| edit | before | after |
+|---|---|---|
+| `Constraint.linear` in `Aoc.Common` (`[equation] ++ []`) | 459 of 927 components elaborated, 6.78 s; undo 4.78 s | 51 elaborated (9 in `Aoc.Common`), 3.70 s; undo 6 elaborated, 1.66 s |
+| the `at` parser in `Aoc.Year2026.Day07` | 56 of 82 elaborated, 0.78 s; undo 0.73 s | 31 elaborated, 0.78 s; undo none, 0.65 s |
+
+`check --verify-cache` after a cold fill: 435 definition records verified,
+none stale. The tests are in
+`crates/driver/tests/projects/check_cache/def_records.rs`.
 
 ## An entry's layout (FORMAT 46; SW-4712, SW-4714, SW-4735)
 

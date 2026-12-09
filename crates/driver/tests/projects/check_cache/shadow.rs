@@ -257,8 +257,9 @@ fn a_changed_included_file_misses_only_its_reader() {
     clean(&[&dir, &cache]);
 }
 
-/// Proofs replayed from their record are counted apart: they asked
-/// nothing, so there is no fresh result to compare. Verifying the cache
+/// Components replayed from their record (here the two proofs and the
+/// definition) are counted apart: they asked nothing, so there is no fresh
+/// result to compare. Verifying the cache
 /// afterwards elaborates them all and compares every would-hit list with a
 /// fresh result, after the earlier components were checked in the same
 /// session.
@@ -277,8 +278,8 @@ theorem second: double 2 = 4 := byComputing
     checked(&dir, &cache);
     write_file(&dir, "src/P/A.sw", &format!("{text}\n-- a comment\n"));
     let warm = checked(&dir, &cache);
-    assert_eq!(warm.proof_hits, 2, "{warm:?}");
-    assert_eq!(warm.shadow_replayed, 2, "{warm:?}");
+    assert_eq!((warm.proof_hits, warm.def_hits), (2, 1), "{warm:?}");
+    assert_eq!(warm.shadow_replayed, 3, "{warm:?}");
     let verify = run_with(&dir, &cache, |s| s.elab.set_verify_cache(true));
     assert_eq!(verify.stats.shadow_replayed, 0, "{:?}", verify.stats);
     assert_eq!(verify.stats.shadow_would_hit, 3, "{:?}", verify.stats);

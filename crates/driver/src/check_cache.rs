@@ -20,8 +20,8 @@
 //!   process id, a counter for the process and the thread's id, so writers
 //!   in one process don't share one either.
 //! - **Eviction (D283).** Writing an entry deletes the unit's other entries
-//!   for this build, but for a proof record unit, whose newest few are
-//!   kept, one per key ([`PROOF_RECORDS_PER_UNIT`]); the first write of a
+//!   for this build, but for a proof or definition record unit, whose
+//!   newest few are kept, one per key ([`PROOF_RECORDS_PER_UNIT`]); the first write of a
 //!   run deletes entries of other builds that are more than a day old
 //!   (two builds may share a project folder, hence the grace period),
 //!   except each unit's newest entry, which a later build may carry over.
@@ -304,10 +304,19 @@ impl Store for CheckCache {
 const PROOF_RECORDS_PER_UNIT: usize = 3;
 
 /// How many entries of `unit` a build keeps (D283: one, the newest, but for
-/// proof records and read lists).
+/// proof and definition records and read lists).
 fn entries_kept(unit: &str) -> usize {
-    use stitchwort_elab::cache::{PROOF_RECORD_UNIT_PREFIX, READ_LIST_UNIT_PREFIX};
-    if unit.starts_with(PROOF_RECORD_UNIT_PREFIX) || unit.starts_with(READ_LIST_UNIT_PREFIX) {
+    use stitchwort_elab::cache::{
+        DEF_RECORD_UNIT_PREFIX, PROOF_RECORD_UNIT_PREFIX, READ_LIST_UNIT_PREFIX,
+    };
+    if [
+        PROOF_RECORD_UNIT_PREFIX,
+        DEF_RECORD_UNIT_PREFIX,
+        READ_LIST_UNIT_PREFIX,
+    ]
+    .iter()
+    .any(|p| unit.starts_with(p))
+    {
         PROOF_RECORDS_PER_UNIT
     } else {
         1

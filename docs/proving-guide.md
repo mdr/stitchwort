@@ -338,10 +338,11 @@ theorem, its hypotheses and the lemmas about the helper, as above.
    namespace takes about 0.25 s, a cold one seconds (agentic-proving.md §6).
    Hits are trusted without the kernel checking them again
    ([check-cache.md](proposals/check-cache.md), stage 3). Within a
-   namespace that changed, each theorem's proof is reused on its own when
-   nothing it read changed (its statement, and the definitions, lemmas,
-   names and instances its proof looked at), so editing a definition
-   re-checks only the proofs that read it, wherever they are. Use `--no-cache`
+   namespace that changed, each theorem's proof, and each definition, data
+   type, instance and test, is reused on its own when nothing it read
+   changed (the definitions, lemmas, names and instances it looked at), so
+   editing a definition re-checks only what read it, wherever that is.
+   Statements are always checked again. Use `--no-cache`
    to time a check, and if you suspect a stale answer.
    **After an update to Stitchwort** every entry is a miss for a plain
    `check`: the new build hasn't checked anything yet. `check --carry-over`
