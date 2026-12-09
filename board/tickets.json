@@ -1,5 +1,5 @@
 {
-  "next": 6361,
+  "next": 6363,
   "tickets": [
     {
       "id": 47,
@@ -48952,6 +48952,40 @@
     {
       "id": 6359,
       "title": "[Opus] A namespace entry's namespace-list questions depend on what the session loaded (Day07.Tests: 3 questions at --jobs 8, 110 at --jobs 1, about Aoc.Common.Proofs/Day07.Proofs theorems it doesn't import); find the loop asking about every loaded name and narrow it; also the coarse Scan answer includes library files loaded (differs worker vs session) (SW-6358 findings 1-2)",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "Merged 9 Dec. Extensions store their declaring namespace; own_extensions / visible_extension ask nothing of unseen extensions (Ask::Extensions); coarse Scan by library_reach; same_but_questions removed (verify byte-exact). Day 7 questions per entry e.g. Common.Proofs 138 -> 34, Tests 110/3 -> 3; between-session would_miss 121 -> 7. check_cache 156/156. Findings SW-6361, SW-6362. Model result: Opus, worked, 30 min (est. 40).",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": [
+        "013587977"
+      ]
+    },
+    {
+      "id": 6360,
+      "title": "[Opus] Cache shadow next scans on day 7: auto.rs:1681 (60 lists), reading.rs:360 (58), dot.rs:1734 (17), check.rs:1354 (13); and answers taken at component end (SW-6353 #10) causing the 7 remaining between-session misses; two lists per component (SW-6358 not done)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:performance",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6361,
+      "title": "[Opus] Proof-record key hashes loaded_library_files() (proof_record.rs:541), so a record written by a --jobs worker isn't found in another session (446 'no record under its key' in a --jobs 1 verify); key on library_reach instead, with a soundness argument (a real key, not shadow) and a test that records hit across sessions (SW-6359 finding 2)",
       "status": "doing",
       "agent": "",
       "where": "",
@@ -48966,14 +49000,14 @@
       "commits": []
     },
     {
-      "id": 6360,
-      "title": "[Opus] Cache shadow next scans on day 7: auto.rs:1681 (60 lists), reading.rs:360 (58), dot.rs:1734 (17), check.rs:1354 (13); and answers taken at component end (SW-6353 #10) causing the 7 remaining between-session misses; two lists per component (SW-6358 not done)",
+      "id": 6362,
+      "title": "[Sonnet] Shadow: 7 between-session misses on day 7 come from reads of declarations a namespace doesn't import (Day07.Description.%At%0, Std.Float.LessEq) that happen to be loaded, likely instance search or kernel read mark touching every loaded candidate; ask by closure/reach. Also E-EXTENSION suggestions list whichever extenders happen to be loaded (SW-6359 findings 1, 4)",
       "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
-        "kind:performance",
-        "impact:medium"
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "performance",
       "body": "",
