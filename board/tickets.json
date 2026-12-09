@@ -1,5 +1,5 @@
 {
-  "next": 6364,
+  "next": 6366,
   "tickets": [
     {
       "id": 47,
@@ -49008,7 +49008,7 @@
     {
       "id": 6362,
       "title": "[Sonnet] Shadow: 7 between-session misses on day 7 come from reads of declarations a namespace doesn't import (Day07.Description.%At%0, Std.Float.LessEq) that happen to be loaded, likely instance search or kernel read mark touching every loaded candidate; ask by closure/reach. Also E-EXTENSION suggestions list whichever extenders happen to be loaded (SW-6359 findings 1, 4)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -49016,10 +49016,12 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Merged 9 Dec. earlier_candidates (auto.rs) enumeration under pause_reads + note_scan; test parallel::read_lists_do_not_name_declarations_a_namespace_cannot_see (54685 vs 204519 bytes before). Day 7's 7 misses didn't reproduce on current main (0 before/after). E-EXTENSION suggestion text not done: listing every project namespace changes error text (a wording call; parked). Findings SW-6364, SW-6365. Model result: Sonnet, worked, 33 min (est. 35).",
       "created": "2026-12-09",
       "updated": "2026-12-09",
-      "commits": []
+      "commits": [
+        "bb9ba8081"
+      ]
     },
     {
       "id": 6363,
@@ -49038,6 +49040,38 @@
       "commits": [
         "5da834447"
       ]
+    },
+    {
+      "id": 6364,
+      "title": "[Opus] Three driver parallel:: tests fail on main (9 Dec; seen by SW-6362, fail without its change too): a_load_without_proofs_holds_all_but_the_proofs_and_never_reaches_a_command_that_reads_them (L-UNUSED-IMPORT hint for Iff in Par.Facts, as SW-6363), four_jobs_report_and_write_what_one_job_does (trip-journal: 'entries differ with interface jobs' — possibly tonight's cache work), statements_first_a_false_promise_never_reaches_a_checked_and_a_fixed_proof_is_reused; find the commit for each, fix",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6365,
+      "title": "[Opus] Shadow lists and result fingerprints differ between sessions where a library definition is made or loaded on demand (Std.Array.toList / Std.List.get in Common.Grid.lookup; Std.Int.subNatNat.time in coordsMinusTimeAtMost): whether it exists depends on who made it first; would show as false would_miss or differ (SW-6362 findings 2-3)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
     }
   ]
 }
