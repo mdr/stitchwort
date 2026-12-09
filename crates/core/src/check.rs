@@ -2905,9 +2905,11 @@ fn install_group(
     match bodies(&g.ev(), members) {
         Ok(bodies) => {
             for ((id, _), body) in members.iter().zip(bodies) {
+                let arity = g.env.def(*id).arity;
+                let lift_leaf =
+                    arity > 0 && crate::value::has_lift_leaf(&g.ev(), body.peel_lams(arity));
                 let def = &mut g.env.defs_mut()[id.0];
-                def.lift_leaf =
-                    def.arity > 0 && crate::value::has_lift_leaf(body.peel_lams(def.arity));
+                def.lift_leaf = lift_leaf;
                 def.recursive = def.group.as_ref().is_none_or(|group| group.len() > 1)
                     || body
                         .subterms()

@@ -1720,6 +1720,9 @@ enum Frame {
         env: Env,
         stuck: Stuck,
     },
+    /// A quotient of a wrapped lift leaf of a case tree
+    /// ([`next_wrapped_lift`]). (Boxed: it's rare.)
+    WrappedLift(Box<WrappedLift>),
     /// The forced quotient argument of a `Quot.lift`.
     LiftForced {
         term: Rc<Term>,
@@ -1998,6 +2001,26 @@ struct FieldOf {
     then: FieldUse,
 }
 
+/// What a [`Frame::WrappedLift`] waits for: the quotient of lift field
+/// `field` of wrapped lift leaf `term` ([`next_wrapped_lift`]), in `env`,
+/// of the case tree `stuck` names, at `stage`.
+struct WrappedLift {
+    term: Rc<Term>,
+    env: Env,
+    stuck: Stuck,
+    field: usize,
+    stage: WrappedStage,
+}
+
+/// How far a [`WrappedLift`]'s quotient is: evaluated next, then forced,
+/// then, if it was a folded call, unfolded (once, as `Frame::LiftReady`).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum WrappedStage {
+    Quotient,
+    Forced,
+    Ready,
+}
+
 /// A stuck `J` waiting for its base: the head and spine of its proof, its
 /// motive, its result's mark and its ends.
 type StuckJ = (Head, Spine, Value, ProofMark, Option<Box<Ends>>);
@@ -2224,6 +2247,29 @@ fn run_on(g: &Ev, mut control: Control, mut stack: Stack) -> Result<Value> {
                                 env: env.clone(),
                                 stuck,
                             },
+                        )?;
+                        Control::Eval(q, env)
+                    }
+                    // A constructor around a `Quot.lift` (a wrapped lift
+                    // leaf) counts as a case on each such lift's quotient:
+                    // stuck on any, its definition stays folded; on
+                    // `Quot.mk`s, it's evaluated as usual.
+                    Term::Ctor(..)
+                        if matches!(&stuck, Some((id, _, true)) if folds_on_lift(g, *id))
+                            && let Some(field) = next_wrapped_lift(g, &node, 0) =>
+                    {
+                        let q = wrapped_quotient(&node, field);
+                        let env: Env = env.into();
+                        push(
+                            g,
+                            &mut stack,
+                            Frame::WrappedLift(Box::new(WrappedLift {
+                                term: node.clone(),
+                                env: env.clone(),
+                                stuck,
+                                field,
+                                stage: WrappedStage::Quotient,
+                            })),
                         )?;
                         Control::Eval(q, env)
                     }
@@ -2798,6 +2844,33 @@ fn resume(g: &Ev, frame: Frame, value: Value, stack: &mut Stack) -> Result<Contr
                 None => quot_args(g, term, env, Vec::new(), Some(value), stack)?,
             }
         }
+        Frame::WrappedLift(mut w) if w.stage == WrappedStage::Quotient => {
+            w.stage = WrappedStage::Forced;
+            push(g, stack, Frame::WrappedLift(w))?;
+            Control::Force(value)
+        }
+        // A folded call is taken apart: it unfolds.
+        Frame::WrappedLift(mut w) if w.stage == WrappedStage::Forced && folded_call(g, &value) => {
+            w.stage = WrappedStage::Ready;
+            unfold_for(g, stack, value, Frame::WrappedLift(w))?
+        }
+        Frame::WrappedLift(mut w) => {
+            if quot_mk_rep(&value).is_none() {
+                stuck_tree(g, stack, w.stuck)?
+            } else if let Some(field) = next_wrapped_lift(g, &w.term, w.field + 1) {
+                let q = wrapped_quotient(&w.term, field);
+                let env = w.env.clone();
+                w.field = field;
+                w.stage = WrappedStage::Quotient;
+                push(g, stack, Frame::WrappedLift(w))?;
+                Control::Eval(q, env)
+            } else {
+                // Every lift computes: the constructor, evaluated as usual
+                // (its quotients again, which are values by now in the
+                // usual case, a parameter's field).
+                Control::Eval(w.term, w.env)
+            }
+        }
         Frame::LetBody { term, env } => {
             let Term::Let(_, _, _, body, _, _) = &*term else {
                 unreachable!("a `LetBody` frame is for a `let`")
@@ -3316,6 +3389,7 @@ fn resume_rare(g: &Ev, frame: Frame, value: Value, stack: &mut Stack) -> Result<
         | Frame::LiftQuotient { .. }
         | Frame::LiftForced { .. }
         | Frame::LiftReady { .. }
+        | Frame::WrappedLift(..)
         | Frame::LetBody { .. }
         | Frame::PiDomain { .. }
         | Frame::ProjOf(..)
@@ -4983,9 +5057,10 @@ fn folds_on_lift(g: &Ev, id: DefId) -> bool {
 }
 
 /// Whether case tree `tree` (a definition's body under its parameters) has a
-/// `Quot.lift` leaf: what [`folds_on_lift`] looks for, and what the machine's
-/// tree walk treats as a case.
-pub(crate) fn has_lift_leaf(tree: &Term) -> bool {
+/// `Quot.lift` leaf, bare or wrapped ([`next_wrapped_lift`]): what
+/// [`folds_on_lift`] looks for, and what the machine's tree walk treats as a
+/// case.
+pub(crate) fn has_lift_leaf(g: &Ev, tree: &Term) -> bool {
     let mut pending = vec![tree];
     while let Some(t) = pending.pop() {
         match t.strip_loc() {
@@ -4999,10 +5074,46 @@ pub(crate) fn has_lift_leaf(tree: &Term) -> bool {
             Term::Quot(QuotForm::Lift, args, _, _) if args.len() == QuotForm::Lift.arity() => {
                 return true;
             }
+            t @ Term::Ctor(..) if next_wrapped_lift(g, t, 0).is_some() => return true,
             _ => {}
         }
     }
     false
+}
+
+/// For a leaf `leaf` of a case tree that is a wrapped `Quot.lift` leaf, the
+/// first of its lift fields from field `from` on. A wrapped leaf is a
+/// constructor of a data type with one constructor and no indices (a
+/// record, typically) with a field that is a data `Quot.lift` applied to all
+/// its arguments: `{ raw = Quot.lift f h m.raw }`. It counts as a case on
+/// each such lift's quotient, as a bare lift leaf counts as a case on its
+/// one (docs/core.md, "Unfolding policy"); fields that are proofs don't.
+/// Only this level: a field that is a call of a lift-leaf definition
+/// doesn't make the constructor a leaf.
+pub(crate) fn next_wrapped_lift(g: &Ev, leaf: &Term, from: usize) -> Option<usize> {
+    let Term::Ctor(d, _, fields) = leaf else {
+        return None;
+    };
+    let data = g.data(*d);
+    if data.ctors.len() != 1 || !data.indices.is_empty() {
+        return None;
+    }
+    (from..fields.len()).find(|&i| {
+        matches!(fields[i].strip_loc(), Term::Quot(QuotForm::Lift, args, _, mark)
+            if args.len() == QuotForm::Lift.arity() && !mark.is_proof())
+    })
+}
+
+/// The quotient argument of field `field` of constructor `leaf`, a lift
+/// ([`next_wrapped_lift`]).
+fn wrapped_quotient(leaf: &Term, field: usize) -> Rc<Term> {
+    let Term::Ctor(_, _, fields) = leaf else {
+        unreachable!("a wrapped lift leaf is a constructor")
+    };
+    let Term::Quot(QuotForm::Lift, args, _, _) = fields[field].strip_loc() else {
+        unreachable!("checked by next_wrapped_lift")
+    };
+    args[5].clone()
 }
 
 /// A dictionary left folded by name, unfolded until it isn't one (its body
