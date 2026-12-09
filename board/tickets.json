@@ -49509,7 +49509,7 @@
     {
       "id": 6388,
       "title": "[Opus] An own definition named like a default name (def not, def length) hides it as silently as a (..) import was hidden; extend SW-6327's note (hidden_by looks only at import and (..) levels) under D3671's logic (SW-6327 finding)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -49517,7 +49517,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Lane (Opus, 9 Dec): hidden_by also lists the default name an own definition hides: \"`not` here means `not`, which hides the default `Std.Bool.not`; write the full name for the other\". Own types named like a default (type Pair, type Int) left out to avoid noise (orchestrator's call; offered as a decision). `length` isn't a default name (only PRELUDE's types and `not`), so `def not` is the case. New example examples/reject/hidden-default-theorem.sw; no existing snapshot changed. Tests: rejected examples, rejected projects, test_files:: all pass. Commit 09194a1c2.",
       "created": "2026-12-09",
       "updated": "2026-12-09",
       "commits": []
