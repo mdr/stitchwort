@@ -987,8 +987,8 @@ impl Elaborator {
                 match self.scope.get(&format!("{}.{s}", d.key)) {
                     Some((Global::Def(id), _)) => eqs.push(id),
                     _ => {
-                        let why = (self.tables.equation_skips.iter().rev())
-                            .find(|(g, t, _)| *g == d.f && t == s)
+                        let why = (self.equation_skips_of(d.f).rev())
+                            .find(|(_, t, _)| t == s)
                             .map_or("it wasn't made".to_string(), |x| x.2.clone());
                         return skip(format!(
                             "its case `{}` has no equation `{}.{s}`: {why}",

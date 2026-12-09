@@ -438,6 +438,119 @@ theorem zzother: 1 + 1 = 2 := byComputing
     clean(&[&dir, &cache]);
 }
 
+/// The same source in another session: `P.B` elaborated the first time
+/// and replayed from its entry the second, with `P.A`'s entry and proof
+/// records gone so that `P.A` is checked again. Every list must hit and
+/// agree, and `--verify-cache` then too: an answer says what a reader
+/// sees, not how the session came by it. (The two-jobs case, where the
+/// answers did differ, is `parallel::read_lists_hit_in_another_session_with_the_same_source`.)
+#[test]
+fn another_session_with_the_same_source_hits_every_list() {
+    let a = "namespace P.A
+
+import P.B (..)
+
+def zzget (p: Zzpoint): Nat := p.zzx
+
+theorem zzuses: 1 + 1 = 2 := zzbTwo
+
+theorem zzgot: zzget { zzx = 1, zzy = 2 } = 1 := byComputing
+";
+    let b = "namespace P.B
+
+def zzpick: Bool -> Nat
+  | True => 1
+  | False => 0
+
+theorem zzbTwo: 1 + 1 = 2 := byComputing
+
+type Zzpoint = { zzx: Nat, zzy: Nat }
+";
+    let dir = temp_project("shadow-session", &[("src/P/A.sw", a), ("src/P/B.sw", b)]);
+    let cache = temp_dir("shadow-session-cache");
+    let cold = checked(&dir, &cache);
+    assert_eq!(cold.shadow_written, 6, "{cold:?}");
+    let mut gone = 0;
+    for entry in walk(&cache) {
+        let name = entry.to_string_lossy().to_string();
+        if name.contains("-ns.P.A-") || name.contains("-pr.P.A.") {
+            std::fs::remove_file(&entry).unwrap();
+            gone += 1;
+        }
+    }
+    assert!(gone >= 1, "no entry for P.A");
+    let warm = checked(&dir, &cache);
+    assert_eq!(warm.namespace_hits, 1, "P.B from its entry: {warm:?}");
+    assert_eq!(shadow(&warm), (3, 3, 0, 0), "{warm:?}");
+    let verify = run_with(&dir, &cache, |s| s.elab.set_verify_cache(true));
+    assert_eq!(shadow(&verify.stats), (6, 6, 0, 0), "{:?}", verify.stats);
+    assert_verifies(&dir, &cache);
+    clean(&[&dir, &cache]);
+}
+
+/// The abilities table is one question, `Abilities`, answered with the
+/// table as it was before the component (SW-6358; a scan before). A body
+/// edited above a definition that performs an ability leaves its list
+/// hitting; a new ability above it makes it miss.
+#[test]
+fn abilities_are_asked_as_a_table_not_scanned() {
+    let text = "namespace P.A
+
+ability Zzlog where
+  zzsay: Text → {Zzlog} ()
+
+def zzfiller (n: Nat): Nat := n + 41
+
+def zzgreet: {Zzlog} () := zzsay \"hi\"
+";
+    let dir = project("shadow-abilities", text);
+    let cache = temp_dir("shadow-abilities-cache");
+    checked(&dir, &cache);
+    let edited = text.replace("n + 41", "41 + n");
+    write_file(&dir, "src/P/A.sw", &edited);
+    let warm = checked(&dir, &cache);
+    // `Zzlog` and `zzgreet` would hit; `zzfiller`'s text changed.
+    assert_eq!(shadow(&warm), (2, 2, 0, 1), "{warm:?}");
+    let other = edited.replace(
+        "def zzgreet",
+        "ability Zzother where\n  zzping: () → {Zzother} ()\n\ndef zzgreet",
+    );
+    write_file(&dir, "src/P/A.sw", &other);
+    let warm = checked(&dir, &cache);
+    // `Zzlog` and `zzfiller` would hit; `zzgreet` read the abilities,
+    // which changed; `Zzother` is new.
+    assert_eq!(shadow(&warm), (2, 2, 1, 1), "{warm:?}");
+    assert_verifies(&dir, &cache);
+    clean(&[&dir, &cache]);
+}
+
+/// Generating a definition's equations asks which of them were recorded
+/// as skipped, `Skips` of the definition (SW-6358; a scan of every
+/// definition's before): a body edited above it leaves its list hitting.
+#[test]
+fn skipped_equations_are_asked_of_their_definition() {
+    let text = "namespace P.A
+
+def zzfiller (n: Nat): Nat := n + 41
+
+def zzpick (n: Nat): Nat := match n with
+  | 0 => 1
+  | _ => 2
+
+theorem zzpicked: zzpick 0 = 1 := byComputing
+";
+    let dir = project("shadow-skips", text);
+    let cache = temp_dir("shadow-skips-cache");
+    checked(&dir, &cache);
+    write_file(&dir, "src/P/A.sw", &text.replace("n + 41", "41 + n"));
+    let warm = checked(&dir, &cache);
+    // `zzpick` and `zzpicked` would hit; `zzfiller`'s text changed.
+    let (hit, _, missed, new) = shadow(&warm);
+    assert_eq!((hit, missed, new), (2, 0, 1), "{warm:?}");
+    assert_verifies(&dir, &cache);
+    clean(&[&dir, &cache]);
+}
+
 /// Every file under `dir`.
 fn walk(dir: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();

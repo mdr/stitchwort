@@ -100,6 +100,12 @@ impl<T> GrowVec<T> {
         self.rows.len()
     }
 
+    /// Every row, not noted: for an accessor that notes a question of its
+    /// own ([`super::tables::Abilities`]), and for the shadow's answers.
+    pub(crate) fn rows_unrecorded(&self) -> &[T] {
+        &self.rows
+    }
+
     /// The rows pushed since `m`.
     pub(crate) fn since(&self, m: usize) -> &[T] {
         &self.rows[m..]

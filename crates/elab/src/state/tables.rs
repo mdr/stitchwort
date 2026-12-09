@@ -45,7 +45,7 @@ pub(crate) struct Tables {
     /// The tests declared, in the order they run.
     pub(crate) tests: GrowVec<TestDecl>,
     /// The abilities declared; `Global::Ability(i)` is the `i`th.
-    pub(crate) abilities: GrowVec<AbilityInfo>,
+    pub(crate) abilities: Abilities,
     /// Every lifted helper so far, with its `match`, for naming the `match`
     /// in diagnostics instead of the helper (`Elaborator::explain_lifted`).
     /// A row whose helper is named `….%matchN` and isn't a theorem or an
@@ -151,6 +151,67 @@ pub(crate) struct Tables {
     pub(crate) namespace_defs: BTreeMap<String, Range<usize>>,
     /// How many definitions the prelude made.
     pub(crate) prelude_defs: usize,
+}
+
+/// The abilities table: a [`GrowVec`] whose every read is one question to
+/// the read recorder, [`crate::reads::Ask::Abilities`], answered with the
+/// whole table (`cache/shadow.rs`), rather than a scan. Abilities are few
+/// and rarely added, and every reader looks an ability up by index or by
+/// its operation type, so the table changing is what can change a read.
+#[derive(Default)]
+pub(crate) struct Abilities(GrowVec<AbilityInfo>);
+
+impl std::ops::Deref for Abilities {
+    type Target = [AbilityInfo];
+    fn deref(&self) -> &[AbilityInfo] {
+        crate::reads::note(|| crate::reads::Ask::Abilities, || [0; 32]);
+        self.0.rows_unrecorded()
+    }
+}
+
+impl Abilities {
+    pub(crate) fn push(&mut self, row: AbilityInfo) {
+        self.0.push(row);
+    }
+
+    /// How many abilities there are: not a read of any.
+    pub(crate) fn count(&self) -> usize {
+        self.0.count()
+    }
+
+    /// Every row, not noted: for the shadow's answer.
+    pub(crate) fn rows_unrecorded(&self) -> &[AbilityInfo] {
+        self.0.rows_unrecorded()
+    }
+}
+
+impl Table for Abilities {
+    type Mark = usize;
+    type Rows = Vec<AbilityInfo>;
+
+    fn mark(&self, ids: Ids) -> usize {
+        self.0.mark(ids)
+    }
+
+    fn rewind(&mut self, m: &usize) {
+        self.0.rewind(m);
+    }
+
+    fn encode_since(&self, m: &usize, e: &mut Encoding<'_>) -> Result<(), String> {
+        self.0.encode_since(m, e)
+    }
+
+    fn decode(b: &mut Body<'_>) -> Read<Vec<AbilityInfo>> {
+        GrowVec::<AbilityInfo>::decode(b)
+    }
+
+    fn replay(&mut self, rows: Vec<AbilityInfo>, owners: &Owners) {
+        self.0.replay(rows, owners);
+    }
+
+    fn dump(&self, name: &str, out: &mut String) {
+        self.0.dump(name, out);
+    }
 }
 
 /// Where [`Tables`] are: for a rewind, or for the rows a unit's check

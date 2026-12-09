@@ -1667,3 +1667,67 @@ fn two_jobs_write_and_compare_read_lists() {
     assert!(hits >= 2 && agreed == hits, "{main:?} {workers:?}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The same source in two sessions: two jobs, where `Par.A`'s worker
+/// holds `Par.B` from its interface entry (its theorems stated, their
+/// proofs left to another job), then one job with `Par.A`'s entry and
+/// proof records gone, so that `Par.A` is checked again beside a `Par.B`
+/// replayed whole. Every list `Par.A` wrote must hit: an answer says what a
+/// reader sees, not how the session came by it (SW-6358: the `stated`
+/// mark, and rows written by load-order number, made day 7's
+/// `--verify-cache` count 2 `differ` and 487 misses on unchanged source).
+#[test]
+fn read_lists_hit_in_another_session_with_the_same_source() {
+    let files = MemoryFiles {
+        files: [
+            ("stitchwort.yaml".to_string(), CONFIG.to_string()),
+            (
+                "src/Par/A.sw".to_string(),
+                "namespace Par.A\n\nimport Par.B (..)\n\ndef zzget (p: Zzpoint): Nat := p.zzx\n\n\
+                 theorem zzuses: 1 + 1 = 2 := zzbTwo\n\n\
+                 theorem zzgot: zzget { zzx = 1, zzy = 2 } = 1 := byComputing\n"
+                    .to_string(),
+            ),
+            (
+                "src/Par/B.sw".to_string(),
+                "namespace Par.B\n\ntheorem zzbTwo: 1 + 1 = 2 := byComputing\n\n\
+                 type Zzpoint = { zzx: Nat, zzy: Nat }\n"
+                    .to_string(),
+            ),
+        ]
+        .into_iter()
+        .collect(),
+        reversed: false,
+    };
+    let dir = temp_dir("shadow-two-sessions");
+    let kept = Kept::Dir(dir.clone());
+    let cold = check(&files, &kept, 2, None, Load::Diagnostics);
+    assert!(cold.report.starts_with("accepted true"), "{}", cold.report);
+    fn gone(dir: &Path) -> usize {
+        let mut n = 0;
+        for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let path = entry.path();
+            let name = path.to_string_lossy().to_string();
+            if path.is_dir() {
+                n += gone(&path);
+            } else if name.contains("-ns.Par.A-") || name.contains("-pr.Par.A.") {
+                std::fs::remove_file(&path).unwrap();
+                n += 1;
+            }
+        }
+        n
+    }
+    assert!(gone(&dir) >= 1, "no entry for Par.A");
+    let warm = check(&files, &kept, 1, None, Load::Diagnostics);
+    let (main, workers) = (&warm.stats, &warm.fill.stats);
+    assert_eq!(main.shadow_differ + workers.shadow_differ, 0);
+    assert_eq!(
+        (
+            main.shadow_would_hit + workers.shadow_would_hit,
+            main.shadow_would_miss + workers.shadow_would_miss,
+        ),
+        (3, 0),
+        "{main:?} {workers:?}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

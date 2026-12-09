@@ -28,6 +28,48 @@
 //! definition and data type whole, with its rows, the names declared, the
 //! instance rows written), its items' statuses and its diagnostics,
 //! positions left out ([`Elaborator::shadow_fingerprint`]).
+//!
+//! **The same in every session.** An answer and a fingerprint describe
+//! what a reader sees, never how the session came by it, so that the same
+//! source gives the same lists whichever other namespaces a session holds,
+//! whether a dependency was elaborated or loaded from its entry, and in a
+//! `--jobs` worker or not: rows name declarations by path, not by load
+//! order, with no positions (`dump::by_path`), and a theorem's `stated` and
+//! `unproved` marks are left out (SW-6358: with them, day 7's
+//! `--verify-cache` counted 2 `differ` and 487 misses on unchanged source).
+//!
+//! **Tables asked whole rather than scanned** (SW-6358). Two tables not
+//! keyed by a declaration are each one question, answered from the rows
+//! there were when the component started (both only grow, and nothing
+//! rewrites a row, so those rows are the same at the end; the rows the
+//! component pushed itself are its own output):
+//!
+//! - [`Ask::Abilities`], every read of the abilities table
+//!   (`state::tables::Abilities`' `Deref`; `effects.rs`' `decode`, which
+//!   finds an ability by its operation type, and `ability_label`, by
+//!   index, were day 7's scans). The answer is every row in order, each
+//!   field whole with declarations by path, so any read of any row is
+//!   covered; the declarations a row names are read through the kernel's
+//!   mark when the reader uses them. Adding an ability anywhere before
+//!   the component changes it; nothing else does.
+//! - [`Ask::Skips`] of a definition's path, every read of
+//!   `equation_skips` (`Elaborator::equation_skips_of`, the only
+//!   accessor: generating equations at `equations.rs`, which asks whether
+//!   a suffix was already said skipped, the induction principle's reason in
+//!   `equations/induct.rs`, and `E-NO-EQUATION`'s reasons in
+//!   `equations.rs` and `equation_notes.rs`). Each reader filters the
+//!   table by that one definition, so the answer, its rows' suffixes and
+//!   reasons in order, covers everything it reads. A definition's
+//!   equations are made once, by its own component or on demand
+//!   (`Made`), so for a component's own definition the rows before it
+//!   are none, and they change only when an earlier component made a
+//!   library definition's equations first.
+//!
+//! And one scan made a row read: `L-UNUSED-ABILITY`'s test of whether a
+//! definition is an interface's method (`lint_unused_ability.rs`) looks
+//! through the interfaces declaring it (`Tables::interfaces_declaring`),
+//! a read of the definition: a method is declared with its interface, so
+//! which interface lists it is fixed once the definition is.
 
 use std::collections::BTreeMap;
 
@@ -37,7 +79,7 @@ use stitchwort_syntax::ast::Decl;
 
 /// Part of every list's key: a change to what a list holds, or to what
 /// the recorder records, bumps it.
-const SHADOW_FORMAT: u32 = 2;
+const SHADOW_FORMAT: u32 = 3;
 
 /// The prefix of a list's unit.
 const UNIT_PREFIX: &str = "sh.";
@@ -60,6 +102,11 @@ pub(crate) struct ShadowPending {
     /// answered as it was before (`Scope::answer_before`).
     names_at: crate::scope::NamesAt,
     instances_at: usize,
+    /// How many abilities and skipped equations there were at the start:
+    /// [`Ask::Abilities`] and [`Ask::Skips`] are answered from the rows
+    /// before these, which no component changes (the tables only grow).
+    abilities_at: usize,
+    skips_at: usize,
 }
 
 /// A list as written: its questions with answers, and the fingerprint.
@@ -108,6 +155,8 @@ fn put_ask(out: &mut Vec<u8>, ask: &Ask) {
         Ask::AbstractHomes => (19, "", 0),
         Ask::Aliases(f) => (20, "", *f),
         Ask::Made(k) => (21, k.as_str(), 0),
+        Ask::Abilities => (22, "", 0),
+        Ask::Skips(s) => (23, s, 0),
     };
     out.push(tag);
     out.extend_from_slice(&(n as u32).to_le_bytes());
@@ -171,6 +220,8 @@ impl Cursor<'_> {
             19 => Ask::AbstractHomes,
             20 => Ask::Aliases(n),
             21 => Ask::Made(s),
+            22 => Ask::Abilities,
+            23 => Ask::Skips(s),
             _ => return None,
         })
     }
@@ -291,6 +342,8 @@ impl Elaborator {
             includes_from: self.unit.include_trace.borrow().len(),
             names_at: self.scope.names_at(),
             instances_at: self.tables.instances.rows().position(),
+            abilities_at: self.tables.abilities.count(),
+            skips_at: self.tables.equation_skips.count(),
         };
         match found {
             None => self.session.cache_stats.shadow_no_list += 1,
@@ -403,6 +456,15 @@ impl Elaborator {
         // Noted where the reader can't answer it: answered now.
         if let Some(answer) = asked.get_mut(&Ask::AbstractHomes) {
             *answer = self.shadow_answer(&Ask::AbstractHomes, &[0; 32]);
+        }
+        // Noted unanswered, and answered from the rows there were before
+        // the component: the ones it pushed are its own.
+        for (ask, answer) in asked.iter_mut() {
+            match ask {
+                Ask::Abilities => *answer = self.abilities_answer(pending.abilities_at),
+                Ask::Skips(path) => *answer = self.skips_answer(path, pending.skips_at),
+                _ => {}
+            }
         }
         for (ask, answer) in asked.iter_mut() {
             if let Some(before) = self.scope.answer_before(ask, &pending.names_at) {
@@ -545,6 +607,8 @@ impl Elaborator {
                 homes.sort();
                 reads::answer_strs(homes.iter().map(String::as_str))
             }
+            Ask::Abilities => self.abilities_answer(self.tables.abilities.count()),
+            Ask::Skips(path) => self.skips_answer(path, self.tables.equation_skips.count()),
             Ask::HelperKey(k) => {
                 reads::answer_of([
                     &[u8::from(self.tables.helper_keys.contains_key(k.as_str()))][..],
@@ -575,7 +639,7 @@ impl Elaborator {
                 data_hash(g, d).ok().flatten(),
             ),
         };
-        let rows = self.tables.row_dump(key);
+        let rows = self.row_dump_by_path(key);
         let known = self.caches.unhashed.borrow().get(&key).copied();
         let unhashed = known.unwrap_or_else(|| {
             let found = unhashed(g, key, false);
@@ -610,6 +674,49 @@ impl Elaborator {
                 ])
             }
         }
+    }
+
+    /// Declaration `key`'s rows in the tables keyed by a declaration, the
+    /// same in every session that holds the same declarations: what they
+    /// mention by path, not by load-order number, and no positions
+    /// ([`dump::by_path`]).
+    fn row_dump_by_path(&self, key: HashKey) -> String {
+        dump::by_path(&self.session.paths, &self.kernel.env, || {
+            self.tables.row_dump(key)
+        })
+    }
+
+    /// [`Ask::Abilities`]' answer: the first `upto` abilities, in order
+    /// (an ability is read by its index), each with every field, its
+    /// declarations by path.
+    fn abilities_answer(&self, upto: usize) -> Key {
+        let g = &self.ev();
+        let rows = self.tables.abilities.rows_unrecorded();
+        let mut parts: Vec<String> = Vec::new();
+        for a in &rows[..upto.min(rows.len())] {
+            parts.extend([
+                a.name.clone(),
+                g.data(a.op_data).path().to_string(),
+                g.def(a.res).path().to_string(),
+                g.def(a.elim).path().to_string(),
+                a.ops.len().to_string(),
+            ]);
+            parts.extend(a.ops.iter().cloned());
+            parts.extend([a.order.0.to_string(), a.order.1.clone()]);
+        }
+        reads::answer_strs(parts.iter().map(String::as_str))
+    }
+
+    /// [`Ask::Skips`]' answer: the rows among the first `upto` skipped
+    /// equations whose definition has `path`, in order, each with its
+    /// suffix and reason.
+    fn skips_answer(&self, path: &str, upto: usize) -> Key {
+        let g = &self.ev();
+        let rows = self.tables.equation_skips.rows_unrecorded();
+        let found = (rows[..upto.min(rows.len())].iter())
+            .filter(|(f, ..)| &**g.def(*f).path() == path)
+            .flat_map(|(_, suffix, why)| [suffix.as_str(), why.as_str()]);
+        reads::answer_strs(found)
     }
 
     /// The coarse question's answer (§4.4): everything the namespace
@@ -677,7 +784,7 @@ impl Elaborator {
                 _ => part(b"no hash"),
             }
             part(&unhashed(g, HashKey::Def(id), true));
-            part(self.tables.row_dump(HashKey::Def(id)).as_bytes());
+            part(self.row_dump_by_path(HashKey::Def(id)).as_bytes());
         }
         for d in (base_datas..g.env.data_count()).map(DataId) {
             part(g.data(d).path().as_bytes());
@@ -686,7 +793,7 @@ impl Elaborator {
                 _ => part(b"no hash"),
             }
             part(&unhashed(g, HashKey::Data(d), true));
-            part(self.tables.row_dump(HashKey::Data(d)).as_bytes());
+            part(self.row_dump_by_path(HashKey::Data(d)).as_bytes());
         }
         for ask in self.scope.asks_written_since(&pending.names_at) {
             part(format!("{ask:?}").as_bytes());
@@ -742,7 +849,11 @@ impl codec::Refs for ByPath<'_> {
 /// data type the names of its parameters, indices, constructors and
 /// fields, and their marks. `whole` adds what only the component that
 /// made it needs compared, for the fingerprint: a definition's bodies and
-/// its `unfolding` list. Positions are left out.
+/// its `unfolding` list. Positions are left out, and so are a theorem's
+/// `stated` and `unproved` marks, which say how the session came by its
+/// proof (checked here, or loaded from a cache entry or left for another
+/// job) and not what a reader sees: to every reader it is the proved
+/// theorem. With them, the same theorem had two answers in two sessions.
 fn unhashed(g: &Ev, key: HashKey, whole: bool) -> Key {
     let mut w = Writer::default();
     let term = |w: &mut Writer, t: &Term| binder_names(g, w, t);
@@ -760,8 +871,6 @@ fn unhashed(g: &Ev, key: HashKey, whole: bool) -> Key {
                 def.export(),
                 def.param_default(),
                 def.proof_hidden(),
-                def.stated(),
-                def.unproved(),
                 def.assumption().is_some(),
             ] {
                 w.bool(flag);

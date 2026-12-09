@@ -2524,7 +2524,7 @@ impl Elaborator {
         // whose split the elaborated definition doesn't show is said here.
         for s in &suffixes {
             let made = self.scope.get(&format!("{key}.{s}")).is_some();
-            let said = (self.tables.equation_skips.iter()).any(|(g, t, _)| *g == f && t == s);
+            let said = self.equation_skips_of(f).any(|(_, t, _)| t == s);
             if !made && !said {
                 self.tables.equation_skips.push((
                     f,
@@ -8042,12 +8042,8 @@ pub(crate) fn no_equation(e: &Elaborator, name: &ast::Name) -> Option<Diagnostic
     };
     let why = match lazy {
         Some(why) => why,
-        None => e
-            .tables
-            .equation_skips
-            .iter()
-            .rev()
-            .find(|(g, s, _)| g == f && s == suffix)?
+        None => (e.equation_skips_of(*f).rev())
+            .find(|(_, s, _)| s == suffix)?
             .2
             .clone(),
     };
@@ -8074,6 +8070,20 @@ impl Elaborator {
     /// with the reason.
     pub fn equation_skips(&self) -> &[(DefId, String, String)] {
         &self.tables.equation_skips
+    }
+
+    /// The equations of `f` recorded as skipped, oldest first: one
+    /// question to the read recorder, [`crate::reads::Ask::Skips`] of
+    /// `f`'s path, rather than a scan of the whole table.
+    pub(crate) fn equation_skips_of(
+        &self,
+        f: DefId,
+    ) -> impl DoubleEndedIterator<Item = &(DefId, String, String)> + '_ {
+        crate::reads::note(
+            || crate::reads::Ask::Skips(self.kernel.def(f).path().to_string()),
+            || [0; 32],
+        );
+        (self.tables.equation_skips.rows_unrecorded().iter()).filter(move |(g, ..)| *g == f)
     }
 }
 
