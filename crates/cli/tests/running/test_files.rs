@@ -129,3 +129,38 @@ fn a_test_that_copies_an_array_says_which_definition_did() {
         "{stderr}"
     );
 }
+
+/// A failing test whose code calls a definition that hides an
+/// `import … (..)` says so, as the error of a failing theorem does: the
+/// definition below `twice` changes what it calls (SW-6387, SW-6327).
+#[test]
+fn a_failing_test_says_which_definition_hid_an_import() {
+    let dir = work_dir("hidden-import");
+    std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").expect("write");
+    std::fs::create_dir_all(dir.join("src")).expect("make the project");
+    std::fs::write(
+        dir.join("src/lib.sw"),
+        "namespace Lib\n\ndef helper (n: Nat): Nat := n + n\n",
+    )
+    .expect("write");
+    std::fs::write(
+        dir.join("src/app.sw"),
+        "namespace App\n\nimport Lib (..)\n\n\
+         def twice (n: Nat): Nat := helper n\n\n\
+         test \"twice\" := twice 2 == 4\n\n\
+         def helper (n: Nat): Nat := 0\n",
+    )
+    .expect("write");
+    let output = test(&dir, &[]);
+    let stdout = text(&output.stdout);
+    assert!(!output.status.success(), "{stdout}");
+    assert!(
+        stdout.contains(
+            "note: `twice` uses `helper`: `helper` here means `App.helper`, \
+             which hides `Lib.helper` (from an `import … (..)`); \
+             write the full name for the other"
+        ),
+        "{stdout}"
+    );
+    assert!(stdout.contains("right: 4"), "{stdout}");
+}

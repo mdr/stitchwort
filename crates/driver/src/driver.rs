@@ -1874,6 +1874,8 @@ pub struct Failure {
     pub part: Option<Part>,
     /// If that part is a comparison, its two sides.
     pub comparison: Option<Comparison>,
+    /// Which declarations hid an import from what the test uses (SW-6387).
+    pub notes: Vec<String>,
 }
 
 /// `range` in `text`, widened over the round brackets the parser leaves out
@@ -2329,6 +2331,7 @@ impl Session {
             return Some(Failure {
                 part: self.part(at),
                 comparison: Some(self.compare(op, &left, &right)),
+                notes: test.hidden_imports.clone(),
             });
         }
         let part = if probe.whole {
@@ -2343,7 +2346,11 @@ impl Session {
         if part.is_none() && comparison.is_none() {
             return None;
         }
-        Some(Failure { part, comparison })
+        Some(Failure {
+            part,
+            comparison,
+            notes: test.hidden_imports.clone(),
+        })
     }
 
     /// The comparison of the arm of a `match` that ran (SW-3736): `term` is

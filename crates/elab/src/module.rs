@@ -1449,30 +1449,10 @@ impl Elaborator {
         out
     }
 
-    /// Adds to the errors of `component` a note for each use, in it or in
-    /// the module's declarations it depends on, of a declaration of the
-    /// module that hides an import (D3671: the module's own names win over
-    /// a `(..)` import with no warning, so an error says which hid which).
-    /// A definition appended anywhere in the namespace can change what an
-    /// unchanged one above it calls, and a theorem about that one then
-    /// fails far from the cause (SW-6327).
-    fn note_hidden_imports(&mut self, component: &[usize], found: &mut [(usize, Diagnostic)]) {
-        const NOT_ABOUT_MEANING: &[&str] = &[
-            "E-UNKNOWN-NAME",
-            "E-FAILED-DEPENDENCY",
-            "E-USES-FAILED",
-            "E-PARSE",
-            "E-DUPLICATE",
-            "E-AMBIGUOUS",
-        ];
-        let about_meaning = |d: &Diagnostic| {
-            d.severity == Severity::Error
-                && !NOT_ABOUT_MEANING.contains(&d.code)
-                && !d.code.starts_with("E-IMPORT")
-        };
-        if !found.iter().any(|(_, d)| about_meaning(d)) {
-            return;
-        }
+    /// The notes [`Self::note_hidden_imports`] adds, for `component`: a
+    /// use, in it or in what it depends on, of a declaration that hides
+    /// an import. A failing test carries them too (SW-6387).
+    pub(crate) fn hidden_import_notes(&mut self, component: &[usize]) -> Vec<String> {
         let module = &self.unit.module;
         // Breadth first, so the nearest uses are noted first.
         let mut queue: Vec<usize> = component.to_vec();
@@ -1518,6 +1498,34 @@ impl Elaborator {
         self.unit.module.file = saved;
         // The nearest first, a few at most.
         notes.truncate(3);
+        notes
+    }
+
+    /// Adds to the errors of `component` a note for each use, in it or in
+    /// the module's declarations it depends on, of a declaration of the
+    /// module that hides an import (D3671: the module's own names win over
+    /// a `(..)` import with no warning, so an error says which hid which).
+    /// A definition appended anywhere in the namespace can change what an
+    /// unchanged one above it calls, and a theorem about that one then
+    /// fails far from the cause (SW-6327).
+    fn note_hidden_imports(&mut self, component: &[usize], found: &mut [(usize, Diagnostic)]) {
+        const NOT_ABOUT_MEANING: &[&str] = &[
+            "E-UNKNOWN-NAME",
+            "E-FAILED-DEPENDENCY",
+            "E-USES-FAILED",
+            "E-PARSE",
+            "E-DUPLICATE",
+            "E-AMBIGUOUS",
+        ];
+        let about_meaning = |d: &Diagnostic| {
+            d.severity == Severity::Error
+                && !NOT_ABOUT_MEANING.contains(&d.code)
+                && !d.code.starts_with("E-IMPORT")
+        };
+        if !found.iter().any(|(_, d)| about_meaning(d)) {
+            return;
+        }
+        let notes = self.hidden_import_notes(component);
         for (_, d) in found.iter_mut().filter(|(_, d)| about_meaning(d)) {
             for note in &notes {
                 if !d.notes.contains(note) {

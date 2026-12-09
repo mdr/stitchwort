@@ -303,6 +303,10 @@ impl Codec for TestDecl {
                 e.str(name);
             }
         }
+        e.w.usize(self.hidden_imports.len());
+        for note in &self.hidden_imports {
+            e.str(note);
+        }
     }
     fn decode(b: &mut Body<'_>) -> Read<Self> {
         let name = b.string()?;
@@ -311,6 +315,10 @@ impl Codec for TestDecl {
         let span = b.span()?;
         let probe = if b.r.bool()? { Some(b.probe(0)?) } else { None };
         let unfinished = if b.r.bool()? { Some(b.string()?) } else { None };
+        let mut hidden_imports = Vec::new();
+        for _ in 0..b.count()? {
+            hidden_imports.push(b.string()?);
+        }
         Ok(TestDecl {
             library: false,
             name,
@@ -319,6 +327,7 @@ impl Codec for TestDecl {
             span,
             probe,
             unfinished,
+            hidden_imports,
         })
     }
 }
