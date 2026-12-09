@@ -49122,7 +49122,7 @@
     {
       "id": 6368,
       "title": "[Sonnet] Export the proof-record unit prefix \"pr.\" from elab (UNIT_PREFIX in crates/elab/src/cache/proof_record.rs) and use it in check_cache.rs entries_kept, so the two cannot drift (SW-6366 finding)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -49130,7 +49130,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Lane (with SW-6379): prefix exported as elab cache::PROOF_RECORD_UNIT_PREFIX, used in driver entries_kept.",
       "created": "2026-12-09",
       "updated": "2026-12-09",
       "commits": []
@@ -49319,7 +49319,7 @@
     {
       "id": 6379,
       "title": "[Sonnet] Cache shadow: decreasing_equations finds f.%step/f.%unfoldStep by searching every definition by name (equations.rs ~2239); use a keyed lookup (a name index next to DeclPaths). Removes 2 of day 7's last 6 scans (SW-6372 finding)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -49327,7 +49327,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Lane: %step/%unfoldStep looked up by path (unit.path of the name; by-name fallback for another unit's key). Day 7 cold coarse lists 6 -> 4, verify-cache 927/927 agree. Test shadow::a_decreasing_definitions_step_is_asked_by_its_path (fails before: would_miss=1). Pre-existing failures noted: function_equations::branch_equations, a_plain_if_stays_a_bool_test_and_makes_no_plain_form.",
       "created": "2026-12-09",
       "updated": "2026-12-09",
       "commits": []
