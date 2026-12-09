@@ -147,8 +147,9 @@ pub struct LibraryIndex {
 /// to one that does, `dot.rs`), and a type can only be built from `T` once
 /// the file declaring `T` is loaded: a pending name never reaches the
 /// checker. So `x.f` needs `T.f`'s file only when `T`'s file is loaded or
-/// is being loaded with it. That is how a `List` program's `xs.size` stays
-/// clear of `Mod.size`.
+/// is being loaded with it; for a module, only when it is in the module's
+/// reach (`set_library_reach`), as its values come from there. That is how
+/// a `List` program's `xs.size` stays clear of `Mod.size`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DotTarget {
     /// The file declaring `T`: `None` for the built-in `Eq`, which no file
@@ -1498,9 +1499,38 @@ impl Elaborator {
         }
     }
 
-    /// Loads what a program's references need (files, and the files its
-    /// dot calls can reach given what will be loaded), and what those need,
-    /// in canonical order.
+    /// Loads the module's library reach (`set_library_reach`, from these
+    /// `needs`), in canonical order, and the equations its needs name.
+    ///
+    /// Not what the needs reach given what the session has loaded: a dot
+    /// call `x.f` whose `T.f` lives outside the reach, with `T`'s file
+    /// loaded by a namespace checked earlier that this one doesn't depend
+    /// on, would load `T.f`'s file in a whole-project check and not in a
+    /// check of the module alone (SW-6397). No value of the module's can
+    /// have type `T` then, so the file could change no result; but what it
+    /// declares (an ability, say) would be in the session's tables, and a
+    /// read list that asks of them would hit in one order and miss in the
+    /// other.
+    pub(crate) fn load_reach(&mut self, needs: &Needs) -> Result<(), Vec<Diagnostic>> {
+        let Some(lib) = &self.session.library else {
+            return Ok(());
+        };
+        let Some(reach) = &self.unit.module.library_reach else {
+            return self.load_needs(needs);
+        };
+        let roots: BTreeSet<usize> = (reach.iter().copied())
+            .filter(|&f| lib.state[f] != LoadState::Loaded)
+            .collect();
+        if !roots.is_empty() {
+            self.load_libraries(&roots)?;
+        }
+        self.ensure_equations(&needs.equations).map_err(|d| vec![d])
+    }
+
+    /// Loads what an expression's references need (files, and the files
+    /// its dot calls can reach given what will be loaded), and what those
+    /// need, in canonical order. A module loads its reach instead
+    /// ([`Elaborator::load_reach`]).
     pub(crate) fn load_needs(&mut self, needs: &Needs) -> Result<(), Vec<Diagnostic>> {
         let Some(lib) = &self.session.library else {
             return Ok(());
@@ -1515,11 +1545,13 @@ impl Elaborator {
         self.ensure_equations(&needs.equations).map_err(|d| vec![d])
     }
 
-    /// Sets the module's `library_reach` from its `needs`: the files they
-    /// ask for, with the files those need, as if nothing were loaded, and
-    /// those of the namespaces it depends on (their values can be the
-    /// module's). The same set however the module is reached. A project
-    /// namespace's is kept for the namespaces that depend on it.
+    /// Sets the module's `library_reach` from its `needs`: those of the
+    /// namespaces it depends on (their values can be the module's), and
+    /// the files its needs ask for, with the files those need, its dot
+    /// calls resolved against those and nothing else loaded. The same set
+    /// however the module is reached, whatever else the session has
+    /// loaded. A project namespace's is kept for the namespaces that depend
+    /// on it. [`Elaborator::load_reach`] loads exactly this set.
     pub(crate) fn set_library_reach(&mut self, needs: &Needs) {
         let Some(lib) = &self.session.library else {
             self.unit.module.library_reach = None;
@@ -1527,17 +1559,24 @@ impl Elaborator {
             return;
         };
         let index = &lib.index;
-        let roots = index.resolve_needs(needs, &|_| false);
-        let mut reach = index.closure(&roots, &|_| false);
+        let mut theirs = BTreeSet::new();
         let mut equations = needs.equations.clone();
         for namespace in self.unit.module.closure.iter().flatten() {
-            if let Some(theirs) = self.session.library_reach.get(namespace) {
-                reach.extend(theirs.iter().copied());
+            if let Some(reach) = self.session.library_reach.get(namespace) {
+                theirs.extend(reach.iter().copied());
             }
-            if let Some(theirs) = self.session.equation_reach.get(namespace) {
-                equations.extend(theirs.iter().cloned());
+            if let Some(reach) = self.session.equation_reach.get(namespace) {
+                equations.extend(reach.iter().cloned());
             }
         }
+        // A dot call reaches `T.f` when `T`'s file is in the module's own
+        // reach or a dependency's: a value of `T` can come from either
+        // (`a.f` with `a` from a namespace it imports), and from nowhere
+        // else.
+        let in_theirs = |f: usize| theirs.contains(&f);
+        let roots = index.resolve_needs(needs, &in_theirs);
+        let mut reach = index.closure(&roots, &in_theirs);
+        reach.extend(theirs.iter().copied());
         for &f in &reach {
             equations.extend(index.files[f].equation_needs.iter().cloned());
         }

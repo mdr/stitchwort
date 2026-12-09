@@ -502,7 +502,7 @@ impl Elaborator {
         }
         if !needs.files.is_empty() || !needs.dots.is_empty() || !needs.equations.is_empty() {
             let loaded = if self.library_stack_is_empty() {
-                self.load_needs(&needs)
+                self.load_reach(&needs)
             } else {
                 // A library file's own files load before it does, so this
                 // is a cycle, or a reference the analysis missed. (Its dot

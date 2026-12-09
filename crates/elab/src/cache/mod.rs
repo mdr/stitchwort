@@ -2160,7 +2160,7 @@ impl Elaborator {
             || !pre.needs.dots.is_empty()
             || !pre.needs.equations.is_empty()
         {
-            self.load_needs(&pre.needs).map_err(|ds| {
+            self.load_reach(&pre.needs).map_err(|ds| {
                 Miss::Late(format!(
                     "its library files don't load: {}",
                     ds.first().map_or("", |d| d.message.as_str())

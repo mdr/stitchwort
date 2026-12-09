@@ -125,10 +125,12 @@
 //! it wrote.
 //!
 //! **Library files load before the components** (SW-6375). A project
-//! namespace's library files load for its needs (`module.rs`' `load_needs`)
-//! before its first component's recorder starts, so every library
-//! declaration a component reads, but for the products above, is from
-//! before it and on its list with its content. A file loaded inside a component would be a scan
+//! namespace's library files, its reach and nothing else, whatever other
+//! namespaces the session has checked (`library.rs`' `load_reach`,
+//! SW-6397), load before its first component's recorder starts, so every
+//! library declaration a component reads, but for the products above, is
+//! from before it and on its list with its content. A file loaded inside a
+//! component would be a scan
 //! (`library.rs`' `load_library_file`).
 //!
 //! **The coarse question** ([`Elaborator::shadow_coarse_answer`]), which a

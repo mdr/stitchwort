@@ -1001,6 +1001,67 @@ type Zzpair = { zzleft: Nat, zzright: Nat }
     clean(&[&dir, &cache]);
 }
 
+/// A namespace loads its library reach, not what its dot calls reach
+/// given what the session has loaded (SW-6397). `P.B`'s `u.zzf` could
+/// mean `Zzt.zzf` (in `Zzy.sw`, with an ability) once `Zzt`'s file is
+/// loaded, which the unrelated `P.A` does; checked after it, `P.B` loaded
+/// `Zzy.sw` too, so `zzg`'s list, which asks of the abilities table, was
+/// written with an ability that a check of `P.B` alone doesn't have, and
+/// missed there.
+#[test]
+fn a_dot_call_loads_the_same_library_files_whatever_was_checked_before() {
+    let library = [
+        ("Zzx.sw", "--| X.\ntype Zzt = | MkZzt (n: Nat)\n"),
+        (
+            "Zzy.sw",
+            "--| Y.\ndef Zzt.zzf (t: Zzt): Nat := 7\n\n--| An ability.\nability Zzya where\n  zzgo: () → {Zzya} Nat\n",
+        ),
+        (
+            "Zzu.sw",
+            "--| U.\ntype Zzu = | MkZzu (n: Nat)\n\n--| F.\ndef Zzu.zzf (u: Zzu): Nat := 3\n\n--| An ability.\nability Zzua where\n  zzstop: () → {Zzua} Nat\n",
+        ),
+    ];
+    let a = "namespace P.A\n\nimport Std (Zzt)\n\ndef zza: Zzt := MkZzt 1\n";
+    let b = "namespace P.B
+
+import Std (Zzu, Zzua)
+
+def zzb (us: List Zzu): Nat := match us with
+  | [u, ..rest] => u.zzf
+  | [] => 0
+
+def zzg (n: Nat): {Zzua} Nat := if n == 3 then Zzua.zzstop() else 1
+";
+    let dir = temp_project("shadow-dot-reach", &[("src/P/A.sw", a), ("src/P/B.sw", b)]);
+    let cache = temp_dir("shadow-dot-reach-cache");
+    let run = |target: &Target| {
+        with_stack(STACK, || {
+            let mut session =
+                Session::with_library_files(&library, false, false).expect("a session");
+            session.use_check_cache(&cache);
+            let files = DiskFiles {
+                root: dir.to_path_buf(),
+            };
+            let loaded = session.load_project(&files, "p", target);
+            let checked = loaded.map(|l| l.checked).unwrap_or_default();
+            (session.elab.check_cache_stats(), checked)
+        })
+    };
+    let (both, checked) = run(&Target::Everything);
+    assert_eq!(checked, ["P.A", "P.B"], "{both:?}");
+    assert_eq!(both.shadow_written, 3, "{both:?}");
+    for entry in walk(&cache) {
+        let name = entry.to_string_lossy().to_string();
+        if name.contains("-ns.P.B-") || name.contains("-pr.P.B.") {
+            std::fs::remove_file(&entry).unwrap();
+        }
+    }
+    let (alone, checked) = run(&target(&["P.B"]));
+    assert_eq!(checked, ["P.B"], "{alone:?}");
+    assert_eq!(shadow(&alone), (2, 2, 0, 0), "{alone:?}");
+    clean(&[&dir, &cache]);
+}
+
 /// The coarse question covers the text of every library file the namespace
 /// reaches, as the blunt key does, and not only their names (SW-6375): a
 /// scan may read any declaration there. A body edited in the library file
