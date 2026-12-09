@@ -48043,7 +48043,7 @@
     {
       "id": 6305,
       "title": "[Opus] Whole numerals at every CommutativeRing type (D4002): a numeral checked against a type with a CommutativeRing instance (Mod n, user rings) is ofNat n; lint for numerals ≥ a Mod modulus; guide + syntax.md (SW-6222 follow-up)",
-      "status": "next",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -48051,9 +48051,9 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Progress (lane, 9 Dec): done in ba7b3c363. A numeral at a type with a CommutativeRing instance is the instance's ofNat k (Mod.ofNat [n] k at Mod n), -k its Neg negation; groups with a negative literal and no / or % may be on a ring type. Tried only where the mismatch was raised before, so no existing hash moves (task test:hashes ALL=1 passed). Hint numeral-wraps (L-NUMERAL-WRAPS) for k >= Mod.size n with n known; no fix. Examples accept/ring-literals.sw, accept/lint-numeral-wraps(-not-firing).sw, reject/ring-literal-division.sw; docs syntax.md, guide ch. 2 and 10, docs/codes. Finding: codes::every_code_is_listed fails on main (E-CACHE-STALE, E-IMPORT, W-TEST-CORRUPT missing from codes.txt), not from this lane.",
       "created": "2026-12-08",
-      "updated": "2026-12-08",
+      "updated": "2026-12-09",
       "commits": []
     },
     {
