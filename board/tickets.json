@@ -49666,7 +49666,7 @@
     {
       "id": 6396,
       "title": "[Opus] Check cache: LibraryIndex::owner_of_path strips trailing parts until a library key matches; a project declaration whose path starts with a library key (e.g. an extension Std.List.x) could be taken for the library's by the fingerprint's library skip and the library-product test. Probe; fix if it reproduces (SW-6375 finding)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -49674,7 +49674,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Lane (Opus, 9 Dec): not reproduced. Every library index name starts Std. (pinned: std_library every_library_name_is_under_std) and no project path or key can (E-STD-NAMESPACE / E-NAMESPACE-RESERVED; def List.zzproj in a project is refused). Project paths are namespace-qualified (P.A.zzproj), so owner_of_path's prefix match is exact. End-to-end pin: shadow a_project_time_function_is_read_with_its_content. Doc line on owner_of_path; no behaviour change. Day 7 --verify-cache: would_hit=927 agree=927 differ=0 would_miss=0 coarse=0.",
       "created": "2026-12-09",
       "updated": "2026-12-09",
       "commits": []
