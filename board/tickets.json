@@ -48973,7 +48973,7 @@
     {
       "id": 6360,
       "title": "[Opus] Cache shadow next scans on day 7: auto.rs:1681 (60 lists), reading.rs:360 (58), dot.rs:1734 (17), check.rs:1354 (13); and answers taken at component end (SW-6353 #10) causing the 7 remaining between-session misses; two lists per component (SW-6358 not done)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -48981,7 +48981,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Lane (Opus, 9 Dec): profiled day 7 cold (927 lists, 191 coarse: reading.rs:360 58, auto.rs:1681 58, lib.rs:2258 test names 25, dot.rs:1734 17, check.rs:1354 opaque shortcut 12, ...). Narrowed to exact questions Ask::Reading, Deciders, Test, AliasMembers, Opaque; session-wide loops (equation_notes, records field-name rule, interfaces hints, reading decision warnings) now note their scan and pause the recorders. Coarse 191 -> 50; verify 927/927 agree, 0 miss (main 921 hit, 6 miss: those were Aoc.Common.Proofs lists naming Day07 declarations read by the equation_notes and records loops, not #10). Binder rename in day 7: 31 -> 1 would_miss; a body edit that changes a message: 47 -> 37 (all Def chains). Left: interfaces.rs:1699 instance hints (23 lists), time.rs:1403, congruence.rs:93, goals.rs:640 default dictionaries memo, interfaces.rs:2647, equation_notes, records. SHADOW_FORMAT 5.",
       "created": "2026-12-09",
       "updated": "2026-12-09",
       "commits": []
