@@ -48986,7 +48986,7 @@
     {
       "id": 6361,
       "title": "[Opus] Proof-record key hashes loaded_library_files() (proof_record.rs:541), so a record written by a --jobs worker isn't found in another session (446 'no record under its key' in a --jobs 1 verify); key on library_reach instead, with a soundness argument (a real key, not shadow) and a test that records hit across sessions (SW-6359 finding 2)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -48994,10 +48994,13 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Merged 9 Dec. (1) unify_guessing_instance filtered by auto::visible: a project checked whole failed E-RESOURCE through an instance in an unimported namespace while the namespace alone passed (example guessed-instance-visibility). (2) Key by library_reach + library_key, explicit refusal of files loaded during a proof; argument in module doc. Cross-session test 0 -> 2 hits. Day 7 alone doesn't show the 446 misses; re-measure at whole-AoC scale. check_cache 158/158. Model result: Opus, worked (one stop for a real hole), 31 min (est. 40).",
       "created": "2026-12-09",
       "updated": "2026-12-09",
-      "commits": []
+      "commits": [
+        "f9d56c679",
+        "e01527f40"
+      ]
     },
     {
       "id": 6362,
@@ -49018,7 +49021,7 @@
     {
       "id": 6363,
       "title": "[Sonnet] projects test namespaces::non_default_library_namespaces_need_an_import fails on main (9 Dec): the 'import Std.Effect (Comp)' case now has a code (L-UNUSED-IMPORT hint in session.warnings per SW-6359's lane, which says the pre-SW-6359 binary gives the same hint); find the commit that broke it (git log of lints/codes collection since SW-5347) and fix the test or the classification; show it failing then passing",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
