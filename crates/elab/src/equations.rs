@@ -2236,7 +2236,7 @@ impl Elaborator {
         let g = &self.ev();
         let generated = |suffix: &str| {
             let name = format!("{}.{suffix}", crate::scope::display(&key));
-            (0..g.env.defs().len())
+            (0..g.env.def_count())
                 .rev()
                 .map(DefId)
                 .find(|id| &**g.def(*id).name() == name.as_str())
@@ -2593,12 +2593,12 @@ impl Elaborator {
                 row.arm != 0
             };
             if own {
-                let skipped = self.tables.equation_skips.len();
+                let skipped = self.tables.equation_skips.count();
                 let cache = &mut helpers;
                 self.one_equation(d, k, row.suffix(), &shapes, |e, d, shape, shapes| {
                     e.equation(d, k, shape, shapes, span, cache)
                 })?;
-                if self.tables.equation_skips.len() != skipped {
+                if self.tables.equation_skips.count() != skipped {
                     helpers.clear();
                 }
             }
@@ -2613,14 +2613,14 @@ impl Elaborator {
             }
             for path in &paths {
                 let suffix = format!("{}.{}", row.suffix, path_suffix(path));
-                let skipped = self.tables.equation_skips.len();
+                let skipped = self.tables.equation_skips.count();
                 let cache = &mut helpers;
                 self.one_equation(d, k, suffix.clone(), &shapes, |e, d, shape, shapes| {
                     e.branch_equation(d, k, shape, shapes, path, &suffix, cache, span)
                 })?;
                 // A failed attempt is undone, hidden lemmas it declared
                 // included: the helpers' are made again when next needed.
-                if self.tables.equation_skips.len() != skipped {
+                if self.tables.equation_skips.count() != skipped {
                     helpers.clear();
                 }
             }

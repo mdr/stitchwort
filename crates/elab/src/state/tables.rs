@@ -271,6 +271,99 @@ impl Tables {
         }
     }
 
+    /// The rows of the declaration `key` in every table keyed by a
+    /// declaration, as dumped: what a read of its rows (row R of
+    /// docs/proposals/cache-end-state.md §4.3) could learn. A new table of
+    /// that kind must be added here, which the pattern makes sure of.
+    pub(crate) fn row_dump(&self, key: HashKey) -> String {
+        let Tables {
+            records,
+            interfaces,
+            data_owners,
+            no_eq,
+            no_show,
+            no_ord,
+            no_finite,
+            no_decide,
+            abstract_homes,
+            generated_alls,
+            match_columns,
+            readings,
+            total_rows,
+            rule_sets,
+            walk_tags,
+            declared_times,
+            field_defaults,
+            param_defaults,
+            update_shown,
+            js_repr,
+            unfinished_defs,
+            unfinished_datas,
+            // Not keyed by a declaration: their reads are scans, or (the
+            // instances) their own questions.
+            tests: _,
+            abilities: _,
+            lifted: _,
+            equation_skips: _,
+            equations_done: _,
+            instances: _,
+            helper_keys: _,
+            namespace_defs: _,
+            prelude_defs: _,
+        } = self;
+        let mut out = String::new();
+        match key {
+            HashKey::Def(id) => {
+                match_columns.dump_row(id, "match_columns", &mut out);
+                readings.dump_row(id, "readings", &mut out);
+                total_rows.dump_row(id, "total_rows", &mut out);
+                rule_sets.dump_row(id, "rule_sets", &mut out);
+                walk_tags.dump_row(id, "walk_tags", &mut out);
+                declared_times.dump_row(id, "declared_times", &mut out);
+                param_defaults.dump_row(id, "param_defaults", &mut out);
+                update_shown.dump_row(id, "update_shown", &mut out);
+                unfinished_defs.dump_row(id, "unfinished_defs", &mut out);
+            }
+            HashKey::Data(d) => {
+                records.dump_row(d, "records", &mut out);
+                interfaces.dump_row(d, "interfaces", &mut out);
+                data_owners.dump_row(d, "data_owners", &mut out);
+                no_eq.dump_row(d, "no_eq", &mut out);
+                no_show.dump_row(d, "no_show", &mut out);
+                no_ord.dump_row(d, "no_ord", &mut out);
+                no_finite.dump_row(d, "no_finite", &mut out);
+                no_decide.dump_row(d, "no_decide", &mut out);
+                abstract_homes.dump_row(d, "abstract_homes", &mut out);
+                generated_alls.dump_row(d, "generated_alls", &mut out);
+                field_defaults.dump_row(d, "field_defaults", &mut out);
+                js_repr.dump_row(d, "js_repr", &mut out);
+                unfinished_datas.dump_row(d, "unfinished_datas", &mut out);
+            }
+        }
+        out
+    }
+
+    /// Every interface, to find the one that declared method or projection
+    /// `def`. An interface's methods and projections are declared with it,
+    /// so the answer is fixed once `def` is: a read of `def` to the read
+    /// recorder, not a scan.
+    pub(crate) fn interfaces_declaring(
+        &self,
+        def: DefId,
+    ) -> impl Iterator<Item = (&DataId, &InterfaceInfo)> {
+        crate::reads::note_row(HashKey::Def(def));
+        self.interfaces.rows_unrecorded().iter()
+    }
+
+    /// Every abstract type's home: one question to the read recorder
+    /// ([`crate::reads::Ask::AbstractHomes`]), whatever is looked up in it.
+    pub(crate) fn abstract_homes_all(
+        &self,
+    ) -> &stitchwort_core::collections::HashMap<DataId, String> {
+        crate::reads::note(|| crate::reads::Ask::AbstractHomes, || [0; 32]);
+        self.abstract_homes.rows_unrecorded()
+    }
+
     /// How many declarations are unfinished.
     pub(crate) fn unfinished_count(&self) -> usize {
         self.unfinished_defs.len() + self.unfinished_datas.len()
@@ -912,14 +1005,31 @@ pub(crate) struct Instances {
     rows: Logged<(DataId, DataId), InstanceInfo>,
 }
 
+/// A read through here is a scan to the read recorder (`crate::reads`,
+/// `Scan(instances)`); a search for one key goes through
+/// [`Instances::get`], which records that question (row I).
 impl std::ops::Deref for Instances {
     type Target = Logged<(DataId, DataId), InstanceInfo>;
+    #[track_caller]
     fn deref(&self) -> &Self::Target {
+        crate::reads::note_scan();
         &self.rows
     }
 }
 
 impl Instances {
+    /// The instance of interface `key.0` for head `key.1`, a read of that
+    /// question to the read recorder.
+    pub(crate) fn get(&self, key: &(DataId, DataId)) -> Option<&InstanceInfo> {
+        crate::reads::note_instance(*key);
+        self.rows.get(key)
+    }
+
+    /// The rows, for writers and the cache: not a read.
+    pub(crate) fn rows(&self) -> &Logged<(DataId, DataId), InstanceInfo> {
+        &self.rows
+    }
+
     /// Sets the instance for `key`; `owners` say which unit is being
     /// elaborated, which must be the one that made `info.def`, and the
     /// one that made any instance it replaces.

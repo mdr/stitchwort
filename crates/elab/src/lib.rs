@@ -101,6 +101,7 @@ pub mod project;
 mod queue;
 mod quot;
 mod reading;
+mod reads;
 mod records;
 mod redundant;
 mod reify;
@@ -1564,8 +1565,8 @@ impl Elaborator {
     /// How many declarations there are.
     pub(crate) fn ids(&self) -> state::Ids {
         state::Ids {
-            defs: self.kernel.env.defs().len(),
-            datas: self.kernel.env.datas().len(),
+            defs: self.kernel.env.def_count(),
+            datas: self.kernel.env.data_count(),
         }
     }
 
@@ -1729,7 +1730,7 @@ impl Elaborator {
         // made): nothing after the core reads it, and a core loaded from
         // the check cache has none (`cache::core_entry`).
         self.unit.module = module::ModuleState::default();
-        self.tables.prelude_defs = self.kernel.env.defs().len();
+        self.tables.prelude_defs = self.kernel.env.def_count();
         registry::check_complete_core(&self.ev())
     }
 
@@ -4038,7 +4039,7 @@ impl Elaborator {
     ) -> Vec<(usize, Diagnostic)> {
         // A library file's own definitions' equations its proofs name.
         self.ensure_loading_file_equations();
-        let start = (self.kernel.env.defs().len(), self.kernel.env.datas().len());
+        let start = (self.kernel.env.def_count(), self.kernel.env.data_count());
         // `Builtins.sw`'s documentation of the names the checker knows.
         if let Some(done) = self.builtin_group(members) {
             return done;

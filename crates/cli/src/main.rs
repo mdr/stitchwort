@@ -3745,6 +3745,13 @@ fn print_progress_note(note: &str) {
 /// this kernel checked again, and refused (with `recheck`, always a line).
 fn report_carried_over(session: &Session, recheck: bool) {
     let stats = session.elab.check_cache_stats();
+    // The read recorder's shadow counts, for Overmind's verify runs and
+    // `STITCHWORT_CACHE_DEBUG` (docs/proposals/cache-end-state.md §5.4).
+    if session.elab.verifies_cache()
+        || stitchwort_core::env_flag::env_flag("STITCHWORT_CACHE_DEBUG")
+    {
+        eprintln!("{}", stats.shadow_line());
+    }
     if let Some(units) = stats.carried_over_units() {
         eprintln!(
             "carried over from another build: {units}; this kernel accepted them, but this \
@@ -3838,6 +3845,7 @@ fn fill_in_parallel(
         "one job: fewer than two namespaces to check".to_string()
     };
     stitchwort_elab::timings::jobs(fill.workers.max(1), Some(note));
+    session.elab.add_shadow_counts(&fill.stats);
     // Only after a fill is there anything in it for the check to find;
     // otherwise it would encode entries for nothing.
     if let (true, Some(memory)) = (fill.ran, &memory) {

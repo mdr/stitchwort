@@ -29,6 +29,7 @@ use stitchwort_syntax::ast::{self, Import};
 use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::library::BodyRole;
+use crate::reads::{self, Ask};
 use crate::state::{Logged, LoggedSet, Logs, Parts};
 use crate::{Elaborator, Global, Result, error};
 
@@ -113,6 +114,19 @@ pub enum Resolved<'a> {
     /// the level.
     Ambiguous(Vec<String>, Level),
     Missing,
+}
+
+/// Positions in the logs of the scope's tables keyed by name
+/// ([`Scope::names_at`]).
+#[derive(Clone, Copy)]
+pub(crate) struct NamesAt {
+    entries: usize,
+    followers: usize,
+    namespaces: usize,
+    members: usize,
+    std_root: usize,
+    extensions: usize,
+    extended: usize,
 }
 
 /// The names the program sees, and the library's.
@@ -526,6 +540,7 @@ impl Scope {
     /// The key `key` as stored, and what it names. (Not a name the library
     /// file being loaded declares, which isn't declared until it is.)
     pub(crate) fn entry(&self, key: &str) -> Option<(&str, Global, Span)> {
+        self.note(|| Ask::Key(key.to_string()));
         self.entries
             .get_key_value(key)
             .filter(|(_, (g, _))| !self.is_hidden(g))
@@ -533,6 +548,7 @@ impl Scope {
     }
 
     pub fn get(&self, key: &str) -> Option<(Global, Span)> {
+        self.note(|| Ask::Key(key.to_string()));
         self.entries
             .get(key)
             .copied()
@@ -573,18 +589,150 @@ impl Scope {
     }
 
     pub fn is_namespace(&self, key: &str) -> bool {
+        self.note(|| Ask::Namespace(key.to_string()));
         self.namespaces.contains_key(key)
     }
 
     /// Whether `x` is a name at the library's root (or an alias of one).
     pub(crate) fn is_std_root(&self, x: &str) -> bool {
+        self.note(|| Ask::StdRoot(x.to_string()));
         self.std_root.contains_key(x)
     }
 
     /// Whether `x` is a default name in a program: a prelude name the
     /// library declares (D266).
     pub(crate) fn is_prelude(&self, x: &str) -> bool {
+        self.note(|| Ask::StdRoot(x.to_string()));
         PRELUDE.contains(&x) && self.std_root.contains_key(x)
+    }
+
+    /// Records the read `ask` (`crate::reads`, row N of
+    /// docs/proposals/cache-end-state.md §4.3) with its answer now, if a
+    /// recording is on. Every read of the scope's tables goes through here
+    /// or [`crate::reads::note_scan`].
+    fn note(&self, ask: impl FnOnce() -> Ask) {
+        if reads::on() {
+            let ask = ask();
+            reads::note(|| ask.clone(), || self.answer(&ask));
+        }
+    }
+
+    /// Where the logs of the tables keyed by name are now: a component's
+    /// start, for [`Scope::answer_before`].
+    pub(crate) fn names_at(&self) -> NamesAt {
+        NamesAt {
+            entries: self.entries.position(),
+            followers: self.followers.position(),
+            namespaces: self.namespaces.position(),
+            members: self.members.position(),
+            std_root: self.std_root.position(),
+            extensions: self.extensions.position(),
+            extended: self.extended.position(),
+        }
+    }
+
+    /// The answer `ask` had at `at`, if what it asks about was written
+    /// since; `None` if it wasn't, and the answer now is that one. A
+    /// component that declares a name may ask about it before or after
+    /// declaring it, and its list must hold what it would be asked before
+    /// it starts, as the next check asks it.
+    pub(crate) fn answer_before(&self, ask: &Ask, at: &NamesAt) -> Option<[u8; 32]> {
+        fn old<'a, V>(changed: Vec<(&String, Option<&'a V>)>, k: &str) -> Option<Option<&'a V>> {
+            changed
+                .into_iter()
+                .find(|(key, _)| key.as_str() == k)
+                .map(|(_, v)| v)
+        }
+        let strs = |v: Option<&Vec<String>>| {
+            reads::answer_strs(v.into_iter().flatten().map(String::as_str))
+        };
+        let flag = |v: Option<&()>| reads::answer_of([&[u8::from(v.is_some())][..]]);
+        Some(match ask {
+            Ask::Key(k) => {
+                let was = old(self.entries.changed_since(at.entries), k)?;
+                let kind = was.map(|(g, _)| format!("{:?}", std::mem::discriminant(g)));
+                reads::answer_strs(kind.as_deref())
+            }
+            Ask::Followers(x) => strs(old(self.followers.changed_since(at.followers), x)?),
+            Ask::StdRoot(x) => reads::answer_strs(
+                old(self.std_root.changed_since(at.std_root), x)?.map(String::as_str),
+            ),
+            Ask::Namespace(k) => flag(old(self.namespaces.changed_since(at.namespaces), k)?),
+            Ask::Member(k) => flag(old(self.members.changed_since(at.members), k)?),
+            Ask::Extensions(t) => strs(old(self.extensions.changed_since(at.extensions), t)?),
+            Ask::Extended(k) => reads::answer_strs(
+                old(self.extended.changed_since(at.extended), k)?.map(String::as_str),
+            ),
+            _ => return None,
+        })
+    }
+
+    /// The answer the scope gives `ask` now, for the read recorder: what
+    /// the read could learn, with declarations by key (a declaration's own
+    /// content is its own question, row D). `None` for a question the
+    /// scope doesn't answer gets zeros.
+    pub(crate) fn answer(&self, ask: &Ask) -> [u8; 32] {
+        let strs = |v: Option<&Vec<String>>| {
+            reads::answer_strs(v.into_iter().flatten().map(String::as_str))
+        };
+        let keyed = |v: Option<&Vec<(String, Span)>>| {
+            reads::answer_strs(v.into_iter().flatten().map(|(k, _)| k.as_str()))
+        };
+        let file_table = |t: Option<&HashMap<String, Vec<(String, Span)>>>| {
+            let mut rows: Vec<String> = t
+                .into_iter()
+                .flatten()
+                .map(|(x, keys)| {
+                    let keys: Vec<&str> = keys.iter().map(|(k, _)| k.as_str()).collect();
+                    format!("{x}={}", keys.join(","))
+                })
+                .collect();
+            rows.sort();
+            reads::answer_strs(rows.iter().map(String::as_str))
+        };
+        match ask {
+            Ask::Key(key) => {
+                let kind = (self.entries.get(key.as_str()))
+                    .map(|(g, _)| format!("{:?}", std::mem::discriminant(g)));
+                reads::answer_strs(kind.as_deref())
+            }
+            Ask::Followers(x) => strs(self.followers.get(x.as_str())),
+            Ask::StdRoot(x) => {
+                reads::answer_strs(self.std_root.get(x.as_str()).map(String::as_str))
+            }
+            Ask::Namespace(k) => {
+                reads::answer_of([&[u8::from(self.namespaces.contains_key(k.as_str()))][..]])
+            }
+            Ask::Member(k) => {
+                reads::answer_of([&[u8::from(self.members.contains_key(k.as_str()))][..]])
+            }
+            Ask::Extensions(t) => strs(self.extensions.get(t.as_str())),
+            Ask::Extended(k) => {
+                reads::answer_strs(self.extended.get(k.as_str()).map(String::as_str))
+            }
+            Ask::Import(file, x) => keyed(self.imports.get(*file).and_then(|t| t.get(x))),
+            Ask::Wildcard(file, x) => keyed(self.wildcards.get(*file).and_then(|t| t.get(x))),
+            Ask::Renamed(file, k) => strs(self.renamed.get(*file).and_then(|t| t.get(k))),
+            Ask::Aliases(file) => {
+                let mut rows: Vec<String> = (self.renamed.get(*file).into_iter().flatten())
+                    .map(|(key, locals)| format!("{key}={}", locals.join(",")))
+                    .collect();
+                rows.sort();
+                reads::answer_strs(rows.iter().map(String::as_str))
+            }
+            Ask::ImportTable(file) => reads::answer_of([
+                &file_table(self.imports.get(*file))[..],
+                &file_table(self.qualifiers.get(*file))[..],
+            ]),
+            Ask::Extenders(file) => reads::answer_strs(
+                self.extenders
+                    .get(*file)
+                    .into_iter()
+                    .flatten()
+                    .map(String::as_str),
+            ),
+            _ => [0; 32],
+        }
     }
 
     /// A unit's write-set of the declarations' rows and of the members, in
@@ -600,6 +748,7 @@ impl Scope {
     /// `key`'s row as stored, even if it is out of the way
     /// ([`Scope::get`] isn't).
     pub(crate) fn stored(&self, key: &str) -> Option<&(Global, Span)> {
+        self.note(|| Ask::Key(key.to_string()));
         self.entries.get(key)
     }
 
@@ -609,12 +758,15 @@ impl Scope {
     }
 
     /// Every row, in no particular order, out of the way or not.
+    #[track_caller]
     pub(crate) fn rows(&self) -> impl Iterator<Item = (&String, &(Global, Span))> {
+        reads::note_scan();
         self.entries.iter()
     }
 
     /// Whether `key` has a row, even one out of the way.
     pub(crate) fn has(&self, key: &str) -> bool {
+        self.note(|| Ask::Key(key.to_string()));
         self.entries.contains_key(key)
     }
 
@@ -642,6 +794,7 @@ impl Scope {
     /// Where `key` is among the followers of its short name, if it is one
     /// (for the check cache, which must add them in the same order).
     pub(crate) fn follower_position(&self, key: &str) -> Option<usize> {
+        self.note(|| Ask::Followers(short(key).to_string()));
         self.followers
             .get(short(key))
             .and_then(|keys| keys.iter().position(|k| k == key))
@@ -649,6 +802,7 @@ impl Scope {
 
     /// The followers of `key`'s short name added before it, if it is one.
     pub(crate) fn followers_before(&self, key: &str) -> Option<&[String]> {
+        self.note(|| Ask::Followers(short(key).to_string()));
         let keys = self.followers.get(short(key))?;
         let at = keys.iter().position(|k| k == key)?;
         Some(&keys[..at])
@@ -667,6 +821,7 @@ impl Scope {
 
     /// Whether `key` belongs to its type's own declaration.
     pub(crate) fn is_member(&self, key: &str) -> bool {
+        self.note(|| Ask::Member(key.to_string()));
         self.members.contains_key(key)
     }
 
@@ -701,6 +856,7 @@ impl Scope {
     /// The registered import items of file `file` of the current module:
     /// the span of each one's name there.
     pub(crate) fn import_items(&self, file: usize) -> HashSet<Span> {
+        self.note(|| Ask::ImportTable(file));
         [&self.imports, &self.qualifiers]
             .into_iter()
             .filter_map(|table| table.get(file))
@@ -738,6 +894,8 @@ impl Scope {
     /// never less.
     pub(crate) fn default_candidates(&self, x: &str) -> Vec<String> {
         let mut out: Vec<String> = Vec::new();
+        self.note(|| Ask::StdRoot(x.to_string()));
+        self.note(|| Ask::Followers(x.to_string()));
         if PRELUDE.contains(&x)
             && let Some(key) = self.std_root.get(x)
         {
@@ -762,6 +920,7 @@ impl Scope {
 
     /// The key of the library's root name `x`, or of the alias.
     pub(crate) fn std_root_key(&self, x: &str) -> Option<&str> {
+        self.note(|| Ask::StdRoot(x.to_string()));
         self.std_root.get(x).map(String::as_str)
     }
 
@@ -783,21 +942,27 @@ impl Scope {
 
     /// The extensions of `target`, by key.
     pub(crate) fn extensions_of(&self, target: &str) -> &[String] {
+        self.note(|| Ask::Extensions(target.to_string()));
         self.extensions.get(target).map_or(&[], Vec::as_slice)
     }
 
     /// The key the extension `key` stands for, if it is one.
     pub(crate) fn extended(&self, key: &str) -> Option<&str> {
+        self.note(|| Ask::Extended(key.to_string()));
         self.extended.get(key).map(String::as_str)
     }
 
     /// Every extension and the key it stands for (for the check cache).
+    #[track_caller]
     pub(crate) fn all_extended(&self) -> impl Iterator<Item = (&String, &String)> {
+        reads::note_scan();
         self.extended.iter()
     }
 
     /// Every key, for suggestions.
+    #[track_caller]
     pub fn keys(&self) -> impl Iterator<Item = &String> {
+        reads::note_scan();
         self.entries.keys()
     }
 
@@ -1436,6 +1601,7 @@ impl Elaborator {
     /// The keys of the constructors and operations named `x`, whatever
     /// owns them.
     pub(crate) fn followers_named(&self, x: &str) -> impl Iterator<Item = &String> {
+        self.scope.note(|| Ask::Followers(x.to_string()));
         self.scope.followers.get(x).into_iter().flatten()
     }
 
@@ -1540,6 +1706,24 @@ impl Elaborator {
         followers: bool,
         found: &mut dyn FnMut(&'a str),
     ) {
+        if reads::on() {
+            let file = self.current_file();
+            let x = x.to_string();
+            if followers {
+                self.scope.note(|| Ask::Followers(x.clone()));
+            }
+            match level {
+                Level::Module | Level::Default => self.scope.note(|| Ask::StdRoot(x)),
+                // What a follower's owner is imported as is read from the
+                // whole table.
+                Level::Import => {
+                    self.scope.note(|| Ask::Import(file, x));
+                    self.scope.note(|| Ask::ImportTable(file));
+                }
+                Level::Wildcard => self.scope.note(|| Ask::Wildcard(file, x)),
+                Level::Qualified => {}
+            }
+        }
         let followed = || {
             followers
                 .then(|| self.scope.followers.get(x))
@@ -1595,6 +1779,8 @@ impl Elaborator {
                     // A type imported under another name brings its
                     // constructors under their own names.
                     let renamed = || {
+                        let file = self.current_file();
+                        self.scope.note(|| Ask::Renamed(file, owner.to_string()));
                         renamed.and_then(|r| r.get(owner)).is_some_and(|locals| {
                             locals.iter().any(|l| self.visible_as_named(owner, l))
                         })
@@ -1616,6 +1802,9 @@ impl Elaborator {
                 }
                 for key in followed() {
                     let owner = parent(key).unwrap_or("");
+                    let file = self.current_file();
+                    self.scope
+                        .note(|| Ask::Wildcard(file, short(owner).to_string()));
                     let brought = table
                         .get(short(owner))
                         .is_some_and(|v| v.iter().any(|(k, _)| k == owner));
@@ -1902,7 +2091,9 @@ impl Elaborator {
         {
             return Extension::Found(key.clone());
         }
-        let Some(imported) = self.scope.extenders.get(self.current_file()) else {
+        let file = self.current_file();
+        self.scope.note(|| Ask::Extenders(file));
+        let Some(imported) = self.scope.extenders.get(file) else {
             return Extension::Missing;
         };
         let mut seen: Vec<String> = all
@@ -2649,7 +2840,10 @@ impl Elaborator {
         }
         // The name of something this file imports under another name.
         if !self.unit.loading_prelude
-            && let Some(renamed) = self.scope.renamed.get(self.current_file())
+            && let Some(renamed) = {
+                reads::note_scan();
+                self.scope.renamed.get(self.current_file())
+            }
         {
             let (first, rest) = match name.text.split_once('.') {
                 Some((first, rest)) => (first, format!(".{rest}")),
@@ -3662,6 +3856,8 @@ impl Elaborator {
     /// for `M.Tree.f` after `import M (Tree as T)`. Nothing checks here that
     /// the spelling means `full`.
     pub(crate) fn aliases(&self, full: &str) -> Vec<String> {
+        let file = self.current_file();
+        self.scope.note(|| Ask::Aliases(file));
         let Some(renamed) = self.scope.renamed.get(self.current_file()) else {
             return Vec::new();
         };
@@ -3686,6 +3882,7 @@ impl Elaborator {
     /// candidates for completing a name. A name that is ambiguous here is
     /// left out, as is one only the compiler writes (`%…`).
     pub(crate) fn short_names_visible(&self) -> Vec<(String, String, Global, Level)> {
+        reads::note_scan();
         let mut shorts: BTreeSet<&str> = BTreeSet::new();
         let root = self.root();
         for key in self.scope.entries.keys() {
@@ -3739,6 +3936,7 @@ impl Elaborator {
             return Vec::new();
         }
         let mut by_short: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+        reads::note_scan();
         for key in self.scope.entries.keys() {
             let Some(path) = key.strip_prefix("Std.") else {
                 continue;
@@ -3793,6 +3991,7 @@ impl Elaborator {
                 .map(|q| format!("{q}{rest}.")),
         );
         let mut out: Vec<(String, String, Option<Global>)> = Vec::new();
+        reads::note_scan();
         for key in self.scope.entries.keys() {
             for prefix in &prefixes {
                 let Some(member) = key.strip_prefix(prefix.as_str()) else {

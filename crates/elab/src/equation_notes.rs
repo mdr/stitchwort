@@ -67,7 +67,7 @@ pub(crate) fn unknown_equation(cx: &Ctx, name: &ast::Name) -> Option<Diagnostic>
     // body is a guard.
     let prefix = format!("{}.eq", def.path());
     let written = def.name();
-    let mut rests: Vec<String> = (0..e.kernel.env.defs().len())
+    let mut rests: Vec<String> = (0..e.kernel.env.def_count())
         .map(stitchwort_core::DefId)
         .filter_map(|id| {
             let d = e.kernel.def(id);
@@ -204,7 +204,7 @@ pub(crate) fn branch_note(e: &crate::Elaborator, terms: &[&Term]) -> Option<Stri
     // cache (D284; `encode_pass` refuses an error), so a proof edited in
     // another namespace can't change what an entry holds, nor a key.
     let mut found: Vec<String> = Vec::new();
-    for i in 0..g.env.defs().len() {
+    for i in 0..g.env.def_count() {
         let d = g.def(DefId(i));
         if !d.theorem() || d.name().contains('%') || !crate::equations::is_equation_name(d.name()) {
             continue;

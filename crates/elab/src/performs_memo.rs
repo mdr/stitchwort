@@ -135,7 +135,7 @@ pub(crate) struct Walk {
 
 fn key(cx: &Ctx, expr: &Expr) -> Key {
     // A declaration can't have 2^30 abilities: each is a table entry.
-    let abilities = u32::try_from(cx.e.tables.abilities.len()).unwrap_or(u32::MAX >> 2);
+    let abilities = u32::try_from(cx.e.tables.abilities.count()).unwrap_or(u32::MAX >> 2);
     (
         std::ptr::from_ref(expr) as usize,
         cx.identity(),

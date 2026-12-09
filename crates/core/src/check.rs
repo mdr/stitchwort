@@ -362,7 +362,7 @@ fn not_a_function(cx: &Ctx, ty: &Value) -> Diagnostic {
 #[inline(never)]
 fn infer_data(cx: &mut Ctx, d: DataId, args: &[Rc<Term>]) -> Result<(Term, Value)> {
     let g = cx.g;
-    let Some(data) = g.env.datas().get(d.0) else {
+    let Some(data) = g.env.get_data(DataId(d.0)) else {
         return Err(malformed(cx, "reference to an unknown data type"));
     };
     if args.len() != data.params.len() + data.indices.len() {
@@ -413,7 +413,7 @@ fn infer_other(cx: &mut Ctx, term: &Term) -> Result<(Term, Value)> {
         Term::Loc(..) | Term::App(..) | Term::Data(..) => infer(cx, term),
         Term::Var(ix) if *ix < cx.level() => infer(cx, term),
         Term::Var(ix) => Err(malformed(cx, format!("variable {ix} is out of scope"))),
-        Term::Def(id) => match g.env.defs().get(id.0) {
+        Term::Def(id) => match g.env.get_def(DefId(id.0)) {
             Some(def) => Ok((term.clone(), def_type(&g, def)?)),
             None => Err(malformed(cx, "reference to an unknown definition")),
         },
@@ -498,8 +498,7 @@ fn infer_other(cx: &mut Ctx, term: &Term) -> Result<(Term, Value)> {
         // A constructor of a data type without parameters has only one possible type.
         Term::Ctor(d, _, _)
             if g.env
-                .datas()
-                .get(d.0)
+                .get_data(*d)
                 .is_some_and(|d| d.params.is_empty() && d.indices.is_empty()) =>
         {
             let ty = Value::Data(*d, DataArgs::default());
@@ -507,7 +506,11 @@ fn infer_other(cx: &mut Ctx, term: &Term) -> Result<(Term, Value)> {
         }
         // With indices but no parameters, its type is the type applied to
         // its result indices.
-        Term::Ctor(d, c, args) if g.env.datas().get(d.0).is_some_and(|d| d.params.is_empty()) => {
+        Term::Ctor(d, c, args)
+            if g.env
+                .get_data(DataId(d.0))
+                .is_some_and(|d| d.params.is_empty()) =>
+        {
             if *c >= g.data(*d).ctors.len() {
                 return Err(malformed(cx, "reference to an unknown constructor"));
             }
@@ -848,12 +851,7 @@ fn start_ctor<'t>(
     expected: Value,
 ) -> Result<CtorInProgress<'t>> {
     let g = cx.g;
-    if g.env
-        .datas()
-        .get(d.0)
-        .and_then(|d| d.ctors.get(c))
-        .is_none()
-    {
+    if g.env.get_data(d).and_then(|d| d.ctors.get(c)).is_none() {
         return Err(malformed(cx, "reference to an unknown constructor"));
     }
     let Value::Data(d2, type_args) = &expected else {
@@ -1348,7 +1346,7 @@ fn infer_j(
 /// each earlier field `j`, which it may mention.
 fn infer_proj(cx: &mut Ctx, d: DataId, i: usize, t: &Term) -> Result<(Term, Value)> {
     let g = cx.g;
-    let Some(data) = g.env.datas().get(d.0) else {
+    let Some(data) = g.env.get_data(DataId(d.0)) else {
         return Err(malformed(cx, "reference to an unknown data type"));
     };
     // Rule S's stand-in for a field of a proof (docs/core.md, "The equality
@@ -1610,7 +1608,7 @@ fn check_case(
     // `let`, so nothing's pending here; this keeps it so.)
     cx.force_all()?;
     let x = cx.level() - 1 - ix;
-    let Some(data) = g.env.datas().get(d.0) else {
+    let Some(data) = g.env.get_data(DataId(d.0)) else {
         return Err(malformed(cx, "reference to an unknown data type"));
     };
     // A data type whose constructors aren't in yet isn't empty.
@@ -2854,7 +2852,7 @@ fn install_group(
             "malformed core term: an empty group of definitions",
         ));
     }
-    if members.iter().any(|(id, _)| id.0 >= g.env.defs().len()) {
+    if members.iter().any(|(id, _)| id.0 >= g.env.def_count()) {
         return Err(Diagnostic::error(
             "E-MALFORMED",
             "malformed core term: reference to an unknown definition",
@@ -3134,7 +3132,7 @@ fn not_a_prop(cx: &mut Ctx, name: &Name, ty: &Term, span: Span) -> Result<Diagno
 pub fn leave_stated(g: &mut Kernel, id: DefId) -> Result<()> {
     in_kernel_modes(g, |g| {
         let _set = g.machine.transparent.set(Rc::default());
-        let Some(def) = g.env.defs().get(id.0) else {
+        let Some(def) = g.env.get_def(DefId(id.0)) else {
             return Err(Diagnostic::error(
                 "E-MALFORMED",
                 "malformed core term: reference to an unknown definition",
@@ -3248,8 +3246,9 @@ fn push_marked_def(
         unproved: false,
         trusted_type: false,
         span,
+        read: Default::default(),
     });
-    DefId(g.env.defs().len() - 1)
+    DefId(g.env.def_count() - 1)
 }
 
 /// Whether a definition with the checked type `ty_value` is a proof: its
@@ -3373,10 +3372,10 @@ pub fn assume(
 pub fn retype_def(g: &mut Kernel, id: DefId, ty: &Term) -> Result<()> {
     in_kernel_modes(g, |g| {
         let _set = g.machine.transparent.set(Rc::default());
-        let span = g.env.defs()[id.0].span;
+        let span = g.env.def(id).span;
         let ev = g.ev();
         let mut cx = Ctx::new(&ev, span);
-        if g.env.defs()[id.0].state != State::Pending {
+        if g.env.def(id).state != State::Pending {
             return Err(malformed(
                 &cx,
                 "only a pending definition can be given another type",
@@ -3394,7 +3393,7 @@ pub fn retype_def(g: &mut Kernel, id: DefId, ty: &Term) -> Result<()> {
         let checked = check_type(&mut cx, ty);
         g.machine.glue.set(was);
         let (ty, sort) = checked?;
-        let def = &g.env.defs()[id.0];
+        let def = &g.env.def(id);
         if def.theorem && sort != Sort::Prop {
             return Err(not_a_prop(&mut cx, &def.name, &ty, span)?);
         }
@@ -3590,7 +3589,7 @@ fn transparency(g: &Ev, id: DefId, ids: &[DefId]) -> Result<Rc<[DefId]>> {
             .with_note("make it opaque, or use the opaque definition's `unfold` equation"));
     }
     for &other in def.unfolding.iter() {
-        let Some(unfolded) = g.env.defs().get(other.0) else {
+        let Some(unfolded) = g.env.get_def(DefId(other.0)) else {
             return Err(malformed(&cx, "reference to an unknown definition"));
         };
         if ids.contains(&other) {
@@ -3930,7 +3929,7 @@ fn push_data_group(
 ) -> Vec<DataId> {
     // Both callers refuse an empty group first.
     let proof_params = proof_params(&g.ev(), &checked, members[0].span);
-    let (defs_before, datas_before) = (g.env.defs().len(), g.env.datas().len());
+    let (defs_before, datas_before) = (g.env.def_count(), g.env.data_count());
     let group: Rc<[DataId]> = (0..members.len())
         .map(|i| DataId(datas_before + i))
         .collect();
@@ -3961,6 +3960,7 @@ fn push_data_group(
             datas_before,
             state: State::Pending,
             span,
+            read: Default::default(),
         });
     }
     group.to_vec()
@@ -4038,7 +4038,7 @@ fn install_data_group<C>(
             "malformed core term: an empty group of data types",
         ));
     }
-    if members.iter().any(|(d, _)| d.0 >= g.env.datas().len()) {
+    if members.iter().any(|(d, _)| d.0 >= g.env.data_count()) {
         return Err(Diagnostic::error(
             "E-MALFORMED",
             "malformed core term: reference to an unknown data type",
@@ -4714,13 +4714,13 @@ fn admissible<'t>(
     for term in terms {
         for (t, _) in term.subterms() {
             let (state, name) = match t {
-                Term::Def(id) if !in_group(id) => match g.env.defs().get(id.0) {
+                Term::Def(id) if !in_group(id) => match g.env.get_def(DefId(id.0)) {
                     Some(def) => (def.state, &def.name),
                     None => return Err(malformed(cx, "reference to an unknown definition")),
                 },
                 Term::Data(d, _) if in_data_group(d) => continue,
                 Term::Data(d, _) | Term::Ctor(d, _, _) | Term::Case(_, d, _) => {
-                    match g.env.datas().get(d.0) {
+                    match g.env.get_data(DataId(d.0)) {
                         Some(data) => (data.state, &data.name),
                         None => return Err(malformed(cx, "reference to an unknown data type")),
                     }
@@ -4728,7 +4728,12 @@ fn admissible<'t>(
                 // A number case uses `Nat`. Its arms and default are walked
                 // like any other subterms.
                 Term::NumCase(..) => {
-                    match g.env.builtins().nat.and_then(|d| g.env.datas().get(d.0)) {
+                    match g
+                        .env
+                        .builtins()
+                        .nat
+                        .and_then(|d| g.env.get_data(DataId(d.0)))
+                    {
                         Some(data) => (data.state, &data.name),
                         None => return Err(malformed(cx, "a number case without `Nat`")),
                     }
@@ -4815,8 +4820,7 @@ fn declared_later(g: &Ev, term: &Term, d: DataId) -> Option<String> {
         Term::Def(id) => (id.0 >= data.defs_before).then(|| {
             let name = g
                 .env
-                .defs()
-                .get(id.0)
+                .get_def(DefId(id.0))
                 .map_or("?".into(), |x| x.name.to_string());
             format!("`{name}`")
         }),
@@ -4940,7 +4944,7 @@ impl Container {
 
     fn describe(self, g: &Ev) -> String {
         match self {
-            Container::Def(id) => match g.env.defs().get(id.0) {
+            Container::Def(id) => match g.env.get_def(DefId(id.0)) {
                 Some(def) => format!("`{}`, which is a definition, not a data type", def.name),
                 None => "a definition, not a data type".to_string(),
             },
@@ -5443,7 +5447,7 @@ pub fn add_validator(
     decision: &Term,
 ) -> Result<()> {
     in_kernel_modes(g, |g| {
-        let Some(def) = g.env.defs().get(id.0) else {
+        let Some(def) = g.env.get_def(DefId(id.0)) else {
             return Err(Diagnostic::error(
                 "E-MALFORMED",
                 "malformed core term: reference to an unknown definition",
@@ -5513,7 +5517,7 @@ pub fn add_field_validator(
 ) -> Result<()> {
     in_kernel_modes(g, |g| {
         let _set = g.machine.transparent.set(Rc::default());
-        let Some(data) = g.env.datas().get(d.0) else {
+        let Some(data) = g.env.get_data(DataId(d.0)) else {
             return Err(Diagnostic::error(
                 "E-MALFORMED",
                 "malformed core term: reference to an unknown data type",
@@ -5592,7 +5596,7 @@ fn shaped_like_decidable(g: &Ev, decidable: DataId) -> bool {
         }
         _ => false,
     };
-    g.env.datas().get(decidable.0).is_some_and(|d| {
+    g.env.get_data(DataId(decidable.0)).is_some_and(|d| {
         d.state == State::Final
             && d.record
             && d.params.len() == 1

@@ -2716,8 +2716,7 @@ fn read_off_type(cx: &Ctx, term: &Term) -> Result<Option<Value>> {
         Term::Ctor(d, _, _)
             if args.is_empty()
                 && g.env
-                    .datas()
-                    .get(d.0)
+                    .get_data(*d)
                     .is_some_and(|d| d.params().is_empty() && d.indices().is_empty()) =>
         {
             Value::Data(*d, Default::default())

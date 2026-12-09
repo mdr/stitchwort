@@ -699,7 +699,7 @@ impl Item {
             Item::Def(id) => g.def(id).ty().clone(),
             Item::Part(id, part) => {
                 let ty = g.def(id).ty();
-                let and = (0..g.env.datas().len())
+                let and = (0..g.env.data_count())
                     .map(DataId)
                     .find(|d| &**g.data(*d).path() == "Std.And");
                 (and.map(|and| conjuncts(g, ty, and)).unwrap_or_default())
@@ -1829,14 +1829,14 @@ impl Elaborator {
                 && g.def(id).theorem()
                 && open_owners.contains(&**g.def(id).path())
         };
-        let defs = (0..g.env.defs().len())
+        let defs = (0..g.env.def_count())
             .map(DefId)
             .filter(|id| !self.is_unfinished(*id) || is_open(*id))
             .map(Item::Def);
-        let ctors = (0..g.env.datas().len()).flat_map(|d| {
+        let ctors = (0..g.env.data_count()).flat_map(|d| {
             (0..g.data(DataId(d)).ctors().len()).map(move |c| Item::Ctor(DataId(d), c))
         });
-        let and = (0..g.env.datas().len())
+        let and = (0..g.env.data_count())
             .map(DataId)
             .find(|d| &**g.data(*d).path() == "Std.And");
         let mut tix = self.type_index_cache();

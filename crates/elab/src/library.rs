@@ -1261,8 +1261,8 @@ impl Elaborator {
             stack: Vec::new(),
             order: Vec::new(),
             core: scope::CoreExtent {
-                defs: self.kernel.env.defs().len(),
-                datas: self.kernel.env.datas().len(),
+                defs: self.kernel.env.def_count(),
+                datas: self.kernel.env.data_count(),
                 abilities: self.tables.abilities.len(),
                 fresh: usize::MAX,
             },
@@ -1298,7 +1298,7 @@ impl Elaborator {
         let _op = g.machine.budget.operation(self.options.limits);
         let decidable = g.env.registry().data(Builtin::Decidable);
         let mut found = Vec::new();
-        for id in self.tables.prelude_defs..g.env.defs().len() {
+        for id in self.tables.prelude_defs..g.env.def_count() {
             let Ok(mut ty) = stitchwort_core::value::force(g, g.def(DefId(id)).ty_value().clone())
             else {
                 continue;
@@ -1944,7 +1944,7 @@ impl Elaborator {
         let file = &index.files[f];
         // The core loaded before the library's names were there.
         let core_only = (f == 0).then_some(scope::CoreExtent {
-            fresh: self.kernel.env.defs().len(),
+            fresh: self.kernel.env.def_count(),
             ..lib.core
         });
         let saved = self.enter_nested_unit();

@@ -395,7 +395,7 @@ impl Elaborator {
             ..self.options.limits
         };
         let saved = self.kernel.machine.budget.start(limits);
-        let datas = (self.kernel.env.defs().len(), self.kernel.env.datas().len());
+        let datas = (self.kernel.env.def_count(), self.kernel.env.data_count());
         let built = self.build_checker(def);
         let ran_out = self.kernel.machine.budget.exhausted();
         self.clear_metas();
@@ -419,7 +419,7 @@ impl Elaborator {
         };
         // Building a checker declares nothing (§12); were it ever to, the
         // search stops there.
-        if datas != (self.kernel.env.defs().len(), self.kernel.env.datas().len()) {
+        if datas != (self.kernel.env.def_count(), self.kernel.env.data_count()) {
             log.out_of_scope = Some("building the checker declared something".to_string());
             return (log, None);
         }

@@ -79,9 +79,13 @@ impl<T> Default for GrowVec<T> {
     }
 }
 
+/// Every read is a scan to the read recorder (`crate::reads`): its rows
+/// aren't keyed by a declaration.
 impl<T> Deref for GrowVec<T> {
     type Target = [T];
+    #[track_caller]
     fn deref(&self) -> &[T] {
+        crate::reads::note_scan();
         &self.rows
     }
 }
@@ -89,6 +93,11 @@ impl<T> Deref for GrowVec<T> {
 impl<T> GrowVec<T> {
     pub(crate) fn push(&mut self, row: T) {
         self.rows.push(row);
+    }
+
+    /// How many rows there are: not a read of any.
+    pub(crate) fn count(&self) -> usize {
+        self.rows.len()
     }
 
     /// The rows pushed since `m`.
@@ -188,9 +197,14 @@ pub(crate) trait Id: Copy + Eq + Hash + Codec + Dump {
     fn owner(self, owners: &Owners) -> UnitId;
     /// It, if it is a definition's.
     fn def(self) -> Option<DefId>;
+    /// It, as the key of a hash or a read.
+    fn hash_key(self) -> stitchwort_core::globals::HashKey;
 }
 
 impl Id for DataId {
+    fn hash_key(self) -> stitchwort_core::globals::HashKey {
+        stitchwort_core::globals::HashKey::Data(self)
+    }
     fn index(self) -> usize {
         self.0
     }
@@ -206,6 +220,9 @@ impl Id for DataId {
 }
 
 impl Id for DefId {
+    fn hash_key(self) -> stitchwort_core::globals::HashKey {
+        stitchwort_core::globals::HashKey::Def(self)
+    }
     fn index(self) -> usize {
         self.0
     }
@@ -234,10 +251,74 @@ impl<I, V> Default for OwnedBy<I, V> {
     }
 }
 
+/// A read through here is a scan to the read recorder (`crate::reads`):
+/// reads of one row go through [`OwnedBy::get`] and
+/// [`OwnedBy::contains_key`], which record the declaration (row R).
 impl<I, V> Deref for OwnedBy<I, V> {
     type Target = HashMap<I, V>;
+    #[track_caller]
     fn deref(&self) -> &HashMap<I, V> {
+        crate::reads::note_scan();
         &self.rows
+    }
+}
+
+/// `table[&id]`: a read of `id`'s rows, as [`OwnedBy::get`] is.
+impl<I: Id, V> std::ops::Index<&I> for OwnedBy<I, V> {
+    type Output = V;
+    fn index(&self, id: &I) -> &V {
+        crate::reads::note_row(id.hash_key());
+        &self.rows[id]
+    }
+}
+
+impl<I: Id, V> OwnedBy<I, V> {
+    /// `id`'s row, a read of `id`'s rows to the read recorder.
+    pub(crate) fn get(&self, id: &I) -> Option<&V> {
+        crate::reads::note_row(id.hash_key());
+        self.rows.get(id)
+    }
+
+    /// Whether `id` has a row, a read as [`OwnedBy::get`] is.
+    pub(crate) fn contains_key(&self, id: &I) -> bool {
+        crate::reads::note_row(id.hash_key());
+        self.rows.contains_key(id)
+    }
+
+    /// How many rows there are: not a read of any.
+    pub(crate) fn len(&self) -> usize {
+        self.rows.len()
+    }
+
+    /// Whether there are no rows. Callers use it as a shortcut before
+    /// reading rows one at a time: an empty table is a scan to the read
+    /// recorder, and a table with rows leaves its question to the row
+    /// reads that follow (each of which also sees a row disappear).
+    #[track_caller]
+    pub(crate) fn is_empty(&self) -> bool {
+        let empty = self.rows.is_empty();
+        if empty {
+            crate::reads::note_scan();
+        }
+        empty
+    }
+
+    /// Every row, for a reader that records its own question.
+    pub(crate) fn rows_unrecorded(&self) -> &HashMap<I, V> {
+        &self.rows
+    }
+
+    /// The rows of `id`, for the answer to a read of it: its row, as dumped.
+    pub(crate) fn dump_row(&self, id: I, name: &str, out: &mut String)
+    where
+        V: Dump,
+    {
+        if let Some(row) = self.rows.get(&id) {
+            out.push_str(name);
+            out.push(' ');
+            row.dump(out);
+            out.push('\n');
+        }
     }
 }
 

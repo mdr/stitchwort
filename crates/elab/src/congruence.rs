@@ -85,10 +85,12 @@ pub(crate) type Candidates = Rc<[Rc<Contextual>]>;
 /// [`lookup`], those whose statement fits ([`validate_contextual`]); looked
 /// up once per definition until another declaration is added.
 pub(crate) fn candidates(e: &Elaborator, f: DefId) -> Result<Candidates> {
-    let defs = e.kernel.env.defs().len();
+    let defs = e.kernel.env.def_count();
     if let Some((at, found)) = e.caches.cong_candidates.borrow().get(&f)
         && *at == defs
     {
+        // The result of a scan, remembered: a hit is the scan.
+        crate::reads::note_scan();
         return Ok(found.clone());
     }
     let g = &e.ev();

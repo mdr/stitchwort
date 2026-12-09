@@ -4147,7 +4147,7 @@ fn names_folded_fields(g: &Ev) -> bool {
 /// Whether data type `d` has record eta. A type the environment doesn't hold
 /// (only unit tests build such values) has none.
 pub fn is_eta_type(g: &Ev, d: DataId) -> bool {
-    g.env.datas().get(d.0).is_some_and(|data| data.eta)
+    g.env.get_data(d).is_some_and(|data| data.eta)
 }
 
 /// Whether a `case` on type `d` takes its only branch on a neutral by
@@ -6903,10 +6903,7 @@ fn spine_pairs(s1: &[Elim], s2: &[Elim], level: usize) -> Option<Vec<ConvTask>> 
 /// Whether parameter `k` of data type `d` is a proof. A type the
 /// environment doesn't hold (only unit tests build such values) has none.
 pub fn proof_param(g: &Ev, d: DataId, k: usize) -> bool {
-    g.env
-        .datas()
-        .get(d.0)
-        .is_some_and(|data| data.is_proof_param(k))
+    g.env.get_data(d).is_some_and(|data| data.is_proof_param(k))
 }
 
 /// Whether field `k` of constructor `c` of data type `d` is a proof (its
@@ -6914,8 +6911,7 @@ pub fn proof_param(g: &Ev, d: DataId, k: usize) -> bool {
 /// environment doesn't hold (only unit tests build such values) has none.
 pub fn proof_field(g: &Ev, d: DataId, c: usize, k: usize) -> bool {
     g.env
-        .datas()
-        .get(d.0)
+        .get_data(d)
         .and_then(|data| data.ctors.get(c))
         .is_some_and(|ctor| ctor.field_sorts.get(k) == Some(&Sort::Prop))
 }

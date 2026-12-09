@@ -401,7 +401,7 @@ fn shape_error(g: &Ev, id: DefId, prim: Primitive) -> Diagnostic {
 /// `Comp`, `Plus`, `PlusRes`, `SigMap`, `Rec` and `RecRes` must be final.
 pub fn define_primitive(g: &mut Kernel, id: DefId, prim: Primitive) -> Result<()> {
     in_kernel_modes(g, |g| {
-        let Some(def) = g.env.defs().get(id.0) else {
+        let Some(def) = g.env.get_def(id) else {
             return Err(Diagnostic::error(
                 "E-MALFORMED",
                 "malformed core term: reference to an unknown definition",

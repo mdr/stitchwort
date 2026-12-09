@@ -1034,7 +1034,7 @@ impl Elaborator {
                 "match every argument after the colon in its arms, or name them in the header",
             ));
         }
-        let helpers: Vec<DefId> = (first_helper..self.kernel.env.defs().len())
+        let helpers: Vec<DefId> = (first_helper..self.kernel.env.def_count())
             .map(DefId)
             .collect();
         let mut made = vec![step];
@@ -1327,7 +1327,7 @@ impl Elaborator {
             plan.span,
         )
         .map_err(|d| self.generator_failed(plan, d))?;
-        let first_helper = self.kernel.env.defs().len();
+        let first_helper = self.kernel.env.def_count();
         // The equations, with a pattern for `%rec` after the header's.
         let equations: Vec<Decl> = equations
             .iter()

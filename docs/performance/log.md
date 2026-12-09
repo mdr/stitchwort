@@ -44,6 +44,52 @@ in [../proposals/README.md](../proposals/README.md).
 
 ---
 
+## 9 Dec 2026
+
+### SW-6332: read lists in shadow (check-cache stage 3): what they cost, and what they would hit
+
+- **Status:** kept (Opus lane), pending a Fable review: it adds a read
+  mark to the kernel's declaration accessors. Design: stage 3 of
+  [../proposals/cache-end-state.md](../proposals/cache-end-state.md) (§4.3);
+  code in `crates/elab/src/reads.rs` and `crates/elab/src/cache/shadow.rs`.
+- **Change.** While a component of a project namespace is checked with a
+  cache, every question it asks of the session is recorded with its answer
+  (names, declarations by interface hash, table rows, instances, included
+  files, the namespace list; anything else is a scan, answered coarsely),
+  and the list is written beside the blunt key. The next check asks the
+  list again and counts whether it would have hit, and, for a would-hit
+  component elaborated anyway, whether the result agrees. Nothing is
+  decided by the lists. The counts: `check cache shadow: …` under
+  `STITCHWORT_CACHE_DEBUG` or `--verify-cache`.
+- **The kernel's read mark** (`Env::def`, `Env::data`, a per-declaration
+  epoch stamp), measured alone before the rest was built (release, day 7's
+  `check Aoc.Year2026.Day07.Proofs --jobs 1`, three runs each, the first
+  dropped): recording off (`--no-cache`) 20.12 s before, 20.42 s after
+  (+1.5%; +1.1% in a later round with the whole recorder built); recording on
+  (`--no-project-cache`) 14.67 s, 14.78 s (+0.7%). Under the 2% gate.
+- **The whole recorder** (same check, `--no-project-cache`, three runs):
+  14.64 s before, 15.24 s after (+4.1%); 0.37 s of it in asking and making
+  the lists (`ms=` in the line), the rest the notes made during
+  elaboration (the scope's lookups, about 0.1 s of it the kernel mark). A
+  profile (`sample`) found nothing larger than the scope's notes and the
+  `Ask` map; the map is now hashed rather than sorted, the cache's debug
+  flag read once, and the coarse answer worked out only for a list that
+  scanned.
+- **Day 7 with the cache on** (`--cache-dir`, one run each, `Correct.sw`
+  restored after): cold 22.0 s before, 23.4 s after (1.1 s of it the
+  lists, about 0.7 s of that writing 906 list files); warm 0.16 s, 0.16 s;
+  a trivial theorem appended 0.58 s, 0.64 s (32 lists would hit: 26 of
+  them replayed from proof records, 6 elaborated and agreeing; the new
+  theorem had none); a binder renamed in `failureOf`, which three
+  places in the proofs use, 2.48 s, 2.60 s (21 would hit, 11 of them replayed and 10 agreeing;
+  10 would miss). No list ever differed from a fresh check, and the net
+  found no hole. A list the same as the one found is no longer written
+  again.
+- **Not done:** the lists decide nothing (stage 4); 233 of day 7's 906
+  lists scan (`readings`, `auto`'s decision order, `equation_skips`,
+  `abilities`, `Scope::keys`), and a scan is answered by the blunt key's
+  coarse parts.
+
 ## 8 Dec 2026
 
 ### SW-6331: proof records: an appended or edited proof re-checks only itself (check-cache stage 2)

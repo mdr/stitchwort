@@ -1013,7 +1013,7 @@ fn with_field_names(cx: &Ctx, fields: &[(ast::Name, Expr)]) -> Vec<(DataId, Stri
     if written.len() != fields.len() {
         return Vec::new();
     }
-    (0..g.env.datas().len())
+    (0..g.env.data_count())
         .map(DataId)
         .filter(|&d| {
             let data = g.data(d);

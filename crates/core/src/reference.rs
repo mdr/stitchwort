@@ -803,7 +803,7 @@ fn project(g: &Ev, d: crate::term::DataId, i: usize, value: Value) -> Result<Val
 /// Whether a `case` on type `d` takes its only branch on a neutral by
 /// record eta's rule 2: `d` has eta.
 fn eta_case(g: &Ev, d: crate::term::DataId) -> bool {
-    g.env.datas().get(d.0).is_some_and(|data| data.eta())
+    g.env.get_data(d).is_some_and(|data| data.eta())
 }
 
 pub fn apply_closure(g: &Ev, closure: &Closure, arg: Value) -> Result<Value> {
@@ -1970,7 +1970,9 @@ fn conv_in(g: &Ev, level: usize, a: &Value, b: &Value) -> Result<bool> {
         // field against its projections.
         (Value::Ctor(d, 0, fs), n @ Value::Neutral(..))
         | (n @ Value::Neutral(..), Value::Ctor(d, 0, fs))
-            if g.env.datas().get(d.0).is_some_and(|data| data.eta()) =>
+            if g.env
+                .get_data(crate::term::DataId(d.0))
+                .is_some_and(|data| data.eta()) =>
         {
             for (k, x) in fs.iter().enumerate() {
                 let proof = crate::value::proof_field(g, *d, 0, k);

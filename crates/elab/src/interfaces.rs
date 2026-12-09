@@ -167,10 +167,12 @@ impl Elaborator {
         if !self.kernel.def(projection).name().contains('%') {
             return None;
         }
-        self.tables.interfaces.values().find_map(|info| {
-            let k = info.projections.iter().position(|p| *p == projection)?;
-            Some((*info.methods.get(k)?, info.dict.clone()))
-        })
+        self.tables
+            .interfaces_declaring(projection)
+            .find_map(|(_, info)| {
+                let k = info.projections.iter().position(|p| *p == projection)?;
+                Some((*info.methods.get(k)?, info.dict.clone()))
+            })
     }
 
     /// The module a declaration made now belongs to (§5.6 rule 1): `Std`
@@ -819,8 +821,10 @@ impl Elaborator {
     /// context (its prerequisites in scope, and nothing else), by
     /// computation (§5.8 (b)). It's never changed. Then it's valid.
     pub(crate) fn validate_instance(&mut self, id: DefId) -> Result<()> {
-        let Some((&(interface, head), _)) = self.tables.instances.iter().find(|(_, i)| i.def == id)
-        else {
+        // Fixed once instance `id` is declared: a read of `id`.
+        crate::reads::note_row(stitchwort_core::globals::HashKey::Def(id));
+        let instances = self.tables.instances.rows();
+        let Some((&(interface, head), _)) = instances.iter().find(|(_, i)| i.def == id) else {
             return Ok(());
         };
         let paths = self.super_paths(interface);
@@ -2231,7 +2235,7 @@ fn stuck_term(cx: &Ctx, term: &Term) -> bool {
             return false;
         }
         let (head, args) = t.spine();
-        matches!(head.strip_loc(), Term::Def(p) if cx.e.tables.interfaces.values().any(|i| i.projections.contains(p)))
+        matches!(head.strip_loc(), Term::Def(p) if cx.e.tables.interfaces_declaring(*p).any(|(_, i)| i.projections.contains(p)))
             && args.len() >= 2
             && match args[1].strip_loc().spine().0 {
                 Term::Ctor(..) => true,
@@ -2666,7 +2670,7 @@ pub(crate) fn written_relation_decider(e: &Elaborator, prop: &Term) -> Option<Te
     if args.len() < 2 {
         return None;
     }
-    for info in e.tables.interfaces.values() {
+    for (_, info) in e.tables.interfaces_declaring(*m) {
         if let Some(&(_, d)) = info.relations.iter().find(|(r, _)| info.methods[*r] == *m) {
             let decider = Term::Def(info.methods[d]);
             return Some(
