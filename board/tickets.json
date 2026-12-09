@@ -48081,7 +48081,7 @@
     {
       "id": 6307,
       "title": "[Opus] Instances supply their parents (D4017): declaring VectorSpace T k registers its neg/sub/add as Neg/Sub/Add T when the module declares or derives none; declared win and must agree; two suppliers refused; coherence review (docs/proposals/iso-transport.md §3b; after SW-6303)",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -48091,7 +48091,7 @@
       "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-08",
-      "updated": "2026-12-08",
+      "updated": "2026-12-09",
       "commits": []
     },
     {
