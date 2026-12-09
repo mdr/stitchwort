@@ -1,5 +1,5 @@
 {
-  "next": 6401,
+  "next": 6402,
   "tickets": [
     {
       "id": 47,
@@ -49759,6 +49759,22 @@
       "commits": [
         "73662b273"
       ]
+    },
+    {
+      "id": 6401,
+      "title": "[Opus] Check cache: switch read-list reuse on — proofs, and definitions too: a declaration is reused when its text and the answers on its read list are unchanged (cache-end-state.md stages 4 and 5; Matt 9 Dec: smarter cache, no shadow stage)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
     }
   ]
 }
