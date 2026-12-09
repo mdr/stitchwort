@@ -191,7 +191,10 @@ for that, `import Aoc (Grid)`: see below).
   local variable; a declaration of this namespace (any file); a name this
   file imports by name; a name a `(..)` import brings; the default names
   (`Nat`, `Option`, `not`, ...). So your own declarations and named imports
-  win silently, and a `(..)` import can hide a default name.
+  win silently, and a `(..)` import can hide a default name. An error in
+  a declaration that uses such a hiding name, directly or through other
+  declarations of the namespace, ends with a note naming both (D3671,
+  docs/proposals/import-shadowing.md).
 - **Two `(..)` imports may bring the same name.** That's only an error
   (`E-AMBIGUOUS`) where the name is used. Write it in full, or import the
   one you mean by name: `import Aoc (merge)` beats any `(..)`.

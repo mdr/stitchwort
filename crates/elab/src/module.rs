@@ -669,6 +669,7 @@ impl Elaborator {
             let used_failed = take_failed_used();
             if failed && !unfinished {
                 self.note_error_source(&items, &component, &diagnostics[before..], &used_failed);
+                self.note_hidden_imports(&component, &mut diagnostics[before..]);
                 // Waiting for another namespace's error, which is reported
                 // there, and once per file here (`E-USES-FAILED`).
                 if component
@@ -1446,6 +1447,84 @@ impl Elaborator {
             out.push((module.items[items[0]].position, d));
         }
         out
+    }
+
+    /// Adds to the errors of `component` a note for each use, in it or in
+    /// the module's declarations it depends on, of a declaration of the
+    /// module that hides an import (D3671: the module's own names win over
+    /// a `(..)` import with no warning, so an error says which hid which).
+    /// A definition appended anywhere in the namespace can change what an
+    /// unchanged one above it calls, and a theorem about that one then
+    /// fails far from the cause (SW-6327).
+    fn note_hidden_imports(&mut self, component: &[usize], found: &mut [(usize, Diagnostic)]) {
+        const NOT_ABOUT_MEANING: &[&str] = &[
+            "E-UNKNOWN-NAME",
+            "E-FAILED-DEPENDENCY",
+            "E-USES-FAILED",
+            "E-PARSE",
+            "E-DUPLICATE",
+            "E-AMBIGUOUS",
+        ];
+        let about_meaning = |d: &Diagnostic| {
+            d.severity == Severity::Error
+                && !NOT_ABOUT_MEANING.contains(&d.code)
+                && !d.code.starts_with("E-IMPORT")
+        };
+        if !found.iter().any(|(_, d)| about_meaning(d)) {
+            return;
+        }
+        let module = &self.unit.module;
+        // Breadth first, so the nearest uses are noted first.
+        let mut queue: Vec<usize> = component.to_vec();
+        // (the user, what it uses).
+        let mut uses: Vec<(usize, usize)> = Vec::new();
+        let mut next = 0;
+        while let Some(&user) = queue.get(next) {
+            next += 1;
+            for dep in &module.items[user].deps {
+                if dep.speculative.is_some() {
+                    continue;
+                }
+                if !uses.contains(&(user, dep.item)) {
+                    uses.push((user, dep.item));
+                }
+                if !queue.contains(&dep.item) {
+                    queue.push(dep.item);
+                }
+            }
+        }
+        let saved = self.unit.module.file;
+        let mut notes: Vec<String> = Vec::new();
+        for (user, used) in uses {
+            let info = &self.unit.module.items[used];
+            if info.kind == Kind::Test {
+                continue;
+            }
+            let written = info.name.clone();
+            let user_name = self.unit.module.items[user].name.clone();
+            self.unit.module.file = Some(self.unit.module.items[user].file);
+            let Some(hidden) = self.hidden_by(&written) else {
+                continue;
+            };
+            let note = if component.contains(&user) {
+                hidden
+            } else {
+                format!("`{user_name}` uses `{written}`: {hidden}")
+            };
+            if !notes.contains(&note) {
+                notes.push(note);
+            }
+        }
+        self.unit.module.file = saved;
+        // The nearest first, a few at most.
+        notes.truncate(3);
+        for (_, d) in found.iter_mut().filter(|(_, d)| about_meaning(d)) {
+            for note in &notes {
+                if !d.notes.contains(note) {
+                    d.notes.push(note.clone());
+                }
+            }
+        }
     }
 
     /// Records where the errors of `component`, which failed with `found`,
