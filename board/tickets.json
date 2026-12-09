@@ -49215,7 +49215,7 @@
     {
       "id": 6373,
       "title": "[Opus] Output that depends on what else the session holds: instance hints suggest definitions from namespaces the module cannot see; reading_for finds readings declared in unseen namespaces; an alias function whose key lives in an unseen namespace can still fit (SW-6360 findings; like SW-6361)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -49223,7 +49223,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Lane (Opus, 9 Dec): reproduced case 1 (instance hint named Areas.shapeArea in a whole-project check, not alone) and a sibling in dot.rs (E-UNKNOWN-FIELD's 'write |> U.f' note from elsewhere_taking named Scanner.Spec.Barcode.extra from an unimported extension namespace); both now filtered by auto::visible, reject projects instance-hint-visibility and dot-hint-visibility. Not reproduced, no change: reading_for (E-READING-PLACE puts a reading with its test, so a visible test means a visible reading) and the alias fit itself (a key Owner.member lives in Owner's namespace; extensions get their own path, Scanner.Spec.Barcode.extra, and namespace Scanner.Barcode is E-NAMESPACE-CLASH). No verdict changes. Commit 6d4473deb.",
       "created": "2026-12-09",
       "updated": "2026-12-09",
       "commits": []
