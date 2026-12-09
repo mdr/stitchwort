@@ -40,6 +40,25 @@ def NatEq (a: Nat) (b: Nat): Prop := a = b
 
 def liftFn (q: Quot Nat NatEq): Fn := Quot.lift (b => { at = y => b }) (x y h => rewrite h then byComputing) q
 
+-- The lift inside the record: a wrapped lift leaf. `wrapFnToo` is the same
+-- body under another name.
+def wrapFn (q: Quot Nat NatEq): Fn := { at = Quot.lift [b := Nat → Nat] (b => y => b) (x y h => rewrite h then byComputing) q }
+
+def wrapFnToo (q: Quot Nat NatEq): Fn := { at = Quot.lift [b := Nat → Nat] (b => y => b) (x y h => rewrite h then byComputing) q }
+
+def q3: Quot Nat NatEq := Quot.mk 3
+
+-- A wrapped lift leaf in one branch of a `match`, twice under two names.
+def wrapCase (q: Quot Nat NatEq) (x: Nat): Fn :=
+  match x with
+    | Zero => { at = Quot.lift [b := Nat → Nat] (b => y => b) (a b h => rewrite h) q }
+    | Succ m => { at = y => m }
+
+def wrapCaseToo (q: Quot Nat NatEq) (x: Nat): Fn :=
+  match x with
+    | Zero => { at = Quot.lift [b := Nat → Nat] (b => y => b) (a b h => rewrite h) q }
+    | Succ m => { at = y => m }
+
 def countDown (x: Nat): Box
   decreasing x
 :=
@@ -318,6 +337,143 @@ fn a_lift_leaf_calls_applied_field_is_the_same_glued_and_unglued() {
             "glued and {name} agree: {glued:?} against {other:?}"
         );
     }
+}
+
+/// `f q`, for definition `name` applied to the variable at index 0.
+fn call_on_var(g: &Ev, name: &str) -> Term {
+    Term::App(
+        Term::Def(def(g, name)).into(),
+        Term::Var(0).into(),
+        Icit::Explicit,
+    )
+}
+
+/// A record around a stuck `Quot.lift`, `wrapFn q`, stays folded unglued,
+/// as a bare lift leaf does; on `Quot.mk` it computes to the record; and
+/// while a program runs it's built with the stuck lift in it.
+#[test]
+fn a_wrapped_lift_leaf_folds_on_a_stuck_quotient_only() {
+    let session = loaded();
+    let g = &session.elab.ev();
+    let wrap_fn = def(g, "wrapFn");
+    let folded = read(g, &call_on_var(g, "wrapFn"), false, false);
+    assert!(
+        matches!(&folded, Term::App(f, _, _) if matches!(**f, Term::Def(id) if id == wrap_fn)),
+        "stuck, the call stays folded: {folded:?}"
+    );
+    let on_mk = Term::App(
+        Term::Def(wrap_fn).into(),
+        Term::Def(def(g, "q3")).into(),
+        Icit::Explicit,
+    );
+    let computed = read(g, &on_mk, false, false);
+    assert!(
+        matches!(&computed, Term::Ctor(..)),
+        "on `Quot.mk`, the record: {computed:?}"
+    );
+    let running = {
+        let _running = g.machine.erasure.running();
+        let v = eval(
+            g,
+            &[Value::var(0), Value::var(1)],
+            &call_on_var(g, "wrapFn"),
+        )
+        .unwrap();
+        force(g, v).unwrap()
+    };
+    assert!(
+        matches!(&running, Value::Ctor(..)),
+        "a running program builds the record: {running:?}"
+    );
+}
+
+/// Everything that takes a folded wrapped call apart unfolds it: a field
+/// (applied, glued and unglued, as the reference does), record eta, and a
+/// comparison with another definition of the same body.
+#[test]
+fn a_folded_wrapped_lift_leaf_unfolds_to_be_taken_apart() {
+    let session = loaded();
+    let g = &session.elab.ev();
+    let fn_data = data(g, "Fn");
+    let field = Term::Proj(fn_data, 0, call_on_var(g, "wrapFn").into());
+    let term = Term::App(field.clone().into(), Term::Var(1).into(), Icit::Explicit);
+    let env = [Value::var(0), Value::var(1)];
+    g.machine.glue.set(true);
+    let glued = eval(g, &env, &term).unwrap();
+    g.machine.glue.set(false);
+    let unglued = eval(g, &env, &term).unwrap();
+    let reference = stitchwort_core::reference::eval(g, &env, &term).unwrap();
+    for (name, other) in [("unglued", &unglued), ("the reference", &reference)] {
+        for glue in [true, false] {
+            g.machine.glue.set(glue);
+            let same = stitchwort_core::value::conv(g, 2, &glued, other).unwrap()
+                && stitchwort_core::value::conv(g, 2, other, &glued).unwrap();
+            g.machine.glue.set(false);
+            assert!(
+                same,
+                "glued and {name} agree (glue {glue}): {glued:?} against {other:?}"
+            );
+        }
+    }
+    // The field, unglued, is the stuck lift, not the call.
+    let shown = read(g, &field, false, false);
+    assert!(
+        matches!(&shown, Term::Quot(..)),
+        "the field of the unfolding: {shown:?}"
+    );
+    let call = eval(g, &env, &call_on_var(g, "wrapFn")).unwrap();
+    let too = eval(g, &env, &call_on_var(g, "wrapFnToo")).unwrap();
+    let eta = eval(g, &env, &Term::ctor(fn_data, 0, vec![field])).unwrap();
+    for glue in [true, false] {
+        g.machine.glue.set(glue);
+        let same_body = stitchwort_core::value::conv(g, 2, &call, &too).unwrap();
+        let by_eta = stitchwort_core::value::conv(g, 2, &call, &eta).unwrap()
+            && stitchwort_core::value::conv(g, 2, &eta, &call).unwrap();
+        g.machine.glue.set(false);
+        assert!(same_body, "two names for one body are equal (glue {glue})");
+        assert!(by_eta, "the call is its fields' record (glue {glue})");
+    }
+}
+
+/// Two definitions written alike with a wrapped lift leaf in a `match`
+/// branch, stuck on the `match`, are compared by their trees and equal,
+/// glued and unglued, and in the reference: a wrapped leaf doesn't stop a
+/// definition opening by tree (review SW-6376, finding 1).
+#[test]
+fn wrapped_lift_leaves_under_a_match_are_compared_by_tree() {
+    let session = loaded();
+    let g = &session.elab.ev();
+    // `f q x`, with `q` at level 0 and `x` at level 1.
+    let call = |name: &str| {
+        Term::App(
+            Term::App(
+                Term::Def(def(g, name)).into(),
+                Term::Var(1).into(),
+                Icit::Explicit,
+            )
+            .into(),
+            Term::Var(0).into(),
+            Icit::Explicit,
+        )
+    };
+    let env = [Value::var(0), Value::var(1)];
+    for glue in [true, false] {
+        g.machine.glue.set(glue);
+        let a = eval(g, &env, &call("wrapCase")).unwrap();
+        let b = eval(g, &env, &call("wrapCaseToo")).unwrap();
+        let same = stitchwort_core::value::conv(g, 2, &a, &b).unwrap();
+        g.machine.glue.set(false);
+        assert!(
+            same,
+            "alike trees are equal (glue {glue}): {a:?} against {b:?}"
+        );
+    }
+    let a = stitchwort_core::reference::eval(g, &env, &call("wrapCase")).unwrap();
+    let b = stitchwort_core::reference::eval(g, &env, &call("wrapCaseToo")).unwrap();
+    assert!(
+        stitchwort_core::reference::conv(g, 2, &a, &b).unwrap(),
+        "the reference agrees"
+    );
 }
 
 /// `countDown n`, with `n` the variable at level 0, as a metavariable's

@@ -88,12 +88,18 @@ pub struct Def {
     /// body is checked under it, and never changed after. Not hashed
     /// itself: the hash takes the part of it the definition can reach.
     pub(crate) transparent: Rc<[DefId]>,
-    /// Its case tree has a `Quot.lift` leaf, so applied to all its
-    /// parameters it may stay folded on a quotient that isn't a `Quot.mk`
+    /// Its case tree has a `Quot.lift` leaf, bare or wrapped in a record
+    /// (`value::next_wrapped_lift`), so applied to all its parameters it
+    /// may stay folded on a quotient that isn't a `Quot.mk`
     /// (`value::is_folded`, docs/proposals/map-equality.md §7.2). Set with
     /// the body, from it; like `fold`, it changes only when things are
     /// computed, never what's equal, so it isn't hashed.
     pub(crate) lift_leaf: bool,
+    /// Its case tree has a bare `Quot.lift` leaf: such a definition doesn't
+    /// open by tree (`value::opens_by_tree`, docs/core.md, "Limits"). A
+    /// wrapped leaf alone folds (`lift_leaf`) but still opens by tree, as
+    /// it did before wrapped leaves folded. Set with `lift_leaf`.
+    pub(crate) bare_lift_leaf: bool,
     /// Whether it may call itself: it's one of a group of two or more, or
     /// its body mentions it. Set with the body (and `true` until then). A
     /// definition that isn't recursive, stuck on a `case`, can be compared
@@ -402,10 +408,16 @@ impl Def {
     }
 
     /// What admission worked out besides the body, read-only: its
-    /// transparency set, `lift_leaf` and `recursive`. For the check cache's
-    /// differential test, which compares a trusted replay with a full check.
-    pub fn admitted_metadata(&self) -> (&[DefId], bool, bool) {
-        (&self.transparent, self.lift_leaf, self.recursive)
+    /// transparency set, `lift_leaf`, `bare_lift_leaf` and `recursive`. For
+    /// the check cache's differential test, which compares a trusted replay
+    /// with a full check.
+    pub fn admitted_metadata(&self) -> (&[DefId], bool, bool, bool) {
+        (
+            &self.transparent,
+            self.lift_leaf,
+            self.bare_lift_leaf,
+            self.recursive,
+        )
     }
 
     /// Bypasses admission: for tests that build deliberately broken states only.

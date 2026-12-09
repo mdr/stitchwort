@@ -416,15 +416,16 @@ pub(super) fn declarations(g: &Ev, out: &mut String, proofs: bool) {
         }
         // What admission works out besides the body, so that a trusted
         // replay (stage 3) is compared with a full check on it too.
-        let (transparent, lift_leaf, recursive) = def.admitted_metadata();
+        let (transparent, lift_leaf, bare_lift_leaf, recursive) = def.admitted_metadata();
         let _ = write!(
             out,
-            "\n  transparent {} lift_leaf {} recursive {} param_default {}",
+            "\n  transparent {} lift_leaf {} bare_lift_leaf {} recursive {} param_default {}",
             shown(format!(
                 "{:?}",
                 transparent.iter().map(|d| d.0).collect::<Vec<_>>()
             )),
             shown(lift_leaf.to_string()),
+            shown(bare_lift_leaf.to_string()),
             shown(recursive.to_string()),
             def.param_default(),
         );

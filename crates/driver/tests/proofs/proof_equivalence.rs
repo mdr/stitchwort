@@ -21,7 +21,7 @@
 //! A second, smaller matrix does the same for fields of calls
 //! (docs/proposals/match-call-field.md): a field of a call stuck in its own
 //! case tree, of a call whose leaf is another call, and of a call with a
-//! `Quot.lift` leaf, applied; a field of a `decreasing` definition's call,
+//! `Quot.lift` leaf, bare or in a record, applied; a field of a `decreasing` definition's call,
 //! which the elaborator keeps as `(f x).i`; and such a call returned by a
 //! definition that isn't `decreasing`, past a proof or through `J` (D3030:
 //! glued and unglued evaluation agree on what's equal).
@@ -449,6 +449,11 @@ def liftLeaf (q: Quot Nat NatEq) (x: Nat): Fn
   match x with
     | Zero => liftFn q
     | Succ m => liftLeaf q m [decreasing := arithmetic]
+
+def wrapCase (q: Quot Nat NatEq) (x: Nat): Fn :=
+  match x with
+    | Zero => { at = Quot.lift [b := Nat → Nat] (b => y => b) (a b h => rewrite h then byComputing) q }
+    | Succ m => { at = y => m }
 "#;
 
 /// The operations on fields of calls. `liftFn` takes the context's `t` as
@@ -472,6 +477,7 @@ const FIELD_OPS: &[&str] = &[
     "dictOuter.size",
     "dict.size",
     "liftLeaf.at",
+    "wrapCase.at",
 ];
 
 fn field_op(sig: &Sig, name: &str, x: Term) -> Term {
@@ -506,6 +512,15 @@ fn field_op(sig: &Sig, name: &str, x: Term) -> Term {
             ),
             vec![x],
         ),
+        // A wrapped lift leaf in a case tree, stuck on `t` at `0`.
+        "wrapCase.at" => app(
+            Term::Proj(
+                sig.data("Fn"),
+                0,
+                app(sig.def("wrapCase"), vec![var(T, 0), x.clone()]).into(),
+            ),
+            vec![x],
+        ),
         _ => unreachable!("{name}"),
     }
 }
@@ -536,6 +551,7 @@ fn fields_of_calls_are_compared_alike() {
             "dictOuter",
             "dict",
             "liftLeaf",
+            "wrapCase",
         ],
     );
     let mut terms = terms(&sig, FIELD_OPS, field_op);
@@ -728,6 +744,8 @@ def keepFn (b: Nat): Nat → Nat := x => x
 
 def liftFn (q: Quot Nat NatEq): Nat → Nat := Quot.lift keepFn (a b h => byComputing) q
 
+def wrapId (q: Quot Nat NatEq) (x: Nat): Box := { value = Quot.lift (b => x) (a b h => byComputing) q }
+
 def boxId (x: Nat) (k: Nat): Box
   decreasing k
 :=
@@ -809,6 +827,7 @@ fn wrap_sig(g: &Ev) -> Sig {
             "liftId",
             "q0",
             "liftFn",
+            "wrapId",
             "boxId",
             "numMatch",
             "pickA",
@@ -871,6 +890,7 @@ const DEVICES: &[&str] = &[
     "k * x",
     "spelled",
     "over-applied lift",
+    "wrapped lift",
     "cast",
     "one-shape match",
     "indexed one-shape match",
@@ -896,6 +916,12 @@ fn device(g: &Ev, sig: &Sig, name: &str, x: Term) -> Term {
         // A call folded on a `Quot.lift` leaf that returns a function, so
         // `x` is an argument after the call's arity.
         "over-applied lift" => app(sig.def("liftFn"), vec![sig.def("q0"), x]),
+        // A record around a `Quot.lift`, a wrapped lift leaf, and its field.
+        "wrapped lift" => Term::Proj(
+            sig.data("Box"),
+            0,
+            app(sig.def("wrapId"), vec![sig.def("q0"), x]).into(),
+        ),
         // Rule K: a cast along a sealed theorem's proof of `0 = 0`, with its
         // ends on the proof as the kernel puts them.
         "cast" => {

@@ -1385,6 +1385,11 @@ fn eval_tree(
         {
             lift_leaf(g, &env, args)
         }
+        // A constructor around `Quot.lift`s, the same, on each lift's
+        // quotient (`value::next_wrapped_lift`).
+        Term::Ctor(..) if fold_lifts && crate::value::next_wrapped_lift(g, term, 0).is_some() => {
+            wrapped_lift_leaf(g, &env, term)
+        }
         other => eval(g, &env, other).map(Some),
     }
 }
@@ -1491,6 +1496,27 @@ fn type_at(
 #[inline(never)]
 fn lift_leaf(g: &Ev, env: &[Value], args: &[std::rc::Rc<Term>]) -> Result<Option<Value>> {
     Ok(lift(g, env, args)?.ok())
+}
+
+/// A wrapped `Quot.lift` leaf of a case tree: the constructor if every
+/// lift's quotient is a `Quot.mk`, else stuck.
+#[inline(never)]
+fn wrapped_lift_leaf(g: &Ev, env: &[Value], leaf: &Term) -> Result<Option<Value>> {
+    let Term::Ctor(_, _, fields) = leaf else {
+        unreachable!("a wrapped lift leaf is a constructor")
+    };
+    let mut from = 0;
+    while let Some(i) = crate::value::next_wrapped_lift(g, leaf, from) {
+        let Term::Quot(QuotForm::Lift, args, _, _) = fields[i].strip_loc() else {
+            unreachable!("checked by next_wrapped_lift")
+        };
+        let q = unfold_folded(g, force(g, eval(g, env, &args[5])?)?)?;
+        if quot_mk_rep(&q).is_none() {
+            return Ok(None);
+        }
+        from = i + 1;
+    }
+    eval(g, env, leaf).map(Some)
 }
 
 /// A quotient form applied to `args`. The one computation rule:
