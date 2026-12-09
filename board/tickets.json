@@ -49378,7 +49378,7 @@
     {
       "id": 6381,
       "title": "[Opus] Perf: flagging the rewrite search's discarded errors as only tested (rewrite/as_written.rs attempt) makes kernel time ~15% slower on Aoc.Common with identical steps and terms; find what the note path prepares that the kernel relies on, then flag it (SW-6380 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -49386,10 +49386,14 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Slowdown did not reproduce at main or a37953203 (4 alternating pairs, medians; kernel 2151.9 -> 2136.2 ms with the flag). Flag now on in attempt. Model result: Opus, worked, 20 min (est. 45)",
       "created": "2026-12-09",
       "updated": "2026-12-09",
-      "commits": []
+      "commits": [
+        "c2961c13b",
+        "6fa882af3",
+        "7b0ee6a2d"
+      ]
     },
     {
       "id": 6382,
