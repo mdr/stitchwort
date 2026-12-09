@@ -48081,7 +48081,7 @@
     {
       "id": 6307,
       "title": "[Opus] Instances supply their parents (D4017): declaring VectorSpace T k registers its neg/sub/add as Neg/Sub/Add T when the module declares or derives none; declared win and must agree; two suppliers refused; coherence review (docs/proposals/iso-transport.md §3b; after SW-6303)",
-      "status": "next",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -48089,9 +48089,9 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Lane (Opus, 9 Dec): built in 6da7ffd13. validate_instance/check_supers supply a parent only where the table has no (P, D) row and search finds none (so programs that checked before are unchanged), registered as N.%instP := N.p after N is checked; declared parents must agree (E-INSTANCE-SUPER); two suppliers E-INSTANCE-OVERLAP; orphan rule on the supplied key. InstanceInfo.supplier, cache format 58. Examples supplied-parents (accept), supplied-parent-differs/-twice/-own-body (reject); iso-transport.sw and guide Point to one line. Tests: task test:example for these plus instance-diamond/-ambiguous/-context/-super/-overlap, interfaces-superclasses, iso-transport: 7 sweeps pass; hash_stability::prelude unchanged. Day 7 trial: checks with Add/Sub/Neg lines removed; with its Iso also removed, Correct.sw:83 rewrite VectorSpace.scaleOne fails (pre-existing with the generated iso, same on the four-line form).",
       "created": "2026-12-08",
-      "updated": "2026-12-08",
+      "updated": "2026-12-09",
       "commits": []
     },
     {
