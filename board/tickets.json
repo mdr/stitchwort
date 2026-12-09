@@ -48994,7 +48994,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "9 Dec (lane, Opus): stopped before changing the key, as the brief asks. Survey of what a proof's elaboration reads from the library: name lookup, dot calls, auto/decision procedures, walk lemmas, readings, instance search by (interface, head), the kernel's unfolding: all bounded by the reach (or keyed by a declaration already in hand). One path isn't: `unify_guessing_instance` (interfaces.rs:2343) tries every valid parameterless instance of the interface in `tables.instances`, unfiltered, so instances from loaded library files outside the reach, and from project namespaces outside the closure, are tried (a second fit cancels the guess; each trial spends the shared step budget). Proposed: filter the heads with `auto::visible`, then key on the reach. Waiting for the orchestrator.\n",
       "created": "2026-12-09",
       "updated": "2026-12-09",
       "commits": []
