@@ -49616,7 +49616,7 @@
     {
       "id": 6393,
       "title": "[Sonnet] Show test --json failure.notes (SW-6387's hidden-import note) in the editor extension and LSP test results",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -49624,7 +49624,7 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "",
+      "body": "Lane: failureText in editors/vscode/runner.js now appends 'note: ...' lines (Testing panel, output channel and diagnostics all use it); test added; crates/lsp doesn't relay test failures.",
       "created": "2026-12-09",
       "updated": "2026-12-09",
       "commits": []
