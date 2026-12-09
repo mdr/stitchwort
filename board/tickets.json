@@ -1,5 +1,5 @@
 {
-  "next": 6399,
+  "next": 6400,
   "tickets": [
     {
       "id": 47,
@@ -49685,7 +49685,7 @@
     {
       "id": 6397,
       "title": "[Opus] Check cache: load_needs resolves dot-call targets against what is already loaded while reach assumes nothing loaded, so a namespace may load a file outside its reach depending on order. Reproduce first (SW-6375 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -49693,10 +49693,14 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Reproduced: P.B loaded Zzy.sw only when P.A was checked first; results agreed but read lists missed (Abilities) by order. Fixed: set_library_reach resolves dot calls against own files + dependencies' reaches; new load_reach loads exactly that. Also closes a gap where an imported value's dot-call file loaded but was outside the reach. Model result: Opus, worked, 16 min (est. 40)",
       "created": "2026-12-09",
       "updated": "2026-12-09",
-      "commits": []
+      "commits": [
+        "6cbfc504b",
+        "b79e6db62",
+        "54047dca2"
+      ]
     },
     {
       "id": 6398,
@@ -49710,6 +49714,22 @@
       ],
       "epic": "diagnostics",
       "body": "Not reproduced, no change: install_library enters every index name as Pending before any check and Scope::insert records every prefix as a namespace, so is_namespace(Std.X) holds whether or not the file is loaded. Swept all 47 std folders and core names, both file orders: all refused except Logic (no Std.Logic.* names, so correctly accepted) and the types String/Type. Model result: DeepSeek, worked, 12 min (est. 15)",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6399,
+      "title": "[Opus] Check cache: the Abilities answer covers every ability row in the session, including library files unrelated namespaces loaded, so a namespace alone vs whole project still misses (would_miss, never wrong). Limit it to abilities the module can see (its reach and dependencies); first check nothing reads the abilities table by load index (SW-6397 finding 1)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
       "created": "2026-12-09",
       "updated": "2026-12-09",
       "commits": []
