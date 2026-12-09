@@ -47,11 +47,14 @@
 //! - [`Ask::Abilities`], every read of the abilities table
 //!   (`state::tables::Abilities`' `Deref`; `effects.rs`' `decode`, which
 //!   finds an ability by its operation type, and `ability_label`, by
-//!   index, were day 7's scans). The answer is every row in order, each
-//!   field whole with declarations by path, so any read of any row is
-//!   covered; the declarations a row names are read through the kernel's
-//!   mark when the reader uses them. Adding an ability anywhere before
-//!   the component changes it; nothing else does.
+//!   index, were day 7's scans). The answer is every row the module can
+//!   see (SW-6399: its library reach, the namespaces it depends on, and
+//!   itself), sorted, each field whole with declarations by path: a
+//!   reader only reaches a row through a name or a term the module sees,
+//!   and none depends on the rows' order or indices, which depend on what
+//!   else the session loaded first. The declarations a row names are read
+//!   through the kernel's mark when the reader uses them. Adding an
+//!   ability the module can see changes the answer; nothing else does.
 //! - [`Ask::Skips`] of a definition's path, every read of
 //!   `equation_skips` (`Elaborator::equation_skips_of`, the only
 //!   accessor: generating equations at `equations.rs`, which asks whether
@@ -161,7 +164,7 @@ use stitchwort_syntax::ast::Decl;
 
 /// Part of every list's key: a change to what a list holds, or to what
 /// the recorder records, bumps it.
-const SHADOW_FORMAT: u32 = 9;
+const SHADOW_FORMAT: u32 = 10;
 
 /// The prefix of a list's unit.
 const UNIT_PREFIX: &str = "sh.";
@@ -898,14 +901,30 @@ impl Elaborator {
         })
     }
 
-    /// [`Ask::Abilities`]' answer: the first `upto` abilities, in order
-    /// (an ability is read by its index), each with every field, its
-    /// declarations by path.
+    /// [`Ask::Abilities`]' answer: those of the first `upto` abilities the
+    /// module can see (`auto::visible` of the ability's `%res`), each with
+    /// every field, its declarations by path, sorted.
+    ///
+    /// Every reader reaches a row it can use only through something the
+    /// module sees: an index from a name it resolved, or a search by the
+    /// operation type of a term it read (`effects.rs`' `decode`, `time.rs`'
+    /// `failing_ops`), and an ability is declared with its operation type.
+    /// A search that finds nothing finds nothing among these too. No
+    /// reader depends on the order of the rows (each search matches one
+    /// unique operation type, and `effects.rs` sorts rows by `order`) or
+    /// lets an index reach a result, so neither is in the answer: both
+    /// depend on what else the session loaded first.
     fn abilities_answer(&self, upto: usize) -> Key {
         let g = &self.ev();
         let rows = self.tables.abilities.rows_unrecorded();
-        let mut parts: Vec<String> = Vec::new();
-        for a in &rows[..upto.min(rows.len())] {
+        let paused = self.kernel.env.pause_reads();
+        let seen: Vec<_> = (rows[..upto.min(rows.len())].iter())
+            .filter(|a| crate::auto::visible(self, a.res))
+            .collect();
+        self.kernel.env.resume_reads(paused);
+        let mut answers: Vec<Vec<String>> = Vec::new();
+        for a in seen {
+            let mut parts = Vec::new();
             parts.extend([
                 a.name.clone(),
                 g.data(a.op_data).path().to_string(),
@@ -915,8 +934,10 @@ impl Elaborator {
             ]);
             parts.extend(a.ops.iter().cloned());
             parts.extend([a.order.0.to_string(), a.order.1.clone()]);
+            answers.push(parts);
         }
-        reads::answer_strs(parts.iter().map(String::as_str))
+        answers.sort();
+        reads::answer_strs(answers.iter().flatten().map(String::as_str))
     }
 
     /// [`Ask::Skips`]' answer: the rows among the first `upto` skipped
