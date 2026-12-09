@@ -49741,7 +49741,7 @@
     {
       "id": 6400,
       "title": "[Sonnet] Check cache: abilities_answer, opaque_answer and alias_owner_visible each filter by 'visible to the module' their own way; share one Elaborator::sees_def helper that pauses kernel reads (SW-6399 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -49749,10 +49749,12 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "opaque_answer now pauses reads too (no-op there: reached only outside recording). Model result: DeepSeek, worked, 12 min (est. 15)",
       "created": "2026-12-09",
       "updated": "2026-12-09",
-      "commits": []
+      "commits": [
+        "73662b273"
+      ]
     }
   ]
 }
