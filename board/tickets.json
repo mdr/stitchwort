@@ -48681,7 +48681,7 @@
     {
       "id": 6343,
       "title": "[Sonnet] AoC: removeNewly* back to the plain proofs (244e36ac2^), SW-6311's workaround definitions removed, statements unchanged, perf-log entry; after SW-6342 (closes SW-6314's acceptance, supersedes most of SW-6324)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
