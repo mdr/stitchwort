@@ -181,6 +181,11 @@ pub(crate) struct ModuleState {
     /// happens to be loaded: the files whose decision procedures `auto`
     /// tries (`auto::earlier_candidates`). `None` without a library.
     pub library_reach: Option<std::rc::Rc<std::collections::BTreeSet<usize>>>,
+    /// The library definitions (by key) whose generated equations, made on
+    /// demand, a check of this module makes whatever else the run checked:
+    /// those its references name, and those its `library_reach`'s files and
+    /// the namespaces it depends on name. `None` without a library.
+    pub equation_reach: Option<std::rc::Rc<std::collections::BTreeSet<String>>>,
     /// The first definition and test the module declares.
     pub first_def: usize,
     pub first_test: usize,

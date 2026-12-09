@@ -1,0 +1,32 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+     ╭─[ branch-note-visibility/src/proof.sw:5:91 ]
+     │
+   5 │ theorem picked ∀ (state: Pair Nat Bool): List.maxUniqueByResult state = Some state.fst := byComputing
+     │                                                                                           ─────┬─────  
+     │                                                                                                ╰─────── `List.maxUniqueByResult state` and `Some state.fst` aren't equal
+     │
+     ├─[ std/List/Toolkit.sw:967:62 ]
+     │
+ 967 │ ╭─▶ def List.maxUniqueByResult (state: Pair a Bool): Option a := match state.snd with
+     ┆ ┆   
+ 969 │ ├─▶   | False => None
+     │ │                       
+     │ ╰─────────────────────── this `match`
+     │     
+     │     Note 1: this statement is false; a counterexample:
+     │               state = (0, False)
+     │             `List.maxUniqueByResult state = Some state.fst` is false:
+     │               left:  None
+     │               right: Some 0
+     │               first difference at the top: None vs Some 0 (different constructors: None and Some)
+     │     
+     │     Note 2: computing the left side gives `(match state.snd with …)`
+     │     
+     │     Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
+     │     
+     │     Note 4: `(match …)` is a `match` written inside `List.maxUniqueByResult`, marked "this `match`" above; the compiler turned it into a function that source can't name. The same `match` written again can be that function, but only if it is alike in every arm and captures the same variables (a `let` or parameter in scope before the copy that the original didn't see makes it another), and the original is in a definition this declaration names; otherwise it is another such function, equal to it only if neither calls the definition it's written in. To state a lemma about it, make it a local `def` in its arm and refer to it as `owner.name`, where `owner` is the definition it is written in (docs/syntax.md, "Proving things about a definition with an inner `match`")
+─────╯

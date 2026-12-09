@@ -1351,7 +1351,7 @@ impl<'e> Ctx<'e> {
     /// [`Ctx::with_opaque_notes`] over sides already (or yet to be) read back.
     pub(crate) fn with_opaque_notes_in(&self, d: Diagnostic, sides: &[NoteSide]) -> Diagnostic {
         let g = self.g();
-        if crate::opaque::none_opaque(&g) {
+        if self.e.only_tested() || crate::opaque::none_opaque(&g) {
             return d;
         }
         let terms: Vec<Term> = sides
@@ -9052,7 +9052,7 @@ fn rfl_against_equation(
         Ok(term)
     } else if let Some(term) = refl_refined_again(cx, expected)? {
         Ok(term)
-    } else if cx.e.decl.quiet_refl.get() > 0 {
+    } else if cx.e.only_tested() {
         Err(Diagnostic::error(
             "E-REFL",
             "`byComputing` can't prove this",
@@ -13527,6 +13527,27 @@ fn match_not_inside_note(cx: &Ctx, sides: &[NoteSide; 2]) -> Option<String> {
          value, or a helper lemma taking the matched part as a variable, reaches the inner \
          `match`"
     ))
+}
+
+/// Runs `f`, whose errors are only tested: its caller reads an error's code
+/// and message, if anything, and throws the rest away. The errors made
+/// meanwhile leave out their labels' read-backs and their notes, and the
+/// searches those make ([`crate::state::Decl::only_tested`]).
+pub(crate) fn only_tested<'e, T>(cx: &mut Ctx<'e>, f: impl FnOnce(&mut Ctx<'e>) -> T) -> T {
+    let depth = &cx.e.decl.only_tested;
+    depth.set(depth.get() + 1);
+    let out = f(cx);
+    let depth = &cx.e.decl.only_tested;
+    depth.set(depth.get() - 1);
+    out
+}
+
+impl crate::Elaborator {
+    /// Whether the errors made now are only tested ([`only_tested`]): a
+    /// note, and the search it makes, is left out.
+    pub(crate) fn only_tested(&self) -> bool {
+        self.decl.only_tested.get() > 0
+    }
 }
 
 /// The `E-REFL` error for sides `a` and `b` that aren't equal (kept out of

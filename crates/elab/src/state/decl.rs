@@ -336,16 +336,14 @@ pub(crate) struct Decl {
     /// How deep the checker is in a `match` checked again for its cases
     /// alone (`deletable`): an arm's body stands for itself unchecked.
     pub(crate) coverage_only: Cell<usize>,
-    /// Above zero while `byComputing` is tried only to see whether it
-    /// closes a goal, its error thrown away (`rewrite repeatedly`'s
-    /// closers): a failure is a bare `E-REFL`, without the message's
-    /// read-backs and printing, which cost more than the comparison.
-    pub(crate) quiet_refl: Cell<usize>,
-    /// Above zero while an instance search is made only to see whether it
-    /// succeeds (`interfaces::findable`), its error's notes thrown away: a
-    /// failure leaves out the named alternatives, whose search reads every
-    /// definition of the session (to the read recorder, a scan).
-    pub(crate) quiet_instance: Cell<usize>,
+    /// Above zero while an error is made only to be tested (`only_tested`):
+    /// its caller reads its code and message, if anything, and throws the
+    /// rest away. Its labels and notes are left out: they cost more than
+    /// the test (a failed `byComputing`'s read-backs and printing), and
+    /// some search the session for what to suggest (an instance's named
+    /// alternatives, a lifted `match`'s branch equations), which the read
+    /// recorder notes as reads of their own.
+    pub(crate) only_tested: Cell<usize>,
     /// The scrutinees (by span) of unnamed generalised `match`es whose
     /// arms met a comparison that the `match`'s equation would have
     /// carried a proof across: such a `match` checks its arms again with a
@@ -529,8 +527,7 @@ impl Decl {
             guard_nodes,
             errors_only,
             coverage_only,
-            quiet_refl,
-            quiet_instance,
+            only_tested,
             equation_wanted,
             guard_refined,
             unrefined_guards,
@@ -604,8 +601,7 @@ impl Decl {
             ("guard_nodes", guard_nodes.get() == 0),
             ("errors_only", errors_only.get() == 0),
             ("coverage_only", coverage_only.get() == 0),
-            ("quiet_refl", quiet_refl.get() == 0),
-            ("quiet_instance", quiet_instance.get() == 0),
+            ("only_tested", only_tested.get() == 0),
             ("equation_wanted", equation_wanted.borrow().is_empty()),
             ("guard_refined", guard_refined.borrow().is_empty()),
             ("unrefined_guards", unrefined_guards.get() == 0),

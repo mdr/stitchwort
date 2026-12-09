@@ -1,0 +1,6 @@
+# expect-error: E-REFL
+# `Proof` doesn't import `Aside`, so the note doesn't list the equations of
+# `List.maxUniqueByResult` that `Aside` made by naming one, though the
+# project check has checked `Aside` first: checked alone, `Proof` has
+# none to list (SW-6380).
+sources: [src]

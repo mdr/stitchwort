@@ -77,6 +77,11 @@ pub struct Session {
     /// module needs, with those of the namespaces it depends on, as
     /// `ModuleState::library_reach` (`auto`). Shared with the marks.
     pub(crate) library_reach: Rc<BTreeMap<String, Rc<BTreeSet<usize>>>>,
+    /// Each project namespace checked or replayed: the library definitions
+    /// whose equations its module's needs name, with those its library
+    /// reach and the namespaces it depends on name, as
+    /// `ModuleState::equation_reach`. Shared with the marks.
+    pub(crate) equation_reach: Rc<BTreeMap<String, Rc<BTreeSet<String>>>>,
     /// What every unit's key holds of the library besides the text of the
     /// files it loads (`cache::Elaborator::library_interface`). Computed
     /// once.
@@ -159,6 +164,7 @@ pub(crate) struct Mark {
     namespace_sources: Arc<HashMap<String, cache::Key>>,
     replayed_names: HashSet<String>,
     library_reach: Rc<BTreeMap<String, Rc<BTreeSet<usize>>>>,
+    equation_reach: Rc<BTreeMap<String, Rc<BTreeSet<String>>>>,
     owners: super::owners::Mark,
     paths: super::paths::Mark,
     derive_waiting: HashMap<(DataId, DataId), stitchwort_core::DefId>,
@@ -173,6 +179,7 @@ impl Session {
             namespace_sources,
             replayed_names,
             library_reach,
+            equation_reach,
             owners,
             paths,
             // Its own checkpoints (`rewind.rs`), and the maps it puts back.
@@ -211,6 +218,7 @@ impl Session {
             namespace_sources: namespace_sources.clone(),
             replayed_names: replayed_names.clone(),
             library_reach: library_reach.clone(),
+            equation_reach: equation_reach.clone(),
             owners: owners.mark(),
             paths: paths.borrow().mark(),
             derive_waiting: derive_waiting.borrow().clone(),
@@ -225,6 +233,7 @@ impl Session {
             namespace_sources,
             replayed_names,
             library_reach,
+            equation_reach,
             owners,
             paths,
             journal: _,
@@ -259,6 +268,7 @@ impl Session {
         *namespace_sources = mark.namespace_sources.clone();
         *replayed_names = mark.replayed_names.clone();
         *library_reach = mark.library_reach.clone();
+        *equation_reach = mark.equation_reach.clone();
         owners.rewind(&mark.owners);
         paths.get_mut().rewind(&mark.paths);
         *derive_waiting.borrow_mut() = mark.derive_waiting.clone();
@@ -301,6 +311,7 @@ impl Session {
             failed_namespaces: _,
             replayed_names: _,
             library_reach: _,
+            equation_reach: _,
             owners: _,
             paths: _,
             journal: _,
@@ -361,6 +372,7 @@ impl Session {
             failed_namespaces: _,
             replayed_names: _,
             library_reach: _,
+            equation_reach: _,
             owners: _,
             paths: _,
             journal: _,

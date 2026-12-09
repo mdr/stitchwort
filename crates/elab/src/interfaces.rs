@@ -1699,7 +1699,7 @@ fn none(cx: &Ctx, interface: DataId, goal: &Value, head: Option<DataId>) -> Diag
     // Only those it sees are offered (`auto::visible`), so the notes don't
     // depend on what else the run checked. A search whose error is only
     // tested (`findable`, as deriving does) doesn't look.
-    if e.decl.quiet_instance.get() > 0 {
+    if e.only_tested() {
         return d;
     }
     crate::reads::note_scan();
@@ -2150,25 +2150,23 @@ pub(crate) fn decide_eq_of(cx: &mut Ctx, ty: &Value, xt: Term, yt: Term) -> Resu
 
 /// Whether an instance of `goal` (an interface applied to a type) can be
 /// found in `cx` now: `Ok(None)` if so (or if it has to wait), the error if
-/// not. What it found is undone. The error is for its code and message: an
-/// `E-INSTANCE-NONE` leaves out the named alternatives (`quiet_instance`).
+/// not. What it found is undone. The error is for its code and message
+/// only (`check::only_tested`): an `E-INSTANCE-NONE` leaves out the named
+/// alternatives.
 pub(crate) fn findable(cx: &mut Ctx, goal: &Value) -> Result<Option<Diagnostic>> {
     cx.e.decl.failed_instance.take();
     let mut why = None;
-    let quiet = &cx.e.decl.quiet_instance;
-    quiet.set(quiet.get() + 1);
-    let tried = crate::undo::transaction(cx, |cx| {
-        let meta = implicit_arg(cx, Icit::Auto, goal);
-        match cx.e.solve_tree(&meta, true) {
-            Ok(()) => {}
-            Err(e) if crate::undo::fatal(&e) => return Err(e),
-            Err(e) => why = Some(e),
-        }
-        Ok(None::<()>)
-    });
-    let quiet = &cx.e.decl.quiet_instance;
-    quiet.set(quiet.get() - 1);
-    tried?;
+    crate::check::only_tested(cx, |cx| {
+        crate::undo::transaction(cx, |cx| {
+            let meta = implicit_arg(cx, Icit::Auto, goal);
+            match cx.e.solve_tree(&meta, true) {
+                Ok(()) => {}
+                Err(e) if crate::undo::fatal(&e) => return Err(e),
+                Err(e) => why = Some(e),
+            }
+            Ok(None::<()>)
+        })
+    })?;
     Ok(why)
 }
 
