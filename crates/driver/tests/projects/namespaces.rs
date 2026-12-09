@@ -398,7 +398,14 @@ fn non_default_library_namespaces_need_an_import() {
         codes("import Effect (Comp)\n\ndef x : Nat := 0\n"),
         ["E-IMPORT-UNKNOWN"]
     );
-    assert!(codes("import Std.Effect (Comp)\n\ndef x : Nat := 0\n").is_empty());
+    // (The imported name is used, so `L-UNUSED-IMPORT` stays quiet.)
+    assert!(
+        codes(
+            "import Std.Effect (Comp)\n\n\
+         def x (c : Comp Std.Builtin.UnitType (o => Std.Builtin.UnitType) Nat) : Nat := 0\n"
+        )
+        .is_empty()
+    );
     // An imported namespace is the library's, so it can't be added to.
     assert_eq!(
         codes("import Std (Effect)\n\ndef Effect.size : Nat := 0\n"),
