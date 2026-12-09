@@ -49310,7 +49310,7 @@
     {
       "id": 6378,
       "title": "[Opus] Hints for things in namespaces the module does not import: SW-6373 dropped them so output does not depend on the session; instead offer them from every project namespace in a fixed order (writing the full path makes the namespace a dependency), deterministic either way. Also guard alias_fits/alias_members_answer by the member's own auto::visible (SW-6373 findings)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
