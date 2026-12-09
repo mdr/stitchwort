@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-FIELD] Error: `Scanner.Barcode` has no field or function `extra`
+   ╭─[ extension-hint-twin-types-hedged/src/till.sw:5:46 ]
+   │
+ 5 │ def total (barcode: Barcode): Nat := barcode.extra
+   │                                              ──┬──  
+   │                                                ╰──── looked in `Scanner.Barcode`
+───╯

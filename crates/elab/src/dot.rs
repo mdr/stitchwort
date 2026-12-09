@@ -2066,7 +2066,18 @@ fn unknown_member(
     if elsewhere.is_none() && cx.e.unit.module.closure.is_some() && !cx.e.only_tested() {
         let owner = scope::display(&ns);
         let owner = owner.rsplit('.').next().unwrap_or(owner);
-        for (home, key) in cx.e.unimported(cx.e.session.project.ending(&field.text)) {
+        // Not an extension of a data type other than those looked in: it
+        // may take a synonym of one, or a type the index can't tell.
+        let mut maybe: Vec<(String, String)> = tried
+            .iter()
+            .flat_map(|h| {
+                let target = format!("{}.{}", namespace(cx, *h), field.text);
+                cx.e.session.project.ending_on(&target)
+            })
+            .collect();
+        maybe.sort_by(|a, b| a.1.cmp(&b.1));
+        maybe.dedup();
+        for (home, key) in cx.e.unimported(maybe) {
             let call = match recv {
                 Expr::Var(n) if written(n) => format!("`{key} {}`", n.text),
                 _ => format!("`|> {key}`"),

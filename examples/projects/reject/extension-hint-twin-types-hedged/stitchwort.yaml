@@ -1,0 +1,6 @@
+# expect-error: E-UNKNOWN-FIELD
+# `Shelf.Spec` adds `Barcode.extra` to `Shelf`'s `Barcode`, and nothing adds
+# it to the `Scanner.Barcode` that `Till` calls it on, so there is no note
+# offering `Shelf.Spec.Barcode.extra`, even hedged: the index knows the type
+# it extends is a data type, not `Scanner.Barcode` (SW-6395).
+sources: [src]
