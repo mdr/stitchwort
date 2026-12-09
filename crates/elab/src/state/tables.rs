@@ -1192,6 +1192,7 @@ mod tests {
             span: Span::point(stitchwort_syntax::SourceMap::new().add("test", ""), 0),
             params: Vec::new(),
             valid: false,
+            supplier: None,
         }
     }
 

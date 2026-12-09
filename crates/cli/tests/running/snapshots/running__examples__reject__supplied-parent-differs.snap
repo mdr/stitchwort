@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-INSTANCE-SUPER] Error: the `Base Item` inside `Item.instChild` (its `base`) isn't `Item.instBase`
+    ╭─[ reject/supplied-parent-differs.sw:16:1 ]
+    │
+ 16 │ instance Item.instChild: Child Item := { base = { op = i => MkOther }, name = i => "item" }
+    │ ─────────────────┬─────────────────  
+    │                  ╰─────────────────── this instance
+    │ 
+    │ Note: a global instance's superclasses must be the instances the compiler finds for them, so that every way of reaching a `Base Item` agrees: leave `base` out to have it filled in, or give `Item.instBase`
+────╯

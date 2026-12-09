@@ -38,7 +38,7 @@ use stitchwort_syntax::{Diagnostic, Span};
 use crate::auto::Obligation;
 use crate::check::{Ctx, Result, implicit_arg};
 use crate::unify::rigid_head;
-use crate::{Elaborator, Global, error};
+use crate::{Elaborator, Global, error, scope};
 
 /// How many instance steps one obligation, with the prerequisites it
 /// creates, may take in all, across every round (§5.5 step 7, D182).
@@ -89,6 +89,24 @@ pub(crate) struct InstanceInfo {
     /// Checked completely: its body, and its superclasses against the
     /// canonical ones (§5.8 (b)). Only a valid instance is used.
     pub valid: bool,
+    /// For a parent instance an instance supplies (D4017,
+    /// iso-transport.md §3b): that instance. Its definition is the
+    /// supplier's projection, so it agrees with the supplier by
+    /// construction; a second instance that would supply it is refused.
+    pub supplier: Option<DefId>,
+}
+
+/// A parent instance that instance `N` supplies, its type having none of
+/// its own: `N.%instP := N.p`, with `N`'s parameters.
+struct Supplied {
+    parent: DataId,
+    /// `neg.sub`, for its name in messages.
+    path: String,
+    /// The parent's interface applied to its arguments, under `N`'s
+    /// parameters.
+    ty: Term,
+    /// `N.p` under `N`'s parameters.
+    body: Term,
 }
 
 /// The result of one try at an interface obligation.
@@ -811,6 +829,7 @@ impl Elaborator {
                 span,
                 params: kinds,
                 valid: false,
+                supplier: None,
             },
         );
         Ok(())
@@ -828,13 +847,92 @@ impl Elaborator {
             return Ok(());
         };
         let paths = self.super_paths(interface);
-        if !paths.is_empty() {
-            self.check_supers(id, interface, &paths)?;
-        }
+        let supplied = if paths.is_empty() {
+            Vec::new()
+        } else {
+            self.check_supers(id, interface, head, &paths)?
+        };
         self.check_dictionary_args(id, interface)?;
+        for s in supplied {
+            self.supply(id, head, s)?;
+        }
         (self.tables.instances).update(&self.session.owners, (interface, head), |info| {
             info.valid = true;
         });
+        Ok(())
+    }
+
+    /// Declares and registers parent instance `s` of instance `id`, for
+    /// head `head`: `N.%instP`, valid as `id` now is. Registered only now,
+    /// so `id`'s own body and checks never find it (iso-transport.md §3.3).
+    fn supply(&mut self, id: DefId, head: DataId, s: Supplied) -> Result<()> {
+        let (span, binders, kinds, inst_name) = {
+            let g = &self.ev();
+            let def = g.def(id);
+            let mut binders = Vec::new();
+            let mut ty = def.ty();
+            while let Term::Pi(x, icit, dom, cod, mark) = ty.strip_loc() {
+                binders.push((x.clone(), *icit, dom.clone(), *mark));
+                ty = cod;
+            }
+            let (kinds, shown) = self
+                .tables
+                .instances
+                .rows()
+                .iter()
+                .find(|(_, i)| i.def == id)
+                .map(|(_, i)| (i.params.clone(), i.name.clone()))
+                .unwrap_or_default();
+            (def.span(), binders, kinds, (def.name().to_string(), shown))
+        };
+        let (inst_name, shown) = inst_name;
+        // Named after its supplier, which a module may name whoever owns
+        // the type: `Place.instVectorSpace.%instNeg`.
+        let parent_name = {
+            let g = &self.ev();
+            let parent = g.data(s.parent).name().to_string();
+            parent.rsplit('.').next().unwrap_or(&parent).to_string()
+        };
+        let def_name = ast::Name {
+            text: format!("{}.%inst{parent_name}", self.relative_to_root(&inst_name)),
+            span,
+        };
+        let key = self.check_new_name(&def_name)?;
+        let mut ty = s.ty;
+        let mut body = s.body;
+        for (x, icit, dom, mark) in binders.into_iter().rev() {
+            ty = Term::Pi(x.clone(), icit, dom, Rc::new(ty), mark);
+            body = Term::Lam(x, icit, Rc::new(body), mark);
+        }
+        let new = kernel::declare_def(
+            &mut self.kernel,
+            &self.tables,
+            &self.unit,
+            &scope::display(&key).into(),
+            &ty,
+            false,
+            false,
+            span,
+        )?;
+        if let Some(item) = self.unit.module.item {
+            self.unit.module.note_def(new, item);
+        }
+        kernel::mark_instance(&mut self.kernel, new);
+        kernel::mark_folded(&mut self.kernel, new);
+        self.scope.insert(&key, Global::Def(new), span, false);
+        kernel::define_group(&mut self.kernel, &self.tables, &[(new, body)])?;
+        self.tables.instances.insert(
+            &self.session.owners,
+            (s.parent, head),
+            InstanceInfo {
+                def: new,
+                name: format!("{shown}.{}", s.path),
+                span,
+                params: kinds,
+                valid: true,
+                supplier: Some(id),
+            },
+        );
         Ok(())
     }
 
@@ -940,12 +1038,19 @@ impl Elaborator {
         Ok(())
     }
 
+    /// Each superclass path of instance `id` against the instance found
+    /// for it. A parent with no instance for `head` that search can't find
+    /// either is supplied by `id` when this module may declare it (D4017,
+    /// iso-transport.md §3b): returned, to register once `id` is valid. A
+    /// second path to a supplied parent must agree with the first.
     fn check_supers(
         &self,
         id: DefId,
         interface: DataId,
+        head: DataId,
         paths: &[Vec<(usize, DataId)>],
-    ) -> Result<()> {
+    ) -> Result<Vec<Supplied>> {
+        let mut supplied: Vec<Supplied> = Vec::new();
         let g = &self.ev();
         let def = g.def(id);
         let span = def.span();
@@ -978,11 +1083,78 @@ impl Elaborator {
             let goal = Value::Data(at, args.into());
             let shown_goal = cx.show(&goal);
             let shown_path = shown.join(".");
+            // A second path to a parent this instance supplies: the same
+            // dictionary as the first, by computation.
+            if let Some(first) = supplied.iter().find(|s| s.parent == at) {
+                let (have, want) = (cx.eval(&term)?, cx.eval(&first.body)?);
+                if !conv(g, level, &have, &want)? {
+                    return Err(Diagnostic::error(
+                        "E-INSTANCE-SUPER",
+                        format!(
+                            "the `{shown_goal}` inside `{inst_name}` (its `{shown_path}`) isn't \
+                             its `{}`, which supplies `{shown_goal}`",
+                            first.path
+                        ),
+                    )
+                    .with_label(span, "this instance")
+                    .with_note(format!(
+                        "`{shown_goal}` has no instance of its own, so `{inst_name}` supplies \
+                         its `{}` as one; every way of reaching {} `{shown_goal}` inside it must \
+                         agree",
+                        first.path,
+                        crate::article(&shown_goal)
+                    )));
+                }
+                continue;
+            }
+            let entry = self.tables.instances.get(&(at, head));
+            // Supplied by another instance: two instances would each give
+            // it, and neither is chosen by order (iso-transport.md §3.3).
+            if let Some(other) = entry
+                && let Some(by) = other.supplier
+                && by != id
+            {
+                let by_def = g.def(by);
+                return Err(Diagnostic::error(
+                    "E-INSTANCE-OVERLAP",
+                    format!(
+                        "`{inst_name}` and `{}` would both supply `{shown_goal}`",
+                        by_def.name()
+                    ),
+                )
+                .with_label(span, "this instance")
+                .with_label(by_def.span(), format!("`{}` supplies it", other.name))
+                .with_note(format!(
+                    "an instance supplies the parents its type has no instance of, but two \
+                     instances can't supply the same one; declare `{shown_goal}` once, and both \
+                     must agree with it"
+                )));
+            }
+            let has_entry = entry.is_some();
             let meta = implicit_arg(&mut cx, Icit::Auto, &goal);
             let found = match self.solve_obligations() {
                 Ok(()) => self.zonk(&meta, level)?,
                 Err(e) if crate::undo::fatal(&e) => return Err(e),
                 Err(e) => {
+                    let owns = |d: DataId| {
+                        self.tables
+                            .data_owners
+                            .get(&d)
+                            .map(String::as_str)
+                            .unwrap_or("Std")
+                            == self.module_owner()
+                    };
+                    // No instance at all: this one supplies it (D4017).
+                    if !has_entry && (owns(at) || owns(head)) {
+                        self.clear_metas();
+                        supplied.push(Supplied {
+                            parent: at,
+                            path: shown_path,
+                            ty: cx.quote_folded(&goal)?,
+                            body: term,
+                        });
+                        continue;
+                    }
                     let mut d = Diagnostic::error(
                         "E-INSTANCE-SUPER",
                         format!(
@@ -993,6 +1165,13 @@ impl Elaborator {
                     )
                     .with_label(span, "this instance");
                     d = d.with_note(e.message);
+                    if !has_entry {
+                        d = d.with_note(format!(
+                            "an instance supplies the parents its type has no instance of only \
+                             in a module that owns the parent's interface or the type; declare \
+                             `{shown_goal}` there"
+                        ));
+                    }
                     return Err(d);
                 }
             };
@@ -1025,7 +1204,7 @@ impl Elaborator {
             }
         }
         self.clear_metas();
-        Ok(())
+        Ok(supplied)
     }
 
     /// `E-INSTANCE-REDUNDANT`: a signature `ty` (a closed term) that asks for

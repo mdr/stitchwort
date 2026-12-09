@@ -572,6 +572,9 @@ impl Dump for InstanceInfo {
             debug_ids(format!("{:?}", self.params)),
             self.valid
         );
+        if let Some(s) = self.supplier {
+            let _ = write!(out, "supplied by {} ", def_ref(s));
+        }
         span(out, self.span);
     }
 }

@@ -160,6 +160,10 @@ impl Codec for InstanceInfo {
             }
         }
         e.w.bool(self.valid);
+        e.w.bool(self.supplier.is_some());
+        if let Some(s) = self.supplier {
+            e.def(s);
+        }
     }
     fn decode(b: &mut Body<'_>) -> Read<Self> {
         let def = b.def()?;
@@ -176,12 +180,14 @@ impl Codec for InstanceInfo {
             });
         }
         let valid = b.r.bool()?;
+        let supplier = if b.r.bool()? { Some(b.def()?) } else { None };
         Ok(InstanceInfo {
             def,
             name,
             span,
             params,
             valid,
+            supplier,
         })
     }
 }
