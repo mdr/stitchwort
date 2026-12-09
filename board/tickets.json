@@ -49685,7 +49685,7 @@
     {
       "id": 6397,
       "title": "[Opus] Check cache: load_needs resolves dot-call targets against what is already loaded while reach assumes nothing loaded, so a namespace may load a file outside its reach depending on order. Reproduce first (SW-6375 finding)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -49693,7 +49693,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Lane (Opus, 9 Dec): reproduced. B (lambda-bound u.zzf, Zzu's) after unrelated A (loads Zzt's file X) loaded Zzt.zzf's file Y; alone it didn't (shown with a broken def in Y: error only in the whole-project run). No result or message changes (B can hold no Zzt), but with an ability in Y, B's abilities-reading list would_miss=1 in both directions (whole cache, B alone --verify-cache, and back). Fix 6cbfc504b: modules load exactly their reach (load_reach); the reach resolves dot calls against own files + dependencies' reaches (closes a reach hole for a.zzf with a from an imported namespace: Y now in the proof-record key). Test check_cache::shadow::a_dot_call_loads_the_same_library_files_whatever_was_checked_before fails before ((1,1,1,0)). Day 7 verify-cache: would_hit=927 agree=927 differ=0 would_miss=0 coarse=0. Finding: the abilities answer still differs by order when the unrelated namespace's own library files declare an ability (same probe with the ability in X: would_miss=1).",
       "created": "2026-12-09",
       "updated": "2026-12-09",
       "commits": []
