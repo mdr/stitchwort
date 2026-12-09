@@ -13,6 +13,58 @@ use crate::module::{Ref, decl_refs};
 /// What [`FileSketch::things`] says a name is, by its number.
 const THINGS: [&str; 3] = ["type", "ability", "definition"];
 
+/// What a declared key ([`FileSketch::declared`]) names, as its syntax
+/// tells.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum KeyKind {
+    /// A data type, or a type synonym (`type T = …`).
+    Type,
+    /// An interface.
+    Interface,
+    /// An ability.
+    Ability,
+    /// A data type's constructor.
+    Constructor,
+    /// A record's field.
+    Field,
+    /// An interface's method.
+    Method,
+    /// An ability's operation.
+    Operation,
+    /// A `def` (or a function a namespace adds to another's type): what a
+    /// call or `|>` may name.
+    Definition,
+    /// A theorem.
+    Theorem,
+    /// An instance.
+    Instance,
+    /// An equation the checker makes for a definition (`f.unfold`).
+    Equation,
+    /// A set of rewrite rules (`rules`).
+    Rules,
+}
+
+impl KeyKind {
+    const ALL: [KeyKind; 12] = [
+        KeyKind::Type,
+        KeyKind::Interface,
+        KeyKind::Ability,
+        KeyKind::Constructor,
+        KeyKind::Field,
+        KeyKind::Method,
+        KeyKind::Operation,
+        KeyKind::Definition,
+        KeyKind::Theorem,
+        KeyKind::Instance,
+        KeyKind::Equation,
+        KeyKind::Rules,
+    ];
+
+    fn number(self) -> u8 {
+        KeyKind::ALL.iter().position(|k| *k == self).unwrap_or(0) as u8
+    }
+}
+
 /// One import of a file.
 #[derive(Clone, Debug)]
 pub struct ImportSketch {
@@ -42,8 +94,9 @@ pub struct FileSketch {
     /// the pre-pass reads them.
     pub refs: Vec<Name>,
     /// The keys its declarations put in scope that a doc link may name,
-    /// without the namespace and its `.` ([`declared_in`]).
-    pub declared: Vec<String>,
+    /// without the namespace and its `.`, each with what it names
+    /// ([`declared_in`]).
+    pub declared: Vec<(String, KeyKind)>,
     /// Each definition whose written type is a named type applied to
     /// arguments, past any implicit or `auto` parameters, as `(key, head)`:
     /// the key as in [`Self::declared`], and the head as written
@@ -159,7 +212,7 @@ impl FileSketch {
             name(out, r);
         }
         num(out, self.declared.len());
-        for d in &self.declared {
+        for (d, _) in &self.declared {
             text(out, d);
         }
         num(out, self.typed.len());
@@ -167,6 +220,10 @@ impl FileSketch {
             text(out, key);
             text(out, head);
         }
+        // Last, so a sketch written before kinds were kept fails to decode
+        // and its file is parsed again.
+        num(out, self.declared.len());
+        out.extend(self.declared.iter().map(|(_, kind)| kind.number()));
     }
 
     /// Reads a sketch [`Self::encode`] wrote, taking its bytes off the front
@@ -251,6 +308,12 @@ impl FileSketch {
             let key = r.text()?;
             typed.push((key, r.text()?));
         }
+        if r.count()? != declared.len() {
+            return None;
+        }
+        let declared = (declared.into_iter())
+            .map(|d| Some((d, *KeyKind::ALL.get(usize::from(r.take(1)?[0]))?)))
+            .collect::<Option<Vec<_>>>()?;
         Some(FileSketch {
             namespace,
             names,
@@ -277,7 +340,7 @@ impl FileSketch {
 /// settles; doc links to those count by what is loaded. Doc links look a
 /// project namespace's keys up here, loaded or not, so that what one
 /// resolves to never depends on what else a check loads (SW-4827).
-pub fn declared_in(module: &Module) -> Vec<String> {
+pub fn declared_in(module: &Module) -> Vec<(String, KeyKind)> {
     let renamed = renamed_locals(module);
     let mut out = Vec::new();
     for decl in &module.decls {
@@ -289,9 +352,21 @@ pub fn declared_in(module: &Module) -> Vec<String> {
         {
             continue;
         }
+        let (kind, member_kind) = match decl {
+            Decl::Data {
+                interface: true, ..
+            } => (KeyKind::Interface, KeyKind::Method),
+            Decl::Data { .. } => (KeyKind::Type, KeyKind::Constructor),
+            Decl::Ability { .. } => (KeyKind::Ability, KeyKind::Operation),
+            Decl::Signature { synonym: true, .. } => (KeyKind::Type, KeyKind::Equation),
+            Decl::Signature { theorem: true, .. } => (KeyKind::Theorem, KeyKind::Equation),
+            Decl::Signature { instance: true, .. } => (KeyKind::Instance, KeyKind::Equation),
+            Decl::Signature { .. } => (KeyKind::Definition, KeyKind::Equation),
+            _ => (KeyKind::Rules, KeyKind::Equation),
+        };
         for (member, _) in &members {
             if !member.text.starts_with('%') {
-                out.push(format!("{}.{}", main.text, member.text));
+                out.push((format!("{}.{}", main.text, member.text), member_kind));
             }
         }
         if let Decl::Data {
@@ -301,10 +376,10 @@ pub fn declared_in(module: &Module) -> Vec<String> {
         } = decl
         {
             for field in ctors.iter().flat_map(|c| &c.fields) {
-                out.push(format!("{}.{}", main.text, field.name.text));
+                out.push((format!("{}.{}", main.text, field.name.text), KeyKind::Field));
             }
         }
-        out.push(main.text.clone());
+        out.push((main.text.clone(), kind));
     }
     out
 }

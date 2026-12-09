@@ -937,8 +937,9 @@ impl Elaborator {
     fn alias_members_answer(&self, x: &str, at: Option<&crate::scope::NamesAt>) -> Key {
         let mut keys: Vec<&String> = (self.scope.keys_unrecorded())
             .filter(|k| {
-                k.rsplit_once('.')
-                    .is_some_and(|(owner, member)| member == x && self.alias_owner_visible(owner))
+                k.rsplit_once('.').is_some_and(|(owner, member)| {
+                    member == x && self.alias_owner_visible(owner) && self.alias_owner_visible(k)
+                })
             })
             .filter(|k| at.is_none_or(|at| !self.scope.new_since(k, at)))
             .collect();
@@ -956,7 +957,8 @@ impl Elaborator {
     }
 
     /// Whether `owner` names a definition the module can see
-    /// (`auto::visible`), read without recording.
+    /// (`auto::visible`), read without recording: an alias, or one of its
+    /// functions.
     pub(crate) fn alias_owner_visible(&self, owner: &str) -> bool {
         let Some((Global::Def(alias), _)) = self.scope.stored_unrecorded(owner) else {
             return false;

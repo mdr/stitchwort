@@ -8,7 +8,7 @@ use stitchwort_syntax::{FileId, parse_module_recovering};
 
 use stitchwort_syntax::Span;
 
-use super::{Edge, FileSketch};
+use super::{Edge, FileSketch, KeyKind};
 use crate::Elaborator;
 
 /// The first version of `longest_namespace`: every namespace is tried.
@@ -181,4 +181,40 @@ fn typed_definitions_keep_their_written_heads_through_encoding() {
     let back = FileSketch::decode(&mut rest, FileId::SCRATCH).unwrap();
     assert!(rest.is_empty());
     assert_eq!(back.typed, sketch.typed);
+}
+
+#[test]
+fn sketch_keys_keep_their_kinds_through_encoding() {
+    let text = "namespace Areas\n\nimport Shapes (Shape)\n\n\
+                type Pt = { x: Nat }\n\n\
+                type Kind = | Big | Small\n\n\
+                def Shape.area (s: Shape): Nat := 1\n\n\
+                theorem t: 1 = 1 := refl\n";
+    let sketch = &sketches(&[text])[0];
+    let mut kinds: Vec<(&str, KeyKind)> = (sketch.declared.iter())
+        .map(|(k, kind)| (k.as_str(), *kind))
+        .collect();
+    kinds.sort_by_key(|(k, _)| *k);
+    assert_eq!(
+        kinds,
+        [
+            ("Kind", KeyKind::Type),
+            ("Kind.Big", KeyKind::Constructor),
+            ("Kind.Small", KeyKind::Constructor),
+            ("Pt", KeyKind::Type),
+            ("Pt.x", KeyKind::Field),
+            ("Shape.area", KeyKind::Definition),
+            ("t", KeyKind::Theorem),
+        ]
+    );
+    let mut bytes = Vec::new();
+    sketch.encode(&mut bytes);
+    let mut rest = bytes.as_slice();
+    let back = FileSketch::decode(&mut rest, FileId::SCRATCH).unwrap();
+    assert!(rest.is_empty());
+    assert_eq!(back.declared, sketch.declared);
+    // A sketch written before kinds were kept ends before them: it doesn't
+    // decode, so its file is parsed again.
+    let old = &bytes[..bytes.len() - 4 - sketch.declared.len()];
+    assert!(FileSketch::decode(&mut &*old, FileId::SCRATCH).is_none());
 }

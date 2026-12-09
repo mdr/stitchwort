@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-FIELD] Error: `Shapes.Shape` has no field or function `area`
+   ╭─[ extension-hint-visibility/src/draw.sw:5:38 ]
+   │
+ 5 │ def ink (shape: Shape): Nat := shape.area
+   │                                      ──┬─  
+   │                                        ╰─── looked in `Shapes.Shape`
+   │ 
+   │ Note: `Area` adds `Shape.area`; import it with `import Area (..)`
+───╯
