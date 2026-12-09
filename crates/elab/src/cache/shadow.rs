@@ -3,9 +3,11 @@
 //! checked with a check cache, theorems and definitions alike, is
 //! elaborated with the read recorder on (`crate::reads`), and the list of
 //! questions it asked, with their answers, is written beside the blunt key
-//! together with a fingerprint of what checking it gave. The lists decide
-//! nothing: the namespace entries and proof records go on deciding every
-//! hit.
+//! together with a fingerprint of what checking it gave. For theorems the
+//! list decides (stage 4, SW-6401): a proof record is filed under the hash
+//! of the list its check wrote, and found only when every answer on that
+//! list holds (`proof_record.rs`, `filed_under`). For every other
+//! component the list is still only compared.
 //!
 //! **What is counted.** Before a component is checked, the list written
 //! for its source last time (filed under its own text: the build, the
@@ -17,7 +19,8 @@
 //! compared with the recorded fingerprint: equal is `agree`, different is
 //! `differ`, a recorder bug (a read the recorder missed, or an answer that
 //! covers too little), counted at no cost because the elaboration happened
-//! regardless. `would hit` with `agree` is what stage 4 would gain.
+//! regardless. `would hit` with `agree` is what reusing definitions on
+//! their lists would gain; `replayed` counts the proofs that did reuse.
 //!
 //! **The net** (§4.3): before a list is written, every declaration the
 //! component's terms mention from before it must be on it (read through
@@ -164,10 +167,10 @@ use stitchwort_syntax::ast::Decl;
 
 /// Part of every list's key: a change to what a list holds, or to what
 /// the recorder records, bumps it.
-const SHADOW_FORMAT: u32 = 10;
+const SHADOW_FORMAT: u32 = 11;
 
 /// The prefix of a list's unit.
-const UNIT_PREFIX: &str = "sh.";
+pub const UNIT_PREFIX: &str = "sh.";
 
 /// A component whose read list is being recorded: made before it is
 /// checked, settled after ([`Elaborator::shadow_finish`]).
@@ -177,9 +180,10 @@ pub(crate) struct ShadowPending {
     /// The list found, asked again: the fingerprint it recorded, if every
     /// answer held.
     would_hit: Option<Key>,
-    /// The bytes of the list found, so that the same list isn't written
-    /// again.
-    found: Option<Vec<u8>>,
+    /// The lists kept for the component's text, newest first, each
+    /// encoded: so that the same list isn't written again, and the others
+    /// are kept beside a new one ([`LISTS_KEPT`]).
+    found: Vec<Vec<u8>>,
     base: (usize, usize),
     includes_from: usize,
     /// Where the scope's name tables and the instances were at the start,
@@ -338,6 +342,51 @@ impl Cursor<'_> {
 
 const MAGIC: &[u8; 8] = b"SWSHADW\0";
 
+/// What a list is known by: the hash of its bytes, questions, answers and
+/// fingerprint.
+fn list_hash(bytes: &[u8]) -> Key {
+    *blake3::hash(bytes).as_bytes()
+}
+
+/// How many lists are kept for one text of a component, newest first. Its
+/// answers flip back and forth more often than its text does (an edit
+/// below and its undo, a failed declaration and its fix), and its proof
+/// record is filed under the list that held when it was written, so each
+/// flip needs the earlier list still there to be a hit; as many as the
+/// records a unit keeps (`check_cache.rs`, `PROOF_RECORDS_PER_UNIT`).
+const LISTS_KEPT: usize = 3;
+
+/// The lists kept for one text, each encoded, as one entry.
+fn encode_kept(lists: &[&[u8]]) -> Vec<u8> {
+    let mut out = Vec::new();
+    out.extend_from_slice(&(lists.len() as u32).to_le_bytes());
+    for list in lists {
+        out.extend_from_slice(&(list.len() as u32).to_le_bytes());
+        out.extend_from_slice(list);
+    }
+    out
+}
+
+/// The lists in an entry, or none if it can't be read: each list carries
+/// its own checksum, which [`decode`] checks.
+fn decode_kept(bytes: &[u8]) -> Vec<Vec<u8>> {
+    let mut c = Cursor(bytes);
+    let Some(n) = c.u32() else {
+        return Vec::new();
+    };
+    let mut lists = Vec::new();
+    for _ in 0..n.min(LISTS_KEPT as u32) {
+        let Some(len) = c.u32() else {
+            return Vec::new();
+        };
+        let Some(list) = c.bytes(len as usize) else {
+            return Vec::new();
+        };
+        lists.push(list.to_vec());
+    }
+    if c.0.is_empty() { lists } else { Vec::new() }
+}
+
 fn encode(list: &List) -> Vec<u8> {
     let mut out = MAGIC.to_vec();
     out.extend_from_slice(&list.fingerprint);
@@ -440,21 +489,25 @@ impl Elaborator {
             module.items[members[0].0].name,
             self.nav_tag()
         );
-        let bytes = store.read(&unit, &key);
-        let found = bytes.as_deref().and_then(decode);
+        let kept: Vec<Vec<u8>> = (store.read(&unit, &key).as_deref())
+            .map(decode_kept)
+            .unwrap_or_default();
+        let found: Vec<(List, &Vec<u8>)> = (kept.iter())
+            .filter_map(|bytes| Some((decode(bytes)?, bytes)))
+            .collect();
         // Only a list that scanned needs it: it costs a pass over every
         // component checked so far.
-        let coarse = match &found {
-            Some(list) if list.asked.iter().any(|(ask, _)| *ask == Ask::Scan) => {
+        let coarse =
+            if (found.iter()).any(|(list, _)| list.asked.iter().any(|(a, _)| *a == Ask::Scan)) {
                 self.shadow_coarse_answer()
-            }
-            _ => [0; 32],
-        };
+            } else {
+                [0; 32]
+            };
         let mut pending = ShadowPending {
             unit,
             key,
             would_hit: None,
-            found: found.is_some().then_some(bytes).flatten(),
+            found: Vec::new(),
             base: (self.kernel.env.def_count(), self.kernel.env.data_count()),
             includes_from: self.unit.include_trace.borrow().len(),
             names_at: self.scope.names_at(),
@@ -464,26 +517,38 @@ impl Elaborator {
             tests_at: self.tables.tests.count(),
             helper_keys_at: self.tables.helper_keys.position(),
         };
-        match found {
-            None => self.session.cache_stats.shadow_no_list += 1,
-            Some(list) => {
+        if found.is_empty() {
+            self.session.cache_stats.shadow_no_list += 1;
+        } else {
+            // The first list whose every answer holds; else what the newest
+            // list asked that has another answer now.
+            let mut first_differing = None;
+            let held = found.iter().find(|(list, _)| {
                 let differs = (list.asked.iter())
                     .find(|(ask, answer)| self.shadow_answer(ask, &coarse) != *answer);
-                match differs {
-                    None => {
-                        self.session.cache_stats.shadow_would_hit += 1;
-                        pending.would_hit = Some(list.fingerprint);
-                    }
-                    Some((ask, _)) => {
-                        self.session.cache_stats.shadow_would_miss += 1;
-                        debug(&format!(
-                            "{}: the read list would miss: {ask:?} has another answer",
-                            pending.unit
-                        ));
-                    }
+                if let Some((ask, _)) = differs {
+                    first_differing.get_or_insert_with(|| ask.clone());
+                }
+                differs.is_none()
+            });
+            match held {
+                Some((list, bytes)) => {
+                    self.session.cache_stats.shadow_would_hit += 1;
+                    pending.would_hit = Some(list.fingerprint);
+                    self.unit.module.shadow_hit = Some(list_hash(bytes));
+                }
+                None => {
+                    self.session.cache_stats.shadow_would_miss += 1;
+                    debug(&format!(
+                        "{}: the read list would miss: {:?} has another answer",
+                        pending.unit,
+                        first_differing.expect("a list differs")
+                    ));
                 }
             }
         }
+        drop(found);
+        pending.found = kept;
         self.kernel.env.start_reads();
         reads::start();
         if self.options.scan_in_every_component {
@@ -506,7 +571,10 @@ impl Elaborator {
     /// Once the component's status is known (whether it `checked`, and
     /// whether its proofs were `replayed` from their record): compares a
     /// would-hit list's fingerprint with what checking gave, and writes the
-    /// new list if the component checked.
+    /// new list if the component checked. The hash of the list the cache
+    /// now holds for the component, if it was elaborated and checked
+    /// (outside verify mode, which writes nothing): its proof record is
+    /// filed under it (`proof_record.rs`, `filed_under`).
     pub(crate) fn shadow_finish(
         &mut self,
         pending: Option<ShadowPending>,
@@ -514,16 +582,16 @@ impl Elaborator {
         items: &[usize],
         diagnostics: &[(usize, Diagnostic)],
         (checked, replayed): (bool, bool),
-    ) {
+    ) -> Option<Key> {
         let (Some(pending), Some((kernel, recorded))) = (pending, gathered) else {
-            return;
+            return None;
         };
         // A proof replayed from its record read nothing of its own.
         if replayed {
             if pending.would_hit.is_some() {
                 self.session.cache_stats.shadow_replayed += 1;
             }
-            return;
+            return None;
         }
         let fingerprint = self.shadow_fingerprint(&pending, items, diagnostics);
         if let Some(recorded) = pending.would_hit {
@@ -539,14 +607,14 @@ impl Elaborator {
             }
         }
         if !checked || self.options.verify_cache || self.kernel.machine.budget.cancelled() {
-            return;
+            return None;
         }
         let list = match self.shadow_list(&pending, kernel, recorded) {
             Ok(list) => list,
             Err(why) => {
                 self.session.cache_stats.shadow_holes += 1;
                 debug(&format!("{}: no read list: {why}", pending.unit));
-                return;
+                return None;
             }
         };
         let list = List {
@@ -557,13 +625,19 @@ impl Elaborator {
             self.session.cache_stats.shadow_coarse += 1;
         }
         let bytes = encode(&list);
+        let hash = list_hash(&bytes);
         // The same list is there already: a write costs more than the rest.
-        if pending.found.as_ref() == Some(&bytes) {
-            return;
+        if pending.found.contains(&bytes) {
+            return Some(hash);
         }
+        let kept: Vec<&[u8]> = std::iter::once(&bytes[..])
+            .chain(pending.found.iter().map(Vec::as_slice))
+            .take(LISTS_KEPT)
+            .collect();
         let store = self.options.check_cache.clone().expect("a cache is set");
-        store.write(&pending.unit, &pending.key, &bytes);
+        store.write(&pending.unit, &pending.key, &encode_kept(&kept));
         self.session.cache_stats.shadow_written += 1;
+        Some(hash)
     }
 
     /// The list of what was read, answered, or the hole the net found.

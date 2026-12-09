@@ -290,22 +290,24 @@ impl Store for CheckCache {
     }
 }
 
-/// How many of a proof record unit's entries (`pr.`) a build keeps: one
-/// per dependency key, the newest by write time. A component's proofs are
-/// recorded against what is checked before them, and that flips back and
-/// forth more often than a namespace's text does: an edit and its undo, a
-/// failed declaration below and its fix, a parallel fill's worker and the
-/// sequential recheck after it reading another interface (SW-6366). Each of
-/// those needs the earlier record still there to be a hit. Each needs two;
-/// three cover two at once (a fill's two keys, then an edit and its undo),
-/// at up to three times the records' disk space (day 7 of AoC 2026: 75 KB a
-/// record on average, 1.4 MB at most).
+/// How many of a proof record unit's entries (`pr.`) a build keeps, and of
+/// a read list unit's (`sh.`): one per key, the newest by write time. A
+/// component's record is filed under the read list its check wrote, and
+/// the answers on that list flip back and forth more often than a
+/// namespace's text does: an edit and its undo, a failed declaration below
+/// and its fix, a parallel fill's worker and the sequential recheck after
+/// it reading another interface (SW-6366). Each of those needs the earlier
+/// record, and the list it is filed under, still there to be a hit. Each
+/// needs two; three cover two at once (a fill's two keys, then an edit and
+/// its undo), at up to three times the records' disk space (day 7 of AoC
+/// 2026: 75 KB a record on average, 1.4 MB at most; a list is a few KB).
 const PROOF_RECORDS_PER_UNIT: usize = 3;
 
 /// How many entries of `unit` a build keeps (D283: one, the newest, but for
-/// proof records).
+/// proof records and read lists).
 fn entries_kept(unit: &str) -> usize {
-    if unit.starts_with(stitchwort_elab::cache::PROOF_RECORD_UNIT_PREFIX) {
+    use stitchwort_elab::cache::{PROOF_RECORD_UNIT_PREFIX, READ_LIST_UNIT_PREFIX};
+    if unit.starts_with(PROOF_RECORD_UNIT_PREFIX) || unit.starts_with(READ_LIST_UNIT_PREFIX) {
         PROOF_RECORDS_PER_UNIT
     } else {
         1

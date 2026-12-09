@@ -9,22 +9,29 @@
 //! pass may leave out (`deferral.rs`: plain theorems only), not recursive,
 //! in a project namespace checked with a check cache, without navigation.
 //!
-//! **The key** (§4.4's coarse questions, the "blunt key"): the format, the
-//! modes, the build's library index; the namespace, its dependencies'
-//! digests (or keys) and imported names, the library files it reaches
-//! (`library_reach`) with their keys, its files' imports; the members' paths, file and parsed
+//! **The key** (stage 4, SW-6401): the format, the modes, the build's
+//! library index; the namespace; the members' paths, file and parsed
 //! source with positions measured from the component's start (so a comment
 //! that moves a token within it misses, and one above it doesn't), with
-//! the names their dependency pass found;
-//! the hashes of the statements just checked; and the prefix digest, a
-//! running hash of everything checked before the component in check order
-//! but the proofs of such theorems (`note_checked_component`), with which of
-//! those are written above it in its file (`auto` reads that).
+//! the names their dependency pass found; the hashes of the statements
+//! just checked; and the hash of the component's read list (`shadow.rs`),
+//! which the same check wrote. Before the component is checked, the list
+//! filed under its text is looked up and every question on it asked again
+//! (a name, a declaration's interface, an instance, a file, a table asked
+//! whole); only when every answer is the recorded one is the record looked
+//! for, under that list's hash (`filed_under`). So an edit replays every
+//! proof that read nothing it changed, in this namespace or any above it.
+//! A list with a scan asks the coarse question, which is what the blunt
+//! key of stage 2 covered: the namespace's dependencies' digests, the
+//! library files in its reach with their keys, everything checked before
+//! the component but the proofs of such theorems (`note_checked_component`),
+//! and which of that is written above it in its file (`auto` reads that).
+//! A component with no list (the recorder found a hole) gets no record.
 //!
 //! **Why the reach, not the files loaded.** A `--jobs` worker and a session
 //! checking everything load different library files, and a key over the
-//! files loaded found no record across them (SW-6361). The key covers the
-//! namespace's reach instead (`set_library_reach`: the files its needs name,
+//! files loaded found no record across them (SW-6361). The coarse question
+//! covers the namespace's reach instead (`set_library_reach`: the files its needs name,
 //! with the files those need, and its closure's reaches), a function of its
 //! syntax and its dependencies' alone. That is enough because elaborating a
 //! proof in a project namespace sees a library declaration only through the
@@ -121,7 +128,7 @@ use stitchwort_syntax::ast::Decl;
 
 /// Part of every record's key: a change to what a record holds or how it
 /// is written bumps it.
-const RECORD_FORMAT: u32 = 2;
+const RECORD_FORMAT: u32 = 3;
 
 /// The prefix of a proof record's unit, before its first theorem's path.
 pub const UNIT_PREFIX: &str = "pr.";
@@ -172,7 +179,12 @@ impl KeyParts {
 /// status is known ([`Elaborator::finish_proof_record`]).
 pub(crate) struct ProofPending {
     unit: String,
-    key: Key,
+    /// What the record is looked up under: its own key with the read list
+    /// that held at the start of the component ([`filed_under`]); `None`
+    /// if no list held, when no record can fit.
+    key: Option<Key>,
+    /// The record's own key: its text and statements, with the build.
+    own: Key,
     /// The definitions and data types there were before the statements.
     base: (usize, usize),
     /// How many of the component's own definitions came before its proofs.
@@ -202,6 +214,21 @@ pub(crate) struct ProofPending {
     /// The diagnostics elaborating the component gave, once it has
     /// returned with no error.
     warnings: RefCell<Option<Vec<(usize, Diagnostic)>>>,
+}
+
+/// The key a record is filed under: its own (`own`, its text, statements
+/// and build) and the hash of the component's read list (`shadow.rs`)
+/// written by the same check. A list is looked up by the component's text
+/// and asked again before the component is checked; only when every
+/// answer holds is its hash known, and so the record found. That is
+/// stage 4's rule (cache-end-state.md §7): a proof is replayed when its
+/// text, its statements and every answer it read are unchanged, wherever
+/// the edit was.
+fn filed_under(own: &Key, list: &Key) -> Key {
+    let mut h = blake3::Hasher::new();
+    h.update(own);
+    h.update(list);
+    *h.finalize().as_bytes()
 }
 
 /// A record's own definition, read.
@@ -326,11 +353,12 @@ impl Elaborator {
         base: (usize, usize),
         skip: usize,
     ) -> Option<Vec<(usize, Diagnostic)>> {
-        let (unit, key, statement_hashes, origin, parts) =
+        let (unit, own, statement_hashes, origin, parts) =
             self.proof_record_key(members, ids, base)?;
         let mut pending = ProofPending {
             unit,
-            key,
+            key: (self.unit.module.shadow_hit.as_ref()).map(|list| filed_under(&own, list)),
+            own,
             base,
             statements: self.kernel.env.def_count() - base.0,
             statement_hashes,
@@ -350,12 +378,13 @@ impl Elaborator {
             warnings: RefCell::new(None),
         };
         let store = self.options.check_cache.clone().expect("a cache is set");
-        let found = store.read(&pending.unit, &pending.key);
+        let found = (pending.key.as_ref()).and_then(|key| store.read(&pending.unit, key));
         if found.is_none() {
-            debug(&format!(
-                "{}: no record under its key ({parts})",
-                pending.unit
-            ));
+            let why = match pending.key {
+                Some(_) => "no record under its key",
+                None => "its read list has another answer, or there is none",
+            };
+            debug(&format!("{}: {why} ({parts})", pending.unit));
         }
         if self.options.verify_cache {
             // Only a record a plain check would replay can be stale: one
@@ -410,8 +439,14 @@ impl Elaborator {
     /// Once the component's status is known: writes its proof record if it
     /// was elaborated and `checked` (no error, no open goal, not relying on
     /// one), or in verify mode compares it with the one kept, giving
-    /// `E-CACHE-STALE` if they differ.
-    pub(crate) fn finish_proof_record(&mut self, checked: bool) -> Option<Diagnostic> {
+    /// `E-CACHE-STALE` if they differ. `list` is the hash of the read list
+    /// the component now has in the cache ([`Self::shadow_finish`]): a
+    /// record is filed under it, so without one none is written.
+    pub(crate) fn finish_proof_record(
+        &mut self,
+        checked: bool,
+        list: Option<Key>,
+    ) -> Option<Diagnostic> {
         let pending = self.unit.module.proof_pending.take()?;
         if pending.replayed {
             return None;
@@ -436,7 +471,20 @@ impl Elaborator {
         };
         let store = self.options.check_cache.clone().expect("a cache is set");
         let salt = store.salt();
-        let bytes = match self.encode_proof_record(&pending, &warnings, &questions, salt) {
+        // In verify mode the record is compared with the one found, under
+        // the key it was found under; otherwise it is filed under the list
+        // just written.
+        let key = match (self.options.verify_cache, pending.key, list) {
+            (true, Some(key), _) => key,
+            (true, None, _) => return None,
+            (false, _, Some(list)) => filed_under(&pending.own, &list),
+            (false, _, None) => {
+                debug(&format!("{}: no read list, so no record", pending.unit));
+                self.session.cache_stats.proof_uncacheable += 1;
+                return None;
+            }
+        };
+        let bytes = match self.encode_proof_record(&pending, &key, &warnings, &questions, salt) {
             Ok(bytes) => bytes,
             Err(why) => {
                 debug(&format!("{}: can't be recorded: {why}", pending.unit));
@@ -451,7 +499,7 @@ impl Elaborator {
             }
             return Some(self.proof_stale(&pending, "it isn't what checking it gives"));
         }
-        store.write(&pending.unit, &pending.key, &bytes);
+        store.write(&pending.unit, &key, &bytes);
         self.session.cache_stats.proof_written += 1;
         None
     }
@@ -480,7 +528,7 @@ impl Elaborator {
         base: (usize, usize),
     ) -> Option<RecordKey> {
         let ns = self.unit.module.namespace.as_deref()?;
-        let closure = self.unit.module.closure.as_deref()?;
+        self.unit.module.closure.as_deref()?;
         if !self.cache_usable()
             || self.unit.loading_prelude
             || !self.library_stack_is_empty()
@@ -556,50 +604,11 @@ impl Elaborator {
         k.part(store.compiler().as_bytes());
         k.part(ns.as_bytes());
         k.end("build");
-        // K1: what the namespace's key covers but its own text.
-        for dependency in closure {
-            k.part(dependency.as_bytes());
-            let known = self.session.namespace_keys.get(dependency)?;
-            match known.digest {
-                Some(digest) => {
-                    k.part(b"digest");
-                    k.part(&digest);
-                }
-                None => {
-                    k.part(b"text");
-                    k.part(&known.key);
-                }
-            }
-            match self.session.project.names_of(dependency) {
-                Some(names) => {
-                    k.part(&(names.len() as u64).to_le_bytes());
-                    for name in names {
-                        k.part(name.as_bytes());
-                    }
-                }
-                None => k.part(b"no names"),
-            }
-        }
-        k.end("dependencies");
-        // The library files the namespace reaches, each with its key (its
-        // text and the keys of the files it needs), not those the session
-        // happens to have loaded: see "Why the reach" in the module doc.
-        let index = self.library_index()?;
-        let reach = module.library_reach.as_ref()?;
-        k.part(&(reach.len() as u64).to_le_bytes());
-        for &f in reach.iter() {
-            k.part(index.files[f].path.as_bytes());
-            k.part(&self.library_key(f));
-        }
-        k.end("library files");
-        // K4: the namespace's imports, everything checked before, and which
-        // of that is written above the component.
-        k.part(module.proof_prefix.clone().finalize().as_bytes());
-        let position = module.items[members[0].0].position;
-        for &(other_file, other) in &module.checked_at {
-            k.part(&[u8::from(other_file == file && other < position)]);
-        }
-        k.end("prefix");
+        // What the namespace's key covers but its own text, everything
+        // checked before, and which of that is written above the
+        // component (the blunt key's K1 and K4) are on its read list
+        // instead: the list's hash is part of the key it is filed under
+        // (`filed_under`).
         // K2: the component itself, with its positions relative to its
         // start, which is where the record's positions are measured from.
         k.part(module.files[file].name.as_bytes());
@@ -641,6 +650,7 @@ impl Elaborator {
     fn encode_proof_record(
         &self,
         pending: &ProofPending,
+        key: &Key,
         warnings: &[(usize, Diagnostic)],
         questions: &[(Question, Key)],
         salt: [u8; 16],
@@ -886,7 +896,7 @@ impl Elaborator {
             exact: true,
             digest: [0; 32],
         };
-        Ok(seal(&pending.key, salt, &stamp, &e.out.deps, &body.bytes))
+        Ok(seal(key, salt, &stamp, &e.out.deps, &body.bytes))
     }
 
     /// Replays the record `bytes` for `pending`'s component, whose
@@ -896,7 +906,10 @@ impl Elaborator {
     /// [`Self::replay_proof_record`] makes before it admits anything.
     fn proof_record_holds(&self, pending: &ProofPending, bytes: &[u8], salt: [u8; 16]) -> bool {
         let store = self.options.check_cache.clone().expect("a cache is set");
-        let Ok((stamp, deps, body)) = open(bytes, &pending.key, salt) else {
+        let Some(key) = &pending.key else {
+            return false;
+        };
+        let Ok((stamp, deps, body)) = open(bytes, key, salt) else {
             return false;
         };
         self.exact_hit(&stamp, &*store).is_ok()
@@ -910,7 +923,10 @@ impl Elaborator {
         salt: [u8; 16],
     ) -> Read<Vec<(usize, Diagnostic)>> {
         let store = self.options.check_cache.clone().expect("a cache is set");
-        let (stamp, deps, body) = open(bytes, &pending.key, salt)?;
+        let Some(key) = &pending.key else {
+            return bad("no read list held");
+        };
+        let (stamp, deps, body) = open(bytes, key, salt)?;
         // V3, V4.
         self.exact_hit(&stamp, &*store)?;
         let record = self.read_proof_record(pending, &deps, body)?;

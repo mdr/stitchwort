@@ -1,6 +1,6 @@
-//! Read lists in shadow (docs/proposals/cache-end-state.md stage 3, §4.3):
+//! Read lists (docs/proposals/cache-end-state.md stages 3 and 4, §4.3):
 //! each component of a project namespace checked with a cache writes the
-//! questions its elaboration asked beside the blunt key, and a later check
+//! questions its elaboration asked, and a later check
 //! counts whether that list would have hit. Nothing is decided by it, so
 //! every run must still give what a fresh one gives (`checked` compares).
 //! Each test makes one edit of a §4.3 row and asserts the verdicts: the
@@ -12,13 +12,17 @@
 use super::proof_records::{assert_verifies, checked, project, run_with};
 use super::*;
 
-/// Would hit, agreed, would miss, no list stored.
+/// Would hit, agreed, would miss, no list stored. A would-hit theorem's
+/// proof is replayed from its record (stage 4) rather than elaborated and
+/// compared; it counts as agreeing, since `checked` compares the whole run
+/// with a fresh one and `assert_verifies` elaborates it and compares it
+/// with its list.
 fn shadow(stats: &Stats) -> (usize, usize, usize, usize) {
     assert_eq!(stats.shadow_differ, 0, "{stats:?}");
     assert_eq!(stats.shadow_holes, 0, "{stats:?}");
     (
         stats.shadow_would_hit,
-        stats.shadow_agree,
+        stats.shadow_agree + stats.shadow_replayed,
         stats.shadow_would_miss,
         stats.shadow_no_list,
     )
@@ -31,8 +35,8 @@ fn clean(dirs: &[&Path]) {
 }
 
 /// Row D: a body edited two definitions above a computing theorem that
-/// doesn't use it. The blunt key misses for everything below the edit;
-/// the theorem's list, which read only `double`, would hit, and so would
+/// doesn't use it: the theorem's list, which read only `double`, would
+/// hit (and its proof is replayed), and so would
 /// the definitions above the edit. The edited definition, and the theorem
 /// that computes with it, would miss.
 #[test]
@@ -218,11 +222,11 @@ theorem moved: 2 + 2 = 4 := byComputing
         .replace("theorem viaAuto", &format!("{lemma}\ntheorem viaAuto"));
     write_file(&dir, "src/P/A.sw", &moved);
     let warm = checked(&dir, &cache);
-    // `plain` is replayed from its record; `moved` would hit (its own
-    // text, measured from its start, is the same) and agrees, and so does
-    // `viaAuto`.
-    assert_eq!(shadow(&warm), (3, 2, 0, 0), "{warm:?}");
-    assert_eq!(warm.shadow_replayed, 1, "{warm:?}");
+    // Every list holds: `moved`'s own text, measured from its start, is
+    // the same, and `viaAuto` asked only for the procedures above it. So
+    // all three are replayed from their records.
+    assert_eq!(shadow(&warm), (3, 3, 0, 0), "{warm:?}");
+    assert_eq!(warm.shadow_replayed, 3, "{warm:?}");
     assert_verifies(&dir, &cache);
     clean(&[&dir, &cache]);
 }
@@ -237,8 +241,7 @@ theorem other: 2 = 2 := byComputing
 ";
 
 /// Row F: a change to an included file. The proof that included it would
-/// miss; the one after it would hit, though the blunt key misses it (the
-/// earlier theorem's status, now failed, is in its key).
+/// miss; the one after it would hit, and is replayed.
 #[test]
 fn a_changed_included_file_misses_only_its_reader() {
     let dir = temp_project(
@@ -302,8 +305,8 @@ fn verifying_counts_the_records_it_does_not_compare() {
 }
 
 /// Fail-closed: a list file that is damaged reads as no list (never a
-/// hit), and is replaced by the next check. (The edit above the theorem
-/// makes its blunt key miss, so it is elaborated, not replayed.)
+/// hit), and is replaced by the next check. (With no list, the theorem's
+/// record isn't found, so it is elaborated, not replayed.)
 #[test]
 fn a_damaged_list_reads_as_none() {
     let text = "namespace P.A
