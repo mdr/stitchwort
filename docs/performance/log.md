@@ -46,6 +46,35 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 9 Dec 2026
 
+### SW-6381: rewrite's discarded search errors are only tested; the kernel slowdown didn't reproduce
+
+- **Status:** kept (Opus lane). `rewrite/as_written.rs` `attempt` runs
+  its `search` under `check::only_tested`: every error it makes is thrown
+  away (the attempt restores its snapshot and records `Failed`) except a
+  resource error, which carries no notes, so the notes and their scans
+  were pure cost.
+- **Why it was left out.** SW-6380 measured flagging it as about 330 ms
+  more kernel time on `Aoc.Common` (15-40% on about 99 declarations, same
+  steps, nodes and terms) and guessed the note path warmed something the
+  kernel used. The kernel shares no memo with the elaborator's notes that
+  could do that: a kept unfolding made by the elaborator never serves the
+  kernel (`value::Kept::fits`, epoch 0), and the conversion memos are
+  emptied per comparison.
+- **Measured, not reproduced** (`STITCHWORT_JOBS=1 check --no-cache
+  --timings=all Aoc.Common`, alternating pairs, release builds, load 2-4):
+  - At current `main` (4 pairs), unflagged → flagged medians: kernel
+    (all units) 2151.9 → 2136.2 ms, elab 12815.9 → 12710.4 ms, wall
+    15571.9 → 15447.4 ms (-0.8%); the three `Aoc.Common` units' kernel
+    862.6 → 856.4 ms. Nodes equal (2269635).
+  - At SW-6380's own commit `a37953203` (4 pairs): kernel 2139.5 →
+    2151.8 ms (+0.6%), wall 15494 → 15581 ms; `Aoc.Common`
+    declarations' kernel 847.3 → 848.0 ms. Per declaration, no
+    `Aoc.Common` declaration moved by more than 1 ms in either set.
+  - So no 330 ms effect at either commit: the original figure was most
+    likely load or ordering noise in that lane's runs.
+- **Not done:** no profile, since there was no difference to explain.
+  Instructions not counted (no `bench:` program exercises this path).
+
 ### SW-6359: an entry's questions no longer depend on what the session loaded
 
 - **Status:** kept (Opus lane). Code in `crates/elab/src/scope.rs`

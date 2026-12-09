@@ -375,11 +375,14 @@ fn attempt(
     on_path: bool,
 ) -> Result<(Option<Replaced>, Outcome)> {
     let snapshot = Snapshot::take(cx);
-    // A failed attempt costs the usual search nothing.
+    // A failed attempt costs the usual search nothing. Its errors are
+    // thrown away below (a resource error has no notes), so they skip them.
     let mut spare = *remaining;
-    let tried = search(
-        cx, rule, place, equation, goal, unfolded, mode, reading, compare, on_path, &mut spare,
-    );
+    let tried = crate::check::only_tested(cx, |cx| {
+        search(
+            cx, rule, place, equation, goal, unfolded, mode, reading, compare, on_path, &mut spare,
+        )
+    });
     let (outcome, kept) = match tried {
         Ok((outcome @ (Outcome::Kept | Outcome::Unconfirmed), replaced)) => {
             *remaining = spare;
