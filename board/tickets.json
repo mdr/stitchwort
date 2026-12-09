@@ -49576,7 +49576,7 @@
     {
       "id": 6392,
       "title": "[Sonnet] Std cleanup: write numerals where std writes CommutativeRing.ofNat 2 or Mod.ofNat 3 at a known ring type, now numerals work there (D4002); terms unchanged where the instance is global (SW-6305 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
