@@ -49199,7 +49199,7 @@
     {
       "id": 6372,
       "title": "[Opus] Cache shadow: remaining scans on day 7 (50 of 927 lists): interfaces.rs:1699 instance hints (23; build hints lazily), time.rs:1403 (5), congruence.rs:93 (5), goals.rs:640 default dictionaries memo (4), interfaces.rs:2647 (4), equation_notes.rs:205 (4), records.rs:1019 (3), decreasing/plain.rs:847 (2); add an Ask::Opaque test and a between-session test (SW-6360 findings)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -49207,7 +49207,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Lane (Opus, 9 Dec): commit 9d1114914. Day 7 cold lists: coarse 50 -> 6 of 927 (left: equation_notes.rs:205 branch note 4, equations.rs:2239 %step lookup by name 2); --verify-cache would_hit=927 agree=927 differ=0. Ask::FieldNames for the field-name rule; interface/lifted lookups as row reads; congruence and default-dictionary memos record their recording (a hit in the same one is no scan); findable's failed searches skip the hints scan. SHADOW_FORMAT 7. Tests: 8 new in check_cache::shadow (incl. Ask::Opaque and between-session), 29/29 pass.",
       "created": "2026-12-09",
       "updated": "2026-12-09",
       "commits": []
