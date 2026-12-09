@@ -1169,4 +1169,52 @@ mod tests {
         assert!(replace.is_err());
         assert!(t.get(&key).is_some_and(|i| i.valid && i.def == DefId(10)));
     }
+
+    /// The accessors that read a table without telling the read recorder
+    /// (docs/proposals/cache-end-state.md §4.3), and the files allowed to
+    /// call each: a new caller is a new unrecorded read until it is looked
+    /// at and listed here. Calls through `Deref` and `get` note themselves.
+    #[test]
+    fn unrecorded_accessors_are_called_only_from_listed_files() {
+        const DOORS: &[(&str, &[&str])] = &[
+            (
+                ".rows_unrecorded(",
+                &[
+                    "cache/shadow.rs",
+                    "equations.rs",
+                    "state/tables.rs",
+                    "state/table.rs",
+                ],
+            ),
+            (
+                ".instances.rows()",
+                &["cache/shadow.rs", "interfaces.rs", "state/tables.rs"],
+            ),
+        ];
+        fn files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+            for entry in std::fs::read_dir(dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    files(&path, out);
+                } else if path.extension().is_some_and(|e| e == "rs") {
+                    out.push(path);
+                }
+            }
+        }
+        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut all = Vec::new();
+        files(&src, &mut all);
+        for (door, allowed) in DOORS {
+            for path in &all {
+                let relative = path.strip_prefix(&src).unwrap().to_string_lossy();
+                if std::fs::read_to_string(path).unwrap().contains(door) {
+                    assert!(
+                        allowed.contains(&&*relative),
+                        "{relative} calls `{door}`, a read the recorder doesn't see: note it \
+                         (`crate::reads`) and list the file in DOORS, or use the recorded accessor"
+                    );
+                }
+            }
+        }
+    }
 }

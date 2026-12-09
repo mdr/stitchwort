@@ -585,8 +585,15 @@ impl Elaborator {
                 self.session.cache_stats.shadow_micros += started.elapsed().as_micros() as u64;
                 shadow
             };
-            self.glued(|e| e.check_component(&items, &component, &mut diagnostics));
+            // The recorders stop even if the component panics: a worker
+            // goes on with this session after catching the panic.
+            let unwound = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                self.glued(|e| e.check_component(&items, &component, &mut diagnostics))
+            }));
             let gathered = self.shadow_stop(&shadow);
+            if let Err(panic) = unwound {
+                std::panic::resume_unwind(panic);
+            }
             if let Some(previous) = previous {
                 stitchwort_core::budget::set_current_declaration(previous);
             }
