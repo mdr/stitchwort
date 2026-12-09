@@ -49066,7 +49066,7 @@
     {
       "id": 6365,
       "title": "[Opus] Shadow lists and result fingerprints differ between sessions where a library definition is made or loaded on demand (Std.Array.toList / Std.List.get in Common.Grid.lookup; Std.Int.subNatNat.time in coordsMinusTimeAtMost): whether it exists depends on who made it first; would show as false would_miss or differ (SW-6362 findings 2-3)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -49074,7 +49074,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Progress (lane, 9 Dec): reproduced in a probe project (two theorems naming List.reverse.time; drop the first: the second's list would miss on Key(Std.List.reverse.time), and making it scanned at time.rs interface_member). Fixed for library time functions (8908ed692): made with recorders paused, read by path, answered with the owner's library file key whether made or not, left out of the maker's fingerprint. Test check_cache::shadow::a_library_time_function_is_the_same_read_made_or_not; shadow:: 21/21. Day 7 cold (JOBS=2) then --verify-cache: would_hit=927 agree=927 differ=0 would_miss=0 coarse=0. Not done: library definitions loaded on demand (Std.Array.toList) and equations made on demand (Ask::Made) - not reproduced on Aoc.Common/Aoc.Common.Proofs (845/845 hit).",
       "created": "2026-12-09",
       "updated": "2026-12-09",
       "commits": []
