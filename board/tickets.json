@@ -49343,7 +49343,7 @@
     {
       "id": 6380,
       "title": "[Opus] Errors built only to be tested (deriving, findable, quiet_refl) still pay for their notes, including scans (branch_note, opaque notes): one 'only tested' flag on Ctx instead of per-case counters; and equation_notes::branch_note searches the whole session, not what the module sees (last 4 day-7 scans) (SW-6372 findings)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -49351,7 +49351,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Lane notes (Opus, 9 Dec 2026, 12:33-13:20):\n- Decl::only_tested (check::only_tested) replaces quiet_refl/quiet_instance; raised by findable and rewrite repeatedly's closers. Under it: no refl label read-backs, no instance alternatives, no branch note, no opaque notes. Codes and messages unchanged.\n- branch_note: Ask::BranchEquations (exact question, answered from defs before the component); only equations the module sees: auto::visible plus, for library definitions' on-demand equations, the module's equation reach (needs + library reach + closure), new per-namespace session state beside library_reach. auto::visible alone didn't fix whole-vs-alone: on-demand library equations made by an unrelated namespace look like library defs to it.\n- Day 7 cold: coarse 4 -> 0 of 927; --verify-cache 927/927 agree, differ 0. Aoc.Common --no-cache one job unchanged within noise.\n- Not done: rewrite as_written's search attempt under the flag (measured +330 ms kernel time on Aoc.Common with identical work; dropped, finding filed in report); matching's first generalisation try (its error can be reported).\n- Tests: new reject project branch-note-visibility; shadow test a_dropped_motive_error_asks_for_branch_equations; check_cache::shadow:: 31/31; 34 reject examples and 3 reject projects unchanged.\n",
       "created": "2026-12-09",
       "updated": "2026-12-09",
       "commits": []
