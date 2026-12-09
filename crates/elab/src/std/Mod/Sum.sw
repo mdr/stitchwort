@@ -212,11 +212,11 @@ theorem Mod.sumPowRootApart ∀ [n: Nat]
             _ = Mod.zero := Mod.zeroAdd Mod.zero
 
 test "Mod.sumByMulLeft" :=
-  let c: Mod 7 := Mod.ofNat 3
+  let c: Mod 7 := 3
   let f := (j: Nat) => (Mod.ofNat (j * j): Mod 7)
   (0 ..< 9).sumBy (j => c * f j) == c * (0 ..< 9).sumBy f ∧ (0 ..< 9).sumBy (j => f j * c) == (0 ..< 9).sumBy f * c
 
 test "Mod.sumPowRootDivides and Mod.sumPowRootApart" :=
   -- 4 has order 4 modulo 17 (4 ^ 2 = 16 = -1), so it is the w for m = 1.
-  let w: Mod 17 := Mod.ofNat 4
-  (0 ..< 9).all (k => (0 ..< 4).sumBy (j => Mod.pow w (j * k)) == (if k % 4 == 0 then Mod.ofNat 4 else Mod.zero))
+  let w: Mod 17 := 4
+  (0 ..< 9).all (k => (0 ..< 4).sumBy (j => Mod.pow w (j * k)) == (if k % 4 == 0 then 4 else Mod.zero))

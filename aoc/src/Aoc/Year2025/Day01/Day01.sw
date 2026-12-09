@@ -33,7 +33,7 @@ def solvePart2 (turns: List Turn): Nat := zerosPassed turns Dial.start
 type Dial (n: Nat) = { position: Mod n }
 
 --| The puzzle's dial: 100 positions, 0 to 99, at 50.
-def Dial.start: Dial 100 := { position = Mod.ofNat 50 }
+def Dial.start: Dial 100 := { position = 50 }
 
 --| Part 1: the positions after each turn that are 0.
 def zerosLandedOn (turns: List Turn) (startingDial: Dial n): Nat :=

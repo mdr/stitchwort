@@ -549,46 +549,44 @@ def Mod.inv [n: Nat] (i: Mod n): Option (Mod n) :=
 test "mod: ofNat wraps" := (Mod.ofNat 150: Mod 100).value == 50
 test "mod: ofInt wraps below zero" := (Mod.ofInt (-1): Mod 100).value == 99
 test "mod: ofInt wraps far below zero" := (Mod.ofInt (-205): Mod 100).value == 95
-test "mod: + wraps" := ((Mod.ofNat 99: Mod 100) + Mod.ofNat 1).value == 0
-test "mod: + is exact below the size" := ((Mod.ofNat 50: Mod 100) + Mod.ofNat 60).value == 10
-test "mod: * wraps" := ((Mod.ofNat 30: Mod 100) * Mod.ofNat 7).value == 10
-test "mod: sub wraps" := (Mod.sub (Mod.ofNat 5: Mod 100) (Mod.ofNat 7)).value == 98
-test "mod: neg" := (Mod.neg (Mod.ofNat 30: Mod 100)).value == 70
-test "mod: neg 0 is 0" := (Mod.neg (Mod.ofNat 0: Mod 100)).value == 0
+test "mod: + wraps" := ((99: Mod 100) + 1).value == 0
+test "mod: + is exact below the size" := ((50: Mod 100) + 60).value == 10
+test "mod: * wraps" := ((30: Mod 100) * 7).value == 10
+test "mod: sub wraps" := (Mod.sub (5: Mod 100) 7).value == 98
+test "mod: neg" := (Mod.neg (30: Mod 100)).value == 70
+test "mod: neg 0 is 0" := (Mod.neg (0: Mod 100)).value == 0
 test "mod: Mod 0 has only 0" := (Mod.ofNat 5: Mod 0).value == 0 ∧ ((Mod.ofNat 3: Mod 0) + Mod.ofNat 4).value == 0
 test "mod: Mod 1 has only 0" := ((Mod.ofNat 1: Mod 1) * Mod.ofNat 1).value == 0
 test "mod: == by value" := (Mod.ofNat 150: Mod 100) == Mod.ofNat 50
-test "mod: != different" := (Mod.ofNat 50: Mod 100) ≠ Mod.ofNat 51
-test "mod: < by value" := (Mod.ofNat 3: Mod 100) < Mod.ofNat 4 ∧ (Mod.ofNat 4: Mod 100) ≤ Mod.ofNat 4
+test "mod: != different" := (50: Mod 100) ≠ 51
+test "mod: < by value" := (3: Mod 100) < 4 ∧ (4: Mod 100) ≤ 4
 test "mod: show" := "${(Mod.ofNat 150: Mod 100)}" == "50"
 test "mod: toInt" := Mod.toInt (Mod.ofNat 150: Mod 100) == 50
 test "mod: Fin.toMod" := (Fin.toMod (Fin.ofNat 4: Fin 5)).value == 4
-test "mod: Mod.toFin" := Fin.toNat (Mod.toFin (Mod.ofNat 4: Mod 5)) == 4
-test "mod: subNat wraps" := ((Mod.ofNat 50: Mod 100).subNat 68).value == 82
-test "mod: addNat wraps" := ((Mod.ofNat 99: Mod 100).addNat 1).value == 0 ∧ ((Mod.ofNat 99: Mod 100).addNat 1).isZero
-test "mod: isZero" := (Mod.ofNat 5: Mod 100).isZero == False
-test "mod: addNat twice" := ((Mod.ofNat 90: Mod 100).addNat 7).addNat 8 == (Mod.ofNat 90: Mod 100).addNat 15
-test "mod: subNat then addNat" := (((Mod.ofNat 3: Mod 100).subNat 250).addNat 250).value == 3
-test "mod: neg is a mirror" :=
-  Mod.neg ((Mod.ofNat 10: Mod 100).subNat 30) == (Mod.neg (Mod.ofNat 10: Mod 100)).addNat 30
-test "mod: neg (neg i)" := Mod.neg (Mod.neg (Mod.ofNat 30: Mod 100)) == Mod.ofNat 30
-test "mod: - wraps" := (Mod.ofNat 5: Mod 100) - Mod.ofNat 7 == Mod.ofNat 98
-test "mod: - exact" := (Mod.ofNat 50: Mod 100) - Mod.ofNat 7 == Mod.ofNat 43
-test "mod: prefix -" := -(Mod.ofNat 30: Mod 100) == Mod.ofNat 70 ∧ -(Mod.ofNat 0: Mod 100) == Mod.ofNat 0
-test "mod: - in a prime field" := (Mod.ofNat 3: Mod 998244353) - Mod.ofNat 5 == Mod.ofNat 998244351
-test "mod: pow" := Mod.pow (Mod.ofNat 3: Mod 100) 4 == Mod.ofNat 81 ∧ Mod.pow (Mod.ofNat 3: Mod 100) 5 == Mod.ofNat 43
-test "mod: pow 0 and 1" :=
-  Mod.pow (Mod.ofNat 7: Mod 100) 0 == Mod.ofNat 1 ∧ Mod.pow (Mod.ofNat 7: Mod 100) 1 == Mod.ofNat 7
+test "mod: Mod.toFin" := Fin.toNat (Mod.toFin (4: Mod 5)) == 4
+test "mod: subNat wraps" := ((50: Mod 100).subNat 68).value == 82
+test "mod: addNat wraps" := ((99: Mod 100).addNat 1).value == 0 ∧ ((99: Mod 100).addNat 1).isZero
+test "mod: isZero" := (5: Mod 100).isZero == False
+test "mod: addNat twice" := ((90: Mod 100).addNat 7).addNat 8 == (90: Mod 100).addNat 15
+test "mod: subNat then addNat" := (((3: Mod 100).subNat 250).addNat 250).value == 3
+test "mod: neg is a mirror" := Mod.neg ((10: Mod 100).subNat 30) == (Mod.neg (10: Mod 100)).addNat 30
+test "mod: neg (neg i)" := Mod.neg (Mod.neg (30: Mod 100)) == 30
+test "mod: - wraps" := (5: Mod 100) - 7 == 98
+test "mod: - exact" := (50: Mod 100) - 7 == 43
+test "mod: prefix -" := -(30: Mod 100) == 70 ∧ -(0: Mod 100) == 0
+test "mod: - in a prime field" := (3: Mod 998244353) - 5 == 998244351
+test "mod: pow" := Mod.pow (3: Mod 100) 4 == 81 ∧ Mod.pow (3: Mod 100) 5 == 43
+test "mod: pow 0 and 1" := Mod.pow (7: Mod 100) 0 == 1 ∧ Mod.pow (7: Mod 100) 1 == 7
 test "mod: pow in Mod 1" := Mod.pow (Mod.ofNat 0: Mod 1) 5 == Mod.ofNat 0
-test "mod: pow, Fermat" := Mod.pow (Mod.ofNat 3: Mod 998244353) 998244352 == Mod.ofNat 1
-test "mod: pow, 3 is a non-residue" := Mod.pow (Mod.ofNat 3: Mod 998244353) ((998244353 - 1) / 2) ≠ Mod.ofNat 1
-test "mod: pow, 2 ^ 30" := Mod.pow (Mod.ofNat 2: Mod 998244353) 30 == Mod.ofNat (1073741824 % 998244353)
-test "mod: inv" := Mod.inv (Mod.ofNat 2: Mod 17) == Some (Mod.ofNat 9)
+test "mod: pow, Fermat" := Mod.pow (3: Mod 998244353) 998244352 == 1
+test "mod: pow, 3 is a non-residue" := Mod.pow (3: Mod 998244353) ((998244353 - 1) / 2) ≠ 1
+test "mod: pow, 2 ^ 30" := Mod.pow (2: Mod 998244353) 30 == Mod.ofNat (1073741824 % 998244353)
+test "mod: inv" := Mod.inv (2: Mod 17) == Some 9
 test "mod: inv times self is one" :=
-  (match Mod.inv (Mod.ofNat 12345: Mod 998244353) with
+  (match Mod.inv (12345: Mod 998244353) with
     | None => False
-    | Some j => j * Mod.ofNat 12345 == Mod.ofNat 1)
-test "mod: inv of 2 mod 998244353" := Mod.inv (Mod.ofNat 2: Mod 998244353) == Some (Mod.ofNat 499122177)
+    | Some j => j * 12345 == 1)
+test "mod: inv of 2 mod 998244353" := Mod.inv (2: Mod 998244353) == Some 499122177
 test "mod: inv of 0 and of non-coprime" :=
-  Mod.inv (Mod.ofNat 0: Mod 17) == None ∧ Mod.inv (Mod.ofNat 2: Mod 4) == None ∧ Mod.inv (Mod.ofNat 6: Mod 15) == None
-test "mod: inv in a composite modulus" := Mod.inv (Mod.ofNat 7: Mod 15) == Some (Mod.ofNat 13)
+  Mod.inv (0: Mod 17) == None ∧ Mod.inv (2: Mod 4) == None ∧ Mod.inv (6: Mod 15) == None
+test "mod: inv in a composite modulus" := Mod.inv (7: Mod 15) == Some 13

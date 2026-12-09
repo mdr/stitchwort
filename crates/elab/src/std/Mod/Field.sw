@@ -124,9 +124,7 @@ theorem Mod.squareEqOne ∀ [p: Nat] (prime: Nat.Prime p) (i: Mod p) (h: i * i =
 --| that aren't 0 ([`Mod.memNonzeros`]).
 def Mod.nonzeros [n: Nat]: List (Mod n) := (List.range 1 (Mod.size n)).map (x => (Mod.ofNat x: Mod n))
 
-test "Mod.nonzeros" :=
-  (Mod.nonzeros: List (Mod 5)) == [Mod.ofNat 1, Mod.ofNat 2, Mod.ofNat 3, Mod.ofNat 4]
-    ∧ (Mod.nonzeros: List (Mod 1)) == []
+test "Mod.nonzeros" := (Mod.nonzeros: List (Mod 5)) == [1, 2, 3, 4] ∧ (Mod.nonzeros: List (Mod 1)) == []
 
 theorem Mod.memNonzeros ∀ [n: Nat] (x: Mod n): x ∈ Mod.nonzeros ↔ x ≠ Mod.zero := {
   forward = member zero =>
@@ -344,8 +342,8 @@ def Mod.field [p: Nat] (prime: Nat.Prime p): Field (Mod p) := {
 
 test "Mod.field: 3 * x = 1 in Mod 7 through generic Field code" :=
   let field := Mod.field (Nat.primeOfIsPrime 7 byComputing)
-  let x: Mod 7 := Field.inv [field := field] (Mod.ofNat 3) * Mod.one
-  x == Mod.ofNat 5 ∧ Mod.ofNat 3 * x == Mod.one
+  let x: Mod 7 := Field.inv [field := field] 3 * Mod.one
+  x == 5 ∧ 3 * x == Mod.one
 
 test "Mod.field: 3 * x = 1 in Mod 7 through VectorSpace.ofField" :=
   let field := Mod.field (Nat.primeOfIsPrime 7 byComputing)
@@ -353,6 +351,6 @@ test "Mod.field: 3 * x = 1 in Mod 7 through VectorSpace.ofField" :=
     VectorSpace.scale
       [field := field]
       [vectorSpace := VectorSpace.ofField [field := field]]
-      (Field.inv [field := field] (Mod.ofNat 3))
+      (Field.inv [field := field] 3)
       Mod.one
-  x == Mod.ofNat 5 ∧ Mod.ofNat 3 * x == Mod.one
+  x == 5 ∧ 3 * x == Mod.one
