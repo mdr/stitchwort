@@ -49078,7 +49078,7 @@
     {
       "id": 6366,
       "title": "[Opus] Keep more than one proof record per theorem (one per dependency key): after a 4-job fill where a worker records Par.Uses against Par.Facts' interface, the sequential recheck above the failed Par.Facts overwrites them (evict keeps one entry per name, crates/driver/src/check_cache.rs:170), so the next edit rechecks all its proofs; parallel::statements_first_a_false_promise_never_reaches_a_checked_and_a_fixed_proof_is_reused fails on main until this lands (SW-6364 test 3, from SW-6331). Also covers undo/failed-fixed flips (SW-6351) and two lists per component (SW-6360)",
-      "status": "next",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -49086,7 +49086,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Lane (Opus, 9 Dec): proof record units (pr.) now keep their newest 3 entries per build, one per key (crates/driver/src/check_cache.rs PROOF_RECORDS_PER_UNIT); namespace/library entries still keep one (D283). No format change. The parallel test passes (also with a bound of 2); new test check_cache::proof_records::undoing_an_edit_replays_the_records_from_before_it failed before ((1,3,3) vs (4,0,0)). check_cache (167) and parallel:: (21) tests pass. Day 7, JOBS=2, cached: insert a theorem near the top then undo: undo 5.66 s before -> 0.85 s after; append/undo unchanged (~0.8 s, keys of earlier proofs don't change). verify-cache: shadow agree=917 differ=0, no E-CACHE-STALE. Commit 79ac15fb6.",
       "created": "2026-12-09",
       "updated": "2026-12-09",
       "commits": []
