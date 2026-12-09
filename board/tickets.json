@@ -49616,7 +49616,7 @@
     {
       "id": 6393,
       "title": "[Sonnet] Show test --json failure.notes (SW-6387's hidden-import note) in the editor extension and LSP test results",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
