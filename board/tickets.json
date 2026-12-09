@@ -1,5 +1,5 @@
 {
-  "next": 6376,
+  "next": 6377,
   "tickets": [
     {
       "id": 47,
@@ -49138,7 +49138,7 @@
     {
       "id": 6369,
       "title": "[Opus] Kernel: a record around a stuck Quot.lift folds like a bare lift (docs/proposals/wrapped-lift-folding.md stage 1; D4026 yes, 9 Dec); then Fable kernel review; then SW-6371",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -49243,6 +49243,22 @@
       "labels": [
         "kind:bug",
         "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6376,
+      "title": "[Fable paper] Review SW-6369's kernel change (record around a stuck Quot.lift folds)",
+      "status": "doing",
+      "agent": "Fable",
+      "where": ".claude/worktrees/SW-6369",
+      "labels": [
+        "kind:review",
+        "impact:high"
       ],
       "epic": "performance",
       "body": "",
