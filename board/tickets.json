@@ -49243,7 +49243,7 @@
     {
       "id": 6374,
       "title": "[Opus] Cache shadow: Ask::Made and equation definitions made on demand inside a component depend on check order, like SW-6365's time functions; reproduce (remove the first maker in one namespace) then mirror the library-product fix",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -49254,7 +49254,10 @@
       "body": "",
       "created": "2026-12-09",
       "updated": "2026-12-09",
-      "commits": []
+      "commits": [
+        "797c972d5",
+        "320bcc1a5"
+      ]
     },
     {
       "id": 6375,
@@ -49399,7 +49402,7 @@
     {
       "id": 6383,
       "title": "[Sonnet] Check that on-demand library time functions (f.time, SW-6365) can never reach a caller of auto::visible; if one can, give them the same whole-project = alone treatment as equations (SW-6382 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -49410,7 +49413,10 @@
       "body": "",
       "created": "2026-12-09",
       "updated": "2026-12-09",
-      "commits": []
+      "commits": [
+        "797c972d5",
+        "320bcc1a5"
+      ]
     }
   ]
 }
