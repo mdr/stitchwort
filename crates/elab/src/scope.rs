@@ -2441,11 +2441,20 @@ impl Elaborator {
                 _ => format!("the default `{other}`"),
             })
             .collect();
-        Some(format!(
-            "`{written}` here means `{}`, which hides {}; write the full name for the other",
-            display(key),
-            list.join(" and ")
-        ))
+        if display(key) == written {
+            // An own definition at the file's top level: its full name is
+            // the short one, so `x` here means `x` would say nothing.
+            Some(format!(
+                "`{written}` here means this file's `{written}`, which hides {}; write the full name for the other",
+                list.join(" and ")
+            ))
+        } else {
+            Some(format!(
+                "`{written}` here means `{}`, which hides {}; write the full name for the other",
+                display(key),
+                list.join(" and ")
+            ))
+        }
     }
 
     /// Which declaration `written` found, where, and the other
