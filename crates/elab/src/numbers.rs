@@ -641,6 +641,9 @@ fn check_literal_with(
             if let Some(term) = crate::new_types::numeral(cx, k, negative, expected)? {
                 return Ok(term);
             }
+            if let Some(term) = ring_literal(cx, k, negative, expected)? {
+                return Ok(term);
+            }
             let found = num_type(cx, if negative { Kind::Int } else { Kind::Nat })?;
             let e = cx
                 .mismatch(expected, &found)
@@ -899,6 +902,76 @@ fn rat_literal(cx: &Ctx, k: &BigUint, negative: bool, expected: &Value) -> Resul
     } else {
         of_nat
     }))
+}
+
+/// Whether `ty` has a `CommutativeRing` instance (a global one, or a
+/// dictionary in scope), so a numeral at it is the ring's `ofNat`.
+fn is_ring(cx: &mut Ctx, ty: &Value) -> Result<bool> {
+    let Some(ring) = crate::interfaces::library_interface(cx.e, "Std.CommutativeRing") else {
+        return Ok(false);
+    };
+    if !operator_interfaces(cx) {
+        return Ok(false);
+    }
+    Ok(crate::interfaces::findable(cx, &Value::Data(ring, vec![ty.clone()].into()))?.is_none())
+}
+
+/// The numeral `k` (or `-k`) checked against `expected`, a type other than
+/// the built-in number types with a `CommutativeRing` instance
+/// (docs/proposals/rat-literals.md §3, D4002): the instance's `ofNat k`, and
+/// `-k` its `Neg` negation, as prefix `-` builds. The ring's laws
+/// (`ofNatZero`, `ofNatSucc`) make `ofNat k` the number k, `1 + 1 + …`; at
+/// `Mod n` that is `k` wrapped, so a `k` at or past the modulus is noted
+/// for the `numeral-wraps` lint. `None` for a type with no instance.
+fn ring_literal(
+    cx: &mut Ctx,
+    k: &BigUint,
+    negative: bool,
+    expected: &Value,
+) -> Result<Option<Term>> {
+    if !is_ring(cx, expected)? {
+        return Ok(None);
+    }
+    let ring = crate::interfaces::library_interface(cx.e, "Std.CommutativeRing")
+        .expect("`is_ring` found it");
+    let of_nat = crate::interfaces::method_call(
+        cx,
+        ring,
+        "ofNat",
+        expected,
+        vec![Term::Nat(Rc::new(k.clone()))],
+    )?;
+    if let Some(size) = mod_size(cx, expected)?
+        && k >= &size
+    {
+        let size_rem = k % &size;
+        let value = if negative && size_rem.bits() != 0 {
+            &size - size_rem
+        } else {
+            size_rem
+        };
+        cx.e.note_lint_numeral_wraps(cx.span, value);
+    }
+    Ok(Some(if negative {
+        negation(cx, expected, None, of_nat)?
+    } else {
+        of_nat
+    }))
+}
+
+/// `Mod.size n` if `ty` is the library's `Mod n` with `n` a known number:
+/// how many values it has, `n`, or 1 for `Mod 0`.
+fn mod_size(cx: &Ctx, ty: &Value) -> Result<Option<BigUint>> {
+    let g = cx.g();
+    let Some((crate::Global::Data(m), _)) = cx.e.scope.get("Std.Mod") else {
+        return Ok(None);
+    };
+    match force(&g, ty.clone())? {
+        Value::Data(d, params) if d == m && params.len() == 1 => Ok(
+            stitchwort_core::native::as_nat(&g, &params[0])?.map(|n| n.max(BigUint::from(1u32))),
+        ),
+        _ => Ok(None),
+    }
 }
 
 /// The largest power of ten a decimal literal at `Rat` may scale by: past
@@ -1209,6 +1282,10 @@ struct Group<'a> {
     /// Whether it has `%`, the one numbers-only operator `Rat` lacks (its
     /// `/` and negative literals it has).
     rems: bool,
+    /// Whether it has a numbers-only operator other than a negative
+    /// literal's `-` (`/`, `%`): without one, it may be on a type with a
+    /// `CommutativeRing` instance, whose numerals and negation `-5` uses.
+    beyond_ring: bool,
     /// Whether it has `+`, binary `-`, a prefix `-` that isn't a literal's,
     /// and `*`.
     adds: bool,
@@ -1291,9 +1368,11 @@ impl<'a> Group<'a> {
                     BinOp::Mul => self.muls = true,
                     BinOp::Mod => {
                         self.rems = true;
+                        self.beyond_ring = true;
                         self.numeric_only.get_or_insert("%");
                     }
                     _ => {
+                        self.beyond_ring = true;
                         self.numeric_only.get_or_insert(op_text(*o));
                     }
                 }
@@ -1338,11 +1417,14 @@ impl<'a> Group<'a> {
         self.numeric_only.is_none() && operator_interfaces(cx)
     }
 
-    /// Whether the group may be on `t`: [`Group::generic`], or `t` is the
+    /// Whether the group may be on `t`: [`Group::generic`]; or `t` is the
     /// library's `Rat`, which has `/` and negative literals too, and the
-    /// group has no `%`.
-    fn generic_at(&self, cx: &Ctx, t: &Value) -> Result<bool> {
-        Ok(self.generic(cx) || (!self.rems && operator_interfaces(cx) && is_rat(cx, t)?))
+    /// group has no `%`; or `t` has a `CommutativeRing` instance, which has
+    /// negative literals, and the group has no other numbers-only operator.
+    fn generic_at(&self, cx: &mut Ctx, t: &Value) -> Result<bool> {
+        Ok(self.generic(cx)
+            || (!self.rems && operator_interfaces(cx) && is_rat(cx, t)?)
+            || (!self.beyond_ring && is_ring(cx, t)?))
     }
 
     /// Whether a leaf of an undecided group may still make it a `Rat`

@@ -668,6 +668,19 @@ fn the_literal_division_lints_leave_other_shapes_alone() {
 }
 
 #[test]
+fn the_numeral_wraps_hint_fires_only_at_or_past_a_known_modulus() {
+    let (path, text) = example("lint-numeral-wraps.sw");
+    let session = checked(&path, &text);
+    let found: Vec<(&str, Severity)> = (lints(&session).iter())
+        .map(|d| (d.code, d.severity))
+        .collect();
+    assert_eq!(found, vec![("L-NUMERAL-WRAPS", Severity::Hint); 3]);
+    let (path, text) = example("lint-numeral-wraps-not-firing.sw");
+    let session = checked(&path, &text);
+    assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
+}
+
+#[test]
 fn a_style_warning_that_became_a_lint_has_its_level_and_its_allow() {
     let text = "import Std (Eq)\n\
         theorem a ∀ (p q r s: Nat) (pq: p = q) (qr: q = r) (rs: r = s): p = s := Eq.trans pq (Eq.trans qr rs)\n\

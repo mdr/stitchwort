@@ -1,0 +1,31 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-NUMERAL-WRAPS] Hint: `15` wraps around to `3` here
+   ╭─[ accept/lint-numeral-wraps.sw:7:21 ]
+   │
+ 7 │ def hour: Mod 12 := 15
+   │                     ─┬  
+   │                      ╰── a numeral at `Mod n` is wrapped into 0 to n - 1
+   │ 
+   │ Note: write `3`, or `Mod.ofNat 15` to say the wrap is meant
+───╯
+[L-NUMERAL-WRAPS] Hint: `75` wraps around to `15` here
+   ╭─[ accept/lint-numeral-wraps.sw:9:36 ]
+   │
+ 9 │ def minutes: List (Mod 60) := [30, 75]
+   │                                    ─┬  
+   │                                     ╰── a numeral at `Mod n` is wrapped into 0 to n - 1
+   │ 
+   │ Note: write `15`, or `Mod.ofNat 75` to say the wrap is meant
+───╯
+[L-NUMERAL-WRAPS] Hint: `-10` wraps around to `4` here
+    ╭─[ accept/lint-numeral-wraps.sw:11:20 ]
+    │
+ 11 │ def back: Mod 7 := -10
+    │                    ─┬─  
+    │                     ╰─── a numeral at `Mod n` is wrapped into 0 to n - 1
+    │ 
+    │ Note: write `4`
+────╯

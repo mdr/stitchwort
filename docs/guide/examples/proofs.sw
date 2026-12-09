@@ -135,10 +135,9 @@ theorem turnedRound ∀ (a b: Int) (h: a = b + 1): b - a = -1 := algebra [-h]
 -- begin ring-commutative
 theorem butterfly ∀ [n: Nat] (u v w x: Mod n): (u + v * w) * x = u * x + v * w * x := algebra
 
-theorem cube ∀ [n: Nat] (a b: Mod n): Mod.pow (a + b) 3 = Mod.pow a 3 + Mod.ofNat 3 * a * b * (a + b) + Mod.pow b 3 :=
-  algebra
+theorem cube ∀ [n: Nat] (a b: Mod n): Mod.pow (a + b) 3 = Mod.pow a 3 + 3 * a * b * (a + b) + Mod.pow b 3 := algebra
 
-theorem squareFrom ∀ [n: Nat] (a b c: Mod n) (h: a = b + c): a * a = b * b + Mod.ofNat 2 * b * c + c * c :=
+theorem squareFrom ∀ [n: Nat] (a b c: Mod n) (h: a = b + c): a * a = b * b + 2 * b * c + c * c :=
   algebra [(a + b + c) * h]
 
 theorem differenceOfSquares ∀ [auto ring: CommutativeRing c] (a b: c): (a + b) * (a - b) = a * a - b * b := algebra
