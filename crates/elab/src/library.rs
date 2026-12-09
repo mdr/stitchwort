@@ -1292,15 +1292,14 @@ impl Elaborator {
     /// what's loaded.
     #[doc(hidden)]
     pub fn library_decision_procedures(&self) -> Vec<String> {
+        use stitchwort_core::Value;
         use stitchwort_core::registry::Builtin;
-        use stitchwort_core::{DefId, Value};
         let g = &self.ev();
         let _op = g.machine.budget.operation(self.options.limits);
         let decidable = g.env.registry().data(Builtin::Decidable);
         let mut found = Vec::new();
-        for id in self.tables.prelude_defs..g.env.def_count() {
-            let Ok(mut ty) = stitchwort_core::value::force(g, g.def(DefId(id)).ty_value().clone())
-            else {
+        for id in g.env.def_ids_from(self.tables.prelude_defs) {
+            let Ok(mut ty) = stitchwort_core::value::force(g, g.def(id).ty_value().clone()) else {
                 continue;
             };
             let mut level = 0;
@@ -1315,7 +1314,7 @@ impl Elaborator {
                 level += 1;
             }
             if matches!(ty, Value::Data(d, _) if Some(d) == decidable) {
-                found.push(g.def(DefId(id)).path().to_string());
+                found.push(g.def(id).path().to_string());
             }
         }
         found

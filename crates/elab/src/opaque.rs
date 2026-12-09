@@ -724,7 +724,7 @@ fn local_owner(g: &Ev, tables: &crate::state::Tables, id: DefId) -> Option<Optio
     if !is_local(id) {
         return None;
     }
-    Some((0..g.env.def_count()).map(DefId).find(|&owner| {
+    Some(g.env.def_ids().find(|&owner| {
         let def = g.def(owner);
         def.unfolding().contains(&id) && !def.name().contains('%') && !is_local(owner)
     }))

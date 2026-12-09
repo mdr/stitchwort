@@ -111,7 +111,31 @@ impl Env {
         self.reading.get() != 0
     }
 
-    /// How many definitions there are: not a read of any of them.
+    /// Every definition's id from `start` on, for a loop that reads each
+    /// with [`Env::def`]: a scan, as [`Env::defs`] is, since a list of the
+    /// ones it read can't say that one added later would have been read
+    /// too. For sizes and marks there is [`Env::def_count`].
+    #[track_caller]
+    pub fn def_ids_from(&self, start: usize) -> impl DoubleEndedIterator<Item = DefId> {
+        self.note_scan();
+        (start..self.defs.len()).map(DefId)
+    }
+
+    /// Every definition's id: [`Env::def_ids_from`] 0.
+    #[track_caller]
+    pub fn def_ids(&self) -> impl DoubleEndedIterator<Item = DefId> {
+        self.def_ids_from(0)
+    }
+
+    /// Every data type's id: a scan, as [`Env::def_ids_from`] is.
+    #[track_caller]
+    pub fn data_ids(&self) -> impl DoubleEndedIterator<Item = DataId> {
+        self.note_scan();
+        (0..self.datas.len()).map(DataId)
+    }
+
+    /// How many definitions there are: not a read of any of them, so not
+    /// for a loop over them (that is [`Env::def_ids`]).
     pub fn def_count(&self) -> usize {
         self.defs.len()
     }

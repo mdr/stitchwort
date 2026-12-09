@@ -2236,9 +2236,8 @@ impl Elaborator {
         let g = &self.ev();
         let generated = |suffix: &str| {
             let name = format!("{}.{suffix}", crate::scope::display(&key));
-            (0..g.env.def_count())
+            (g.env.def_ids())
                 .rev()
-                .map(DefId)
                 .find(|id| &**g.def(*id).name() == name.as_str())
         };
         let Some(step) = generated("%step") else {
@@ -6361,7 +6360,12 @@ impl Elaborator {
     }
 
     fn ensure_equations_of(&mut self, key: &str) -> Result<()> {
-        if self.tables.equations_done.iter().any(|k| k == key) {
+        let done = self.tables.equations_done.iter().any(|k| k == key);
+        crate::reads::note(
+            || crate::reads::Ask::Made(key.to_string()),
+            || crate::reads::answer_of([&[u8::from(done)][..]]),
+        );
+        if done {
             return Ok(());
         }
         let Some(lib) = &self.session.library else {

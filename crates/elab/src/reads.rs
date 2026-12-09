@@ -80,6 +80,11 @@ pub(crate) enum Ask {
     AbstractHomes,
     /// F: the text of included file `path`.
     File(String),
+    /// M: whether library definition `key`'s equations, made on demand by
+    /// whichever declaration names them first, are made already
+    /// (`Elaborator::ensure_equations`). A time function made on demand is
+    /// a name, so asked as [`Ask::Key`].
+    Made(String),
     /// The project's namespace list (stage 1's questions).
     Project(crate::state::project_names::Question),
     /// S, P, and any read nothing narrower describes: everything the

@@ -1578,7 +1578,7 @@ fn decision_procedures(cx: &Ctx, decidable: DataId) -> Result<Vec<DefId>> {
     let bootstrap = interfaces::dec_eq(cx.e).is_none();
     let first_def = cx.e.unit.module.first_def.min(g.env.def_count());
     let earlier = earlier_candidates(cx.e, first_def, bootstrap);
-    let own = (first_def..g.env.def_count()).rev().map(DefId);
+    let own = g.env.def_ids_from(first_def).rev();
     let mut found = Vec::new();
     for id in own.chain(earlier.iter().copied()) {
         if !(g.def(id).instance() || bootstrap) || !cx.e.auto_eligible(id) {

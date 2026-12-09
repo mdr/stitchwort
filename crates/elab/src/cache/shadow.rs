@@ -24,9 +24,10 @@
 //! the kernel's read mark, or a row read). If one isn't, the recorder has a
 //! hole: no list is written, and it is counted (`shadow_holes`).
 //!
-//! **The fingerprint**: each declaration the component's items declared,
-//! by path, kind, state and content hash, and the component's diagnostics
-//! (code, severity and message; positions left out).
+//! **The fingerprint**: everything the component made, by range (each
+//! definition and data type whole, with its rows, the names declared, the
+//! instance rows written), its items' statuses and its diagnostics,
+//! positions left out ([`Elaborator::shadow_fingerprint`]).
 
 use std::collections::BTreeMap;
 
@@ -36,7 +37,7 @@ use stitchwort_syntax::ast::Decl;
 
 /// Part of every list's key: a change to what a list holds, or to what
 /// the recorder records, bumps it.
-const SHADOW_FORMAT: u32 = 1;
+const SHADOW_FORMAT: u32 = 2;
 
 /// The prefix of a list's unit.
 const UNIT_PREFIX: &str = "sh.";
@@ -106,6 +107,7 @@ fn put_ask(out: &mut Vec<u8>, ask: &Ask) {
         Ask::Scan => (18, "", 0),
         Ask::AbstractHomes => (19, "", 0),
         Ask::Aliases(f) => (20, "", *f),
+        Ask::Made(k) => (21, k.as_str(), 0),
     };
     out.push(tag);
     out.extend_from_slice(&(n as u32).to_le_bytes());
@@ -168,6 +170,7 @@ impl Cursor<'_> {
             18 => Ask::Scan,
             19 => Ask::AbstractHomes,
             20 => Ask::Aliases(n),
+            21 => Ask::Made(s),
             _ => return None,
         })
     }
@@ -347,7 +350,7 @@ impl Elaborator {
             }
             return;
         }
-        let fingerprint = self.shadow_fingerprint(items, diagnostics);
+        let fingerprint = self.shadow_fingerprint(&pending, items, diagnostics);
         if let Some(recorded) = pending.would_hit {
             if recorded == fingerprint {
                 self.session.cache_stats.shadow_agree += 1;
@@ -417,26 +420,45 @@ impl Elaborator {
         let read: HashSet<HashKey> = keys.iter().copied().collect();
         // The net: what the component's terms mention from before it.
         let g = &self.ev();
-        let mut hole = None;
+        // Defaults and other terms kept in rows are definitions of their
+        // own (`%default` helpers), so in this range.
+        let mut terms: Vec<&Term> = Vec::new();
         for id in (base..g.env.def_count()).map(DefId) {
             let def = g.def(id);
-            for t in std::iter::once(def.ty()).chain(def.body().map(|b| &**b)) {
-                codec::references(
-                    t,
-                    &mut |d| {
-                        if d.0 < base && !read.contains(&HashKey::Def(d)) {
-                            hole.get_or_insert(d);
-                        }
-                    },
-                    &mut |_| {},
-                );
+            terms.push(def.ty());
+            terms.extend(def.body().map(|b| &**b));
+            terms.extend(def.own_run_body().map(|b| &**b));
+        }
+        for d in (base_datas..g.env.data_count()).map(DataId) {
+            let data = g.data(d);
+            terms.extend(data.params().iter().chain(data.indices()).map(|(_, t)| t));
+            for ctor in data.ctors() {
+                terms.extend(ctor.fields.iter().map(|(_, t)| t));
+                terms.extend(&ctor.result);
             }
         }
-        if let Some(d) = hole {
-            return Err(format!(
-                "`{}` is mentioned but wasn't read",
-                g.def(d).path()
-            ));
+        let hole = std::cell::Cell::new(None);
+        for t in terms {
+            codec::references(
+                t,
+                &mut |d| {
+                    if d.0 < base && !read.contains(&HashKey::Def(d)) {
+                        hole.set(hole.get().or(Some(HashKey::Def(d))));
+                    }
+                },
+                &mut |d| {
+                    if d.0 < base_datas && !read.contains(&HashKey::Data(d)) {
+                        hole.set(hole.get().or(Some(HashKey::Data(d))));
+                    }
+                },
+            );
+        }
+        if let Some(k) = hole.get() {
+            let path = match k {
+                HashKey::Def(d) => g.def(d).path(),
+                HashKey::Data(d) => g.data(d).path(),
+            };
+            return Err(format!("`{path}` is mentioned but wasn't read"));
         }
         drop(read);
         self.session.paths.borrow_mut().sync(g.env);
@@ -511,6 +533,10 @@ impl Elaborator {
                 .and_then(|files| files.read(path).ok())
                 .map_or([0; 32], |text| *blake3::hash(text.as_bytes()).as_bytes()),
             Ask::Project(q) => self.session.project.answer(q),
+            Ask::Made(key) => {
+                let done = self.tables.equations_done.iter().any(|k| k == key);
+                reads::answer_of([&[u8::from(done)][..]])
+            }
             Ask::AbstractHomes => {
                 let mut homes: Vec<String> = (self.tables.abstract_homes.rows_unrecorded())
                     .iter()
@@ -550,6 +576,14 @@ impl Elaborator {
             ),
         };
         let rows = self.tables.row_dump(key);
+        let known = self.caches.unhashed.borrow().get(&key).copied();
+        let unhashed = known.unwrap_or_else(|| {
+            let found = unhashed(g, key, false);
+            if state == State::Final as u8 {
+                self.caches.unhashed.borrow_mut().insert(key, found);
+            }
+            found
+        });
         reads::answer_of([
             &[
                 state,
@@ -558,6 +592,7 @@ impl Elaborator {
             ][..],
             hash.as_ref().map_or(&[][..], |h| &h.0[..]),
             rows.as_bytes(),
+            &unhashed[..],
         ])
     }
 
@@ -607,29 +642,217 @@ impl Elaborator {
         *h.finalize().as_bytes()
     }
 
-    /// What checking the component of `items` gave, for comparing runs.
-    fn shadow_fingerprint(&self, items: &[usize], diagnostics: &[(usize, Diagnostic)]) -> Key {
+    /// What checking the component of `items` gave, for comparing runs:
+    /// everything it made, by range rather than by item, so that what an
+    /// item makes besides its own declarations (a parameter's default, an
+    /// equation, a time function) counts too. Each definition and data type
+    /// from `pending.base` on, whole (names and marks included, which the
+    /// content hashes leave out), with its rows in the tables keyed by a
+    /// declaration; the names the component declared; the instance rows it
+    /// wrote; each item's status and the diagnostics, positions left out.
+    /// Equal fingerprints mean a replay would give the same result, up to
+    /// positions and what finding 6 of docs/reviews/SW-6353-cache-stage-3.md
+    /// lists (imports marked used, library files loaded, rows written on
+    /// earlier declarations).
+    fn shadow_fingerprint(
+        &self,
+        pending: &ShadowPending,
+        items: &[usize],
+        diagnostics: &[(usize, Diagnostic)],
+    ) -> Key {
         let g = &self.ev();
+        let (base, base_datas) = pending.base;
         let mut h = blake3::Hasher::new();
+        let mut part = |bytes: &[u8]| {
+            h.update(&bytes.len().to_le_bytes());
+            h.update(bytes);
+        };
         for item in items {
-            h.update(&[self.unit.module.items[*item].status as u8]);
-            for &id in self.unit.module.item_defs.get(item).into_iter().flatten() {
-                let def = g.def(id);
-                h.update(def.path().as_bytes());
-                h.update(&[u8::from(def.theorem()), def.state() as u8]);
-                match def_hash(g, id) {
-                    Ok(Some(c)) => h.update(&c.0),
-                    _ => h.update(b"no hash"),
-                };
+            part(&[self.unit.module.items[*item].status as u8]);
+        }
+        for id in (base..g.env.def_count()).map(DefId) {
+            part(g.def(id).path().as_bytes());
+            match def_hash(g, id) {
+                Ok(Some(c)) => part(&c.0),
+                _ => part(b"no hash"),
+            }
+            part(&unhashed(g, HashKey::Def(id), true));
+            part(self.tables.row_dump(HashKey::Def(id)).as_bytes());
+        }
+        for d in (base_datas..g.env.data_count()).map(DataId) {
+            part(g.data(d).path().as_bytes());
+            match data_hash(g, d) {
+                Ok(Some(c)) => part(&c.0),
+                _ => part(b"no hash"),
+            }
+            part(&unhashed(g, HashKey::Data(d), true));
+            part(self.tables.row_dump(HashKey::Data(d)).as_bytes());
+        }
+        for ask in self.scope.asks_written_since(&pending.names_at) {
+            part(format!("{ask:?}").as_bytes());
+            part(&self.scope.answer(&ask));
+            if let Ask::Key(key) = &ask {
+                part(self.scope.stored_path(key, g).as_bytes());
             }
         }
+        let instances = self.tables.instances.rows();
+        for (&(interface, ty), _) in instances.changed_since(pending.instances_at) {
+            part(g.data(interface).path().as_bytes());
+            part(g.data(ty).path().as_bytes());
+            part(&self.instance_answer(instances.get(&(interface, ty))));
+        }
         for (_, d) in diagnostics {
-            h.update(&[d.severity as u8]);
-            h.update(d.code.as_bytes());
-            h.update(d.message.as_bytes());
+            part(&[d.severity as u8]);
+            part(d.code.as_bytes());
+            part(d.message.as_bytes());
+            for label in &d.labels {
+                part(label.message.as_bytes());
+            }
+            for note in &d.notes {
+                part(note.as_bytes());
+            }
         }
         *h.finalize().as_bytes()
     }
+}
+
+/// Mentions by path: the content of what a term mentions is a question of
+/// its own.
+struct ByPath<'g> {
+    g: &'g Ev<'g>,
+}
+
+impl codec::Refs for ByPath<'_> {
+    fn def(&mut self, w: &mut Writer, id: DefId) {
+        w.str(self.g.def(id).path());
+    }
+
+    fn data(&mut self, w: &mut Writer, id: DataId) {
+        w.str(self.g.data(id).path());
+    }
+
+    fn span(&mut self, _: &mut Writer, _: Span) {}
+
+    fn span_after(&mut self, _: &mut Writer, _: Span, _: &mut u32) {}
+}
+
+/// What the elaborator can read of declaration `key` that its content hash
+/// leaves out (row D, docs/proposals/cache-end-state.md §4.3): the binder
+/// names in its type, which named arguments read, its marks, and for a
+/// data type the names of its parameters, indices, constructors and
+/// fields, and their marks. `whole` adds what only the component that
+/// made it needs compared, for the fingerprint: a definition's bodies and
+/// its `unfolding` list. Positions are left out.
+fn unhashed(g: &Ev, key: HashKey, whole: bool) -> Key {
+    let mut w = Writer::default();
+    let term = |w: &mut Writer, t: &Term| binder_names(g, w, t);
+    match key {
+        HashKey::Def(id) => {
+            let def = g.def(id);
+            w.str(def.name());
+            term(&mut w, def.ty());
+            for flag in [
+                def.theorem(),
+                def.instance(),
+                def.fold(),
+                def.opaque(),
+                def.tailrec(),
+                def.export(),
+                def.param_default(),
+                def.proof_hidden(),
+                def.stated(),
+                def.unproved(),
+                def.assumption().is_some(),
+            ] {
+                w.bool(flag);
+            }
+            w.usize(def.validators().len());
+            if whole {
+                for body in [def.body(), def.own_run_body()] {
+                    match body {
+                        Some(body) => term(&mut w, body),
+                        None => w.str("none"),
+                    }
+                }
+                w.usize(def.unfolding().len());
+                for &u in def.unfolding().iter() {
+                    w.str(g.def(u).path());
+                }
+            }
+        }
+        HashKey::Data(d) => {
+            let data = g.data(d);
+            w.str(data.name());
+            for (name, ty) in data.params().iter().chain(data.indices()) {
+                w.str(name);
+                term(&mut w, ty);
+            }
+            for flag in (data.auto_params().iter())
+                .chain(data.proof_params())
+                .copied()
+                .chain([data.record(), data.new_type(), data.eta(), data.no_eta()])
+            {
+                w.bool(flag);
+            }
+            w.usize(data.validators().len());
+            for ctor in data.ctors() {
+                w.str(&ctor.name);
+                for (name, ty) in &ctor.fields {
+                    w.str(name);
+                    term(&mut w, ty);
+                }
+                for t in &ctor.result {
+                    term(&mut w, t);
+                }
+                for &flag in ctor.implicit.iter().chain([&ctor.braced]) {
+                    w.bool(flag);
+                }
+            }
+        }
+    }
+    *blake3::hash(&w.bytes).as_bytes()
+}
+
+/// The binder names in `t`, and the paths of what it mentions, which its
+/// content hash leaves out (the hash covers the rest), walked as a tree so that how its sub-terms share
+/// memory doesn't matter. A term too large to walk so (a proof whose
+/// sub-terms are shared many times over) is written whole, by content.
+fn binder_names(g: &Ev, w: &mut Writer, root: &Term) {
+    const NODES: usize = 1 << 14;
+    let mut names = Writer::default();
+    let mut stack = vec![root];
+    let mut visited = 0;
+    while let Some(t) = stack.pop() {
+        visited += 1;
+        if visited > NODES {
+            let mut terms = TermWriter::by_content();
+            match terms.term(&mut ByPath { g }, root) {
+                Ok(i) => w.usize(i as usize),
+                Err(_) => w.str("unwritable"),
+            }
+            w.blob(&terms.nodes.bytes);
+            for s in &terms.strings {
+                w.str(s);
+            }
+            return;
+        }
+        match t {
+            Term::Pi(x, ..) | Term::Lam(x, ..) | Term::Let(x, ..) => names.str(x),
+            // By path: the hashes name what a term mentions by content.
+            Term::Def(id) => names.str(g.def(*id).path()),
+            Term::Data(d, _) | Term::Ctor(d, ..) => names.str(g.data(*d).path()),
+            Term::Case(_, _, branches) => {
+                for branch in branches.iter() {
+                    for x in &branch.names {
+                        names.str(x);
+                    }
+                }
+            }
+            _ => {}
+        }
+        t.for_each_child(|child, _| stack.push(child));
+    }
+    w.blob(&names.bytes);
 }
 
 #[cfg(test)]
@@ -645,6 +868,7 @@ mod tests {
                 (Ask::Instance("Std.Eq".into(), "Std.Nat".into()), [3; 32]),
                 (Ask::Project(Question::Namespace("P.B".into())), [4; 32]),
                 (Ask::Scan, [5; 32]),
+                (Ask::Made("Std.List.map".into()), [6; 32]),
             ],
             fingerprint: [9; 32],
         };

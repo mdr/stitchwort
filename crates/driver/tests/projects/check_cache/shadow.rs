@@ -60,6 +60,9 @@ theorem usesEdited: edited 2 = 3 := byComputing
     // `double`, `filler` and `usesDouble` would hit; `edited`'s own key
     // changed with its text, so it has no list.
     assert_eq!(shadow(&warm), (3, 3, 1, 1), "{warm:?}");
+    // The lists that would hit are the same, so only the two others are
+    // written.
+    assert_eq!(warm.shadow_written, 2, "{warm:?}");
     assert_verifies(&dir, &cache);
     clean(&[&dir, &cache]);
 }
@@ -308,6 +311,130 @@ theorem first: 1 + 1 = 2 := byComputing
     assert_eq!(warm.proof_hits, 0, "{warm:?}");
     assert_eq!(shadow(&warm), (0, 0, 0, 2), "{warm:?}");
     assert_eq!(warm.shadow_written, 2, "{warm:?}");
+    clean(&[&dir, &cache]);
+}
+
+/// `P.B`'s `zzscale`, and the same definition with its parameters' names
+/// swapped: the same term up to names, so the same hashes.
+const SCALE: &str = "namespace P.B
+
+def zzscale (zzfactor: Nat) (zzbase: Nat): Nat := zzfactor * zzbase + zzbase
+";
+const SCALE_SWAPPED: &str = "namespace P.B
+
+def zzscale (zzbase: Nat) (zzfactor: Nat): Nat := zzbase * zzfactor + zzfactor
+";
+
+/// Row D, the SW-6353 probe `p3`: named arguments read a declaration's
+/// parameter names, which no hash covers. Swapping them changes what
+/// `zzuses` means (9 becomes 8), so its list, and the theorem's, must miss.
+#[test]
+fn renamed_parameters_miss_their_named_arguments() {
+    let a = "namespace P.A
+
+import P.B (..)
+
+def zzuses: Nat := zzscale (zzfactor := 2) (zzbase := 3)
+
+theorem zzusesNine: zzuses = 9 := byComputing
+
+theorem zzother: 1 + 1 = 2 := byComputing
+";
+    let dir = temp_project("shadow-names", &[("src/P/A.sw", a), ("src/P/B.sw", SCALE)]);
+    let cache = temp_dir("shadow-names-cache");
+    checked(&dir, &cache);
+    write_file(&dir, "src/P/B.sw", SCALE_SWAPPED);
+    let warm = checked(&dir, &cache);
+    // `zzother` would hit; `zzscale`'s own key changed with its text.
+    let (hit, agreed, missed, new) = shadow(&warm);
+    assert_eq!((hit, agreed, missed, new), (1, 1, 2, 1), "{warm:?}");
+    clean(&[&dir, &cache]);
+}
+
+/// The fingerprint, the SW-6353 probe `p4`: what a component makes besides
+/// its items' own definitions, here a parameter's default
+/// (`zzwithdefault.n%default`), is part of its result. The default reads
+/// `zzscale`'s parameter names, so after they are swapped `zzwithdefault`
+/// must not count as a hit that agrees, and nor may `zzcall`.
+#[test]
+fn a_changed_generated_default_is_not_an_agreeing_hit() {
+    let a = "namespace P.A
+
+import P.B (..)
+
+def zzwithdefault (k: Nat) (n: Nat := zzscale (zzfactor := 2) (zzbase := 3)): Nat := k + n
+
+def zzcall: Nat := zzwithdefault 100
+
+theorem zzother: 1 + 1 = 2 := byComputing
+";
+    let dir = temp_project(
+        "shadow-generated",
+        &[("src/P/A.sw", a), ("src/P/B.sw", SCALE)],
+    );
+    let cache = temp_dir("shadow-generated-cache");
+    checked(&dir, &cache);
+    write_file(&dir, "src/P/B.sw", SCALE_SWAPPED);
+    let warm = checked(&dir, &cache);
+    let (hit, agreed, missed, new) = shadow(&warm);
+    assert_eq!((hit, agreed, missed, new), (1, 1, 2, 1), "{warm:?}");
+    clean(&[&dir, &cache]);
+}
+
+/// A scan, the SW-6353 probe `p1`: a record literal finds its type by its
+/// field names among every data type, so a record type added above it with
+/// the same fields (which makes the literal ambiguous) must make it miss.
+#[test]
+fn a_new_record_type_misses_the_literals_it_could_match() {
+    let text = "namespace P.A
+
+type Zzpoint = { zzx: Nat, zzy: Nat }
+
+def zzfiller (n: Nat): Nat := n + 41
+
+def zzget: Nat := { zzx = 1, zzy = 2 }.zzx
+";
+    let dir = project("shadow-scan", text);
+    let cache = temp_dir("shadow-scan-cache");
+    checked(&dir, &cache);
+    let rival = text.replace(
+        "def zzget",
+        "type Zzrival = { zzx: Nat, zzy: Nat }\n\ndef zzget",
+    );
+    write_file(&dir, "src/P/A.sw", &rival);
+    let warm = checked(&dir, &cache);
+    // `Zzpoint` and `zzfiller` would hit; `Zzrival` is new.
+    let (hit, agreed, missed, new) = shadow(&warm);
+    assert_eq!((hit, agreed, missed, new), (2, 2, 1, 1), "{warm:?}");
+    clean(&[&dir, &cache]);
+}
+
+/// Row M: a core definition's equations are made on demand, here for the
+/// namespace's needs before any component is checked (`module.rs`), so no
+/// component makes them: with the first theorem that names one gone, the
+/// second still finds them made, and its list would hit and agree. (A
+/// component that makes them itself asks `Made`, and its list then holds
+/// "not made", which an earlier maker would change.)
+#[test]
+fn equations_made_for_the_namespace_are_no_components_own() {
+    let text = "namespace P.A
+
+import Std (List)
+
+theorem zzfirst (f: Nat → Nat): List.map Nil f = Nil := List.map.eq1 f
+
+theorem zzsecond (f: Nat → Nat): List.map Nil f = Nil := List.map.eq1 f
+
+theorem zzother: 1 + 1 = 2 := byComputing
+";
+    let dir = project("shadow-made", text);
+    let cache = temp_dir("shadow-made-cache");
+    checked(&dir, &cache);
+    let first = "theorem zzfirst (f: Nat → Nat): List.map Nil f = Nil := List.map.eq1 f\n\n";
+    write_file(&dir, "src/P/A.sw", &text.replace(first, ""));
+    let warm = checked(&dir, &cache);
+    let (hit, agreed, missed, new) = shadow(&warm);
+    assert_eq!((hit, agreed, missed, new), (2, 2, 0, 0), "{warm:?}");
     clean(&[&dir, &cache]);
 }
 

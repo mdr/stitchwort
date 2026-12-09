@@ -197,9 +197,7 @@ impl Elaborator {
         // A definition by `decreasing` runs `f.%step`, whose `%rec` stands for
         // `f`.
         let step_path = format!("{path}.%step");
-        let step = (0..g.env.def_count())
-            .map(DefId)
-            .find(|d| &**g.def(*d).path() == step_path.as_str());
+        let step = (g.env.def_ids()).find(|d| &**g.def(*d).path() == step_path.as_str());
         let (unit, by_param) = match step {
             Some(step) if def.own_run_body().is_some() => (step, true),
             _ => (id, false),

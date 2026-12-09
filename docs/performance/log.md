@@ -89,6 +89,26 @@ in [../proposals/README.md](../proposals/README.md).
   lists scan (`readings`, `auto`'s decision order, `equation_skips`,
   `abilities`, `Scope::keys`), and a scan is answered by the blunt key's
   coarse parts.
+- **After the SW-6353 review's fixes** (list format 2: the fingerprint
+  covers everything a component made, by range; a declaration's answer adds
+  its binder names, the paths it mentions and its marks; loops over every
+  declaration are scans; the net walks data types; `Made` for equations
+  made on demand). Day 7 with the cache on, one run each, against `main`
+  after SW-6337: cold 22.19 s, 23.05 s (+3.9%; `ms=1218`, was 1101); a
+  theorem appended 0.60 s, 0.64 s (`ms=58`, was 53); a binder renamed in
+  `failureOf` 2.38 s, 2.41 s (`ms=97`); `failureOf`'s body edited (`| Ok _
+  => "" ++ ""`) 2.38 s, 2.42 s (`ms=97`). Counts as before: cold 896 lists, 233 scanning;
+  appended 32 would hit (26 replayed, 6 agreeing); renamed and body edit
+  each 21 would hit (11 replayed, 10 agreeing), 10 would miss (6 of them on
+  `Scan`, from scans at `effects.rs:425`, `effects.rs:2144` and
+  `equations.rs:2527`). `differ=0` and `holes=0` throughout. A first
+  version hashed whole types and bodies by content (`TermWriter`) for the
+  new answers: `ms=3573` cold; walking binder names as a tree and caching a
+  final declaration's answer (`Caches::unhashed`) brought it to 1218.
+  Restoring the source after an edit misses as the edit did: each
+  component keeps one list, under its own text, and the edit's check
+  replaced the lists below it.
+
 ### SW-6337: the variables a large type in scope mentions are read once per declaration: day 7's `equationHolds` 46.6M -> 36.0M steps
 
 - **Status:** kept (Opus lane). Elaborator only (`check.rs`,

@@ -631,6 +631,48 @@ impl Scope {
         }
     }
 
+    /// A question about each name written since `at`: what a component
+    /// declared, for the shadow's fingerprint.
+    pub(crate) fn asks_written_since(&self, at: &NamesAt) -> Vec<Ask> {
+        fn keys<V>(changed: Vec<(&String, Option<&V>)>, ask: fn(String) -> Ask) -> Vec<Ask> {
+            changed.into_iter().map(|(k, _)| ask(k.clone())).collect()
+        }
+        let mut asks = keys(self.entries.changed_since(at.entries), Ask::Key);
+        asks.extend(keys(
+            self.followers.changed_since(at.followers),
+            Ask::Followers,
+        ));
+        asks.extend(keys(
+            self.namespaces.changed_since(at.namespaces),
+            Ask::Namespace,
+        ));
+        asks.extend(keys(self.members.changed_since(at.members), Ask::Member));
+        asks.extend(keys(self.std_root.changed_since(at.std_root), Ask::StdRoot));
+        asks.extend(keys(
+            self.extensions.changed_since(at.extensions),
+            Ask::Extensions,
+        ));
+        asks.extend(keys(
+            self.extended.changed_since(at.extended),
+            Ask::Extended,
+        ));
+        asks
+    }
+
+    /// What name `key` stands for now, as a path: for the shadow's
+    /// fingerprint, which compares runs whose ids may differ.
+    pub(crate) fn stored_path(&self, key: &str, g: &stitchwort_core::Ev) -> String {
+        match self.entries.get(key) {
+            Some((Global::Def(id), _)) => g.def(*id).path().to_string(),
+            Some((Global::Data(d), _)) => g.data(*d).path().to_string(),
+            Some((Global::Ctor(d, c), _)) => {
+                format!("{}.{}", g.data(*d).path(), g.data(*d).ctors()[*c].name)
+            }
+            Some((other, _)) => format!("{other:?}"),
+            None => String::new(),
+        }
+    }
+
     /// The answer `ask` had at `at`, if what it asks about was written
     /// since; `None` if it wasn't, and the answer now is that one. A
     /// component that declares a name may ask about it before or after

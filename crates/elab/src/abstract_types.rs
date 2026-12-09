@@ -184,8 +184,7 @@ impl Elaborator {
         let Some(home) = self.sealing_home(g.def(id).path()) else {
             return Vec::new();
         };
-        (0..g.env.def_count())
-            .map(DefId)
+        (g.env.def_ids())
             .filter(|&other| {
                 other != id
                     && !ids.contains(&other)

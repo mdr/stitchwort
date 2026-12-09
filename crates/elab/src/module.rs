@@ -1023,9 +1023,8 @@ impl Elaborator {
             return;
         };
         // The theorem's own definition, declared once its statement checked.
-        let Some(def) = (self.unit.module.first_def..self.kernel.env.def_count())
+        let Some(def) = (self.kernel.env.def_ids_from(self.unit.module.first_def))
             .rev()
-            .map(DefId)
             .find(|id| {
                 let def = self.kernel.def(*id);
                 def.theorem() && def.span() == *span
