@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-TYPE-MISMATCH] Error: type mismatch
@@ -15,5 +15,5 @@ expression: output
     │ 
     │ Note 2: add `unfolding Code` after this declaration's signature, or rewrite with `Code.unfold`
     │ 
-    │ Note 3: a numeral can only be the prelude's `Nat` or `Int`
+    │ Note 3: a numeral is a number type's (`Nat`, `Int`, `Fin`, `Rat`, …) or a `CommutativeRing` type's
 ────╯

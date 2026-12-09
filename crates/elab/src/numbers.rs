@@ -647,7 +647,7 @@ fn check_literal_with(
             let found = num_type(cx, if negative { Kind::Int } else { Kind::Nat })?;
             let e = cx
                 .mismatch(expected, &found)
-                .with_generic_note("a numeral can only be the prelude's `Nat` or `Int`");
+                .with_generic_note("a numeral is a number type's (`Nat`, `Int`, `Fin`, `Rat`, …) or a `CommutativeRing` type's");
             // Where the type has `Add` (generic code, a user's `Point`), say
             // what to write instead (docs/proposals/interfaces.md §5.13).
             if let Some(add) = crate::interfaces::library_interface(cx.e, "Std.Add")

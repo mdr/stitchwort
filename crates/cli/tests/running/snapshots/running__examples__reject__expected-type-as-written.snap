@@ -11,5 +11,5 @@ expression: output
    │ 
    │ Note 1: `Grid` is `List (List Nat)`
    │ 
-   │ Note 2: a numeral can only be the prelude's `Nat` or `Int`
+   │ Note 2: a numeral is a number type's (`Nat`, `Int`, `Fin`, `Rat`, …) or a `CommutativeRing` type's
 ───╯
