@@ -1,5 +1,5 @@
 {
-  "next": 6403,
+  "next": 6407,
   "tickets": [
     {
       "id": 47,
@@ -48082,14 +48082,14 @@
       "id": 6307,
       "title": "[Opus] Instances supply their parents (D4017): declaring VectorSpace T k registers its neg/sub/add as Neg/Sub/Add T when the module declares or derives none; declared win and must agree; two suppliers refused; coherence review (docs/proposals/iso-transport.md §3b; after SW-6303)",
       "status": "doing",
-      "agent": "",
-      "where": "",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6307",
       "labels": [
         "kind:feature",
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 22:55 on Opus, est. 45 min. Day 7's own lines are the orchestrator's to change after merge (SW-6308).",
       "created": "2026-12-08",
       "updated": "2026-12-09",
       "commits": []
@@ -49787,12 +49787,79 @@
     {
       "id": 6402,
       "title": "[Opus] Check cache stage 5 (D4023): definitions reused one at a time on their read lists, switched on: encode a component's whole result (types, instances, equations, time functions, tests, abilities, defaults, scope, module state) and replay it partway through a namespace; then a Fable review (cache-end-state.md stage 5; SW-6401 findings)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:feature",
         "impact:high"
+      ],
+      "epic": "performance",
+      "body": "Stage 5 (definitions by read list) on. Day 7, edit to Constraint.linear in Aoc.Common: 459 of 927 components elaborated, 6.72 s -> 51 elaborated, 3.71 s; undo 4.78 s -> 1.65 s (measured, one run each). Model result: Opus, worked, 69 min (est. 150)",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": [
+        "182413b1a",
+        "72c4d9e5d",
+        "46328e4aa",
+        "fbae1da36",
+        "b48633049",
+        "8978f4dd8"
+      ]
+    },
+    {
+      "id": 6403,
+      "title": "[DeepSeek] Check cache: four Aoc.Common components (valueAt, Linear.reduce, settle, Propagation.Network.propagate) get no definition record ('a position outside the record's text', about 0.85 s of a 1.65 s undo); find the span and record them; the refusal should name the span (SW-6402 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6404,
+      "title": "[Sonnet] Check cache: keep more than one namespace entry per unit, so undoing an edit is a whole-namespace hit (Aoc.Common undo 1.65 s vs 0.16 s warm; SW-6402 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6405,
+      "title": "[DeepSeek] Check cache: two Aoc.Common.Proofs proofs get no proof record: memPositionsWhere ('malformed core term'), coordsCompareCostAtMost (position outside its text) (SW-6402 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6406,
+      "title": "[DeepSeek] --timings: print per-run totals of components elaborated and replayed from the cache (SW-6402 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
       ],
       "epic": "performance",
       "body": "",
