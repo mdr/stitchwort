@@ -49310,7 +49310,7 @@
     {
       "id": 6378,
       "title": "[Opus] Hints for things in namespaces the module does not import: SW-6373 dropped them so output does not depend on the session; instead offer them from every project namespace in a fixed order (writing the full path makes the namespace a dependency), deterministic either way. Also guard alias_fits/alias_members_answer by the member's own auto::visible (SW-6373 findings)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -49318,7 +49318,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Lane (Opus, 9 Dec): notes come back from the project index (file sketches), not the session: E-UNKNOWN-FIELD offers keys ending `.f`, E-INSTANCE-NONE offers definitions whose written type is headed by the interface's name; never the own namespace, one it depends on, or one that depends on it (cycle). Up to 3, by path. Cache questions Ending/Headed/Uses. Same note alone and whole-project (both visibility examples). Tests: rejected projects/examples, check_cache::shadow:: (31), elab unit tests, Day07 check + verify-cache (927/0/0). Not done: the alias_fits/alias_members_answer guard named in the title (not in the brief).",
       "created": "2026-12-09",
       "updated": "2026-12-09",
       "commits": []
