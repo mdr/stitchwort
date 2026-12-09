@@ -48934,7 +48934,7 @@
     {
       "id": 6358,
       "title": "[Opus] Cache shadow: narrow the scans that cause most would-misses (6 of day 7's 10: effects.rs:425, effects.rs:2144, equations.rs:2527); drop DefId numbers from row dumps in lists; keep more than one list per component (edit+restore misses again) (SW-6332 findings)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -48942,7 +48942,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Lane (Opus, 9 Dec): brief changed mid-lane (orchestrator) to fix main's stage 3 verifier failure first.\n\nVerifier failure, cause and fix:\n- differ=2 (Day07.LocationName, Day07.Place) and ~500 would-miss on unchanged source: answers and fingerprints held load-order DefIds in row dumps (records [Some(9529)] vs [Some(10253)]) and a theorem's stated/unproved marks (stated in a --jobs worker that took a dependency from its interface entry). Fixed: dump::by_path writes rows by path with no positions for answers and fingerprints; the two marks are left out of `unhashed`. Day 7 verify after: differ=0, would_miss 121 (114 of them the coarse Scan answer, whose library-files part differs between sessions).\n- E-CACHE-STALE for Day07.Tests: the namespace entry's namespace-list questions depend on what the session held (3 in a --jobs 8 worker, 110 in one session; reproduced with main's binary); verify compared bytes. Not stage 3 or SW-6337: stage 1's questions + stage 2's byte compare, exposed by scheduling. Fixed: verify re-encodes the fresh check with the kept entry's questions before calling it stale.\n- Tests: parallel::read_lists_hit_in_another_session_with_the_same_source (main's binary on the same project via CLI: 1 would miss on Def(P.B.zzbTwo); fixed: 0); check_cache::shadow::another_session_with_the_same_source_hits_every_list.\n\nScan work (the ticket):\n- Abilities table -> Ask::Abilities (whole table by path, rows before the component); equation_skips -> Ask::Skips(path) through Elaborator::equation_skips_of; L-UNUSED-ABILITY's method test -> interfaces_declaring. Per-site argument in shadow.rs's module doc. SHADOW_FORMAT 3.\n- DefId numbers dropped from row dumps in answers (item 2, done as part of the fix above).\n- Two lists per component (item 3): not done.\n- Day 7: rename would_miss 10 -> 2, body edit 10 -> 3, cold scanning lists 233 -> 166, ms 1862 -> 1272. Perf log entry added.\n",
       "created": "2026-12-09",
       "updated": "2026-12-09",
       "commits": []
