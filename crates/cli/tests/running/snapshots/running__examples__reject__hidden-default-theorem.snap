@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+   ╭─[ reject/hidden-default-theorem.sw:7:39 ]
+   │
+ 7 │ theorem threeIsOdd: isOdd 3 = True := byComputing
+   │                                       ─────┬─────  
+   │                                            ╰─────── `isOdd 3` and `True` aren't equal
+   │ 
+   │ Note 1: this statement is false:
+   │         `isOdd 3` is false:
+   │           left:  False
+   │           right: True
+   │ 
+   │ Note 2: computing the left side gives `False`
+   │ 
+   │ Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
+   │ 
+   │ Note 4: `isOdd` uses `not`: `not` here means `not`, which hides the default `Std.Bool.not`; write the full name for the other
+───╯

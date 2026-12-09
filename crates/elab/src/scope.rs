@@ -2395,13 +2395,16 @@ impl Elaborator {
 
     /// For a definition `written` (a short name) finds, the declarations of
     /// the same name it hides: ones this file's `import`s and `(..)`
-    /// imports would otherwise bring (D3671: the file's own win, and a
-    /// type mismatch says so).
+    /// imports would otherwise bring, or, for the namespace's own, the
+    /// default (D3671: the file's own win, and a type mismatch says so).
     pub(crate) fn hidden_by(&self, written: &str) -> Option<String> {
         if written.contains('.') {
             return None;
         }
-        let Resolved::Found { key, level, .. } = self.resolve_short(written, false) else {
+        let Resolved::Found {
+            key, level, global, ..
+        } = self.resolve_short(written, false)
+        else {
             return None;
         };
         let mut hidden: Vec<(Level, &str)> = Vec::new();
@@ -2415,17 +2418,27 @@ impl Elaborator {
                 }
             });
         }
+        // A default name only an own definition hides (SW-6388): one
+        // imported by name over it was asked for, so isn't a surprise, and
+        // an own type named like a default one (`Pair`, `Result`) is common
+        // enough that noting it on every error that uses it would be noise.
+        if level == Level::Module && matches!(global, Global::Def(_)) {
+            self.candidates(Level::Default, written, false, &mut |other| {
+                if other != key && !hidden.iter().any(|(_, k)| *k == other) {
+                    hidden.push((Level::Default, other));
+                }
+            });
+        }
         if hidden.is_empty() {
             return None;
         }
         let list: Vec<String> = hidden
             .iter()
-            .map(|(via, other)| {
-                let how = match via {
-                    Level::Import => "imported by name",
-                    _ => "from an `import … (..)`",
-                };
-                format!("`{}` ({how})", display(other))
+            .map(|(via, other)| match via {
+                Level::Import => format!("`{}` (imported by name)", display(other)),
+                Level::Wildcard => format!("`{}` (from an `import … (..)`)", display(other)),
+                // Written in full, since its short name is the hiding one.
+                _ => format!("the default `{other}`"),
             })
             .collect();
         Some(format!(
