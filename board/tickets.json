@@ -49379,7 +49379,7 @@
     {
       "id": 6382,
       "title": "[Opus] auto::visible counts on-demand library equations made by an unrelated namespace as visible; fold SW-6380's per-namespace record of equations a module would make into auto::visible so every user gets the whole-project = alone answer (SW-6380 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
