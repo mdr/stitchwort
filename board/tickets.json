@@ -48580,7 +48580,7 @@
     {
       "id": 6337,
       "title": "[Opus] equationHolds still 49.8M steps / 3.2 s after SW-6315 (target ~1 s): skip interfaces::refresh for a side with no unsolved unknowns in unifies_with_instances (~11.7M of the Between case's 37.9M); avoid the 6M of capped first tries by checking first whether a side is stuck on a ready dictionary's unknown; look at the other 9.8M (SW-6315 follow-up)",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -48590,7 +48590,7 @@
       "epic": "performance",
       "body": "",
       "created": "2026-12-08",
-      "updated": "2026-12-08",
+      "updated": "2026-12-09",
       "commits": []
     },
     {
