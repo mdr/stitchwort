@@ -49379,7 +49379,7 @@
     {
       "id": 6382,
       "title": "[Opus] auto::visible counts on-demand library equations made by an unrelated namespace as visible; fold SW-6380's per-namespace record of equations a module would make into auto::visible so every user gets the whole-project = alone answer (SW-6380 finding)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -49387,7 +49387,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Lane (Opus, 9 Dec): folded SW-6380's on-demand equation test into auto::visible (library_equation_made); equation_notes::sees_equation removed. Callers checked: only branch_note can meet such an equation (dot hint skips helper keys; others take instances, dictionaries, walk lemmas, readings; Ask::Opaque unchanged). No reproduction beyond branch_note; no verdict or message changes. Tests: shadow:: 31 pass, visibility project examples pass, Day07 verify-cache 927/927 differ=0. Commit db9178e37.",
       "created": "2026-12-09",
       "updated": "2026-12-09",
       "commits": []
