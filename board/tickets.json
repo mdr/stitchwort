@@ -49616,7 +49616,7 @@
     {
       "id": 6393,
       "title": "[Sonnet] Show test --json failure.notes (SW-6387's hidden-import note) in the editor extension and LSP test results",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -49624,10 +49624,14 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "",
+      "body": "LSP relays no test failures; all extension failure paths go through failureText. Model result: Sonnet, worked, 5 min (est. 25)",
       "created": "2026-12-09",
       "updated": "2026-12-09",
-      "commits": []
+      "commits": [
+        "de428cc5b",
+        "750ddf1be",
+        "f3cbe9048"
+      ]
     },
     {
       "id": 6394,
