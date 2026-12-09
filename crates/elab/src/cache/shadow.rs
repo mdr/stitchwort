@@ -107,6 +107,9 @@ pub(crate) struct ShadowPending {
     /// before these, which no component changes (the tables only grow).
     abilities_at: usize,
     skips_at: usize,
+    /// Where the helper keys' log was: a key added since is the
+    /// component's own ([`Ask::HelperKey`] is answered as before it).
+    helper_keys_at: usize,
 }
 
 /// A list as written: its questions with answers, and the fingerprint.
@@ -349,6 +352,7 @@ impl Elaborator {
             instances_at: self.tables.instances.rows().position(),
             abilities_at: self.tables.abilities.count(),
             skips_at: self.tables.equation_skips.count(),
+            helper_keys_at: self.tables.helper_keys.position(),
         };
         match found {
             None => self.session.cache_stats.shadow_no_list += 1,
@@ -468,6 +472,16 @@ impl Elaborator {
             match ask {
                 Ask::Abilities => *answer = self.abilities_answer(pending.abilities_at),
                 Ask::Skips(path) => *answer = self.skips_answer(path, pending.skips_at),
+                Ask::HelperKey(key) => {
+                    let own = (self
+                        .tables
+                        .helper_keys
+                        .changed_since(pending.helper_keys_at))
+                    .iter()
+                    .any(|(k, before)| k.as_str() == key && before.is_none());
+                    let there = self.tables.helper_keys.contains_key(key) && !own;
+                    *answer = reads::answer_of([&[u8::from(there)][..]]);
+                }
                 _ => {}
             }
         }

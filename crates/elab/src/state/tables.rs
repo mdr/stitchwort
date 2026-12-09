@@ -146,7 +146,7 @@ pub(crate) struct Tables {
     pub(crate) instances: Instances,
     /// Every local definition's key, so dot notation never finds one
     /// (docs/proposals/syntax-conveniences.md §3.6).
-    pub(crate) helper_keys: LoggedSet<String>,
+    pub(crate) helper_keys: HelperKeys,
     /// In a project: the definitions each namespace checked so far made.
     pub(crate) namespace_defs: BTreeMap<String, Range<usize>>,
     /// How many definitions the prelude made.
@@ -1013,11 +1013,11 @@ impl Tables {
             namespace_defs: _,
             prelude_defs: _,
         } = self;
-        [&mut instances.rows, helper_keys]
+        [&mut instances.rows, &mut helper_keys.set]
     }
 
     fn logged_ref(&self) -> [&dyn Logs<Positions = usize>; 2] {
-        [&self.instances.rows, &self.helper_keys]
+        [&self.instances.rows, &self.helper_keys.set]
     }
 }
 
@@ -1054,6 +1054,37 @@ impl Logs for Tables {
 
     fn distinct_keys(&self) -> usize {
         self.logged_ref().iter().map(|t| t.distinct_keys()).sum()
+    }
+}
+
+/// The keys dot notation never finds ([`Tables::helper_keys`]). Whether
+/// one key is among them is one question to the read recorder
+/// ([`crate::reads::Ask::HelperKey`], answered at the end of the component
+/// from the set as it stands); reading the set any other way is a scan.
+#[derive(Default)]
+pub(crate) struct HelperKeys {
+    set: LoggedSet<String>,
+}
+
+impl std::ops::Deref for HelperKeys {
+    type Target = LoggedSet<String>;
+    #[track_caller]
+    fn deref(&self) -> &Self::Target {
+        crate::reads::note_scan();
+        &self.set
+    }
+}
+
+impl HelperKeys {
+    /// Whether `key` is one, a read of that question.
+    pub(crate) fn contains_key(&self, key: &str) -> bool {
+        // The answer is taken at the end, as `Ask::Abilities`' is.
+        crate::reads::note(|| crate::reads::Ask::HelperKey(key.to_string()), || [0; 32]);
+        self.set.contains_key(key)
+    }
+
+    pub(crate) fn add(&mut self, key: String) -> bool {
+        self.set.add(key)
     }
 }
 
@@ -1168,5 +1199,53 @@ mod tests {
         let replace = catch_unwind(AssertUnwindSafe(|| t.insert(&owners, key, instance(11))));
         assert!(replace.is_err());
         assert!(t.get(&key).is_some_and(|i| i.valid && i.def == DefId(10)));
+    }
+
+    /// The accessors that read a table without telling the read recorder
+    /// (docs/proposals/cache-end-state.md §4.3), and the files allowed to
+    /// call each: a new caller is a new unrecorded read until it is looked
+    /// at and listed here. Calls through `Deref` and `get` note themselves.
+    #[test]
+    fn unrecorded_accessors_are_called_only_from_listed_files() {
+        const DOORS: &[(&str, &[&str])] = &[
+            (
+                ".rows_unrecorded(",
+                &[
+                    "cache/shadow.rs",
+                    "equations.rs",
+                    "state/tables.rs",
+                    "state/table.rs",
+                ],
+            ),
+            (
+                ".instances.rows()",
+                &["cache/shadow.rs", "interfaces.rs", "state/tables.rs"],
+            ),
+        ];
+        fn files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+            for entry in std::fs::read_dir(dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    files(&path, out);
+                } else if path.extension().is_some_and(|e| e == "rs") {
+                    out.push(path);
+                }
+            }
+        }
+        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut all = Vec::new();
+        files(&src, &mut all);
+        for (door, allowed) in DOORS {
+            for path in &all {
+                let relative = path.strip_prefix(&src).unwrap().to_string_lossy();
+                if std::fs::read_to_string(path).unwrap().contains(door) {
+                    assert!(
+                        allowed.contains(&&*relative),
+                        "{relative} calls `{door}`, a read the recorder doesn't see: note it \
+                         (`crate::reads`) and list the file in DOORS, or use the recorded accessor"
+                    );
+                }
+            }
+        }
     }
 }

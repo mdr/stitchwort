@@ -64,8 +64,11 @@ pub struct Reads {
 
 impl Env {
     /// Starts recording which declarations are read through [`Env::def`]
-    /// and [`Env::data`], replacing any recording that was on.
+    /// and [`Env::data`]. One recording at a time: a nested start would
+    /// lose the outer one's reads, so debug builds refuse it (a caller that
+    /// sets one aside uses [`Env::pause_reads`]).
     pub fn start_reads(&self) {
+        debug_assert_eq!(self.reading.get(), 0, "a read recording is already on");
         let mut n = self.recordings.get().wrapping_add(1);
         if n == 0 {
             // Numbers are reused: no declaration may keep an old one.
@@ -308,12 +311,16 @@ impl Env {
         data
     }
 
-    /// `Nat` and the definitions with native implementations.
+    /// `Nat` and the definitions with native implementations. Not a read
+    /// mark: only the library's own declarations bind builtins, so what a
+    /// component sees here is fixed by the library it loads (the key's
+    /// build and library), never by another component.
     pub fn builtins(&self) -> &Builtins {
         &self.builtins
     }
 
-    /// The prelude declarations the compiler refers to, by identity.
+    /// The prelude declarations the compiler refers to, by identity. Not a
+    /// read mark, for the reason [`Env::builtins`] gives.
     pub fn registry(&self) -> &Registry {
         &self.registry
     }
@@ -362,6 +369,8 @@ impl Env {
         def.export = false;
         def.validators = Vec::new();
         def.body = body;
+        // The clone is a new declaration: it hasn't been read by anything.
+        def.read.set(0);
         self.unproved += usize::from(def.unproved);
         self.defs.push(def);
     }
@@ -403,7 +412,8 @@ impl Env {
         }
     }
 
-    /// How many definitions are [`Def::unproved`].
+    /// How many definitions are [`Def::unproved`]. Not a read mark: it is
+    /// asked by tests, never inside a component.
     pub fn unproved_count(&self) -> usize {
         debug_assert_eq!(
             self.unproved,
@@ -441,5 +451,69 @@ impl Env {
     pub(crate) fn rewind(&mut self, defs: usize, datas: usize, builtins: &BuiltinsMark) {
         self.truncate(defs, datas);
         self.builtins.rewind(builtins, defs);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// The accessors that read declarations, and how each is marked. A new
+    /// public function on [`super::Env`] that hands out a declaration
+    /// without a read mark would let the cache's read recorder miss a
+    /// read (docs/proposals/cache-end-state.md §4.3), so this list fails
+    /// until its author says where the mark is.
+    const ACCESSORS: &[&str] = &[
+        // Marked: one declaration, or a scan.
+        "def",
+        "get_def",
+        "data",
+        "get_data",
+        "defs",
+        "datas",
+        "def_ids",
+        "def_ids_from",
+        "data_ids",
+        // Not reads of any declaration (counts, settings, tests' doors).
+        "def_count",
+        "data_count",
+        "start_reads",
+        "take_reads",
+        "pause_reads",
+        "resume_reads",
+        "recording_reads",
+        "builtins",
+        "registry",
+        "unproved_count",
+        "set_disable_natives",
+        "set_disable_compact_text",
+        "set_disable_float_natives",
+        "set_float_natives_outside_runs",
+        "forget_builtin_for_tests",
+        "push_copy_unchecked_for_tests",
+        "def_mut_for_tests",
+        "data_mut_for_tests",
+        "set_text_unchecked_for_tests",
+        // Read a declaration through `self.def` / `self.data`.
+        "is_if_glue",
+        "row_glue",
+        "is_effect_plumbing",
+    ];
+
+    #[test]
+    fn every_public_accessor_on_env_is_listed() {
+        let source = include_str!("env.rs");
+        let source = &source[..source.find("#[cfg(test)]").unwrap()];
+        let mut found: Vec<&str> = source
+            .lines()
+            .filter_map(|l| l.trim_start().strip_prefix("pub fn "))
+            .filter_map(|l| l.split(['(', '<']).next())
+            .collect();
+        found.sort_unstable();
+        let mut listed = ACCESSORS.to_vec();
+        listed.sort_unstable();
+        assert_eq!(
+            found, listed,
+            "a public `Env` function was added or removed: list it in ACCESSORS, saying how \
+             it marks the declarations it reads"
+        );
     }
 }
