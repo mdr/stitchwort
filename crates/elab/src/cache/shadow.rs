@@ -203,6 +203,15 @@ pub(crate) struct ShadowPending {
     helper_keys_at: usize,
 }
 
+impl ShadowPending {
+    /// The key the component's lists are kept under: its text, with the
+    /// build and the namespace. A definition record's key holds it
+    /// (`def_record.rs`).
+    pub(crate) fn text_key(&self) -> Key {
+        self.key
+    }
+}
+
 /// A list as written: its questions with answers, and the fingerprint.
 struct List {
     asked: Vec<(Ask, Key)>,

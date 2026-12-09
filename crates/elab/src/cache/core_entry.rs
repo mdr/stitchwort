@@ -182,6 +182,7 @@ impl Elaborator {
             interface: false,
             core: true,
             digest: true,
+            record: None,
         };
         self.encode_stamped(
             &unit,

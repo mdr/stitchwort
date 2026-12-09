@@ -84,6 +84,7 @@
 
 pub(crate) mod codec;
 mod core_entry;
+mod def_record;
 mod deferral;
 mod dump;
 mod equations_entry;
@@ -367,6 +368,18 @@ pub struct Stats {
     pub proof_written: usize,
     pub proof_uncacheable: usize,
     pub proof_stale: usize,
+    /// Definition records (`def_record`, cache-end-state.md stage 5): the
+    /// same five for every other component: replayed from one, elaborated
+    /// where one may be kept, written, checked but not recordable, and
+    /// (`check --verify-cache`) found to differ from a fresh check.
+    pub def_hits: usize,
+    pub def_misses: usize,
+    pub def_written: usize,
+    pub def_uncacheable: usize,
+    pub def_stale: usize,
+    /// `check --verify-cache`: definition records compared with a fresh
+    /// check and found the same.
+    pub def_verified: usize,
     /// Exact read lists, in shadow (`shadow`, cache-end-state.md stage 3):
     /// components with no list for their source; lists whose every answer
     /// held (would have hit) or didn't; would-hit components whose proof
@@ -398,15 +411,18 @@ impl Stats {
     /// (`check cache shadow: ` and `name=count` pairs): `would_hit` lists
     /// whose every answer held, of which `agree` and `differ` were
     /// elaborated anyway and compared (a `differ` is a recorder bug) and
-    /// `replayed` came from their proof record; `would_miss`, `no_list`;
-    /// `written` lists, `coarse` of them holding the coarse question, and
-    /// `holes` the net refused; `ms`, the time asking and making lists
+    /// `replayed` came from their proof or definition record; `would_miss`,
+    /// `no_list`; `written` lists, `coarse` of them holding the coarse
+    /// question, and `holes` the net refused; `def_replayed`,
+    /// `def_written`, `def_verified` and `def_stale`, definition records
+    /// replayed, written, and found the same or stale by `--verify-cache`; `ms`, the time asking and making lists
     /// took. A `check --jobs` adds its workers' counts to the session's
     /// ([`Self::add_shadow`]) before printing it.
     pub fn shadow_line(&self) -> String {
         format!(
             "check cache shadow: would_hit={} agree={} differ={} replayed={} would_miss={} \
-             no_list={} written={} coarse={} holes={} verify_not_held={} ms={}",
+             no_list={} written={} coarse={} holes={} verify_not_held={} def_replayed={} \
+             def_written={} def_verified={} def_stale={} ms={}",
             self.shadow_would_hit,
             self.shadow_agree,
             self.shadow_differ,
@@ -417,6 +433,10 @@ impl Stats {
             self.shadow_coarse,
             self.shadow_holes,
             self.verify_not_held,
+            self.def_hits,
+            self.def_written,
+            self.def_verified,
+            self.def_stale,
             self.shadow_micros / 1000,
         )
     }
@@ -433,6 +453,12 @@ impl Stats {
         self.verify_not_held += s.verify_not_held;
         self.shadow_written += s.shadow_written;
         self.shadow_coarse += s.shadow_coarse;
+        self.def_hits += s.def_hits;
+        self.def_misses += s.def_misses;
+        self.def_written += s.def_written;
+        self.def_uncacheable += s.def_uncacheable;
+        self.def_stale += s.def_stale;
+        self.def_verified += s.def_verified;
         self.shadow_micros += s.shadow_micros;
     }
 
@@ -2083,6 +2109,7 @@ impl Elaborator {
             interface: self.interface_pass_of(ns),
             core: false,
             digest: true,
+            record: None,
         };
         if unit.own_files.len() != files.len() {
             return Err("a file without an id".to_string());
@@ -2941,6 +2968,18 @@ struct UnitOut {
     /// Whether its entry's stamp holds its interface digest: not for an
     /// equations segment (`equations_entry`), whose digest no key reads.
     digest: bool,
+    /// A definition record's (`def_record`): what it is cut from.
+    record: Option<RecordOut>,
+}
+
+/// What a definition record (`def_record`) is cut from: a component of a
+/// namespace, not the whole of it.
+struct RecordOut {
+    /// The component's file and the extent of its text: every position is
+    /// written from its start, as a proof record's are ([`Out::origin`]).
+    origin: (FileId, u32, u32),
+    /// The namespace's extensions declared before the component: not its.
+    extensions_before: HashSet<String>,
 }
 
 /// The names a unit declared: those that existed and changed; those new
@@ -3261,6 +3300,7 @@ impl Elaborator {
             interface: false,
             core: false,
             digest,
+            record: None,
         };
         let before = &capture.before;
         self.encode(
@@ -3640,7 +3680,7 @@ impl Elaborator {
                         plan: Some(plan),
                     },
                 }),
-                origin: None,
+                origin: unit.record.as_ref().map(|r| r.origin),
             },
             // By content: the digest mustn't depend on which terms happen
             // to share memory.
@@ -4188,7 +4228,10 @@ impl Elaborator {
     }
 
     fn encode_extensions(&self, e: &mut Encoding, unit: &UnitOut) {
-        let extensions = self.own_extensions(unit.library);
+        let mut extensions = self.own_extensions(unit.library);
+        if let Some(record) = &unit.record {
+            extensions.retain(|(k, _)| !record.extensions_before.contains(*k));
+        }
         e.w.usize(extensions.len());
         for (k, target) in extensions {
             e.str(k);
@@ -4679,6 +4722,9 @@ struct Head<'a> {
     /// each was ([`Elaborator::foreign_file_hash`]).
     foreign: Vec<(FileId, Key)>,
     pre: Pre,
+    /// A definition record's (`def_record`): its file and where its text
+    /// starts now, from which its positions are read ([`In::origin`]).
+    origin: Option<(FileId, u32)>,
 }
 
 /// Everything an entry holds, read and checked.
@@ -4799,6 +4845,7 @@ impl Elaborator {
             files: body.refs.files,
             foreign,
             pre,
+            origin: None,
         })
     }
 
@@ -4906,6 +4953,7 @@ impl Elaborator {
             mut r,
             strings,
             files,
+            origin,
             ..
         } = head;
         let node_count = r.count(1)?;
@@ -4923,7 +4971,7 @@ impl Elaborator {
                 ext_defs,
                 ext_datas,
                 files,
-                origin: None,
+                origin,
             },
         };
         let Body { r, terms, refs } = &mut body;
@@ -6166,6 +6214,7 @@ fn read_tables(b: &mut Body, files: usize, early: usize) -> Read<Rest> {
 }
 
 pub use core_entry::{CoreCapture, CoreKey, CoreReplay};
+pub use def_record::UNIT_PREFIX as DEF_RECORD_UNIT_PREFIX;
 pub use deferral::may_defer;
 #[doc(hidden)]
 pub use dump::{canonical_dump, canonical_dump_without_proofs};

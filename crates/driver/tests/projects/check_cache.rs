@@ -29,6 +29,7 @@ use stitchwort_elab::cache::{Stats, Store, canonical_dump};
 use stitchwort_syntax::Diagnostic;
 
 mod core_entry;
+mod def_records;
 mod digest;
 mod proof_records;
 mod shadow;

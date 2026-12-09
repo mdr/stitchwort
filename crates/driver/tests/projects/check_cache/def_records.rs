@@ -1,0 +1,147 @@
+//! Definition records (docs/proposals/cache-end-state.md stage 5, D4023):
+//! a namespace that misses its entry takes each component that isn't a
+//! plain theorem's (data types, instances, definitions, tests) from its
+//! record when its text and every answer on its read list are unchanged.
+//! Each test takes a small project through an edit; every warm run must
+//! give exactly what a fresh one gives (the canonical dump and the
+//! diagnostics), `--verify-cache` must find nothing stale, and the counts
+//! say which components were elaborated.
+
+use super::proof_records::{assert_verifies, checked, project};
+use super::*;
+
+/// `P.A`: a data type with derived instances, a record with an instance
+/// of its own and a definition that finds it, a chain of definitions,
+/// tests, and a theorem.
+const DEFS: &str = "namespace P.A
+import Std (Show)
+
+type Color = | Red | Green
+
+def Color.code: Color -> Nat
+  | Red => 1
+  | Green => 2
+
+type Point = { x: Nat, y: Nat }
+
+def Point.toText (p: Point): Text := \"(${p.x}, ${p.y})\"
+
+instance Point.instShow: Show Point := Show.fromText Point.toText
+
+def origin: Point := { x = 0, y = 0 }
+
+def shown: Text := \"${origin}\"
+
+def double (n: Nat): Nat := n + n
+
+def quad (n: Nat): Nat := double (double n)
+
+def other (n: Nat): Nat := n + 1
+
+test \"quad\" := quad 1 == 4
+
+test \"shown\" := shown == \"(0, 0)\"
+
+theorem quadTwo: quad 2 = 8 := byComputing
+";
+
+/// The components of [`DEFS`] that get definition records: all but the
+/// theorem.
+const COMPONENTS: usize = 12;
+
+/// Replayed, elaborated, written.
+fn defs(stats: &Stats) -> (usize, usize, usize) {
+    (stats.def_hits, stats.def_misses, stats.def_written)
+}
+
+/// A cold check of [`DEFS`], into a new cache: every component recorded.
+fn cold(name: &str) -> (PathBuf, PathBuf) {
+    let dir = project(name, DEFS);
+    let cache = temp_dir(&format!("{name}-cache"));
+    let cold = checked(&dir, &cache);
+    assert_eq!(defs(&cold), (0, COMPONENTS, COMPONENTS), "{cold:?}");
+    assert_eq!(cold.def_uncacheable, 0, "{cold:?}");
+    (dir, cache)
+}
+
+fn edit(dir: &Path, from: &str, to: &str) {
+    assert_eq!(DEFS.matches(from).count(), 1, "{from}");
+    write_file(dir, "src/P/A.sw", &DEFS.replace(from, to));
+}
+
+fn clean(dir: &Path, cache: &Path) {
+    let _ = std::fs::remove_dir_all(dir);
+    let _ = std::fs::remove_dir_all(cache);
+}
+
+/// A body edit nothing else reads elaborates that definition alone; every
+/// other component, the data types and instances included, is replayed.
+#[test]
+fn an_edit_nothing_reads_elaborates_only_the_edited_definition() {
+    let (dir, cache) = cold("def-unread");
+    edit(&dir, "n + 1", "1 + n");
+    let warm = checked(&dir, &cache);
+    assert_eq!(defs(&warm), (COMPONENTS - 1, 1, 1), "{warm:?}");
+    assert_eq!((warm.proof_hits, warm.proof_misses), (1, 0), "{warm:?}");
+    assert_verifies(&dir, &cache);
+    clean(&dir, &cache);
+}
+
+/// A body edit elaborates the definition and what read it, through the
+/// chain (`quad` reads `double`, the test reads `quad`, and so does the
+/// theorem's proof); nothing else.
+#[test]
+fn an_edit_elaborates_the_definition_and_its_readers() {
+    let (dir, cache) = cold("def-readers");
+    edit(&dir, "n + n", "2 * n");
+    let warm = checked(&dir, &cache);
+    assert_eq!(defs(&warm), (COMPONENTS - 3, 3, 3), "{warm:?}");
+    assert_eq!((warm.proof_hits, warm.proof_misses), (0, 1), "{warm:?}");
+    assert_verifies(&dir, &cache);
+    // And the undo replays everything: the records of both texts are kept.
+    write_file(&dir, "src/P/A.sw", DEFS);
+    let undone = checked(&dir, &cache);
+    assert_eq!(defs(&undone), (COMPONENTS, 0, 0), "{undone:?}");
+    assert_eq!(undone.proof_hits, 1, "{undone:?}");
+    assert_verifies(&dir, &cache);
+    clean(&dir, &cache);
+}
+
+/// Declarations elaborated after replayed data types, constructors,
+/// derived and written instances and records see what a fresh check
+/// would give them: the dumps agree, and the new code runs.
+#[test]
+fn what_comes_after_replayed_data_types_and_instances_sees_them() {
+    let (dir, cache) = cold("def-after");
+    let more = format!(
+        "{DEFS}
+def more: Text := \"${{origin}}${{Color.code Green}}\"
+
+test \"more\" := more == \"(0, 0)2\"
+
+test \"colors\" := Red != Green
+"
+    );
+    write_file(&dir, "src/P/A.sw", &more);
+    let warm = checked(&dir, &cache);
+    assert_eq!(defs(&warm), (COMPONENTS, 3, 3), "{warm:?}");
+    assert_verifies(&dir, &cache);
+    clean(&dir, &cache);
+}
+
+/// An edit to an instance changes the answer to the instance search a
+/// reader made: that reader, and what read it, are elaborated.
+#[test]
+fn an_edited_instance_elaborates_what_searched_for_it() {
+    let (dir, cache) = cold("def-instance");
+    edit(
+        &dir,
+        "Show.fromText Point.toText",
+        "Show.fromText (p => Point.toText p)",
+    );
+    let warm = checked(&dir, &cache);
+    // The instance, `shown` (which found it), and the test of `shown`.
+    assert_eq!(defs(&warm), (COMPONENTS - 3, 3, 3), "{warm:?}");
+    assert_verifies(&dir, &cache);
+    clean(&dir, &cache);
+}

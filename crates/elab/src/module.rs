@@ -587,20 +587,34 @@ impl Elaborator {
             let previous = current
                 .as_ref()
                 .map(|name| stitchwort_core::budget::set_current_declaration(Some(name.clone())));
-            let shadow = {
+            let (shadow, def_record) = {
                 let started = std::time::Instant::now();
                 let members: Vec<(usize, &Decl, &[Decl])> = (component.iter())
                     .map(|&i| (i, items[i].decl, items[i].equations))
                     .collect();
                 let shadow = self.shadow_start(&members);
                 self.session.cache_stats.shadow_micros += started.elapsed().as_micros() as u64;
-                shadow
+                // Its definition record, found by the list just asked
+                // (`cache::def_record`).
+                let positions: Vec<usize> = component.iter().map(|&i| items[i].position).collect();
+                let text = shadow.as_ref().map(|s| s.text_key());
+                (shadow, self.def_record_start(&members, &positions, text))
+            };
+            let (def_record, def_replayed) = match def_record {
+                Some((pending, found)) => (Some(pending), found),
+                None => (None, None),
             };
             // The recorders stop even if the component panics: a worker
             // goes on with this session after catching the panic.
-            let unwound = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                self.glued(|e| e.check_component(&items, &component, &mut diagnostics))
-            }));
+            let unwound = match def_replayed {
+                Some(found) => {
+                    diagnostics.extend(found);
+                    Ok(())
+                }
+                None => std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    self.glued(|e| e.check_component(&items, &component, &mut diagnostics))
+                })),
+            };
             let gathered = self.shadow_stop(&shadow);
             if let Err(panic) = unwound {
                 std::panic::resume_unwind(panic);
@@ -653,7 +667,8 @@ impl Elaborator {
             // Its proof record, written as soon as it is checked, whatever
             // the rest of the namespace does (D4022).
             // The read list first: the record is filed under its hash.
-            let replayed = self.proofs_replayed();
+            let replayed =
+                self.proofs_replayed() || def_record.as_ref().is_some_and(|p| p.replayed());
             let started = std::time::Instant::now();
             let list = self.shadow_finish(
                 shadow,
@@ -664,6 +679,14 @@ impl Elaborator {
             );
             self.session.cache_stats.shadow_micros += started.elapsed().as_micros() as u64;
             if let Some(d) = self.finish_proof_record(!failed && !relying, list) {
+                diagnostics.push((items[component[0]].position, d));
+            }
+            if let Some(d) = self.finish_def_record(
+                def_record,
+                !failed && !relying,
+                list,
+                &diagnostics[before..],
+            ) {
                 diagnostics.push((items[component[0]].position, d));
             }
             self.note_checked_component(&items, &component);
