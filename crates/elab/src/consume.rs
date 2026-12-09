@@ -253,9 +253,7 @@ impl Elaborator {
     /// so, and the copies callers pay where they pass a shared array to a
     /// parameter that is changed. Analyses every definition.
     pub fn consume_sites(&self) -> Vec<((Span, DefId), SiteCharge)> {
-        let n = self.kernel.env.defs().len();
-        for i in 0..n {
-            let id = DefId(i);
+        for id in self.kernel.env.def_ids() {
             // Time functions repeat their definition's calls as arguments
             // at the same spans; they are never counted.
             let name = self.kernel.def(id).name().to_string();
@@ -357,6 +355,8 @@ impl Elaborator {
     /// `id`'s summary, its group analysed first if need be.
     fn consume_summary(&self, id: DefId) -> Rc<Summary> {
         if let Some(s) = self.caches.consume.borrow().summaries.get(&id) {
+            // A memo keyed by a declaration: a hit is a read of it.
+            crate::reads::note_row(stitchwort_core::globals::HashKey::Def(id));
             return s.clone();
         }
         if !self.analysable(id) || self.kernel.machine.budget.nesting("elaborator").is_err() {

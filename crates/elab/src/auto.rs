@@ -1576,9 +1576,9 @@ fn decision_procedures(cx: &Ctx, decidable: DataId) -> Result<Vec<DefId>> {
     // Until the core has declared `DecEq`, every procedure is a candidate,
     // as before D163: the core's own uses of `==` come before it.
     let bootstrap = interfaces::dec_eq(cx.e).is_none();
-    let first_def = cx.e.unit.module.first_def.min(g.env.defs().len());
+    let first_def = cx.e.unit.module.first_def.min(g.env.def_count());
     let earlier = earlier_candidates(cx.e, first_def, bootstrap);
-    let own = (first_def..g.env.defs().len()).rev().map(DefId);
+    let own = g.env.def_ids_from(first_def).rev();
     let mut found = Vec::new();
     for id in own.chain(earlier.iter().copied()) {
         if !(g.def(id).instance() || bootstrap) || !cx.e.auto_eligible(id) {
@@ -1677,6 +1677,8 @@ fn earlier_candidates(e: &Elaborator, first_def: usize, bootstrap: bool) -> Rc<[
     if let Some(order) = &*e.caches.decision_order.borrow()
         && order.matches(e, first_def, bootstrap)
     {
+        // The result of a scan, remembered: a hit is the scan.
+        crate::reads::note_scan();
         return order.candidates.clone();
     }
     let g = &e.ev();
@@ -1807,6 +1809,8 @@ fn unrelated_hints(
 fn result_head(cx: &Ctx, id: DefId) -> Result<Option<DataId>> {
     let e = cx.e;
     if let Some(Some(head)) = e.caches.result_heads.borrow().get(id.0) {
+        // A memo keyed by a declaration: a hit is a read of it.
+        crate::reads::note_row(stitchwort_core::globals::HashKey::Def(id));
         return Ok(*head);
     }
     let g = cx.g();
@@ -1824,7 +1828,7 @@ fn result_head(cx: &Ctx, id: DefId) -> Result<Option<DataId>> {
     };
     let mut heads = e.caches.result_heads.borrow_mut();
     if heads.len() <= id.0 {
-        heads.resize(g.env.defs().len(), None);
+        heads.resize(g.env.def_count(), None);
     }
     heads[id.0] = Some(head);
     Ok(head)

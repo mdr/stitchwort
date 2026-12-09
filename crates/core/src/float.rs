@@ -607,7 +607,7 @@ fn primitive_type(g: &Ev, op: FloatOp) -> Option<Term> {
 /// `Float`.
 pub fn define_primitive(g: &mut Kernel, id: DefId, op: FloatOp) -> Result<()> {
     in_kernel_modes(g, |g| {
-        let Some(def) = g.env.defs().get(id.0) else {
+        let Some(def) = g.env.get_def(id) else {
             return Err(Diagnostic::error(
                 "E-MALFORMED",
                 "malformed core term: reference to an unknown definition",

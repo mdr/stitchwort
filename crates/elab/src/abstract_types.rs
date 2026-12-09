@@ -109,13 +109,13 @@ impl Elaborator {
 
     /// Whether `d` was declared `abstract`.
     pub(crate) fn is_abstract(&self, d: DataId) -> bool {
-        self.tables.abstract_homes.contains_key(&d)
+        self.tables.abstract_homes_all().contains_key(&d)
     }
 
     /// `d`'s home, if `d` is abstract and the declaration being elaborated
     /// is outside it.
     pub(crate) fn abstract_outside(&self, d: DataId) -> Option<&str> {
-        let home = self.tables.abstract_homes.get(&d)?;
+        let home = self.tables.abstract_homes_all().get(&d)?;
         (!self.inside_home(home)).then_some(home.as_str())
     }
 
@@ -136,7 +136,7 @@ impl Elaborator {
     /// type that `key` is in. A program without a namespace line, one home
     /// with nothing outside it, seals nothing.
     fn sealing_home(&self, key: &str) -> Option<&str> {
-        (self.tables.abstract_homes.values())
+        (self.tables.abstract_homes_all().values())
             .map(String::as_str)
             .find(|home| !home.is_empty() && under(key, home))
     }
@@ -184,8 +184,7 @@ impl Elaborator {
         let Some(home) = self.sealing_home(g.def(id).path()) else {
             return Vec::new();
         };
-        (0..g.env.defs().len())
-            .map(DefId)
+        (g.env.def_ids())
             .filter(|&other| {
                 other != id
                     && !ids.contains(&other)
@@ -300,7 +299,7 @@ impl Elaborator {
     /// functions of (`Tally` for `Tally.vote`), quoted, by their short
     /// names; every abstract type of `home` for one under none of them.
     fn own_types(&self, home: &str, ids: &[DefId]) -> Vec<String> {
-        let keys: Vec<String> = (self.tables.abstract_homes.iter())
+        let keys: Vec<String> = (self.tables.abstract_homes_all().iter())
             .filter(|(_, h)| h.as_str() == home)
             .map(|(d, _)| display(&self.data_key(*d)).to_string())
             .collect();
@@ -329,7 +328,7 @@ impl Elaborator {
     /// elaborated is outside its home, with the home: those state `f`'s
     /// body, which is no part of the API (§6a rule 2).
     pub(crate) fn sealed_equation(&self, id: DefId) -> Option<(DefId, String)> {
-        if self.tables.abstract_homes.is_empty() {
+        if self.tables.abstract_homes_all().is_empty() {
             return None;
         }
         let path = self.kernel.def(id).path().to_string();
@@ -354,7 +353,7 @@ impl Elaborator {
     /// home can't declare anything else named `T.f`: it would clash with the
     /// field.
     pub(crate) fn abstract_field(&self, id: DefId) -> Option<(DataId, String)> {
-        if self.tables.abstract_homes.is_empty() {
+        if self.tables.abstract_homes_all().is_empty() {
             return None;
         }
         let def = self.kernel.def(id);
@@ -362,16 +361,20 @@ impl Elaborator {
             return None;
         }
         let path = display(def.path());
-        self.tables.abstract_homes.keys().copied().find_map(|d| {
-            let key = self.data_key(d);
-            let rest = path.strip_prefix(display(&key))?.strip_prefix('.')?;
-            let field = rest.split('.').next().unwrap_or(rest);
-            let data = self.kernel.data(d);
-            data.ctors()
-                .iter()
-                .any(|c| c.fields.iter().any(|(n, _)| **n == *field))
-                .then(|| (d, field.to_string()))
-        })
+        self.tables
+            .abstract_homes_all()
+            .keys()
+            .copied()
+            .find_map(|d| {
+                let key = self.data_key(d);
+                let rest = path.strip_prefix(display(&key))?.strip_prefix('.')?;
+                let field = rest.split('.').next().unwrap_or(rest);
+                let data = self.kernel.data(d);
+                data.ctors()
+                    .iter()
+                    .any(|c| c.fields.iter().any(|(n, _)| **n == *field))
+                    .then(|| (d, field.to_string()))
+            })
     }
 
     /// `E-ABSTRACT` if `id`, named or found by dot notation at `span`, is
@@ -397,7 +400,7 @@ impl Elaborator {
     /// state those hypotheses, so it is as hidden as the fields. A `T.ext`
     /// the home states with its functions (`Bag.ext`, in counts) is API.
     pub(crate) fn abstract_ext(&self, id: DefId) -> Option<DataId> {
-        if self.tables.abstract_homes.is_empty() {
+        if self.tables.abstract_homes_all().is_empty() {
             return None;
         }
         let def = self.kernel.def(id);
@@ -406,7 +409,7 @@ impl Elaborator {
         }
         let path = display(def.path());
         let owner = path.strip_suffix(".ext")?;
-        let d = (self.tables.abstract_homes.keys().copied())
+        let d = (self.tables.abstract_homes_all().keys().copied())
             .find(|&d| display(&self.data_key(d)) == owner)?;
         def.ty()
             .subterms()
@@ -434,7 +437,7 @@ impl Elaborator {
         let short = crate::scope::short(&ty).to_string();
         let home = self
             .tables
-            .abstract_homes
+            .abstract_homes_all()
             .get(&d)
             .cloned()
             .unwrap_or_default();
@@ -507,7 +510,7 @@ impl Elaborator {
     pub(crate) fn no_derived_instances(&mut self, d: DataId) {
         let home = self
             .tables
-            .abstract_homes
+            .abstract_homes_all()
             .get(&d)
             .cloned()
             .unwrap_or_default();
@@ -687,7 +690,7 @@ pub(crate) fn closed_sealed_refl(
     b: &Value,
     expected: &Value,
 ) -> Result<Option<Term>> {
-    if cx.e.tables.abstract_homes.is_empty() {
+    if cx.e.tables.abstract_homes_all().is_empty() {
         return Ok(None);
     }
     let g = cx.g();

@@ -2715,7 +2715,7 @@ fn cannot_occur<'a>(
     };
     let closed = closed(s, base);
     let other = |f: &DefId| {
-        let Some(def) = g.env.defs().get(f.0) else {
+        let Some(def) = g.env.get_def(*f) else {
             return false;
         };
         let mut ty = def.ty().strip_loc();
@@ -3436,7 +3436,7 @@ fn same_calls(g: Option<&Ev>, a: &Term, b: &Term, by: usize, cutoff: usize) -> b
     let (h1, xs) = spine(a);
     let (h2, ys) = spine(b);
     let def = match h1 {
-        Term::Def(f) => g.and_then(|g| g.env.defs().get(f.0)),
+        Term::Def(f) => g.and_then(|g| g.env.get_def(*f)),
         _ => None,
     };
     xs.len() == ys.len()

@@ -1,0 +1,216 @@
+//! The read recorder (docs/proposals/cache-end-state.md §4.3, stage 3):
+//! while a component of a project namespace is checked with a check cache,
+//! the questions its elaboration put to the session, each with the answer
+//! it got. Stage 3 runs it in shadow (`cache/shadow.rs`): the lists are
+//! written beside the blunt key and compared, and decide nothing.
+//!
+//! Every reader of the session's tables records here, through the one
+//! accessor its row of §4.3 names; a read no exact question describes
+//! records [`Ask::Scan`], the coarse question, never nothing:
+//!
+//! - **N**, names: `Scope`'s reads of its tables, by key ([`Ask::Key`],
+//!   [`Ask::Followers`], [`Ask::StdRoot`], [`Ask::Namespace`],
+//!   [`Ask::Member`], [`Ask::Extensions`], [`Ask::Extended`],
+//!   [`Ask::HelperKey`]) and by file ([`Ask::Import`], [`Ask::Wildcard`],
+//!   [`Ask::Renamed`], [`Ask::ImportTable`], [`Ask::Extenders`]); a loop
+//!   over them is a scan. The project's namespace list keeps its own
+//!   questions (`state/project_names.rs`), which go into the list too.
+//! - **D**, declarations: the kernel environment's read mark
+//!   (`stitchwort_core::env::Env::start_reads`), answered at the end with
+//!   each declaration's interface hash ([`Ask::Def`], [`Ask::Data`]).
+//! - **R**, table rows keyed by a declaration: `OwnedBy`'s reads, and the
+//!   memo tables keyed by a declaration, note the declaration
+//!   ([`note_row`]); its answer covers its rows.
+//! - **I**, instances: `Instances`' keyed reads ([`Ask::Instance`]); a loop
+//!   over them is a scan.
+//! - **S** and **P**, scans: the environment's slices
+//!   (`Env::defs`, `Env::datas`), the tables' loops, the memo tables
+//!   that keep a scan's result: [`Ask::Scan`], answered with a digest of
+//!   everything the namespace has admitted so far and what is written
+//!   above the component (the blunt key's coarse parts).
+//! - **F**, files: `include`, through the unit's include trace
+//!   ([`Ask::File`]).
+
+use std::cell::RefCell;
+
+use stitchwort_core::DataId;
+use stitchwort_core::collections::HashMap;
+use stitchwort_core::globals::HashKey;
+
+/// A question a component's elaboration put to the session.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub(crate) enum Ask {
+    /// N: what kind of thing `key` names, if anything (`Scope::entry`,
+    /// `get`, `stored`, `has`).
+    Key(String),
+    /// N: the constructors and operations with short name `x`.
+    Followers(String),
+    /// N: what the library's root calls `x`.
+    StdRoot(String),
+    /// N: whether `k` is a namespace of the scope.
+    Namespace(String),
+    /// N: whether `k` is a member of its type's own declaration.
+    Member(String),
+    /// N: the extensions of `target`.
+    Extensions(String),
+    /// N: what extension `k` extends.
+    Extended(String),
+    /// N: whether `k` is a local definition's key.
+    HelperKey(String),
+    /// N: what file `file`'s `import N (x)` items bring under `x`.
+    Import(usize, String),
+    /// N: what file `file`'s `import N (..)` bring under `x`.
+    Wildcard(usize, String),
+    /// N: the names file `file` gives the key `k` (`import M (k as y)`).
+    Renamed(usize, String),
+    /// N: everything file `file`'s named imports bring.
+    ImportTable(usize),
+    /// N: the project namespaces file `file`'s `(..)` imports extend.
+    Extenders(usize),
+    /// I: the global instance of interface `.0` for head `.1` (paths).
+    Instance(String, String),
+    /// D, R: definition `path`: its interface hash, state and rows.
+    Def(String),
+    /// D, R: data type `path`, the same.
+    Data(String),
+    /// N: every name file `file` imports under another name (`aliases`).
+    Aliases(usize),
+    /// R: every abstract type's home (`Tables::abstract_homes_all`), which
+    /// sealing asks of every declaration.
+    AbstractHomes,
+    /// F: the text of included file `path`.
+    File(String),
+    /// M: whether library definition `key`'s equations, made on demand by
+    /// whichever declaration names them first, are made already
+    /// (`Elaborator::ensure_equations`). A time function made on demand is
+    /// a name, so asked as [`Ask::Key`].
+    Made(String),
+    /// The project's namespace list (stage 1's questions).
+    Project(crate::state::project_names::Question),
+    /// S, P, and any read nothing narrower describes: everything the
+    /// namespace admitted before the component, which of it is written
+    /// above, and the namespaces and library it reaches.
+    Scan,
+}
+
+/// What a recording has gathered.
+#[derive(Default)]
+pub(crate) struct Reads {
+    /// Questions answered when read (N, I), with the first answer. Hashed,
+    /// not sorted: it is asked on every lookup, and sorted once when the
+    /// list is written.
+    pub(crate) asked: HashMap<Ask, [u8; 32]>,
+    /// Declarations whose rows were read (R), answered with the
+    /// declarations the kernel marked.
+    pub(crate) rows: Vec<HashKey>,
+    /// Instance searches (I), by interface and head, answered at the end.
+    pub(crate) instances: Vec<(DataId, DataId)>,
+    /// Where the first scan was, if one was made.
+    pub(crate) scanned: Option<&'static std::panic::Location<'static>>,
+}
+
+thread_local! {
+    static READS: RefCell<Option<Reads>> = const { RefCell::new(None) };
+}
+
+/// Starts a recording, replacing any.
+pub(crate) fn start() {
+    READS.with(|r| *r.borrow_mut() = Some(Reads::default()));
+}
+
+/// Ends the recording: what it gathered.
+pub(crate) fn take() -> Option<Reads> {
+    READS.with(|r| r.borrow_mut().take())
+}
+
+/// Takes up a recording [`take`] set aside.
+pub(crate) fn resume(reads: Reads) {
+    READS.with(|r| *r.borrow_mut() = Some(reads));
+}
+
+/// Whether a recording is on.
+pub(crate) fn on() -> bool {
+    READS.with(|r| r.borrow().is_some())
+}
+
+/// Records `ask`, with the answer `answer` gives, if a recording is on
+/// and hasn't asked it yet.
+pub(crate) fn note(ask: impl FnOnce() -> Ask, answer: impl FnOnce() -> [u8; 32]) {
+    READS.with(|r| {
+        if let Some(reads) = r.borrow_mut().as_mut() {
+            reads.asked.entry(ask()).or_insert_with(answer);
+        }
+    });
+}
+
+/// Records a read of `key`'s rows (R).
+pub(crate) fn note_row(key: HashKey) {
+    READS.with(|r| {
+        if let Some(reads) = r.borrow_mut().as_mut() {
+            reads.rows.push(key);
+        }
+    });
+}
+
+/// Records a search for the instance of interface `key.0` for head `key.1`
+/// (I).
+pub(crate) fn note_instance(key: (DataId, DataId)) {
+    READS.with(|r| {
+        if let Some(reads) = r.borrow_mut().as_mut() {
+            reads.instances.push(key);
+        }
+    });
+}
+
+/// Records a scan (S): the coarse question.
+#[track_caller]
+pub(crate) fn note_scan() {
+    let at = std::panic::Location::caller();
+    READS.with(|r| {
+        if let Some(reads) = r.borrow_mut().as_mut() {
+            reads.scanned.get_or_insert(at);
+        }
+    });
+}
+
+/// A hash of `parts`, each length-prefixed.
+pub(crate) fn answer_of<'a>(parts: impl IntoIterator<Item = &'a [u8]>) -> [u8; 32] {
+    let mut h = blake3::Hasher::new();
+    for p in parts {
+        h.update(&(p.len() as u64).to_le_bytes());
+        h.update(p);
+    }
+    *h.finalize().as_bytes()
+}
+
+/// A hash of a list of strings.
+pub(crate) fn answer_strs<'a>(strs: impl IntoIterator<Item = &'a str>) -> [u8; 32] {
+    answer_of(strs.into_iter().map(str::as_bytes))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_are_recorded_only_while_recording() {
+        note(|| Ask::Key("a".into()), || [1; 32]);
+        assert!(!on());
+        start();
+        note(|| Ask::Key("a".into()), || [1; 32]);
+        note(|| Ask::Key("a".into()), || [2; 32]);
+        let saved = take().expect("recording");
+        note(|| Ask::Key("b".into()), || [3; 32]);
+        resume(saved);
+        note_scan();
+        let reads = take().expect("recording");
+        assert_eq!(reads.asked.len(), 1, "one question, asked once");
+        assert_eq!(
+            reads.asked[&Ask::Key("a".into())],
+            [1; 32],
+            "the first answer"
+        );
+        assert!(reads.scanned.is_some());
+        assert!(!on());
+    }
+}

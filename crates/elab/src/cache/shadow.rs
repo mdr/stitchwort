@@ -1,0 +1,886 @@
+//! Exact read lists, in shadow (docs/proposals/cache-end-state.md §5.4
+//! "Shadow before use", stage 3): every component of a project namespace
+//! checked with a check cache, theorems and definitions alike, is
+//! elaborated with the read recorder on (`crate::reads`), and the list of
+//! questions it asked, with their answers, is written beside the blunt key
+//! together with a fingerprint of what checking it gave. The lists decide
+//! nothing: the namespace entries and proof records go on deciding every
+//! hit.
+//!
+//! **What is counted.** Before a component is checked, the list written
+//! for its source last time (filed under its own text: the build, the
+//! namespace, its file and its parsed source with positions measured from
+//! its start) is looked up and each question asked of the session as it
+//! stands. If every answer is the recorded one, the list *would have hit*.
+//! When it would have, and the component is then elaborated anyway (its
+//! proof record missed, or it isn't a theorem), the fresh result is
+//! compared with the recorded fingerprint: equal is `agree`, different is
+//! `differ`, a recorder bug (a read the recorder missed, or an answer that
+//! covers too little), counted at no cost because the elaboration happened
+//! regardless. `would hit` with `agree` is what stage 4 would gain.
+//!
+//! **The net** (§4.3): before a list is written, every declaration the
+//! component's terms mention from before it must be on it (read through
+//! the kernel's read mark, or a row read). If one isn't, the recorder has a
+//! hole: no list is written, and it is counted (`shadow_holes`).
+//!
+//! **The fingerprint**: everything the component made, by range (each
+//! definition and data type whole, with its rows, the names declared, the
+//! instance rows written), its items' statuses and its diagnostics,
+//! positions left out ([`Elaborator::shadow_fingerprint`]).
+
+use std::collections::BTreeMap;
+
+use super::*;
+use crate::reads::{self, Ask, Reads};
+use stitchwort_syntax::ast::Decl;
+
+/// Part of every list's key: a change to what a list holds, or to what
+/// the recorder records, bumps it.
+const SHADOW_FORMAT: u32 = 2;
+
+/// The prefix of a list's unit.
+const UNIT_PREFIX: &str = "sh.";
+
+/// A component whose read list is being recorded: made before it is
+/// checked, settled after ([`Elaborator::shadow_finish`]).
+pub(crate) struct ShadowPending {
+    unit: String,
+    key: Key,
+    /// The list found, asked again: the fingerprint it recorded, if every
+    /// answer held.
+    would_hit: Option<Key>,
+    /// The bytes of the list found, so that the same list isn't written
+    /// again.
+    found: Option<Vec<u8>>,
+    base: (usize, usize),
+    includes_from: usize,
+    /// Where the scope's name tables and the instances were at the start,
+    /// so that a question about something the component itself wrote is
+    /// answered as it was before (`Scope::answer_before`).
+    names_at: crate::scope::NamesAt,
+    instances_at: usize,
+}
+
+/// A list as written: its questions with answers, and the fingerprint.
+struct List {
+    asked: Vec<(Ask, Key)>,
+    fingerprint: Key,
+}
+
+fn put_str(out: &mut Vec<u8>, s: &str) {
+    out.extend_from_slice(&(s.len() as u32).to_le_bytes());
+    out.extend_from_slice(s.as_bytes());
+}
+
+fn put_ask(out: &mut Vec<u8>, ask: &Ask) {
+    let (tag, text, n): (u8, &str, usize) = match ask {
+        Ask::Key(s) => (0, s, 0),
+        Ask::Followers(s) => (1, s, 0),
+        Ask::StdRoot(s) => (2, s, 0),
+        Ask::Namespace(s) => (3, s, 0),
+        Ask::Member(s) => (4, s, 0),
+        Ask::Extensions(s) => (5, s, 0),
+        Ask::Extended(s) => (6, s, 0),
+        Ask::HelperKey(s) => (7, s, 0),
+        Ask::Import(f, s) => (8, s, *f),
+        Ask::Wildcard(f, s) => (9, s, *f),
+        Ask::Renamed(f, s) => (10, s, *f),
+        Ask::ImportTable(f) => (11, "", *f),
+        Ask::Extenders(f) => (12, "", *f),
+        Ask::Instance(i, h) => {
+            out.push(13);
+            put_str(out, i);
+            put_str(out, h);
+            return;
+        }
+        Ask::Def(s) => (14, s, 0),
+        Ask::Data(s) => (15, s, 0),
+        Ask::File(s) => (16, s, 0),
+        Ask::Project(q) => {
+            let (t, text) = q.parts();
+            out.push(17);
+            out.push(t);
+            put_str(out, text);
+            return;
+        }
+        Ask::Scan => (18, "", 0),
+        Ask::AbstractHomes => (19, "", 0),
+        Ask::Aliases(f) => (20, "", *f),
+        Ask::Made(k) => (21, k.as_str(), 0),
+    };
+    out.push(tag);
+    out.extend_from_slice(&(n as u32).to_le_bytes());
+    put_str(out, text);
+}
+
+struct Cursor<'b>(&'b [u8]);
+
+impl Cursor<'_> {
+    fn bytes(&mut self, n: usize) -> Option<&[u8]> {
+        if self.0.len() < n {
+            return None;
+        }
+        let (a, b) = self.0.split_at(n);
+        self.0 = b;
+        Some(a)
+    }
+    fn u8(&mut self) -> Option<u8> {
+        Some(self.bytes(1)?[0])
+    }
+    fn u32(&mut self) -> Option<u32> {
+        Some(u32::from_le_bytes(self.bytes(4)?.try_into().ok()?))
+    }
+    fn str(&mut self) -> Option<String> {
+        let n = self.u32()? as usize;
+        String::from_utf8(self.bytes(n)?.to_vec()).ok()
+    }
+    fn key(&mut self) -> Option<Key> {
+        self.bytes(32)?.try_into().ok()
+    }
+    fn ask(&mut self) -> Option<Ask> {
+        let tag = self.u8()?;
+        match tag {
+            13 => return Some(Ask::Instance(self.str()?, self.str()?)),
+            17 => {
+                let t = self.u8()?;
+                return Some(Ask::Project(Question::from_parts(t, self.str()?)?));
+            }
+            _ => {}
+        }
+        let n = self.u32()? as usize;
+        let s = self.str()?;
+        Some(match tag {
+            0 => Ask::Key(s),
+            1 => Ask::Followers(s),
+            2 => Ask::StdRoot(s),
+            3 => Ask::Namespace(s),
+            4 => Ask::Member(s),
+            5 => Ask::Extensions(s),
+            6 => Ask::Extended(s),
+            7 => Ask::HelperKey(s),
+            8 => Ask::Import(n, s),
+            9 => Ask::Wildcard(n, s),
+            10 => Ask::Renamed(n, s),
+            11 => Ask::ImportTable(n),
+            12 => Ask::Extenders(n),
+            14 => Ask::Def(s),
+            15 => Ask::Data(s),
+            16 => Ask::File(s),
+            18 => Ask::Scan,
+            19 => Ask::AbstractHomes,
+            20 => Ask::Aliases(n),
+            21 => Ask::Made(s),
+            _ => return None,
+        })
+    }
+}
+
+const MAGIC: &[u8; 8] = b"SWSHADW\0";
+
+fn encode(list: &List) -> Vec<u8> {
+    let mut out = MAGIC.to_vec();
+    out.extend_from_slice(&list.fingerprint);
+    out.extend_from_slice(&(list.asked.len() as u32).to_le_bytes());
+    for (ask, answer) in &list.asked {
+        put_ask(&mut out, ask);
+        out.extend_from_slice(answer);
+    }
+    let sum = *blake3::hash(&out).as_bytes();
+    out.extend_from_slice(&sum);
+    out
+}
+
+fn decode(bytes: &[u8]) -> Option<List> {
+    let (body, sum) = bytes.split_at(bytes.len().checked_sub(32)?);
+    if blake3::hash(body).as_bytes() != sum {
+        return None;
+    }
+    let mut c = Cursor(body);
+    if c.bytes(8)? != MAGIC {
+        return None;
+    }
+    let fingerprint = c.key()?;
+    let n = c.u32()? as usize;
+    let mut asked = Vec::with_capacity(n.min(1 << 16));
+    for _ in 0..n {
+        let ask = c.ask()?;
+        asked.push((ask, c.key()?));
+    }
+    c.0.is_empty().then_some(List { asked, fingerprint })
+}
+
+impl Elaborator {
+    /// Whether components of the namespace being checked record their
+    /// reads in shadow.
+    fn shadow_possible(&self) -> bool {
+        let Some(ns) = self.unit.module.namespace.as_deref() else {
+            return false;
+        };
+        self.unit.module.closure.is_some()
+            && self.cache_usable()
+            && !self.unit.loading_prelude
+            && self.library_stack_is_empty()
+            && !self.interface_pass_of(ns)
+            && self.present.nav.is_none()
+            && !self.carried_anything()
+    }
+
+    /// Before the component `members` (its items, declarations and
+    /// equations) is checked: asks the list written for it last time, and
+    /// starts the recorder. `None` if its reads aren't recorded.
+    pub(crate) fn shadow_start(
+        &mut self,
+        members: &[(usize, &Decl, &[Decl])],
+    ) -> Option<ShadowPending> {
+        if !self.shadow_possible() {
+            return None;
+        }
+        let ns = self.unit.module.namespace.clone()?;
+        let module = &self.unit.module;
+        let file = module.items[members[0].0].file;
+        let file_id = module.files.get(file)?.id?;
+        let start = (members.iter())
+            .flat_map(|(_, s, eqs)| std::iter::once(s.span()).chain(eqs.iter().map(Decl::span)))
+            .map(|s| s.start)
+            .min()?;
+        let store = self.options.check_cache.clone()?;
+        let mut k = blake3::Hasher::new();
+        let mut part = |bytes: &[u8]| {
+            k.update(&(bytes.len() as u64).to_le_bytes());
+            k.update(bytes);
+        };
+        part(b"stitchwort check cache: shadow read list");
+        part(&FORMAT.to_le_bytes());
+        part(&SHADOW_FORMAT.to_le_bytes());
+        part(self.modes().as_bytes());
+        part(store.compiler().as_bytes());
+        part(ns.as_bytes());
+        part(module.files[file].name.as_bytes());
+        for (item, signature, equations) in members {
+            part(module.items[*item].name.as_bytes());
+            for layout in [
+                stitchwort_syntax::equivalence::value_layout(*signature, file_id, start),
+                stitchwort_syntax::equivalence::value_layout(*equations, file_id, start),
+            ] {
+                part(layout.as_bytes());
+            }
+        }
+        let key = *k.finalize().as_bytes();
+        let unit = format!(
+            "{UNIT_PREFIX}{ns}.{}{}",
+            module.items[members[0].0].name,
+            self.nav_tag()
+        );
+        let bytes = store.read(&unit, &key);
+        let found = bytes.as_deref().and_then(decode);
+        // Only a list that scanned needs it: it costs a pass over every
+        // component checked so far.
+        let coarse = match &found {
+            Some(list) if list.asked.iter().any(|(ask, _)| *ask == Ask::Scan) => {
+                self.shadow_coarse_answer()
+            }
+            _ => [0; 32],
+        };
+        let mut pending = ShadowPending {
+            unit,
+            key,
+            would_hit: None,
+            found: found.is_some().then_some(bytes).flatten(),
+            base: (self.kernel.env.def_count(), self.kernel.env.data_count()),
+            includes_from: self.unit.include_trace.borrow().len(),
+            names_at: self.scope.names_at(),
+            instances_at: self.tables.instances.rows().position(),
+        };
+        match found {
+            None => self.session.cache_stats.shadow_no_list += 1,
+            Some(list) => {
+                let differs = (list.asked.iter())
+                    .find(|(ask, answer)| self.shadow_answer(ask, &coarse) != *answer);
+                match differs {
+                    None => {
+                        self.session.cache_stats.shadow_would_hit += 1;
+                        pending.would_hit = Some(list.fingerprint);
+                    }
+                    Some((ask, _)) => {
+                        self.session.cache_stats.shadow_would_miss += 1;
+                        debug(&format!(
+                            "{}: the read list would miss: {ask:?} has another answer",
+                            pending.unit
+                        ));
+                    }
+                }
+            }
+        }
+        self.kernel.env.start_reads();
+        reads::start();
+        Some(pending)
+    }
+
+    /// Stops the recorder, if [`Self::shadow_start`] started it: what it
+    /// gathered. Called as soon as the component's elaboration returns.
+    pub(crate) fn shadow_stop(
+        &self,
+        pending: &Option<ShadowPending>,
+    ) -> Option<(stitchwort_core::env::Reads, Reads)> {
+        pending.as_ref()?;
+        let kernel = self.kernel.env.take_reads();
+        Some((kernel, reads::take().unwrap_or_default()))
+    }
+
+    /// Once the component's status is known (whether it `checked`, and
+    /// whether its proofs were `replayed` from their record): compares a
+    /// would-hit list's fingerprint with what checking gave, and writes the
+    /// new list if the component checked.
+    pub(crate) fn shadow_finish(
+        &mut self,
+        pending: Option<ShadowPending>,
+        gathered: Option<(stitchwort_core::env::Reads, Reads)>,
+        items: &[usize],
+        diagnostics: &[(usize, Diagnostic)],
+        (checked, replayed): (bool, bool),
+    ) {
+        let (Some(pending), Some((kernel, recorded))) = (pending, gathered) else {
+            return;
+        };
+        // A proof replayed from its record read nothing of its own.
+        if replayed {
+            if pending.would_hit.is_some() {
+                self.session.cache_stats.shadow_replayed += 1;
+            }
+            return;
+        }
+        let fingerprint = self.shadow_fingerprint(&pending, items, diagnostics);
+        if let Some(recorded) = pending.would_hit {
+            if recorded == fingerprint {
+                self.session.cache_stats.shadow_agree += 1;
+            } else {
+                self.session.cache_stats.shadow_differ += 1;
+                debug(&format!(
+                    "{}: the read list would have hit, but checking gave another result \
+                     (a read the recorder missed)",
+                    pending.unit
+                ));
+            }
+        }
+        if !checked || self.options.verify_cache || self.kernel.machine.budget.cancelled() {
+            return;
+        }
+        let list = match self.shadow_list(&pending, kernel, recorded) {
+            Ok(list) => list,
+            Err(why) => {
+                self.session.cache_stats.shadow_holes += 1;
+                debug(&format!("{}: no read list: {why}", pending.unit));
+                return;
+            }
+        };
+        let list = List {
+            asked: list,
+            fingerprint,
+        };
+        if list.asked.iter().any(|(a, _)| *a == Ask::Scan) {
+            self.session.cache_stats.shadow_coarse += 1;
+        }
+        let bytes = encode(&list);
+        // The same list is there already: a write costs more than the rest.
+        if pending.found.as_ref() == Some(&bytes) {
+            return;
+        }
+        let store = self.options.check_cache.clone().expect("a cache is set");
+        store.write(&pending.unit, &pending.key, &bytes);
+        self.session.cache_stats.shadow_written += 1;
+    }
+
+    /// The list of what was read, answered, or the hole the net found.
+    fn shadow_list(
+        &self,
+        pending: &ShadowPending,
+        kernel: stitchwort_core::env::Reads,
+        recorded: Reads,
+    ) -> Result<Vec<(Ask, Key)>, String> {
+        let (base, base_datas) = pending.base;
+        let mut asked: BTreeMap<Ask, Key> = recorded.asked.into_iter().collect();
+        // Noted where the reader can't answer it: answered now.
+        if let Some(answer) = asked.get_mut(&Ask::AbstractHomes) {
+            *answer = self.shadow_answer(&Ask::AbstractHomes, &[0; 32]);
+        }
+        for (ask, answer) in asked.iter_mut() {
+            if let Some(before) = self.scope.answer_before(ask, &pending.names_at) {
+                *answer = before;
+            }
+        }
+        let mut keys: Vec<HashKey> = (kernel.defs.iter().map(|&d| HashKey::Def(d)))
+            .chain(kernel.datas.iter().map(|&d| HashKey::Data(d)))
+            .chain(recorded.rows)
+            .collect();
+        keys.retain(|k| match k {
+            HashKey::Def(d) => d.0 < base,
+            HashKey::Data(d) => d.0 < base_datas,
+        });
+        let read: HashSet<HashKey> = keys.iter().copied().collect();
+        // The net: what the component's terms mention from before it.
+        let g = &self.ev();
+        // Defaults and other terms kept in rows are definitions of their
+        // own (`%default` helpers), so in this range.
+        let mut terms: Vec<&Term> = Vec::new();
+        for id in (base..g.env.def_count()).map(DefId) {
+            let def = g.def(id);
+            terms.push(def.ty());
+            terms.extend(def.body().map(|b| &**b));
+            terms.extend(def.own_run_body().map(|b| &**b));
+        }
+        for d in (base_datas..g.env.data_count()).map(DataId) {
+            let data = g.data(d);
+            terms.extend(data.params().iter().chain(data.indices()).map(|(_, t)| t));
+            for ctor in data.ctors() {
+                terms.extend(ctor.fields.iter().map(|(_, t)| t));
+                terms.extend(&ctor.result);
+            }
+        }
+        let hole = std::cell::Cell::new(None);
+        for t in terms {
+            codec::references(
+                t,
+                &mut |d| {
+                    if d.0 < base && !read.contains(&HashKey::Def(d)) {
+                        hole.set(hole.get().or(Some(HashKey::Def(d))));
+                    }
+                },
+                &mut |d| {
+                    if d.0 < base_datas && !read.contains(&HashKey::Data(d)) {
+                        hole.set(hole.get().or(Some(HashKey::Data(d))));
+                    }
+                },
+            );
+        }
+        if let Some(k) = hole.get() {
+            let path = match k {
+                HashKey::Def(d) => g.def(d).path(),
+                HashKey::Data(d) => g.data(d).path(),
+            };
+            return Err(format!("`{path}` is mentioned but wasn't read"));
+        }
+        drop(read);
+        self.session.paths.borrow_mut().sync(g.env);
+        for k in keys {
+            let ask = match k {
+                HashKey::Def(d) => Ask::Def(g.def(d).path().to_string()),
+                HashKey::Data(d) => Ask::Data(g.data(d).path().to_string()),
+            };
+            asked.entry(ask).or_insert_with(|| self.decl_answer(k));
+        }
+        let instances = self.tables.instances.rows();
+        let written = instances.changed_since(pending.instances_at);
+        for (i, h) in recorded.instances {
+            if i.0 >= base_datas || h.0 >= base_datas {
+                continue;
+            }
+            let ask = Ask::Instance(g.data(i).path().to_string(), g.data(h).path().to_string());
+            asked.entry(ask).or_insert_with(|| {
+                // A row the component wrote is asked about as it was.
+                let row = match written.iter().find(|(k, _)| **k == (i, h)) {
+                    Some((_, before)) => *before,
+                    None => instances.get(&(i, h)),
+                };
+                self.instance_answer(row)
+            });
+        }
+        let trace = self.unit.include_trace.borrow();
+        for (path, hash) in trace.get(pending.includes_from..).unwrap_or_default() {
+            asked.insert(Ask::File(path.clone()), *hash);
+        }
+        drop(trace);
+        if recorded.scanned.is_some() || kernel.scanned.is_some() {
+            if cache_debug() {
+                let at = recorded.scanned.or(kernel.scanned).expect("one is");
+                debug(&format!("{}: a scan at {at}", pending.unit));
+            }
+            // As at the start: the component is added to the prefix only
+            // after this (`note_checked_component`).
+            asked.insert(Ask::Scan, self.shadow_coarse_answer());
+        }
+        Ok(asked.into_iter().collect())
+    }
+
+    /// The answer `ask` gets now. `coarse` is [`Self::shadow_coarse_answer`].
+    fn shadow_answer(&self, ask: &Ask, coarse: &Key) -> Key {
+        let g = &self.ev();
+        match ask {
+            Ask::Scan => *coarse,
+            Ask::Def(path) => {
+                self.session.paths.borrow_mut().sync(g.env);
+                let id = self.session.paths.borrow().unique_def(path);
+                id.map_or([0; 32], |id| self.decl_answer(HashKey::Def(DefId(id))))
+            }
+            Ask::Data(path) => {
+                self.session.paths.borrow_mut().sync(g.env);
+                let id = self.session.paths.borrow().unique_data(path);
+                id.map_or([0; 32], |id| self.decl_answer(HashKey::Data(DataId(id))))
+            }
+            Ask::Instance(i, h) => {
+                self.session.paths.borrow_mut().sync(g.env);
+                let paths = self.session.paths.borrow();
+                match (paths.unique_data(i), paths.unique_data(h)) {
+                    (Some(i), Some(h)) => {
+                        drop(paths);
+                        let rows = self.tables.instances.rows();
+                        self.instance_answer(rows.get(&(DataId(i), DataId(h))))
+                    }
+                    _ => [0; 32],
+                }
+            }
+            Ask::File(path) => (self.session.include_files.as_ref())
+                .and_then(|files| files.read(path).ok())
+                .map_or([0; 32], |text| *blake3::hash(text.as_bytes()).as_bytes()),
+            Ask::Project(q) => self.session.project.answer(q),
+            Ask::Made(key) => {
+                let done = self.tables.equations_done.iter().any(|k| k == key);
+                reads::answer_of([&[u8::from(done)][..]])
+            }
+            Ask::AbstractHomes => {
+                let mut homes: Vec<String> = (self.tables.abstract_homes.rows_unrecorded())
+                    .iter()
+                    .map(|(d, home)| format!("{} {home}", g.data(*d).path()))
+                    .collect();
+                homes.sort();
+                reads::answer_strs(homes.iter().map(String::as_str))
+            }
+            Ask::HelperKey(k) => {
+                reads::answer_of([
+                    &[u8::from(self.tables.helper_keys.contains_key(k.as_str()))][..],
+                ])
+            }
+            _ => self.scope.answer(ask),
+        }
+    }
+
+    /// The answer to a read of declaration `key` (rows D and R): its
+    /// interface hash (which covers everything its content reaches), its
+    /// state, whether it stands for a failure or an open goal, and its rows
+    /// in the tables keyed by a declaration.
+    fn decl_answer(&self, key: HashKey) -> Key {
+        let g = &self.ev();
+        let (state, stand_in, hash) = match key {
+            HashKey::Def(id) => {
+                let def = g.def(id);
+                (
+                    def.state() as u8,
+                    def.assumption().is_some(),
+                    interface_hash(g, id).ok().flatten(),
+                )
+            }
+            HashKey::Data(d) => (
+                g.data(d).state() as u8,
+                false,
+                data_hash(g, d).ok().flatten(),
+            ),
+        };
+        let rows = self.tables.row_dump(key);
+        let known = self.caches.unhashed.borrow().get(&key).copied();
+        let unhashed = known.unwrap_or_else(|| {
+            let found = unhashed(g, key, false);
+            if state == State::Final as u8 {
+                self.caches.unhashed.borrow_mut().insert(key, found);
+            }
+            found
+        });
+        reads::answer_of([
+            &[
+                state,
+                u8::from(stand_in),
+                u8::from(self.tables.is_unfinished(key)),
+            ][..],
+            hash.as_ref().map_or(&[][..], |h| &h.0[..]),
+            rows.as_bytes(),
+            &unhashed[..],
+        ])
+    }
+
+    /// The answer to a search for an instance (row I): the instance found,
+    /// by path and declaration answer, and whether it is valid; or none.
+    fn instance_answer(&self, row: Option<&crate::interfaces::InstanceInfo>) -> Key {
+        match row {
+            None => [0; 32],
+            Some(info) => {
+                let path = self.ev().def(info.def).path().to_string();
+                reads::answer_of([
+                    path.as_bytes(),
+                    &self.decl_answer(HashKey::Def(info.def))[..],
+                    &[u8::from(info.valid)][..],
+                ])
+            }
+        }
+    }
+
+    /// The coarse question's answer (§4.4): everything the namespace
+    /// admitted so far, which of it is written above, the namespaces it
+    /// imports by their digests and names, and the library files loaded.
+    fn shadow_coarse_answer(&self) -> Key {
+        let mut h = blake3::Hasher::new();
+        h.update(&self.library_interface());
+        h.update(self.unit.module.proof_prefix.clone().finalize().as_bytes());
+        let module = &self.unit.module;
+        if let Some(&item) = module.current.first() {
+            let (file, position) = (module.items[item].file, module.items[item].position);
+            for &(other_file, other) in &module.checked_at {
+                h.update(&[u8::from(other_file == file && other < position)]);
+            }
+        }
+        for dependency in module.closure.as_deref().unwrap_or_default() {
+            h.update(dependency.as_bytes());
+            match self.session.namespace_keys.get(dependency) {
+                Some(known) => match known.digest {
+                    Some(digest) => h.update(&digest),
+                    None => h.update(&known.key),
+                },
+                None => h.update(b"none"),
+            };
+        }
+        for path in self.loaded_library_files() {
+            h.update(path.as_bytes());
+        }
+        *h.finalize().as_bytes()
+    }
+
+    /// What checking the component of `items` gave, for comparing runs:
+    /// everything it made, by range rather than by item, so that what an
+    /// item makes besides its own declarations (a parameter's default, an
+    /// equation, a time function) counts too. Each definition and data type
+    /// from `pending.base` on, whole (names and marks included, which the
+    /// content hashes leave out), with its rows in the tables keyed by a
+    /// declaration; the names the component declared; the instance rows it
+    /// wrote; each item's status and the diagnostics, positions left out.
+    /// Equal fingerprints mean a replay would give the same result, up to
+    /// positions and what finding 6 of docs/reviews/SW-6353-cache-stage-3.md
+    /// lists (imports marked used, library files loaded, rows written on
+    /// earlier declarations).
+    fn shadow_fingerprint(
+        &self,
+        pending: &ShadowPending,
+        items: &[usize],
+        diagnostics: &[(usize, Diagnostic)],
+    ) -> Key {
+        let g = &self.ev();
+        let (base, base_datas) = pending.base;
+        let mut h = blake3::Hasher::new();
+        let mut part = |bytes: &[u8]| {
+            h.update(&bytes.len().to_le_bytes());
+            h.update(bytes);
+        };
+        for item in items {
+            part(&[self.unit.module.items[*item].status as u8]);
+        }
+        for id in (base..g.env.def_count()).map(DefId) {
+            part(g.def(id).path().as_bytes());
+            match def_hash(g, id) {
+                Ok(Some(c)) => part(&c.0),
+                _ => part(b"no hash"),
+            }
+            part(&unhashed(g, HashKey::Def(id), true));
+            part(self.tables.row_dump(HashKey::Def(id)).as_bytes());
+        }
+        for d in (base_datas..g.env.data_count()).map(DataId) {
+            part(g.data(d).path().as_bytes());
+            match data_hash(g, d) {
+                Ok(Some(c)) => part(&c.0),
+                _ => part(b"no hash"),
+            }
+            part(&unhashed(g, HashKey::Data(d), true));
+            part(self.tables.row_dump(HashKey::Data(d)).as_bytes());
+        }
+        for ask in self.scope.asks_written_since(&pending.names_at) {
+            part(format!("{ask:?}").as_bytes());
+            part(&self.scope.answer(&ask));
+            if let Ask::Key(key) = &ask {
+                part(self.scope.stored_path(key, g).as_bytes());
+            }
+        }
+        let instances = self.tables.instances.rows();
+        for (&(interface, ty), _) in instances.changed_since(pending.instances_at) {
+            part(g.data(interface).path().as_bytes());
+            part(g.data(ty).path().as_bytes());
+            part(&self.instance_answer(instances.get(&(interface, ty))));
+        }
+        for (_, d) in diagnostics {
+            part(&[d.severity as u8]);
+            part(d.code.as_bytes());
+            part(d.message.as_bytes());
+            for label in &d.labels {
+                part(label.message.as_bytes());
+            }
+            for note in &d.notes {
+                part(note.as_bytes());
+            }
+        }
+        *h.finalize().as_bytes()
+    }
+}
+
+/// Mentions by path: the content of what a term mentions is a question of
+/// its own.
+struct ByPath<'g> {
+    g: &'g Ev<'g>,
+}
+
+impl codec::Refs for ByPath<'_> {
+    fn def(&mut self, w: &mut Writer, id: DefId) {
+        w.str(self.g.def(id).path());
+    }
+
+    fn data(&mut self, w: &mut Writer, id: DataId) {
+        w.str(self.g.data(id).path());
+    }
+
+    fn span(&mut self, _: &mut Writer, _: Span) {}
+
+    fn span_after(&mut self, _: &mut Writer, _: Span, _: &mut u32) {}
+}
+
+/// What the elaborator can read of declaration `key` that its content hash
+/// leaves out (row D, docs/proposals/cache-end-state.md §4.3): the binder
+/// names in its type, which named arguments read, its marks, and for a
+/// data type the names of its parameters, indices, constructors and
+/// fields, and their marks. `whole` adds what only the component that
+/// made it needs compared, for the fingerprint: a definition's bodies and
+/// its `unfolding` list. Positions are left out.
+fn unhashed(g: &Ev, key: HashKey, whole: bool) -> Key {
+    let mut w = Writer::default();
+    let term = |w: &mut Writer, t: &Term| binder_names(g, w, t);
+    match key {
+        HashKey::Def(id) => {
+            let def = g.def(id);
+            w.str(def.name());
+            term(&mut w, def.ty());
+            for flag in [
+                def.theorem(),
+                def.instance(),
+                def.fold(),
+                def.opaque(),
+                def.tailrec(),
+                def.export(),
+                def.param_default(),
+                def.proof_hidden(),
+                def.stated(),
+                def.unproved(),
+                def.assumption().is_some(),
+            ] {
+                w.bool(flag);
+            }
+            w.usize(def.validators().len());
+            if whole {
+                for body in [def.body(), def.own_run_body()] {
+                    match body {
+                        Some(body) => term(&mut w, body),
+                        None => w.str("none"),
+                    }
+                }
+                w.usize(def.unfolding().len());
+                for &u in def.unfolding().iter() {
+                    w.str(g.def(u).path());
+                }
+            }
+        }
+        HashKey::Data(d) => {
+            let data = g.data(d);
+            w.str(data.name());
+            for (name, ty) in data.params().iter().chain(data.indices()) {
+                w.str(name);
+                term(&mut w, ty);
+            }
+            for flag in (data.auto_params().iter())
+                .chain(data.proof_params())
+                .copied()
+                .chain([data.record(), data.new_type(), data.eta(), data.no_eta()])
+            {
+                w.bool(flag);
+            }
+            w.usize(data.validators().len());
+            for ctor in data.ctors() {
+                w.str(&ctor.name);
+                for (name, ty) in &ctor.fields {
+                    w.str(name);
+                    term(&mut w, ty);
+                }
+                for t in &ctor.result {
+                    term(&mut w, t);
+                }
+                for &flag in ctor.implicit.iter().chain([&ctor.braced]) {
+                    w.bool(flag);
+                }
+            }
+        }
+    }
+    *blake3::hash(&w.bytes).as_bytes()
+}
+
+/// The binder names in `t`, and the paths of what it mentions, which its
+/// content hash leaves out (the hash covers the rest), walked as a tree so that how its sub-terms share
+/// memory doesn't matter. A term too large to walk so (a proof whose
+/// sub-terms are shared many times over) is written whole, by content.
+fn binder_names(g: &Ev, w: &mut Writer, root: &Term) {
+    const NODES: usize = 1 << 14;
+    let mut names = Writer::default();
+    let mut stack = vec![root];
+    let mut visited = 0;
+    while let Some(t) = stack.pop() {
+        visited += 1;
+        if visited > NODES {
+            let mut terms = TermWriter::by_content();
+            match terms.term(&mut ByPath { g }, root) {
+                Ok(i) => w.usize(i as usize),
+                Err(_) => w.str("unwritable"),
+            }
+            w.blob(&terms.nodes.bytes);
+            for s in &terms.strings {
+                w.str(s);
+            }
+            return;
+        }
+        match t {
+            Term::Pi(x, ..) | Term::Lam(x, ..) | Term::Let(x, ..) => names.str(x),
+            // By path: the hashes name what a term mentions by content.
+            Term::Def(id) => names.str(g.def(*id).path()),
+            Term::Data(d, _) | Term::Ctor(d, ..) => names.str(g.data(*d).path()),
+            Term::Case(_, _, branches) => {
+                for branch in branches.iter() {
+                    for x in &branch.names {
+                        names.str(x);
+                    }
+                }
+            }
+            _ => {}
+        }
+        t.for_each_child(|child, _| stack.push(child));
+    }
+    w.blob(&names.bytes);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lists_round_trip() {
+        let list = List {
+            asked: vec![
+                (Ask::Key("P.A.helper".into()), [1; 32]),
+                (Ask::Import(2, "x".into()), [2; 32]),
+                (Ask::Instance("Std.Eq".into(), "Std.Nat".into()), [3; 32]),
+                (Ask::Project(Question::Namespace("P.B".into())), [4; 32]),
+                (Ask::Scan, [5; 32]),
+                (Ask::Made("Std.List.map".into()), [6; 32]),
+            ],
+            fingerprint: [9; 32],
+        };
+        let bytes = encode(&list);
+        let back = decode(&bytes).expect("decodes");
+        assert_eq!(back.asked, list.asked);
+        assert_eq!(back.fingerprint, list.fingerprint);
+        let mut corrupt = bytes.clone();
+        corrupt[10] ^= 1;
+        assert!(
+            decode(&corrupt).is_none(),
+            "a checksum catches a flipped bit"
+        );
+    }
+}

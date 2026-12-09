@@ -2388,8 +2388,7 @@ impl<'g> Printer<'g> {
                 let field = self
                     .g
                     .env
-                    .datas()
-                    .get(d.0)
+                    .get_data(crate::term::DataId(d.0))
                     .and_then(|data| data.ctors.first())
                     .and_then(|ctor| ctor.fields.get(*i))
                     .map_or_else(|| i.to_string(), |(name, _)| name.to_string());

@@ -1362,6 +1362,8 @@ impl Elaborator {
     /// remembered when it was made, or found again the same way.
     fn methods_of(&self, id: DefId, failing: bool) -> std::result::Result<Vec<Method>, Why> {
         if let Some(methods) = self.caches.time_methods.borrow().get(&(id, failing)) {
+            // A memo keyed by a declaration: a hit is a read of it.
+            crate::reads::note_row(stitchwort_core::globals::HashKey::Def(id));
             return Ok(methods.clone());
         }
         let ids: Vec<DefId> = match self.kernel.def(id).group() {
@@ -2606,7 +2608,7 @@ impl Walk<'_> {
     /// The last-use verdicts at the call of `callee` at `site`
     /// (`crate::consume`), for a walk of a definition's body.
     fn verdicts(&self, site: Option<Span>, callee: DefId) -> Vec<crate::consume::Verdict> {
-        if self.outside || self.m.id.0 >= self.e.kernel.env.defs().len() {
+        if self.outside || self.m.id.0 >= self.e.kernel.env.def_count() {
             return Vec::new();
         }
         let mut verdicts = self.e.consume_verdicts(self.m.id, site, callee);

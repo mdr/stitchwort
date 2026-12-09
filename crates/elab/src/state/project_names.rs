@@ -229,10 +229,17 @@ impl ProjectNames {
     fn record(&self, question: impl FnOnce() -> Question) {
         let mut recording = self.recording.borrow_mut();
         let mut proof = self.proof_recording.borrow_mut();
-        if recording.is_none() && proof.is_none() {
+        let shadow = crate::reads::on();
+        if recording.is_none() && proof.is_none() && !shadow {
             return;
         }
         let question = question();
+        if shadow {
+            crate::reads::note(
+                || crate::reads::Ask::Project(question.clone()),
+                || self.answer(&question),
+            );
+        }
         if let Some(asked) = proof.as_mut() {
             asked.insert(question.clone());
         }

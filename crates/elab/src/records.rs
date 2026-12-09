@@ -1013,8 +1013,7 @@ fn with_field_names(cx: &Ctx, fields: &[(ast::Name, Expr)]) -> Vec<(DataId, Stri
     if written.len() != fields.len() {
         return Vec::new();
     }
-    (0..g.env.datas().len())
-        .map(DataId)
+    (g.env.data_ids())
         .filter(|&d| {
             let data = g.data(d);
             // A record still being declared has no constructor yet.

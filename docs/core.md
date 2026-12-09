@@ -492,6 +492,8 @@ The elaborator (`crates/elab`) checks surface syntax bidirectionally, following 
 
 What the elaborator *doesn't* check is left to the kernel: `Prop` elimination, positivity, universe constraints on fields, and termination. Those errors come from the kernel, with source locations kept from the elaborated term.
 
+- **Read marks** (SW-6332; docs/proposals/cache-end-state.md §4.3, row D). Between `Env::start_reads` and `Env::take_reads`, `Env::def` and `Env::data` (and `get_def`, `get_data`, which every lookup by id goes through) note each declaration looked at once, by a per-declaration epoch stamp that is not part of its hash; `defs()` and `datas()`, the whole slices, note that a scan happened and where, as do `def_ids()`, `def_ids_from(start)` and `data_ids()`, the ids for a loop that looks at each declaration (`def_count()` and `data_count()` are sizes, not reads). The marks are observations for the elaborator's check cache only: no check reads them, so they change nothing the kernel accepts or rejects.
+
 ## Abilities
 
 Abilities are translated into ordinary data before the kernel sees them, so the kernel's existing checks (positivity and termination) are what show that handlers terminate. The design, and why, is in [docs/proposals/abilities.md](proposals/abilities.md). The translation is in `crates/elab/src/effects.rs`.

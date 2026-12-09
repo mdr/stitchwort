@@ -89,6 +89,7 @@ mod dump;
 mod equations_entry;
 mod proof_record;
 mod rows;
+mod shadow;
 mod type_index_entry;
 
 use std::collections::BTreeSet;
@@ -366,9 +367,69 @@ pub struct Stats {
     pub proof_written: usize,
     pub proof_uncacheable: usize,
     pub proof_stale: usize,
+    /// Exact read lists, in shadow (`shadow`, cache-end-state.md stage 3):
+    /// components with no list for their source; lists whose every answer
+    /// held (would have hit) or didn't; would-hit components whose proof
+    /// record was replayed anyway; would-hit components elaborated anyway
+    /// whose result agreed with the list's, or differed (a recorder bug);
+    /// lists not written because the net found a hole; lists written (new
+    /// or changed: one the same as the list found isn't written again), and
+    /// of those, how many hold the coarse question.
+    pub shadow_no_list: usize,
+    pub shadow_would_hit: usize,
+    pub shadow_would_miss: usize,
+    pub shadow_replayed: usize,
+    pub shadow_agree: usize,
+    pub shadow_differ: usize,
+    pub shadow_holes: usize,
+    pub shadow_written: usize,
+    pub shadow_coarse: usize,
+    /// Microseconds spent asking stored lists and making new ones (not the
+    /// recorder's notes during elaboration).
+    pub shadow_micros: u64,
 }
 
 impl Stats {
+    /// The read recorder's shadow counts in one line, which scripts read
+    /// (`check cache shadow: ` and `name=count` pairs): `would_hit` lists
+    /// whose every answer held, of which `agree` and `differ` were
+    /// elaborated anyway and compared (a `differ` is a recorder bug) and
+    /// `replayed` came from their proof record; `would_miss`, `no_list`;
+    /// `written` lists, `coarse` of them holding the coarse question, and
+    /// `holes` the net refused; `ms`, the time asking and making lists
+    /// took. A `check --jobs` adds its workers' counts to the session's
+    /// ([`Self::add_shadow`]) before printing it.
+    pub fn shadow_line(&self) -> String {
+        format!(
+            "check cache shadow: would_hit={} agree={} differ={} replayed={} would_miss={} \
+             no_list={} written={} coarse={} holes={} ms={}",
+            self.shadow_would_hit,
+            self.shadow_agree,
+            self.shadow_differ,
+            self.shadow_replayed,
+            self.shadow_would_miss,
+            self.shadow_no_list,
+            self.shadow_written,
+            self.shadow_coarse,
+            self.shadow_holes,
+            self.shadow_micros / 1000,
+        )
+    }
+
+    /// Adds `s`'s shadow counts to these.
+    pub fn add_shadow(&mut self, s: &Stats) {
+        self.shadow_no_list += s.shadow_no_list;
+        self.shadow_would_hit += s.shadow_would_hit;
+        self.shadow_would_miss += s.shadow_would_miss;
+        self.shadow_replayed += s.shadow_replayed;
+        self.shadow_agree += s.shadow_agree;
+        self.shadow_differ += s.shadow_differ;
+        self.shadow_holes += s.shadow_holes;
+        self.shadow_written += s.shadow_written;
+        self.shadow_coarse += s.shadow_coarse;
+        self.shadow_micros += s.shadow_micros;
+    }
+
     /// How many units, library files and namespaces, came from carried-over
     /// entries.
     pub fn carried_over(&self) -> usize {
@@ -843,6 +904,12 @@ impl Elaborator {
 
     /// Each project namespace's check cache key and digest as of now, by
     /// name, with its entry's unit (`ns.NAME`, plus the navigation tag): what
+    /// Adds the read lists' shadow counts of other sessions (a
+    /// `check --jobs` fill's workers) to this one's, for its summary line.
+    pub fn add_shadow_counts(&mut self, workers: &Stats) {
+        self.session.cache_stats.add_shadow(workers);
+    }
+
     /// `stitchwort dev keys` prints. No digest means its entry wasn't
     /// written or replayed (the namespace has an error or an open goal).
     pub fn namespace_key_report(&self) -> std::collections::BTreeMap<String, NamespaceKeyReport> {
@@ -1089,8 +1156,8 @@ impl Elaborator {
     /// What a unit's load is compared against.
     fn snapshot(&self) -> Before {
         Before {
-            defs: self.kernel.env.defs().len(),
-            datas: self.kernel.env.datas().len(),
+            defs: self.kernel.env.def_count(),
+            datas: self.kernel.env.data_count(),
             tables: self.tables.mark(self.ids()),
             nav: self.present.nav.as_ref().map(|nav| {
                 let nav = nav.borrow();
@@ -1198,6 +1265,13 @@ impl Elaborator {
         };
         debug(&format!("{ns}: not skipped: {why}"));
         None
+    }
+
+    /// Whether a plain check would use the namespace entry `bytes`: every
+    /// question, included file and library file it lists is as it was.
+    /// `check --verify-cache` calls only such an entry stale.
+    fn entry_holds(&self, bytes: &[u8], key: &Key, salt: [u8; 16]) -> bool {
+        self.plan_entry(bytes, key, salt).is_ok()
     }
 
     /// The warnings and digest of a namespace's entry a plan may leave the
@@ -1603,6 +1677,10 @@ impl Elaborator {
                 .failed_namespaces
                 .contains_key(dependency.as_str())
         });
+        // `check --verify-cache`: whether the fresh check made an entry to
+        // compare with the one kept. One kept where checking makes none (it
+        // fails now, or can't be encoded) is stale too.
+        let mut compared = false;
         if ok && let Some(dependency) = broken_dependency {
             debug(&format!(
                 "{ns} can't be cached: it uses {dependency}, which has an error"
@@ -1626,10 +1704,13 @@ impl Elaborator {
                         questions_shape(&questions)
                     ));
                     (self.session.namespace_keys).insert(ns.to_string(), known(Some(digest)));
+                    compared = true;
                     if !self.options.verify_cache {
                         store.write(unit, key, &entry);
                         self.session.cache_stats.namespace_written += 1;
-                    } else if store.read(unit, key).is_some_and(|kept| kept != entry) {
+                    } else if (store.read(unit, key)).is_some_and(|kept| {
+                        kept != entry && self.entry_holds(&kept, key, store.salt())
+                    }) {
                         // `check --verify-cache`: the entry a plain check
                         // would have replayed isn't what checking gives.
                         diagnostics.push(Diagnostic::error(
@@ -1646,6 +1727,25 @@ impl Elaborator {
                     self.session.cache_stats.namespace_uncacheable += 1;
                 }
             }
+        }
+        if self.options.verify_cache
+            && !compared
+            && !self.kernel.machine.budget.cancelled()
+            && (store.read(unit, key))
+                .is_some_and(|kept| self.entry_holds(&kept, key, store.salt()))
+        {
+            diagnostics.push(
+                Diagnostic::error(
+                    "E-CACHE-STALE",
+                    format!(
+                        "the check cache has an entry for `{ns}`, but checking it gives none"
+                    ),
+                )
+                .with_note(format!(
+                    "the entry (unit `{unit}`) would have been used in its place, though \
+                     checking it now fails or can't be recorded; `check --no-cache` is the full check"
+                )),
+            );
         }
         self.commit(capture.transaction);
         (diagnostics, false)
@@ -2029,7 +2129,7 @@ impl Elaborator {
                 .collect(),
             namespace: Some(ns.to_string()),
             closure: Some(closure.to_vec()),
-            first_def: self.kernel.env.defs().len(),
+            first_def: self.kernel.env.def_count(),
             first_test: self.tables.tests.len(),
             ..crate::module::ModuleState::default()
         };
@@ -2072,13 +2172,13 @@ impl Elaborator {
             ));
         }
         let mut warnings = std::mem::take(&mut pre.warnings);
-        let base_defs = self.kernel.env.defs().len();
+        let base_defs = self.kernel.env.def_count();
         self.admit_replayed(&d.defs, &d.datas, &d.bound, &d.rest.tables, false, hit)
             .map_err(late)?;
         self.replay_tables(d.rest, &pre.early);
         self.tables
             .namespace_defs
-            .insert(ns.to_string(), base_defs..self.kernel.env.defs().len());
+            .insert(ns.to_string(), base_defs..self.kernel.env.def_count());
         if let Some((before, library_loaded, segments)) = before {
             let early: Vec<String> = pre.early.iter().map(|(k, _, _)| k.clone()).collect();
             let view = CaptureView {
@@ -3060,7 +3160,7 @@ fn stated_on_load(g: &Ev, base: usize) -> HashSet<DefId> {
             && def.own_run_body().is_none()
             && def.validators().is_empty()
     };
-    (base..g.env.defs().len())
+    (base..g.env.def_count())
         .map(DefId)
         .filter(|&id| {
             plain(id)
@@ -3074,8 +3174,11 @@ fn hex(key: &Key) -> String {
     key.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// Read once: the cache asks it for every unit, and the read lists for
+/// every component.
 fn cache_debug() -> bool {
-    stitchwort_core::env_flag::env_flag("STITCHWORT_CACHE_DEBUG")
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| stitchwort_core::env_flag::env_flag("STITCHWORT_CACHE_DEBUG"))
 }
 
 fn debug(what: &str) {
@@ -3304,7 +3407,7 @@ impl Elaborator {
         // The recording pass finds what reaches each candidate and which
         // theorems key a row; with neither a candidate nor a sealed theorem
         // there is nothing to find.
-        let own = before.defs..g.env.defs().len();
+        let own = before.defs..g.env.def_count();
         let recording =
             if prep.candidates.is_empty() && !own.clone().any(|i| has_interface(g, DefId(i))) {
                 None
@@ -3373,7 +3476,7 @@ impl Elaborator {
             .cloned()
             .collect();
         let lifted = (self.tables.lifted.since(before.tables.lifted()).iter()).map(|&(id, _)| id);
-        let steps = (before.defs..g.env.defs().len()).map(DefId);
+        let steps = (before.defs..g.env.def_count()).map(DefId);
         let candidates = lifted
             .chain(steps)
             .filter(|&id| {
@@ -3426,8 +3529,8 @@ impl Elaborator {
         let g = &self.ev();
         let _op = g.machine.budget.operation(self.options.limits);
         let (defs, datas) = (
-            before.defs..g.env.defs().len(),
-            before.datas..g.env.datas().len(),
+            before.defs..g.env.def_count(),
+            before.datas..g.env.data_count(),
         );
         for id in defs.clone().map(DefId) {
             let def = g.def(id);
@@ -4802,8 +4905,8 @@ impl Elaborator {
                 strings,
             },
             refs: In {
-                base_defs: g.env.defs().len(),
-                base_datas: g.env.datas().len(),
+                base_defs: g.env.def_count(),
+                base_datas: g.env.data_count(),
                 n_defs: usize::MAX >> 2,
                 n_datas: usize::MAX >> 2,
                 ext_defs,
@@ -5373,7 +5476,7 @@ impl Elaborator {
                         group
                             .members
                             .iter()
-                            .all(|m| *m < self.kernel.env.datas().len() - base_datas)
+                            .all(|m| *m < self.kernel.env.data_count() - base_datas)
                     } else {
                         group.members.iter().all(|m| *m < next_def)
                     };
@@ -6191,7 +6294,7 @@ mod tests {
         };
         let admit = |recheck: bool| {
             let mut e = Elaborator::new();
-            let defs = e.kernel.env.defs().len();
+            let defs = e.kernel.env.def_count();
             let result = e.admit_replayed(
                 &[entry()],
                 &[],
@@ -6204,7 +6307,7 @@ mod tests {
                     interface: false,
                 },
             );
-            let added = e.kernel.env.defs().len() - defs;
+            let added = e.kernel.env.def_count() - defs;
             (result, added, e.session.cache_stats)
         };
         let (trusted, added, _) = admit(false);
@@ -6273,7 +6376,7 @@ mod tests {
         // The hash it would record, so that only the derived fields can
         // tell the paths apart.
         let mut e = Elaborator::new();
-        let base = e.kernel.env.datas().len();
+        let base = e.kernel.env.data_count();
         e.admit_replayed(&[], &[entry(None)], &[], &tables, false, hit(true, false))
             .expect("the trusted path admits it");
         let hash = {
@@ -6290,7 +6393,7 @@ mod tests {
             false,
             hit(!carried, recheck),
         );
-        let added = e.kernel.env.datas().len() - base;
+        let added = e.kernel.env.data_count() - base;
         (result, added, e.session.cache_stats)
     }
 
@@ -6458,7 +6561,7 @@ mod tests {
         if let Some(path) = refuse_after {
             e.refuse_replays_after(path);
         }
-        let before = (e.kernel.env.defs().len(), e.kernel.env.datas().len());
+        let before = (e.kernel.env.def_count(), e.kernel.env.data_count());
         let result = e.admit_replayed(
             defs,
             datas,
@@ -6472,8 +6575,8 @@ mod tests {
             },
         );
         let added = (
-            e.kernel.env.defs().len() - before.0,
-            e.kernel.env.datas().len() - before.1,
+            e.kernel.env.def_count() - before.0,
+            e.kernel.env.data_count() - before.1,
         );
         (result, added, e.session.cache_stats)
     }
@@ -6495,7 +6598,7 @@ mod tests {
             def.group = Vec::new();
             def.hash = Some(stitchwort_core::hash::ContentHash([7; 32]));
             let result = e.admit_stated(&def, stitchwort_core::DefId(0), param_default, hit, false);
-            (result, e.kernel.env.defs().len())
+            (result, e.kernel.env.def_count())
         };
         let (result, defs) = admit(false);
         result.expect("a plain stated theorem is admitted");
@@ -6516,7 +6619,7 @@ mod tests {
         // survives a re-check, with the hash the entry then records.
         let hash = {
             let mut e = Elaborator::new();
-            let base = e.kernel.env.defs().len();
+            let base = e.kernel.env.def_count();
             let exact = super::Hit {
                 exact: true,
                 recheck: false,
@@ -6581,7 +6684,7 @@ mod tests {
         );
         let admit = |run: &Term, exact| {
             let mut e = Elaborator::new();
-            let base = e.kernel.env.defs().len();
+            let base = e.kernel.env.def_count();
             let hit = super::Hit {
                 exact,
                 recheck: false,
@@ -6612,7 +6715,7 @@ mod tests {
             def.hash = hash;
             let result =
                 e.admit_replayed(&[def], &[], &[], &state::TablesDelta::default(), false, hit);
-            let added = e.kernel.env.defs().len() - base;
+            let added = e.kernel.env.def_count() - base;
             (result, added, e.session.cache_stats)
         };
         let (ok, added, _) = admit(&let_run_body(true), false);
@@ -6794,7 +6897,7 @@ mod tests {
         bound: &[(u8, usize, Builtin)],
         library: bool,
     ) -> (Result<(), super::Bad>, bool) {
-        let before = (e.kernel.bindings_dump(), e.kernel.env.defs().len());
+        let before = (e.kernel.bindings_dump(), e.kernel.env.def_count());
         let result = e.admit_replayed(
             defs,
             &[],
@@ -6807,7 +6910,7 @@ mod tests {
                 interface: false,
             },
         );
-        let after = (e.kernel.bindings_dump(), e.kernel.env.defs().len());
+        let after = (e.kernel.bindings_dump(), e.kernel.env.def_count());
         (result, before == after)
     }
 
@@ -6969,7 +7072,7 @@ mod tests {
         assert!(undone, "the refused entry left something behind");
         let right = from_float(&e, Builtin::Text);
         let defs = [primitive_entry("Float.toText", "Std.Float.toText", right)];
-        let id = stitchwort_core::DefId(e.kernel.env.defs().len());
+        let id = stitchwort_core::DefId(e.kernel.env.def_count());
         let (result, _) = replay_primitives(&mut e, &defs, &bound, true);
         result.expect("the right type is admitted");
         assert!(e.kernel.env.builtins().float_primitive(id).is_some());

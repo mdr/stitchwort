@@ -1620,3 +1620,50 @@ fn statements_first_schedules_rewind_and_load_interface_entries() {
         "rewinds {rewinds}, interface hits {hits}"
     );
 }
+
+/// Read lists in shadow (stage 3, `cache/shadow.rs`) under two jobs:
+/// workers write them as one job does, and after an edit above a theorem
+/// that doesn't read it, the theorem's list would hit in whichever session
+/// checks it, and agrees with checking it. The report is one job's.
+#[test]
+fn two_jobs_write_and_compare_read_lists() {
+    let left = |unused: &str| {
+        format!(
+            "def unused: Nat := {unused}\n\ndef left: Nat := base + 1\n\n\
+             theorem leftIs: left = 4 := byComputing"
+        )
+    };
+    let dir = temp_dir("shadow-two-jobs");
+    let kept = Kept::Dir(dir.clone());
+    let cold = check(
+        &diamond_and_chain(&left("0"), CONFIG),
+        &kept,
+        2,
+        None,
+        Load::Diagnostics,
+    );
+    let written = cold.stats.shadow_written + cold.fill.stats.shadow_written;
+    assert!(written > 0, "{:?} {:?}", cold.stats, cold.fill.stats);
+    let edited = diamond_and_chain(&left("1"), CONFIG);
+    let warm = check(&edited, &kept, 2, None, Load::Diagnostics);
+    let one = check(
+        &edited,
+        &Kept::Memory(MemoryStore::default()),
+        1,
+        None,
+        Load::Diagnostics,
+    );
+    assert_eq!(one.report, warm.report);
+    let (main, workers) = (&warm.stats, &warm.fill.stats);
+    assert_eq!(
+        main.shadow_differ + workers.shadow_differ,
+        0,
+        "{main:?} {workers:?}"
+    );
+    assert_eq!(main.shadow_holes + workers.shadow_holes, 0);
+    // `left` and `leftIs`, in whichever session checked `Par.Left`.
+    let hits = main.shadow_would_hit + workers.shadow_would_hit;
+    let agreed = main.shadow_agree + workers.shadow_agree;
+    assert!(hits >= 2 && agreed == hits, "{main:?} {workers:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

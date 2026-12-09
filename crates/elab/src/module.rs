@@ -454,7 +454,7 @@ impl Elaborator {
                 .collect(),
             namespace: namespace.map(str::to_string),
             closure: closure.map(<[String]>::to_vec),
-            first_def: self.kernel.env.defs().len(),
+            first_def: self.kernel.env.def_count(),
             first_test,
             ..ModuleState::default()
         };
@@ -512,7 +512,7 @@ impl Elaborator {
                 return errors;
             }
             // Not the definitions and tests the files made.
-            self.unit.module.first_def = self.kernel.env.defs().len();
+            self.unit.module.first_def = self.kernel.env.def_count();
             first_test = self.tables.tests.len();
             self.unit.module.first_test = first_test;
         }
@@ -558,7 +558,7 @@ impl Elaborator {
             crate::retries::begin_declaration();
             let before = diagnostics.len();
             let (defs_before, datas_before) =
-                (self.kernel.env.defs().len(), self.kernel.env.datas().len());
+                (self.kernel.env.def_count(), self.kernel.env.data_count());
             // Goals from before (an expression typed in) aren't this
             // component's.
             self.clear_goals();
@@ -576,7 +576,17 @@ impl Elaborator {
             let previous = current
                 .as_ref()
                 .map(|name| stitchwort_core::budget::set_current_declaration(Some(name.clone())));
+            let shadow = {
+                let started = std::time::Instant::now();
+                let members: Vec<(usize, &Decl, &[Decl])> = (component.iter())
+                    .map(|&i| (i, items[i].decl, items[i].equations))
+                    .collect();
+                let shadow = self.shadow_start(&members);
+                self.session.cache_stats.shadow_micros += started.elapsed().as_micros() as u64;
+                shadow
+            };
             self.glued(|e| e.check_component(&items, &component, &mut diagnostics));
+            let gathered = self.shadow_stop(&shadow);
             if let Some(previous) = previous {
                 stitchwort_core::budget::set_current_declaration(previous);
             }
@@ -624,9 +634,19 @@ impl Elaborator {
             }
             // Its proof record, written as soon as it is checked, whatever
             // the rest of the namespace does (D4022).
+            let replayed = self.proofs_replayed();
             if let Some(d) = self.finish_proof_record(!failed && !relying) {
                 diagnostics.push((items[component[0]].position, d));
             }
+            let started = std::time::Instant::now();
+            self.shadow_finish(
+                shadow,
+                gathered,
+                &component,
+                &diagnostics[before..],
+                (!failed && !relying, replayed),
+            );
+            self.session.cache_stats.shadow_micros += started.elapsed().as_micros() as u64;
             self.note_checked_component(&items, &component);
             let rest = diagnostics.split_off(before);
             diagnostics.extend(
@@ -758,7 +778,7 @@ impl Elaborator {
         if let (Some(ns), Some(_)) = (namespace, closure) {
             self.tables.namespace_defs.insert(
                 ns.to_string(),
-                self.unit.module.first_def..self.kernel.env.defs().len(),
+                self.unit.module.first_def..self.kernel.env.def_count(),
             );
         }
         // Names that were never checked now just name failures.
@@ -1003,9 +1023,8 @@ impl Elaborator {
             return;
         };
         // The theorem's own definition, declared once its statement checked.
-        let Some(def) = (self.unit.module.first_def..self.kernel.env.defs().len())
+        let Some(def) = (self.kernel.env.def_ids_from(self.unit.module.first_def))
             .rev()
-            .map(DefId)
             .find(|id| {
                 let def = self.kernel.def(*id);
                 def.theorem() && def.span() == *span
@@ -1099,8 +1118,8 @@ impl Elaborator {
     fn too_large_notes(&self, component: &[usize], head: Option<usize>) -> Vec<String> {
         let g = &self.ev();
         let mut notes = Vec::new();
-        if let Some(head) = head.filter(|h| *h < g.env.defs().len()) {
-            let name = g.env.defs()[head].name();
+        if let Some(head) = head.filter(|h| *h < g.env.def_count()) {
+            let name = g.def(DefId(head)).name();
             if !name.contains('%') {
                 notes.push(format!(
                     "the value being written out was a call of `{name}`, computed far enough to \
@@ -1157,11 +1176,11 @@ impl Elaborator {
             .copied()
             .collect();
         def_ids.extend(
-            (defs..g.env.defs().len())
+            (defs..g.env.def_count())
                 .filter(|&id| g.env.defs()[id].state() != State::Final)
                 .map(DefId),
         );
-        let data_ids: Vec<DataId> = (datas..g.env.datas().len())
+        let data_ids: Vec<DataId> = (datas..g.env.data_count())
             .filter(|&d| g.env.datas()[d].state() != State::Final)
             .map(DataId)
             .collect();
@@ -3846,12 +3865,12 @@ pub(crate) fn note_failed_in(
     for term in terms {
         for (t, _) in term.subterms() {
             let (key, state, path) = match t {
-                Term::Def(id) if id.0 < g.env.defs().len() => {
+                Term::Def(id) if id.0 < g.env.def_count() => {
                     let def = g.def(*id);
                     (HashKey::Def(*id), def.state(), def.name().to_string())
                 }
                 Term::Data(d, _) | Term::Ctor(d, _, _) | Term::Case(_, d, _)
-                    if d.0 < g.env.datas().len() =>
+                    if d.0 < g.env.data_count() =>
                 {
                     let data = g.data(*d);
                     (HashKey::Data(*d), data.state(), data.name().to_string())

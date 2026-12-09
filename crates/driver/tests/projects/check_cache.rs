@@ -31,6 +31,7 @@ use stitchwort_syntax::Diagnostic;
 mod core_entry;
 mod digest;
 mod proof_records;
+mod shadow;
 
 /// The stack every session here runs on, and is told it has
 /// ([`Session::for_stack`]): a thread of this size ([`with_stack`] or

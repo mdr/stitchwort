@@ -68,7 +68,14 @@
 //!
 //! **`check --verify-cache`** reads the record, elaborates the proof
 //! anyway, and compares the record it would write with the one kept: a
-//! difference is `E-CACHE-STALE`.
+//! difference is `E-CACHE-STALE`, and so is a record kept for a proof
+//! that now fails or can't be recorded (SW-6349 finding 3). Verifying
+//! replays nothing, so it never sees a session in which earlier proofs
+//! were replayed; two other checks cover that. A namespace entry written
+//! after a walk with replays is compared with the one verifying writes
+//! (`an_entry_written_after_a_replay_keeps_the_proofs_includes`), and in
+//! an ordinary warm check the read lists (`shadow.rs`) compare every
+//! component checked after earlier replays with what its list held.
 
 use std::cell::RefCell;
 
@@ -261,13 +268,32 @@ impl Elaborator {
         skip: usize,
     ) -> Option<Vec<(usize, Diagnostic)>> {
         self.unit.module.proof_pending = None;
+        // The record's key and its replay read for the cache, not for the
+        // component's elaboration: no part of its read list (`crate::reads`).
+        let paused = self.kernel.env.pause_reads();
+        let saved = crate::reads::take();
+        let found = self.proof_record_start_unrecorded(members, ids, base, skip);
+        if let Some(saved) = saved {
+            crate::reads::resume(saved);
+        }
+        self.kernel.env.resume_reads(paused);
+        found
+    }
+
+    fn proof_record_start_unrecorded(
+        &mut self,
+        members: &[(usize, &Decl, &[Decl])],
+        ids: &[DefId],
+        base: (usize, usize),
+        skip: usize,
+    ) -> Option<Vec<(usize, Diagnostic)>> {
         let (unit, key, statement_hashes, origin, parts) =
             self.proof_record_key(members, ids, base)?;
         let mut pending = ProofPending {
             unit,
             key,
             base,
-            statements: self.kernel.env.defs().len() - base.0,
+            statements: self.kernel.env.def_count() - base.0,
             statement_hashes,
             origin,
             items: members.iter().map(|(item, ..)| *item).collect(),
@@ -292,7 +318,10 @@ impl Elaborator {
             ));
         }
         if self.options.verify_cache {
-            pending.found = found;
+            // Only a record a plain check would replay can be stale: one
+            // whose files or dependencies changed is a miss there.
+            pending.found =
+                found.filter(|bytes| self.proof_record_holds(&pending, bytes, store.salt()));
         } else if let Some(bytes) = found
             && !self.options.recheck
         {
@@ -346,10 +375,22 @@ impl Elaborator {
         }
         let questions = self.session.project.take_proof_recording()?;
         // A cancelled check isn't a result.
-        if !checked || self.kernel.machine.budget.cancelled() {
+        if self.kernel.machine.budget.cancelled() {
             return None;
         }
-        let warnings = pending.warnings.borrow_mut().take()?;
+        // `check --verify-cache`: a record kept where checking now makes
+        // none (the proof fails, relies on a goal, or can't be recorded) is
+        // as stale as one that differs.
+        let none_now = |this: &mut Self, why: &str| {
+            pending.found.as_ref()?;
+            Some(this.proof_stale(&pending, why))
+        };
+        if !checked {
+            return none_now(self, "checking the proof now fails or leaves a goal");
+        }
+        let Some(warnings) = pending.warnings.borrow_mut().take() else {
+            return none_now(self, "checking the proof now gives an error");
+        };
         let store = self.options.check_cache.clone().expect("a cache is set");
         let salt = store.salt();
         let bytes = match self.encode_proof_record(&pending, &warnings, &questions, salt) {
@@ -357,7 +398,7 @@ impl Elaborator {
             Err(why) => {
                 debug(&format!("{}: can't be recorded: {why}", pending.unit));
                 self.session.cache_stats.proof_uncacheable += 1;
-                return None;
+                return none_now(self, "what checking the proof now gives can't be recorded");
             }
         };
         if self.options.verify_cache {
@@ -365,25 +406,27 @@ impl Elaborator {
             if *found == bytes {
                 return None;
             }
-            self.session.cache_stats.proof_stale += 1;
-            let path = self.kernel.def(DefId(pending.base.0)).path().to_string();
-            return Some(
-                Diagnostic::error(
-                    "E-CACHE-STALE",
-                    format!(
-                        "the check cache's record of `{path}`'s proof isn't what checking it gives"
-                    ),
-                )
-                .with_note(format!(
-                    "the cache's record (unit `{}`) would have been used in its place; \
-                     `check --no-cache` is the full check",
-                    pending.unit
-                )),
-            );
+            return Some(self.proof_stale(&pending, "it isn't what checking it gives"));
         }
         store.write(&pending.unit, &pending.key, &bytes);
         self.session.cache_stats.proof_written += 1;
         None
+    }
+
+    /// `E-CACHE-STALE` for `pending`'s record, kept in the cache, which
+    /// `why` isn't what a plain check would have replayed.
+    fn proof_stale(&mut self, pending: &ProofPending, why: &str) -> Diagnostic {
+        self.session.cache_stats.proof_stale += 1;
+        let path = self.kernel.def(DefId(pending.base.0)).path().to_string();
+        Diagnostic::error(
+            "E-CACHE-STALE",
+            format!("the check cache's record of `{path}`'s proof is stale: {why}"),
+        )
+        .with_note(format!(
+            "the cache's record (unit `{}`) would have been used in its place; \
+             `check --no-cache` is the full check",
+            pending.unit
+        ))
     }
 
     /// The record of the component `members`, if it may have one.
@@ -433,7 +476,7 @@ impl Elaborator {
             return None;
         }
         let mut statement_hashes = Vec::with_capacity(ids.len());
-        for id in (base.0..g.env.defs().len()).map(DefId) {
+        for id in (base.0..g.env.def_count()).map(DefId) {
             let mut refs = StatementRefs {
                 g,
                 base,
@@ -558,8 +601,8 @@ impl Elaborator {
         let g = &self.ev();
         let _op = g.machine.budget.operation(self.options.limits);
         let (base, base_datas) = pending.base;
-        let defs = base..g.env.defs().len();
-        if g.env.datas().len() != base_datas {
+        let defs = base..g.env.def_count();
+        if g.env.data_count() != base_datas {
             return Err("a data type was declared".to_string());
         }
         let member_paths: Vec<String> = (base..base + pending.statements)
@@ -799,6 +842,17 @@ impl Elaborator {
     /// Replays the record `bytes` for `pending`'s component, whose
     /// statements were just checked: its diagnostics. On any problem,
     /// nothing has changed.
+    /// Whether the record `bytes` passes every check
+    /// [`Self::replay_proof_record`] makes before it admits anything.
+    fn proof_record_holds(&self, pending: &ProofPending, bytes: &[u8], salt: [u8; 16]) -> bool {
+        let store = self.options.check_cache.clone().expect("a cache is set");
+        let Ok((stamp, deps, body)) = open(bytes, &pending.key, salt) else {
+            return false;
+        };
+        self.exact_hit(&stamp, &*store).is_ok()
+            && self.read_proof_record(pending, &deps, body).is_ok()
+    }
+
     fn replay_proof_record(
         &mut self,
         pending: &ProofPending,
@@ -865,7 +919,7 @@ impl Elaborator {
         let g = &self.ev();
         let _op = g.machine.budget.operation(self.options.limits);
         let (base, base_datas) = pending.base;
-        if g.env.defs().len() != base + pending.statements || g.env.datas().len() != base_datas {
+        if g.env.def_count() != base + pending.statements || g.env.data_count() != base_datas {
             return bad("the statements made other declarations");
         }
         // V2.

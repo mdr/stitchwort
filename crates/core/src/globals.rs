@@ -1,5 +1,6 @@
 //! Checked top-level declarations.
 
+use std::cell::Cell;
 use std::rc::Rc;
 
 use stitchwort_syntax::Span;
@@ -157,6 +158,10 @@ pub struct Def {
     pub(crate) trusted_type: bool,
     /// Where it was declared; for an assumption, where its `?` or error is.
     pub(crate) span: Span,
+    /// The read mark ([`crate::env::Env::start_reads`]): the number of the
+    /// last recording that read it. Bookkeeping for the elaborator's check
+    /// cache; nothing the kernel decides reads it. Not hashed.
+    pub(crate) read: Cell<u32>,
 }
 
 /// What an assumption stands for: the label that, with its type, is its
@@ -574,6 +579,8 @@ pub struct Data {
     /// Until then it isn't empty: it can't be matched on or hashed.
     pub(crate) state: State,
     pub(crate) span: Span,
+    /// As [`Def`]'s read mark.
+    pub(crate) read: Cell<u32>,
 }
 
 impl Data {
@@ -919,8 +926,8 @@ impl Kernel {
     /// a check cache replay, which may run inside another operation.
     pub fn mark(&self) -> KernelMark {
         KernelMark {
-            defs: self.env.defs().len(),
-            datas: self.env.datas().len(),
+            defs: self.env.def_count(),
+            datas: self.env.data_count(),
             builtins: self.env.builtins().mark(),
         }
     }
@@ -948,7 +955,7 @@ impl Kernel {
             caches,
         } = self;
         assert!(
-            mark.defs <= env.defs().len() && mark.datas <= env.datas().len(),
+            mark.defs <= env.def_count() && mark.datas <= env.data_count(),
             "a mark from after the point the session was rewound to"
         );
         env.rewind(mark.defs, mark.datas, &mark.builtins);
@@ -973,8 +980,8 @@ impl Kernel {
     pub fn bindings_dump(&self) -> String {
         let mut out = format!(
             "defs {} datas {}\n",
-            self.env.defs().len(),
-            self.env.datas().len()
+            self.env.def_count(),
+            self.env.data_count()
         );
         self.env.registry().dump(&mut out);
         self.env.builtins().dump(&mut out);

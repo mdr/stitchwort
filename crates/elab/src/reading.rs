@@ -1909,8 +1909,7 @@ impl Elaborator {
             let Some(head) = prop_head(&prop) else {
                 return Ok(Vec::new());
             };
-            let mut instances: Vec<DefId> = (0..g.env.defs().len())
-                .map(DefId)
+            let mut instances: Vec<DefId> = (g.env.def_ids())
                 .filter(|&id| {
                     g.def(id).instance()
                         && g.def(id).defined()

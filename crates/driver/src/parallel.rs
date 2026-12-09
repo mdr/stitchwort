@@ -1404,4 +1404,5 @@ fn add_stats(sum: &mut Stats, s: &Stats) {
     sum.deferred += s.deferred;
     sum.interface_hits += s.interface_hits;
     sum.unproved += s.unproved;
+    sum.add_shadow(s);
 }

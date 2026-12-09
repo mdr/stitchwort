@@ -1,5 +1,7 @@
 //! The kernel's environment: the declarations admitted so far.
 
+use std::cell::{Cell, RefCell};
+
 use crate::globals::{Data, Def};
 use crate::native::{Builtins, BuiltinsMark};
 use crate::registry::Registry;
@@ -34,21 +36,140 @@ pub struct Env {
     /// [`Env::unproved_count`] needn't scan. A count too low would let an
     /// unproved theorem go unseen; debug builds check it against a scan.
     unproved: usize,
+    /// The read mark (docs/proposals/cache-end-state.md §4.7, row D): while
+    /// a recording is on, the number it has (0 when none is), and each
+    /// declaration [`Env::def`] or [`Env::data`] hands out that this
+    /// recording hadn't seen yet, in order. Bookkeeping only: nothing the
+    /// kernel decides reads these, so they change nothing it accepts.
+    reading: Cell<u32>,
+    recordings: Cell<u32>,
+    read_defs: RefCell<Vec<DefId>>,
+    read_datas: RefCell<Vec<DataId>>,
+    /// Where the recording first took a slice of every declaration
+    /// ([`Env::defs`], [`Env::datas`]): a scan, which no list of single
+    /// declarations describes.
+    scanned: Cell<Option<&'static std::panic::Location<'static>>>,
+}
+
+/// What a recording of reads gathered ([`Env::take_reads`]).
+#[derive(Debug, Default)]
+pub struct Reads {
+    /// The definitions read one at a time, each once, in the order first read.
+    pub defs: Vec<DefId>,
+    /// The same for data types.
+    pub datas: Vec<DataId>,
+    /// Where the first slice of every declaration was taken, if one was.
+    pub scanned: Option<&'static std::panic::Location<'static>>,
 }
 
 impl Env {
+    /// Starts recording which declarations are read through [`Env::def`]
+    /// and [`Env::data`], replacing any recording that was on.
+    pub fn start_reads(&self) {
+        let mut n = self.recordings.get().wrapping_add(1);
+        if n == 0 {
+            // Numbers are reused: no declaration may keep an old one.
+            for d in &self.defs {
+                d.read.set(0);
+            }
+            for d in &self.datas {
+                d.read.set(0);
+            }
+            n = 1;
+        }
+        self.recordings.set(n);
+        self.reading.set(n);
+        self.read_defs.borrow_mut().clear();
+        self.read_datas.borrow_mut().clear();
+        self.scanned.set(None);
+    }
+
+    /// Ends the recording, if one is on: what it gathered since
+    /// [`Env::start_reads`].
+    pub fn take_reads(&self) -> Reads {
+        self.reading.set(0);
+        Reads {
+            defs: std::mem::take(&mut *self.read_defs.borrow_mut()),
+            datas: std::mem::take(&mut *self.read_datas.borrow_mut()),
+            scanned: self.scanned.take(),
+        }
+    }
+
+    /// Sets the recording aside: whatever it has gathered stays, and reads
+    /// until [`Env::resume_reads`] aren't recorded.
+    pub fn pause_reads(&self) -> u32 {
+        self.reading.replace(0)
+    }
+
+    /// Takes up a recording [`Env::pause_reads`] set aside.
+    pub fn resume_reads(&self, n: u32) {
+        self.reading.set(n);
+    }
+
+    /// Whether a recording is on.
+    pub fn recording_reads(&self) -> bool {
+        self.reading.get() != 0
+    }
+
+    /// Every definition's id from `start` on, for a loop that reads each
+    /// with [`Env::def`]: a scan, as [`Env::defs`] is, since a list of the
+    /// ones it read can't say that one added later would have been read
+    /// too. For sizes and marks there is [`Env::def_count`].
+    #[track_caller]
+    pub fn def_ids_from(&self, start: usize) -> impl DoubleEndedIterator<Item = DefId> {
+        self.note_scan();
+        (start..self.defs.len()).map(DefId)
+    }
+
+    /// Every definition's id: [`Env::def_ids_from`] 0.
+    #[track_caller]
+    pub fn def_ids(&self) -> impl DoubleEndedIterator<Item = DefId> {
+        self.def_ids_from(0)
+    }
+
+    /// Every data type's id: a scan, as [`Env::def_ids_from`] is.
+    #[track_caller]
+    pub fn data_ids(&self) -> impl DoubleEndedIterator<Item = DataId> {
+        self.note_scan();
+        (0..self.datas.len()).map(DataId)
+    }
+
+    /// How many definitions there are: not a read of any of them, so not
+    /// for a loop over them (that is [`Env::def_ids`]).
+    pub fn def_count(&self) -> usize {
+        self.defs.len()
+    }
+
+    /// How many data types there are.
+    pub fn data_count(&self) -> usize {
+        self.datas.len()
+    }
+
     /// Every definition, by [`DefId`]. A lifted `match`'s helper that only
     /// sealed proofs reach is left out of its namespace's interface digest
     /// (docs/proposals/interface-digest-cache.md C.1), as is where a plain
     /// theorem sits in this order: a scan here must not let either change a
-    /// result another namespace's check-cache entry keeps.
+    /// result another namespace's check-cache entry keeps. While a recording
+    /// of reads is on, taking the slice is recorded as a scan, with where.
+    #[track_caller]
     pub fn defs(&self) -> &[Def] {
+        self.note_scan();
         &self.defs
     }
 
-    /// Every data type, by [`DataId`].
+    /// Every data type, by [`DataId`]; a scan as [`Env::defs`] is.
+    #[track_caller]
     pub fn datas(&self) -> &[Data] {
+        self.note_scan();
         &self.datas
+    }
+
+    #[track_caller]
+    #[inline]
+    fn note_scan(&self) {
+        if self.reading.get() != 0 && self.scanned.get().is_none() {
+            self.scanned.set(Some(std::panic::Location::caller()));
+        }
     }
 
     /// Whether `id` is the glue of an `if` or a comparison, which the runtimes
@@ -150,12 +271,41 @@ impl Env {
         .any(|b| registry.def(b) == Some(id))
     }
 
+    /// Definition `id`, marked as read if a recording is on
+    /// ([`Env::start_reads`]).
+    #[inline]
     pub fn def(&self, id: DefId) -> &Def {
-        &self.defs[id.0]
+        let def = &self.defs[id.0];
+        let n = self.reading.get();
+        if n != 0 && def.read.get() != n {
+            def.read.set(n);
+            self.read_defs.borrow_mut().push(id);
+        }
+        def
     }
 
+    /// Definition `id` if there is one, marked as read as [`Env::def`] does.
+    #[inline]
+    pub fn get_def(&self, id: DefId) -> Option<&Def> {
+        (id.0 < self.defs.len()).then(|| self.def(id))
+    }
+
+    /// Data type `id` if there is one, marked as read as [`Env::data`] does.
+    #[inline]
+    pub fn get_data(&self, id: DataId) -> Option<&Data> {
+        (id.0 < self.datas.len()).then(|| self.data(id))
+    }
+
+    /// Data type `id`, marked as read as [`Env::def`] does.
+    #[inline]
     pub fn data(&self, id: DataId) -> &Data {
-        &self.datas[id.0]
+        let data = &self.datas[id.0];
+        let n = self.reading.get();
+        if n != 0 && data.read.get() != n {
+            data.read.set(n);
+            self.read_datas.borrow_mut().push(id);
+        }
+        data
     }
 
     /// `Nat` and the definitions with native implementations.

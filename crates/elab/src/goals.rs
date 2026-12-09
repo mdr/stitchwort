@@ -636,11 +636,13 @@ impl NameScope for GoalScope<'_> {
         }
         let key = format!("{data:?} {param} {earlier:?} {arg:?}");
         let world = (
-            self.e.ev().env.defs().len(),
+            self.e.ev().env.def_count(),
             self.e.tables.instances.len(),
             self.e.unit.module.first_def,
         );
         {
+            // The results of scans, remembered: using them is the scan.
+            crate::reads::note_scan();
             let mut known = self.e.caches.default_dictionaries.borrow_mut();
             if known.world != world {
                 known.answers.clear();
@@ -1304,11 +1306,11 @@ pub(crate) fn unfinished_dependency<'t>(
     for term in terms {
         for (t, _) in term.subterms() {
             let (key, state) = match t {
-                Term::Def(id) if id.0 < g.env.defs().len() => {
+                Term::Def(id) if id.0 < g.env.def_count() => {
                     (HashKey::Def(*id), g.def(*id).state())
                 }
                 Term::Data(d, _) | Term::Ctor(d, _, _) | Term::Case(_, d, _)
-                    if d.0 < g.env.datas().len() =>
+                    if d.0 < g.env.data_count() =>
                 {
                     (HashKey::Data(*d), g.data(*d).state())
                 }
@@ -2272,15 +2274,15 @@ impl Elaborator {
                 Term::Eq(_, a, b) => {
                     !(loose_ctor(g, a) && loose_ctor(g, b)) || (ascribable && binders == 0)
                 }
-                Term::Def(id) if id.0 < g.env.defs().len() => {
+                Term::Def(id) if id.0 < g.env.def_count() => {
                     declarations.push(Declaration::Def(*id));
                     true
                 }
-                Term::Data(d, _) if d.0 < g.env.datas().len() => {
+                Term::Data(d, _) if d.0 < g.env.data_count() => {
                     declarations.push(Declaration::Data(*d));
                     true
                 }
-                Term::Ctor(d, c, _) if d.0 < g.env.datas().len() => {
+                Term::Ctor(d, c, _) if d.0 < g.env.data_count() => {
                     ctors.push((*d, *c));
                     true
                 }

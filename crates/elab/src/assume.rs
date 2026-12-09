@@ -549,8 +549,8 @@ impl Elaborator {
             .flat_map(|i| module.item_defs.get(i).into_iter().flatten().copied())
             .filter(|id| id.0 < defs)
             .collect();
-        def_ids.extend((defs..self.kernel.env.defs().len()).map(DefId));
-        let data_ids = (datas..self.kernel.env.datas().len()).map(DataId);
+        def_ids.extend((defs..self.kernel.env.def_count()).map(DefId));
+        let data_ids = (datas..self.kernel.env.data_count()).map(DataId);
         let relying_defs: Vec<(DefId, bool)> = (def_ids.into_iter())
             .filter(|id| self.goal_relied_on(*id).is_some())
             .map(|id| (id, own(&id)))

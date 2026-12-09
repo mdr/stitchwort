@@ -2985,11 +2985,13 @@ fn def_performs_after(cx: &Ctx, id: DefId, explicit: usize) -> Result<bool> {
     let key = (
         id,
         explicit,
-        cx.e.tables.abilities.len(),
+        cx.e.tables.abilities.count(),
         cx.e.decl.recursion.is_some(),
         cx.e.decl.bare_rows_pure.get(),
     );
     if let Some(&known) = cx.e.caches.performs.borrow().get(&key) {
+        // A memo keyed by a declaration: a hit is a read of it.
+        crate::reads::note_row(stitchwort_core::globals::HashKey::Def(id));
         return Ok(known);
     }
     let found = performs_after(cx, crate::kernel::def_ty(&g, id)?, explicit)?;

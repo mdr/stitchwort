@@ -46,6 +46,69 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 9 Dec 2026
 
+### SW-6332: read lists in shadow (check-cache stage 3): what they cost, and what they would hit
+
+- **Status:** kept (Opus lane), pending a Fable review: it adds a read
+  mark to the kernel's declaration accessors. Design: stage 3 of
+  [../proposals/cache-end-state.md](../proposals/cache-end-state.md) (§4.3);
+  code in `crates/elab/src/reads.rs` and `crates/elab/src/cache/shadow.rs`.
+- **Change.** While a component of a project namespace is checked with a
+  cache, every question it asks of the session is recorded with its answer
+  (names, declarations by interface hash, table rows, instances, included
+  files, the namespace list; anything else is a scan, answered coarsely),
+  and the list is written beside the blunt key. The next check asks the
+  list again and counts whether it would have hit, and, for a would-hit
+  component elaborated anyway, whether the result agrees. Nothing is
+  decided by the lists. The counts: `check cache shadow: …` under
+  `STITCHWORT_CACHE_DEBUG` or `--verify-cache`.
+- **The kernel's read mark** (`Env::def`, `Env::data`, a per-declaration
+  epoch stamp), measured alone before the rest was built (release, day 7's
+  `check Aoc.Year2026.Day07.Proofs --jobs 1`, three runs each, the first
+  dropped): recording off (`--no-cache`) 20.12 s before, 20.42 s after
+  (+1.5%; +1.1% in a later round with the whole recorder built); recording on
+  (`--no-project-cache`) 14.67 s, 14.78 s (+0.7%). Under the 2% gate.
+- **The whole recorder** (same check, `--no-project-cache`, three runs):
+  14.64 s before, 15.24 s after (+4.1%); 0.37 s of it in asking and making
+  the lists (`ms=` in the line), the rest the notes made during
+  elaboration (the scope's lookups, about 0.1 s of it the kernel mark). A
+  profile (`sample`) found nothing larger than the scope's notes and the
+  `Ask` map; the map is now hashed rather than sorted, the cache's debug
+  flag read once, and the coarse answer worked out only for a list that
+  scanned.
+- **Day 7 with the cache on** (`--cache-dir`, one run each, `Correct.sw`
+  restored after): cold 22.0 s before, 23.4 s after (1.1 s of it the
+  lists, about 0.7 s of that writing 906 list files); warm 0.16 s, 0.16 s;
+  a trivial theorem appended 0.58 s, 0.64 s (32 lists would hit: 26 of
+  them replayed from proof records, 6 elaborated and agreeing; the new
+  theorem had none); a binder renamed in `failureOf`, which three
+  places in the proofs use, 2.48 s, 2.60 s (21 would hit, 11 of them replayed and 10 agreeing;
+  10 would miss). No list ever differed from a fresh check, and the net
+  found no hole. A list the same as the one found is no longer written
+  again.
+- **Not done:** the lists decide nothing (stage 4); 233 of day 7's 906
+  lists scan (`readings`, `auto`'s decision order, `equation_skips`,
+  `abilities`, `Scope::keys`), and a scan is answered by the blunt key's
+  coarse parts.
+- **After the SW-6353 review's fixes** (list format 2: the fingerprint
+  covers everything a component made, by range; a declaration's answer adds
+  its binder names, the paths it mentions and its marks; loops over every
+  declaration are scans; the net walks data types; `Made` for equations
+  made on demand). Day 7 with the cache on, one run each, against `main`
+  after SW-6337: cold 22.19 s, 23.05 s (+3.9%; `ms=1218`, was 1101); a
+  theorem appended 0.60 s, 0.64 s (`ms=58`, was 53); a binder renamed in
+  `failureOf` 2.38 s, 2.41 s (`ms=97`); `failureOf`'s body edited (`| Ok _
+  => "" ++ ""`) 2.38 s, 2.42 s (`ms=97`). Counts as before: cold 896 lists, 233 scanning;
+  appended 32 would hit (26 replayed, 6 agreeing); renamed and body edit
+  each 21 would hit (11 replayed, 10 agreeing), 10 would miss (6 of them on
+  `Scan`, from scans at `effects.rs:425`, `effects.rs:2144` and
+  `equations.rs:2527`). `differ=0` and `holes=0` throughout. A first
+  version hashed whole types and bodies by content (`TermWriter`) for the
+  new answers: `ms=3573` cold; walking binder names as a tree and caching a
+  final declaration's answer (`Caches::unhashed`) brought it to 1218.
+  Restoring the source after an edit misses as the edit did: each
+  component keeps one list, under its own text, and the edit's check
+  replaced the lists below it.
+
 ### SW-6337: the variables a large type in scope mentions are read once per declaration: day 7's `equationHolds` 46.6M -> 36.0M steps
 
 - **Status:** kept (Opus lane). Elaborator only (`check.rs`,

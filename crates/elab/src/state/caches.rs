@@ -22,6 +22,7 @@ use std::cell::RefCell;
 use stitchwort_core::DataId;
 use stitchwort_core::DefId;
 use stitchwort_core::collections::{HashMap, HashSet};
+use stitchwort_core::globals::HashKey;
 
 use crate::{auto, congruence, dot, effects};
 
@@ -78,6 +79,11 @@ pub(crate) struct Caches {
     /// unit) empties it, as does `clear` and a rewind. A failed search is
     /// not kept.
     pub(crate) default_dictionaries: RefCell<DefaultDictionaries>,
+    /// What the read recorder answers for a final declaration beyond its
+    /// hashes (`cache::shadow`'s `unhashed`: names and marks), asked of
+    /// every declaration on every read list each time one is checked.
+    /// Fixed once the declaration is final, like `result_heads`.
+    pub(crate) unhashed: RefCell<HashMap<HashKey, [u8; 32]>>,
 }
 
 /// What a rewind mark keeps of [`Caches`]: nothing (see the module's
@@ -100,12 +106,14 @@ impl Caches {
             cost_wanted,
             consume,
             default_dictionaries,
+            unhashed,
         } = self;
         *default_dictionaries.get_mut() = Default::default();
         cost_wanted.get_mut().clear();
         *consume.get_mut() = Default::default();
         cong_candidates.get_mut().clear();
         result_heads.get_mut().clear();
+        unhashed.get_mut().clear();
         *decision_order.get_mut() = None;
         performs.get_mut().clear();
         time_skips.get_mut().clear();
@@ -145,12 +153,15 @@ impl Caches {
             cost_wanted,
             consume,
             default_dictionaries,
+            unhashed,
         } = self;
         *default_dictionaries.get_mut() = Default::default();
         cost_wanted.get_mut().clear();
         *consume.get_mut() = Default::default();
         cong_candidates.get_mut().clear();
         result_heads.get_mut().truncate(defs);
+        // Data types' numbers aren't known here: theirs go.
+        (unhashed.get_mut()).retain(|key, _| matches!(key, HashKey::Def(id) if id.0 < defs));
         time_skips.get_mut().retain(|(id, _), _| id.0 < defs);
         time_methods.get_mut().clear();
         // It may list definitions declared since the mark, whose numbers the
