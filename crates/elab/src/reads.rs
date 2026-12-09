@@ -88,7 +88,9 @@ pub(crate) enum Ask {
     /// M: whether library definition `key`'s equations, made on demand by
     /// whichever declaration names them first, are made already
     /// (`Elaborator::ensure_equations`). A time function made on demand is
-    /// a name, so asked as [`Ask::Key`].
+    /// a name, so asked as [`Ask::Key`]. In a project check, equations are
+    /// made for a namespace's needs before its first component, or while a
+    /// library file loads, so no component's list holds this (SW-6374).
     Made(String),
     /// R: every ability declared before the component, whole and in order
     /// (`state::tables::Abilities`): any read of the abilities table.
