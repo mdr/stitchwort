@@ -1,5 +1,5 @@
 {
-  "next": 6354,
+  "next": 6355,
   "tickets": [
     {
       "id": 47,
@@ -48508,7 +48508,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "D4024 (Matt 8 Dec): overnight after stage 2 + its Fable review.\n\nFold in SW-6349 findings 2-4 (docs/reviews/SW-6349-cache-stages-1-2.md): records carry no namespace-list questions and an entry written after a replay holds only the elaborated part's questions; --verify-cache gives no E-CACHE-STALE when the fresh check fails or can't be recorded, and never sees a session where earlier proofs were replayed; missing tests for an included file, two jobs, verify mode per fixture. Starts after SW-6350.\n\nOrchestrator's call, 9 Dec: the recorder costs +4% on a cached check (kernel mark alone +0.7%, under the 2% gate); kept on by default while in shadow so real edits give counts for stage 4; revisit at stage 4 (lists inside the record/entry should cut the 0.7 s of 906 file writes). Fable review SW-6353 before merge (kernel crate change).",
+      "body": "D4024 (Matt 8 Dec): overnight after stage 2 + its Fable review.\n\nFold in SW-6349 findings 2-4 (docs/reviews/SW-6349-cache-stages-1-2.md): records carry no namespace-list questions and an entry written after a replay holds only the elaborated part's questions; --verify-cache gives no E-CACHE-STALE when the fresh check fails or can't be recorded, and never sees a session where earlier proofs were replayed; missing tests for an included file, two jobs, verify mode per fixture. Starts after SW-6350.\n\nOrchestrator's call, 9 Dec: the recorder costs +4% on a cached check (kernel mark alone +0.7%, under the 2% gate); kept on by default while in shadow so real edits give counts for stage 4; revisit at stage 4 (lists inside the record/entry should cut the 0.7 s of 906 file writes). Fable review SW-6353 before merge (kernel crate change).\n\nSW-6353 review (9 Dec): merge after fixes 1-3 (fingerprint covers only status/item_defs/diag text, so a changed generated default counts agree; declaration answer misses parameter names; 0..def_count loops with g.def are unrecorded scans), each with its probe as a test, SHADOW_FORMAT bumped. Also before the counting period: 4 (net walks data/rows), 5 (row M). Smaller items -> SW-6354. Orchestrator: held unmerged; fixes on this branch after SW-6337 (one build lane).",
       "created": "2026-12-08",
       "updated": "2026-12-09",
       "commits": []
@@ -48847,12 +48847,30 @@
     {
       "id": 6353,
       "title": "[Fable paper] Review cache stage 3 (SW-6332, lane/SW-6332 170ff0b9b) before merge: the accessor list against cache-end-state.md §4.3 (missed reads, exact vs coarse, self-reads answered as at component start, the net), the kernel crate's read mark (crates/core env.rs: does it leave acceptance and hashing untouched; Cell stamps under --jobs), verify-cache's new E-CACHE-STALE rules, shadow compare soundness (would a differ ever go uncounted?)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:review",
         "impact:high"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": [
+        "3ac739897"
+      ]
+    },
+    {
+      "id": 6354,
+      "title": "[Sonnet] Cache shadow small fixes (SW-6353 findings 7-12): Def Clone copies the read stamp; unproved_count/builtins/registry unmarked; start_reads replaces silently; verify-cache counter for records found but not compared; helper_keys/time_skips notes; answers computed at finish not at read; written counter / unchanged-list shortcut not firing; source-level accessor test; stop recording on unwind (docs/reviews/SW-6353-cache-stage-3.md)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "performance",
       "body": "",
