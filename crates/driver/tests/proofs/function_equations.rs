@@ -469,7 +469,7 @@ fn branch_equations() {
             ),
             (
                 "firstBig.eq2.false",
-                "(x: Nat) → (rest: List Nat) → (big: (10 <= x) = False) → \
+                "(x: Nat) → (rest: List Nat) → (big: (10 ≤ x) = False) → \
                  firstBig [x, ..rest] = firstBig rest",
             ),
             (
@@ -1287,7 +1287,7 @@ def point: Nat := Nat.partitionPoint (low := 0) (high := 10) (n => n < 4)
     with_source(PLAIN_IF.to_string(), |s| {
         let got = generated(s, "countDown.eq2.ifFalse");
         assert!(
-            got.contains("(a <= b) = False"),
+            got.contains("(a ≤ b) = False"),
             "the else case's premise is the Bool test: {got}"
         );
         assert!(!got.contains('¬'), "no negated proposition: {got}");
