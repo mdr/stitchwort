@@ -49122,7 +49122,7 @@
     {
       "id": 6368,
       "title": "[Sonnet] Export the proof-record unit prefix \"pr.\" from elab (UNIT_PREFIX in crates/elab/src/cache/proof_record.rs) and use it in check_cache.rs entries_kept, so the two cannot drift (SW-6366 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -49319,7 +49319,7 @@
     {
       "id": 6379,
       "title": "[Sonnet] Cache shadow: decreasing_equations finds f.%step/f.%unfoldStep by searching every definition by name (equations.rs ~2239); use a keyed lookup (a name index next to DeclPaths). Removes 2 of day 7's last 6 scans (SW-6372 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
