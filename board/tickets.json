@@ -49199,7 +49199,7 @@
     {
       "id": 6372,
       "title": "[Opus] Cache shadow: remaining scans on day 7 (50 of 927 lists): interfaces.rs:1699 instance hints (23; build hints lazily), time.rs:1403 (5), congruence.rs:93 (5), goals.rs:640 default dictionaries memo (4), interfaces.rs:2647 (4), equation_notes.rs:205 (4), records.rs:1019 (3), decreasing/plain.rs:847 (2); add an Ask::Opaque test and a between-session test (SW-6360 findings)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
