@@ -343,3 +343,134 @@ fn without_a_cache_no_record_is_read() {
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&cache);
 }
+
+// ---- Library files a record's key covers (SW-6361) ----
+
+/// A library of two files: `Near.sw`, which `P.Proofs` uses, and
+/// `Far.sw`, which only `P.Extra` does.
+fn near_and_far(near: &str) -> [(&'static str, String); 2] {
+    [
+        ("Near.sw", near.to_string()),
+        (
+            "Far.sw",
+            "def Nat.farTriple (n: Nat): Nat := n + n + n\n".to_string(),
+        ),
+    ]
+}
+
+const NEAR: &str = "def Nat.nearDouble (n: Nat): Nat := n + n\n";
+
+/// `P.Extra` loads `Far.sw`; `P.Proofs` reaches only `Near.sw`. `Extra`
+/// sorts first, so a check of the whole project has `Far.sw` loaded while
+/// `Proofs`'s proofs are checked.
+fn reach_project(name: &str, proofs: &str) -> PathBuf {
+    temp_project(
+        name,
+        &[
+            (
+                "src/P/Extra.sw",
+                "namespace P.Extra\n\nimport Std (Nat)\n\ndef tripled: Nat := Nat.farTriple 2\n",
+            ),
+            ("src/P/Proofs.sw", proofs),
+        ],
+    )
+}
+
+const REACH_PROOFS: &str = "namespace P.Proofs
+
+import Std (Nat)
+
+theorem four: Nat.nearDouble 2 = 4 := byComputing
+
+theorem six: Nat.nearDouble 3 = 6 := byComputing
+";
+
+/// `target` of the project at `dir`, its library `library`, through the
+/// cache in `cache` if there is one, without navigation: the dump (with
+/// the diagnostics), the statistics and the library files loaded.
+fn run_reach(
+    library: &[(&str, String)],
+    dir: &Path,
+    names: &[&str],
+    cache: Option<&Path>,
+) -> (String, Stats, Vec<String>) {
+    let files: Vec<(&str, &str)> = library.iter().map(|(p, t)| (*p, t.as_str())).collect();
+    with_stack(STACK, || {
+        let mut session = Session::with_library_files(&files, false, false).expect("a session");
+        if let Some(cache) = cache {
+            session.use_check_cache(cache);
+        }
+        let result = session.load_project(
+            &DiskFiles {
+                root: dir.to_path_buf(),
+            },
+            "p",
+            &target(names),
+        );
+        let mut dump = canonical_dump(&session.elab);
+        let diagnostics = match &result {
+            Ok(_) => session.warnings.clone(),
+            Err(ds) => ds.clone(),
+        };
+        dump.push_str(&format!("accepted {}\n", result.is_ok()));
+        for d in &diagnostics {
+            dump.push_str(&render(&session.sources, d, false));
+        }
+        (
+            dump,
+            session.elab.check_cache_stats(),
+            session.elab.loaded_library_files(),
+        )
+    })
+}
+
+/// A record written in a session that also loaded a library file outside
+/// the namespace's reach (a whole-project check) is found in one that
+/// didn't (`check P.Proofs`, or a `--jobs` worker), and replays to what a
+/// check without the cache gives.
+#[test]
+fn a_record_is_found_in_a_session_that_loaded_fewer_library_files() {
+    let library = near_and_far(NEAR);
+    let dir = reach_project("reach-fewer", REACH_PROOFS);
+    let cache = temp_dir("reach-fewer-cache");
+    let (dump, cold, loaded) = run_reach(&library, &dir, &[], Some(&cache));
+    assert!(loaded.iter().any(|f| f == "Far.sw"), "{loaded:?}\n{dump}");
+    assert_eq!(proofs(&cold), (0, 2, 2), "{cold:?}");
+    // An edit that misses the namespace's entry but no proof's record.
+    let edited = format!("{REACH_PROOFS}\ntheorem eight: Nat.nearDouble 4 = 8 := byComputing\n");
+    write_file(&dir, "src/P/Proofs.sw", &edited);
+    let (fresh, _, _) = run_reach(&library, &dir, &["P.Proofs"], None);
+    let (warm, stats, loaded) = run_reach(&library, &dir, &["P.Proofs"], Some(&cache));
+    assert!(!loaded.iter().any(|f| f == "Far.sw"), "{loaded:?}");
+    assert_eq!(proofs(&stats), (2, 1, 1), "{stats:?}");
+    assert!(
+        warm == fresh,
+        "the cache changed the result: {}",
+        first_difference(&fresh, &warm)
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cache);
+}
+
+/// A change to a library file inside the reach misses every record, even
+/// one that changes no name (here, a comment).
+#[test]
+fn a_change_to_a_library_file_in_the_reach_misses_the_records() {
+    let dir = reach_project("reach-change", REACH_PROOFS);
+    let cache = temp_dir("reach-change-cache");
+    let (_, cold, _) = run_reach(&near_and_far(NEAR), &dir, &["P.Proofs"], Some(&cache));
+    assert_eq!(proofs(&cold), (0, 2, 2), "{cold:?}");
+    let edited = format!("{REACH_PROOFS}\ntheorem eight: Nat.nearDouble 4 = 8 := byComputing\n");
+    write_file(&dir, "src/P/Proofs.sw", &edited);
+    let library = near_and_far(&format!("-- Doubles.\n{NEAR}"));
+    let (fresh, _, _) = run_reach(&library, &dir, &["P.Proofs"], None);
+    let (warm, stats, _) = run_reach(&library, &dir, &["P.Proofs"], Some(&cache));
+    assert_eq!(proofs(&stats), (0, 3, 3), "{stats:?}");
+    assert!(
+        warm == fresh,
+        "the cache changed the result: {}",
+        first_difference(&fresh, &warm)
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cache);
+}

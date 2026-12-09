@@ -11,8 +11,8 @@
 //!
 //! **The key** (§4.4's coarse questions, the "blunt key"): the format, the
 //! modes, the build's library index; the namespace, its dependencies'
-//! digests (or keys) and imported names, the library files it loaded with
-//! their keys, its files' imports; the members' paths, file and parsed
+//! digests (or keys) and imported names, the library files it reaches
+//! (`library_reach`) with their keys, its files' imports; the members' paths, file and parsed
 //! source with positions measured from the component's start (so a comment
 //! that moves a token within it misses, and one above it doesn't), with
 //! the names their dependency pass found;
@@ -20,6 +20,42 @@
 //! running hash of everything checked before the component in check order
 //! but the proofs of such theorems (`note_checked_component`), with which of
 //! those are written above it in its file (`auto` reads that).
+//!
+//! **Why the reach, not the files loaded.** A `--jobs` worker and a session
+//! checking everything load different library files, and a key over the
+//! files loaded found no record across them (SW-6361). The key covers the
+//! namespace's reach instead (`set_library_reach`: the files its needs name,
+//! with the files those need, and its closure's reaches), a function of its
+//! syntax and its dependencies' alone. That is enough because elaborating a
+//! proof in a project namespace sees a library declaration only through the
+//! reach; every way it reads the library:
+//! - Name lookup resolves through the library index, which lists every
+//!   library name loaded or not (the build's index is in the key), so a name
+//!   means the same whatever is loaded; a name the proof writes is in its
+//!   needs (`note_library_use`), so its file is in the reach, and so are a
+//!   dot call's targets (`needed_roots`, `LibraryIndex::resolve_needs`).
+//! - `auto`'s candidates and decision procedures, walk lemmas and readings
+//!   are filtered by the reach (`auto::earlier_candidates`,
+//!   `auto::visible`) and sorted by path, so neither other loaded files
+//!   nor the order they loaded in count.
+//! - Instance search looks up the one instance of an interface for a type
+//!   (`interfaces.rs`, step 5), which the library declares beside the type
+//!   or the interface (`library::instances_beside`); both are in the reach
+//!   wherever the goal names them, since a library file's declarations name
+//!   only what its own needs reach. Congruence lemmas likewise sit beside
+//!   their function (`library::congruence_lemmas_beside`). Guessing an
+//!   instance from the expected type tries only those `auto::visible`
+//!   admits (`interfaces::unify_guessing_instance`).
+//! - The kernel unfolds only definitions a term names, so only what the
+//!   above reached; it never looks through the environment.
+//! - A file loaded part way through a proof (on demand, by a tactic) isn't
+//!   in the key, so such a proof isn't recorded (`encode_proof_record`
+//!   compares the count of loaded files). A record that names a declaration
+//!   of a file loaded outside the reach is refused at a hit where the file
+//!   isn't loaded (V2).
+//!
+//! The namespace entry relies on the same: its key names no library file,
+//! and its `PreOut::library` holds the reach.
 //!
 //! **What a record holds**: everything checking the proof wrote, measured
 //! from just after the statements: the kernel's new definitions (the
@@ -154,6 +190,9 @@ pub(crate) struct ProofPending {
     includes_from: usize,
     /// Replayed from a record: nothing to write.
     replayed: bool,
+    /// How many library files were loaded before the proofs: a proof that
+    /// loads one isn't recorded (the key covers only the reach).
+    library_loaded: usize,
     /// How many of the component's diagnostics came before its proofs
     /// (the statements'), which are made fresh at every run.
     skip: usize,
@@ -305,6 +344,7 @@ impl Elaborator {
             used_imports: self.scope.used_imports(),
             includes_from: self.unit.include_trace.borrow().len(),
             replayed: false,
+            library_loaded: self.loaded_library_files().len(),
             skip,
             found: None,
             warnings: RefCell::new(None),
@@ -538,10 +578,14 @@ impl Elaborator {
             }
         }
         k.end("dependencies");
-        let index = self.library_index();
-        for path in self.loaded_library_files() {
-            k.part(path.as_bytes());
-            let f = index.as_ref()?.files.iter().position(|f| f.path == path)?;
+        // The library files the namespace reaches, each with its key (its
+        // text and the keys of the files it needs), not those the session
+        // happens to have loaded: see "Why the reach" in the module doc.
+        let index = self.library_index()?;
+        let reach = module.library_reach.as_ref()?;
+        k.part(&(reach.len() as u64).to_le_bytes());
+        for &f in reach.iter() {
+            k.part(index.files[f].path.as_bytes());
             k.part(&self.library_key(f));
         }
         k.end("library files");
@@ -604,6 +648,9 @@ impl Elaborator {
         let defs = base..g.env.def_count();
         if g.env.data_count() != base_datas {
             return Err("a data type was declared".to_string());
+        }
+        if self.loaded_library_files().len() != pending.library_loaded {
+            return Err("a library file loaded part way through".to_string());
         }
         let member_paths: Vec<String> = (base..base + pending.statements)
             .map(|i| g.def(DefId(i)).path().to_string())
