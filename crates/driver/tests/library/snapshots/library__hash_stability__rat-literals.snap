@@ -44,7 +44,7 @@ Main.test "let-bound decimals follow their use" d25db829ea6e3c7b8a989eb949bf23c0
 Main.test "a numeral and a decimal default together" 9edc2057c30683621793b986d3ffe74968418ba06510479788c7f9a87d0a3c70
 Main.test "a negative decimal next to a Rat" ef340ef69ec1ce7dea66930bf77024ee0e678130c3fdec059428bf449b55c105
 Main.test "methods on decimals" 890cc3906bc37f5e07a7accdc13461aca8b53df266461517c2598b4e270a7520
-Main.test "a Set of Rats" e76736724372aeed077e9ddb5d567fa192f080d5e69554f561da90b7c298426f
+Main.test "a Set of Rats" 4c1dce0078a476cd12d93609076fb6928f1e46bffd78901aef945a050444e804
 Main.square 8897232d0b8bd724faab76e84451e4b3a9ec72a40aa74a2f3954bc3427d7347e
 Main.test "floor and ceil of a decimal" 11389fb6748752d4a79f1b2dcade34bc626c6a1077e1c128c53b2a779d098afc
 Main.test "trunc of a decimal" 0f2b1c8d65c0674afd2af15b65d43b85101ef00245319513c4171545e752d7ac

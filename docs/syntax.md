@@ -2191,9 +2191,7 @@ theorem Map.toListTimeBound ∀ (m: Map k v [ord := o]) (r: Map.Raw k v [ord := 
   argument, and `Quot.ind` and `Quot.sound` are proofs.
 - Std declares five times, all in `std/Map/Map.sw`: `Map.toList.time`
   (`2 * m.size + 5`), `Map.size.time` (5), and the three walks down a
-  tree, `Map.get.time`, `Map.insertQuot.time` and `Map.insertWithQuot.time`
-  (`Map.insert` and `Map.insertWith` are records around those helpers, whose
-  whole bodies are the lift, so their times are derived through them). A walk
+  tree, `Map.get.time`, `Map.insert.time` and `Map.insertWith.time`. A walk
   costs, per level of the tree (`Map.levels`: at most `3 * log2 (size + 1) +
   3` of them, since every tree is balanced), the largest cost of comparing
   the key with one of the map's keys (`Map.maxCost`; for `insertWith`, plus
