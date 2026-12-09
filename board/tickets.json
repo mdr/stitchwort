@@ -49521,7 +49521,7 @@
     {
       "id": 6389,
       "title": "[DeepSeek] codes::every_code_is_listed fails on main: E-CACHE-STALE, E-IMPORT and W-TEST-CORRUPT are missing from docs/codes/codes.txt (and their docs/codes entries if required); add them (SW-6305 finding)",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
