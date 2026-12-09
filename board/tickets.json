@@ -1,5 +1,5 @@
 {
-  "next": 6384,
+  "next": 6386,
   "tickets": [
     {
       "id": 47,
@@ -49310,7 +49310,7 @@
     {
       "id": 6378,
       "title": "[Opus] Hints for things in namespaces the module does not import: SW-6373 dropped them so output does not depend on the session; instead offer them from every project namespace in a fixed order (writing the full path makes the namespace a dependency), deterministic either way. Also guard alias_fits/alias_members_answer by the member's own auto::visible (SW-6373 findings)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -49321,7 +49321,11 @@
       "body": "",
       "created": "2026-12-09",
       "updated": "2026-12-09",
-      "commits": []
+      "commits": [
+        "1c4b0870f",
+        "330f168ce",
+        "2ac197543"
+      ]
     },
     {
       "id": 6379,
@@ -49417,6 +49421,38 @@
         "797c972d5",
         "320bcc1a5"
       ]
+    },
+    {
+      "id": 6384,
+      "title": "[Opus] hidden_extenders (E-UNKNOWN-FIELD 'ns adds T.f; import it', crates/elab/src/scope.rs) reads the session's loaded scope (all_extensions_of), so it may differ alone vs whole project; use SW-6378's project-index Ending question. Also guard alias_fits/alias_members_answer by the member's own auto::visible (left from SW-6378's title) (SW-6378 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6385,
+      "title": "[Sonnet] Field hints from unimported namespaces (SW-6378) also offer constructors, record fields and interface methods ending in .f: record each key's kind in the project sketch and offer only functions (SW-6378 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
     }
   ]
 }
