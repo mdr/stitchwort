@@ -49270,7 +49270,7 @@
     {
       "id": 6375,
       "title": "[Opus] Cache shadow: library definitions loaded inside a component drop off its list as its own output, and a session without them loaded answers them as absent; reproduce first. Also check library_interface_of hashes only names and kinds, not contents, and whether the coarse answer relying on it is intended (SW-6365 findings)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
