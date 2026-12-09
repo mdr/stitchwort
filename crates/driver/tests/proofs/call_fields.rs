@@ -48,6 +48,17 @@ def wrapFnToo (q: Quot Nat NatEq): Fn := { at = Quot.lift [b := Nat → Nat] (b 
 
 def q3: Quot Nat NatEq := Quot.mk 3
 
+-- A wrapped lift leaf in one branch of a `match`, twice under two names.
+def wrapCase (q: Quot Nat NatEq) (x: Nat): Fn :=
+  match x with
+    | Zero => { at = Quot.lift [b := Nat → Nat] (b => y => b) (a b h => rewrite h) q }
+    | Succ m => { at = y => m }
+
+def wrapCaseToo (q: Quot Nat NatEq) (x: Nat): Fn :=
+  match x with
+    | Zero => { at = Quot.lift [b := Nat → Nat] (b => y => b) (a b h => rewrite h) q }
+    | Succ m => { at = y => m }
+
 def countDown (x: Nat): Box
   decreasing x
 :=
@@ -422,6 +433,47 @@ fn a_folded_wrapped_lift_leaf_unfolds_to_be_taken_apart() {
         assert!(same_body, "two names for one body are equal (glue {glue})");
         assert!(by_eta, "the call is its fields' record (glue {glue})");
     }
+}
+
+/// Two definitions written alike with a wrapped lift leaf in a `match`
+/// branch, stuck on the `match`, are compared by their trees and equal,
+/// glued and unglued, and in the reference: a wrapped leaf doesn't stop a
+/// definition opening by tree (review SW-6376, finding 1).
+#[test]
+fn wrapped_lift_leaves_under_a_match_are_compared_by_tree() {
+    let session = loaded();
+    let g = &session.elab.ev();
+    // `f q x`, with `q` at level 0 and `x` at level 1.
+    let call = |name: &str| {
+        Term::App(
+            Term::App(
+                Term::Def(def(g, name)).into(),
+                Term::Var(1).into(),
+                Icit::Explicit,
+            )
+            .into(),
+            Term::Var(0).into(),
+            Icit::Explicit,
+        )
+    };
+    let env = [Value::var(0), Value::var(1)];
+    for glue in [true, false] {
+        g.machine.glue.set(glue);
+        let a = eval(g, &env, &call("wrapCase")).unwrap();
+        let b = eval(g, &env, &call("wrapCaseToo")).unwrap();
+        let same = stitchwort_core::value::conv(g, 2, &a, &b).unwrap();
+        g.machine.glue.set(false);
+        assert!(
+            same,
+            "alike trees are equal (glue {glue}): {a:?} against {b:?}"
+        );
+    }
+    let a = stitchwort_core::reference::eval(g, &env, &call("wrapCase")).unwrap();
+    let b = stitchwort_core::reference::eval(g, &env, &call("wrapCaseToo")).unwrap();
+    assert!(
+        stitchwort_core::reference::conv(g, 2, &a, &b).unwrap(),
+        "the reference agrees"
+    );
 }
 
 /// `countDown n`, with `n` the variable at level 0, as a metavariable's

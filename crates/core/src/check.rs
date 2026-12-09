@@ -2906,10 +2906,12 @@ fn install_group(
         Ok(bodies) => {
             for ((id, _), body) in members.iter().zip(bodies) {
                 let arity = g.env.def(*id).arity;
-                let lift_leaf =
-                    arity > 0 && crate::value::has_lift_leaf(&g.ev(), body.peel_lams(arity));
+                let tree = body.peel_lams(arity);
+                let lift_leaf = arity > 0 && crate::value::has_lift_leaf(&g.ev(), tree);
+                let bare_lift_leaf = arity > 0 && crate::value::has_bare_lift_leaf(tree);
                 let def = &mut g.env.defs_mut()[id.0];
                 def.lift_leaf = lift_leaf;
+                def.bare_lift_leaf = bare_lift_leaf;
                 def.recursive = def.group.as_ref().is_none_or(|group| group.len() > 1)
                     || body
                         .subterms()
@@ -3236,6 +3238,7 @@ fn push_marked_def(
         unfolding: Rc::default(),
         transparent: Rc::default(),
         lift_leaf: false,
+        bare_lift_leaf: false,
         recursive: true,
         export,
         validators: Vec::new(),

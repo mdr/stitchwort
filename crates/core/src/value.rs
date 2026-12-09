@@ -5061,6 +5061,26 @@ fn folds_on_lift(g: &Ev, id: DefId) -> bool {
 /// [`folds_on_lift`] looks for, and what the machine's tree walk treats as a
 /// case.
 pub(crate) fn has_lift_leaf(g: &Ev, tree: &Term) -> bool {
+    any_leaf(tree, |leaf| {
+        is_bare_lift(leaf) || next_wrapped_lift(g, leaf, 0).is_some()
+    })
+}
+
+/// Whether case tree `tree` has a bare `Quot.lift` leaf: a definition with
+/// one doesn't open by tree ([`opens_by_tree`]; `Def::bare_lift_leaf`).
+/// One with only wrapped leaves does, as before they folded: stuck on a
+/// `case`, it is compared by its tree; folded on a lift, it is unfolded.
+pub(crate) fn has_bare_lift_leaf(tree: &Term) -> bool {
+    any_leaf(tree, is_bare_lift)
+}
+
+fn is_bare_lift(leaf: &Term) -> bool {
+    matches!(leaf, Term::Quot(QuotForm::Lift, args, _, _) if args.len() == QuotForm::Lift.arity())
+}
+
+/// Whether some leaf of case tree `tree` (locations stripped) satisfies
+/// `test`.
+fn any_leaf(tree: &Term, test: impl Fn(&Term) -> bool) -> bool {
     let mut pending = vec![tree];
     while let Some(t) = pending.pop() {
         match t.strip_loc() {
@@ -5071,10 +5091,7 @@ pub(crate) fn has_lift_leaf(g: &Ev, tree: &Term) -> bool {
                 pending.extend(arms.iter().map(|a| &*a.body));
                 pending.push(default);
             }
-            Term::Quot(QuotForm::Lift, args, _, _) if args.len() == QuotForm::Lift.arity() => {
-                return true;
-            }
-            t @ Term::Ctor(..) if next_wrapped_lift(g, t, 0).is_some() => return true,
+            leaf if test(leaf) => return true,
             _ => {}
         }
     }
@@ -7123,7 +7140,7 @@ pub fn opens_by_tree(g: &Ev, value: &Value) -> bool {
     let def = g.def(*id);
     body_seen(g, *id).is_some()
         && !def.recursive
-        && !def.lift_leaf
+        && !def.bare_lift_leaf
         && !folds(g, *id)
         && def.arity > 0
         && spine.len() == def.arity
@@ -7196,7 +7213,7 @@ fn stuck_on_neutral(g: &Ev, value: &Value) -> Result<Option<(Head, Spine)>> {
         if spine.len() != def.arity
             || def.arity == 0
             || folds(g, *id)
-            || def.lift_leaf
+            || def.bare_lift_leaf
             || g.env.builtins().native(*id).is_some()
             || g.env.builtins().float_bound(*id)
         {
@@ -7244,7 +7261,7 @@ pub fn stuck_on_proof_index(g: &Ev, value: &Value) -> Option<(Value, Value, Valu
     if spine.len() != def.arity
         || def.arity == 0
         || folds(g, *id)
-        || def.lift_leaf
+        || def.bare_lift_leaf
         || def.proof
         || g.env.builtins().native(*id).is_some()
         || g.env.builtins().float_bound(*id)
