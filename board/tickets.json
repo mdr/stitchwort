@@ -49243,7 +49243,7 @@
     {
       "id": 6374,
       "title": "[Opus] Cache shadow: Ask::Made and equation definitions made on demand inside a component depend on check order, like SW-6365's time functions; reproduce (remove the first maker in one namespace) then mirror the library-product fix",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -49251,7 +49251,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Lane (Opus, 9 Dec): not reproduced. Ask::Made is noted only in ensure_equations_of; in a project check its callers run outside every component's recorder (namespace needs before the first component, library loads with the library stack non-empty, search/doc). A probe printing Made noted while reads::on() saw none in a two-namespace project (List.map.eq1 named in several components) or in Day07's 927 components under --verify-cache. The equations are made below every component's base, so read by path with one answer whoever made them. No fix; Ask::Made's doc says why (797c972d5).",
       "created": "2026-12-09",
       "updated": "2026-12-09",
       "commits": []
@@ -49399,7 +49399,7 @@
     {
       "id": 6383,
       "title": "[Sonnet] Check that on-demand library time functions (f.time, SW-6365) can never reach a caller of auto::visible; if one can, give them the same whole-project = alone treatment as equations (SW-6382 finding)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -49407,7 +49407,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Lane (Opus, 9 Dec): none can. A library time function is declared plain (never opaque, an instance, a reading or a walk lemma), isn't an equation (branch notes), and the by-key searches (dot hints, alias members) skip helper keys, which every time function is. Said in auto::visible's doc (797c972d5).",
       "created": "2026-12-09",
       "updated": "2026-12-09",
       "commits": []
