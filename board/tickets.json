@@ -1,5 +1,5 @@
 {
-  "next": 6402,
+  "next": 6403,
   "tickets": [
     {
       "id": 47,
@@ -49767,7 +49767,27 @@
     {
       "id": 6401,
       "title": "[Opus] Check cache: switch read-list reuse on — proofs, and definitions too: a declaration is reused when its text and the answers on its read list are unchanged (cache-end-state.md stages 4 and 5; Matt 9 Dec: smarter cache, no shadow stage)",
-      "status": "doing",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "performance",
+      "body": "Stage 4 (proofs by read list) on. Day 7, edit to Description.mentions: 26 of 28 proofs rechecked, 6.52 s -> 0 of 28, 0.69 s (measured, one run). Stage 5 (definitions) split to its own lane. Model result: Opus, needed a split (stage 5 larger than briefed), 30 min (est. 60)",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": [
+        "566418cc7",
+        "c74397800",
+        "5236da889"
+      ]
+    },
+    {
+      "id": 6402,
+      "title": "[Opus] Check cache stage 5 (D4023): definitions reused one at a time on their read lists, switched on: encode a component's whole result (types, instances, equations, time functions, tests, abilities, defaults, scope, module state) and replay it partway through a namespace; then a Fable review (cache-end-state.md stage 5; SW-6401 findings)",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [
