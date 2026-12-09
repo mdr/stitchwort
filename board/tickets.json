@@ -49489,7 +49489,7 @@
     {
       "id": 6387,
       "title": "[Sonnet] A failing test (stitchwort test) gets no 'helper here means App.helper, which hides Lib.helper' note; add SW-6327's hidden-import note to the test runner's failures (SW-6327 finding)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -49497,7 +49497,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Lane: failing test reports carry the hidden-import note (TestDecl.hidden_imports, cache FORMAT 56, test_files::a_failing_test_says_which_definition_hid_an_import). Moved to review.",
       "created": "2026-12-09",
       "updated": "2026-12-09",
       "commits": []
