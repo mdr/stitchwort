@@ -1,5 +1,5 @@
 {
-  "next": 6396,
+  "next": 6398,
   "tickets": [
     {
       "id": 47,
@@ -49270,7 +49270,7 @@
     {
       "id": 6375,
       "title": "[Opus] Cache shadow: library definitions loaded inside a component drop off its list as its own output, and a session without them loaded answers them as absent; reproduce first. Also check library_interface_of hashes only names and kinds, not contents, and whether the coarse answer relying on it is intended (SW-6365 findings)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -49278,10 +49278,14 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Finding 2 reproduced (scanned list hit after a library body edit) and fixed: coarse answer covers reach files' keys; SHADOW_FORMAT 9. Finding 1 not reproduced: library files load before components (probe on day 7: 0 loads under recording); load_library_file now notes a scan if it ever happens. Model result: Opus, worked, 26 min (est. 45)",
       "created": "2026-12-09",
       "updated": "2026-12-09",
-      "commits": []
+      "commits": [
+        "6b2d727ea",
+        "bece005d4",
+        "7105ab8be"
+      ]
     },
     {
       "id": 6376,
@@ -49654,6 +49658,38 @@
         "impact:low"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6396,
+      "title": "[Opus] Check cache: LibraryIndex::owner_of_path strips trailing parts until a library key matches; a project declaration whose path starts with a library key (e.g. an extension Std.List.x) could be taken for the library's by the fingerprint's library skip and the library-product test. Probe; fix if it reproduces (SW-6375 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6397,
+      "title": "[Opus] Check cache: load_needs resolves dot-call targets against what is already loaded while reach assumes nothing loaded, so a namespace may load a file outside its reach depending on order. Reproduce first (SW-6375 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-09",
       "updated": "2026-12-09",
