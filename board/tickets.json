@@ -49558,7 +49558,7 @@
     {
       "id": 6391,
       "title": "[Sonnet] Operator-mismatch message names the leaf's operator instead of the cause: x / 2 + -1 at Mod 7 says '+ works on Nat, Int, Float and Rat' though / caused it (g.numeric_only.unwrap_or(op)) (SW-6305 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
