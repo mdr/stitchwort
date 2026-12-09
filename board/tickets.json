@@ -49576,7 +49576,7 @@
     {
       "id": 6392,
       "title": "[Sonnet] Std cleanup: write numerals where std writes CommutativeRing.ofNat 2 or Mod.ofNat 3 at a known ring type, now numerals work there (D4002); terms unchanged where the instance is global (SW-6305 finding)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -49584,7 +49584,7 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "Sonnet lane: 31 Mod.sw test sites, Ring/Roots/Field/Sum tests and Day01, Spectrum now plain numerals; Ring/ lemma sites and wrapping/Mod 0/Mod 1 sites kept. Tests and hashes pass, no hash moved (7f95542ef).",
       "created": "2026-12-09",
       "updated": "2026-12-09",
       "commits": []
