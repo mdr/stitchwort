@@ -7112,7 +7112,11 @@ fn ignorable_arguments(cx: &Ctx, goal: &Value) -> Option<std::rc::Rc<[bool]>> {
     // A variable's own type can't mention it, so marking every type marks
     // each variable only by the others.
     for ty in &cx.types {
-        mark(ty)?;
+        for l in context_type_mentions(cx, ty)?.iter() {
+            if *l < level {
+                mentioned[*l] = true;
+            }
+        }
     }
     let ignorable: Vec<bool> = mentioned.iter().map(|m| !m).collect();
     // One entry per argument: the variables `fresh_meta` applies it to.
@@ -7126,6 +7130,174 @@ fn ignorable_arguments(cx: &Ctx, goal: &Value) -> Option<std::rc::Rc<[bool]>> {
             .map(|(l, _)| ignorable[l])
             .collect(),
     )
+}
+
+/// The levels of the variables the type `ty`, of a variable in `cx`, mentions
+/// read back folded, as [`ignorable_arguments`] reads it; `None` if it can't
+/// be read back.
+///
+/// Every `auto` argument reads back every type in scope, and a large one
+/// stays in scope for many: in day 7's `equationHolds`, the 37K-node
+/// equations `summed` and `same` were read back 142 times, 11M steps of
+/// 47M (SW-6337). So the answer for a large type is kept for the
+/// declaration (`Decl::context_mentions`) and given again for a type exactly
+/// like it ([`stitchwort_core::value::same_value`], which doesn't look
+/// through solutions) whose unknowns, and those of their solutions, are
+/// solved alike or not at all, as they were ([`unknowns_in`]): the
+/// read-back is then the same. (Kept only until any solution is taken
+/// back, the store's `meta_epoch`, an answer was never used again: every
+/// failed comparison takes some back.)
+fn context_type_mentions(cx: &Ctx, ty: &Value) -> Option<std::rc::Rc<[usize]>> {
+    use stitchwort_core::value::same_value;
+    // Smaller read-backs cost less than looking them up.
+    const KEPT_FROM_NODES: usize = 1_000;
+    // The types kept at once.
+    const KEPT: usize = 64;
+    let g = cx.g();
+    let still = |(m, was): &(usize, Option<Value>)| match (solution_of(cx, *m), was) {
+        (None, None) => true,
+        (Some(now), Some(was)) => same_value(&now, was),
+        _ => false,
+    };
+    {
+        let mut kept = cx.e.decl.context_mentions.borrow_mut();
+        if let Some(at) = kept
+            .iter()
+            .position(|entry| same_value(&entry.ty, ty) && entry.unknowns.iter().all(still))
+        {
+            // Last used last, so the one dropped when full is the least
+            // recently used.
+            let entry = kept.remove(at);
+            let levels = entry.levels.clone();
+            kept.push(entry);
+            return Some(levels);
+        }
+    }
+    let level = cx.level();
+    let term = quote_folded(&g, level, ty).ok()?;
+    let mut levels = Vec::new();
+    let mut nodes = 0usize;
+    for (t, binders) in term.subterms() {
+        nodes += 1;
+        if let Term::Var(i) | Term::Case(i, ..) | Term::NumCase(i, ..) = t
+            && *i >= binders
+            && *i - binders < level
+        {
+            levels.push(level - 1 - (*i - binders));
+        }
+    }
+    levels.sort_unstable();
+    levels.dedup();
+    let levels: std::rc::Rc<[usize]> = levels.into();
+    if nodes >= KEPT_FROM_NODES
+        && let Some(unknowns) = unknowns_in(cx, ty)
+    {
+        let mut kept = cx.e.decl.context_mentions.borrow_mut();
+        if kept.len() == KEPT {
+            kept.remove(0);
+        }
+        kept.push(crate::state::ContextMentions {
+            ty: ty.clone(),
+            unknowns,
+            levels: levels.clone(),
+        });
+    }
+    Some(levels)
+}
+
+/// The unknowns `v` holds, as the head of a stuck computation or in a
+/// closure's body, and those their solutions hold, and so on, each with its
+/// solution: what reading `v` back can depend on besides `v` itself. A
+/// call's unfolding isn't looked at: it is made from the call's arguments,
+/// which are. `None` for a captured continuation, which never reaches the
+/// checker.
+fn unknowns_in(cx: &Ctx, v: &Value) -> Option<Vec<(usize, Option<Value>)>> {
+    let mut found: Vec<(usize, Option<Value>)> = Vec::new();
+    let mut met: stitchwort_core::collections::HashSet<usize> = Default::default();
+    let mut roots = vec![v.clone()];
+    while let Some(root) = roots.pop() {
+        for m in unknowns_met(&root)? {
+            if met.insert(m) {
+                let solution = solution_of(cx, m);
+                roots.extend(solution.clone());
+                found.push((m, solution));
+            }
+        }
+    }
+    Some(found)
+}
+
+/// The solution of unknown `m`, if it has one; none for the erased
+/// placeholder (`ELIDED`) or an unknown since taken back with the
+/// attempt that made it, which aren't in the store.
+fn solution_of(cx: &Ctx, m: usize) -> Option<Value> {
+    if m < cx.metas().metas.borrow().len() {
+        cx.g().meta_solution(m)
+    } else {
+        None
+    }
+}
+
+/// The unknowns [`unknowns_in`] finds in `v` itself, not looking through
+/// solutions. Each shared part is looked at once.
+fn unknowns_met(v: &Value) -> Option<Vec<usize>> {
+    use stitchwort_core::value::Elim;
+    let mut seen: stitchwort_core::collections::HashSet<usize> = Default::default();
+    let mut values: Vec<&Value> = vec![v];
+    let mut bodies: Vec<&Term> = Vec::new();
+    let mut metas = Vec::new();
+    let at = |v: &Value| std::ptr::from_ref(v) as usize;
+    while let Some(v) = values.pop() {
+        if !seen.insert(at(v)) {
+            continue;
+        }
+        if let Value::Neutral(Head::Meta(m), _) = v {
+            metas.push(*m);
+        }
+        match v {
+            Value::Sort(_) | Value::Nat(_) | Value::Chars(_) | Value::Refl => {}
+            Value::Pi(_, _, dom, cod, _) => {
+                values.push(dom);
+                values.extend(cod.env.iter());
+                bodies.push(&cod.body);
+            }
+            Value::Lam(_, _, body, _) => {
+                values.extend(body.env.iter());
+                bodies.push(&body.body);
+            }
+            Value::Data(_, args) => values.extend(args.iter()),
+            Value::Ctor(_, _, fields) => values.extend(fields.iter()),
+            Value::NatAdd(_, x) => values.push(x),
+            Value::Eq(t, x, y) => values.extend([&**t, &**x, &**y]),
+            Value::Resumption(_) => return None,
+            Value::Neutral(_, spine) | Value::Call(_, spine, _) => {
+                for elim in spine.iter() {
+                    match elim {
+                        Elim::App(x, _) => values.push(x),
+                        Elim::J {
+                            motive, base, ends, ..
+                        } => {
+                            values.extend([&**motive, &**base]);
+                            if let Some(ends) = ends {
+                                values.extend([&ends.ty, &ends.x, &ends.y]);
+                            }
+                        }
+                        Elim::Proj(..) => {}
+                    }
+                }
+            }
+        }
+    }
+    let mut seen_bodies: stitchwort_core::collections::HashSet<usize> = Default::default();
+    for body in bodies {
+        if seen_bodies.insert(std::ptr::from_ref(body) as usize) {
+            metas.extend(body.subterms().filter_map(|(t, _)| match t {
+                Term::Meta(m) => Some(*m),
+                _ => None,
+            }));
+        }
+    }
+    Some(metas)
 }
 
 /// The name of the definition the application `term` calls, for a message

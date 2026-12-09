@@ -19,6 +19,7 @@ mod search_bench;
 mod search_match;
 mod std_index_cache;
 mod std_library;
+mod type_in_scope_cost;
 mod warning_pins;
 
 // About 12% less CPU on the from-source std checks than the system allocator

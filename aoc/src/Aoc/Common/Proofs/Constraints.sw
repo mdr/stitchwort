@@ -201,41 +201,6 @@ def removeAmong [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (variab
 def goneDomain [auto ordD: Ord d] (most: Bool) (all gone: Set d): Domain d :=
   if most then Within (all.difference gone) else Excluding gone
 
---| `removeNewly` with its two tests, whether anything is new and whether nothing would be left, as
---| arguments: a proof can split on them without computing the set operations they read.
-def removeNewlyPick [auto ordV: Ord v] [auto ordD: Ord d] (empty full: Bool) (store: Store v d)
-    (variable: v) (newly removed all: Set d):
-    Option (Store v d) :=
-  if empty then Some store
-  else if full then None
-  else
-    let gone := removed ∪ newly
-    let domain := if gone.size * 2 >= all.size then Within (all.difference gone) else Excluding gone
-    Some { store | domains = store.domains.insert variable domain, size = store.size - newly.size }
-
-theorem removeNewlyPicks ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d)
-    (variable: v) (newly removed all: Set d):
-    removeNewly store variable newly removed all
-      = removeNewlyPick newly.isEmpty (removed.size + newly.size == all.size) store variable newly removed all :=
-  byComputing
-
---| What `removeNewly` gives, by its two tests.
-theorem removeNewlyCases ∀ [auto ordV: Ord v] [auto ordD: Ord d] (empty full: Bool) (store next: Store v d)
-    (variable: v) (newly removed all: Set d)
-    (removing: removeNewlyPick empty full store variable newly removed all = Some next):
-    (empty = True ∧ next = store)
-      ∨ (empty = False
-        ∧ full = False
-        ∧ next
-          = { store |
-            domains = store.domains.insert variable
-              (goneDomain ((removed ∪ newly).size * 2 >= all.size) all (removed ∪ newly)),
-            size = store.size - newly.size
-          }) :=
-  match empty, full with
-    | True, _ => Inl (byComputing, (Option.someInjective removing).flipped)
-    | False, False => Inr (byComputing, byComputing, (Option.someInjective removing).flipped)
-
 theorem removeNewlyShape ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next: Store v d)
     (variable: v) (newly removed all: Set d)
     (removing: removeNewly store variable newly removed all = Some next):

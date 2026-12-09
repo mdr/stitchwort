@@ -1,5 +1,5 @@
 {
-  "next": 6353,
+  "next": 6358,
   "tickets": [
     {
       "id": 47,
@@ -48364,7 +48364,7 @@
     {
       "id": 6324,
       "title": "[Opus] removeNewlyCounted's plain proof still 94M steps / 7 s (SW-6314 got it from 44 s): share arithmetic atoms across calls in one declaration (4 calls × 4 atoms × 2 read-backs, 7.1M nodes), keep hypotheses' unfolded read-backs between matches in a scope (6M), rewrite nowLeft read-backs (2.9M); then revert removeNewlyPick/Picks/Cases/ShrunkCounted + count* lemmas to the plain proof (~1 s), statements unchanged (SW-6314 follow-up, Matt's acceptance)",
-      "status": "next",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -48372,9 +48372,9 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "SW-6325 (8 Dec): std helpers alone take the plain removeNewlyCounted 6.7 s -> 0.17 s (measured); re-measure after SW-6342 before doing these elaborator items.",
+      "body": "SW-6325 (8 Dec): std helpers alone take the plain removeNewlyCounted 6.7 s -> 0.17 s (measured); re-measure after SW-6342 before doing these elaborator items.\n\nClosed 9 Dec as superseded: SW-6342 (std helpers) + SW-6343 put removeNewlyCounted's plain proof at 154 ms (was 6.7 s plain); the elaborator items here are no longer needed for it.",
       "created": "2026-12-08",
-      "updated": "2026-12-08",
+      "updated": "2026-12-09",
       "commits": []
     },
     {
@@ -48500,7 +48500,7 @@
     {
       "id": 6332,
       "title": "[Opus] Cache stage 3 (docs/proposals/cache-end-state.md): the read recorder in shadow (exact read lists beside the blunt key, deciding nothing; would-hit counters; kernel accessor cost gate ~2%); Fable review. After SW-6331",
-      "status": "review",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -48508,7 +48508,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "D4024 (Matt 8 Dec): overnight after stage 2 + its Fable review.\n\nFold in SW-6349 findings 2-4 (docs/reviews/SW-6349-cache-stages-1-2.md): records carry no namespace-list questions and an entry written after a replay holds only the elaborated part's questions; --verify-cache gives no E-CACHE-STALE when the fresh check fails or can't be recorded, and never sees a session where earlier proofs were replayed; missing tests for an included file, two jobs, verify mode per fixture. Starts after SW-6350.\n\nLane notes (Opus, 9 Dec 2026, started 23:58, ~80 min to review):\n- Built: the read recorder (crates/elab/src/reads.rs) and read lists in shadow (crates/elab/src/cache/shadow.rs), one list per component of a project namespace, written beside the blunt key under unit `sh.{ns}.{item}`; counts in `check cache shadow: would_hit= agree= differ= replayed= would_miss= no_list= written= coarse= holes= ms=` (STITCHWORT_CACHE_DEBUG or --verify-cache; --jobs adds the workers' counts).\n- Kernel: a read mark on Env::def/data (per-declaration epoch stamp, not hashed; get_def/get_data for lookups by id); defs()/datas() note a scan. Changes nothing the kernel accepts; docs/core.md has a sentence. Cost alone +0.7% (recording on), under the 2% gate.\n- Whole recorder +4.1% on day 7's cold check with --no-project-cache; with the cache on, cold 22.0 -> 23.4 s, append 0.58 -> 0.64 s, a body edit 2.48 -> 2.60 s. Over the 2% that applied to the kernel mark: decision for Matt whether to keep it on by default while in shadow (perf log, 9 Dec).\n- Would-hit on day 7: append 32 (26 replayed, 6 agree), body edit 21 would hit (10 agree) and 10 miss; differ 0, holes 0 everywhere.\n- SW-6349 finding 3: verify gives E-CACHE-STALE for a kept record or entry a plain check would use (its checks pass) where checking now fails or can't be recorded; a record or entry whose files or dependencies changed is not called stale (that was a false alarm in the old compare too). Replayed sessions: the shadow compares every would-hit component checked after earlier replays (proof_record.rs module doc).\n- Tests: check_cache::shadow (8: rows D, N (SW-6327 probe), R, I, P, F, replayed+verify, damaged list), parallel::two_jobs_write_and_compare_read_lists; elab cache::/reads:: unit tests.\n",
+      "body": "D4024 (Matt 8 Dec): overnight after stage 2 + its Fable review.\n\nFold in SW-6349 findings 2-4 (docs/reviews/SW-6349-cache-stages-1-2.md): records carry no namespace-list questions and an entry written after a replay holds only the elaborated part's questions; --verify-cache gives no E-CACHE-STALE when the fresh check fails or can't be recorded, and never sees a session where earlier proofs were replayed; missing tests for an included file, two jobs, verify mode per fixture. Starts after SW-6350.\n\nOrchestrator's call, 9 Dec: the recorder costs +4% on a cached check (kernel mark alone +0.7%, under the 2% gate); kept on by default while in shadow so real edits give counts for stage 4; revisit at stage 4 (lists inside the record/entry should cut the 0.7 s of 906 file writes). Fable review SW-6353 before merge (kernel crate change).\n\nSW-6353 review (9 Dec): merge after fixes 1-3 (fingerprint covers only status/item_defs/diag text, so a changed generated default counts agree; declaration answer misses parameter names; 0..def_count loops with g.def are unrecorded scans), each with its probe as a test, SHADOW_FORMAT bumped. Also before the counting period: 4 (net walks data/rows), 5 (row M). Smaller items -> SW-6354. Orchestrator: held unmerged; fixes on this branch after SW-6337 (one build lane).",
       "created": "2026-12-08",
       "updated": "2026-12-09",
       "commits": []
@@ -48580,7 +48580,7 @@
     {
       "id": 6337,
       "title": "[Opus] equationHolds still 49.8M steps / 3.2 s after SW-6315 (target ~1 s): skip interfaces::refresh for a side with no unsolved unknowns in unifies_with_instances (~11.7M of the Between case's 37.9M); avoid the 6M of capped first tries by checking first whether a side is stuck on a ready dictionary's unknown; look at the other 9.8M (SW-6315 follow-up)",
-      "status": "next",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -48588,10 +48588,12 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Merged 9 Dec. Hotspot was ignorable_arguments re-reading 78K-node types 142x (10.8M); context_type_mentions memo (check.rs ~7135) reused when unknowns' solutions unchanged; shadow-checked 483 reuses, no diff. equationHolds 46.6M/2.89 s -> 36.0M/2.10 s; hashes unchanged on 12 examples; guard type_in_scope_cost. Leads 1-2 -> SW-6355 (hash risk). Model result: Opus, worked, 34 min (est. 45).",
       "created": "2026-12-08",
-      "updated": "2026-12-08",
-      "commits": []
+      "updated": "2026-12-09",
+      "commits": [
+        "85ee6ca6e"
+      ]
     },
     {
       "id": 6338,
@@ -48681,7 +48683,7 @@
     {
       "id": 6343,
       "title": "[Sonnet] AoC: removeNewly* back to the plain proofs (244e36ac2^), SW-6311's workaround definitions removed, statements unchanged, perf-log entry; after SW-6342 (closes SW-6314's acceptance, supersedes most of SW-6324)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -48689,10 +48691,12 @@
         "impact:medium"
       ],
       "epic": "aoc-common",
-      "body": "",
+      "body": "Merged 9 Dec. Only removeNewlyCounted needed restoring (SW-6314 had restored Shape/Admits). Plain 154 ms vs split total ~94 ms; kept plain. 10 workaround definitions removed. Model result: Sonnet, worked, 3 min (est. 30).",
       "created": "2026-12-08",
-      "updated": "2026-12-08",
-      "commits": []
+      "updated": "2026-12-09",
+      "commits": [
+        "174f6f0ab"
+      ]
     },
     {
       "id": 6344,
@@ -48840,6 +48844,88 @@
       "body": "",
       "created": "2026-12-08",
       "updated": "2026-12-08",
+      "commits": []
+    },
+    {
+      "id": 6353,
+      "title": "[Fable paper] Review cache stage 3 (SW-6332, lane/SW-6332 170ff0b9b) before merge: the accessor list against cache-end-state.md §4.3 (missed reads, exact vs coarse, self-reads answered as at component start, the net), the kernel crate's read mark (crates/core env.rs: does it leave acceptance and hashing untouched; Cell stamps under --jobs), verify-cache's new E-CACHE-STALE rules, shadow compare soundness (would a differ ever go uncounted?)",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:review",
+        "impact:high"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": [
+        "3ac739897"
+      ]
+    },
+    {
+      "id": 6354,
+      "title": "[Sonnet] Cache shadow small fixes (SW-6353 findings 7-12): Def Clone copies the read stamp; unproved_count/builtins/registry unmarked; start_reads replaces silently; verify-cache counter for records found but not compared; helper_keys/time_skips notes; answers computed at finish not at read; written counter / unchanged-list shortcut not firing; source-level accessor test; stop recording on unwind (docs/reviews/SW-6353-cache-stage-3.md)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6355,
+      "title": "[Opus] equationHolds leads 1-2 from SW-6337 (~11M of 36M steps): go straight to instance search when a side is stuck on a ready dictionary (skip the four 2M capped first tries) and skip refresh on a side with no unknowns; both may change which term solves a dictionary (Add.transport Place.iso vs Place.instAdd), so hashes may change: needs a D question to Matt (D3447 covers only hash-unchanged optimisations) with a hash-sweep measurement of how many hashes move",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:performance",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6356,
+      "title": "[Opus] Profile the kernel on examples/accept/large-type-in-scope-dictionaries.sw: 335 ms for one theorem (~40% of its time) (SW-6337 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:investigation",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6357,
+      "title": "[Sonnet] Tooling from SW-6337: a built-in per-call-site step report (like STITCHWORT_BIG_READBACK, for steps); docs/testing.md lines on timing one theorem (check --carry-over --only) and sampling a check run without &",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
       "commits": []
     }
   ]

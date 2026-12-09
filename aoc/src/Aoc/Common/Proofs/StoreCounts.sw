@@ -230,124 +230,6 @@ theorem countGone ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next: Store v
 
 --| Removing values from a variable declared `Among all`: as `narrowCounted`, with the removed
 --| values new ones, disjoint from those removed before.
---| Sums for `removeNewlyCounted`, over plain numbers so `arithmetic` never reads the store.
-theorem countKept ∀ (total sumBefore sumAfter atBefore atAfter: Nat)
-    (right: total = sumBefore)
-    (sums: sumAfter + atBefore = sumBefore + atAfter)
-    (b: atBefore = 0)
-    (a: atAfter = 0):
-    total = sumAfter :=
-  arithmetic [right, sums, b, a]
-
-theorem countShrunk ∀ (size sumBefore sumAfter atBefore atAfter allN removedN newlyN goneN leftN: Nat)
-    (right: size = sumBefore)
-    (sums: sumAfter + atBefore = sumBefore + atAfter)
-    (b: atBefore = allN - removedN)
-    (a: atAfter = allN - goneN)
-    (at: atBefore ≤ sumBefore)
-    (gone: goneN = removedN + newlyN)
-    (left: leftN + removedN = allN)
-    (most: newlyN ≤ leftN):
-    size - newlyN = sumAfter :=
-  arithmetic [right, sums, b, a, at, gone, left, most]
-
-theorem countShrinks ∀ (size sumBefore atBefore allN removedN newlyN leftN: Nat)
-    (right: size = sumBefore)
-    (at: atBefore ≤ sumBefore)
-    (b: atBefore = allN - removedN)
-    (positive: 1 ≤ newlyN)
-    (left: leftN + removedN = allN)
-    (most: newlyN ≤ leftN):
-    size - newlyN < size :=
-  arithmetic [right, at, b, positive, left, most]
-
-theorem lastValueLeft ∀ (allN removedN newlyN leftN: Nat)
-    (one: allN - removedN = 1)
-    (left: leftN + removedN = allN)
-    (most: newlyN ≤ leftN)
-    (positive: 1 ≤ newlyN):
-    removedN + newlyN = allN :=
-  arithmetic [one, left, most, positive]
-
-theorem sizeOfSome ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (x: v) (n: Nat)
-    (counted: store.count x = Some n):
-    sizeOf store x = n :=
-  rewrite counted
-
-theorem unboundedOfSome ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (x: v) (n: Nat)
-    (counted: store.count x = Some n):
-    unboundedOf store x = 0 :=
-  rewrite counted
-
---| The counters after `removeNewly` takes some values away and some are left.
-theorem removeNewlyShrunkCounted ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next: Store v d) (variable: v)
-    (newly removed all: Set d) (counted: store.Counted)
-    (member: variable ∈ store.variables)
-    (vx: store.values variable = Among all)
-    (subset: removed ⊆ all)
-    (newlyIn: ∀ (value ∈ newly) => value ∈ all ∧ Set.contains removed value = False)
-    (before: store.count variable = Some (all.size - removed.size))
-    (e: newly.isEmpty = False)
-    (s: (removed.size + newly.size == all.size) = False)
-    (madeNext: next
-      = { store |
-        domains = store.domains.insert variable
-          (goneDomain ((removed ∪ newly).size * 2 >= all.size) all (removed ∪ newly)),
-        size = store.size - newly.size
-      }):
-    next.Counted ∧ (next = store ∨ Store.Smaller next store) ∧ store.KeepsSettled next :=
-  let (unboundedRight, sizeRight) := counted
-  let (held, inNewly) := Set.memOfNotEmpty newly e
-  let atLeast := Set.sizePositive newly held inNewly
-  let gone := removed ∪ newly
-  let goneSize: gone.size = removed.size + newly.size := Set.sizeUnionDisjoint removed newly (key inRemoved =>
-    match c: newly.contains key with
-      | False => byComputing
-      | True => Void.impossible (Bool.falseNotTrue (Eq.trans (newlyIn key c).right.flipped inRemoved)))
-  let goneIn: gone ⊆ all := key inGone =>
-    match (Set.containsUnionIff removed key newly).forward inGone with
-      | Inl old => subset key old
-      | Inr new => (newlyIn key new).left
-  let left := Set.sizeDifferenceSubset all removed subset
-  let newlyLeft: newly ⊆ all.difference removed := key inN =>
-    (Set.containsDifferenceIff all key removed).backward (Both (newlyIn key inN).left (newlyIn key inN).right)
-  let atMost := Set.sizeSubset (all.difference removed) newly newlyLeft
-  let most := gone.size * 2 >= all.size
-  let shrunk: Store v d :=
-    { store | domains = store.domains.insert variable (goneDomain most all gone), size = store.size - newly.size }
-  let made: shrunk = next := madeNext.flipped
-  let (unboundedSums, sizeSums) :=
-    countedUpdate store shrunk variable member byComputing
-      (countOthers store shrunk variable (goneDomain most all gone) byComputing byComputing)
-  let nowLeft: shrunk.count variable = Some (all.size - gone.size) :=
-    countGone store shrunk variable most all gone goneIn vx byComputing byComputing
-  let sizeAt :=
-    List.memLeSumBy
-      (sizeOf store)
-      store.variables.toList
-      variable
-      ((Set.memToList store.variables variable).backward member)
-  let beforeSize: sizeOf store variable = all.size - removed.size := sizeOfSome store variable _ before
-  let beforeUnbounded: unboundedOf store variable = 0 := unboundedOfSome store variable _ before
-  let afterSize: sizeOf shrunk variable = all.size - gone.size := sizeOfSome shrunk variable _ nowLeft
-  let afterUnbounded: unboundedOf shrunk variable = 0 := unboundedOfSome shrunk variable _ nowLeft
-  rewrite <- made then
-    Both
-      (Both
-        (countKept _ _ _ _ _ unboundedRight unboundedSums beforeUnbounded afterUnbounded)
-        (countShrunk _ _ _ _ _ _ _ _ _ _ sizeRight sizeSums beforeSize afterSize sizeAt goneSize left atMost))
-      (Both
-        (Inr (Inr (Both byComputing (countShrinks _ _ _ _ _ _ _ sizeRight sizeAt beforeSize atLeast left atMost))))
-        (x settled =>
-          if here: x = variable then
-            let one: all.size - removed.size = 1 :=
-              Option.someInjective (Eq.trans before.flipped (rewrite <- here then settled))
-            Void.impossible (Nat.equalFalse _ _ s (lastValueLeft _ _ _ _ one left atMost atLeast))
-          else
-            Eq.trans
-              (countOthers store shrunk variable (goneDomain most all gone) byComputing byComputing x here)
-              settled))
-
 theorem removeNewlyCounted ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next: Store v d) (variable: v)
     (newly removed all: Set d) (counted: store.Counted)
     (member: variable ∈ store.variables)
@@ -357,12 +239,67 @@ theorem removeNewlyCounted ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next
     (before: store.count variable = Some (all.size - removed.size))
     (removing: removeNewly store variable newly removed all = Some next):
     next.Counted ∧ (next = store ∨ Store.Smaller next store) ∧ store.KeepsSettled next :=
-  let picked := Eq.trans (removeNewlyPicks store variable newly removed all).flipped removing
-  match removeNewlyCases _ _ store next variable newly removed all picked with
-    | Inl (_, same) => rewrite same then Both counted (Both (Inl byComputing) (x settled => settled))
-    | Inr (e, s, madeNext) =>
-      removeNewlyShrunkCounted store next variable newly removed all counted member vx subset newlyIn before e s
-          madeNext
+  let (unboundedRight, sizeRight) := counted
+  match e: newly.isEmpty with
+    | True =>
+      let same: next = store := (Option.someInjective removing).flipped
+      rewrite same then Both counted (Both (Inl byComputing) (x settled => settled))
+    | False =>
+      match s: removed.size + newly.size == all.size with
+        | False =>
+          let (held, inNewly) := Set.memOfNotEmpty newly e
+          let atLeast := Set.sizePositive newly held inNewly
+          let gone := removed ∪ newly
+          let goneSize: gone.size = removed.size + newly.size := Set.sizeUnionDisjoint removed newly (key inRemoved =>
+            match c: newly.contains key with
+              | False => byComputing
+              | True => Void.impossible (Bool.falseNotTrue (Eq.trans (newlyIn key c).right.flipped inRemoved)))
+          let goneIn: gone ⊆ all := key inGone =>
+            match (Set.containsUnionIff removed key newly).forward inGone with
+              | Inl old => subset key old
+              | Inr new => (newlyIn key new).left
+          let left := Set.sizeDifferenceSubset all removed subset
+          let newlyLeft: newly ⊆ all.difference removed := key inN =>
+            (Set.containsDifferenceIff all key removed).backward (Both (newlyIn key inN).left (newlyIn key inN).right)
+          let atMost := Set.sizeSubset (all.difference removed) newly newlyLeft
+          let most := gone.size * 2 >= all.size
+          let shrunk: Store v d := { store |
+            domains = store.domains.insert variable (goneDomain most all gone),
+            size = store.size - newly.size
+          }
+          let made: shrunk = next := Option.someInjective removing
+          let (unboundedSums, sizeSums) :=
+            countedUpdate store shrunk variable member byComputing
+              (countOthers store shrunk variable (goneDomain most all gone) byComputing byComputing)
+          let nowLeft: shrunk.count variable = Some (all.size - gone.size) :=
+            countGone store shrunk variable most all gone goneIn vx byComputing byComputing
+          let sizeAt :=
+            List.memLeSumBy
+              (sizeOf store)
+              store.variables.toList
+              variable
+              ((Set.memToList store.variables variable).backward member)
+          let beforeSize: sizeOf store variable = all.size - removed.size := rewrite before
+          let beforeUnbounded: unboundedOf store variable = 0 := rewrite before
+          let afterSize: sizeOf shrunk variable = all.size - gone.size := rewrite nowLeft
+          let afterUnbounded: unboundedOf shrunk variable = 0 := rewrite nowLeft
+          rewrite <- made then
+            Both
+              (Both
+                (arithmetic [unboundedSums, beforeUnbounded, afterUnbounded, unboundedRight])
+                (arithmetic [sizeSums, beforeSize, afterSize, sizeRight, sizeAt, goneSize, left, atMost]))
+              (Both
+                (Inr (Inr (Both byComputing (arithmetic [sizeRight, sizeAt, beforeSize, atLeast, left, atMost]))))
+                (x settled =>
+                  if here: x = variable then
+                    let one: all.size - removed.size = 1 :=
+                      Option.someInjective (Eq.trans before.flipped (rewrite <- here then settled))
+                    Void.impossible (Nat.equalFalse _ _ s (arithmetic [one, left, atMost, atLeast]))
+                  else
+                    Eq.trans
+                      (countOthers store shrunk variable (goneDomain most all gone) byComputing byComputing x here)
+                      settled))
+
 --| Every pruning keeps the counters right, and leaves the store as it was or lowers them.
 theorem Store.applyCounted ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next: Store v d) (p: Pruning v d)
     (wf: Store.WellFormed v d store) (counted: store.Counted)
