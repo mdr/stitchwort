@@ -2217,8 +2217,10 @@ impl Elaborator {
     /// on (loaded whatever the run) are taken from it; any other comes from
     /// the project's index, which is the same checked alone or whole: a
     /// definition written `T.f` in a namespace that doesn't declare `T`,
-    /// for a `T` with the target type's short name, in a namespace the
-    /// module could import ([`Self::may_import`]).
+    /// whose `T` is the target's type ([`Question::Extends`]), in a
+    /// namespace the module could import ([`Self::may_import`]).
+    ///
+    /// [`Question::Extends`]: crate::state::project_names::Question::Extends
     pub(crate) fn hidden_extenders(&self, target: &str) -> Vec<String> {
         let module = &self.unit.module;
         let Some(closure) = module.closure.as_deref() else {
@@ -2228,13 +2230,8 @@ impl Elaborator {
         let mut out = self.loaded_extenders(target, |ns| {
             Some(ns) == own || closure.iter().any(|c| c == ns)
         });
-        let Some((ty, f)) = target.rsplit_once('.') else {
-            return out;
-        };
-        let ty = short(ty);
-        for (ns, key) in self.session.project.extends(f) {
-            let written = &key[ns.len() + 1..key.len() - f.len() - 1];
-            if written == ty && self.may_import(&ns) {
+        for (ns, _) in self.session.project.extends(target) {
+            if self.may_import(&ns) {
                 out.push(ns);
             }
         }

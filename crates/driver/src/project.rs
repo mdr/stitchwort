@@ -1819,6 +1819,14 @@ fn analyse_units(
         })
         .collect();
     elab.set_project_typed(typed);
+    let extended: BTreeMap<String, Option<String>> = (0..namespaces.len())
+        .filter(|i| namespaces[*i].parse_errors.is_empty() && !namespaces[*i].files.is_empty())
+        .flat_map(|i| {
+            let files: Vec<&FileSketch> = sketches[i].iter().collect();
+            elab.namespace_extensions_of(&namespaces[i].name, &files)
+        })
+        .collect();
+    elab.set_project_extended(extended);
     let edges: Vec<Vec<Edge>> = (0..namespaces.len())
         .map(|i| {
             if namespaces[i].files.is_empty() {
