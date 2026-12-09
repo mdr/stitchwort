@@ -1293,36 +1293,6 @@ impl Elaborator {
         Ok((warnings, stamp.digest))
     }
 
-    /// For `check --verify-cache`, given a kept entry that holds but isn't
-    /// the one just made: whether the fresh check, encoded with the kept
-    /// entry's namespace-list questions, gives it byte for byte. Which
-    /// questions a check asks depends on what else its session had loaded
-    /// (a `--jobs` worker holds fewer namespaces than one session checking
-    /// them all), and either set is a valid record so long as its answers
-    /// hold, which `entry_holds` has asked; so a kept entry that differs
-    /// only there isn't stale.
-    fn same_but_questions(
-        &self,
-        kept: &[u8],
-        (ns, files, capture, warnings): (&str, &[SourceUnit], &Capture, &[Diagnostic]),
-        key: &Key,
-        salt: [u8; 16],
-    ) -> bool {
-        let Ok((_, _, body)) = open(kept, key, salt) else {
-            return false;
-        };
-        let file_ids: HashMap<String, FileId> = self
-            .namespace_file_names()
-            .into_iter()
-            .map(|(id, name)| (name, id))
-            .collect();
-        let Ok(head) = self.read_head(body, &file_ids) else {
-            return false;
-        };
-        (self.encode_namespace(ns, files, capture, &head.pre.questions, warnings, key, salt))
-            .is_ok_and(|(entry, ..)| entry == kept)
-    }
-
     /// Forgets project namespace `ns`'s digest: it is being checked again,
     /// and has none until its entry is written or replayed.
     pub(crate) fn forget_namespace_digest(&mut self, ns: &str) {
@@ -1739,14 +1709,7 @@ impl Elaborator {
                         store.write(unit, key, &entry);
                         self.session.cache_stats.namespace_written += 1;
                     } else if (store.read(unit, key)).is_some_and(|kept| {
-                        kept != entry
-                            && self.entry_holds(&kept, key, store.salt())
-                            && !self.same_but_questions(
-                                &kept,
-                                (ns, files, &capture, &cached),
-                                key,
-                                store.salt(),
-                            )
+                        kept != entry && self.entry_holds(&kept, key, store.salt())
                     }) {
                         // `check --verify-cache`: the entry a plain check
                         // would have replayed isn't what checking gives.
@@ -1969,11 +1932,12 @@ impl Elaborator {
 
     /// Stops recording the questions asked of the project's namespace list
     /// (`state::project_names`): those the namespace just elaborated asked,
-    /// with their answers. Writing its entry asks some more (which
-    /// extensions in scope are its own, `encode_extensions`), so they are
-    /// asked first.
+    /// with their answers. Writing the entry asks nothing more: which
+    /// extensions in scope are its own is kept with each one
+    /// (`own_extensions`), not asked of the list, since asking it of every
+    /// extension the session held made the questions depend on what else
+    /// was loaded (SW-6359).
     fn finish_recording(&self) -> Vec<(Question, Key)> {
-        let _ = self.own_extensions(false);
         self.session.project.take_recording().unwrap_or_default()
     }
 
@@ -4204,10 +4168,9 @@ impl Elaborator {
     /// has none), sorted.
     fn own_extensions(&self, library: bool) -> Vec<(&String, &String)> {
         let own = self.current_namespace().filter(|_| !library);
-        let mut extensions: Vec<(&String, &String)> = self
-            .scope
-            .all_extended()
-            .filter(|(k, _)| own.is_some() && self.longest_namespace(k, false).as_deref() == own)
+        let mut extensions: Vec<(&String, &String)> = (self.scope.all_extended())
+            .filter(|(_, _, ns)| own == Some(ns.as_str()))
+            .map(|(k, target, _)| (k, target))
             .collect();
         extensions.sort();
         extensions
@@ -5931,8 +5894,11 @@ impl Elaborator {
         for key in t.members {
             self.scope.mark_member(&key);
         }
+        // An entry holds only its own namespace's extensions
+        // (`own_extensions`).
+        let ns = self.current_namespace().unwrap_or_default().to_string();
         for (key, target) in t.extensions {
-            self.scope.add_extension(&key, &target);
+            self.scope.add_extension(&key, &target, &ns);
         }
         if let (Some(nav), Some(entry)) = (&self.present.nav, t.nav) {
             for (at, key, target, g, dot) in entry.refs {

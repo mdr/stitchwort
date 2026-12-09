@@ -54,8 +54,10 @@ pub(crate) enum Ask {
     Namespace(String),
     /// N: whether `k` is a member of its type's own declaration.
     Member(String),
-    /// N: the extensions of `target`.
-    Extensions(String),
+    /// N: the extensions of target `.0` that project namespace `.1`
+    /// declares (not every one the session holds, which depends on what
+    /// else it loaded).
+    Extensions(String, String),
     /// N: what extension `k` extends.
     Extended(String),
     /// N: whether `k` is a local definition's key.

@@ -187,8 +187,12 @@ pub struct Scope {
     /// have in the type's namespace (`P.Grid.probe`), the extensions' own
     /// keys (`P.Spec.Grid.probe`).
     extensions: Logged<String, Vec<String>>,
-    /// The reverse: an extension's key to the key it extends.
-    extended: Logged<String, String>,
+    /// The reverse: an extension's key to the key it extends, and the
+    /// project namespace that declared it. Which namespace that is comes
+    /// from the declaration, not from the namespace list, so deciding
+    /// which extensions a file sees asks nothing about namespaces it can't
+    /// see (SW-6359).
+    extended: Logged<String, (String, String)>,
     /// While a library file loads: its own index entries are out of the way,
     /// so it can declare the names the index promised.
     pub(crate) loading: Option<usize>,
@@ -648,10 +652,17 @@ impl Scope {
         ));
         asks.extend(keys(self.members.changed_since(at.members), Ask::Member));
         asks.extend(keys(self.std_root.changed_since(at.std_root), Ask::StdRoot));
-        asks.extend(keys(
-            self.extensions.changed_since(at.extensions),
-            Ask::Extensions,
-        ));
+        for (target, _) in self.extensions.changed_since(at.extensions) {
+            let mut by: Vec<&str> = (self.extensions.get(target).into_iter().flatten())
+                .filter_map(|k| self.extended.get(k.as_str()).map(|(_, ns)| ns.as_str()))
+                .collect();
+            by.sort();
+            by.dedup();
+            asks.extend(
+                by.into_iter()
+                    .map(|ns| Ask::Extensions(target.clone(), ns.to_string())),
+            );
+        }
         asks.extend(keys(
             self.extended.changed_since(at.extended),
             Ask::Extended,
@@ -701,9 +712,11 @@ impl Scope {
             ),
             Ask::Namespace(k) => flag(old(self.namespaces.changed_since(at.namespaces), k)?),
             Ask::Member(k) => flag(old(self.members.changed_since(at.members), k)?),
-            Ask::Extensions(t) => strs(old(self.extensions.changed_since(at.extensions), t)?),
+            Ask::Extensions(t, ns) => {
+                self.extensions_answer(old(self.extensions.changed_since(at.extensions), t)?, ns)
+            }
             Ask::Extended(k) => reads::answer_strs(
-                old(self.extended.changed_since(at.extended), k)?.map(String::as_str),
+                old(self.extended.changed_since(at.extended), k)?.map(|(t, _)| t.as_str()),
             ),
             _ => return None,
         })
@@ -748,9 +761,9 @@ impl Scope {
             Ask::Member(k) => {
                 reads::answer_of([&[u8::from(self.members.contains_key(k.as_str()))][..]])
             }
-            Ask::Extensions(t) => strs(self.extensions.get(t.as_str())),
+            Ask::Extensions(t, ns) => self.extensions_answer(self.extensions.get(t.as_str()), ns),
             Ask::Extended(k) => {
-                reads::answer_strs(self.extended.get(k.as_str()).map(String::as_str))
+                reads::answer_strs(self.extended.get(k.as_str()).map(|(t, _)| t.as_str()))
             }
             Ask::Import(file, x) => keyed(self.imports.get(*file).and_then(|t| t.get(x))),
             Ask::Wildcard(file, x) => keyed(self.wildcards.get(*file).and_then(|t| t.get(x))),
@@ -967,12 +980,14 @@ impl Scope {
     }
 
     /// Records that `key` is an extension standing for `target`, a key in
-    /// another namespace's type's namespace.
-    pub(crate) fn add_extension(&mut self, key: &str, target: &str) {
+    /// another namespace's type's namespace, declared by project namespace
+    /// `extender`.
+    pub(crate) fn add_extension(&mut self, key: &str, target: &str, extender: &str) {
         if self.extended.contains_key(key) {
             return;
         }
-        self.extended.insert(key.to_string(), target.to_string());
+        self.extended
+            .insert(key.to_string(), (target.to_string(), extender.to_string()));
         if !self
             .extensions
             .update(target, |keys| keys.push(key.to_string()))
@@ -982,23 +997,51 @@ impl Scope {
         }
     }
 
-    /// The extensions of `target`, by key.
-    pub(crate) fn extensions_of(&self, target: &str) -> &[String] {
-        self.note(|| Ask::Extensions(target.to_string()));
-        self.extensions.get(target).map_or(&[], Vec::as_slice)
+    /// The extensions of `target` that namespace `ns` declares, by key,
+    /// sorted. A session holds the extensions of every namespace it
+    /// loaded, whether or not the reader can see them; asking by
+    /// namespace keeps the question to the ones it can.
+    pub(crate) fn extensions_by(&self, target: &str, ns: &str) -> Vec<&String> {
+        self.note(|| Ask::Extensions(target.to_string(), ns.to_string()));
+        self.keys_by(self.extensions.get(target), ns)
+    }
+
+    /// Of `keys`, the extensions `ns` declares, sorted.
+    fn keys_by<'a>(&'a self, keys: Option<&'a Vec<String>>, ns: &str) -> Vec<&'a String> {
+        let mut by: Vec<&String> = (keys.into_iter().flatten())
+            .filter(|k| self.extended.get(k.as_str()).is_some_and(|(_, e)| e == ns))
+            .collect();
+        by.sort();
+        by
+    }
+
+    /// [`Ask::Extensions`]' answer, from `keys`, a target's extensions.
+    fn extensions_answer(&self, keys: Option<&Vec<String>>, ns: &str) -> [u8; 32] {
+        reads::answer_strs(self.keys_by(keys, ns).into_iter().map(String::as_str))
+    }
+
+    /// Every extension of `target`, by key, with the namespace that
+    /// declares it, whatever the reader sees: for an error's suggestions.
+    #[track_caller]
+    pub(crate) fn all_extensions_of(&self, target: &str) -> Vec<(&String, &str)> {
+        reads::note_scan();
+        (self.extensions.get(target).into_iter().flatten())
+            .filter_map(|k| Some((k, self.extended.get(k.as_str())?.1.as_str())))
+            .collect()
     }
 
     /// The key the extension `key` stands for, if it is one.
     pub(crate) fn extended(&self, key: &str) -> Option<&str> {
         self.note(|| Ask::Extended(key.to_string()));
-        self.extended.get(key).map(String::as_str)
+        self.extended.get(key).map(|(t, _)| t.as_str())
     }
 
-    /// Every extension and the key it stands for (for the check cache).
+    /// Every extension, with the key it stands for and the namespace that
+    /// declares it.
     #[track_caller]
-    pub(crate) fn all_extended(&self) -> impl Iterator<Item = (&String, &String)> {
+    pub(crate) fn all_extended(&self) -> impl Iterator<Item = (&String, &String, &String)> {
         reads::note_scan();
-        self.extended.iter()
+        self.extended.iter().map(|(k, (t, ns))| (k, t, ns))
     }
 
     /// Every key, for suggestions.
@@ -1032,7 +1075,7 @@ impl Scope {
         lines.extend(
             self.extended
                 .iter()
-                .map(|(k, target)| format!("extension {k} {target}")),
+                .map(|(k, (target, _))| format!("extension {k} {target}")),
         );
         lines.sort();
         for line in lines {
@@ -2121,26 +2164,21 @@ impl Elaborator {
     /// own, else the one from a namespace this file imports with `(..)`
     /// (imports aren't passed on). Two of those are ambiguous.
     pub(crate) fn visible_extension(&self, target: &str) -> Extension {
-        let all = self.scope.extensions_of(target);
-        if all.is_empty() || self.unit.loading_prelude {
+        if self.unit.loading_prelude {
             return Extension::Missing;
         }
-        let own = self.current_namespace();
-        let extender = |key: &str| self.longest_namespace(key, false);
-        if let Some(key) = all
-            .iter()
-            .find(|k| own.is_some() && extender(k).as_deref() == own)
+        if let Some(own) = self.current_namespace()
+            && let Some(key) = self.scope.extensions_by(target, own).first()
         {
-            return Extension::Found(key.clone());
+            return Extension::Found((*key).clone());
         }
         let file = self.current_file();
         self.scope.note(|| Ask::Extenders(file));
         let Some(imported) = self.scope.extenders.get(file) else {
             return Extension::Missing;
         };
-        let mut seen: Vec<String> = all
-            .iter()
-            .filter(|k| extender(k).is_some_and(|ns| imported.contains(&ns)))
+        let mut seen: Vec<String> = (imported.iter())
+            .flat_map(|ns| self.scope.extensions_by(target, ns))
             .cloned()
             .collect();
         match seen.len() {
@@ -2156,11 +2194,8 @@ impl Elaborator {
     /// The namespaces that add `target` to its type and that this file
     /// doesn't see, for suggesting an import.
     pub(crate) fn hidden_extenders(&self, target: &str) -> Vec<String> {
-        let mut out: Vec<String> = self
-            .scope
-            .extensions_of(target)
-            .iter()
-            .filter_map(|k| self.longest_namespace(k, false))
+        let mut out: Vec<String> = (self.scope.all_extensions_of(target).into_iter())
+            .map(|(_, ns)| ns.to_string())
             .collect();
         out.sort();
         out.dedup();
