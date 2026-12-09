@@ -1417,6 +1417,13 @@ impl<'a> Group<'a> {
         self.numeric_only.is_none() && operator_interfaces(cx)
     }
 
+    /// The operator an unsupported-type error names: the first that keeps
+    /// the group to the number types ([`Group::numeric_only`]), since it is
+    /// what refuses the type, or `op`, the operator the error points at.
+    fn unsupported_op(&self, op: &'static str) -> &'static str {
+        self.numeric_only.unwrap_or(op)
+    }
+
     /// Whether the group may be on `t`: [`Group::generic`]; or `t` is the
     /// library's `Rat`, which has `/` and negative literals too, and the
     /// group has no `%`; or `t` has a `CommutativeRing` instance, which has
@@ -1821,7 +1828,7 @@ fn group_with(
                     let title = if missing == Some("Neg") {
                         neg_title()
                     } else {
-                        operator_title(op)
+                        operator_title(g.unsupported_op(op))
                     };
                     let error = cx.error(
                         "E-TYPE-MISMATCH",
@@ -2297,7 +2304,7 @@ impl crate::queue::Check for NumberGroup {
             let title = if missing == Some("Neg") {
                 neg_title()
             } else {
-                operator_title(op)
+                operator_title(g.unsupported_op(op))
             };
             let error = cx.error(
                 "E-TYPE-MISMATCH",
@@ -2502,11 +2509,7 @@ fn unsupported_leaf(cx: &Ctx, g: &Group, i: usize, ty: &Value, why: Unsupported)
     let title = if missing == Some("Neg") {
         neg_title()
     } else {
-        let op = match g.leaves[i].op {
-            "+" | "*" | "<" | "<=" => g.numeric_only.unwrap_or(g.leaves[i].op),
-            op => op,
-        };
-        operator_title(op)
+        operator_title(g.unsupported_op(g.leaves[i].op))
     };
     let span = g.leaves[i].expr.span();
     let error = Diagnostic::error("E-TYPE-MISMATCH", title)

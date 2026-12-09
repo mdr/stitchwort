@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: `/` works on `Nat`, `Int`, `Float` and `Rat`
+   ╭─[ reject/operators-numeric-only-beside-add.sw:6:33 ]
+   │
+ 6 │ def adjust (x: Mod 7): Mod 7 := x / 2 + -1
+   │                                 ─────┬────  
+   │                                      ╰────── but `Mod 7` is expected here
+───╯
