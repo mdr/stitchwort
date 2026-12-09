@@ -733,6 +733,79 @@ fn an_entry_asks_nothing_of_extensions_it_cannot_see() {
     let _ = std::fs::remove_dir_all(&alone);
 }
 
+/// `Par.Use`'s read lists are the same bytes whether or not the session
+/// had loaded `Par.Ext`, which it doesn't import: the search for a decision
+/// procedure (`byDecision`) lists the candidates it can see, and asked
+/// about each declaration it sorted and filtered on the way, loaded ones
+/// it can't see too (SW-6362: day 7's `Common.Proofs` read
+/// `Day07.Description.%At%0` and `Std.Float.LessEq`).
+#[test]
+fn read_lists_do_not_name_declarations_a_namespace_cannot_see() {
+    let file = |ns: &str, imports: &[&str], body: &str| {
+        let mut text = format!("namespace Par.{ns}\nimport Std (Nat)\n");
+        for import in imports {
+            text.push_str(&format!("import {import}\n"));
+        }
+        (format!("src/Par/{ns}.sw"), format!("{text}\n{body}\n"))
+    };
+    let files = MemoryFiles {
+        files: [
+            ("stitchwort.yaml".to_string(), CONFIG.to_string()),
+            file(
+                "Ext",
+                &["Std (Float)"],
+                "type Blob = { size: Nat, weight: Float }\n\n\
+                 def Blob.heavier (a b: Blob): Bool := a.weight <= b.weight\n\n\
+                 def Blob.sizes (xs: List Blob): List Nat := xs.map .size",
+            ),
+            file("Use", &[], "theorem small: 3 < 5 := Std.byDecision"),
+        ]
+        .into_iter()
+        .collect(),
+        reversed: false,
+    };
+    let both = temp_dir("lists-both");
+    let all = check(&files, &Kept::Dir(both.clone()), 1, None, Load::Diagnostics);
+    assert!(all.report.starts_with("accepted true"), "{}", all.report);
+    let alone = salted_like(&both, "lists-alone");
+    let only_use = Target::Namespaces(vec!["Par.Use".to_string()]);
+    check_target(
+        &files,
+        &Kept::Dir(alone.clone()),
+        1,
+        None,
+        Load::Diagnostics,
+        &only_use,
+    );
+    // A list is its magic (8 bytes), the fingerprint of what checking gave
+    // (32; it can differ in what a session made on demand for the library,
+    // which is not a question) and then the questions with their answers,
+    // and a checksum of all of it (32).
+    let uses = |dir: &Path| -> Vec<(String, Vec<u8>)> {
+        entries(dir)
+            .into_iter()
+            .filter(|(name, _)| name.contains("Par.Use"))
+            .map(|(name, bytes)| {
+                if name.contains("-sh.") {
+                    let questions = bytes[40..bytes.len() - 32].to_vec();
+                    (name, questions)
+                } else {
+                    (name, bytes)
+                }
+            })
+            .collect()
+    };
+    let (from_both, from_alone) = (uses(&both), uses(&alone));
+    assert!(!from_both.is_empty(), "no list for Par.Use");
+    assert!(
+        from_both == from_alone,
+        "Par.Use's lists depend on Par.Ext being loaded:{}",
+        entry_diff(&from_both, &from_alone)
+    );
+    let _ = std::fs::remove_dir_all(&both);
+    let _ = std::fs::remove_dir_all(&alone);
+}
+
 /// Stage 2 (parallel-checking.md §10.4): theorems over four namespaces,
 /// `Par.Uses` and `Par.Side` both over `Par.Facts`, so that a worker that
 /// didn't check `Par.Facts` loads it from its entry without the proofs.

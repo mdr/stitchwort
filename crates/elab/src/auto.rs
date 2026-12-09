@@ -1681,6 +1681,22 @@ fn earlier_candidates(e: &Elaborator, first_def: usize, bootstrap: bool) -> Rc<[
         crate::reads::note_scan();
         return order.candidates.clone();
     }
+    // Sorting and filtering the namespaces' definitions below reads every
+    // one of them, each marked as a read of its own. Which definitions a
+    // namespace's range holds, and which library definitions are loaded,
+    // depends on the session (helpers made on demand, files another
+    // namespace needed), so those reads would put declarations on the list
+    // that the namespace can't see (SW-6362). The result is a scan, as a
+    // remembered one is above; the instances the search then tries are
+    // read one by one in `decision_procedures`.
+    crate::reads::note_scan();
+    let paused = e.kernel.env.pause_reads();
+    let found = earlier_candidates_unrecorded(e, first_def, bootstrap);
+    e.kernel.env.resume_reads(paused);
+    found
+}
+
+fn earlier_candidates_unrecorded(e: &Elaborator, first_def: usize, bootstrap: bool) -> Rc<[DefId]> {
     let g = &e.ev();
     // A library file's definition is a candidate only where the module
     // needs that file: what else the run loaded doesn't count (SW-1354).
