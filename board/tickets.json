@@ -48414,7 +48414,7 @@
     {
       "id": 6327,
       "title": "[Opus] A new definition silently hides a name brought in by import N (..) (no message), while a named import gives E-IMPORT-CLASH; in SW-6323's probe appending def helper changed an earlier unchanged def twice's meaning and made a theorem false without a word. Confirm intended; likely a warning or E-IMPORT-CLASH for (..) too (SW-6323 finding F3)",
-      "status": "next",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -48422,9 +48422,9 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Lane (Opus, 9 Dec 2026, 14:51-15:03): reproduced F3 exactly (E-REFL on twiceTwo after appending def helper; theorem twice 2 = 0 goes false->true silently; a test fails with only left/right). Behaviour is intended by D3671 (own defs win over (..) with no standing warning; errors say which hid which); the gap was that only E-TYPE-MISMATCH at the use got the note. Implemented D3671's note through the namespace's dependency graph (any error about meaning in a failed declaration notes uses of hiding definitions, nearest first, at most 3): examples/projects/reject/hidden-import-theorem. Options (a) E-IMPORT-CLASH for (..), (b) warning, (c) positional scope weighed in docs/proposals/import-shadowing.md; recommendation (d) as done, keep D3671; optional D question there to reopen D3671 with a hiding clause (rec: no, not now). Commit acfe6e643.",
       "created": "2026-12-08",
-      "updated": "2026-12-08",
+      "updated": "2026-12-09",
       "commits": []
     },
     {
