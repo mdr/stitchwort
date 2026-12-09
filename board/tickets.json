@@ -49540,7 +49540,7 @@
     {
       "id": 6390,
       "title": "[DeepSeek] The numeral-mismatch note 'a numeral can only be the prelude's Nat or Int' is stale since Fin, SafeNat, Rat and now CommutativeRing numerals (D4002); reword (e.g. 'a numeral is a number type's, or a CommutativeRing instance's ofNat') and re-record the ~10 reject snapshots (SW-6305 finding)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -49551,7 +49551,9 @@
       "body": "",
       "created": "2026-12-09",
       "updated": "2026-12-09",
-      "commits": []
+      "commits": [
+        "6f1419f3d"
+      ]
     },
     {
       "id": 6391,
