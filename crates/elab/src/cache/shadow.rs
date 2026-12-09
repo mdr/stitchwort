@@ -901,6 +901,22 @@ impl Elaborator {
         })
     }
 
+    /// Whether definition `id` is one the module can see, by `auto`'s rule
+    /// ([`crate::auto::visible`]): the module's own, those of the
+    /// namespaces it depends on, the library files it reaches, and the
+    /// prelude.
+    ///
+    /// The read mark stays off while the test runs: it reads declarations
+    /// by id ([`Elaborator::ev`]), and whether each is on a list is a fact
+    /// about what the session happened to load, not about the component
+    /// reading it, so those reads must not land on the component's list.
+    fn sees_def(&self, id: DefId) -> bool {
+        let paused = self.kernel.env.pause_reads();
+        let seen = crate::auto::visible(self, id);
+        self.kernel.env.resume_reads(paused);
+        seen
+    }
+
     /// [`Ask::Abilities`]' answer: those of the first `upto` abilities the
     /// module can see (`auto::visible` of the ability's `%res`), each with
     /// every field, its declarations by path, sorted.
@@ -917,11 +933,9 @@ impl Elaborator {
     fn abilities_answer(&self, upto: usize) -> Key {
         let g = &self.ev();
         let rows = self.tables.abilities.rows_unrecorded();
-        let paused = self.kernel.env.pause_reads();
         let seen: Vec<_> = (rows[..upto.min(rows.len())].iter())
-            .filter(|a| crate::auto::visible(self, a.res))
+            .filter(|a| self.sees_def(a.res))
             .collect();
-        self.kernel.env.resume_reads(paused);
         let mut answers: Vec<Vec<String>> = Vec::new();
         for a in seen {
             let mut parts = Vec::new();
@@ -997,22 +1011,17 @@ impl Elaborator {
     /// the module can see is opaque.
     fn opaque_answer(&self, below: usize) -> Key {
         let defs = self.kernel.env.defs();
-        let any = (0..below.min(defs.len()))
-            .any(|i| defs[i].opaque() && crate::auto::visible(self, DefId(i)));
+        let any = (0..below.min(defs.len())).any(|i| defs[i].opaque() && self.sees_def(DefId(i)));
         reads::answer_of([&[u8::from(any)][..]])
     }
 
     /// Whether `owner` names a definition the module can see
-    /// (`auto::visible`), read without recording: an alias, or one of its
-    /// functions.
+    /// ([`Self::sees_def`]): an alias, or one of its functions.
     pub(crate) fn alias_owner_visible(&self, owner: &str) -> bool {
         let Some((Global::Def(alias), _)) = self.scope.stored_unrecorded(owner) else {
             return false;
         };
-        let paused = self.kernel.env.pause_reads();
-        let seen = crate::auto::visible(self, *alias);
-        self.kernel.env.resume_reads(paused);
-        seen
+        self.sees_def(*alias)
     }
 
     /// The coarse question's answer (§4.4): everything the namespace
