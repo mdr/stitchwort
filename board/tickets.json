@@ -49620,7 +49620,7 @@
     {
       "id": 6394,
       "title": "[Sonnet] Hidden-name notes in a file with no namespace line read '`not` here means `not`'; say 'this file's `not`' instead, for import, (..) and default notes alike (SW-6388 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -49628,10 +49628,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Model result: DeepSeek, worked, 10 min (est. 15)",
       "created": "2026-12-09",
       "updated": "2026-12-09",
-      "commits": []
+      "commits": [
+        "eaeff7a50"
+      ]
     }
   ]
 }
