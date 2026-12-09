@@ -49558,7 +49558,7 @@
     {
       "id": 6391,
       "title": "[Sonnet] Operator-mismatch message names the leaf's operator instead of the cause: x / 2 + -1 at Mod 7 says '+ works on Nat, Int, Float and Rat' though / caused it (g.numeric_only.unwrap_or(op)) (SW-6305 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -49566,10 +49566,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Model result: DeepSeek, worked, 12 min (est. 15)",
       "created": "2026-12-09",
       "updated": "2026-12-09",
-      "commits": []
+      "commits": [
+        "0cdd70305"
+      ]
     },
     {
       "id": 6392,
