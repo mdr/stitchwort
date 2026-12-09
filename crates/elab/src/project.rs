@@ -16,7 +16,7 @@ use crate::module::{Ref, decl_refs};
 mod edges_tests;
 mod sketch;
 use crate::scope::{Qualifier, QualifierLevels, STD, WildcardSource, import_target, qualifier};
-pub use sketch::{FileSketch, ImportSketch, declared_in};
+pub use sketch::{FileSketch, ImportSketch, KeyKind, declared_in};
 
 /// One file of a module: its display name (project-relative path, for
 /// messages) and its syntax.
@@ -254,12 +254,13 @@ impl Elaborator {
         self.session.project.set_syntax_errors(errors);
     }
 
-    /// The keys each project namespace whose files parsed declares
-    /// ([`sketch::declared_in`], with the namespace), for doc links (call
-    /// with [`Self::set_project_names`]).
+    /// The keys each project namespace whose files parsed declares, with
+    /// what each names ([`sketch::declared_in`], with the namespace), for
+    /// doc links and the hints of an unknown field (call with
+    /// [`Self::set_project_names`]).
     pub fn set_project_declared(
         &mut self,
-        declared: BTreeMap<String, stitchwort_core::collections::HashSet<String>>,
+        declared: BTreeMap<String, stitchwort_core::collections::HashMap<String, KeyKind>>,
     ) {
         self.session.project.set_declared(declared);
     }
@@ -288,15 +289,22 @@ impl Elaborator {
     /// loaded, the index is the same whether the module is checked alone or
     /// with the whole project, so a note built from these is too.
     pub(crate) fn unimported(&self, found: Vec<(String, String)>) -> Vec<(String, String)> {
-        let module = &self.unit.module;
-        let Some(own) = module.namespace.as_deref() else {
-            return Vec::new();
-        };
-        let closure = module.closure.as_deref().unwrap_or(&[]);
         (found.into_iter())
-            .filter(|(ns, _)| ns != own && !closure.contains(ns) && !self.reaches(ns, own))
+            .filter(|(ns, _)| self.may_import(ns))
             .take(3)
             .collect()
+    }
+
+    /// Whether project namespace `ns` is one the module could start to
+    /// import: not its own, not one it depends on already, and not one
+    /// that depends on it (importing it would make a cycle).
+    pub(crate) fn may_import(&self, ns: &str) -> bool {
+        let module = &self.unit.module;
+        let Some(own) = module.namespace.as_deref() else {
+            return false;
+        };
+        let closure = module.closure.as_deref().unwrap_or(&[]);
+        ns != own && !closure.iter().any(|c| c == ns) && !self.reaches(ns, own)
     }
 
     /// Whether project namespace `from` uses `to`, directly or not.

@@ -1733,8 +1733,8 @@ fn alias_fits(
     // has tried.
     let mut candidates: Vec<(DefId, DefId, usize, String, String, bool)> = Vec::new();
     // With a name, to the read recorder one question, [`Ask::AliasMembers`]:
-    // the keys called that whose owner the module can see
-    // (`Elaborator::alias_members_before`). A key whose owner it can't see
+    // the keys called that which the module can see, as it can their owner
+    // (`Elaborator::alias_members_answer`). A key whose owner it can't see
     // is never a fit (its alias doesn't resolve below), so what is read of
     // it is left off the list, which would otherwise depend on what else
     // the session holds.
@@ -1754,6 +1754,11 @@ fn alias_fits(
             || owner.contains('%')
             || tried_namespaces.iter().any(|ns| ns == owner)
         {
+            continue;
+        }
+        // A function the module can't see is never offered, even of an
+        // alias it can: whether it is loaded depends on the run.
+        if name.is_some() && !cx.e.alias_owner_visible(key) {
             continue;
         }
         let seen = name.is_none() || cx.e.alias_owner_visible(owner);

@@ -1,5 +1,7 @@
 # expect-error: E-UNKNOWN-FIELD
 # `Till` doesn't import `Scanner.Spec`, so its `Barcode.extra` is offered for
 # `.extra` from the project's index, not from what the check loaded: the note
-# is the same checked alone as with the project (SW-6373, SW-6378).
+# is the same checked alone as with the project (SW-6373, SW-6378). The
+# record field `Receipt.extra` isn't offered: `|>` can't take a field
+# (SW-6385).
 sources: [src]

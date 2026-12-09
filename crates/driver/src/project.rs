@@ -8,7 +8,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use stitchwort_core::collections::{HashMap, HashSet};
-use stitchwort_elab::project::{Edge, FileSketch, PlanNamespace, SourceUnit, plan_theorems};
+use stitchwort_elab::project::{
+    Edge, FileSketch, KeyKind, PlanNamespace, SourceUnit, plan_theorems,
+};
 use stitchwort_syntax::ast::{Decl, Module, NamespaceDecl};
 use stitchwort_syntax::{
     Diagnostic, FileId, Severity, SourceMap, Span, parse_module_recovering, parse_namespace_line,
@@ -1548,7 +1550,7 @@ impl Scan {
             };
             (sketch.namespace.iter()).any(|(path, _)| hit(&path.text))
                 || sketch.names.iter().any(|n| hit(n))
-                || sketch.declared.iter().any(|n| hit(n))
+                || sketch.declared.iter().any(|(n, _)| hit(n))
                 || (sketch.things.iter()).any(|(n, _)| hit(&n.text))
         })
     }
@@ -1793,13 +1795,13 @@ fn analyse_units(
         })
         .collect();
     elab.set_project_names(names);
-    let declared: BTreeMap<String, HashSet<String>> = (0..namespaces.len())
+    let declared: BTreeMap<String, HashMap<String, KeyKind>> = (0..namespaces.len())
         .filter(|i| namespaces[*i].parse_errors.is_empty())
         .map(|i| {
             let name = &namespaces[i].name;
             let keys = (sketches[i].iter())
                 .flat_map(|s| &s.declared)
-                .map(|k| format!("{name}.{k}"))
+                .map(|(k, kind)| (format!("{name}.{k}"), *kind))
                 .collect();
             (name.clone(), keys)
         })

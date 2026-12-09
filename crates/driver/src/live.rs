@@ -1200,7 +1200,8 @@ impl LiveProject {
         (self.texts.keys()).any(|path| {
             self.namespace_of(path) == Some(namespace)
                 && self.sketches.get(path).is_none_or(|sketch| {
-                    (sketch.declared.iter().chain(&sketch.names)).any(|k| first_of(k))
+                    (sketch.declared.iter().map(|(k, _)| k).chain(&sketch.names))
+                        .any(|k| first_of(k))
                 })
         })
     }

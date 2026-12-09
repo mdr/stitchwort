@@ -1,0 +1,5 @@
+# expect-error: E-UNKNOWN-FIELD
+# `Area` adds `Shape.area`, and `Draw` doesn't import it: the note naming it
+# comes from the project's index, so it is the same whether `Draw` is checked
+# alone or with the project (SW-6384).
+sources: [src]

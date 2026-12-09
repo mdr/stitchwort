@@ -152,7 +152,7 @@ impl Elaborator {
         if home.is_some() {
             for (ns, keys) in self.session.project.for_doc_links().all_declared() {
                 if unused(ns) {
-                    keys.iter().for_each(|key| consider(key));
+                    keys.keys().for_each(|key| consider(key));
                 }
             }
         }
@@ -223,9 +223,9 @@ impl Elaborator {
             .for_doc_links()
             .declared(ns)
             .is_some_and(|keys| {
-                keys.contains(key)
+                keys.contains_key(key)
                     || keys
-                        .iter()
+                        .keys()
                         .any(|k| k.strip_prefix(key).is_some_and(|r| r.starts_with('.')))
             })
     }
