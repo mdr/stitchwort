@@ -1,5 +1,5 @@
 {
-  "next": 6393,
+  "next": 6394,
   "tickets": [
     {
       "id": 47,
@@ -49489,7 +49489,7 @@
     {
       "id": 6387,
       "title": "[Sonnet] A failing test (stitchwort test) gets no 'helper here means App.helper, which hides Lib.helper' note; add SW-6327's hidden-import note to the test runner's failures (SW-6327 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -49497,10 +49497,14 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Model result: Sonnet, worked, 8 min (est. 30)",
       "created": "2026-12-09",
       "updated": "2026-12-09",
-      "commits": []
+      "commits": [
+        "4f6b1347f",
+        "7179b94b2",
+        "cf458c038"
+      ]
     },
     {
       "id": 6388,
@@ -49592,6 +49596,22 @@
         "1097f23f2",
         "6830960dc"
       ]
+    },
+    {
+      "id": 6393,
+      "title": "[Sonnet] Show test --json failure.notes (SW-6387's hidden-import note) in the editor extension and LSP test results",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "",
+      "created": "2026-12-09",
+      "updated": "2026-12-09",
+      "commits": []
     }
   ]
 }
