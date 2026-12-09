@@ -49685,7 +49685,7 @@
     {
       "id": 6397,
       "title": "[Opus] Check cache: load_needs resolves dot-call targets against what is already loaded while reach assumes nothing loaded, so a namespace may load a file outside its reach depending on order. Reproduce first (SW-6375 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
