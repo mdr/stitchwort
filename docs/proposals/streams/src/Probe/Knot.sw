@@ -99,7 +99,7 @@ test "day 8 agrees with the list" := ab.stream.take 300 == (grown ab.letters (st
 theorem funextBoxed ∀ (p: Prop) (a: Type) (u v: ProofBox p → a)
     (same: u = v):
     ((x: p) => u { proof = x }) = ((x: p) => v { proof = x }) :=
-  Eq.cong [b := p → a] (k => ((x: p) => k { proof = x })) same
+  Eq.cong (k => ((x: p) => k { proof = x })) same
 
 theorem funextProof ∀ (p: Prop) (a: Type) (f g: p → a) (h: ∀ (x: p) => f x = g x): f = g :=
   funextBoxed p a
