@@ -50721,15 +50721,15 @@
     {
       "id": 6447,
       "title": "Lints can't read source text, so L-ARROW-LIST and L-COMPREHENSION show template comprehensions (p in xs) instead of the program's names: give lints the source spans/text so hints quote real expressions (found in SW-6446)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6447",
       "labels": [
         "kind:improvement",
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "10 Dec 23:02: overnight Sonnet lane (est. 40 min).",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
