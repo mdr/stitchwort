@@ -50421,7 +50421,7 @@
     {
       "id": 6434,
       "title": "[Sonnet] Functor/Monad stage 2: generic functions and lemmas from the laws (lawful-monad.md §5/§6; check the traverse name against Result.traverse; don't spend mapIn/flatMapIn/Traverse)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6434",
       "labels": [
