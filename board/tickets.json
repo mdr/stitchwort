@@ -1,5 +1,5 @@
 {
-  "next": 6422,
+  "next": 6424,
   "tickets": [
     {
       "id": 47,
@@ -50151,6 +50151,38 @@
     {
       "id": 6421,
       "title": "[Sonnet] rewrite's decision carrier (rewrite.rs has_decision/carried) only meets d.sound a as a projection; a goal read back with the accessor call folded (Decidable.sound p d x) presumably fails as match did before SW-2708: probe, then reuse Carry::with_calls (SW-2708 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6422,
+      "title": "[Opus] Equations between types: Eq.flipped (and likely Eq.trans, congruence lemmas) take their type in Type, so h0.flipped and the elaborator's own Eq.flipped sites (dot.rs, calc.rs, rewrite.rs, rewrite/under.rs, reading.rs) refuse equations between types with E-UNIVERSE; share SW-5721's J-based flipped_equation helper, or decide on universe polymorphism (design question first) (SW-5721 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6423,
+      "title": "[Sonnet] byFacts doesn't take apart a constructor equation on an erased (type) field: h: MkH Bool = MkH Nat with MkH (t: Type), goal Nat = Bool, gives E-FACTS (field_equations in cases.rs skips erased fields) (SW-5721 finding)",
       "status": "backlog",
       "agent": "",
       "where": "",
