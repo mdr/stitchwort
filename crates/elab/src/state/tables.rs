@@ -1231,6 +1231,8 @@ mod tests {
                 &[
                     "cache/shadow.rs",
                     "equations.rs",
+                    "lib.rs",
+                    "reading.rs",
                     "state/tables.rs",
                     "state/table.rs",
                 ],

@@ -2173,6 +2173,15 @@ impl Elaborator {
                             .map(|(h, at)| eval(g, &env[..*at], h))
                             .collect::<Res<_>>()?;
                         let concl = eval(g, &env, &conclusion)?;
+                        // A conclusion that is one of the candidate's own
+                        // variables (an eliminator's `goal`) takes any
+                        // pattern's: no match, as for the other places below.
+                        if let Value::Neutral(Head::Meta(m), s) = force(g, concl.clone())?
+                            && s.is_empty()
+                            && opened.contains(&m)
+                        {
+                            return Ok(None);
+                        }
                         let mut same =
                             reordered(g, &pattern.value, &pattern.opened_params, &theirs, &concl)?;
                         if !same && !implicit_params.is_empty() {

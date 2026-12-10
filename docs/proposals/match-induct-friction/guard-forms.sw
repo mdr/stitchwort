@@ -34,11 +34,11 @@ def withoutI (behind rest: List Kind): List Kind := match rest with
     if isComma comma && isCloser closer && hasItem behind then withoutI [closer, ..behind] after
     else withoutI [comma, ..behind] [closer, ..after]
 
-theorem a ∀ (behind rest: List Kind): withoutR behind rest = withoutR behind rest := match induct (withoutR behind
-    rest) with ?
+theorem a ∀ (behind rest: List Kind): withoutR behind rest = withoutR behind rest :=
+  match induct (withoutR behind rest) with ?
 
-theorem b ∀ (behind rest: List Kind): withoutP behind rest = withoutP behind rest := match induct (withoutP behind
-    rest) with ?
+theorem b ∀ (behind rest: List Kind): withoutP behind rest = withoutP behind rest :=
+  match induct (withoutP behind rest) with ?
 
-theorem c ∀ (behind rest: List Kind): withoutI behind rest = withoutI behind rest := match induct (withoutI behind
-    rest) with ?
+theorem c ∀ (behind rest: List Kind): withoutI behind rest = withoutI behind rest :=
+  match induct (withoutI behind rest) with ?

@@ -1163,11 +1163,6 @@ const $Std$dShow$descapeChars = (v0, v1) => {
 };
 const $Std$dShow$dquoteText = (v0) => textOfChars({ tag: "Cons", head: { tag: "MkChar", code: 34n }, tail: $Std$dList$dappend($Std$dShow$descapeChars({ tag: "MkChar", code: 34n }, $Std$dText$dtoList(v0)), { tag: "Cons", head: { tag: "MkChar", code: 34n }, tail: { tag: "Nil" } }) });
 const $Std$dText$dinstShow = { toText: $Std$dText$dtoText, toSource: $Std$dShow$dquoteText };
-const $Std$dEmpty$dabsurd = (v1) => {
-  switch (v1.tag) {
-  }
-  throw new Error("unreachable");
-};
 const $Std$dList$dmap = (v1, v2, v4, v5) => {
   switch (v4.tag) {
     case "Nil": {
@@ -1214,6 +1209,11 @@ const $Std$dText$dtoNat = (t) => {
   return { tag: "Some", value: BigInt(t) };
 };
 const $Std$dText$dsplitList = (t, s) => listOf(t.split(encodeChar(s)));
+const $Std$dEmpty$dabsurd = (v1) => {
+  switch (v1.tag) {
+  }
+  throw new Error("unreachable");
+};
 const $Std$dFail$d$gelim = (v1, v2, v3) => {
   switch (v2.tag) {
     case "%stop": {

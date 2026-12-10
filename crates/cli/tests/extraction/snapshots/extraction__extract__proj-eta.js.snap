@@ -866,16 +866,6 @@ const $Std$dEffect$dRec$dx = (v1) => {
   }
   throw new Error("unreachable");
 };
-const $Std$dOmega$dEnv$dnats = (v0) => {
-  switch (v0.tag) {
-    case "MkEnv": {
-      const v1 = v0.nats;
-      const v2 = v0.ints;
-      return v1;
-    }
-  }
-  throw new Error("unreachable");
-};
 const $Std$dList$dmap$e = (v4, v5) => {
   let s4 = v4, s5 = v5;
   let h$ = null, l$ = null, k$ = null;
@@ -898,6 +888,16 @@ const $Std$dList$dmap$e = (v4, v5) => {
     }
     throw new Error("unreachable");
   }
+};
+const $Std$dOmega$dEnv$dnats = (v0) => {
+  switch (v0.tag) {
+    case "MkEnv": {
+      const v1 = v0.nats;
+      const v2 = v0.ints;
+      return v1;
+    }
+  }
+  throw new Error("unreachable");
 };
 const $Std$dRing$dEnv$dnats = (v0) => {
   switch (v0.tag) {

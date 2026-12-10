@@ -4,6 +4,8 @@
 //! the same definitions, and which ones are held is pinned, so a new native
 //! that matches on a record is a decision, not a surprise.
 
+use std::collections::BTreeSet;
+
 use stitchwort_core::term::Term;
 use stitchwort_core::value::{Value, conv, eval};
 use stitchwort_core::{DefId, Ev, reference};
@@ -109,11 +111,12 @@ fn the_float_operations_on_records_are_held() {
 
 /// The library's types with eta that weren't declared as records: eta by
 /// shape (D2499, stage 3), so that each one is a decision, not a surprise.
+/// Compared as sets: the order is only the order std's files load in.
 #[test]
 fn the_library_types_with_eta_by_shape() {
     let session = Session::eager();
     let g = &session.elab.ev();
-    let by_shape: Vec<String> = g
+    let by_shape: BTreeSet<String> = g
         .env
         .datas()
         .iter()
@@ -122,20 +125,23 @@ fn the_library_types_with_eta_by_shape() {
         .collect();
     assert_eq!(
         by_shape,
-        [
-            "Pair",
-            "Char",
-            "Text",
-            "Effect.SigMap",
-            "Effect.Rec",
-            "Omega.Env",
-            "Omega.Row",
-            "Abort",
-            "Ring.Env",
-            "Ring.Mono",
-            "Fail",
-            "Ring.REnv",
-            "Emit"
-        ]
+        BTreeSet::from(
+            [
+                "Pair",
+                "Char",
+                "Text",
+                "Effect.SigMap",
+                "Effect.Rec",
+                "Omega.Env",
+                "Omega.Row",
+                "Abort",
+                "Ring.Env",
+                "Ring.Mono",
+                "Fail",
+                "Ring.REnv",
+                "Emit"
+            ]
+            .map(String::from)
+        )
     );
 }

@@ -1160,27 +1160,9 @@ const $Std$dMap$dTree$dbuildFuel = (v2, v3, v4) => {
     }
   }
 };
-const $Std$dMap$dSpec$dcountOnto = (v2, v3) => {
-  let s2 = v2, s3 = v3;
-  for (;;) {
-    const v2 = s2, v3 = s3;
-    switch (v3.tag) {
-      case "Nil": {
-        return v2;
-      }
-      case "Cons": {
-        const v4 = v3.head;
-        const v5 = v3.tail;
-        s2 = (v2 + 1n);
-        s3 = v5;
-        continue;
-      }
-    }
-    throw new Error("unreachable");
-  }
-};
+const $Std$dMap$dSpec$dcountOnto = (v2, v3) => $Std$dList$dfoldLeft$e(v3, v2, ((v4) => ((v5) => (v4 + 1n))));
 const $Std$dMap$dSpec$dcountEntries = (v2) => $Std$dMap$dSpec$dcountOnto(0n, v2);
-const $Std$dMap$dRaw$dfromSorted = (v2, v3) => $Std$dPair$dfst($Std$dMap$dTree$dbuildFuel($Std$dMap$dSpec$dcountEntries(v3), $Std$dMap$dSpec$dcountEntries(v3), v3));
+const $Std$dMap$dRaw$dfromSorted = (v2, v3) => { const v5 = $Std$dMap$dSpec$dcountEntries(v3); return $Std$dPair$dfst($Std$dMap$dTree$dbuildFuel(v5, v5, v3)); };
 const $Std$dMap$dSpec$disAscending = (v2, v3, v4) => {
   let s2 = v2, s3 = v3, s4 = v4;
   for (;;) {
