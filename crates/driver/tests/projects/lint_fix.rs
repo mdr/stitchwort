@@ -627,6 +627,67 @@ fn the_convertible_trial_refuses_a_rewrite_with_another_case_tree() {
     })
 }
 
+const FAILING: &str = "\
+namespace Failing
+
+import Std (Fail, List, Nat, Option)
+
+def firstBig (xs: List Nat): {Fail} Nat := match xs |> .find (n => n > 9) with
+  | Some big => big
+  | None => Fail.fail \"no big number\"
+
+def headOfMap (xs: List Nat) (f: Nat -> Nat): {Fail} Nat := match xs.map f |> .head with
+  | Some n => n
+  | None => Fail.fail \"empty\"
+
+def bumped (xs: List Nat) (f: Nat -> Nat): {Fail} Option Nat := match xs.map f |> .head with
+  | None => None
+  | Some n => Some (n + 1)
+";
+
+/// A definition with an ability row computes as `Done` of its result, and a
+/// call of a library function open in its row (`List.find`) is bound before
+/// the `match`: the trial reads both, so `or-fail` and `option-map` are
+/// applied there, and a wrong rewrite of the same `match` is still refused
+/// (SW-6039).
+#[test]
+fn the_convertible_trial_reads_a_match_on_a_library_call_in_a_fail_definition() {
+    run(|| {
+        for (lint, written) in [
+            ("or-fail", ".orFail \"no big number\""),
+            ("or-fail", ".orFail \"empty\""),
+            ("option-map", ".map (n => (n + 1))"),
+        ] {
+            let mut live = project(&[("src/failing.sw", FAILING)], CONFIG);
+            let report =
+                lint_fix::fix(&mut live, Selection::Named(lint), &|_| true).expect("fixed");
+            assert!(report.refused.is_empty(), "{lint}: {report:?}");
+            assert!(!report.applied.is_empty(), "{lint}: {report:?}");
+            let text = live.text("src/failing.sw").expect("the file");
+            assert!(text.contains(written), "{lint}: {text}");
+        }
+        for (from, to) in [
+            (
+                "Some big => big\n  | None => Fail.fail \"no big number\"",
+                "Some big => big\n  | None => Fail.fail \"another\"",
+            ),
+            ("Some (n + 1)", "Some (n + 2)"),
+        ] {
+            let mut live = project(&[("src/failing.sw", FAILING)], CONFIG);
+            let find = rewrite(
+                "test-convertible",
+                FixClass::Convertible,
+                "src/failing.sw",
+                from,
+                to,
+            );
+            let report = lint_fix::fix_with(&mut live, Selection::Unasked, &find).expect("fixed");
+            assert!(report.applied.is_empty(), "{to}: {report:?}");
+            assert_eq!(live.text("src/failing.sw"), Some(FAILING));
+        }
+    })
+}
+
 const HELPER_REWRITES: &str = "\
 namespace Helpers
 
