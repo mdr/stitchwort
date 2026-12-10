@@ -42,8 +42,7 @@ import Std.Nat (digitCount)
 -- and to 0 when m = 1 (`weightsOne`).
 
 --| The weights w of the divisors of m among 2, 3, ..., c + 1, added up.
-def divisorWeights (w: Nat → Int) (m c: Nat): Int :=
-  List.rangeFrom c 2 |> .sumBy (d => if Nat.divides d m then w d else 0)
+def divisorWeights (w: Nat → Int) (m c: Nat): Int := 2 ..< c + 2 |> .sumBy (d => if Nat.divides d m then w d else 0)
 
 --| A guard that holds takes the first branch.
 theorem guardHolds [p: Prop] [a: Type]: ∀ (d: Decidable p) => p → ∀ (x y: a) => Decidable.elim d (g => x) (r => y) = x
@@ -511,9 +510,8 @@ theorem repeatsBlocks ∀ (x: Nat): repeats x = Nat.leq 2 (blockCount x) :=
 --| One id's terms under weights w: every block length k up to `size` and
 --| repeat count n from 2 to `size`.
 def idTerms (w: Nat → Int) (size x: Nat): Int :=
-  List.rangeFrom size 1
-    |> .sumBy (k =>
-      List.rangeFrom (size - 1) 2 |> .sumBy (n => w n * (Nat.keepIf x (writtenAs (Nat.digits x).toList k n)).toInt))
+  1 ..= size
+    |> .sumBy (k => 2 ..= size |> .sumBy (n => w n * (Nat.keepIf x (writtenAs (Nat.digits x).toList k n)).toInt))
 
 --| They add up to x times the weights of the divisors of the block count.
 theorem idTermsDivisors ∀ (w: Nat → Int) (size x: Nat)
@@ -566,9 +564,9 @@ theorem keptTerm ∀ (w: Nat → Int) (r: Range) (k: Nat)
 --| copies n from 2, the templates that don't fit counting 0.
 def weighted (w: Nat → Int) (r: Range): Int :=
   let size := r.to.digitCount
-  List.rangeFrom size 1
+  1 ..= size
     |> .sumBy (k =>
-      List.rangeFrom (size - 1) 2
+      2 ..= size
         |> .sumBy (n =>
           if Nat.leq (k * n) size then w n * (RepetitionTemplate.sumIn { blockLength = k, copies = n } r).toInt else 0))
 

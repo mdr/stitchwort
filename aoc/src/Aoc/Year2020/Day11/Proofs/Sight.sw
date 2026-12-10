@@ -37,6 +37,8 @@ def cellBy (find: Position → Option Seat) (from: Position) (direction: Offset)
 
 --| The cells `distance`, `distance + 1`, … steps away, `steps` of them, up
 --| to the edge.
+-- Allowed: the sight lemmas unfold `List.rangeFrom steps distance`, which no range is the same term as.
+@[allow "range"]
 def sightFrom (find: Position → Option Seat) (from: Position) (direction: Offset) (distance steps: Nat):
     List (Position, Seat) :=
   List.rangeFrom steps distance |> .map (cellBy find from direction) |> .takeWhile (.isSome) |> .somes

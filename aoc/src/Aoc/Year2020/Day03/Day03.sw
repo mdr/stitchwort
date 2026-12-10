@@ -39,7 +39,7 @@ type Slope = { right: Nat, down: Nat }
 --| square onwards, until a step goes past the bottom.
 def treesOn (map: Grid Square) (slope: Slope): Nat :=
   let find := map.lookupOr Open
-  List.rangeFrom (count := map.height) (start := 1)
+  (1 ..= map.height)
     |> .takeWhile (step => step * slope.down < map.height)
     |> .count (step => find { row = step * slope.down, column = step * slope.right % map.width } == Tree)
 

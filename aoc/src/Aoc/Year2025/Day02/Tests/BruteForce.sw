@@ -28,7 +28,7 @@ def agrees (r: Range): Bool :=
 --| Ranges of 40 ids starting every 13 up to 2000, and some that cross into
 --| more digits.
 def checkRanges: List Range :=
-  (List.rangeFrom (count := 154) (start := 0) |> .map (i => range (13 * i) (13 * i + 39)))
+  (0 ..< 154 |> .map (i => range (13 * i) (13 * i + 39)))
     ++ [range 95 115, range 990 1010, range 9990 10010, range 99990 100010, range 111100 111200, range 999990 1000010]
 
 test "brute force agrees" := checkRanges.all agrees
