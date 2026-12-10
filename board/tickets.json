@@ -50195,7 +50195,7 @@
     {
       "id": 6421,
       "title": "[Sonnet] rewrite's decision carrier (rewrite.rs has_decision/carried) only meets d.sound a as a projection; a goal read back with the accessor call folded (Decidable.sound p d x) presumably fails as match did before SW-2708: probe, then reuse Carry::with_calls (SW-2708 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6421",
       "labels": [
@@ -50203,10 +50203,13 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "10 Dec 13:17: Opus lane started (est. 30 min); Opus as rewrite is a core tactic (D2506).",
+      "body": "10 Dec 13:17: Opus lane started (est. 30 min); Opus as rewrite is a core tactic (D2506).\n\nAffected form was d.complete, not d.sound. Call-carrying passes run only after today's; J carrying d.complete back marked Proof (kernel derives and checks marks via settle_mark). Verifier: examples:: + hash_stability + std arms 37/37. Model result: Opus, worked, 30 min (est. 30)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "4c7fce197",
+        "5e347f2f3"
+      ]
     },
     {
       "id": 6422,
