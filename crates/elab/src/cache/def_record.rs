@@ -77,7 +77,7 @@ use stitchwort_syntax::ast::Decl;
 
 /// Part of every definition record's key: a change to what a record holds
 /// or how it is written bumps it.
-const DEF_RECORD_FORMAT: u32 = 3;
+const DEF_RECORD_FORMAT: u32 = 4;
 
 /// The prefix of a definition record's unit, before its namespace.
 pub const UNIT_PREFIX: &str = "dr.";
@@ -108,7 +108,6 @@ pub(crate) struct DefPending {
     positions: Vec<usize>,
     table_logs: state::TablesPositions,
     scope_logs: crate::scope::Positions,
-    used_imports: HashSet<Span>,
     includes_from: usize,
     library_loaded: usize,
     segments: usize,
@@ -143,7 +142,7 @@ fn filed_under(own: &Key, list: &Key) -> Key {
 struct Extras {
     /// Which member declared each of its definitions, by place.
     def_items: Vec<(usize, usize)>,
-    imports: Vec<Span>,
+    imports: Vec<ImportMark>,
     /// Its warnings, each with the position of its member's item.
     warnings: Vec<(usize, Diagnostic)>,
 }
@@ -291,6 +290,7 @@ impl Elaborator {
         if !self.session.journal.is_open() {
             return None;
         }
+        self.scope.begin_component_uses();
         let mut pending = DefPending {
             unit,
             key: (self.unit.module.shadow_hit.as_ref()).map(|list| filed_under(&own, list)),
@@ -301,7 +301,6 @@ impl Elaborator {
             positions: positions.to_vec(),
             table_logs: self.tables.positions(),
             scope_logs: self.scope.positions(),
-            used_imports: self.scope.used_imports(),
             includes_from: self.unit.include_trace.borrow().len(),
             library_loaded: self.loaded_library_files().len(),
             segments: self.session.journal.segments(),
@@ -557,26 +556,9 @@ impl Elaborator {
             w.usize(k);
             w.usize(m);
         }
-        // The import items its lookups reached: what `L-UNUSED-IMPORT`
-        // asks. Where the imports are is in the namespace's key.
-        let mut imports: Vec<(usize, Span)> = Vec::new();
-        for span in self.scope.used_imports() {
-            if pending.used_imports.contains(&span) {
-                continue;
-            }
-            let Some(f) = files.iter().position(|f| f.id == Some(span.file)) else {
-                return Err("an import outside the namespace's files".to_string());
-            };
-            imports.push((f, span));
-        }
-        imports.sort_by_key(|(f, span)| (*f, span.start, span.end));
-        w.usize(imports.len());
-        // By the file's name: a file added to the namespace shifts indices.
-        for (f, span) in imports {
-            w.str(&files[f].name);
-            w.uint(u64::from(span.start));
-            w.uint(u64::from(span.end));
-        }
+        // The import items its lookups reached, whichever earlier component
+        // reached them too: what `L-UNUSED-IMPORT` asks.
+        self.write_import_marks(&mut w, &self.scope.component_uses());
         // Its warnings, by member, positions from the component's start.
         let offset = |span: Span| -> Result<(u64, u64), String> {
             if span.file != file || span.start < start || span.end > end || span.end < span.start {
@@ -626,17 +608,7 @@ impl Elaborator {
             }
             def_items.push((k, m));
         }
-        let files = &self.unit.module.files;
-        let mut imports = Vec::new();
-        for _ in 0..r.count(3)? {
-            let name = r.string()?;
-            let Some(file) = files.iter().find(|f| f.name == name).and_then(|f| f.id) else {
-                return bad("an import in a file not in the namespace");
-            };
-            let start = r.u32()?;
-            let end = r.u32()?;
-            imports.push(Span::new(file, start, end));
-        }
+        let imports = Self::read_import_marks(&mut r)?;
         let (file, start, _) = pending.origin;
         let span = |r: &mut Reader| -> Read<Span> {
             let at = r.u32()?;
@@ -779,9 +751,7 @@ impl Elaborator {
         for (k, m) in extras.def_items {
             self.unit.module.note_def(DefId(base + k), pending.items[m]);
         }
-        for span in extras.imports {
-            self.scope.note_import_used(span);
-        }
+        self.replay_import_marks(&extras.imports);
         // Read as elaborating it would have, so that the namespace's entry
         // written after this lists them.
         self.unit.include_trace.borrow_mut().extend(includes);

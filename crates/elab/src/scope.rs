@@ -176,6 +176,10 @@ pub struct Scope {
     /// it, so an item not in here was never a candidate for any name; but
     /// not one made under [`Self::without_noting`].
     used_imports: std::cell::RefCell<HashSet<Span>>,
+    /// The part of `used_imports` noted since the current component
+    /// (a definition or a proof) started, so that a cache record holds
+    /// the component's own complete set, whatever an earlier one marked.
+    component_uses: std::cell::RefCell<HashSet<Span>>,
     /// What `Std` declares at its root, and its aliases: short name to key.
     std_root: Logged<String, String>,
     /// The members of a type's, ability's or interface's own declaration:
@@ -248,6 +252,7 @@ pub(crate) struct SavedImports {
     wildcard_failed: BTreeMap<usize, (String, Span)>,
     import_failed: HashSet<String>,
     used: HashSet<Span>,
+    component: HashSet<Span>,
 }
 
 /// What the first component of a qualified name means, in order
@@ -578,6 +583,7 @@ impl Scope {
             wildcard_failed: std::mem::take(&mut self.wildcard_failed),
             import_failed: std::mem::take(&mut self.import_failed),
             used: std::mem::take(self.used_imports.get_mut()),
+            component: std::mem::take(self.component_uses.get_mut()),
         }
     }
 
@@ -590,6 +596,7 @@ impl Scope {
         self.wildcard_failed = saved.wildcard_failed;
         self.import_failed = saved.import_failed;
         *self.used_imports.get_mut() = saved.used;
+        *self.component_uses.get_mut() = saved.component;
     }
 
     pub fn is_namespace(&self, key: &str) -> bool {
@@ -895,6 +902,50 @@ impl Scope {
     /// file is at `item`.
     fn use_import(&self, item: Span) {
         self.used_imports.borrow_mut().insert(item);
+        self.component_uses.borrow_mut().insert(item);
+    }
+
+    /// Starts counting the lookups of a new component.
+    pub(crate) fn begin_component_uses(&self) {
+        self.component_uses.borrow_mut().clear();
+    }
+
+    /// The import items reached since [`Self::begin_component_uses`].
+    pub(crate) fn component_uses(&self) -> HashSet<Span> {
+        self.component_uses.borrow().clone()
+    }
+
+    /// What names the import item at `item` in file `file` of the module,
+    /// independent of where it is written: whether it is a qualifier, its
+    /// local name and the key it brings.
+    pub(crate) fn import_mark(&self, file: usize, item: Span) -> Option<(bool, String, String)> {
+        for (qualifier, tables) in [(false, &self.imports), (true, &self.qualifiers)] {
+            for (local, keys) in tables.get(file)? {
+                if let Some((key, _)) = keys.iter().find(|(_, span)| *span == item) {
+                    return Some((qualifier, local.clone(), key.clone()));
+                }
+            }
+        }
+        None
+    }
+
+    /// Where file `file` of the module now writes the import item
+    /// [`Self::import_mark`] named, if it still has it.
+    pub(crate) fn import_at(
+        &self,
+        file: usize,
+        qualifier: bool,
+        local: &str,
+        key: &str,
+    ) -> Option<Span> {
+        let tables = if qualifier {
+            &self.qualifiers
+        } else {
+            &self.imports
+        };
+        (tables.get(file)?.get(local)?.iter())
+            .find(|(k, _)| k == key)
+            .map(|(_, span)| *span)
     }
 
     /// Notes that a lookup in a proof replayed from a record reached the
@@ -936,8 +987,10 @@ impl Scope {
     /// a name that a library declaration writes, not the file being checked.
     pub(crate) fn without_noting<R>(&self, f: impl FnOnce() -> R) -> R {
         let used = std::mem::take(&mut *self.used_imports.borrow_mut());
+        let component = std::mem::take(&mut *self.component_uses.borrow_mut());
         let result = f();
         *self.used_imports.borrow_mut() = used;
+        *self.component_uses.borrow_mut() = component;
         result
     }
 
@@ -1132,6 +1185,7 @@ impl Scope {
             wildcard_failed,
             import_failed,
             used_imports,
+            component_uses: _,
             loading,
             core_only,
             log,
@@ -1154,6 +1208,7 @@ impl Scope {
                 wildcard_failed: wildcard_failed.clone(),
                 import_failed: import_failed.clone(),
                 used: used_imports.borrow().clone(),
+                component: self.component_uses.borrow().clone(),
             },
             loading: *loading,
             core_only: *core_only,
@@ -1166,8 +1221,10 @@ impl Scope {
         // A lookup made since the mark stays noted: forgetting one could
         // only call a used import unused.
         let used = std::mem::take(self.used_imports.get_mut());
+        let component = std::mem::take(self.component_uses.get_mut());
         self.restore_imports(m.imports.clone());
         self.used_imports.get_mut().extend(used);
+        self.component_uses.get_mut().extend(component);
         self.loading = m.loading;
         self.core_only = m.core_only;
         self.log = m.log.clone();
@@ -1192,6 +1249,7 @@ impl Scope {
             wildcard_failed: _,
             import_failed: _,
             used_imports: _,
+            component_uses: _,
             loading: _,
             core_only: _,
             log: _,

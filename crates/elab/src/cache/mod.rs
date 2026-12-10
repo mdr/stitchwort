@@ -3444,13 +3444,16 @@ impl Elaborator {
         // they were (rule 4, §1.4): a namespace's digest leaves positions
         // out, so one that holds a position in another's file misses when
         // that file changes. A library file's key covers the files it needs.
+        // A definition record's key covers only its component's text, so a
+        // position it holds elsewhere in its own namespace's files is
+        // hashed too.
         let mut foreign = Vec::new();
         if !unit.library {
             let mut ids: Vec<(usize, FileId)> =
                 parts.file_ids.iter().map(|(&id, &i)| (i, id)).collect();
             ids.sort_by_key(|&(i, _)| i);
             for (i, id) in ids {
-                if unit.own_files.contains(&id) {
+                if unit.record.is_none() && unit.own_files.contains(&id) {
                     continue;
                 }
                 let Some(hash) = self.foreign_file_hash(id) else {
@@ -4836,6 +4839,69 @@ struct Decoded {
     datas: Vec<DataEntry>,
     bound: Vec<(u8, usize, Builtin)>,
     rest: Rest,
+}
+
+/// An import item a record's component reached, named by what it is and
+/// not by where it is written: a line added above the imports must not
+/// move it.
+pub(crate) struct ImportMark {
+    file: String,
+    qualifier: bool,
+    local: String,
+    key: String,
+}
+
+impl Elaborator {
+    /// Writes the import items among `spans` that the module's files
+    /// register, as [`ImportMark`]s.
+    pub(crate) fn write_import_marks(&self, w: &mut Writer, spans: &HashSet<Span>) {
+        let files = &self.unit.module.files;
+        let mut marks: Vec<(&str, bool, String, String)> = Vec::new();
+        for span in spans {
+            let Some(f) = files.iter().position(|f| f.id == Some(span.file)) else {
+                continue;
+            };
+            if let Some((qualifier, local, key)) = self.scope.import_mark(f, *span) {
+                marks.push((&files[f].name, qualifier, local, key));
+            }
+        }
+        marks.sort();
+        marks.dedup();
+        w.usize(marks.len());
+        for (file, qualifier, local, key) in marks {
+            w.str(file);
+            w.bool(qualifier);
+            w.str(&local);
+            w.str(&key);
+        }
+    }
+
+    /// Reads what [`Self::write_import_marks`] wrote.
+    pub(crate) fn read_import_marks(r: &mut Reader) -> Read<Vec<ImportMark>> {
+        let mut marks = Vec::new();
+        for _ in 0..r.count(4)? {
+            marks.push(ImportMark {
+                file: r.string()?,
+                qualifier: r.bool()?,
+                local: r.string()?,
+                key: r.string()?,
+            });
+        }
+        Ok(marks)
+    }
+
+    /// Notes each of `marks` that the module's files still have as reached.
+    pub(crate) fn replay_import_marks(&self, marks: &[ImportMark]) {
+        let files = &self.unit.module.files;
+        for m in marks {
+            let Some(f) = files.iter().position(|f| f.name == m.file) else {
+                continue;
+            };
+            if let Some(span) = self.scope.import_at(f, m.qualifier, &m.local, &m.key) {
+                self.scope.note_import_used(span);
+            }
+        }
+    }
 }
 
 impl Elaborator {
