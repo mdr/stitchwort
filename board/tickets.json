@@ -50860,7 +50860,7 @@
     {
       "id": 6455,
       "title": "Extraction snapshot test stops at the first mismatch, so a change to 13 generated files reports one: collect all mismatches before failing (SW-6450)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "overmind:lane/SW-6455",
       "labels": [
@@ -50868,15 +50868,18 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "10 Dec 20:13: Sonnet lane on Overmind (est. 20 min).",
+      "body": "10 Dec 20:13: Sonnet lane on Overmind (est. 20 min).\n\nextract::generated_code_is_stable collects every mismatch (catch_unwind) and lists them; two-file demo. Found SW-6468. Model result: Sonnet (Overmind), worked, 19 min (est. 20)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "142be804c",
+        "4c0af6c91"
+      ]
     },
     {
       "id": 6456,
       "title": "Misleading error: J on an equation between a Rat and a Float says `J` needs a proof of an equation; the real problem is the type mismatch (SW-6450, whereabouts)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6456",
       "labels": [
@@ -50884,10 +50887,13 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "10 Dec 20:15: Sonnet lane started (est. 25 min).",
+      "body": "10 Dec 20:15: Sonnet lane started (est. 25 min).\n\nCause: J's argument type was an unsolved meta (all-literal equation's type postponed, D4004), not mixed types. New E-TYPE-MISMATCH wording + ascription note; reject example j-equation-mixed-types. Model result: Sonnet, worked, 13 min (est. 25)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "00221053a",
+        "fa2ec5ca7"
+      ]
     },
     {
       "id": 6457,
@@ -51004,7 +51010,7 @@
     {
       "id": 6463,
       "title": "[Sonnet] Convert the 7 remaining foldRight allows now that foldRight is structural (SW-6449): Ring.mulVars, Ring.prodIn, Text.unlinesChars, List.permutations, the split definition in Text/Basics.sw, tools/fmt pieceFold and outChars; remove each @[allow \"fold\"] where proofs still check",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6463",
       "labels": [
@@ -51012,10 +51018,13 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "10 Dec 19:54: Sonnet lane started (est. 30 min).",
+      "body": "10 Dec 19:54: Sonnet lane started (est. 30 min).\n\n6 of 7 converted to foldRight with no proof edits; Text.splitChars kept (pinned Text.splitList native). Verifier: hashes moved as expected (ring/omega examples via Ring.mulVars/prodIn), accepted. Model result: Sonnet, worked (used python for one multi-site edit), 31 min (est. 30)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "baa98329a",
+        "8b98c3592"
+      ]
     },
     {
       "id": 6464,
