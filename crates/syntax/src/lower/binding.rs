@@ -159,6 +159,18 @@ pub(crate) fn lines(stmts: Vec<Stmt>, mut rest: Expr) -> Expr {
     rest
 }
 
+/// The span of `((a, b))`: a tuple pattern with a pair of brackets of its
+/// own around its own, which `(a, b)` says without.
+fn bracketed_tuple(node: Node<'_>) -> Option<Span> {
+    if node.kind() != NodeKind::PatternParen {
+        return None;
+    }
+    match node.after(&Tok::LParen) {
+        Some(Element::Node(inner)) if inner.kind() == NodeKind::PatternTuple => node.span(),
+        _ => None,
+    }
+}
+
 /// A lambda parameter: a name (with the pattern it stands for, if it was
 /// written as one), or a name with a written type and its mode.
 pub(crate) enum LamParam {
@@ -600,9 +612,16 @@ impl<'f> Lower<'f> {
             Element::Node(_) => match self.pattern(part)? {
                 Pattern::Var(ref name) => params.push(LamParam::Plain(name.clone(), None)),
                 pattern => {
+                    // The hidden parameter's span is the brackets' of a tuple
+                    // pattern written `((a, b))`, wider than the pattern's own, which
+                    // is how the lint `lambda-brackets` finds the redundant pair.
+                    let bracketed = match part {
+                        Element::Node(node) => bracketed_tuple(node),
+                        Element::Leaf(_) => None,
+                    };
                     let name = Name {
                         text: format!("%arg{}", params.len()),
-                        span: pattern.span(),
+                        span: bracketed.unwrap_or_else(|| pattern.span()),
                     };
                     params.push(LamParam::Plain(name, Some(pattern)));
                 }

@@ -192,6 +192,9 @@ pub const CONDITIONAL_ITEM: &str = "L-CONDITIONAL-ITEM";
 pub const LITERAL_DIVISION: &str = "L-LITERAL-DIVISION";
 pub const LITERAL_ZERO_DIVISOR: &str = "L-LITERAL-ZERO-DIVISOR";
 pub const NUMERAL_WRAPS: &str = "L-NUMERAL-WRAPS";
+pub const NAT_ORDER: &str = "L-NAT-ORDER";
+pub const GENERATOR_TO_LIST: &str = "L-GENERATOR-TO-LIST";
+pub const LAMBDA_BRACKETS: &str = "L-LAMBDA-BRACKETS";
 
 /// Every lint.
 pub const LINTS: &[Lint] = &[
@@ -646,6 +649,38 @@ pub const LINTS: &[Lint] = &[
               expected, are the list literals `[x, ..xs]`, `[]` and `[..u, ..v]`; the same \
               term. Not where nothing says a `Vec` is expected (the brackets would build a \
               `List`), `VCons` used as a function, or one that names its length, `[n := k]`",
+    },
+    Lint {
+        name: "nat-order",
+        code: NAT_ORDER,
+        level: Level::Hint,
+        class: FixClass::None,
+        looks: "definitions' and theorems' bodies, and tests",
+        fix: None,
+        doc: "an `if` condition or a match guard written `Nat.leq a b = True` or `Nat.leq a b = \
+              False` reads `a ≤ b` or `b < a`. No fix: the two conditions are decided by \
+              different instances, so the term would change, and a named condition's proof has \
+              another type",
+    },
+    Lint {
+        name: "generator-to-list",
+        code: GENERATOR_TO_LIST,
+        level: Level::Hint,
+        class: FixClass::SameTerm,
+        looks: "definitions' and theorems' bodies, and tests",
+        fix: Some("Drop `.toList`"),
+        doc: "`for x in xs.toList` where `xs` is a `NonEmptyList`: a generator reads a \
+              `NonEmptyList` through its `toList` already, so the same term is `for x in xs`",
+    },
+    Lint {
+        name: "lambda-brackets",
+        code: LAMBDA_BRACKETS,
+        level: Level::Hint,
+        class: FixClass::SameTerm,
+        looks: "definitions' and theorems' bodies, and tests",
+        fix: Some("Drop the extra brackets"),
+        doc: "a lambda's tuple pattern with a pair of brackets of its own, `((a, b)) => e`, \
+              is `(a, b) => e`; the same term",
     },
     Lint {
         name: "literal-division",
@@ -1740,12 +1775,16 @@ impl Elaborator {
         let owner = self.contains_owner(m);
         let (code, written) = match m.form {
             MemberForm::Mem => {
-                if !(m.head.text.ends_with("Mem")
-                    && self.names_library_def(&m.head.text, "List.Mem"))
-                {
+                if !m.head.text.ends_with("Mem") {
                     return None;
                 }
-                (MEMBERSHIP, "List.Mem x xs")
+                if self.names_library_def(&m.head.text, "List.Mem") {
+                    (MEMBERSHIP, "List.Mem x xs")
+                } else if self.names_library_def(&m.head.text, "NonEmptyList.Mem") {
+                    (MEMBERSHIP, "NonEmptyList.Mem x xs")
+                } else {
+                    return None;
+                }
             }
             MemberForm::ContainsTrue => {
                 if as_bool || owner? == Container::List {
@@ -1769,6 +1808,7 @@ impl Elaborator {
             (
                 "∉",
                 match m.form {
+                    MemberForm::Mem if written.starts_with("NonEmpty") => "¬NonEmptyList.Mem x xs",
                     MemberForm::Mem => "¬List.Mem x xs",
                     MemberForm::ContainsTrue => "!(c.contains x = True)",
                     MemberForm::Contains => "!c.contains x",
@@ -1788,7 +1828,7 @@ impl Elaborator {
             )
         } else {
             d.with_note(
-                "`x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a \
+                "`x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a \
                  bag or a bimap, where a `Bool` is expected `c.contains x`: the same term \
                  (docs/syntax.md, \"Logic notation\"); the quick fix \"Write ∈\" does it",
             )
@@ -1949,11 +1989,94 @@ impl Elaborator {
         }
     }
 
+    /// The `nat-order` hint for `cond`, an `if`'s condition or a guard: the
+    /// library's `Nat.leq a b` compared with `True` or `False`.
+    fn nat_order_condition(&self, cond: &Expr) -> Option<Diagnostic> {
+        let cond = strip_brackets(cond);
+        let Expr::Binary(BinOp::Eq, l, r, _) = cond else {
+            return None;
+        };
+        let truth = if self.is_ctor_expr(strip_brackets(r), Builtin::True) {
+            true
+        } else if self.is_ctor_expr(strip_brackets(r), Builtin::False) {
+            false
+        } else {
+            return None;
+        };
+        let (head, args) = call_parts(strip_brackets(l));
+        let Expr::Var(name) = head else {
+            return None;
+        };
+        if args.len() != 2
+            || !name.text.ends_with("leq")
+            || !self.names_library_def(&name.text, "Nat.leq")
+        {
+            return None;
+        }
+        let (written, shorter) = if truth {
+            ("Nat.leq a b = True", "a ≤ b")
+        } else {
+            ("Nat.leq a b = False", "b < a")
+        };
+        Some(
+            Diagnostic::hint(
+                NAT_ORDER,
+                format!("write the condition `{written}` as `{shorter}`"),
+            )
+            .with_label(cond.span(), format!("`{shorter}` says this shorter"))
+            .with_note(
+                "`a ≤ b` is `Nat.leq a b = True` as a proposition, but a condition on it is \
+                 decided by another instance, so this is not the same term and has no quick fix",
+            ),
+        )
+    }
+
     /// The lints that fire on `expr` itself, not on what it holds.
     fn expression_lints(&self, expr: &Expr, site: &Site) -> Vec<Diagnostic> {
         let mut found = Vec::new();
         if let Some(d) = self.numeral_wraps(expr) {
             found.push(d);
+        }
+        match expr {
+            Expr::If { cond, .. } => found.extend(self.nat_order_condition(cond)),
+            Expr::Field(receiver, method, _)
+                if stitchwort_syntax::ast::generator_method(&method.text).is_some() =>
+            {
+                if let Expr::Field(source, to_list, _) = strip_brackets(receiver)
+                    && to_list.text == "toList"
+                    && self.field_is_library_def(to_list.span, "NonEmptyList.toList")
+                {
+                    found.push(generator_to_list_diagnostic(source.span().to(to_list.span)));
+                }
+            }
+            Expr::Match {
+                scrutinees,
+                alts,
+                kind: MatchKind::Lambda,
+                ..
+            } if alts.len() == 1 => {
+                // A lambda's parameter written as a pattern is a hidden
+                // variable matched against it; the variable's span is the
+                // brackets' when the tuple pattern has a pair of its own.
+                for (scrutinee, pattern) in scrutinees.iter().zip(&alts[0].patterns) {
+                    if matches!(pattern, Pattern::Tuple(..))
+                        && matches!(&scrutinee.expr, Expr::Var(n) if n.text.starts_with("%arg")
+                            && n.span != pattern.span())
+                    {
+                        found.push(lambda_brackets_diagnostic(scrutinee.expr.span()));
+                    }
+                }
+            }
+            Expr::Match { alts, .. } => {
+                for alt in alts {
+                    if let Some(guard) = &alt.guard
+                        && guard.repeats.is_empty()
+                    {
+                        found.extend(self.nat_order_condition(&guard.cond));
+                    }
+                }
+            }
+            _ => {}
         }
         match expr {
             Expr::App(f, arg) => {
@@ -4406,6 +4529,30 @@ fn bool_compare_diagnostic(truth: bool, conditional: bool, span: Span) -> Diagno
         "proved equal by `{theorem}` (std); the quick fix \"Drop the comparison with a `Bool` \
          literal\" does it, and the result is worth checking"
     ))
+}
+
+fn generator_to_list_diagnostic(span: Span) -> Diagnostic {
+    Diagnostic::hint(
+        GENERATOR_TO_LIST,
+        "a generator reads a `NonEmptyList` itself: drop `.toList`".to_string(),
+    )
+    .with_label(span, "the generator's source can be the `NonEmptyList`")
+    .with_note(
+        "`for x in xs` on a `NonEmptyList` reads it through its `toList` first, so this is the same \
+         term; the quick fix \"Drop `.toList`\" does it",
+    )
+}
+
+fn lambda_brackets_diagnostic(span: Span) -> Diagnostic {
+    Diagnostic::hint(
+        LAMBDA_BRACKETS,
+        "a lambda's tuple pattern needs only its own brackets: write `(a, b) => e`".to_string(),
+    )
+    .with_label(span, "one pair of brackets too many")
+    .with_note(
+        "`((a, b)) => e` and `(a, b) => e` are the same term; the quick fix \"Drop the extra \
+         brackets\" does it",
+    )
 }
 
 fn is_empty_diagnostic(span: Span) -> Diagnostic {

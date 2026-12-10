@@ -1,0 +1,8 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.inNonEmpty 7ae81190b8fddf8a09fbf852172d67ff64bcb8e53adf4e69f87a1f1a387c0314
+Main.notInNonEmpty 51b231028df3f1b05948d46eb55cf2aa74acf90ede3d94c13c7207946bd89d8f
+Main.Mem 4d44d8e74e089d03446e4dec1b887dd2278f2a46c36920548c6294d3fa614b92
+Main.ownMem e5eb3cc3ce7aeff6a2a5e0a7b39b1b0ebe732c9c476541df0447d4eaceb75328

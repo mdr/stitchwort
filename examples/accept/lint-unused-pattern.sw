@@ -9,7 +9,7 @@ import Std (List, Nat, Option, Pair)
 
 type Person = { name: Nat, age: Nat }
 
-def firsts (pairs: List (Pair Nat Nat)): List Nat := pairs.map (((a, b)) => a)
+def firsts (pairs: List (Pair Nat Nat)): List Nat := pairs.map ((a, b) => a)
 
 def arm (o: Option Nat): Nat := match o with
   | Some x => 0

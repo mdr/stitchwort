@@ -435,6 +435,10 @@ fn lint_edits(
         stitchwort_elab::lint::MEMBERSHIP | stitchwort_elab::lint::MEMBERSHIP_LIST => {
             membership_edit(text, from, to).map(|e| vec![e])
         }
+        stitchwort_elab::lint::GENERATOR_TO_LIST => {
+            generator_to_list(text, from, to).map(|e| vec![e])
+        }
+        stitchwort_elab::lint::LAMBDA_BRACKETS => lambda_brackets(text, from, to).map(|e| vec![e]),
         stitchwort_elab::lint::UNUSED_PATTERN => unused_pattern(text, from, to, data?),
         stitchwort_elab::lint::GUARD_REPEAT => guard_repeat(text, from, to, data?),
         stitchwort_elab::lint::BOUNDED_FORALL => bounded_forall(text, from, to, data? == "typed"),
@@ -945,6 +949,34 @@ fn membership_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
         } else {
             membership
         },
+    })
+}
+
+/// `(a, b)` for the lambda parameter `((a, b))` at `from..to`: the outer
+/// pair of brackets dropped. `None` if the text there isn't one (it has
+/// changed since).
+fn lambda_brackets(text: &str, from: usize, to: usize) -> Option<Edit> {
+    let written = text.get(from..to)?;
+    let inner = written.strip_prefix('(')?.strip_suffix(')')?;
+    (inner.starts_with('(') && inner.ends_with(')')).then(|| Edit {
+        range: span(text, from, to),
+        new_text: inner.to_string(),
+    })
+}
+
+/// `xs` for the generator source `xs.toList` at `from..to`: a generator reads
+/// a `NonEmptyList` through its `toList` itself. `None` if the text there
+/// isn't one (it has changed since).
+fn generator_to_list(text: &str, from: usize, to: usize) -> Option<Edit> {
+    let written = text.get(from..to)?;
+    let receiver = written
+        .strip_suffix("toList")?
+        .trim_end()
+        .strip_suffix('.')?;
+    let receiver = receiver.trim_end();
+    (!receiver.is_empty()).then(|| Edit {
+        range: span(text, from, to),
+        new_text: receiver.to_string(),
     })
 }
 

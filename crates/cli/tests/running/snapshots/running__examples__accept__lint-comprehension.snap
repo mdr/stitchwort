@@ -42,3 +42,13 @@ try: write a list comprehension
     │ Note: `[for p in xs, q in ys, if c => e]` is the same term as the nest of `flatMap`, `map` and `filterMap` calls (docs/syntax.md, "List comprehensions"); the quick fix "Write a list comprehension" does it
 ────╯
 try: write a list comprehension
+[L-LAMBDA-BRACKETS] Hint: a lambda's tuple pattern needs only its own brackets: write `(a, b) => e`
+    ╭─[ accept/lint-comprehension.sw:18:20 ]
+    │
+ 18 │   numbers.flatMap (((i, x)) => numbers.filterMap (match some | (j, y) if i != j => (x, y)))
+    │                    ────┬───  
+    │                        ╰───── one pair of brackets too many
+    │ 
+    │ Note: `((a, b)) => e` and `(a, b) => e` are the same term; the quick fix "Drop the extra brackets" does it
+────╯
+try: drop the extra brackets

@@ -3,11 +3,11 @@ source: crates/cli/tests/running/examples.rs
 expression: warnings
 ---
 [L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
-    ╭─[ accept/lint-unused-pattern.sw:12:70 ]
+    ╭─[ accept/lint-unused-pattern.sw:12:69 ]
     │
- 12 │ def firsts (pairs: List (Pair Nat Nat)): List Nat := pairs.map (((a, b)) => a)
-    │                                                                      ┬  
-    │                                                                      ╰── `b` is never used
+ 12 │ def firsts (pairs: List (Pair Nat Nat)): List Nat := pairs.map ((a, b) => a)
+    │                                                                     ┬  
+    │                                                                     ╰── `b` is never used
     │ 
     │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
 ────╯

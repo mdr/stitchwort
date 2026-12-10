@@ -1,0 +1,54 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-GENERATOR-TO-LIST] Hint: a generator reads a `NonEmptyList` itself: drop `.toList`
+   ╭─[ accept/lint-generator-to-list.sw:9:59 ]
+   │
+ 9 │ def doubled (xs: NonEmptyList Nat): List Nat := [for x in xs.toList => x * 2]
+   │                                                           ────┬────  
+   │                                                               ╰────── the generator's source can be the `NonEmptyList`
+   │ 
+   │ Note: `for x in xs` on a `NonEmptyList` reads it through its `toList` first, so this is the same term; the quick fix "Drop `.toList`" does it
+───╯
+try: drop `.toList`
+[L-GENERATOR-TO-LIST] Hint: a generator reads a `NonEmptyList` itself: drop `.toList`
+    ╭─[ accept/lint-generator-to-list.sw:11:83 ]
+    │
+ 11 │ def pairs (xs: NonEmptyList Nat) (ys: List Nat): List (Pair Nat Nat) := [for x in xs.toList, y in ys => (x, y)]
+    │                                                                                   ────┬────  
+    │                                                                                       ╰────── the generator's source can be the `NonEmptyList`
+    │ 
+    │ Note: `for x in xs` on a `NonEmptyList` reads it through its `toList` first, so this is the same term; the quick fix "Drop `.toList`" does it
+────╯
+try: drop `.toList`
+[L-GENERATOR-TO-LIST] Hint: a generator reads a `NonEmptyList` itself: drop `.toList`
+    ╭─[ accept/lint-generator-to-list.sw:13:81 ]
+    │
+ 13 │ def later (ys: List Nat) (xs: NonEmptyList Nat): List Nat := [for y in ys, x in xs.toList => x + y]
+    │                                                                                 ────┬────  
+    │                                                                                     ╰────── the generator's source can be the `NonEmptyList`
+    │ 
+    │ Note: `for x in xs` on a `NonEmptyList` reads it through its `toList` first, so this is the same term; the quick fix "Drop `.toList`" does it
+────╯
+try: drop `.toList`
+[L-GENERATOR-TO-LIST] Hint: a generator reads a `NonEmptyList` itself: drop `.toList`
+    ╭─[ accept/lint-generator-to-list.sw:15:74 ]
+    │
+ 15 │ def firsts (xs: NonEmptyList (Pair Nat Nat)): List Nat := [for (a, _) in xs.toList => a]
+    │                                                                          ────┬────  
+    │                                                                              ╰────── the generator's source can be the `NonEmptyList`
+    │ 
+    │ Note: `for x in xs` on a `NonEmptyList` reads it through its `toList` first, so this is the same term; the quick fix "Drop `.toList`" does it
+────╯
+try: drop `.toList`
+[L-GENERATOR-TO-LIST] Hint: a generator reads a `NonEmptyList` itself: drop `.toList`
+    ╭─[ accept/lint-generator-to-list.sw:17:60 ]
+    │
+ 17 │ def filtered (xs: NonEmptyList Nat): List Nat := [for x in xs.toList, if x > 1 => x]
+    │                                                            ────┬────  
+    │                                                                ╰────── the generator's source can be the `NonEmptyList`
+    │ 
+    │ Note: `for x in xs` on a `NonEmptyList` reads it through its `toList` first, so this is the same term; the quick fix "Drop `.toList`" does it
+────╯
+try: drop `.toList`
