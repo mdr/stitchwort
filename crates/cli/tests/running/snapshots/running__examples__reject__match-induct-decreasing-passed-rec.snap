@@ -2,6 +2,15 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
+[L-DECREASING-REDUNDANT] Hint: the checker proves this recursive call decreases itself: drop `[decreasing := …]`
+    ╭─[ reject/match-induct-decreasing-passed-rec.sw:22:54 ]
+    │
+ 22 │   if n == 100 then 0 else Succ (twice n (y p => hf y [decreasing := p]))
+    │                                                      ────────┬────────  
+    │                                                              ╰────────── `auto` finds a proof of this
+    │ 
+    │ Note: the proof `auto` finds from the guard or facts in scope is another term than the one written, so there is no quick fix: dropping the annotation changes the definition's hash
+────╯
 [E-NO-INDUCT] Error: `match induct` needs `hf.induct`, and `hf` has none
     ╭─[ reject/match-induct-decreasing-passed-rec.sw:24:61 ]
     │

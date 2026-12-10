@@ -5216,10 +5216,14 @@ fn named_arg(
     let Value::Pi(_, icit, dom, cod, _) = force(&cx.g(), ty.clone())? else {
         unreachable!("insert_until stops at the named implicit parameter");
     };
-    if icit == Icit::Auto {
-        crate::decreasing::note_given_proof(cx, name, value, &dom)?;
-    }
+    let value_span = value.span();
+    let redundant = icit == Icit::Auto && crate::decreasing::auto_finds_given(cx, name, &dom)?;
+    let goals = cx.e.pending_goals();
     let value = crate::lift::inside_proof(cx, &dom, |cx| check(cx, value, &dom))?;
+    // A `?` written in the proof is there to show its goal: not redundant.
+    if redundant && cx.e.pending_goals() == goals {
+        cx.e.note_lint_decreasing_redundant(value_span);
+    }
     let value = crate::lift::lift_proof(cx, value, &dom)?;
     ty = cod.apply_lazy(&cx.g(), || eval(&cx.g(), &cx.env, &value))?;
     term = Term::app_icit(term, value, icit);
