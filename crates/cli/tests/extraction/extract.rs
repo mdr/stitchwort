@@ -258,11 +258,34 @@ fn generated_code_is_stable() {
             (name, output)
         },
     );
+    // Every snapshot is compared before failing, so one run writes a
+    // `.snap.new` for each changed program and the failure lists them all,
+    // rather than stopping at the first.
+    let mut changed = Vec::new();
     for (name, output) in outputs {
         let stem = name.trim_end_matches(".sw");
-        insta::assert_snapshot!(format!("{stem}.js"), output.js);
-        insta::assert_snapshot!(format!("{stem}.d.ts"), output.dts);
+        // The asserted expressions stay `output.js` and `output.dts`: insta
+        // records them in each snapshot's header.
+        let mut compare = |snapshot: String, assert: &dyn Fn(&str)| {
+            let compared =
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| assert(&snapshot)));
+            if compared.is_err() {
+                changed.push(snapshot);
+            }
+        };
+        compare(format!("{stem}.js"), &|snapshot| {
+            insta::assert_snapshot!(snapshot, output.js);
+        });
+        compare(format!("{stem}.d.ts"), &|snapshot| {
+            insta::assert_snapshot!(snapshot, output.dts);
+        });
     }
+    assert!(
+        changed.is_empty(),
+        "{} generated files differ from their snapshots (each diff is above): {}",
+        changed.len(),
+        changed.join(", ")
+    );
 }
 
 /// A helper that an `if h:` or a decision combinator unfolds to is not
