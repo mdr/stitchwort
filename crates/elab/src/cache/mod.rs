@@ -1354,15 +1354,21 @@ impl Elaborator {
         Some(*blake3::hash(file.text.as_bytes()).as_bytes())
     }
 
-    /// Whether the files outside its unit's own that an entry holds
-    /// positions in are as they were (§1.4).
-    fn foreign_files_unchanged(&self, head: &Head) -> Read<()> {
-        for &(id, hash) in &head.foreign {
+    /// Whether the files an entry or record holds positions in are as they
+    /// were (§1.4).
+    fn foreign_hashes_unchanged(&self, foreign: &[(FileId, Key)]) -> Read<()> {
+        for &(id, hash) in foreign {
             if self.foreign_file_hash(id) != Some(hash) {
                 return bad("a file it holds a position in changed");
             }
         }
         Ok(())
+    }
+
+    /// Whether the files outside its unit's own that an entry holds
+    /// positions in are as they were (§1.4).
+    fn foreign_files_unchanged(&self, head: &Head) -> Read<()> {
+        self.foreign_hashes_unchanged(&head.foreign)
     }
 
     /// Whether the library files a namespace's entry says it loaded have
@@ -2306,8 +2312,8 @@ struct Out<'g> {
     origin: Option<(FileId, u32, u32)>,
     /// Whether a position in another file may be written as a reference to
     /// it: for a definition record, whose entry keeps the hash of every
-    /// file it holds a position in (`foreign`), so a change to one is a
-    /// miss. A proof record has no such table.
+    /// file it holds a position in (`foreign`), and a proof record, which
+    /// keeps the same table, so a change to one is a miss.
     foreign_spans: bool,
 }
 
