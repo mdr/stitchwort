@@ -1,5 +1,5 @@
 {
-  "next": 6416,
+  "next": 6419,
   "tickets": [
     {
       "id": 47,
@@ -49993,7 +49993,7 @@
     {
       "id": 6413,
       "title": "[Opus] Check cache correctness fixes from SW-6412 review: (1) deriving reads the module's other declarations unrecorded (item_declares_instance, declares_ext, declares_index_name): add OwnInstance/Declares questions, bump SHADOW_FORMAT; (7) import questions name a file by index, carry the file name; (8) a component collect already failed can be replayed: skip records then; (5) a refused proof record isn't fully undone: compute order first, admit statements last; (6) SW-6405 helper loop: break not continue, three-helper test. docs/reviews/SW-6412-check-cache-records-review.md",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6413",
       "labels": [
@@ -50001,10 +50001,14 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "Started on Opus, est. 60 min.",
+      "body": "Started on Opus, est. 60 min.\n\nFixed review findings 1, 5, 6, 7, 8 (1, 6, 7 reproduced; 8 and 1's removal scenario didn't). Verifier: check_cache:: 199/199, elab cache/reads units 21/21; verify-cache Common 1022, Common.Proofs 845, Day07 923 agree, differ=0 stale=0. Follow-ups SW-6416..6418. Model result: Opus, worked, 24 min (est. 60)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "de24710f0",
+        "736288ef9",
+        "40c32570c"
+      ]
     },
     {
       "id": 6414,
@@ -50030,6 +50034,54 @@
       "where": "",
       "labels": [
         "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6416,
+      "title": "[Opus] Kernel: a refused trusted group admission (install_group) leaves its pending members Failed, so a proof record the kernel refuses at the statements' group leaves the statements Failed before re-elaboration; add an undo for trusted admission or a dry run of install_group's checks (SW-6413 finding; review SW-6412 finding 5)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6417,
+      "title": "[DeepSeek] Check cache: W-CTOR-HIDES reads module.referenced with no question recorded; add an Ask::Declares-style question (SW-6413 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6418,
+      "title": "[DeepSeek] docs/testing.md check-cache section: a probe project recipe (stitchwort.yaml with sources: [src], check --cache-dir DIR, STITCHWORT_CACHE_DEBUG=1 says why each component replayed or missed); CLAUDE.md lanes: show 'fails before' by saving the diff as a patch, checking out, rerunning, re-applying (no stash) (SW-6413 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
         "impact:low"
       ],
       "epic": "performance",
