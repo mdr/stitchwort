@@ -48196,7 +48196,7 @@
     {
       "id": 6309,
       "title": "[Sonnet] module.rs: is_super_of / mentions_global treat an unresolved (Pending) library item as having no parents; audit every read of item.interface/item.head before the loads, and assert or re-resolve (SW-6303 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6309",
       "labels": [
@@ -48204,10 +48204,13 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "10 Dec 20:53: Sonnet lane with SW-6319 (est. 35 min).",
+      "body": "10 Dec 20:53: Sonnet lane with SW-6319 (est. 35 min).\n\nAudit: after reresolve_loaded_instance_names (SW-6303) no Pending reaches is_super_of/mentions_global; debug_asserts added in instance_edges and is_super_of. No wrong program found. Verifier 115/115. Model result: Sonnet, worked, 16 min (est. 35, with SW-6319)",
       "created": "2026-12-08",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "71f492495",
+        "fe1affb4e"
+      ]
     },
     {
       "id": 6310,
@@ -48369,7 +48372,7 @@
     {
       "id": 6319,
       "title": "[Sonnet] Checker decides 'is A a project qualifier' from what's loaded (scope.rs:368-372) while dependency finding reads the namespace list (project.rs:597-599); make both read the list (no wrong result known) (SW-6317 finding F2)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6309",
       "labels": [
@@ -48377,10 +48380,13 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Elaborator::is_project_qualifier shared by scope.rs and dependency finding; falls back to loaded namespaces in file mode (no list there). Test a_qualifier_that_only_starts_a_namespace_resolves (not shown failing before; no wrong result known). Model result: Sonnet, worked (with SW-6309)",
       "created": "2026-12-08",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "71f492495",
+        "fe1affb4e"
+      ]
     },
     {
       "id": 6320,
