@@ -316,3 +316,31 @@ fn traces_unification_and_rows_only_when_asked() {
     assert!(!run("STITCHWORT_TRACE_ROWS", Some("traced")).contains("[rows]"));
     assert!(!run("STITCHWORT_TRACE_ROWS", None).contains("[rows]"));
 }
+
+/// `STITCHWORT_TRACE_UNIFY` must not read a recorded type back outside the
+/// context it was recorded in: that panicked on a dependent result type with
+/// an effect row (SW-5814).
+#[test]
+fn trace_unification_does_not_panic_out_of_context() {
+    let dir = std::env::temp_dir().join(format!("stitchwort-trace-deep-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let path = dir.join("deep.sw");
+    std::fs::write(
+        &path,
+        "import Std (Vec)\n\n\
+         def applyIn (f: a → {e} b) (x: a): {e} b := f x\n\n\
+         def threeZeros: Vec Nat 3 := applyIn (n => Vec.replicate 3 n) 0\n",
+    )
+    .expect("write source");
+
+    let out = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+        .args(["check", "--no-cache"])
+        .arg(&path)
+        .env("STITCHWORT_TRACE_UNIFY", "1")
+        .output()
+        .expect("run stitchwort");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "check failed:\n{stderr}");
+    assert!(stderr.contains("[unify] "), "no trace:\n{stderr}");
+    assert!(!stderr.contains("panicked"), "{stderr}");
+}

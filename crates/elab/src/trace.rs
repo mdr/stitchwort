@@ -15,6 +15,8 @@
 use std::cell::Cell;
 use std::sync::OnceLock;
 
+use stitchwort_core::collections::HashSet;
+use stitchwort_core::value::{Elim, Head, Shared, Spine};
 use stitchwort_core::{Ev, Name, Value, pretty};
 
 /// One switch: whether it is on, and the declaration filter, if it has one.
@@ -140,7 +142,99 @@ fn names(level: usize) -> Vec<Name> {
     (0..level).map(|i| format!("x{i}").into()).collect()
 }
 
+/// Whether reading `value` back with `level` variables in scope would meet a
+/// variable outside them, which [`pretty::value`] refuses to do. A value can
+/// come from a deeper context than the comparison it's printed in: a
+/// metavariable's recorded type does, for instance. The printer walks
+/// closures' environments, spines and shared parts, so this does too,
+/// without forcing or applying anything.
+fn outside(level: usize, value: &Value) -> bool {
+    fn push_spine(spine: &Spine, work: &mut Vec<Value>) {
+        for elim in spine.iter() {
+            match elim {
+                Elim::App(v, _) => work.push(v.clone()),
+                Elim::Proj(..) => {}
+                Elim::J {
+                    motive, base, ends, ..
+                } => {
+                    work.push((**motive).clone());
+                    work.push((**base).clone());
+                    if let Some(ends) = ends {
+                        work.extend([ends.ty.clone(), ends.x.clone(), ends.y.clone()]);
+                    }
+                }
+            }
+        }
+    }
+
+    fn push_shared(shared: &Shared, work: &mut Vec<Value>, seen: &mut HashSet<usize>) {
+        if seen.insert(std::rc::Rc::as_ptr(shared.rc()) as usize) {
+            work.push((**shared.rc()).clone());
+        }
+    }
+
+    let mut seen: HashSet<usize> = HashSet::default();
+    let mut work = vec![value.clone()];
+    while let Some(value) = work.pop() {
+        match &value {
+            Value::Sort(_) | Value::Nat(_) | Value::Chars(_) | Value::Refl => {}
+            Value::Pi(_, _, dom, cod, _) => {
+                push_shared(dom, &mut work, &mut seen);
+                if seen.insert(cod.env.as_ptr() as usize) {
+                    work.extend(cod.env.iter().cloned());
+                }
+            }
+            Value::Lam(_, _, body, _) => {
+                if seen.insert(body.env.as_ptr() as usize) {
+                    work.extend(body.env.iter().cloned());
+                }
+            }
+            Value::Data(_, args) => work.extend(args.iter().cloned()),
+            Value::Ctor(_, _, fields) => {
+                if seen.insert(fields.as_ptr() as usize) {
+                    work.extend(fields.iter().cloned());
+                }
+            }
+            Value::NatAdd(_, base) => push_shared(base, &mut work, &mut seen),
+            Value::Eq(ty, a, b) => {
+                for part in [ty, a, b] {
+                    push_shared(part, &mut work, &mut seen);
+                }
+            }
+            Value::Neutral(head, spine) => {
+                if let Head::Var(l, _, _) = head
+                    && *l >= level
+                    && !stitchwort_core::erase::is_erased(&value)
+                {
+                    return true;
+                }
+                if let Some(addr) = spine.shared_key()
+                    && !seen.insert(addr as usize)
+                {
+                    continue;
+                }
+                push_spine(spine, &mut work);
+            }
+            Value::Call(_, spine, _) => {
+                if let Some(addr) = spine.shared_key()
+                    && !seen.insert(addr as usize)
+                {
+                    continue;
+                }
+                push_spine(spine, &mut work);
+            }
+            // A resumption's captured values aren't reachable here, and it
+            // never reaches the unifier anyway.
+            Value::Resumption(_) => return true,
+        }
+    }
+    false
+}
+
 fn show(g: &Ev, level: usize, v: &Value) -> String {
+    if outside(level, v) {
+        return "…".into();
+    }
     pretty::value(g, &names(level), v)
 }
 
