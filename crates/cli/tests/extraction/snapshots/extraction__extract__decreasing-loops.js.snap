@@ -48,12 +48,12 @@ const $Main$dcountdownNamed = (v0) => {
     if (v4 === 0n) {
       { const r$ = { tag: "Nil" }; if (l$ === null) return r$; l$[k$] = r$; return h$; }
     } else {
-      const v6 = v4 - 1n;
-      const v7 = v6;
+      const v7 = v4 - 1n;
+      const v8 = v7;
       const c1$ = { tag: "Cons", head: v3, tail: null };
       if (l$ === null) { h$ = c1$; } else { l$[k$] = c1$; }
       l$ = c1$; k$ = "tail";
-      s0 = v7;
+      s0 = v8;
       continue;
     }
   }
