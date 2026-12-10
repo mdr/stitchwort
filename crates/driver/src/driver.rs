@@ -1275,19 +1275,17 @@ impl Session {
             }
         }
         session.elab.library_warnings.extend(chains);
-        let mut diagnostics = rest;
-        // A broken doc link in the core fails the load, as in a library
-        // file (SW-1046). A test's own library files don't have the names
-        // the core's docs link to, so its links aren't checked.
-        if matches!(library, Library::Files(_)) {
-            diagnostics.retain(|d| d.code != "W-DOC-LINK");
-        } else if diagnostics.iter().any(|d| d.code == "W-DOC-LINK") {
-            return Err(report(
-                &session.sources,
-                "the standard library's core (std/core) has a broken doc link",
-                &diagnostics,
-            )
-            .into());
+        let diagnostics = rest;
+        // A broken doc link in the core is a warning for the library's
+        // author, kept with the library's others (`check --std` shows it),
+        // not a fault that fails every program's load. A test's own
+        // library files don't have the names the core's docs link to, so
+        // its links aren't checked.
+        let (links, diagnostics): (Vec<_>, Vec<_>) = diagnostics
+            .into_iter()
+            .partition(|d| d.code == "W-DOC-LINK");
+        if !matches!(library, Library::Files(_)) {
+            session.elab.library_warnings.extend(links);
         }
         if let Err(diagnostics) = session.finish_load(0, diagnostics) {
             return Err(report(

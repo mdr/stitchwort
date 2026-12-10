@@ -1952,7 +1952,9 @@ impl Elaborator {
         // A library file with an open goal (`?`) doesn't check either, nor
         // one with a function whose main value isn't first, nor one with a
         // redundant arm, nor one with a line that does nothing: the library
-        // keeps the convention it asks of programs (D306).
+        // keeps the convention it asks of programs (D306). A broken doc
+        // link is only a warning: `check --std` reports it, but it doesn't
+        // take the library down for every program.
         let ok = !diagnostics.iter().any(|d| {
             matches!(d.severity, Severity::Error | Severity::Goal)
                 || (!self.options.library_lints
@@ -1960,10 +1962,12 @@ impl Elaborator {
                         .is_some_and(|l| l.std_level() == crate::lint::Level::Error))
                 || d.code == "W-REDUNDANT"
                 || d.code == crate::no_effect::CODE
-                || d.code == crate::doc_links::CODE
         });
+        // A file with a broken doc link is a warning for its author but
+        // isn't cached, so every `check --std` of it says so again.
+        let clean = ok && !diagnostics.iter().any(|d| d.code == crate::doc_links::CODE);
         if let (Some(before), Some((unit, key))) = (before, &cached) {
-            self.cache_after(f, before, ok, unit, key);
+            self.cache_after(f, before, clean, unit, key);
         }
         if !ok {
             // Running out of resources isn't a bug in the file: it's the
