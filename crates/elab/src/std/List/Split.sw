@@ -193,7 +193,7 @@ theorem List.splitGroupsSeparators ∀ (ys: List a) (p: a → Bool)
     | [] => byComputing
     | [y, ..ys] =>
       match e: p y with
-        | True => rewrite List.splitGroupsCons ys y p, e, List.splitGroupsSeparators ys p h
+        | True => rewrite List.splitGroupsSeparators ys p h
 
 theorem List.splitGroupsAppendSeparators ∀ (ys: List a) (p: a → Bool)
     (h: List.all ys p = True) (xs: List a):

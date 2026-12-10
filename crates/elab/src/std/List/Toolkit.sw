@@ -67,12 +67,43 @@ def List.foldLeft: (xs: List a) → (initial: b) → (f: b → a → {e} b) → 
   | [], initial, _ => initial
   | [x, ..xs], initial, f => List.foldLeft xs (f initial x) f
 
---| Right fold: `List.foldRight [x, y] initial f` is `f x (f y initial)`. Runs
---| as a loop over the reversed list, so it is stack-safe on long lists. `f`
---| may perform abilities, which run last element first, as the definition
---| reads: `f y initial` is computed before `f x …`.
-def List.foldRight (xs: List a) (initial: b) (f: a → b → {e} b): {e} b :=
+--| The loop `List.foldRight` runs as: a left fold over the reversed list, so
+--| a long list doesn't run out of stack ([`List.foldRightLoopEq`]). Call
+--| `List.foldRight`, which proofs compute through.
+def List.foldRightLoop (xs: List a) (initial: b) (f: a → b → {e} b): {e} b :=
   List.foldLeft (List.reverseOnto xs []) initial (acc x => f x acc)
+
+--| Right fold: `List.foldRight [x, y] initial f` is `f x (f y initial)`. `f`
+--| may perform abilities, which run last element first, as the definition
+--| reads: `f y initial` is computed before `f x …`. Proofs compute through
+--| its cons case; the runtimes run it as [`List.foldRightLoop`], so it is
+--| stack-safe on long lists.
+def List.foldRight: (xs: List a) → (initial: b) → (f: a → b → {e} b) → {e} b
+  | [], initial, _ => initial
+  | [x, ..rest], initial, f =>
+    let later := List.foldRight rest initial f
+    f x later
+
+theorem List.foldLeftReverseOnto ∀ (xs acc: List a) (z: b) (f: a → b → b):
+    List.foldLeft (List.reverseOnto xs acc) z (r x => f x r)
+      = List.foldLeft acc (List.foldLeft (List.reverseOnto xs []) z (r x => f x r)) (r x => f x r) :=
+  match xs with
+    | [] => byComputing
+    | [x, ..xs] =>
+      Eq.trans
+        (List.foldLeftReverseOnto xs [x, ..acc] z f)
+        (Eq.flipped (Eq.cong (r => List.foldLeft acc r (r2 y => f y r2)) (List.foldLeftReverseOnto xs [x] z f)))
+
+--| The loop the runtimes run for `List.foldRight` folds the same.
+theorem List.foldRightLoopEq ∀ (xs: List a) (z: b) (f: a → b → b): List.foldRightLoop xs z f = List.foldRight xs z f :=
+  match xs with
+    | [] => byComputing
+    | [x, ..xs] => Eq.trans (List.foldLeftReverseOnto xs [x] z f) (Eq.cong (f x) (List.foldRightLoopEq xs z f))
+
+--| The step of the right fold, as an equation to rewrite with.
+theorem List.foldRightCons ∀ (xs: List a) (x: a) (z: b) (f: a → b → b):
+    List.foldRight [x, ..xs] z f = f x (List.foldRight xs z f) :=
+  byComputing
 
 --| The sum of the elements, of any type with `Add`: `[1, 2, 3].sum` is `6`,
 --| `[3, -5, 1].sum` is `-1`. The sum of a join is the sum of the sums ([`List.sumAppend`]).
@@ -246,10 +277,7 @@ test "List.somes" :=
 
 --| Joins a list of lists, in order: `[[1, 2], [], [3]].concat` is `[1, 2, 3]`.
 --| O(the total length); [`List.concatMap`] and [`List.flatMap`] map while joining.
-@[allow "fold"] -- many proofs compute through its cons case, which `foldRight` doesn't reduce to
-def List.concat: (xss: List (List a)) → List a
-  | [] => []
-  | [xs, ..xss] => List.append xs (List.concat xss)
+def List.concat (xss: List (List a)): List a := xss.foldRight [] List.append
 
 --| `count` copies of `x`: `List.replicate 3 'a'` is `['a', 'a', 'a']` ([`List.lengthReplicate`]).
 def List.replicate: (count: Nat) → (x: a) → List a

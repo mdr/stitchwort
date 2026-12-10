@@ -19,21 +19,6 @@ theorem List.appendTakeDrop ∀ (xs: List a) (n: Nat): List.append (List.take xs
     | [], Succ n => byComputing
     | [x, ..xs], Succ n => Eq.cong (Cons x) (List.appendTakeDrop xs n)
 
-theorem List.foldLeftReverseOnto ∀ (xs acc: List a) (z: b) (f: a → b → b):
-    List.foldLeft (List.reverseOnto xs acc) z (r x => f x r)
-      = List.foldLeft acc (List.foldLeft (List.reverseOnto xs []) z (r x => f x r)) (r x => f x r) :=
-  match xs with
-    | [] => byComputing
-    | [x, ..xs] =>
-      Eq.trans
-        (List.foldLeftReverseOnto xs [x, ..acc] z f)
-        (Eq.flipped (Eq.cong (r => List.foldLeft acc r (r2 y => f y r2)) (List.foldLeftReverseOnto xs [x] z f)))
-
---| The step of the right fold, which the loop form hides.
-theorem List.foldRightCons ∀ (xs: List a) (x: a) (z: b) (f: a → b → b):
-    List.foldRight [x, ..xs] z f = f x (List.foldRight xs z f) :=
-  List.foldLeftReverseOnto xs [x] z f
-
 theorem List.sumByDoubles: List.sumBy [1, 2, 3] (x => x * 2) = 12 := byComputing
 
 theorem List.sumInts: List.sum [(3: Int), -5, 1] = -1 := byComputing

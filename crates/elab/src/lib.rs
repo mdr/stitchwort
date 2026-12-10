@@ -4853,6 +4853,7 @@ impl Elaborator {
                 stitchwort_core::float::register_def(&mut self.kernel, id, b)?;
             }
             Builtin::ListLength => self.length_run_body(id)?,
+            Builtin::ListFoldRight => self.fold_right_run_body(id)?,
             b => {
                 if let Some(op) = Native::ALL.into_iter().find(|n| n.builtin() == b) {
                     native::register_native(&mut self.kernel, id, op)?;
@@ -4901,6 +4902,57 @@ impl Elaborator {
         let replayed = self.kernel.def(id).own_run_body().map(|t| format!("{t:?}"));
         kernel::clear_run_body(&mut self.kernel, id);
         self.length_run_body(id)?;
+        let ours = self.kernel.def(id).own_run_body().map(|t| format!("{t:?}"));
+        Ok(ours == replayed)
+    }
+
+    /// Makes `List.foldRight` (`id`) run as `List.foldRightLoop`, a left
+    /// fold over the reversed list, so a long list doesn't run out of stack;
+    /// `List.foldRightLoopEq` proves the two equal. The definition itself
+    /// stays structural, so proofs compute through its cons case. A
+    /// replayed `List.foldRight` has it already.
+    fn fold_right_run_body(&mut self, id: DefId) -> Result<()> {
+        if self.kernel.def(id).own_run_body().is_some() {
+            return Ok(());
+        }
+        let Some(body) = self.fold_right_body(id) else {
+            return Ok(());
+        };
+        kernel::set_run_body(&mut self.kernel, id, &body)
+    }
+
+    /// `List.foldRight`'s run body: `List.foldRightLoop` applied to every
+    /// parameter of `id`, read off `id`'s type. The kernel checks it has
+    /// `id`'s type, so a loop whose parameters differ is refused there.
+    fn fold_right_body(&self, id: DefId) -> Option<Term> {
+        let lp = self.kernel.env.registry().def(Builtin::ListFoldRightLoop)?;
+        let def = self.kernel.def(id);
+        let arity = def.arity();
+        let mut binders = Vec::with_capacity(arity);
+        let mut ty = def.ty().strip_loc();
+        while binders.len() < arity {
+            let Term::Pi(name, icit, _, cod, _) = ty else {
+                return None;
+            };
+            binders.push((name.clone(), *icit));
+            ty = cod.strip_loc();
+        }
+        let mut call = Term::Def(lp);
+        for (i, (_, icit)) in binders.iter().enumerate() {
+            call = Term::app_icit(call, Term::Var(arity - 1 - i), *icit);
+        }
+        Some(binders.into_iter().rev().fold(call, |body, (name, icit)| {
+            Term::Lam(name, icit, Rc::new(body), ProofMark::Unknown)
+        }))
+    }
+
+    /// Whether `id`'s (`List.foldRight`'s) run body is the one
+    /// `fold_right_run_body` gives it, for a replay that admitted the
+    /// entry's without checking: as [`Self::length_run_body_is_ours`].
+    pub(crate) fn fold_right_run_body_is_ours(&mut self, id: DefId) -> Result<bool> {
+        let replayed = self.kernel.def(id).own_run_body().map(|t| format!("{t:?}"));
+        kernel::clear_run_body(&mut self.kernel, id);
+        self.fold_right_run_body(id)?;
         let ours = self.kernel.def(id).own_run_body().map(|t| format!("{t:?}"));
         Ok(ours == replayed)
     }
