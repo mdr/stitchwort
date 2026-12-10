@@ -400,7 +400,8 @@ namespace and imports, and searches the project's lemmas as well as the
 library's ([syntax.md](syntax.md#what-closes-this--stitchwort-search---at));
 and `stitchwort test path/file.sw` tests the file in its project, as above.
 
-`check` accepts several names at once. `test` and `run` take a single target.
+`check` and `test` accept several targets at once, each tested or checked in
+turn and the command failing if any fails; `run` takes a single target.
 A namespace target may be dotted, as in `check Aoc.Year2025.Day05`. As with `test`, `lint` and `audit`, it means that namespace and every namespace under it (`Aoc.Year2025.Day05.Proofs`, not `Aoc.Year2025.Day050`), and what they use. `goal` and `check --only` read a namespace target the same way (SW-5310): a name that is a namespace and also the start of others (`A`, `A.B`, `AB`) means `A` and `A.B`, never `AB`. On success `check` prints one line to standard error, `checked 43 namespaces of aoc` (a file: `checked path/file.sw`); errors print as before and the exit status is unchanged.
 
 `stitchwort test Day05` runs the tests of `Day05`, of every namespace under

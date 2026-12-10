@@ -46,6 +46,49 @@ fn run(dir: &Path, args: &[&str]) -> String {
     String::from_utf8(output.stdout).unwrap()
 }
 
+/// SW-5946: `test` takes several file targets as `check` does, testing each
+/// and failing if any target fails.
+#[test]
+fn several_file_targets_are_tested_and_a_failure_fails_the_run() {
+    let dir = folder("several");
+    std::fs::write(dir.join("a.sw"), "namespace A\n\ntest \"first\" := 1 = 1\n").unwrap();
+    std::fs::write(
+        dir.join("b.sw"),
+        "namespace B\n\ntest \"second\" := 2 = 2\n",
+    )
+    .unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+        .args(["test", "a.sw", "b.sw", "--no-cache"])
+        .current_dir(&dir)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run stitchwort");
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        output.status.success(),
+        "{stdout}{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(stdout.contains("✓ first"), "{stdout}");
+    assert!(stdout.contains("✓ second"), "{stdout}");
+
+    std::fs::write(
+        dir.join("b.sw"),
+        "namespace B\n\ntest \"second\" := 2 = 3\n",
+    )
+    .unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+        .args(["test", "a.sw", "b.sw", "--no-cache"])
+        .current_dir(&dir)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run stitchwort");
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert!(!output.status.success(), "{stdout}");
+    assert!(stdout.contains("✓ first"), "{stdout}");
+    assert!(stdout.contains("second"), "{stdout}");
+}
+
 #[test]
 fn a_failed_comparison_shows_both_sides() {
     let dir = folder("sides");
