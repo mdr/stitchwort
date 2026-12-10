@@ -161,7 +161,7 @@ fn each_kind_of_recursion_and_split() {
                 "(k: Nat) → (motive: List Nat → Nat → Prop) → (eq1: motive [] 0) → \
                  (eq2IfTrue: (x: Nat) → (xs: List Nat) → k ≤ x → motive xs (countAbove k xs) → \
                  motive [x, ..xs] (Succ (countAbove k xs))) → \
-                 (eq2IfFalse: (x: Nat) → (xs: List Nat) → (k <= x) = False → \
+                 (eq2IfFalse: (x: Nat) → (xs: List Nat) → (k ≤ x) = False → \
                  motive xs (countAbove k xs) → motive [x, ..xs] (countAbove k xs)) → \
                  (x: List Nat) → motive x (countAbove k x)",
             ),
@@ -169,7 +169,7 @@ fn each_kind_of_recursion_and_split() {
                 "firstBig.induct",
                 "(motive: List Nat → Option Nat → Prop) → (eq1: motive [] None) → \
                  (eq2True: (x: Nat) → (rest: List Nat) → 10 ≤ x → motive [x, ..rest] (Some x)) → \
-                 (eq2False: (x: Nat) → (rest: List Nat) → (10 <= x) = False → \
+                 (eq2False: (x: Nat) → (rest: List Nat) → (10 ≤ x) = False → \
                  motive rest (firstBig rest) → motive [x, ..rest] (firstBig rest)) → \
                  (x: List Nat) → motive x (firstBig x)",
             ),
@@ -656,7 +656,7 @@ const COUNT: &str = "(motive: List Nat → Option Nat → Prop) → (eq1: motive
 const SETTLE: &str = "(motive: List Nat → Option Nat → Prop) → (eq1: motive [] None) → (eq2IfTrueNone: (head: Nat) → (rest: List Nat) → rest.length < [head, ..rest].length → settle rest = None → motive rest (settle rest) → motive [head, ..rest] None) → (eq2IfTrueSome: (head: Nat) → (rest: List Nat) → rest.length < [head, ..rest].length → (value: Nat) → settle rest = Some value → motive rest (settle rest) → motive [head, ..rest] (settle rest)) → (eq2IfFalse: (head: Nat) → (rest: List Nat) → ¬(rest.length < [head, ..rest].length) → motive [head, ..rest] None) → (xs: List Nat) → motive xs (settle xs)";
 const TALLY: &str = "(motive: List Nat → Option Nat → Prop) → (eq1: motive [] None) → (eq2Some: (x: Nat) → (rest: List Nat) → (n: Nat) → tally rest = Some n → motive rest (tally rest) → motive [x, ..rest] (Some (n + x))) → (eq2Alt2: (x: Nat) → (rest: List Nat) → (∀ (n: Nat) => tally rest ≠ Some n) → motive rest (tally rest) → motive [x, ..rest] (tally rest)) → (x: List Nat) → motive x (tally x)";
 const FLAG: &str = "(motive: List Nat → Option Nat → Prop) → (eq1: motive [] None) → (eq2IfTrue: (x: Nat) → (rest: List Nat) → (x1 => (Option.decEq (x y => x.decEq y) x1 None).holds) (flag rest) → motive rest (flag rest) → motive [x, ..rest] (Some x)) → (eq2IfFalse: (x: Nat) → (rest: List Nat) → (x1 => (Option.decEq (x y => x.decEq y) x1 None).holds) (flag rest) = False → motive rest (flag rest) → motive [x, ..rest] None) → (x: List Nat) → motive x (flag x)";
-const WEAVE: &str = "(motive: Nat → List Nat → List Nat → Option Nat → Prop) → (eq1IfTrueNone: (k: Nat) → (a: Nat) → (restA: List Nat) → (b: Nat) → (restB: List Nat) → a ≤ b → weave (k + 1) restB restA = None → motive (k + 1) restB restA (weave (k + 1) restB restA) → motive k [a, ..restA] [b, ..restB] None) → (eq1IfTrueSome: (k: Nat) → (a: Nat) → (restA: List Nat) → (b: Nat) → (restB: List Nat) → a ≤ b → (n: Nat) → weave (k + 1) restB restA = Some n → motive (k + 1) restB restA (weave (k + 1) restB restA) → motive k restA restB (weave k restA restB) → motive k [a, ..restA] [b, ..restB] (weave k restA restB)) → (eq1IfFalse: (k: Nat) → (a: Nat) → (restA: List Nat) → (b: Nat) → (restB: List Nat) → (a <= b) = False → motive k [a, ..restA] [b, ..restB] None) → (eq2: (k: Nat) → (xs: List Nat) → (ys: List Nat) → (∀ (a: Nat) (restA: List Nat) (b: Nat) (restB: List Nat) => xs = [a, ..restA] → ys ≠ [b, ..restB]) → motive k xs ys (Some k)) → (k: Nat) → (xs: List Nat) → (ys: List Nat) → motive k xs ys (weave k xs ys)";
+const WEAVE: &str = "(motive: Nat → List Nat → List Nat → Option Nat → Prop) → (eq1IfTrueNone: (k: Nat) → (a: Nat) → (restA: List Nat) → (b: Nat) → (restB: List Nat) → a ≤ b → weave (k + 1) restB restA = None → motive (k + 1) restB restA (weave (k + 1) restB restA) → motive k [a, ..restA] [b, ..restB] None) → (eq1IfTrueSome: (k: Nat) → (a: Nat) → (restA: List Nat) → (b: Nat) → (restB: List Nat) → a ≤ b → (n: Nat) → weave (k + 1) restB restA = Some n → motive (k + 1) restB restA (weave (k + 1) restB restA) → motive k restA restB (weave k restA restB) → motive k [a, ..restA] [b, ..restB] (weave k restA restB)) → (eq1IfFalse: (k: Nat) → (a: Nat) → (restA: List Nat) → (b: Nat) → (restB: List Nat) → (a ≤ b) = False → motive k [a, ..restA] [b, ..restB] None) → (eq2: (k: Nat) → (xs: List Nat) → (ys: List Nat) → (∀ (a: Nat) (restA: List Nat) (b: Nat) (restB: List Nat) => xs = [a, ..restA] → ys ≠ [b, ..restB]) → motive k xs ys (Some k)) → (k: Nat) → (xs: List Nat) → (ys: List Nat) → motive k xs ys (weave k xs ys)";
 
 /// Using them: a theorem by each, the motive written out; a note for a
 /// definition that isn't recursive, and the name reserved.
