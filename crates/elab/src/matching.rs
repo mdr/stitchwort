@@ -2071,7 +2071,21 @@ fn generalised_now(
                             s
                         })
                         .collect();
-                    match usual(cx, &named, Some(Transport::new(cx)?)) {
+                    let calls = crate::undo::Snapshot::take(cx);
+                    let found = match usual(cx, &named, Some(Transport::new(cx)?)) {
+                        Err(again) if crate::undo::fatal(&again) => return Err(again),
+                        // Then with `d.sound a` met as a call of the accessor
+                        // too, as a goal read back folded holds it: third, so
+                        // that what carried the projections alone is
+                        // unchanged, which carrying the calls as well can
+                        // break where their proposition mentions the test.
+                        Err(_) => {
+                            calls.restore(cx);
+                            usual(cx, &named, Some(Transport::with_calls(cx)?))
+                        }
+                        found => found,
+                    };
+                    match found {
                         Ok(found) => {
                             exprs = named;
                             Ok(found)
@@ -3508,6 +3522,15 @@ impl Transport {
             carry: crate::carry::Carry::new(cx)?,
             elim_helper: crate::carry::elim_helper(&cx.g()),
             equations: Vec::new(),
+        })
+    }
+
+    /// [`Transport::new`], carrying `d.sound a` and `d.complete a` written
+    /// as calls of the accessors too ([`crate::carry::Carry::with_calls`]).
+    fn with_calls(cx: &Ctx) -> Result<Transport> {
+        Ok(Transport {
+            carry: crate::carry::Carry::with_calls(cx)?,
+            ..Transport::new(cx)?
         })
     }
 }

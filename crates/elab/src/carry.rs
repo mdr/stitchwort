@@ -25,14 +25,19 @@ use std::rc::Rc;
 use stitchwort_core::ProofMark;
 
 use stitchwort_core::registry::Builtin;
-use stitchwort_core::{DataId, Ev, Icit, Term};
+use stitchwort_core::{DataId, DefId, Ev, Icit, Term};
 
+use crate::Global;
 use crate::check::{Ctx, Result, builtin_ctor, builtin_data};
 
 pub(crate) struct Carry {
     pub(crate) decidable: DataId,
     bool_ty: Term,
     tru: Term,
+    /// The accessors `Decidable.sound` and `Decidable.complete`, if `d.sound
+    /// a` is met as a call of the first as well as a projection: a goal read
+    /// back with calls kept folded holds it so (SW-2708).
+    accessors: [Option<DefId>; 2],
 }
 
 /// The parts of a decision met in a term: a record built in place, or a
@@ -59,13 +64,34 @@ impl Met<'_> {
 }
 
 impl Carry {
+    /// A carrier that meets `d.sound a` and `d.complete a` only as
+    /// projections.
     pub(crate) fn new(cx: &Ctx) -> Result<Carry> {
         let (bool_data, tru) = builtin_ctor(cx, Builtin::True)?;
         Ok(Carry {
             decidable: builtin_data(cx, Builtin::Decidable)?,
             bool_ty: Term::Data(bool_data, Vec::new()),
             tru: Term::Ctor(bool_data, tru, Vec::new()),
+            accessors: [None, None],
         })
+    }
+
+    /// [`Carry::new`], also meeting them as calls of the accessors.
+    pub(crate) fn with_calls(cx: &Ctx) -> Result<Carry> {
+        let mut carry = Carry::new(cx)?;
+        let g = cx.g();
+        // Each must be the accessor it is named for, so that the projection
+        // `carried` writes in its place is the same term by computation.
+        carry.accessors = [(1, "sound"), (2, "complete")].map(|(k, f)| {
+            [format!("Std.Decidable.{f}"), format!("Decidable.{f}")]
+                .iter()
+                .find_map(|key| match cx.e.scope.get(key) {
+                    Some((Global::Def(id), _)) => Some(id),
+                    _ => None,
+                })
+                .filter(|&id| field_of(&g, id, carry.decidable) == Some(k))
+        });
+        Ok(carry)
     }
 
     /// `t` as one of the forms whose proofs need carrying, with the test it
@@ -85,10 +111,26 @@ impl Carry {
                     };
                     Some((met, holds))
                 }
-                _ => None,
+                _ => self.met_call(t),
             },
             _ => None,
         }
+    }
+
+    /// [`Carry::met`] for `Decidable.sound p d a` (or `.complete`) written
+    /// as a call of the accessor. Its test is given as the projection
+    /// `d.holds`, as a scrutinee's normal form holds it.
+    fn met_call<'a>(&self, t: &'a Term) -> Option<(Met<'a>, Term)> {
+        let (head, args) = t.spine_icit();
+        let (Term::Def(f), [_, (d, Icit::Explicit), (a, icit)]) = (head, &args[..]) else {
+            return None;
+        };
+        let met = match self.accessors.iter().position(|&id| id == Some(*f))? {
+            0 => Met::Sound(d, a, *icit),
+            _ => Met::Complete(d, a, *icit),
+        };
+        let holds = Term::Proj(self.decidable, 0, Rc::new((*d).clone()));
+        Some((met, holds))
     }
 
     /// `met` rebuilt with `x` for its test: its parts (`part` replaces
@@ -253,6 +295,30 @@ fn motive(body: Term) -> Term {
     let lam =
         |b: Term, x: &str| Term::Lam(x.into(), Icit::Explicit, Rc::new(b), ProofMark::Unknown);
     lam(lam(body, "q"), "y")
+}
+
+/// The field of `decidable` that definition `id` gives, if it is that
+/// field's accessor: two parameters, the proposition and the decision, and a
+/// `case` on the decision returning one of its fields.
+fn field_of(g: &Ev, id: DefId, decidable: DataId) -> Option<usize> {
+    let def = g.def(id);
+    if def.opaque() {
+        return None;
+    }
+    let body = def.computing_body()?;
+    if body.count_lams() != 2 {
+        return None;
+    }
+    let Term::Case(0, data, branches) = body.peel_lams(2).strip_loc() else {
+        return None;
+    };
+    let [branch] = &**branches else {
+        return None;
+    };
+    let Some(Term::Var(k)) = branch.body.as_deref().map(Term::strip_loc) else {
+        return None;
+    };
+    (*data == decidable && *k < branch.names.len()).then(|| branch.names.len() - 1 - k)
 }
 
 /// The helper `Decidable.elim` computes to, `Decidable.elim.%match1 p a d
