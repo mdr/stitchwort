@@ -354,7 +354,11 @@ fn sets_aside(g: &Unifier<'_>, level: usize, a: &Value, b: &Value) -> Result<boo
     if g.attempt.waiting.borrow().is_none() || g.attempt.pending.borrow().is_empty() {
         return Ok(false);
     }
-    if !(on_pending(g, level, a)? || on_pending(g, level, b)?) {
+    if !(on_pending(g, level, a)?
+        || on_pending(g, level, b)?
+        || solves_onto_pending(g, level, a, b)?
+        || solves_onto_pending(g, level, b, a)?)
+    {
         return Ok(false);
     }
     if let Some(w) = g.attempt.waiting.borrow_mut().as_mut() {
@@ -394,7 +398,31 @@ fn on_pending(g: &Unifier<'_>, level: usize, v: &Value) -> Result<bool> {
         Value::Neutral(Head::Meta(_) | Head::Def(_), _) => {}
         _ => return Ok(false),
     }
-    if let Some(t) = quote_at_most(g, level, &v, KNOWN_CAP)? {
+    mentions_pending(g, level, &v)
+}
+
+/// Whether `unknown` is an unsolved unknown that `other` couldn't be its
+/// solution only because `other` mentions a pending unknown: a placeholder
+/// applied to a variable out of `unknown`'s scope, which a filled
+/// placeholder may no longer mention. `?b` against `(x: p) → ?c ?r` with
+/// `?r` the placeholder of `{ proof = x }` made under a lambda `k => …`
+/// outside `?b`'s scope: `?r` is applied to `k`, and frozen, so it can't be
+/// pruned of it (SW-6466). Once filled, `{ proof = x }` doesn't mention `k`.
+fn solves_onto_pending(
+    g: &Unifier<'_>,
+    level: usize,
+    unknown: &Value,
+    other: &Value,
+) -> Result<bool> {
+    if !matches!(force(g, unknown.clone())?, Value::Neutral(Head::Meta(_), _)) {
+        return Ok(false);
+    }
+    mentions_pending(g, level, other)
+}
+
+/// Whether `v` mentions an unknown the queue still has to settle.
+fn mentions_pending(g: &Unifier<'_>, level: usize, v: &Value) -> Result<bool> {
+    if let Some(t) = quote_at_most(g, level, v, KNOWN_CAP)? {
         return Ok(t
             .subterms()
             .any(|(t, _)| matches!(t, Term::Meta(m) if pending(g, *m))));
@@ -404,7 +432,7 @@ fn on_pending(g: &Unifier<'_>, level: usize, v: &Value) -> Result<bool> {
     // check does. There are few.
     let pending: Vec<usize> = g.attempt.pending.borrow().iter().copied().collect();
     for m in pending {
-        if mentions_meta(g, level, m, &v)? {
+        if mentions_meta(g, level, m, v)? {
             return Ok(true);
         }
     }
