@@ -1,5 +1,5 @@
 {
-  "next": 6412,
+  "next": 6413,
   "tickets": [
     {
       "id": 47,
@@ -49964,6 +49964,22 @@
         "impact:low"
       ],
       "epic": "editor-playground",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6412,
+      "title": "[Fable paper] Review: check cache definition records (SW-6402) and tonight's follow-ups (SW-6403 foreign positions, SW-6404 namespace entries kept, SW-6405 proof-record foreign positions and helper admission order): can a replay ever admit something a fresh check wouldn't, or miss a read? Findings filed as tickets; the cache stays on",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:review",
+        "impact:high"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-10",
       "updated": "2026-12-10",
