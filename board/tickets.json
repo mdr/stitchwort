@@ -50737,7 +50737,7 @@
     {
       "id": 6448,
       "title": "One table of what each piece of syntax needs loaded from std (note_library_use + module.rs GENERATOR/RANGE/…; <- on a non-Option now loads Monad): today decided per construct in two places (found in SW-6446)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6448",
       "labels": [
@@ -50745,10 +50745,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "10 Dec 23:21: overnight Sonnet lane (est. 40 min).",
+      "body": "10 Dec 23:21: overnight Sonnet lane (est. 40 min).\n\n23:35: one table in crates/elab/src/construct_needs.rs (rows: membership, union, intersect, range, generator, prepend/append list, bind, enumeration); module.rs statics, lemma-file rules and note_library_use's Monad rule read it; test each_construct_loads_the_files_its_row_lists; behaviour unchanged. Commit 35c7a7977.",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "35c7a7977"
+      ]
     },
     {
       "id": 6449,
