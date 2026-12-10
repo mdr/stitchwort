@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/type-constructor-no-instance.sw:9:36 ]
+   │
+ 9 │ test "no instance" := Functor.map (MkTwo 1 2) (n => n + 1) == MkTwo 2 2
+   │                                    ────┬────  
+   │                                        ╰────── expected `_f _a`, but this has type `Two _ _`
+   │ 
+   │ Note 1: `_f` is `Functor.map`'s implicit `f`, not worked out; give it with `[f := …]`
+   │ 
+   │ Note 2: `_a` is `Functor.map`'s implicit `a`, not worked out; give it with `[a := …]`
+   │ 
+   │ Note 3: `Two` has no `Functor` instance, which is what would say which of its arguments the type constructor leaves open
+───╯

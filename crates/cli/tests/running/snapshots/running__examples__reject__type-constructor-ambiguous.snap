@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/type-constructor-ambiguous.sw:20:27 ]
+    │
+ 20 │ test "ambiguous" := both (MkTwo 1 2) == Some 1
+    │                           ────┬────  
+    │                               ╰────── expected `_f _a`, but this has type `Two _ _`
+    │ 
+    │ Note 1: `_f` is `both`'s implicit `f`, not worked out; give it with `[f := …]`
+    │ 
+    │ Note 2: `_a` is `both`'s implicit `a`, not worked out; give it with `[a := …]`
+    │ 
+    │ Note 3: `Two`'s `Firsts` instance leaves its argument `a` open and its `Seconds` instance leaves `b`, so `f` isn't worked out from a `Two`: either could be meant
+────╯

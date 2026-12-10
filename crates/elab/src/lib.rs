@@ -1342,6 +1342,7 @@ impl Elaborator {
             store: &self.attempt.store,
             attempt: &self.attempt,
             stats: &self.session.stats,
+            instances: Some(&self.tables.instances),
         }
     }
 

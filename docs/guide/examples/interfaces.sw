@@ -153,8 +153,7 @@ instance resultContainer: Container (a => Result a e) :=
 
 def addOne [f: Type → Type] [auto container: Container f] (x: f Nat): f Nat := Container.map x (n => n + 1)
 
-test "the same code on two containers" :=
-  addOne [f := Option] (Some 1) == Some 2 ∧ addOne [f := a => Result a Text] (Ok 1) == Ok 2
+test "the same code on two containers" := addOne (Some 1) == Some 2 ∧ addOne (Ok 1: Result Nat Text) == Ok 2
 -- end type-constructor
 
 -- begin custom-order

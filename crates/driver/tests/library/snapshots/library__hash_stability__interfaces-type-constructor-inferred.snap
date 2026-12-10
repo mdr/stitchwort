@@ -1,0 +1,15 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.join 857357456b72b3289efbfddf3bc2465d7bc932e45721051b5edcb0d79ae6baa1
+Main.test "map an option" bda94f83f41d9ab1d16f2dde5108926456be4d1198e5fb843953ebf8619804b0
+Main.test "map a list" fde3bfc0abdc1bdb4b263b99667f291224a58aebee15fb885bfc49527ea2ae8d
+Main.test "map a result's value" 694e22c485e4447b02a1616fc8e15c2afea753ea27c60692700c7b43331ca3cb
+Main.test "map keeps a result's error" 2e77c79235f3fd8f8d432b4fc3893b5e296434b43f3db772226dbdc732662efd
+Main.test "join an option" c3381743a5aabb551958801ca5a1b935d203e6a036c141dc33206baf6f66af20
+Main.test "join a list" 0474909421a5945cf19ad955ae720eb149b77f9dd1f7d4902166b6241075cfd5
+Main.test "join a result" 0f7f75d7f184a9daf8ae1e604a49790328dd48e666e5be25f1aed0abd649198d
+Main.joinSome 5073758262894e227296d2b3f9be3f53771cd2fd5d09e0d4e1082bcbb808a88e
+Main.mapSome ee27e8f97fe9ed18f031d6f7b61642d5a73215f6ef2cdb6a9ede247dafb52dc6
+Main.named 5ff73ba4a8e808a1250fc4ff4e315630c1aac92b257e5004ab7324d351013d35

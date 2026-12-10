@@ -64,7 +64,7 @@ pub(crate) use session::{Positions as SessionPositions, SessionLogs};
 pub(crate) use table::{Codec, Dump, Ids};
 pub(crate) use tables::Delta as TablesDelta;
 pub(crate) use tables::Mark as TablesMark;
-pub(crate) use tables::Tables;
+pub(crate) use tables::{Instances, Tables};
 pub(crate) use tables::{Parts, Positions as TablesPositions, Writes as TablesWrites};
 pub(crate) use unit::Mark as UnitMark;
 pub(crate) use unit::Unit;

@@ -236,11 +236,12 @@ instance resultContainer: Container (a => Result a e) :=
 
 def addOne [f: Type → Type] [auto container: Container f] (x: f Nat): f Nat := Container.map x (n => n + 1)
 
-test "the same code on two containers" :=
-  addOne [f := Option] (Some 1) == Some 2 ∧ addOne [f := a => Result a Text] (Ok 1) == Ok 2
+test "the same code on two containers" := addOne (Some 1) == Some 2 ∧ addOne (Ok 1: Result Nat Text) == Ok 2
 ```
 
-An instance names the type with one argument left open. When the type has one argument its name is enough, `Container Option`; otherwise a lambda says which argument is open, `Container (a => Result a e)`, here the value rather than the error. Instances are found by the type's name, so `Result` has one `Container`. Its fields are polymorphic, which puts the interface in `Type 1`. For now a generic call names the container, `[f := Option]`; working it out from the argument is still to come.
+An instance names the type with one argument left open. When the type has one argument its name is enough, `Container Option`; otherwise a lambda says which argument is open, `Container (a => Result a e)`, here the value rather than the error. Instances are found by the type's name, so `Result` has one `Container`. Its fields are polymorphic, which puts the interface in `Type 1`.
+
+A call doesn't name the container: it's worked out from the argument. An `Option Nat` passed as an `f Nat` makes `f` `Option`, and a `Result Nat Text` makes it `a => Result a Text`, because the instance for `Result` says its value is the open argument; a rule such as "the last argument is the open one" would pick the error instead. If the type has no instance of the interface, or two interfaces the call asks for leave different arguments open, nothing is guessed: it's a type mismatch saying so, and you name the container yourself, `addOne [f := Option] x`.
 
 The library has two of these, `Functor` (`map`, with the laws `mapId` and `mapMap`) and `Monad` (`pure`, `flatMap`, `Functor` as its parent and the laws `pureFlatMap`, `flatMapPure`, `flatMapAssoc` and `mapIsFlatMap`), with instances for `Option`, `Result` (over its value) and `List`; each instance's fields are the type's own functions, `Option.map`, `List.flatMap` and so on. A type of your own is an instance by proving the same laws, or shorter with `Monad.fromFlatMap pure flatMap pureFlatMap flatMapPure flatMapAssoc`, which builds the `Functor` too. Generic code over any monad is in the library: `Monad.join`, `List.traverse` and `List.sequence`, and the lemmas `Monad.joinPure`, `Monad.mapId`, `Monad.mapMap`, `Monad.flatMapMap` and `List.traversePure`.
 

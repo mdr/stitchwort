@@ -1682,6 +1682,66 @@ impl<'e> Ctx<'e> {
         pretty::term_for_message_in(&self.g(), self.e, &self.shown_names(false), term)
     }
 
+    /// For a mismatch of an unknown type constructor applied to an argument
+    /// (`_f _a`) with a type (`Pair Nat Bool`), where obligations ask an
+    /// interface of the constructor (`Functor _f`): why the instances didn't
+    /// say what it is (`unify::by_instance`). The type has no instance of
+    /// one of them, or two of them leave different arguments open.
+    fn former_note(&self, expected: &Value, found: &Value) -> Option<String> {
+        let g = self.g();
+        let Ok(Value::Neutral(Head::Meta(m), spine)) = force(&g, expected.clone()) else {
+            return None;
+        };
+        let Ok(Value::Data(d, _)) = force(&g, found.clone()) else {
+            return None;
+        };
+        if spine.is_empty() {
+            return None;
+        }
+        let asked =
+            crate::interfaces::former_obligations(&g, &self.e.attempt.obligations.borrow(), m)
+                .ok()?;
+        let instances = &self.e.tables.instances;
+        let data = g.data(d);
+        let type_name = data.name().rsplit('.').next().unwrap_or(data.name());
+        let mut open = Vec::new();
+        for (interface, _) in &asked {
+            let shown = g.data(*interface).name();
+            let shown = shown.rsplit('.').next().unwrap_or(shown).to_string();
+            match crate::interfaces::open_argument(&g, instances, *interface, d).ok()? {
+                Some(k) => open.push((shown, k)),
+                None => {
+                    return Some(format!(
+                        "`{type_name}` has no `{shown}` instance, which is what would say which \
+                         of its arguments the type constructor leaves open"
+                    ));
+                }
+            }
+        }
+        let (first, k) = open.first()?;
+        let param = self.metas().metas.borrow().get(m)?.param.clone()?;
+        let (second, j) = open.iter().find(|(_, j)| j != k)?;
+        let params: Vec<String> = data
+            .params()
+            .iter()
+            .chain(data.indices())
+            .map(|(x, _)| x.to_string())
+            .collect();
+        let name = |k: usize| {
+            params
+                .get(k)
+                .cloned()
+                .unwrap_or_else(|| format!("{}", k + 1))
+        };
+        Some(format!(
+            "`{type_name}`'s `{first}` instance leaves its argument `{}` open and its `{second}` \
+             instance leaves `{}`, so `{param}` isn't worked out from a `{type_name}`: \
+             either could be meant",
+            name(*k),
+            name(*j)
+        ))
+    }
+
     pub(crate) fn mismatch(&self, expected: &Value, found: &Value) -> Diagnostic {
         let expected_shown = self.show_expected(expected);
         let found_shown = self.show(found);
@@ -1771,6 +1831,10 @@ impl<'e> Ctx<'e> {
             ),
         };
         let d = self.unknown_notes(d, &[&expected_shown, &found_shown], &[expected, found]);
+        let d = match self.former_note(expected, found) {
+            Some(note) => d.with_note(note),
+            None => d,
+        };
         let d = crate::numbers::explain_header_default(self, d, expected, found);
         // The expected type shown as written: say what it computes to.
         let d = match self.written_form(expected) {
