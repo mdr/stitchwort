@@ -303,7 +303,7 @@ closers and trailing comments are of the kinds the rules write (`Marked`), and i
 **Joins, Follows.** `Joins` says what the printer puts next to what: each printed piece may stand after the one
 before. `Follows kinds word next` is the caller's relation: `word` still lexes as itself before `next`. A
 `Passes` triple takes an edge satisfying `pre` to one satisfying `post`. **Defined:** `Doc.Proofs.Joins`
-(crates/elab/src/std/Doc/Joins.sw:125), `Follows` (Fmt/PrintLexProofs.sw:46), `Passes` (Fmt/JoinProofs.sw:265);
+(crates/elab/src/std/Doc/Joins.sw:125), `Follows` (Fmt/PrintLexProofs.sw:44), `Passes` (Fmt/JoinProofs.sw:265);
 proved by `printLexes1` (Fmt/JoinProofs.sw:2357).
 
 **Touches, Seam.** Which printed words touch the piece before them (no space or break between). A *seam* is

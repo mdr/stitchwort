@@ -159,7 +159,7 @@ def Text.splitCons (separator char: Char):
   | False, MkPair field fields => MkPair [char, ..field] fields
 
 --| The first field of the characters and the fields after it, split at each `separator`.
-@[allow "fold"] -- the split proofs match on its cons case, which `foldRight` doesn't reduce to
+@[allow "fold"] -- `Text.splitList`'s native is pinned to a hash that includes this definition
 def Text.splitChars (separator: Char): (chars: List Char) → Pair (List Char) (List (List Char))
   | [] => MkPair [] []
   | [char, ..chars] =>

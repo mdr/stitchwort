@@ -121,10 +121,8 @@ def Ring.varIn [auto ring: CommutativeRing a] (env: Ring.REnv a) (v: Nat): a :=
   Ring.lookupIn (Ring.REnv.nats env) (Ring.REnv.atoms env) v
 
 --| The product of the variables' values.
-@[allow "fold"] -- the ring proofs compute through its cons case, which `foldRight` doesn't reduce to
-def Ring.prodIn [auto ring: CommutativeRing a] (env: Ring.REnv a): (vars: List Nat) → a
-  | [] => Mul.one
-  | [v, ..vs] => Ring.varIn env v * Ring.prodIn env vs
+def Ring.prodIn [auto ring: CommutativeRing a] (env: Ring.REnv a) (vars: List Nat): a :=
+  vars.foldRight Mul.one (v acc => Ring.varIn env v * acc)
 
 --| A monomial's value in `env`.
 @[noReceiver]
