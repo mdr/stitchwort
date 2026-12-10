@@ -160,7 +160,7 @@ const TEXT_NATIVES: &[(Builtin, TextNative, &str)] = &[
     (
         Builtin::TextRepeat,
         TextNative::TextRepeat,
-        "c0cd3a04b086f6ccbbe6320b95613614a0179030f4e61d6b8911d03e7f364800",
+        "70adc422f4e33296a562a08dff9922791b5914f923d204ed22f0218e734f6d67",
     ),
     (
         Builtin::TextGet,

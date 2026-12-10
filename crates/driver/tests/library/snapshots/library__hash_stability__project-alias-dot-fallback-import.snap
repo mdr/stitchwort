@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Scanner.Stripe b457a1c4d7512552c26bcf916ba9f19d04f48ebde6daa833503ab9ab1a46af64
 Scanner.Stripe.%tag 40dc0e93cf84811523e8d87b81665f4f9370c2060fff2bf0724192185180c08a
@@ -57,7 +57,7 @@ Scanner.Barcode.width d0c2d475ae5c5f1ccd3c94fd6d280c9a5bf4c32aa8af52822f70866930
 Scanner.Barcode.label 0b24b2a793d4fb3dcd59ee14622500baf3a4a0fd9de909c983539db85af83e9c
 Till.Strip b8facca0916587dd725b22d9ddfd64436fcf5148f2281b38acd984fdb8a4d56f
 Till.Strip.label e1c9119b17aa9f51893f8d2cb67399900d41d48040b60f5f5a59d7389c15ccfc
-Till.joinedWidth 6f3f31507dfed0e918daca3d7fb0a4595f4119e2521b6eac4c23703ec027a649
-Till.joinedLabel ebdbb03ee763939098ce1a1440e908e5d98d092347cb30d6178e28d12608a7b2
-Till.test "imported alias" 952dafd04c79a94c32fd3696954667bd22130e778147f6fe48bdfd4c07e490eb
-Till.test "own namespace wins" 7c2a9f8f91cae346674d322fcc6e37a0f96f41fe55c88be801c2134c4de83822
+Till.joinedWidth c848fa9243e946d1f86f63a87bd77b84c95f181a897183b57c2ca7033b7deda6
+Till.joinedLabel ddaa2880993f80d9d5964d1185273afecb89c570d02b6dc49ca29bd706c40732
+Till.test "imported alias" c692e96915f99ac066638c61ed8af11da91fc8f34971bc02deb960a980633e96
+Till.test "own namespace wins" 86d1d737fb9a6217a090e43eafb63b16ff648e5eecc64bb72128e6c78f3e2331

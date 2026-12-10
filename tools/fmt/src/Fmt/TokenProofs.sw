@@ -22,10 +22,7 @@ def codeOf: Piece → List Text
   | _ => []
 
 --| The texts of the `Code` pieces, last first (the order `Laid` keeps its leaves in).
-@[allow "fold"] -- a right fold the proofs compute a piece at a time; `List.foldRight` goes through `reverseOnto`
-def codesBack: List Piece → List Text
-  | [] => []
-  | [piece, ..rest] => codesBack rest ++ codeOf piece
+def codesBack (pieces: List Piece): List Text := pieces.foldRight [] (next back => back ++ codeOf next)
 
 --| The texts of the `Code` pieces, in order.
 def codeTexts (pieces: List Piece): List Text := pieces.flatMap codeOf

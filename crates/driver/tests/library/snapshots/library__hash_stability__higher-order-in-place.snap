@@ -1,15 +1,15 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Main.double b487fd9747cf0c1e328484102ce434bfd3a0500a6ba15b81ec03e6b12181f3e6
 Main.succ b64f3067c458c3ff8187530de2e4f55b191a8a8c57eb859b4b8cc9c7ec3e214c
 Main.test "lambda in place" f0da1574de16eb1111ab1cb2891cd376c938373293be3ad90209fce8c61644e8
 Main.test "bare operator in place" 15178c456179d53094b1fc9de73fb920537ec9e4d31d1d2ad60fef024c7edd56
 Main.test "bare operator given one function" 3b0b9214963ad6e4634c3f4b8e8a9ada850dee633648901a4a90340aa11aafd8
-Main.test "fold of functions" 8ebc6cd2d635088ab84aadb01408eb14970c05f5ad3e4e949cbd3fa6581587c9
-Main.test "fold of compositions" 2b4bb6289a6536be2a35afebe913b2c4574ee4871bbfaf81ecc382696cb638bd
-Main.test "fold of the bare operator" 251ea705e2c7fd6e2fbd9993e409752750f73d25d7721f6da0de907a26e12da1
+Main.test "fold of functions" 24b004ff49d4dd122c85411549c0df4b613c3f74dad481d29adbca962dff23b6
+Main.test "fold of compositions" 26aa45710a1019ec2e9615893f55d47e6b2a581e37fa292fa1278aaa2fa2f771
+Main.test "fold of the bare operator" e611b0d4618ee2662767dfe910b591546bf43ddd08b36a9e2d61fe9a6b05a747
 Main.parse 056214a77790e85fa2ae880a8953779d6332fa72288fb80ca8c95df15164ddfb
 Main.add 16cbe69b94f6918e3c3f73e459567399fe1b80bb2d9af7135a5bbd9f1ff5e45e
 Main.addBracketed e3552fd2c41b173461841329eb4e0f922fb022d11fec1e5b9e5a06afd9677689

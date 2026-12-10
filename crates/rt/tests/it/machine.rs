@@ -228,6 +228,32 @@ def main(): {IO} () := IO.print (Nat.toText (build 100000 []).length)
     assert_eq!(out, "100000\n");
 }
 
+/// `List.foldRight` is structural, so proofs compute through its cons case,
+/// but runs as a loop (`List.foldRightLoop`), so a list longer than the
+/// frame limit folds; `concat` goes through it.
+#[test]
+fn list_fold_right_doesnt_grow_the_stack() {
+    let (out, result) = on_the_machine(
+        r#"
+import Std (List, Nat, Text)
+
+def main(): {IO} () :=
+  let xs := List.range 0 100000
+  let total := xs.foldRight 0 (x acc => x + acc)
+  let joined := (xs.map (x => [x])).concat
+  IO.print "${Nat.toText total} ${Nat.toText joined.length}"
+"#,
+        Limits {
+            steps: u64::MAX,
+            frames: 100,
+            native_frames: 100,
+            number_words: false,
+        },
+    );
+    assert_eq!(result, Ok(()));
+    assert_eq!(out, "4999950000 100000\n");
+}
+
 /// The list functions that build their result around a call to themselves
 /// (`map`, `filter`, `append`, `concat` and `flatMap` through it, `zip`,
 /// `take`, `range`) run as loops, so a list

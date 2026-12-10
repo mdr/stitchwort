@@ -5840,20 +5840,28 @@ impl Elaborator {
                             }
                         }
                         // Bound after the run bodies: binding `List.length`
-                        // gives it the run body its entry records, unless it
-                        // has one (`length_run_body`).
+                        // or `List.foldRight` gives it the run body its entry
+                        // records, unless it has one (`length_run_body`,
+                        // `fold_right_run_body`).
                         for m in &group.members {
                             def_final[*m] = true;
                             if library {
                                 let id = DefId(base_defs + m);
                                 self.bind_builtin_def(id).map_err(refused)?;
-                                // `List.length`'s run body was admitted
-                                // trusted, and no hash covers it: it must
-                                // be the one the elaborator gives it.
+                                // `List.length`'s and `List.foldRight`'s run
+                                // bodies were admitted trusted, and no hash
+                                // covers them: each must be the one the
+                                // elaborator gives it.
                                 if self.kernel.env.registry().def(Builtin::ListLength) == Some(id)
                                     && !self.length_run_body_is_ours(id).map_err(refused)?
                                 {
                                     return bad("List.length's run body isn't the elaborator's");
+                                }
+                                if self.kernel.env.registry().def(Builtin::ListFoldRight)
+                                    == Some(id)
+                                    && !self.fold_right_run_body_is_ours(id).map_err(refused)?
+                                {
+                                    return bad("List.foldRight's run body isn't the elaborator's");
                                 }
                             }
                         }
