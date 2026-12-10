@@ -50553,7 +50553,7 @@
     {
       "id": 6439,
       "title": "L-FOLD follow-up: suggest map, sumBy or length directly for the right-fold shapes they cover ([e x, ..f xs] with base [] is a map) instead of foldRight (SW-5551 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6439",
       "labels": [
@@ -50561,10 +50561,13 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "10 Dec 19:17: Sonnet lane started with SW-6452, SW-6453 (est. 40 min).",
+      "body": "10 Dec 19:17: Sonnet lane started with SW-6452, SW-6453 (est. 40 min).\n\nL-FOLD right-fold shapes now name map/flatMap/sumBy/length. Verifier 73/74 + lint examples' hash snapshots (lane hadn't recorded them; additions only) accepted. Model result: Sonnet, needed fixes (hash snapshots for changed examples not recorded), 29 min (est. 40+15, with SW-6452/6453/6460)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "00d0909bf",
+        "67fe9248e"
+      ]
     },
     {
       "id": 6440,
@@ -50798,7 +50801,7 @@
     {
       "id": 6452,
       "title": "L-FOLD follow-ups from SW-6445: docs/codes/L-FOLD.md caveats (foldRight doesn't reduce on a cons; flatMap re-brackets a ++ b ++ rest as (a ++ b) ++ rest, which computing proofs can't see through); L-FOLD misses blankArms in tools/fmt Fmt/Blank.sw (mutual group?) — fire there too or say why not",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6439",
       "labels": [
@@ -50806,15 +50809,18 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "L-FOLD.md caveats; blankArms missed because mutual groups are built from names (x.blank matches every .blank) — documented, not changed. Model result: Sonnet, worked (with SW-6439)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "00d0909bf",
+        "67fe9248e"
+      ]
     },
     {
       "id": 6453,
       "title": "L-MEMBERSHIP fix: (1) a tuple element comes out double-bracketed, ((i, x)) ∈ xs (seen in NonEmptyList.memWithIndex, fixed by hand in SW-6443's merge); (2) it offers fixes that are then refused in std's mutual groups around List.decMem / NonEmptyList.Mem (E-STD used before checked) and on a record literal (lastFromMem): don't offer a fix that can't check there, or say why in the hint",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6439",
       "labels": [
@@ -50822,10 +50828,14 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "((i, x)) fixed; no membership hint on a record-literal container or inside std before decMem is final. Model result: Sonnet, worked (with SW-6439)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "2ad4a2dea",
+        "00d0909bf",
+        "67fe9248e"
+      ]
     },
     {
       "id": 6454,
@@ -50928,7 +50938,7 @@
     {
       "id": 6460,
       "title": "L-RANGE: also hint on a written List.rangeFrom count start, suggesting start ..< start + count (count-first order is easy to misread); same exclusions as L-RANGE (not right of in, not in the library); fix only if same term/convertible. Asked by Matt via the AoC session (day 8); then sweep firings",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6439",
       "labels": [
@@ -50936,10 +50946,13 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "L-RANGE hints on written List.rangeFrom count start (no fix: different term). Scope narrowed to program code in SW-6461. Model result: Sonnet, worked (with SW-6439)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "00d0909bf",
+        "67fe9248e"
+      ]
     },
     {
       "id": 6461,
