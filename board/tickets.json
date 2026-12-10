@@ -51450,7 +51450,7 @@
     {
       "id": 6487,
       "title": "cli running build::fmt_answers_for_a_folder_of_files_under_run_and_built TIMEOUT at 300 s in Overmind cycle 5 (185-240 s in cycles 1-4): measure why one test takes minutes (std cold check like SW-6472?) and fix the cause, or give it the 600 s filler timeout if it fills a cache",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -51458,10 +51458,13 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Cache filler: cold machine build of tools/fmt (95 s CPU) + cold native compile (75 s CPU); 600 s override. Finding SW-6492. Model result: Sonnet (Overmind), worked, 25 min (est. 25)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "bc61b738d",
+        "ca3332d2c"
+      ]
     },
     {
       "id": 6488,
