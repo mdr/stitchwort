@@ -513,6 +513,9 @@ fn dot_on_reading(
     let (owner, f, key) = match lookup {
         Ok(Lookup::Found(owner, f, key)) => (owner, f, key),
         Ok(Lookup::Blocked(blocker, error)) => return Ok(Err((blocker, error))),
+        Ok(Lookup::Method(method)) => {
+            return method_bind(cx, recv, field, args, method, rterm, rty);
+        }
         // A field of a test fact is the field of what it reads as: `h.left`
         // is `h.read.left` (§6.6), once. If the reading has no such field
         // either, the error is the fact's own.
@@ -531,6 +534,9 @@ fn dot_on_reading(
                     return dot_found(cx, recv, field, args, rterm, rty, owner, f, key);
                 }
                 Ok(Lookup::Blocked(blocker, error)) => return Ok(Err((blocker, error))),
+                Ok(Lookup::Method(method)) => {
+                    return method_bind(cx, recv, field, args, method, rterm, rty);
+                }
                 Err(e) if e.code != "E-UNKNOWN-FIELD" => return Err(e),
                 Err(e) => e,
             };
@@ -543,6 +549,34 @@ fn dot_on_reading(
         Err(e) => return Err(e),
     };
     dot_found(cx, recv, field, args, rterm, rty, owner, f, key)
+}
+
+/// `let p <- e` as `Monad.flatMap e (p => rest)`, `method` being
+/// `Monad.flatMap`: its dictionary is found as any method call's, and the
+/// rest is checked against the interface's pure field type.
+fn method_bind(
+    cx: &mut Ctx,
+    recv: &Expr,
+    field: &AstName,
+    args: &[Arg],
+    method: DefId,
+    rterm: Term,
+    rty: Value,
+) -> Result<std::result::Result<(Term, Value), (usize, Diagnostic)>> {
+    cx.e.note_dot(field, method);
+    let piped = crate::check::Piped {
+        term: crate::check::without_inferred_annotation(recv, rterm),
+        ty: rty,
+        span: recv.span(),
+        origin: crate::check::PipeOrigin::Dot,
+    };
+    let all: Vec<Arg> = std::iter::once(Arg::Piped(&piped))
+        .chain(args.iter().copied())
+        .collect();
+    let head = (Term::Def(method), crate::kernel::def_ty(&cx.g(), method)?);
+    let (term, ty) = apply_args(cx, head, &all).map_err(crate::arrow_bind::pure_rest_note)?;
+    let own = crate::check::own_dictionaries(&term);
+    Ok(Ok((term, crate::check::found_dictionaries(cx, &own, ty)?)))
 }
 
 /// [`dot_on_reading`] once `.field` is found to be `f`, in `owner`'s
@@ -1063,6 +1097,11 @@ enum Lookup {
     /// namespace with an `f`: the `.f` can wait on it (K2,
     /// docs/proposals/postponement.md §5.2), or else this is its error.
     Blocked(usize, Diagnostic),
+    /// `let p <- e` through a `Monad` dictionary that isn't a global
+    /// instance's record with a definition for `flatMap`: the interface's
+    /// method, called with the receiver as its first explicit argument
+    /// ([`crate::arrow_bind::Via::Method`]).
+    Method(DefId),
 }
 
 /// Finds `T.f` for the receiver's type `ty`: the first head in the view
@@ -1071,6 +1110,11 @@ fn find(cx: &Ctx, recv: &Expr, field: &AstName, ty: Ty) -> Result<(TyHead, DefId
     match find_or_block(cx, recv, field, ty)? {
         Lookup::Found(h, f, key) => Ok((h, f, key)),
         Lookup::Blocked(_, error) => Err(error),
+        Lookup::Method(_) => Err(cx.error(
+            "E-BIND-TYPE",
+            "`<-` here reads through a `Monad` dictionary, not a namespace",
+            "read through `Monad.flatMap`",
+        )),
     }
 }
 
@@ -1189,13 +1233,23 @@ fn find_in_view(
                 ));
             }
             Step::Nothing(what) if crate::arrow_bind::is_bind(field) => {
-                return Err(crate::arrow_bind::not_bindable(field, recv, what, false));
+                if what == "a type variable" {
+                    match crate::arrow_bind::through_dictionary(cx, field, recv)? {
+                        Some(Ok(method)) => return Ok(Lookup::Method(method)),
+                        Some(Err(e)) => return Err(e),
+                        None => {}
+                    }
+                }
+                return Err(crate::arrow_bind::not_bindable(
+                    field, recv, what, false, false,
+                ));
             }
             Step::Head(TyHead::Function, _) if crate::arrow_bind::is_bind(field) => {
                 return Err(crate::arrow_bind::not_bindable(
                     field,
                     recv,
                     "a function",
+                    false,
                     false,
                 ));
             }
@@ -1222,6 +1276,29 @@ fn find_in_view(
                     Some(Err(e)) => return Err(e),
                     None => {}
                 }
+                let list = ns == format!("{}.List", scope::STD);
+                let what = format!("a `{}`", scope::display(&ns));
+                // Through the type's `Monad` instance (lawful-monad.md §4.4):
+                // its `flatMap` field's definition by name, which the
+                // receiver must be able to come first in, else the method.
+                if let TyHead::Data(d) = h
+                    && !list
+                {
+                    match crate::arrow_bind::through_instance(cx.e, field, recv, d, &what) {
+                        Some(Ok(crate::arrow_bind::Via::ByName(id, method))) => {
+                            if receiver_place(cx, &params(&g, id), h)?.is_some() {
+                                let shown_key = scope::display(g.def(id).path()).to_string();
+                                return Ok(Lookup::Found(h, id, shown_key));
+                            }
+                            return Ok(Lookup::Method(method));
+                        }
+                        Some(Ok(crate::arrow_bind::Via::Method(method))) => {
+                            return Ok(Lookup::Method(method));
+                        }
+                        Some(Err(e)) => return Err(e),
+                        None => {}
+                    }
+                }
                 if tried.contains(&h) {
                     return Err(blocked(cx, recv, field, &tried));
                 }
@@ -1231,13 +1308,16 @@ fn find_in_view(
                         Some(next) => ty = next,
                         None => {
                             let what = format!("`{}`", scope::display(&ns));
-                            return Err(crate::arrow_bind::not_bindable(field, recv, &what, false));
+                            return Err(crate::arrow_bind::not_bindable(
+                                field, recv, &what, false, false,
+                            ));
                         }
                     },
                     _ => {
-                        let list = ns == format!("{}.List", scope::STD);
-                        let what = format!("a `{}`", scope::display(&ns));
-                        return Err(crate::arrow_bind::not_bindable(field, recv, &what, list));
+                        let named = matches!(h, TyHead::Data(_));
+                        return Err(crate::arrow_bind::not_bindable(
+                            field, recv, &what, list, named,
+                        ));
                     }
                 }
             }
@@ -2528,6 +2608,7 @@ pub(crate) fn prefix_form<'a>(
             match find_or_block_with(cx, recv, field, start, true, true) {
                 Ok(Lookup::Found(owner, f, _)) => Ok(Some((owner, f))),
                 Ok(Lookup::Blocked(_, error)) => Err(error),
+                Ok(Lookup::Method(_)) => Ok(None),
                 Err(e) if crate::undo::fatal(&e) => Err(e),
                 Err(_) => Ok(None),
             }

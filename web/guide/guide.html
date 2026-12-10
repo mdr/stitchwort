@@ -146,6 +146,11 @@
   <pre data-src="49-let-arrow.sw"></pre>
 </section>
 
+<section data-slug="own-monad" data-title="let x &lt;- e on your own type, with its laws">
+  <p><code>let x &lt;- e</code> isn't only for <code>Option</code> and <code>Result</code>: it reads any type with a <code>Monad</code> instance, such as a parser of your own. The instance has to prove the three monad laws, so code written for every monad (and every lemma about it) holds for yours. The arrow calls your <code>flatMap</code> by name, so proofs see <code>Parser.flatMap</code>, not a dictionary.</p>
+  <pre data-src="54-own-monad.sw"></pre>
+</section>
+
 <section data-slug="fail" data-title="Fail: errors with messages">
   <p><code>Fail</code> is an ability for giving up with a reason, so there are no exceptions and the type shows which code can fail. <code>need</code> takes an <code>Option</code> and fails if it is <code>None</code>; <code>fail</code> stops with a message; the handler <code>toResult</code> turns the outcome into <code>Ok</code> or <code>Err</code>. A <code>main</code> of type <code>{IO, Fail} ()</code> may leave <code>Fail</code> unhandled: the message goes to standard error and the exit status is 1. That makes strict input parsing short: read every line, and a bad line stops the run saying which. (<code>Abort</code> is the same without a message.)</p>
   <pre data-src="19-fail.sw"></pre>

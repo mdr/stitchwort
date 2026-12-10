@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-BIND-TYPE] Error: `<-` takes the value out of a type with a `Monad` instance, such as an `Option` or a `Result`, and this is a `Box`
+   ╭─[ reject/let-arrow-no-monad.sw:9:12 ]
+   │
+ 9 │   let a <- x
+   │         ─┬ ┬  
+   │          ╰──── binds what a monad holds
+   │            │  
+   │            ╰── this is a `Box`
+   │ 
+   │ Note: to read it with `<-`, give its type a `Monad` instance (`Monad.fromFlatMap` builds one); to name the value itself, write `let x := e`
+───╯
