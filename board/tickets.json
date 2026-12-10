@@ -1,5 +1,5 @@
 {
-  "next": 6468,
+  "next": 6469,
   "tickets": [
     {
       "id": 47,
@@ -51079,6 +51079,22 @@
       ],
       "epic": "proof-automation",
       "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6468,
+      "title": "[Sonnet] Debug builds: extraction panics at the debug_assert in crates/core/src/registry.rs:785, 'compiler code uses the library built-in List.foldRight before its file loads', for every example, before the snapshot loop; hidden because tests run --release. Likely from SW-6449 (List.foldRight became a built-in with a run body): the JS backend (or the run-body setup) refers to it before List/Toolkit loads. Fix the load order (note the use so the file loads, as other library built-ins do) rather than the assertion, unless the assertion is wrong; a debug-build test showing it (found by Overmind's SW-6455 lane)",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "overmind:lane/SW-6468",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "10 Dec 20:34: Sonnet lane on Overmind (est. 30 min).",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
