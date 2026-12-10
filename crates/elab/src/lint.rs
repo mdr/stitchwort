@@ -192,6 +192,7 @@ pub const LITERAL_DIVISION: &str = "L-LITERAL-DIVISION";
 pub const LITERAL_ZERO_DIVISOR: &str = "L-LITERAL-ZERO-DIVISOR";
 pub const NUMERAL_WRAPS: &str = "L-NUMERAL-WRAPS";
 pub const NAT_ORDER: &str = "L-NAT-ORDER";
+pub const GENERATOR_TO_LIST: &str = "L-GENERATOR-TO-LIST";
 
 /// Every lint.
 pub const LINTS: &[Lint] = &[
@@ -644,6 +645,16 @@ pub const LINTS: &[Lint] = &[
               False` reads `a ≤ b` or `b < a`. No fix: the two conditions are decided by \
               different instances, so the term would change, and a named condition's proof has \
               another type",
+    },
+    Lint {
+        name: "generator-to-list",
+        code: GENERATOR_TO_LIST,
+        level: Level::Hint,
+        class: FixClass::SameTerm,
+        looks: "definitions' and theorems' bodies, and tests",
+        fix: Some("Drop `.toList`"),
+        doc: "`for x in xs.toList` where `xs` is a `NonEmptyList`: a generator reads a \
+              `NonEmptyList` through its `toList` already, so the same term is `for x in xs`",
     },
     Lint {
         name: "literal-division",
@@ -2002,6 +2013,16 @@ impl Elaborator {
         }
         match expr {
             Expr::If { cond, .. } => found.extend(self.nat_order_condition(cond)),
+            Expr::Field(receiver, method, _)
+                if stitchwort_syntax::ast::generator_method(&method.text).is_some() =>
+            {
+                if let Expr::Field(source, to_list, _) = strip_brackets(receiver)
+                    && to_list.text == "toList"
+                    && self.field_is_library_def(to_list.span, "NonEmptyList.toList")
+                {
+                    found.push(generator_to_list_diagnostic(source.span().to(to_list.span)));
+                }
+            }
             Expr::Match { alts, .. } => {
                 for alt in alts {
                     if let Some(guard) = &alt.guard
@@ -4007,6 +4028,18 @@ fn bool_compare_diagnostic(truth: bool, conditional: bool, span: Span) -> Diagno
         "proved equal by `{theorem}` (std); the quick fix \"Drop the comparison with a `Bool` \
          literal\" does it, and the result is worth checking"
     ))
+}
+
+fn generator_to_list_diagnostic(span: Span) -> Diagnostic {
+    Diagnostic::hint(
+        GENERATOR_TO_LIST,
+        "a generator reads a `NonEmptyList` itself: drop `.toList`".to_string(),
+    )
+    .with_label(span, "the generator's source can be the `NonEmptyList`")
+    .with_note(
+        "`for x in xs` on a `NonEmptyList` reads it through its `toList` first, so this is the same \
+         term; the quick fix \"Drop `.toList`\" does it",
+    )
 }
 
 fn is_empty_diagnostic(span: Span) -> Diagnostic {
