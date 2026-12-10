@@ -39544,12 +39544,12 @@
     {
       "id": 5721,
       "title": "byFacts gives E-UNIVERSE on a flipped equation between types (h0: Box Bool = Box Nat; symmetry built at the wrong universe)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5721",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5661 (Fable). Repro: def r2 (h0: Box Bool = Box Nat): Nat := okBool (MkBox 3) (byFacts). Sonnet, 30 min.\n\n10 Dec 11:35: Opus lane started (est. 30 min); orchestrator's call: byFacts is a core tactic (D2506).",
+      "body": "From SW-5661 (Fable). Repro: def r2 (h0: Box Bool = Box Nat): Nat := okBool (MkBox 3) (byFacts). Sonnet, 30 min.\n\n10 Dec 11:35: Opus lane started (est. 30 min); orchestrator's call: byFacts is a core tactic (D2506).\n\n10 Dec: done (552af29cb). Cause: byFacts flipped a fact with Eq.flipped, whose type parameter is in Type; an equation between types is in Type 1. Fix: facts.rs flipped_equation keeps Eq.flipped for Type 0 and builds J (z q => z = l) Refl e otherwise, at both flip sites. Example examples/accept/facts-flipped-type-equation.sw + hash snap; fails on main's binary (E-UNIVERSE x2), passes after. test:example NAME=facts 7/7, soundness 1/1. Not fixed: h0.flipped written by the user still gives E-UNIVERSE (Eq.flipped itself).",
       "created": "2026-12-03",
       "updated": "2026-12-10",
       "commits": []
