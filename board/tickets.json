@@ -40713,14 +40713,14 @@
     {
       "id": 5806,
       "title": "Lint facts (LintFacts) survive Snapshot::restore, so a discarded attempt's fact can persist; restore them with the snapshot. Also verify method-section's fix on a late-receiver lambda",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5806",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-5779 (Fable). Sonnet, 30 min.",
+      "body": "From SW-5779 (Fable). Sonnet, 30 min.\n\n10 Dec 11:01: Sonnet lane started (est. 30 min).",
       "created": "2026-12-03",
-      "updated": "2026-12-03",
+      "updated": "2026-12-10",
       "commits": []
     },
     {
