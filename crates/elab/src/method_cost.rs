@@ -123,38 +123,23 @@ impl Waiting {
         }
         let cost = (cx.e.instance_method_cost(self.iface, self.field, &dict))
             .map_err(|why| refused(&self.name, &why))?;
-        // The derivation's term for some instances isn't one the kernel can
-        // check as it stands: a field built by `Ord.byKey` from a lambda
-        // leaves that lambda applied, with no type to infer. Computed, it
-        // is the same cost without the redex. One that still doesn't check
-        // is refused here, on the name, not where the declaration's whole
-        // term is checked.
+        // A cost the kernel can't check is refused here, on the name, not
+        // where the declaration's whole term is checked.
         let ty = cx.eval(&self.ty)?;
         let ty = cx.eval(&cx.quote_folded(&ty)?)?;
-        let checks = |cx: &mut Ctx, cost: &Term| {
-            let mut kernel = crate::rewrite::kernel_context(cx)?;
-            crate::kernel::without_glue(&cx.g(), || crate::kernel::check(&mut kernel, cost, &ty))
-        };
-        let cost = match checks(cx, &cost) {
-            Ok(_) => cost,
+        let mut kernel = crate::rewrite::kernel_context(cx)?;
+        match crate::kernel::without_glue(&cx.g(), || crate::kernel::check(&mut kernel, &cost, &ty))
+        {
+            Ok(_) => {}
             Err(d) if crate::undo::fatal(&d) => return Err(d),
-            Err(_) => {
-                let annotated = Term::Ann(Rc::new(cost), Rc::new(self.ty.clone()));
-                let computed = cx.quote_folded(&cx.eval(&annotated)?)?;
-                match checks(cx, &computed) {
-                    Ok(_) => computed,
-                    Err(d) if crate::undo::fatal(&d) => return Err(d),
-                    Err(d) => {
-                        let why = format!(
-                            "the cost of this instance's method isn't a term the kernel can \
-                             check ({}: {})",
-                            d.code, d.message
-                        );
-                        return Err(refused(&self.name, &why));
-                    }
-                }
+            Err(d) => {
+                let why = format!(
+                    "the cost of this instance's method isn't a term the kernel can check ({}: {})",
+                    d.code, d.message
+                );
+                return Err(refused(&self.name, &why));
             }
-        };
+        }
         Ok(Resumed::Done(Term::Ann(
             Rc::new(cost),
             Rc::new(self.ty.clone()),

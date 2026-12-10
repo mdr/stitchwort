@@ -2062,18 +2062,16 @@ theorem appendTimeIs ∀ (xs ys: List a): List.append.time xs ys = xs.length + 1
   instance; for a pair or a list, `Pair.compareWith.time` or
   `List.compareLex.time` with the parts' comparisons and costs; for an
   instance declared by hand with `Ord.fromCompare`, its comparison's time
-  (`Hand.cmp.time`). Any interface's method has one (`Add.add.cost` at
+  (`Hand.cmp.time`); for one built by `Ord.byKey` from a key (a lambda
+  `((h: Hand) => h.n)` or a named function), the key's calls and the keys'
+  comparison, so a definition that looks such a key up has a `.time` too
+  (`examples/accept/time-bykey-lambda.sw`). Any interface's method has one (`Add.add.cost` at
   `Nat` is 1, `Show.toText.cost` at `Nat` is `Nat.toText.time`). Goals
   show the term it stands for. It is `E-NO-TIME`, with the reason, where
   the cost isn't known or can't be stated: where the instance is a
   parameter (`[auto ord: Ord k]`), or is built from one (`List k`): take
-  `compareTime` as a parameter there, as std's lemmas do. For an instance
-  built by `Ord.byKey` from a lambda (`Mod n`'s is one), the derivation's
-  term isn't one the kernel can check as it stands, so `M.cost` is that
-  term computed out, which shows in goals as the comparison's steps (a
-  definition that looks such a key up has no `.time` yet, so there is
-  nothing for it to agree with); a cost that doesn't check even so is
-  `E-NO-TIME`. Where nothing says which type is meant it
+  `compareTime` as a parameter there, as std's lemmas do. A cost the
+  kernel can't check is `E-NO-TIME` on the name. Where nothing says which type is meant it
   is `E-CANNOT-INFER`, as it always is for a method that takes no
   arguments (`Add.zero.cost`); a type with no instance is
   `E-INSTANCE-NONE`; and `f.cost` for a function that isn't a method is
