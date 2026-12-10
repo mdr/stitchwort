@@ -39,10 +39,11 @@
 //! used, its warnings with the item each is about, the files it
 //! `include`d and the questions it asked of the project's namespace list.
 //! Declarations outside it are named by path and interface hash; a
-//! position is measured from the component's start, or, one in a file the
-//! record names (a library file, such as the core, or one it included,
-//! whose text it keeps a hash of), written as a reference to that file. A
-//! position in any other file can't be written.
+//! position is measured from the component's start, or, one in another
+//! file the record names (a library file such as the core, a file it
+//! included, or another file of its own namespace, whose text it keeps a
+//! hash of), written as a reference to that file. A position in a file the
+//! record can't name can't be written.
 //!
 //! A record is written only for a component that checked (no error, no
 //! open goal, not relying on one), never for an error (D4022), and not
@@ -54,7 +55,8 @@
 //!
 //! **At a hit**, before anything changes: the seal and the build (V3,
 //! V4); every declaration the record names is there, final, not a stand-in
-//! and not unfinished, with the interface hash it had (V2); every file it
+//! and not unfinished, with the interface hash it had (V2); every name it
+//! declares is free and every path it makes unused; every file it
 //! included has the text it had and every question it asked has the
 //! answer it had. Then its declarations are admitted through the kernel's
 //! trusted admission (`Elaborator::admit_replayed`, as an entry's are) and
@@ -716,6 +718,36 @@ impl Elaborator {
             };
             if !usable {
                 return bad(format!("`{path}` isn't finished"));
+            }
+        }
+        // The names and paths it declares must be free: replaying would
+        // put a name over whatever holds it now (a declaration added since,
+        // or a derived name a later component wrote), and give a path two
+        // declarations. A name it settled was this component's own
+        // unchecked item's (a proof record checks its new names the same
+        // way). A clash is a miss.
+        for (key, ..) in &d.rest.new {
+            if self.scope.get(key).is_some() {
+                return bad(format!("`{key}` is in scope already"));
+            }
+        }
+        for (key, ..) in &d.rest.changed {
+            let own = matches!(
+                self.scope.get(key),
+                Some((Global::Unchecked(item), _)) if pending.items.contains(&item)
+            );
+            if !own {
+                return bad(format!("`{key}` isn't this component's to settle"));
+            }
+        }
+        for def in &d.defs {
+            if paths.has_def(&def.path) {
+                return bad(format!("`{}` is declared already", def.path));
+            }
+        }
+        for data in &d.datas {
+            if paths.has_data(&data.path) {
+                return bad(format!("`{}` is declared already", data.path));
             }
         }
         drop(paths);

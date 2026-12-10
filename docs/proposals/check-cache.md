@@ -1152,14 +1152,16 @@ recursive or mutual theorems) is a cached unit too. The code is
   scanned asks the coarse question.
 - **Checks at every hit**: the seal, the declaration and data counts before
   it, every declaration it mentions outside itself found, final, not an
-  assumption, not unfinished, with its interface hash; the included files
-  unchanged; the namespace-list answers unchanged. Then it is admitted
+  assumption, not unfinished, with its interface hash; its own new names
+  free and its paths unused; the included files unchanged; the
+  namespace-list answers unchanged. Then it is admitted
   through the trusted admission, as namespace entries and proof records
   are. A failed check rewinds and elaborates the component.
 - **Not recorded**: errors (D4022), and so anything with an error; a
   component that loads a library file part way, writes a table the slice
-  doesn't cover, or holds a position outside its own text (a time function
-  or a helper placed elsewhere: 4 of 435 components in day 7's reach).
+  doesn't cover, or holds a position in a file the record can't name (a
+  position in another project file, another file of its own namespace or a
+  library file, is kept with that file's text's hash).
 - **Units** are `dr.<namespace>.<first member's name>`; the CLI store keeps
   three per unit, so an edit and its undo both hit.
 - `check --verify-cache` elaborates every component and compares the

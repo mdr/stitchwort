@@ -74,6 +74,20 @@ fn clean(dir: &Path, cache: &Path) {
     let _ = std::fs::remove_dir_all(cache);
 }
 
+/// A cached check that must give exactly what a fresh check gives, with the
+/// dump (diagnostics included) to look for a message in.
+fn checked_dump(dir: &Path, cache: &Path) -> String {
+    let source = Source::Project("p".to_string(), dir.to_path_buf());
+    let fresh = run(&source, false, None);
+    let cached = run(&source, false, Some(cache));
+    assert!(
+        cached.dump == fresh.dump,
+        "the cache changed the result: {}",
+        first_difference(&fresh.dump, &cached.dump)
+    );
+    cached.dump
+}
+
 /// A body edit nothing else reads elaborates that definition alone; every
 /// other component, the data types and instances included, is replayed.
 #[test]
@@ -373,6 +387,35 @@ fn a_line_added_above_the_imports_does_not_unmark_them() {
     write_file(&dir, "src/P/A.sw", &moved);
     let warm = checked(&dir, &cache);
     assert_eq!(defs(&warm), (2, 0, 0), "{warm:?}");
+    assert_verifies(&dir, &cache);
+    clean(&dir, &cache);
+}
+
+/// A test's label is part of its record's unit, and so of its file's name:
+/// a label with a `/` is escaped, so the record is written and replayed.
+/// Before, the `/` made a path into a folder that doesn't exist, the rename
+/// failed, and the record was never stored though `def_written` counted it
+/// (SW-6415, finding 10).
+#[test]
+fn a_test_label_with_a_slash_is_recorded_and_replayed() {
+    let text = "namespace P.A
+
+def double (n: Nat): Nat := n + n
+
+test \"a/b\" := double 1 == 2
+
+test \"c\" := double 2 == 4
+";
+    let dir = project("def-label-slash", text);
+    let cache = temp_dir("def-label-slash-cache");
+    let cold = checked(&dir, &cache);
+    assert_eq!(defs(&cold), (0, 3, 3), "{cold:?}");
+    assert_eq!(cold.def_uncacheable, 0, "{cold:?}");
+    // The namespace's entries would answer for the whole namespace; with
+    // them gone, only the records can.
+    super::proof_records::drop_namespace_entries(&cache);
+    let warm = checked(&dir, &cache);
+    assert_eq!(defs(&warm), (3, 0, 0), "{warm:?}");
     assert_verifies(&dir, &cache);
     clean(&dir, &cache);
 }

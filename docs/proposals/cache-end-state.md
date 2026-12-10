@@ -261,6 +261,7 @@ fails if they are named anywhere else (the pattern of cache-namespace-list.md §
 | P | **a position**: "is this lemma written above me, in my file" (`auto_eligible`, `module.rs:3621` **[read]**) | part of the scan that asked | each member with its file and whether it is above | `auto_eligible` | as S |
 | F | **a file**: `include`, a position kept in another unit's file | `File(path)` | its text's hash | `read_include`'s hook (there today) and the encoder's foreign-file table (SW-6310) | |
 | M | **something made on demand and shared**: a library definition's equations, a time function (`f.time`), made by whichever declaration names it first | `Made(key)` | made already, or not | `ensure_equations`; a time function is a name made on demand, so its question is row N's (`Key`, through `Scope::get`) | |
+| W | **the module's own items**, which are syntax worked out before any component is checked: which items it declares, their names and instances, and the names its text writes | `OwnInstance(interface path, item)`, `Declares(name)`, `Referenced(key)` | yes or no, from the collected item list and the reference walk | `Elaborator::module_declares`, `item_declares_instance`, `warn_if_hides_constructor` (deriving leaves out an instance or name the module writes itself, and `W-CTOR-HIDES` asks whether the file writes the hidden constructor) | `Scan` |
 | O | options, modes, limits, the build, the core | in the key | | `Options::cache_key`, which destructures `Options` | |
 
 Three things about the list.
@@ -443,8 +444,11 @@ proposition its recorded statement states.
 > **Claim F (same as a fresh check).** If a record's key matches and every recorded read has
 > its recorded answer, elaborating the declaration now would produce the record.
 
-Elaborating a declaration is a function of its text and the options (the key) and of the
-answers to its reads, with nothing carried over from earlier declarations (metavariables are
+Elaborating a declaration is a function of its text and the options (the key), of the
+answers to its reads, and of the module's own items — which items it declares, with their
+names and instances, and the names its text writes, all worked out from the source before
+its first component is checked (§4.3 W) — with nothing carried over from earlier
+declarations (metavariables are
 emptied after each component, each has its own budget, generated names are numbered within
 their owner: declaration-cache.md §3 row 9). Run the recorded elaboration and a fresh one
 side by side: they ask the same first question; it is on the list, so it gets the same
