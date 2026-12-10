@@ -51193,7 +51193,7 @@
     {
       "id": 6472,
       "title": "doc::a_library_name_shows_header_doc_location_and_theorems takes 250-300 s (TIMEOUT at nextest's 300 s cap in Overmind cycle 4); the slowest quick-tier test. Profile why one doc lookup takes minutes (loads all of std? per-theorem work?) and fix the cause, or narrow the test to one library name",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -51201,10 +51201,13 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "Overmind lane: no change; cause is the test filling the search cache with a cold one-thread std check (145 s cold, 17 s warm). Orchestrator's call: stopgap = per-test timeout for this and pinned_hashes::every_binding_by_hash_applies_to_the_library in nextest.toml + fix the stale '13 s' comment; real fix SW-6477; profiling SW-6478.",
+      "body": "Overmind lane: no change; cause is the test filling the search cache with a cold one-thread std check (145 s cold, 17 s warm). Orchestrator's call: stopgap = per-test timeout for this and pinned_hashes::every_binding_by_hash_applies_to_the_library in nextest.toml + fix the stale '13 s' comment; real fix SW-6477; profiling SW-6478.\n\nStopgap merged: 600 s per-test timeout for doc:: and pinned_hashes:: fillers in .config/nextest.toml, stale comment updated. Real fix SW-6477, profiling SW-6478. Model result: Sonnet (Overmind), worked (measured, no code change; config by Overmind), 23 min (est. 30)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "49fc0ffde",
+        "e46bd057a"
+      ]
     },
     {
       "id": 6473,
