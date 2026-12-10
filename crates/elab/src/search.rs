@@ -2536,6 +2536,8 @@ fn assign_parameters(
     theirs: &[Value],
     used: &mut [bool],
 ) -> Res<bool> {
+    // Depth: one frame for each pattern parameter, `ours` losing its first at
+    // every call, so at most the pattern's arity.
     let Some((want, rest)) = ours.split_first() else {
         return Ok(true);
     };

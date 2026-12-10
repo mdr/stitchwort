@@ -1362,6 +1362,9 @@ fn vec_parts(
     spread: &dyn Fn(&stitchwort_syntax::ast::Expr) -> Option<String>,
     out: &mut Vec<String>,
 ) -> Option<()> {
+    // Depth: one frame for each element of the chain as written: a `VCons`
+    // tail or an `append`'s right side that is another chain is bracketed, so
+    // the source's nesting bounds it.
     use stitchwort_syntax::ast::Expr;
     let mut args = Vec::new();
     let mut head = e;
