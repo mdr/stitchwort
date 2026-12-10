@@ -50907,7 +50907,7 @@
     {
       "id": 6457,
       "title": "[Opus] Search: should the pure (filtered) tier ever match a lemma through an ability row (premises like k: () → {Abort} b)? SW-6450 fixed the eliminator case only; look at the general rule",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6457",
       "labels": [
@@ -50915,7 +50915,7 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "10 Dec 21:11: Opus lane (est. 35 min).",
+      "body": "10 Dec 21:11: Opus lane (est. 35 min).\n\n10 Dec 21:36: fbafcd47c. Rule: a pure pattern (no braces, D3765) refuses a match where a hole makes an arrow it wrote perform abilities (`() → ?a` no longer lists `Parse.nat` or premises like `prog: () → {Emit a} r`); candidate row variables may still be empty, holes may still become effectful arrows. Std: only hole-in-result patterns move (`() → ?a` 420 → 165, `Text → ?r` 1113 → 1093, all dropped effectful). New search_match test failed before. Tests: search_match 32/32, cli search+doc 56/56.\n",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
