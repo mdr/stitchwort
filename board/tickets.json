@@ -50643,15 +50643,15 @@
     {
       "id": 6445,
       "title": "Sweep: L-FOLD rewrites in tools/fmt (33: Fmt/Rules 4, Fmt/Blank 4, SettleProofs, LexProofs, ToldDeclProofs, TokenProofs, PrintLexProofs 2 each, others 1): same as the std/aoc sweep, with the formatter's proofs kept; never narrow what it accepts (D3688); @[allow \"fold\"] where a proof would get much harder (Matt, 10 Dec)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "overmind:lane/SW-6445",
       "labels": [
         "kind:cleanup",
         "impact:low"
       ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "10 Dec 17:58: Sonnet lane started on Overmind (est. 60 min).",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
