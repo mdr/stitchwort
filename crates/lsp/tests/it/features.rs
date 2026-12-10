@@ -451,6 +451,37 @@ fn a_let_without_a_type_gets_its_type_as_an_inlay_hint() {
     });
 }
 
+/// A `let` inside the value of a tuple-pattern `let` that binds the same
+/// name gets its own type, not that of the pattern's right-nested pair
+/// (SW-6491).
+#[test]
+fn a_let_inside_a_tuple_lets_value_gets_its_own_inlay_hint() {
+    big_stack(|| {
+        let text = "namespace Demo\nimport Std (Fail, Nat, Parse, Text)\n\ndef f (input: Text): {Fail} Nat :=\n  let (a, b, c) := Parse.all input (() =>\n    let a := Parse.nat()\n    let b := Parse.nat()\n    (a, b, Parse.nat()))\n  a + b + c\n";
+        let mut s = Session::open(text);
+        let hints = s.request(
+            "textDocument/inlayHint",
+            json!({"textDocument": {"uri": URI},
+                   "range": {"start": {"line": 0, "character": 0}, "end": {"line": 9, "character": 0}}}),
+        );
+        let found: Vec<(&str, &Value)> = hints
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|h| (h["label"].as_str().unwrap(), &h["position"]))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                (": Nat", &json!({"line": 5, "character": 9})),
+                (": Nat", &json!({"line": 6, "character": 9}))
+            ],
+            "{:?}",
+            s.diagnostics
+        );
+    });
+}
+
 /// A let's hint names a type as the file would write it: short where the
 /// short name means the same type here (a `new` type of the file's own
 /// namespace, one it imports, inside a type argument), else the shortest

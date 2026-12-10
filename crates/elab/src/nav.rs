@@ -857,7 +857,7 @@ impl Elaborator {
     pub(crate) fn note_local(&self, cx: &Ctx, name: &ast::Name, ty: &Value) {
         if let Some(nav) = &self.present.nav {
             let mut nav = nav.borrow_mut();
-            if nav.generated == 0 {
+            if nav.generated == 0 && !hidden(name) {
                 nav.pending
                     .push((name.span, ty.clone(), cx.names.clone(), false));
                 // In an arm with or-pattern alternatives the body is checked
@@ -878,7 +878,7 @@ impl Elaborator {
     pub(crate) fn note_let_binder(&self, cx: &Ctx, name: &ast::Name, ty: &Value) {
         if let Some(nav) = &self.present.nav {
             let mut nav = nav.borrow_mut();
-            if nav.generated == 0 {
+            if nav.generated == 0 && !hidden(name) {
                 nav.pending
                     .push((name.span, ty.clone(), cx.names.clone(), false));
             }
@@ -2695,6 +2695,16 @@ impl Walk<'_> {
             }
         }
     }
+}
+
+/// Whether `name` is one the elaborator made up (`%3`, the result of a part
+/// run first), not one written. It carries the span of the expression it
+/// stands for, and local types are kept by where a span starts, so its type
+/// would land on a written variable starting there: in `(a, b, op())` the
+/// pair `(b, op())` runs first, and `b` was given the pair's type (SW-6491).
+/// The walk over the syntax has no use or binder for such a name.
+fn hidden(name: &ast::Name) -> bool {
+    name.text.starts_with('%')
 }
 
 /// Where a reference to the head of a call may be noted: the whole of a
