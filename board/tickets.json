@@ -49817,17 +49817,20 @@
     {
       "id": 6403,
       "title": "[DeepSeek] Check cache: four Aoc.Common components (valueAt, Linear.reduce, settle, Propagation.Network.propagate) get no definition record ('a position outside the record's text', about 0.85 s of a 1.65 s undo); find the span and record them; the refusal should name the span (SW-6402 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6403",
       "labels": [
         "kind:feature"
       ],
       "epic": "performance",
-      "body": "Started 00:35 on DeepSeek, est. 30 min.",
+      "body": "Started 00:35 on DeepSeek, est. 30 min.\n\nPositions in a library or included file are stored as references (file text hash checked at replay); valueAt, Linear.reduce, settle, propagate now replay. Verifier: check_cache:: 191/191; verify-cache Aoc.Common 560 defs, Day07 435, differ=0 stale=0. Timing (one run, unniced, Day07 after Constraint.linear edit): edit 8.76 s, undo 1.96 s, warm 0.15 s; undo still replaces the namespace entry (SW-6404). Model result: DeepSeek, needed fixes (stopped before test/commit/report; one --continue), 40 min (est. 30)",
       "created": "2026-12-09",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "a734833be",
+        "a1ba1a2ea"
+      ]
     },
     {
       "id": 6404,
