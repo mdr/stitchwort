@@ -50469,7 +50469,7 @@
     {
       "id": 6436,
       "title": "[Opus] Functor/Monad stage 4: let p <- e through the Monad interface, calling the instance's definition by name; hashes unchanged; let-arrow-effectful.sw still checks; one effectful <- on a program's own type (waits on D4028)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6436",
       "labels": [
@@ -50477,7 +50477,7 @@
         "impact:high"
       ],
       "epic": "std-library",
-      "body": "D4028 yes (Matt, 10 Dec 16:17, page): <- calls the instance's flatMap by name for any instance whose flatMap is row-polymorphic, std's or a program's. D4027 yes (same time): Functor/Monad stay pure.\n\n10 Dec 16:38: Opus lane started (est. 45 min).",
+      "body": "D4028 yes (Matt, 10 Dec 16:17, page): <- calls the instance's flatMap by name for any instance whose flatMap is row-polymorphic, std's or a program's. D4027 yes (same time): Functor/Monad stay pure.\n\n10 Dec 16:38: Opus lane started (est. 45 min).\n\n10 Dec 17:16: done, b2bf339da. <- on a type with a Monad instance calls the definition its flatMap field computes to, by name (record literal or Monad.fromFlatMap); lambda field or type-variable dictionary: Monad.flatMap against the pure field (effectful rest E-ABILITY with a note). Option/Result path untouched: hash_stability prelude/examples/projects unchanged (only the three new examples' snapshots added). List stays E-BIND-TYPE: lawful-monad.md question 4 is open (D3961 approved the note's stages, not its questions one by one). Tests: arrow examples, soundness set, hash_stability, web guide examples, AoC 2018 Day04 check, all pass.",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
