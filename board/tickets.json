@@ -50534,15 +50534,15 @@
     {
       "id": 6438,
       "title": "Read-list shadow compares nothing on warm two-job runs since proof/definition records (SW-6401/6402): a would-hit component is replayed, so shadow_agree is never exercised there (SW-6431's finding). Add a test that forces a real check of a would-hit component with two jobs so the comparison runs again; check --verify-cache stays the other guard",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "overmind:lane/SW-6438",
       "labels": [
         "kind:test",
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "",
+      "body": "10 Dec 19:02: Sonnet lane on Overmind (est. 30 min).",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
