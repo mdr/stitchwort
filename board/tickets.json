@@ -1,5 +1,5 @@
 {
-  "next": 6428,
+  "next": 6429,
   "tickets": [
     {
       "id": 47,
@@ -50310,6 +50310,21 @@
       ],
       "epic": "elaborator-kernel",
       "body": "10 Dec 14:05: Opus lane started (est. 45 min). (Ticket re-added: my first add was lost when a refused merge's checkout of tickets.json ran after a ';'.)",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6428,
+      "title": "[Fable paper] Effects and lawful interfaces over type formers: what would an effect-polymorphic Functor/Monad (callbacks with an ability row, laws stated relative to handlers) need, and which choices in lawful-monad.md's stages 0-4 would close that door. Not building it (Matt, 10 Dec: 'not necessarily needing polymorphic monad effectful code anytime soon, but I'm wondering about leaving the door open'). Output: docs/proposals/effectful-monad.md",
+      "status": "doing",
+      "agent": "Fable",
+      "where": ".claude/worktrees/SW-6428",
+      "labels": [
+        "kind:design"
+      ],
+      "epic": "std-library",
+      "body": "10 Dec 14:15: Fable paper lane started (est. 40 min).",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
