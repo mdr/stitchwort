@@ -38642,12 +38642,12 @@
     {
       "id": 5655,
       "title": "Hint: drop .toList on a NonEmptyList comprehension generator source",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6064",
       "labels": [],
       "epic": "diagnostics",
-      "body": "Found by SW-5653: x in xs.toList with xs a NonEmptyList can drop .toList; same term.",
+      "body": "Found by SW-5653: x in xs.toList with xs a NonEmptyList can drop .toList; same term.\n\n10 Dec 16:45 lane: L-GENERATOR-TO-LIST hint+fix (same term). Only generators (for x in xs.toList), not x in xs.toList membership (NonEmptyList.Mem vs List.Mem x xs.toList differ). Commit 6a3e9a4ac.",
       "created": "2026-12-03",
       "updated": "2026-12-10",
       "commits": []
@@ -40084,12 +40084,12 @@
     {
       "id": 5758,
       "title": "Lint hint with quick fix: redundant brackets round a lambda's tuple pattern, ((a, b)) => e → (a, b) => e (same term, hashes kept); update docs/syntax.md L-UNUSED-PATTERN example",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6064",
       "labels": [],
       "epic": "diagnostics",
-      "body": "Requested by Matt via the AoC 2018 session, 3 Dec: about 65 double forms in aoc/ (grep '\\(\\(\\([a-z][^()]*\\)\\) =>'), plus bare ones in proofs. The AoC session is converting Matt's days (2018 1-6, 2026 1-3) by hand. Same term confirmed: day 3 tests ran from cache after the change (3b59bed30). DeepSeek/Sonnet, 30 min.",
+      "body": "Requested by Matt via the AoC 2018 session, 3 Dec: about 65 double forms in aoc/ (grep '\\(\\(\\([a-z][^()]*\\)\\) =>'), plus bare ones in proofs. The AoC session is converting Matt's days (2018 1-6, 2026 1-3) by hand. Same term confirmed: day 3 tests ran from cache after the change (3b59bed30). DeepSeek/Sonnet, 30 min.\n\n10 Dec 16:45 lane: L-LAMBDA-BRACKETS hint+fix (same term, trial kept hashes); the hidden lambda parameter's span is the outer brackets' for ((a, b)); syntax.md unused-pattern row updated; ~65 aoc/ uses not converted. Commit b851e1a88.",
       "created": "2026-12-03",
       "updated": "2026-12-10",
       "commits": []
@@ -44365,12 +44365,12 @@
     {
       "id": 6064,
       "title": "Lint hint: a guard written Nat.leq a b = True/False suggests a ≤ b / b < a (9 commits since 20 Nov added one)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6064",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-6061's report, 5 Dec. Sonnet, 25 min.\n\n10 Dec 16:13: Sonnet lane started for the batch SW-6064, SW-6069, SW-5758, SW-5655 (est. 40 min), branch lane/SW-6064.",
+      "body": "From SW-6061's report, 5 Dec. Sonnet, 25 min.\n\n10 Dec 16:13: Sonnet lane started for the batch SW-6064, SW-6069, SW-5758, SW-5655 (est. 40 min), branch lane/SW-6064.\n\n10 Dec 16:45 lane: L-NAT-ORDER hint (no fix: the condition's decision instance differs, byComputing shows a1/a2 differ), example lint-nat-order(-not-firing). Commit ddc17c116.",
       "created": "2026-12-05",
       "updated": "2026-12-10",
       "commits": []
@@ -44434,12 +44434,12 @@
     {
       "id": 6069,
       "title": "L-MEMBERSHIP: suggest x ∈ xs for NonEmptyList.Mem x xs too (same term, hashes keep); then switch omega-ord-facts, readings-comparisons and 2020 day 9 Proofs/Part2.sw:91",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6064",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-6018's report, 5 Dec. DeepSeek, 20 min.",
+      "body": "From SW-6018's report, 5 Dec. DeepSeek, 20 min.\n\n10 Dec 16:45 lane: L-MEMBERSHIP now also NonEmptyList.Mem x xs (same term; lint --fix=membership trial kept hashes), example lint-membership-non-empty. Not switched: omega-ord-facts, readings-comparisons, 2020 day 9 Proofs/Part2.sw:91. Commit 16a009645.",
       "created": "2026-12-05",
       "updated": "2026-12-10",
       "commits": []
