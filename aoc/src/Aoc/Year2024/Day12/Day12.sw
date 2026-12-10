@@ -29,11 +29,11 @@ def parseGarden (input: Text): {Fail} Garden :=
   let rows := grid.toList.map .toList
   let width := grid.head.length
   rows.withIndex
-    |> .map (((row, plants)) =>
+    |> .map ((row, plants) =>
       Fail.ensure
         (plants.length == width)
         "line ${row + 1}: expected ${width} plots, as on the first line, got ${plants.length}")
-  let plots := rows.gridCells |> .map ((((row, column), plant)) => (({ row, column }: Position), plant))
+  let plots := rows.gridCells |> .map (((row, column), plant) => (({ row, column }: Position), plant))
   { plots = plots.toMap }
 
 --| The plant at `position`; `None` off the map.

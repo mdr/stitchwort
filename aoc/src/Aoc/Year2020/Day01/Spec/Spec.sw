@@ -8,7 +8,7 @@ import Std (List)
 --| "Find the two entries that sum to 2020 and then multiply those two numbers
 --| together": the products of every such pair. The puzzle expects exactly one.
 def part1Answers (entries: List Nat): List Nat :=
-  entries.pairs |> .filter (((a, b)) => a + b == 2020) |> .map (((a, b)) => a * b)
+  entries.pairs |> .filter ((a, b) => a + b == 2020) |> .map ((a, b) => a * b)
 
 --| "What is the product of the three entries that sum to 2020?": the products
 --| of every choice of three entries (in the order they come, like the pairs)

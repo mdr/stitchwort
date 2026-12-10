@@ -36,7 +36,7 @@ def checkTimers (timers: List Nat): {Fail} List Nat := match firstAbove8 timers 
   | None => timers
 
 --| The first timer above 8, with its index.
-def firstAbove8 (timers: List Nat): Option (Nat, Nat) := timers.withIndex.find (((_, timer)) => 8 < timer)
+def firstAbove8 (timers: List Nat): Option (Nat, Nat) := timers.withIndex.find ((_, timer) => 8 < timer)
 
 --| How many fish have each timer, `t0` the fish at 0 to `t8` those at 8.
 type Counts = {

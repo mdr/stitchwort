@@ -27,7 +27,7 @@ theorem bestTotalAtMost ∀ (possible: List Changes)
         (bestTotal count buyers ≤ most)
         totals.toList
         (List.memMapAny totals.toList Pair.snd (totals.values.foldLeft 0 Nat.max) member)
-        (((key, value)) inList same =>
+        ((key, value) inList same =>
           let found := (Map.memToList totals key value).forward inList
           let earns: value = bananas count buyers key :=
             Eq.trans (rewrite found: totals.getOr key 0 = value).flipped (totalsBananas count buyers key)

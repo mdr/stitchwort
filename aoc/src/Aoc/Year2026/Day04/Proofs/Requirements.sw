@@ -15,7 +15,7 @@ theorem Requirement.mergeAllows ∀ (first second: Requirement) (painted: Color)
     (first.merge second).allows painted = (first.allows painted && second.allows painted) :=
   DecEq.sound
     (Finite.check
-      (((first, second, painted)) =>
+      ((first, second, painted) =>
         (first.merge second).allows painted == (first.allows painted && second.allows painted))
       byComputing
       (first, second, painted))

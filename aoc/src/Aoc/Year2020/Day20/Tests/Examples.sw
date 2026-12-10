@@ -41,7 +41,7 @@ test "every tile of the example has eight different orientations" :=
   (parsed example).map
     (.tiles.all (tile =>
       let all := tile.image.orientations
-      all.withIndex.all (((i, one)) => all.withIndex.all (((j, other)) => i == j || one != other))))
+      all.withIndex.all ((i, one) => all.withIndex.all ((j, other) => i == j || one != other))))
     == Ok True
 
 test "the example's arrangement is 3 by 3, with the corners at the corners" :=

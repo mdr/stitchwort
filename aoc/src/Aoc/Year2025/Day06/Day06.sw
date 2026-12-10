@@ -104,7 +104,7 @@ def worksheetError (lines: List Text): Option Text :=
   else if (lines.last.map .trim) == Some "" then
     Some "line ${lines.length}: expected the operator row, got a blank line"
   else
-    (lines.init.withIndex.findMap (((index, row)) => characterError row (index + 1) "a digit" .isAsciiDigit))
+    (lines.init.withIndex.findMap ((index, row) => characterError row (index + 1) "a digit" .isAsciiDigit))
       |> .orElse (lines.last.flatMap (row => characterError row lines.length "+ or *" isOperator))
       |> .orElse (blockError lines)
 
@@ -112,7 +112,7 @@ def isOperator (ch: Char): Bool := Operator.parse ch |> .isSome
 
 --| The first character of the row that is neither a space nor allowed.
 def characterError (row: Text) (lineNumber: Nat) (expected: Text) (allowed: Char → Bool): Option Text :=
-  row.toList.withIndex.findMap (((index, ch)) =>
+  row.toList.withIndex.findMap ((index, ch) =>
     if ch == ' ' ∨ allowed ch then None
     else Some "line ${lineNumber}, column ${index + 1}: expected ${expected} or a space, got '${ch}'")
 

@@ -84,9 +84,9 @@ theorem seenOccupied ∀ (layout: Layout) (from: Position) (direction: Offset) (
         reach
     _ = (firstSeat layout.grid.at from direction 1 reach).any (near => layout.grid.at near == Some Occupied) :=
       anyLookup layout (firstSeat layout.grid.at from direction 1 reach)
-    _ = ((sightFrom layout.grid.at from direction 1 reach).find (((_, seat)) => seat != Floor)).any (((_, seat)) =>
+    _ = ((sightFrom layout.grid.at from direction 1 reach).find ((_, seat) => seat != Floor)).any ((_, seat) =>
         seat == Occupied) := walkSeen layout.grid.at from direction 1 reach
-    _ = (Spec.firstSeen layout from direction).any (((_, seat)) => seat == Occupied) := rewrite fits
+    _ = (Spec.firstSeen layout from direction).any ((_, seat) => seat == Occupied) := rewrite fits
 
 --| The eight directions the program walks are the spec's.
 theorem compassDirections: compass = Spec.directions := byComputing
@@ -106,7 +106,7 @@ theorem sightOccupied ∀ (layout: Layout) (reach: Nat)
         (direction =>
           (firstSeat layout.grid.lookup position direction 1 reach).any (near =>
             layout.grid.lookup near == Some Occupied))
-        (direction => (Spec.firstSeen layout position direction).any (((_, seat)) => seat == Occupied))
+        (direction => (Spec.firstSeen layout position direction).any ((_, seat) => seat == Occupied))
         (direction member => seenOccupied layout position direction reach fits)
 
 --| A spec round keeps the layout's height and width.

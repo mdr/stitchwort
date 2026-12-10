@@ -188,13 +188,13 @@ theorem part1Sound ∀ (entries: List Nat) (answer: Nat)
     | Some (a, b) =>
       let sound := findPairSound 2020 entries a b pair
       rewrite <- Option.someInjective found then
-        List.memMap _ (a, b) (List.memFilterIntro _ _ sound.left (rewrite sound.right)) (((a, b)) => a * b)
+        List.memMap _ (a, b) (List.memFilterIntro _ _ sound.left (rewrite sound.right)) ((a, b) => a * b)
 
 --| Part 1 has an answer whenever the puzzle has one.
 theorem part1Complete ∀ (entries: List Nat) (answer: Nat)
     (isAnswer: answer ∈ part1Answers entries):
     solvePart1 entries ≠ None :=
-  match List.memMapElim (((a, b)) => a * b) answer _ isAnswer with
+  match List.memMapElim ((a, b) => a * b) answer _ isAnswer with
     | Witness (a, b) (Both chosen made) =>
       let kept := List.memFilter _ _ chosen
       none =>

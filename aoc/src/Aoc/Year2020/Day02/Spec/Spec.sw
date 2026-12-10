@@ -15,7 +15,7 @@ def validPart1 (entry: Entry): Bool :=
 --| means the first character, 2 means the second character, and so on":
 --| whether `position` holds the letter.
 def holdsLetter (entry: Entry) (position: Nat): Bool :=
-  List.withIndexFrom 1 entry.password.toList |> .any (((at, char)) => at == position ∧ char == entry.letter)
+  List.withIndexFrom 1 entry.password.toList |> .any ((at, char) => at == position ∧ char == entry.letter)
 
 --| "Exactly one of these positions must contain the given letter."
 def validPart2 (entry: Entry): Bool :=

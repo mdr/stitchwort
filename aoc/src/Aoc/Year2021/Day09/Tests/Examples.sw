@@ -55,7 +55,7 @@ test "fewer than three basins" := solvePart2 (heightsOf [[1, 9, 0, 1]]) == 2
 --| The locations each basin has, by the flood fill.
 def basinLocations (map: HeightMap): List (List Position) :=
   let graph := map.graph
-  map.lowPoints.map (((low, _)) => (graph.breadthFirst [low]).keys)
+  map.lowPoints.map ((low, _) => (graph.breadthFirst [low]).keys)
 
 --| The puzzle's promise (`EachInOneBasin`), as far as a test can say it:
 --| the basins have every location that isn't a 9 between them (no

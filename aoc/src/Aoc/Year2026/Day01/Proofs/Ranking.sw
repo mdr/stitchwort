@@ -123,7 +123,7 @@ theorem leastCommonFirst ∀ (ids: List ContainerId):
   let counts: List.Pairwise (m n => Nat.leq m n = True) ((entries.sortOn key).map key) :=
     rewrite List.sortOnMap entries key then
       List.pairwiseOfSorted Nat.leq (x y z xy yz => arithmetic) _ (List.sortSortedNat (entries.map key))
-  pairwiseImplies _ _ (((_, m)) ((_, n)) ordered => ordered) _ (pairwiseOfMap _ key _ counts)
+  pairwiseImplies _ _ ((_, m) (_, n) ordered => ordered) _ (pairwiseOfMap _ key _ counts)
 
 --| Sorted by count descending, `idCounts` puts the most common first.
 theorem mostCommonFirst ∀ (ids: List ContainerId):
@@ -134,4 +134,4 @@ theorem mostCommonFirst ∀ (ids: List ContainerId):
       (x y => Ordering.isLessEq (Ord.compare (key y) (key x)))
       (x y z xy yz => Ord.isLessEqTrans (key z) (key y) (key x) yz xy) _
       (List.sortOnDescendingSorted (idCounts ids) key)
-  pairwiseImplies _ _ (((_, m)) ((_, n)) ordered => (rewrite <- Nat.compareLeq n m then ordered)) _ pairs
+  pairwiseImplies _ _ ((_, m) (_, n) ordered => (rewrite <- Nat.compareLeq n m then ordered)) _ pairs

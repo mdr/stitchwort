@@ -37,7 +37,7 @@ type Layout = { grid: Grid Seat }
 def parseLayout (input: Text): {Fail} Layout :=
   { grid = input |> parseGridWith [('.', Floor), ('L', Empty), ('#', Occupied)] }
 
-def Layout.occupied (layout: Layout): Nat := layout.grid.cells.count (((_, here)) => here == Occupied)
+def Layout.occupied (layout: Layout): Nat := layout.grid.cells.count ((_, here) => here == Occupied)
 
 --| How a passenger decides: the seats they look at from `at` (given what
 --| is at each position, `None` off the layout), and how many of those

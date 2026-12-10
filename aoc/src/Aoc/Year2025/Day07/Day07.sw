@@ -73,7 +73,7 @@ def parseManifold (lines: List Text): {Abort} Manifold :=
   { width, start, rows = (lines.drop (rowIndex + 1)).map (splitterRow width) }
 
 --| Row and column of the first S, reading top to bottom, left to right.
-def findStart (lines: List Text): Option (Nat, Nat) := lines.withIndex.findMap (((rowIndex, line)) =>
+def findStart (lines: List Text): Option (Nat, Nat) := lines.withIndex.findMap ((rowIndex, line) =>
   (line.toList.findIndex (== 'S')).map (columnIndex => (rowIndex, columnIndex)))
 
 --| The widest line's length.

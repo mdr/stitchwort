@@ -95,7 +95,7 @@ test "diagonal example, the A region" := summary diagonal |> .headOr (None, 0, 0
 
 --| The larger example's eleven regions, prices as the puzzle lists them.
 test "larger example, eleven regions" :=
-  (summary larger |> .map (((plant, area, perimeter, sides)) => (plant, area * perimeter, area * sides)))
+  (summary larger |> .map ((plant, area, perimeter, sides) => (plant, area * perimeter, area * sides)))
     == [
       (Some 'R', 216, 120),
       (Some 'I', 32, 16),

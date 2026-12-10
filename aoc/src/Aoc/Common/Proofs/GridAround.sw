@@ -35,12 +35,9 @@ theorem countAround ∀ (rows: List (List a)) (keep: a → Bool) (at: Position):
     _ = (positions.filter near).length := List.permLength _ _ same
     _ = positions.count near := List.lengthFilter positions near
     _ = (cells rows).count (cell => near cell.fst) := List.countMap (cells rows) near Pair.fst
-    _ = (cells rows).count (((other, x)) => touching at other && keep x) :=
-      List.countCongMem
-        (cells rows)
-        (cell => near cell.fst)
-        (((other, x)) => touching at other && keep x)
-        (cell member => rewrite cellAtOfMemCells rows cell.fst cell.snd member)
+    _ = (cells rows).count ((other, x) => touching at other && keep x) :=
+      List.countCongMem (cells rows) (cell => near cell.fst) ((other, x) => touching at other && keep x) (cell member =>
+        rewrite cellAtOfMemCells rows cell.fst cell.snd member)
 
 --| Counting the positions around `at` that pass `keep` without building
 --| them as lists is counting them in the list `at.around`.

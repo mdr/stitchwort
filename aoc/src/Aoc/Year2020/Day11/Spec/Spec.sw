@@ -29,7 +29,7 @@ def round (layout: Layout) (considered: Position → Nat) (crowded: Nat): Layout
   { grid = layout.grid.map (at seat => becomes seat (considered at) crowded) }
 
 --| "How many seats end up occupied?"
-def occupiedSeats (layout: Layout): Nat := layout.grid.cells.count (((_, seat)) => seat == Occupied)
+def occupiedSeats (layout: Layout): Nat := layout.grid.cells.count ((_, seat) => seat == Occupied)
 
 --| The rounds from `start` reach `final`, and a round changes nothing
 --| there: "at this point, people stop moving around".
@@ -42,7 +42,7 @@ def Settles (round: Layout → Layout) (start final: Layout): Prop :=
 --| positions immediately up, down, left, right, or diagonal from the seat":
 --| the cells of the layout touching `at` that hold an occupied seat.
 def occupiedAdjacent (layout: Layout) (at: Position): Nat :=
-  layout.grid.cells.count (((other, seat)) => touching at other && seat == Occupied)
+  layout.grid.cells.count ((other, seat) => touching at other && seat == Occupied)
 
 --| Part 1's round: adjacent seats, and four or more occupied are too many.
 def adjacentRound (layout: Layout): Layout := round layout (occupiedAdjacent layout) 4
@@ -78,12 +78,12 @@ def lineOfSight (layout: Layout) (at: Position) (direction: Offset): List (Posit
 --| "The first seat they can see in each of those eight directions": the
 --| first cell along the line of sight that isn't floor.
 def firstSeen (layout: Layout) (at: Position) (direction: Offset): Option (Position, Seat) :=
-  (lineOfSight layout at direction).find (((_, seat)) => seat != Floor)
+  (lineOfSight layout at direction).find ((_, seat) => seat != Floor)
 
 --| How many of the first seats seen from `at`, one in each direction, are
 --| occupied.
 def occupiedSeen (layout: Layout) (at: Position): Nat :=
-  directions.count (direction => (firstSeen layout at direction).any (((_, seat)) => seat == Occupied))
+  directions.count (direction => (firstSeen layout at direction).any ((_, seat) => seat == Occupied))
 
 --| Part 2's round: "it now takes five or more visible occupied seats for
 --| an occupied seat to become empty (rather than four or more from the

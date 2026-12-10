@@ -76,7 +76,7 @@ test "larger example, every wire" :=
     ("z11", False),
     ("z12", False)
   ]
-  larger |> .map (device => listed.all (((name, value)) => valueOf device name == Some value)) == Ok True
+  larger |> .map (device => listed.all ((name, value) => valueOf device name == Some value)) == Ok True
 
 test "larger example, part 2 finds no adder" := larger |> .map solvePart2 == Ok None
 
@@ -172,11 +172,11 @@ def sumOf (bits: Nat) (gates: List Gate) (x y: Nat): Option Nat := solvePart1 { 
 
 def withSwaps (bits: Nat) (swaps: List (Text, Text)): Device := {
   initial = inputs bits (x := 0) (y := 0),
-  gates = applySwaps (adder bits) (swaps.map (((first, second)) => (Wire.ofName first, Wire.ofName second)))
+  gates = applySwaps (adder bits) (swaps.map ((first, second) => (Wire.ofName first, Wire.ofName second)))
 }
 
 test "the adder adds" :=
-  [(0, 0), (1, 1), (13, 11), (255, 1), (170, 85), (255, 255)].all (((x, y)) => sumOf 8 (adder 8) x y == Some (x + y))
+  [(0, 0), (1, 1), (13, 11), (255, 1), (170, 85), (255, 255)].all ((x, y) => sumOf 8 (adder 8) x y == Some (x + y))
 
 test "a 45-bit adder adds" :=
   sumOf (bits := 45) (adder 45) (x := 35184372088831) (y := 12345678901) == Some (35184372088831 + 12345678901)

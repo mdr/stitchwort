@@ -25,11 +25,11 @@ test "example, part 2" := solvePart2 exampleTarget == 112
 --| The puzzle's worked velocities: four hit, after 7, 9, 4 and 20 steps,
 --| one misses; 6,9 climbs to 45.
 test "example hits" :=
-  [(7, 2), (6, 3), (9, 0), (6, 9)].map (((dx, dy)) => firstHit exampleTarget { x = dx, y = dy })
+  [(7, 2), (6, 3), (9, 0), (6, 9)].map ((dx, dy) => firstHit exampleTarget { x = dx, y = dy })
     == [Some 7, Some 9, Some 4, Some 20]
 test "example miss" := firstHit exampleTarget { x = 17, y = -4 } == None
 test "the program agrees" :=
-  ([(7, 2), (6, 3), (9, 0), (6, 9), (17, -4)]: List (Int, Int)).map (((dx, dy)) =>
+  ([(7, 2), (6, 3), (9, 0), (6, 9), (17, -4)]: List (Int, Int)).map ((dx, dy) =>
     hitsWithin exampleTarget (steps exampleTarget) (launch { x = dx, y = dy }))
     == [True, True, True, True, False]
 test "6,9 climbs to 45" :=
