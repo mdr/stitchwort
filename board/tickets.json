@@ -50534,7 +50534,7 @@
     {
       "id": 6438,
       "title": "Read-list shadow compares nothing on warm two-job runs since proof/definition records (SW-6401/6402): a would-hit component is replayed, so shadow_agree is never exercised there (SW-6431's finding). Add a test that forces a real check of a would-hit component with two jobs so the comparison runs again; check --verify-cache stays the other guard",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "overmind:lane/SW-6438",
       "labels": [
@@ -50542,10 +50542,13 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "10 Dec 19:02: Sonnet lane on Overmind (est. 30 min).",
+      "body": "10 Dec 19:02: Sonnet lane on Overmind (est. 30 min).\n\nTest two_jobs_compare_read_lists_when_records_are_gone: deletes Par.Left's proof/definition records, warm two-job check, asserts shadow_agree ≥ 1, differ 0; fails (agree 0) without the deletion. Verifier parallel:: pass. Model result: Sonnet (Overmind), worked, 21 min (est. 30)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "0cb188306",
+        "10fb9e4f4"
+      ]
     },
     {
       "id": 6439,
