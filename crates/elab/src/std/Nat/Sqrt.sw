@@ -101,6 +101,16 @@ theorem Nat.sqrtUnique ∀ (n r: Nat) (low: r * r ≤ n) (high: n < (r + 1) * (r
         | True => Void.impossible (arithmetic [Nat.squareMono (Nat.sqrt n + 1) r larger.read, Nat.ltSqrtSucc n, low])
         | False => arithmetic [Nat.leqFalse (Succ r) (Nat.sqrt n) smaller, Nat.leqFalse (Succ (Nat.sqrt n)) r larger]
 
+--| A number whose square is at most `n` is at most `Nat.sqrt n`.
+theorem Nat.leSqrt ∀ (n k: Nat) (square: k * k ≤ n): k ≤ Nat.sqrt n := match larger: Nat.leq (Succ (Nat.sqrt n)) k with
+  | True => Void.impossible (arithmetic [Nat.squareMono (Nat.sqrt n + 1) k larger.read, Nat.ltSqrtSucc n, square])
+  | False => arithmetic [Nat.leqFalse (Succ (Nat.sqrt n)) k larger]
+
+--| A number whose square is above `n` is above `Nat.sqrt n`.
+theorem Nat.sqrtLt ∀ (n k: Nat) (above: n < k * k): Nat.sqrt n < k := match within: Nat.leq k (Nat.sqrt n) with
+  | True => Void.impossible (arithmetic [Nat.squareMono k (Nat.sqrt n) within.read, Nat.sqrtSquareLe n, above])
+  | False => arithmetic [Nat.leqFalse k (Nat.sqrt n) within]
+
 --| The root of a square is the number squared.
 theorem Nat.sqrtMul ∀ (k: Nat): Nat.sqrt (k * k) = k :=
   (Nat.sqrtUnique (k * k) k (Nat.leRefl (k * k)) (arithmetic [Nat.mulSucc k k])).flipped

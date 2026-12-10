@@ -211,6 +211,24 @@ theorem List.getDrop ∀ (xs: List a) (k j: Nat): List.get (List.drop xs k) j = 
   | [], Succ k => byComputing
   | [x, ..xs], Succ k => List.getDrop xs k j
 
+--| Index `i` of a reversed list is index `length - 1 - i` of the list.
+theorem List.getReverse ∀ (xs: List a) (i: Nat)
+    (inside: i < xs.length):
+    xs.reverse.get i = xs.get (xs.length - 1 - i) :=
+  match xs with
+    | [x, ..rest] =>
+      rewrite List.reverseCons x rest then
+        if early: i < rest.length then
+          let shorter: i < rest.reverse.length := rewrite List.lengthReverse rest then early
+          let index: Succ rest.length - 1 - i = Succ (rest.length - 1 - i) := arithmetic [early]
+          rewrite List.getAppendLeft rest.reverse [x] i shorter, List.getReverse rest i early, index then byComputing
+        else
+          let last: i = rest.length := arithmetic [early, inside]
+          let first: Succ rest.length - 1 - i = 0 := arithmetic [last]
+          let reached: rest.reverse.length ≤ i := rewrite List.lengthReverse rest then arithmetic [last]
+          let start: i - rest.reverse.length = 0 := rewrite List.lengthReverse rest then arithmetic [last]
+          rewrite List.getAppendRight rest.reverse [x] i reached, start, first then byComputing
+
 --| What `List.transposeN`'s columns are: column i holds element i of every
 --| row that has one. From column `p` on, for the rows with their first `p`
 --| elements dropped (`transposeN`'s own loop):

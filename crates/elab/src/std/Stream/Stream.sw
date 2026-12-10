@@ -308,6 +308,50 @@ theorem Stream.takeAdd ∀ (s: Stream a) (m n: Nat): s.take (m + n) = s.take m +
       _ = [s.head, ..s.tail.take k] ++ (s.drop (Succ k)).take n := byComputing
       _ = s.take (Succ k) ++ (s.drop (Succ k)).take n := rewrite Stream.takeSucc s k
 
+--| The values from position `from` up to, not including, `until`, as a list:
+--| `(Stream.iterate (+ 1) 0).slice 2 5` is `[2, 3, 4]`. It is empty when
+--| `until ≤ from`, as [`List.slice`] is, and otherwise has `until - from`
+--| values ([`Stream.lengthSlice`]).
+def Stream.slice (s: Stream a) (from until: Nat): List a := s.drop from |> .take (until - from)
+
+--| A slice has `until - from` values.
+theorem Stream.lengthSlice ∀ (s: Stream a) (from until: Nat): (s.slice from until).length = until - from :=
+  Stream.takeLength (s.drop from) (until - from)
+
+--| Index `i` of a slice is the value at position `from + i`, within the
+--| slice's bounds.
+theorem Stream.getSlice ∀ (s: Stream a) (from until i: Nat)
+    (inside: i < until - from):
+    (s.slice from until).get i = Some (s.at (from + i)) :=
+  rewrite <- Stream.dropAt s from i then Stream.takeGet (s.drop from) (until - from) i inside
+
+--| The first `until` values are the first `from`, then the slice from
+--| `from` to `until`.
+theorem Stream.takeSlice ∀ (s: Stream a) (from until: Nat)
+    (within: from ≤ until):
+    s.take until = s.take from ++ s.slice from until :=
+  let split: until = from + (until - from) := arithmetic [within]
+  Eq.trans (Eq.cong (count => s.take count) split) (Stream.takeAdd s from (until - from))
+
+--| A slice ending within the first `count` values is the same slice of them.
+theorem Stream.sliceTake ∀ (s: Stream a) (from until count: Nat)
+    (within: until ≤ count):
+    (s.take count).slice from until = s.slice from until :=
+  List.extGet ((s.take count).slice from until) (s.slice from until) (i =>
+    if inside: i < until - from then
+      rewrite List.getSlice (s.take count) from until i inside, Stream.getSlice s from until i inside then
+        Stream.takeGet s count (from + i) (arithmetic [inside, within])
+    else
+      let past: (s.slice from until).length ≤ i := rewrite Stream.lengthSlice s from until then arithmetic [inside]
+      rewrite List.getSlicePast (s.take count) from until i (arithmetic [inside]),
+          List.getPast (s.slice from until) i past then
+        byComputing)
+
+test "Stream.slice" :=
+  (Stream.iterate (+ 1) 0).slice 2 5 == [2, 3, 4]
+    ∧ (Stream.iterate (+ 1) 0).slice 0 3 == [0, 1, 2]
+    ∧ (Stream.iterate (+ 1) 0).slice 4 2 == []
+
 --| One step of `Stream.cycle`: the next value of the list's elements still to come, or, with none left, the list's
 --| first element and then its other elements to come.
 @[noReceiver]

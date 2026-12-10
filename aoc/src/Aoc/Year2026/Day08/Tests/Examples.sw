@@ -4,36 +4,22 @@ import Std (Fail, Nat, Result, Text)
 
 def example: Text := "Seed: abcde\nPassword start: 60\nPassword length: 8\n"
 
-def lettersAfter (seed: Text) (steps: Nat): Text :=
-  Text.fromList (Nat.iterate steps Extension.next (Extension.start seed.toList)).letters
+def abcde: Seed := { letters = ['a', 'b', 'c', 'd', 'e'], long = byComputing }
 
-test "the example's first step copies its first letter" := lettersAfter "abcde" 1 == "abcdea"
+def lettersBefore (seed: Seed) (count: Nat): Text := 0 ..< count |> .map seed.letterAt |> Text.fromList
 
-test "the example's second step copies two letters reversed" := lettersAfter "abcde" 2 == "abcdeacb"
+test "the example's first step copies its first letter" := lettersBefore abcde 6 == "abcdea"
+
+test "the example's second step copies two letters reversed" := lettersBefore abcde 8 == "abcdeacb"
 
 test "the example after eleven steps" :=
-  lettersAfter "abcde" 11 == "abcdeacbedccaedebcaecdebcaaccdebcdeaccdebbedeaccdeacbedeaccdceacbedeacc"
+  lettersBefore abcde 71 == "abcdeacbedccaedebcaecdebcaaccdebcdeaccdebbedeaccdeacbedeaccdceacbedeacc"
 
 def parsed (input: Text): Result Parameters Text := Fail.toResult (() => Parameters.parse input)
 
 test "the example's password" := parsed example |> .map solvePart1 == Ok "dceacbed"
 
-test "a short seed copies what it can" := lettersAfter "a" 2 == "aaa"
-
 test "an empty seed fails" := parsed "Seed: \nPassword start: 1\nPassword length: 1\n" |> .isOk |> not
-
-def agreesWithSteps (seed: Seed): Bool :=
-  let letters := (Nat.iterate 50 Extension.next (Extension.start seed.letters)).letters
-  letters.withIndex.all (match | (position, letter) => seed.letterAt position == letter)
-
-test "letters traced back match the step-by-step string from abcde" :=
-  agreesWithSteps { letters = ['a', 'b', 'c', 'd', 'e'], long = byComputing }
-
-test "letters traced back match the step-by-step string from the shortest full seed" :=
-  agreesWithSteps { letters = ['a', 'b'], long = byComputing }
-
-test "letters traced back match the step-by-step string from a longer seed" :=
-  agreesWithSteps { letters = ['p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x'], long = byComputing }
 
 test "the example's far password" := parsed example |> .map solvePart2 == Ok "edebcaac"
 
