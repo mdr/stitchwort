@@ -51215,7 +51215,7 @@
     {
       "id": 6473,
       "title": "No normal-suite test runs check-cache replay in a debug build, so a library built-in looked up before its file loads (SW-6468's List.foldRight) is caught only by chance: add a small debug-profile test that replays a pre-Toolkit library file from a warm test std cache (SW-6468 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6473",
       "labels": [
@@ -51223,10 +51223,12 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "10 Dec 22:52: overnight Sonnet lane (est. 30 min).",
+      "body": "10 Dec 22:52: overnight Sonnet lane (est. 30 min).\n\n23:01: Option (a): Registry::assert_usable bumps a release-visible counter (registry::early_library_lookups); test replaying_library_files_looks_up_no_built_in_before_its_file_loads (core_entry.rs) replays library files from a warm cache and asserts 0. With SW-6468's is_def reverted (now in lib.rs run_loop_body_is_ours after SW-6465) it fails: 319. Commit fae81e805.",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "fae81e805"
+      ]
     },
     {
       "id": 6474,
