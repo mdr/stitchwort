@@ -1,11 +1,11 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Main.written 3618bf68638e12f249280e9fbdbb7640718ca3af5c1dec3d7304ddca02d58049
 Main.through 8a5dc06d3bc89c19453b82b16cf34f5d2f6bfd7fde20eceaf5bc9f1f86f9c08a
 Main.partly 7309678b5ec54a7d0b401e8669897493e9c86b73683a7d2d52677e090e977582
-Main.other 4626225acd14b59da1cd96a9d9aa8533aed78066cd67c996f29d75723f31909c
+Main.otherMember 69bf3b156ef0575a52c338e4569047a6a9f7d1349af539f16e0f36a828c38ec1
 Main.member 67350ac6447a51383c88e5a611ec9f962ccb6de811076d93b56eed41336c8f9f
 Main.Mine.range 9f9fcc65180308820e5bdf58488642f74f20b1078ea57219e1b08930ac89a2c9
 Main.own 171f9b666c7c5dc0fb5cb77cd18f64b44472807a22e6f0df1a23e2fdadfa598f
