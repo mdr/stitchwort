@@ -50284,13 +50284,13 @@
       "title": "[Sonnet] Formatter parity after SW-5757: the Rust parser now refuses def T.match (E-PARSE, keyword as a name's last part); check tools/fmt refuses it too (or never reaches it in its slices) so the two formatters behave the same; add a must-refuse case if it formats it",
       "status": "doing",
       "agent": "Sonnet",
-      "where": ".claude/worktrees/SW-6426",
+      "where": ".claude/worktrees/SW-6426b",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "10 Dec 13:48: Sonnet lane started (est. 20 min).",
+      "body": "10 Dec 13:48: Sonnet lane started (est. 20 min).\n\nSW-6426 lane (13:55): tools/fmt accepts def Shape.match (lexer reads Shape.match as one name; Grammar1 name rule covers it), Rust parser refuses since SW-5757. Orchestrator's call: move SW-5757's refusal from the parser to the elaborator, so both formatters format it alike and the check refuses it; no change to slice 1's grammar (D3688 untouched).",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
