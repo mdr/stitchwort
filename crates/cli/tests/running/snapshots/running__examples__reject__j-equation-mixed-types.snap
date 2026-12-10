@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: `J` can't tell what equation its last argument proves
+   ╭─[ reject/j-equation-mixed-types.sw:8:3 ]
+   │
+ 8 │   J (y w => x = y) h (byComputing: 0.5 = 0.5)
+   │   ─────────────────────┬─────────────────────  
+   │                        ╰─────────────────────── its type isn't known yet: a literal in it has no type so far
+   │ 
+   │ Note: a number literal's type waits for the rest of the declaration (a decimal with nothing saying is a `Rat`), but `J` needs the equation's type now: ascribe a type to a literal, `(0.5: Float)`
+───╯

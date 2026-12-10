@@ -13283,6 +13283,25 @@ fn infer_j(cx: &mut Ctx, motive: &Expr, base: &Expr, proof: &Expr) -> Result<(Te
     let (proof, proof_ty) = infer(cx, proof)?;
     let (proof, proof_ty) = insert(cx, proof, proof_ty)?;
     let Value::Eq(ty, x, y) = force(&g, proof_ty.clone())? else {
+        if matches!(
+            force(&g, proof_ty.clone())?,
+            Value::Neutral(Head::Meta(_), _)
+        ) {
+            // `(byComputing: 0.5 = 0.5)`: the type of a literal waits for
+            // the rest of the declaration, so the equation's type isn't
+            // known yet, though the argument is written as an equation.
+            return Err(cx
+                .error(
+                    "E-TYPE-MISMATCH",
+                    "`J` can't tell what equation its last argument proves",
+                    "its type isn't known yet: a literal in it has no type so far",
+                )
+                .with_note(
+                    "a number literal's type waits for the rest of the declaration (a decimal \
+                     with nothing saying is a `Rat`), but `J` needs the equation's type now: \
+                     ascribe a type to a literal, `(0.5: Float)`",
+                ));
+        }
         return Err(cx.error(
             "E-TYPE-MISMATCH",
             "`J` needs a proof of an equation",
