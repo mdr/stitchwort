@@ -1,5 +1,5 @@
 {
-  "next": 6427,
+  "next": 6428,
   "tickets": [
     {
       "id": 47,
@@ -50291,6 +50291,22 @@
       ],
       "epic": "syntax-language",
       "body": "10 Dec 13:48: Sonnet lane started (est. 20 min).\n\nSW-6426 lane (13:55): tools/fmt accepts def Shape.match (lexer reads Shape.match as one name; Grammar1 name rule covers it), Rust parser refuses since SW-5757. Orchestrator's call: move SW-5757's refusal from the parser to the elaborator, so both formatters format it alike and the check refuses it; no change to slice 1's grammar (D3688 untouched).",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6427,
+      "title": "[Opus] Parallel check panics on main: cd tools/fmt && STITCHWORT_JOBS=2 stitchwort check --no-cache Syntax → E-INTERNAL 'index out of bounds: the len is 9478 but the index is 9478' at crates/core/src/env.rs:281 (Ev::def) from Elaborator::elaborate_namespace_untimed (module.rs; inlined, possibly mark_unfinished's item_defs ids past def_count after a forget_since). STITCHWORT_JOBS=1 passes (84 namespaces). Not the cache (--no-cache and a fresh cache dir both panic). Found by SW-6426's lane, 10 Dec; when it started is unknown",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6427",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "10 Dec 14:05: Opus lane started (est. 45 min). (Ticket re-added: my first add was lost when a refused merge's checkout of tickets.json ran after a ';'.)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
