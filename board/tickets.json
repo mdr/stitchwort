@@ -50928,7 +50928,7 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "10 Dec 21:11: Opus lane (est. 35 min).\n\nPure tier refuses a match making a written arrow's result perform an ability (D3765 intent); own empty row and whole effectful arrow for a hole still allowed. '() → ?a' 420 → 165 results; 9 other patterns unchanged. Findings SW-6474, SW-6475. Verifier 109/109. Model result: Opus, worked, 23 min (est. 35)",
+      "body": "10 Dec 21:11: Opus lane (est. 35 min).\n\nPure tier refuses a match making a written arrow's result perform an ability (D3765 intent); own empty row and whole effectful arrow for a hole still allowed. '() → ?a' 420 → 165 results; 9 other patterns unchanged. Findings SW-6474, SW-6475. Verifier 109/109. Model result: Opus, worked, 23 min (est. 35)\n\nFollow-up 23:33: arrows_perform's self-recursion lacked a // Depth: comment, failing core recursion::self_recursion_is_guarded_or_stated (Overmind cycle 6); comment added (fc2835037).",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": [
@@ -51520,7 +51520,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "Also: SW-6319's verifier missed 8 cost_audit:: tests (binary(proofs)); elab merges touching name resolution should run cost_audit:: too (30 s).",
+      "body": "Also: SW-6319's verifier missed 8 cost_audit:: tests (binary(proofs)); elab merges touching name resolution should run cost_audit:: too (30 s).\n\nAlso: core recursion::self_recursion_is_guarded_or_stated (0.1 s) catches new unguarded recursion in any crate; add it to the verifier's guard list for every code merge.",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
