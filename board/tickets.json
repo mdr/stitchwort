@@ -50738,7 +50738,7 @@
     {
       "id": 6449,
       "title": "foldRight doesn't reduce on a cons (std defines it as foldLeft over the reversed list), so L-FOLD's foldRight suggestion breaks proofs that compute through the cons case: 9 of SW-6444's 15 kept sites. Either make List.foldRight structural (term change; check natives/pins) or add a foldRightCons equation rewrite/simp find; then L-FOLD's foldRight advice stops costing proofs. Same for sumBy/flatMap cons rules used by rewrite (Doc proofs)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6449",
       "labels": [
@@ -50746,10 +50746,14 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "10 Dec 19:14: Opus lane started (est. 40 min).",
+      "body": "10 Dec 19:14: Opus lane started (est. 40 min).\n\nOption (a): List.foldRight structural (computes on a cons), run body List.foldRightLoop (as List.length/lengthOnto; kernel type-checks it; foldRightLoopEq proves them equal); cache replay checks the run body. Text.repeat re-pinned. Pilots List.concat, Ring.prod, fmt codesBack converted with no proof edits. Orchestrator's call: kernel evaluation (test, run --reference) now recurses, 1M-element foldRight overflows there (100k fine); run and JS loop. Verifier 145/146 + effect-lists JS snapshot (foldRight → foldRightLoop) accepted. Model result: Opus, worked, 34 min (est. 40)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "095712bf8",
+        "8d477ddc6",
+        "6cee813d7"
+      ]
     },
     {
       "id": 6450,
