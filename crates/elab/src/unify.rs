@@ -30,6 +30,10 @@ pub(crate) struct Unifier<'a> {
     pub(crate) store: &'a crate::state::MetaStore,
     pub(crate) attempt: &'a Attempt,
     pub(crate) stats: &'a Stats,
+    /// The global instances, for working out a type constructor from the
+    /// instance an obligation on it will take ([`by_instance`]); `None`
+    /// where there are none to read (the unit tests).
+    pub(crate) instances: Option<&'a crate::state::Instances>,
 }
 
 impl<'a> std::ops::Deref for Unifier<'a> {
@@ -2652,7 +2656,9 @@ fn unify_shapes(
         }
         (Value::Neutral(Head::Meta(m), spine), other)
         | (other, Value::Neutral(Head::Meta(m), spine)) => {
-            solve(g, level, *m, spine, other)? || first_order(g, level, *m, spine, other)?
+            solve(g, level, *m, spine, other)?
+                || by_instance(g, level, *m, spine, other, work)?
+                || first_order(g, level, *m, spine, other)?
         }
         // A range against anything else but a metavariable (which is solved
         // with the range itself, above): its first cell, as a constructor.
@@ -3310,6 +3316,93 @@ fn push_eta(g: &Ev, level: usize, a: &Value, b: &Value, work: &mut Vec<Task>) ->
         apply_icit(g, b.clone(), fresh, icit)?,
     ));
     Ok(true)
+}
+
+/// `?f … t = D args`, not a pattern, where `?f` is a type constructor that
+/// waiting obligations ask an interface of (`Functor ?f`): `?f` is the
+/// lambda the interface's one instance for `D` has, `x => D … x …`, with the
+/// argument it leaves open taken from `t` and the others from `args`
+/// (docs/proposals/lawful-monad.md §4.5 item 3). So `Option (Option Nat)`
+/// against `?f (?f ?a)` makes `?f` `x => Option x`, and `Result Nat Text`
+/// against `?f ?a` makes it `x => Result x Text`, over the value as
+/// `Result`'s instance is, where taking the last argument would pick the
+/// error.
+///
+/// There is one instance per interface and type name, so nothing is
+/// guessed. Nothing is solved, and the pair goes on to the other rules,
+/// without such an obligation, when `D` has no instance of one of the
+/// interfaces asked, or when two of them leave different arguments open
+/// (`check::Ctx::mismatch` says which, `former_note`).
+fn by_instance(
+    g: &Unifier<'_>,
+    level: usize,
+    m: usize,
+    spine: &[Elim],
+    other: &Value,
+    work: &mut Vec<Task>,
+) -> Result<bool> {
+    let Some(instances) = g.instances else {
+        return Ok(false);
+    };
+    let (Value::Data(d, args), Some((Elim::App(t, Icit::Explicit), scope))) =
+        (other, spine.split_last())
+    else {
+        return Ok(false);
+    };
+    if g.attempt.obligations.borrow().is_empty() {
+        return Ok(false);
+    }
+    let asked = crate::interfaces::former_obligations(g, &g.attempt.obligations.borrow(), m)?;
+    let Some(open) = agreed_open_argument(g, instances, &asked, *d, scope.len())? else {
+        return Ok(false);
+    };
+    let Some(given) = args.get(open) else {
+        return Ok(false);
+    };
+    let mut opened_args: Vec<Value> = args.iter().cloned().collect();
+    opened_args[open] = Value::var(level);
+    let mut opened = scope.to_vec();
+    opened.push(Elim::App(Value::var(level), Icit::Explicit));
+    let trail = g.store.meta_trail.borrow().len();
+    if solve(
+        g,
+        level + 1,
+        m,
+        &opened,
+        &Value::Data(*d, opened_args.into()),
+    )? {
+        work.push(Task::Values(level, t.clone(), given.clone()));
+        return Ok(true);
+    }
+    undo_since(g, trail);
+    Ok(false)
+}
+
+/// For [`by_instance`]: the argument of `d` that every interface in `asked`
+/// leaves open, where each has an instance for `d` and all agree, and `?f`
+/// is applied to the `scope` variables it was made with and one argument
+/// more. `None` otherwise.
+pub(crate) fn agreed_open_argument(
+    g: &Ev,
+    instances: &crate::state::Instances,
+    asked: &[(stitchwort_core::DataId, usize)],
+    d: stitchwort_core::DataId,
+    scope: usize,
+) -> Result<Option<usize>> {
+    let mut agreed = None;
+    for (interface, made_with) in asked {
+        if *made_with != scope {
+            return Ok(None);
+        }
+        let Some(open) = crate::interfaces::open_argument(g, instances, *interface, d)? else {
+            return Ok(None);
+        };
+        if agreed.is_some_and(|a| a != open) {
+            return Ok(None);
+        }
+        agreed = Some(open);
+    }
+    Ok(agreed)
 }
 
 /// When `?m … x = f … y` isn't a pattern (`x` isn't a variable), tries
@@ -5985,6 +6078,7 @@ mod tests {
                 store: &self.store,
                 attempt: &self.attempt,
                 stats: &self.stats,
+                instances: None,
             }
         }
     }

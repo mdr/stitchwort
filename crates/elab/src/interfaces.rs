@@ -174,6 +174,83 @@ pub(crate) fn is_type_former(ty: &Term) -> bool {
     matches!(ty.strip_loc(), Term::Pi(_, Icit::Explicit, dom, cod, _) if is_type(dom) && is_type(cod))
 }
 
+/// For an interface over a type constructor (`Functor`), the argument of
+/// `head` its instance leaves open: `0` for `Functor (a => Result a e)`.
+/// `None` if there's no instance for `head`, or its type isn't of that
+/// shape. A read of the instance table's row (`Instances::get`), so the
+/// check cache knows the answer depends on it.
+pub(crate) fn open_argument(
+    g: &stitchwort_core::Ev,
+    instances: &crate::state::Instances,
+    interface: DataId,
+    head: DataId,
+) -> stitchwort_core::budget::Result<Option<usize>> {
+    let Some(info) = instances.get(&(interface, head)) else {
+        return Ok(None);
+    };
+    let mut ty = stitchwort_core::value::eval(g, &[], g.def(info.def).ty())?;
+    let mut level = 0;
+    while let Value::Pi(_, _, _, cod, _) = force(g, ty.clone())? {
+        ty = cod.apply(g, Value::var(level))?;
+        level += 1;
+    }
+    let Value::Data(_, args) = force(g, ty)? else {
+        return Ok(None);
+    };
+    let Some(lambda) = args.first() else {
+        return Ok(None);
+    };
+    let opened = stitchwort_core::value::apply(g, lambda.clone(), Value::var(level))?;
+    let Value::Data(d, args) = force(g, opened)? else {
+        return Ok(None);
+    };
+    if d != head {
+        return Ok(None);
+    }
+    for (k, a) in args.iter().enumerate() {
+        if let Value::Neutral(Head::Var(l, _, _), s) = force(g, a.clone())?
+            && s.is_empty()
+            && l == level
+        {
+            return Ok(Some(k));
+        }
+    }
+    Ok(None)
+}
+
+/// The interfaces over a type constructor that waiting obligations ask of
+/// the unsolved unknown `m` itself (`Functor ?f`, `Monad ?f`), each with
+/// how many arguments `?f` is applied to in the goal: the variables in
+/// scope where it was made. The obligation's own unknown must be unsolved
+/// too, so one already found doesn't count.
+pub(crate) fn former_obligations(
+    g: &stitchwort_core::Ev,
+    obligations: &[Obligation],
+    m: usize,
+) -> stitchwort_core::budget::Result<Vec<(DataId, usize)>> {
+    let mut found = Vec::new();
+    for ob in obligations {
+        if let Term::Meta(own) = ob.meta.spine().0
+            && stitchwort_core::Metas::solution(g.metas, *own).is_some()
+        {
+            continue;
+        }
+        let Value::Data(interface, args) = force(g, ob.goal.clone())? else {
+            continue;
+        };
+        if args.len() != 1 || !is_type_former(&g.data(interface).params()[0].1) {
+            continue;
+        }
+        if let Value::Neutral(Head::Meta(n), spine) = force(g, args[0].clone())?
+            && n == m
+            && !found.contains(&(interface, spine.len()))
+        {
+            found.push((interface, spine.len()));
+        }
+    }
+    Ok(found)
+}
+
 /// `Pretty` → `pretty`, `DecEq` → `decEq`, `Shapes.Area` → `area`.
 pub(crate) fn dictionary_name(interface: &str) -> String {
     let last = interface.rsplit('.').next().unwrap_or(interface);

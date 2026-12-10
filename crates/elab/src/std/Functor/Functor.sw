@@ -12,9 +12,10 @@
 --| composition once (`mapMap`). They are fields, so an instance comes with
 --| its proofs.
 --|
---| A generic call names the container for now (`Functor.map [f := Option]
---| x g`); working it out from the argument is still to come
---| (docs/proposals/lawful-monad.md, stage 3).
+--| A call works the container out from its argument, by the argument
+--| type's instance: `Functor.map (Some 2) g` is over `Option`, and
+--| `Functor.map r g` with `r: Result Nat Text` over `a => Result a Text`,
+--| the value. Name it, `[f := …]`, where that can't say.
 interface Functor (f: Type → Type) = {
   map: [a b: Type] → f a → (a → b) → f b,
   mapId: ∀ [a: Type] (x: f a) => map x (y => y) = x,
