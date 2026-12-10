@@ -49870,7 +49870,7 @@
     {
       "id": 6407,
       "title": "[Opus] rewrite VectorSpace.scaleOne here finds nothing (E-REWRITE-NOTHING) when the vector space is VectorSpace.transport T.iso with the generated T.iso (SW-6306), but works with a hand-written Iso; the rule's left side shows computed out ({ x = Mul.one * here.x, … }). Blocks day 7 dropping its hand-written Place.iso (Proofs/Correct.sw:83). Repro: scratchpad sw6407-repro.sw theorem t2 (SW-6307 finding)",
-      "status": "next",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -49878,9 +49878,9 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Lane (Opus, 9 Dec): cause: the generated T.iso's `to` used primitive projections, which compute at once even with calls kept folded; source `r.x` calls the accessor, which stays folded. In `to (from (scale 1 (to here)))` the projection took apart the record `from` builds, so rewrite's goal as written lost `scale 1 here`. Fix (derive.rs declare_iso): `to` calls T.x per field; `from` keeps primitive Pair projections (Pair.fst calls made the iso quadratic: 37K steps at 16 fields, over generated_iso_stays_cheap's 2%; now 5.5K, was 6.1K). Reproducer: examples/accept/derived-iso.sw Place.scaleOneThenZero (E-REWRITE-NOTHING on main's build, passes after). Hash snapshots re-recorded (every eta record's T.iso and its users; also iso-transport and supplied-parents, stale since SW-6307). Day 7 (SW-6308) done: Place is the type plus one VectorSpace.transport line, Day07.sw 94 -> 81 lines, check --no-cache Aoc.Year2026.Day07 passes. Commits 46e3381c1, c67b9b8e7.",
       "created": "2026-12-09",
-      "updated": "2026-12-09",
+      "updated": "2026-12-10",
       "commits": []
     },
     {
