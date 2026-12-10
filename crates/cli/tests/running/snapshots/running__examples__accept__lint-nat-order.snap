@@ -1,0 +1,40 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-NAT-ORDER] Hint: write the condition `Nat.leq a b = True` as `a ≤ b`
+   ╭─[ accept/lint-nat-order.sw:9:34 ]
+   │
+ 9 │ def atMost (a b: Nat): Nat := if Nat.leq a b = True then 1 else 0
+   │                                  ─────────┬────────  
+   │                                           ╰────────── `a ≤ b` says this shorter
+   │ 
+   │ Note: `a ≤ b` is `Nat.leq a b = True` as a proposition, but a condition on it is decided by another instance, so this is not the same term and has no quick fix
+───╯
+[L-NAT-ORDER] Hint: write the condition `Nat.leq a b = False` as `b < a`
+    ╭─[ accept/lint-nat-order.sw:11:33 ]
+    │
+ 11 │ def above (a b: Nat): Nat := if Nat.leq a b = False then 1 else 0
+    │                                 ─────────┬─────────  
+    │                                          ╰─────────── `b < a` says this shorter
+    │ 
+    │ Note: `a ≤ b` is `Nat.leq a b = True` as a proposition, but a condition on it is decided by another instance, so this is not the same term and has no quick fix
+────╯
+[L-NAT-ORDER] Hint: write the condition `Nat.leq a b = True` as `a ≤ b`
+    ╭─[ accept/lint-nat-order.sw:13:36 ]
+    │
+ 13 │ def named (a b: Nat): Nat := if h: Nat.leq a b = True then 1 else 0
+    │                                    ─────────┬────────  
+    │                                             ╰────────── `a ≤ b` says this shorter
+    │ 
+    │ Note: `a ≤ b` is `Nat.leq a b = True` as a proposition, but a condition on it is decided by another instance, so this is not the same term and has no quick fix
+────╯
+[L-NAT-ORDER] Hint: write the condition `Nat.leq a b = True` as `a ≤ b`
+    ╭─[ accept/lint-nat-order.sw:16:10 ]
+    │
+ 16 │   | 0 if Nat.leq a b = True => 1
+    │          ─────────┬────────  
+    │                   ╰────────── `a ≤ b` says this shorter
+    │ 
+    │ Note: `a ≤ b` is `Nat.leq a b = True` as a proposition, but a condition on it is decided by another instance, so this is not the same term and has no quick fix
+────╯

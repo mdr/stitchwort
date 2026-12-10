@@ -191,6 +191,7 @@ pub const CONDITIONAL_ITEM: &str = "L-CONDITIONAL-ITEM";
 pub const LITERAL_DIVISION: &str = "L-LITERAL-DIVISION";
 pub const LITERAL_ZERO_DIVISOR: &str = "L-LITERAL-ZERO-DIVISOR";
 pub const NUMERAL_WRAPS: &str = "L-NUMERAL-WRAPS";
+pub const NAT_ORDER: &str = "L-NAT-ORDER";
 
 /// Every lint.
 pub const LINTS: &[Lint] = &[
@@ -631,6 +632,18 @@ pub const LINTS: &[Lint] = &[
               expected, are the list literals `[x, ..xs]`, `[]` and `[..u, ..v]`; the same \
               term. Not where nothing says a `Vec` is expected (the brackets would build a \
               `List`), `VCons` used as a function, or one that names its length, `[n := k]`",
+    },
+    Lint {
+        name: "nat-order",
+        code: NAT_ORDER,
+        level: Level::Hint,
+        class: FixClass::None,
+        looks: "definitions' and theorems' bodies, and tests",
+        fix: None,
+        doc: "an `if` condition or a match guard written `Nat.leq a b = True` or `Nat.leq a b = \
+              False` reads `a ≤ b` or `b < a`. No fix: the two conditions are decided by \
+              different instances, so the term would change, and a named condition's proof has \
+              another type",
     },
     Lint {
         name: "literal-division",
@@ -1939,11 +1952,66 @@ impl Elaborator {
         }
     }
 
+    /// The `nat-order` hint for `cond`, an `if`'s condition or a guard: the
+    /// library's `Nat.leq a b` compared with `True` or `False`.
+    fn nat_order_condition(&self, cond: &Expr) -> Option<Diagnostic> {
+        let cond = strip_brackets(cond);
+        let Expr::Binary(BinOp::Eq, l, r, _) = cond else {
+            return None;
+        };
+        let truth = if self.is_ctor_expr(strip_brackets(r), Builtin::True) {
+            true
+        } else if self.is_ctor_expr(strip_brackets(r), Builtin::False) {
+            false
+        } else {
+            return None;
+        };
+        let (head, args) = call_parts(strip_brackets(l));
+        let Expr::Var(name) = head else {
+            return None;
+        };
+        if args.len() != 2
+            || !name.text.ends_with("leq")
+            || !self.names_library_def(&name.text, "Nat.leq")
+        {
+            return None;
+        }
+        let (written, shorter) = if truth {
+            ("Nat.leq a b = True", "a ≤ b")
+        } else {
+            ("Nat.leq a b = False", "b < a")
+        };
+        Some(
+            Diagnostic::hint(
+                NAT_ORDER,
+                format!("write the condition `{written}` as `{shorter}`"),
+            )
+            .with_label(cond.span(), format!("`{shorter}` says this shorter"))
+            .with_note(
+                "`a ≤ b` is `Nat.leq a b = True` as a proposition, but a condition on it is \
+                 decided by another instance, so this is not the same term and has no quick fix",
+            ),
+        )
+    }
+
     /// The lints that fire on `expr` itself, not on what it holds.
     fn expression_lints(&self, expr: &Expr, site: &Site) -> Vec<Diagnostic> {
         let mut found = Vec::new();
         if let Some(d) = self.numeral_wraps(expr) {
             found.push(d);
+        }
+        match expr {
+            Expr::If { cond, .. } => found.extend(self.nat_order_condition(cond)),
+            Expr::Match { alts, .. } => {
+                for alt in alts {
+                    if let Some(guard) = &alt.guard
+                        && guard.repeats.is_empty()
+                    {
+                        found.extend(self.nat_order_condition(&guard.cond));
+                    }
+                }
+            }
+            _ => {}
         }
         match expr {
             Expr::App(f, arg) => {
