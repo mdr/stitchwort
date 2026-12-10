@@ -9,5 +9,5 @@ expression: output
    │ ───────────────────────────┬──────────────────────────  
    │                            ╰──────────────────────────── an interface's parameters are types: `interface Sized (a: Type) = { … }`
    │ 
-   │ Note: instances are found by the first parameter's type, and any later ones are types the instance determines, as in `interface ToList (c: Type) (item: Type)`; interfaces over type constructors aren't supported
+   │ Note: instances are found by the first parameter's type, and any later ones are types the instance determines, as in `interface ToList (c: Type) (item: Type)`; one over a type constructor has that one parameter, as in `interface Functor (f: Type → Type)`
 ───╯

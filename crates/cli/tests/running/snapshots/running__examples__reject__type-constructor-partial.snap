@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITY] Error: `Result` needs 2 argument(s)
+    ╭─[ reject/type-constructor-partial.sw:12:34 ]
+    │
+ 12 │ instance resultFunctor: Functor (Result e) := { map = Result.map }
+    │                                  ────┬───  
+    │                                      ╰───── a type constructor is expected here
+    │ 
+    │ Note: a type with some of its arguments isn't a type constructor; say which one is left open with a lambda, as in `a => Result a e`
+────╯

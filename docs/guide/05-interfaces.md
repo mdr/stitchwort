@@ -218,6 +218,30 @@ test "a list of hands holds cards" := howMany [hand, hand] == 4
 
 A parameter fixed this way is never searched for, so the instance can't ask for an interface of `item` itself; and a parameter nothing fixes is an error, since nothing could choose it.
 
+## Interfaces over containers
+
+An interface's parameter can also be a type constructor, such as `Option` or `List`, which isn't a type until it's given one. `Functor`-style interfaces, about what a container does whatever it holds, are written this way:
+
+<!-- snippet: interfaces.sw#type-constructor -->
+```stitchwort
+interface Container (f: Type → Type) = {
+  map: [a b: Type] → f a → (a → b) → f b,
+  mapId: ∀ [a: Type] (x: f a) => map x (y => y) = x
+}
+
+instance optionContainer: Container Option := { map = Option.map, mapId = match | None | Some _ => byComputing }
+
+instance resultContainer: Container (a => Result a e) :=
+  { map = Result.map, mapId = match | Ok _ | Err _ => byComputing }
+
+def addOne [f: Type → Type] [auto container: Container f] (x: f Nat): f Nat := Container.map x (n => n + 1)
+
+test "the same code on two containers" :=
+  addOne [f := Option] (Some 1) == Some 2 ∧ addOne [f := a => Result a Text] (Ok 1) == Ok 2
+```
+
+An instance names the type with one argument left open. When the type has one argument its name is enough, `Container Option`; otherwise a lambda says which argument is open, `Container (a => Result a e)`, here the value rather than the error. Instances are found by the type's name, so `Result` has one `Container`. Its fields are polymorphic, which puts the interface in `Type 1`. For now a generic call names the container, `[f := Option]`; working it out from the argument is still to come.
+
 ## Interfaces with laws
 
 An interface can include **laws**: fields whose types are statements, which every instance must prove. The library's `Add` (what `+` and `List.sum` use) says that adding is associative and commutative, with `zero` as its unit:

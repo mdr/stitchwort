@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-INSTANCE-NONE] Error: no `Functor` instance for `a => Two a a`
+    ╭─[ reject/instance-type-constructor-mismatch.sw:16:32 ]
+    │
+ 16 │ def bothBumped: Two Nat Nat := mapBoth { first = 1, second = 2 }
+    │                                ────────────────┬────────────────  
+    │                                                ╰────────────────── this needs `Functor (a => Two a a)`
+    │ 
+    │ Note: `twoFunctor` is the instance for `Two`, and it's `Functor (a => Two a b)`, which this isn't
+────╯

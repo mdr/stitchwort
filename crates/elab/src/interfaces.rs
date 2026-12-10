@@ -167,6 +167,13 @@ fn relation_pairs(fields: &[(Name, Term)], decidable: Option<DataId>) -> Vec<(us
     out
 }
 
+/// Whether `ty`, a parameter's type, is `Type → Type`: the parameter is a
+/// type constructor, as `Functor`'s is (lawful-monad.md §4.5).
+pub(crate) fn is_type_former(ty: &Term) -> bool {
+    let is_type = |t: &Term| matches!(t.strip_loc(), Term::Sort(stitchwort_core::Sort::Type(0)));
+    matches!(ty.strip_loc(), Term::Pi(_, Icit::Explicit, dom, cod, _) if is_type(dom) && is_type(cod))
+}
+
 /// `Pretty` → `pretty`, `DecEq` → `decEq`, `Shapes.Area` → `area`.
 pub(crate) fn dictionary_name(interface: &str) -> String {
     let last = interface.rsplit('.').next().unwrap_or(interface);
@@ -247,11 +254,35 @@ impl Elaborator {
                 ),
             ));
         }
-        let types = n_types > 0
-            && params[..n_types].iter().all(|(_, ty)| {
-                matches!(ty.strip_loc(), Term::Sort(stitchwort_core::Sort::Type(0)))
-            });
-        if !types || sort != stitchwort_core::Sort::Type(0) {
+        let is_type =
+            |ty: &Term| matches!(ty.strip_loc(), Term::Sort(stitchwort_core::Sort::Type(0)));
+        // Over a type constructor (`f: Type → Type`), the interface is in
+        // `Type 1`, and takes no other type parameters
+        // (lawful-monad.md §4.5 item 1).
+        let former = n_types == 1 && is_type_former(&params[0].1);
+        let types = n_types > 0 && params[..n_types].iter().all(|(_, ty)| is_type(ty));
+        let wanted_sort = if former {
+            stitchwort_core::Sort::Type(1)
+        } else {
+            stitchwort_core::Sort::Type(0)
+        };
+        let first_former = n_types > 0 && is_type_former(&params[0].1);
+        if first_former && (!former || sort != wanted_sort) {
+            return Err(error(
+                "E-INTERFACE-SHAPE",
+                *span,
+                format!(
+                    "an interface over a type constructor has that one parameter, and is in \
+                     `Type 1`: `interface {} (f: Type → Type) = {{ … }}`",
+                    name.text
+                ),
+            )
+            .with_note(
+                "its instances are found by the type name the constructor is about, and \
+                 nothing would fix a later parameter",
+            ));
+        }
+        if !(types || former) || sort != wanted_sort {
             return Err(error(
                 "E-INTERFACE-SHAPE",
                 *span,
@@ -263,7 +294,8 @@ impl Elaborator {
             .with_note(
                 "instances are found by the first parameter's type, and any later ones are \
                  types the instance determines, as in `interface ToList (c: Type) (item: Type)`; \
-                 interfaces over type constructors aren't supported",
+                 one over a type constructor has that one parameter, as in `interface Functor \
+                 (f: Type → Type)`",
             ));
         }
         // Each `auto` parameter is an interface (`check_data_auto` made
@@ -637,18 +669,57 @@ impl Elaborator {
                 None => d,
             }
         };
-        let (head, args) = match force(g, arg)? {
-            Value::Data(d, args) => (d, args),
+        // Over a type constructor, the head is a lambda `a => D v₁ … a … vₙ`,
+        // `a` one argument of `D` and the rest distinct variables
+        // (lawful-monad.md §4.5 item 2); it's looked up by `D` alone, so
+        // there's one instance per interface and type name, as for types.
+        let former = is_type_former(&g.data(interface).params()[0].1);
+        let open = params.len();
+        let former_error = || {
+            error(
+                "E-INSTANCE-HEAD",
+                span,
+                format!(
+                    "an instance of `{iface_name}` is for a type name with one argument left \
+                     open, like `{iface_name} Option` or `{iface_name} (a => Result a e)`; \
+                     `{goal}` isn't"
+                ),
+            )
+            .with_note(
+                "the open argument is the lambda's variable, used once, as one argument of the \
+                 type; the others are distinct variables, so two instances overlap exactly when \
+                 they're for the same type name",
+            )
+        };
+        let (head, args) = match force(g, arg.clone())? {
+            Value::Data(d, args) if !former => (d, args),
+            Value::Lam(..) if former => {
+                match force(g, stitchwort_core::value::apply(g, arg, Value::var(open))?)? {
+                    Value::Data(d, args) => (d, args),
+                    _ => return Err(former_error()),
+                }
+            }
+            _ if former => return Err(former_error()),
             _ => return Err(head_error()),
         };
         let mut position: Vec<Option<usize>> = vec![None; params.len()];
+        let mut opened = false;
         for (k, a) in args.iter().enumerate() {
             match force(g, a.clone())? {
-                Value::Neutral(Head::Var(l, _, _), s) if s.is_empty() && position[l].is_none() => {
+                Value::Neutral(Head::Var(l, _, _), s) if s.is_empty() && l == open && !opened => {
+                    opened = true;
+                }
+                Value::Neutral(Head::Var(l, _, _), s)
+                    if s.is_empty() && l < open && position[l].is_none() =>
+                {
                     position[l] = Some(k);
                 }
+                _ if former => return Err(former_error()),
                 _ => return Err(head_error()),
             }
+        }
+        if former && !opened {
+            return Err(former_error());
         }
         // The variable a value is, if it's one.
         let bare = |v: &Value| -> Result<Option<usize>> {
@@ -1534,9 +1605,27 @@ fn attempt_here(cx: &mut Ctx, ob: &Obligation, interface: DataId, arg: &Value) -
                 )));
         }
     }
-    // 5. The global instance for the head.
+    // 5. The global instance for the head. Over a type constructor it's
+    // the type name under the lambda; the instance's head variables are then
+    // found by unifying its lambda with the goal's, below.
+    let former = is_type_former(&g.data(interface).params()[0].1);
     let (head, args) = match &target {
-        Value::Data(d, args) => (*d, args.clone()),
+        Value::Lam(..) if former => {
+            let open = Value::var(cx.level());
+            match force(&g, stitchwort_core::value::apply(&g, target.clone(), open)?)? {
+                Value::Data(d, args) => (d, args),
+                Value::Neutral(Head::Meta(m), _) => {
+                    return Ok(Attempt::Wait(stuck(
+                        cx,
+                        &goal,
+                        m,
+                        &format!("which type `{}` is about", cx.show(&target)),
+                    )));
+                }
+                _ => return Err(none(cx, interface, &goal, None)),
+            }
+        }
+        Value::Data(d, args) if !former => (*d, args.clone()),
         Value::Neutral(Head::Def(_), _) => {
             if let Some(m) = unsolved_in(cx, &target)? {
                 return Ok(Attempt::Wait(stuck(
@@ -1622,23 +1711,45 @@ fn attempt_here(cx: &mut Ctx, ob: &Obligation, interface: DataId, arg: &Value) -
             // zonking and an operator's projection fold back to the
             // variable (SW-5953); read back folded, a call that steps at
             // once is its result, which nothing folds.
-            InstanceParam::Head(k) => (
+            InstanceParam::Head(k) if !former => (
                 stitchwort_core::value::quote_as_written(&g, cx.level(), &args[*k])?,
                 args[*k].clone(),
             ),
-            InstanceParam::Prerequisite => {
-                let meta = crate::check::prerequisite_arg(cx, &dom, ob.tree);
+            // Under the lambda, `args` are in its scope: unification
+            // finds these.
+            InstanceParam::Head(_) | InstanceParam::Determined => {
+                let meta = cx.fresh_meta_of(&dom);
                 let value = cx.eval(&meta)?;
                 (meta, value)
             }
-            InstanceParam::Determined => {
-                let meta = cx.fresh_meta_of(&dom);
+            InstanceParam::Prerequisite => {
+                let meta = crate::check::prerequisite_arg(cx, &dom, ob.tree);
                 let value = cx.eval(&meta)?;
                 (meta, value)
             }
         };
         term = Term::app_icit(term, arg_term, icit);
         ty = cod.apply(&g, value)?;
+    }
+    if former {
+        let Value::Data(_, found) = force(&g, ty.clone())? else {
+            unreachable!("an instance's type is an interface")
+        };
+        if !cx.unify(&found[0], &target)? {
+            let name = g.def(def).name().to_string();
+            // The instance's type as declared, in its parameters' names.
+            let mut names = Vec::new();
+            let mut declared = g.def(def).ty();
+            while let Term::Pi(x, _, _, cod, _) = declared.strip_loc() {
+                names.push(x.clone());
+                declared = cod;
+            }
+            return Err(none(cx, interface, &goal, None).with_note(format!(
+                "`{name}` is the instance for `{}`, and it's `{}`, which this isn't",
+                g.data(head).name(),
+                pretty::term(&g, &names, declared)
+            )));
+        }
     }
     if !wanted.is_empty() {
         let Value::Data(_, found) = force(&g, ty)? else {
