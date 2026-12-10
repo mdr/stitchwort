@@ -1,5 +1,5 @@
 {
-  "next": 6491,
+  "next": 6492,
   "tickets": [
     {
       "id": 47,
@@ -51495,6 +51495,22 @@
         "impact:medium"
       ],
       "epic": "test-infra",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6491,
+      "title": "Editor inlay type hint wrong inside a lambda body under a tuple let: in aoc/src/Aoc/Year2026/Day08 Parameters.parse, 'let (seed, start, length) := Parse.all input (() => … let start := Parse.nat() …)' shows 'start: (Nat, Nat)' on the inner start, which is a Nat (seed's hint is right). Probably the outer pattern's right-nested tuple (start, length) is attached to the inner same-named binder by name/span. Reproduce in an LSP test, fix, test fails before (Matt, 10 Dec, screenshot)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
       "body": "",
       "created": "2026-12-10",
       "updated": "2026-12-10",
