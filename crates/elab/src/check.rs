@@ -5195,7 +5195,9 @@ fn lambda_arg<'a>(
             let failed = crate::retries::enabled().then(|| e.clone());
             first_error.get_or_insert_with(|| Box::new(e));
             let (placeholder, id) = hold_argument(cx, &mut term, &mut ty, &dom, &cod)?;
-            held.failed_in_place.extend(failed.map(|e| (id, e)));
+            if let Some(e) = failed {
+                held.failed_in_place.get_or_insert_default().push((id, e));
+            }
             held.after_expected.push((value, dom, placeholder, id));
             Ok((term, ty))
         }
@@ -5784,8 +5786,9 @@ struct Held<'a> {
     after_expected: Vec<(&'a Expr, Value, Value, usize)>,
     /// For the held lambdas (by placeholder id) that failed in place, the
     /// error, kept only under `STITCHWORT_RETRY_METRICS` to count the
-    /// check after the expected type as a retry.
-    failed_in_place: Vec<(usize, Diagnostic)>,
+    /// check after the expected type as a retry. Boxed, being metrics only:
+    /// `held_size_is_bounded`.
+    failed_in_place: Option<Box<Vec<(usize, Diagnostic)>>>,
     deferred: Option<Box<Deferred<'a>>>,
     expecting: Option<Value>,
     /// `expecting` before it was forced.
@@ -5834,7 +5837,7 @@ impl<'a> Held<'a> {
             // what their goals are (rule 1 of stage 7).
             searches: Vec::new(),
             after_expected: Vec::new(),
-            failed_in_place: Vec::new(),
+            failed_in_place: None,
             deferred: None,
             expecting,
             expecting_named,
@@ -6010,7 +6013,10 @@ fn finish_application(
             // Held arguments inside are held again, not put off
             // (`explicit_arg_failed`).
             let put_off = cx.e.decl.holds_put_off.replace(false);
-            let fired = (failed_in_place.iter().find(|(f, _)| *f == id)).map(|(_, first)| {
+            let first = failed_in_place
+                .as_deref()
+                .and_then(|f| f.iter().find(|(f, _)| *f == id));
+            let fired = first.map(|(_, first)| {
                 crate::retries::fire(crate::retries::Site::LambdaLate, Some(value.span()), first)
             });
             let checked = check_arg(cx, &head, value, &dom);
