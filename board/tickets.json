@@ -50739,7 +50739,7 @@
         "impact:high"
       ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Also (cycle 1 apps-check, new): apps/whereabouts/src/Whereabouts/Hints/Proofs.sw has 20 errors, mostly E-UNKNOWN-FIELD `Rat` has no field `bits`, plus a J equation proof, a type mismatch, two byComputing E-REFL; file unchanged since 17 Nov, so std/elab changed under it. Fix the app (or the std change if it was a regression).",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
