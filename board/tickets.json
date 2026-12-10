@@ -1,5 +1,5 @@
 {
-  "next": 6485,
+  "next": 6489,
   "tickets": [
     {
       "id": 47,
@@ -51396,6 +51396,70 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6485,
+      "title": "Search on a long arrow chain is quadratic: ~92 openings of the pattern in search_reading regardless of candidates (500/1000/2000 arrows: 11.5/45.9/183.8 M values copied, 0.8/2.2/7.0 s); make it near-linear (SW-6471 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "proof-search",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6486,
+      "title": "Printer walks the rest of an arrow chain at every link (go_pi's b.mentions(0) and binder's capture walk): quadratic printing of long Pi chains (SW-6471 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6487,
+      "title": "cli running build::fmt_answers_for_a_folder_of_files_under_run_and_built TIMEOUT at 300 s in Overmind cycle 5 (185-240 s in cycles 1-4): measure why one test takes minutes (std cold check like SW-6472?) and fix the cause, or give it the 600 s filler timeout if it fills a cache",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6488,
+      "title": "env_metrics COPIED counter is process-wide, so SW-6471's search_match test relies on nextest's process per test; make it thread-local so cargo test can't mix counts (SW-6471 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
       "body": "",
       "created": "2026-12-10",
       "updated": "2026-12-10",
