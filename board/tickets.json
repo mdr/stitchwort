@@ -1,5 +1,5 @@
 {
-  "next": 6489,
+  "next": 6491,
   "tickets": [
     {
       "id": 47,
@@ -51458,6 +51458,38 @@
       "labels": [
         "kind:test",
         "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6489,
+      "title": "Diagnostics built on discarded Err paths record reads: a speculative resolve that builds unknown_in_call / hiding_note (scan_renamed) records an Ask::Scan in the component being recorded, so its cache list misses on any edit (SW-6476's cause via SW-1662). Find other ctor_named-style speculative callers; make discarded diagnostics record nothing (SW-6476 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6490,
+      "title": "check_cache::shadow:: tests failed from 18:41 (SW-1662) unseen by SW-1662's verifier and Overmind's quick tier: check whether the quick tier's filter includes binary(projects) check_cache::shadow::, and add the shadow tests to the verifier's guard list for elab merges (SW-6454's step 4) if cheap (SW-6476 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
       ],
       "epic": "test-infra",
       "body": "",
