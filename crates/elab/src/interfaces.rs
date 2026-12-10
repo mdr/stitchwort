@@ -2733,7 +2733,8 @@ fn shared_projection(cx: &Ctx, meta: &Term, head: &Term, field: usize) -> Result
 /// found later is projected then ([`Elaborator::specialise_operators`]).
 fn note_operator_dictionary(cx: &Ctx, meta: &Term, method: DefId, field: usize, params: usize) {
     if let Term::Meta(m) = meta.spine().0 {
-        (cx.e.attempt.operator_dictionaries.borrow_mut()).insert(*m, (method, field, params));
+        (cx.e.attempt.operator_dictionaries.borrow_mut())
+            .insert(*m, (method, field, params, cx.span));
     }
 }
 
@@ -2774,14 +2775,14 @@ impl Elaborator {
             };
             // The dictionary follows the interface's type arguments: one
             // for most interfaces, more for those like `ToList`.
-            let (m, dict, field, rest) = (1..args.len()).find_map(|params| {
+            let (m, dict, field, at, rest) = (1..args.len()).find_map(|params| {
                 let dict = args[params];
                 let Term::Meta(m) = dict.spine().0 else {
                     return None;
                 };
                 match self.attempt.operator_dictionaries.borrow().get(m) {
-                    Some(&(noted, field, n)) if n == params && noted == *method => {
-                        Some((*m, dict, field, &args[params + 1..]))
+                    Some(&(noted, field, n, at)) if n == params && noted == *method => {
+                        Some((*m, dict, field, at, &args[params + 1..]))
                     }
                     _ => None,
                 }
@@ -2792,6 +2793,10 @@ impl Elaborator {
             }
             match self.projected(dict, field, depth + under) {
                 Ok(Some(projected)) => {
+                    // Hover on the operator now shows the instance's function.
+                    if let (Term::Def(id), _) = projected.spine() {
+                        self.note_operator(at, *id);
+                    }
                     let mut out = projected;
                     for arg in rest {
                         match self.specialise_in(arg, depth + under, failed) {
