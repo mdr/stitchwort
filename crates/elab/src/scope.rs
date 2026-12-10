@@ -391,7 +391,7 @@ impl<'e> QualifierLevels for CheckingLevels<'e> {
     fn project_namespace(&self, first: &str) -> bool {
         !self.0.unit.loading_prelude
             && !self.0.root().is_empty()
-            && self.0.is_project_qualifier(first)
+            && self.0.scope.is_namespace(first)
     }
 
     fn own_declaration(&self, found: &Resolved<'e>) -> bool {
