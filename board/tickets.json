@@ -50033,7 +50033,7 @@
     {
       "id": 6415,
       "title": "[DeepSeek] Check cache hardening from SW-6412 review: (9) Ask::Key answer is only the kind; def-record replay should check new names are free / paths unused as proof records do; (10) unit names unescaped in file names (a test label with / is never stored though def_written counts it); eviction by write time can evict the entry an undo just hit (use read time or touch on hit); fix the four stale doc comments the review lists. docs/reviews/SW-6412-check-cache-records-review.md",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6415",
       "labels": [
@@ -50041,10 +50041,13 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 04:20 on DeepSeek with SW-6417, est. 40 min.",
+      "body": "Started 04:20 on DeepSeek with SW-6417, est. 40 min.\n\nDef-record replay checks names free/paths unused; unit names %-escaped in cache file names; a hit touches its entry. Verifier: check_cache:: 206/206, driver store units 7/7, verify-cache 3 namespaces differ=0. Model result: DeepSeek, worked, 40 min with SW-6417 (est. 40)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "daeee3b46",
+        "14df53cc5"
+      ]
     },
     {
       "id": 6416,
@@ -50065,7 +50068,7 @@
     {
       "id": 6417,
       "title": "[DeepSeek] Check cache: W-CTOR-HIDES reads module.referenced with no question recorded; add an Ask::Declares-style question (SW-6413 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -50073,10 +50076,13 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Ask::Referenced recorded for W-CTOR-HIDES; reproduced a stale warning before, tests pass after.",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "d58943a1a",
+        "14df53cc5"
+      ]
     },
     {
       "id": 6418,
