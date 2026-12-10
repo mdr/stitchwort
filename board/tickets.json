@@ -1,5 +1,5 @@
 {
-  "next": 6453,
+  "next": 6454,
   "tickets": [
     {
       "id": 47,
@@ -50784,6 +50784,22 @@
         "impact:low"
       ],
       "epic": "syntax-language",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6453,
+      "title": "L-MEMBERSHIP fix: (1) a tuple element comes out double-bracketed, ((i, x)) ∈ xs (seen in NonEmptyList.memWithIndex, fixed by hand in SW-6443's merge); (2) it offers fixes that are then refused in std's mutual groups around List.decMem / NonEmptyList.Mem (E-STD used before checked) and on a record literal (lastFromMem): don't offer a fix that can't check there, or say why in the hint",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
       "body": "",
       "created": "2026-12-10",
       "updated": "2026-12-10",
