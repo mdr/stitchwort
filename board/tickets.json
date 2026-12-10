@@ -48196,17 +48196,17 @@
     {
       "id": 6309,
       "title": "[Sonnet] module.rs: is_super_of / mentions_global treat an unresolved (Pending) library item as having no parents; audit every read of item.interface/item.head before the loads, and assert or re-resolve (SW-6303 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6309",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "10 Dec 20:53: Sonnet lane with SW-6319 (est. 35 min).",
       "created": "2026-12-08",
-      "updated": "2026-12-08",
+      "updated": "2026-12-10",
       "commits": []
     },
     {
@@ -48369,9 +48369,9 @@
     {
       "id": 6319,
       "title": "[Sonnet] Checker decides 'is A a project qualifier' from what's loaded (scope.rs:368-372) while dependency finding reads the namespace list (project.rs:597-599); make both read the list (no wrong result known) (SW-6317 finding F2)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6309",
       "labels": [
         "kind:bug",
         "impact:low"
@@ -48379,7 +48379,7 @@
       "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-08",
-      "updated": "2026-12-08",
+      "updated": "2026-12-10",
       "commits": []
     },
     {
