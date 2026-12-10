@@ -50052,15 +50052,15 @@
     {
       "id": 6416,
       "title": "[Opus] Kernel: a refused trusted group admission (install_group) leaves its pending members Failed, so a proof record the kernel refuses at the statements' group leaves the statements Failed before re-elaboration; add an undo for trusted admission or a dry run of install_group's checks (SW-6413 finding; review SW-6412 finding 5)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6416",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "10 Dec 08:50: Opus lane started (est. 40 min); orchestrator's call: Matt asked for backlog bugs and fixes today.",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
