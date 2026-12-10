@@ -50617,7 +50617,7 @@
     {
       "id": 6443,
       "title": "Sweep: same-term hint fixes across the code: L-LAMBDA-BRACKETS (aoc 95: 2020 23, 2021 23, 2024 18, 2025 6, 2026 8; rogue 3; std 3; tools/fmt 1) and L-MEMBERSHIP (std 49, mostly NonEmptyList/Lemmas 24, List/Toolkit 8, BiMap 5; aoc 1; plus omega-ord-facts.sw, readings-comparisons.sw per SW-6069) via lint --fix=NAME per namespace; hashes unchanged (Matt, 10 Dec: run the new hints across all our code and fix)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-6443",
       "labels": [
@@ -50625,10 +50625,17 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "10 Dec 17:34: DeepSeek run started (est. 40 min).",
+      "body": "10 Dec 17:34: DeepSeek run started (est. 40 min).\n\nAll L-LAMBDA-BRACKETS and L-MEMBERSHIP applied across aoc (33 namespaces incl. Aoc.Common), rogue, tools/fmt, examples; std: 3 lambda + 7 membership files; 9 std membership sites refused (mutual groups around decMem/NonEmptyList.Mem, a record literal) and decMem kept by its doc → SW-6453. Review fixup: ((i, x)) ∈ in memWithIndex. Verifier hash_stability/pinned/examples accepted 27/27, NonEmptyList/Lemmas check. Model result: DeepSeek, worked (one double bracket from the linter's own fix), ~75 min (est. 40)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "781c1b72d",
+        "42e6cb08b",
+        "d42c4715d",
+        "86aa1bf17",
+        "5536fe006",
+        "e9352b894"
+      ]
     },
     {
       "id": 6444,
