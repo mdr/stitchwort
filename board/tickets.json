@@ -50230,7 +50230,7 @@
     {
       "id": 6423,
       "title": "[Sonnet] byFacts doesn't take apart a constructor equation on an erased (type) field: h: MkH Bool = MkH Nat with MkH (t: Type), goal Nat = Bool, gives E-FACTS (field_equations in cases.rs skips erased fields) (SW-5721 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6423",
       "labels": [
