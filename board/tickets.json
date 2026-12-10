@@ -50876,7 +50876,7 @@
     {
       "id": 6456,
       "title": "Misleading error: J on an equation between a Rat and a Float says `J` needs a proof of an equation; the real problem is the type mismatch (SW-6450, whereabouts)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6456",
       "labels": [
