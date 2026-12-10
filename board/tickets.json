@@ -50721,7 +50721,7 @@
     {
       "id": 6447,
       "title": "Lints can't read source text, so L-ARROW-LIST and L-COMPREHENSION show template comprehensions (p in xs) instead of the program's names: give lints the source spans/text so hints quote real expressions (found in SW-6446)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6447",
       "labels": [
@@ -50729,10 +50729,14 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "10 Dec 23:02: overnight Sonnet lane (est. 40 min).",
+      "body": "10 Dec 23:02: overnight Sonnet lane (est. 40 min).\n\nDriver pass quote_hints (driver/src/hint_quote.rs, in Driver::statement_style) rewrites L-COMPREHENSION and L-ARROW-LIST hints with the written code (reusing fixes.rs's comprehension builder); template fallback when not faithful. Lints in elab still can't see text. Verifier 80/81 (new example's hash snapshot missing, added). Follow-up SW-6494. Model result: Sonnet, needed fixes (missing hash snapshot), 18 min (est. 40)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "32ee62f68",
+        "7fb8198ce",
+        "3894cff96"
+      ]
     },
     {
       "id": 6448,
