@@ -30,6 +30,7 @@ mod chain;
 mod check;
 pub mod closing;
 mod congruence;
+pub mod construct_needs;
 pub mod consume;
 mod cost;
 pub use congruence::std_congruence_failures;

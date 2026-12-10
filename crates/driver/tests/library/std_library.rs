@@ -1656,3 +1656,46 @@ fn a_library_file_s_imported_short_name_is_an_edge_to_its_file() {
         index.files[b].edges
     );
 }
+
+// ------------------------------------------------- what syntax needs loaded
+
+/// Each construct of the table (`construct_needs`) loads the files of the
+/// names it refers to, written nowhere in the program.
+#[test]
+fn each_construct_loads_the_files_its_row_lists() {
+    let index = standard_index();
+    for row in stitchwort_elab::construct_needs::TABLE {
+        let owners: Vec<String> = row
+            .refers_to
+            .iter()
+            .chain(row.also)
+            .map(|name| {
+                // A name written short resolves under `Std`.
+                let f = index
+                    .owner(name)
+                    .or_else(|| index.owner(&format!("Std.{name}")))
+                    .unwrap_or_else(|| panic!("{:?}: {name} is not in the library", row.construct));
+                index.files[f].path.clone()
+            })
+            .collect();
+        if row.sample.is_empty() {
+            continue;
+        }
+        let mut session = Session::new();
+        session
+            .load("t.sw", row.sample)
+            .unwrap_or_else(|e| panic!("{:?}: {}", row.construct, messages(&e)));
+        let loaded = session.elab.loaded_library_files();
+        for (name, owner) in row.refers_to.iter().zip(&owners) {
+            // The core is always loaded.
+            if owner == "core" {
+                continue;
+            }
+            assert!(
+                loaded.contains(owner),
+                "{:?} should load {owner} (for {name}); loaded {loaded:?}",
+                row.construct
+            );
+        }
+    }
+}
