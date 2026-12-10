@@ -49835,31 +49835,35 @@
     {
       "id": 6404,
       "title": "[Sonnet] Check cache: keep more than one namespace entry per unit, so undoing an edit is a whole-namespace hit (Aoc.Common undo 1.65 s vs 0.16 s warm; SW-6402 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6404",
       "labels": [
         "kind:feature"
       ],
       "epic": "performance",
-      "body": "Started on Sonnet, est. 45 min.",
+      "body": "Started on Sonnet, est. 45 min.\n\nThree namespace entries kept per unit. Verifier: check_cache:: 192/192; Day07 verify-cache differ=0. Day07 after Constraint.linear edit (one run): warm 0.16 s, edit 9.32 s, undo 0.40 s (was 1.96 s), again 0.15 s. Model result: Sonnet, worked, 12 min (est. 45)",
       "created": "2026-12-09",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "847052005",
+        "6b0943cb1",
+        "5ed72a07f"
+      ]
     },
     {
       "id": 6405,
       "title": "[DeepSeek] Check cache: two Aoc.Common.Proofs proofs get no proof record: memPositionsWhere ('malformed core term'), coordsCompareCostAtMost (position outside its text) (SW-6402 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6405",
       "labels": [
         "kind:bug"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 02:00 on DeepSeek, est. 40 min.",
       "created": "2026-12-09",
-      "updated": "2026-12-09",
+      "updated": "2026-12-10",
       "commits": []
     },
     {
