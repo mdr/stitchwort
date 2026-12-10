@@ -3074,12 +3074,9 @@ impl Elaborator {
                     continue;
                 }
                 let note = format!(
-                    "`{name}` is written twice in this arm, which compares the two, and \
-                     `{name}` in the body is the first one, which the recursion doesn't see as \
-                     a part of the matched value; the later one is. Give the later one its own \
-                     name, compare them in a guard, and recurse on that name: \
-                     replace the second `{name}` in the pattern with `{name}2`, add \
-                     `if {name} = {name}2` after the pattern, and use `{name}2` in the call"
+                    "`{name}` in the body is the first `{name}`, which isn't part of the matched \
+                     value; the second one is. Name the second one (`{name}2`) and recurse on \
+                     it: add `if {name} = {name}2` after the pattern, then call with `{name}2`"
                 );
                 if !notes.contains(&note) {
                     notes.push(note);

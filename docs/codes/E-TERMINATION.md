@@ -10,7 +10,7 @@ def halvings (n: Nat): Nat := if n ≤ 1 then 0 else 1 + halvings (n / 2)
 def halvings (n: Nat): Nat decreasing n := if n ≤ 1 then 0 else 1 + halvings (n / 2)
 ```
 
-When the call is in an arm that writes a name twice (`| [a, a, ..rest] => dedupe [a, ..rest]`) and its argument mentions that name, the error adds a note: in the body the name is the first occurrence, which isn't seen as a part of the matched value. Give the later occurrence its own name, compare them in a guard, and recurse on that one:
+When the call is in an arm that writes a name twice (`| [a, a, ..rest] => dedupe [a, ..rest]`) and its argument mentions that name, the error adds a note: in the body the name is the first occurrence, which isn't part of the matched value; the second one is. Name the second one, compare them in a guard, and recurse on it:
 
 ```sw
 def dedupe (xs: List Nat): List Nat := match xs with

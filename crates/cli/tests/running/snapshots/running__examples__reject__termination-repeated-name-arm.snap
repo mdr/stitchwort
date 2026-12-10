@@ -9,7 +9,7 @@ expression: output
    │                       ─────────┬────────  
    │                                ╰────────── this recursive call might not terminate: the 1st argument, `[a, ..rest]`, isn't seen as smaller than `xs`
    │ 
-   │ Note 1: `a` is written twice in this arm, which compares the two, and `a` in the body is the first one, which the recursion doesn't see as a part of the matched value; the later one is. Give the later one its own name, compare them in a guard, and recurse on that name: replace the second `a` in the pattern with `a2`, add `if a = a2` after the pattern, and use `a2` in the call
+   │ Note 1: `a` in the body is the first `a`, which isn't part of the matched value; the second one is. Name the second one (`a2`) and recurse on it: add `if a = a2` after the pattern, then call with `a2`
    │ 
    │ Note 2: however the recursive calls are repeated, some argument must get smaller (a part of a pattern-matched constructor); an argument passed on unchanged, or rebuilt from its own pattern, is no smaller
    │ 
