@@ -2,23 +2,28 @@ namespace Aoc.Year2026.Day08
 import Std (Char, Fail, IO, List, Nat, Parse, Text)
 
 def main(): {IO, Fail} () :=
-  let input := IO.readAll()
-  IO.print "Part 1: ${solvePart1 input}"
-  IO.print "Part 2: ${solvePart2 input}"
+  let parameters := Parameters.parse IO.readAll()
+  IO.print "Part 1: ${solvePart1 parameters}"
+  IO.print "Part 2: ${solvePart2 parameters}"
 
-type Parameters = { seed: Text, start: Nat, length: Nat }
+type Seed = { letters: List Char, long: 2 ≤ letters.length }
 
-def Parameters.parse (input: Text): {Fail} Parameters := Parse.all input (() =>
-  Parse.text "Seed: "
-  let seed := Parse.takeWhile1 "a letter" Char.isAsciiLetter
-  Parse.newline()
-  Parse.text "Password start: "
-  let start := Parse.nat()
-  Parse.newline()
-  Parse.text "Password length: "
-  { seed, start, length = Parse.nat() })
+type Parameters = { seed: Seed, first: Nat, length: Nat }
 
-def Parameters.end (parameters: Parameters): Nat := parameters.start + parameters.length - 1
+def Parameters.parse (input: Text): {Fail} Parameters :=
+  let (seed, start, length) := Parse.all input (() =>
+    Parse.text "Seed: "
+    let seed := Parse.takeWhile1 "a letter" Char.isAsciiLetter
+    Parse.newline()
+    Parse.text "Password start: "
+    let start := Parse.nat()
+    Parse.newline()
+    Parse.text "Password length: "
+    (seed, start, Parse.nat()))
+  Fail.ensure (start >= 1) "the password starts at letter 1 or later"
+  let letters := seed.toList
+  if long: 2 ≤ letters.length then { seed = { letters, long }, first = start - 1, length }
+  else Fail.fail "the seed needs at least two letters"
 
 type Extension = { letters: List Char, step: Nat }
 
@@ -59,15 +64,13 @@ def Extension.reaching (extension: Extension) (required: Nat)
     extension.next.reaching required (arithmetic [started]) (arithmetic [grows, within])
   else extension
 
-def Parameters.password (parameters: Parameters): {Fail} Text :=
-  Fail.ensure (parameters.start >= 1) "the password starts at letter 1 or later"
-  match parameters.seed.toList with
-    | [] => Fail.fail "the seed has no letters"
-    | [first, ..rest] =>
-      let extended := (Extension.start [first, ..rest]).reaching parameters.end byComputing (arithmetic [])
-      extended.letters.drop (parameters.start - 1) |> .take parameters.length |> Text.fromList
+def Parameters.password (parameters: Parameters): Text :=
+  let seed := parameters.seed
+  let extended :=
+    (Extension.start seed.letters).reaching (parameters.first + parameters.length) byComputing (arithmetic [seed.long])
+  extended.letters.drop parameters.first |> .take parameters.length |> Text.fromList
 
-def solvePart1 (input: Text): {Fail} Text := Parameters.parse input |> .password
+def solvePart1 (parameters: Parameters): Text := parameters.password
 
 def partsBefore (offset: Nat): Nat := (Nat.sqrt (8 * offset + 1) - 1) / 2
 
@@ -112,23 +115,15 @@ theorem sourceBelow ∀ (seedLength position: Nat)
   let below: 2 * before - (offset - before * (before + 1) / 2) < position := arithmetic [fit, three, long, outside]
   below
 
-def letterAt (seed: List Char) (long: 2 ≤ seed.length) (position: Nat): Char
+def Seed.letterAt (seed: Seed) (position: Nat): Char
     decreasing position
 :=
-  if inside: position < seed.length then seed.getLt position
+  if inside: position < seed.letters.length then seed.letters.getLt position
   else
-    let below := sourceBelow seed.length position long (arithmetic [inside])
-    letterAt seed long (sourceOf seed.length position)
+    let below := sourceBelow seed.letters.length position seed.long (arithmetic [inside])
+    seed.letterAt (sourceOf seed.letters.length position)
 
-def Parameters.farPassword (parameters: Parameters): {Fail} Text :=
-  Fail.ensure (parameters.start >= 1) "the password starts at letter 1 or later"
-  let first := parameters.start - 1
-  let positions := first ..< first + parameters.length
-  match parameters.seed.toList with
-    | [] => Fail.fail "the seed has no letters"
-    | [only] => positions.map (_ => only) |> Text.fromList
-    | [one, two, ..rest] => positions.map (letterAt [one, two, ..rest] (arithmetic [])) |> Text.fromList
+def Parameters.farPassword (parameters: Parameters): Text :=
+  parameters.first ..< parameters.first + parameters.length |> .map parameters.seed.letterAt |> Text.fromList
 
-def solvePart2 (input: Text): {Fail} Text :=
-  let parameters := Parameters.parse input
-  { parameters | start = parameters.start + 100000000000000 }.farPassword
+def solvePart2 (parameters: Parameters): Text := { parameters | first = parameters.first + 100000000000000 }.farPassword
