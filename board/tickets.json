@@ -1,5 +1,5 @@
 {
-  "next": 6495,
+  "next": 6496,
   "tickets": [
     {
       "id": 47,
@@ -51587,6 +51587,22 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6495,
+      "title": "nav.rs local_types/local_unfolded are keyed by span start, so any made-up node reusing a source span's start can overwrite a written variable's type (SW-6491's cause, fixed for % names in note_local/note_let_binder only); key by the whole span (care: the syntax pass stores shortened use spans) and check the ~60 places making % names don't reach references/rename tables; binder_where (driver/src/live.rs) takes the last typed use when uses disagree, so a clash wins silently (SW-6491 findings)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
       "body": "",
       "created": "2026-12-10",
       "updated": "2026-12-10",
