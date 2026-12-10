@@ -156,7 +156,6 @@ theorem Network.propagateSettled ∀ [auto ordV: Ord v] [auto ordD: Ord d] (netw
               ran)
             wf
             counted
-            [decreasing := Nat.LexLess3.Third byComputing byComputing shorter]
         | Some entry =>
           match applied: store.applyAll
             (entry.propagator.narrow store ((agenda.changed.get key).getOrElse Set.empty)) with
@@ -199,7 +198,6 @@ theorem Network.propagateSettled ∀ [auto ordV: Ord v] [auto ordD: Ord d] (netw
                       ran)
                     wf
                     counted
-                    [decreasing := Nat.LexLess3.Third byComputing byComputing shorter]
               else
                 Network.propagateSettled network rest store final
                   (rewrite <- Aoc.Common.Propagation.Network.propagate.eq.alt2.some.alt2.ifFalse.ifFalse network agenda
@@ -207,4 +205,3 @@ theorem Network.propagateSettled ∀ [auto ordV: Ord v] [auto ordD: Ord d] (netw
                     ran)
                   wf
                   counted
-                  [decreasing := Nat.LexLess3.Third byComputing byComputing shorter]

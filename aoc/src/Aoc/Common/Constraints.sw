@@ -423,7 +423,7 @@ def Propagation.Network.propagate [auto ordV: Ord v] [auto ordD: Ord d] (network
       let rest: Propagation.Agenda v := { queue, changed = agenda.changed.remove key }
       let shorter := Set.sizePopMin agenda.queue key queue popped
       match network.propagators.get key with
-        | None => network.propagate rest store [decreasing := Nat.LexLess3.Third byComputing byComputing shorter]
+        | None => network.propagate rest store
         | Some entry =>
           let changed := (agenda.changed.get key).getOrElse Set.empty
           match store.applyAll (entry.propagator.narrow store changed) with
@@ -432,9 +432,8 @@ def Propagation.Network.propagate [auto ordV: Ord v] [auto ordD: Ord d] (network
               let woken := narrowed.foldLeft rest (network.wake next)
               if fewer: next.unbounded < store.unbounded then network.propagate woken next
               else if same: next.unbounded = store.unbounded then
-                if smaller: next.size < store.size then network.propagate woken next
-                else network.propagate rest store [decreasing := Nat.LexLess3.Third byComputing byComputing shorter]
-              else network.propagate rest store [decreasing := Nat.LexLess3.Third byComputing byComputing shorter]
+                if smaller: next.size < store.size then network.propagate woken next else network.propagate rest store
+              else network.propagate rest store
 
 --| The variables propagation settled, with their values.
 def Store.settled [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (variables: List v): Assignment v d :=

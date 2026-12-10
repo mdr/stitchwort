@@ -207,9 +207,7 @@ theorem Network.propagateFrom ∀ [auto ordV: Ord v] [auto ordD: Ord d]
       let shorter := Set.sizePopMin agenda.queue key queue popped
       match isEntry: network.propagators.get key with
         | None =>
-          let (final, ran, admits, wfFinal, variables) :=
-            Network.propagateFrom network a keeps rest store wf within
-              [decreasing := Nat.LexLess3.Third byComputing byComputing shorter]
+          let (final, ran, admits, wfFinal, variables) := Network.propagateFrom network a keeps rest store wf within
           (
             final,
             rewrite Aoc.Common.Propagation.Network.propagate.eq.alt2.none network agenda store key queue popped
@@ -258,7 +256,6 @@ theorem Network.propagateFrom ∀ [auto ordV: Ord v] [auto ordD: Ord d]
                 else
                   let (final, ran, admits, wfFinal, variables) :=
                     Network.propagateFrom network a keeps rest store wf within
-                      [decreasing := Nat.LexLess3.Third byComputing byComputing shorter]
                   (
                     final,
                     rewrite Aoc.Common.Propagation.Network.propagate.eq.alt2.some.alt2.ifFalse.ifTrue.ifFalse network
@@ -271,7 +268,6 @@ theorem Network.propagateFrom ∀ [auto ordV: Ord v] [auto ordD: Ord d]
               else
                 let (final, ran, admits, wfFinal, variables) :=
                   Network.propagateFrom network a keeps rest store wf within
-                    [decreasing := Nat.LexLess3.Third byComputing byComputing shorter]
                 (
                   final,
                   rewrite Aoc.Common.Propagation.Network.propagate.eq.alt2.some.alt2.ifFalse.ifFalse network agenda
@@ -441,7 +437,6 @@ theorem Network.propagateRan ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network:
             (stays other)
             wf
             counted
-            [decreasing := Nat.LexLess3.Third byComputing byComputing shorter]
         | Some firstEntry =>
           let step :=
             store.applyAll (firstEntry.propagator.narrow store ((agenda.changed.get first).getOrElse Set.empty))
@@ -580,7 +575,6 @@ theorem Network.propagateRan ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network:
                       (stays same)
                       wf
                       counted
-                      [decreasing := Nat.LexLess3.Third byComputing byComputing shorter]
                 else
                   Network.propagateRan network rest store final
                     (rewrite <- Aoc.Common.Propagation.Network.propagate.eq.alt2.some.alt2.ifFalse.ifFalse network
@@ -592,7 +586,6 @@ theorem Network.propagateRan ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network:
                     (stays same)
                     wf
                     counted
-                    [decreasing := Nat.LexLess3.Third byComputing byComputing shorter]
 
 --| The network's entries, keyed, as `Problem.network` builds them.
 def Problem.keyed [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d):
