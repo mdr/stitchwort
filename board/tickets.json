@@ -1,5 +1,5 @@
 {
-  "next": 6480,
+  "next": 6482,
   "tickets": [
     {
       "id": 47,
@@ -51310,6 +51310,38 @@
         "impact:low"
       ],
       "epic": "std-library",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6480,
+      "title": "Conversion unfolds a big Nat literal into Succs: proving solvePart2Correct (aoc 2026 Day08 Proofs/Correct.sw, 1ce033643) directly from Parameters.farPasswordCorrect { p | first = p.first + 100000000000000 } gives E-RESOURCE ('recursed more deeply … while unfolding Parameters.length'); with a variable shift it checks at once. The literal should stay a numeral (AoC 2018 session)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6481,
+      "title": "E-MATCH-MOTIVE after rewrite f.unfold on a decreasing def whose body is 'if inside: position < xs.length then xs.getLt position else …': matching on the comparison fails (the getLt branch's proof depends on the decision); match induct (f args) works. Have the note suggest 'match induct (f args)' with its case names, and mention match induct for this case in the guide (Day08, AoC 2018 session)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
       "body": "",
       "created": "2026-12-10",
       "updated": "2026-12-10",
