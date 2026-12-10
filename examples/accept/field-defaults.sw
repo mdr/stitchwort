@@ -1,8 +1,8 @@
 -- Default values of record and constructor fields
 -- (docs/proposals/named-arguments.md §5.1): `step: Nat := 1` in a record,
 -- `(id: Text := "anonymous")` in a constructor. A literal or a named
--- construction may leave out a field that has one; positional calls and
--- named arguments still give every field.
+-- construction may leave out a field that has one; a positional call leaves out
+-- trailing ones, and named arguments fill them too.
 
 import Std (Vec)
 
@@ -67,7 +67,8 @@ def boxed: Box Nat := { item = 5 }
 test "generic" := boxed.label == "box" ∧ boxed.extra == []
 
 -- Constructor fields: named construction, and named arguments, leave them
--- out; a positional call gives every field.
+-- out; a positional call fills the trailing fields it doesn't reach, when they
+-- have defaults.
 type Shape =
   | Circle { radius: Nat, id: Text := "anonymous" }
   | Square (side: Nat) (id: Text := "square")
@@ -75,13 +76,28 @@ type Shape =
 def idOf (shape: Shape): Text := shape.id
 
 test "named construction" := idOf (Circle { radius = 1 }) == "anonymous"
-test "positional construction gives every field" := idOf (Circle 1 "c") == "c"
+test "positional construction can give every field" := idOf (Circle 1 "c") == "c"
+test "positional construction fills trailing defaults" := idOf (Square 3) == "square"
+test "a positional call that leaves a default out" := Square 3 == Square 3 "square"
 test "named arguments fill them too" := idOf (Square (side := 3)) == "square"
 test "a named argument can give one" := idOf (Square (id := "s") (side := 3)) == "s"
 test "a positional argument is the field without a default" := Square 3 (id := "t") == Square 3 "t"
+test "positional, without an expected type" :=
+  let made := Square 2
+  made == Square 2 "square"
 test "without an expected type" :=
   let made := Square (side := 2)
   made == Square 2 "square"
+
+-- A default before a field without one is not trailing: the positional
+-- arguments fill the first fields in order, so `Pin 5` is a function
+-- still waiting for `name`.
+type Spot = | Pin (row: Nat := 1) (name: Text)
+
+def rowOf (spot: Spot): Nat := match spot with | Pin row _ => row
+
+test "a leading default is positional" := rowOf (Pin 5 "x") == 5
+test "a partial call waits for the rest" := (["x", "y"].map (Pin 5)).map rowOf == [5, 5]
 
 -- An indexed family: implicit fields are inferred, defaults filled.
 type Tower: Nat → Type =

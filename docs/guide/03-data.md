@@ -193,6 +193,8 @@ def Event.length: Event → Nat
 test "default minutes" := standup.length == 30
 ```
 
+A constructor called by position may leave out its last fields if they have defaults, as a function's call does: with `Square (side: Nat) (id: Text := "square")`, `Square 3` is `Square 3 "square"`. Arguments are matched to the fields in order, so a field with a default that comes before one without is given by position, or the call is a function waiting for the rest. Patterns still name every field, or use `..`.
+
 When every constructor of a type has a field with the same name and type, it is a **shared field**: you can read it and update it without matching first. `title` is shared by both kinds of `Event`, `minutes` isn't:
 
 <!-- snippet: data.sw#shared-fields -->

@@ -482,7 +482,7 @@ def next (counts: List Nat): Option Nat :=
 1 error: in `next`
 ```
 
-Besides `Option` and `Result`, `<-` reads a value of any type of your own with a `Monad` instance, calling that instance's `flatMap` ([chapter 5](05-interfaces.md#interfaces-over-containers)). A list has one, so `let x <- xs` runs the rest of the block once for each element and joins the lists it gives; but a [list comprehension](#list-comprehensions) says that more directly, and a hint suggests the one that does: `let x <- xs; let y <- ys; if x < y then [(x, y)] else []` is `[for x in xs, y in ys, if x < y => (x, y)]`. What a `None` skips is the rest of its own block, so inside a lambda (`xs.map (x => …)`) it skips only that element's. The rest of the block must not perform abilities; in a function with `{Fail}` or `{Abort}`, use `.orFail` and `.orAbort` (chapter 8) instead.
+Besides `Option` and `Result`, `<-` reads a value of any type of your own with a `Monad` instance, calling that instance's `flatMap` ([chapter 5](05-interfaces.md#interfaces-over-containers)). A list has one, so `let x <- xs` runs the rest of the block once for each element and joins the lists it gives; but a [list comprehension](#list-comprehensions) says that more directly, and a hint suggests the one that does: `let x <- xs; let y <- ys; if x < y then [(x, y)] else []` is `[for x in xs, y in ys, if x < y => (x, y)]`. What a `None` skips is the rest of its own block, so inside a lambda (`xs.map (x => …)`) it skips only that element's. As for `Option`, the steps after an arrow may perform the function's abilities. A function with `{Fail}` or `{Abort}` that wants a missing value to fail rather than to give `None` uses `.orFail` and `.orAbort` (chapter 8) instead of `<-`.
 
 ## Functions as values
 

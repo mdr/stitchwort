@@ -707,7 +707,9 @@ pub(crate) type NamedCall = (DataId, usize, Vec<(ast::Name, Expr)>);
 
 /// `C (f := e) …`: constructor `C` applied with some explicit fields by
 /// name, and every explicit field it leaves out having a default
-/// (docs/proposals/brace-syntax-review.md §5, D2485). The constructor, and
+/// (docs/proposals/brace-syntax-review.md §5, D2485); or `C e …` applied by
+/// position to its first explicit fields, the rest all having defaults
+/// (SW-1662, D3997). The constructor, and
 /// the fields as `C { f = e, … }` would give them: the positional arguments
 /// fill the fields without defaults that are not named, in order. `None` if
 /// the call is anything else, which is elaborated as any application.
@@ -717,7 +719,7 @@ pub(crate) fn named_ctor_call(cx: &Ctx, expr: &Expr) -> Result<Option<NamedCall>
         return Ok(None);
     };
     if !head.text.starts_with(|ch: char| ch.is_uppercase())
-        || !args.iter().any(|a| matches!(a, Arg::NamedExplicit(..)))
+        || args.is_empty()
         || !args
             .iter()
             .all(|a| matches!(a, Arg::Explicit(_) | Arg::NamedExplicit(..)))
@@ -752,11 +754,19 @@ pub(crate) fn named_ctor_call(cx: &Ctx, expr: &Expr) -> Result<Option<NamedCall>
     let mut unnamed = explicit.iter().filter(|&&i| {
         cx.e.field_default(d, c, i).is_none() && !named.iter().any(|n| **n == *ctor.fields[i].0)
     });
-    for arg in &args {
+    let all_positional = !args.iter().any(|a| matches!(a, Arg::NamedExplicit(..)));
+    for (k, arg) in args.iter().enumerate() {
         if let Arg::Explicit(value) = arg {
             let Some(&i) = unnamed.next() else {
                 return Ok(None);
             };
+            // Without names, the arguments fill the first explicit fields in
+            // order, defaulted ones included (`Circle 1 "c"`): a default is
+            // only filled at the end, so that a call is never read
+            // differently from the positional application it was.
+            if all_positional && explicit[k] != i {
+                return Ok(None);
+            }
             fields.push((
                 ast::Name {
                     text: ctor.fields[i].0.to_string(),
