@@ -1,5 +1,5 @@
 {
-  "next": 6463,
+  "next": 6464,
   "tickets": [
     {
       "id": 47,
@@ -50983,6 +50983,22 @@
       ],
       "epic": "syntax-language",
       "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6463,
+      "title": "[Sonnet] Convert the 7 remaining foldRight allows now that foldRight is structural (SW-6449): Ring.mulVars, Ring.prodIn, Text.unlinesChars, List.permutations, the split definition in Text/Basics.sw, tools/fmt pieceFold and outChars; remove each @[allow \"fold\"] where proofs still check",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6463",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "10 Dec 19:54: Sonnet lane started (est. 30 min).",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
