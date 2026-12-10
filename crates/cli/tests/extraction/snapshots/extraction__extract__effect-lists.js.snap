@@ -1323,7 +1323,8 @@ const $Std$dList$dfoldLeft$e = (v4, v5, v6) => {
     throw new Error("unreachable");
   }
 };
-const $Std$dList$dfoldRight = (v2, v3, v4, v5, v6) => $Std$dList$dfoldLeft(v2, v3, $Std$dList$dreverseOnto(v4, { tag: "Nil" }), v5, ((v7) => ((v8) => (v6)(v8)(v7))));
+const $Std$dList$dfoldRightLoop = (v2, v3, v4, v5, v6) => $Std$dList$dfoldLeft(v2, v3, $Std$dList$dreverseOnto(v4, { tag: "Nil" }), v5, ((v7) => ((v8) => (v6)(v8)(v7))));
+const $Std$dList$dfoldRight = $Std$dList$dfoldRightLoop;
 const $Std$dList$dsumBy = (v2, v3, v4, v5, v6) => $Std$dList$dfoldLeft(v2, v3, v5, $Std$dAdd$d$gzero(v4), ((v7) => ((v8) => $Std$dEffect$dbindDv(v3, v2, (v6)(v8), ((v9) => $Std$dEffect$ddoneD(v3, v2, $Std$dAdd$d$gadd(v4)(v7)(v9)))))));
 const $Std$dList$dany = (v1, v2, v3, v4) => {
   switch (v3.tag) {
@@ -1720,7 +1721,7 @@ const $Main$dtenfoldIfBig = (v0) => $Std$dEffect$dbind({ tag: "Call", o: { tag: 
 const $Main$dtwiceSeen = (v0) => $Std$dEffect$dbind({ tag: "Call", o: { tag: "L", o: { tag: "%visit", x: v0 } }, rest: ((v1) => ({ tag: "Done", value: v1 })) }, ((v1) => ({ tag: "Done", value: { tag: "Cons", head: v0, tail: { tag: "Cons", head: v0, tail: { tag: "Nil" } } } })));
 const $Main$dfilterOrder = (v0) => $Main$dtraced$e(((v1) => $Std$dList$dfilter({ tag: "Ops" }, { tag: "Total" }, v0, $Main$dbig)));
 const $Main$dfoldLeftOrder = (v0) => $Main$dtraced$e(((v1) => $Std$dList$dfoldLeft({ tag: "Ops" }, { tag: "Total" }, v0, 0n, ($Main$daddSeen$c ??= ($p0) => ($p1) => $Main$daddSeen($p0, $p1)))));
-const $Main$dfoldRightOrder = (v0) => $Main$dtraced$e(((v1) => $Std$dList$dfoldRight({ tag: "Ops" }, { tag: "Total" }, v0, { tag: "Nil" }, ($Main$dpushSeen$c ??= ($p0) => ($p1) => $Main$dpushSeen($p0, $p1)))));
+const $Main$dfoldRightOrder = (v0) => $Main$dtraced$e(((v1) => $Std$dList$dfoldRightLoop({ tag: "Ops" }, { tag: "Total" }, v0, { tag: "Nil" }, ($Main$dpushSeen$c ??= ($p0) => ($p1) => $Main$dpushSeen($p0, $p1)))));
 const $Main$dsumByOrder = (v0) => $Main$dtraced$e(((v1) => $Std$dList$dsumBy({ tag: "Ops" }, { tag: "Total" }, $Std$dNat$dinstAdd, v0, $Main$dseen)));
 const $Main$dcountOrder = (v0) => $Main$dtraced$e(((v1) => $Std$dList$dcount({ tag: "Ops" }, { tag: "Total" }, v0, $Main$dbig)));
 const $Main$danyOrder = (v0) => $Main$dtraced$e(((v1) => $Std$dList$dany({ tag: "Ops" }, { tag: "Total" }, v0, $Main$dbig)));
