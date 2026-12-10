@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Trace 40734dde6249251b446db94e9552283c4bbc12ddc0dc7b6e287e630c98b286f1
 Main.Trace.%res 6c739b609a81135bf0172d9ea55bd10dca7612f5b40feff8deece17a1a60dd66
@@ -14,7 +14,7 @@ Main.tenfoldIfBig 798b485aecf0ba8e01cda68be5b8e89b88f4d3eb1ac35120a558af0ffc8e34
 Main.twiceSeen 35ac44c25206999c5645b28c40c02b33a2336c59489d7ba827954b46074ff14e
 Main.filterOrder 11e7e98948faf4724572c78ebb30e5255422b67c9d30a4fc435e106da6bce0b7
 Main.foldLeftOrder 806cf74aad3e93bc46d49c5ff7f111332d6c15738557365baea2af3c8beeb531
-Main.foldRightOrder 827dde48293fb504fda735acee9692a0760a4d949938002a355e0d17b23e43b4
+Main.foldRightOrder adeb28844ee2d10c13175e28677c59c03ac341223d966d5b3e897b0ae01769d7
 Main.sumByOrder 368691c917ceced636b5d0b464bced0153091c7b5eded362f9d4c81f4cc6a17f
 Main.countOrder 84ae28ad17bedb623f6ec575b0790cdd6564fa61b71eb5a2697a901fff5ed3d8
 Main.anyOrder 26b149d816a06b3e05695c39df34f29757f0f20705dc718911eb3b3c1f632668
@@ -28,7 +28,7 @@ Main.partitionOrder 757395b29c4f2de5a8ff246982aa91628191e22b896f0ae03f1088a06b54
 Main.spanOrder 68acbff1493b5d70ee0f40f0b55cdc3349bed88ad1da8fe1e85c73395374ecc0
 Main.test "filter: in order, once each" df6d1567cd4a330c067c74a72a0d304af32ba8485833a98412f5f9bd72ff35ca
 Main.test "foldLeft: in order" 21be09629ab082dde4a1d739a6f02e6717f945ba15aa9d97474d3074a6684a64
-Main.test "foldRight: last to first" 28e74196b873394cb423dfb812657962e0e37b3ab06e1cd072fc74ab1cd2eeed
+Main.test "foldRight: last to first" c609e099daee3bb895ae301b2d5102402a79c778b754805259e02cf16249cdab
 Main.test "sumBy: in order" 237de5acb96668cc93f568ab325e40dc4039daa70ac9ae7af8f959eb39aaf499
 Main.test "count: in order" 907af12166d4b7e8ae459479258353dfa0527725c5bf6e5184715686fb3ff0c2
 Main.test "any: stops at the first yes" f972a43749985d08c554bd10eaefac2e0242300c0885628d6cd2d4ad43f8d070

@@ -11,4 +11,4 @@ Main.test "111 repeats a block of one" bfcfd1e50c2cd84089b60bec13498202ecb198101
 Main.test "12341234 repeats a block of four" fce502b21867364ea1e4bffd4ad1602bd3c309f27f61e19fd44e3719c27e086e
 Main.test "123123123 is found" 43c7786faba3e52f866093084c8731abdf55f93236b08996b696c3bb8987301f
 Main.test "1213 repeats nothing" 6d51c74d0fd2fad935b6345ca20f2d1026bcd30afdebe78322502e2f998c6920
-Main.test "a repeat is its block, repeated" 4de124be31e4455eec8d8ad0b5ca42c79b3308b5327433d189fb4afaee8d2868
+Main.test "a repeat is its block, repeated" 7106605966c8d0526cbf771582ec7290ef03db22df1e81db41f28287b39e99ce
