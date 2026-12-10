@@ -693,6 +693,67 @@ def curried (d: Doc): Nat -> {Tick} Nat := n => tick()
 }
 
 #[test]
+fn a_conclusion_made_of_the_candidates_own_variables_ranks_after_real_matches() {
+    // `run`'s conclusion `{e} a` is its own variables, so it is an instance
+    // match for any `Doc → ?r`; `pureCount` is a real one, where `?r` took
+    // `Nat`. The real one comes first (D3765, SW-6474).
+    let source = "\
+type Doc = | MkDoc
+
+def pureCount (d: Doc): Nat := 0
+
+def run (d: Doc) (k: Doc -> {e} a): {e} a := k d
+";
+    let report = with_session(STACK, Session::for_stack, |session| {
+        session.load("absorb.sw", source).expect("the file checks");
+        let options = Options {
+            limit: usize::MAX,
+            ..Options::default()
+        };
+        session.search("Doc → ?r", &options, &Scope::File).unwrap()
+    });
+    let mine: Vec<&str> = (report.results.iter())
+        .filter_map(|r| r.name.strip_prefix("Main."))
+        .filter(|n| !n.contains('.'))
+        .collect();
+    assert_eq!(mine, ["pureCount", "run"], "{report:?}");
+}
+
+#[test]
+fn a_candidate_whose_row_is_a_comp_itself_is_pure_only_with_no_operations() {
+    // A `Comp op res a` written by hand reaches search as `Comp`, not as
+    // `CompIn` or `CompD`. Its first argument is its operations
+    // (`Effect.Comp`'s definition, std/core/Effect.sw), so `NoOp` is pure
+    // and any other operations make `Doc → ?r` perform (SW-6475).
+    let source = "\
+import Std.Effect (Comp, NoOp, NoRes)
+
+type Doc = | MkDoc
+
+type Op = | MkOp
+
+def rawPure (d: Doc): Comp NoOp NoRes Nat := 0
+
+def rawOp [c: Comp Op (o => Nat) Nat] (d: Doc): Comp Op (o => Nat) Nat := c
+";
+    let report = with_session(STACK, Session::for_stack, |session| {
+        session.load("comp.sw", source).expect("the file checks");
+        let options = Options {
+            limit: usize::MAX,
+            ..Options::default()
+        };
+        session.search("Doc → ?r", &options, &Scope::File).unwrap()
+    });
+    assert_eq!(report.search_tier, Some("filtered"), "{report:?}");
+    let mut mine: Vec<&str> = (report.results.iter())
+        .filter_map(|r| r.name.strip_prefix("Main."))
+        .filter(|n| !n.contains('.'))
+        .collect();
+    mine.sort();
+    assert_eq!(mine, ["rawPure"], "{report:?}");
+}
+
+#[test]
 fn a_pattern_starting_with_a_row_is_a_computation_type_not_a_record() {
     // A leading `{…}` was read as a record update and failed with E-PARSE
     // (SW-4958).

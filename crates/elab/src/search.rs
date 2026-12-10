@@ -154,6 +154,9 @@ pub struct Pattern {
     /// arrows costs a quadratic copy of the environment, so it is done once,
     /// not once per candidate (SW-4969).
     pub(crate) opened_params: std::cell::OnceCell<Opened>,
+    /// The arrows it writes ([`Rows::Pure`]), read once with its holes
+    /// open, not once per candidate: reading them opens each binder.
+    pub(crate) written_arrows: std::cell::OnceCell<Arrows>,
 }
 
 /// A function-type pattern with its binders opened with rigid variables.
@@ -840,8 +843,8 @@ pub struct Hit {
 
 /// A hit's sort key: see [`Hit::key`].
 pub type Key = (
-    Relation,
     bool,
+    Relation,
     Place,
     usize,
     bool,
@@ -855,8 +858,10 @@ pub type Key = (
 );
 
 impl Hit {
-    /// The ranking (draft 3 §5.1, S1a): the relation, then whether the
-    /// candidate absorbed the pattern whole, where it matched (a left and a
+    /// The ranking (draft 3 §5.1, S1a): whether the candidate absorbed the
+    /// pattern whole (last, whatever its relation: an instance match that
+    /// absorbs is as good as none, D3765, SW-6474), then the relation,
+    /// where it matched (a left and a
     /// right side alike), fewer abilities taken by the pattern's open rows
     /// (docs/proposals/search-open-abilities.md), a declaration before a
     /// conjunct of one (SW-993),
@@ -871,8 +876,8 @@ impl Hit {
             p => p,
         };
         (
-            self.relation,
             self.absorbs,
+            self.relation,
             place,
             self.abilities,
             self.item.part().is_some(),
@@ -971,7 +976,7 @@ pub enum Rows {
 /// A hole that becomes an arrow isn't one the pattern wrote: `?r` in
 /// `Doc → ?r` may become `Nat → {Tick} Nat`, as a type variable may in
 /// code, leaving `Doc → ?r` itself pure.
-struct Arrows(Vec<Option<Arrows>>);
+pub(crate) struct Arrows(Vec<Option<Arrows>>);
 
 fn written_arrows(g: &Ev, value: &Value, level: usize, stack: StackLimit) -> Res<Arrows> {
     let mut v = force(g, value.clone())?;
@@ -1597,6 +1602,7 @@ impl Elaborator {
                     via,
                     rows: rows.clone(),
                     opened_params: Default::default(),
+                    written_arrows: Default::default(),
                 }
             };
             // The instance double search: each dictionary elaboration
@@ -1908,6 +1914,7 @@ impl Elaborator {
                 .collect(),
             decisive: Vec::new(),
             opened_params: Default::default(),
+            written_arrows: Default::default(),
             distinct: true,
             ty,
             via: None,
@@ -2176,8 +2183,12 @@ impl Elaborator {
             let _op = g.machine.budget.attempt(ATTEMPT);
             // Read before unifying, while the pattern's holes are open.
             let arrows = if pure {
-                let stack = StackLimit::from_here(DEFAULT_STACK / 2);
-                Some(written_arrows(&g.ev, &pattern.value, 0, stack)?)
+                if pattern.written_arrows.get().is_none() {
+                    let stack = StackLimit::from_here(DEFAULT_STACK / 2);
+                    let read = written_arrows(&g.ev, &pattern.value, 0, stack)?;
+                    let _ = pattern.written_arrows.set(read);
+                }
+                pattern.written_arrows.get()
             } else {
                 None
             };
@@ -2449,7 +2460,7 @@ impl Elaborator {
                 }
                 let better = match &best {
                     None => true,
-                    Some(b) => (relation, absorbs, place) < (b.relation, b.absorbs, b.place),
+                    Some(b) => (absorbs, relation, place) < (b.absorbs, b.relation, b.place),
                 };
                 if better {
                     best = Some(Hit {
