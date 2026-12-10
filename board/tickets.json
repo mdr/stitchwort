@@ -48753,7 +48753,7 @@
     {
       "id": 6346,
       "title": "[Sonnet] A W-DOC-LINK warning in a std file surfaces as E-STD-BROKEN and every project declaration then fails with unrelated-looking errors; make std doc-link warnings non-fatal or report once (SW-6325 finding)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -48763,7 +48763,7 @@
       "epic": "diagnostics",
       "body": "",
       "created": "2026-12-08",
-      "updated": "2026-12-08",
+      "updated": "2026-12-10",
       "commits": []
     },
     {
