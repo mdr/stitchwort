@@ -8,8 +8,15 @@
 -- the type of what it is called on is known, or before the type expected is
 -- (`x ∈ c` reads both where it stands: with the container unknown it is
 -- `List.Mem`, and with nothing expected a proposition, so there it would be
--- another term or none), and a declaration that allows the lint.
+-- another term or none), a `NonEmptyList.Mem` of a record literal (`x ∈ { head =
+-- x, tail = rest }` has no type to read the record at), and a declaration that
+-- allows the lint.
 import Std (List, Nat, Bool, Set, Text, NonEmptyList, Unit)
+
+theorem ofLiteral ∀ (x: Nat) (rest: List Nat)
+    (h: NonEmptyList.Mem x { head = x, tail = rest }):
+    NonEmptyList.Mem x { head = x, tail = rest } :=
+  h
 
 def Mine.contains (a b: Nat): Bool := a == b
 
