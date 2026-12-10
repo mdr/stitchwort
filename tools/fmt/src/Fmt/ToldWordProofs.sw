@@ -68,9 +68,7 @@ theorem chunkTellSolid ∀ (text: Text) (spot: Spot)
 --| What one own-line comment says: a blank line above it if it is flagged, then its text on a line of its own.
 def noteTold (note: Note): List Told := (if note.blankBefore then [Gap] else []) ++ [Said note.text True False]
 
-def notesTold: List Note → List Told
-  | [] => []
-  | [note, ..rest] => noteTold note ++ notesTold rest
+def notesTold (notes: List Note): List Told := notes.flatMap noteTold
 
 --| The comments after a closer's first, each on a line of its own after any blank line: told from any spot, since
 --| each starts with a `HardLine`.

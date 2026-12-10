@@ -323,9 +323,7 @@ def IsEach: List Doc → List (List Told) → Prop
   | [doc, ..docs], [shape, ..shapes] => Is doc shape ∧ IsEach docs shapes
   | _, _ => False
 
-def joinShapes: List (List Told) → List Told
-  | [] => []
-  | [shape, ..shapes] => shape ++ joinShapes shapes
+def joinShapes (shapes: List (List Told)): List Told := List.concat shapes
 
 theorem isNil: IsAll [] [] := spot => byComputing
 
@@ -1853,9 +1851,7 @@ theorem dropAppend ∀ (front back: List Told): dropCommas (front ++ back) = dro
         | True | False => rewrite dropAppend rest back
 
 --| What each word of a list tells, one after another.
-def wordsShape: List Word → List Told
-  | [] => []
-  | [word, ..rest] => word.shapeW ++ wordsShape rest
+def wordsShape (words: List Word): List Told := words.flatMap Word.shapeW
 
 theorem wordsShapeAppend ∀ (front back: List Word): wordsShape (front ++ back) = wordsShape front ++ wordsShape back :=
   match front with

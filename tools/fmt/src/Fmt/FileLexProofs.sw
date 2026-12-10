@@ -775,6 +775,7 @@ theorem fileLaid ∀ (file: SourceFile)
 -- The file's text is its pieces.
 
 --| The characters of the file loop's texts, the newest first.
+@[allow "fold"] -- a right fold the proofs compute a text at a time; `List.foldRight` goes through `reverseOnto`
 def outChars: List Text → List Char
   | [] => []
   | [text, ..earlier] => outChars earlier ++ text.toList

@@ -1675,9 +1675,7 @@ theorem beforeTwice ∀ (s m: Pure)
 
 -- A file.
 
-def walkDecls (p: Pure): List Decl → List Decl
-  | [] => []
-  | [decl, ..rest] => [decl.walk p, ..walkDecls p rest]
+def walkDecls (p: Pure) (decls: List Decl): List Decl := decls.map (decl => decl.walk p)
 
 theorem applyDeclsWalk ∀ (on: Steps) (p: Pure)
     (agree: Agrees on p) (decls: List Decl):

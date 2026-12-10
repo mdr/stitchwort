@@ -36,6 +36,7 @@ def addPiece (piece: Piece) (rest: List Piece): List Piece := match piece, rest 
   | _, _ => [piece, ..rest]
 
 --| The pieces of the output's texts, in order.
+@[allow "fold"] -- a right fold the proofs compute a text at a time; `List.foldRight` goes through `reverseOnto`
 def pieceFold (kinds: Text → Tok): List Text → List Piece
   | [] => []
   | [text, ..rest] => addPiece (pieceOf kinds text) (pieceFold kinds rest)
@@ -62,9 +63,7 @@ def AllGood (kinds: Text → Tok): List Text → Prop
 -- The characters of the pieces.
 
 --| The characters of texts, one after another.
-def charsOf: List Text → List Char
-  | [] => []
-  | [text, ..rest] => text.toList ++ charsOf rest
+def charsOf (texts: List Text): List Char := texts.flatMap Text.toList
 
 theorem concatChars ∀ (texts: List Text): List.concat (texts.map Text.toList) = charsOf texts := match texts with
   | [] => byComputing

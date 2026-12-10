@@ -47,7 +47,16 @@ theorem paramsBlankCons ∀ (param: Param) (rest: List Param):
 theorem paramsBlank ∀ (params twins: List Param)
     (alike: List.All2 ParamsAlike params twins):
     blankParams (walkParams blankPure params) = blankParams (walkParams blankPure twins) :=
-  blankedListAlike List.append paramsBlankCons (param twin same => same) params twins alike
+  blankedListAlike
+    [walk := walkParams blankPure]
+    [blank := blankParams]
+    [key := param => blankParams (walkParams blankPure [param])]
+    List.append
+    paramsBlankCons
+    (param twin same => same)
+    params
+    twins
+    alike
 
 theorem alikeNameParam ∀ (word twin: Word)
     (words: WordsAlike word twin):

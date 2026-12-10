@@ -112,12 +112,14 @@ def closerNotes: List Note → List Doc
   | [] => []
   | [note, ..rest] => (if note.blankBefore then [Blank] else []) ++ [Doc.text note.text] ++ laterCloserNotes rest
 
+@[allow "fold"] -- `flatMap` would bracket each note's docs before the rest, which its proofs don't compute through
 def laterCloserNotes: List Note → List Doc
   | [] => []
   | [note, ..rest] =>
     [HardLine] ++ (if note.blankBefore then [Blank] else []) ++ [Doc.text note.text] ++ laterCloserNotes rest
 
 --| Own-line comments, each on its line, with the blank lines above them.
+@[allow "fold"] -- `flatMap` would bracket each note's docs before the rest, which its proofs don't compute through
 def notesAbove: List Note → List Doc
   | [] => []
   | [note, ..rest] => (if note.blankBefore then [Blank] else []) ++ [Doc.text note.text, HardLine] ++ notesAbove rest
@@ -293,9 +295,7 @@ def groupWords (group: Syntax.Group): List Word := match group with
     [groupOpen group, ..group.names] ++ [groupColon group, ..annotation.words] ++ [groupClose group]
   | { annotation = None, .. } => [groupOpen group, ..group.names] ++ [groupClose group]
 
-def groupsWords: List Syntax.Group → List Word
-  | [] => []
-  | [group, ..rest] => groupWords group ++ groupsWords rest
+def groupsWords (groups: List Syntax.Group): List Word := groups.flatMap groupWords
 
 --| An ability row's tokens: `{`, the abilities, `}`.
 def rowWords (row: Row): List Word := match row with
@@ -1769,11 +1769,7 @@ def importDoc (keyword: Comments) (path: Word) (open: Comments) (imported: Impor
 --| The tokens between an import's brackets, commas left out.
 def importedWords: Imported → List Word
   | ImportAll dots => [fixedWord ".." dots]
-  | ImportItems items => importItemsWords items
-
-def importItemsWords: List ImportItem → List Word
-  | [] => []
-  | [item, ..rest] => item.words ++ importItemsWords rest
+  | ImportItems items => items.flatMap .words
 
 def ImportItem.words (item: ImportItem): List Word := match item.alias with
   | Some (asComments, alias) => [item.name, fixedWord "as" asComments, alias]

@@ -488,7 +488,16 @@ theorem clausesBlankCons ∀ (clause: HandlerClause) (rest: List HandlerClause):
 theorem clausesBlank ∀ (clauses twins: List HandlerClause)
     (alike: List.All2 ClauseAlike clauses twins):
     blankClauses (walkClauses blankPure clauses) = blankClauses (walkClauses blankPure twins) :=
-  blankedListAlike List.append clausesBlankCons (x y same => same) clauses twins alike
+  blankedListAlike
+    [walk := walkClauses blankPure]
+    [blank := blankClauses]
+    [key := clause => blankClauses (walkClauses blankPure [clause])]
+    List.append
+    clausesBlankCons
+    (x y same => same)
+    clauses
+    twins
+    alike
 
 theorem alikeHandle ∀ (keyword keywordTwin: Comments) (computation computationTwin: Expr)
     (computations: ExprsAlike computation computationTwin)

@@ -502,9 +502,7 @@ def paramLines (depth: Nat): List Param → List Text
     node depth "PatternTyped" (open.line d ++ pattern.lines d ++ colon.line d ++ annotation.lines d ++ close.line d)
       ++ paramLines depth rest
 
-def wordsLines (depth: Nat): List Word → List Text
-  | [] => []
-  | [word, ..rest] => word.line depth ++ wordsLines depth rest
+def wordsLines (depth: Nat) (words: List Word): List Text := words.flatMap (word => word.line depth)
 
 --| Scrutinees, a `,` line between each two.
 def scrutineeLines (depth: Nat): List Scrutinee → List Text
