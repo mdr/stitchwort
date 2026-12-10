@@ -1,5 +1,5 @@
 {
-  "next": 6411,
+  "next": 6412,
   "tickets": [
     {
       "id": 47,
@@ -48110,10 +48110,12 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "Day 7 done in SW-6407 (c67b9b8e7). Left: examples/accept/derived-iso.sw and iso-transport-two-types.sw still use four instance lines; shorten to one.",
       "created": "2026-12-08",
-      "updated": "2026-12-08",
-      "commits": []
+      "updated": "2026-12-10",
+      "commits": [
+        "c67b9b8e7"
+      ]
     },
     {
       "id": 6309,
@@ -49815,16 +49817,16 @@
     {
       "id": 6403,
       "title": "[DeepSeek] Check cache: four Aoc.Common components (valueAt, Linear.reduce, settle, Propagation.Network.propagate) get no definition record ('a position outside the record's text', about 0.85 s of a 1.65 s undo); find the span and record them; the refusal should name the span (SW-6402 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6403",
       "labels": [
         "kind:feature"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 00:35 on DeepSeek, est. 30 min.",
       "created": "2026-12-09",
-      "updated": "2026-12-09",
+      "updated": "2026-12-10",
       "commits": []
     },
     {
@@ -49875,7 +49877,7 @@
     {
       "id": 6407,
       "title": "[Opus] rewrite VectorSpace.scaleOne here finds nothing (E-REWRITE-NOTHING) when the vector space is VectorSpace.transport T.iso with the generated T.iso (SW-6306), but works with a hand-written Iso; the rule's left side shows computed out ({ x = Mul.one * here.x, … }). Blocks day 7 dropping its hand-written Place.iso (Proofs/Correct.sw:83). Repro: scratchpad sw6407-repro.sw theorem t2 (SW-6307 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6407",
       "labels": [
@@ -49883,10 +49885,15 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 23:30 on Opus, est. 40 min; includes day 7 to the type + one VectorSpace line (SW-6308).",
+      "body": "Started 23:30 on Opus, est. 40 min; includes day 7 to the type + one VectorSpace line (SW-6308).\n\nCause: generated T.iso's to used primitive projections, which compute at once even where rewrite keeps calls folded; now field accessors, as source writes. Re-recorded T.iso hashes (253 snapshot files). Day 7 Place = type + one VectorSpace line, Day07.sw 94 -> 81 lines; check + 25 day tests pass. Model result: Opus, worked, 46 min (est. 40)",
       "created": "2026-12-09",
-      "updated": "2026-12-09",
-      "commits": []
+      "updated": "2026-12-10",
+      "commits": [
+        "46e3381c1",
+        "c67b9b8e7",
+        "ced29d5df",
+        "9c15f297b"
+      ]
     },
     {
       "id": 6408,
@@ -49934,6 +49941,22 @@
       "body": "",
       "created": "2026-12-09",
       "updated": "2026-12-09",
+      "commits": []
+    },
+    {
+      "id": 6411,
+      "title": "[DeepSeek] dev term --raw (show primitive projections vs accessor calls) or dev hash NAME; docs/testing.md: reading insta diffs (- stored, + new), keep the whole snap:hashes log; CLAUDE.md lane rule: don't commit while a background build reads the worktree (pre-commit hook sets unstaged files aside) (SW-6407 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
       "commits": []
     }
   ]
