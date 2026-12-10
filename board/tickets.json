@@ -50052,7 +50052,7 @@
     {
       "id": 6416,
       "title": "[Opus] Kernel: a refused trusted group admission (install_group) leaves its pending members Failed, so a proof record the kernel refuses at the statements' group leaves the statements Failed before re-elaboration; add an undo for trusted admission or a dry run of install_group's checks (SW-6413 finding; review SW-6412 finding 5)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -50060,7 +50060,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Progress (lane, 10 Dec): install_group's trusted path restores each member's arity, group and transparency set on refusal and leaves its state (pending stays pending); define_group unchanged. Test core it trusted::a_refused_trusted_group_leaves_its_statements_pending (fails before: left Failed); trusted_admission_still_refuses_what_isnt_there now expects Pending. docs/core.md updated. Commit 6b31ccd7a.",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
