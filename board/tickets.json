@@ -50232,7 +50232,7 @@
     {
       "id": 6424,
       "title": "[Sonnet] E-TERMINATION in an arm with a repeated name whose recursive argument rebuilds from the first occurrence (| [a, a, ..rest] => f [a, ..rest]): add a note suggesting the guard form recursing on the later name, | [a, b, ..rest] if a = b => f [b, ..rest] (SW-5929 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6424",
       "labels": [
