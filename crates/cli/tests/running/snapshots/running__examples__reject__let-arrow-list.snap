@@ -2,12 +2,12 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-BIND-TYPE] Error: `<-` takes the value out of an `Option` or a `Result`, and this is a `List`
+[E-BIND-TYPE] Error: `<-` takes the value out of a type with a `Monad` instance other than `List`, such as an `Option` or a `Result`, and this is a `List`
    ╭─[ reject/let-arrow-list.sw:5:12 ]
    │
  5 │   let x <- xs
    │         ─┬ ─┬  
-   │          ╰───── binds what an `Option` or `Result` holds
+   │          ╰───── binds what a monad holds
    │             │  
    │             ╰── this is a `List`
    │ 

@@ -482,7 +482,7 @@ def next (counts: List Nat): Option Nat :=
 1 error: in `next`
 ```
 
-`<-` reads an `Option` or a `Result` and nothing else: on a list it is an error that points to comprehensions, so it never means a loop. What a `None` skips is the rest of its own block, so inside a lambda (`xs.map (x => …)`) it skips only that element's. The rest of the block must not perform abilities; in a function with `{Fail}` or `{Abort}`, use `.orFail` and `.orAbort` (chapter 8) instead.
+Besides `Option` and `Result`, `<-` reads a value of any type of your own with a `Monad` instance, calling that instance's `flatMap` ([chapter 5](05-interfaces.md#interfaces-over-containers)). On a list it is an error that points to comprehensions, so it never means a loop. What a `None` skips is the rest of its own block, so inside a lambda (`xs.map (x => …)`) it skips only that element's. The rest of the block must not perform abilities; in a function with `{Fail}` or `{Abort}`, use `.orFail` and `.orAbort` (chapter 8) instead.
 
 ## Functions as values
 
