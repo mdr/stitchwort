@@ -727,6 +727,14 @@ pub(crate) fn named_ctor_call(cx: &Ctx, expr: &Expr) -> Result<Option<NamedCall>
     {
         return Ok(None);
     }
+    // Every call of a capitalised name gets here (`J`, a type's function),
+    // so a name that is nothing is turned down before `ctor_named` builds
+    // the unknown-name error for it: that error scans the file's renamed
+    // imports, which a component's read list records as a scan of every
+    // declaration (SW-6476).
+    if matches!(cx.e.resolve(&head.text), crate::scope::Resolved::Missing) {
+        return Ok(None);
+    }
     let Ok((d, c)) = cx.e.ctor_named(&head.text, head.span) else {
         return Ok(None);
     };
