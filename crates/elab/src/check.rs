@@ -1687,7 +1687,7 @@ impl<'e> Ctx<'e> {
     /// interface of the constructor (`Functor _f`): why the instances didn't
     /// say what it is (`unify::by_instance`). The type has no instance of
     /// one of them, or two of them leave different arguments open.
-    fn former_note(&self, expected: &Value, found: &Value) -> Option<String> {
+    pub(crate) fn former_note(&self, expected: &Value, found: &Value) -> Option<String> {
         let g = self.g();
         let Ok(Value::Neutral(Head::Meta(m), spine)) = force(&g, expected.clone()) else {
             return None;

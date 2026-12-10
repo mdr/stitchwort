@@ -1176,6 +1176,7 @@ pub(crate) fn compare_waiting(
                 found: found.clone(),
                 expected: expected.clone(),
                 failure,
+                former: cx.former_note(expected, found).map(Rc::from),
             };
             let blockers = comparison.blockers(cx, &pending)?;
             let Some(&first) = blockers.first() else {
@@ -1207,9 +1208,24 @@ struct Comparison {
     found: Value,
     expected: Value,
     failure: Failure,
+    /// `Ctx::former_note` when it was made: why a type constructor
+    /// unknown isn't worked out from the instances asked of it. Those
+    /// obligations may be set aside while the comparison is resumed, so
+    /// the note can't be made again then.
+    former: Option<Rc<str>>,
 }
 
 impl Comparison {
+    /// Its caller's error for `found` against `expected`, with the note it
+    /// had when made ([`Comparison::former`]).
+    fn error(&self, cx: &mut Ctx, found: &Value, expected: &Value) -> Result<Diagnostic> {
+        let d = self.failure.error(cx, found, expected)?;
+        Ok(match &self.former {
+            Some(note) if !d.notes.iter().any(|n| **n == **note) => d.with_note(&**note),
+            _ => d,
+        })
+    }
+
     /// The pending unknowns the pairs mention, in order, each once.
     fn blockers(&self, cx: &Ctx, pending: &HashSet<usize>) -> Result<Vec<usize>> {
         let mut found = Vec::new();
@@ -1255,7 +1271,7 @@ impl Check for Comparison {
         let still =
             match crate::unify::unify_waiting(&cx.u(), cx.level(), found, expected, &pending)? {
                 Answer::Yes => return Ok(Resumed::Holds),
-                Answer::No => return Err(self.failure.error(cx, found, expected)?),
+                Answer::No => return Err(self.error(cx, found, expected)?),
                 Answer::Blocked(pairs) => pairs,
             };
         let again = Comparison {
@@ -1264,10 +1280,11 @@ impl Check for Comparison {
             found: self.found.clone(),
             expected: self.expected.clone(),
             failure: self.failure,
+            former: self.former.clone(),
         };
         let blockers = again.blockers(cx, &pending)?;
         let Some(&first) = blockers.first() else {
-            return Err(self.failure.error(cx, &self.found, &self.expected)?);
+            return Err(self.error(cx, &self.found, &self.expected)?);
         };
         Ok(Resumed::WaitingAs(
             on(first),
