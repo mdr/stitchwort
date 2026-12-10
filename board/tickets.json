@@ -50741,7 +50741,7 @@
     {
       "id": 6448,
       "title": "One table of what each piece of syntax needs loaded from std (note_library_use + module.rs GENERATOR/RANGE/…; <- on a non-Option now loads Monad): today decided per construct in two places (found in SW-6446)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6448",
       "labels": [
@@ -50749,10 +50749,13 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "10 Dec 23:21: overnight Sonnet lane (est. 40 min).",
+      "body": "10 Dec 23:21: overnight Sonnet lane (est. 40 min).\n\ncrates/elab/src/construct_needs.rs: one Row per Construct (refers_to, also, sample); decl_refs statics, note_library_use's Monad rule and dependencies' extra files all read it. No drift found (both already shared decl_refs → note_library_use). Tests construct_needs:: and std_library::each_construct_loads_the_files_its_row_lists. Verifier 115/115 (examples, hashes, reach, shadow, cost_audit). Model result: Sonnet, worked, 14 min (est. 40)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "35c7a7977",
+        "725fc43eb"
+      ]
     },
     {
       "id": 6449,
