@@ -1092,11 +1092,6 @@ const $Std$dAdd$dzero = $Std$dAdd$d$gzero;
 const $Std$dAdd$dadd = $Std$dAdd$d$gadd;
 const $Std$dNat$dinstAdd = { zero: 0n, add: ($Std$dNat$dadd$c ??= ($p0) => ($p1) => $Std$dNat$dadd($p0, $p1)) };
 const $Std$dNat$dmin = (v0, v1) => ($Std$dNat$dleq(v0, v1).tag === "True" ? v0 : v1);
-const $Std$dEmpty$dabsurd = (v1) => {
-  switch (v1.tag) {
-  }
-  throw new Error("unreachable");
-};
 const $Std$dList$dmap = (v1, v2, v4, v5) => {
   switch (v4.tag) {
     case "Nil": {
@@ -1158,6 +1153,11 @@ const $Std$dList$dtake = (v1, v2) => {
       throw new Error("unreachable");
     }
   }
+};
+const $Std$dEmpty$dabsurd = (v1) => {
+  switch (v1.tag) {
+  }
+  throw new Error("unreachable");
 };
 const $Main$dCounter$d$gelim = (v1, v2, v3) => {
   switch (v2.tag) {

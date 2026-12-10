@@ -1082,11 +1082,6 @@ const $Std$dEffect$dcallD = (v1, v2, v3, v4) => {
 };
 const $Std$dEffect$dcallD$e = (v3, v4) => (v4)($Std$dEffect$drunPure({ tag: "Call", o: v3, rest: ((v5) => ({ tag: "Done", value: v5 })) }));
 const $Std$dNat$dmin = (v0, v1) => ($Std$dNat$dleq(v0, v1).tag === "True" ? v0 : v1);
-const $Std$dEmpty$dabsurd = (v1) => {
-  switch (v1.tag) {
-  }
-  throw new Error("unreachable");
-};
 const $Std$dList$dmap = (v1, v2, v4, v5) => {
   switch (v4.tag) {
     case "Nil": {
@@ -1101,6 +1096,11 @@ const $Std$dList$dmap = (v1, v2, v4, v5) => {
   throw new Error("unreachable");
 };
 const $Std$dList$dreverse = (v1) => $Std$dList$dreverseOnto(v1, { tag: "Nil" });
+const $Std$dEmpty$dabsurd = (v1) => {
+  switch (v1.tag) {
+  }
+  throw new Error("unreachable");
+};
 const $Std$dEach$d$gelim = (v1, v2, v3, v4) => {
   switch (v3.tag) {
     case "%fork": {
