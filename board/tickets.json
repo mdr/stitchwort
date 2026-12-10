@@ -40068,14 +40068,14 @@
     {
       "id": 5757,
       "title": "def Shape.match (s: Shape) checks though match is a keyword nothing can call by dot; refuse like a field named match",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5757",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5745 (docs/proposals/method-match.md). F2. DeepSeek, 15 min.",
+      "body": "From SW-5745 (docs/proposals/method-match.md). F2. DeepSeek, 15 min.\n\n10 Dec 12:44: DeepSeek run with SW-5814 (est. 30 min).",
       "created": "2026-12-03",
-      "updated": "2026-12-03",
+      "updated": "2026-12-10",
       "commits": []
     },
     {
@@ -40832,14 +40832,14 @@
     {
       "id": 5814,
       "title": "STITCHWORT_TRACE_UNIFY panics 'variable at level 4 read back with 4 in scope' (trace::compare under unify::learn_types, unify.rs ~3460): uses the recorded type out of its context; on main too",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5757",
       "labels": [],
       "epic": "elaborator-kernel",
       "body": "From SW-5770 review (docs/reviews/SW-5770-review.md). Sonnet/Fable, 25 min.",
       "created": "2026-12-03",
-      "updated": "2026-12-03",
+      "updated": "2026-12-10",
       "commits": []
     },
     {
