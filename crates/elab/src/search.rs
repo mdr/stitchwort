@@ -1001,6 +1001,8 @@ fn written_arrows(g: &Ev, value: &Value, level: usize, stack: StackLimit) -> Res
 /// candidate's variables, with no ability in it, may be the empty row and
 /// doesn't count.
 fn arrows_perform(g: &Ev, value: &Value, arrows: &Arrows, level: usize) -> Res<bool> {
+    // Depth: one frame per arrow nested in a parameter, following `arrows`,
+    // which `written_arrows` built under the stack limit.
     let r = g.env.registry();
     let mut v = force(g, value.clone())?;
     for (level, param) in (level..).zip(&arrows.0) {
