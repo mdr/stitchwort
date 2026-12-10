@@ -364,6 +364,18 @@ filter = "package(stitchwort-driver) & binary(library) & test(=pinned_hashes::ev
 priority = 100
 slow-timeout = { period = "60s", terminate-after = 10 }
 
+# The self-hosted formatter's command-line test builds `Fmt.Twin.main` first,
+# and after a compiler change that build checks the library and the formatter
+# cold into its own cache (build-tests-cache), 95 s of CPU; then its native
+# build compiles the formatter's native code into that cache, 75 s of CPU,
+# beside 14 command lines (7 more once it is built). Alone it took 119 s cold and
+# 31 s warm (10 Dec 2026, load 6); in the quick tier beside a loaded machine,
+# 185 to 240 s, and once it reached the quick profile's 300 s cap. So it gets
+# 600 s, like the two cache fillers above (SW-6487).
+[[profile.default.overrides]]
+filter = "package(stitchwort-cli) & binary(running) & test(=build::fmt_answers_for_a_folder_of_files_under_run_and_built)"
+slow-timeout = { period = "60s", terminate-after = 10 }
+
 # The evaluator differential runs every example through each evaluator and
 # takes several minutes on a quiet machine, more beside a fuzzer or build;
 # it gets a one-hour hang cap instead of the default ten (SW-1960; the all
