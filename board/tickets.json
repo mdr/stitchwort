@@ -41275,12 +41275,12 @@
     {
       "id": 5848,
       "title": "f.time refused by the kernel for a caller of a Set keyed by an Ord.byKey instance with a lambda key (E-NO-TIME 'the kernel refused it'); on main",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5848",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "From SW-5820 review (docs/reviews/SW-5820-review.md). Probe p1/g3.sw. Fable/Opus, 40 min.\n\nSW-5820 lane: root cause is Walk::method_cost keeping an applied lambda for an Ord.byKey field the kernel can't type; computing the cost out there (as the .cost site now does) would probably fix both.\n\n10 Dec 10:33: Opus lane started (est. 40 min).",
+      "body": "From SW-5820 review (docs/reviews/SW-5820-review.md). Probe p1/g3.sw. Fable/Opus, 40 min.\n\nSW-5820 lane: root cause is Walk::method_cost keeping an applied lambda for an Ord.byKey field the kernel can't type; computing the cost out there (as the .cost site now does) would probably fix both.\n\n10 Dec 10:33: Opus lane started (est. 40 min).\n\n10 Dec 10:49: cause was known_dictionary putting instance arguments into the instance function bare (an un-annotated lambda applied in place in Ord.byKey's fields); lambda arguments now go in annotated with their parameter type. M.cost's compute-out fallback removed (no longer reached). New example accept/time-bykey-lambda.sw fails before (E-NO-TIME on holds.time), passes after. time/cost examples, soundness set, prelude hashes pass. To review.\n",
       "created": "2026-12-03",
       "updated": "2026-12-10",
       "commits": []
