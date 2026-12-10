@@ -50125,7 +50125,7 @@
     {
       "id": 6420,
       "title": "[Opus] std_library tests fail on main (found by SW-6346's verifier, 10 Dec): the_index_holds_exactly_the_names_an_eager_load_makes (41 generated T.iso declared but not in the name index, e.g. Std.Map.iso, Std.Text.iso), the_library_has_no_unreachable_arms (std/Nat/Coprime.sw:7,10 and std/Rat/Rat.sw:256 'this case can't happen'), lazy_loading_changes_nothing_for_the_rejected_examples. Suspect last night's SW-6407 (T.iso via accessors) / SW-6307 (supplied parents); last night's verifiers didn't run binary(library)",
-      "status": "next",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -50133,7 +50133,7 @@
         "impact:high"
       ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Lane (Opus, 10 Dec): fixed in 0dda0bd95. (1) SW-6306's generated T.iso was never indexed: index now lists T.iso as a candidate for one-constructor types with fields. (2) Coprime/Rat arms were dead since written (W-UNREACHABLE existed since SW-2993, 12 Nov); arms removed. (3) the lazy sweep's eager worker used a plain rewind, which keeps failed_decls; SW-3077's instance-error note reads them, so colorDecEq from derive-field-instance-deceq.sw leaked into eq-effectful-side.sw; the sweep now uses mark_fresh/rewind_fresh. Not caused by SW-6407 or SW-6307. All three tests pass.",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
