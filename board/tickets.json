@@ -1,5 +1,5 @@
 {
-  "next": 6446,
+  "next": 6447,
   "tickets": [
     {
       "id": 47,
@@ -50494,7 +50494,7 @@
         "impact:high"
       ],
       "epic": "std-library",
-      "body": "D4028 yes (Matt, 10 Dec 16:17, page): <- calls the instance's flatMap by name for any instance whose flatMap is row-polymorphic, std's or a program's. D4027 yes (same time): Functor/Monad stay pure.\n\n10 Dec 16:38: Opus lane started (est. 45 min).\n\nD4029 (List rule: keep <- on List an error pointing at comprehensions, rec yes) on the page.\n\nRule: Option/Result unchanged (same terms, no Monad load); other data types with a Monad instance call the instance's flatMap definition by name with a fresh row (D4028), incl. fromFlatMap instances; lambda field or a dictionary in scope → Monad.flatMap with the pure field (effectful rest E-ABILITY with a note); List and no instance → E-BIND-TYPE (List kept pending D4029). Hashes: no existing entry moved. Tour page web/guide/54-own-monad.sw. Verifier: 95/97 with SW-6065 in the batch; both failures are L-DECREASING-REDUNDANT on four examples (one a false positive on [decreasing := ?]) → back to SW-6065's lane. Model result: Opus, worked, 37 min (est. 45)",
+      "body": "D4028 yes (Matt, 10 Dec 16:17, page): <- calls the instance's flatMap by name for any instance whose flatMap is row-polymorphic, std's or a program's. D4027 yes (same time): Functor/Monad stay pure.\n\n10 Dec 16:38: Opus lane started (est. 45 min).\n\nD4029 (List rule: keep <- on List an error pointing at comprehensions, rec yes) on the page.\n\nRule: Option/Result unchanged (same terms, no Monad load); other data types with a Monad instance call the instance's flatMap definition by name with a fresh row (D4028), incl. fromFlatMap instances; lambda field or a dictionary in scope → Monad.flatMap with the pure field (effectful rest E-ABILITY with a note); List and no instance → E-BIND-TYPE (List kept pending D4029). Hashes: no existing entry moved. Tour page web/guide/54-own-monad.sw. Verifier: 95/97 with SW-6065 in the batch; both failures are L-DECREASING-REDUNDANT on four examples (one a false positive on [decreasing := ?]) → back to SW-6065's lane. Model result: Opus, worked, 37 min (est. 45)\n\nD4029 answered: allow <- on List, with a hint pointing at comprehensions (Matt, 10 Dec, chat) → SW-6446.",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": [
@@ -50641,6 +50641,22 @@
         "impact:low"
       ],
       "epic": "parser-proofs",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6446,
+      "title": "[Opus] let p <- e on a List (D4029: allow, Matt 10 Dec): the list monad through List's Monad instance (List.flatMap by name, as stage 4 does for other types; rest checked against its own type with a fresh row), replacing E-BIND-TYPE's List case; plus a hint (e.g. L-ARROW-LIST) suggesting the equivalent comprehension [for x in xs, … => r], with a fix if same term or convertible. Docs (syntax.md, guide <- section, E-BIND-TYPE page), examples, hashes unchanged; then sweep (none expected: it was an error)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "std-library",
       "body": "",
       "created": "2026-12-10",
       "updated": "2026-12-10",
