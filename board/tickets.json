@@ -1,5 +1,5 @@
 {
-  "next": 6461,
+  "next": 6462,
   "tickets": [
     {
       "id": 47,
@@ -50928,11 +50928,27 @@
     {
       "id": 6460,
       "title": "L-RANGE: also hint on a written List.rangeFrom count start, suggesting start ..< start + count (count-first order is easy to misread); same exclusions as L-RANGE (not right of in, not in the library); fix only if same term/convertible. Asked by Matt via the AoC session (day 8); then sweep firings",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6439",
       "labels": [
         "kind:feature",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6461,
+      "title": "[Sonnet] L-RANGE's rangeFrom hint (SW-6460) fires on proofs: grep finds 187 rangeFrom lines in aoc, nearly all in theorem statements and proofs, where start ..< start + count is a different term. Orchestrator's call: fire only in program code (defs' bodies and types that aren't Prop/theorems), not in theorem statements or proof terms; then count firings and sweep the program-code ones (aoc/rogue/tools/fmt) by hand, checking each day",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
         "impact:low"
       ],
       "epic": "syntax-language",
