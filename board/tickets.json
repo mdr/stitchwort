@@ -42436,14 +42436,14 @@
     {
       "id": 5929,
       "title": "A repeat-name arm recursing on the first name isn't structural ([a, a, ..rest] => f [a, ..rest] fails termination; the guard form recursing on [b, ..rest] passes): guide line or termination fix",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5929",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5888 (Opus). Opus to judge; 20 min.",
+      "body": "From SW-5888 (Opus). Opus to judge; 20 min.\n\n10 Dec 11:47: Opus lane started (est. 30 min).",
       "created": "2026-12-04",
-      "updated": "2026-12-04",
+      "updated": "2026-12-10",
       "commits": []
     },
     {
