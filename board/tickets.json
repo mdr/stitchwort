@@ -1,5 +1,5 @@
 {
-  "next": 6426,
+  "next": 6427,
   "tickets": [
     {
       "id": 47,
@@ -50189,15 +50189,15 @@
     {
       "id": 6421,
       "title": "[Sonnet] rewrite's decision carrier (rewrite.rs has_decision/carried) only meets d.sound a as a projection; a goal read back with the accessor call folded (Decidable.sound p d x) presumably fails as match did before SW-2708: probe, then reuse Carry::with_calls (SW-2708 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6421",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "10 Dec 13:17: Opus lane started (est. 30 min); Opus as rewrite is a core tactic (D2506).",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
@@ -50265,6 +50265,22 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6426,
+      "title": "[Sonnet] Formatter parity after SW-5757: the Rust parser now refuses def T.match (E-PARSE, keyword as a name's last part); check tools/fmt refuses it too (or never reaches it in its slices) so the two formatters behave the same; add a must-refuse case if it formats it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
       "body": "",
       "created": "2026-12-10",
       "updated": "2026-12-10",
