@@ -50437,7 +50437,7 @@
     {
       "id": 6435,
       "title": "[Opus] Functor/Monad stage 3: working out f from an instance in the unifier, so Monad.join (Some (Some 3)) checks (lawful-monad.md §4.5; plus a test with ?f and an effect row both unsolved, effectful-monad.md)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6435",
       "labels": [
@@ -50445,7 +50445,7 @@
         "impact:high"
       ],
       "epic": "std-library",
-      "body": "10 Dec 15:32: Opus lane started (est. 45 min).",
+      "body": "10 Dec 15:32: Opus lane started (est. 45 min).\n10 Dec 15:54: Built. Unifier rule `by_instance` (unify.rs): `?f … t = D args`, not a pattern, with waiting obligations `I ?f` over a type constructor -> `?f` is the instance's lambda for D (open argument from the instance's head), `t` against that argument. Refuses (no solve, mismatch note) when D lacks an instance or two interfaces open different arguments. Examples: accept interfaces-type-constructor-inferred, interfaces-type-constructor-effects-inferred (callback first: ?f and row unsolved together); reject type-constructor-ambiguous, type-constructor-no-instance. All hash_stability snapshots unchanged (task test:hashes ALL=1, 20 passed); soundness set passed.\n",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
