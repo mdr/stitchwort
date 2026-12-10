@@ -52,6 +52,8 @@ fn bare_body_reads_are_pinned() {
         ("timings.rs", 1),
         ("cache/dump.rs", 1),
         ("cache/mod.rs", 3),
+        ("cache/proof_record.rs", 3),
+        ("cache/shadow.rs", 2),
     ]
     .into_iter()
     .map(|(f, n)| (f.to_string(), n))
