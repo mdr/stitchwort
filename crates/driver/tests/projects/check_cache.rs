@@ -3448,3 +3448,53 @@ fn a_changed_definitions_type_index_entry_is_not_used() {
     assert!(r.type_index_misses > 0, "{r:?}");
     assert!(r.type_index_entries_written == 1, "{r:?}");
 }
+
+/// Set in the child processes of [`the_lints_switch_is_part_of_the_key`]:
+/// the switch is read once per process.
+const LINTS_CHILD: &str = "STITCHWORT_LINTS_CHILD";
+
+/// `STITCHWORT_LINTS` is part of every entry's key: a project checked with
+/// lints on, then warm with them off, shows no lint (and the other way
+/// round), instead of the lints the entry was stored with.
+#[test]
+fn the_lints_switch_is_part_of_the_key() {
+    if std::env::var_os(LINTS_CHILD).is_some() {
+        let dir = PathBuf::from(std::env::var_os("LINTS_DIR").unwrap());
+        let cache = PathBuf::from(std::env::var_os("LINTS_CACHE").unwrap());
+        let run = run_as_build(&dir, &cache, None, false);
+        println!("LINTS-SHOWN {}", run.dump.contains("as the range"));
+        return;
+    }
+    let dir = temp_project(
+        "lints-switch-project",
+        &[(
+            "src/A.sw",
+            "namespace A\n\nimport Std (List)\n\ndef five: List Nat := List.range 1 5\n",
+        )],
+    );
+    let cache = temp_dir("lints-switch-cache");
+    let shown = |switch: &str| {
+        let out = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "check_cache::the_lints_switch_is_part_of_the_key",
+                "--exact",
+                "--nocapture",
+                "--test-threads=1",
+            ])
+            .env(LINTS_CHILD, "1")
+            .env("STITCHWORT_LINTS", switch)
+            .env("LINTS_DIR", &dir)
+            .env("LINTS_CACHE", &cache)
+            .output()
+            .expect("can run the test binary");
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        assert!(out.status.success(), "child failed:\n{stdout}");
+        stdout.contains("LINTS-SHOWN true")
+    };
+    assert!(shown("1"), "lints on show the range hint");
+    assert!(!shown("0"), "a warm run with lints off shows stale lints");
+    assert!(shown("1"), "a warm run with lints on lost them");
+    for d in [&dir, &cache] {
+        let _ = std::fs::remove_dir_all(d);
+    }
+}
