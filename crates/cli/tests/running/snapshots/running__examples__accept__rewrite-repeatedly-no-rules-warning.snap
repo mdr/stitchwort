@@ -1,7 +1,21 @@
 ---
 source: crates/cli/tests/running/examples.rs
+assertion_line: 382
 expression: warnings
 ---
+[L-FOLD] Hint: this definition is a right fold: write it with `List.foldRight`
+   ╭─[ accept/rewrite-repeatedly-no-rules-warning.sw:6:5 ]
+   │
+ 6 │ def len (xs: List Nat): Nat := match xs with
+   │     ─┬─  
+   │      ╰─── `len xs` is `xs.foldRight 0 (_ acc => …)`
+   │ 
+ 8 │   | [_, ..rest] => len rest + 1
+   │                    ──────┬─────  
+   │                          ╰─────── the step, `…` above, with `acc` for this call on `rest`
+   │ 
+   │ Note: `List.foldRight xs initial step` runs `step` over the list from the right, stack-safe; where `map`, `filter`, `sumBy`, `all` or `any` says it, prefer that. There is no quick fix: the definition becomes another term, so proofs that use its equations (`f.eq1`, `f.eq2`, `match induct`) or compute it need restating with `List.foldRight`'s lemmas, and a definition kept recursive for its proofs can stay as it is (`@[allow "fold"]`)
+───╯
 [W-REWRITE-NO-RULES] Warning: `len` gives no rules: each of its arms is an unguarded constructor pattern, so its calls already compute
     ╭─[ accept/rewrite-repeatedly-no-rules-warning.sw:10:66 ]
     │
