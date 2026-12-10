@@ -1,5 +1,5 @@
 {
-  "next": 6464,
+  "next": 6465,
   "tickets": [
     {
       "id": 47,
@@ -50999,6 +50999,22 @@
       ],
       "epic": "std-library",
       "body": "10 Dec 19:54: Sonnet lane started (est. 30 min).",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6464,
+      "title": "[Fable] Paper: knot-tied (self-referential) infinite streams, Haskell-style s = seed ++ f s, as in AoC 2026 day 8: revisit D3771 and the streams notes; compare a std combinator (Stream.fromEarlier), kernel coinduction with guardedness, sized/clocked types, Scala LazyList, Idris codata, Lean 4, a Partial-ability stream, runtime laziness; per option: day 8 accepted?, user's proof, equality/axioms, kernel/soundness, run-time cost, position access at 10^14; end state; D questions on the page (Matt, via the AoC session, 10 Dec)",
+      "status": "doing",
+      "agent": "Fable",
+      "where": ".claude/worktrees/SW-6464",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "effects-native",
+      "body": "10 Dec 19:57: Fable paper lane started (est. 60 min).",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
