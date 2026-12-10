@@ -50944,7 +50944,7 @@
     {
       "id": 6461,
       "title": "[Sonnet] L-RANGE's rangeFrom hint (SW-6460) fires on proofs: grep finds 187 rangeFrom lines in aoc, nearly all in theorem statements and proofs, where start ..< start + count is a different term. Orchestrator's call: fire only in program code (defs' bodies and types that aren't Prop/theorems), not in theorem statements or proof terms; then count firings and sweep the program-code ones (aoc/rogue/tools/fmt) by hand, checking each day",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6461",
       "labels": [
@@ -50952,7 +50952,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "10 Dec 19:48: Sonnet lane started (est. 40 min).",
+      "body": "10 Dec 19:48: Sonnet lane started (est. 40 min).\n\n20:14: rangeFrom hint skips theorems, Prop-result definitions and proof forms (calc, rewrite, arithmetic, cases, byWalking, byFacts, ring). 25 program firings in aoc swept: 22 rewritten, 3 allowed (repeatedSpec, windowSum, sightFrom); games/rogue has none; tools/fmt has 5 rangeFrom lines, untouched.",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
