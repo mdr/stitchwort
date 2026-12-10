@@ -51081,7 +51081,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "10 Dec 20:28: Opus lane (est. 30 min).",
+      "body": "10 Dec 20:28: Opus lane (est. 30 min).\n\nVerifier 138/139: two reject examples (type-constructor-ambiguous, -no-instance) lost SW-6435's former note after the unifier change; sent back to the lane. Main red on those two until it lands; not pushed.",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
