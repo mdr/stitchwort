@@ -1,5 +1,5 @@
 {
-  "next": 6413,
+  "next": 6416,
   "tickets": [
     {
       "id": 47,
@@ -49972,12 +49972,60 @@
     {
       "id": 6412,
       "title": "[Fable paper] Review: check cache definition records (SW-6402) and tonight's follow-ups (SW-6403 foreign positions, SW-6404 namespace entries kept, SW-6405 proof-record foreign positions and helper admission order): can a replay ever admit something a fresh check wouldn't, or miss a read? Findings filed as tickets; the cache stays on",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:review",
         "impact:high"
+      ],
+      "epic": "performance",
+      "body": "Review in docs/reviews/SW-6412-check-cache-records-review.md. Kernel side sound; one realistic wrong result (deriving reads unrecorded) and narrower gaps; filed SW-6413 (Opus, correctness), SW-6414 (Sonnet, diagnostics), SW-6415 (DeepSeek, hardening). Model result: Fable, worked, 15 min (est. 60)",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6413,
+      "title": "[Opus] Check cache correctness fixes from SW-6412 review: (1) deriving reads the module's other declarations unrecorded (item_declares_instance, declares_ext, declares_index_name): add OwnInstance/Declares questions, bump SHADOW_FORMAT; (7) import questions name a file by index, carry the file name; (8) a component collect already failed can be replayed: skip records then; (5) a refused proof record isn't fully undone: compute order first, admit statements last; (6) SW-6405 helper loop: break not continue, three-helper test. docs/reviews/SW-6412-check-cache-records-review.md",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6414,
+      "title": "[Sonnet] Check cache diagnostics from SW-6412 review: (2) records hold only imports first used by their component, give each its full set; (3) import marks are absolute positions, store (file name, local name, key); (4) definition records write own-file positions outside the component unhashed: skip own files only for non-record units. docs/reviews/SW-6412-check-cache-records-review.md",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6415,
+      "title": "[DeepSeek] Check cache hardening from SW-6412 review: (9) Ask::Key answer is only the kind; def-record replay should check new names are free / paths unused as proof records do; (10) unit names unescaped in file names (a test label with / is never stored though def_written counts it); eviction by write time can evict the entry an undo just hit (use read time or touch on hit); fix the four stale doc comments the review lists. docs/reviews/SW-6412-check-cache-records-review.md",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "performance",
       "body": "",
