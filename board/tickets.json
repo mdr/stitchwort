@@ -51063,7 +51063,7 @@
     {
       "id": 6465,
       "title": "Run bodies: List.length and List.foldRight each have hand-written run-body setup and a hand-written cache-replay check (lib.rs, cache/mod.rs); make one table of built-ins and their loop forms, and add the cache test for a wrong foldRight run body that List.length has (SW-6449 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6465",
       "labels": [
