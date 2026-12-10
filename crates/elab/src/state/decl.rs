@@ -48,6 +48,13 @@ pub(crate) struct ComputedMatch {
     pub(crate) tuple: bool,
 }
 
+/// An arm whose patterns write a name more than once: the arm's span and
+/// the repeated names (the first occurrence's text).
+pub(crate) struct RepeatArm {
+    pub(crate) span: Span,
+    pub(crate) names: Vec<String>,
+}
+
 #[derive(Default)]
 pub(crate) struct Decl {
     /// Whether an error message has shown a term that uses a failed
@@ -300,6 +307,10 @@ pub(crate) struct Decl {
     /// (Before SW-1149 it was a log that only grew, emptied only by a
     /// rewind.)
     pub(crate) computed_matches: RefCell<Vec<ComputedMatch>>,
+    /// The arms with a name written twice in their patterns, for a
+    /// termination error in one to say that the body's name is the first
+    /// occurrence (`lift.rs`).
+    pub(crate) repeat_arms: RefCell<Vec<RepeatArm>>,
     /// The calls of lifted `match` helpers the printer showed as
     /// `(match … with …)`, by that text, so `explain_lifted` finds which
     /// `match` a message means. Kept between declarations like
@@ -519,6 +530,7 @@ impl Decl {
             arm_probe,
             local_asts,
             computed_matches,
+            repeat_arms,
             char_patterns,
             text_spans,
             text_fallbacks,
@@ -593,6 +605,7 @@ impl Decl {
             ("arm_probe", arm_probe.borrow().is_empty()),
             ("local_asts", local_asts.borrow().is_empty()),
             ("computed_matches", computed_matches.borrow().is_empty()),
+            ("repeat_arms", repeat_arms.borrow().is_empty()),
             ("char_patterns", char_patterns.borrow().is_empty()),
             ("text_spans", text_spans.borrow().is_empty()),
             ("text_fallbacks", text_fallbacks.borrow().is_empty()),

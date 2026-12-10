@@ -3046,6 +3046,54 @@ impl Elaborator {
         found
     }
 
+    /// A termination error at a call in an arm that writes a name twice
+    /// (`| [a, a, ..rest] => f [a, ..rest]`) whose argument mentions that
+    /// name: the body's `a` is the first occurrence, which the arm's
+    /// comparison with the second doesn't make a part of the matched value
+    /// for the recursion. Recursing on the later one, named and compared in
+    /// a guard, does.
+    fn explain_repeat_arm(&self, mut d: Diagnostic) -> Diagnostic {
+        let arms = self.decl.repeat_arms.borrow();
+        let mentions = |text: &str, name: &str| {
+            let word = |c: char| c.is_alphanumeric() || c == '_' || c == '\'';
+            text.match_indices(name).any(|(i, _)| {
+                !text[..i].chars().next_back().is_some_and(word)
+                    && !text[i + name.len()..].chars().next().is_some_and(word)
+            })
+        };
+        let mut notes = Vec::new();
+        for arm in arms.iter() {
+            for name in &arm.names {
+                let at_call = d.labels.iter().any(|l| {
+                    l.span.file == arm.span.file
+                        && arm.span.start <= l.span.start
+                        && l.span.end <= arm.span.end
+                        && mentions(&l.message, name)
+                });
+                if !at_call {
+                    continue;
+                }
+                let note = format!(
+                    "`{name}` is written twice in this arm, which compares the two, and \
+                     `{name}` in the body is the first one, which the recursion doesn't see as \
+                     a part of the matched value; the later one is. Give the later one its own \
+                     name, compare them in a guard, and recurse on that name: \
+                     replace the second `{name}` in the pattern with `{name}2`, add \
+                     `if {name} = {name}2` after the pattern, and use `{name}2` in the call"
+                );
+                if !notes.contains(&note) {
+                    notes.push(note);
+                }
+            }
+        }
+        for note in notes.into_iter().rev() {
+            if !d.notes.contains(&note) {
+                d.notes.insert(0, note);
+            }
+        }
+        d
+    }
+
     /// A termination error at a call inside a lifted `match` whose scrutinee
     /// is computed, `match (xs, n) with` (SW-941) or `match k + 0 with`
     /// (SW-4803): what its patterns bind isn't seen as a part of the
@@ -3056,6 +3104,7 @@ impl Elaborator {
         if d.code != "E-TERMINATION" {
             return d;
         }
+        d = self.explain_repeat_arm(d);
         let inside = |outer: Span, inner: Span| {
             outer.file == inner.file && outer.start <= inner.start && inner.end <= outer.end
         };
