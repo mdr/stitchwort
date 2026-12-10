@@ -147,6 +147,50 @@ fn the_fixed_file_is_the_golden_and_formats_as_both_formatters_do() {
     );
 }
 
+/// SW-6023: a lone file, with no `stitchwort.yaml` above it, is fixed as
+/// `lint FILE` and `check FILE` read it, rather than refused for want of a
+/// project.
+#[test]
+fn a_lone_file_is_fixed_without_a_project() {
+    let dir = scratch("lone");
+    let source = format!("{HEADER}{LAMBDAS}");
+    std::fs::write(dir.join("lone.sw"), &source).unwrap();
+    assert!(!dir.join("stitchwort.yaml").exists(), "no project");
+    let out = stitchwort(&dir, &["lint", "--fix", "lone.sw"]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success(),
+        "{stdout}{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(stdout.contains("in 1 file: written"), "{stdout}");
+    assert_eq!(read(&dir, "lone.sw"), golden());
+}
+
+/// SW-6023: a lone file need not declare a namespace, as `lint FILE`
+/// allows; the project the fix is tried on gets one for it, and it is not
+/// written back.
+#[test]
+fn a_lone_file_without_a_namespace_line_is_fixed() {
+    let dir = scratch("lone-namespace");
+    let source = LAMBDAS.replace("namespace Fixes\n\n", "");
+    std::fs::write(dir.join("lone.sw"), &source).unwrap();
+    let out = stitchwort(&dir, &["lint", "--fix", "lone.sw"]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success(),
+        "{stdout}{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(stdout.contains("in 1 file: written"), "{stdout}");
+    let fixed = read(&dir, "lone.sw");
+    assert!(!fixed.contains("namespace Alone"), "{fixed}");
+    assert!(
+        fixed.contains("operators.map (match\n  | Add => 1\n  | Multiply => 2)"),
+        "{fixed}"
+    );
+}
+
 #[test]
 fn fix_names_a_lint_with_a_fix() {
     let (dir, fixes, _) = project("unknown");
