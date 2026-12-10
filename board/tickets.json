@@ -1,5 +1,5 @@
 {
-  "next": 6460,
+  "next": 6461,
   "tickets": [
     {
       "id": 47,
@@ -50923,6 +50923,22 @@
       "commits": [
         "471de7c7e"
       ]
+    },
+    {
+      "id": 6460,
+      "title": "L-RANGE: also hint on a written List.rangeFrom count start, suggesting start ..< start + count (count-first order is easy to misread); same exclusions as L-RANGE (not right of in, not in the library); fix only if same term/convertible. Asked by Matt via the AoC session (day 8); then sweep firings",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6439",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
     }
   ]
 }
