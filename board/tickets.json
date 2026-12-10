@@ -38979,14 +38979,14 @@
     {
       "id": 5680,
       "title": "arithmetic: left-multiplier limit inconsistent: 1001 * (x + y) accepted (chunked), 1001 * (x * y) refused 'number too large'",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5680",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5634 (finding 2). Either both chunked or both refused; prefer chunked (accept more).",
+      "body": "From SW-5634 (finding 2). Either both chunked or both refused; prefer chunked (accept more).\n\n10 Dec 12:10: Opus lane started (est. 30 min).",
       "created": "2026-12-03",
-      "updated": "2026-12-03",
+      "updated": "2026-12-10",
       "commits": []
     },
     {
