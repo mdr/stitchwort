@@ -1812,8 +1812,15 @@ fn two_jobs_write_and_compare_read_lists() {
     assert_eq!(main.shadow_holes + workers.shadow_holes, 0);
     // `left` and `leftIs`, in whichever session checked `Par.Left`.
     let hits = main.shadow_would_hit + workers.shadow_would_hit;
+    // Since proof and definition records (SW-6401, SW-6402) a hit is
+    // usually replayed rather than checked again, and a replay compares
+    // nothing: every hit is either agreed with a fresh check or replayed.
     let agreed = main.shadow_agree + workers.shadow_agree;
-    assert!(hits >= 2 && agreed == hits, "{main:?} {workers:?}");
+    let replayed = main.shadow_replayed + workers.shadow_replayed;
+    assert!(
+        hits >= 2 && agreed + replayed == hits,
+        "{main:?} {workers:?}"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
