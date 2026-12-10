@@ -84,7 +84,7 @@ def blockAnswer1 (b: List (List Char)): Nat := evaluate (Problem.parse b).operat
 def blockAnswer2 (b: List (List Char)): Nat := evaluate (Problem.parse b).operator (Problem.parse b).columnNumbers
 
 --| The block of a problem in columns lo .. hi - 1.
-def blockOf (lines: List Text) (lo hi: Nat): List (List Char) := (List.rangeFrom (hi - lo) lo).map (column lines)
+def blockOf (lines: List Text) (lo hi: Nat): List (List Char) := (lo ..< hi).map (column lines)
 
 theorem answer1 ∀ (lines: List Text) (lo hi: Nat) (b: Bool)
     (h: isProblem lines lo hi = b):

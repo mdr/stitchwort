@@ -46,27 +46,22 @@ def blank (lines: List Text) (c: Nat): Bool := column lines c |> .all Char.isAsc
 
 --| Columns lo .. hi - 1 hold one problem.
 def isProblem (lines: List Text) (lo hi: Nat): Bool :=
-  (lo == 0 ∨ blank lines (lo - 1))
-    ∧ (lo < hi ∧ ((List.rangeFrom (hi - lo) lo).all (c => not (blank lines c)) ∧ blank lines hi))
+  (lo == 0 ∨ blank lines (lo - 1)) ∧ (lo < hi ∧ ((lo ..< hi).all (c => not (blank lines c)) ∧ blank lines hi))
 
 --| The lines with numbers in them: all but the last.
 def numberLines (lines: List Text): List Text := lines.init
 
 --| The + or * under the problem in the last line (the first, if there are several).
 def operatorOf (lines: List Text) (lo hi: Nat): Option Operator :=
-  List.rangeFrom (hi - lo) lo
-    |> .filterMap (c => lines.last.flatMap (bottom => Operator.parse (charAt bottom c)))
-    |> .head
+  lo ..< hi |> .filterMap (c => lines.last.flatMap (bottom => Operator.parse (charAt bottom c))) |> .head
 
 --| Part 1: each number line, read across the problem's columns.
 def rowNumbers (lines: List Text) (lo hi: Nat): List Nat :=
-  numberLines lines |> .map (line => List.rangeFrom (hi - lo) lo |> .map (c => charAt line c) |> parseNumber)
+  numberLines lines |> .map (line => lo ..< hi |> .map (c => charAt line c) |> parseNumber)
 
 --| Part 2: each of the problem's columns, right to left, read top to bottom.
 def columnNumbers (lines: List Text) (lo hi: Nat): List Nat :=
-  List.rangeFrom (hi - lo) lo
-    |> .reverse
-    |> .map (c => numberLines lines |> .map (line => charAt line c) |> parseNumber)
+  lo ..< hi |> .reverse |> .map (c => numberLines lines |> .map (line => charAt line c) |> parseNumber)
 
 --| The answers of all the problems, added up.
 def grandTotal (lines: List Text) (answer: Nat → Nat → Nat): Nat :=

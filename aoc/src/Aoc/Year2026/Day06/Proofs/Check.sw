@@ -9,8 +9,7 @@ import Aoc.Common.Proofs (cellPositionsDistinct, memCells)
 import Std (BiMap, DecEq, Exists, Fail, Iff, List, Nat, Option, Set, Void)
 
 --| The arrangement's rows, top to bottom.
-def arrangedRows (light: Position → LightId) (side: Nat): List (List LightId) :=
-  (List.rangeFrom side 0).map (rowOf light side)
+def arrangedRows (light: Position → LightId) (side: Nat): List (List LightId) := (0 ..< side).map (rowOf light side)
 
 theorem cellAtArranged ∀ (light: Position → LightId) (side: Nat) (position: Position) (found: LightId):
     cellAt (arrangedRows light side) position = Some found ↔ InSquare side position ∧ light position = found :=

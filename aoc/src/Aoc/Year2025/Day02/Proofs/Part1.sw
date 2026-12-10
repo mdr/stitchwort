@@ -20,7 +20,7 @@ import Std (Eq, List, Nat)
 --| of digits of `to` (a longer block makes a longer id), every block of that
 --| length written twice.
 def part1Blocks (ranges: List Range): Nat :=
-  ranges |> .sumBy (r => List.rangeFrom r.to.digitCount 1 |> .sumBy (k => repeatedSpec r k 2))
+  ranges |> .sumBy (r => 1 ..= r.to.digitCount |> .sumBy (k => repeatedSpec r k 2))
 
 --| One range: the ids written exactly twice are the sum over block lengths
 --| of the blocks written twice.

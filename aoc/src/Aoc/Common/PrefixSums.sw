@@ -20,8 +20,7 @@ def PrefixSums.cell (rows: List (List Nat)) (r c: Nat): Nat := rows.getOr r [] |
 --| The block is rows `top` up to, not including, `bottom`, and columns `left`
 --| up to, not including, `right`.
 def PrefixSums.blockSpec (rows: List (List Nat)) (top bottom left right: Nat): Nat :=
-  List.sumBy (List.rangeFrom (bottom - top) top) (r =>
-    List.sumBy (List.rangeFrom (right - left) left) (c => PrefixSums.cell rows r c))
+  List.sumBy (top ..< bottom) (r => List.sumBy (left ..< right) (c => PrefixSums.cell rows r c))
 
 --| The prefix sums of a grid of numbers, rows of any lengths, a missing cell counting as 0: O(n log n).
 def PrefixSums.of (rows: List (List Nat)): PrefixSums :=

@@ -10,7 +10,7 @@ import Std (Eq, Exists, Fail, Iff, List, Nat, Set, Vec, Void)
 
 --| The lights of one row of an arrangement, left to right.
 def rowOf (light: Position → LightId) (side row: Nat): List LightId :=
-  (List.rangeFrom side 0).map (column => light { row, column })
+  (0 ..< side).map (column => light { row, column })
 
 --| The lights placed so far: those in the rows down to `row`.
 def PlacedDownTo (light: Position → LightId) (side row: Nat) (placed: Set LightId): Prop :=
