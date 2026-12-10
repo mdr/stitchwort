@@ -398,6 +398,43 @@ theorem restated ∀ (p q: Prop) (f: Nat → p) (g: p → q): Nat → q := n => 
     );
 }
 
+/// `Function.compose` takes non-dependent functions, so `mk ∘ idep` for
+/// `mk: (n: Nat) → Box n` is `E-TYPE-MISMATCH`: a function whose result type
+/// mentions its argument is no side of a composition. A proof over a variable
+/// predicate (`p x`) is quiet too; the plain composition beside them fires.
+#[test]
+fn compose_stays_quiet_where_a_function_is_dependent() {
+    let text = "\
+import Std (Nat)
+
+type Box (n: Nat) = | MkBox (v: Nat)
+
+def idep (n: Nat): Nat := n
+
+def mk (n: Nat): Box n := MkBox n
+
+def sq (n: Nat): Nat := n * n
+
+def dependentOuter: (n: Nat) → Box n := n => mk (idep n)
+
+def dependentThrough (h: Nat → Nat) (c: (m: Nat) → Box m): (n: Nat) → Box (h n) :=
+  n => c (h n)
+
+def plain: Nat → Nat := n => sq (idep n)
+
+theorem overPredicate ∀ [s: Type] (p: s → Prop) (size: Nat → s) (h: ∀ (x: s) => p x):
+    ∀ (n: Nat) => p (size n) :=
+  n => h (size n)
+";
+    let session = checked("compose-dependent.sw", text);
+    let found = lints(&session);
+    let composed: Vec<&Diagnostic> = (found.iter().copied())
+        .filter(|d| d.code == "L-COMPOSE")
+        .collect();
+    assert_eq!(composed.len(), 1, "{composed:#?}");
+    assert!(composed[0].message.contains("sq ∘ idep"), "{composed:#?}");
+}
+
 #[test]
 fn method_section_stays_quiet_where_the_lambda_is_not_one() {
     let (path, text) = example("lint-method-section-not-firing.sw");

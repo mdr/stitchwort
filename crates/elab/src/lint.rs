@@ -921,7 +921,8 @@ pub(crate) struct LintFacts {
     /// non-empty list, a set, a map's keys or a bag: what `⊆` takes on a
     /// side, recorded as each membership's container is read.
     collections: stitchwort_core::collections::HashSet<Span>,
-    /// The lambdas shaped as compositions that take or make a proof
+    /// The lambdas shaped as compositions that `∘` can't write: they take or
+    /// make a proof, or one of their functions has a dependent type
     /// ([`note_composition`]).
     proof_compositions: stitchwort_core::collections::HashSet<Span>,
     /// The spans of number groups whose type the `Nat` default chose, where a
@@ -3101,10 +3102,37 @@ pub(crate) fn note_composition(
         };
         call = inner;
     }
+    // `Function.compose` takes non-dependent functions: `x => mk (idep x)`
+    // with `mk: (n: Nat) → Box n` is `E-TYPE-MISMATCH` as `mk ∘ idep`.
+    if !proof && let Some(functions) = composition_of(lambda) {
+        for function in functions {
+            let snapshot = Snapshot::take(cx);
+            let found = infer(cx, function).and_then(|(_, ty)| is_dependent_function(cx, &ty));
+            snapshot.restore(cx);
+            proof = match found {
+                Ok(found) => found,
+                Err(e) if crate::undo::fatal(&e) => return Err(e),
+                // A function with no type of its own keeps the hint.
+                Err(_) => false,
+            };
+            if proof {
+                break;
+            }
+        }
+    }
     if proof {
         cx.e.note_lint_proof_composition(lambda.span());
     }
     Ok(())
+}
+
+/// Whether `ty` is a function type whose result mentions its argument.
+fn is_dependent_function(cx: &Ctx, ty: &Value) -> Result<bool> {
+    let g = cx.g();
+    Ok(match stitchwort_core::value::force(&g, ty.clone())? {
+        Value::Pi(_, _, _, cod, _) => cod.body.mentions(0),
+        _ => false,
+    })
 }
 
 /// How `expr` reads as a name, for a message and for the fix: a variable or
