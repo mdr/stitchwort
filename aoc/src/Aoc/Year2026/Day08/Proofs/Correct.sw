@@ -62,13 +62,8 @@ theorem Seed.extendsUnique ∀ (seed: Seed) (s t: Stream Char)
 
 theorem Seed.lengthAfterTwice ∀ (seed: Seed) (steps: Nat):
     2 * seed.lengthAfter steps = 2 * seed.letters.length + steps * (steps + 1) :=
-  match steps with
-    | Zero =>
-      let start: seed.lengthAfter 0 = seed.letters.length := byComputing
-      arithmetic [start]
-    | Succ before =>
-      let expanded: Succ before * (Succ before + 1) = before * (before + 1) + 2 * before + 2 := algebra []
-      arithmetic [Seed.lengthAfterTwice seed before, Seed.lengthGrows seed before, expanded]
+  let start: seed.lengthAfter 0 = seed.letters.length := byComputing
+  arithmetic [Nat.growsBySuccTwice seed.lengthAfter (Seed.lengthGrows seed) steps, start]
 
 theorem Seed.addedBy ∀ (seed: Seed) (steps: Nat):
     steps * (steps + 1) / 2 = seed.lengthAfter steps - seed.letters.length :=
@@ -81,31 +76,17 @@ theorem Seed.addedBy ∀ (seed: Seed) (steps: Nat):
     (arithmetic [])
     (arithmetic [twice])
 
---| `partsBefore` finds the part an offset falls in: an offset `within` letters into part
---| `parts + 1` has `8 * offset + 1` between the squares of `2 * parts + 1` and
---| `2 * parts + 3`, so its root, less one and halved, is `parts`.
-theorem partsBeforeFinds ∀ (offset parts within: Nat)
-    (twice: 2 * offset = parts * (parts + 1) + 2 * within)
-    (inside: within ≤ parts):
-    partsBefore offset = parts :=
-  let square: (2 * parts + 1) * (2 * parts + 1) = 4 * (parts * (parts + 1)) + 1 := algebra []
-  let next: (2 * parts + 3) * (2 * parts + 3) = 4 * (parts * (parts + 1)) + 8 * parts + 9 := algebra []
-  let low := Nat.leSqrt (8 * offset + 1) (2 * parts + 1) (arithmetic [square, twice])
-  let high := Nat.sqrtLt (8 * offset + 1) (2 * parts + 3) (arithmetic [next, twice, inside])
-  Nat.divUnique
-    (Nat.sqrt (8 * offset + 1) - 1)
-    2
-    parts
-    (Nat.sqrt (8 * offset + 1) - 1 - 2 * parts)
-    (arithmetic [low, high])
-    (arithmetic [low])
-
 theorem Seed.sourceOfCopied ∀ (seed: Seed) (before within: Nat)
     (inside: within ≤ before):
     sourceOf seed.letters.length (seed.lengthAfter before + within) = 2 * before - within :=
   let twice := Seed.lengthAfterTwice seed before
-  let found :=
-    partsBeforeFinds (seed.lengthAfter before + within - seed.letters.length) before within (arithmetic [twice]) inside
+  let found: partsBefore (seed.lengthAfter before + within - seed.letters.length) = before :=
+    Nat.triangleRootOf
+      (seed.lengthAfter before + within - seed.letters.length)
+      before
+      within
+      (arithmetic [twice])
+      inside
   calc sourceOf seed.letters.length (seed.lengthAfter before + within)
     _ = 2 * partsBefore (seed.lengthAfter before + within - seed.letters.length)
         - (seed.lengthAfter before
