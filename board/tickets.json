@@ -48385,9 +48385,9 @@
     {
       "id": 6320,
       "title": "[Sonnet] Misleading error: a new namespace P.Own.Parse.Deep makes P.Own's Parse.one 'unknown name', suggesting import Std (Parse); say P.Own.Parse now starts a namespace, or catch it with the clash check up front (SW-6317 finding F3)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6347",
       "labels": [
         "kind:bug",
         "impact:medium"
@@ -48395,7 +48395,7 @@
       "epic": "diagnostics",
       "body": "",
       "created": "2026-12-08",
-      "updated": "2026-12-08",
+      "updated": "2026-12-10",
       "commits": []
     },
     {
@@ -48846,17 +48846,17 @@
     {
       "id": 6347,
       "title": "[Sonnet] STITCHWORT_LINTS isn't in any cache key (namespace entries or proof records): a warm run can show lints stored with the switch in another state; put it in the key (SW-6331 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6347",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "10 Dec 20:28: Sonnet lane with SW-6320 (est. 35 min).",
       "created": "2026-12-08",
-      "updated": "2026-12-08",
+      "updated": "2026-12-10",
       "commits": []
     },
     {
@@ -51045,15 +51045,15 @@
     {
       "id": 6466,
       "title": "Elaborator: Eq.cong can't infer its result type for k => ((x: p) => k { proof = x }) (reports 'expected _b' until given [b := p → a]), and the message doesn't suggest the cause (SW-6464 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6466",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "10 Dec 20:28: Opus lane (est. 30 min).",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
