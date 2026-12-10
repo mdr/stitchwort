@@ -51190,7 +51190,9 @@
       "updated": "2026-12-10",
       "commits": [
         "e10c2ceb9",
-        "6198ae46a"
+        "6198ae46a",
+        "7260bc989",
+        "f9134d7c9"
       ]
     },
     {
@@ -51231,7 +51233,7 @@
     {
       "id": 6474,
       "title": "Search: a conclusion {e} a made of the candidate's own variables still matches any pattern and ranks first (Std.Random.eval, Abort.orElse top of '() → ?a', the only result for '() → Nat') because absorbing instance matches sort ahead by relation; D3765 says such matches rank last: refuse them like the bare-variable rule, or rank absorbing below other relations (SW-6457 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6474",
       "labels": [
@@ -51239,15 +51241,18 @@
         "impact:medium"
       ],
       "epic": "proof-search",
-      "body": "10 Dec 22:32: overnight Sonnet lane with SW-6475 (est. 35 min).",
+      "body": "10 Dec 22:32: overnight Sonnet lane with SW-6475 (est. 35 min).\n\nRule from D3765/search.md: absorbing matches rank last (hit key (absorbs, relation, place, …)); not refused. Result sets unchanged; '() → ?a' top 3 now real matches. '() → Nat' still only Random.eval (nothing pure matches): refusing would change D3765 — for Matt's morning report. Also fixed SW-6471's guard (written_arrows once per pattern, OnceCell). Verifier 103/103. Model result: Sonnet, worked, 19 min (est. 35+25)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "88da22890",
+        "f9134d7c9"
+      ]
     },
     {
       "id": 6475,
       "title": "search.rs arrows_perform assumes Effect.Comp's first argument is its operations; pin with a test of a candidate whose row reaches search as Comp itself (not CompIn/CompD) (SW-6457 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6474",
       "labels": [
@@ -51255,10 +51260,13 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "",
+      "body": "Order Comp op res a confirmed from std; test a_candidate_whose_row_is_a_comp_itself_is_pure_only_with_no_operations. Model result: Sonnet, worked (with SW-6474)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "88da22890",
+        "f9134d7c9"
+      ]
     },
     {
       "id": 6476,
