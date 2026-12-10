@@ -10,7 +10,7 @@ def Doc.Tests.t (text: Text): Doc := Doc.text text
 
 --| `[a, b, …]` as a comma bracket.
 def Doc.Tests.bracketList (items: List Text): Doc :=
-  let inner := items.withIndex.concatMap (((index, item)) =>
+  let inner := items.withIndex.concatMap ((index, item) =>
     let before := if index == 0 then SoftLine else Line
     let comma := if index + 1 < items.length then [t ","] else []
     [before, t item, ..comma])
