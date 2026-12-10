@@ -44007,7 +44007,7 @@
     {
       "id": 6039,
       "title": "Convertible-fix trial refuses a match on a recursive library call inside a {Fail} definition (option-map, or-fail: xs.find big, xs.map f |> .head say 'not convertible'); likely conv_open_bodies or the lifted helper's reading",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6039",
       "labels": [],
