@@ -1761,7 +1761,9 @@ program can be an enormous term.
   of the declarations checked: elaboration, kernel and total milliseconds,
   evaluation steps and term nodes, slowest first, the 20 slowest by default
   (`--timings=50` for 50, `--timings=all` for every one; std's own
-  declarations are in the table too). The theorem at the top is the one to
+  declarations are in the table too). Its `components:` line counts what
+  was elaborated against what came from the check cache, so an edit's
+  rechecking shows at a glance. The theorem at the top is the one to
   split. A namespace the cache answers for has no rows, so add
   `--no-cache`.
 

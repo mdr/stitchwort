@@ -273,3 +273,48 @@ fn check_timings_lists_namespaces_and_declarations() {
     let stderr = run(&["--timings=all", "A"]);
     assert!(!stderr.contains("A.one"), "{stderr}");
 }
+
+/// `check --timings` ends with `components: N elaborated, M from the cache`:
+/// the project's components, once per run, whatever the cache answered for.
+#[test]
+fn check_timings_counts_components_elaborated_and_cached() {
+    let base =
+        std::env::temp_dir().join(format!("stitchwort-timings-counts-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let dir = base.join("proj");
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::write(dir.join("stitchwort.yaml"), "").unwrap();
+    std::fs::write(
+        dir.join("src/a.sw"),
+        "namespace A\n\ndef one: Nat := 1\n\ndef two: Nat := 2\n\ndef three: Nat := 3\n",
+    )
+    .unwrap();
+    let run = |args: &[&str]| {
+        let out = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+            .arg("check")
+            .args(args)
+            .current_dir(&dir)
+            .output()
+            .expect("run stitchwort");
+        assert!(out.status.success(), "{out:?}");
+        String::from_utf8_lossy(&out.stderr).into_owned()
+    };
+
+    // Cold, and without a cache: every component was elaborated, and no
+    // whole namespace came from an entry.
+    let stderr = run(&["--no-cache", "--timings", "A"]);
+    assert!(
+        stderr.contains("components: 3 elaborated, 0 from the cache"),
+        "{stderr}"
+    );
+
+    // Warm: the namespace is replayed from its entry, so no component is
+    // elaborated and the one namespace is from the cache.
+    run(&["A"]);
+    let stderr = run(&["--timings", "A"]);
+    assert!(stderr.contains("A (cached)"), "{stderr}");
+    assert!(
+        stderr.contains("components: 0 elaborated, 1 from the cache"),
+        "{stderr}"
+    );
+}
