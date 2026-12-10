@@ -50844,9 +50844,9 @@
     {
       "id": 6454,
       "title": "Verifier: run the cheap elab/std guard tests on every elab or std merge (held_size_is_bounded, unrecorded_accessors DOORS, bare_body_reads_are_pinned, eta_hold, decision_search; each < 1 s once built): they drifted unseen 6-10 Dec while the rolling check was off (SW-6450). Add to docs/workflow.md's verifier selection",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6469",
       "labels": [
         "kind:test",
         "impact:medium"
@@ -51112,15 +51112,15 @@
     {
       "id": 6469,
       "title": "projects/reject/branch-note-visibility's snapshot quotes std/List/Toolkit.sw line numbers, so it changes with every Toolkit edit (three times on 10 Dec); move the example off a std definition (use a project-local one) or have the snapshot print std locations without line numbers",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6469",
       "labels": [
         "kind:test",
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "",
+      "body": "10 Dec 20:41: Sonnet lane with SW-6454 (est. 25 min).",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
