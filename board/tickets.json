@@ -51531,7 +51531,7 @@
     {
       "id": 6491,
       "title": "Editor inlay type hint wrong inside a lambda body under a tuple let: in aoc/src/Aoc/Year2026/Day08 Parameters.parse, 'let (seed, start, length) := Parse.all input (() => … let start := Parse.nat() …)' shows 'start: (Nat, Nat)' on the inner start, which is a Nat (seed's hint is right). Probably the outer pattern's right-nested tuple (start, length) is attached to the inner same-named binder by name/span. Reproduce in an LSP test, fix, test fails before (Matt, 10 Dec, screenshot)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -51539,10 +51539,13 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "",
+      "body": "Cause: run_first's made-up %N for the effectful pair (start, Parse.nat()) carried the pair's span, starting at the written start; local types are keyed by span start, so its (Nat, Nat) overwrote start's Nat. Fix: note_local/note_let_binder skip % names. LSP test a_let_inside_a_tuple_lets_value_gets_its_own_inlay_hint fails before. Playground shares the LSP. Finding SW-6495. Verifier 35/35. Model result: Sonnet (Overmind), worked, 22 min (est. 30)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "8f91ec307",
+        "3a7b8078f"
+      ]
     },
     {
       "id": 6492,
