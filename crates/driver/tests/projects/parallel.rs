@@ -1824,6 +1824,59 @@ fn two_jobs_write_and_compare_read_lists() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// [`two_jobs_write_and_compare_read_lists`] with `Par.Left`'s proof and
+/// definition records gone before the warm check, so that its would-hit
+/// components are checked for real under two jobs and their read lists
+/// compared with the result, which a replay skips (SW-6438).
+#[test]
+fn two_jobs_compare_read_lists_when_records_are_gone() {
+    let left = |unused: &str| {
+        format!(
+            "def unused: Nat := {unused}\n\ndef left: Nat := base + 1\n\n\
+             theorem leftIs: left = 4 := byComputing"
+        )
+    };
+    let dir = temp_dir("shadow-two-jobs-no-records");
+    let kept = Kept::Dir(dir.clone());
+    check(
+        &diamond_and_chain(&left("0"), CONFIG),
+        &kept,
+        2,
+        None,
+        Load::Diagnostics,
+    );
+    fn gone(dir: &Path) -> usize {
+        let mut n = 0;
+        for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let path = entry.path();
+            let name = path.to_string_lossy().to_string();
+            if path.is_dir() {
+                n += gone(&path);
+            } else if name.contains("-pr.Par.Left.") || name.contains("-dr.Par.Left.") {
+                std::fs::remove_file(&path).unwrap();
+                n += 1;
+            }
+        }
+        n
+    }
+    assert!(gone(&dir) >= 1, "no records for Par.Left");
+    let warm = check(
+        &diamond_and_chain(&left("1"), CONFIG),
+        &kept,
+        2,
+        None,
+        Load::Diagnostics,
+    );
+    assert!(warm.report.starts_with("accepted true"), "{}", warm.report);
+    let (main, workers) = (&warm.stats, &warm.fill.stats);
+    let agreed = main.shadow_agree + workers.shadow_agree;
+    assert!(
+        agreed >= 1 && main.shadow_differ + workers.shadow_differ == 0,
+        "{main:?} {workers:?}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// The same source in two sessions: two jobs, where `Par.A`'s worker
 /// holds `Par.B` from its interface entry (its theorems stated, their
 /// proofs left to another job), then one job with `Par.A`'s entry and
