@@ -5857,8 +5857,14 @@ impl Elaborator {
                                 {
                                     return bad("List.length's run body isn't the elaborator's");
                                 }
-                                if self.kernel.env.registry().def(Builtin::ListFoldRight)
-                                    == Some(id)
+                                // A library built-in: earlier library files
+                                // replay before its file has bound it.
+                                let fold_right = self
+                                    .kernel
+                                    .env
+                                    .registry()
+                                    .is_def(Builtin::ListFoldRight, id);
+                                if fold_right
                                     && !self.fold_right_run_body_is_ours(id).map_err(refused)?
                                 {
                                     return bad("List.foldRight's run body isn't the elaborator's");
