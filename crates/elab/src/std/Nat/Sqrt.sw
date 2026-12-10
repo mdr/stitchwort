@@ -1,7 +1,8 @@
 --| The integer square root: `Nat.sqrt` rounds down, `Nat.isSquare` tells whether
 --| the root is exact. Defined by the binary search of `Nat.partitionPoint`
 --| (about `log2 n` squarings), and specified by `Nat.sqrtSquareLe` and
---| `Nat.ltSqrtSucc`, which pin it down (`Nat.sqrtUnique`).
+--| `Nat.ltSqrtSucc`, which pin it down (`Nat.sqrtUnique`). `Nat.triangleRoot`
+--| uses it to invert triangle numbers.
 -- A leaf file: it uses `arithmetic`, so nothing that loads early may import it.
 
 --| The numbers whose square is at most `n`: the search's test.
@@ -127,3 +128,89 @@ theorem Nat.isSquareIff ∀ (n: Nat): Nat.isSquare n = True ↔ ∃ (k: Nat) => 
       let rooted: Nat.sqrt n = k := rewrite root.flipped then Nat.sqrtMul k
       Eq.trans (Nat.eqIsEqual (Nat.sqrt n * Nat.sqrt n) n) (rewrite rooted, root then Nat.equalRefl n))
 }
+
+--| `3 * k` is at most `k * k + 2`: the gap is `(k - 1) * (k - 2)`, which is
+--| never negative, and is 0 at `k = 1` and `k = 2`.
+theorem Nat.threeMulLeSquareAddTwo ∀ (k: Nat): 3 * k ≤ k * k + 2 :=
+  if big: 3 ≤ k then arithmetic [Nat.leMulRight 3 k k big]
+  else if two: 2 ≤ k then arithmetic [Nat.leMulRight 2 k k two, big]
+  else if one: 1 ≤ k then arithmetic [Nat.leMulRight 1 k k one, two]
+  else arithmetic [one]
+
+--| The triangle root: the greatest `k` whose triangle number `k * (k + 1) / 2`
+--| is at most `n`, so `Nat.triangleRoot 5` is 2 (3 ≤ 5 < 6) and
+--| `Nat.triangleRoot 6` is 3. It is the quadratic formula's root of
+--| `k * (k + 1) / 2 = n`, `(√(8n + 1) - 1) / 2`, rounded down; specified by
+--| `Nat.triangleRootLe` and `Nat.triangleRootOf`.
+def Nat.triangleRoot (n: Nat): Nat := (Nat.sqrt (8 * n + 1) - 1) / 2
+
+test "Nat.triangleRoot" :=
+  Nat.triangleRoot 0 == 0
+    ∧ Nat.triangleRoot 1 == 1
+    ∧ Nat.triangleRoot 2 == 1
+    ∧ Nat.triangleRoot 3 == 2
+    ∧ Nat.triangleRoot 5 == 2
+    ∧ Nat.triangleRoot 6 == 3
+    ∧ Nat.triangleRoot 9 == 3
+    ∧ Nat.triangleRoot 10 == 4
+    ∧ Nat.triangleRoot 5000050000 == 100000
+    ∧ Nat.triangleRoot 5000049999 == 99999
+
+--| Halving a root of at most `8 * n + 1`, less one, gives a `k` whose
+--| triangle number is at most `n`, doubled to stay in whole numbers: from
+--| `root * root ≤ 8 * n + 1` and `k * 2 ≤ root - 1`, `k * k + k ≤ 2 * n`.
+--| `Nat.triangleRootLe` applies it to `Nat.sqrt (8 * n + 1)`.
+theorem Nat.halfRootTriangleLe ∀ (n root k: Nat)
+    (below: root * root ≤ 8 * n + 1)
+    (halved: k * 2 ≤ root - 1):
+    k * k + k ≤ 2 * n :=
+  if some: 1 ≤ root then
+    let squared := Nat.squareMono (2 * k + 1) root (arithmetic [halved, some])
+    let expanded: (2 * k + 1) * (2 * k + 1) = 4 * (k * k) + 4 * k + 1 := algebra []
+    arithmetic [squared, expanded, below]
+  else
+    let none: k = 0 := arithmetic [halved, some]
+    rewrite none then arithmetic []
+
+--| The triangle root's triangle number is at most `n`, doubled:
+--| `k * k + k ≤ 2 * n` for `k = Nat.triangleRoot n`.
+theorem Nat.triangleRootLe ∀ (n: Nat): Nat.triangleRoot n * Nat.triangleRoot n + Nat.triangleRoot n ≤ 2 * n :=
+  Nat.halfRootTriangleLe n
+    (Nat.sqrt (8 * n + 1))
+    (Nat.triangleRoot n)
+    (Nat.sqrtSquareLe (8 * n + 1))
+    (Nat.divMulLe (Nat.sqrt (8 * n + 1) - 1) 2)
+
+--| `Nat.triangleRoot` inverts triangle numbers: a number `within` past the
+--| `k`-th triangle number, and short of the next (`within ≤ k`), has root `k`.
+--| Doubled to stay in whole numbers, `n` is `within` past it when
+--| `2 * n = k * (k + 1) + 2 * within`. Then `8 * n + 1` lies between the
+--| squares of `2 * k + 1` and `2 * k + 3`, so its root, less one and halved,
+--| is `k`.
+theorem Nat.triangleRootOf ∀ (n k within: Nat)
+    (twice: 2 * n = k * (k + 1) + 2 * within)
+    (inside: within ≤ k):
+    Nat.triangleRoot n = k :=
+  let square: (2 * k + 1) * (2 * k + 1) = 4 * (k * (k + 1)) + 1 := algebra []
+  let next: (2 * k + 3) * (2 * k + 3) = 4 * (k * (k + 1)) + 8 * k + 9 := algebra []
+  let low := Nat.leSqrt (8 * n + 1) (2 * k + 1) (arithmetic [square, twice])
+  let high := Nat.sqrtLt (8 * n + 1) (2 * k + 3) (arithmetic [next, twice, inside])
+  Nat.divUnique
+    (Nat.sqrt (8 * n + 1) - 1)
+    2
+    k
+    (Nat.sqrt (8 * n + 1) - 1 - 2 * k)
+    (arithmetic [low, high])
+    (arithmetic [low])
+
+--| A count that grows by `k + 1` at step `k` (0, 1, 3, 6, … more than it
+--| started) has added the `steps`-th triangle number after `steps` steps;
+--| doubled to stay in whole numbers, `2 * f steps = 2 * f 0 + steps * (steps + 1)`.
+theorem Nat.growsBySuccTwice ∀ (f: Nat → Nat)
+    (grows: ∀ (k: Nat) => f (Succ k) = f k + Succ k) (steps: Nat):
+    2 * f steps = 2 * f 0 + steps * (steps + 1) :=
+  match steps with
+    | Zero => arithmetic []
+    | Succ before =>
+      let expanded: Succ before * (Succ before + 1) = before * (before + 1) + 2 * before + 2 := algebra []
+      arithmetic [Nat.growsBySuccTwice f grows before, grows before, expanded]
