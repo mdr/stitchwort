@@ -1053,6 +1053,20 @@ scratch file on 19 Nov 2026).
   `DecEq.soundFalse a b h` (`import Std (DecEq)`; §3, "A decision is a
   record"). `a ≠ b` doesn't give `(a == b) = False` by `byComputing`: the
   equality test is stuck on `a` and `b`.
+- **`if x == y` and `if x = y` are different terms** (SW-5881; probed in
+  `docs/proposals/non-linear-patterns.md`). `x == y` is a `Bool` test,
+  `(x.decEq y).holds`; `x = y` is the proposition's decision. `auto` and a
+  `decreasing` call read the fact of either (`if n == 0 then … else f (n -
+  1)` checks as `if n = 0` does). What differs is what a proof then holds:
+  `if h: x = y` names `h: x = y` in the `then` branch and `¬(x = y)` in the
+  `else`, so `rewrite h` works at once, while a `==` test gives the proof
+  `(x == y) = True` or `= False` (as a guard's fact, above), to turn into `x
+  = y` or `x ≠ y` with `DecEq.sound` or `DecEq.soundFalse`. So where a
+  definition's proofs will rewrite with the equation, write `=`; `==` stays
+  right for a plain test and for `Bool`-valued code (`&&`, `filter`
+  predicates). Changing one to the other changes the definition's hash and
+  the shape its proofs see, which is why there is no lint: whether a proof
+  will want the equation is the author's call.
 - **Importing.** Import a name from its namespace: `import Std.List (map)`
   (`import Std.List (map as listMap)` renames).
   There is no way to write the method's qualified name as the item:
