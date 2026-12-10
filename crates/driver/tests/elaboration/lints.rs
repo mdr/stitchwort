@@ -454,6 +454,23 @@ fn compose_fires_on_compositions_and_nowhere_else() {
     assert!(found.iter().all(|d| d.code == "L-COMPOSE"), "{found:#?}");
 }
 
+/// `fold` fires on the six definitions of its example, four left folds and
+/// two right ones, and on none of its not-firing example's: a parameter
+/// other than the accumulator changing, two recursive calls, a `Prop`, a
+/// step seeing the rest, a call under an `if`, a third arm, a mutual group
+/// and an `@[allow]`.
+#[test]
+fn fold_fires_on_folds_and_nowhere_else() {
+    let (path, text) = example("lint-fold.sw");
+    let session = checked(&path, &text);
+    let found = lints(&session);
+    assert_eq!(found.len(), 6, "{found:#?}");
+    assert!(found.iter().all(|d| d.code == "L-FOLD"), "{found:#?}");
+    let (path, text) = example("lint-fold-not-firing.sw");
+    let session = checked(&path, &text);
+    assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
+}
+
 /// `compose`'s fix writes a different term, not another spelling: the edited
 /// declaration's hash moves. That is why its class is one a plain `--fix`
 /// never applies.

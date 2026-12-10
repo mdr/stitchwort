@@ -1,0 +1,82 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-FOLD] Hint: this definition is a left fold: write it with `List.foldLeft`
+    ╭─[ accept/lint-fold.sw:12:5 ]
+    │
+ 12 │ def completionTotal (total: Nat): List Nat → Nat
+    │     ───────┬───────  
+    │            ╰───────── `completionTotal total rest` is `rest.foldLeft total score`
+    │ 
+ 14 │   | [point, ..rest] => completionTotal (score total point) rest
+    │                                         ────────┬────────  
+    │                                                 ╰────────── the step, `…` above, from `total` and `point`
+    │ 
+    │ Note: `List.foldLeft xs initial step` runs `step` over the list from the left, as a loop; where `map`, `filter`, `sumBy`, `all` or `any` says it, prefer that. There is no quick fix: the definition becomes another term, so proofs that use its equations (`f.eq1`, `f.eq2`, `match induct`) or compute it need restating with `List.foldLeft`'s lemmas, and a definition kept recursive for its proofs can stay as it is (`@[allow "fold"]`)
+────╯
+[L-FOLD] Hint: this definition is a left fold: write it with `List.foldLeft`
+    ╭─[ accept/lint-fold.sw:17:5 ]
+    │
+ 17 │ def lastFrom (from: Nat): List Nat → Nat
+    │     ────┬───  
+    │         ╰───── `lastFrom from rest` is `rest.foldLeft from (from key => …)`
+    │ 
+ 19 │   | [key, ..rest] => lastFrom key rest
+    │                               ─┬─  
+    │                                ╰─── the step, `…` above, from `from` and `key`
+    │ 
+    │ Note: `List.foldLeft xs initial step` runs `step` over the list from the left, as a loop; where `map`, `filter`, `sumBy`, `all` or `any` says it, prefer that. There is no quick fix: the definition becomes another term, so proofs that use its equations (`f.eq1`, `f.eq2`, `match induct`) or compute it need restating with `List.foldLeft`'s lemmas, and a definition kept recursive for its proofs can stay as it is (`@[allow "fold"]`)
+────╯
+[L-FOLD] Hint: this definition is a left fold: write it with `List.foldLeft`
+    ╭─[ accept/lint-fold.sw:23:5 ]
+    │
+ 23 │ def sumScaled: (xs: List Nat) → (factor: Nat) → (acc: Nat) → Nat
+    │     ────┬────  
+    │         ╰────── `sumScaled xs factor acc` is `xs.foldLeft acc (acc x => …)`
+    │ 
+ 25 │   | [x, ..xs], factor, acc => sumScaled xs factor (acc + factor * x)
+    │                                                    ────────┬───────  
+    │                                                            ╰───────── the step, `…` above, from `acc` and `x`
+    │ 
+    │ Note: `List.foldLeft xs initial step` runs `step` over the list from the left, as a loop; where `map`, `filter`, `sumBy`, `all` or `any` says it, prefer that. There is no quick fix: the definition becomes another term, so proofs that use its equations (`f.eq1`, `f.eq2`, `match induct`) or compute it need restating with `List.foldLeft`'s lemmas, and a definition kept recursive for its proofs can stay as it is (`@[allow "fold"]`)
+────╯
+[L-FOLD] Hint: this definition is a left fold: write it with `List.foldLeft`
+    ╭─[ accept/lint-fold.sw:28:5 ]
+    │
+ 28 │ def countFrom (seen: Nat) (xs: List Nat): Nat := match xs with
+    │     ────┬────  
+    │         ╰────── `countFrom seen xs` is `xs.foldLeft seen (seen _ => …)`
+    │ 
+ 30 │   | [_, ..rest] => countFrom (seen + 1) rest
+    │                               ────┬───  
+    │                                   ╰───── the step, `…` above, from `seen`
+    │ 
+    │ Note: `List.foldLeft xs initial step` runs `step` over the list from the left, as a loop; where `map`, `filter`, `sumBy`, `all` or `any` says it, prefer that. There is no quick fix: the definition becomes another term, so proofs that use its equations (`f.eq1`, `f.eq2`, `match induct`) or compute it need restating with `List.foldLeft`'s lemmas, and a definition kept recursive for its proofs can stay as it is (`@[allow "fold"]`)
+────╯
+[L-FOLD] Hint: this definition is a right fold: write it with `List.foldRight`
+    ╭─[ accept/lint-fold.sw:33:5 ]
+    │
+ 33 │ def total: List Nat → Nat
+    │     ──┬──  
+    │       ╰──── `total rest` is `rest.foldRight 0 Nat.add`
+    │ 
+ 35 │   | [x, ..rest] => Nat.add x (total rest)
+    │                    ──────────┬──────────  
+    │                              ╰──────────── the step, `…` above, with `acc` for this call on `rest`
+    │ 
+    │ Note: `List.foldRight xs initial step` runs `step` over the list from the right, stack-safe; where `map`, `filter`, `sumBy`, `all` or `any` says it, prefer that. There is no quick fix: the definition becomes another term, so proofs that use its equations (`f.eq1`, `f.eq2`, `match induct`) or compute it need restating with `List.foldRight`'s lemmas, and a definition kept recursive for its proofs can stay as it is (`@[allow "fold"]`)
+────╯
+[L-FOLD] Hint: this definition is a right fold: write it with `List.foldRight`
+    ╭─[ accept/lint-fold.sw:38:5 ]
+    │
+ 38 │ def doubled: List Nat → List Nat
+    │     ───┬───  
+    │        ╰───── `doubled rest` is `rest.foldRight [] (x acc => …)`
+    │ 
+ 40 │   | [x, ..rest] => [x * 2, ..doubled rest]
+    │                    ───────────┬───────────  
+    │                               ╰───────────── the step, `…` above, with `acc` for this call on `rest`
+    │ 
+    │ Note: `List.foldRight xs initial step` runs `step` over the list from the right, stack-safe; where `map`, `filter`, `sumBy`, `all` or `any` says it, prefer that. There is no quick fix: the definition becomes another term, so proofs that use its equations (`f.eq1`, `f.eq2`, `match induct`) or compute it need restating with `List.foldRight`'s lemmas, and a definition kept recursive for its proofs can stay as it is (`@[allow "fold"]`)
+────╯
