@@ -50230,7 +50230,7 @@
     {
       "id": 6423,
       "title": "[Sonnet] byFacts doesn't take apart a constructor equation on an erased (type) field: h: MkH Bool = MkH Nat with MkH (t: Type), goal Nat = Bool, gives E-FACTS (field_equations in cases.rs skips erased fields) (SW-5721 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6423",
       "labels": [
@@ -50238,10 +50238,13 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "10 Dec 16:01: Sonnet lane started (est. 20 min).",
+      "body": "10 Dec 16:01: Sonnet lane started (est. 20 min).\n\nfield_equations/take_apart skipped every erased field; now only Prop fields. Type field goes through the same J projection proof (kernel-checked; no new rule or axiom). Example facts-type-field-equation fails before (E-FACTS), passes after; no existing hash moved. Verifier 92/92. Model result: Sonnet, worked, 11 min (est. 20)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "2fac0fe1d",
+        "8f521088b"
+      ]
     },
     {
       "id": 6424,
@@ -50370,7 +50373,7 @@
     {
       "id": 6431,
       "title": "parallel::two_jobs_write_and_compare_read_lists fails on main (crates/driver/tests/projects/parallel.rs:1816): workers report shadow_would_hit 3, shadow_replayed 3, def_hits 2 but shadow_agree 0; probably definition records (SW-6402 on) now replay those components so the would-hit comparison never runs. Update the expectation or how agreement is counted (found by SW-6427)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6431",
       "labels": [
@@ -50378,10 +50381,13 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "10 Dec 15:58: Sonnet lane started (est. 20 min).",
+      "body": "10 Dec 15:58: Sonnet lane started (est. 20 min).\n\nTest expectation stale: replays (SW-6401/6402) are a legitimate end for a would-hit; assertion now agreed + replayed == hits, differ/holes still 0. Real gap filed as SW-6438. Verifier 92/92. Model result: Sonnet, worked, 2 min (est. 20)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "42d0a21e9",
+        "370710c35"
+      ]
     },
     {
       "id": 6432,
