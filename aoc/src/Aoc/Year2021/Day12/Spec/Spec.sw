@@ -15,7 +15,7 @@ def connected (passages: List Passage) (a b: Cave): Bool := passages.any (.conne
 
 --| A path goes from cave to cave, each connected to the next...
 def Path.follows (path: Path) (passages: List Passage): Bool :=
-  path.caves.zipWithNext.all (((from, to)) => connected passages from to)
+  path.caves.zipWithNext.all ((from, to) => connected passages from to)
 
 --| ...from the cave named `start` to the one named `end`.
 def Path.startToEnd (path: Path): Bool := path.caves.head == Some Cave.start && path.caves.last == Some Cave.end

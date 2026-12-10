@@ -9,7 +9,7 @@ import Std (Finite, List, Nat, NonEmptyList)
 
 theorem termAtMost ∀ (first second: Stripe): mismatchTerm (stripeCode first) (stripeCode second) ≤ 192 :=
   let pair := (first, second)
-  Finite.check (((first, second)) => Nat.leq (mismatchTerm (stripeCode first) (stripeCode second)) 192) byComputing pair
+  Finite.check ((first, second) => Nat.leq (mismatchTerm (stripeCode first) (stripeCode second)) 192) byComputing pair
 
 --| Past the end, a code reads as an unreadable stripe's.
 theorem codeAt ∀ (barcode: Barcode) (index: Nat):

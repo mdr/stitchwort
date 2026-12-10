@@ -17,7 +17,7 @@ import Std (Exists, Nat)
 
 --| How many of the octopuses adjacent to `at` flash.
 def flashingNeighbours (cavern: Cavern) (flashed: Position → Bool) (at: Position): Nat :=
-  cavern.grid.cells.count (((other, _)) => touching at other && flashed other)
+  cavern.grid.cells.count ((other, _) => touching at other && flashed other)
 
 --| An octopus's energy in a step in which `flashed` flash: its level goes
 --| up by 1, and by 1 more for each adjacent octopus that flashes.
@@ -46,7 +46,7 @@ def after (cavern: Cavern) (flashed: Position → Bool): Cavern :=
   { grid = cavern.grid.map (at level => if flashed at then 0 else energyIn cavern flashed at level) }
 
 --| The number of octopuses that flash.
-def flashCount (cavern: Cavern) (flashed: Position → Bool): Nat := cavern.grid.cells.count (((at, _)) => flashed at)
+def flashCount (cavern: Cavern) (flashed: Position → Bool): Nat := cavern.grid.cells.count ((at, _) => flashed at)
 
 --| `steps` steps take `cavern` to `final`, with `total` flashes in all.
 type Run: Cavern → Nat → Cavern → Nat → Prop =

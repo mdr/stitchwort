@@ -52,7 +52,7 @@ theorem requirementsTimeAtMost ∀ (barcode: Barcode):
 
 theorem stripeShowsTimeAtMost ∀ (stripe: Stripe) (color: Color): Stripe.shows.time stripe color ≤ 4 :=
   let pair := (stripe, color)
-  Finite.check (((stripe, color)) => Nat.leq (Stripe.shows.time stripe color) 4) byComputing pair
+  Finite.check ((stripe, color) => Nat.leq (Stripe.shows.time stripe color) 4) byComputing pair
 
 theorem barcodeShowsTimeAtMost ∀ (barcode: Barcode) (color: Color):
     Barcode.shows.time barcode color ≤ 5 * barcode.length + 8 :=

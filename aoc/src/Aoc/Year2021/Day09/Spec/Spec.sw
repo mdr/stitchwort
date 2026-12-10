@@ -15,14 +15,14 @@ import Std (List, Nat, Option, Ord)
 --| "Low points: the locations that are lower than any of its adjacent
 --| locations", each with its height. Locations on the edge or in a corner
 --| have fewer adjacent locations.
-def lowPoints (map: HeightMap): List (Position, Nat) := map.cells.filter (((at, height)) =>
-  map.cells.all (((other, otherHeight)) => not (adjacent at other) || height < otherHeight))
+def lowPoints (map: HeightMap): List (Position, Nat) := map.cells.filter ((at, height) =>
+  map.cells.all ((other, otherHeight) => not (adjacent at other) || height < otherHeight))
 
 --| "The risk level of a low point is 1 plus its height."
 def riskLevel (height: Nat): Nat := 1 + height
 
 --| Part 1: "the sum of the risk levels of all low points".
-def part1 (map: HeightMap): Nat := (lowPoints map).sumBy (((_, height)) => riskLevel height)
+def part1 (map: HeightMap): Nat := (lowPoints map).sumBy ((_, height) => riskLevel height)
 
 --| "Locations of height 9 do not count as being in any basin."
 def inSomeBasin (map: HeightMap) (position: Position): Bool := map.heightAt position |> .any (height => height != 9)
@@ -57,7 +57,7 @@ def threeLargestProduct (sizes: List Nat): Nat := sizes.sort [ord := Ord.reverse
 def Part2Answer (map: HeightMap) (answer: Nat): Prop :=
   ∃ (sizeOf: Position → Nat) => (∀ (low: Position) (height: Nat) => (low, height) ∈ lowPoints map
     → BasinSize map low (sizeOf low))
-    ∧ answer = threeLargestProduct ((lowPoints map).map (((low, _)) => sizeOf low))
+    ∧ answer = threeLargestProduct ((lowPoints map).map ((low, _) => sizeOf low))
 
 --| The puzzle's promise: each location that isn't a 9 is in the basin of
 --| exactly one low point. Not assumed by the theorems; the tests check it

@@ -105,7 +105,7 @@ def positions (height width: Nat): List Position :=
 
 --| Every cell of `rows` with its position, row by row.
 def cells (rows: List (List a)): List (Position, a) :=
-  rows.gridCells |> .map (((at, cell)) => (({ row = at.fst, column = at.snd }: Position), cell))
+  rows.gridCells |> .map ((at, cell) => (({ row = at.fst, column = at.snd }: Position), cell))
 
 --| The cell at `position`; `None` off the rows.
 def cellAt (rows: List (List a)) (position: Position): Option a :=
@@ -224,7 +224,7 @@ def parseGrid (input: Text) (cell: () → {Parse Char} a): {Fail} Grid a :=
 --| `parseGrid` for a grid of single characters, each standing for what
 --| `legend` pairs it with: `input |> parseGridWith [('#', Tree), ('.', Ground)]`.
 def parseGridWith (input: Text) (legend: NonEmptyList (Char, a)): {Fail} Grid a :=
-  let choices := legend.map (((symbol, cell)) => (symbol.toText, cell))
+  let choices := legend.map ((symbol, cell) => (symbol.toText, cell))
   parseGrid input (() => Parse.pick choices)
 
 --| The grid, if its first row has a cell and every row is as long as the
@@ -239,4 +239,4 @@ def checkGrid (rows: List (List a)): {Fail} Grid a :=
 
 --| The first row not as long as the first, with its index.
 def firstRagged (rows: List (List a)): Option (Nat, List a) :=
-  rows.withIndex.find (((_, row)) => row.length != firstWidth rows)
+  rows.withIndex.find ((_, row) => row.length != firstWidth rows)

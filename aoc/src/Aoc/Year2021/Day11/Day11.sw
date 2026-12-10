@@ -108,10 +108,10 @@ def Cavern.step (cavern: Cavern): Cavern :=
   cavern.map (at level => if has at then 0 else energyWith has at level)
 
 --| The octopuses at 0 after a step: those that flashed in it.
-def Cavern.zeros (cavern: Cavern): Nat := cavern.cells.count (((_, level)) => level == 0)
+def Cavern.zeros (cavern: Cavern): Nat := cavern.cells.count ((_, level) => level == 0)
 
 --| Whether every octopus is at 0.
-def Cavern.allZero (cavern: Cavern): Bool := cavern.cells.all (((_, level)) => level == 0)
+def Cavern.allZero (cavern: Cavern): Bool := cavern.cells.all ((_, level) => level == 0)
 
 --| The cavern after each step: after step 1 first, then step 2, and so on.
 def Cavern.afterSteps (cavern: Cavern): Stream Cavern := Stream.iterate Cavern.step cavern.step

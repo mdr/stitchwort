@@ -15,7 +15,7 @@ theorem departsAfterSpec ∀ (bus: Bus) (t: Nat): bus.departsAfter t = True ↔ 
   Nat.dividesIff bus.id (t + bus.offset)
 
 def busesFrom (start: Nat) (schedule: List Slot): List Bus :=
-  List.filterMap (List.withIndexFrom start schedule) (((offset, slot)) => slot.bus offset)
+  List.filterMap (List.withIndexFrom start schedule) ((offset, slot) => slot.bus offset)
 
 theorem linedUpFrom ∀ (t start: Nat) (schedule: List Slot):
     AllDepart (busesFrom start schedule) t ↔ Spec.LinedUp schedule (t + start) :=

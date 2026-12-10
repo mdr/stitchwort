@@ -33,7 +33,7 @@ def parseCity (input: Text): {Fail} City :=
   let grid := Parse.all input (() => Parse.grid cell)
   let rows := grid.toList.map .toList
   let width := grid.head.length
-  let antennas := rows.withIndex.flatMap (((row, cells)) =>
+  let antennas := rows.withIndex.flatMap ((row, cells) =>
     Fail.ensure
       (cells.length == width)
       "line ${row + 1}: expected ${width} characters, as on the first line, got ${cells.length}"

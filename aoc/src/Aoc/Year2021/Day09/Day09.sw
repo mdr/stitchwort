@@ -37,7 +37,7 @@ def parseHeightMap (input: Text): {Fail} HeightMap := { grid = parseGrid input d
 
 --| Every location with its height, row by row.
 def HeightMap.cells (map: HeightMap): List (Position, Nat) :=
-  map.grid.cells |> .map (((at, height)) => (at, height.toNat))
+  map.grid.cells |> .map ((at, height) => (at, height.toNat))
 
 --| The height at `position`; `None` off the map.
 def HeightMap.heightAt (map: HeightMap) (position: Position): Option Nat := map.grid.at position |> .map Fin.toNat
@@ -50,7 +50,7 @@ def HeightMap.isLowPoint (map: HeightMap) (position: Position) (height: Nat): Bo
 --| The low points, each with its height.
 def HeightMap.lowPoints (map: HeightMap): List (Position, Nat) := map.cells.filter map.isLowPoint.uncurry
 
-def solvePart1 (map: HeightMap): Nat := map.lowPoints.sumBy (((_, height)) => height + 1)
+def solvePart1 (map: HeightMap): Nat := map.lowPoints.sumBy ((_, height) => height + 1)
 
 --| On the map and not a 9: a location some basin has.
 def HeightMap.isOpen (map: HeightMap) (position: Position): Bool := map.heightAt position |> .any (!= 9)
@@ -73,7 +73,7 @@ def HeightMap.basinSize (map: HeightMap) (graph: Graph Position) (low: Position)
 -- computed when it is built.
 def HeightMap.basinSizes (map: HeightMap): List Nat :=
   let graph := map.graph
-  map.lowPoints.map (((low, _)) => map.basinSize graph low)
+  map.lowPoints.map ((low, _) => map.basinSize graph low)
 
 --| The product of the three largest sizes (of all of them, if fewer).
 def largestThreeProduct (sizes: List Nat): Nat := sizes.sort [ord := Ord.reverse] |> .take 3 |> .product

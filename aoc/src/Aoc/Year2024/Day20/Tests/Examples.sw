@@ -41,7 +41,7 @@ def savingExactly (length: Nat) (input: Text) (saving: Nat): Result Nat Text :=
 --| "There are 14 cheats that save 2 picoseconds", and so on.
 test "example, part 1, by saving" :=
   [(2, 14), (4, 14), (6, 2), (8, 4), (10, 2), (12, 3), (20, 1), (36, 1), (38, 1), (40, 1), (64, 1)]
-    |> .all (((saving, cheats)) => savingExactly 2 example saving == Ok cheats)
+    |> .all ((saving, cheats) => savingExactly 2 example saving == Ok cheats)
 test "example, part 1, no other savings" :=
   onTrack example (solvePart1 1) == Ok 44 && onTrack example (solvePart1 65) == Ok 0
 
@@ -63,7 +63,7 @@ test "example, part 2, by saving" :=
     (74, 4),
     (76, 3)
   ]
-    |> .all (((saving, cheats)) => savingExactly 20 example saving == Ok cheats)
+    |> .all ((saving, cheats) => savingExactly 20 example saving == Ok cheats)
 test "example, part 2, at least 50" :=
   onTrack example (solvePart2 50) == Ok 285 && onTrack example (solvePart2 77) == Ok 0
 test "example, at least 100" := onTrack example (solvePart1 100) == Ok 0 && onTrack example (solvePart2 100) == Ok 0

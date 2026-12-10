@@ -89,7 +89,7 @@ def checkPassages (passages: List Passage): {Fail} List Passage := match firstBi
 
 --| The first passage between two big caves, with its index.
 def firstBigPair (passages: List Passage): Option (Nat, Passage) :=
-  passages.withIndex.find (((_, passage)) => passage.joinsBig)
+  passages.withIndex.find ((_, passage) => passage.joinsBig)
 
 --| Every cave named in a passage, each once.
 def caves (passages: List Passage): List Cave := passages.flatMap (passage => [passage.from, passage.to]) |> .unique

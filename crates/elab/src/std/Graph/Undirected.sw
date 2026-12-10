@@ -72,8 +72,7 @@ theorem UndirectedGraph.getOrAddVertex ∀ [auto ord: Ord v] (adjacency: Map v (
 
 --| A key of the map with `vertex` added is `vertex` or an old key.
 theorem UndirectedGraph.containsAddVertex ∀ [auto ord: Ord v] (adjacency: Map v (Set v)) (vertex other: v):
-    ((UndirectedGraph.addVertex adjacency vertex).contains other = True)
-      ↔ ((other = vertex) ∨ (adjacency.contains other = True)) :=
+    (other ∈ UndirectedGraph.addVertex adjacency vertex) ↔ ((other = vertex) ∨ (other ∈ adjacency)) :=
   match same: other == vertex with
     | True => {
       forward = _ => Inl same.read,
@@ -107,8 +106,7 @@ theorem UndirectedGraph.getOrAddVertices ∀ [auto ord: Ord v] (vertices: List v
 --| The keys after adding vertices: the old ones and the vertices added.
 theorem UndirectedGraph.containsAddVertices ∀ [auto ord: Ord v] (vertices: List v)
     (adjacency: Map v (Set v)) (other: v):
-    ((vertices.foldLeft adjacency UndirectedGraph.addVertex).contains other = True)
-      ↔ ((other ∈ vertices) ∨ (adjacency.contains other = True)) :=
+    (other ∈ vertices.foldLeft adjacency UndirectedGraph.addVertex) ↔ ((other ∈ vertices) ∨ (other ∈ adjacency)) :=
   match vertices with
     | [] => {
       forward = there => Inr there,

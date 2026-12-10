@@ -50,7 +50,7 @@ opaque def layOut (depth: Nat) (rooms: List Area) (entranceIndex exitIndex extra
   Level.build depth (roomOf rooms entranceIndex) (roomOf rooms exitIndex) rooms (corridorsOf rooms extra)
 
 --| The corridors joining the rooms `roomLinks` pairs up, middle to middle.
-def corridorsOf (rooms: List Area) (extra: Nat): List Area := (roomLinks extra).flatMap (((first, second)) =>
+def corridorsOf (rooms: List Area) (extra: Nat): List Area := (roomLinks extra).flatMap ((first, second) =>
   corridorBetween (roomOf rooms first).middle (roomOf rooms second).middle)
 
 --| Room number `index`.

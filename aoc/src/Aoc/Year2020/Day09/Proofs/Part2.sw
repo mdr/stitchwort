@@ -88,6 +88,6 @@ theorem weaknessRules ∀ (data: XmasData) (invalid answer: Nat)
                           (rewrite <- same then NonEmptyList.maximumMem ordered)
                           (Both
                             (x member =>
-                              let listed: NonEmptyList.Mem x ordered := rewrite <- same at member then member
+                              let listed: x ∈ ordered := rewrite <- same at member then member
                               Both (NonEmptyList.minimumLe ordered x listed) (NonEmptyList.maximumLe ordered x listed))
                             (Option.someInjective found).flipped))))))))

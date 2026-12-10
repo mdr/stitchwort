@@ -340,7 +340,7 @@ theorem within1Not ∀ (kind other: Tok)
     (within: kind.within1 = True):
     (kind == other) = False :=
   let checked :=
-    Finite.check (((kind, other)) => !kind.within1 || other.within1 || !(kind == other)) byComputing (kind, other)
+    Finite.check ((kind, other) => !kind.within1 || other.within1 || !(kind == other)) byComputing (kind, other)
   Bool.notTrue (kind == other) (rewrite within, without at checked then checked)
 
 --| Without a `let` behind, no `:=` is an expression `let`'s.

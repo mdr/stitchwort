@@ -43,7 +43,7 @@ def parseGame (input: Text): {Fail} Game :=
     let boards :=
       sections (() => lines (() => many1 (() => token nat) |> .toList) |> .toList) |> .toList |> .map (rows => { rows })
     { draws, boards })
-  match game.boards.withIndex.find (((_, board)) => not board.isFiveByFive) with
+  match game.boards.withIndex.find ((_, board) => not board.isFiveByFive) with
     | Some (index, _) => Fail.fail "board ${index + 1} isn't 5 by 5"
     | None => game
 
@@ -76,7 +76,7 @@ def Board.score (board: Board) (draws: List Nat) (turn: Nat): Nat :=
 def winningScores (game: Game): List Nat :=
   let turns := game.boards.map (board => (board.winningTurn game.draws, board))
   [ for turn in 0 ..< game.draws.length,
-        (_, board) in turns.filter (((won, _)) => won == turn) =>
+        (_, board) in turns.filter ((won, _) => won == turn) =>
     board.score game.draws turn ]
 
 --| Part 1: the score of the first board to win; `None` if none does.

@@ -112,7 +112,7 @@ def List.toBag [auto ord: Ord k] (items: List k): Bag k := Bag.fromList items
 def Bag.count [auto ord: Ord k] (bag: Bag k) (x: k): Nat := bag.counts.getOr x 0
 
 --| Whether the bag holds at least one `x` ([`Bag.containsReads`]). O(log d).
-def Bag.contains [auto ord: Ord k] (bag: Bag k) (x: k): Bool := bag.counts.contains x
+def Bag.contains [auto ord: Ord k] (bag: Bag k) (x: k): Bool := x ∈ bag.counts
 
 --| How many items the bag holds in all, repeats included: the length of
 --| `Bag.toList` ([`Bag.sizeToList`]). O(d).
@@ -618,7 +618,7 @@ theorem Bag.mostCommonInAll ∀ [auto ord: Ord k] (bag: Bag k) (x: k)
 
 --| `bag.contains x` reads as `x` having a count of at least 1.
 @[reading]
-theorem Bag.containsReads ∀ [auto ord: Ord k] (bag: Bag k) (x: k): (bag.contains x = True) ↔ 0 < bag.count x := {
+theorem Bag.containsReads ∀ [auto ord: Ord k] (bag: Bag k) (x: k): (x ∈ bag) ↔ 0 < bag.count x := {
   forward = holds => match there: Map.get bag.counts x with | Some n => bag.positive x n there,
   backward = more => match there: Map.get bag.counts x with | Some n => byComputing
 }

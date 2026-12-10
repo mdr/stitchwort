@@ -677,7 +677,7 @@ instance List.decMem [auto eq: DecEq a] (x: a) (xs: List a): Decidable (List.Mem
 --| `ys.contains`, so `if h: xs ⊆ ys` names the proof that every element of
 --| `xs` is in `ys`.
 -- Its type spells out what `xs ⊆ ys` is, as `List.decMem`'s does.
-instance List.decSubset [auto eq: DecEq a] (xs ys: List a): Decidable (∀ (x: a) => List.Mem x xs → List.Mem x ys) := {
+instance List.decSubset [auto eq: DecEq a] (xs ys: List a): Decidable (∀ (x: a) => x ∈ xs → x ∈ ys) := {
   holds = xs.all (x => ys.contains x),
   sound = h x m => (List.memContains ys x).forward ((List.allReads xs (x => ys.contains x)).forward h x m),
   complete = h => (List.allReads xs (x => ys.contains x)).backward (x m => (List.memContains ys x).backward (h x m))
@@ -1495,7 +1495,7 @@ theorem List.sumByCongMem ∀ [auto add: Add b] (xs: List a) (f g: a → b)
     Eq.cong (t => acc + t) (agree x m))
 
 theorem List.countCongMem ∀ (xs: List a) (p1 p2: a → Bool)
-    (ep: ∀ (x: a) (m: List.Mem x xs) => p1 x = p2 x):
+    (ep: ∀ (x: a) (m: x ∈ xs) => p1 x = p2 x):
     List.count xs p1 = List.count xs p2 :=
   List.foldLeftCongMem xs 0 (n x => Nat.succIf n (p1 x)) (n x => Nat.succIf n (p2 x)) (acc x m =>
     Eq.cong (b => Nat.succIf acc b) (ep x m))

@@ -128,8 +128,7 @@ def solvePart1 (connections: Nat) (boxes: Boxes): Nat :=
 def solvePart2 (boxes: Boxes): Option Nat :=
   Circuits.separate boxes.points.length
     |> .lastJoin boxes.pairs
-    |> .map (((first, second)) =>
-      (boxes.points.getOr first Point.origin).x * (boxes.points.getOr second Point.origin).x)
+    |> .map ((first, second) => (boxes.points.getOr first Point.origin).x * (boxes.points.getOr second Point.origin).x)
 
 --| Every box number is in range, so this default is never used.
 def Point.origin: Point := { x = 0, y = 0, z = 0 }

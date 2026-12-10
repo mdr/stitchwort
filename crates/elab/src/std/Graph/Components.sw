@@ -239,9 +239,9 @@ theorem Graph.componentsFromCovers ∀ [auto ord: Ord v] (graph: Graph v) (verte
             let inComponent: vertex ∈ component
               → (vertex ∈ seen)
                 ∨ (1
-                  ≤ Bool.toNat (component.contains vertex)
+                  ≤ Bool.toNat (vertex ∈ component)
                     + (graph.componentsFrom rest after).count (found => vertex ∈ found)) :=
-              isIn => Inr (rewrite (isIn: component.contains vertex = True) then arithmetic)
+              isIn => Inr (rewrite (isIn: vertex ∈ component) then arithmetic)
             match member with
               | Inl same =>
                 inComponent

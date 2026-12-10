@@ -9,19 +9,18 @@ import Std (Bool, DecEq, Eq, Finite, List, NonEmptyList, Text)
 
 --| No two keys are written alike.
 theorem codeEq ∀ (a b: Key): (a.code == b.code) = (a == b) :=
-  DecEq.sound (Finite.check (((x, y)) => (x.code == y.code) == (x == y)) byComputing (a, b))
+  DecEq.sound (Finite.check ((x, y) => (x.code == y.code) == (x == y)) byComputing (a, b))
 
 theorem writtenHas ∀ (passport: Passport) (key: Key):
     (pairs passport).any (((written, _)) => written == key.code) = passport.has key :=
   Eq.trans
-    (List.anyMap passport.fields.toList (((written, _)) => written == key.code) (field =>
-      (field.key.code, field.value)))
+    (List.anyMap passport.fields.toList ((written, _) => written == key.code) (field => (field.key.code, field.value)))
     (List.anyCong passport.fields.toList _ _ (field => codeEq field.key key))
 
 theorem missingHas ∀ (passport: Passport):
     missing passport = (keys.filter (key => not (passport.has key))).map Key.code :=
   Eq.trans
-    (List.filterOfMap keys.toList (key => not ((pairs passport).any (((written, _)) => written == key))) Key.code)
+    (List.filterOfMap keys.toList (key => not ((pairs passport).any ((written, _) => written == key))) Key.code)
     (Eq.cong
       (chosen => List.map chosen Key.code)
       (List.filterCongMem keys.toList _ _ (key m => Eq.cong not (writtenHas passport key))))

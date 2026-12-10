@@ -34,7 +34,7 @@ def Space.fromArgs (args: List Text): {Fail} Space :=
 def solveIn (space: Space): {IO, Fail} () :=
   let robots := parseRobots IO.readAll()
   robots.withIndex
-    |> .map (((line, robot)) =>
+    |> .map ((line, robot) =>
       Fail.ensure (space.contains robot.position) "line ${line + 1}: the robot starts outside the space")
   IO.print "Part 1: ${solvePart1 space robots}"
   IO.print "Part 2: ${solvePart2 space robots |> .orFail "no second shows a picture"}"

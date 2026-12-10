@@ -28,9 +28,9 @@ def main(): {IO, Fail} () :=
 --| the line and column.
 def parseEntries (input: Text): {Fail} List Nat := Parse.eachLine input (() => token nat)
 
-def solvePart1 (entries: List Nat): Option Nat := findPair 2020 entries |> .map (((a, b)) => a * b)
+def solvePart1 (entries: List Nat): Option Nat := findPair 2020 entries |> .map ((a, b) => a * b)
 
-def solvePart2 (entries: List Nat): Option Nat := findTriple 2020 entries |> .map (((a, b, c)) => a * b * c)
+def solvePart2 (entries: List Nat): Option Nat := findTriple 2020 entries |> .map ((a, b, c) => a * b * c)
 
 --| Two entries summing to `target`, the earlier one first.
 def findPair (target: Nat) (entries: List Nat): Option (Nat, Nat) := findPairAfter target Set.empty entries

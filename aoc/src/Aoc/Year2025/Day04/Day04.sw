@@ -53,8 +53,8 @@ def parseGrid (lines: List Text): Result Grid Text := match findStray lines with
 
 --| The line and column (both from 1) of the first character that is neither
 --| @ nor ., and the character.
-def findStray (lines: List Text): Option (Nat, Nat, Char) := lines.withIndex.findMap (((rowIndex, line)) =>
-  line.toList.withIndex.findMap (((columnIndex, ch)) =>
+def findStray (lines: List Text): Option (Nat, Nat, Char) := lines.withIndex.findMap ((rowIndex, line) =>
+  line.toList.withIndex.findMap ((columnIndex, ch) =>
     if ch == '@' ∨ ch == '.' then None else Some (rowIndex + 1, columnIndex + 1, ch)))
 
 --| `None` if the lines are not all as long as the first.

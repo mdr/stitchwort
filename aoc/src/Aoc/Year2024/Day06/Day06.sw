@@ -44,9 +44,9 @@ def parseLab (lines: List Text): {Fail} Lab :=
   let cells :=
     lines
       |> .withIndex
-      |> .map (((index, line)) => Fail.context "line ${index + 1}" (() => parseRow width line))
+      |> .map ((index, line) => Fail.context "line ${index + 1}" (() => parseRow width line))
       |> .gridCells
-      |> .map ((((row, column), cell)) => (({ row, column }: Position), cell))
+      |> .map (((row, column), cell) => (({ row, column }: Position), cell))
   let positionsOf := (wanted: Cell) => positionsWhere cells (== wanted)
   match positionsOf GuardStart with
     | [start] => { height = lines.length, width, obstructions = (positionsOf Obstruction).toSet, start }

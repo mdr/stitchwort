@@ -125,7 +125,7 @@ def Wiring.at (wiring: Wiring): Segment → Segment
 opaque def Entry.wiring (entry: Entry): Wiring :=
   let read := entry.patterns.map (pattern => (pattern, digitPattern (decodeDigit entry.patterns pattern)))
   let drives := (wire: Segment) =>
-    segments.find (segment => read.all (((pattern, digit)) => pattern.has wire == digit.has segment)) |> .getOrElse A
+    segments.find (segment => read.all ((pattern, digit) => pattern.has wire == digit.has segment)) |> .getOrElse A
   { a = drives A, b = drives B, c = drives C, d = drives D, e = drives E, f = drives F, g = drives G }
 
 --| Under the wiring, the pattern shows the digit read from it.
@@ -166,4 +166,4 @@ def checkWired (entries: List Entry): {Fail} List Entry := match firstUnwired en
   | None => entries
 
 --| The first entry, with its index, whose wiring doesn't check.
-def firstUnwired (entries: List Entry): Option (Nat, Entry) := entries.withIndex.find (((_, entry)) => not entry.wired)
+def firstUnwired (entries: List Entry): Option (Nat, Entry) := entries.withIndex.find ((_, entry) => not entry.wired)

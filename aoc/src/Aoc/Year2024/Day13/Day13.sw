@@ -83,7 +83,7 @@ def Machine.searchTokens (machine: Machine) (limit: Nat): Option Nat :=
 def Machine.fewestTokensWithin (machine: Machine) (limit: Nat): Option Nat :=
   if nonzero: machine.determinant ≠ 0 then
     machine.onlyPresses nonzero
-      |> .filter (((aPresses, bPresses)) => aPresses ≤ limit && bPresses ≤ limit)
+      |> .filter ((aPresses, bPresses) => aPresses ≤ limit && bPresses ≤ limit)
       |> .map tokens.uncurry
   else machine.searchTokens limit
 

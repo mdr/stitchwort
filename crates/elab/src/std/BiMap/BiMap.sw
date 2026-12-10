@@ -177,10 +177,10 @@ theorem BiMap.insertNewFromFresh ∀ [auto ordKey: Ord k] [auto ordValue: Ord v]
   | Some x, _, ek, ev, ka, kb => Void.impossible (Option.noneNotSome x ka.flipped)
 
 --| Whether `key` is bound ([`BiMap.containsReads`]). O(log n).
-def BiMap.contains [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k): Bool := m.forward.contains key
+def BiMap.contains [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k): Bool := key ∈ m.forward
 --| Whether `value` is bound ([`BiMap.containsValueReads`]). O(log n).
 def BiMap.containsValue [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (value: v): Bool :=
-  m.backward.contains value
+  value ∈ m.backward
 --| The number of pairs ([`BiMap.sizeToList`]). O(1).
 def BiMap.size (m: BiMap k v [ordKey := ok] [ordValue := ov]): Nat := m.forward.size
 --| Whether there are no pairs. O(1).
@@ -301,7 +301,7 @@ theorem BiMap.keyOfEmpty ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (value:
 
 --| `contains` is `get` finding something.
 theorem BiMap.containsReads ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k):
-    m.contains key = True ↔ m.get key ≠ None :=
+    key ∈ m ↔ m.get key ≠ None :=
   {
     forward = holds =>
       missing =>
@@ -532,7 +532,7 @@ theorem BiMap.insertNewFresh ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m:
 
 --| `insertNew` refuses exactly when the key or the value is taken.
 theorem BiMap.insertNewNone ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k) (value: v):
-    m.insertNew key value = None ↔ (m.contains key = True ∨ m.containsValue value = True) :=
+    m.insertNew key value = None ↔ (key ∈ m ∨ m.containsValue value = True) :=
   {
     forward = refused =>
       match ck: m.contains key with
@@ -633,7 +633,7 @@ theorem BiMap.removeAbsent ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m: B
 
 --| Removing takes one pair away if the key is bound.
 theorem BiMap.sizeRemove ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k):
-    (m.remove key).size = (if m.contains key then m.size - 1 else m.size) :=
+    (m.remove key).size = (if key ∈ m then m.size - 1 else m.size) :=
   match BiMap.removeCases m key with
     | Inl (Both missing same) => rewrite same, BiMap.containsFalseOfNone m key missing
     | Inr (Witness value (Both found (Both forwardIs backwardIs))) =>

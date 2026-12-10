@@ -266,7 +266,7 @@ def repair (budget bits: Nat) (gates: List Gate) (swaps: List (Wire, Wire)): Opt
 
 --| The swaps' wires, sorted by name and joined with commas.
 def swapNames (swaps: List (Wire, Wire)): Text :=
-  swaps.flatMap (((first, second)) => [first.name, second.name]) |> .sort |> .joinWith ","
+  swaps.flatMap ((first, second) => [first.name, second.name]) |> .sort |> .joinWith ","
 
 --| The number of bits in each number added: one more than the highest x wire.
 def Device.inputBits (device: Device): Nat := bitCount Wire.xBit device.wires

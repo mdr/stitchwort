@@ -206,7 +206,7 @@ def robotCosts (robots: Nat): Costs := Nat.iterate robots Costs.next Costs.yours
 
 --| The fewest presses you need for the door's robot to type `code`.
 def Costs.shortestLength (costs: Costs) (code: Code): Nat :=
-  [Enter, ..code] |> .zipWithNext |> .sumBy (((from, to)) => costs.cheapestCost (Keypad.numeric.routes from to))
+  [Enter, ..code] |> .zipWithNext |> .sumBy ((from, to) => costs.cheapestCost (Keypad.numeric.routes from to))
 
 --| The sum of the codes' complexities with `robots` robots on directional
 --| keypads.

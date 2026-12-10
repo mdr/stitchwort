@@ -28,7 +28,7 @@ theorem termZeroAgrees ∀ (first second: Stripe):
     (mismatchTerm (stripeCode first) (stripeCode second) == 0) = first.agrees second :=
   DecEq.sound
     (Finite.check
-      (((first, second)) => (mismatchTerm (stripeCode first) (stripeCode second) == 0) == first.agrees second)
+      ((first, second) => (mismatchTerm (stripeCode first) (stripeCode second) == 0) == first.agrees second)
       byComputing
       (first, second))
 

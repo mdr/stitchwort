@@ -227,7 +227,7 @@ theorem NonEmptyList.allCons ∀ (xs: NonEmptyList a) (p: a → Bool): xs.all p 
 --| Membership.
 
 --| Membership of a `NonEmptyList` is membership of its elements as a list.
-theorem NonEmptyList.memToList ∀ (x: a) (xs: NonEmptyList a): NonEmptyList.Mem x xs ↔ x ∈ xs.toList :=
+theorem NonEmptyList.memToList ∀ (x: a) (xs: NonEmptyList a): x ∈ xs ↔ x ∈ xs.toList :=
   { forward = member => member, backward = member => member }
 
 theorem NonEmptyList.headMem ∀ (xs: NonEmptyList a): xs.head ∈ xs := Inl byComputing
@@ -426,26 +426,24 @@ theorem NonEmptyList.lengthFilterLe ∀ (xs: NonEmptyList a) (p: a → Bool): Li
 --| Membership of `append`, `appendList`, `reverse` and `filter`.
 
 --| A member of `append` is a member of one of the two lists, and conversely.
-theorem NonEmptyList.memAppend ∀ (x: a) (xs ys: NonEmptyList a):
-    NonEmptyList.Mem x (xs.append ys) ↔ (NonEmptyList.Mem x xs ∨ NonEmptyList.Mem x ys) :=
-  {
-    forward = m =>
-      match m with
-        | Inl same => Inl (Inl same)
-        | Inr inTail =>
-          match List.memAppend x xs.tail ys.toList inTail with
-            | Inl left => Inl (Inr left)
-            | Inr right => Inr right,
-    backward = m =>
-      match m with
-        | Inl (Inl same) => Inl same
-        | Inl (Inr left) => Inr (List.memAppendLeft x xs.tail ys.toList left)
-        | Inr right => Inr (List.memAppendRight x xs.tail ys.toList right)
-  }
+theorem NonEmptyList.memAppend ∀ (x: a) (xs ys: NonEmptyList a): x ∈ xs.append ys ↔ (x ∈ xs ∨ x ∈ ys) := {
+  forward = m =>
+    match m with
+      | Inl same => Inl (Inl same)
+      | Inr inTail =>
+        match List.memAppend x xs.tail ys.toList inTail with
+          | Inl left => Inl (Inr left)
+          | Inr right => Inr right,
+  backward = m =>
+    match m with
+      | Inl (Inl same) => Inl same
+      | Inl (Inr left) => Inr (List.memAppendLeft x xs.tail ys.toList left)
+      | Inr right => Inr (List.memAppendRight x xs.tail ys.toList right)
+}
 
 --| A member of `appendList` is a member of the `NonEmptyList` or of the plain list, and conversely.
 theorem NonEmptyList.memAppendList ∀ (x: a) (xs: NonEmptyList a) (ys: List a):
-    NonEmptyList.Mem x (xs.appendList ys) ↔ (NonEmptyList.Mem x xs ∨ x ∈ ys) :=
+    x ∈ xs.appendList ys ↔ (x ∈ xs ∨ x ∈ ys) :=
   {
     forward = m =>
       match m with
@@ -463,7 +461,7 @@ theorem NonEmptyList.memAppendList ∀ (x: a) (xs: NonEmptyList a) (ys: List a):
 
 --| Every element of `acc` and of `ys` is in the result, and nothing else is.
 theorem NonEmptyList.memReverseOnto ∀ (x: a) (acc: NonEmptyList a) (ys: List a):
-    NonEmptyList.Mem x (NonEmptyList.reverseOnto acc ys) ↔ (x ∈ ys ∨ NonEmptyList.Mem x acc) :=
+    x ∈ NonEmptyList.reverseOnto acc ys ↔ (x ∈ ys ∨ x ∈ acc) :=
   match ys with
     | [] => {
       forward = m => Inr m,
@@ -487,24 +485,21 @@ theorem NonEmptyList.memReverseOnto ∀ (x: a) (acc: NonEmptyList a) (ys: List a
     }
 
 --| `reverse` has the same members.
-theorem NonEmptyList.memReverse ∀ (x: a) (xs: NonEmptyList a): NonEmptyList.Mem x xs.reverse ↔ NonEmptyList.Mem x xs :=
-  {
-    forward = m =>
-      match (NonEmptyList.memReverseOnto x { head = xs.head, tail = [] } xs.tail).forward m with
-        | Inl inTail => Inr inTail
-        | Inr (Inl same) => Inl same
-        | Inr (Inr none) => none.impossible,
-    backward = m =>
-      (NonEmptyList.memReverseOnto x { head = xs.head, tail = [] } xs.tail).backward
-        (match m with
-          | Inl same => Inr (Inl same)
-          | Inr inTail => Inl inTail)
-  }
+theorem NonEmptyList.memReverse ∀ (x: a) (xs: NonEmptyList a): x ∈ xs.reverse ↔ x ∈ xs := {
+  forward = m =>
+    match (NonEmptyList.memReverseOnto x { head = xs.head, tail = [] } xs.tail).forward m with
+      | Inl inTail => Inr inTail
+      | Inr (Inl same) => Inl same
+      | Inr (Inr none) => none.impossible,
+  backward = m =>
+    (NonEmptyList.memReverseOnto x { head = xs.head, tail = [] } xs.tail).backward
+      (match m with
+        | Inl same => Inr (Inl same)
+        | Inr inTail => Inl inTail)
+}
 
 --| A member of a filtered list is a member of the original that passes the test.
-theorem NonEmptyList.memFilter ∀ (xs: NonEmptyList a) (p: a → Bool) (x: a)
-    (m: x ∈ xs.filter p):
-    NonEmptyList.Mem x xs ∧ p x = True :=
+theorem NonEmptyList.memFilter ∀ (xs: NonEmptyList a) (p: a → Bool) (x: a) (m: x ∈ xs.filter p): x ∈ xs ∧ p x = True :=
   match first: p xs.head with
     | True =>
       match m with
@@ -518,7 +513,7 @@ theorem NonEmptyList.memFilter ∀ (xs: NonEmptyList a) (p: a → Bool) (x: a)
 
 --| A member that passes the test is in the filtered list.
 theorem NonEmptyList.memFilterIntro ∀ (xs: NonEmptyList a) (p: a → Bool) (x: a)
-    (m: NonEmptyList.Mem x xs)
+    (m: x ∈ xs)
     (holds: p x = True):
     x ∈ xs.filter p :=
   match first: p xs.head with
@@ -532,9 +527,7 @@ theorem NonEmptyList.memFilterIntro ∀ (xs: NonEmptyList a) (p: a → Bool) (x:
         | Inr inTail => List.memFilterIntro xs.tail p inTail holds
 
 --| A member of a mapped list is the image of a member.
-theorem NonEmptyList.memMapElim ∀ (xs: NonEmptyList a) (f: a → b) (y: b)
-    (m: NonEmptyList.Mem y (xs.map f)):
-    ∃ (x ∈ xs) => f x = y :=
+theorem NonEmptyList.memMapElim ∀ (xs: NonEmptyList a) (f: a → b) (y: b) (m: y ∈ xs.map f): ∃ (x ∈ xs) => f x = y :=
   match m with
     | Inl same => (xs.head, NonEmptyList.headMem xs, same)
     | Inr inTail =>
@@ -594,7 +587,7 @@ theorem NonEmptyList.sumByMap ∀ (xs: NonEmptyList a) (g: a → b) (f: b → Na
 --| Every member of a list that passes `all` satisfies the test.
 theorem NonEmptyList.allMember ∀ (xs: NonEmptyList a) (p: a → Bool)
     (all: xs.all p = True) (x: a)
-    (member: NonEmptyList.Mem x xs):
+    (member: x ∈ xs):
     p x = True :=
   let (headPasses, tailPasses) := (Bool.andReads (p xs.head) (List.all xs.tail p)).forward all
   match member with
@@ -603,7 +596,7 @@ theorem NonEmptyList.allMember ∀ (xs: NonEmptyList a) (p: a → Bool)
 
 --| A member that satisfies the test makes `any` true.
 theorem NonEmptyList.anyOfMem ∀ (xs: NonEmptyList a) (p: a → Bool) (x: a)
-    (member: NonEmptyList.Mem x xs)
+    (member: x ∈ xs)
     (holds: p x = True):
     xs.any p = True :=
   (Bool.orReads (p xs.head) (List.any xs.tail p)).backward
@@ -613,7 +606,7 @@ theorem NonEmptyList.anyOfMem ∀ (xs: NonEmptyList a) (p: a → Bool) (x: a)
 
 --| If every member satisfies the test, `all` is true.
 theorem NonEmptyList.allOfMem ∀ (xs: NonEmptyList a) (p: a → Bool)
-    (every: ∀ (x: a) => NonEmptyList.Mem x xs → p x = True):
+    (every: ∀ (x: a) => x ∈ xs → p x = True):
     xs.all p = True :=
   (Bool.andReads (p xs.head) (List.all xs.tail p)).backward (
     every xs.head (NonEmptyList.headMem xs),
@@ -782,7 +775,7 @@ theorem NonEmptyList.memZip ∀ (xs: NonEmptyList a) (ys: NonEmptyList b) (pair:
 --| Proof: `flatten` is `flatMap toList` on `toList` ([`NonEmptyList.flattenToList`]), so `List.memFlatMap` applies,
 --| and each membership moves between a `NonEmptyList` and its `toList` by [`NonEmptyList.memToList`].
 theorem NonEmptyList.memFlatten ∀ (x: a) (xss: NonEmptyList (NonEmptyList a)):
-    NonEmptyList.Mem x xss.flatten ↔ ∃ (xs ∈ xss) => NonEmptyList.Mem x xs :=
+    x ∈ xss.flatten ↔ ∃ (xs ∈ xss) => x ∈ xs :=
   {
     forward = m =>
       let inFlat: x ∈ xss.toList.flatMap NonEmptyList.toList :=
@@ -819,22 +812,20 @@ theorem NonEmptyList.sumByFlatten ∀ (xss: NonEmptyList (NonEmptyList a)) (f: a
   ]
 
 --| Sorting keeps the members: a member of the sorted list is a member of the original, and conversely.
-theorem NonEmptyList.memSort ∀ [auto ord: Ord a] (x: a) (xs: NonEmptyList a):
-    NonEmptyList.Mem x xs.sort ↔ NonEmptyList.Mem x xs :=
-  {
-    forward = m =>
-      (NonEmptyList.memToList x xs).backward
-        (List.memPerm xs.sort.toList xs.toList
-          (NonEmptyList.sortPerm xs)
-          x
-          ((NonEmptyList.memToList x xs.sort).forward m)),
-    backward = m =>
-      (NonEmptyList.memToList x xs.sort).backward
-        (List.memPerm xs.toList xs.sort.toList
-          (List.permSym xs.sort.toList xs.toList (NonEmptyList.sortPerm xs))
-          x
-          ((NonEmptyList.memToList x xs).forward m))
-  }
+theorem NonEmptyList.memSort ∀ [auto ord: Ord a] (x: a) (xs: NonEmptyList a): x ∈ xs.sort ↔ x ∈ xs := {
+  forward = m =>
+    (NonEmptyList.memToList x xs).backward
+      (List.memPerm xs.sort.toList xs.toList
+        (NonEmptyList.sortPerm xs)
+        x
+        ((NonEmptyList.memToList x xs.sort).forward m)),
+  backward = m =>
+    (NonEmptyList.memToList x xs.sort).backward
+      (List.memPerm xs.toList xs.sort.toList
+        (List.permSym xs.sort.toList xs.toList (NonEmptyList.sortPerm xs))
+        x
+        ((NonEmptyList.memToList x xs).forward m))
+}
 
 --| `maxBy` returns one of the elements.
 theorem NonEmptyList.maxByMem ∀ [auto ord: Ord b] (xs: NonEmptyList a) (f: a → b): xs.maxBy f ∈ xs :=
@@ -863,32 +854,28 @@ theorem NonEmptyList.minByLe ∀ [auto ord: Ord b] (xs: NonEmptyList a) (f: a �
 --| Taking, dropping, indexing, `map` and `zipWith`.
 
 --| A member of the first `n` elements is a member of the list.
-theorem NonEmptyList.memTake ∀ (xs: NonEmptyList a) (x: a) (n: Nat) (m: x ∈ xs.take n): NonEmptyList.Mem x xs :=
-  match n, m with
-    | Zero, m => m.impossible
-    | Succ n, Inl same => Inl same
-    | Succ n, Inr inTail => Inr (List.memTake xs.tail x n inTail)
+theorem NonEmptyList.memTake ∀ (xs: NonEmptyList a) (x: a) (n: Nat) (m: x ∈ xs.take n): x ∈ xs := match n, m with
+  | Zero, m => m.impossible
+  | Succ n, Inl same => Inl same
+  | Succ n, Inr inTail => Inr (List.memTake xs.tail x n inTail)
 
 --| A member of what is left after dropping `n` elements is a member of the list.
-theorem NonEmptyList.memDrop ∀ (xs: NonEmptyList a) (x: a) (n: Nat) (m: x ∈ xs.drop n): NonEmptyList.Mem x xs :=
-  match n with
-    | Zero => (NonEmptyList.memToList x xs).backward m
-    | Succ n => Inr (List.memDrop xs.tail x n m)
+theorem NonEmptyList.memDrop ∀ (xs: NonEmptyList a) (x: a) (n: Nat) (m: x ∈ xs.drop n): x ∈ xs := match n with
+  | Zero => (NonEmptyList.memToList x xs).backward m
+  | Succ n => Inr (List.memDrop xs.tail x n m)
 
 --| `withIndex` pairs `x` with `i` exactly when `x` is element `i`.
-theorem NonEmptyList.memWithIndex ∀ (xs: NonEmptyList a) (i: Nat) (x: a):
-    NonEmptyList.Mem (i, x) xs.withIndex ↔ xs.get i = Some x :=
-  {
-    forward = m =>
-      let inList: (i, x) ∈ List.withIndex xs.toList :=
-        J (l e => (i, x) ∈ l) ((NonEmptyList.memToList (i, x) xs.withIndex).forward m) (NonEmptyList.withIndexToList xs)
-      Eq.trans (NonEmptyList.getToList xs i) ((List.memWithIndex xs.toList i x).forward inList),
-    backward = found =>
-      let inList: (i, x) ∈ List.withIndex xs.toList :=
-        (List.memWithIndex xs.toList i x).backward (Eq.trans (NonEmptyList.getToList xs i).flipped found)
-      (NonEmptyList.memToList (i, x) xs.withIndex).backward
-        (J (l e => (i, x) ∈ l) inList (NonEmptyList.withIndexToList xs).flipped)
-  }
+theorem NonEmptyList.memWithIndex ∀ (xs: NonEmptyList a) (i: Nat) (x: a): (i, x) ∈ xs.withIndex ↔ xs.get i = Some x := {
+  forward = m =>
+    let inList: (i, x) ∈ List.withIndex xs.toList :=
+      J (l e => (i, x) ∈ l) ((NonEmptyList.memToList (i, x) xs.withIndex).forward m) (NonEmptyList.withIndexToList xs)
+    Eq.trans (NonEmptyList.getToList xs i) ((List.memWithIndex xs.toList i x).forward inList),
+  backward = found =>
+    let inList: (i, x) ∈ List.withIndex xs.toList :=
+      (List.memWithIndex xs.toList i x).backward (Eq.trans (NonEmptyList.getToList xs i).flipped found)
+    (NonEmptyList.memToList (i, x) xs.withIndex).backward
+      (J (l e => (i, x) ∈ l) inList (NonEmptyList.withIndexToList xs).flipped)
+}
 
 --| Mapping with the identity changes nothing.
 theorem NonEmptyList.mapId ∀ (xs: NonEmptyList a): xs.map (x => x) = xs := rewrite List.mapId xs.tail
