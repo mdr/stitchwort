@@ -50405,7 +50405,7 @@
     {
       "id": 6433,
       "title": "[Sonnet] Functor/Monad stage 1: std Functor, Monad, instances for Option, Result, List with law proofs and API docs (lawful-monad.md §6; effectful-monad.md: receiver-first fields using std's own functions)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6433",
       "labels": [
@@ -50413,10 +50413,13 @@
         "impact:high"
       ],
       "epic": "std-library",
-      "body": "10 Dec 15:20: Sonnet lane started (est. 30 min).",
+      "body": "10 Dec 15:20: Sonnet lane started (est. 30 min).\n\nStatements checked by the orchestrator (D2436): functor identity/composition, monad left/right identity, associativity, mapIsFlatMap; List.flatMapSingleton/flatMapAssoc/mapIsFlatMap say what their names claim. Verifier: prelude+pins+std_library+examples accepted 56/56; Functor.sw tests 4/4. Model result: Sonnet, worked, 6 min (est. 30)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "ad1c03dd5",
+        "968c8fc38"
+      ]
     },
     {
       "id": 6434,
