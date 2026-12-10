@@ -53,6 +53,8 @@ pub(crate) struct Defaulted {
 /// The literals on their own in a number group, at any depth, each made
 /// `made` (the group's default) by it.
 fn leaf_literals(expr: &Expr, made: &'static str, other: &'static str) -> Vec<HeaderLiteral> {
+    // Depth: one frame for each level of the written expression (`Binary`'s
+    // sides, `Neg`'s inside), so the parser's nesting limit bounds it.
     let text = if let Some((k, false)) = literal(expr) {
         k.to_string()
     } else if let Some((text, false)) = decimal(expr) {

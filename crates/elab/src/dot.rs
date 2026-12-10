@@ -2827,6 +2827,9 @@ fn receiver_type(cx: &Ctx, recv: &Expr, depth: usize) -> Result<Option<Ty>> {
 /// `shadow` lists the names those bind, which `cx` doesn't know yet, so a
 /// global of the same name must not be taken for them.
 fn receiver_type_in(cx: &Ctx, recv: &Expr, depth: usize, shadow: &[String]) -> Result<Option<Ty>> {
+    // Depth: one frame for each level of the receiver's written nesting (a
+    // record update's base, brackets, an `if`'s branches, a `match`'s arms, a
+    // `let`'s body, an `append`'s sides), and `depth` counts down from 8.
     use stitchwort_core::registry::Builtin;
     let g = cx.g();
     let data = |d: DataId| Some(Ty::Value(Value::Data(d, Vec::new().into())));
