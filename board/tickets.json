@@ -38832,7 +38832,7 @@
     {
       "id": 5669,
       "title": "L-COMPOSE suggests f ∘ g when g is a dependent ∀ (e.g. Iff.symm ∘ isTree), which fails E-TYPE-MISMATCH",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5669",
       "labels": [
@@ -42642,7 +42642,7 @@
     {
       "id": 5944,
       "title": "L-COMPOSE may still give a broken hint for ∀ x, p x with p a variable predicate (is_proof_type doesn't recognise it)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5669",
       "labels": [],
