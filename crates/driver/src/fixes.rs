@@ -616,7 +616,7 @@ fn unused_pattern(text: &str, from: usize, to: usize, data: &str) -> Option<Vec<
 /// `text` on one line, if it can be: a line break and the indentation after
 /// it become one space. None if a comment could swallow the rest, or what
 /// is written there reads its layout by column.
-fn on_one_line(text: &str, layout_free: bool) -> Option<String> {
+pub(crate) fn on_one_line(text: &str, layout_free: bool) -> Option<String> {
     if !text.contains('\n') {
         return Some(text.to_string());
     }
@@ -645,6 +645,16 @@ fn on_one_line(text: &str, layout_free: bool) -> Option<String> {
 /// (docs/proposals/comprehensions.md §4.1). `None` if the text there isn't
 /// such a nest (it has changed since), or a piece can't be moved.
 fn comprehension(text: &str, from: usize, to: usize) -> Option<Edit> {
+    let (from, to) = bracket_range(text, from, to)?;
+    Some(Edit {
+        range: span(text, from, to),
+        new_text: comprehension_text(text, from, to)?,
+    })
+}
+
+/// The text of [`comprehension`]'s rewrite of the nest at `from..to`, for
+/// a hint to quote (`hint_quote`).
+pub(crate) fn comprehension_text(text: &str, from: usize, to: usize) -> Option<String> {
     use stitchwort_core::registry::Builtin;
     use stitchwort_elab::lint_comprehension::{Qualifier, comprehension as nest_of, layout_free};
     use stitchwort_syntax::ast::Expr;
@@ -671,26 +681,8 @@ fn comprehension(text: &str, from: usize, to: usize) -> Option<Edit> {
                 source,
                 some,
             } => {
-                let mut source_text = written(source.span(), layout_free(source))?;
-                // Read at range precedence: only a name, a call or a literal
-                // goes in as it is.
-                let plain = matches!(
-                    source,
-                    Expr::Var(_)
-                        | Expr::Field(..)
-                        | Expr::App(..)
-                        | Expr::List(..)
-                        | Expr::Tuple(..)
-                        | Expr::Record { .. }
-                        | Expr::Bracketed(..)
-                        | Expr::Num(..)
-                        | Expr::Str(..)
-                        | Expr::Char(..)
-                );
-                // A pipe, even one written as a method section, is bracketed.
-                if (!plain || source_text.contains("|>")) && !wholly_bracketed(&source_text) {
-                    source_text = format!("({source_text})");
-                }
+                let source_text =
+                    generator_source(source, written(source.span(), layout_free(source))?);
                 let mark = if *some { "some " } else { "" };
                 parts.push(format!(
                     "{mark}{} in {source_text}",
@@ -710,15 +702,37 @@ fn comprehension(text: &str, from: usize, to: usize) -> Option<Edit> {
     let file = sources.add("fix", new_text.clone());
     let parsed = stitchwort_syntax::parse_expression(file, &new_text).ok()?;
     let comprehension_written = matches!(&parsed, Expr::App(..));
-    comprehension_written.then_some(Edit {
-        range: span(text, from, to),
-        new_text,
-    })
+    comprehension_written.then_some(new_text)
+}
+
+/// A generator's source as written after `in`: read at range precedence,
+/// so only a name, a call or a literal goes in as it is.
+pub(crate) fn generator_source(source: &stitchwort_syntax::ast::Expr, text: String) -> String {
+    use stitchwort_syntax::ast::Expr;
+    let plain = matches!(
+        source,
+        Expr::Var(_)
+            | Expr::Field(..)
+            | Expr::App(..)
+            | Expr::List(..)
+            | Expr::Tuple(..)
+            | Expr::Record { .. }
+            | Expr::Bracketed(..)
+            | Expr::Num(..)
+            | Expr::Str(..)
+            | Expr::Char(..)
+    );
+    // A pipe, even one written as a method section, is bracketed.
+    if (!plain || text.contains("|>")) && !wholly_bracketed(&text) {
+        format!("({text})")
+    } else {
+        text
+    }
 }
 
 /// `text[from..to]` parsed as an expression where it stands, with the
 /// padding that keeps its layout columns, and the expression.
-fn parse_where_it_stands(
+pub(crate) fn parse_where_it_stands(
     text: &str,
     from: usize,
     to: usize,
@@ -1939,7 +1953,7 @@ fn lint_rewrite(text: &str, code: &str, from: usize, to: usize) -> Option<Edit> 
 /// its own `)`s close, and the `)`s just after it that close its own `(`s
 /// (a span ends before the bracket that closes its last argument). None if
 /// they aren't there.
-fn bracket_range(text: &str, from: usize, to: usize) -> Option<(usize, usize)> {
+pub(crate) fn bracket_range(text: &str, from: usize, to: usize) -> Option<(usize, usize)> {
     let (mut open, mut before) = (0usize, 0usize);
     for c in text.get(from..to)?.chars() {
         match c {

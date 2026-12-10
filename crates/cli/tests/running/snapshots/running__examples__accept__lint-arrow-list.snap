@@ -2,24 +2,24 @@
 source: crates/cli/tests/running/examples.rs
 expression: warnings
 ---
-[L-ARROW-LIST] Hint: this block reads a `List` with `<-`; a list comprehension says it directly: `[for p in xs, q in ys, if c => e]`
+[L-ARROW-LIST] Hint: this block reads a `List` with `<-`; a list comprehension says it directly: `[for x in xs, y in ys, if x < y => (x, y)]`
     ╭─[ accept/lint-arrow-list.sw:12:7 ]
     │
  12 │ ╭─▶   let x <- xs
     ┆ ┆   
  14 │ ├─▶   if x < y then [(x, y)] else []
     │ │                                      
-    │ ╰────────────────────────────────────── could be `[for p in xs, q in ys, if c => e]`
+    │ ╰────────────────────────────────────── could be `[for x in xs, y in ys, if x < y => (x, y)]`
     │     
     │     Note: each `let p <- xs` is a generator `p in xs`, each `if c then … else []` around the last line a guard `if c`, and the last line's single element `[e]` the result (docs/syntax.md, "List comprehensions")
 ────╯
-[L-ARROW-LIST] Hint: this block reads a `List` with `<-`; a list comprehension says it directly: `[for p in xs => e]`
+[L-ARROW-LIST] Hint: this block reads a `List` with `<-`; a list comprehension says it directly: `[for x in xs => x * 2]`
     ╭─[ accept/lint-arrow-list.sw:17:7 ]
     │
  17 │ ╭─▶   let x <- xs
  18 │ ├─▶   [x * 2]
     │ │               
-    │ ╰─────────────── could be `[for p in xs => e]`
+    │ ╰─────────────── could be `[for x in xs => x * 2]`
     │     
     │     Note: each `let p <- xs` is a generator `p in xs`, each `if c then … else []` around the last line a guard `if c`, and the last line's single element `[e]` the result (docs/syntax.md, "List comprehensions")
 ────╯

@@ -1,0 +1,36 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-ARROW-LIST] Hint: this block reads a `List` with `<-`; a list comprehension says it directly: `[for item in items => item.length]`
+    ╭─[ accept/lint-arrow-list-names.sw:10:7 ]
+    │
+ 10 │ ╭─▶   let item <- items
+ 11 │ ├─▶   [item.length]
+    │ │                     
+    │ ╰───────────────────── could be `[for item in items => item.length]`
+    │     
+    │     Note: each `let p <- xs` is a generator `p in xs`, each `if c then … else []` around the last line a guard `if c`, and the last line's single element `[e]` the result (docs/syntax.md, "List comprehensions")
+────╯
+[L-ARROW-LIST] Hint: this block reads a `List` with `<-`; a list comprehension says it directly: `[for low in lows, high in highs.reverse, if low < high => (low, high)]`
+    ╭─[ accept/lint-arrow-list-names.sw:14:7 ]
+    │
+ 14 │ ╭─▶   let low <- lows
+    ┆ ┆   
+ 16 │ ├─▶   if low < high then [(low, high)] else []
+    │ │                                                
+    │ ╰──────────────────────────────────────────────── could be `[for low in lows, high in highs.reverse, if low < high => (low, high)]`
+    │     
+    │     Note: each `let p <- xs` is a generator `p in xs`, each `if c then … else []` around the last line a guard `if c`, and the last line's single element `[e]` the result (docs/syntax.md, "List comprehensions")
+────╯
+[L-ARROW-LIST] Hint: this block reads a `List` with `<-`; a list comprehension says it directly: `[for p in xs => ..e]`
+    ╭─[ accept/lint-arrow-list-names.sw:19:7 ]
+    │
+ 19 │ ╭─▶   let row <- rows
+    ┆ ┆   
+ 21 │ ├─▶   List.replicate next row
+    │ │                               
+    │ ╰─────────────────────────────── could be `[for p in xs => ..e]`
+    │     
+    │     Note: each `let p <- xs` is a generator `p in xs`, and the list the block ends with is joined in as a spread result, `=> ..e` (docs/syntax.md, "List comprehensions")
+────╯

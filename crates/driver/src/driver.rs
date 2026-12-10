@@ -1562,6 +1562,7 @@ impl Session {
         stitchwort_elab::keep_written_arrows(diagnostics, |id| {
             Some(self.sources.get(id).text.as_str())
         });
+        crate::hint_quote::quote_hints(diagnostics, |id| Some(self.sources.get(id).text.as_str()));
         for &(id, module) in files {
             diagnostics.extend(crate::binder_sweep::warnings(
                 id,
