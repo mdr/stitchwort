@@ -125,6 +125,23 @@ fn qualified_use_without_import() {
     passes(&load(&[("day.sw", day), ("lib.sw", lib)]));
 }
 
+/// A name's first part is a project qualifier when the project's namespace
+/// list says so (a namespace, or the start of one), the same for finding
+/// dependencies and for checking (SW-6319): `Geo` is no namespace itself,
+/// only the start of `Geo.Shapes`, and `Day.Sub`, with a nonempty root,
+/// still reaches it.
+#[test]
+fn a_qualifier_that_only_starts_a_namespace_resolves() {
+    let shapes = "namespace Geo.Shapes\n\ndef f (n: Nat): Nat := n + 1\n";
+    let day = "namespace Day\n\ntest \"f\" := Geo.Shapes.f 1 == 2\n";
+    let sub = "namespace Day.Sub\n\ntest \"f\" := Geo.Shapes.f 1 == 2\n";
+    passes(&load(&[
+        ("day.sw", day),
+        ("sub.sw", sub),
+        ("shapes.sw", shapes),
+    ]));
+}
+
 #[test]
 fn dot_notation_through_a_synonym_and_a_record_field() {
     let mid = "namespace Mid
