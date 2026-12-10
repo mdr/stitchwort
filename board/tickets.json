@@ -1,5 +1,5 @@
 {
-  "next": 6419,
+  "next": 6420,
   "tickets": [
     {
       "id": 47,
@@ -50052,7 +50052,7 @@
     {
       "id": 6416,
       "title": "[Opus] Kernel: a refused trusted group admission (install_group) leaves its pending members Failed, so a proof record the kernel refuses at the statements' group leaves the statements Failed before re-elaboration; add an undo for trusted admission or a dry run of install_group's checks (SW-6413 finding; review SW-6412 finding 5)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6416",
       "labels": [
@@ -50060,10 +50060,13 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "10 Dec 08:50: Opus lane started (est. 40 min); orchestrator's call: Matt asked for backlog bugs and fixes today.",
+      "body": "10 Dec 08:50: Opus lane started (est. 40 min); orchestrator's call: Matt asked for backlog bugs and fixes today.\n\nVerifier: core it 488/489 (recursion guard failure predates this, filed), soundness examples pass, 23 check_cache proof_records pass, day 7 verify-cache 923 agree 0 differ. Model result: Opus, worked, 7 min (est. 40)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "6b31ccd7a",
+        "d50400ba0"
+      ]
     },
     {
       "id": 6417,
@@ -50095,6 +50098,22 @@
         "impact:low"
       ],
       "epic": "performance",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6419,
+      "title": "[DeepSeek] recursion::self_recursion_is_guarded_or_stated fails on main: new unguarded self-recursion in driver fixes.rs:vec_parts, elab dot.rs:receiver_type_in, numbers.rs:first_parts and leaf_literals, search.rs:assign_parameters; stale ALLOWED entry dot.rs:receiver_type. Add a guard or a // Depth: reason each (found by SW-6416's verifier, 10 Dec)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "test-infra",
       "body": "",
       "created": "2026-12-10",
       "updated": "2026-12-10",
