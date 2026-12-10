@@ -748,3 +748,28 @@ fn a_change_to_a_library_definition_the_proofs_read_misses_the_records() {
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&cache);
 }
+
+/// Three helpers, the second's type naming the first and the third
+/// independent: the helpers are declared in id order, the second waiting
+/// for the first's group, so the third isn't declared at the second's id
+/// (SW-6413, finding 6 of the SW-6412 review). Before, the record was
+/// refused on every run.
+#[test]
+fn a_proof_whose_middle_helper_waits_for_the_first_is_replayed() {
+    let three = DEPENDENT_HELPERS.replace(
+        "(keepsCell keep position tile passes)",
+        "(keepsCell keep position tile (match passes with | p => p))",
+    );
+    assert_ne!(three, DEPENDENT_HELPERS);
+    let dir = project("proof-three-helpers", &three);
+    let cache = temp_dir("proof-three-helpers-cache");
+    let cold = checked(&dir, &cache);
+    assert_eq!(proofs(&cold), (0, 3, 3), "{cold:?}");
+    write_file(&dir, "src/P/A.sw", &format!("{three}\n"));
+    let warm = checked(&dir, &cache);
+    assert_eq!(proofs(&warm), (3, 0, 0), "{warm:?}");
+    assert_eq!(warm.refused, 0, "{warm:?}");
+    assert_verifies(&dir, &cache);
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cache);
+}

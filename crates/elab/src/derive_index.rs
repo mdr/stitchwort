@@ -144,12 +144,7 @@ impl Elaborator {
             return false;
         };
         let ty = &self.unit.module.items[item].name;
-        self.unit.module.items.iter().any(|i| {
-            i.name
-                .strip_prefix(ty.as_str())
-                .and_then(|rest| rest.strip_prefix('.'))
-                .is_some_and(|rest| NAMES.contains(&rest))
-        })
+        (NAMES.iter()).any(|n| self.module_declares(&format!("{ty}.{n}")))
     }
 
     /// The source of the definitions and lemmas, each using only those

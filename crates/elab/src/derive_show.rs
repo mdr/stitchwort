@@ -627,10 +627,54 @@ impl Elaborator {
     /// Whether the module declares an instance of `interface` for the data
     /// type that `item` declares.
     fn item_declares_instance(&self, item: usize, interface: DataId) -> bool {
-        self.unit.module.items.iter().any(|i| {
+        let items = &self.unit.module.items;
+        let found = items.iter().any(|i| {
             i.instance
                 && i.interface == Some(Global::Data(interface))
                 && i.head == Some(Global::Unchecked(item))
-        })
+        });
+        // The instance is usually a later component, so nothing else the
+        // data type's component reads covers it (SW-6413).
+        crate::reads::note(
+            || {
+                crate::reads::Ask::OwnInstance(
+                    self.kernel.data(interface).path().to_string(),
+                    items[item].name.clone(),
+                )
+            },
+            || crate::reads::answer_of([&[u8::from(found)][..]]),
+        );
+        found
+    }
+
+    /// The answer to [`crate::reads::Ask::OwnInstance`]: whether the module
+    /// declares an instance of the interface at path `interface` for its
+    /// item called `item`, as [`Self::item_declares_instance`] decides it.
+    pub(crate) fn own_instance_answer(&self, interface: &str, item: &str) -> [u8; 32] {
+        let items = &self.unit.module.items;
+        let found = items.iter().any(|i| {
+            i.instance
+                && matches!(i.interface, Some(Global::Data(d)) if &**self.kernel.data(d).path() == interface)
+                && matches!(i.head, Some(Global::Unchecked(j)) if items[j].name == item)
+        });
+        crate::reads::answer_of([&[u8::from(found)][..]])
+    }
+
+    /// Whether the module declares an item called `name`, noted as
+    /// [`crate::reads::Ask::Declares`]: deriving leaves out what the module
+    /// writes itself, usually in a later component.
+    pub(crate) fn module_declares(&self, name: &str) -> bool {
+        let found = self.unit.module.items.iter().any(|i| i.name == name);
+        crate::reads::note(
+            || crate::reads::Ask::Declares(name.to_string()),
+            || crate::reads::answer_of([&[u8::from(found)][..]]),
+        );
+        found
+    }
+
+    /// The answer to [`crate::reads::Ask::Declares`].
+    pub(crate) fn declares_answer(&self, name: &str) -> [u8; 32] {
+        let found = self.unit.module.items.iter().any(|i| i.name == name);
+        crate::reads::answer_of([&[u8::from(found)][..]])
     }
 }

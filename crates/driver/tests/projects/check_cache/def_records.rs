@@ -216,3 +216,118 @@ theorem addZero ∀ (n: Nat): n + 0 = n := match n with
     assert_verifies(&dir, &cache);
     clean(&dir, &cache);
 }
+
+/// A data type, and a definition whose `==` uses its derived `DecEq`.
+const COLOUR: &str = "namespace P.A
+import Std (Bool, Decidable, Eq)
+
+type Colour = | Red | Green
+
+def same (a: Colour) (b: Colour): Bool := a == b
+";
+
+/// The module's own `DecEq` instance for [`COLOUR`]'s type, which
+/// replaces the derived one.
+const OWN_DEC_EQ: &str = "
+def anyColour (x y: Colour): Decidable (x = y) := match x, y with
+  | Red, Red => Decidable.yes byComputing
+  | Green, Green => Decidable.yes byComputing
+  | Red, Green => Decidable.no (e => Bool.falseNotTrue (Eq.cong isGreen e))
+  | Green, Red => Decidable.no (e => Bool.falseNotTrue (Eq.cong isRed e))
+
+def isGreen: Colour → Bool
+  | Green => True
+  | Red => False
+
+def isRed: Colour → Bool
+  | Red => True
+  | Green => False
+
+instance Colour.instDecEq: DecEq Colour := { decide = anyColour }
+";
+
+/// Deriving leaves out an instance the module writes itself, usually in
+/// a later component: adding one elaborates the data type again rather
+/// than replaying its derived `DecEq`, which overlapped the new one
+/// (SW-6413, finding 1 of the SW-6412 review).
+#[test]
+fn adding_its_own_instance_elaborates_the_data_type_again() {
+    let dir = project("def-own-added", COLOUR);
+    let cache = temp_dir("def-own-added-cache");
+    checked(&dir, &cache);
+    write_file(&dir, "src/P/A.sw", &format!("{COLOUR}{OWN_DEC_EQ}"));
+    let warm = checked(&dir, &cache);
+    assert!(warm.def_misses >= 1, "{warm:?}");
+    assert_verifies(&dir, &cache);
+    clean(&dir, &cache);
+}
+
+/// And removing it: the data type derives the `DecEq` its record from
+/// before left out (SW-6413).
+#[test]
+fn removing_its_own_instance_elaborates_the_data_type_again() {
+    let dir = project("def-own-removed", &format!("{COLOUR}{OWN_DEC_EQ}"));
+    let cache = temp_dir("def-own-removed-cache");
+    checked(&dir, &cache);
+    write_file(&dir, "src/P/A.sw", COLOUR);
+    let warm = checked(&dir, &cache);
+    assert!(warm.def_misses >= 1, "{warm:?}");
+    assert_verifies(&dir, &cache);
+    clean(&dir, &cache);
+}
+
+/// A question about a file's imports names the file, not its place in
+/// the namespace: a file added that sorts first doesn't make `f`'s list
+/// ask about another file's imports, so `f` is elaborated against its own
+/// changed import rather than replayed calling the old `helper`
+/// (SW-6413, finding 7).
+#[test]
+fn a_file_added_first_does_not_redirect_an_import_question() {
+    let z = |from: &str| format!("namespace P.A\nimport {from} (helper)\n\ndef f: Nat := helper\n");
+    let dir = temp_project(
+        "def-file-added",
+        &[
+            ("src/P/X.sw", "namespace P.X\n\ndef helper: Nat := 1\n"),
+            ("src/P/Y.sw", "namespace P.Y\n\ndef helper: Nat := 2\n"),
+            (
+                "src/P/A/m.sw",
+                "namespace P.A\nimport P.X (helper)\n\ndef fromM: Nat := helper\n",
+            ),
+            ("src/P/A/z.sw", &z("P.X")),
+        ],
+    );
+    let cache = temp_dir("def-file-added-cache");
+    checked(&dir, &cache);
+    write_file(
+        &dir,
+        "src/P/A/a.sw",
+        "namespace P.A\n\ndef early: Nat := 0\n",
+    );
+    write_file(&dir, "src/P/A/z.sw", &z("P.Y"));
+    checked(&dir, &cache);
+    assert_verifies(&dir, &cache);
+    clean(&dir, &cache);
+}
+
+/// A data type whose constructor's name another declaration takes fails
+/// as its names are collected, and is only reported: its record isn't
+/// looked up (SW-6413, finding 8), where a replay would admit a type a
+/// fresh check doesn't have.
+#[test]
+fn a_component_that_failed_as_names_were_collected_is_not_looked_up() {
+    let text = "namespace P.A
+
+type Shade = | Light | Dark
+
+def other (n: Nat): Nat := n + 1
+";
+    let dir = project("def-name-taken", text);
+    let cache = temp_dir("def-name-taken-cache");
+    checked(&dir, &cache);
+    let taken = text.replace("type Shade", "def Light: Nat := 1\n\ntype Shade");
+    write_file(&dir, "src/P/A.sw", &taken);
+    let warm = checked(&dir, &cache);
+    // `other` replayed, `Light` elaborated and recorded; `Shade` neither.
+    assert_eq!(defs(&warm), (1, 1, 1), "{warm:?}");
+    clean(&dir, &cache);
+}

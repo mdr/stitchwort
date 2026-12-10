@@ -132,7 +132,7 @@ use stitchwort_syntax::ast::Decl;
 
 /// Part of every record's key: a change to what a record holds or how it
 /// is written bumps it.
-const RECORD_FORMAT: u32 = 5;
+const RECORD_FORMAT: u32 = 6;
 
 /// The prefix of a proof record's unit, before its first theorem's path.
 pub const UNIT_PREFIX: &str = "pr.";
@@ -808,8 +808,9 @@ impl Elaborator {
         }
         imports.sort_by_key(|(f, span)| (*f, span.start, span.end));
         e.w.usize(imports.len());
+        // By the file's name: a file added to the namespace shifts indices.
         for (f, span) in imports {
-            e.w.usize(f);
+            e.w.str(&files[f].name);
             e.w.uint(u64::from(span.start));
             e.w.uint(u64::from(span.end));
         }
@@ -925,9 +926,6 @@ impl Elaborator {
         Ok(seal(key, salt, &stamp, &e.out.deps, &body.bytes))
     }
 
-    /// Replays the record `bytes` for `pending`'s component, whose
-    /// statements were just checked: its diagnostics. On any problem,
-    /// nothing has changed.
     /// Whether the record `bytes` passes every check
     /// [`Self::replay_proof_record`] makes before it admits anything.
     fn proof_record_holds(&self, pending: &ProofPending, bytes: &[u8], salt: [u8; 16]) -> bool {
@@ -942,6 +940,12 @@ impl Elaborator {
             && self.read_proof_record(pending, &deps, body).is_ok()
     }
 
+    /// Replays the record `bytes` for `pending`'s component, whose
+    /// statements were just checked: its diagnostics. On a problem found
+    /// before admission, or a refusal of a helper, nothing has changed; the
+    /// statements' group is admitted last, and the kernel refusing it (a
+    /// cancellation, or a record the checks here passed but the kernel's
+    /// structural ones don't) leaves its members failed.
     fn replay_proof_record(
         &mut self,
         pending: &ProofPending,
@@ -1168,8 +1172,9 @@ impl Elaborator {
         let files = &self.unit.module.files;
         let mut imports = Vec::new();
         for _ in 0..body.count()? {
-            let Some(Some(file)) = files.get(body.r.usize()?).map(|f| f.id) else {
-                return bad("an import in a file out of range");
+            let name = body.r.string()?;
+            let Some(file) = files.iter().find(|f| f.name == name).and_then(|f| f.id) else {
+                return bad("an import in a file not in the namespace");
             };
             let start = body.r.u32()?;
             let end = body.r.u32()?;
@@ -1238,7 +1243,11 @@ impl Elaborator {
 
     /// Declares the record's helpers and admits every proof, in an order
     /// where what each group's bodies name of the record is admitted first,
-    /// through the kernel's trusted admission.
+    /// through the kernel's trusted admission. The order is worked out
+    /// before the kernel is called ([`admission_order`]), and the statements'
+    /// groups come last: a statement is older than the caller's mark, so
+    /// its body, once admitted, can't be undone, and a refusal before that
+    /// leaves only helpers, which the mark removes.
     fn admit_proof_record(&mut self, pending: &ProofPending, defs: &[RecordDef]) -> Read<()> {
         let base = pending.base.0;
         let refused = |d: Diagnostic| {
@@ -1251,93 +1260,207 @@ impl Elaborator {
         };
         // What checking the statements made final already (a `match`
         // lifted out of one) is the session's own.
-        let mut declared: Vec<bool> = (0..defs.len()).map(|k| k < pending.statements).collect();
-        let mut done: Vec<bool> = (0..defs.len())
+        let done: Vec<bool> = (0..defs.len())
             .map(|k| {
                 k < pending.statements && self.kernel.def(DefId(base + k)).state() == State::Final
             })
             .collect();
-        // One helper's type may name another (`%match1` in `%match2`'s
-        // type, say), and a trusted declaration only accepts a type that
-        // names finished definitions, so declare and admit them in
-        // dependency order rather than all the types first.
-        loop {
-            let mut progress = false;
-            for (k, def) in defs.iter().enumerate().skip(pending.statements) {
-                if declared[k] {
-                    continue;
+        for step in admission_order(base, pending.statements, defs, done)? {
+            match step {
+                Step::Declare(k) => {
+                    let def = &defs[k];
+                    let id = self
+                        .kernel_op(|g| {
+                            kernel::admit_trusted_def(
+                                g,
+                                &def.name,
+                                &def.path,
+                                &def.ty,
+                                def.theorem,
+                                def.span,
+                            )
+                        })
+                        .map_err(refused)?;
+                    if id.0 != base + k {
+                        return bad("a helper declared out of order");
+                    }
                 }
-                let mut ready = true;
-                codec::references(
-                    &def.ty,
-                    &mut |id| {
-                        if id.0 >= base {
-                            let j = id.0 - base;
-                            ready &= done[j];
-                        }
-                    },
-                    &mut |_| {},
-                );
-                if !ready {
-                    continue;
+                Step::Admit(k) => {
+                    let members: Vec<(DefId, Term)> = (defs[k].group.iter())
+                        .map(|&m| (DefId(base + m), defs[m].body.clone()))
+                        .collect();
+                    self.kernel_op(|g| kernel::admit_trusted_group(g, &members))
+                        .map_err(refused)?;
                 }
-                let id = self
-                    .kernel_op(|g| {
-                        kernel::admit_trusted_def(
-                            g,
-                            &def.name,
-                            &def.path,
-                            &def.ty,
-                            def.theorem,
-                            def.span,
-                        )
-                    })
-                    .map_err(refused)?;
-                if id.0 != base + k {
-                    return bad("a helper declared out of order");
-                }
-                declared[k] = true;
-                progress = true;
-            }
-            for (k, def) in defs.iter().enumerate() {
-                if done[k] || def.group[0] != k || !def.group.iter().all(|&m| declared[m]) {
-                    continue;
-                }
-                if def.group.iter().any(|&m| defs[m].group != def.group) {
-                    return bad("members disagree about their group");
-                }
-                let mut ready = true;
-                for &m in &def.group {
-                    codec::references(
-                        &defs[m].body,
-                        &mut |id| {
-                            if id.0 >= base {
-                                let j = id.0 - base;
-                                ready &= done[j] || def.group.contains(&j);
-                            }
-                        },
-                        &mut |_| {},
-                    );
-                }
-                if !ready {
-                    continue;
-                }
-                let members: Vec<(DefId, Term)> = (def.group.iter())
-                    .map(|&m| (DefId(base + m), defs[m].body.clone()))
-                    .collect();
-                self.kernel_op(|g| kernel::admit_trusted_group(g, &members))
-                    .map_err(refused)?;
-                for &m in &def.group {
-                    done[m] = true;
-                }
-                progress = true;
-            }
-            if done.iter().all(|d| *d) {
-                return Ok(());
-            }
-            if !progress {
-                return bad("groups that can't be ordered");
             }
         }
+        Ok(())
+    }
+}
+
+/// A step of a proof record's admission.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Step {
+    /// Declare helper `k` (its type).
+    Declare(usize),
+    /// Admit the group whose first member is `k`.
+    Admit(usize),
+}
+
+/// The order a proof record's definitions `defs` (numbered from `base`,
+/// the first `statements` of them declared already, `done` those final
+/// already) are declared and admitted in, worked out with no kernel
+/// calls. One helper's type may name another (`%match1` in `%match2`'s
+/// type, say), and a trusted declaration only accepts a type that names
+/// finished definitions, so helpers are declared and admitted in
+/// dependency order rather than all the types first; but always in id
+/// order, since the kernel gives each the next id. Every helper's group
+/// comes before the statements' groups, and there is at most one of
+/// those: a record that can't be ordered so is refused.
+fn admission_order(
+    base: usize,
+    statements: usize,
+    defs: &[RecordDef],
+    mut done: Vec<bool>,
+) -> Read<Vec<Step>> {
+    let mut declared: Vec<bool> = (0..defs.len()).map(|k| k < statements).collect();
+    let mut steps = Vec::new();
+    let names_done = |term: &Term, done: &[bool], allowed: &[usize]| {
+        let mut ready = true;
+        codec::references(
+            term,
+            &mut |id| {
+                if id.0 >= base {
+                    let j = id.0 - base;
+                    ready &= done.get(j).copied().unwrap_or(false) || allowed.contains(&j);
+                }
+            },
+            &mut |_| {},
+        );
+        ready
+    };
+    let group_ready = |k: usize, done: &[bool], declared: &[bool]| -> Read<bool> {
+        let def = &defs[k];
+        if done[k] || def.group.first() != Some(&k) {
+            return Ok(false);
+        }
+        if def
+            .group
+            .iter()
+            .any(|&m| m >= defs.len() || defs[m].group != def.group)
+        {
+            return bad("members disagree about their group");
+        }
+        Ok(def.group.iter().all(|&m| declared[m])
+            && (def.group.iter()).all(|&m| names_done(&defs[m].body, done, &def.group)))
+    };
+    // The helpers, declared in id order, each group admitted once it can be.
+    let mut next = statements;
+    loop {
+        let mut progress = false;
+        while next < defs.len() && names_done(&defs[next].ty, &done, &[]) {
+            steps.push(Step::Declare(next));
+            declared[next] = true;
+            next += 1;
+            progress = true;
+        }
+        for (k, def) in defs.iter().enumerate().skip(statements) {
+            if def.group.iter().any(|&m| m < statements) || !group_ready(k, &done, &declared)? {
+                continue;
+            }
+            steps.push(Step::Admit(k));
+            for &m in &def.group {
+                done[m] = true;
+            }
+            progress = true;
+        }
+        if !progress {
+            break;
+        }
+    }
+    // Then the statements' group, last.
+    let left: Vec<usize> = (0..defs.len())
+        .filter(|&k| !done[k] && defs[k].group.first() == Some(&k))
+        .collect();
+    match left[..] {
+        [] => {}
+        [k] if defs[k].group.iter().any(|&m| m < statements)
+            && group_ready(k, &done, &declared)? =>
+        {
+            steps.push(Step::Admit(k));
+            for &m in &defs[k].group {
+                done[m] = true;
+            }
+        }
+        _ => return bad("groups that can't be ordered with the statements last"),
+    }
+    if !done.iter().all(|d| *d) {
+        return bad("groups that can't be ordered");
+    }
+    Ok(steps)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use stitchwort_core::term::Icit;
+
+    /// A definition of a record numbered from 10, whose type names `ty`
+    /// and body names `body` (by number), in group `group`.
+    fn def(ty: &[usize], body: &[usize], group: &[usize]) -> RecordDef {
+        let naming = |ks: &[usize]| {
+            (ks.iter()).fold(Term::Sort(Sort::Prop), |t, &k| {
+                Term::App(
+                    Rc::new(t),
+                    Rc::new(Term::Def(DefId(10 + k))),
+                    Icit::Explicit,
+                )
+            })
+        };
+        RecordDef {
+            name: "d".into(),
+            path: "P.d".into(),
+            theorem: true,
+            span: Span::NOWHERE,
+            ty: naming(ty),
+            body: naming(body),
+            group: group.to_vec(),
+            hash: None,
+        }
+    }
+
+    /// Helpers `1`, `2` (whose type names `1`) and `3`, after statement
+    /// `0`: declared in id order, `2` after `1`'s group, and the
+    /// statement's group last (SW-6413). Before, `3` was declared while
+    /// `2` waited, at `2`'s id.
+    #[test]
+    fn helpers_are_declared_in_id_order_and_statements_admitted_last() {
+        let defs = [
+            def(&[], &[1, 2, 3], &[0]),
+            def(&[], &[], &[1]),
+            def(&[1], &[], &[2]),
+            def(&[], &[], &[3]),
+        ];
+        let order = admission_order(10, 1, &defs, vec![false; 4]).expect("ordered");
+        assert_eq!(
+            order,
+            [
+                Step::Declare(1),
+                Step::Admit(1),
+                Step::Declare(2),
+                Step::Declare(3),
+                Step::Admit(2),
+                Step::Admit(3),
+                Step::Admit(0),
+            ]
+        );
+    }
+
+    /// A helper whose proof needs the statement's can't come before it,
+    /// and the statement can't be undone once admitted: refused.
+    #[test]
+    fn a_helper_needing_the_statement_is_refused() {
+        let defs = [def(&[], &[1], &[0]), def(&[], &[0], &[1])];
+        assert!(admission_order(10, 1, &defs, vec![false; 2]).is_err());
     }
 }

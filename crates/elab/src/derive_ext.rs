@@ -94,8 +94,7 @@ impl Elaborator {
         let Some(item) = self.unit.module.item else {
             return false;
         };
-        let wanted = format!("{}.ext", self.unit.module.items[item].name);
-        self.unit.module.items.iter().any(|i| i.name == wanted)
+        self.module_declares(&format!("{}.ext", self.unit.module.items[item].name))
     }
 
     /// The signature and the equation of `T.ext`.
