@@ -36866,17 +36866,17 @@
     {
       "id": 5551,
       "title": "Lint hint L-FOLD (like L-COMPOSE, with --fix): a recursive definition over a list that is a fold. Left: '| [] => acc | [x, ..xs] => f (g acc x) xs' → xs.foldLeft acc g; right: '| [] => z | [x, ..xs] => g x (f xs)' → xs.foldRight z g (check std's argument order); prefer sumBy/map/all/any/count where one fits. A hint, not a warning; the fix proved equal as L-COMPOSE's is, noting the hash change and uses of f.eqN / match induct f",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5551",
       "labels": [
         "kind:feature",
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Matt's idea via the AoC session, 2 Dec 2026: AoC 2026 day 2's simulateRobot was program.foldLeft position nextOf (21c3bdc83; proofs unchanged). A rough scan finds ~20 left-fold shapes: aoc 2021 d10 completionTotal, 2021 d16 versionSum, 2024 d21 cost/lastFrom; std NonEmptyList.reverseOnto/lastFrom, List.runsCount, List.mergeRuns, Text.wordsFrom, Map.Spec.lastOr; tools/fmt lastArg, lastToken, shapesLast, lastTrails, bumpAll (some false matches; right folds not counted). Std helpers may be recursive on purpose for proofs: judge each. User-visible (a new lint): guide and docs/codes entry.",
+      "body": "Matt's idea via the AoC session, 2 Dec 2026: AoC 2026 day 2's simulateRobot was program.foldLeft position nextOf (21c3bdc83; proofs unchanged). A rough scan finds ~20 left-fold shapes: aoc 2021 d10 completionTotal, 2021 d16 versionSum, 2024 d21 cost/lastFrom; std NonEmptyList.reverseOnto/lastFrom, List.runsCount, List.mergeRuns, Text.wordsFrom, Map.Spec.lastOr; tools/fmt lastArg, lastToken, shapesLast, lastTrails, bumpAll (some false matches; right folds not counted). Std helpers may be recursive on purpose for proofs: judge each. User-visible (a new lint): guide and docs/codes entry.\n\n10 Dec 16:11: Opus lane started (est. 40 min). Category 1 hints (Matt, 10 Dec: 'start lanes to work through your category 1'): SW-5551, then a batch SW-6064/6069/5758/5655, then SW-6065/5881.",
       "created": "2026-12-02",
-      "updated": "2026-12-02",
+      "updated": "2026-12-10",
       "commits": []
     },
     {
