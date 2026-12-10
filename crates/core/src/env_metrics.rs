@@ -15,6 +15,9 @@ const BUCKETS: usize = EXACT + 5;
 
 static EXTENDED: [AtomicU64; BUCKETS] = [const { AtomicU64::new(0) }; BUCKETS];
 static UNSHARED: [AtomicU64; BUCKETS] = [const { AtomicU64::new(0) }; BUCKETS];
+/// The values copied into new environments: the sum of the lengths
+/// extended.
+static COPIED: AtomicU64 = AtomicU64::new(0);
 
 /// 0 before the variable is read, then 1 for off and 2 for on: one relaxed
 /// load on the evaluator's path when off.
@@ -27,6 +30,21 @@ pub fn on() -> bool {
         0 => read_variable(),
         state => state == 2,
     }
+}
+
+/// Turns the counters on whatever the variable says: for a test that
+/// measures [`values_copied`].
+pub fn turn_on() {
+    STATE.store(2, Relaxed);
+}
+
+/// The values copied into new environments so far, while the counters were
+/// on: a measure of the evaluator's copying that, unlike time, is the same
+/// on every run. Extending an environment of `n` values copies `n`, so
+/// opening a chain of `n` binders one closure at a time copies about
+/// `n²/2`.
+pub fn values_copied() -> u64 {
+    COPIED.load(Relaxed)
 }
 
 #[cold]
@@ -64,6 +82,7 @@ fn label(bucket: usize) -> String {
 pub fn record(len: usize, unshared: bool) {
     let b = bucket(len);
     EXTENDED[b].fetch_add(1, Relaxed);
+    COPIED.fetch_add(len as u64, Relaxed);
     if unshared {
         UNSHARED[b].fetch_add(1, Relaxed);
     }

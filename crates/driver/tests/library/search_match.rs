@@ -804,26 +804,59 @@ def loopCount (n: Nat): {Partial} Nat :=
     }
 }
 
-/// A pattern that is a long chain of arrows is searched in a time that
-/// grows slowly with its length (SW-4969). Opening its binders once per
-/// candidate, and printing it with a walk of the rest of the chain at every
-/// link, were each quadratic in the chain: 10,000 arrows ran past 100 s.
-#[test]
-fn a_long_chain_of_arrows_is_searched_promptly() {
-    const ARROWS: usize = 2000;
-    let source: String = (0..30)
+/// The values the evaluator copies into closure environments while
+/// searching for a chain of `arrows` arrows, in a file of `defs` two-place
+/// functions. Counted over the whole process, so it relies on nextest
+/// running each test in a process of its own.
+fn values_copied_searching_a_chain(arrows: usize, defs: usize) -> u64 {
+    let source: String = (0..defs)
         .map(|i| format!("def f{i} (a: Nat) (b: Nat): Nat := a\n\n"))
         .collect();
-    let query = vec!["Nat"; ARROWS].join(" → ");
-    let started = std::time::Instant::now();
+    let query = vec!["Nat"; arrows].join(" → ");
     with_session(STACK, Session::for_stack, |session| {
         session.load("chain.sw", &source).expect("the file checks");
+        stitchwort_core::env_metrics::turn_on();
+        let before = stitchwort_core::env_metrics::values_copied();
         let outcome = session.search(&query, &Options::default(), &Scope::File);
         assert!(outcome.is_ok() || outcome.is_err_and(|d| d.code.starts_with("E-")));
-    });
-    let took = started.elapsed();
+        stitchwort_core::env_metrics::values_copied() - before
+    })
+}
+
+/// A pattern that is a long chain of arrows is opened a fixed number of
+/// times, not once per candidate (SW-4969). Opening its `n` binders one
+/// closure at a time copies about `n²/2` values, so opening it per
+/// candidate multiplied that by the candidates: 10,000 arrows ran past
+/// 100 s. Measured in values copied rather than seconds, so a loaded
+/// machine can't fail it (SW-6471). The search is still quadratic in the
+/// chain, the same with or without the file's candidates: about 92
+/// openings' worth, 46 M values at 1,000 arrows, 4.0 times that at twice
+/// the arrows. The guards: under 150 openings in all, 30 more candidates
+/// adding less than one, and doubling the chain multiplying the copying by
+/// under 4.5. It doesn't see the printer's walks, which copy no
+/// environments.
+#[test]
+fn a_long_chain_of_arrows_is_searched_promptly() {
+    const ARROWS: usize = 1000;
+    let one_opening = (ARROWS * ARROWS / 2) as u64;
+    let alone = values_copied_searching_a_chain(ARROWS, 0);
+    let with_candidates = values_copied_searching_a_chain(ARROWS, 30);
+    let half = values_copied_searching_a_chain(ARROWS / 2, 30);
+    println!(
+        "{ARROWS} arrows: {alone} values copied alone, {with_candidates} with 30 candidates; {half} at {} arrows",
+        ARROWS / 2
+    );
     assert!(
-        took < std::time::Duration::from_secs(10),
-        "{ARROWS} arrows took {took:?}"
+        alone < 150 * one_opening,
+        "{ARROWS} arrows copied {alone} values, over 150 openings of the chain (92 after SW-4969)"
+    );
+    assert!(
+        with_candidates.saturating_sub(alone) < one_opening,
+        "30 candidates copied {} more values than none, over one opening of the chain ({one_opening})",
+        with_candidates.saturating_sub(alone)
+    );
+    assert!(
+        with_candidates < 9 * half / 2,
+        "doubling the chain to {ARROWS} arrows took the values copied from {half} to {with_candidates}: more than quadratic"
     );
 }
