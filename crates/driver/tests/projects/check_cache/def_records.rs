@@ -161,6 +161,38 @@ fn an_edited_instance_elaborates_what_searched_for_it() {
     clean(&dir, &cache);
 }
 
+/// What a recursive definition elaborates holds positions in the core's
+/// text (its generated code is the core's), which are written as
+/// references to it; the record replays like any other.
+const RECURSIVE: &str = "namespace P.A
+
+def valueAt [auto eq: DecEq k] (fallback: v): (keys: List k) → (values: List v) → (key: k) → v
+  | [key, .._], [value, .._], key => value
+  | [_, ..rest], [_, ..values], key => valueAt fallback rest values key
+  | _, _, _ => fallback
+
+def other (n: Nat): Nat := n + 1
+
+test \"at\" := valueAt 0 [1, 2] [10, 20] 2 == 20
+";
+
+/// A component whose record holds a position in another file (the core's)
+/// is recorded, and an edit it doesn't read replays it (SW-6403). Before,
+/// the record was refused and the definition elaborated on every edit.
+#[test]
+fn a_recursive_definition_records_a_position_in_another_file() {
+    let dir = project("def-foreign", RECURSIVE);
+    let cache = temp_dir("def-foreign-cache");
+    let cold = checked(&dir, &cache);
+    assert_eq!(defs(&cold), (0, 3, 3), "{cold:?}");
+    assert_eq!(cold.def_uncacheable, 0, "{cold:?}");
+    write_file(&dir, "src/P/A.sw", &RECURSIVE.replace("n + 1", "1 + n"));
+    let warm = checked(&dir, &cache);
+    assert_eq!(defs(&warm), (2, 1, 1), "{warm:?}");
+    assert_verifies(&dir, &cache);
+    clean(&dir, &cache);
+}
+
 /// A recursive theorem, which no proof record takes, has a definition
 /// record: an edit it doesn't read replays it.
 #[test]

@@ -128,7 +128,7 @@ use stitchwort_syntax::ast::Decl;
 
 /// Part of every record's key: a change to what a record holds or how it
 /// is written bumps it.
-const RECORD_FORMAT: u32 = 3;
+const RECORD_FORMAT: u32 = 4;
 
 /// The prefix of a proof record's unit, before its first theorem's path.
 pub const UNIT_PREFIX: &str = "pr.";
@@ -730,6 +730,7 @@ impl Elaborator {
                 span_bytes: 0,
                 stage: None,
                 origin: Some(pending.origin),
+                foreign_spans: false,
             },
             terms: TermWriter::default(),
             w: Writer::default(),

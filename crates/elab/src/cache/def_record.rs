@@ -38,9 +38,11 @@
 //! which item declared each definition, the import items its lookups
 //! used, its warnings with the item each is about, the files it
 //! `include`d and the questions it asked of the project's namespace list.
-//! Declarations outside it are named by path and interface hash; every
-//! position is measured from the component's start, and one outside its
-//! text can't be written.
+//! Declarations outside it are named by path and interface hash; a
+//! position is measured from the component's start, or, one in a file the
+//! record names (a library file, such as the core, or one it included,
+//! whose text it keeps a hash of), written as a reference to that file. A
+//! position in any other file can't be written.
 //!
 //! A record is written only for a component that checked (no error, no
 //! open goal, not relying on one), never for an error (D4022), and not
@@ -75,7 +77,7 @@ use stitchwort_syntax::ast::Decl;
 
 /// Part of every definition record's key: a change to what a record holds
 /// or how it is written bumps it.
-const DEF_RECORD_FORMAT: u32 = 1;
+const DEF_RECORD_FORMAT: u32 = 2;
 
 /// The prefix of a definition record's unit, before its namespace.
 pub const UNIT_PREFIX: &str = "dr.";
@@ -701,6 +703,9 @@ impl Elaborator {
             .map(|(id, name)| (name, id))
             .collect();
         let mut head = self.read_head(body, &file_ids)?;
+        // The files it holds positions outside its text in (its own
+        // aside) must be as they were, or a position may have moved.
+        self.foreign_files_unchanged(&head)?;
         let pre = std::mem::take(&mut head.pre);
         if !pre.needs.files.is_empty()
             || !pre.needs.dots.is_empty()
