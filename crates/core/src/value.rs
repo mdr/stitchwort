@@ -7398,6 +7398,14 @@ fn call_tree(g: &Ev, value: &Value) -> (Rc<Term>, Vec<Value>, bool) {
     (Term::peel_lams_rc(body, def.arity), args, eta_held(g, *id))
 }
 
+/// `term` without its source locations and annotations.
+fn strip_ann(term: &Term) -> &Term {
+    match term.strip_loc() {
+        Term::Ann(inner, _) => strip_ann(inner),
+        other => other,
+    }
+}
+
 /// Whether `term` has a `case` in it: evaluating it would run one outside
 /// a definition's case tree, where a stuck one is a bug.
 fn has_case_inside(term: &Term) -> bool {
@@ -7415,12 +7423,52 @@ fn walk_open(g: &Ev, tree: Rc<Term>, env: Vec<Value>, held: bool) -> Result<(Tre
         let TreeEnd::Leaf(term, env) = &end else {
             return Ok((end, held));
         };
-        // A `match` helper inlined where it was called: `(x => case x …) a`.
+        // An annotation, which only the checker reads.
+        if let Term::Ann(inner, _) = term.strip_loc() {
+            end = TreeEnd::Leaf(inner.clone(), env.clone());
+            continue;
+        }
         let (head, args) = term.spine();
+        // `bind (Done v) next` is `next v`, and `bind (let x := e; Done v)
+        // next` is `let x := e; next v` with `x` replaced: how a call whose
+        // row is open in a definition with abilities is read as a
+        // computation.
+        if let Term::Def(id) = head
+            && g.env.registry().is_def(Builtin::Bind, *id)
+            && let [_, _, _, _, comp, next] = args.as_slice()
+        {
+            let done = |t: &Term| match strip_ann(t) {
+                Term::Ctor(d, 0, fields)
+                    if fields.len() == 1 && g.env.registry().is_data(Builtin::Comp, *d) =>
+                {
+                    Some(fields[0].clone())
+                }
+                _ => None,
+            };
+            let apply = |next: &Term, value: Rc<Term>| {
+                Term::App(Rc::new(next.clone()), value, Icit::Explicit)
+            };
+            let applied = match strip_ann(comp) {
+                Term::Let(_, _, value, body, _, _) => match done(body) {
+                    Some(result) => {
+                        let call = Term::App(Rc::new(next.shift(g, 1, 0)?), result, Icit::Explicit);
+                        let_body(g, &call, value).map(|t| (*t).clone())
+                    }
+                    None => None,
+                },
+                other => done(other).map(|result| apply(next, result)),
+            };
+            if let Some(applied) = applied {
+                end = TreeEnd::Leaf(Rc::new(applied), env.clone());
+                continue;
+            }
+        }
+        // A `match` helper inlined where it was called: `(x => case x …) a`,
+        // or a lambda that goes on to apply one.
         if let Term::Lam(..) = head
             && !args.is_empty()
             && head.count_lams() >= args.len()
-            && let Term::Case(..) = head.peel_lams(args.len())
+            && let Term::Case(..) | Term::App(..) = head.peel_lams(args.len()).strip_loc()
         {
             let mut inner = env.clone();
             for arg in &args {
@@ -7446,6 +7494,97 @@ fn walk_open(g: &Ev, tree: Rc<Term>, env: Vec<Value>, held: bool) -> Result<(Tre
     }
 }
 
+/// The value of `Done value`.
+fn done_value(g: &Ev, term: &Term) -> Option<Rc<Term>> {
+    match strip_ann(term) {
+        Term::Ctor(d, 0, fields)
+            if fields.len() == 1 && g.env.registry().is_data(Builtin::Comp, *d) =>
+        {
+            Some(fields[0].clone())
+        }
+        _ => None,
+    }
+}
+
+/// `body` with `value` for its bound variable, where the variable is
+/// never a `match`'s scrutinee (which only a variable can replace).
+fn let_body(g: &Ev, body: &Term, value: &Term) -> Option<Rc<Term>> {
+    let scrutinised = body.subterms().any(|(t, binders)| match t {
+        Term::Case(ix, ..) | Term::NumCase(ix, ..) => *ix == binders,
+        _ => false,
+    });
+    if scrutinised && !matches!(value.strip_loc(), Term::Var(_)) {
+        return None;
+    }
+    body.instantiate(g, value).ok().map(Rc::new)
+}
+
+/// `term` with a `Done` taken off its result, if every way it can finish
+/// is a `Done`: `Done e` is `e`, a `case` has it taken off each branch, a
+/// `let` is substituted, a lifted helper applied to `args` more arguments
+/// has it taken off the helper's own body (a beta step moves the `Done` out
+/// of the call), and `bind (Done v) next`, or `bind (let x := e; Done v)
+/// next`, is `next v`: how a call whose row is open is read in a
+/// definition with abilities.
+fn strip_done(g: &Ev, term: &Rc<Term>, args: usize) -> Option<Rc<Term>> {
+    // Substituting a `let` can grow the term, so each step is budgeted; out
+    // of budget, the bodies are compared as they are.
+    g.machine.budget.step().ok()?;
+    let node = Term::strip_loc_rc(term);
+    match &*node {
+        Term::Ctor(..) if args == 0 => done_value(g, &node),
+        Term::Case(ix, d, branches) if args == 0 => {
+            let mut out = Vec::with_capacity(branches.len());
+            for branch in branches.iter() {
+                let body = match &branch.body {
+                    Some(body) => Some(strip_done(g, body, 0)?),
+                    None => None,
+                };
+                out.push(Branch {
+                    names: branch.names.clone(),
+                    body,
+                });
+            }
+            Some(Rc::new(Term::Case(*ix, *d, out.into())))
+        }
+        Term::Let(_, _, value, body, _, _) if args == 0 => {
+            strip_done(g, &let_body(g, body, value)?, 0)
+        }
+        Term::Ann(inner, _) => strip_done(g, inner, args),
+        Term::App(f, a, icit) => {
+            if args == 0
+                && let (Term::Def(id), spine) = node.spine()
+                && g.env.registry().is_def(Builtin::Bind, *id)
+                && let [_, _, _, _, comp, next] = spine.as_slice()
+            {
+                let next = Rc::new((*next).clone());
+                let applied = match strip_ann(comp) {
+                    Term::Let(_, _, value, body, _, _) => {
+                        let result = done_value(g, body)?;
+                        let call =
+                            Term::App(Rc::new(next.shift(g, 1, 0).ok()?), result, Icit::Explicit);
+                        let_body(g, &call, value)?
+                    }
+                    other => Rc::new(Term::App(next, done_value(g, other)?, Icit::Explicit)),
+                };
+                return strip_done(g, &applied, 0);
+            }
+            Some(Rc::new(Term::App(
+                strip_done(g, f, args + 1)?,
+                a.clone(),
+                *icit,
+            )))
+        }
+        Term::Lam(name, icit, body, mark) if args > 0 => Some(Rc::new(Term::Lam(
+            name.clone(),
+            *icit,
+            strip_done(g, body, args - 1)?,
+            *mark,
+        ))),
+        _ => None,
+    }
+}
+
 /// Whether two bodies under `k` parameters are convertible where either has
 /// a `case` on a parameter, which evaluation alone can't run (it is stuck
 /// outside a definition): the case trees are walked side by side as
@@ -7460,13 +7599,16 @@ pub fn conv_open_bodies(g: &Ev, k: usize, a: &Rc<Term>, b: &Rc<Term>) -> Result<
         .map(|i| Value::var_marked(i, ProofMark::Unknown))
         .collect();
     let same = |level: usize, x: &Value, y: &Value| conv(g, level, x, y);
-    let mut pending = vec![(
-        level,
-        Term::peel_lams_rc(a, k),
-        env.clone(),
-        Term::peel_lams_rc(b, k),
-        env,
-    )];
+    let (a, b) = (Term::peel_lams_rc(a, k), Term::peel_lams_rc(b, k));
+    // In a definition with an ability row both bodies are a `Done` of
+    // their result, which on one side is a case tree's leaves and on the
+    // other a library call; `Done` is injective, so they are compared
+    // beneath it, where each side's own tree can be walked.
+    let (a, b) = match (strip_done(g, &a, 0), strip_done(g, &b, 0)) {
+        (Some(a), Some(b)) => (a, b),
+        _ => (a, b),
+    };
+    let mut pending = vec![(level, a, env.clone(), b, env)];
     while let Some((level, t1, e1, t2, e2)) = pending.pop() {
         match (
             walk_open(g, t1, e1, false)?.0,
