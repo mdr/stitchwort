@@ -775,11 +775,11 @@ enum Command {
     /// and those they use), or the whole project's. A target that matches
     /// no tests is a warning and a failure
     Test {
-        /// A file, or a namespace of the project
-        target: Option<String>,
-        /// More namespaces of the project, tested in the same run (with
-        /// `target`, which must then be a namespace too)
-        more: Vec<String>,
+        /// Files (a name ending in `.sw`, or with a `/`), or namespaces of
+        /// the project, each with every namespace under it (all of them if
+        /// none are named); not both. Each target's tests run, and the
+        /// command fails if any target fails
+        targets: Vec<String>,
         /// Make an open goal (`?`) an error, so a check with one fails. By
         /// default an open goal is a warning (D3817); `check: open-goals:
         /// error` in `stitchwort.yaml` does the same for a project. Only
@@ -826,7 +826,7 @@ enum Command {
         /// "column", "message", "failure"?}]}`
         #[arg(long)]
         json: bool,
-        /// The target is a standard library file or folder, not a
+        /// The targets are standard library files or folders, not a
         /// project's: `Nat/Arith.sw`, `Nat` or `Std.Nat.Arith`. Runs the
         /// `test`s declared in those files only (not those of the files
         /// they need), on the reference evaluator, after checking them in
@@ -835,7 +835,7 @@ enum Command {
         /// `--only` and `--json`
         #[arg(
             long,
-            requires = "target",
+            requires = "targets",
             conflicts_with_all = ["project", "reference", "machine", "native", "verify_cache"]
         )]
         std: bool,
@@ -1818,8 +1818,7 @@ fn assume_std_for_library_paths(cli: &mut Cli) {
             *std = true;
         }
         Command::Test {
-            target: Some(target),
-            more,
+            targets,
             std,
             project: None,
             reference: false,
@@ -1827,12 +1826,23 @@ fn assume_std_for_library_paths(cli: &mut Cli) {
             native: false,
             verify_cache: false,
             ..
-        } if !*std && more.is_empty() => {
-            let Some(relative) = library_relative_path(&root, library, target) else {
+        } if !*std && !targets.is_empty() => {
+            let Some(relatives) = targets
+                .iter()
+                .map(|target| library_relative_path(&root, library, target))
+                .collect::<Option<Vec<_>>>()
+            else {
                 return;
             };
-            eprintln!("note: {relative} is in the standard library; testing it as --std");
-            *target = relative;
+            if let [relative] = relatives.as_slice() {
+                eprintln!("note: {relative} is in the standard library; testing it as --std");
+            } else {
+                eprintln!(
+                    "note: {} files are in the standard library; testing them as --std",
+                    relatives.len()
+                );
+            }
+            *targets = relatives;
             *std = true;
         }
         _ => {}
@@ -1993,21 +2003,20 @@ fn run(mut cli: Cli) -> ExitCode {
             }
         },
         Command::Test {
-            target,
+            targets,
             only,
             json,
             std: true,
             ..
         } => test_std(
-            target.as_deref().unwrap_or_default(),
+            &targets,
             &TestOutput {
                 only: only.as_deref(),
                 json,
             },
         ),
         Command::Test {
-            target,
-            more,
+            targets,
             cache,
             project,
             reference,
@@ -2020,7 +2029,7 @@ fn run(mut cli: Cli) -> ExitCode {
             std: false,
             strict: _,
         } => test(
-            &target.into_iter().chain(more).collect::<Vec<_>>(),
+            &targets,
             &cache,
             project.as_deref(),
             reference,
@@ -4134,15 +4143,33 @@ fn test(
             })
         };
     // A file target that is a source file of a project is tested in the
-    // project (SW-3390); a file on its own stays file mode.
-    if let Some(file) = target
-        .into_iter()
-        .chain(more.iter().map(String::as_str))
-        .find(|t| is_file_target(t))
-        .filter(|_| !more.is_empty())
-    {
-        eprintln!("error: several targets must be namespaces, and `{file}` is a file");
+    // project (SW-3390); a file on its own stays file mode. Several files
+    // are tested one after another, each in a session of its own, as
+    // `check` does; the command fails if any of them fails.
+    let files = targets.iter().filter(|t| is_file_target(t)).count();
+    if files > 0 && files < targets.len() {
+        eprintln!("error: give either files or names in the project, not both");
         return ExitCode::FAILURE;
+    }
+    if files > 1 {
+        let mut ok = true;
+        for target in targets {
+            let code = test(
+                std::slice::from_ref(target),
+                cache,
+                project,
+                reference,
+                native,
+                verify_cache,
+                output,
+            );
+            ok &= code == ExitCode::SUCCESS;
+        }
+        return if ok {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
     }
     let mut project_file = None;
     if let Some(file) = target.filter(|t| is_file_target(t)) {
@@ -4298,10 +4325,10 @@ fn test(
 /// without the check cache (it skips a file's tests), which the tests of
 /// library files need.
 #[inline(never)]
-fn test_std(target: &str, output: &TestOutput) -> ExitCode {
+fn test_std(targets: &[String], output: &TestOutput) -> ExitCode {
     let mut session = new_session(false);
     session.elab.options.library_tests = true;
-    let files = match session.elab.check_library_targets(&[target.to_string()]) {
+    let files = match session.elab.check_library_targets(targets) {
         Ok(files) => files,
         Err(diagnostics) => {
             report(&session.sources, &diagnostics);
@@ -4320,7 +4347,7 @@ fn test_std(target: &str, output: &TestOutput) -> ExitCode {
     if results.is_empty() {
         match output.only {
             Some(name) => eprintln!("warning: no test is called '{name}'"),
-            None => eprintln!("warning: no tests in '{target}'"),
+            None => eprintln!("warning: no tests in '{}'", targets.join(", ")),
         }
         return ExitCode::FAILURE;
     }

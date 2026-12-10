@@ -12,12 +12,14 @@
 //! Exit status: 0 done, or nothing to fix; 1 a problem no fix accounts for
 //! (nothing written); 2 refused or not understood.
 
-use std::path::Path;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use serde_json::{Value, json};
+use stitchwort_cli::project::DiskFiles;
 use stitchwort_driver::lint_fix::{self, FixError, Fixed, Report, Selection};
-use stitchwort_driver::live::{Progress, Scope};
+use stitchwort_driver::live::{LiveProject, Progress, Scope};
 
 use super::CacheArgs;
 
@@ -68,6 +70,111 @@ pub(super) fn selection(only: &[String]) -> Result<Selection, String> {
     }
 }
 
+/// Whether every target is a file and there is no project to open: a lone
+/// file works as it does for `lint` and `check`, which read it on its own
+/// rather than refusing it for want of a `stitchwort.yaml`. A `--project`
+/// still asks for the project, and its error if it has none.
+fn lone_files(args: &Args) -> bool {
+    if args.project.is_some() || args.targets.is_empty() {
+        return false;
+    }
+    if !args.targets.iter().all(|target| is_file(target)) {
+        return false;
+    }
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    stitchwort_cli::project::find_project(&cwd).is_none()
+}
+
+/// The files `args` names as a project of their own: no `stitchwort.yaml`,
+/// so a check of them is a check of those files and the library. A file
+/// without a namespace line gets one (`LiveProject` is a project's, whose
+/// files declare theirs), and the names of those files are returned so the
+/// prefix is taken off again before anything is reported or written.
+fn lone_project(
+    args: &Args,
+) -> Result<(super::Project, LiveProject, BTreeSet<String>), Vec<String>> {
+    let mut paths = Vec::new();
+    for target in args.targets {
+        let path = PathBuf::from(target);
+        let canonical = path
+            .canonicalize()
+            .map_err(|e| vec![format!("can't read {target}: {e}")])?;
+        if !canonical.is_file() {
+            return Err(vec![format!("{target} is not a file")]);
+        }
+        paths.push(canonical);
+    }
+    let Some(first) = paths.first() else {
+        return Err(Vec::new());
+    };
+    let mut root = first.parent().unwrap_or(Path::new(".")).to_path_buf();
+    while !paths.iter().all(|path| path.starts_with(&root)) {
+        let Some(parent) = root.parent() else {
+            break;
+        };
+        root = parent.to_path_buf();
+    }
+    let mut files = BTreeMap::new();
+    let mut prefixes = BTreeSet::new();
+    for path in &paths {
+        let relative = path
+            .strip_prefix(&root)
+            .unwrap_or(path)
+            .components()
+            .map(|c| c.as_os_str().to_string_lossy().into_owned())
+            .collect::<Vec<_>>()
+            .join("/");
+        let mut text = std::fs::read_to_string(path)
+            .map_err(|e| vec![format!("can't read {}: {e}", path.display())])?;
+        if !text.lines().any(|line| line.starts_with("namespace ")) {
+            let name = format!("Alone{}", files.len());
+            text = format!("namespace {name}\n{text}");
+            prefixes.insert(relative.clone());
+        }
+        files.insert(relative, text);
+    }
+    let name = super::project_name(&root);
+    super::use_index_cache(args.cache, &root);
+    let mut session = super::new_live_session(&root);
+    super::use_cache(&mut session, args.cache, &root);
+    let mut live = LiveProject::new_loading_on_demand(session, &name, None, files);
+    live.fill_ahead_with(super::live_fill_ahead(args.cache, &root));
+    let project = super::Project {
+        dir: root.clone(),
+        name,
+        files: DiskFiles { root },
+    };
+    Ok((project, live, prefixes))
+}
+
+/// Removes the namespace line [`lone_project`] added from what a report
+/// names, so its lines and diff are the file's own.
+fn undo_prefixes(report: &mut Report, prefixes: &BTreeSet<String>) {
+    let strip = |text: &mut String| {
+        if let Some(end) = text.find('\n') {
+            text.drain(..=end);
+        }
+    };
+    for path in prefixes {
+        if let Some(text) = report.before.get_mut(path) {
+            strip(text);
+        }
+        if let Some(text) = report.after.get_mut(path) {
+            strip(text);
+        }
+    }
+    for fixed in report
+        .applied
+        .iter_mut()
+        .chain(report.refused.iter_mut())
+        .chain(report.skipped.iter_mut())
+    {
+        if prefixes.contains(&fixed.path) {
+            fixed.line = fixed.line.saturating_sub(1);
+        }
+    }
+}
+
 pub(super) fn fix(args: &Args) -> ExitCode {
     let selection = match selection(args.only) {
         Ok(selection) => selection,
@@ -76,10 +183,14 @@ pub(super) fn fix(args: &Args) -> ExitCode {
     let (what, example) = ("fix the lints of", "lint --fix");
     let opened = if args.targets.is_empty() {
         super::trial_cmd::load(args.project, args.cache, what, example)
+            .map(|(project, live)| (project, live, BTreeSet::new()))
+    } else if lone_files(args) {
+        lone_project(args)
     } else {
         super::trial_cmd::open(args.project, args.cache, what, example)
+            .map(|(project, live)| (project, live, BTreeSet::new()))
     };
-    let (project, mut live) = match opened {
+    let (project, mut live, prefixes) = match opened {
         Ok(opened) => opened,
         Err(messages) => return refused(args.json, messages.join("; ")),
     };
@@ -129,11 +240,12 @@ pub(super) fn fix(args: &Args) -> ExitCode {
         live.set_scope(Some(scope));
         while let Ok(Progress::Checked { .. }) = live.step() {}
     }
-    let report = match lint_fix::fix(&mut live, selection, &wanted) {
+    let mut report = match lint_fix::fix(&mut live, selection, &wanted) {
         Ok(report) => report,
         Err(FixError::Refused(messages)) => return refused(args.json, messages.join("; ")),
         Err(FixError::Cancelled) => return refused(args.json, "the check was cancelled".into()),
     };
+    undo_prefixes(&mut report, &prefixes);
     let clean = report.clean();
     let write = clean && !args.dry_run;
     if write {
