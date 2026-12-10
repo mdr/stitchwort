@@ -321,6 +321,7 @@ impl Elaborator {
                 via: None,
                 rows: Vec::new(),
                 opened_params: Default::default(),
+                written_arrows: Default::default(),
             };
             Ok(Goal {
                 pattern,
@@ -418,6 +419,7 @@ impl Elaborator {
                     via: None,
                     rows: Vec::new(),
                     opened_params: Default::default(),
+                    written_arrows: Default::default(),
                 };
                 (pattern, sym)
             }),
@@ -768,6 +770,7 @@ impl Elaborator {
             via: None,
             rows: Vec::new(),
             opened_params: Default::default(),
+            written_arrows: Default::default(),
         })
     }
 
