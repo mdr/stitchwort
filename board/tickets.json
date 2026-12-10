@@ -38832,16 +38832,16 @@
     {
       "id": 5669,
       "title": "L-COMPOSE suggests f ∘ g when g is a dependent ∀ (e.g. Iff.symm ∘ isTree), which fails E-TYPE-MISMATCH",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5669",
       "labels": [
         "kind:bug"
       ],
       "epic": "diagnostics",
-      "body": "From the AoC session (2026 day 3, 519213bbc). isTree: ∀ (at: Location) => p at ↔ q at; 'at => Iff.symm (isTree at)' gets 'write Iff.symm ∘ isTree', which doesn't check: ∘ needs a non-dependent function. Expected: no hint when the inner function's type is dependent. DeepSeek, ~20 min, queued for a build slot. Tell the AoC session when it lands.\n\nMore from the AoC session (3 Dec): L-COMPOSE also suggests Nat.squareLog2SuccLe ∘ size for x => Nat.squareLog2SuccLe (size x) (dependent result: E-TYPE-MISMATCH); std's Cost.logLinearOfSucc has the same lambda shape.",
+      "body": "From the AoC session (2026 day 3, 519213bbc). isTree: ∀ (at: Location) => p at ↔ q at; 'at => Iff.symm (isTree at)' gets 'write Iff.symm ∘ isTree', which doesn't check: ∘ needs a non-dependent function. Expected: no hint when the inner function's type is dependent. DeepSeek, ~20 min, queued for a build slot. Tell the AoC session when it lands.\n\nMore from the AoC session (3 Dec): L-COMPOSE also suggests Nat.squareLog2SuccLe ∘ size for x => Nat.squareLog2SuccLe (size x) (dependent result: E-TYPE-MISMATCH); std's Cost.logLinearOfSucc has the same lambda shape.\n\n10 Dec 10:50: Sonnet lane started with SW-5944 (est. 30 min).",
       "created": "2026-12-03",
-      "updated": "2026-12-03",
+      "updated": "2026-12-10",
       "commits": []
     },
     {
@@ -42642,14 +42642,14 @@
     {
       "id": 5944,
       "title": "L-COMPOSE may still give a broken hint for ∀ x, p x with p a variable predicate (is_proof_type doesn't recognise it)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5669",
       "labels": [],
       "epic": "diagnostics",
       "body": "From SW-5920 (Overmind). Sonnet, 15 min.",
       "created": "2026-12-04",
-      "updated": "2026-12-04",
+      "updated": "2026-12-10",
       "commits": []
     },
     {
