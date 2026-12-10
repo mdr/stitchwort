@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Main.collapse a130f7934dc0f8f68fd9cbf30e8754ae500efa9b65d11244d3df7e750de9b16e
 Main.collapse.%match1 3cb57bc997cdaaa28ba9c90e54b157f4e194278620b9b37a9691c628ad4d8504
@@ -14,7 +14,7 @@ Main.collapse.induct.%split1 d3a7b2e2e03cd72066db858952d8f5c451c840b195219d1201f
 Main.collapse.induct.%apart1 04c79910fd19165e20bc9cdd4e78d22b815f2614c0538deb6b7a24219955e618
 Main.collapse.induct.%field1 27636e6d793431afcb187c2e5bfb03ae3ab52afca323eb0072817942fe8879aa
 Main.collapse.induct.%field2 72a37effadc7ca3e890e1ecb37533aa9a525191b8cf4f4a48bfc7aaa65e63590
-Main.collapseLe a6b988f69151741e5452545f5c92c98e9e6ad56482a8593970205422e7253e44
+Main.collapseLe 5de988789f0692e439b8e574e946402a362e7346083a419539e1cb4063e05a4b
 Main.reduced db59968a374afd821fb0d9613a10a0d3dab14d310e4d2e020f0d7b87dc7fbf00
 Main.reduced.eq1 39063176e1677a96e82c410dacc22a59d51f824426391b5a1741e1ea840ed097
 Main.reduced.eq2 e2e384b33a43f48ef92b4dceda4de60683f4efa8f769703a86606436e8aa718c

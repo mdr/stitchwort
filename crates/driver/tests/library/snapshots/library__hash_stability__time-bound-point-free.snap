@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Main.double c414829fcf948e152547254fc0230633967d54f7573e5a51086a043fc952c88e
 Main.quadruple 3eb6fa52d8c19b46c255cf226f09cbd4240e3bb21b157fb098ea9d98fd9cf6e8
@@ -8,5 +8,5 @@ Main.double.time 30f0527c363398107f12f6a1ad8d7950f7e87ddfe42acdc4fb2c13d41ee8474
 Std.Function.compose.time 78cd8fc238a4f9cf50d3e720789622e4f33d1c8a28f9182d43a202ea4c56e70d
 Main.quadruple.time a6cf540c3c101efb0fbd05847981a4eed2859bf6aa5fbe03bd177da7e46a3066
 Main.quadrupleTime de80bbd6ae539bb1ac62fecaa78dc11f7c97515b1dc56d17e2719fc7cbc94564
-Main.quadrupleLinear 9045a935c16c47a8efafc95a68fd89dd5d38433149c2b4f1e35c10fbcd6cc1f2
+Main.quadrupleLinear 6689ac6f6b66c1836a64b02695f76b5378b18638a606a621dac28b3d31773a72
 Main.quadrupleLinearLong 21ca5459fefd18f2c21244598adf49f7b09dc92224065ab4bcfdfca2f20dfb7a

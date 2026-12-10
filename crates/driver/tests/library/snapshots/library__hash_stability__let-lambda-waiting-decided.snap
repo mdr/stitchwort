@@ -1,9 +1,9 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Main.decidedAlike 575722d742607bf0f4efded0385ba80de041691f0a593f234c758034a0d8697c
 Main.bigAt a71c82511cc02bfb2ff21997fb715a8de5c61b9904016c5c9515a0550a4418a8
-Main.keptIsBig 99a76c4e64ab7523b0b4f8de8e779e658cc968ce0f28f449ddf62aaa331ee587
-Main.keptIsBigAfterUse 631e949472b2f76c47a67b5bd3889fe018ca469d3f90383a0b36ebc37acef787
+Main.keptIsBig e6abd9992959c21f6ccda980c7cb906c76cf53507b6324ce8b249414d1c09314
+Main.keptIsBigAfterUse a4b1744882f5f9de8db9d973695b29e4da130af5807bc63d86a175d5bef954a1
 Main.test "bigAt" 575fc147b5bc68a166a5f487c2ef28fee881e1152ca085e76259eb400689b969

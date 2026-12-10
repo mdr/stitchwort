@@ -151,6 +151,7 @@ def Ring.var (env: Ring.Env) (v: Nat): Int := Ring.lookup (Ring.Env.nats env) (R
 type Ring.Mono: Type = | MkMono (c: Int) (vs: List Nat)
 
 --| The product of the variables' values.
+@[allow "fold"] -- the ring proofs compute through its cons case, which `foldRight` doesn't reduce to
 def Ring.prod (env: Ring.Env): (vars: List Nat) → Int
   | [] => OfNat 1
   | [v, ..vs] => Int.mul (Ring.var env v) (Ring.prod env vs)
@@ -179,6 +180,7 @@ def Ring.insertVar (v: Nat): (vars: List Nat) → List Nat
   | [w, ..ws] => if Nat.leq v w then [v, w, ..ws] else [w, ..Ring.insertVar v ws]
 
 --| The variables of a product of two monomials.
+@[allow "fold"] -- the ring proofs compute through its cons case, which `foldRight` doesn't reduce to
 def Ring.mulVars: (xs: List Nat) → (ys: List Nat) → List Nat
   | [], ws => ws
   | [v, ..vs], ws => Ring.insertVar v (Ring.mulVars vs ws)

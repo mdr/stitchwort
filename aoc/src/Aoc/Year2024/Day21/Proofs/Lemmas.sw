@@ -12,9 +12,7 @@ def costFrom (cost: k → k → Nat) (from: k): List k → Nat
   | [to, ..rest] => cost from to + costFrom cost to rest
 
 --| The last of `keys`, or `from` if there are none.
-def lastFrom (from: k): List k → k
-  | [] => from
-  | [key, ..rest] => lastFrom key rest
+def lastFrom (from: k) (keys: List k): k := keys.foldLeft from (_ key => key)
 
 --| Adding up over each key and the next is `costFrom`.
 theorem sumByPairs ∀ (cost: k → k → Nat) (from: k) (keys: List k):

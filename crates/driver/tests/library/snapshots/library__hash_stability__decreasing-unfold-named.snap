@@ -1,10 +1,10 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Main.rootFrom 1877bb2e0c54dc77d0903593ad38d614bab767030afddd833c9b3c4d90535d03
 Main.rootFrom.%step d240212229dc6f09571bfb0ddf9980ca063eb81977ead2dab0ebb23982d3f356
-Main.rootFrom.%step.%proof1 80232abcddf2264c0ea918b2efa7f2d37adf069ab3d25175b3fc29b8559fae10
+Main.rootFrom.%step.%proof1 559eb578551a658b33a5758ab2a3e36404a11090feca21f24a8c129aa64b6dd3
 Main.rootFrom.%go dc42893dab41a9966a721cdd795f061b0753179cc59c69c4ffff929aa57a782d
 Main.rootFrom.%step.%respects 000d79ffa5c5423bab52aaa580ee38fdf6033b9a839e821b2ad4f5176ec10465
 Main.rootFrom.%irrel 3a3263802a6184bf18237391dd151316eed4a933006a78998bf95f7624bfc250
@@ -20,7 +20,7 @@ Main.rootFrom.induct.%go f49940e482ce77e97b32be05bfd4bc049e8e8c01dd35cdf20dba716
 Main.rootFromDone c7eab5a17646f3113f2ce1eb1d4a665e5aebaf792304341d6ebd2a215df0c488
 Main.searchFrom 5656bfb0cd41dc506c5237338a9c68585e3d322b7e3bd474e07ad5e45684aefa
 Main.searchFrom.%step be9aedbc050f0a2dc5e1cb8af801ae2d51a3b9961a5f13180ce1a313cf566ccf
-Main.searchFrom.%step.%proof1 cd2e9fde415c91eae71f1d8846f8cd7ced3bb4b9a15f44faa5fda51829bb9c69
+Main.searchFrom.%step.%proof1 cc9eaf63aec8b61f0a606fb42a371f4ef62d625382aaa41bd0f12ea07c35a5f0
 Main.searchFrom.%step.%match1 9462008310b67a444a907eb19f37ac305ff0e6bea9dcb5eab55af1132bd35ec9
 Main.searchFrom.%go 57d1e818087704f4a0baf5ef91a787b95339a67d782595f7d2ba68a8a1621db2
 Main.searchFrom.%step.%respects 3be829d9e06242a24c631b3bc16aa7e1957cc32a87f6031f70c5f0b2bc06e19b

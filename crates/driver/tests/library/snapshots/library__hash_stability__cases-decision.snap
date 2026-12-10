@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Key f1f0317f870953fa5a7ebebf86a29f2d6f31d2c992b1c8a24eaed49eae8990ef
 Main.Key.%tag db7ba7b89c4e513441a16e106aae84e197372954657e502a515b5ca72473ffbe
@@ -61,4 +61,4 @@ Main.pick.eq.ifTrue 929a5ae13b4b4e26701f44b08f749a35255a90d771c3cf28ef4736a658dd
 Main.pick.eq.ifFalse 9b00ee7a3f028faadb5aad042595efabaeb6c20a57873835cb566891cbbdc6a0
 Main.pickIn 0b66c58dff7da974e77b5e7e5ee2adb045728cc2d5178a56b6f208bb01963b0f
 Main.pickIn.%match1 dd1680beedf28d70c9136e75cc6c2f06aa4b4511146b519dc331b1a28742dc15
-Main.falseGoalImpossibleCase c3ee19c59cd95563ddd4f10ed6c418cd522f08e83f78e222e0cf433373bb00bc
+Main.falseGoalImpossibleCase 631a928261662cce5731b702710e4e332e2361cf1746095f6fc75f5449e34f57

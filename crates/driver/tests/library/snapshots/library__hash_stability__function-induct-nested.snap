@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Std.List.unfold.eq.none b543d5fd83c6c46cc4066ed2b7399891b3050a7f5bff701ea0b3363e8ef934d4
 Std.List.unfold.eq.alt2 e6e64f8b748b41c666c80393426fcf091b4efe41507e4558466ec6ae974710b0
@@ -9,4 +9,4 @@ Std.List.unfold.induct.%split1 05528da4d1bfd5cef7837d170639505725dfe0d4848335227
 Std.List.unfold.induct.%split2 0262ed8b9461792a1481eafd19656bad0ecdf838242040d997a18d188273a441
 Std.List.unfold.induct.%step 16482358591784ac53c48d5f40d4b5d4478857fd97a425dfc37e2dc6b9333f2a
 Std.List.unfold.induct.%go a2a30202b148294d8b45a6e24bd8aba617b6589c9ff9a6fe49cb17fe8a088955
-Main.unfoldLengthLe 696b8f7997121af74d2ac8e74ac8acb99ebbc2ba5fa2a10264a9894bfb4c3e60
+Main.unfoldLengthLe ae6ef460d2967a841e4b313c75c7f72e54ef91740677bae6ede47d3b92ef5109

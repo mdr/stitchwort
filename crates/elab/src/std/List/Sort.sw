@@ -65,6 +65,7 @@ def List.pushRun (le: a → a → Bool) (run: List a): (runs: List (Option (List
 --| The merge sort's slots after adding each element of the list as a run of one.
 @[noReceiver]
 @[tailrec]
+@[allow "fold"] -- the sort's time proofs use its `.time` cost function, which a fold doesn't have
 def List.buildRuns (le: a → a → Bool) (runs: List (Option (List a))): (xs: List a) → List (Option (List a))
   | [] => runs
   | [x, ..xs] => List.buildRuns le (List.pushRun le [x] runs) xs

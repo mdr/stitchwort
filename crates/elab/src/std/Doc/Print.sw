@@ -79,9 +79,8 @@ type Doc.Carry = {
 def Doc.Carry.none: Carry := { floor = None, marks = [] }
 
 --| The open marks after a line indented `at`.
-def Doc.lowerMarks (at: Nat): List OpenMark → List OpenMark
-  | [] => []
-  | [mark, ..marks] => [{ mark | least = Some (lowest mark.least at) }, ..lowerMarks at marks]
+def Doc.lowerMarks (at: Nat) (marks: List OpenMark): List OpenMark :=
+  marks.map (mark => { mark | least = Some (lowest mark.least at) })
 
 --| `at`, or the least so far if that is less.
 def Doc.lowest (least: Option Nat) (at: Nat): Nat := match least with

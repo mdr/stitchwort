@@ -1,11 +1,11 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Main.clamp 2acc190fa970478bf57c06799b755519efaa81063b3936e075637d54e57edc4b
 Main.clamp.eq1 5272e6317987d61ef3d3f2a38829d6fdbf62b1dedd0332e505bd0bd2e336391a
 Main.clamp.eq2 cdee9221d3db58271e689b3171f596428ce1e353fc21da72bc72227828949a75
-Main.clampLe eb5e4f9d84b281723a6d857846709bd13601df6cf22d88566d31c6211cbc50f6
-Main.clampLe.%match1 1071481c0ba7d4fb962a3d015ce0d640d0843a924d72e6ff0c7cb39b2fa5919c
+Main.clampLe c466e2180b794c299138d790d65be5067f7debe2a484042f9d10a1cff89d0aa1
+Main.clampLe.%match1 d9f450532df7f79ab515e32b0393456cb018fc559ad27f6f2204e91bf8627729
 Main.decided ddab328ff8463fc8b230995c7e3a876d7d30fbe8d373c79646af77fed2fa20d6
 Main.decided.%match1 66445a065b5afcc3faf013fc6970ae8605d34026707b45acab2c46664c2fd56f

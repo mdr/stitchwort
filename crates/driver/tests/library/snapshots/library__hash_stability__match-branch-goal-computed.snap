@@ -1,10 +1,10 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Main.twice 44dd02c5b7d526fced3908b9d0c1f0d5452ea01c42009e234d3ec8e3a14d5900
 Main.twice.eq1 01c2dc3f331410101d2568177d62a0b5134dbec482f390421830c961aa6e75f2
 Main.twice.eq2 f1825e64e3bd0a664b215f91ca224a01dcc4aa13a55b76cca18c6026922fae83
 Main.twice.induct 4c0fd4695201296f5fb7c9ee02645624cf93e33f6eff613762c75414afe893bf
 Main.twiceSucc f1825e64e3bd0a664b215f91ca224a01dcc4aa13a55b76cca18c6026922fae83
-Main.twiceAdd 18b0b773219cb8194901e9e71fc8dd095714112e1f75a065d3dc74f6a29a5e9e
+Main.twiceAdd 2ea6f8a8a8a10e671360908d7e66f61e5c7de0e54932c3d2af39c6a088006d00

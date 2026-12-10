@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Counter a80962457703be3da2341b8712127f289227af50b52051c7d785c2a8c268b103
 Main.sumBig ba109011d7899e5174b5aecbc1438be366e976b8407ca515803b82da484396b5
@@ -35,7 +35,7 @@ Main.sumHalves.induct.%split1 05528da4d1bfd5cef7837d170639505725dfe0d48483352275
 Main.test "halves" 896230b0827f6550656744c8cc6b9ccc79fe7c420a2564ac2c31aa8878b130c2
 Main.halfAcc 8be90c76b736c0657603688e6b233be68418054a08ae520608807a0d6f284dfd
 Main.halfAcc.%step b309afd68ae0c42d3adb382edc5e8bdedc91f06805215d24e5d24ceb44f9ba0c
-Main.halfAcc.%step.%proof1 5a28a030e2ce34102f040d7241c4fa9abe0f5ff94c95c9bcfa719a2979f4c60b
+Main.halfAcc.%step.%proof1 c66bff8f5b5642d1621eba3ddacefc57a37dc820be7112d81745f4778d6455f4
 Main.halfAcc.%go 3ba45a67813b283ed2d3964b04be85f63550dcac0f7e4c3e9fd3ca7c3f6c0903
 Main.halfAcc.%step.%respects 7a9e14c6195af18d203e4d9fee608a2e6f7722494787d51daf93280bca47de67
 Main.halfAcc.%irrel 7089ddd3f65df5d0879e55dc5d87c05cc70ef94b4c97312b060f9f689007f8eb

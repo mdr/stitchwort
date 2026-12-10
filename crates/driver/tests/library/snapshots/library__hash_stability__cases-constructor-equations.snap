@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Outcome afc5b6c284f8d36ef0d681937cd1bdbaa9532d2e2f5a60529355bfaf533ccc4d
 data Main.Shape 548da30b081a0b27972f2bd75b91b0c43e6d2d89dd7a29714ae5d3cdbf8420cb
@@ -89,7 +89,7 @@ Main.carriesHypothesis a9844f61d09ebe30e8511a7dee219f03f98d1f0c505989e9fb2be180d
 Main.carriesHypothesis.%match1 57a7ec37ab664874671c600f5edee966628de2aa26ab242bfe37545c2473352f
 Main.dependentType 4498f4e8384cab8cffb661b393aa107ac871d33fc17e439b9be5516b3804ddbb
 Main.dependentType.%match1 57a7ec37ab664874671c600f5edee966628de2aa26ab242bfe37545c2473352f
-Main.thenOmega 04802266d5976daa63cca1d78be89d6a0a6f329c60eef9203676cb20e48583d1
+Main.thenOmega 807376ae64e034bb3c0fdce5fac28fb9c393381a2d3f24c47f3d31be76296760
 Main.thenOmega.%match1 57a7ec37ab664874671c600f5edee966628de2aa26ab242bfe37545c2473352f
 Main.k 142fb3fb781d1a7befd449cf955631af23abe858e92a503b60089c4b9a9cfe38
 Main.k.eq.ifTrue a089dcd861f8ca79863ac90b10f5eb2a41b1435b3838f9310bca6f1210a44386

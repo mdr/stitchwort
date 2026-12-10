@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Main.bigOnes 587fea6c23787b08c9e8536aecc2177fd122d163d0c95cdf67c8cb0efe9216db
 Main.bigCount 2fb67e7b65d32ee915d52b3953e212728cdb25cef052706d7f48f0e2b3b980f3
@@ -19,6 +19,6 @@ Main.test "descending" 229db9299069b2e933030980f16ac51d353ab51f15eaed8a849277be1
 Main.test "descendingByHand" 229db9299069b2e933030980f16ac51d353ab51f15eaed8a849277be1fead820
 Main.counts 14c7ae55451e309d78eb037ca96a193f70f1f5edd9ecfa648fa13d17e5103714
 Main.countsAfterUse 365dd0a58ebce13f443a334a9e639c60f73744842e00f8a6118eb1006202077a
-Main.bigOnesAreBig 99a76c4e64ab7523b0b4f8de8e779e658cc968ce0f28f449ddf62aaa331ee587
-Main.bigOnesKept 464153a83f78160ca4b731b522824fa6741d2f756823a42c9125640d2ee466aa
+Main.bigOnesAreBig e6abd9992959c21f6ccda980c7cb906c76cf53507b6324ce8b249414d1c09314
+Main.bigOnesKept f39fc6d3833a60bf51963fd9cb294f9a2e9792fdce8ba9a61c02378c001c922e
 Main.smallKept 04880361df108d2211137ee4dc219508bf3c9ca82ceaec02e8760304137d3543

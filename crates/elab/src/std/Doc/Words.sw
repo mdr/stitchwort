@@ -332,6 +332,7 @@ def Doc.Cmd.words: Cmd → List Text
   | Print _ _ doc | FillSep _ doc => doc.words
 
 --| The words the work list has still to write.
+@[allow "fold"] -- the printer's step lemmas compute through its cons case, which `flatMap` doesn't reduce to
 def Doc.Proofs.stackWords: List Cmd → List Text
   | [] => []
   | [cmd, ..rest] => cmd.words ++ stackWords rest

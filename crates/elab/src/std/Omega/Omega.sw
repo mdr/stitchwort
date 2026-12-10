@@ -190,9 +190,7 @@ def Omega.dot: (xs: List Int) → (ys: List Int) → Int
   | [a, ..as], [v, ..vs] => a * v + Omega.dot as vs
 
 --| Each number as an `Int`.
-def Omega.toInts: (xs: List Nat) → List Int
-  | [] => []
-  | [x, ..xs] => [OfNat x, ..Omega.toInts xs]
+def Omega.toInts (xs: List Nat): List Int := xs.map (x => OfNat x)
 
 --| A row's value `c + Σ nats_i * x_i + Σ ints_j * y_j`, given the atoms' values.
 @[noReceiver]
@@ -215,9 +213,7 @@ def Omega.addC: (xs: List Int) → (ys: List Int) → List Int
   | [a, ..as], [b, ..bs] => [a + b, ..Omega.addC as bs]
 
 --| Every coefficient times `k`.
-def Omega.scaleC (k: Int): (xs: List Int) → List Int
-  | [] => []
-  | [a, ..as] => [k * a, ..Omega.scaleC k as]
+def Omega.scaleC (k: Int) (xs: List Int): List Int := xs.map (a => k * a)
 
 --| Atom `i`'s coefficients: `i` zeros, then 1.
 def Omega.unit: (i: Nat) → List Int
@@ -408,9 +404,7 @@ def Omega.allDiv (d: Nat): (xs: List Int) → Bool
   | [a, ..as] => Omega.isZero (a % OfNat (Succ d)) ∧ Omega.allDiv d as
 
 --| Every coefficient divided by `d + 1`, rounding down.
-def Omega.divC (d: Nat): (xs: List Int) → List Int
-  | [] => []
-  | [a, ..as] => [a / OfNat (Succ d), ..Omega.divC d as]
+def Omega.divC (d: Nat) (xs: List Int): List Int := xs.map (a => a / OfNat (Succ d))
 
 --| Whether the number is positive and divides every coefficient of the row (not the constant).
 @[noReceiver]

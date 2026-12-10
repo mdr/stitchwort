@@ -67,9 +67,8 @@ def autocompletePoints: Bracket → Nat
 
 --| A completion's score: start at 0, and for each closer multiply by 5 and
 --| add its points.
-def completionTotal (score: Nat): List Bracket → Nat
-  | [] => score
-  | [closer, ..rest] => completionTotal (score * 5 + autocompletePoints closer) rest
+def completionTotal (score: Nat) (closers: List Bracket): Nat :=
+  closers.foldLeft score (total closer => total * 5 + autocompletePoints closer)
 
 --| The completion scores of the incomplete lines, in order.
 type CompletionScores: List (List Token) → List Nat → Prop =

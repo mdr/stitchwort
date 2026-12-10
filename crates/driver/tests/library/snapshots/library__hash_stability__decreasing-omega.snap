@@ -1,10 +1,10 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Main.takeFirst 2cb31fc00745b19e912e6d7e8ba577312664663c91f98ce0b85dca850fa8f002
 Main.takeFirst.%step d3579cf68d0060e7e62ca0dec08e021d8629c5286286f09bfe26d8d0ae76bcf7
-Main.takeFirst.%step.%proof1 bf548b80f246267b3a698e8c4ea7ff9bf4a0f4a1bf6526d7c829925a951a04df
+Main.takeFirst.%step.%proof1 abf95d779a3a3aac40456addbe01c7fe9e54a392c5e029b8db1dd1bb98148d6d
 Main.takeFirst.%go ba92ed34357181e8a413a911b10ce76fc92a1c4d1badea1f5a9bfcc4fc3be670
 Main.takeFirst.%step.%respects 7534e2f9fed515a0b8ef8bae4d5296bf9d8990c181ae20824d0ce282e1119617
 Main.takeFirst.%irrel 249d6f122b90f6f1ddc1a57ab26fe5944d14e850681120f24ad1274934b5f865
@@ -18,7 +18,7 @@ Main.takeFirst.induct.%go ea4410760aa86255729f12d8c2147d64cbe1742dd6fbf187e0a441
 Main.test "takeFirst" 9060f0e8774cb178df4bdc002855c957f90a43a347ac4f4fb24e468ff0c4e4d2
 Main.digitsOnto 24b3c59dd21841b2a94894f740147da36cd6adc486e5bc41d7e9a7dc8a79aa10
 Main.digitsOnto.%step 42b7fc5698303a037b51c8c1ab223082a922a8315846da5cbefd61748ae31c9e
-Main.digitsOnto.%step.%proof1 fca9d9516a5342e5a213cc46c800619f4b807f0473ad24469eb09e0f2cc9665e
+Main.digitsOnto.%step.%proof1 e977b1ccb62ca678b446a03785b64af2e0b1de2a2bedd97f7a96da6a19638f2c
 Main.digitsOnto.%go 080b942dc91681ebded289febae4b6eb3bde0f64613a44bd58fb4d3bc9845a7e
 Main.digitsOnto.%step.%respects 55f4e2cd65390392fc493673a188052c8f84bc4bb57b1a1650eda1c9e9dcbdf0
 Main.digitsOnto.%irrel 7823a9453ed4c1b19d0e992974d31433d78f6577cdc0ba284b4a6754a891adc2

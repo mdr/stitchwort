@@ -27,6 +27,7 @@ theorem resolveQuit ∀ (dice: Dice) (state: State)
 
 --| The most the monsters next to `player` could do in one turn: each one's
 --| strength.
+@[allow "fold"] -- `actAllDamage` splits on each monster's `if` inside its cons case, which a `sumBy` doesn't reduce to
 def threat (player: Position): List Monster → Nat
   | [] => 0
   | [monster, ..rest] => (if monster.position.isNextTo player then monster.kind.strength else 0) + threat player rest

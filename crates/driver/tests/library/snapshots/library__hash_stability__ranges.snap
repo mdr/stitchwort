@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Main.squares f5c9562e9fa37dedf28fcec637ad19d12ef74cb204bf8fb7b4566935fd9aa49c
 Main.test "up to, not including" e555313a046d6b49d472d64ecc39578e93cae2f967e020fd979b88c6e8482a5c
@@ -14,6 +14,6 @@ Main.test "membership" ded996020638377128c4df118da4eff44d987f00f497fa5a8809e002b
 Main.test "spread" 6070ecc990dab06135c7b8a4ebec5f0d17b4f755e23afcd832c73aff0d94493f
 Main.pairsSummingTo 4a992e7f0719f16f7e2723bf29b899c37696e1ea60e5f7855743c8cc0675d7be
 Main.test "pairs" 619be752e3d21b1139cbf46ffcbe2cc681c3fa1ec2ffe9a5c1c7682520a27cb9
-Main.inRange b37487a4b4a275a868ba017945f25b16b301c4884a30edc8af037a0dd92bedb3
+Main.inRange 9d5540377d2ba3b62f02cde55be5969b8f47a72babd0a228d4aef93bc0786e99
 Main.bounds 760a5fc5a40af81fbd27f98f667a69e7440ee41e03749ae4d065c55a5473962b
 Main.throughIsUpTo e9256a9ed36c2e648313acc099385f80aa6fea098abcfffb94ad07fe0ebb5832
