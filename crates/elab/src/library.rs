@@ -81,9 +81,10 @@ pub struct IndexedName {
     /// file is loaded).
     pub function: bool,
     pub span: Span,
-    /// A data type's field every constructor has: a shared-field accessor
-    /// if its types agree, which loading the file decides (docs/proposals/
-    /// variant-fields.md §12.1).
+    /// A name loading the file may not declare, which only loading decides:
+    /// a data type's field every constructor has, a shared-field accessor
+    /// if its types agree (docs/proposals/variant-fields.md §12.1); a
+    /// definition's equations and `f.induct`; a type's `T.iso`.
     pub candidate: bool,
     /// Generated for a field of a data type (`T.f`), or for one of those
     /// (`T.f.update.g`): a name reached through a value or written in full,
@@ -566,7 +567,8 @@ impl LibraryIndex {
             .is_some_and(|n| n.accessor)
     }
 
-    /// The candidate shared-field accessors: names loading may not declare.
+    /// The candidate names (shared-field accessors, equations, `f.induct`,
+    /// `T.iso`): names loading may not declare.
     pub fn candidates(&self) -> impl Iterator<Item = &str> {
         self.files
             .iter()
@@ -1060,6 +1062,35 @@ pub(crate) fn file_names(
                         accessor: true,
                     });
                 }
+            }
+        }
+        // `T.iso`, the isomorphism with the tuple of its fields
+        // (`Elaborator::derive_iso`), for a type of one constructor with
+        // fields: a candidate, since whether it's generated depends on the
+        // fields' types (a proof field, or one depending on another, has
+        // none). Not when the type has a field `iso` or the file writes
+        // `def T.iso`, which then is `T.iso` itself.
+        if let Decl::Data {
+            interface: false,
+            is_abstract: false,
+            ctors,
+            ..
+        } = decl
+            && let [ctor] = ctors.as_slice()
+            && !ctor.fields.is_empty()
+            && !ctor.fields.iter().any(|b| b.name.text == "iso")
+        {
+            let member = Elaborator::member_key(&key, "iso");
+            if !declares(file, scratch, &member) {
+                out.push(IndexedName {
+                    key: member,
+                    kind: PendingKind::Def,
+                    follower: false,
+                    function: false,
+                    span: main.span,
+                    candidate: true,
+                    accessor: false,
+                });
             }
         }
         // A data type's shared-field accessors (docs/proposals/variant-fields.md

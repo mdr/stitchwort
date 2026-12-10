@@ -251,9 +251,7 @@ theorem Rat.toIntCheckedOfInt ∀ (n: Int): (Rat.ofInt n).toIntChecked = Some n 
 --| Proof: the check passed, so the denominator is 1 and the numerator is `n`; those two fields
 --| make `x` equal to `Rat.ofInt n` ([`Rat.ext`]).
 theorem Rat.eqOfToIntChecked ∀ (x: Rat) (n: Int) (checked: x.toIntChecked = Some n): x = Rat.ofInt n :=
-  match d: x.den == 1 with
-    | True => Rat.ext x (Rat.ofInt n) (Option.someInjective checked) (DecEq.sound d)
-    | False => (Option.noneNotSome n checked).impossible
+  match d: x.den == 1 with | True => Rat.ext x (Rat.ofInt n) (Option.someInjective checked) (DecEq.sound d)
 
 --| A whole number is checked back to itself: `x = Rat.ofInt n` gives `x.toIntChecked = Some n`; the
 --| converse of [`Rat.eqOfToIntChecked`].

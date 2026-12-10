@@ -4,10 +4,8 @@
 --| A product is 1 only when its left factor is 1 (Mathlib's
 --| `Nat.eq_one_of_mul_eq_one_right`).
 theorem Nat.mulEqOneLeft ∀ (m k: Nat) (h: m * k = 1): m = 1 := match m, k with
-  | Zero, _ => Void.impossible (arithmetic [h])
   | 1, _ => byComputing
   | Succ (Succ more), Zero => Void.impossible (arithmetic [Nat.mulZero (Succ (Succ more))])
-  | Succ (Succ more), Succ j => Void.impossible (arithmetic [Nat.leMulRight 2 (Succ (Succ more)) (Succ j) (arithmetic)])
 
 --| The gcd with a positive number is positive.
 theorem Nat.gcdPos ∀ (a b: Nat) (positive: 0 < b): 0 < Nat.gcd a b := match Nat.gcdDivides a b with

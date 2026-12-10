@@ -1276,16 +1276,18 @@ fn assert_lazy_is_eager(sources: Vec<Source>) {
 /// [`assert_lazy_is_eager`] on exactly these sources, with no sampling.
 fn assert_lazy_is_eager_on_all(sources: Vec<Source>) {
     // Each worker keeps one eager session (loading the whole library takes a
-    // second or two) and rewinds it before each source: the rewind tests
-    // check that this is exactly a fresh eager session.
+    // second or two) and rewinds it before each source as the test sweeps
+    // do, logs too (`rewind_fresh`): a plain rewind keeps the failed
+    // declarations, which an instance search's notes read, so an earlier
+    // source's failed instance would show in a later one's errors.
     let eager_worker = || {
         let mut eager = Session::eager_from_source_for_stack(STACK);
-        let mark = eager.mark();
+        let mark = eager.mark_fresh();
         (eager, mark)
     };
     let loaded = par_map_with(STACK, &sources, eager_worker, |(eager, mark), source| {
         let mut lazy = Session::for_stack(STACK);
-        eager.rewind(mark);
+        eager.rewind_fresh(mark);
         let a = run(&mut lazy, source);
         let b = run(eager, source);
         let n = name(source);
