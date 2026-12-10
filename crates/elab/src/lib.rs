@@ -1316,6 +1316,40 @@ enum ExprUse {
     TypeOnly,
 }
 
+/// A built-in whose run body differs from its definition: the kernel checks
+/// a structural definition, and the runtimes run the loop form instead, so a
+/// long list doesn't run out of stack. A third such built-in is one row.
+/// Setting the body up ([`Elaborator::run_loop_body`]) and checking a
+/// replayed entry's ([`Elaborator::run_loop_body_is_ours`]) both read it.
+struct RunLoop {
+    /// The built-in that runs as its loop form, a core or library one.
+    builtin: Builtin,
+    /// The loop form: applied to every parameter of `builtin`, then to
+    /// `extra_nats`.
+    loop_form: Builtin,
+    /// Natural-number arguments after the parameters (an accumulator's start).
+    extra_nats: &'static [u32],
+}
+
+/// The built-ins with a loop-form run body. The lemmas proving each equal to
+/// its definition are std's (not read by the elaborator).
+const RUN_LOOPS: &[RunLoop] = &[
+    // `List.lengthOnto xs 0`; `List.lengthOntoEq`.
+    RunLoop {
+        builtin: Builtin::ListLength,
+        loop_form: Builtin::ListLengthOnto,
+        extra_nats: &[0],
+    },
+    // A left fold over the reversed list; `List.foldRightLoopEq`. The
+    // definition itself stays structural, so proofs compute through its cons
+    // case.
+    RunLoop {
+        builtin: Builtin::ListFoldRight,
+        loop_form: Builtin::ListFoldRightLoop,
+        extra_nats: &[],
+    },
+];
+
 impl Elaborator {
     /// The unifier, on this elaborator's metavariables and attempt.
     /// What the evaluator reads: the kernel's side, with this elaborator's
@@ -4852,8 +4886,7 @@ impl Elaborator {
             b if stitchwort_core::float::PINNED_DEFS.contains(&b) => {
                 stitchwort_core::float::register_def(&mut self.kernel, id, b)?;
             }
-            Builtin::ListLength => self.length_run_body(id)?,
-            Builtin::ListFoldRight => self.fold_right_run_body(id)?,
+            b if RUN_LOOPS.iter().any(|row| row.builtin == b) => self.run_loop_body(id, b)?,
             b => {
                 if let Some(op) = Native::ALL.into_iter().find(|n| n.builtin() == b) {
                     native::register_native(&mut self.kernel, id, op)?;
@@ -4872,60 +4905,33 @@ impl Elaborator {
         false
     }
 
-    /// Makes `List.length` (`id`) run as `List.lengthOnto xs 0`, a loop, so
-    /// a long list doesn't run out of stack; `List.lengthOntoEq` proves the
-    /// two equal. A replayed `List.length` has it already.
-    fn length_run_body(&mut self, id: DefId) -> Result<()> {
+    /// Gives built-in `b` (`id`), if it has a row in [`RUN_LOOPS`], the run
+    /// body that row names. A replayed one has it already.
+    fn run_loop_body(&mut self, id: DefId, b: Builtin) -> Result<()> {
         if self.kernel.def(id).own_run_body().is_some() {
             return Ok(());
         }
+        let Some(row) = RUN_LOOPS.iter().find(|row| row.builtin == b) else {
+            return Ok(());
+        };
         #[cfg(feature = "test-bypass")]
-        let start = if self.options.wrong_length_run_body {
-            1
-        } else {
-            0
-        };
+        let wrong = self.options.wrong_run_body == Some(b);
         #[cfg(not(feature = "test-bypass"))]
-        let start = 0;
-        let Some(body) = self.length_body_from(start) else {
+        let wrong = false;
+        let Some(body) = self.run_loop_term(id, row, wrong) else {
             return Ok(());
         };
         kernel::set_run_body(&mut self.kernel, id, &body)
     }
 
-    /// Whether `id`'s (`List.length`'s) run body is the one
-    /// `length_run_body` gives it, for a replay that admitted the entry's
-    /// without checking: the body is made again as the elaborator makes it
-    /// and compared with what is there (the kernel stores a body as
-    /// checked, so the raw one can't be compared). Leaves the made one in.
-    pub(crate) fn length_run_body_is_ours(&mut self, id: DefId) -> Result<bool> {
-        let replayed = self.kernel.def(id).own_run_body().map(|t| format!("{t:?}"));
-        kernel::clear_run_body(&mut self.kernel, id);
-        self.length_run_body(id)?;
-        let ours = self.kernel.def(id).own_run_body().map(|t| format!("{t:?}"));
-        Ok(ours == replayed)
-    }
-
-    /// Makes `List.foldRight` (`id`) run as `List.foldRightLoop`, a left
-    /// fold over the reversed list, so a long list doesn't run out of stack;
-    /// `List.foldRightLoopEq` proves the two equal. The definition itself
-    /// stays structural, so proofs compute through its cons case. A
-    /// replayed `List.foldRight` has it already.
-    fn fold_right_run_body(&mut self, id: DefId) -> Result<()> {
-        if self.kernel.def(id).own_run_body().is_some() {
-            return Ok(());
-        }
-        let Some(body) = self.fold_right_body(id) else {
-            return Ok(());
-        };
-        kernel::set_run_body(&mut self.kernel, id, &body)
-    }
-
-    /// `List.foldRight`'s run body: `List.foldRightLoop` applied to every
-    /// parameter of `id`, read off `id`'s type. The kernel checks it has
-    /// `id`'s type, so a loop whose parameters differ is refused there.
-    fn fold_right_body(&self, id: DefId) -> Option<Term> {
-        let lp = self.kernel.env.registry().def(Builtin::ListFoldRightLoop)?;
+    /// The run body for `id` from its row: the loop form applied to every
+    /// parameter of `id`, read off `id`'s type, then to the row's
+    /// `extra_nats`. The kernel checks it has `id`'s type, so a loop whose
+    /// parameters differ is refused there. `wrong` is only for a test that
+    /// writes an entry with a wrong run body: the outer binder gets another
+    /// name, which the replay's comparison sees.
+    fn run_loop_term(&self, id: DefId, row: &RunLoop, wrong: bool) -> Option<Term> {
+        let lp = self.kernel.env.registry().def(row.loop_form)?;
         let def = self.kernel.def(id);
         let arity = def.arity();
         let mut binders = Vec::with_capacity(arity);
@@ -4941,45 +4947,45 @@ impl Elaborator {
         for (i, (_, icit)) in binders.iter().enumerate() {
             call = Term::app_icit(call, Term::Var(arity - 1 - i), *icit);
         }
-        Some(binders.into_iter().rev().fold(call, |body, (name, icit)| {
-            Term::Lam(name, icit, Rc::new(body), ProofMark::Unknown)
-        }))
+        for &n in row.extra_nats {
+            call = Term::app(call, Term::Nat(Rc::new(n.into())));
+        }
+        Some(
+            binders
+                .into_iter()
+                .enumerate()
+                .rev()
+                .fold(call, |body, (i, (name, icit))| {
+                    let name = if wrong && i == 0 {
+                        "wrong".into()
+                    } else {
+                        name
+                    };
+                    Term::Lam(name, icit, Rc::new(body), ProofMark::Unknown)
+                }),
+        )
     }
 
-    /// Whether `id`'s (`List.foldRight`'s) run body is the one
-    /// `fold_right_run_body` gives it, for a replay that admitted the
-    /// entry's without checking: as [`Self::length_run_body_is_ours`].
-    pub(crate) fn fold_right_run_body_is_ours(&mut self, id: DefId) -> Result<bool> {
+    /// Whether `id` is a built-in with a row in [`RUN_LOOPS`] and, if so,
+    /// whether its run body is the one [`Self::run_loop_body`] gives it, for
+    /// a replay that admitted the entry's without checking: the body is made
+    /// again as the elaborator makes it and compared with what is there (the
+    /// kernel stores a body as checked, so the raw one can't be compared).
+    /// Leaves the made one in. `None` for a definition without a row; the
+    /// row is looked up by `is_def`, which is false while a library
+    /// built-in's file hasn't loaded.
+    pub(crate) fn run_loop_body_is_ours(&mut self, id: DefId) -> Result<Option<(Builtin, bool)>> {
+        let Some(row) = RUN_LOOPS
+            .iter()
+            .find(|row| self.kernel.env.registry().is_def(row.builtin, id))
+        else {
+            return Ok(None);
+        };
         let replayed = self.kernel.def(id).own_run_body().map(|t| format!("{t:?}"));
         kernel::clear_run_body(&mut self.kernel, id);
-        self.fold_right_run_body(id)?;
+        self.run_loop_body(id, row.builtin)?;
         let ours = self.kernel.def(id).own_run_body().map(|t| format!("{t:?}"));
-        Ok(ours == replayed)
-    }
-
-    /// `List.length`'s run body counting from `start`, which is only not 0
-    /// for a test that writes an entry with a wrong run body.
-    fn length_body_from(&self, start: u32) -> Option<Term> {
-        let onto = self.kernel.env.registry().def(Builtin::ListLengthOnto)?;
-        // `[a] xs => List.lengthOnto [a] xs 0`
-        let call = Term::app(
-            Term::app(
-                Term::app_icit(Term::Def(onto), Term::Var(1), Icit::Implicit),
-                Term::Var(0),
-            ),
-            Term::Nat(Rc::new(start.into())),
-        );
-        Some(Term::Lam(
-            "a".into(),
-            Icit::Implicit,
-            Rc::new(Term::Lam(
-                "xs".into(),
-                Icit::Explicit,
-                Rc::new(call),
-                ProofMark::Unknown,
-            )),
-            ProofMark::Unknown,
-        ))
+        Ok(Some((row.builtin, ours == replayed)))
     }
 
     /// For each proof parameter of an export, a decision procedure that the
