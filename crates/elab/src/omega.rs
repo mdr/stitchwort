@@ -52,11 +52,13 @@
 //! **Quoting** mirrors the computed value's shape, so the tree's meaning
 //! computes to exactly the source: a number is `NLit`, `k + x` (what `Succ`
 //! makes) is `NSucc` or `NAdd (NLit k)`, a stuck `a + b` is `NAdd`, `x * k`
-//! is `MulRight`, and `k * x` is `MulLeft k x` (up to [`MUL_LEFT_LIMIT`]),
+//! is `MulRight`, and `k * x` is `MulLeft k x`,
 //! left folded as the call when `x` is a variable (`native::folds_mul`) and
 //! otherwise computed to `x + (x + … + 0)`, whose copies are found by
 //! reading them back with calls folded, also when `x` is a sum, so `x` is
-//! quoted once. `a - b`, `Nat.max a b` and
+//! quoted once. Past [`MUL_LEFT_LIMIT`] a computed `k * x` is the copies
+//! past the limit as sums around `MulLeft limit x`, and a folded one is
+//! refused. `a - b`, `Nat.max a b` and
 //! `Nat.min a b` (stage 2) are atoms with an operation fact saying what
 //! they are (`FSub`/`FMax`/`FMin`, proved by `byComputing` since the environment
 //! holds the atom's own term), whose rows always hold and whose two cases
@@ -125,8 +127,10 @@ use crate::check::{Ctx, Result, builtin_ctor, builtin_data, builtin_def};
 use crate::omega_search::{self as search, Case, Cert, Failure, Problem, Rat, Row, Source, Step};
 use crate::term_util::apps;
 
-/// The largest `k` in `k * x` that is quoted: `k * x` unfolds `k` times
-/// whenever its type is compared, so larger ones are refused
+/// The largest `k` in `k * x` that is quoted as `MulLeft k x`: `k * x`
+/// unfolds `k` times whenever its type is compared, so a larger one is
+/// refused where it is folded, and otherwise read as the copies past the
+/// limit added to `MulLeft` of the limit, as many sums as the value has
 /// (docs/proposals/omega.md, "As built (milestone 1a)", costs).
 const MUL_LEFT_LIMIT: u32 = 1000;
 
@@ -2433,6 +2437,8 @@ enum Around {
     MulRight(BigUint),
     /// `a + t`.
     AddTo(NTerm),
+    /// `a + (a + … + t)` with `n` copies of `a`.
+    Copies(usize, NTerm),
 }
 
 impl Around {
@@ -2444,6 +2450,9 @@ impl Around {
             Around::MulLeft(k) => NTerm::MulLeft(k, Box::new(t)),
             Around::MulRight(k) => NTerm::MulRight(Box::new(t), k),
             Around::AddTo(a) => NTerm::Add(Box::new(a), Box::new(t)),
+            Around::Copies(n, a) => {
+                (0..n).fold(t, |t, _| NTerm::Add(Box::new(a.clone()), Box::new(t)))
+            }
         }
     }
 }
@@ -2503,7 +2512,22 @@ impl Quoter {
             return Ok(QuoteStep::Unknown);
         }
         if let Some((k, t)) = self.mul_left(cx, lib, &base)? {
-            if k > BigUint::from(MUL_LEFT_LIMIT) {
+            let limit = BigUint::from(MUL_LEFT_LIMIT);
+            // Past the limit, a computed `t + (t + …)` has its copies past
+            // the limit taken off as sums, as a sum written out would be,
+            // and the rest read as `limit * t` (SW-5680). A folded `k * x`
+            // isn't computed, so stays refused.
+            if k > limit
+                && !stitchwort_core::value::is_folded(&g, &base)
+                && let Some((extra, rest)) = self.after_copies(cx, lib, &base, &k - &limit)?
+            {
+                let t = match self.quote(cx, lib, &t, span)? {
+                    Ok(t) => t,
+                    Err(Unknown) => return Ok(QuoteStep::Unknown),
+                };
+                return Ok(QuoteStep::Within(Around::Copies(extra, t), rest));
+            }
+            if k > limit {
                 return Err(Diagnostic::error(
                     "E-ARITHMETIC",
                     format!("`arithmetic` doesn't take `{k} * …`: the number is too large"),
@@ -2822,6 +2846,30 @@ impl Quoter {
         })
     }
 
+    /// What is left of the sum `t + (t + …)` after its first `n` copies of
+    /// `t`, with `n` as a `usize`; `None` if it has fewer than `n` sums.
+    fn after_copies(
+        &self,
+        cx: &Ctx,
+        lib: &Lib,
+        value: &Value,
+        n: BigUint,
+    ) -> Result<Option<(usize, Value)>> {
+        let g = cx.g();
+        let Ok(n) = usize::try_from(n) else {
+            return Ok(None);
+        };
+        let mut rest = value.clone();
+        for _ in 0..n {
+            let forced = force(&g, rest)?;
+            match call_args(&forced, lib.add).as_deref() {
+                Some([_, next]) => rest = next.clone(),
+                _ => return Ok(None),
+            }
+        }
+        Ok(Some((n, rest)))
+    }
+
     /// `k * t`: left folded as the call when `t` is a variable
     /// (`native::folds_mul`), and otherwise as it computes,
     /// `t + (t + … + t)` with `k >= 2` copies (the innermost `t + 0` is `t`:
@@ -2878,10 +2926,8 @@ impl Quoter {
                         continue;
                     }
                     // When `t` is itself a sum `a + b`, the last copy is
-                    // one more `+`, whose first part is `a`, not `t`. Past
-                    // the limit the copies stay sums, which `quote` takes
-                    // one by one, where `k * t` would be refused.
-                    if (1..MUL_LEFT_LIMIT).contains(&count) && same_as_t(&current_forced)? {
+                    // one more `+`, whose first part is `a`, not `t`.
+                    if count >= 1 && same_as_t(&current_forced)? {
                         count = count.saturating_add(1);
                         return Ok(Some((BigUint::from(count), t)));
                     }

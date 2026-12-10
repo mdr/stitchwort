@@ -173,14 +173,14 @@ fn nested_applications_under_the_playground_guard() {
     });
 }
 
-/// `1500 * (5 * (m * m))` computes to `5 * (m * m) + (5 * (m * m) + … + 0)`,
-/// 1500 levels of sum (`5 * (m * m)` stays folded, but `1500 * …` of a call
-/// doesn't). Past `MUL_LEFT_LIMIT` (1000) `arithmetic` doesn't read them as
-/// `1500 * t` (SW-5634) but as a 1500-deep `NAdd a (NAdd b …)`, which the
-/// kernel checks. The reading (`Quoter::quote`), the kernel's check of the
-/// constructors and the termination checker's walk each took a level of
-/// the Rust stack per sum, about 2 KiB natively, so AoC 2026 day 1's
-/// `dayBound` (853 copies, before SW-5634) ran out under the playground's
+/// `2500 * (5 * (m * m))` computes to `5 * (m * m) + (5 * (m * m) + … + 0)`,
+/// 2500 levels of sum (`5 * (m * m)` stays folded, but `2500 * …` of a call
+/// doesn't). `arithmetic` reads the 1500 copies past `MUL_LEFT_LIMIT`
+/// (1000) as a 1500-deep `NAdd t (NAdd t …)` around `1000 * t` (SW-5680),
+/// which the kernel checks. The reading (`Quoter::quote`), the kernel's
+/// check of the constructors and the termination checker's walk each took
+/// a level of the Rust stack per sum, about 2 KiB natively, so AoC 2026
+/// day 1's `dayBound` (853 copies, before SW-5634) ran out under the playground's
 /// guard (SW-5650); now they loop.
 #[test]
 fn a_long_sum_in_arithmetic_checks_under_the_playground_guard() {
@@ -192,7 +192,7 @@ fn a_long_sum_in_arithmetic_checks_under_the_playground_guard() {
                 stack: guard(320),
                 ..Limits::default()
             };
-            let program = "theorem t ∀ (m: Nat): m * m ≤ 1500 * (5 * (m * m)) := arithmetic\n";
+            let program = "theorem t ∀ (m: Nat): m * m ≤ 2500 * (5 * (m * m)) := arithmetic\n";
             assert_eq!(first_error(&mut session, "x.sw", program), None);
         },
     );

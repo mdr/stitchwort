@@ -294,7 +294,7 @@ fn arithmetic_reads_the_copies_of_a_literal_multiple_once() {
     );
     // Copies of a sum written out are read the same way, and still prove;
     // so do more copies of a sum than the 1000 `k * t` is taken up to,
-    // which stay sums.
+    // the ones past it read as sums.
     let written = [
         "theorem over ∀ (x y t: Nat) (h: t ≤ 1001 * (x + y)): t ≤ 1001 * (x + y) + 1 := arithmetic [h]",
         "theorem two ∀ (x y: Nat): (x + y) + (x + y) = 2 * (x + y) := arithmetic",
