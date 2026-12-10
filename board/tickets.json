@@ -50627,7 +50627,7 @@
     {
       "id": 6444,
       "title": "Sweep: L-FOLD rewrites in std (26: Text/Basics 5, Omega 3, Ring 3, NonEmptyList 2, Map/Spec 2, Doc 4, List 3, Text 1), aoc (3: 2021 d10 Spec + Complete, 2024 d21 Lemmas) and games/rogue (1: Proofs/Rules): rewrite each as foldLeft/foldRight (or map/sumBy where clearer), update proofs that used its equations; @[allow \"fold\"] with a reason where the fold reads worse or a proof gets much harder (Matt, 10 Dec)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6444",
       "labels": [
