@@ -50550,7 +50550,7 @@
     {
       "id": 6439,
       "title": "L-FOLD follow-up: suggest map, sumBy or length directly for the right-fold shapes they cover ([e x, ..f xs] with base [] is a map) instead of foldRight (SW-5551 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6439",
       "labels": [
@@ -50783,7 +50783,7 @@
     {
       "id": 6452,
       "title": "L-FOLD follow-ups from SW-6445: docs/codes/L-FOLD.md caveats (foldRight doesn't reduce on a cons; flatMap re-brackets a ++ b ++ rest as (a ++ b) ++ rest, which computing proofs can't see through); L-FOLD misses blankArms in tools/fmt Fmt/Blank.sw (mutual group?) — fire there too or say why not",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6439",
       "labels": [
@@ -50799,7 +50799,7 @@
     {
       "id": 6453,
       "title": "L-MEMBERSHIP fix: (1) a tuple element comes out double-bracketed, ((i, x)) ∈ xs (seen in NonEmptyList.memWithIndex, fixed by hand in SW-6443's merge); (2) it offers fixes that are then refused in std's mutual groups around List.decMem / NonEmptyList.Mem (E-STD used before checked) and on a record literal (lastFromMem): don't offer a fix that can't check there, or say why in the hint",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6439",
       "labels": [
