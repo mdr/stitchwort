@@ -41772,15 +41772,17 @@
     {
       "id": 5881,
       "title": "x == y vs x = y in a guard or if: different terms, only = gives the branches a fact; a lint or proving-guide line",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6065",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5877 (docs/proposals/non-linear-patterns.md). Finding 2. Sonnet, 20 min.",
+      "body": "From SW-5877 (docs/proposals/non-linear-patterns.md). Finding 2. Sonnet, 20 min.\n\nProving-guide line instead of a lint: termination search reads == and = alike; the difference is what a proof holds (h: x = y for rewrite vs a Bool fact). Model result: Sonnet, worked (with SW-6065)",
       "created": "2026-12-04",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "ac88a3d4b"
+      ]
     },
     {
       "id": 5882,
@@ -44392,15 +44394,20 @@
     {
       "id": 6065,
       "title": "Hint: a [decreasing := …] the checker would prove itself from the guard is redundant (SW-6061 dropped ~50 by trial)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6065",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-6061's report, 5 Dec. Opus or Sonnet: needs the termination checker's own search run with the proof removed; mind cost. 30 min.\n\n10 Dec 16:57: Sonnet lane started with SW-5881 (est. 40 min), branch lane/SW-6065.",
+      "body": "From SW-6061's report, 5 Dec. Opus or Sonnet: needs the termination checker's own search run with the proof removed; mind cost. 30 min.\n\n10 Dec 16:57: Sonnet lane started with SW-5881 (est. 40 min), branch lane/SW-6065.\n\nL-DECREASING-REDUNDANT, hint, no fix; runs on check (measured cost within noise). First merge fired on [decreasing := ?] in a goal example (false positive) → lane fixed (skip when the proof opens a goal) and re-recorded three right firings. Verifier 50/50. Model result: Sonnet, needed fixes (hole false positive; four example snapshots not run), 20+6 min (est. 40 with SW-5881)",
       "created": "2026-12-05",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "67e2e3ae6",
+        "432cdc545",
+        "70f1427f0",
+        "ee893df4e"
+      ]
     },
     {
       "id": 6066,
