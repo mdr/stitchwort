@@ -42488,15 +42488,18 @@
     {
       "id": 5933,
       "title": "cost_audit: say why a session won't load (panics with 'called Result::unwrap() on an Err value: Any')",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5946",
       "labels": [],
       "epic": "dev-loop-speed",
-      "body": "From SW-5894 (Opus). Sonnet/DeepSeek, 10 min.",
+      "body": "From SW-5894 (Opus). Sonnet/DeepSeek, 10 min.\n\nModel result: DeepSeek, worked (compile-checked; no test)",
       "created": "2026-12-04",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "26bc9f547",
+        "3a511f817"
+      ]
     },
     {
       "id": 5934,
@@ -42680,15 +42683,18 @@
     {
       "id": 5946,
       "title": "stitchwort test takes one target, unlike check: test --std … A.sw B.sw fails with 'unexpected argument'",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5946",
       "labels": [],
       "epic": "dev-loop-speed",
-      "body": "From SW-5905 (Opus). DeepSeek, 15 min.\n\n10 Dec 11:33: DeepSeek run with SW-6023, SW-5933 (est. 30 min).",
+      "body": "From SW-5905 (Opus). DeepSeek, 15 min.\n\n10 Dec 11:33: DeepSeek run with SW-6023, SW-5933 (est. 30 min).\n\nVerifier: tools test_failures/lint_fix/std_dir 42/42. Model result: DeepSeek, worked, 25 min (est. 30, with SW-6023/5933)",
       "created": "2026-12-04",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "c74f55662",
+        "3a511f817"
+      ]
     },
     {
       "id": 5947,
@@ -43766,15 +43772,18 @@
     {
       "id": 6023,
       "title": "lint --fix FILE on a file outside a project says 'no stitchwort.yaml' though its own note says to pass a path",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5946",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-5998 (Sonnet). DeepSeek, 15 min.",
+      "body": "From SW-5998 (Sonnet). DeepSeek, 15 min.\n\nlint --fix on a lone file works (synthetic namespace like the LSP, removed before reporting). Model result: DeepSeek, worked",
       "created": "2026-12-04",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "391a5f05f",
+        "3a511f817"
+      ]
     },
     {
       "id": 6024,
