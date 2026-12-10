@@ -50916,14 +50916,15 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "10 Dec 19:27: Sonnet lane on Overmind (est. 30 min).\n\nWhen merged: tell the AoC session the names; it switches day 8 (letters.drop (step - 1) |> .take step) to List.slice.\n\nAoC session commits the day 8 switch without a ticket number (Matt, 10 Dec: its work needs no tickets); record its hash here when it sends it.\n\nList.slice + lengthTakeMin, lengthDropSub, lengthSliceMin, lengthSlice, slicePast, getSlice, getSlicePast, memSlice (new file List/Slice.sw). Review fixup: guide snippet library.sw lacked the slice line. Verifier prelude/std_library/pinned/guide pass. Model result: Sonnet (Overmind), needed fixes (guide snippet file not updated), 44 min (est. 30)",
+      "body": "10 Dec 19:27: Sonnet lane on Overmind (est. 30 min).\n\nWhen merged: tell the AoC session the names; it switches day 8 (letters.drop (step - 1) |> .take step) to List.slice.\n\nAoC session commits the day 8 switch without a ticket number (Matt, 10 Dec: its work needs no tickets); record its hash here when it sends it.\n\nList.slice + lengthTakeMin, lengthDropSub, lengthSliceMin, lengthSlice, slicePast, getSlice, getSlicePast, memSlice (new file List/Slice.sw). Review fixup: guide snippet library.sw lacked the slice line. Verifier prelude/std_library/pinned/guide pass. Model result: Sonnet (Overmind), needed fixes (guide snippet file not updated), 44 min (est. 30)\n\nDay 8 switched to List.slice by the AoC session (f92324fc5): copiesSome is one rewrite with lengthReverse + lengthSliceMin then arithmetic; 14 tests pass.",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": [
         "dd4a6be97",
         "646df369d",
         "5259aa6ba",
-        "65a3826f5"
+        "65a3826f5",
+        "f92324fc5"
       ]
     },
     {
