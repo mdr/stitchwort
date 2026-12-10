@@ -126,9 +126,7 @@ def duplicateParameter (header: Header): Option Text :=
 
 def alreadyParameter (name: Text) (definition: Word): Text := "`${name}` is already a parameter of `${definition.text}`"
 
-def groupNames: List Group → List Text
-  | [] => []
-  | [group, ..rest] => group.names.map (name => name.text) ++ groupNames rest
+def groupNames (groups: List Group): List Text := groups.flatMap (group => group.names.map .text)
 
 --| The first name that repeats one before it.
 def repeatedIn (seen: List Text): List Text → Option Text

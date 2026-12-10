@@ -228,11 +228,7 @@ def Row.lines (row: Row) (depth: Nat): List Text := match row with
       | None => []
     node depth "Row" (fixed d "{" ++ commaExprs d False abilities ++ named ++ fixed d "}")
 
-def SourceFile.dump (file: SourceFile): Text := Text.concat (declsLines file.decls)
-
-def declsLines: List Decl → List Text
-  | [] => []
-  | [decl, ..rest] => decl.lines ++ declsLines rest
+def SourceFile.dump (file: SourceFile): Text := Text.concat (file.decls.flatMap .lines)
 
 def Decl.lines (decl: Decl): List Text := match decl with
   | Namespace _ name => node 0 "Namespace" (fixed 1 "namespace" ++ name.line 1)

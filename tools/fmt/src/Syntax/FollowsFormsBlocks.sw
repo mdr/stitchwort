@@ -281,7 +281,16 @@ theorem statementsBlankCons ∀ (statement: Statement) (rest: List Statement):
 theorem statementsBlank ∀ (statements twins: List Statement)
     (alike: List.All2 StatementsAlike statements twins):
     blankStatements (walkStatements blankPure statements) = blankStatements (walkStatements blankPure twins) :=
-  blankedListAlike prepend statementsBlankCons (x y same => same) statements twins alike
+  blankedListAlike
+    [walk := walkStatements blankPure]
+    [blank := blankStatements]
+    [key := statement => (walkStatement blankPure statement).blank]
+    prepend
+    statementsBlankCons
+    (x y same => same)
+    statements
+    twins
+    alike
 
 theorem alikeBlock ∀ (first twin: Statement)
     (firsts: StatementsAlike first twin) (rest restTwin: List Statement)

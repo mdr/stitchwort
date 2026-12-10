@@ -134,7 +134,7 @@ def plainGroups (kind: DefKind) (groups: List Group): List Group :=
   let typed := groups.map Group.plainType
   match kind with
     | DefInstance => typed
-    | _ => splitGroups typed
+    | _ => typed.flatMap .pieces
 
 -- Brackets.
 
@@ -215,10 +215,6 @@ def Group.splits (group: Group): Bool :=
 def Group.pieces (group: Group): List Group := match group.names with
   | [first, ..rest] if group.splits => [{ group | names = [first] }, ..rest.map (name => { group | names = [name] })]
   | _ => [group]
-
-def splitGroups: List Group → List Group
-  | [] => []
-  | [first, ..rest] => first.pieces ++ splitGroups rest
 
 def splitParams: List Param → List Param
   | [] => []

@@ -236,7 +236,16 @@ def DefBodyAlike (body twin: DefBody): Prop := (walkDefBody blankPure body).blan
 theorem groupsBlankAlike ∀ (groups twins: List Group)
     (alike: List.All2 GroupsAlike groups twins):
     blankGroups (walkGroups blankPure groups) = blankGroups (walkGroups blankPure twins) :=
-  blankedListAlike prepend (x rest => byComputing) (x y same => same) groups twins alike
+  blankedListAlike
+    [walk := walkGroups blankPure]
+    [blank := blankGroups]
+    [key := group => (group.walk blankPure).blank]
+    prepend
+    (x rest => byComputing)
+    (x y same => same)
+    groups
+    twins
+    alike
 
 theorem unfoldingBlankAlike ∀ (found twin: Option (Comments, List Word))
     (alike: Option.Alike (PairAlike Anything (List.All2 WordsAlike)) found twin):

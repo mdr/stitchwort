@@ -121,13 +121,9 @@ def Param.blank: Param → Param
   | TypedPattern open pattern colon annotation close =>
     TypedPattern open.blank pattern colon.blank annotation close.blank
 
-def blankParams: List Param → List Param
-  | [] => []
-  | [first, ..rest] => [first.blank, ..blankParams rest]
+def blankParams (params: List Param): List Param := params.map Param.blank
 
-def blankGroups: List Group → List Group
-  | [] => []
-  | [first, ..rest] => [first.blank, ..blankGroups rest]
+def blankGroups (groups: List Group): List Group := groups.map Group.blank
 
 def blankPieces: List Piece → List Piece
   | [] => []
@@ -157,18 +153,14 @@ def Statement.blank: Statement → Statement
   | LocalDef attributes header body => LocalDef attributes header body.blank
   | ExprStatement value => ExprStatement value
 
-def blankStatements: List Statement → List Statement
-  | [] => []
-  | [first, ..rest] => [first.blank, ..blankStatements rest]
+def blankStatements (statements: List Statement): List Statement := statements.map Statement.blank
 
 def HandlerClause.blank: HandlerClause → HandlerClause
   | ReturnClause _ _ name _ body => ReturnClause Comments.none Comments.none name.blank Comments.none body
   | OperationClause _ operation argument _ continuation _ body =>
     OperationClause Comments.none operation.blank argument Comments.none continuation.blank Comments.none body
 
-def blankClauses: List HandlerClause → List HandlerClause
-  | [] => []
-  | [first, ..rest] => [first.blank, ..blankClauses rest]
+def blankClauses (clauses: List HandlerClause): List HandlerClause := clauses.map HandlerClause.blank
 
 def blankInductArms: List InductArm → List InductArm
   | [] => []

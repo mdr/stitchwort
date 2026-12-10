@@ -93,7 +93,7 @@ demand by `fixedWord` (Fmt/Rules.sw:90). Example: in `f x -- note`, the word `x`
 
 **Words of a tree.** `Expr.words` / `Decl.words` list a tree's tokens in order, with no commas (the tree
 doesn't keep them). Comparing leaves to words is how the proofs say "the printed text has the tree's comments
-where they belong". **Defined:** `Expr.words` (Fmt/Rules.sw:162), `Decl.words` (Fmt/Predicates.sw:38); `Expr.kinds`
+where they belong". **Defined:** `Expr.words` (Fmt/Rules.sw:164), `Decl.words` (Fmt/Predicates.sw:38); `Expr.kinds`
 (Fmt/Kinds.sw:40) lists kinds with commas in.
 
 **Item.** A leaf as the parser reads it: with whether it is glued to the previous token, its bracket depth and
@@ -190,7 +190,7 @@ lexed comment is unreturned; the printed tree's comments must be. **Defined:** `
 there. **Defined:** `Expr.autoPlaced` (Syntax/AutoPlaced.sw:30).
 
 **Comments kept.** The formatter keeps every comment's text and the place it belongs, up to the blank lines the
-printer sets by rule. **Defined:** `CommentsKept` (Fmt/Meaning.sw:299), proved for slice 1 by
+printer sets by rule. **Defined:** `CommentsKept` (Fmt/Meaning.sw:295), proved for slice 1 by
 `slice1KeepsComments` (Fmt/CommentsKeptProof.sw:601).
 
 ## Layout and the line rule
