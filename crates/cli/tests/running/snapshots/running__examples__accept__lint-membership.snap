@@ -9,7 +9,7 @@ expression: warnings
     │                                              ──────┬──────  
     │                                                    ╰──────── `x ∈ c` says this shorter
     │ 
-    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+    │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `List.Mem x xs` as `x ∈ c`
@@ -19,7 +19,7 @@ try: write ∈
     │                                                              ──────┬──────  
     │                                                                    ╰──────── `x ∈ c` says this shorter
     │ 
-    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+    │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `¬List.Mem x xs` as `x ∉ c`
@@ -29,7 +29,7 @@ try: write ∈
     │                                                 ───────┬──────  
     │                                                        ╰──────── `x ∉ c` says this shorter
     │ 
-    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+    │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `¬List.Mem x xs` as `x ∉ c`
@@ -39,7 +39,7 @@ try: write ∈
     │                                                                  ───────┬──────  
     │                                                                         ╰──────── `x ∉ c` says this shorter
     │ 
-    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+    │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x = True` as `x ∈ c`
@@ -49,7 +49,7 @@ try: write ∈
     │                                           ─────────┬─────────  
     │                                                    ╰─────────── `x ∈ c` says this shorter
     │ 
-    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+    │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x = True` as `x ∈ c`
@@ -59,7 +59,7 @@ try: write ∈
     │                                                                 ─────────┬─────────  
     │                                                                          ╰─────────── `x ∈ c` says this shorter
     │ 
-    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+    │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `!(c.contains x = True)` as `x ∉ c`
@@ -69,7 +69,7 @@ try: write ∈
     │                                              ──────────┬──────────  
     │                                                        ╰──────────── `x ∉ c` says this shorter
     │ 
-    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+    │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `!(c.contains x = True)` as `x ∉ c`
@@ -79,7 +79,7 @@ try: write ∈
     │                                                                       ──────────┬──────────  
     │                                                                                 ╰──────────── `x ∉ c` says this shorter
     │ 
-    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+    │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x = True` as `x ∈ c`
@@ -89,7 +89,7 @@ try: write ∈
     │                                                ───────────┬───────────  
     │                                                           ╰───────────── `x ∈ c` says this shorter
     │ 
-    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+    │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x = True` as `x ∈ c`
@@ -99,7 +99,7 @@ try: write ∈
     │                                                                          ─────────┬─────────  
     │                                                                                   ╰─────────── `x ∈ c` says this shorter
     │ 
-    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+    │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x = True` as `x ∈ c`
@@ -109,7 +109,7 @@ try: write ∈
     │                                           ─────────┬─────────  
     │                                                    ╰─────────── `x ∈ c` says this shorter
     │ 
-    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+    │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x = True` as `x ∈ c`
@@ -119,7 +119,7 @@ try: write ∈
     │                                                                 ─────────┬─────────  
     │                                                                          ╰─────────── `x ∈ c` says this shorter
     │ 
-    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+    │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x = True` as `x ∈ c`
@@ -129,7 +129,7 @@ try: write ∈
     │                                                    ─────────┬─────────  
     │                                                             ╰─────────── `x ∈ c` says this shorter
     │ 
-    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+    │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x = True` as `x ∈ c`
@@ -139,7 +139,7 @@ try: write ∈
     │                                                                          ─────────┬─────────  
     │                                                                                   ╰─────────── `x ∈ c` says this shorter
     │ 
-    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+    │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `!(c.contains x = True)` as `x ∉ c`
@@ -149,7 +149,7 @@ try: write ∈
     │                                              ──────────┬──────────  
     │                                                        ╰──────────── `x ∉ c` says this shorter
     │ 
-    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+    │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `!(c.contains x = True)` as `x ∉ c`
@@ -159,7 +159,7 @@ try: write ∈
     │                                                                       ──────────┬──────────  
     │                                                                                 ╰──────────── `x ∉ c` says this shorter
     │ 
-    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+    │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `List.Mem x xs` as `x ∈ c`
@@ -169,7 +169,7 @@ try: write ∈
     │                                                   ──────────┬─────────  
     │                                                             ╰─────────── `x ∈ c` says this shorter
     │ 
-    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+    │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `List.Mem x xs` as `x ∈ c`
@@ -179,7 +179,7 @@ try: write ∈
     │                                                                           ──────────┬─────────  
     │                                                                                     ╰─────────── `x ∈ c` says this shorter
     │ 
-    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+    │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x` as `x ∈ c`
@@ -189,7 +189,7 @@ try: write ∈
     │                                            ──────┬─────  
     │                                                  ╰─────── `x ∈ c` says this shorter
     │ 
-    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+    │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `!c.contains x` as `x ∉ c`
@@ -199,7 +199,7 @@ try: write ∈
     │                                             ──────┬──────  
     │                                                   ╰──────── `x ∉ c` says this shorter
     │ 
-    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+    │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x` as `x ∈ c`
@@ -209,7 +209,7 @@ try: write ∈
     │                                            ──────┬─────  
     │                                                  ╰─────── `x ∈ c` says this shorter
     │ 
-    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+    │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x` as `x ∈ c`
@@ -219,7 +219,7 @@ try: write ∈
     │                                                     ──────┬─────  
     │                                                           ╰─────── `x ∈ c` says this shorter
     │ 
-    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+    │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `!c.contains x` as `x ∉ c`
@@ -229,7 +229,7 @@ try: write ∈
     │                                             ──────┬──────  
     │                                                   ╰──────── `x ∉ c` says this shorter
     │ 
-    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+    │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x` as `x ∈ c`
@@ -239,7 +239,7 @@ try: write ∈
     │                                              ────────┬───────  
     │                                                      ╰───────── `x ∈ c` says this shorter
     │ 
-    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+    │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x` as `x ∈ c`
@@ -249,7 +249,7 @@ try: write ∈
     │                                             ──────┬─────  
     │                                                   ╰─────── `x ∈ c` says this shorter
     │ 
-    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+    │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `!c.contains x` as `x ∉ c`
@@ -259,7 +259,7 @@ try: write ∈
     │                                                             ──────┬──────  
     │                                                                   ╰──────── `x ∉ c` says this shorter
     │ 
-    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+    │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x` as `x ∈ c`
@@ -269,7 +269,7 @@ try: write ∈
     │                                             ──────┬─────  
     │                                                   ╰─────── `x ∈ c` says this shorter
     │ 
-    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+    │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x` as `x ∈ c`
@@ -279,7 +279,7 @@ try: write ∈
     │                                                                   ──────┬─────  
     │                                                                         ╰─────── `x ∈ c` says this shorter
     │ 
-    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+    │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `!c.contains x` as `x ∉ c`
@@ -289,7 +289,7 @@ try: write ∈
     │                                                                        ──────┬──────  
     │                                                                              ╰──────── `x ∉ c` says this shorter
     │ 
-    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+    │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x` as `x ∈ c`
@@ -299,7 +299,7 @@ try: write ∈
     │                                           ────────┬───────  
     │                                                   ╰───────── `x ∈ c` says this shorter
     │ 
-    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+    │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x` as `x ∈ c`
@@ -309,7 +309,7 @@ try: write ∈
     │                                            ────────┬────────  
     │                                                    ╰────────── `x ∈ c` says this shorter
     │ 
-    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+    │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x` as `x ∈ c`
@@ -319,7 +319,7 @@ try: write ∈
     │                                                          ──────┬─────  
     │                                                                ╰─────── `x ∈ c` says this shorter
     │ 
-    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+    │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x` as `x ∈ c`
@@ -329,6 +329,6 @@ try: write ∈
     │                                                                                   ──────┬─────  
     │                                                                                         ╰─────── `x ∈ c` says this shorter
     │ 
-    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+    │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
 ────╯
 try: write ∈

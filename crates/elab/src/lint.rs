@@ -1725,12 +1725,16 @@ impl Elaborator {
         let owner = self.contains_owner(m);
         let (code, written) = match m.form {
             MemberForm::Mem => {
-                if !(m.head.text.ends_with("Mem")
-                    && self.names_library_def(&m.head.text, "List.Mem"))
-                {
+                if !m.head.text.ends_with("Mem") {
                     return None;
                 }
-                (MEMBERSHIP, "List.Mem x xs")
+                if self.names_library_def(&m.head.text, "List.Mem") {
+                    (MEMBERSHIP, "List.Mem x xs")
+                } else if self.names_library_def(&m.head.text, "NonEmptyList.Mem") {
+                    (MEMBERSHIP, "NonEmptyList.Mem x xs")
+                } else {
+                    return None;
+                }
             }
             MemberForm::ContainsTrue => {
                 if as_bool || owner? == Container::List {
@@ -1754,6 +1758,7 @@ impl Elaborator {
             (
                 "∉",
                 match m.form {
+                    MemberForm::Mem if written.starts_with("NonEmpty") => "¬NonEmptyList.Mem x xs",
                     MemberForm::Mem => "¬List.Mem x xs",
                     MemberForm::ContainsTrue => "!(c.contains x = True)",
                     MemberForm::Contains => "!c.contains x",
@@ -1773,7 +1778,7 @@ impl Elaborator {
             )
         } else {
             d.with_note(
-                "`x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map, a \
+                "`x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a \
                  bag or a bimap, where a `Bool` is expected `c.contains x`: the same term \
                  (docs/syntax.md, \"Logic notation\"); the quick fix \"Write ∈\" does it",
             )

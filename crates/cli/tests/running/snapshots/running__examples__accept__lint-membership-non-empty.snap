@@ -1,0 +1,44 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-MEMBERSHIP] Hint: write `NonEmptyList.Mem x xs` as `x ∈ c`
+   ╭─[ accept/lint-membership-non-empty.sw:7:58 ]
+   │
+ 7 │ theorem inNonEmpty ∀ (x: Nat) (xs: NonEmptyList Nat) (h: NonEmptyList.Mem x xs): NonEmptyList.Mem x xs := h
+   │                                                          ──────────┬──────────  
+   │                                                                    ╰──────────── `x ∈ c` says this shorter
+   │ 
+   │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+───╯
+try: write ∈
+[L-MEMBERSHIP] Hint: write `NonEmptyList.Mem x xs` as `x ∈ c`
+   ╭─[ accept/lint-membership-non-empty.sw:7:82 ]
+   │
+ 7 │ theorem inNonEmpty ∀ (x: Nat) (xs: NonEmptyList Nat) (h: NonEmptyList.Mem x xs): NonEmptyList.Mem x xs := h
+   │                                                                                  ──────────┬──────────  
+   │                                                                                            ╰──────────── `x ∈ c` says this shorter
+   │ 
+   │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+───╯
+try: write ∈
+[L-MEMBERSHIP] Hint: write `¬NonEmptyList.Mem x xs` as `x ∉ c`
+   ╭─[ accept/lint-membership-non-empty.sw:9:61 ]
+   │
+ 9 │ theorem notInNonEmpty ∀ (x: Nat) (xs: NonEmptyList Nat) (h: ¬NonEmptyList.Mem x xs): ¬NonEmptyList.Mem x xs := h
+   │                                                             ───────────┬──────────  
+   │                                                                        ╰──────────── `x ∉ c` says this shorter
+   │ 
+   │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+───╯
+try: write ∈
+[L-MEMBERSHIP] Hint: write `¬NonEmptyList.Mem x xs` as `x ∉ c`
+   ╭─[ accept/lint-membership-non-empty.sw:9:86 ]
+   │
+ 9 │ theorem notInNonEmpty ∀ (x: Nat) (xs: NonEmptyList Nat) (h: ¬NonEmptyList.Mem x xs): ¬NonEmptyList.Mem x xs := h
+   │                                                                                      ───────────┬──────────  
+   │                                                                                                 ╰──────────── `x ∉ c` says this shorter
+   │ 
+   │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+───╯
+try: write ∈
