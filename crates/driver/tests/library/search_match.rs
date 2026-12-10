@@ -654,6 +654,45 @@ fn a_pure_pattern_that_finds_nothing_leaves_the_abilities_open() {
 }
 
 #[test]
+fn a_pure_pattern_doesnt_match_through_a_hole_taking_abilities() {
+    // `Doc → ?r` is pure, so `?r` doesn't take `{Tick} Nat` or
+    // `{Partial} Nat`. A row variable of the candidate may still be the
+    // empty row (`applyDoc`), and a hole may become an effectful arrow
+    // (`curried`), as a type variable may in code (SW-6457).
+    let source = "\
+type Doc = | MkDoc
+
+ability Tick where
+  tick: () -> {Tick} Nat
+
+def pureCount (d: Doc): Nat := 0
+
+def tickCount (d: Doc): {Tick} Nat := tick()
+
+def loopCount (d: Doc): {Partial} Nat := loopCount d
+
+def applyDoc (d: Doc) (k: Doc -> {e} Nat): {e} Nat := k d
+
+def curried (d: Doc): Nat -> {Tick} Nat := n => tick()
+";
+    let report = with_session(STACK, Session::for_stack, |session| {
+        session.load("pure.sw", source).expect("the file checks");
+        let options = Options {
+            limit: usize::MAX,
+            ..Options::default()
+        };
+        session.search("Doc → ?r", &options, &Scope::File).unwrap()
+    });
+    assert_eq!(report.search_tier, Some("filtered"), "{report:?}");
+    let mut mine: Vec<&str> = (report.results.iter())
+        .filter_map(|r| r.name.strip_prefix("Main."))
+        .filter(|n| !n.contains('.'))
+        .collect();
+    mine.sort();
+    assert_eq!(mine, ["applyDoc", "curried", "pureCount"], "{report:?}");
+}
+
+#[test]
 fn a_pattern_starting_with_a_row_is_a_computation_type_not_a_record() {
     // A leading `{…}` was read as a record update and failed with E-PARSE
     // (SW-4958).
