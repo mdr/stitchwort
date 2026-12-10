@@ -50902,7 +50902,7 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "10 Dec 19:27: Sonnet lane on Overmind (est. 30 min).",
+      "body": "10 Dec 19:27: Sonnet lane on Overmind (est. 30 min).\n\nWhen merged: tell the AoC session the names; it switches day 8 (letters.drop (step - 1) |> .take step) to List.slice.",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
@@ -50917,11 +50917,12 @@
         "kind:feature"
       ],
       "epic": "aoc-older",
-      "body": "",
+      "body": "Part 2 pushed e903241b2 (Matt confirmed both answers; 13 tests). Switch to List.slice tracked on SW-6458.",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": [
-        "471de7c7e"
+        "471de7c7e",
+        "e903241b2"
       ]
     },
     {
