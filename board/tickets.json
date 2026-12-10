@@ -1,5 +1,5 @@
 {
-  "next": 6424,
+  "next": 6426,
   "tickets": [
     {
       "id": 47,
@@ -42436,15 +42436,18 @@
     {
       "id": 5929,
       "title": "A repeat-name arm recursing on the first name isn't structural ([a, a, ..rest] => f [a, ..rest] fails termination; the guard form recursing on [b, ..rest] passes): guide line or termination fix",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5929",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5888 (Opus). Opus to judge; 20 min.\n\n10 Dec 11:47: Opus lane started (est. 30 min).",
+      "body": "From SW-5888 (Opus). Opus to judge; 20 min.\n\n10 Dec 11:47: Opus lane started (est. 30 min).\n\nOrchestrator: kept the design (first occurrence binds, equality-patterns.md §2.1); documented the guard-form workaround. Not brought to Matt: the change would reverse a recorded design for a narrow benefit, and nothing changes by not doing it. Model result: Opus, worked (docs only), 4 min (est. 30)",
       "created": "2026-12-04",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "c897dec14",
+        "b63e38182"
+      ]
     },
     {
       "id": 5930,
@@ -50221,6 +50224,38 @@
         "impact:low"
       ],
       "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6424,
+      "title": "[Sonnet] E-TERMINATION in an arm with a repeated name whose recursive argument rebuilds from the first occurrence (| [a, a, ..rest] => f [a, ..rest]): add a note suggesting the guard form recursing on the later name, | [a, b, ..rest] if a = b => f [b, ..rest] (SW-5929 finding)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6425,
+      "title": "[Opus] Termination doesn't see through a let alias of a pattern variable: | [a, b, ..rest] => let c := b; f [c, ..rest] is E-TERMINATION; decide whether the elaborator should inline such aliases before the check (SW-5929 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-10",
       "updated": "2026-12-10",
