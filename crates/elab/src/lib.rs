@@ -3377,7 +3377,18 @@ impl Elaborator {
         let hidden = self.imported_constructors(&name.text);
         let hidden: Vec<String> = hidden
             .into_iter()
-            .filter(|k| self.unit.module.referenced.contains(k))
+            .filter(|k| {
+                let referenced = self.unit.module.referenced.contains(k);
+                // The module's own items are what the warning reads (a
+                // declaration below may be the one that writes the
+                // constructor), so a record of this component must miss
+                // when that changes (SW-6417).
+                crate::reads::note(
+                    || crate::reads::Ask::Referenced(k.clone()),
+                    || crate::reads::answer_of([&[u8::from(referenced)][..]]),
+                );
+                referenced
+            })
             .collect();
         if hidden.is_empty() {
             return;

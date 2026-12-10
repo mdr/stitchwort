@@ -419,3 +419,50 @@ test \"c\" := double 2 == 4
     assert_verifies(&dir, &cache);
     clean(&dir, &cache);
 }
+
+/// `P.A`'s own `None` hides the prelude's (`W-CTOR-HIDES`).
+const HIDING_NONE: &str = "namespace P.A
+
+type Cell = | Wall | None
+";
+
+/// A declaration that writes `Option.None`, which is what the warning asks
+/// about.
+const WRITES_NONE: &str = "
+def get (o: Option Nat): Nat := match o with
+  | Some n => n
+  | Option.None => 0
+";
+
+/// `W-CTOR-HIDES` reads the names the file writes, which the data type's
+/// record must not keep: removing the declaration that writes
+/// `Option.None` takes the warning away on a warm check too (SW-6417).
+#[test]
+fn removing_the_declaration_that_writes_the_hidden_constructor_drops_the_warning() {
+    let dir = project(
+        "def-ctor-hides-removed",
+        &format!("{HIDING_NONE}{WRITES_NONE}"),
+    );
+    let cache = temp_dir("def-ctor-hides-removed-cache");
+    let cold = checked_dump(&dir, &cache);
+    assert!(cold.contains("W-CTOR-HIDES"), "{cold}");
+    write_file(&dir, "src/P/A.sw", HIDING_NONE);
+    let warm = checked_dump(&dir, &cache);
+    assert!(!warm.contains("W-CTOR-HIDES"), "{warm}");
+    assert_verifies(&dir, &cache);
+    clean(&dir, &cache);
+}
+
+/// And adding it adds the warning, as for a fresh check (SW-6417).
+#[test]
+fn adding_the_declaration_that_writes_the_hidden_constructor_adds_the_warning() {
+    let dir = project("def-ctor-hides-added", HIDING_NONE);
+    let cache = temp_dir("def-ctor-hides-added-cache");
+    let cold = checked_dump(&dir, &cache);
+    assert!(!cold.contains("W-CTOR-HIDES"), "{cold}");
+    write_file(&dir, "src/P/A.sw", &format!("{HIDING_NONE}{WRITES_NONE}"));
+    let warm = checked_dump(&dir, &cache);
+    assert!(warm.contains("W-CTOR-HIDES"), "{warm}");
+    assert_verifies(&dir, &cache);
+    clean(&dir, &cache);
+}
