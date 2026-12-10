@@ -50320,14 +50320,14 @@
     {
       "id": 6428,
       "title": "[Fable paper] Effects and lawful interfaces over type formers: what would an effect-polymorphic Functor/Monad (callbacks with an ability row, laws stated relative to handlers) need, and which choices in lawful-monad.md's stages 0-4 would close that door. Not building it (Matt, 10 Dec: 'not necessarily needing polymorphic monad effectful code anytime soon, but I'm wondering about leaving the door open'). Output: docs/proposals/effectful-monad.md",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": ".claude/worktrees/SW-6428",
       "labels": [
         "kind:design"
       ],
       "epic": "std-library",
-      "body": "10 Dec 14:15: Fable paper lane started (est. 40 min).\n\nPaper merged: docs/proposals/effectful-monad.md. Door open: pure Functor/Monad as approved; effectful map later as a separate interface above Functor (one law ties them, byComputing at Option/List). D4027 (keep pure, rec yes), D4028 (effectful <- for any row-polymorphic flatMap instance after stage 4, rec yes) on the page. Orchestrator's calls for stage briefs: receiver-first fields using std's own functions (not Monad.fromFlatMap) for std instances; don't spend names mapIn/flatMapIn/Traverse; stage 0 one accept example with an [e: Effects] field; stage 3 one test with ?f and row both unsolved; stage 4 one effectful <- on a program's own type; finding 6 erases [a: Type], never [e: Effects]. Findings: a {e} a read as record literal (E-NOT-A-RECORD, confusing); traverse name clash check at stage 2. Model result: Fable, worked, 8 min (est. 40)",
+      "body": "10 Dec 14:15: Fable paper lane started (est. 40 min).\n\nPaper merged: docs/proposals/effectful-monad.md. Door open: pure Functor/Monad as approved; effectful map later as a separate interface above Functor (one law ties them, byComputing at Option/List). D4027 (keep pure, rec yes), D4028 (effectful <- for any row-polymorphic flatMap instance after stage 4, rec yes) on the page. Orchestrator's calls for stage briefs: receiver-first fields using std's own functions (not Monad.fromFlatMap) for std instances; don't spend names mapIn/flatMapIn/Traverse; stage 0 one accept example with an [e: Effects] field; stage 3 one test with ?f and row both unsolved; stage 4 one effectful <- on a program's own type; finding 6 erases [a: Type], never [e: Effects]. Findings: a {e} a read as record literal (E-NOT-A-RECORD, confusing); traverse name clash check at stage 2. Model result: Fable, worked, 8 min (est. 40)\n\nD4027 yes, D4028 yes (Matt, 10 Dec 16:17, page).",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": [
@@ -50471,7 +50471,7 @@
         "impact:high"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "D4028 yes (Matt, 10 Dec 16:17, page): <- calls the instance's flatMap by name for any instance whose flatMap is row-polymorphic, std's or a program's. D4027 yes (same time): Functor/Monad stay pure.",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
