@@ -41765,12 +41765,12 @@
     {
       "id": 5881,
       "title": "x == y vs x = y in a guard or if: different terms, only = gives the branches a fact; a lint or proving-guide line",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6065",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5877 (docs/proposals/non-linear-patterns.md). Finding 2. Sonnet, 20 min.",
+      "body": "From SW-5877 (docs/proposals/non-linear-patterns.md). Finding 2. Sonnet, 20 min.\n\n10 Dec 17:17: chose the proving-guide line (docs/proving-guide.md) over a lint: auto and decreasing read the fact of == and = alike (probed), the difference is only what a proof holds, and a rewrite changes the hash, so no firing rule is clearly right. Commit ac88a3d4b.",
       "created": "2026-12-04",
       "updated": "2026-12-10",
       "commits": []
@@ -44382,12 +44382,12 @@
     {
       "id": 6065,
       "title": "Hint: a [decreasing := …] the checker would prove itself from the guard is redundant (SW-6061 dropped ~50 by trial)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6065",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-6061's report, 5 Dec. Opus or Sonnet: needs the termination checker's own search run with the proof removed; mind cost. 30 min.\n\n10 Dec 16:57: Sonnet lane started with SW-5881 (est. 40 min), branch lane/SW-6065.",
+      "body": "From SW-6061's report, 5 Dec. Opus or Sonnet: needs the termination checker's own search run with the proof removed; mind cost. 30 min.\n\n10 Dec 16:57: Sonnet lane started with SW-5881 (est. 40 min), branch lane/SW-6065.\n\n10 Dec 17:17: L-DECREASING-REDUNDANT (hint, no fix): a given [decreasing := proof] whose goal auto also proves, searched once more at the call (decreasing.rs note_given_proof); commit 67e2e3ae6. Cost: no measurable change (about 5.0-5.2 s either way on decreasing-match-fact.sw with 5 annotations, 1.4-1.6 s user on a 2-annotation file); runs wherever lints do (check shows the hint count, lint lists it).",
       "created": "2026-12-05",
       "updated": "2026-12-10",
       "commits": []
