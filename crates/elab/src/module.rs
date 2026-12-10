@@ -52,6 +52,7 @@ use stitchwort_core::{DataId, DefId, ResourceError};
 use stitchwort_syntax::ast::{self, BinOp, Clause, Decl, Expr, Module, Pattern};
 use stitchwort_syntax::{Diagnostic, FileId, Severity, Span};
 
+use crate::construct_needs::{self, Construct};
 use crate::project::SourceUnit;
 use crate::{BrokenTest, Elaborator, Global, error, goals, interfaces};
 
@@ -2486,7 +2487,7 @@ impl Elaborator {
             && let (Some(range), Some(omega), Some(lemmas)) = (
                 index.owner(&RANGE[1].text),
                 index.owner(crate::omega::LIBRARY[0]),
-                index.owner(INT_RANGE_LEMMAS),
+                index.owner(construct_needs::also(Construct::Range)),
             )
             && needs.files.contains(&range)
             && index.closure(&needs.files, &|_| false).contains(&omega)
@@ -2497,7 +2498,7 @@ impl Elaborator {
         // are proved with the cycle lemmas, which no source reference names.
         if own.is_none()
             && let Some(index) = &library
-            && let Some(cycle) = index.owner(CYCLE_LEMMAS).filter(|&f| f != 0)
+            && let Some(cycle) = index.owner(construct_needs::also(Construct::Enumeration)).filter(|&f| f != 0)
             && items.iter().any(|item| {
                 matches!(item.decl, Decl::Data { params, indices, ctors, record: false, interface: false, new_type: None, .. }
                     if params.is_empty() && indices.is_empty()
@@ -4740,65 +4741,43 @@ pub fn guard_lemma_names() -> Vec<&'static str> {
 /// What `x in c` refers to, written nowhere: the proposition on lists and
 /// its decision, and `contains` (on sets and maps) as a dot call.
 pub(crate) static MEMBERSHIP: std::sync::LazyLock<[ast::Name; 2]> =
-    std::sync::LazyLock::new(|| {
-        [crate::membership::LIST_MEM, crate::membership::LIST_DEC_MEM].map(|text| ast::Name {
-            text: text.to_string(),
-            span: Span::NOWHERE,
-        })
-    });
+    std::sync::LazyLock::new(|| construct_needs::names(Construct::Membership));
 
 /// What `a ∪ b` and `a ∩ b` refer to, written nowhere: their interfaces,
 /// whose library file holds `Set`'s instances too.
 pub(crate) static SET_OPERATORS: std::sync::LazyLock<[ast::Name; 2]> =
     std::sync::LazyLock::new(|| {
-        ["Std.Union", "Std.Intersect"].map(|text| ast::Name {
-            text: text.to_string(),
-            span: Span::NOWHERE,
-        })
+        let [union] = construct_needs::names(Construct::Union);
+        let [intersect] = construct_needs::names(Construct::Intersect);
+        [union, intersect]
     });
 
 /// What `a ..< b` and `a ..= b` refer to, written nowhere: the range on
 /// `Nat` and on `Int`, since which it is depends on the ends' type.
-pub(crate) static RANGE: std::sync::LazyLock<[ast::Name; 2]> = std::sync::LazyLock::new(|| {
-    ["Std.List.range", "Std.Int.range"].map(|text| ast::Name {
-        text: text.to_string(),
-        span: Span::NOWHERE,
-    })
-});
+pub(crate) static RANGE: std::sync::LazyLock<[ast::Name; 2]> =
+    std::sync::LazyLock::new(|| construct_needs::names(Construct::Range));
 
 /// What a `NonEmptyList` literal with a spread before its first plain item
 /// refers to, written nowhere (`non_empty_literal`).
-pub(crate) static PREPEND_LIST: std::sync::LazyLock<ast::Name> =
-    std::sync::LazyLock::new(|| ast::Name {
-        text: "NonEmptyList.prependList".to_string(),
-        span: Span::NOWHERE,
-    });
+pub(crate) static PREPEND_LIST: std::sync::LazyLock<ast::Name> = std::sync::LazyLock::new(|| {
+    let [name] = construct_needs::names(Construct::PrependList);
+    name
+});
 
 /// What a `NonEmptyList` literal of only spreads, one of them a
 /// `NonEmptyList` with spreads after it, refers to, written nowhere
 /// (`spreads_around_non_empty`).
-pub(crate) static APPEND_LIST: std::sync::LazyLock<ast::Name> =
-    std::sync::LazyLock::new(|| ast::Name {
-        text: "NonEmptyList.appendList".to_string(),
-        span: Span::NOWHERE,
-    });
+pub(crate) static APPEND_LIST: std::sync::LazyLock<ast::Name> = std::sync::LazyLock::new(|| {
+    let [name] = construct_needs::names(Construct::AppendList);
+    name
+});
 
 /// What a comprehension's generators refer to, written nowhere: the
 /// library's `List` functions they call (`ast::generator_method`). The
 /// `toList` a `NonEmptyList` source is read through needs nothing more: it
 /// is in the file that defines the type.
-pub(crate) static GENERATOR: std::sync::LazyLock<[ast::Name; 3]> = std::sync::LazyLock::new(|| {
-    ["Std.List.map", "Std.List.filterMap", "Std.List.flatMap"].map(|text| ast::Name {
-        text: text.to_string(),
-        span: Span::NOWHERE,
-    })
-});
-
-/// A lemma of the `Int` range's lemma file, which `arithmetic` reads ranges with.
-const INT_RANGE_LEMMAS: &str = "Std.Int.memRangeBounds";
-
-/// A lemma of `Nat/Cycle.sw`, which an enumeration's derived stepping uses.
-const CYCLE_LEMMAS: &str = "Std.Nat.cycleIndex";
+pub(crate) static GENERATOR: std::sync::LazyLock<[ast::Name; 3]> =
+    std::sync::LazyLock::new(|| construct_needs::names(Construct::Generator));
 
 /// The variables a pattern binds.
 fn pattern_binders<'a>(pattern: &'a Pattern, out: &mut Vec<&'a str>) {

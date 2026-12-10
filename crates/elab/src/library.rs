@@ -1445,7 +1445,9 @@ impl Elaborator {
                         ns == format!("{}.Option", crate::scope::STD)
                             || ns == format!("{}.Result", crate::scope::STD)
                     })
-                    && let Some(f) = index.owner(&format!("{}.Monad", crate::scope::STD))
+                    && let Some(f) = index.owner(crate::construct_needs::also(
+                        crate::construct_needs::Construct::Bind,
+                    ))
                 {
                     needs.files.insert(f);
                 }
