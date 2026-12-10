@@ -50659,7 +50659,7 @@
     {
       "id": 6446,
       "title": "[Opus] let p <- e on a List (D4029: allow, Matt 10 Dec): the list monad through List's Monad instance (List.flatMap by name, as stage 4 does for other types; rest checked against its own type with a fresh row), replacing E-BIND-TYPE's List case; plus a hint (e.g. L-ARROW-LIST) suggesting the equivalent comprehension [for x in xs, … => r], with a fix if same term or convertible. Docs (syntax.md, guide <- section, E-BIND-TYPE page), examples, hashes unchanged; then sweep (none expected: it was an error)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6446",
       "labels": [
@@ -50667,10 +50667,13 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "10 Dec 17:37: Opus lane started (est. 35 min).",
+      "body": "10 Dec 17:37: Opus lane started (est. 35 min).\n\nlet p <- e on a List goes through List's Monad instance (eta-expanded flatMap field read as List.flatMap by name; Monad.sw loaded for any <- not known Option/Result — orchestrator's call: load cost is the loader's). Hint L-ARROW-LIST, no fix (map vs flatMap equal only by List.mapIsFlatMap); template comprehension (lints have no source text). Verifier: examples, hash_stability, std_library, lints, codes/guide 129/129. Model result: Opus, worked, 32 min (est. 35)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "c97b9d42f",
+        "407cc0b41"
+      ]
     }
   ]
 }
