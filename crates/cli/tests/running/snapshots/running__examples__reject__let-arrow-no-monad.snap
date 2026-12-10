@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-BIND-TYPE] Error: `<-` takes the value out of a type with a `Monad` instance, such as an `Option` or a `Result`, and this is a `Box`
+[E-BIND-TYPE] Error: `<-` takes the value out of a type with a `Monad` instance, such as an `Option`, a `Result` or a `List`, and this is a `Box`
    ╭─[ reject/let-arrow-no-monad.sw:9:12 ]
    │
  9 │   let a <- x

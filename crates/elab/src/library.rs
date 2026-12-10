@@ -1433,10 +1433,23 @@ impl Elaborator {
         let (n, mut fields) = match r {
             Ref::Name(n) => (n, Vec::new()),
             Ref::Dot(n, field, receiver) => {
-                if let Some(namespace) = receiver
+                let namespace = receiver
                     .as_ref()
-                    .and_then(|r| self.receiver_namespace(index, r))
+                    .and_then(|r| self.receiver_namespace(index, r));
+                // `let p <- e` on a type other than `Option` and `Result`
+                // (a `List`, say) reads it through the type's `Monad`
+                // instance (`arrow_bind.rs`), which `Monad`'s file declares
+                // for the library's types.
+                if n.text == stitchwort_syntax::ast::BIND
+                    && !namespace.as_deref().is_some_and(|ns| {
+                        ns == format!("{}.Option", crate::scope::STD)
+                            || ns == format!("{}.Result", crate::scope::STD)
+                    })
+                    && let Some(f) = index.owner(&format!("{}.Monad", crate::scope::STD))
                 {
+                    needs.files.insert(f);
+                }
+                if let Some(namespace) = namespace {
                     // The receiver's type is the data type `T`, whose dot
                     // calls mean `T.field` and nothing else.
                     if let Some(f) = index.owner(&format!("{namespace}.{field}"))

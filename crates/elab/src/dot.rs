@@ -1241,15 +1241,15 @@ fn find_in_view(
                     }
                 }
                 return Err(crate::arrow_bind::not_bindable(
-                    field, recv, what, false, false,
+                    cx.e, field, recv, what, false,
                 ));
             }
             Step::Head(TyHead::Function, _) if crate::arrow_bind::is_bind(field) => {
                 return Err(crate::arrow_bind::not_bindable(
+                    cx.e,
                     field,
                     recv,
                     "a function",
-                    false,
                     false,
                 ));
             }
@@ -1276,14 +1276,11 @@ fn find_in_view(
                     Some(Err(e)) => return Err(e),
                     None => {}
                 }
-                let list = ns == format!("{}.List", scope::STD);
                 let what = format!("a `{}`", scope::display(&ns));
                 // Through the type's `Monad` instance (lawful-monad.md §4.4):
                 // its `flatMap` field's definition by name, which the
                 // receiver must be able to come first in, else the method.
-                if let TyHead::Data(d) = h
-                    && !list
-                {
+                if let TyHead::Data(d) = h {
                     match crate::arrow_bind::through_instance(cx.e, field, recv, d, &what) {
                         Some(Ok(crate::arrow_bind::Via::ByName(id, method))) => {
                             if receiver_place(cx, &params(&g, id), h)?.is_some() {
@@ -1309,14 +1306,14 @@ fn find_in_view(
                         None => {
                             let what = format!("`{}`", scope::display(&ns));
                             return Err(crate::arrow_bind::not_bindable(
-                                field, recv, &what, false, false,
+                                cx.e, field, recv, &what, false,
                             ));
                         }
                     },
                     _ => {
                         let named = matches!(h, TyHead::Data(_));
                         return Err(crate::arrow_bind::not_bindable(
-                            field, recv, &what, list, named,
+                            cx.e, field, recv, &what, named,
                         ));
                     }
                 }
