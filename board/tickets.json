@@ -50443,7 +50443,7 @@
     {
       "id": 6435,
       "title": "[Opus] Functor/Monad stage 3: working out f from an instance in the unifier, so Monad.join (Some (Some 3)) checks (lawful-monad.md §4.5; plus a test with ?f and an effect row both unsolved, effectful-monad.md)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6435",
       "labels": [
@@ -50451,10 +50451,14 @@
         "impact:high"
       ],
       "epic": "std-library",
-      "body": "10 Dec 15:32: Opus lane started (est. 45 min).",
+      "body": "10 Dec 15:32: Opus lane started (est. 45 min).\n\nRule: after the pattern rule fails, ?f … t = D args is solved from the one instance for D of the interfaces asked of ?f (open argument from the instance head); refused with a note when D has none or two disagree. Orchestrator's calls (left open by the note): runs after the pattern rule so no accepted term changes; no-instance refused with a note; ambiguity = two interfaces opening different arguments; shape ?f scope + one explicit argument. Verifier: hash_stability + std_library + examples:: + elaboration + unify unit + guide 158/159; the failure was reject/suggest-placeholder-receiver now checking (List.traverse exists since SW-6434, f worked out since this) — example rewritten around a file-local function (7d18a3ab4). Model result: Opus, worked, 25 min (est. 45)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "b5702d011",
+        "7cc06564d",
+        "7d18a3ab4"
+      ]
     },
     {
       "id": 6436,
