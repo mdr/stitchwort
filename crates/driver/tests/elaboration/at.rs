@@ -376,6 +376,18 @@ def intLess (a: Int) (b: Int): Prop := a < b
 def unioned (a: Std.Set Nat) (b: Std.Set Nat): Std.Set Nat := a ∪ b
 
 def common (a: Std.Set Nat) (b: Std.Set Nat): Std.Set Nat := a ∩ b
+
+def within (a: Std.Set Nat) (b: Std.Set Nat): Prop := a ⊆ b
+
+def covers (a: Std.Set Nat) (b: Std.Set Nat): Prop := a ⊇ b
+
+def testSub (a: Std.Set Nat) (b: Std.Set Nat): Bool := a ⊆ b
+
+def testSuper (a: Std.Set Nat) (b: Std.Set Nat): Bool := a ⊇ b
+
+def lateSum (xs: List Nat): Nat := Std.List.foldLeft xs 0 (acc x => acc + x)
+
+def literalSum: Nat := let n := 7 * 6; n
 ";
 
 /// The hover on the first `needle` of the operators' source, shifted by
@@ -685,6 +697,26 @@ fn hover_on_a_set_operator_shows_the_function_it_calls() {
     assert!(hover.contains("Std.Set.union"), "{hover}");
     let hover = operator_hover("∩ b", 0);
     assert!(hover.contains("Std.Set.intersect"), "{hover}");
+}
+
+/// An operator whose instance is found only after it is elaborated (a
+/// literal's default type, here) shows the instance's function, not the
+/// interface's method (SW-6097); `⊆` and `⊇` have no function, and say what
+/// they mean.
+#[test]
+fn hover_on_late_operators_shows_what_they_call() {
+    let hover = operator_hover("* 6", 0);
+    assert!(hover.contains("def Std.Nat.mul"), "{hover}");
+    let hover = operator_hover("+ x)", 0);
+    assert!(hover.contains("def Std.Nat.add"), "{hover}");
+    for needle in ["⊆ b", "⊆ b\n\ndef testSuper"] {
+        let hover = operator_hover(needle, 0);
+        assert!(hover.contains("every member of `a`"), "{hover}");
+    }
+    for needle in ["⊇ b", "⊇ b\n\ndef lateSum"] {
+        let hover = operator_hover(needle, 0);
+        assert!(hover.contains("`b ⊆ a`"), "{hover}");
+    }
 }
 
 /// `|>` shows the function it applies, with its type.
