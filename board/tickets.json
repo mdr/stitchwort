@@ -51069,7 +51069,7 @@
     {
       "id": 6465,
       "title": "Run bodies: List.length and List.foldRight each have hand-written run-body setup and a hand-written cache-replay check (lib.rs, cache/mod.rs); make one table of built-ins and their loop forms, and add the cache test for a wrong foldRight run body that List.length has (SW-6449 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6465",
       "labels": [
@@ -51077,10 +51077,13 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "10 Dec 21:36: Sonnet lane (est. 30 min).",
+      "body": "10 Dec 21:36: Sonnet lane (est. 30 min).\n\nRUN_LOOPS table in elab lib.rs (builtin, loop form, extra args) drives setup and the replay check (is_def for every row). New test a_library_entry_with_a_wrong_list_fold_right_run_body_is_refused. Verifier 35/36; the one was the prelude hash snapshot gaining the AoC session's std additions (no existing hash changed), accepted. Model result: Sonnet, worked, 32 min (est. 30)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "c6185f996",
+        "e4a3df2f0"
+      ]
     },
     {
       "id": 6466,
