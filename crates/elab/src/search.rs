@@ -843,8 +843,8 @@ pub struct Hit {
 
 /// A hit's sort key: see [`Hit::key`].
 pub type Key = (
-    Relation,
     bool,
+    Relation,
     Place,
     usize,
     bool,
@@ -858,8 +858,10 @@ pub type Key = (
 );
 
 impl Hit {
-    /// The ranking (draft 3 §5.1, S1a): the relation, then whether the
-    /// candidate absorbed the pattern whole, where it matched (a left and a
+    /// The ranking (draft 3 §5.1, S1a): whether the candidate absorbed the
+    /// pattern whole (last, whatever its relation: an instance match that
+    /// absorbs is as good as none, D3765, SW-6474), then the relation,
+    /// where it matched (a left and a
     /// right side alike), fewer abilities taken by the pattern's open rows
     /// (docs/proposals/search-open-abilities.md), a declaration before a
     /// conjunct of one (SW-993),
@@ -874,8 +876,8 @@ impl Hit {
             p => p,
         };
         (
-            self.relation,
             self.absorbs,
+            self.relation,
             place,
             self.abilities,
             self.item.part().is_some(),
@@ -2458,7 +2460,7 @@ impl Elaborator {
                 }
                 let better = match &best {
                     None => true,
-                    Some(b) => (relation, absorbs, place) < (b.relation, b.absorbs, b.place),
+                    Some(b) => (absorbs, relation, place) < (b.absorbs, b.relation, b.place),
                 };
                 if better {
                     best = Some(Hit {
