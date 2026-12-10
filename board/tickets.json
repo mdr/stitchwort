@@ -49835,16 +49835,16 @@
     {
       "id": 6404,
       "title": "[Sonnet] Check cache: keep more than one namespace entry per unit, so undoing an edit is a whole-namespace hit (Aoc.Common undo 1.65 s vs 0.16 s warm; SW-6402 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6404",
       "labels": [
         "kind:feature"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started on Sonnet, est. 45 min.",
       "created": "2026-12-09",
-      "updated": "2026-12-09",
+      "updated": "2026-12-10",
       "commits": []
     },
     {
