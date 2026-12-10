@@ -50370,7 +50370,7 @@
     {
       "id": 6431,
       "title": "parallel::two_jobs_write_and_compare_read_lists fails on main (crates/driver/tests/projects/parallel.rs:1816): workers report shadow_would_hit 3, shadow_replayed 3, def_hits 2 but shadow_agree 0; probably definition records (SW-6402 on) now replay those components so the would-hit comparison never runs. Update the expectation or how agreement is counted (found by SW-6427)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6431",
       "labels": [
