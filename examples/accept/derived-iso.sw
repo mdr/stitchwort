@@ -39,6 +39,11 @@ def Place.of (x y: Rat): Place := { x = x, y = y }
 
 theorem Place.toIs ∀ (p: Place): Place.iso.to p = (p.x, p.y) := byComputing
 
+-- A rule about an operation carried over by the iso is found in a goal
+-- that uses it.
+theorem Place.scaleOneThenZero ∀ (here: Place): Add.zero + VectorSpace.scale (1: Rat) here = here :=
+  rewrite VectorSpace.scaleOne here, Add.zeroAdd here
+
 theorem Box.fromIs ∀ (l r: Nat): Box.iso.from (l, (r, "b")) = { left = l, right = r, label = "b" } := byComputing
 
 test "a place goes to its pair and back" :=

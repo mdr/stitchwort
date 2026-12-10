@@ -1,5 +1,5 @@
 namespace Aoc.Year2026.Day07
-import Std (Add, Char, Fail, IO, Iso, List, Neg, Parse, Rat, Sub, Text, VectorSpace)
+import Std (Add, Char, Fail, IO, List, Parse, Rat, Text, VectorSpace)
 import Aoc.Common (Constraint, Inference, LinearEquation, Problem, Values)
 
 def main(): {IO, Fail} () :=
@@ -12,19 +12,6 @@ def main(): {IO, Fail} () :=
 type LocationName = new Text
 
 type Place = { x: Rat, y: Rat }
-
-def Place.iso: Iso Place (Rat, Rat) := {
-  to = place => (place.x, place.y),
-  from = pair => { x = pair.fst, y = pair.snd },
-  fromTo = place => byComputing,
-  toFrom = pair => byComputing
-}
-
-instance Place.instAdd: Add Place := Add.transport Place.iso
-
-instance Place.instSub: Sub Place := Sub.transport Place.iso
-
-instance Place.instNeg: Neg Place := Neg.transport Place.iso
 
 instance Place.instVectorSpace: VectorSpace Place Rat := VectorSpace.transport Place.iso
 
