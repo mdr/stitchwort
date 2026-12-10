@@ -1,5 +1,5 @@
 {
-  "next": 6432,
+  "next": 6437,
   "tickets": [
     {
       "id": 47,
@@ -50375,6 +50375,86 @@
         "impact:medium"
       ],
       "epic": "test-infra",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6432,
+      "title": "[Opus] Functor/Monad stage 0: interfaces over a type constructor (f: Type → Type) in the elaborator: header rule, instance heads as lambdas and bare names, lookup by head, superclass check, errors (lawful-monad.md §6; D3961)",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6432",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "std-library",
+      "body": "10 Dec 14:49: Opus lane started (est. 45 min; lawful-monad.md's own 60, past actuals ~0.3x).",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6433,
+      "title": "[Sonnet] Functor/Monad stage 1: std Functor, Monad, instances for Option, Result, List with law proofs and API docs (lawful-monad.md §6; effectful-monad.md: receiver-first fields using std's own functions)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "std-library",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6434,
+      "title": "[Sonnet] Functor/Monad stage 2: generic functions and lemmas from the laws (lawful-monad.md §5/§6; check the traverse name against Result.traverse; don't spend mapIn/flatMapIn/Traverse)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "std-library",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6435,
+      "title": "[Opus] Functor/Monad stage 3: working out f from an instance in the unifier, so Monad.join (Some (Some 3)) checks (lawful-monad.md §4.5; plus a test with ?f and an effect row both unsolved, effectful-monad.md)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "std-library",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6436,
+      "title": "[Opus] Functor/Monad stage 4: let p <- e through the Monad interface, calling the instance's definition by name; hashes unchanged; let-arrow-effectful.sw still checks; one effectful <- on a program's own type (waits on D4028)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "std-library",
       "body": "",
       "created": "2026-12-10",
       "updated": "2026-12-10",
