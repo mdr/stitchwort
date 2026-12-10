@@ -22,7 +22,7 @@ theorem wordUnitInUnit ∀ (word: Nat)
     (word32: word < 4294967296):
     0.0 <= Float.ofNat word / 4294967296.0 ∧ Float.ofNat word / 4294967296.0 < 1.0 :=
   let below: word ≤ 4294967295 := arithmetic
-  let positive: 0.0 < 4294967296.0 := byComputing
+  let positive: (0.0: Float) < 4294967296.0 := byComputing
   let finite: Float.isFinite 4294967296.0 = True := byComputing
   let atLeastZero: Float.ofNat 0 / 4294967296.0 <= Float.ofNat word / 4294967296.0 :=
     Float.divMonotone
@@ -170,7 +170,7 @@ theorem wrapRange ∀ (lon: Float) (fin: Float.isFinite lon = True): -180.0 <= w
   let wle: w <= 359.99999999999994 :=
     keyBelow (Float.orderKey w) (Float.orderKey 360.0) (Float.orderKey 359.99999999999994) wlt byComputing
   let uw: Int.leq (Float.Theory.units w) (Float.Theory.units 359.99999999999994) = True :=
-    Float.Theory.unitsMonoKey w.bits 359.99999999999994.bits wle
+    Float.Theory.unitsMonoKey w.bits (359.99999999999994: Float).bits wle
   let e: w - 180.0 = w + (-180.0) := Float.subAddNeg w 180.0
   let lower: -180.0 <= w + (-180.0) :=
     Float.Theory.addAtLeast w
@@ -220,14 +220,14 @@ theorem floorToWhole ∀ (x: Float) (small: Float.abs x < 562949953421312.0): fl
     _ = Float.floor x := Float.roundTenthsOfFloor x small
 
 --| `ceilTo x 1.0` is `ceil x`, as `floorToWhole`.
-theorem ceilToWhole ∀ (x: Float) (small: Float.abs x < 562949953421312.0): ceilTo x 1.0 = Float.ceil x := calc ceilTo x
-    1.0
-  _ = Float.round (Float.ceil (x / 1.0) * 1.0 * 10.0) / 10.0 := byComputing
-  _ = Float.round (Float.ceil x * 1.0 * 10.0) / 10.0 :=
-    Eq.cong (y => Float.round (Float.ceil y * 1.0 * 10.0) / 10.0) (Float.divOneRight x)
-  _ = Float.round (Float.ceil x * 10.0) / 10.0 :=
-    Eq.cong (y => Float.round (y * 10.0) / 10.0) (Float.mulOneRight (Float.ceil x))
-  _ = Float.ceil x := Float.roundTenthsOfCeil x small
+theorem ceilToWhole ∀ (x: Float) (small: Float.abs x < 562949953421312.0): ceilTo x 1.0 = Float.ceil x :=
+  calc ceilTo x 1.0
+    _ = Float.round (Float.ceil (x / 1.0) * 1.0 * 10.0) / 10.0 := byComputing
+    _ = Float.round (Float.ceil x * 1.0 * 10.0) / 10.0 :=
+      Eq.cong (y => Float.round (Float.ceil y * 1.0 * 10.0) / 10.0) (Float.divOneRight x)
+    _ = Float.round (Float.ceil x * 10.0) / 10.0 :=
+      Eq.cong (y => Float.round (y * 10.0) / 10.0) (Float.mulOneRight (Float.ceil x))
+    _ = Float.ceil x := Float.roundTenthsOfCeil x small
 
 --| Outward rounding to whole degrees contains the unrounded band: the
 --| lower edge rounds down and the upper edge rounds up, in the total order
@@ -362,12 +362,12 @@ theorem marginRow ∀ (lat width unit: Float)
 --| `|x| ≤ 360`, is false. The double one ulp below -359.9 floors to -359.9,
 --| 2^-44 above it.
 theorem floorToTenthOneUlpAbove: floorTo (-359.90000000000003) 0.1 = -359.9
-      ∧ -359.9 - (-359.90000000000003) = 5.684341886080802e-14 :=
+      ∧ (-359.9: Float) - (-359.90000000000003) = 5.684341886080802e-14 :=
   (byComputing, byComputing)
 
 --| The same for `ceilTo`, an ulp below the double one ulp above 256.4.
 theorem ceilToTenthOneUlpBelow: ceilTo 256.40000000000003 0.1 = 256.4
-      ∧ 256.40000000000003 - 256.4 = 5.684341886080802e-14 :=
+      ∧ (256.40000000000003: Float) - 256.4 = 5.684341886080802e-14 :=
   (byComputing, byComputing)
 
 -- Outward rounding to tenths, proved
@@ -475,12 +475,12 @@ theorem tripMagnitudes ∀ (k: Float) (b v: Nat)
   let y2 := Float.Theory.relCancelDown yy (b * 3602879701896397) p 9007199254740992 4503599627370496 pp f1
   let yu := yUp yy b y1
   let yd := yDown yy b y2
-  let n2: Int.natAbs (Int.mul (Float.Theory.units y) (Float.Theory.units 10.0)) = yy * 10 * p := calc Int.natAbs
-    (Int.mul (Float.Theory.units y) (Float.Theory.units 10.0))
-    _ = yy * Int.natAbs (Float.Theory.units 10.0) := Int.natAbsMul (Float.Theory.units y) (Float.Theory.units 10.0)
-    _ = yy * (v * 360287970189639680) := Eq.cong (x => yy * Int.natAbs x) u10
-    _ = yy * 10 * (v * 36028797018963968) := algebra
-    _ = yy * 10 * p := Eq.cong (x => yy * 10 * x) pv.flipped
+  let n2: Int.natAbs (Int.mul (Float.Theory.units y) (Float.Theory.units 10.0)) = yy * 10 * p :=
+    calc Int.natAbs (Int.mul (Float.Theory.units y) (Float.Theory.units 10.0))
+      _ = yy * Int.natAbs (Float.Theory.units 10.0) := Int.natAbsMul (Float.Theory.units y) (Float.Theory.units 10.0)
+      _ = yy * (v * 360287970189639680) := Eq.cong (x => yy * Int.natAbs x) u10
+      _ = yy * 10 * (v * 36028797018963968) := algebra
+      _ = yy * 10 * p := Eq.cong (x => yy * 10 * x) pv.flipped
   let s2: Int.natAbs (Int.mul (Float.Theory.units y) (Float.Theory.units 10.0)) < p * Nat.pow 2 2097 :=
     J
       (x w => x < p * Nat.pow 2 2097)
@@ -640,7 +640,7 @@ theorem tripNonzero ∀ (k: Float) (n: Int)
           byComputing
           s1.right.left
           s1.right.right
-      let z0: 0.0 <= z := J (y w => y <= z) s2.right.left (byComputing: 0.0 * 0.1 * 10.0 = 0.0)
+      let z0: 0.0 <= z := J (y w => y <= z) s2.right.left (byComputing: (0.0: Float) * 0.1 * 10.0 = 0.0)
       tripFinish k n b fk whole nz bv ku s1.left s2.left (Inl (Both nonneg (Float.Theory.unitsNonneg z z0))))
     (notNonneg =>
       let neg: Int.less (Float.Theory.units k) (OfNat 0) = True :=
@@ -695,13 +695,13 @@ theorem tripNonzero ∀ (k: Float) (n: Int)
           byComputing
           s1.right.left
           s1.right.right
-      let zle: z <= -0.0 := J (y w => z <= y) s2.right.right (byComputing: -0.0 * 0.1 * 10.0 = -0.0)
+      let zle: z <= -0.0 := J (y w => z <= y) s2.right.right (byComputing: (-0.0: Float) * 0.1 * 10.0 = -0.0)
       tripFinish k n b fk whole nz bv ku s1.left s2.left
         (Inr
           (Both neg
             (J
               (y w => Int.leq (Float.Theory.units z) y = True)
-              (Float.Theory.unitsMonoKey z.bits (-0.0).bits zle)
+              (Float.Theory.unitsMonoKey z.bits (-0.0: Float).bits zle)
               (byComputing: Float.Theory.units (-0.0) = OfNat 0)))))
 
 theorem slackBelowPos ∀ (k t c q d: Int) (b v tt cc qq w: Nat)
@@ -870,8 +870,8 @@ theorem quotientCoarse ∀ (c: Float)
       (Float.Model.pow2 1019 * 13042424520864956416)
       byComputing
       byComputing
-      (Float.Theory.unitsMonoKey (-362.0).bits c.bits lo)
-      (Float.Theory.unitsMonoKey c.bits 362.0.bits hi)
+      (Float.Theory.unitsMonoKey (-362.0: Float).bits c.bits lo)
+      (Float.Theory.unitsMonoKey c.bits (362.0: Float).bits hi)
   let small: cc * Float.Model.pow2 1074 < Int.natAbs (Float.Theory.units 0.1) * Nat.pow 2 2097 :=
     Float.Theory.leLessTrans
       (cc * Float.Model.pow2 1074)
@@ -994,7 +994,7 @@ theorem divNonposUnits ∀ (x d: Float)
     (y w => Int.leq (Float.Theory.units (x / d)) y = True)
     (Float.Theory.unitsMonoKey
       (x / d).bits
-      (-0.0).bits
+      (-0.0: Float).bits
       (J (y w => x / d <= y) (Float.divMonotone x (-0.0) d pos fd hi) z0))
     (byComputing: Float.Theory.units (-0.0) = OfNat 0)
 
@@ -1477,12 +1477,15 @@ theorem labelRound ∀ (k: Float) (i: Int)
                 kPos
                 (byComputing: OfNat 0 = Float.Theory.units 0.0)))
         let t0: 0.0 <= t :=
-          J (y w => y <= t) (Float.divMonotone 0.0 k 10.0 byComputing byComputing k0) (byComputing: 0.0 / 10.0 = 0.0)
+          J
+            (y w => y <= t)
+            (Float.divMonotone 0.0 k 10.0 byComputing byComputing k0)
+            (byComputing: (0.0: Float) / 10.0 = 0.0)
         let z0: 0.0 <= z :=
           J
             (y w => y <= z)
             (Float.mulMonotoneLeft 0.0 t 10.0 byComputing ts.left byComputing byComputing t0)
-            (byComputing: 0.0 * 10.0 = 0.0)
+            (byComputing: (0.0: Float) * 10.0 = 0.0)
         Inl (Both nonneg (Float.Theory.unitsNonneg z z0)))
       (notNonneg =>
         let kNeg: Int.less (Float.Theory.units k) (OfNat 0) = True :=
@@ -1500,17 +1503,17 @@ theorem labelRound ∀ (k: Float) (i: Int)
           J
             (y w => t <= y)
             (Float.divMonotone k (-0.0) 10.0 byComputing byComputing k0)
-            (byComputing: -0.0 / 10.0 = -0.0)
+            (byComputing: (-0.0: Float) / 10.0 = -0.0)
         let z0: z <= -0.0 :=
           J
             (y w => z <= y)
             (Float.mulMonotoneLeft t (-0.0) 10.0 ts.left byComputing byComputing byComputing t0)
-            (byComputing: -0.0 * 10.0 = -0.0)
+            (byComputing: (-0.0: Float) * 10.0 = -0.0)
         Inr
           (Both kNeg
             (J
               (y w => Int.leq (Float.Theory.units z) y = True)
-              (Float.Theory.unitsMonoKey z.bits (-0.0).bits z0)
+              (Float.Theory.unitsMonoKey z.bits (-0.0: Float).bits z0)
               (byComputing: Float.Theory.units (-0.0) = OfNat 0))))
   let near :=
     labelNear
@@ -1596,12 +1599,12 @@ theorem tenthsQuotient ∀ (x: Float)
     (hi: x <= 360.0):
     (Float.isFinite (x / 0.1) = True) ∧ (Int.natAbs (Float.Theory.units (x / 0.1)) < Float.Model.pow2 1074 * 3601) :=
   let y: Float := x / 0.1
-  let pos: 0.0 < 0.1 := byComputing
+  let pos: (0.0: Float) < 0.1 := byComputing
   let f01: Float.isFinite 0.1 = True := byComputing
   let ylo: -3600.0 <= y :=
-    J (z w => z <= y) (Float.divMonotone (-360.0) x 0.1 pos f01 lo) (byComputing: -360.0 / 0.1 = -3600.0)
+    J (z w => z <= y) (Float.divMonotone (-360.0) x 0.1 pos f01 lo) (byComputing: (-360.0: Float) / 0.1 = -3600.0)
   let yhi: y <= 3600.0 :=
-    J (z w => y <= z) (Float.divMonotone x 360.0 0.1 pos f01 hi) (byComputing: 360.0 / 0.1 = 3600.0)
+    J (z w => y <= z) (Float.divMonotone x 360.0 0.1 pos f01 hi) (byComputing: (360.0: Float) / 0.1 = 3600.0)
   Both
     (Float.finiteBetween (-3600.0) y 3600.0 byComputing byComputing ylo yhi)
     (unitsWithin
@@ -1612,8 +1615,8 @@ theorem tenthsQuotient ∀ (x: Float)
       byComputing
       byComputing
       byComputing
-      (Float.Theory.unitsMonoKey (-3600.0).bits y.bits ylo)
-      (Float.Theory.unitsMonoKey y.bits 3600.0.bits yhi))
+      (Float.Theory.unitsMonoKey (-3600.0: Float).bits y.bits ylo)
+      (Float.Theory.unitsMonoKey y.bits (3600.0: Float).bits yhi))
 
 --| For `|x| ≤ 360`, `floor (x / 0.1)` is a whole number of tenths that passes `tenthsCheck`.
 theorem floorTenthsChecked ∀ (x: Float)
@@ -1768,12 +1771,12 @@ theorem slackSum ∀ (g d: Float)
   let gLo: Int.leq (Int.neg (OfNat (w * 6350779162034176))) (Float.Theory.units g) = True :=
     J
       (y z => Int.leq y (Float.Theory.units g) = True)
-      (Float.Theory.unitsMonoKey (-361.0).bits g.bits lo)
+      (Float.Theory.unitsMonoKey (-361.0: Float).bits g.bits lo)
       (byComputing: Float.Theory.units (-361.0) = Int.neg (OfNat (w * 6350779162034176)))
   let gHi: Int.leq (Float.Theory.units g) (OfNat (w * 6350779162034176)) = True :=
     J
       (y z => Int.leq (Float.Theory.units g) y = True)
-      (Float.Theory.unitsMonoKey g.bits 361.0.bits hi)
+      (Float.Theory.unitsMonoKey g.bits (361.0: Float).bits hi)
       (byComputing: Float.Theory.units 361.0 = OfNat (w * 6350779162034176))
   let w2: 2 ≤ w := byComputing
   let sum: Int := Int.add (Float.Theory.units g) (Float.Theory.units d)
@@ -1800,14 +1803,19 @@ theorem slackSum ∀ (g d: Float)
             (b => (Bool.trueNotFalse b).impossible)
         Inl
           (Both nonneg
-            (J (y z => Int.leq y s = True) (Float.Theory.unitsMonoKey (-0.0).bits (g + d).bits atLeast) negZero)))
+            (J
+              (y z => Int.leq y s = True)
+              (Float.Theory.unitsMonoKey (-0.0: Float).bits (g + d).bits atLeast)
+              negZero)))
       (neg =>
         let below: Int.less sum (OfNat 0) = True := Float.Theory.intLessZeroOfNotNonneg sum neg
         let atMost: g + d <= 0.0 :=
           Float.Theory.addAtMost g d 0.0 fg fd byComputing
             (J (y z => Int.leq sum y = True) (Float.Theory.intLeOfLess sum (OfNat 0) below) zero.flipped)
             (b => byComputing)
-        Inr (Both below (J (y z => Int.leq s y = True) (Float.Theory.unitsMonoKey (g + d).bits 0.0.bits atMost) zero)))
+        Inr
+          (Both below
+            (J (y z => Int.leq s y = True) (Float.Theory.unitsMonoKey (g + d).bits (0.0: Float).bits atMost) zero)))
   roundedSumWithin (Float.Theory.units g) (Float.Theory.units d) s w (1 * Nat.pow 2 2097) w2 gLo gHi dSize err sign
 
 theorem slackCloseBelow ∀ (g d c: Int) (w e: Nat)
@@ -1981,7 +1989,7 @@ theorem marginBelowExact ∀ (lat width unit: Float)
       (J
         (y z => y <= width * 0.15)
         (Float.mulMonotoneLeft 1e-11 width 0.15 byComputing fw byComputing byComputing wLo)
-        (byComputing: 1e-11 * 0.15 = 0.15 * 1e-11))
+        (byComputing: (1e-11: Float) * 0.15 = 0.15 * 1e-11))
       (Float.mulCommFinite width 0.15 fw byComputing)
   let qHi: q <= 361.0 := Float.Theory.leTrans q width 361.0 sq.right.right wHi
   let nq: Float.isNaN q = False := Float.Theory.finiteNotNaN q.bits (Float.Theory.finiteBits q sq.left)
@@ -1996,7 +2004,7 @@ theorem marginBelowExact ∀ (lat width unit: Float)
       (Float.Theory.units d)
       (Float.Theory.units (-(0.15 * 1e-11)))
       (Int.neg (OfNat (Float.Model.pow2 1030 * 13)))
-      (Float.Theory.unitsMonoKey d.bits (-(0.15 * 1e-11)).bits dHi)
+      (Float.Theory.unitsMonoKey d.bits (-(0.15 * 1e-11): Float).bits dHi)
       byComputing
   let edge: Int.leq (Float.Theory.units (lat - placeAt unit * width)) (Float.Theory.units (lat + d)) = True :=
     J
@@ -2079,7 +2087,7 @@ theorem shareAboveAt ∀ (width: Float) (v e: Nat)
       wu
       (J
         (y z => Int.leq (Float.Theory.units width) y = True)
-        (Float.Theory.unitsMonoKey width.bits 180.0.bits wHi)
+        (Float.Theory.unitsMonoKey width.bits (180.0: Float).bits wHi)
         u180)
   let prodTop: v * 7656119366529843 * wd ≤ v * 1621295865853378560 * (v * 7656119366529843) :=
     J
@@ -2116,7 +2124,7 @@ theorem shareAboveAt ∀ (width: Float) (v e: Nat)
       (v * 90071)
       wd
       u1e11
-      (Float.Theory.unitsMonoKey 1e-11.bits width.bits wLo)
+      (Float.Theory.unitsMonoKey (1e-11: Float).bits width.bits wLo)
       wu
   let gap :=
     shareGap rn wd v pv
@@ -2499,8 +2507,8 @@ theorem unitsWithin360 ∀ (x: Float)
     byComputing
     byComputing
     byComputing
-    (Float.Theory.unitsMonoKey (-360.0).bits x.bits lo)
-    (Float.Theory.unitsMonoKey x.bits 360.0.bits hi)
+    (Float.Theory.unitsMonoKey (-360.0: Float).bits x.bits lo)
+    (Float.Theory.unitsMonoKey x.bits (360.0: Float).bits hi)
 
 --| A band rounds its edges to tenths or to whole degrees.
 theorem stepEither ∀ (width: Float): (stepFor width = 0.1) ∨ (stepFor width = 1.0) :=
@@ -2649,11 +2657,11 @@ theorem quotientWithin3600 ∀ (x: Float)
     (J
       (z w => z <= x / 0.1)
       (Float.divMonotone (-360.0) x 0.1 byComputing byComputing lo)
-      (byComputing: -360.0 / 0.1 = -3600.0))
+      (byComputing: (-360.0: Float) / 0.1 = -3600.0))
     (J
       (z w => x / 0.1 <= z)
       (Float.divMonotone x 360.0 0.1 byComputing byComputing hi)
-      (byComputing: 360.0 / 0.1 = 3600.0))
+      (byComputing: (360.0: Float) / 0.1 = 3600.0))
 
 theorem zeroOfNeither ∀ (u: Int) (a: Int.less (OfNat 0) u = False) (b: Int.less u (OfNat 0) = False): u = OfNat 0 :=
   arithmetic [a, b]
@@ -2717,8 +2725,8 @@ theorem quotientNear ∀ (c: Float)
       (Float.Model.pow2 1019 * 13042424520864956416)
       byComputing
       byComputing
-      (Float.Theory.unitsMonoKey (-362.0).bits c.bits lo)
-      (Float.Theory.unitsMonoKey c.bits 362.0.bits hi)
+      (Float.Theory.unitsMonoKey (-362.0: Float).bits c.bits lo)
+      (Float.Theory.unitsMonoKey c.bits (362.0: Float).bits hi)
   let sign: ((Int.less (OfNat 0) uc = True) ∧ (Int.leq (OfNat 0) uq = True))
     ∨ (((Int.less uc (OfNat 0) = True) ∧ (Int.leq uq (OfNat 0) = True)) ∨ (uc = OfNat 0)) :=
     Float.Theory.orCase
@@ -2982,7 +2990,7 @@ theorem unclampedFacts ∀ (lat width unit: Float)
         unc
         (Float.Theory.leTrans (-90.0 - 180.0) (-90.0 - 0.85 * width) (lat - 0.85 * width) b a)
         row.left)
-      (byComputing: -90.0 - 180.0 = -270.0)
+      (byComputing: (-90.0: Float) - 180.0 = -270.0)
   let lt: unc < lat :=
     Float.Theory.lessOfUnits unc lat
       (lessOfAddNat
@@ -3008,12 +3016,12 @@ theorem topEdgeRange ∀ (width: Float)
     J
       (y z => y <= 90.0 - width)
       (Float.subAntitoneRight 90.0 width 180.0 byComputing fw byComputing wHi)
-      (byComputing: 90.0 - 180.0 = -90.0)
+      (byComputing: (90.0: Float) - 180.0 = -90.0)
   let hi: 90.0 - width <= 90.0 :=
     J
       (y z => 90.0 - width <= y)
       (Float.subAntitoneRight 90.0 0.0 width byComputing byComputing fw w0)
-      (byComputing: 90.0 - 0.0 = 90.0)
+      (byComputing: (90.0: Float) - 0.0 = 90.0)
   Both (Float.finiteBetween (-90.0) (90.0 - width) 90.0 byComputing byComputing lo hi) (Both lo hi)
 
 theorem chainBelow ∀ (a b c d: Int) (p q: Nat)
@@ -3283,18 +3291,18 @@ theorem ceilStepAtLeastNinety ∀ (x width: Float)
     (stepEither width)
     (e =>
       let y: Float := x / 0.1
-      let pos: 0.0 < 0.1 := byComputing
+      let pos: (0.0: Float) < 0.1 := byComputing
       let f01: Float.isFinite 0.1 = True := byComputing
       let yNear: 899.5 <= y :=
-        J (z w => z <= y) (Float.divMonotone 89.95 x 0.1 pos f01 near2) (byComputing: 89.95 / 0.1 = 899.5)
+        J (z w => z <= y) (Float.divMonotone 89.95 x 0.1 pos f01 near2) (byComputing: (89.95: Float) / 0.1 = 899.5)
       let yLo: -3600.0 <= y :=
-        J (z w => z <= y) (Float.divMonotone (-360.0) x 0.1 pos f01 lo) (byComputing: -360.0 / 0.1 = -3600.0)
+        J (z w => z <= y) (Float.divMonotone (-360.0) x 0.1 pos f01 lo) (byComputing: (-360.0: Float) / 0.1 = -3600.0)
       let yHi: y <= 3600.0 :=
-        J (z w => y <= z) (Float.divMonotone x 360.0 0.1 pos f01 hi) (byComputing: 360.0 / 0.1 = 3600.0)
+        J (z w => y <= z) (Float.divMonotone x 360.0 0.1 pos f01 hi) (byComputing: (360.0: Float) / 0.1 = 3600.0)
       let hu: Int.leq (OfNat ((2 * 899 + 1) * Float.Model.pow2 1073)) (Float.Theory.units y) = True :=
         J
           (v z => Int.leq v (Float.Theory.units y) = True)
-          (Float.Theory.unitsMonoKey 899.5.bits y.bits yNear)
+          (Float.Theory.unitsMonoKey (899.5: Float).bits y.bits yNear)
           (byComputing: Float.Theory.units 899.5 = OfNat ((2 * 899 + 1) * Float.Model.pow2 1073))
       let cu :=
         Float.Theory.ceilAtLeast y 899
@@ -3310,7 +3318,8 @@ theorem ceilStepAtLeastNinety ∀ (x width: Float)
             (byComputing: OfNat ((899 + 1) * Float.Model.pow2 1074) = Float.Theory.units 900.0))
       let d: 900.0 / 10.0 <= Float.ceil y / 10.0 :=
         Float.divMonotone 900.0 (Float.ceil y) 10.0 byComputing byComputing c900
-      let r: 90.0 <= Float.ceil y / 10.0 := J (v z => v <= Float.ceil y / 10.0) d (byComputing: 900.0 / 10.0 = 90.0)
+      let r: 90.0 <= Float.ceil y / 10.0 :=
+        J (v z => v <= Float.ceil y / 10.0) d (byComputing: (900.0: Float) / 10.0 = 90.0)
       let r2: 90.0 <= ceilTo x 0.1 := J (v z => 90.0 <= v) r (ceilToTenth x lo hi).flipped
       J (st z => 90.0 <= ceilTo x st) r2 e.flipped)
     (e =>
@@ -3319,7 +3328,7 @@ theorem ceilStepAtLeastNinety ∀ (x width: Float)
       let hu: Int.leq (OfNat ((2 * 89 + 1) * Float.Model.pow2 1073)) (Float.Theory.units x) = True :=
         J
           (v z => Int.leq v (Float.Theory.units x) = True)
-          (Float.Theory.unitsMonoKey 89.5.bits x.bits (Float.Theory.leTrans 89.5 89.95 x byComputing near2))
+          (Float.Theory.unitsMonoKey (89.5: Float).bits x.bits (Float.Theory.leTrans 89.5 89.95 x byComputing near2))
           (byComputing: Float.Theory.units 89.5 = OfNat ((2 * 89 + 1) * Float.Model.pow2 1073))
       let cu :=
         Float.Theory.ceilAtLeast x 89
@@ -3924,7 +3933,7 @@ theorem longitudeFromRange ∀ (lon width unit: Float)
         from
         (Float.Theory.leTrans (-180.0 - 120.0) (-180.0 - 0.85 * width) (lon - 0.85 * width) b a)
         row.left)
-      (byComputing: -180.0 - 120.0 = -300.0)
+      (byComputing: (-180.0: Float) - 120.0 = -300.0)
   let lt: from < lon :=
     Float.Theory.lessOfUnits from lon
       (lessOfAddNat
@@ -4049,13 +4058,13 @@ theorem longitudeBandContains ∀ (lat lon width unit: Float)
       (floorCoarse width from fromLo fromHi)
       (ceilCoarse width (from + width) r.left r.right)
       sw.right.right
-      (Float.Theory.unitsMonoKey width.bits 120.0.bits wHi)
-      (Float.Theory.unitsMonoKey (-300.0).bits from.bits fr.right.left)
+      (Float.Theory.unitsMonoKey width.bits (120.0: Float).bits wHi)
+      (Float.Theory.unitsMonoKey (-300.0: Float).bits from.bits fr.right.left)
       (J
         (q z => Int.leq q (Float.Theory.units lon) = True)
-        (Float.Theory.unitsMonoKey (-180.0).bits lon.bits lonLo)
+        (Float.Theory.unitsMonoKey (-180.0: Float).bits lon.bits lonLo)
         negOneEighty)
-      (Float.Theory.unitsMonoKey lon.bits 180.0.bits lonLe)
+      (Float.Theory.unitsMonoKey lon.bits (180.0: Float).bits lonLe)
       byComputing
       byComputing
       byComputing
@@ -4100,17 +4109,17 @@ theorem longitudeBandContains ∀ (lat lon width unit: Float)
       let fLo: Int.leq (Int.neg h) (Float.Theory.units (wrap a)) = True :=
         J
           (q z => Int.leq q (Float.Theory.units (wrap a)) = True)
-          (Float.Theory.unitsMonoKey (-180.0).bits (wrap a).bits ra.left)
+          (Float.Theory.unitsMonoKey (-180.0: Float).bits (wrap a).bits ra.left)
           negOneEighty
       let fHi: Int.leq (Float.Theory.units (wrap a)) h = True :=
-        Float.Theory.unitsMonoKey (wrap a).bits 180.0.bits (floatLeOfLt (wrap a) 180.0 ra.right)
+        Float.Theory.unitsMonoKey (wrap a).bits (180.0: Float).bits (floatLeOfLt (wrap a) 180.0 ra.right)
       let tLo: Int.leq (Int.neg h) (Float.Theory.units (wrap b)) = True :=
         J
           (q z => Int.leq q (Float.Theory.units (wrap b)) = True)
-          (Float.Theory.unitsMonoKey (-180.0).bits (wrap b).bits rb.left)
+          (Float.Theory.unitsMonoKey (-180.0: Float).bits (wrap b).bits rb.left)
           negOneEighty
       let tHi: Int.leq (Float.Theory.units (wrap b)) h = True :=
-        Float.Theory.unitsMonoKey (wrap b).bits 180.0.bits (floatLeOfLt (wrap b) 180.0 rb.right)
+        Float.Theory.unitsMonoKey (wrap b).bits (180.0: Float).bits (floatLeOfLt (wrap b) 180.0 rb.right)
       let tbA :=
         turnBounds
           (Float.Theory.units a)
@@ -4133,7 +4142,7 @@ theorem longitudeBandContains ∀ (lat lon width unit: Float)
             u
             (Float.Model.pow2 1030)
             e.left.left
-            (Float.Theory.unitsMonoKey lon.bits 180.0.bits lonLe)
+            (Float.Theory.unitsMonoKey lon.bits (180.0: Float).bits lonLe)
             uSum
             hBig)
       let tbB :=
@@ -4159,7 +4168,7 @@ theorem longitudeBandContains ∀ (lat lon width unit: Float)
             e.left.right
             (J
               (q z => Int.leq q (Float.Theory.units lon) = True)
-              (Float.Theory.unitsMonoKey (-180.0).bits lon.bits lonLo)
+              (Float.Theory.unitsMonoKey (-180.0: Float).bits lon.bits lonLo)
               negOneEighty)
             uSum
             hBig)
@@ -4194,9 +4203,9 @@ theorem longitudeBandContains ∀ (lat lon width unit: Float)
           tHi
           (J
             (q z => Int.leq q (Float.Theory.units lon) = True)
-            (Float.Theory.unitsMonoKey (-180.0).bits lon.bits lonLo)
+            (Float.Theory.unitsMonoKey (-180.0: Float).bits lon.bits lonLo)
             negOneEighty)
-          (Float.Theory.unitsMonoKey lon.bits 180.0.bits lonLe)
+          (Float.Theory.unitsMonoKey lon.bits (180.0: Float).bits lonLe)
           e.left.left
           e.left.right
           e.right.left.left
