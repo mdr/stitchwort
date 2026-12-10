@@ -672,6 +672,8 @@ fn the_convertible_trial_reads_a_match_on_a_library_call_in_a_fail_definition() 
                 "Some big => big\n  | None => Fail.fail \"another\"",
             ),
             ("Some (n + 1)", "Some (n + 2)"),
+            // A failing path removed.
+            ("None => Fail.fail \"no big number\"", "None => 0"),
         ] {
             let mut live = project(&[("src/failing.sw", FAILING)], CONFIG);
             let find = rewrite(

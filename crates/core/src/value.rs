@@ -7435,7 +7435,7 @@ fn walk_open(g: &Ev, tree: Rc<Term>, env: Vec<Value>, held: bool) -> Result<(Tre
         // computation.
         if let Term::Def(id) = head
             && g.env.registry().is_def(Builtin::Bind, *id)
-            && let [.., comp, next] = args.as_slice()
+            && let [_, _, _, _, comp, next] = args.as_slice()
         {
             let done = |t: &Term| match strip_ann(t) {
                 Term::Ctor(d, 0, fields)
@@ -7450,10 +7450,10 @@ fn walk_open(g: &Ev, tree: Rc<Term>, env: Vec<Value>, held: bool) -> Result<(Tre
             };
             let applied = match strip_ann(comp) {
                 Term::Let(_, _, value, body, _, _) => match done(body) {
-                    Some(result) => Some(
-                        Term::App(Rc::new(next.shift(g, 1, 0)?), result, Icit::Explicit)
-                            .instantiate(g, value)?,
-                    ),
+                    Some(result) => {
+                        let call = Term::App(Rc::new(next.shift(g, 1, 0)?), result, Icit::Explicit);
+                        let_body(g, &call, value).map(|t| (*t).clone())
+                    }
                     None => None,
                 },
                 other => done(other).map(|result| apply(next, result)),
@@ -7527,6 +7527,9 @@ fn let_body(g: &Ev, body: &Term, value: &Term) -> Option<Rc<Term>> {
 /// next`, is `next v`: how a call whose row is open is read in a
 /// definition with abilities.
 fn strip_done(g: &Ev, term: &Rc<Term>, args: usize) -> Option<Rc<Term>> {
+    // Substituting a `let` can grow the term, so each step is budgeted; out
+    // of budget, the bodies are compared as they are.
+    g.machine.budget.step().ok()?;
     let node = Term::strip_loc_rc(term);
     match &*node {
         Term::Ctor(..) if args == 0 => done_value(g, &node),
@@ -7552,7 +7555,7 @@ fn strip_done(g: &Ev, term: &Rc<Term>, args: usize) -> Option<Rc<Term>> {
             if args == 0
                 && let (Term::Def(id), spine) = node.spine()
                 && g.env.registry().is_def(Builtin::Bind, *id)
-                && let [.., comp, next] = spine.as_slice()
+                && let [_, _, _, _, comp, next] = spine.as_slice()
             {
                 let next = Rc::new((*next).clone());
                 let applied = match strip_ann(comp) {
