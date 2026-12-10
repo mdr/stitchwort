@@ -325,7 +325,16 @@ fn with_pilot(extra: Option<&'static str>, f: impl FnOnce(&mut Session) + Send +
         })
         .unwrap()
         .join()
-        .unwrap();
+        .unwrap_or_else(|payload| {
+            // A panic in the thread is the session that wouldn't load (or a
+            // test's own failure), and join otherwise reports only `Any`.
+            let message = payload
+                .downcast_ref::<String>()
+                .map(String::as_str)
+                .or_else(|| payload.downcast_ref::<&str>().copied())
+                .unwrap_or("(not a string)");
+            panic!("the cost pilot's session failed: {message}");
+        });
 }
 
 #[test]
