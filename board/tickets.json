@@ -1,5 +1,5 @@
 {
-  "next": 6431,
+  "next": 6432,
   "tickets": [
     {
       "id": 47,
@@ -50359,6 +50359,22 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6431,
+      "title": "parallel::two_jobs_write_and_compare_read_lists fails on main (crates/driver/tests/projects/parallel.rs:1816): workers report shadow_would_hit 3, shadow_replayed 3, def_hits 2 but shadow_agree 0; probably definition records (SW-6402 on) now replay those components so the would-hit comparison never runs. Update the expectation or how agreement is counted (found by SW-6427)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
       "body": "",
       "created": "2026-12-10",
       "updated": "2026-12-10",
