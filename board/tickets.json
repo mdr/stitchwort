@@ -42488,14 +42488,14 @@
     {
       "id": 5933,
       "title": "cost_audit: say why a session won't load (panics with 'called Result::unwrap() on an Err value: Any')",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5946",
       "labels": [],
       "epic": "dev-loop-speed",
       "body": "From SW-5894 (Opus). Sonnet/DeepSeek, 10 min.",
       "created": "2026-12-04",
-      "updated": "2026-12-04",
+      "updated": "2026-12-10",
       "commits": []
     },
     {
@@ -42680,14 +42680,14 @@
     {
       "id": 5946,
       "title": "stitchwort test takes one target, unlike check: test --std … A.sw B.sw fails with 'unexpected argument'",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5946",
       "labels": [],
       "epic": "dev-loop-speed",
-      "body": "From SW-5905 (Opus). DeepSeek, 15 min.",
+      "body": "From SW-5905 (Opus). DeepSeek, 15 min.\n\n10 Dec 11:33: DeepSeek run with SW-6023, SW-5933 (est. 30 min).",
       "created": "2026-12-04",
-      "updated": "2026-12-04",
+      "updated": "2026-12-10",
       "commits": []
     },
     {
@@ -43766,14 +43766,14 @@
     {
       "id": 6023,
       "title": "lint --fix FILE on a file outside a project says 'no stitchwort.yaml' though its own note says to pass a path",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5946",
       "labels": [],
       "epic": "diagnostics",
       "body": "From SW-5998 (Sonnet). DeepSeek, 15 min.",
       "created": "2026-12-04",
-      "updated": "2026-12-04",
+      "updated": "2026-12-10",
       "commits": []
     },
     {
