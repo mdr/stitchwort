@@ -21,3 +21,9 @@ def own (n: Nat): Nat := Mine.range 0 n
 
 @[allow "range"]
 def allowed (n: Nat): List Nat := List.range 0 n
+
+-- `List.rangeFrom` in a theorem's statement or proof, or in a definition that
+-- is a statement, stays: a range would change the statement's term.
+theorem rangeFromTwo: List.rangeFrom 2 0 = [0, 1] := byComputing
+
+def FromZero (n: Nat): Prop := List.rangeFrom n 0 = List.rangeFrom n 0

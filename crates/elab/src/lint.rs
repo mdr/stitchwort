@@ -511,7 +511,8 @@ pub const LINTS: &[Lint] = &[
         looks: "definitions' and theorems' bodies, and tests",
         fix: Some("Write a range"),
         doc: "a written `List.range a b` is the range `a ..< b`, and `List.range a (b + 1)` \
-              is `a ..= b`; `List.rangeFrom count start` is `start ..< start + count` (no fix)",
+              is `a ..= b`; `List.rangeFrom count start` is `start ..< start + count` (no fix; program \
+              code only, not theorems, `Prop` definitions or proof terms)",
     },
     Lint {
         name: "shadow",
@@ -2624,6 +2625,11 @@ impl Elaborator {
         // replaces alone.
         let mut chained: stitchwort_core::collections::HashSet<*const Expr> = Default::default();
         let mut vec_tails: stitchwort_core::collections::HashSet<*const Expr> = Default::default();
+        // The proof forms inside a program (`calc`, `rewrite`, …) and what
+        // they contain: `range` leaves them alone like a theorem's body.
+        let mut proof_terms: stitchwort_core::collections::HashSet<*const Expr> =
+            Default::default();
+        let statement = site.theorem || site.signature.is_some_and(result_is_prop);
         // The functions `let p <- e` makes of the rest of a block, which
         // were never written as lambdas (`arrow_bind.rs`).
         let mut bind_rests: stitchwort_core::collections::HashSet<*const Expr> = Default::default();
@@ -2673,7 +2679,21 @@ impl Elaborator {
                 found.push(range_diagnostic(expr.span(), start, end));
                 ranged = true;
             }
-            if !not_ranges.contains(&(expr as *const Expr))
+            if matches!(
+                expr,
+                Expr::Calc { .. }
+                    | Expr::Rewrite { .. }
+                    | Expr::Omega { .. }
+                    | Expr::Cases { .. }
+                    | Expr::Walk(_)
+                    | Expr::Facts(_)
+                    | Expr::Ring { .. }
+            ) {
+                proof_terms.insert(expr as *const Expr);
+            }
+            if !statement
+                && !proof_terms.contains(&(expr as *const Expr))
+                && !not_ranges.contains(&(expr as *const Expr))
                 && let Some((count, start)) = self.range_from_call(expr)
             {
                 found.push(range_from_diagnostic(expr.span(), count, start));
@@ -2729,6 +2749,9 @@ impl Elaborator {
             }
             children.clear();
             sub_expressions(expr, &mut children);
+            if proof_terms.contains(&(expr as *const Expr)) {
+                proof_terms.extend(children.iter().map(|c| *c as *const Expr));
+            }
             stack.extend(children.iter().copied());
         }
         let patterns = self.goals.borrow().lint_facts.vec_patterns.clone();
