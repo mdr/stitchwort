@@ -947,6 +947,114 @@ impl SearchTier {
     }
 }
 
+/// How a call of [`Elaborator::search_passes`] reads its patterns' rows.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Rows {
+    /// As they are written.
+    Written,
+    /// The patterns write no rows, so each arrow they write is pure, as
+    /// `A → B` is in code: a match where a hole makes one perform abilities
+    /// (`?a` in `() → ?a` taking `{Parse Char} Nat`) is no match, and is
+    /// left to the open-abilities fallback (D3765, SW-6457). A candidate's
+    /// own row variable may still be the empty row (`List.filter` for
+    /// `List ?a → (?a → Bool) → List ?a`).
+    Pure,
+    /// The open-abilities fallback's patterns, `{_}` on each arrow's
+    /// result: as in the relaxed pass, a premise or subterm matched by a
+    /// variable of the candidate taking part of the pattern is no match
+    /// (`() → {Parse t} a` for `() → {_} Nat`, SW-4977).
+    Opened,
+}
+
+/// The arrows a pattern writes, read before a match solves its holes: one
+/// entry per binder, with the arrows of a parameter written as an arrow.
+/// A hole that becomes an arrow isn't one the pattern wrote: `?r` in
+/// `Doc → ?r` may become `Nat → {Tick} Nat`, as a type variable may in
+/// code, leaving `Doc → ?r` itself pure.
+struct Arrows(Vec<Option<Arrows>>);
+
+fn written_arrows(g: &Ev, value: &Value, level: usize, stack: StackLimit) -> Res<Arrows> {
+    let mut v = force(g, value.clone())?;
+    let mut level = level;
+    let mut params = Vec::new();
+    while let Value::Pi(_, _, dom, closure, _) = v {
+        let dom = force(g, (*dom).clone())?;
+        params.push(if matches!(dom, Value::Pi(..)) && !stack.exceeded() {
+            Some(written_arrows(g, &dom, level, stack)?)
+        } else {
+            None
+        });
+        v = force(g, closure.apply(g, Value::var(level))?)?;
+        level += 1;
+    }
+    Ok(Arrows(params))
+}
+
+/// Whether, after a match, an arrow the pattern wrote (`arrows`, read from
+/// `value` before it) performs abilities: its result is a computation type
+/// with an ability or `Partial`. A row that is still one of the
+/// candidate's variables, with no ability in it, may be the empty row and
+/// doesn't count.
+fn arrows_perform(g: &Ev, value: &Value, arrows: &Arrows, level: usize) -> Res<bool> {
+    let r = g.env.registry();
+    let mut v = force(g, value.clone())?;
+    for (level, param) in (level..).zip(&arrows.0) {
+        let Value::Pi(_, _, dom, closure, _) = v else {
+            return Ok(false);
+        };
+        if let Some(inner) = param
+            && arrows_perform(g, &dom, inner, level)?
+        {
+            return Ok(true);
+        }
+        v = force(g, closure.apply(g, Value::var(level))?)?;
+    }
+    if arrows.0.is_empty() {
+        return Ok(false);
+    }
+    let row = match &v {
+        Value::Data(d, args) if Some(*d) == r.data(Builtin::Comp) => {
+            // `Comp op res a`: pure only with `NoOp` for its operations.
+            return Ok(match args.first() {
+                Some(op) => !matches!(
+                    force(g, op.clone())?,
+                    Value::Data(n, _) if Some(n) == r.data(Builtin::NoOp)
+                ),
+                None => true,
+            });
+        }
+        Value::Neutral(Head::Def(d), spine) if Some(*d) == r.def(Builtin::CompIn) => {
+            match spine.first() {
+                Some(Elim::App(row, _)) => row.clone(),
+                _ => return Ok(false),
+            }
+        }
+        Value::Neutral(Head::Def(d), spine) if Some(*d) == r.def(Builtin::CompD) => {
+            let (Some(Elim::App(div, _)), Some(Elim::App(row, _))) = (spine.first(), spine.get(1))
+            else {
+                return Ok(false);
+            };
+            if matches!(
+                force(g, div.clone())?,
+                Value::Ctor(d, c, _) if Some((d, c)) == r.ctor(Builtin::DivMay)
+            ) {
+                return Ok(true);
+            }
+            row.clone()
+        }
+        Value::Neutral(Head::Def(d), _)
+            if Some(*d)
+                == g.env
+                    .builtins()
+                    .primitive_id(stitchwort_core::partial::Primitive::Delay) =>
+        {
+            return Ok(true);
+        }
+        _ => return Ok(false),
+    };
+    Ok(!row_labels(g, row)?.0.is_empty())
+}
+
 /// What [`Elaborator::search`] found.
 pub struct Found {
     /// Ranked, one per candidate.
@@ -1916,16 +2024,13 @@ impl Elaborator {
         opts: &Opts,
         keep: &dyn Fn(&Candidate) -> bool,
     ) -> Found {
-        self.search_passes(patterns, candidates, opts, keep, true, false)
+        self.search_passes(patterns, candidates, opts, keep, true, Rows::Written)
     }
 
     /// [`Elaborator::search`], with the relaxed pass only if `relax`: a
     /// caller with another pass to try first (`search`'s fallback with
     /// abilities left open) gets back an empty filtered result instead.
-    /// `opened` says the patterns are that fallback's: their abilities are
-    /// open, so, as in the relaxed pass, a premise or subterm matched by a
-    /// variable of the candidate taking part of the pattern is no match
-    /// (`() → {Parse t} a` for `() → {_} Nat`, SW-4977).
+    /// `rows` says how the patterns' rows are read.
     pub fn search_passes(
         &self,
         patterns: &[Pattern],
@@ -1933,7 +2038,7 @@ impl Elaborator {
         opts: &Opts,
         keep: &dyn Fn(&Candidate) -> bool,
         relax: bool,
-        opened: bool,
+        rows: Rows,
     ) -> Found {
         let g = &self.ev();
         let names_something = patterns
@@ -1990,7 +2095,8 @@ impl Elaborator {
                             candidate,
                             opts,
                             filtered,
-                            opened || tier == SearchTier::Relaxed,
+                            rows == Rows::Opened || tier == SearchTier::Relaxed,
+                            rows == Rows::Pure,
                             &mut stats,
                         )
                     }));
@@ -2037,7 +2143,10 @@ impl Elaborator {
 
     /// Matches `pattern` against `candidate`'s type: its best target (best
     /// relation, then best place). With `filtered`, a candidate the filter
-    /// ([`passes`]) doesn't let through is skipped without unifying.
+    /// ([`passes`]) doesn't let through is skipped without unifying. With
+    /// `pure`, a match that makes an arrow of the pattern perform abilities
+    /// is no match ([`Rows::Pure`]).
+    #[allow(clippy::too_many_arguments)]
     pub fn search_one(
         &self,
         pattern: &Pattern,
@@ -2045,6 +2154,7 @@ impl Elaborator {
         opts: &Opts,
         filtered: bool,
         generic_premises: bool,
+        pure: bool,
         stats: &mut Stats,
     ) -> Option<Hit> {
         if filtered && !passes(pattern, &candidate.index) {
@@ -2064,6 +2174,13 @@ impl Elaborator {
         let mode = opts.mode;
         let found = (|| -> Res<Option<Hit>> {
             let _op = g.machine.budget.attempt(ATTEMPT);
+            // Read before unifying, while the pattern's holes are open.
+            let arrows = if pure {
+                let stack = StackLimit::from_here(DEFAULT_STACK / 2);
+                Some(written_arrows(&g.ev, &pattern.value, 0, stack)?)
+            } else {
+                None
+            };
             // Frozen for a one-way match the pattern's way.
             let rigid: &[usize] = if pattern.distinct {
                 &pattern.free
@@ -2241,7 +2358,15 @@ impl Elaborator {
                     stats.unifications -= 1;
                     continue;
                 };
-                let fit = if same { row_fit(g, pattern)? } else { None };
+                let performs = match &arrows {
+                    Some(arrows) if same => arrows_perform(&g.ev, &pattern.value, arrows, 0)?,
+                    _ => false,
+                };
+                let fit = if same && !performs {
+                    row_fit(g, pattern)?
+                } else {
+                    None
+                };
                 let measured = match fit {
                     Some(_) => measure(&g.ev, pattern, &opened)?,
                     None => None,

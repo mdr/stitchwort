@@ -19,7 +19,7 @@ use serde::Serialize;
 use stitchwort_core::collections::HashMap;
 use stitchwort_core::{DataId, Ev};
 use stitchwort_elab::search::{
-    Candidate, Found, Hit, Item, Kind, Mode, Opts, Pattern, SearchTier, Stats, Via,
+    Candidate, Found, Hit, Item, Kind, Mode, Opts, Pattern, Rows, SearchTier, Stats, Via,
 };
 use stitchwort_syntax::ast::{BinOp, Expr};
 use stitchwort_syntax::stack::StackLimit;
@@ -983,16 +983,16 @@ impl Session {
         };
         let first = self
             .elab
-            .search_passes(&patterns, candidates, opts, keep, false, false);
+            .search_passes(&patterns, candidates, opts, keep, false, Rows::Pure);
         if !(first.hits.is_empty() && first.tier == SearchTier::Filtered) {
             return Ok(first);
         }
         // Elaborating another pattern clears the first's unknowns: each
         // is elaborated again before it is searched.
         if let Ok(opened) = self.elab.search_pattern(&open, named) {
-            let found = self
-                .elab
-                .search_passes(&opened, candidates, opts, keep, false, true);
+            let found =
+                self.elab
+                    .search_passes(&opened, candidates, opts, keep, false, Rows::Opened);
             if !found.hits.is_empty() {
                 let g = &self.elab.ev();
                 warnings.push(format!(
