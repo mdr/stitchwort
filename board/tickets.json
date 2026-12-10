@@ -1,5 +1,5 @@
 {
-  "next": 6458,
+  "next": 6460,
   "tickets": [
     {
       "id": 47,
@@ -50871,6 +50871,37 @@
         "impact:low"
       ],
       "epic": "proof-search",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6458,
+      "title": "[Sonnet] List.slice (xs) (from until: Nat): List a, half-open like Text.slice (xs.drop from |> .take (until - from)), with a length lemma usable directly ((xs.slice from until).length = Nat.min (until - from) (xs.length - from), or the within/past-the-end pair), and get/membership lemmas if cheap; guide + syntax.md mention. Asked by Matt via the AoC 2018 session for day 8 (proves a slice's length ≥ 1)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6459,
+      "title": "AoC 2026 day 8 part 1 (Matt solving; brute force on List Char with a termination proof for the extension loop; AoC 2018 session commits under this ticket)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "epic": "aoc-older",
       "body": "",
       "created": "2026-12-10",
       "updated": "2026-12-10",
