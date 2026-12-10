@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-RANGE] Hint: write `List.rangeFrom count start` as the range `start ..< start + count`
+   ╭─[ accept/lint-range-from.sw:8:44 ]
+   │
+ 8 │ def window (start count: Nat): List Nat := List.rangeFrom count start
+   │                                            ─────────────┬────────────  
+   │                                                         ╰────────────── the count comes first here, the start second
+   │ 
+   │ Note: `a ..< b` is `List.range a b`, which is `List.rangeFrom (b - a) a`; the range `start ..< start + count` is the call only for literal numbers, since `(start + count) - start` is `count` by computing only then, so there is no quick fix (docs/syntax.md, "Ranges")
+───╯
+[L-RANGE] Hint: write `List.rangeFrom count start` as the range `start ..< start + count`
+    ╭─[ accept/lint-range-from.sw:10:28 ]
+    │
+ 10 │ def firstFive: List Nat := List.rangeFrom 5 0
+    │                            ─────────┬────────  
+    │                                     ╰────────── the count comes first here, the start second
+    │ 
+    │ Note: `a ..< b` is `List.range a b`, which is `List.rangeFrom (b - a) a`; the range `start ..< start + count` is the call only for literal numbers, since `(start + count) - start` is `count` by computing only then, so there is no quick fix (docs/syntax.md, "Ranges")
+────╯
