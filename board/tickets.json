@@ -51063,15 +51063,15 @@
     {
       "id": 6465,
       "title": "Run bodies: List.length and List.foldRight each have hand-written run-body setup and a hand-written cache-replay check (lib.rs, cache/mod.rs); make one table of built-ins and their loop forms, and add the cache test for a wrong foldRight run body that List.length has (SW-6449 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6465",
       "labels": [
         "kind:cleanup",
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "10 Dec 21:36: Sonnet lane (est. 30 min).",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
