@@ -51329,7 +51329,7 @@
     {
       "id": 6479,
       "title": "Day 8 (AoC 2018 session) generic triangle-number and sqrt lemmas into std: partsBeforeFit/halfRootFits and threeBelowSquare (Day08.sw), partsBeforeFinds (Proofs/Correct.sw); move to Nat/Sqrt.sw or a triangle-number file and have Day 8 use them",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -51337,10 +51337,14 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "Matt (via AoC 2018 session, 10 Dec ~22:50): priority; keep proof text out of Day08.sw. Move halfRootFits (r·r ≤ 8o+1 ∧ 2k ≤ r−1 → k·k + k ≤ 2o) and threeBelowSquare (3k ≤ k·k + 2) to std (Nat/Sqrt.sw or a triangle-number file); partsBeforeFinds and Seed.lengthAfterTwice (Proofs/Correct.sw) too if a clean general triangle-number statement exists. Leave partsBeforeFit and sourceBelow in the day. Day 8 check/test/audit, answers vvbgdvckbqrdkvcq, cqrkdgbvdgbvcqqb. Day 8 head cb9079108. Overmind's standing lane, after SW-6487.",
+      "body": "Matt (via AoC 2018 session, 10 Dec ~22:50): priority; keep proof text out of Day08.sw. Move halfRootFits (r·r ≤ 8o+1 ∧ 2k ≤ r−1 → k·k + k ≤ 2o) and threeBelowSquare (3k ≤ k·k + 2) to std (Nat/Sqrt.sw or a triangle-number file); partsBeforeFinds and Seed.lengthAfterTwice (Proofs/Correct.sw) too if a clean general triangle-number statement exists. Leave partsBeforeFit and sourceBelow in the day. Day 8 check/test/audit, answers vvbgdvckbqrdkvcq, cqrkdgbvdgbvcqqb. Day 8 head cb9079108. Overmind's standing lane, after SW-6487.\n\nstd/Nat/Sqrt.sw: Nat.triangleRoot (def + 10-case test), triangleRootLe, triangleRootOf, halfRootTriangleLe, threeMulLeSquareAddTwo, growsBySuccTwice; statements checked by the orchestrator. Day 8 calls them (Day08.sw −24 lines); partsBeforeFit, sourceBelow, Seed.lengthAfterTwice (2-line call) stay. Verifier: check/test --std Nat/Sqrt.sw OK 4/4, Day 8 check OK, answers vvbgdvckbqrdkvcq / cqrkdgbvdgbvcqqb, prelude hashes pass. Finding for the AoC session: partsBefore could be Nat.triangleRoot directly. Model result: Sonnet (Overmind), worked, 28 min (est. 35)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "b6458c9a8",
+        "ca5e30196",
+        "5235d0214"
+      ]
     },
     {
       "id": 6480,
