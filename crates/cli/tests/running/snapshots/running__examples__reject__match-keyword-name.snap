@@ -7,7 +7,7 @@ expression: output
    │
  5 │ def Shape.match (s: Shape): Nat := 1
    │           ──┬──  
-   │             ╰──── here
+   │             ╰──── expected a name, but found the keyword `match`
    │ 
    │ Note: `match` is a keyword, so it can't be used as a name
 ───╯
