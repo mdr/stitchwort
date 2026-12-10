@@ -39505,7 +39505,7 @@
     {
       "id": 5717,
       "title": "A new type in a recursive group is E-AMBIGUOUS ('Neg could mean Neg or Neg.Neg'), even legal type Rose = new (List Wrap2)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5717",
       "labels": [
