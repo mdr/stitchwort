@@ -1,5 +1,5 @@
 {
-  "next": 6420,
+  "next": 6421,
   "tickets": [
     {
       "id": 47,
@@ -45816,14 +45816,14 @@
     {
       "id": 6167,
       "title": "clippy --all-targets fails on stitchwort-elab: derive.rs:2612 items after a test module (trace_tests then fn trace_derive)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6419",
       "labels": [],
       "epic": "test-infra",
       "body": "From SW-6044.",
       "created": "2026-12-06",
-      "updated": "2026-12-06",
+      "updated": "2026-12-10",
       "commits": []
     },
     {
@@ -48753,7 +48753,7 @@
     {
       "id": 6346,
       "title": "[Sonnet] A W-DOC-LINK warning in a std file surfaces as E-STD-BROKEN and every project declaration then fails with unrelated-looking errors; make std doc-link warnings non-fatal or report once (SW-6325 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6346",
       "labels": [
@@ -48761,10 +48761,13 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "10 Dec 09:05: Sonnet lane started (est. 30 min).",
+      "body": "10 Dec 09:05: Sonnet lane started (est. 30 min).\n\nVerifier: doc_links::, std_dir:: pass; 3 std_library failures predate this (SW-6420). Model result: Sonnet, worked, 13 min (est. 30)",
       "created": "2026-12-08",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "51ec67298",
+        "342c2d9ea"
+      ]
     },
     {
       "id": 6347,
@@ -50106,14 +50109,30 @@
     {
       "id": 6419,
       "title": "[DeepSeek] recursion::self_recursion_is_guarded_or_stated fails on main: new unguarded self-recursion in driver fixes.rs:vec_parts, elab dot.rs:receiver_type_in, numbers.rs:first_parts and leaf_literals, search.rs:assign_parameters; stale ALLOWED entry dot.rs:receiver_type. Add a guard or a // Depth: reason each (found by SW-6416's verifier, 10 Dec)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6419",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "test-infra",
+      "body": "10 Dec 09:35: DeepSeek run with SW-6167 (est. 25 min).",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6420,
+      "title": "[Opus] std_library tests fail on main (found by SW-6346's verifier, 10 Dec): the_index_holds_exactly_the_names_an_eager_load_makes (41 generated T.iso declared but not in the name index, e.g. Std.Map.iso, Std.Text.iso), the_library_has_no_unreachable_arms (std/Nat/Coprime.sw:7,10 and std/Rat/Rat.sw:256 'this case can't happen'), lazy_loading_changes_nothing_for_the_rejected_examples. Suspect last night's SW-6407 (T.iso via accessors) / SW-6307 (supplied parents); last night's verifiers didn't run binary(library)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "syntax-language",
       "body": "",
       "created": "2026-12-10",
       "updated": "2026-12-10",
