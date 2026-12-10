@@ -4061,6 +4061,15 @@ impl Elaborator {
                         .into_iter()
                         .map(|d| (*index, d)),
                 );
+                // A member of a mutual group recurses through the others: a
+                // fold's step calling them back wouldn't be structural.
+                found.extend(
+                    (members.len() == 1)
+                        .then(|| lint::fold_lints(decl, equations))
+                        .into_iter()
+                        .flatten()
+                        .map(|d| (*index, d)),
+                );
                 found.extend(
                     self.shadowing(equations, theorem)
                         .into_iter()

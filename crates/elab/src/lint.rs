@@ -173,6 +173,7 @@ pub const IS_EMPTY: &str = "L-IS-EMPTY";
 pub const COMPREHENSION: &str = "L-COMPREHENSION";
 pub const METHOD_SECTION: &str = "L-METHOD-SECTION";
 pub const COMPOSE: &str = "L-COMPOSE";
+pub const FOLD: &str = "L-FOLD";
 pub const RANGE: &str = "L-RANGE";
 pub const SHADOW: &str = "L-SHADOW";
 pub const NONEMPTY_BRACKETS: &str = "L-NONEMPTY-BRACKETS";
@@ -428,6 +429,20 @@ pub const LINTS: &[Lint] = &[
               `x => f x` (eta), nor a lambda that only calls methods of its parameter \
               (`method-section`'s), nor one that takes, passes along or makes a proof \
               (`Function.compose` is between types in `Type`)",
+    },
+    Lint {
+        name: "fold",
+        code: FOLD,
+        level: Level::Hint,
+        class: FixClass::None,
+        looks: "definitions by two arms, `[]` and `[x, ..xs]`, on one list parameter",
+        fix: None,
+        doc: "a definition `| [] => acc | [x, ..xs] => f (step acc x) xs`, the accumulator \
+              threaded through a tail call and its other parameters passed on unchanged, is \
+              `xs.foldLeft acc step`, and `| [] => z | [x, ..xs] => step x (f xs)` is \
+              `xs.foldRight z step`; not a theorem, a `Prop`, a dependent result, a `decreasing` \
+              definition, a second recursive call, or (for a right fold) one under an `if`, \
+              `match`, lambda or `&&`/`||`, or with abilities",
     },
     Lint {
         name: "allow-unused",
@@ -3334,6 +3349,463 @@ fn written_name(expr: &Expr) -> Option<String> {
             }
             _ => return None,
         }
+    }
+}
+
+/// The definition `signature` by `equations` as a fold over one of its list
+/// parameters, as `fold` reports it: by two arms (`| [] => … | [x, ..xs] =>
+/// …`, the list in any column) or by one `match` on that parameter.
+pub(crate) fn fold_lints(
+    signature: &stitchwort_syntax::ast::Decl,
+    equations: &[stitchwort_syntax::ast::Decl],
+) -> Vec<Diagnostic> {
+    fold_diagnostic(signature, equations).into_iter().collect()
+}
+
+/// One of the two arms of a definition a fold might be: the name each
+/// parameter has in it, by position (`None` for the list itself), and its
+/// body.
+struct FoldArm<'a> {
+    names: Vec<Option<&'a str>>,
+    body: &'a Expr,
+}
+
+fn fold_diagnostic(
+    signature: &stitchwort_syntax::ast::Decl,
+    equations: &[stitchwort_syntax::ast::Decl],
+) -> Option<Diagnostic> {
+    use stitchwort_syntax::ast::Decl;
+    let Decl::Signature {
+        name,
+        ty,
+        theorem: false,
+        instance: false,
+        synonym: false,
+        decreasing: None,
+        ..
+    } = signature
+    else {
+        return None;
+    };
+    // The parameters' types, explicit ones only, and the result's.
+    let mut doms = Vec::new();
+    let mut binders = Vec::new();
+    let mut layer = ty;
+    loop {
+        match layer {
+            Expr::Pi {
+                name: n,
+                implicit,
+                dom,
+                cod,
+                ..
+            } => {
+                binders.push(n.text.as_str());
+                if !implicit {
+                    doms.push(&**dom);
+                }
+                layer = cod;
+            }
+            Expr::Arrow(dom, cod) => {
+                doms.push(&**dom);
+                layer = cod;
+            }
+            _ => break,
+        }
+    }
+    // A result that depends on a parameter, or a `Prop`, is not one a fold
+    // gives; abilities in it are checked for a right fold below.
+    if result_is_prop(layer)
+        || binders
+            .iter()
+            .any(|b| *b != "_" && mentions_variable(layer, b))
+    {
+        return None;
+    }
+    let effectful = matches!(layer, Expr::Effect(..));
+
+    // The arms: the list's column, the base arm and the step arm, with the
+    // step's head and tail names; `own` is a name the list has in the
+    // whole body (the `match` form's parameter), which no arm may use.
+    let (list_at, base, step, head, tail, own) = fold_arms(equations)?;
+    let positions = base.names.len();
+    if doms.len() != positions || !is_list_type(doms[list_at]) {
+        return None;
+    }
+    let last_segment = name.text.rsplit('.').next().unwrap_or("");
+    let names_self =
+        |expr: &Expr| written_name(expr).is_some_and(|n| n == name.text || n == last_segment);
+    let self_refs = |expr: &Expr| {
+        free_names_of(expr)
+            .iter()
+            .filter(|r| match r {
+                Ref::Name(n) => n.text.rsplit('.').next() == Some(last_segment),
+                Ref::Dot(_, field, _) => field.rsplit('.').next() == Some(last_segment),
+            })
+            .count()
+    };
+    let mentions_list = |expr: &Expr| {
+        mentions_variable(expr, tail) || own.is_some_and(|own| mentions_variable(expr, own))
+    };
+    if self_refs(base.body) != 0 || self_refs(step.body) != 1 {
+        return None;
+    }
+    if own.is_some_and(|own| mentions_variable(base.body, own)) {
+        return None;
+    }
+    // A call of the definition on the tail, with each argument but the
+    // list's either the parameter passed on (`Ok(i)` is the column of the one
+    // that isn't, if any) or `None` if it isn't such a call.
+    let recursive_call = |expr: &Expr| -> Option<Option<usize>> {
+        let (head_expr, args) = call_parts(strip_brackets(expr));
+        if !names_self(head_expr) || args.len() != positions {
+            return None;
+        }
+        let mut changed = None;
+        for (i, arg) in args.iter().enumerate() {
+            let arg = strip_brackets(arg);
+            if matches!(arg, Expr::NamedArg(..)) {
+                return None;
+            }
+            let is_var = |want: &str| matches!(arg, Expr::Var(v) if v.text == want);
+            if i == list_at {
+                if !is_var(tail) {
+                    return None;
+                }
+            } else if !step.names[i].is_some_and(is_var) {
+                if changed.is_some() {
+                    return None;
+                }
+                changed = Some(i);
+            }
+        }
+        Some(changed)
+    };
+    let call = |list: &str| {
+        let mut words = vec![name.text.clone()];
+        for (i, n) in step.names.iter().enumerate() {
+            words.push(if i == list_at {
+                list.to_string()
+            } else {
+                n.unwrap_or("_").to_string()
+            });
+        }
+        words.join(" ")
+    };
+    let x = head.unwrap_or("_");
+    let list = own.unwrap_or(tail);
+
+    if let Some(Some(acc_at)) = recursive_call(step.body) {
+        // A left fold: `f (step acc x) xs`, the base the accumulator.
+        let (_, args) = call_parts(strip_brackets(step.body));
+        let next = args[acc_at];
+        let acc = step.names[acc_at]?;
+        let base_acc = base.names[acc_at]?;
+        if mentions_list(next)
+            || !matches!(strip_brackets(base.body), Expr::Var(v) if v.text == base_acc)
+        {
+            return None;
+        }
+        let function = step_function(next, acc, x).unwrap_or_else(|| format!("({acc} {x} => …)"));
+        let written = format!("{list}.foldLeft {acc} {function}");
+        let from = if x == "_" {
+            format!("`{acc}`")
+        } else {
+            format!("`{acc}` and `{x}`")
+        };
+        return Some(
+            Diagnostic::hint(
+                FOLD,
+                "this definition is a left fold: write it with `List.foldLeft`",
+            )
+            .with_label(name.span, format!("`{}` is `{written}`", call(list)))
+            .with_label(next.span(), format!("the step, `…` above, from {from}"))
+            .with_note(fold_note("foldLeft")),
+        );
+    }
+    // A right fold: `step x (f xs)`, the call in a place that is always
+    // evaluated, the base what the empty list gives.
+    if effectful || mentions_list(base.body) {
+        return None;
+    }
+    let inner = strict_self_call(step.body, &names_self)?;
+    if !matches!(recursive_call(inner), Some(None))
+        || std::ptr::eq(inner, strip_brackets(step.body))
+    {
+        return None;
+    }
+    // The step, other than the call on the tail, mustn't see the list.
+    let mut outside = 0;
+    let mut stack = vec![step.body];
+    let mut children = Vec::new();
+    while let Some(e) = stack.pop() {
+        if std::ptr::eq(e, inner) {
+            continue;
+        }
+        if let Expr::Var(v) = e
+            && (v.text == tail || own.is_some_and(|own| v.text == own))
+        {
+            outside += 1;
+        }
+        children.clear();
+        sub_expressions(e, &mut children);
+        stack.extend(children.iter().copied());
+    }
+    if outside != 0 {
+        return None;
+    }
+    let acc = ["acc", "folded", "rest"]
+        .into_iter()
+        .find(|n| *n != x && !mentions_variable(step.body, n))?;
+    let function =
+        step_right_function(step.body, inner, x).unwrap_or_else(|| format!("({x} {acc} => …)"));
+    let z = match strip_brackets(base.body) {
+        Expr::Var(v) => v.text.clone(),
+        Expr::Num(n, _) => n.to_string(),
+        Expr::List(items, _) if items.is_empty() => "[]".to_string(),
+        _ => "z".to_string(),
+    };
+    let written = format!("{list}.foldRight {z} {function}");
+    let mut d = Diagnostic::hint(
+        FOLD,
+        "this definition is a right fold: write it with `List.foldRight`",
+    )
+    .with_label(name.span, format!("`{}` is `{written}`", call(list)))
+    .with_label(
+        step.body.span(),
+        format!("the step, `…` above, with `{acc}` for this call on `{tail}`"),
+    );
+    if z == "z" {
+        d = d.with_label(base.body.span(), "`z`, what the empty list gives");
+    }
+    Some(d.with_note(fold_note("foldRight")))
+}
+
+fn fold_note(which: &str) -> String {
+    format!(
+        "`List.{which} xs initial step` runs `step` over the list{}; where `map`, `filter`, \
+         `sumBy`, `all` or `any` says it, prefer that. There is no quick fix: the definition \
+         becomes another term, so proofs that use its equations (`f.eq1`, `f.eq2`, `match \
+         induct`) or compute it need restating with `List.{which}`'s lemmas, and a definition \
+         kept recursive for its proofs can stay as it is (`@[allow \"fold\"]`)",
+        if which == "foldLeft" {
+            " from the left, as a loop"
+        } else {
+            " from the right, stack-safe"
+        }
+    )
+}
+
+/// The step function of a left fold whose next accumulator is `next`:
+/// the name `g` when `next` is `g acc x`, a name that sees neither.
+fn step_function(next: &Expr, acc: &str, x: &str) -> Option<String> {
+    let (head, args) = call_parts(strip_brackets(next));
+    let [a, b] = args.as_slice() else {
+        return None;
+    };
+    let is = |e: &Expr, n: &str| matches!(strip_brackets(e), Expr::Var(v) if v.text == n);
+    let g = written_name(head)?;
+    let root = g.split('.').next().unwrap_or("");
+    (is(a, acc) && is(b, x) && root != acc && root != x && x != "_").then_some(g)
+}
+
+/// The step function of a right fold `g x (f xs)`: the name `g`.
+fn step_right_function(body: &Expr, call: &Expr, x: &str) -> Option<String> {
+    let (head, args) = call_parts(strip_brackets(body));
+    let [a, b] = args.as_slice() else {
+        return None;
+    };
+    let g = written_name(head)?;
+    let root = g.split('.').next().unwrap_or("");
+    (matches!(strip_brackets(a), Expr::Var(v) if v.text == x)
+        && std::ptr::eq(strip_brackets(b), call)
+        && root != x
+        && x != "_")
+        .then_some(g)
+}
+
+/// The one call of the definition (`names_self` its head) inside `body`,
+/// reached only through calls' arguments, operators that evaluate both
+/// sides, brackets, pairs and list items: places a strict right fold also
+/// evaluates. `None` if it is under an `if`, a `match`, a lambda, a `let`
+/// or `&&`/`||`, or isn't there.
+fn strict_self_call<'a>(body: &'a Expr, names_self: &dyn Fn(&Expr) -> bool) -> Option<&'a Expr> {
+    let mut stack = vec![body];
+    while let Some(e) = stack.pop() {
+        let e = strip_brackets(e);
+        if let Expr::App(..) = e {
+            let (head, args) = call_parts(e);
+            if names_self(head) {
+                return Some(e);
+            }
+            stack.extend(args);
+            continue;
+        }
+        match e {
+            Expr::Binary(op, a, b, _) if !matches!(op, BinOp::And | BinOp::Or) => {
+                stack.extend([&**a, &**b]);
+            }
+            Expr::Tuple(a, b, _) => stack.extend([&**a, &**b]),
+            Expr::List(items, _) => stack.extend(items),
+            Expr::Spread(inner, _) | Expr::Neg(inner, _, _) => stack.push(inner),
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Whether the written type `ty` is `List T`.
+fn is_list_type(ty: &Expr) -> bool {
+    let (head, args) = call_parts(strip_brackets(ty));
+    args.len() == 1 && written_name(head).is_some_and(|n| n == "List" || n == "Std.List")
+}
+
+type FoldArms<'a> = (
+    usize,
+    FoldArm<'a>,
+    FoldArm<'a>,
+    Option<&'a str>,
+    &'a str,
+    Option<&'a str>,
+);
+
+/// The two arms of a definition that may be a fold: the list's column, the
+/// `[]` arm, the `[x, ..xs]` arm, `x` (`None` for `_`), `xs`, and the
+/// list parameter's own name in the `match` form.
+fn fold_arms<'a>(equations: &'a [stitchwort_syntax::ast::Decl]) -> Option<FoldArms<'a>> {
+    use stitchwort_syntax::ast::Decl;
+    fn var(p: &Pattern) -> Option<&str> {
+        match p {
+            Pattern::Var(v) if v.text != "_" => Some(v.text.as_str()),
+            _ => None,
+        }
+    }
+    fn arm(alt: &stitchwort_syntax::ast::Alt) -> Option<(&Pattern, &Expr)> {
+        match (&alt.patterns[..], &alt.guard) {
+            ([p], None) => Some((p, alt.body.as_ref()?)),
+            _ => None,
+        }
+    }
+    let cons = |p: &'a Pattern| match p {
+        Pattern::Cons(head, tail, _) => {
+            let head = match &**head {
+                Pattern::Wildcard(_) => None,
+                other => Some(var(other)?),
+            };
+            Some((head, var(tail)?))
+        }
+        _ => None,
+    };
+    match equations {
+        [
+            Decl::Equation {
+                patterns: first,
+                guard: None,
+                rhs: Some(first_body),
+                arm: Some(h),
+                ..
+            },
+            Decl::Equation {
+                patterns: second,
+                guard: None,
+                rhs: Some(second_body),
+                arm: Some(h2),
+                ..
+            },
+        ] if h == h2 && first.len() == second.len() && first.len() > *h => {
+            let list_at = (*h..first.len()).find(|&i| {
+                matches!(first[i], Pattern::Nil(_)) && cons(&second[i]).is_some()
+                    || matches!(second[i], Pattern::Nil(_)) && cons(&first[i]).is_some()
+            })?;
+            let (base_pats, base_body, step_pats, step_body) =
+                if matches!(first[list_at], Pattern::Nil(_)) {
+                    (first, first_body, second, second_body)
+                } else {
+                    (second, second_body, first, first_body)
+                };
+            let names = |pats: &'a [Pattern]| -> Option<Vec<Option<&'a str>>> {
+                (pats.iter().enumerate())
+                    .map(|(i, p)| {
+                        if i == list_at {
+                            Some(None)
+                        } else {
+                            var(p).map(Some)
+                        }
+                    })
+                    .collect()
+            };
+            let (head, tail) = cons(&step_pats[list_at])?;
+            Some((
+                list_at,
+                FoldArm {
+                    names: names(base_pats)?,
+                    body: base_body,
+                },
+                FoldArm {
+                    names: names(step_pats)?,
+                    body: step_body,
+                },
+                head,
+                tail,
+                None,
+            ))
+        }
+        [
+            Decl::Equation {
+                patterns,
+                guard: None,
+                rhs:
+                    Some(Expr::Match {
+                        scrutinees,
+                        alts,
+                        kind: MatchKind::Match,
+                        ..
+                    }),
+                arm: None,
+                ..
+            },
+        ] => {
+            let [scrutinee] = scrutinees.as_slice() else {
+                return None;
+            };
+            let Expr::Var(own) = &scrutinee.expr else {
+                return None;
+            };
+            let params: Vec<&str> = patterns.iter().map(var).collect::<Option<_>>()?;
+            let list_at = params.iter().position(|p| *p == own.text)?;
+            if scrutinee.name.is_some() {
+                return None;
+            }
+            let [a, b] = alts.as_slice() else {
+                return None;
+            };
+            let (pa, ba) = arm(a)?;
+            let (pb, bb) = arm(b)?;
+            let (base_body, step_pattern, step_body) = match (pa, pb) {
+                (Pattern::Nil(_), other) => (ba, other, bb),
+                (other, Pattern::Nil(_)) => (bb, other, ba),
+                _ => return None,
+            };
+            let (head, tail) = cons(step_pattern)?;
+            let names: Vec<Option<&str>> = (params.iter().enumerate())
+                .map(|(i, p)| (i != list_at).then_some(*p))
+                .collect();
+            Some((
+                list_at,
+                FoldArm {
+                    names: names.clone(),
+                    body: base_body,
+                },
+                FoldArm {
+                    names,
+                    body: step_body,
+                },
+                head,
+                tail,
+                Some(own.text.as_str()),
+            ))
+        }
+        _ => None,
     }
 }
 
