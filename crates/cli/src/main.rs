@@ -3745,6 +3745,10 @@ fn print_progress_note(note: &str) {
 /// this kernel checked again, and refused (with `recheck`, always a line).
 fn report_carried_over(session: &Session, recheck: bool) {
     let stats = session.elab.check_cache_stats();
+    // The whole namespaces this check answered from their entries, for
+    // `--timings`' summary line: ones it replayed, and ones it left out
+    // unneeded.
+    stitchwort_elab::timings::cache_namespaces(stats.namespace_hits, stats.namespace_skipped);
     // The read recorder's shadow counts, for Overmind's verify runs and
     // `STITCHWORT_CACHE_DEBUG` (docs/proposals/cache-end-state.md §5.4).
     if session.elab.verifies_cache()
@@ -3845,6 +3849,11 @@ fn fill_in_parallel(
         "one job: fewer than two namespaces to check".to_string()
     };
     stitchwort_elab::timings::jobs(fill.workers.max(1), Some(note));
+    if fill.ran {
+        // The namespaces that already had entries; the check after the
+        // fill answers for those too, and doesn't count them again.
+        stitchwort_elab::timings::fill_from_cache(fill.found);
+    }
     session.elab.add_shadow_counts(&fill.stats);
     // Only after a fill is there anything in it for the check to find;
     // otherwise it would encode entries for nothing.

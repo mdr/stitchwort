@@ -10,7 +10,11 @@
 //!
 //! `stitchwort check --timings[=all|N]` turns the tables on too, and says
 //! how many declarations to list (20 by default). A namespace the check
-//! cache answered for is a row marked `(cached)`.
+//! cache answered for is a row marked `(cached)`. The tables end with a
+//! `components: N elaborated, M from the cache` line, counting the
+//! components of user namespaces elaborated against those replayed from a
+//! proof or definition record, and the whole namespaces answered from
+//! their entry.
 //!
 //! A second table lists declarations, slowest first (elaboration plus kernel
 //! time), with their full names: a component of mutually recursive
@@ -158,6 +162,52 @@ static JOBS: Mutex<(usize, Option<String>)> = Mutex::new((1, None));
 /// for the end of the tables (what the workers did, or why one job ran).
 pub fn jobs(jobs: usize, note: Option<String>) {
     *JOBS.lock().unwrap() = (jobs, note);
+}
+
+/// The components of user namespaces checked so far this run, and how many
+/// of them came from a proof or definition record rather than being
+/// elaborated; and the whole namespaces a check answered from their cache
+/// entries. The sessions of a `check --jobs`, workers and the check after
+/// them, share these, so the summary line counts the whole run.
+static COMPONENTS_ELABORATED: AtomicUsize = AtomicUsize::new(0);
+static COMPONENTS_REPLAYED: AtomicUsize = AtomicUsize::new(0);
+static NAMESPACES_FROM_CACHE: AtomicUsize = AtomicUsize::new(0);
+
+/// Whether a `check --jobs` fill ran: after one, the check answers for the
+/// namespaces the fill already accounted for, and its own whole-namespace
+/// counts would count the same ones again.
+static FILL_RAN: AtomicUsize = AtomicUsize::new(0);
+
+/// Counts one component of a user namespace: replayed from its proof or
+/// definition record, or elaborated (the module's component loop).
+pub(crate) fn component(replayed: bool) {
+    if enabled() {
+        let counter = if replayed {
+            &COMPONENTS_REPLAYED
+        } else {
+            &COMPONENTS_ELABORATED
+        };
+        counter.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+/// Counts the whole namespaces a `check --jobs` fill found entries for
+/// before it ran: they were answered from the cache without being
+/// elaborated. The check after the fill answers for the same namespaces,
+/// so [`cache_namespaces`] then adds nothing.
+pub fn fill_from_cache(found: usize) {
+    if enabled() {
+        FILL_RAN.store(1, Ordering::Relaxed);
+        NAMESPACES_FROM_CACHE.fetch_add(found, Ordering::Relaxed);
+    }
+}
+
+/// Counts the whole namespaces a check answered from their entries without
+/// elaborating them: `namespace_hits` and `namespace_skipped`.
+pub fn cache_namespaces(hits: usize, skipped: usize) {
+    if hits + skipped > 0 && FILL_RAN.load(Ordering::Relaxed) == 0 {
+        NAMESPACES_FROM_CACHE.fetch_add(hits + skipped, Ordering::Relaxed);
+    }
 }
 
 /// For a parallel check's worker: from now until `loading(None)`, the units
@@ -581,6 +631,18 @@ pub fn report() {
     if let Some(note) = note {
         let _ = writeln!(out, "{note}");
     }
+    // What a check elaborated and what it replayed, so that an edit's
+    // rechecking can be read at a glance beside the unit table.
+    let elaborated = COMPONENTS_ELABORATED.load(Ordering::Relaxed);
+    let replayed = COMPONENTS_REPLAYED.load(Ordering::Relaxed);
+    let namespaces = NAMESPACES_FROM_CACHE.load(Ordering::Relaxed);
+    if elaborated + replayed + namespaces > 0 {
+        let _ = writeln!(
+            out,
+            "components: {elaborated} elaborated, {} from the cache",
+            replayed + namespaces
+        );
+    }
     let queue: Vec<String> = queue_counts()
         .into_iter()
         .map(|(name, n)| format!("{n} {name}"))
@@ -603,6 +665,10 @@ pub fn report() {
     drop(rows);
     DECL_ROWS.lock().unwrap().clear();
     SESSION_STATS.lock().unwrap().clear();
+    COMPONENTS_ELABORATED.store(0, Ordering::Relaxed);
+    COMPONENTS_REPLAYED.store(0, Ordering::Relaxed);
+    NAMESPACES_FROM_CACHE.store(0, Ordering::Relaxed);
+    FILL_RAN.store(0, Ordering::Relaxed);
 }
 
 /// Prints the declarations, slowest first.

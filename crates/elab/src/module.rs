@@ -680,6 +680,9 @@ impl Elaborator {
             // The read list first: the record is filed under its hash.
             let replayed =
                 self.proofs_replayed() || def_record.as_ref().is_some_and(|p| p.replayed());
+            if !self.unit.loading_prelude {
+                crate::timings::component(replayed);
+            }
             let started = std::time::Instant::now();
             let list = self.shadow_finish(
                 shadow,
