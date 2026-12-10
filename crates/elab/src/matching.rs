@@ -3280,7 +3280,11 @@ fn motive_holds(e: &crate::Elaborator, ty: &Term, span: stitchwort_syntax::Span)
                 "generalising this `match`'s scrutinee makes its type ill-formed",
             )
             .with_note(format!("checking the type it would have: {}", d.message));
-            Err(match crate::equation_notes::branch_note(e, &[ty]) {
+            let error = match crate::equation_notes::branch_note(e, &[ty]) {
+                Some(note) => error.with_note(note),
+                None => error,
+            };
+            Err(match crate::equation_notes::induct_note(e, ty) {
                 Some(note) => error.with_note(note),
                 None => error,
             })
