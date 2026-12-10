@@ -1,5 +1,5 @@
 {
-  "next": 6437,
+  "next": 6438,
   "tickets": [
     {
       "id": 47,
@@ -50437,15 +50437,15 @@
     {
       "id": 6435,
       "title": "[Opus] Functor/Monad stage 3: working out f from an instance in the unifier, so Monad.join (Some (Some 3)) checks (lawful-monad.md §4.5; plus a test with ?f and an effect row both unsolved, effectful-monad.md)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6435",
       "labels": [
         "kind:feature",
         "impact:high"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "10 Dec 15:32: Opus lane started (est. 45 min).",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
@@ -50461,6 +50461,22 @@
         "impact:high"
       ],
       "epic": "std-library",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6437,
+      "title": "A declaration that lists some implicits explicitly ([f: Type → Type]) stops auto-binding the others (a, b, c → E-UNKNOWN-NAME), and a listed-but-unused implicit is 'unsolved'; decide whether intended, then document in docs/syntax.md or give a clearer error (found by SW-6434)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
       "body": "",
       "created": "2026-12-10",
       "updated": "2026-12-10",
