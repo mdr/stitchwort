@@ -77,9 +77,8 @@ theorem holdsTime ∀ (hands: Set Hand) (hand: Hand):
     holds.time hands hand = Set.contains.time hands hand Ord.compare.cost + 1 :=
   byComputing
 
--- An order built by `Ord.byKey` from a lambda: its cost is computed out,
--- since the comparison as built isn't a term the kernel can check. Both
--- with arguments and passed on as a cost.
+-- An order built by `Ord.byKey` from a lambda, whose comparison applies the
+-- lambda to each side: both with arguments and passed on as a cost.
 type Item = { name: Text, price: Nat }
 
 theorem Item.priceInjective ∀ (x y: Item) (h: (x.price, x.name) = (y.price, y.name)): x = y := match x, y with

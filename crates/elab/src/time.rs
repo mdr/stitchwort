@@ -1493,6 +1493,23 @@ impl Elaborator {
                     if whole.count_lams() < args.len() {
                         return None;
                     }
+                    // A lambda argument is put in with its parameter's
+                    // type: in the body it may be applied (`key x` in
+                    // `Ord.byKey`), and the kernel can't infer the type of
+                    // a bare lambda applied in place, so a cost that keeps
+                    // that call wouldn't check.
+                    let mut ty = def.ty().clone();
+                    let mut args = args;
+                    for a in &mut args {
+                        let Term::Pi(_, _, dom, cod, _) = ty.strip_loc() else {
+                            return None;
+                        };
+                        let next = cod.instantiate(g, a).ok()?;
+                        if matches!(a.strip_loc(), Term::Lam(..)) {
+                            *a = Rc::new(Term::Ann(a.clone(), dom.clone()));
+                        }
+                        ty = next;
+                    }
                     // The last parameter first: argument `j` is outside
                     // the `j` parameters before it, still bound.
                     let mut body = whole.peel_lams(args.len()).clone();
