@@ -50013,7 +50013,7 @@
     {
       "id": 6414,
       "title": "[Sonnet] Check cache diagnostics from SW-6412 review: (2) records hold only imports first used by their component, give each its full set; (3) import marks are absolute positions, store (file name, local name, key); (4) definition records write own-file positions outside the component unhashed: skip own files only for non-record units. docs/reviews/SW-6412-check-cache-records-review.md",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -50021,7 +50021,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Progress: record import marks now (file name, qualifier, local name, key) found again at replay; each component's set is its own (Scope::component_uses); def records hash own-file positions. DEF_RECORD_FORMAT 4, RECORD_FORMAT 7. Findings 2-4 did not reproduce in a project (imports are marked before any component starts; no own-file position seen), so the two new tests pass without the fix. Aoc Day07 verify: differ=0 def_stale=0.",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
