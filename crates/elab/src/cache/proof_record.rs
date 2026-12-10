@@ -923,10 +923,11 @@ impl Elaborator {
 
     /// Replays the record `bytes` for `pending`'s component, whose
     /// statements were just checked: its diagnostics. On a problem found
-    /// before admission, or a refusal of a helper, nothing has changed; the
-    /// statements' group is admitted last, and the kernel refusing it (a
-    /// cancellation, or a record the checks here passed but the kernel's
-    /// structural ones don't) leaves its members failed.
+    /// before admission, or any refusal by the kernel, nothing has changed:
+    /// the helpers are forgotten, and a refused trusted group leaves its
+    /// members as they were (`check::admit_trusted_group`), so the
+    /// statements, admitted last, stay pending for the proof to be
+    /// elaborated (SW-6416).
     fn replay_proof_record(
         &mut self,
         pending: &ProofPending,

@@ -2859,12 +2859,36 @@ fn install_group(
         ));
     }
     let ids: Rc<[DefId]> = members.iter().map(|(id, _)| *id).collect();
-    // From here on, a refusal leaves every member that was pending failed.
+    // What a refusal of a trusted group puts back. Taken before anything
+    // changes, so a member listed twice gets the same record twice.
+    let before: Vec<_> = if trusted {
+        ids.iter()
+            .map(|id| {
+                let def = g.env.def(*id);
+                (*id, def.arity, def.group.clone(), def.transparent.clone())
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    // From here on, a refusal leaves every member that was pending failed,
+    // except for a trusted group (a cache replay), which leaves every
+    // member as it was: the caller then elaborates and checks the members
+    // itself, on a kernel where the replay changed nothing.
     let fail = |g: &mut Kernel, e: Diagnostic| {
-        for id in ids.iter() {
-            let def = &mut g.env.defs_mut()[id.0];
-            if def.state == State::Pending {
-                def.state = State::Failed;
+        if trusted {
+            for (id, arity, group, transparent) in &before {
+                let def = &mut g.env.defs_mut()[id.0];
+                def.arity = *arity;
+                def.group.clone_from(group);
+                def.transparent = transparent.clone();
+            }
+        } else {
+            for id in ids.iter() {
+                let def = &mut g.env.defs_mut()[id.0];
+                if def.state == State::Pending {
+                    def.state = State::Failed;
+                }
             }
         }
         Err(e)
@@ -4473,7 +4497,9 @@ fn admit_stated_marked(
 /// `define_group` installed. The trust boundary (above). A group of more
 /// than one member is recorded as recursive, which the case-tree comparison
 /// skips, so a test that means to exercise that comparison must admit each
-/// definition in a group of its own.
+/// definition in a group of its own. A refusal leaves every member as it
+/// was, a pending one pending, so the replay that tried it can have the
+/// members elaborated and checked instead (SW-6416).
 pub fn admit_trusted_group(g: &mut Kernel, members: &[(DefId, Term)]) -> Result<()> {
     in_kernel_modes(g, |g| {
         install_group(g, members, true, |g, members| {
