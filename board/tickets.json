@@ -50850,7 +50850,7 @@
     {
       "id": 6454,
       "title": "Verifier: run the cheap elab/std guard tests on every elab or std merge (held_size_is_bounded, unrecorded_accessors DOORS, bare_body_reads_are_pinned, eta_hold, decision_search; each < 1 s once built): they drifted unseen 6-10 Dec while the rolling check was off (SW-6450). Add to docs/workflow.md's verifier selection",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6469",
       "labels": [
@@ -50858,10 +50858,13 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "",
+      "body": "docs/workflow.md verifier step 4: on elab/std merges run the 3 elab guards (0.04 s) and proofs eta_hold::/decision_search:: (41 s). Model result: Sonnet, worked, 11 min (est. 25, with SW-6469)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "e059bf244",
+        "bb275c7ea"
+      ]
     },
     {
       "id": 6455,
@@ -51118,7 +51121,7 @@
     {
       "id": 6469,
       "title": "projects/reject/branch-note-visibility's snapshot quotes std/List/Toolkit.sw line numbers, so it changes with every Toolkit edit (three times on 10 Dec); move the example off a std definition (use a project-local one) or have the snapshot print std locations without line numbers",
-      "status": "doing",
+      "status": "backlog",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6469",
       "labels": [
@@ -51126,7 +51129,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "10 Dec 20:41: Sonnet lane with SW-6454 (est. 25 min).",
+      "body": "10 Dec 20:41: Sonnet lane with SW-6454 (est. 25 min).\n\nLane (10 Dec): a project-local definition stops testing the case (local defs always have equations); proposal: an insta filter for std/…:L:C and gutter numbers, scoped to std-quoting snapshots, or a frozen std definition. Not built; four other snapshots quote std lines (refl-note-huge-parser-unfolding, walk-two-done-lemmas).",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
