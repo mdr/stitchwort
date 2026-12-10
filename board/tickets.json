@@ -50282,7 +50282,7 @@
     {
       "id": 6426,
       "title": "[Sonnet] Formatter parity after SW-5757: the Rust parser now refuses def T.match (E-PARSE, keyword as a name's last part); check tools/fmt refuses it too (or never reaches it in its slices) so the two formatters behave the same; add a must-refuse case if it formats it",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6426b",
       "labels": [
