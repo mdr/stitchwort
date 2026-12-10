@@ -1,5 +1,5 @@
 {
-  "next": 6454,
+  "next": 6458,
   "tickets": [
     {
       "id": 47,
@@ -50807,6 +50807,70 @@
         "impact:low"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6454,
+      "title": "Verifier: run the cheap elab/std guard tests on every elab or std merge (held_size_is_bounded, unrecorded_accessors DOORS, bare_body_reads_are_pinned, eta_hold, decision_search; each < 1 s once built): they drifted unseen 6-10 Dec while the rolling check was off (SW-6450). Add to docs/workflow.md's verifier selection",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6455,
+      "title": "Extraction snapshot test stops at the first mismatch, so a change to 13 generated files reports one: collect all mismatches before failing (SW-6450)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6456,
+      "title": "Misleading error: J on an equation between a Rat and a Float says `J` needs a proof of an equation; the real problem is the type mismatch (SW-6450, whereabouts)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6457,
+      "title": "[Opus] Search: should the pure (filtered) tier ever match a lemma through an ability row (premises like k: () → {Abort} b)? SW-6450 fixed the eliminator case only; look at the general rule",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-search",
       "body": "",
       "created": "2026-12-10",
       "updated": "2026-12-10",
