@@ -51119,7 +51119,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "10 Dec 20:34: Sonnet lane on Overmind (est. 30 min).",
+      "body": "10 Dec 20:34: Sonnet lane on Overmind (est. 30 min).\n\nAlso seen by SW-6309's lane: debug CLI panics with the same message in replay_core on --std and project checks (tools/fmt).",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
