@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-POSITIVITY] Error: `Wrap` is used in a negative position
+   ╭─[ reject/new-type-in-group-negative.sw:8:17 ]
+   │
+ 8 │ type Neg = new (Wrap → Void)
+   │                 ─────┬─────  
+   │                      ╰─────── field `value` takes a `Wrap` as input
+   │ 
+   │ Note: `Neg` and `Wrap` are defined together, so their constructors can't contain functions that take any of them as input; that would make it possible to prove anything
+───╯
