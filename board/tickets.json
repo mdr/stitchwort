@@ -50860,15 +50860,15 @@
     {
       "id": 6455,
       "title": "Extraction snapshot test stops at the first mismatch, so a change to 13 generated files reports one: collect all mismatches before failing (SW-6450)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "overmind:lane/SW-6455",
       "labels": [
         "kind:test",
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "",
+      "body": "10 Dec 20:13: Sonnet lane on Overmind (est. 20 min).",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
