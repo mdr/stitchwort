@@ -1,5 +1,5 @@
 {
-  "next": 6462,
+  "next": 6463,
   "tickets": [
     {
       "id": 47,
@@ -50953,6 +50953,23 @@
       ],
       "epic": "syntax-language",
       "body": "10 Dec 19:48: Sonnet lane started (est. 40 min).",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6462,
+      "title": "Idea (Matt, 10 Dec, paused while he thinks): declared-receiver definitions, def (seed: Seed).letterAt (position: Nat): Char as sugar for def Seed.letterAt (seed: Seed) (position: Nat): Char (same term under rule E, D303-D309; D302's option D). Open points if resumed: generic receivers, implicits, allowed vs preferred (+ hint and sweep), theorems, formatter/LSP/guide. Proposed next step: a short Opus design note with D questions",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium",
+        "state:needs-decision"
+      ],
+      "epic": "syntax-language",
+      "body": "",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
