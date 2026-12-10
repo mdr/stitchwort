@@ -3839,7 +3839,7 @@
     {
       "id": 1662,
       "title": "Constructor field defaults aren't filled by position: Mark \"m\" with | Mark (id: Text) (size: Nat := 3) fails, while a def with the same parameters fills it (SW-1632 review)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-1662",
       "labels": [
@@ -50579,7 +50579,7 @@
     {
       "id": 6441,
       "title": "docs/guide/04-functions.md: the <- section ends 'The rest of the block must not perform abilities…', contradicting its earlier (true since SW-5323) sentence that steps after an arrow may perform the function's abilities; fix the wording (SW-6436 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-1662",
       "labels": [
