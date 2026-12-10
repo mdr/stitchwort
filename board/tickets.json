@@ -11803,7 +11803,7 @@
     {
       "id": 2708,
       "title": "match on d.does fails with E-MATCH-MOTIVE while the goal mentions d.sound: generalise d through eta when a match generalises d.does",
-      "status": "backlog",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -11813,9 +11813,9 @@
         "state:confirmed"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-2703 (10 Nov 2026), docs/proposals/decidable-record.md.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): match on d.does E-MATCH-MOTIVE Size M. Evidence: No commit names it\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-2708.sw` Saw: [E-MATCH-MOTIVE] generalising this `match`'s scrutinee makes its type ill-formed ... Note 2: type mismatch Expected: generalise d through eta when the match generalises d.holds, so the match works Note: Goal mentions d.sound; matching d.holds reproduces the motive failure.\n\nProbe (SW-2708.sw):\n\n```\n-- SW-2708: a match on d.holds (was d.does) while the goal mentions d.sound.\ntheorem sameSound ∀ [p: Prop] (d: Decidable p) (x y: d.holds = True):\n    d.sound x = d.sound y :=\n  match e: d.holds with\n    | True => ?\n    | False => ?\n```\n\nReproduced 7 Dec (bug batch 3): generalising d.holds retypes x to z = True while d.sound x needs d.holds = True. Options: match keeping e: d.holds = z and rewrite x; abstract only well-typed occurrences; keep the error with the helper note. Needs Opus (matching.rs generalised/Read).",
+      "body": "From SW-2703 (10 Nov 2026), docs/proposals/decidable-record.md.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): match on d.does E-MATCH-MOTIVE Size M. Evidence: No commit names it\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-2708.sw` Saw: [E-MATCH-MOTIVE] generalising this `match`'s scrutinee makes its type ill-formed ... Note 2: type mismatch Expected: generalise d through eta when the match generalises d.holds, so the match works Note: Goal mentions d.sound; matching d.holds reproduces the motive failure.\n\nProbe (SW-2708.sw):\n\n```\n-- SW-2708: a match on d.holds (was d.does) while the goal mentions d.sound.\ntheorem sameSound ∀ [p: Prop] (d: Decidable p) (x y: d.holds = True):\n    d.sound x = d.sound y :=\n  match e: d.holds with\n    | True => ?\n    | False => ?\n```\n\nReproduced 7 Dec (bug batch 3): generalising d.holds retypes x to z = True while d.sound x needs d.holds = True. Options: match keeping e: d.holds = z and rewrite x; abstract only well-typed occurrences; keep the error with the helper note. Needs Opus (matching.rs generalised/Read).\n\nLane (Opus, 10 Dec): cause: the goal read back folded holds `d.sound x` as the accessor call `Decidable.sound p d x`, which the decision carrier (carry.rs, matching.rs Transport) only met as a projection. Fix: `Carry::with_calls` also meets the accessor calls; the match tries it as a third attempt after the usual motive and the projection-only carrier, so nothing that checked before changes (carrying calls on the second attempt broke std BiMap.keyOfRemoveFrom). Example examples/accept/match-decision-test-sound-hypotheses.sw + hash snapshot; guide 10-proofs.md line. Commit 1c5a52ca3.",
       "created": "2026-11-10",
-      "updated": "2026-12-07",
+      "updated": "2026-12-10",
       "commits": []
     },
     {
