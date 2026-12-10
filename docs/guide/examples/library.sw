@@ -29,7 +29,7 @@ test "folds" := scores.foldLeft 0 (sum n => sum + n) == scores.sum
 test "searching" := scores.find (n => n > 7) == Some 9 ∧ scores.findIndex (n => n == 9) == Some 2
 test "exactly one" := scores.filter (n => n > 8) |> .only == Some 9 ∧ scores.only == None
 test "sorting and dedup" := scores.sort.dedupAdjacent == [3, 5, 7, 9]
-test "slicing" := scores.take 2 == [7, 3] ∧ scores.drop 3 == [3, 5]
+test "slicing" := scores.take 2 == [7, 3] ∧ scores.drop 3 == [3, 5] ∧ scores.slice 1 3 == [3, 9]
 test "zipping" := List.zipWith [1, 2, 3] [4, 5, 6] (a b => a * b) == [4, 10, 18]
 test "ranges" := 0 ..< 4 == [0, 1, 2, 3] ∧ 2 ..= 5 == [2, 3, 4, 5]
 test "with an index" := ["a", "b"].withIndex == [(0, "a"), (1, "b")]
