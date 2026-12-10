@@ -74,9 +74,13 @@
 //! questions they asked of the project's namespace list (with answers).
 //! Declarations outside it are named by
 //! path and interface hash; positions are kept from the start of the
-//! theorem's text, and one outside it can't be written. A record is written
-//! as soon as the component is checked (no error, no open goal, not relying
-//! on one), whatever the rest of the namespace does (D4022).
+//! theorem's text, and one in another file the record names (a library
+//! file, such as the core, or a project file such as the one a type came
+//! from) is written as a reference to that file and position, with the
+//! file's text hash kept and checked at replay. A position in any other
+//! file can't be written. A record is written as soon as the component is
+//! checked (no error, no open goal, not relying on one), whatever the rest
+//! of the namespace does (D4022).
 //!
 //! **At a hit** (D4021), before anything changes: the seal and the build
 //! (V3, V4); every declaration the record names is there, final, not a
@@ -128,7 +132,7 @@ use stitchwort_syntax::ast::Decl;
 
 /// Part of every record's key: a change to what a record holds or how it
 /// is written bumps it.
-const RECORD_FORMAT: u32 = 4;
+const RECORD_FORMAT: u32 = 5;
 
 /// The prefix of a proof record's unit, before its first theorem's path.
 pub const UNIT_PREFIX: &str = "pr.";
@@ -730,7 +734,7 @@ impl Elaborator {
                 span_bytes: 0,
                 stage: None,
                 origin: Some(pending.origin),
-                foreign_spans: false,
+                foreign_spans: true,
             },
             terms: TermWriter::default(),
             w: Writer::default(),
@@ -881,10 +885,31 @@ impl Elaborator {
         if let Some(why) = e.out.problem.take() {
             return Err(why);
         }
+        // Every file a position in the record's own text isn't in, with its
+        // text's hash, so a replay misses when one changes.
+        let mut ids: Vec<(usize, FileId)> =
+            e.out.file_ids.iter().map(|(&id, &i)| (i, id)).collect();
+        ids.sort_by_key(|&(i, _)| i);
+        let mut foreign = Vec::with_capacity(ids.len());
+        for (i, id) in ids {
+            let Some(hash) = self.foreign_file_hash(id) else {
+                return Err("a position in a file that can't be named".to_string());
+            };
+            foreign.push((i, hash));
+        }
         let mut body = Writer::default();
         body.usize(e.terms.strings.len());
         for s in &e.terms.strings {
             body.str(s);
+        }
+        body.usize(e.out.files.len());
+        for name in &e.out.files {
+            body.str(name);
+        }
+        body.usize(foreign.len());
+        for (i, hash) in &foreign {
+            body.usize(*i);
+            body.raw(hash);
         }
         body.usize(e.terms.node_count());
         body.raw(&e.terms.nodes.bytes);
@@ -1021,6 +1046,29 @@ impl Elaborator {
         drop(paths);
         let mut r = Reader::new(body);
         let strings = Terms::read_strings(&mut r)?;
+        let file_ids: HashMap<String, FileId> = self
+            .namespace_file_names()
+            .into_iter()
+            .map(|(id, name)| (name, id))
+            .collect();
+        let n = r.count(1)?;
+        let mut files = Vec::with_capacity(n);
+        for _ in 0..n {
+            let name = r.string()?;
+            match file_ids.get(&name) {
+                Some(&id) => files.push(id),
+                None => return bad(format!("no file `{name}`")),
+            }
+        }
+        let n = r.count(33)?;
+        let mut foreign = Vec::with_capacity(n);
+        for _ in 0..n {
+            let Some(&id) = files.get(r.usize()?) else {
+                return bad("a file out of range");
+            };
+            foreign.push((id, r.array::<32>()?));
+        }
+        self.foreign_hashes_unchanged(&foreign)?;
         let node_count = r.count(1)?;
         let (file, start, _) = pending.origin;
         let mut body = Body {
@@ -1036,7 +1084,7 @@ impl Elaborator {
                 n_datas: 0,
                 ext_defs,
                 ext_datas,
-                files: Vec::new(),
+                files,
                 origin: Some((file, start)),
             },
         };
@@ -1193,35 +1241,66 @@ impl Elaborator {
     /// through the kernel's trusted admission.
     fn admit_proof_record(&mut self, pending: &ProofPending, defs: &[RecordDef]) -> Read<()> {
         let base = pending.base.0;
-        let refused = |d: Diagnostic| Bad(format!("refused: {}", d.message));
-        for (k, def) in defs.iter().enumerate().skip(pending.statements) {
-            let id = self
-                .kernel_op(|g| {
-                    kernel::admit_trusted_def(
-                        g,
-                        &def.name,
-                        &def.path,
-                        &def.ty,
-                        def.theorem,
-                        def.span,
-                    )
-                })
-                .map_err(refused)?;
-            if id.0 != base + k {
-                return bad("a helper declared out of order");
-            }
-        }
+        let refused = |d: Diagnostic| {
+            let detail = d
+                .labels
+                .first()
+                .map(|l| format!(" ({})", l.message))
+                .unwrap_or_default();
+            Bad(format!("refused: {}{detail}", d.message))
+        };
         // What checking the statements made final already (a `match`
         // lifted out of one) is the session's own.
+        let mut declared: Vec<bool> = (0..defs.len()).map(|k| k < pending.statements).collect();
         let mut done: Vec<bool> = (0..defs.len())
             .map(|k| {
                 k < pending.statements && self.kernel.def(DefId(base + k)).state() == State::Final
             })
             .collect();
+        // One helper's type may name another (`%match1` in `%match2`'s
+        // type, say), and a trusted declaration only accepts a type that
+        // names finished definitions, so declare and admit them in
+        // dependency order rather than all the types first.
         loop {
             let mut progress = false;
+            for (k, def) in defs.iter().enumerate().skip(pending.statements) {
+                if declared[k] {
+                    continue;
+                }
+                let mut ready = true;
+                codec::references(
+                    &def.ty,
+                    &mut |id| {
+                        if id.0 >= base {
+                            let j = id.0 - base;
+                            ready &= done[j];
+                        }
+                    },
+                    &mut |_| {},
+                );
+                if !ready {
+                    continue;
+                }
+                let id = self
+                    .kernel_op(|g| {
+                        kernel::admit_trusted_def(
+                            g,
+                            &def.name,
+                            &def.path,
+                            &def.ty,
+                            def.theorem,
+                            def.span,
+                        )
+                    })
+                    .map_err(refused)?;
+                if id.0 != base + k {
+                    return bad("a helper declared out of order");
+                }
+                declared[k] = true;
+                progress = true;
+            }
             for (k, def) in defs.iter().enumerate() {
-                if done[k] || def.group[0] != k {
+                if done[k] || def.group[0] != k || !def.group.iter().all(|&m| declared[m]) {
                     continue;
                 }
                 if def.group.iter().any(|&m| defs[m].group != def.group) {

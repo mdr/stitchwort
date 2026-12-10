@@ -138,6 +138,99 @@ fn editing_a_statement_checks_only_it() {
     let _ = std::fs::remove_dir_all(&cache);
 }
 
+/// A record whose proof holds a position in another project file: the
+/// derived order's comparison for `Spot` is a `match` whose span is where
+/// the type is declared, in `P.A`.
+const FOREIGN: &[(&str, &str)] = &[
+    (
+        "src/P/A.sw",
+        "namespace P.A\n\ntype Spot = { x: Int, y: Int }\n",
+    ),
+    (
+        "src/P/B.sw",
+        "namespace P.B\n\nimport P.A (Spot)\nimport Std (Int)\n\n\
+         theorem Spot.compareCostAtMost ∀ (a b: Spot): Ord.compare.cost a b ≤ 11 :=\n  \
+         arithmetic [\n    Int.compareTimeAtMost a.x b.x,\n    Int.compareTimeAtMost a.y b.y,\n    \
+         Std.Ordering.andThenTimeIs (a.x.compare b.x) (a.y.compare b.y)\n  ]\n",
+    ),
+];
+
+/// A proof whose record holds a position in a file it names is recorded,
+/// and an edit it doesn't read replays it (SW-6405). Before, the record was
+/// refused and the proof elaborated on every edit.
+#[test]
+fn a_proof_holding_a_position_in_another_file_is_replayed() {
+    let dir = temp_project("proof-foreign", FOREIGN);
+    let cache = temp_dir("proof-foreign-cache");
+    let cold = checked(&dir, &cache);
+    assert_eq!(proofs(&cold), (0, 1, 1), "{cold:?}");
+    assert_eq!(cold.proof_uncacheable, 0, "{cold:?}");
+    let edited = format!("{}\n", FOREIGN[1].1);
+    write_file(&dir, "src/P/B.sw", &edited);
+    let warm = checked(&dir, &cache);
+    assert_eq!(proofs(&warm), (1, 0, 0), "{warm:?}");
+    assert_verifies(&dir, &cache);
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cache);
+}
+
+/// A proof whose helper's type names another helper, which is still
+/// pending when the record's definitions are declared (SW-6405).
+const DEPENDENT_HELPERS: &str = "namespace P.A
+
+import Std (Exists, List, Option)
+
+def positionsWhere (cells: List (Nat, a)) (keep: a → Bool): List Nat :=
+  cells.filterMap (match some | (position, here) if keep here => position)
+
+theorem keptCell ∀ (keep: a → Bool) (at: Nat) (tile: a) (position: Nat)
+    (kept: (match some | (here, tile) if keep tile => here) (at, tile) = Some position):
+    at = position ∧ keep tile = True :=
+  match c: keep tile with | True => Both (Option.someInjective kept) byComputing
+
+theorem keepsCell ∀ (keep: a → Bool) (at: Nat) (tile: a)
+    (passes: keep tile = True):
+    (match some | (here, tile) if keep tile => here) (at, tile) = Some at :=
+  match c: keep tile with | True => byComputing
+
+theorem memPositionsWhere ∀ (cells: List (Nat, a)) (keep: a → Bool) (position: Nat):
+    (position ∈ positionsWhere cells keep) ↔ (∃ (tile: a) => (position, tile) ∈ cells ∧ keep tile = True) :=
+  {
+    forward = member =>
+      Exists.elim
+        ((List.memFilterMap (match some | (here, tile) if keep tile => here) position cells).forward member)
+        (entry both =>
+          match entry with
+            | (at, tile) =>
+              let (Both inCells kept) := both
+              let (Both same passes) := keptCell keep at tile position kept
+              Witness tile (Both (rewrite <- same then inCells) passes)),
+    backward = found =>
+      Exists.elim found (tile both =>
+        let (Both inCells passes) := both
+        (List.memFilterMap (match some | (here, kept) if keep kept => here) position cells).backward
+          (Witness (position, tile) (Both inCells (keepsCell keep position tile passes))))
+  }
+";
+
+/// A record whose helpers must be declared and admitted in dependency
+/// order replays; before, its replay saw a type naming a still-pending
+/// helper and refused it as malformed (SW-6405).
+#[test]
+fn a_proof_whose_helper_types_depend_on_each_other_is_replayed() {
+    let dir = project("proof-helpers", DEPENDENT_HELPERS);
+    let cache = temp_dir("proof-helpers-cache");
+    let cold = checked(&dir, &cache);
+    assert_eq!(proofs(&cold), (0, 3, 3), "{cold:?}");
+    assert_eq!(cold.proof_uncacheable, 0, "{cold:?}");
+    write_file(&dir, "src/P/A.sw", &format!("{DEPENDENT_HELPERS}\n"));
+    let warm = checked(&dir, &cache);
+    assert_eq!(proofs(&warm), (3, 0, 0), "{warm:?}");
+    assert_verifies(&dir, &cache);
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cache);
+}
+
 /// An edited statement, then the edit undone: the records the first check
 /// wrote are still there for the proofs after it, so every proof is replayed
 /// (SW-6366: a unit keeps a record per key, not only the newest).
