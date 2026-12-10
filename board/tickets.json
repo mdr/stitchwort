@@ -50747,15 +50747,15 @@
     {
       "id": 6451,
       "title": "[DeepSeek] L-DECREASING-REDUNDANT sweep: 15 [decreasing := …] the checker proves itself, all in aoc/src/Aoc/Common (Constraints.sw 426/436/437, Proofs/Propagation.sw 212/261/274/444/583/595, Proofs/Search.sw 209/242/248, Proofs/Settling.sw 159/202/210): remove each, check the namespace; keep any whose removal fails with @[allow \"decreasing-redundant\"] + reason. None in std/rogue/tools/fmt",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "overmind:lane/SW-6451",
       "labels": [
         "kind:cleanup",
         "impact:low"
       ],
       "epic": "aoc-common",
-      "body": "",
+      "body": "10 Dec 18:42: Sonnet lane on Overmind (est. 20 min).",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
