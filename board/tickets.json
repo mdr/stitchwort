@@ -49988,7 +49988,7 @@
     {
       "id": 6413,
       "title": "[Opus] Check cache correctness fixes from SW-6412 review: (1) deriving reads the module's other declarations unrecorded (item_declares_instance, declares_ext, declares_index_name): add OwnInstance/Declares questions, bump SHADOW_FORMAT; (7) import questions name a file by index, carry the file name; (8) a component collect already failed can be replayed: skip records then; (5) a refused proof record isn't fully undone: compute order first, admit statements last; (6) SW-6405 helper loop: break not continue, three-helper test. docs/reviews/SW-6412-check-cache-records-review.md",
-      "status": "next",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -49996,7 +49996,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Lane (Opus, 10 Dec 03:06-03:35): commit de24710f0. Reproduced 1 (E-INSTANCE-OVERLAP warm, accepted with --no-cache), 6 (memPositionsWhere with a third helper refused every run), 7 (f replayed calling P.X.helper after a.sw added). Not reproduced: 1's scenario B (removal already missed), 8 (the constructor key's answer changed, so the list missed; fix kept, test pins that the component isn't looked up). 5: plan first, helpers in id order, statements' group last; a refused statements' group still leaves its members Failed (kernel install_group), out of reach without a kernel API. Tests: 5 new in projects check_cache (4 failed before), 3 elab unit tests; def_records+proof_records 34/34, shadow 35/35; Day07 verify-cache differ=0 def_stale=0.",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
