@@ -206,7 +206,6 @@ theorem Network.propagateRelates ∀ [auto ordV: Ord v] [auto ordD: Ord d] (rela
             (rewrite Aoc.Common.Propagation.Network.propagate.eq.alt2.none network agenda store key queue popped
                     isEntry at ran then
               ran)
-            [decreasing := Nat.LexLess3.Third byComputing byComputing shorter]
         | Some entry =>
           match applied: store.applyAll
             (entry.propagator.narrow store ((agenda.changed.get key).getOrElse Set.empty)) with
@@ -239,13 +238,11 @@ theorem Network.propagateRelates ∀ [auto ordV: Ord v] [auto ordD: Ord d] (rela
                             agenda store key queue popped entry isEntry next narrowed applied fewer same
                             smaller at ran then
                       ran)
-                    [decreasing := Nat.LexLess3.Third byComputing byComputing shorter]
               else
                 Network.propagateRelates relates stepwise network rest store final
                   (rewrite Aoc.Common.Propagation.Network.propagate.eq.alt2.some.alt2.ifFalse.ifFalse network agenda
                           store key queue popped entry isEntry next narrowed applied fewer same at ran then
                     ran)
-                  [decreasing := Nat.LexLess3.Third byComputing byComputing shorter]
 
 theorem narrowedStepwise [auto ordV: Ord v] [auto ordD: Ord d]: Store.Stepwise v d Store.NarrowedTo :=
   (narrowedRefl, narrowedTrans, Store.applyNarrows)
