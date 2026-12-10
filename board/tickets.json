@@ -51228,15 +51228,15 @@
     {
       "id": 6474,
       "title": "Search: a conclusion {e} a made of the candidate's own variables still matches any pattern and ranks first (Std.Random.eval, Abort.orElse top of '() → ?a', the only result for '() → Nat') because absorbing instance matches sort ahead by relation; D3765 says such matches rank last: refuse them like the bare-variable rule, or rank absorbing below other relations (SW-6457 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6474",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
       "epic": "proof-search",
-      "body": "",
+      "body": "10 Dec 22:32: overnight Sonnet lane with SW-6475 (est. 35 min).",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
@@ -51244,9 +51244,9 @@
     {
       "id": 6475,
       "title": "search.rs arrows_perform assumes Effect.Comp's first argument is its operations; pin with a test of a candidate whose row reaches search as Comp itself (not CompIn/CompD) (SW-6457 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6474",
       "labels": [
         "kind:test",
         "impact:low"
