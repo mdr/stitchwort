@@ -48196,7 +48196,7 @@
     {
       "id": 6309,
       "title": "[Sonnet] module.rs: is_super_of / mentions_global treat an unresolved (Pending) library item as having no parents; audit every read of item.interface/item.head before the loads, and assert or re-resolve (SW-6303 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6309",
       "labels": [
@@ -48204,7 +48204,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "10 Dec 20:53: Sonnet lane with SW-6319 (est. 35 min).",
+      "body": "10 Dec 20:53: Sonnet lane with SW-6319 (est. 35 min).\n\nAudit done (see lane report): after SW-6303's re-resolve nothing before instance_edges reads a Pending interface/head; added debug_asserts in instance_edges and is_super_of. No wrong-answer program found, so no new test. Commit 71f492495.",
       "created": "2026-12-08",
       "updated": "2026-12-10",
       "commits": []
@@ -48369,7 +48369,7 @@
     {
       "id": 6319,
       "title": "[Sonnet] Checker decides 'is A a project qualifier' from what's loaded (scope.rs:368-372) while dependency finding reads the namespace list (project.rs:597-599); make both read the list (no wrong result known) (SW-6317 finding F2)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6309",
       "labels": [
@@ -48377,7 +48377,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Added Elaborator::is_project_qualifier (project namespace list; a single file with no list falls back to loaded namespaces, since file mode relies on it: namespaces::wildcard_refusals_in_a_file). Both checker and dependency finding use it. New test project::a_qualifier_that_only_starts_a_namespace_resolves (passes; no wrong result found before). Commit 71f492495.",
       "created": "2026-12-08",
       "updated": "2026-12-10",
       "commits": []
