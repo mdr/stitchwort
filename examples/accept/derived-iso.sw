@@ -4,14 +4,13 @@
 -- fields into a tuple nested to the right, `from` builds the value back,
 -- and both round trips are proved.
 
-import Std (Add, Iso, Neg, Rat, Sub, VectorSpace)
+import Std (Add, Iso, Rat, VectorSpace)
 
 -- Two fields: a pair.
 type Place = { x: Rat, y: Rat }
 
-instance Place.instAdd: Add Place := Add.transport Place.iso
-instance Place.instSub: Sub Place := Sub.transport Place.iso
-instance Place.instNeg: Neg Place := Neg.transport Place.iso
+-- The transported vector space supplies its parents (`Add`, `Sub`, `Neg`)
+-- too, so one line gives `+`, `-` and negation.
 instance Place.instVectorSpace: VectorSpace Place Rat := VectorSpace.transport Place.iso
 
 -- One field: the field's type itself.
