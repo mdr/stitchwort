@@ -7400,10 +7400,11 @@ fn call_tree(g: &Ev, value: &Value) -> (Rc<Term>, Vec<Value>, bool) {
 
 /// `term` without its source locations and annotations.
 fn strip_ann(term: &Term) -> &Term {
-    match term.strip_loc() {
-        Term::Ann(inner, _) => strip_ann(inner),
-        other => other,
+    let mut term = term.strip_loc();
+    while let Term::Ann(inner, _) = term {
+        term = inner.strip_loc();
     }
+    term
 }
 
 /// Whether `term` has a `case` in it: evaluating it would run one outside
@@ -7530,6 +7531,7 @@ fn strip_done(g: &Ev, term: &Rc<Term>, args: usize) -> Option<Rc<Term>> {
     // Substituting a `let` can grow the term, so each step is budgeted; out
     // of budget, the bodies are compared as they are.
     g.machine.budget.step().ok()?;
+    g.machine.budget.nesting("strip_done").ok()?;
     let node = Term::strip_loc_rc(term);
     match &*node {
         Term::Ctor(..) if args == 0 => done_value(g, &node),
