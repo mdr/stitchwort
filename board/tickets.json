@@ -44007,15 +44007,20 @@
     {
       "id": 6039,
       "title": "Convertible-fix trial refuses a match on a recursive library call inside a {Fail} definition (option-map, or-fail: xs.find big, xs.map f |> .head say 'not convertible'); likely conv_open_bodies or the lifted helper's reading",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6039",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-6025 (Sonnet). Blocks lint --fix=or-fail sweeps. Bug: reproduce with the lane's cases first. Sonnet, 30 min.\n\n10 Dec 12:06: Sonnet lane started (est. 30 min).",
+      "body": "From SW-6025 (Sonnet). Blocks lint --fix=or-fail sweeps. Bug: reproduce with the lane's cases first. Sonnet, 30 min.\n\n10 Dec 12:06: Sonnet lane started (est. 30 min).\n\nCause: {Fail} bodies end in Done and bind open-row calls before the match; strip_done/walk_open read both. Opus review (docs/reviews/SW-6039-trial-review.md): safe; 4 hardening fixes applied. Orchestrator fixup: nesting guard for the recursion check. Verifier: lint_fix (projects+tools), soundness, core it, recursion 33+535. Model result: Sonnet, needed fixes (review hardening, recursion guard), 37+5 min (est. 30)",
       "created": "2026-12-04",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "cc9087362",
+        "5084ae75a",
+        "1a937d8fb",
+        "c92287320"
+      ]
     },
     {
       "id": 6040,
