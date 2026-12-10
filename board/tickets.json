@@ -40713,7 +40713,7 @@
     {
       "id": 5806,
       "title": "Lint facts (LintFacts) survive Snapshot::restore, so a discarded attempt's fact can persist; restore them with the snapshot. Also verify method-section's fix on a late-receiver lambda",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5806",
       "labels": [],
