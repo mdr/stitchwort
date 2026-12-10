@@ -59,7 +59,7 @@ def sourceOf (seedLength position: Nat): Nat :=
 
 theorem sourceBelow ∀ (seedLength position: Nat)
     (long: 2 ≤ seedLength)
-    (outside: seedLength ≤ position):
+    (outside: ¬(position < seedLength)):
     sourceOf seedLength position < position :=
   let offset := position - seedLength
   let before := partsBefore offset
@@ -73,7 +73,7 @@ def Seed.letterAt (seed: Seed) (position: Nat): Char
 :=
   if inside: position < seed.letters.length then seed.letters.getLt position
   else
-    let below := sourceBelow seed.letters.length position seed.long (arithmetic [inside])
+    let below := sourceBelow seed.letters.length position seed.long inside
     seed.letterAt (sourceOf seed.letters.length position)
 
 def Parameters.farPassword (parameters: Parameters): Text :=
