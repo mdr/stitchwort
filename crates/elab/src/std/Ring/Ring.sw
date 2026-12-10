@@ -178,10 +178,7 @@ def Ring.insertVar (v: Nat): (vars: List Nat) → List Nat
   | [w, ..ws] => if Nat.leq v w then [v, w, ..ws] else [w, ..Ring.insertVar v ws]
 
 --| The variables of a product of two monomials.
-@[allow "fold"] -- the ring proofs compute through its cons case, which `foldRight` doesn't reduce to
-def Ring.mulVars: (xs: List Nat) → (ys: List Nat) → List Nat
-  | [], ws => ws
-  | [v, ..vs], ws => Ring.insertVar v (Ring.mulVars vs ws)
+def Ring.mulVars (xs ws: List Nat): List Nat := xs.foldRight ws (v acc => Ring.insertVar v acc)
 
 --| `c * vs` in front of `rest`, unless `c` is 0.
 def Ring.cons: (c: Int) → (vs: List Nat) → (rest: List Ring.Mono) → List Ring.Mono

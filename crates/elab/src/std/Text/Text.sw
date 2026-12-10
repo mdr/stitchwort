@@ -330,10 +330,8 @@ theorem Text.linesNoFeed ∀ (first: Char) (chars: List Char)
           (Eq.trans (Eq.cong (l => List.reverseOnto l []) e.flipped) (List.reverseOntoTwice chars [first])))
 
 --| The characters of lines, each followed by a line feed.
-@[allow "fold"] -- the unlines proofs match on its cons case, which `foldRight` doesn't reduce to
-def Text.unlinesChars: (lines: List Text) → List Char
-  | [] => []
-  | [line, ..lines] => Text.toList line ++ ['\n'] ++ Text.unlinesChars lines
+def Text.unlinesChars (lines: List Text): List Char :=
+  lines.foldRight [] (line acc => Text.toList line ++ ['\n'] ++ acc)
 
 theorem Text.unlinesAppend ∀ (xs ys: List Text):
     Text.unlinesChars (xs ++ ys) = Text.unlinesChars xs ++ Text.unlinesChars ys :=

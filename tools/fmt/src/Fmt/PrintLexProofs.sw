@@ -36,10 +36,8 @@ def addPiece (piece: Piece) (rest: List Piece): List Piece := match piece, rest 
   | _, _ => [piece, ..rest]
 
 --| The pieces of the output's texts, in order.
-@[allow "fold"] -- a right fold the proofs compute a text at a time; `List.foldRight` goes through `reverseOnto`
-def pieceFold (kinds: Text → Tok): List Text → List Piece
-  | [] => []
-  | [text, ..rest] => addPiece (pieceOf kinds text) (pieceFold kinds rest)
+def pieceFold (kinds: Text → Tok) (texts: List Text): List Piece :=
+  texts.foldRight [] (text acc => addPiece (pieceOf kinds text) acc)
 
 --| What a text may stand before: after a token, what its spelling allows of the text that follows; a comment
 --| and a line break take no more than a line break, and spaces are `Pair`'s.
