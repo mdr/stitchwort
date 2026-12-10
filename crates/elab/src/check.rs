@@ -5788,6 +5788,7 @@ struct Held<'a> {
     /// error, kept only under `STITCHWORT_RETRY_METRICS` to count the
     /// check after the expected type as a retry. Boxed, being metrics only:
     /// `held_size_is_bounded`.
+    #[allow(clippy::box_collection)] // one pointer in Held, not a Vec's three words
     failed_in_place: Option<Box<Vec<(usize, Diagnostic)>>>,
     deferred: Option<Box<Deferred<'a>>>,
     expecting: Option<Value>,
