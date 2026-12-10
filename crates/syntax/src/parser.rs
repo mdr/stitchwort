@@ -1443,24 +1443,10 @@ impl<'t> Parser<'t> {
     }
 
     fn def_name(&mut self) -> Result<&'t Token> {
-        let name = match self.peek() {
-            Some(Tok::Upper(_)) => self.upper_q("a name")?,
-            _ => self.lower_q("a name")?,
-        };
-        // A qualified name's last part can be a keyword: `def Shape.match`
-        // lexes as one name, but no reference can call it, since `s.match`
-        // reads `match` as the keyword. A field named `match` is refused the
-        // same way, by `lower_q`.
-        if name_text(name).rsplit('.').next() == Some("match") {
-            let start = name.span.end - u32::try_from("match".len()).expect("small");
-            return Err(error(
-                Span { start, ..name.span },
-                "expected a name, but found the keyword `match`",
-            )
-            .with_note("`match` is a keyword, so it can't be used as a name")
-            .into());
+        match self.peek() {
+            Some(Tok::Upper(_)) => self.upper_q("a name"),
+            _ => self.lower_q("a name"),
         }
-        Ok(name)
     }
 
     /// An uppercase name that's declared here, so it can't be qualified.

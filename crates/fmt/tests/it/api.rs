@@ -35,6 +35,16 @@ fn a_leading_colon_eq_is_refused() {
 }
 
 #[test]
+fn a_definition_named_match_is_formatted() {
+    // The elaborator refuses the name (SW-5757), not the parser, so the two
+    // formatters agree on the line.
+    assert_eq!(
+        format("def Shape.match   (s: Shape): Nat := 1\n").unwrap(),
+        "def Shape.match (s: Shape): Nat := 1\n"
+    );
+}
+
+#[test]
 fn empty_and_comment_only_files() {
     assert_eq!(format("").unwrap(), "");
     assert_eq!(format("\n\n").unwrap(), "");

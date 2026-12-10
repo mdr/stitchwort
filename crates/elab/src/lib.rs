@@ -2749,6 +2749,24 @@ impl Elaborator {
     }
 
     fn check_new_key(&self, key: &str, n: &ast::Name) -> Result<()> {
+        // A qualified name's last part can be a keyword: `def Shape.match`
+        // lexes as one name, but no reference can call it, since `s.match`
+        // reads `match` as the keyword. The parser accepts it so that both
+        // formatters can format the line; a field named `match` is refused
+        // by the parser itself.
+        if n.text.rsplit('.').next() == Some("match") {
+            let len = u32::try_from("match".len()).expect("small");
+            let span = Span {
+                start: n.span.end - len,
+                ..n.span
+            };
+            return Err(error(
+                "E-PARSE",
+                span,
+                "expected a name, but found the keyword `match`",
+            )
+            .with_note("`match` is a keyword, so it can't be used as a name"));
+        }
         if self.is_reserved(&n.text) {
             return Err(error(
                 "E-DUPLICATE",
