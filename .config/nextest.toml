@@ -325,16 +325,23 @@ priority = 50
 # The tests that share one check cache of the library
 # (CARGO_TARGET_TMPDIR/search-cache: the `doc` and `search` commands' tests and
 # the driver's search benchmarks) each find it empty after a compiler change,
-# and each check the whole library themselves (13 s alone, 25 s or more at a
-# time with its 40 siblings). One of them goes first, at the top priority, and
-# the rest go after every test of the default priority has started, so that
-# the cache is full by then (SW-1751: this halved the CPU time of the search
+# and each check the whole library themselves (below). One of them goes
+# first, at the top priority, and the rest go after every test of the default
+# priority has started, so that the cache is full by then (SW-1751: this halved the CPU time of the search
 # lane, from 239 s to 125 s, and about 300 s of the quick tier's test time).
 # Order only, not a dependency: a test that does start early fills the cache
 # itself, as before.
+#
+# The filler checks the whole library cold, on one thread: 13 s when SW-1751
+# measured it (6 Nov 2026), about 145 s by 10 Dec (the Parse lemmas, the
+# Float theory and Std.Doc; SW-6472), and 250 to 300 s in the quick tier
+# beside a loaded machine, where it reached the quick profile's 300 s cap.
+# So it gets 600 s, like the test std cache's filler below, until the library
+# loads in parallel (SW-6477).
 [[profile.default.overrides]]
 filter = "package(stitchwort-cli) & binary(tools) & test(=doc::a_library_name_shows_header_doc_location_and_theorems)"
 priority = 100
+slow-timeout = { period = "60s", terminate-after = 10 }
 
 [[profile.default.overrides]]
 filter = """
@@ -349,10 +356,13 @@ priority = -10
 # holding a slot. `pinned_hashes`' first test does nothing else but load the
 # library through the cache, so it goes first, at the top priority, and the
 # slots are not spent waiting beside it. Order only: a test that starts first
-# for another reason fills the cache itself.
+# for another reason fills the cache itself. Filling it is a cold check of the
+# whole library, 235 to 256 s in the quick tier on 10 Dec 2026, near the quick
+# profile's 300 s cap, so it gets 600 s (SW-6472).
 [[profile.default.overrides]]
 filter = "package(stitchwort-driver) & binary(library) & test(=pinned_hashes::every_binding_by_hash_applies_to_the_library)"
 priority = 100
+slow-timeout = { period = "60s", terminate-after = 10 }
 
 # The evaluator differential runs every example through each evaluator and
 # takes several minutes on a quiet machine, more beside a fuzzer or build;
