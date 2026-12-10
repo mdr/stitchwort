@@ -7795,11 +7795,21 @@ fn check_guard<'a>(
         aliases,
         texts,
         written,
+        span,
         ..
     } = leaf
     else {
         unreachable!("a guard's arm is a leaf")
     };
+    if !guard.repeats.is_empty() {
+        let mut log = cx.e.decl.repeat_arms.borrow_mut();
+        if !log.iter().any(|a| a.span == *span) {
+            log.push(state::RepeatArm {
+                span: *span,
+                names: guard.repeats.iter().map(|r| r.first.text.clone()).collect(),
+            });
+        }
+    }
     let scope_start = cx.names_len();
     let mark = cx.mark();
     for (x, level) in aliases {

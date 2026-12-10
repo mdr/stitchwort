@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TERMINATION] Error: can't show that `dedupe` terminates
+   ╭─[ reject/termination-repeated-name-arm.sw:7:23 ]
+   │
+ 7 │   | [a, a, ..rest] => dedupe [a, ..rest]
+   │                       ─────────┬────────  
+   │                                ╰────────── this recursive call might not terminate: the 1st argument, `[a, ..rest]`, isn't seen as smaller than `xs`
+   │ 
+   │ Note 1: `a` in the body is the first `a`, which isn't part of the matched value; the second one is. Name the second one (`a2`) and recurse on it: add `if a = a2` after the pattern, then call with `a2`
+   │ 
+   │ Note 2: however the recursive calls are repeated, some argument must get smaller (a part of a pattern-matched constructor); an argument passed on unchanged, or rebuilt from its own pattern, is no smaller
+   │ 
+   │ Note 3: non-terminating definitions are rejected. In order of preference: a `decreasing` measure; a `fuel: Nat` argument computed from a real bound, with a proof it is enough; fuel that fails explicitly when it runs out; `{Partial}` in the result type only for a process meant to go on indefinitely or whose termination can't be proved
+───╯
