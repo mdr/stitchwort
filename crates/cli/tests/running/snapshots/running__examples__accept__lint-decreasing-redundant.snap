@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-DECREASING-REDUNDANT] Hint: the checker proves this recursive call decreases itself: drop `[decreasing := …]`
+    ╭─[ accept/lint-decreasing-redundant.sw:10:53 ]
+    │
+ 10 │   if guard: next < n then halvings next (count + 1) [decreasing := guard] else count
+    │                                                     ──────────┬──────────  
+    │                                                               ╰──────────── `auto` finds a proof of this
+    │ 
+    │ Note: the proof `auto` finds from the guard or facts in scope is another term than the one written, so there is no quick fix: dropping the annotation changes the definition's hash
+────╯
+[L-DECREASING-REDUNDANT] Hint: the checker proves this recursive call decreases itself: drop `[decreasing := …]`
+    ╭─[ accept/lint-decreasing-redundant.sw:15:60 ]
+    │
+ 15 │   if big: 9 < n then digitsOnto (n / 10) ([n % 10, ..acc]) [decreasing := Nat.divTenLess n big] else [n, ..acc]
+    │                                                            ──────────────────┬─────────────────  
+    │                                                                              ╰─────────────────── `auto` finds a proof of this
+    │ 
+    │ Note: the proof `auto` finds from the guard or facts in scope is another term than the one written, so there is no quick fix: dropping the annotation changes the definition's hash
+────╯

@@ -2813,6 +2813,37 @@ impl Ctx<'_> {
     }
 }
 
+/// A recursive call of the `decreasing` definition being elaborated gives
+/// its proof as `[decreasing := proof]` (`name` and `value` as written,
+/// `goal` the measure's decrease): if `auto` proves `goal` too, in the
+/// context the call is in, notes it for `L-DECREASING-REDUNDANT`. The
+/// search is `auto`'s own, bounded by its step budget, and undone whatever
+/// it finds; a goal that still mentions an unknown is left alone, since
+/// what `auto` finds then isn't what it would find once the call is
+/// elaborated.
+pub(crate) fn note_given_proof(
+    cx: &mut Ctx,
+    name: &ast::Name,
+    value: &Expr,
+    goal: &Value,
+) -> Result<()> {
+    if &*name.text != PROOF
+        || !cx.e.lints_on()
+        || cx.e.decl.decreasing.borrow().is_none()
+        || crate::queue::search_pending_in(cx, goal)?.is_some()
+    {
+        return Ok(());
+    }
+    let found = crate::undo::attempt(cx, |cx| {
+        crate::auto::prove(cx, goal, 0)?;
+        Ok(())
+    })?;
+    if found.is_some() {
+        cx.e.note_lint_decreasing_redundant(value.span());
+    }
+    Ok(())
+}
+
 /// If `goal`, an obligation that couldn't be proved, is a recursive call's
 /// `decreasing` one: the message for it, else `error` as it was.
 pub(crate) fn explain_obligation(cx: &mut Ctx, goal: &Value, error: Diagnostic) -> Diagnostic {
