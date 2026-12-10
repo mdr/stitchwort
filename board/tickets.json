@@ -1,5 +1,5 @@
 {
-  "next": 6482,
+  "next": 6485,
   "tickets": [
     {
       "id": 47,
@@ -51348,6 +51348,54 @@
         "impact:low"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6482,
+      "title": "Lint: a fact in 'arithmetic [h]' that arithmetic already reads from scope (parameters, lets, a named or plain if condition, a match equation in a decreasing def); exact: retry without the item and flag if it still proves; fix deletes it ('arithmetic []' when last). Same idea as L-DECREASING-REDUNDANT. Sweep aoc/std/rogue/tools/fmt and fix firings (Matt via AoC 2018 session; Day 8 letterAt 6ac37f813)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6483,
+      "title": "Lint: an 'if h: …' whose name isn't needed because every use of h is supplied by the bare condition (arithmetic list items, arguments auto would fill): 'drop the name; auto and arithmetic read the condition'. First version: h unused or used only in arithmetic lists (no auto search). Sweep and fix firings (Matt via AoC 2018 session; Day 8 80deff948)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6484,
+      "title": "Proving guide tip: when every caller of a lemma passes a fact already in scope (an if condition), make that parameter [auto …] so program call sites stay clean; Matt prefers code that reads well at some cost to the proof (Day 8 sourceBelow, AoC 2018 session)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "docs-tutorials",
       "body": "",
       "created": "2026-12-10",
       "updated": "2026-12-10",
