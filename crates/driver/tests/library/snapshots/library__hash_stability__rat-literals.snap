@@ -45,7 +45,7 @@ Main.test "a numeral and a decimal default together" 9edc2057c30683621793b986d3f
 Main.test "a negative decimal next to a Rat" ef340ef69ec1ce7dea66930bf77024ee0e678130c3fdec059428bf449b55c105
 Main.test "methods on decimals" 890cc3906bc37f5e07a7accdc13461aca8b53df266461517c2598b4e270a7520
 Main.test "a Set of Rats" 4c1dce0078a476cd12d93609076fb6928f1e46bffd78901aef945a050444e804
-Main.square 8897232d0b8bd724faab76e84451e4b3a9ec72a40aa74a2f3954bc3427d7347e
+Main.square 43b8108fa02638c48747db882d83a257fe1bcc2d33b2d3314fa353d353de8fe9
 Main.test "floor and ceil of a decimal" 11389fb6748752d4a79f1b2dcade34bc626c6a1077e1c128c53b2a779d098afc
 Main.test "trunc of a decimal" 0f2b1c8d65c0674afd2af15b65d43b85101ef00245319513c4171545e752d7ac
 Main.test "round of a decimal, a half going up" e8b1804cecf11f212b7e25c7c8c3ab9709cffa175d2dcf2ffee7d086f7fe58b4
