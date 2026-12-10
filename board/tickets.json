@@ -50013,7 +50013,7 @@
     {
       "id": 6414,
       "title": "[Sonnet] Check cache diagnostics from SW-6412 review: (2) records hold only imports first used by their component, give each its full set; (3) import marks are absolute positions, store (file name, local name, key); (4) definition records write own-file positions outside the component unhashed: skip own files only for non-record units. docs/reviews/SW-6412-check-cache-records-review.md",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6414",
       "labels": [
@@ -50021,23 +50021,27 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started on Sonnet, est. 45 min.",
+      "body": "Started on Sonnet, est. 45 min.\n\nNone of findings 2-4 reproduced (imports are marked before components start, so records held no marks in practice); merged as hardening: import marks by name, each component's full set, own-file positions hashed for records. Verifier: check_cache:: 201/201; verify-cache 3 namespaces differ=0; lint cached = --no-cache. Model result: Sonnet, worked (nothing reproduced), 27 min (est. 45)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "cbd9f5496",
+        "81062d92c",
+        "55401c387"
+      ]
     },
     {
       "id": 6415,
       "title": "[DeepSeek] Check cache hardening from SW-6412 review: (9) Ask::Key answer is only the kind; def-record replay should check new names are free / paths unused as proof records do; (10) unit names unescaped in file names (a test label with / is never stored though def_written counts it); eviction by write time can evict the entry an undo just hit (use read time or touch on hit); fix the four stale doc comments the review lists. docs/reviews/SW-6412-check-cache-records-review.md",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6415",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 04:20 on DeepSeek with SW-6417, est. 40 min.",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
@@ -50061,7 +50065,7 @@
     {
       "id": 6417,
       "title": "[DeepSeek] Check cache: W-CTOR-HIDES reads module.referenced with no question recorded; add an Ask::Declares-style question (SW-6413 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
