@@ -33,9 +33,9 @@ test "after missing" := afterMissing 4 [1, 2] byComputing == 4
 -- A list that doesn't contain `x`.
 theorem notIn ∀ (x: Nat) (xs: List Nat) (h: xs.contains x = False): x ∉ xs := h.read
 
-theorem notInNonEmpty ∀ (x: Nat) (xs: NonEmptyList Nat) (h: xs.contains x = False): ¬(NonEmptyList.Mem x xs) := h.read
+theorem notInNonEmpty ∀ (x: Nat) (xs: NonEmptyList Nat) (h: xs.contains x = False): x ∉ xs := h.read
 
-theorem inNonEmpty ∀ (x: Nat) (xs: NonEmptyList Nat) (h: xs.contains x = True): NonEmptyList.Mem x xs := h.read
+theorem inNonEmpty ∀ (x: Nat) (xs: NonEmptyList Nat) (h: xs.contains x = True): x ∈ xs := h.read
 
 theorem bounds ∀ (x lo hi: Nat) (h: List.inRange x lo hi = True): lo ≤ x < hi := h.read
 
