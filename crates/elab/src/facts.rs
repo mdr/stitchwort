@@ -985,12 +985,8 @@ impl Search<'_> {
                     continue;
                 };
                 if conv(&g, cx.level(), &fl, r)? && conv(&g, cx.level(), &fr, l)? {
-                    let flipped = Term::Def(builtin_def(cx, Builtin::EqFlipped)?);
-                    let mut term = flipped;
-                    for implicit in [&**a.rc(), &*fl, &*fr] {
-                        term = Term::app_icit(term, cx.quote_or_written(implicit)?, Icit::Implicit);
-                    }
-                    let term = Term::app(term, Term::Var(cx.level() - 1 - fact.level));
+                    let fact_term = Term::Var(cx.level() - 1 - fact.level);
+                    let term = flipped_equation(cx, a.rc(), &fl, &fr, fact_term)?;
                     let text = Txt::s("Eq.flipped").applied(vec![fact.text.clone()]);
                     return Ok(Some((term, text)));
                 }
@@ -1807,11 +1803,60 @@ fn flip(cx: &Ctx, a: &Value, ty: &Value, e: Term) -> Result<Term> {
     let Value::Eq(_, l, r) = force(&cx.g(), ty.clone())? else {
         unreachable!("an equation")
     };
-    let mut term = Term::Def(builtin_def(cx, Builtin::EqFlipped)?);
-    for implicit in [a, &*l, &*r] {
-        term = Term::app_icit(term, cx.quote_or_written(implicit)?, Icit::Implicit);
+    flipped_equation(cx, a, &l, &r, e)
+}
+
+/// `e: l = r`, with `l` and `r` of type `a`, turned round: `r = l`.
+/// `Eq.flipped` takes its type in `Type`, and universes aren't
+/// polymorphic, so an equation in another universe (between types, say,
+/// whose type is `Type`, in `Type 1`) is turned by `J (z q => z = l) Refl
+/// e` instead, which has no universe of its own (SW-5721).
+fn flipped_equation(cx: &Ctx, a: &Value, l: &Value, r: &Value, e: Term) -> Result<Term> {
+    let a_term = cx.quote_or_written(a)?;
+    let l_term = cx.quote_or_written(l)?;
+    if in_type_zero(cx, &a_term)? {
+        let mut term = Term::Def(builtin_def(cx, Builtin::EqFlipped)?);
+        for implicit in [a_term, l_term, cx.quote_or_written(r)?] {
+            term = Term::app_icit(term, implicit, Icit::Implicit);
+        }
+        return Ok(Term::app(term, e));
     }
-    Ok(Term::app(term, e))
+    let g = cx.g();
+    let body = Term::Eq(
+        Some(Rc::new(a_term.shift(&g, 2, 0)?)),
+        Rc::new(Term::Var(1)),
+        Rc::new(l_term.shift(&g, 2, 0)?),
+    );
+    let motive = Term::Lam(
+        "z".into(),
+        Icit::Explicit,
+        Rc::new(Term::Lam(
+            "q".into(),
+            Icit::Explicit,
+            Rc::new(body),
+            ProofMark::Unknown,
+        )),
+        ProofMark::Unknown,
+    );
+    Ok(Term::J(
+        Rc::new(motive),
+        Rc::new(Term::Refl),
+        Rc::new(e),
+        ProofMark::Unknown,
+    ))
+}
+
+/// Whether the type `a` is in `Type`, as the kernel infers it. A type it
+/// can't infer counts as in `Type`, the common case, which `Eq.flipped`
+/// covers as before.
+fn in_type_zero(cx: &Ctx, a: &Term) -> Result<bool> {
+    let g = cx.g();
+    let mut kcx = crate::rewrite::kernel_context(cx)?;
+    let Ok((_, sort)) = crate::kernel::without_glue(&g, || crate::kernel::infer(&mut kcx, a))
+    else {
+        return Ok(true);
+    };
+    Ok(!matches!(force(&g, sort)?, Value::Sort(s) if s != Sort::Type(0)))
 }
 
 /// `value` (a term in the context's first `n` variables) with `x` as
