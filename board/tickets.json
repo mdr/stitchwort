@@ -1,5 +1,5 @@
 {
-  "next": 6430,
+  "next": 6431,
   "tickets": [
     {
       "id": 47,
@@ -50343,6 +50343,22 @@
         "impact:low"
       ],
       "epic": "syntax-language",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6430,
+      "title": "One shared 'forget since' helper for kernel rewinds: cache/mod.rs:5485 and cache/proof_record.rs:952 call forget_since without clearing the module's def notes (ModuleState::forget_defs, SW-6427); safe today only because neither records a def note before it can fail (found by SW-6427)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-10",
       "updated": "2026-12-10",
