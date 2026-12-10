@@ -44797,7 +44797,7 @@
     {
       "id": 6097,
       "title": "Hover: ⊆/⊇ (subset.rs) and operators whose dictionary is resolved late in specialise_operators may record no note_operator; check and fix like SW-6077",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6097",
       "labels": [],
