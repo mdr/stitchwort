@@ -5482,7 +5482,7 @@ impl Elaborator {
             // Nothing else refers to what was added yet. Not
             // `Kernel::rewind`: an operation may be running (a namespace
             // that needs this file), whose budget must stay as it is.
-            self.kernel.forget_since(&mark);
+            self.forget_globals_since(&mark);
             if let Some(witness) = witness {
                 if let Some(left) = self.kernel.derived_state_since(&mark) {
                     panic!("a refused replay's undo left derived state behind: {left}");

@@ -2008,6 +2008,19 @@ impl Elaborator {
         pretty::value(&self.ev(), &[], value)
     }
 
+    /// The only way the elaborator forgets kernel definitions since `mark`
+    /// (`Kernel::forget_since`): it also drops the module's notes of which
+    /// item declared each forgotten definition, which would otherwise index
+    /// past the environment's end or, once an id is reused, name another
+    /// item's definition (SW-6427, SW-6430). The running operation's budget
+    /// is kept.
+    pub(crate) fn forget_globals_since(&mut self, mark: &stitchwort_core::globals::KernelMark) {
+        let defs_before = self.kernel.env.def_count();
+        self.kernel.forget_since(mark);
+        let defs_after = self.kernel.env.def_count();
+        self.unit.module.forget_defs(defs_after, defs_before);
+    }
+
     /// Rewinds the environment to `mark`, which also clears the
     /// metavariables: the types navigation has noted are printed first,
     /// while their metavariables still have their solutions (SW-1072).
@@ -2015,11 +2028,9 @@ impl Elaborator {
     /// operation's budget is kept (`Kernel::forget_since`, not `rewind`).
     pub(crate) fn rewind_globals(&mut self, mark: &stitchwort_core::globals::KernelMark) {
         self.flush_navigation();
-        let defs_before = self.kernel.env.def_count();
-        self.kernel.forget_since(mark);
+        self.forget_globals_since(mark);
         self.attempt.store.clear_metas();
         let ids = self.ids();
-        self.unit.module.forget_defs(ids.defs, defs_before);
         self.session.owners.truncate(ids);
         self.session.paths.get_mut().truncate(ids);
     }
