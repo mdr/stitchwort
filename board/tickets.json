@@ -51215,15 +51215,15 @@
     {
       "id": 6473,
       "title": "No normal-suite test runs check-cache replay in a debug build, so a library built-in looked up before its file loads (SW-6468's List.foldRight) is caught only by chance: add a small debug-profile test that replays a pre-Toolkit library file from a warm test std cache (SW-6468 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6473",
       "labels": [
         "kind:test",
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "",
+      "body": "10 Dec 22:52: overnight Sonnet lane (est. 30 min).",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
