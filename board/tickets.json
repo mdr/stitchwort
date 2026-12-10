@@ -48385,7 +48385,7 @@
     {
       "id": 6320,
       "title": "[Sonnet] Misleading error: a new namespace P.Own.Parse.Deep makes P.Own's Parse.one 'unknown name', suggesting import Std (Parse); say P.Own.Parse now starts a namespace, or catch it with the clash check up front (SW-6317 finding F3)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6347",
       "labels": [
@@ -48393,10 +48393,13 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Message only (scope.rs): an unknown name whose first segment is now a project namespace hiding a library one says so and suggests Std.X in full; up-front clash check would reject an accepted shape (P.Ext.Grid.Deep). Test fails before. Model result: Sonnet, worked (with SW-6347)",
       "created": "2026-12-08",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "0ebe3a426",
+        "8e1007fa9"
+      ]
     },
     {
       "id": 6321,
@@ -48846,7 +48849,7 @@
     {
       "id": 6347,
       "title": "[Sonnet] STITCHWORT_LINTS isn't in any cache key (namespace entries or proof records): a warm run can show lints stored with the switch in another state; put it in the key (SW-6331 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6347",
       "labels": [
@@ -48854,10 +48857,13 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "10 Dec 20:28: Sonnet lane with SW-6320 (est. 35 min).",
+      "body": "10 Dec 20:28: Sonnet lane with SW-6320 (est. 35 min).\n\nLints switch read once (lints_switch) and appended to Elaborator::modes(), which every cache key builds from; test the_lints_switch_is_part_of_the_key fails before. Every cache entry misses once. Verifier 26/26. Model result: Sonnet, worked, 10 min (est. 35, with SW-6320)",
       "created": "2026-12-08",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "d7ec73d0a",
+        "8e1007fa9"
+      ]
     },
     {
       "id": 6348,
