@@ -50301,7 +50301,7 @@
     {
       "id": 6427,
       "title": "[Opus] Parallel check panics on main: cd tools/fmt && STITCHWORT_JOBS=2 stitchwort check --no-cache Syntax → E-INTERNAL 'index out of bounds: the len is 9478 but the index is 9478' at crates/core/src/env.rs:281 (Ev::def) from Elaborator::elaborate_namespace_untimed (module.rs; inlined, possibly mark_unfinished's item_defs ids past def_count after a forget_since). STITCHWORT_JOBS=1 passes (84 namespaces). Not the cache (--no-cache and a fresh cache dir both panic). Found by SW-6426's lane, 10 Dec; when it started is unknown",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6427",
       "labels": [
@@ -50309,10 +50309,13 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "10 Dec 14:05: Opus lane started (est. 45 min). (Ticket re-added: my first add was lost when a refused merge's checkout of tickets.json ran after a ';'.)",
+      "body": "10 Dec 14:05: Opus lane started (est. 45 min). (Ticket re-added: my first add was lost when a refused merge's checkout of tickets.json ran after a ';'.)\n\nCause: rewind_globals forgot kernel defs but not ModuleState's def_items/item_defs; SW-6331's add_to_prefix (runs whenever a check cache is set, always with jobs>1) walked the stale id. Fix: ModuleState::forget_defs called from rewind_globals; unit test fails without it. Verifier: examples:: + projects parallel/check_cache 244/245, the one failure (two_jobs_write_and_compare_read_lists) predates it → SW-6431; tools/fmt Syntax with 2 jobs --no-cache: 84 namespaces, no panic. Follow-up SW-6430. Model result: Opus, worked, 31 min (est. 45)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "60632cc14",
+        "0d4015996"
+      ]
     },
     {
       "id": 6428,
