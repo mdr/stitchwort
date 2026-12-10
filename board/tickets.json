@@ -50748,7 +50748,7 @@
     {
       "id": 6450,
       "title": "[Sonnet] Fix the 9 quick-tier failures Overmind's first rolling cycle since 6 Dec found on b54b20b57 (last pass ef76ccde1): held_size_is_bounded (216 > 208), unrecorded_accessors (lib.rs rows_unrecorded), bare_body_reads_are_pinned (cache/proof_record.rs 3, shadow.rs 2), fmt the_repository_sources_are_formatted (5 files), search_match open_abilities tier [] vs Main.thunkBool, extract generated_code_is_stable (dictionary.js), function_induct each_kind (countAbove/firstBig.induct) + calls_in_a_scrutinee (weave.induct, flaky 6 Dec), doc theorems_are_ranked (filterMapAgree). For each: find the commit, decide intended (update pin/bound/list with reason) or regression (fix, or stop and report)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6450",
       "labels": [
@@ -50756,10 +50756,22 @@
         "impact:high"
       ],
       "epic": "test-infra",
-      "body": "Also (cycle 1 apps-check, new): apps/whereabouts/src/Whereabouts/Hints/Proofs.sw has 20 errors, mostly E-UNKNOWN-FIELD `Rat` has no field `bits`, plus a J equation proof, a type mismatch, two byComputing E-REFL; file unchanged since 17 Nov, so std/elab changed under it. Fix the app (or the std change if it was a regression).\n\n10 Dec 18:41: Opus lane started (est. 45 min).\n\nAlso (cycle 1 proofs step): eta_hold::the_library_types_with_eta_by_shape (Abort order), decision_search::a_decision_procedure_declared_after_a_rewind_is_found (1531 vs 1530). Sent to the lane.",
+      "body": "Also (cycle 1 apps-check, new): apps/whereabouts/src/Whereabouts/Hints/Proofs.sw has 20 errors, mostly E-UNKNOWN-FIELD `Rat` has no field `bits`, plus a J equation proof, a type mismatch, two byComputing E-REFL; file unchanged since 17 Nov, so std/elab changed under it. Fix the app (or the std change if it was a regression).\n\n10 Dec 18:41: Opus lane started (est. 45 min).\n\nAlso (cycle 1 proofs step): eta_hold::the_library_types_with_eta_by_shape (Abort order), decision_search::a_decision_procedure_declared_after_a_rewind_is_found (1531 vs 1530). Sent to the lane.\n\n12 failures: 1 regression fixed (search reordered place matched a bare-goal eliminator), Held field boxed (bound kept at 208), whereabouts Float ascriptions (D4004 Rat default), 9 pins/snapshots updated as intended. Verifier 141/142 + one more renumbered extraction snapshot (decreasing-loops) accepted; whereabouts check clean. Model result: Opus, worked, 32 min (est. 55)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "c8a8cb737",
+        "f0f98a81c",
+        "7fd97db36",
+        "1e71cb606",
+        "03e125215",
+        "c926000f1",
+        "31bd693d5",
+        "a03624a55",
+        "a4cce7c89",
+        "9555c815d",
+        "7a2283f03"
+      ]
     },
     {
       "id": 6451,
@@ -50895,7 +50907,7 @@
     {
       "id": 6459,
       "title": "AoC 2026 day 8 part 1 (Matt solving; brute force on List Char with a termination proof for the extension loop; AoC 2018 session commits under this ticket)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -50905,7 +50917,9 @@
       "body": "",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "471de7c7e"
+      ]
     }
   ]
 }
