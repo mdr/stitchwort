@@ -2,42 +2,42 @@
 source: crates/cli/tests/running/examples.rs
 expression: warnings
 ---
-[L-COMPREHENSION] Hint: this nest of `flatMap`s is a list comprehension: write `[for … => …]`
+[L-COMPREHENSION] Hint: this nest of `flatMap`s is a list comprehension: write `[for row in (0 ..< height), column in (0 ..< width) => (row, column)]`
     ╭─[ accept/lint-comprehension.sw:10:3 ]
     │
  10 │   0 ..< height |> .flatMap (row => 0 ..< width |> .map (column => (row, column)))
     │   ───────────────────────────────────────┬──────────────────────────────────────  
-    │                                          ╰──────────────────────────────────────── write `[for p in xs, q in ys => e]`, without the lambdas
+    │                                          ╰──────────────────────────────────────── write `[for row in (0 ..< height), column in (0 ..< width) => (row, column)]`, without the lambdas
     │ 
     │ Note: `[for p in xs, q in ys, if c => e]` is the same term as the nest of `flatMap`, `map` and `filterMap` calls (docs/syntax.md, "List comprehensions"); the quick fix "Write a list comprehension" does it
 ────╯
 try: write a list comprehension
-[L-COMPREHENSION] Hint: this nest of `flatMap`s is a list comprehension: write `[for … => …]`
+[L-COMPREHENSION] Hint: this nest of `flatMap`s is a list comprehension: write `[for x in range, y in range, z in range => [x, y, z]]`
     ╭─[ accept/lint-comprehension.sw:12:48 ]
     │
  12 │ def cube (range: List Nat): List (List Nat) := range.flatMap (x => range.flatMap (y => range.map (z => [x, y, z])))
     │                                                ─────────────────────────────────┬─────────────────────────────────  
-    │                                                                                 ╰─────────────────────────────────── write `[for p in xs, q in ys => e]`, without the lambdas
+    │                                                                                 ╰─────────────────────────────────── write `[for x in range, y in range, z in range => [x, y, z]]`, without the lambdas
     │ 
     │ Note: `[for p in xs, q in ys, if c => e]` is the same term as the nest of `flatMap`, `map` and `filterMap` calls (docs/syntax.md, "List comprehensions"); the quick fix "Write a list comprehension" does it
 ────╯
 try: write a list comprehension
-[L-COMPREHENSION] Hint: this nest of `flatMap`s is a list comprehension: write `[for … => …]`
+[L-COMPREHENSION] Hint: this nest of `flatMap`s is a list comprehension: write `[for a in numbers, b in numbers, if a < b => (a, b)]`
     ╭─[ accept/lint-comprehension.sw:15:3 ]
     │
  15 │   numbers.flatMap (a => numbers.filterMap (b => if a < b then Some (a, b) else None))
     │   ─────────────────────────────────────────┬────────────────────────────────────────  
-    │                                            ╰────────────────────────────────────────── write `[for p in xs, q in ys => e]`, without the lambdas
+    │                                            ╰────────────────────────────────────────── write `[for a in numbers, b in numbers, if a < b => (a, b)]`, without the lambdas
     │ 
     │ Note: `[for p in xs, q in ys, if c => e]` is the same term as the nest of `flatMap`, `map` and `filterMap` calls (docs/syntax.md, "List comprehensions"); the quick fix "Write a list comprehension" does it
 ────╯
 try: write a list comprehension
-[L-COMPREHENSION] Hint: this nest of `flatMap`s is a list comprehension: write `[for … => …]`
+[L-COMPREHENSION] Hint: this nest of `flatMap`s is a list comprehension: write `[for (i, x) in numbers, some (j, y) in numbers, if i != j => (x, y)]`
     ╭─[ accept/lint-comprehension.sw:18:3 ]
     │
  18 │   numbers.flatMap ((i, x) => numbers.filterMap (match some | (j, y) if i != j => (x, y)))
     │   ───────────────────────────────────────────┬──────────────────────────────────────────  
-    │                                              ╰──────────────────────────────────────────── write `[for p in xs, q in ys => e]`, without the lambdas
+    │                                              ╰──────────────────────────────────────────── write `[for (i, x) in numbers, some (j, y) in numbers, if i != j => (x, y)]`, without the lambdas
     │ 
     │ Note: `[for p in xs, q in ys, if c => e]` is the same term as the nest of `flatMap`, `map` and `filterMap` calls (docs/syntax.md, "List comprehensions"); the quick fix "Write a list comprehension" does it
 ────╯
