@@ -51319,7 +51319,7 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "Matt (via AoC 2018 session, 10 Dec ~22:50): priority; keep proof text out of Day08.sw. Move halfRootFits (r·r ≤ 8o+1 ∧ 2k ≤ r−1 → k·k + k ≤ 2o) and threeBelowSquare (3k ≤ k·k + 2) to std (Nat/Sqrt.sw or a triangle-number file); partsBeforeFinds and Seed.lengthAfterTwice (Proofs/Correct.sw) too if a clean general triangle-number statement exists. Leave partsBeforeFit and sourceBelow in the day. Day 8 check/test/audit, answers vvbgdvckbqrdkvcq, cqrkdgbvdgbvcqqb. Day 8 head cb9079108. Overmind's standing lane, after SW-6487.",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
