@@ -51045,7 +51045,7 @@
     {
       "id": 6466,
       "title": "Elaborator: Eq.cong can't infer its result type for k => ((x: p) => k { proof = x }) (reports 'expected _b' until given [b := p → a]), and the message doesn't suggest the cause (SW-6464 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6466",
       "labels": [
@@ -51053,7 +51053,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "10 Dec 20:28: Opus lane (est. 30 min).",
+      "body": "10 Dec 20:28: Opus lane (est. 30 min).\n\n10 Dec 20:52: fixed in the unifier (commit 232f9203d). Cause: the record literal under `k => …` waits for its type as a placeholder applied to the whole scope, `k` included; `?b` (Eq.cong's `b`) was made outside `k`, and a frozen placeholder can't be pruned, so `?b := (x: p) → …` failed its scope check and the comparison failed for good instead of waiting. Not Prop-specific: `k => ((n: Nat) => k { item = n })` failed the same way. Fix: `unify::sets_aside` also sets aside an unsolved unknown against a value mentioning a pending unknown, so `queue::compare_waiting` decides it once the literal is filled. Accept example examples/accept/cong-record-under-lambda.sw (both shapes; fails on main's binary); probe's [b := p → a] dropped, streams probe checks. Tests: test:example, hash_stability::examples (only the new snap), elaboration unif|cong, examples::soundness: all pass.",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
