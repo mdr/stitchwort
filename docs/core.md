@@ -735,7 +735,7 @@ Every code has a one-file explanation in `docs/codes/` (`stitchwort explain CODE
 | `W-UNREACHABLE` | A warning: an equation whose constructor can never match the indices there; it's dropped unchecked |
 | `W-REDUNDANT` | A warning: an arm, or an alternative of an or-pattern, that is never chosen because earlier arms (or alternatives) match every value it matches; it points at the earlier arm that does when one alone does. The standard library may have none |
 | `W-COST-UNBOUNDED` | A warning: a bound `f.time ∈ O (…)` leaves open a cost parameter of `f.time` (`compareTime`) that neither the bound nor a size mentions, so it is claimed whatever that function costs; say `where compare costs ≤ c` |
-| `W-DOC-LINK` | A warning: a doc link, ``[`Name`]`` in a `--|` comment, that names nothing or names more than one thing, with the nearest name if there is one. The standard library may have none (`docs/syntax.md` "Doc links") |
+| `W-DOC-LINK` | A warning: a doc link, ``[`Name`]`` in a `--|` comment, that names nothing or names more than one thing, with the nearest name if there is one. The standard library may have none (`docs/syntax.md` "Doc links"): a broken link in a library file or the core doesn't fail the library's load, `check --std` reports it (SW-6346) |
 | `W-RECORD-ARGUMENT` | A warning: `C { f = … }` on a one-field constructor declared with braces, whose field holds a record that has a field `f` too, names `C`'s own field; `C ({ … })` matches the record's |
 | `E-ABILITY` | An operation or effectful call where its ability isn't allowed, or a malformed `ability` |
 | `E-ABSTRACT` | Outside an abstract type's home: building one, reading or updating a field, taking one apart, or unfolding one of its sealed functions |

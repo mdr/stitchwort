@@ -678,3 +678,56 @@ fn a_fault_in_the_std_source_is_an_ordinary_error() {
         let _ = std::fs::remove_dir_all(&scratch);
     }
 }
+
+/// A broken doc link in a library file or the core is a warning for the
+/// library's author (`check --std` says so), not a fault that stops every
+/// program from loading (SW-6346).
+#[test]
+fn a_broken_doc_link_in_the_std_source_is_only_a_warning() {
+    for (name, file) in [("file", "List/Index.sw"), ("core", "core/Division.sw")] {
+        let scratch = scratch_dir(&format!("doc-link-std-{name}"));
+        let std = scratch.join("std");
+        copy_tree(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std"),
+            &std,
+        );
+        {
+            use std::io::Write;
+            std::fs::OpenOptions::new()
+                .append(true)
+                .open(std.join(file))
+                .unwrap()
+                .write_all(
+                    b"\n--| See [`List.noSuchLinkTarget`].\ntheorem linkProbe: 1 = 1 := byComputing\n",
+                )
+                .unwrap();
+        }
+        std::fs::write(
+            scratch.join("ok.sw"),
+            "def y: Nat := [1, 2].getOr 5 0\ndef z: Nat := [1, 2].getOr 5 1\n",
+        )
+        .unwrap();
+        let dir = std.display().to_string();
+        let (ok, text) = stitchwort_in(
+            &scratch,
+            &["--std-dir", &dir, "check", "--no-cache", "ok.sw"],
+        );
+        assert!(ok, "{name}: {text}");
+        assert!(!text.contains("E-STD-BROKEN"), "{name}: {text}");
+        let (ok, text) = stitchwort_in(
+            &scratch,
+            &[
+                "--std-dir",
+                &dir,
+                "check",
+                "--no-cache",
+                "--std",
+                "List/Index.sw",
+            ],
+        );
+        assert!(ok, "{name}: {text}");
+        assert!(text.contains("[W-DOC-LINK]"), "{name}: {text}");
+        assert!(text.contains("List.noSuchLinkTarget"), "{name}: {text}");
+        let _ = std::fs::remove_dir_all(&scratch);
+    }
+}

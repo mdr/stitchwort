@@ -23,15 +23,14 @@ fn messages(text: &str) -> Vec<String> {
 }
 
 /// The library's docs have no broken link: loading every library file (which
-/// fails a file with a `W-DOC-LINK`, as for the other warnings the library
-/// keeps clean) and the core leaves none.
+/// warns of a `W-DOC-LINK` in a file, which a library with none keeps clean)
+/// and the core leaves none.
 #[test]
 fn the_library_has_no_broken_doc_links() {
     with_stack(STACK, || {
         let session = Session::eager_from_source_for_stack(STACK);
-        let found: Vec<_> = session
-            .warnings
-            .iter()
+        let found: Vec<_> = (session.warnings.iter())
+            .chain(session.elab.library_warnings())
             .filter(|w| w.code == "W-DOC-LINK")
             .map(|w| w.message.as_str())
             .collect();
@@ -39,15 +38,20 @@ fn the_library_has_no_broken_doc_links() {
     });
 }
 
-/// A library file with a broken link doesn't load: the library keeps the
-/// convention it asks of programs.
+/// A library file with a broken link still loads, and its warning is the
+/// library's (SW-6346): `check --std` shows it, programs aren't stopped.
 #[test]
-fn a_library_file_with_a_broken_link_fails_to_load() {
+fn a_library_file_with_a_broken_link_loads_with_a_warning() {
     let broken = "--| See [`Nat.nothing`].\ndef Nat.libOne (n: Nat): Nat := n + 1\n";
-    let Err(report) = Session::with_library_files(&[("A.sw", broken)], true, false) else {
-        panic!("a library file with a broken doc link loaded");
-    };
-    assert!(report.contains("W-DOC-LINK"), "{report}");
+    let session = Session::with_library_files(&[("A.sw", broken)], true, false)
+        .unwrap_or_else(|e| panic!("a library file with a broken doc link: {e}"));
+    let kept: Vec<_> = session
+        .elab
+        .library_warnings()
+        .iter()
+        .filter(|w| w.code == "W-DOC-LINK")
+        .collect();
+    assert_eq!(kept.len(), 1, "{kept:#?}");
     let fine = "--| See [`Nat.libOne`].\ndef Nat.libOne (n: Nat): Nat := n + 1\n";
     assert!(Session::with_library_files(&[("A.sw", fine)], true, false).is_ok());
 }
@@ -142,20 +146,32 @@ fn links_in_a_file_with_an_error_are_not_reported() {
     assert!(errors.iter().all(|d| d.code != "W-DOC-LINK"), "{errors:#?}");
 }
 
-/// A core file with a broken link doesn't load either (SW-1046): the core is
-/// a separate load path from the library files.
+/// A core file with a broken link loads too, with the warning kept
+/// (SW-1046, SW-6346): the core is a separate load path from the library
+/// files.
 #[test]
-fn a_core_doc_with_a_broken_link_fails_the_load() {
+fn a_core_doc_with_a_broken_link_loads_with_a_warning() {
     let core = |link: &str| {
         format!(
             "{}\n--| See [`{link}`].\ndef coreLinkProbe (n: Nat): Nat := n\n",
             stitchwort_elab::prelude()
         )
     };
-    let Err(report) = Session::try_with_prelude(&core("Nope.nothing")) else {
-        panic!("a core doc with a broken link loaded");
-    };
-    assert!(report.contains("W-DOC-LINK"), "{report}");
-    let fine = Session::try_with_prelude(&core("coreLinkProbe"));
-    assert!(fine.is_ok(), "{:?}", fine.err());
+    let broken = Session::try_with_prelude(&core("Nope.nothing"))
+        .unwrap_or_else(|e| panic!("a core doc with a broken link: {e}"));
+    assert!(
+        broken
+            .elab
+            .library_warnings()
+            .iter()
+            .any(|w| w.code == "W-DOC-LINK"),
+        "the broken link is kept as a library warning"
+    );
+    let fine = Session::try_with_prelude(&core("coreLinkProbe")).expect("loads");
+    assert!(
+        fine.elab
+            .library_warnings()
+            .iter()
+            .all(|w| w.code != "W-DOC-LINK")
+    );
 }

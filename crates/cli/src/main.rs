@@ -3164,6 +3164,8 @@ fn check_std(targets: &[String], warnings: bool, cache: &CacheArgs) -> ExitCode 
             eprintln!("checked {} standard library file{plural}", files.len());
             if warnings {
                 report_library_warnings(&session, &files);
+            } else {
+                report_library_doc_links(&session, &files);
             }
             discard(session);
             ExitCode::SUCCESS
@@ -3186,10 +3188,10 @@ fn check_std(targets: &[String], warnings: bool, cache: &CacheArgs) -> ExitCode 
     }
 }
 
-/// `check --std --warnings`: each warning the library gave, then a count
-/// by code and file. `named` are the library paths (`Nat/Arith.sw`) the
-/// check named; the core is always included.
-fn report_library_warnings(session: &Session, named: &[String]) {
+/// The library's warnings in the files `named` (library paths, `Nat/Arith.sw`),
+/// the core always included, in file order. The files they need were
+/// elaborated too; theirs are for their own check.
+fn named_library_warnings(session: &Session, named: &[String]) -> Vec<Diagnostic> {
     let styled = |name: &str| {
         name == "<prelude>"
             || name
@@ -3197,8 +3199,6 @@ fn report_library_warnings(session: &Session, named: &[String]) {
                 .is_some_and(|path| named.iter().any(|n| n == path))
     };
     let mut all = session.library_warning_report(&styled);
-    // The files the named ones need were elaborated too; theirs are for
-    // their own check.
     all.retain(|d| {
         d.primary_span()
             .is_none_or(|s| styled(&session.sources.get(s.file).name))
@@ -3208,6 +3208,23 @@ fn report_library_warnings(session: &Session, named: &[String]) {
             (session.sources.get(s.file).name.clone(), s.start)
         })
     });
+    all
+}
+
+/// `check --std` without `--warnings`: the broken doc links of the files
+/// named, the one warning that is a mistake in the library rather than a
+/// style note.
+fn report_library_doc_links(session: &Session, named: &[String]) {
+    let mut links = named_library_warnings(session, named);
+    links.retain(|d| d.code == "W-DOC-LINK");
+    report(&session.sources, &links);
+}
+
+/// `check --std --warnings`: each warning the library gave, then a count
+/// by code and file. `named` are the library paths (`Nat/Arith.sw`) the
+/// check named; the core is always included.
+fn report_library_warnings(session: &Session, named: &[String]) {
+    let all = named_library_warnings(session, named);
     report(&session.sources, &all);
     let mut counts: std::collections::BTreeMap<(String, String), usize> = Default::default();
     for d in &all {
