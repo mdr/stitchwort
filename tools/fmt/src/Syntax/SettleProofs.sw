@@ -422,6 +422,7 @@ def optionText: Option Comment → List Text
 def triviaTexts (trivia: Trivia): List Text :=
   trivia.leading.map (comment => comment.text) ++ optionText trivia.trailing
 
+@[allow "fold"] -- the proofs compute it a leaf at a time; `leavesTextsSplit` gives its closed form
 def leavesTexts (leaves: List Leaf) (end: Trivia): List Text := match leaves with
   | [] => triviaTexts end
   | [leaf, ..rest] => triviaTexts leaf.trivia ++ leavesTexts rest end
@@ -571,9 +572,7 @@ theorem settledArrowsBare1 ∀ (lexed: Lexed)
 -- needs leaves as the lexer gives them.
 
 --| The leaves' comment texts, in order.
-def leafTexts: List Leaf → List Text
-  | [] => []
-  | [leaf, ..rest] => triviaTexts leaf.trivia ++ leafTexts rest
+def leafTexts (leaves: List Leaf): List Text := leaves.flatMap (leaf => triviaTexts leaf.trivia)
 
 theorem leavesTextsSplit ∀ (leaves: List Leaf) (end: Trivia):
     leavesTexts leaves end = leafTexts leaves ++ triviaTexts end :=

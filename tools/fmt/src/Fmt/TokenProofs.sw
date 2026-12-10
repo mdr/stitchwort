@@ -22,14 +22,13 @@ def codeOf: Piece → List Text
   | _ => []
 
 --| The texts of the `Code` pieces, last first (the order `Laid` keeps its leaves in).
+@[allow "fold"] -- a right fold the proofs compute a piece at a time; `List.foldRight` goes through `reverseOnto`
 def codesBack: List Piece → List Text
   | [] => []
   | [piece, ..rest] => codesBack rest ++ codeOf piece
 
 --| The texts of the `Code` pieces, in order.
-def codeTexts: List Piece → List Text
-  | [] => []
-  | [piece, ..rest] => codeOf piece ++ codeTexts rest
+def codeTexts (pieces: List Piece): List Text := pieces.flatMap codeOf
 
 --| A `Code` piece's kind is the lexer's for its text.
 def pieceKinded: Piece → Bool

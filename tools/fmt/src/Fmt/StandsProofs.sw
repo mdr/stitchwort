@@ -106,9 +106,7 @@ def Bit.shape: Bit → List Told
   | AWord word => word.shapeW
   | AComma => [Said "," True True]
 
-def bitsShape: List Bit → List Told
-  | [] => []
-  | [bit, ..rest] => bit.shape ++ bitsShape rest
+def bitsShape (bits: List Bit): List Told := bits.flatMap Bit.shape
 
 -- What the lexer reads, as `stands` takes it.
 

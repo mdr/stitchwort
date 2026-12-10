@@ -548,6 +548,7 @@ def argAround (arm: Bool) (previous: Expr) (at: Nat): Around :=
   { before = previous.trails, hoisted = False, item = False, at, inArm = arm }
 
 --| A call's last argument.
+@[allow "fold"] -- "the last one" reads plainer than a fold that drops its accumulator
 def lastArg (argument: Expr): List Expr → Expr
   | [] => argument
   | [next, ..rest] => lastArg next rest

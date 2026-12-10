@@ -52,6 +52,7 @@ def leafHang (hang: Hang) (leaf: Leaf): Hang := match hang with
   | Broke => Broke
 
 --| The fold over leaves, the newest first, as the lexer's layout keeps them.
+@[allow "fold"] -- the proofs induct on the newest leaf; `leavesHangFold` gives the left fold over the reversed list
 def leavesHang: List Leaf → Hang
   | [] => Opening
   | [leaf, ..older] => leafHang (leavesHang older) leaf

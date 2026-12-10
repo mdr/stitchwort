@@ -58,9 +58,7 @@ theorem stepsFill ∀ [doc: Doc] [docs: List Doc] [pre: Seam → Prop] (middle: 
 -- Sequences.
 
 --| Each document's spacing, one after another.
-def joinSpacing: List (List Spacing) → List Spacing
-  | [] => []
-  | [spacing, ..rest] => spacing ++ joinSpacing rest
+def joinSpacing (spacings: List (List Spacing)): List Spacing := List.concat spacings
 
 theorem joinAppend ∀ (front back: List (List Spacing)):
     joinSpacing (front ++ back) = joinSpacing front ++ joinSpacing back :=

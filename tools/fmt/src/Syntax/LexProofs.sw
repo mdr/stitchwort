@@ -307,6 +307,7 @@ theorem lexemesOfSteps ∀ (source: Text) (steps: List (List Char, Lexeme))
 -- Layout: what `Assembly.add` does for each kind of lexeme.
 
 --| The bytes of UTF-8 a run of characters takes.
+@[allow "fold"] -- the right-nested sum `utf8OfAsciiRun` inducts on; `utf8Sum` relates it to the left fold
 def utf8Chars: List Char → Nat
   | [] => 0
   | [char, ..more] => (Char.utf8 char).length + utf8Chars more
@@ -418,9 +419,7 @@ def Piece.lexeme: Piece → Lexeme
   | Remark _ => CommentLexeme
 
 --| What each piece reads, and which lexeme it is.
-def pieceSteps: List Piece → List (List Char, Lexeme)
-  | [] => []
-  | [piece, ..more] => [(piece.chars, piece.lexeme), ..pieceSteps more]
+def pieceSteps (pieces: List Piece): List (List Char, Lexeme) := pieces.map (piece => (piece.chars, piece.lexeme))
 
 --| A piece is the sort the lexer reads as one lexeme with the layout below: tokens and comments have no line break
 --| and something in them, spaces are spaces, a break is `\n`.

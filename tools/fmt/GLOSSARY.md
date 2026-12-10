@@ -173,7 +173,7 @@ blank-line flag, a trailing comment on the word's leaf or *owed* on to a closer 
 line, none misplaced. It is what comment placement reads on the output. `stood` is the words as printed (`calm`'s,
 minus the first `def`'s own-line comments). **Defined:** `stands` (Fmt/TriviaStatements.sw:37), `Decl.stands`
 (Fmt/TriviaStatements.sw:72), `Decl.stood` (Fmt/TriviaStatements.sw:67); proved of slice 1 by `printedStands1`
-(Fmt/StandsProofs.sw:1467).
+(Fmt/StandsProofs.sw:1465).
 
 **Owed.** In `stands`, a trailing comment of a word already passed, which the lexer hasn't yet seen because
 closers and commas follow the word on its line. `tucked` (Fmt/TriviaStatements.sw:16) says a comma or closer can
@@ -281,8 +281,8 @@ built from: the tree has the words of the items read (Syntax/ParseCarries.sw:1).
 
 **Shapes, plain.** `sourcePlain1` is the driver's test on a source's tokens: no `->` before a comma, closer or
 `->`; no comma starting a line except a last comma; the first token no comma or closer. `plain1` is the same
-for a settled output (no comma ever starts a line). **Defined:** `sourcePlain1` (Syntax/SettleProofs.sw:1595),
-`plain1` (Syntax/SettleProofs.sw:1252). A *shape* (`SourceFile.shapes`, Fmt/SourcePlainProofs.sw:126) is the
+for a settled output (no comma ever starts a line). **Defined:** `sourcePlain1` (Syntax/SettleProofs.sw:1594),
+`plain1` (Syntax/SettleProofs.sw:1251). A *shape* (`SourceFile.shapes`, Fmt/SourcePlainProofs.sw:126) is the
 kind of token for these tests.
 
 **Call head, call argument.** Which expressions may stand as a call's head or argument, including a `-` glued
@@ -303,7 +303,7 @@ closers and trailing comments are of the kinds the rules write (`Marked`), and i
 **Joins, Follows.** `Joins` says what the printer puts next to what: each printed piece may stand after the one
 before. `Follows kinds word next` is the caller's relation: `word` still lexes as itself before `next`. A
 `Passes` triple takes an edge satisfying `pre` to one satisfying `post`. **Defined:** `Doc.Proofs.Joins`
-(crates/elab/src/std/Doc/Joins.sw:125), `Follows` (Fmt/PrintLexProofs.sw:45), `Passes` (Fmt/JoinProofs.sw:265);
+(crates/elab/src/std/Doc/Joins.sw:125), `Follows` (Fmt/PrintLexProofs.sw:46), `Passes` (Fmt/JoinProofs.sw:265);
 proved by `printLexes1` (Fmt/JoinProofs.sw:2357).
 
 **Touches, Seam.** Which printed words touch the piece before them (no space or break between). A *seam* is
@@ -323,8 +323,8 @@ if it starts one. `hangs` over the leaves equals a fold over the trace (`Tracks`
 the lexer proofs' layout fold `Laid.lay` over the same pieces. **Defined:** `hearAll` (Fmt/HearProofs.sw:147), `Hears` (Fmt/HearProofs.sw:157).
 
 **Laid, Piece.** The lexer proofs' model of printed text: a `Piece` is a gap, a break, a remark (comment) or a
-code token; `Laid` is the state of the layout folded over pieces. **Defined:** `Piece` (Syntax/LexProofs.sw:402),
-`Laid` (Syntax/LexProofs.sw:440), `laidOf` (Fmt/PrintHangProofs.sw:160).
+code token; `Laid` is the state of the layout folded over pieces. **Defined:** `Piece` (Syntax/LexProofs.sw:403),
+`Laid` (Syntax/LexProofs.sw:439), `laidOf` (Fmt/PrintHangProofs.sw:161).
 
 ## What the printed text says
 

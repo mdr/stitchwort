@@ -843,9 +843,7 @@ def closersDeep (open: Nat): List Leaf → Bool
   | [leaf, ..rest] => (!leaf.token.kind.isCloser || open > 0) && closersDeep (bump open leaf.token.kind) rest
 
 --| The number of brackets open after the leaves.
-def bumpAll (open: Nat): List Leaf → Nat
-  | [] => open
-  | [leaf, ..rest] => bumpAll (bump open leaf.token.kind) rest
+def bumpAll (open: Nat) (leaves: List Leaf): Nat := leaves.foldLeft open (depth leaf => bump depth leaf.token.kind)
 
 theorem goDepth ∀ (scan next: Scan) (kind: Tok)
     (go: scan.go kind = Some next):
