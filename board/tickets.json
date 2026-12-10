@@ -11803,7 +11803,7 @@
     {
       "id": 2708,
       "title": "match on d.does fails with E-MATCH-MOTIVE while the goal mentions d.sound: generalise d through eta when a match generalises d.does",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-2708",
       "labels": [
@@ -11813,10 +11813,13 @@
         "state:confirmed"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-2703 (10 Nov 2026), docs/proposals/decidable-record.md.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): match on d.does E-MATCH-MOTIVE Size M. Evidence: No commit names it\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-2708.sw` Saw: [E-MATCH-MOTIVE] generalising this `match`'s scrutinee makes its type ill-formed ... Note 2: type mismatch Expected: generalise d through eta when the match generalises d.holds, so the match works Note: Goal mentions d.sound; matching d.holds reproduces the motive failure.\n\nProbe (SW-2708.sw):\n\n```\n-- SW-2708: a match on d.holds (was d.does) while the goal mentions d.sound.\ntheorem sameSound ∀ [p: Prop] (d: Decidable p) (x y: d.holds = True):\n    d.sound x = d.sound y :=\n  match e: d.holds with\n    | True => ?\n    | False => ?\n```\n\nReproduced 7 Dec (bug batch 3): generalising d.holds retypes x to z = True while d.sound x needs d.holds = True. Options: match keeping e: d.holds = z and rewrite x; abstract only well-typed occurrences; keep the error with the helper note. Needs Opus (matching.rs generalised/Read).\n\n10 Dec 10:35: Opus lane started (est. 45 min).",
+      "body": "From SW-2703 (10 Nov 2026), docs/proposals/decidable-record.md.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): match on d.does E-MATCH-MOTIVE Size M. Evidence: No commit names it\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-2708.sw` Saw: [E-MATCH-MOTIVE] generalising this `match`'s scrutinee makes its type ill-formed ... Note 2: type mismatch Expected: generalise d through eta when the match generalises d.holds, so the match works Note: Goal mentions d.sound; matching d.holds reproduces the motive failure.\n\nProbe (SW-2708.sw):\n\n```\n-- SW-2708: a match on d.holds (was d.does) while the goal mentions d.sound.\ntheorem sameSound ∀ [p: Prop] (d: Decidable p) (x y: d.holds = True):\n    d.sound x = d.sound y :=\n  match e: d.holds with\n    | True => ?\n    | False => ?\n```\n\nReproduced 7 Dec (bug batch 3): generalising d.holds retypes x to z = True while d.sound x needs d.holds = True. Options: match keeping e: d.holds = z and rewrite x; abstract only well-typed occurrences; keep the error with the helper note. Needs Opus (matching.rs generalised/Read).\n\n10 Dec 10:35: Opus lane started (est. 45 min).\n\nCarrier meets d.sound/d.complete as accessor calls, as a third attempt (earlier matches unchanged). Verifier: hash_stability, std unreachable arms, examples:: 37/37. Finding filed SW-6421. Model result: Opus, worked, 30 min (est. 45)",
       "created": "2026-11-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "1c5a52ca3",
+        "0c4a90b72"
+      ]
     },
     {
       "id": 2709,
