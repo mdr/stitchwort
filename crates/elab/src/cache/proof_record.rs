@@ -949,7 +949,7 @@ impl Elaborator {
             if !self.kernel.machine.budget.cancelled() {
                 self.session.cache_stats.refused += 1;
             }
-            self.kernel.forget_since(&mark);
+            self.forget_globals_since(&mark);
             let ids = state::Ids {
                 defs: base + pending.statements,
                 datas: base_datas,
