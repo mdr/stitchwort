@@ -1,5 +1,5 @@
 {
-  "next": 6471,
+  "next": 6473,
   "tickets": [
     {
       "id": 47,
@@ -51157,6 +51157,38 @@
         "impact:low"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6471,
+      "title": "search_match::a_long_chain_of_arrows_is_searched_promptly fails under load (14.09 s, 11.03 s against a 10 s wall-clock limit, search_match.rs:786; Overmind cycles 2 and 4): measure work (steps/visits) instead of seconds, with a bound from an unloaded run",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6472,
+      "title": "doc::a_library_name_shows_header_doc_location_and_theorems takes 250-300 s (TIMEOUT at nextest's 300 s cap in Overmind cycle 4); the slowest quick-tier test. Profile why one doc lookup takes minutes (loads all of std? per-theorem work?) and fix the cause, or narrow the test to one library name",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
       "body": "",
       "created": "2026-12-10",
       "updated": "2026-12-10",
