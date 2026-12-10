@@ -2300,22 +2300,57 @@ struct Out<'g> {
     /// C.1, C.2).
     stage: Option<Stage>,
     /// For a proof or definition record (`proof_record`, `def_record`):
-    /// the component's file and the extent of its text. Every position
-    /// written must be inside it, and is written from its start, so the
-    /// record holds wherever the component moves to.
+    /// the component's file and the extent of its text. A position inside
+    /// it is written from its start, so the record holds wherever the
+    /// component moves to.
     origin: Option<(FileId, u32, u32)>,
+    /// Whether a position in another file may be written as a reference to
+    /// it: for a definition record, whose entry keeps the hash of every
+    /// file it holds a position in (`foreign`), so a change to one is a
+    /// miss. A proof record has no such table.
+    foreign_spans: bool,
+}
+
+/// How [`Out::span`] and [`Out::span_after`] write a position: from the
+/// record's origin, or as a reference to the file it is in.
+enum Place {
+    /// Its offset from the record's text.
+    Offset(u32),
+    /// The file and the position itself.
+    Foreign,
 }
 
 impl Out<'_> {
-    /// [`Refs::span`]'s and [`Refs::span_after`]'s start for a record:
-    /// `span`'s offset from the origin, or a failure if it is outside the
-    /// component.
-    fn offset_in_origin(&mut self, span: Span) -> Option<u32> {
-        let (file, start, end) = self.origin?;
-        if span.file != file || span.start < start || span.end > end || span.end < span.start {
-            self.fail("a position outside the record's text".to_string());
+    /// Where a position is written: from the record's origin, as a
+    /// reference to another file, or a failure if neither holds.
+    fn place(&mut self, span: Span) -> Option<Place> {
+        let Some((file, start, end)) = self.origin else {
+            return Some(Place::Foreign);
+        };
+        if span.file == file && span.start >= start && span.end <= end && span.end >= span.start {
+            return Some(Place::Offset(span.start - start));
         }
-        Some(span.start.saturating_sub(start))
+        // A file the record names, so `encode_stamped` keeps its text's
+        // hash (`foreign`) and a replay misses when it changes: a library
+        // file, or a project file it included.
+        if self.foreign_spans && span.end >= span.start && self.names.contains_key(&span.file) {
+            return Some(Place::Foreign);
+        }
+        let named = |file: FileId| match self.names.get(&file) {
+            Some(name) => name.clone(),
+            None => "an unnamed file".to_string(),
+        };
+        self.fail(format!(
+            "a position outside the record's text: the span is in {} [{} {}), \
+             the record's text is in {} [{} {})",
+            named(span.file),
+            span.start,
+            span.end,
+            named(file),
+            start,
+            end
+        ));
+        None
     }
 
     fn fail(&mut self, why: String) {
@@ -2559,16 +2594,34 @@ impl Refs for Out<'_> {
         if self.digest {
             return;
         }
-        if let Some(start) = self.offset_in_origin(span) {
-            w.uint(u64::from(start));
-            w.uint(u64::from(span.end.saturating_sub(span.start)));
+        let Some(place) = self.place(span) else {
+            return;
+        };
+        let len = u64::from(span.end.saturating_sub(span.start));
+        if self.origin.is_some() {
+            // A record: a position from its start (tag 0) or a reference to
+            // another file (tag 1), so the record can be replayed anywhere.
+            let at = w.bytes.len();
+            match place {
+                Place::Offset(start) => {
+                    w.uint(u64::from(start) << 1);
+                    w.uint(len);
+                }
+                Place::Foreign => {
+                    let file = self.file_index(span);
+                    w.uint((file as u64) << 1 | 1);
+                    w.uint(u64::from(span.start));
+                    w.uint(len);
+                }
+            }
+            self.span_bytes += w.bytes.len() - at;
             return;
         }
         let at = w.bytes.len();
         let file = self.file_index(span);
         w.usize(file);
         w.uint(u64::from(span.start));
-        w.uint(u64::from(span.end.saturating_sub(span.start)));
+        w.uint(len);
         self.span_bytes += w.bytes.len() - at;
     }
 
@@ -2576,17 +2629,35 @@ impl Refs for Out<'_> {
         if self.digest {
             return;
         }
-        if let Some(start) = self.offset_in_origin(span) {
-            w.uint(codec::zigzag(i64::from(start) - i64::from(*prev)));
-            w.uint(u64::from(span.end.saturating_sub(span.start)));
-            *prev = start;
+        let Some(place) = self.place(span) else {
+            return;
+        };
+        let len = u64::from(span.end.saturating_sub(span.start));
+        if self.origin.is_some() {
+            // As `span`, the first step a tagged record position; a
+            // reference leaves `prev` at the last position in the origin.
+            let at = w.bytes.len();
+            match place {
+                Place::Offset(start) => {
+                    w.uint(codec::zigzag(i64::from(start) - i64::from(*prev)) << 1);
+                    w.uint(len);
+                    *prev = start;
+                }
+                Place::Foreign => {
+                    let file = self.file_index(span);
+                    w.uint((file as u64) << 1 | 1);
+                    w.uint(u64::from(span.start));
+                    w.uint(len);
+                }
+            }
+            self.span_bytes += w.bytes.len() - at;
             return;
         }
         let at = w.bytes.len();
         let file = self.file_index(span);
         w.usize(file);
         w.uint(codec::zigzag(i64::from(span.start) - i64::from(*prev)));
-        w.uint(u64::from(span.end.saturating_sub(span.start)));
+        w.uint(len);
         *prev = span.start;
         self.span_bytes += w.bytes.len() - at;
     }
@@ -3681,6 +3752,7 @@ impl Elaborator {
                     },
                 }),
                 origin: unit.record.as_ref().map(|r| r.origin),
+                foreign_spans: unit.record.is_some(),
             },
             // By content: the digest mustn't depend on which terms happen
             // to share memory.
@@ -4365,6 +4437,23 @@ impl In {
             None => bad("a span out of range"),
         }
     }
+
+    /// A record's position in another file (tag 1), whose start is written
+    /// whole; `None` for a position from the record's start (tag 0).
+    fn foreign_span(&self, r: &mut Reader, tag: u64) -> Read<Option<Span>> {
+        if tag & 1 == 0 {
+            return Ok(None);
+        }
+        let Some(&file) = self.files.get((tag >> 1) as usize) else {
+            return bad("a file out of range");
+        };
+        let start = r.u32()?;
+        let len = r.u32()?;
+        let Some(end) = start.checked_add(len) else {
+            return bad("a span out of range");
+        };
+        Ok(Some(Span::new(file, start, end)))
+    }
 }
 
 impl ReadRefs for In {
@@ -4400,8 +4489,11 @@ impl ReadRefs for In {
 
     fn span(&self, r: &mut Reader) -> Read<Span> {
         if let Some((file, origin)) = self.origin {
-            let start = r.uint()?;
-            return In::at_origin(file, origin, start, r.u32()?);
+            let tag = r.uint()?;
+            if let Some(span) = self.foreign_span(r, tag)? {
+                return Ok(span);
+            }
+            return In::at_origin(file, origin, tag >> 1, r.u32()?);
         }
         let Some(&file) = self.files.get(r.usize()?) else {
             return bad("a file out of range");
@@ -4416,7 +4508,12 @@ impl ReadRefs for In {
 
     fn span_after(&self, r: &mut Reader, prev: &mut u32) -> Read<Span> {
         if let Some((file, origin)) = self.origin {
-            let start = i64::from(*prev) + codec::unzigzag(r.uint()?);
+            let tag = r.uint()?;
+            if let Some(span) = self.foreign_span(r, tag)? {
+                // `prev` stays the last position in the record's text.
+                return Ok(span);
+            }
+            let start = i64::from(*prev) + codec::unzigzag(tag >> 1);
             let Ok(start) = u32::try_from(start) else {
                 return bad("a span out of range");
             };
