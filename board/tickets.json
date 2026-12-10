@@ -50601,15 +50601,15 @@
     {
       "id": 6443,
       "title": "Sweep: same-term hint fixes across the code: L-LAMBDA-BRACKETS (aoc 95: 2020 23, 2021 23, 2024 18, 2025 6, 2026 8; rogue 3; std 3; tools/fmt 1) and L-MEMBERSHIP (std 49, mostly NonEmptyList/Lemmas 24, List/Toolkit 8, BiMap 5; aoc 1; plus omega-ord-facts.sw, readings-comparisons.sw per SW-6069) via lint --fix=NAME per namespace; hashes unchanged (Matt, 10 Dec: run the new hints across all our code and fix)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-6443",
       "labels": [
         "kind:cleanup",
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "10 Dec 17:34: DeepSeek run started (est. 40 min).",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
