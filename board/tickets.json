@@ -1,5 +1,5 @@
 {
-  "next": 6438,
+  "next": 6439,
   "tickets": [
     {
       "id": 47,
@@ -50230,15 +50230,15 @@
     {
       "id": 6423,
       "title": "[Sonnet] byFacts doesn't take apart a constructor equation on an erased (type) field: h: MkH Bool = MkH Nat with MkH (t: Type), goal Nat = Bool, gives E-FACTS (field_equations in cases.rs skips erased fields) (SW-5721 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6423",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "10 Dec 16:01: Sonnet lane started (est. 20 min).",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
@@ -50483,6 +50483,22 @@
         "impact:low"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6438,
+      "title": "Read-list shadow compares nothing on warm two-job runs since proof/definition records (SW-6401/6402): a would-hit component is replayed, so shadow_agree is never exercised there (SW-6431's finding). Add a test that forces a real check of a would-hit component with two jobs so the comparison runs again; check --verify-cache stays the other guard",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
       "body": "",
       "created": "2026-12-10",
       "updated": "2026-12-10",
