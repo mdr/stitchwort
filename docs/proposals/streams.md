@@ -1,5 +1,7 @@
 # Proposal: infinite streams
 
+**See also:** [knot-streams.md](knot-streams.md) (SW-6464, 10 Dec): streams defined in terms of themselves, as std combinators with no kernel change; D4031 to D4033.
+
 **See also:** [streams-head-tail.md](streams-head-tail.md) (SW-4993, 28 Nov): head/tail recursion made linear with no trusted code, weighed against a lazy runtime and kernel coinduction; D3775 replaces the revised D3772.
 
 **See also:** [streams-one-type.md](streams-one-type.md) (SW-4988, 28 Nov) replaces D3772 and changes the shape of D3770's type: one `Stream` type that is fast to walk, with no `Stream.Gen`.
