@@ -1,5 +1,5 @@
 {
-  "next": 6476,
+  "next": 6477,
   "tickets": [
     {
       "id": 47,
@@ -51237,6 +51237,22 @@
         "impact:low"
       ],
       "epic": "proof-search",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6476,
+      "title": "check_cache::shadow:: regression: 5 tests fail on main (a_derive_that_fails_reads_no_hints, a_new_instance_misses_only_searches_for_its_type, readings_are_asked_by_their_key, record_literals_ask_for_their_field_names, default_dictionaries_remembered_in_the_component_are_no_scan): the warm run finds no shadow list (shadow_no_list 1). Passed at 6a63772b8 (Overmind cycle 3); fails without SW-6468 and with SW-6319's checker line reverted. Find the commit (read the cache/elab merges since 6a63772b8 first: SW-6347 lints in modes(), SW-6466 unifier, SW-6463, SW-6461 ...) and fix",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
       "body": "",
       "created": "2026-12-10",
       "updated": "2026-12-10",
