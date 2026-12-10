@@ -50402,15 +50402,15 @@
     {
       "id": 6433,
       "title": "[Sonnet] Functor/Monad stage 1: std Functor, Monad, instances for Option, Result, List with law proofs and API docs (lawful-monad.md §6; effectful-monad.md: receiver-first fields using std's own functions)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6433",
       "labels": [
         "kind:feature",
         "impact:high"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "10 Dec 15:20: Sonnet lane started (est. 30 min).",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
