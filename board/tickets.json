@@ -1,5 +1,5 @@
 {
-  "next": 6447,
+  "next": 6449,
   "tickets": [
     {
       "id": 47,
@@ -50674,6 +50674,38 @@
         "c97b9d42f",
         "407cc0b41"
       ]
+    },
+    {
+      "id": 6447,
+      "title": "Lints can't read source text, so L-ARROW-LIST and L-COMPREHENSION show template comprehensions (p in xs) instead of the program's names: give lints the source spans/text so hints quote real expressions (found in SW-6446)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6448,
+      "title": "One table of what each piece of syntax needs loaded from std (note_library_use + module.rs GENERATOR/RANGE/…; <- on a non-Option now loads Monad): today decided per construct in two places (found in SW-6446)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:refactor",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
     }
   ]
 }
