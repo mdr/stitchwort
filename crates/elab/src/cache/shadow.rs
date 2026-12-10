@@ -168,7 +168,7 @@ use stitchwort_syntax::ast::Decl;
 
 /// Part of every list's key: a change to what a list holds, or to what
 /// the recorder records, bumps it.
-const SHADOW_FORMAT: u32 = 12;
+const SHADOW_FORMAT: u32 = 13;
 
 /// The prefix of a list's unit.
 pub const UNIT_PREFIX: &str = "sh.";
@@ -288,6 +288,7 @@ fn put_ask(out: &mut Vec<u8>, ask: &Ask, files: &[&str]) {
             return;
         }
         Ask::Declares(name) => (32, name, 0),
+        Ask::Referenced(key) => (33, key, 0),
     };
     out.push(tag);
     out.extend_from_slice(&(n as u32).to_le_bytes());
@@ -371,6 +372,7 @@ impl Cursor<'_> {
             29 => Ask::FieldNames(s),
             30 => Ask::BranchEquations(s),
             32 => Ask::Declares(s),
+            33 => Ask::Referenced(s),
             _ => return None,
         })
     }
@@ -915,6 +917,9 @@ impl Elaborator {
             }
             Ask::OwnInstance(interface, item) => self.own_instance_answer(interface, item),
             Ask::Declares(name) => self.declares_answer(name),
+            Ask::Referenced(key) => {
+                reads::answer_of([&[u8::from(self.unit.module.referenced.contains(key))][..]])
+            }
             _ => self.scope.answer(ask),
         }
     }

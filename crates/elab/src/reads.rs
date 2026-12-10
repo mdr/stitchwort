@@ -20,7 +20,9 @@
 //!   (`state/project_names.rs`), which go into the list too.
 //! - **M**, the module's own items, which are syntax: whether it declares
 //!   an item of a name ([`Ask::Declares`]) or an instance for one of its
-//!   types ([`Ask::OwnInstance`]), which deriving leaves out.
+//!   types ([`Ask::OwnInstance`]), which deriving leaves out, and whether
+//!   the file writes a name ([`Ask::Referenced`]), which says whether a
+//!   constructor hides one the file still reaches for (`W-CTOR-HIDES`).
 //! - **D**, declarations: the kernel environment's read mark
 //!   (`stitchwort_core::env::Env::start_reads`), answered at the end with
 //!   each declaration's interface hash ([`Ask::Def`], [`Ask::Data`]).
@@ -145,6 +147,10 @@ pub(crate) enum Ask {
     /// M: whether the module declares an item called `name`
     /// (`Elaborator::module_declares`).
     Declares(String),
+    /// M: whether the module's text writes the name `key` (`Option.None`),
+    /// as far as it resolves (`ModuleState::referenced`): whether a
+    /// constructor hides one the file still reaches for (`W-CTOR-HIDES`).
+    Referenced(String),
     /// The project's namespace list (stage 1's questions).
     Project(crate::state::project_names::Question),
     /// S, P, and any read nothing narrower describes: everything the

@@ -6,11 +6,14 @@
 //!   compiler build that wrote it, the unit (a library file,
 //!   `std.List.Toolkit`, or a project namespace, `ns.Aoc.Year2025.Day05`;
 //!   `+nav` when navigation is recorded), and the entry's key in hex. The
-//!   key covers only the source (docs/proposals/check-cache-across-updates.md
-//!   §4.1), so another build's entry for the same unit and key is a
-//!   candidate for a carried-over hit ([`Store::read_others`]); the build in
-//!   the name keeps each build's own entries apart, so two builds sharing a
-//!   folder don't overwrite each other's.
+//!   unit is escaped (`%XX`) where a file name can't hold it as it is, as
+//!   a test's label with a `/` or a space, so a unit is one file whatever
+//!   it is called. The key covers only the source
+//!   (docs/proposals/check-cache-across-updates.md §4.1), so another
+//!   build's entry for the same unit and key is a candidate for a
+//!   carried-over hit ([`Store::read_others`]); the build in the name keeps
+//!   each build's own entries apart, so two builds sharing a folder don't
+//!   overwrite each other's.
 //! - **The header.** `check/header` holds the directory's random salt
 //!   (§3.1), made the first time the directory is used. Every entry
 //!   carries it, so an entry copied from another cache directory is a miss.
@@ -21,8 +24,9 @@
 //!   in one process don't share one either.
 //! - **Eviction (D283).** Writing an entry deletes the unit's other entries
 //!   for this build, but for a project namespace unit (`ns.`) and a proof
-//!   or definition record or read list unit, whose newest few are kept, one
-//!   per key ([`KEPT_PER_UNIT`]), so an edit's undo finds the entry for
+//!   or definition record or read list unit, whose three most recently
+//!   written or replayed are kept, one per key ([`KEPT_PER_UNIT`]), so an
+//!   edit's undo finds the entry for
 //!   the text before it (a namespace's entry is looked up by its key, which
 //!   covers its text and its dependencies', so entries of one unit with
 //!   different keys never shadow one another, and an interface entry is
@@ -144,7 +148,8 @@ impl CheckCache {
     }
 
     fn file(&self, unit: &str, key: &Key) -> PathBuf {
-        self.dir.join(format!("{}-{unit}-{}", self.build, hex(key)))
+        self.dir
+            .join(format!("{}-{}-{}", self.build, escaped(unit), hex(key)))
     }
 
     /// The names in the folder, listed again only when it has changed.
@@ -179,13 +184,13 @@ impl CheckCache {
         let Ok(entries) = std::fs::read_dir(&self.dir) else {
             return;
         };
-        let own = format!("{}-{unit}-", self.build);
+        let own = format!("{}-{}-", self.build, escaped(unit));
         let mine = format!("{}-", self.build);
         let now = SystemTime::now();
         let kept_per_unit = entries_kept(unit);
         // This unit's other entries for this build, with when each was
-        // written, where more than one is kept: all but the newest are
-        // deleted.
+        // written or last replayed, where more than one is kept: all but
+        // the newest are deleted.
         let mut siblings: Vec<(SystemTime, PathBuf)> = Vec::new();
         // Other builds' entries past the grace period, by unit, with when
         // each was written: all but each unit's newest are deleted.
@@ -258,7 +263,7 @@ impl Store for CheckCache {
     }
 
     fn read_others(&self, unit: &str, key: &Key) -> Vec<Vec<u8>> {
-        let suffix = format!("-{unit}-{}", hex(key));
+        let suffix = format!("-{}-{}", escaped(unit), hex(key));
         let mine = format!("{}-", self.build);
         let mut found: Vec<(SystemTime, PathBuf)> = self
             .names()
@@ -282,9 +287,16 @@ impl Store for CheckCache {
     }
 
     fn read(&self, unit: &str, key: &Key) -> Option<Vec<u8>> {
-        std::fs::read(self.file(unit, key))
-            .ok()
-            .or_else(|| self.installed_entry(unit, key))
+        let path = self.file(unit, key);
+        match std::fs::read(&path) {
+            Ok(bytes) => {
+                // A hit marks the entry used, so eviction (the newest three
+                // by time, `KEPT_PER_UNIT`) keeps what a check replayed.
+                touch(&path);
+                Some(bytes)
+            }
+            Err(_) => self.installed_entry(unit, key),
+        }
     }
 
     fn write(&self, unit: &str, key: &Key, entry: &[u8]) {
@@ -297,7 +309,8 @@ impl Store for CheckCache {
 
 /// How many of a unit's entries a build keeps, for the units that keep
 /// more than one (proof and definition records, read lists, project
-/// namespaces): one per key, the newest by write time. Keeping three
+/// namespaces): one per key, the three most recently written or replayed.
+/// Keeping three
 /// namespace entries makes an edit and its undo a whole-namespace hit, not
 /// a run of record replays (SW-6404). A
 /// component's record is filed under the read list its check wrote, and
@@ -684,6 +697,33 @@ fn entry_unit(name: &str) -> Option<&str> {
     let (_, rest) = name.split_once('-')?;
     let (unit, _) = rest.rsplit_once('-')?;
     Some(unit)
+}
+
+/// Marks the entry at `path` as used now, for eviction's order: best
+/// effort, since a store that can't be written just means a miss next
+/// time.
+fn touch(path: &Path) {
+    let Ok(file) = std::fs::OpenOptions::new().write(true).open(path) else {
+        return;
+    };
+    let _ = file.set_modified(SystemTime::now());
+}
+
+/// `unit` as a file name holds it: the separator (`-`) and anything a name
+/// shouldn't carry (a `/`, a space, a quote from a test's label) written
+/// as `%XX`, so a unit is one file whatever it is called, and no unit's
+/// prefix is another's. The escape is reversible; `+`, which a navigation
+/// tag adds, stays as it is.
+fn escaped(unit: &str) -> String {
+    let mut out = String::with_capacity(unit.len());
+    for b in unit.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'+') {
+            out.push(char::from(b));
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
 }
 
 fn hex(bytes: &[u8]) -> String {

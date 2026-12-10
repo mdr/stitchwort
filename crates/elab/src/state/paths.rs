@@ -139,6 +139,11 @@ impl DeclPaths {
         self.defs.by_path.contains_key(path)
     }
 
+    /// Whether any data type has `path`.
+    pub(crate) fn has_data(&self, path: &str) -> bool {
+        self.datas.by_path.contains_key(path)
+    }
+
     /// Forgets the declarations from `ids` on, which have been removed.
     pub(crate) fn truncate(&mut self, ids: Ids) {
         self.defs.truncate(ids.defs);
