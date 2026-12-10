@@ -1,5 +1,5 @@
 {
-  "next": 6470,
+  "next": 6471,
   "tickets": [
     {
       "id": 47,
@@ -51073,7 +51073,7 @@
     {
       "id": 6466,
       "title": "Elaborator: Eq.cong can't infer its result type for k => ((x: p) => k { proof = x }) (reports 'expected _b' until given [b := p → a]), and the message doesn't suggest the cause (SW-6464 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6466",
       "labels": [
@@ -51081,10 +51081,16 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "10 Dec 20:28: Opus lane (est. 30 min).\n\nVerifier 138/139: two reject examples (type-constructor-ambiguous, -no-instance) lost SW-6435's former note after the unifier change; sent back to the lane. Main red on those two until it lands; not pushed.",
+      "body": "10 Dec 20:28: Opus lane (est. 30 min).\n\nVerifier 138/139: two reject examples (type-constructor-ambiguous, -no-instance) lost SW-6435's former note after the unifier change; sent back to the lane. Main red on those two until it lands; not pushed.\n\nCause: a placeholder applied to an out-of-scope variable made ?b's solution impossible to prune, and sets_aside only waited for a pending head; now waits when an unknown meets a value mentioning a pending placeholder (solves_onto_pending). Fixup: queued comparisons keep former_note (two type-constructor rejects). Verifier: examples/hash 138/139 then 18/18 after fixup. Model result: Opus, needed fixes (lost note in two reject examples), 23+6 min (est. 30)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "232f9203d",
+        "8ed97dfda",
+        "e9a2f2871",
+        "d674aeb63",
+        "fe8ed8571"
+      ]
     },
     {
       "id": 6467,
@@ -51130,6 +51136,22 @@
       ],
       "epic": "test-infra",
       "body": "10 Dec 20:41: Sonnet lane with SW-6454 (est. 25 min).\n\nLane (10 Dec): a project-local definition stops testing the case (local defs always have equations); proposal: an insta filter for std/…:L:C and gutter numbers, scoped to std-quoting snapshots, or a frozen std definition. Not built; four other snapshots quote std lines (refl-note-huge-parser-unfolding, walk-two-done-lemmas).",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6470,
+      "title": "Notes that read the attempt's obligations go missing when the error comes from a resumed queued comparison (solve_obligations_until_stuck takes them out while resuming); SW-6466 copied former_note at queue time as a patch; make the set-aside obligations visible while resuming, then drop the copy (SW-6466 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
