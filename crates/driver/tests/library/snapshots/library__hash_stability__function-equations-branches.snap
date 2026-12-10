@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Big ca368be6e0cc6e469f2dc1d10ba3c2995ebd489f614d72ff087ec9b98c081179
 Main.big 3695446ea535c961aa7e98eca72cc969a10a71e7c6d8e244ac5fbf19c6122e4c
@@ -11,7 +11,7 @@ Main.big.eq2.ifFalse c23787ab114476142a916f59c8a1a3b18ba5d09e86ab09530d141e525a5
 Main.big.induct ec8f7974b51f2173a5b73fb664aea4024803a751f925c200209294a6a96406b9
 Main.bigHit af3855250f95e7a00aac2f1f5279dd1c606581c22752c80611953b05c5ef9840
 Main.bigMiss 8c45bd5d9b8f005dfada56f9a8d46b315e3a40985e638dfed89a2c40c15e1d46
-Main.bigAtMostRest 6fa21df90cc89e624afeed4bbd53ede33ff2cc1b655ea2120ecaf2c6343b8b54
+Main.bigAtMostRest 678c47a96469b8dcf421c2977dcfbd4bedba32bf7fb2b24352abbfae9404b629
 Main.countFresh 006ccb0e2360f1a0b5e4acfa8c0d9db1d057dbc5708f0cc517306c7d26fa9e4e
 Main.countFresh.eq1 ded356fd6f3f87101a762d666db6b2ca6c99a7380e5a856224141050674f464d
 Main.countFresh.eq2 3390bcaf1a78adc6a586ce47a129f18e05b766ca874045fc684a05a53b7dbe3b

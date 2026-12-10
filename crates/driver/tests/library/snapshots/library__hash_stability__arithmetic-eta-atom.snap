@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Color 4dd2b823083da856fc28d5b9f3b9a2eb92cf6781507dbc670d2287f92878bafd
 Main.Color.%tag e323edb058480addc48250552c271455a56e334f9f644c0e642b957a355629f2
@@ -57,4 +57,4 @@ Std.Empty.absurd.time f8f449d31813f0b03d607ee0ec9e99707d0d1cd83b5cc1acdbff587d5b
 Std.Fail.fail.time 73f9898bfbd30226529ff41f2e1fca3412927537459a10743c2617428a15f402
 Main.Color.fromLetter.time eb0618cf390d3d8e25b0b17472e9508f20981bbca9e2c1739babd9fa4ca91602
 Main.fromLetterAtMost d927e8261fe7b69664278fea9ec14bed8f45791613dfdd79b8afa3d5275c92f6
-Main.mapAtMost 6c3bc675d762e8b3674775cf17b0c4218dcf2489368f27e0d196f245e360e927
+Main.mapAtMost 688600a3ae16afcc98d36117185af4cfcf4762441e706785cdd100a0c5b2afd3

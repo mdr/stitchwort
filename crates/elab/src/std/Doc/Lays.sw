@@ -467,14 +467,10 @@ def Doc.Proofs.Stretch.Fits: Stretch → Prop
   | Tucked comment closers => comment.start = None ∧ IsComment comment.word ∧ List.All Closer closers
 
 --| The laid events of the stretches, in order.
-def Doc.Proofs.laidOf: List Stretch → List Event
-  | [] => []
-  | [first, ..rest] => first.laid ++ laidOf rest
+def Doc.Proofs.laidOf (stretches: List Stretch): List Event := stretches.flatMap Stretch.laid
 
 --| The printed events of the stretches, in order.
-def Doc.Proofs.printedOf: List Stretch → List Event
-  | [] => []
-  | [first, ..rest] => first.printed ++ printedOf rest
+def Doc.Proofs.printedOf (stretches: List Stretch): List Event := stretches.flatMap Stretch.printed
 
 --| An event that starts a line, or a blank line: what follows a
 --| trailing comment's line.

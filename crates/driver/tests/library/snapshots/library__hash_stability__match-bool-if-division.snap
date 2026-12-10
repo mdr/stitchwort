@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Number 3bf154669ac2b8432d8351ccea77f374e43d1cfb84c5c9b08316f07d005501d4
 Main.Number.%tag 17e48f950814f506a512557ce050c5df5121758b5781d7be077ed4e45be3ccbb
@@ -42,5 +42,5 @@ Main.splitBig 5515c18fee7c6ba35dc9e2ec91436ef9427c02bff63581ea4c214154e8dd81ef
 Main.splitBig.%match1 bca41ce63a5fed8b354d172a7a851abec5e0149f3f597b4e2e90046f49a8279f
 Main.splitHalves cf5efe4ba47745f7ac2177d3ff022c6460f7b55c2776350671396c34c1ff41d1
 Main.splitHalves.%match1 a4640ed43c3f3f630d47dc5b32bc1c65282e85cf0d02a8e9f0fb493f76ba4c9f
-Main.smallStays ddec4df3fefb4c3e3e7f1fda57a622787a9325dcb164f87a6467838a4b51774a
-Main.smallStays.%match1 5ef8de96f8ef28a35ba1c45d65e8e3c185d8a9745a5989631405f7e5f35e3a66
+Main.smallStays c0b97eb2b4ffcb9fb1e798f53f9f286f7faf02eec27279244be06e7241ef19bb
+Main.smallStays.%match1 856cf07c1c8a7be792a464a9f159a7336a809591deddebeb2a8ab7ef9c538b08

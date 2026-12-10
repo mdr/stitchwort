@@ -25,6 +25,7 @@ def Text.uncons: (text: Text) → Option (Pair Char Text)
   | MkText [char, ..chars] => Some (MkPair char (MkText chars))
 
 --| Right fold over a list of characters, as `Text.fold` does it.
+@[allow "fold"] -- `Text.fold`'s native is pinned to this definition's hash
 def Text.foldChars (f: Char → b → b) (initial: b): (chars: List Char) → b
   | [] => initial
   | [char, ..chars] => f char (Text.foldChars f initial chars)
@@ -158,6 +159,7 @@ def Text.splitCons (separator char: Char):
   | False, MkPair field fields => MkPair [char, ..field] fields
 
 --| The first field of the characters and the fields after it, split at each `separator`.
+@[allow "fold"] -- the split proofs match on its cons case, which `foldRight` doesn't reduce to
 def Text.splitChars (separator: Char): (chars: List Char) → Pair (List Char) (List (List Char))
   | [] => MkPair [] []
   | [char, ..chars] =>
@@ -169,11 +171,13 @@ def Text.joinChars (separator: Char) (field: List Char): (fields: List (List Cha
   | [nextField, ..laterFields] => List.append field [separator, ..Text.joinChars separator nextField laterFields]
 
 --| Each list of characters as a text.
+@[allow "fold"] -- `Text.splitList`'s native is pinned to a hash that includes this definition
 def Text.textsOf: (fields: List (List Char)) → List Text
   | [] => []
   | [field, ..fields] => [MkText field, ..Text.textsOf fields]
 
 --| Each text as its list of characters.
+@[allow "fold"] -- `Text.join`'s and `Text.concat`'s natives are pinned to hashes that include this definition
 def Text.charListsOf: (texts: List Text) → List (List Char)
   | [] => []
   | [text, ..texts] => [Text.toList text, ..Text.charListsOf texts]
@@ -233,10 +237,8 @@ def Text.wordsStep (char: Char):
 
 --| Reads `reversed`, the characters last first, onto `st`: a loop, so it is
 --| stack-safe on long texts.
-@[tailrec]
-def Text.wordsFrom (st: Pair (List Char) (List (List Char))): (chars: List Char) → Pair (List Char) (List (List Char))
-  | [] => st
-  | [char, ..reversed] => Text.wordsFrom (Text.wordsStep char (Char.isWhitespace char) st) reversed
+def Text.wordsFrom (st: Pair (List Char) (List (List Char))) (chars: List Char): Pair (List Char) (List (List Char)) :=
+  chars.foldLeft st (st char => Text.wordsStep char (Char.isWhitespace char) st)
 
 --| The word the characters start with (so far) and the finished words after it.
 def Text.wordsChars (chars: List Char): Pair (List Char) (List (List Char)) :=

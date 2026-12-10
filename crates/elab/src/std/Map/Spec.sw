@@ -977,10 +977,7 @@ theorem Map.Raw.getAdjustOther ∀ [auto ord: Ord k] (f: v → v) (key other: k)
 -- The smallest and largest entries, and the nearest below or above a key
 
 --| The last element of the list, or `found` for an empty list.
-@[tailrec]
-def Map.Spec.lastOr (found: Option a): (xs: List a) → Option a
-  | [] => found
-  | [x, ..rest] => Map.Spec.lastOr (Some x) rest
+def Map.Spec.lastOr (found: Option a) (xs: List a): Option a := xs.foldLeft found (_ x => Some x)
 
 theorem Map.Spec.lastOrCons ∀ (found: Option a) (x: a) (rest: List a):
     Map.Spec.lastOr found [x, ..rest] = List.last [x, ..rest] :=
@@ -1922,10 +1919,7 @@ theorem Map.Tree.withinNoneHigh ∀ (ord: Ord k) (lo: Option k) (t: Map.Tree k v
 
 --| The number of entries, counted onto `count` in a loop: `List.length`
 --| recurses once per entry, which overflows the stack in JS for long lists.
-@[tailrec]
-def Map.Spec.countOnto: (count: Nat) → (entries: List (k, v)) → Nat
-  | count, [] => count
-  | count, [_, ..rest] => Map.Spec.countOnto (Succ count) rest
+def Map.Spec.countOnto (count: Nat) (entries: List (k, v)): Nat := entries.foldLeft count (count _ => Succ count)
 
 --| The number of entries, counted in a loop.
 def Map.Spec.countEntries (xs: List (k, v)): Nat := Map.Spec.countOnto 0 xs

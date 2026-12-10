@@ -3,4 +3,4 @@ source: crates/driver/tests/library/hash_stability.rs
 expression: lines
 ---
 Main.lookup 83584ce4ea26ecefcd18c2970ca0825b4d44917221dbbf2f5d76b368773160b8
-Main.main 80174715191110cecb01a3a918a6705764f366cad79f8be8970b6c830dba8d34
+Main.main 08172be8aebd094d69526d17dc7e29e91f0aa771c345e8c5cce56f769b362749

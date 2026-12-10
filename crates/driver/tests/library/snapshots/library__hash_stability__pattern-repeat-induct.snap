@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Main.pairs 15faf1713d4196d0a621bd040286bd7c50b5fb81a738ea7d07093f19052ae179
 Main.pairs.eq1 defd4e98167ddef3d52ba135da901219de2a5c73543b3d07dd16633d4d3e82cd
@@ -12,4 +12,4 @@ Main.pairs.induct.%field1 27636e6d793431afcb187c2e5bfb03ae3ab52afca323eb00728179
 Main.pairs.induct.%field2 72a37effadc7ca3e890e1ecb37533aa9a525191b8cf4f4a48bfc7aaa65e63590
 Main.test "counts equal pairs" cb9cdd638a7858b6baf8ec7fd3d14f6d4e7dfd2b3320c105bf9c554e48526548
 Main.test "none" 9d8088f0480add973990b507c5e78fb6fad4eb170fa219dbe6187d5b68978106
-Main.pairsLe 6ea8f3daecff99773fb2824db4081a19a2234e652bcd3f5e98281dbe3c3a4584
+Main.pairsLe 3ae48e22f1f25273424b0f6d2b00fc6fec81cb8f07515fac95f80cde7ace724c

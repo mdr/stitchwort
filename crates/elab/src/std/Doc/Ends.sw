@@ -841,9 +841,7 @@ theorem Doc.Proofs.readingQuiet ∀ (closer suffix: Text → Prop) (printer: Pri
 
 --| Trailing comments as the printer writes them at the end of a line
 --| with code on it: each after a space.
-def Doc.Proofs.spacedComments: List Text → List Text
-  | [] => []
-  | [comment, ..comments] => [" ", comment, ..spacedComments comments]
+def Doc.Proofs.spacedComments (comments: List Text): List Text := comments.flatMap (comment => [" ", comment])
 
 --| Writing comments on a started line puts each after a space.
 theorem Doc.Proofs.flushEachTopped ∀ (comments: List Text) (printer: Printer)

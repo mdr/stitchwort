@@ -246,6 +246,7 @@ test "List.somes" :=
 
 --| Joins a list of lists, in order: `[[1, 2], [], [3]].concat` is `[1, 2, 3]`.
 --| O(the total length); [`List.concatMap`] and [`List.flatMap`] map while joining.
+@[allow "fold"] -- many proofs compute through its cons case, which `foldRight` doesn't reduce to
 def List.concat: (xss: List (List a)) → List a
   | [] => []
   | [xs, ..xss] => List.append xs (List.concat xss)

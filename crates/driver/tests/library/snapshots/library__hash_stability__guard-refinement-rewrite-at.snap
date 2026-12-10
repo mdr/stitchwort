@@ -1,9 +1,9 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Main.weight d84926087d6adc025302b1b70dfa424cb0dbd9f9d63305f0dc694bf0ddcf850e
 Main.weight.eq1 aa8412a2e05025be751d57ebb6346e6ab201ec5c682c62ba71e851e3a63dc7fb
 Main.weight.eq2 a519664d99e77354d02467caf1694e139e5313313339967390447465b642028d
-Main.weightTwoNotOpen 6c01986dd5b436f8e0c851091433f445caeddf1e63bec22feb6e55f0138f1cf9
-Main.weightTwoNotOpen.%match1 1c0f94aea36129c51e0eda62ded25191d8567c5b948b41f7e9c2e0657773d1f6
+Main.weightTwoNotOpen e4d7f905dc6fcb2e9b0d84b13bd524a0339065c4ebb5d596d1d73aac171bdb70
+Main.weightTwoNotOpen.%match1 5314f7890e1c488f8c2709b02dc320362d75d533aba268f5daccffafbe30e336

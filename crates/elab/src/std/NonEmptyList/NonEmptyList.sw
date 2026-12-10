@@ -72,9 +72,7 @@ def NonEmptyList.last (xs: NonEmptyList a): a := NonEmptyList.lastFrom xs.head x
 
 --| The last of `x` followed by `rest`.
 @[noReceiver]
-def NonEmptyList.lastFrom (x: a): (xs: List a) → a
-  | [] => x
-  | [y, ..ys] => NonEmptyList.lastFrom y ys
+def NonEmptyList.lastFrom (x: a) (xs: List a): a := xs.foldLeft x (_ y => y)
 
 --| The element when there is exactly one, else `None` ([`NonEmptyList.onlyToList`],
 --| [`NonEmptyList.onlySome`]); the twin of [`List.only`].
@@ -162,6 +160,7 @@ def NonEmptyList.zipWith (xs: NonEmptyList a) (ys: NonEmptyList b) (f: a → b �
 
 --| Adds the elements of `acc` to `rest`, last first, for [`NonEmptyList.reverse`].
 @[noReceiver]
+@[allow "fold"] -- `NonEmptyList.Time` proves bounds on its `.time` cost function, which a fold doesn't have
 def NonEmptyList.reverseOnto (acc: NonEmptyList a): (xs: List a) → NonEmptyList a
   | [] => acc
   | [y, ..ys] => NonEmptyList.reverseOnto { head = y, tail = [acc.head, ..acc.tail] } ys

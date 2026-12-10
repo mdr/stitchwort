@@ -1,6 +1,5 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-assertion_line: 920
 expression: lines
 ---
 data Aside.Token fc5a4c6c00fc67990928ce3d8105056c9d23f275e5a60fc7f74d6217ee19a00b
@@ -45,4 +44,4 @@ Aside.Token.%equal 95c5361b096b097f73356229f2d32fe89f5c1eeeaefaf8cd25fcb940c9e2d
 Aside.Token.%flip 539aaf49378de77e587e82fb9acad9e7033d23ea82a790ada37d3962e18eb44d
 Aside.Token.%trans 893fae072cc5cd3471607afc8593ea57760eda83da0cd11b0407e8f91a04b88e
 Aside.Token.%instOrd 579533aadc49f71e16d3210d6845b3ef5cfee09f0d4311fd0188a18d302ba43d
-Sums.sumsDiffer cfea805f39b81c99979883234a597ef4ed2ed61885b7d9120f08ff5dd5a88837
+Sums.sumsDiffer 79e38cd11a8c122ead8e03968cb6f89ea5cafbf0f8ee971d9a2ae9c912ee8083

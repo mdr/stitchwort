@@ -18,6 +18,7 @@ def List.insertEverywhere: (xs: List a) → (x: a) → List (List a)
 --| permutations of `xs` ([`List.memPermutations`]); the order of the results
 --| is not part of the contract. Defined by putting the first element into
 --| every place of each order of the rest.
+@[allow "fold"] -- its proofs match on the cons case, which `foldRight` doesn't reduce to
 def List.permutations: (xs: List a) → List (List a)
   | [] => [[]]
   | [x, ..xs] => List.flatMap (List.permutations xs) (q => List.insertEverywhere q x)

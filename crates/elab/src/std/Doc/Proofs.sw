@@ -39,6 +39,7 @@ def Doc.Cmd.cost: Cmd → Nat
   | FillSep _ item => item.steps + 1
 
 --| The steps the printer can still take on a work list.
+@[allow "fold"] -- the printer's step lemmas compute through its cons case, which `sumBy` doesn't reduce to
 def Doc.Proofs.stackCost: List Cmd → Nat
   | [] => 0
   | [cmd, ..rest] => cmd.cost + stackCost rest
@@ -522,6 +523,7 @@ def Doc.Cmd.weight: Cmd → Nat
   | FillSep _ item => item.steps + 1 + item.size
 
 --| The most the work list can cost `fits`, all calls together.
+@[allow "fold"] -- the printer's step lemmas compute through its cons case, which `sumBy` doesn't reduce to
 def Doc.Proofs.stackWeight: List Cmd → Nat
   | [] => 0
   | [cmd, ..rest] => cmd.weight + stackWeight rest
