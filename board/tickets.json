@@ -1,5 +1,5 @@
 {
-  "next": 6450,
+  "next": 6451,
   "tickets": [
     {
       "id": 47,
@@ -50718,6 +50718,22 @@
         "impact:medium"
       ],
       "epic": "std-library",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6450,
+      "title": "[Sonnet] Fix the 9 quick-tier failures Overmind's first rolling cycle since 6 Dec found on b54b20b57 (last pass ef76ccde1): held_size_is_bounded (216 > 208), unrecorded_accessors (lib.rs rows_unrecorded), bare_body_reads_are_pinned (cache/proof_record.rs 3, shadow.rs 2), fmt the_repository_sources_are_formatted (5 files), search_match open_abilities tier [] vs Main.thunkBool, extract generated_code_is_stable (dictionary.js), function_induct each_kind (countAbove/firstBig.induct) + calls_in_a_scrutinee (weave.induct, flaky 6 Dec), doc theorems_are_ranked (filterMapAgree). For each: find the commit, decide intended (update pin/bound/list with reason) or regression (fix, or stop and report)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:high"
+      ],
+      "epic": "test-infra",
       "body": "",
       "created": "2026-12-10",
       "updated": "2026-12-10",
