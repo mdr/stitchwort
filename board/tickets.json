@@ -51177,7 +51177,7 @@
     {
       "id": 6471,
       "title": "search_match::a_long_chain_of_arrows_is_searched_promptly fails under load (14.09 s, 11.03 s against a 10 s wall-clock limit, search_match.rs:786; Overmind cycles 2 and 4): measure work (steps/visits) instead of seconds, with a bound from an unloaded run",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -51185,10 +51185,13 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Guard counts values copied (env_metrics COPIED), 1000 arrows; premise of counting steps was wrong (steps linear, copying quadratic). On main it fails: SW-6457's pure-tier check made ~350 openings and +1 per candidate; sent to the SW-6474 lane to fix. Findings SW-6485, 6486, 6488. Model result: Sonnet (Overmind), worked, 34 min (est. 20)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "e10c2ceb9",
+        "6198ae46a"
+      ]
     },
     {
       "id": 6472,
