@@ -50737,15 +50737,15 @@
     {
       "id": 6448,
       "title": "One table of what each piece of syntax needs loaded from std (note_library_use + module.rs GENERATOR/RANGE/…; <- on a non-Option now loads Monad): today decided per construct in two places (found in SW-6446)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6448",
       "labels": [
         "kind:refactor",
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "10 Dec 23:21: overnight Sonnet lane (est. 40 min).",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
