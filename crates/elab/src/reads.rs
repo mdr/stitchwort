@@ -13,8 +13,14 @@
 //!   [`Ask::Member`], [`Ask::Extensions`], [`Ask::Extended`],
 //!   [`Ask::HelperKey`]) and by file ([`Ask::Import`], [`Ask::Wildcard`],
 //!   [`Ask::Renamed`], [`Ask::ImportTable`], [`Ask::Extenders`]); a loop
-//!   over them is a scan. The project's namespace list keeps its own
-//!   questions (`state/project_names.rs`), which go into the list too.
+//!   over them is a scan. A file is its index in the module's files here,
+//!   and its name in a list as written (`cache/shadow.rs`), so that a file
+//!   added to the namespace doesn't redirect a question to another file.
+//!   The project's namespace list keeps its own questions
+//!   (`state/project_names.rs`), which go into the list too.
+//! - **M**, the module's own items, which are syntax: whether it declares
+//!   an item of a name ([`Ask::Declares`]) or an instance for one of its
+//!   types ([`Ask::OwnInstance`]), which deriving leaves out.
 //! - **D**, declarations: the kernel environment's read mark
 //!   (`stitchwort_core::env::Env::start_reads`), answered at the end with
 //!   each declaration's interface hash ([`Ask::Def`], [`Ask::Data`]).
@@ -132,6 +138,13 @@ pub(crate) enum Ask {
     /// through a branch of the lifted `match`es' helpers named (joined by
     /// spaces), by name in declaration order (`equation_notes::branch_note`).
     BranchEquations(String),
+    /// M: whether the module declares an instance of interface `.0` (a
+    /// path) for its item called `.1`, whatever component it is in
+    /// (`Elaborator::item_declares_instance`).
+    OwnInstance(String, String),
+    /// M: whether the module declares an item called `name`
+    /// (`Elaborator::module_declares`).
+    Declares(String),
     /// The project's namespace list (stage 1's questions).
     Project(crate::state::project_names::Question),
     /// S, P, and any read nothing narrower describes: everything the

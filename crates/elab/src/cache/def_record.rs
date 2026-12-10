@@ -77,7 +77,7 @@ use stitchwort_syntax::ast::Decl;
 
 /// Part of every definition record's key: a change to what a record holds
 /// or how it is written bumps it.
-const DEF_RECORD_FORMAT: u32 = 2;
+const DEF_RECORD_FORMAT: u32 = 3;
 
 /// The prefix of a definition record's unit, before its namespace.
 pub const UNIT_PREFIX: &str = "dr.";
@@ -571,8 +571,9 @@ impl Elaborator {
         }
         imports.sort_by_key(|(f, span)| (*f, span.start, span.end));
         w.usize(imports.len());
+        // By the file's name: a file added to the namespace shifts indices.
         for (f, span) in imports {
-            w.usize(f);
+            w.str(&files[f].name);
             w.uint(u64::from(span.start));
             w.uint(u64::from(span.end));
         }
@@ -628,8 +629,9 @@ impl Elaborator {
         let files = &self.unit.module.files;
         let mut imports = Vec::new();
         for _ in 0..r.count(3)? {
-            let Some(Some(file)) = files.get(r.usize()?).map(|f| f.id) else {
-                return bad("an import in a file out of range");
+            let name = r.string()?;
+            let Some(file) = files.iter().find(|f| f.name == name).and_then(|f| f.id) else {
+                return bad("an import in a file not in the namespace");
             };
             let start = r.u32()?;
             let end = r.u32()?;

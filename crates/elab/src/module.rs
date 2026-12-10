@@ -598,7 +598,14 @@ impl Elaborator {
             if self.options.check_cache.is_some() && self.session.journal.is_open() {
                 self.unit_changed();
             }
-            let (shadow, def_record) = {
+            // A component `collect` already failed (a name taken) is only
+            // reported, never checked: nothing to look up or record, and a
+            // record replayed would admit what a fresh check doesn't.
+            let failed_already =
+                (component.iter()).any(|&i| self.unit.module.items[i].status.failed());
+            let (shadow, def_record) = if failed_already {
+                (None, None)
+            } else {
                 let started = std::time::Instant::now();
                 let members: Vec<(usize, &Decl, &[Decl])> = (component.iter())
                     .map(|&i| (i, items[i].decl, items[i].equations))

@@ -168,7 +168,7 @@ use stitchwort_syntax::ast::Decl;
 
 /// Part of every list's key: a change to what a list holds, or to what
 /// the recorder records, bumps it.
-const SHADOW_FORMAT: u32 = 11;
+const SHADOW_FORMAT: u32 = 12;
 
 /// The prefix of a list's unit.
 pub const UNIT_PREFIX: &str = "sh.";
@@ -224,7 +224,15 @@ fn put_str(out: &mut Vec<u8>, s: &str) {
     out.extend_from_slice(s.as_bytes());
 }
 
-fn put_ask(out: &mut Vec<u8>, ask: &Ask) {
+/// Writes `ask`; a question about a file names it by its name in `files`
+/// (the module's files, by index), never by its index, which a file added
+/// to the namespace shifts.
+fn put_ask(out: &mut Vec<u8>, ask: &Ask, files: &[&str]) {
+    let by_file = |out: &mut Vec<u8>, tag: u8, file: usize, s: &str| {
+        out.push(tag);
+        put_str(out, files.get(file).copied().unwrap_or_default());
+        put_str(out, s);
+    };
     let (tag, text, n): (u8, &str, usize) = match ask {
         Ask::Key(s) => (0, s, 0),
         Ask::Followers(s) => (1, s, 0),
@@ -239,11 +247,11 @@ fn put_ask(out: &mut Vec<u8>, ask: &Ask) {
         }
         Ask::Extended(s) => (6, s, 0),
         Ask::HelperKey(s) => (7, s, 0),
-        Ask::Import(f, s) => (8, s, *f),
-        Ask::Wildcard(f, s) => (9, s, *f),
-        Ask::Renamed(f, s) => (10, s, *f),
-        Ask::ImportTable(f) => (11, "", *f),
-        Ask::Extenders(f) => (12, "", *f),
+        Ask::Import(f, s) => return by_file(out, 8, *f, s),
+        Ask::Wildcard(f, s) => return by_file(out, 9, *f, s),
+        Ask::Renamed(f, s) => return by_file(out, 10, *f, s),
+        Ask::ImportTable(f) => return by_file(out, 11, *f, ""),
+        Ask::Extenders(f) => return by_file(out, 12, *f, ""),
         Ask::Instance(i, h) => {
             out.push(13);
             put_str(out, i);
@@ -262,7 +270,7 @@ fn put_ask(out: &mut Vec<u8>, ask: &Ask) {
         }
         Ask::Scan => (18, "", 0),
         Ask::AbstractHomes => (19, "", 0),
-        Ask::Aliases(f) => (20, "", *f),
+        Ask::Aliases(f) => return by_file(out, 20, *f, ""),
         Ask::Made(k) => (21, k.as_str(), 0),
         Ask::Abilities => (22, "", 0),
         Ask::Skips(s) => (23, s, 0),
@@ -273,6 +281,13 @@ fn put_ask(out: &mut Vec<u8>, ask: &Ask) {
         Ask::Opaque => (28, "", 0),
         Ask::FieldNames(names) => (29, names, 0),
         Ask::BranchEquations(helpers) => (30, helpers, 0),
+        Ask::OwnInstance(interface, item) => {
+            out.push(31);
+            put_str(out, interface);
+            put_str(out, item);
+            return;
+        }
+        Ask::Declares(name) => (32, name, 0),
     };
     out.push(tag);
     out.extend_from_slice(&(n as u32).to_le_bytes());
@@ -303,11 +318,27 @@ impl Cursor<'_> {
     fn key(&mut self) -> Option<Key> {
         self.bytes(32)?.try_into().ok()
     }
-    fn ask(&mut self) -> Option<Ask> {
+    /// The next question; a file named that isn't in `files` now makes
+    /// the list unreadable, a miss.
+    fn ask(&mut self, files: &[&str]) -> Option<Ask> {
         let tag = self.u8()?;
         match tag {
             5 => return Some(Ask::Extensions(self.str()?, self.str()?)),
             13 => return Some(Ask::Instance(self.str()?, self.str()?)),
+            31 => return Some(Ask::OwnInstance(self.str()?, self.str()?)),
+            8..=12 | 20 => {
+                let name = self.str()?;
+                let f = files.iter().position(|n| *n == name)?;
+                let s = self.str()?;
+                return Some(match tag {
+                    8 => Ask::Import(f, s),
+                    9 => Ask::Wildcard(f, s),
+                    10 => Ask::Renamed(f, s),
+                    11 => Ask::ImportTable(f),
+                    12 => Ask::Extenders(f),
+                    _ => Ask::Aliases(f),
+                });
+            }
             17 => {
                 let t = self.u8()?;
                 return Some(Ask::Project(Question::from_parts(t, self.str()?)?));
@@ -324,17 +355,11 @@ impl Cursor<'_> {
             4 => Ask::Member(s),
             6 => Ask::Extended(s),
             7 => Ask::HelperKey(s),
-            8 => Ask::Import(n, s),
-            9 => Ask::Wildcard(n, s),
-            10 => Ask::Renamed(n, s),
-            11 => Ask::ImportTable(n),
-            12 => Ask::Extenders(n),
             14 => Ask::Def(s),
             15 => Ask::Data(s),
             16 => Ask::File(s),
             18 => Ask::Scan,
             19 => Ask::AbstractHomes,
-            20 => Ask::Aliases(n),
             21 => Ask::Made(s),
             22 => Ask::Abilities,
             23 => Ask::Skips(s),
@@ -345,6 +370,7 @@ impl Cursor<'_> {
             28 => Ask::Opaque,
             29 => Ask::FieldNames(s),
             30 => Ask::BranchEquations(s),
+            32 => Ask::Declares(s),
             _ => return None,
         })
     }
@@ -397,12 +423,12 @@ fn decode_kept(bytes: &[u8]) -> Vec<Vec<u8>> {
     if c.0.is_empty() { lists } else { Vec::new() }
 }
 
-fn encode(list: &List) -> Vec<u8> {
+fn encode(list: &List, files: &[&str]) -> Vec<u8> {
     let mut out = MAGIC.to_vec();
     out.extend_from_slice(&list.fingerprint);
     out.extend_from_slice(&(list.asked.len() as u32).to_le_bytes());
     for (ask, answer) in &list.asked {
-        put_ask(&mut out, ask);
+        put_ask(&mut out, ask, files);
         out.extend_from_slice(answer);
     }
     let sum = *blake3::hash(&out).as_bytes();
@@ -410,7 +436,7 @@ fn encode(list: &List) -> Vec<u8> {
     out
 }
 
-fn decode(bytes: &[u8]) -> Option<List> {
+fn decode(bytes: &[u8], files: &[&str]) -> Option<List> {
     let (body, sum) = bytes.split_at(bytes.len().checked_sub(32)?);
     if blake3::hash(body).as_bytes() != sum {
         return None;
@@ -423,7 +449,7 @@ fn decode(bytes: &[u8]) -> Option<List> {
     let n = c.u32()? as usize;
     let mut asked = Vec::with_capacity(n.min(1 << 16));
     for _ in 0..n {
-        let ask = c.ask()?;
+        let ask = c.ask(files)?;
         asked.push((ask, c.key()?));
     }
     c.0.is_empty().then_some(List { asked, fingerprint })
@@ -502,9 +528,11 @@ impl Elaborator {
         let kept: Vec<Vec<u8>> = (store.read(&unit, &key).as_deref())
             .map(decode_kept)
             .unwrap_or_default();
+        let files: Vec<&str> = module.files.iter().map(|f| f.name.as_str()).collect();
         let found: Vec<(List, &Vec<u8>)> = (kept.iter())
-            .filter_map(|bytes| Some((decode(bytes)?, bytes)))
+            .filter_map(|bytes| Some((decode(bytes, &files)?, bytes)))
             .collect();
+        drop(files);
         // Only a list that scanned needs it: it costs a pass over every
         // component checked so far.
         let coarse =
@@ -634,7 +662,11 @@ impl Elaborator {
         if list.asked.iter().any(|(a, _)| *a == Ask::Scan) {
             self.session.cache_stats.shadow_coarse += 1;
         }
-        let bytes = encode(&list);
+        let files: Vec<&str> = (self.unit.module.files.iter())
+            .map(|f| f.name.as_str())
+            .collect();
+        let bytes = encode(&list, &files);
+        drop(files);
         let hash = list_hash(&bytes);
         // The same list is there already: a write costs more than the rest.
         if pending.found.contains(&bytes) {
@@ -881,6 +913,8 @@ impl Elaborator {
                     &[u8::from(self.tables.helper_keys.contains_key(k.as_str()))][..],
                 ])
             }
+            Ask::OwnInstance(interface, item) => self.own_instance_answer(interface, item),
+            Ask::Declares(name) => self.declares_answer(name),
             _ => self.scope.answer(ask),
         }
     }
@@ -1397,18 +1431,42 @@ mod tests {
                 (Ask::Project(Question::Namespace("P.B".into())), [4; 32]),
                 (Ask::Scan, [5; 32]),
                 (Ask::Made("Std.List.map".into()), [6; 32]),
+                (
+                    Ask::OwnInstance("Std.DecEq".into(), "Colour".into()),
+                    [7; 32],
+                ),
+                (Ask::Declares("Colour.ext".into()), [8; 32]),
+                (Ask::Aliases(0), [10; 32]),
             ],
             fingerprint: [9; 32],
         };
-        let bytes = encode(&list);
-        let back = decode(&bytes).expect("decodes");
+        let files = ["a.sw", "m.sw", "z.sw"];
+        let bytes = encode(&list, &files);
+        let back = decode(&bytes, &files).expect("decodes");
         assert_eq!(back.asked, list.asked);
         assert_eq!(back.fingerprint, list.fingerprint);
         let mut corrupt = bytes.clone();
         corrupt[10] ^= 1;
         assert!(
-            decode(&corrupt).is_none(),
+            decode(&corrupt, &files).is_none(),
             "a checksum catches a flipped bit"
+        );
+    }
+
+    /// A question about a file follows the file's name (SW-6413): a file
+    /// added that sorts before it shifts its index, not what is asked.
+    #[test]
+    fn a_question_about_a_file_follows_its_name() {
+        let list = List {
+            asked: vec![(Ask::Import(2, "x".into()), [2; 32])],
+            fingerprint: [9; 32],
+        };
+        let bytes = encode(&list, &["m.sw", "n.sw", "z.sw"]);
+        let back = decode(&bytes, &["a.sw", "m.sw", "n.sw", "z.sw"]).expect("decodes");
+        assert_eq!(back.asked, vec![(Ask::Import(3, "x".into()), [2; 32])]);
+        assert!(
+            decode(&bytes, &["m.sw", "n.sw"]).is_none(),
+            "a file no longer in the namespace: no list"
         );
     }
 }
