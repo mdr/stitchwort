@@ -171,6 +171,7 @@ pub const OPTION_MAP: &str = "L-OPTION-MAP";
 pub const BOOL_COMPARE: &str = "L-BOOL-COMPARE";
 pub const IS_EMPTY: &str = "L-IS-EMPTY";
 pub const COMPREHENSION: &str = "L-COMPREHENSION";
+pub const ARROW_LIST: &str = "L-ARROW-LIST";
 pub const METHOD_SECTION: &str = "L-METHOD-SECTION";
 pub const COMPOSE: &str = "L-COMPOSE";
 pub const FOLD: &str = "L-FOLD";
@@ -410,6 +411,17 @@ pub const LINTS: &[Lint] = &[
         doc: "a `flatMap` whose lambda's body is a `map`, `flatMap` or `filterMap` over a \
               lambda is `[for p in xs, q in ys => e]`, with `if c` for a guard and `some p` \
               for a `match some`",
+    },
+    Lint {
+        name: "arrow-list",
+        code: ARROW_LIST,
+        level: Level::Hint,
+        class: FixClass::None,
+        looks: "definitions' and theorems' bodies, and tests",
+        fix: None,
+        doc: "a block reading a `List` with `let p <- xs` is usually clearer as a list \
+              comprehension: `let x <- xs; let y <- ys; if c then [r] else []` is `[for x in \
+              xs, y in ys, if c => r]`, and `let x <- xs; [r]` is `[for x in xs => r]`",
     },
     Lint {
         name: "method-section",
@@ -2300,6 +2312,66 @@ impl Elaborator {
         comprehension(expr, &is_library, &|e, b| self.is_ctor_expr(e, b))
     }
 
+    /// The block `expr` is, if it reads a `List` with `let p <- xs`: its
+    /// arrows in a row, the `let p := e` lines between them, and what its
+    /// last line is (`arrow-list`).
+    fn arrow_list(&self, expr: &Expr) -> Option<ArrowList> {
+        let mut found = ArrowList {
+            generators: 0,
+            guards: 0,
+            end: ArrowEnd::Other,
+            inner: Vec::new(),
+        };
+        let mut at = expr;
+        loop {
+            match at {
+                Expr::App(head, function)
+                    if let Expr::Field(_, field, _) = &**head
+                        && field.text == stitchwort_syntax::ast::BIND
+                        && self.field_is_library_def(field.span, "List.flatMap") =>
+                {
+                    let crate::lint_comprehension::Function::Plain { body, .. } =
+                        crate::lint_comprehension::function(function, &|e, b| {
+                            self.is_ctor_expr(e, b)
+                        })?
+                    else {
+                        return None;
+                    };
+                    if found.generators > 0 {
+                        found.inner.push(at as *const Expr);
+                    }
+                    found.generators += 1;
+                    at = body;
+                }
+                Expr::Let { body, .. } if found.generators > 0 => at = body,
+                _ => break,
+            }
+        }
+        if found.generators == 0 {
+            return None;
+        }
+        // `if c then rest else []` is a guard, as in a comprehension's
+        // lowering; a `[r]` left is the result.
+        while let Expr::If {
+            binder: None,
+            then,
+            otherwise,
+            ..
+        } = at
+            && matches!(&**otherwise, Expr::List(items, _) if items.is_empty())
+        {
+            found.guards += 1;
+            at = then;
+        }
+        if let Expr::List(items, _) = at
+            && let [item] = &items[..]
+            && !matches!(item, Expr::Spread(..))
+        {
+            found.end = ArrowEnd::Single;
+        }
+        Some(found)
+    }
+
     /// `"toSet"` or `"toMap"` if `name`, written here, is the library's
     /// `Set.fromList` or `Map.fromList`.
     fn list_conversion(&self, name: &str) -> Option<&'static str> {
@@ -2531,6 +2603,12 @@ impl Elaborator {
             {
                 covered.extend(nest.inner);
                 found.push(comprehension_diagnostic(expr.span(), nest.spread));
+            }
+            if !covered.contains(&(expr as *const Expr))
+                && let Some(arrow) = self.arrow_list(expr)
+            {
+                covered.extend(arrow.inner.iter().copied());
+                found.push(arrow_list_diagnostic(expr.span(), &arrow));
             }
             found.extend(self.expression_lints(expr, site));
             // `x in List.range a b` is a membership test of the list, which
@@ -4434,6 +4512,63 @@ fn range_diagnostic(span: Span, _start: &Expr, end: &Expr) -> Diagnostic {
             "`a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term \
          (docs/syntax.md, \"Ranges\"); the quick fix \"Write a range\" does it",
         )
+}
+
+/// A block that reads a `List` with `<-` (`arrow-list`).
+struct ArrowList {
+    generators: usize,
+    /// The `if c then … else []` around its last line.
+    guards: usize,
+    end: ArrowEnd,
+    /// The arrows after the first, which aren't reported again.
+    inner: Vec<*const Expr>,
+}
+
+enum ArrowEnd {
+    /// `[r]`: the comprehension's result is `r`.
+    Single,
+    /// Any other list: the comprehension's result is a spread of it.
+    Other,
+}
+
+/// The arrows lower to nested `List.flatMap`s and the comprehension's last
+/// generator to `List.map` or `List.filterMap`: equal by
+/// `List.mapIsFlatMap`, not by conversion, so the hint has no fix and shows
+/// the comprehension instead.
+fn arrow_list_diagnostic(span: Span, arrow: &ArrowList) -> Diagnostic {
+    let mut qualifiers: Vec<&str> = ["p in xs", "q in ys", "r in zs"]
+        .into_iter()
+        .take(arrow.generators.min(3))
+        .collect();
+    if arrow.generators > 3 {
+        qualifiers.push("…");
+    }
+    let guards = ["if c", "if d"];
+    qualifiers.extend(guards.iter().take(arrow.guards.min(2)));
+    if arrow.guards > 2 {
+        qualifiers.push("…");
+    }
+    let result = match arrow.end {
+        ArrowEnd::Single => "e",
+        ArrowEnd::Other => "..e",
+    };
+    let comprehension = format!("[for {} => {result}]", qualifiers.join(", "));
+    let d = Diagnostic::hint(
+        ARROW_LIST,
+        format!("this block reads a `List` with `<-`; a list comprehension says it directly: `{comprehension}`"),
+    )
+    .with_label(span, format!("could be `{comprehension}`"));
+    match arrow.end {
+        ArrowEnd::Single => d.with_note(
+            "each `let p <- xs` is a generator `p in xs`, each `if c then … else []` around the \
+             last line a guard `if c`, and the last line's single element `[e]` the result \
+             (docs/syntax.md, \"List comprehensions\")",
+        ),
+        ArrowEnd::Other => d.with_note(
+            "each `let p <- xs` is a generator `p in xs`, and the list the block ends with is \
+             joined in as a spread result, `=> ..e` (docs/syntax.md, \"List comprehensions\")",
+        ),
+    }
 }
 
 fn comprehension_diagnostic(span: Span, spread: bool) -> Diagnostic {

@@ -9,7 +9,7 @@
 //! §4.4, SW-6436): the definition its `flatMap` field is, called by name so
 //! the rest keeps its effects (D4028), or else the interface's method. A
 //! program's own `flatMap` that isn't its instance's is never called by an
-//! arrow, and a `List` stays an error that points at comprehensions.
+//! arrow.
 
 use stitchwort_syntax::Diagnostic;
 use stitchwort_syntax::ast::{BIND, BIND_OK, BIND_SOME, Expr, MatchKind, Name as AstName};
@@ -155,7 +155,8 @@ pub(crate) fn pure_rest_note(e: Diagnostic) -> Diagnostic {
 /// record whose field is a definition applied only to implicit arguments,
 /// as `Option.flatMap` at a row. So an instance written as a record literal
 /// and one built by `Monad.fromFlatMap Logged.pure Logged.flatMap …` both
-/// give the definition. `None` for a lambda, or an instance that doesn't
+/// give the definition, as does one eta-expanded, `xs k => List.flatMap xs
+/// k` (List's own). `None` for another lambda, or an instance that doesn't
 /// compute to a record (it can't fail to, once checked, but the arrow then
 /// just takes the method).
 fn field_definition(e: &Elaborator, instance: DefId, index: usize) -> Option<DefId> {
@@ -180,16 +181,30 @@ fn field_definition(e: &Elaborator, instance: DefId, index: usize) -> Option<Def
         field = force(&g, body.apply(&g, Value::var(level)).ok()?).ok()?;
         level += 1;
     }
-    match field {
-        Value::Neutral(Head::Def(id), spine)
-            if spine
-                .iter()
-                .all(|elim| matches!(elim, Elim::App(_, icit) if icit.is_implicit())) =>
-        {
-            Some(id)
-        }
-        _ => None,
+    // An eta-expanded definition, `xs k => List.flatMap xs k`, is the
+    // definition: its explicit parameters, passed straight on in order.
+    let mut passed = Vec::new();
+    while let Value::Lam(_, icit, body, _) = &field
+        && !icit.is_implicit()
+    {
+        field = force(&g, body.apply(&g, Value::var(level)).ok()?).ok()?;
+        passed.push(level);
+        level += 1;
     }
+    let Value::Neutral(Head::Def(id), spine) = field else {
+        return None;
+    };
+    let implicit = spine
+        .iter()
+        .take_while(|elim| matches!(elim, Elim::App(_, icit) if icit.is_implicit()))
+        .count();
+    let explicit = &spine[implicit..];
+    let eta = explicit.len() == passed.len()
+        && explicit.iter().zip(&passed).all(|(elim, level)| {
+            matches!(elim, Elim::App(arg, icit) if !icit.is_implicit()
+                && matches!(arg, Value::Neutral(Head::Var(l, ..), s) if l == level && s.is_empty()))
+        });
+    eta.then_some(id)
 }
 
 /// `E-BIND-END`: a block that reads a value of a type other than `Option`
@@ -241,32 +256,29 @@ pub(crate) fn foreign_wrapper(e: &Elaborator, field: &AstName) -> Option<Diagnos
     )
 }
 
-/// `E-BIND-TYPE`: the value after `<-` is `what` (such as "a `List`"), of
-/// no type `<-` reads: not one with a `Monad` instance, or a `List`. `named`
-/// says it is a named type, which could be given an instance.
+/// `E-BIND-TYPE`: the value after `<-` is `what` (such as "a `Tree`"), of
+/// no type `<-` reads, one without a `Monad` instance. `named` says it is a
+/// named type, which could be given an instance, or whose instance is
+/// declared with `Monad`, not imported here (as `List`'s is).
 pub(crate) fn not_bindable(
+    e: &Elaborator,
     field: &AstName,
     recv: &Expr,
     what: &str,
-    list: bool,
     named: bool,
 ) -> Diagnostic {
-    let message = if list {
-        format!(
-            "`<-` takes the value out of a type with a `Monad` instance other than `List`, such \
-             as an `Option` or a `Result`, and this is {what}"
-        )
-    } else {
-        format!(
-            "`<-` takes the value out of a type with a `Monad` instance, such as an `Option` or \
-             a `Result`, and this is {what}"
-        )
-    };
+    let message = format!(
+        "`<-` takes the value out of a type with a `Monad` instance, such as an `Option`, a \
+         `Result` or a `List`, and this is {what}"
+    );
     let d = Diagnostic::error("E-BIND-TYPE", message)
         .with_label(recv.span(), format!("this is {what}"))
         .with_label(field.span, "binds what a monad holds");
-    if list {
-        d.with_note("to go through a list's elements, write a comprehension: `[for x in xs => …]`")
+    if named && monad(e).is_none() {
+        d.with_note(
+            "`<-` reads such a value through its type's `Monad` instance, and `Monad` isn't \
+             imported here: add `import Std (Monad)`",
+        )
     } else if named {
         d.with_note(
             "to read it with `<-`, give its type a `Monad` instance (`Monad.fromFlatMap` builds \

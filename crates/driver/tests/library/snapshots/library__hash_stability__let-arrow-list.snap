@@ -1,0 +1,12 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.pairs 7bcbfbbf245cd0c92180d105519d4e29b0dac4de01480008d863c22cdc74e6c6
+Main.test "pairs" a673100f96d40672ad0c4d8c6bbda803a89b4088d219f210981aa020398ab605
+Main.pairsIsFlatMap 408e669757d5e8fd7e8f97623b9505a6d71b7b22e16dee60565fff6c90e55642
+Main.doubled 0424041825fb05925b7c37909de7888e87b41816984cd41192b2a015aa1bdb50
+Main.test "doubled" 223263719c5ccac144a7fe9f62c8772bd37115a0d71ea8db6c5f1d0c69bf1d21
+Main.positive 87fe71baf09acf5b386cc65ac07d8d125d6c1f5ae840a0d13cf903e3e3b28b6c
+Main.test "positive" e70bc23e559131513811d7a4a1a54c908822cdf8d402573d4cbb4534952068c3
+Main.test "positive, a zero fails" ea1b1c1ed6a4b689b000a72a261cb118dbd015fd636bd9814c7ce04bf1db5967

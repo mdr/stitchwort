@@ -120,7 +120,7 @@ fn call<'a>(expr: &'a Expr, is_library: &dyn Fn(ListFn, Head) -> bool) -> Option
 }
 
 /// What a generator's function gives.
-enum Function<'a> {
+pub(crate) enum Function<'a> {
     /// `x => body`, or `p => body` for a pattern.
     Plain { pattern: Span, body: &'a Expr },
     /// `match some | p if c => e`: the guard's condition, and `e`.
@@ -131,7 +131,10 @@ enum Function<'a> {
     },
 }
 
-fn function<'a>(function: &'a Expr, ctor: &dyn Fn(&Expr, Builtin) -> bool) -> Option<Function<'a>> {
+pub(crate) fn function<'a>(
+    function: &'a Expr,
+    ctor: &dyn Fn(&Expr, Builtin) -> bool,
+) -> Option<Function<'a>> {
     let Expr::Lam(names, body, _) = function else {
         return None;
     };
