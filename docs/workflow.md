@@ -327,6 +327,12 @@ failures with the last passing commit.
    -c task test:selected -- '<filterset>'` for an edited one. Both run `task test:features` and
    `cargo fmt --check`, then nextest as `test:quick` does, and logs a line
    to `dev/selector-log.tsv`.
+4. On any merge touching `crates/elab` or std, it also runs the cheap guard
+   tests that pin incidental detail (a held size, the files that may call an
+   accessor, the shape of bare body reads) and drifted unseen between 6 and
+   10 Dec 2026 (SW-6454), each as its own `task test:one` run:
+   `-E 'package(stitchwort-elab) & test(/held_size_is_bounded|unrecorded_accessors_are_called_only_from_listed_files|bare_body_reads_are_pinned/)'` and
+   `-E 'package(stitchwort-driver) & binary(proofs) & test(/eta_hold::|decision_search::/)'`.
 
 A batch's whole check is the 90 s selection plus `task audit:touched` for a
 proof lane's namespaces, and nothing else. **Push after each verified batch,
@@ -868,7 +874,9 @@ lanes' friction notes (about 180 entries, over 280 stated minutes).
     `STITCHWORT_DIFFERENTIAL_ONLY=<example>`, and that example has value
     definitions that exercise the changed rule.
 13. **Run tests through `task test:one -- -E '…'`**, which builds only the one
-    named binary; raw `cargo nextest run -E` builds every test target.
+    named binary; raw `cargo nextest run -E` builds every test target. Tests
+    run with `--release` (or `task test:one`): a debug build is slow and hits
+    debug-only assertions.
 14. **A foreground wait stays under 110 s** (the Bash tool moves longer ones to the background): `timeout 105` in the command (about
     110000 ms as the tool's `timeout` parameter).
 15. **Say that `task snap:hashes` builds a release profile** (`cargo nextest
