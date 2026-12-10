@@ -1,5 +1,5 @@
 {
-  "next": 6479,
+  "next": 6480,
   "tickets": [
     {
       "id": 47,
@@ -51285,6 +51285,22 @@
         "impact:medium"
       ],
       "epic": "performance",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6479,
+      "title": "Day 8 (AoC 2018 session) generic triangle-number and sqrt lemmas into std: partsBeforeFit/halfRootFits and threeBelowSquare (Day08.sw), partsBeforeFinds (Proofs/Correct.sw); move to Nat/Sqrt.sw or a triangle-number file and have Day 8 use them",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "std-library",
       "body": "",
       "created": "2026-12-10",
       "updated": "2026-12-10",
