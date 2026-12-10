@@ -42436,12 +42436,12 @@
     {
       "id": 5929,
       "title": "A repeat-name arm recursing on the first name isn't structural ([a, a, ..rest] => f [a, ..rest] fails termination; the guard form recursing on [b, ..rest] passes): guide line or termination fix",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5929",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5888 (Opus). Opus to judge; 20 min.\n\n10 Dec 11:47: Opus lane started (est. 30 min).",
+      "body": "From SW-5888 (Opus). Opus to judge; 20 min.\n\n10 Dec 11:47: Opus lane started (est. 30 min).\n\nLane (Opus, 10 Dec): reproduced (repeat form E-TERMINATION, guard form passes; a `let c := b` alias also fails). Chose (c): guide + syntax.md line. (a) would flip the proposal's 'first occurrence binds' (§2.1/2.6/2.7: goal display, navigation, L-GUARD-REPEAT's same-term fix, eq lemmas and hashes of examples whose bodies use the name); (b) is a kernel termination change (crates/core/src/termination.rs). Both left for Matt.",
       "created": "2026-12-04",
       "updated": "2026-12-10",
       "commits": []
