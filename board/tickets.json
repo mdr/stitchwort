@@ -50731,7 +50731,7 @@
     {
       "id": 6450,
       "title": "[Sonnet] Fix the 9 quick-tier failures Overmind's first rolling cycle since 6 Dec found on b54b20b57 (last pass ef76ccde1): held_size_is_bounded (216 > 208), unrecorded_accessors (lib.rs rows_unrecorded), bare_body_reads_are_pinned (cache/proof_record.rs 3, shadow.rs 2), fmt the_repository_sources_are_formatted (5 files), search_match open_abilities tier [] vs Main.thunkBool, extract generated_code_is_stable (dictionary.js), function_induct each_kind (countAbove/firstBig.induct) + calls_in_a_scrutinee (weave.induct, flaky 6 Dec), doc theorems_are_ranked (filterMapAgree). For each: find the commit, decide intended (update pin/bound/list with reason) or regression (fix, or stop and report)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6450",
       "labels": [
@@ -50739,7 +50739,7 @@
         "impact:high"
       ],
       "epic": "test-infra",
-      "body": "Also (cycle 1 apps-check, new): apps/whereabouts/src/Whereabouts/Hints/Proofs.sw has 20 errors, mostly E-UNKNOWN-FIELD `Rat` has no field `bits`, plus a J equation proof, a type mismatch, two byComputing E-REFL; file unchanged since 17 Nov, so std/elab changed under it. Fix the app (or the std change if it was a regression).\n\n10 Dec 18:41: Opus lane started (est. 45 min).",
+      "body": "Also (cycle 1 apps-check, new): apps/whereabouts/src/Whereabouts/Hints/Proofs.sw has 20 errors, mostly E-UNKNOWN-FIELD `Rat` has no field `bits`, plus a J equation proof, a type mismatch, two byComputing E-REFL; file unchanged since 17 Nov, so std/elab changed under it. Fix the app (or the std change if it was a regression).\n\n10 Dec 18:41: Opus lane started (est. 45 min).\n\n10 Dec 19:14: all 12 fixed on lane/SW-6450 (10 from the brief + eta_hold, decision_search). Regression fixed: search's reordered place matched eliminator lemmas concluding a bare goal (new Abort.ensureEqSome/Fail.ensureEqOk) — now refused like the other places. Held: metrics field boxed. Rest intended: guard lists/pins/snapshots updated with causes (D4004 Rat decimals for Whereabouts; SW-2693 ≤ printing; SW-6146 lifted proofs; SW-6444/6201 JS snapshots, 13 not 1).",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
