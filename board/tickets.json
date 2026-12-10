@@ -3850,7 +3850,7 @@
         "sev:minor"
       ],
       "epic": "syntax-language",
-      "body": "From the SW-1632 Opus review, 6 Nov 2026; same on main.\n\nAudit note (22 Nov): Audit 22 Nov: still plausible: examples/accept/field-defaults.sw covers named construction; no example covers a positional constructor call with a defaulted field. Not re-run.\n\nTriage (D3799, 2026-11-29): Positional constructor call doesn't fill a default. Size S. Evidence: probe: `type Mk = | Mark (id: Text) (size: Nat := 3)`; `Mark \"m\"` is E-CANNOT-INFER 'missing 1 argument(s)'; `Mark (id := \"m\")` checks (run)\n\nReproduced 7 Dec (bug batch 1): docs/syntax.md ~602 and field-defaults.sw say positional constructor calls give every explicit field by design; ticket asks for parity with defs. D3997.\n\nMatt 8 Dec: D3997 accepted: positional constructor calls fill trailing defaulted fields, as defs do; update syntax.md, guide, field-defaults.sw.\n\n10 Dec 18:29: Sonnet lane started (est. 25 min), with SW-6441.",
+      "body": "From the SW-1632 Opus review, 6 Nov 2026; same on main.\n\nAudit note (22 Nov): Audit 22 Nov: still plausible: examples/accept/field-defaults.sw covers named construction; no example covers a positional constructor call with a defaulted field. Not re-run.\n\nTriage (D3799, 2026-11-29): Positional constructor call doesn't fill a default. Size S. Evidence: probe: `type Mk = | Mark (id: Text) (size: Nat := 3)`; `Mark \"m\"` is E-CANNOT-INFER 'missing 1 argument(s)'; `Mark (id := \"m\")` checks (run)\n\nReproduced 7 Dec (bug batch 1): docs/syntax.md ~602 and field-defaults.sw say positional constructor calls give every explicit field by design; ticket asks for parity with defs. D3997.\n\nMatt 8 Dec: D3997 accepted: positional constructor calls fill trailing defaulted fields, as defs do; update syntax.md, guide, field-defaults.sw.\n\n10 Dec 18:29: Sonnet lane started (est. 25 min), with SW-6441.\n\nOrchestrator slip: pushed in a4e49da9f before this merge's verifier finished (it was running); result recorded when it lands.",
       "created": "2026-11-06",
       "updated": "2026-12-10",
       "commits": []
@@ -50656,7 +50656,7 @@
         "impact:low"
       ],
       "epic": "parser-proofs",
-      "body": "10 Dec 17:58: Sonnet lane started on Overmind (est. 60 min).",
+      "body": "10 Dec 17:58: Sonnet lane started on Overmind (est. 60 min).\n\nOrchestrator slip: pushed in a4e49da9f before this merge's verifier finished (it was running); result recorded when it lands.",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
