@@ -9,13 +9,15 @@
 //! name, `Map k v [ord := Nat.descending]`, and in an instance head is
 //! written as a variable, `Show (Map k v [ord := o])`, which matching fixes.
 
-use stitchwort_core::value::{conv, force};
-use stitchwort_core::{DataId, Icit, Term, Value};
-use stitchwort_syntax::Diagnostic;
-use stitchwort_syntax::ast::{Binder, Decl};
+use std::rc::Rc;
 
-use crate::Elaborator;
+use stitchwort_core::value::{conv, force};
+use stitchwort_core::{DataId, Icit, Name, ProofMark, Term, Value};
+use stitchwort_syntax::Diagnostic;
+use stitchwort_syntax::ast::{self, Binder, Decl, Expr};
+
 use crate::check::{Arg, Ctx, apply_args, check, implicit_arg};
+use crate::{Elaborator, Global};
 
 type Result<T> = std::result::Result<T, Diagnostic>;
 
@@ -183,6 +185,90 @@ pub(crate) fn data_app(cx: &mut Ctx, d: DataId, args: &[Arg]) -> Result<(Term, V
         Some(Arg::Named(name, _)) => Err(misplaced_named(cx, d, name)),
         _ => apply_args(cx, head, &args[next..]),
     }
+}
+
+/// A data type's name on its own where a type constructor is expected:
+/// `Option` for `a => Option a` (lawful-monad.md §1.5 item 2). `None` for
+/// anything else, including a type with `auto` parameters; elsewhere a
+/// missing argument is still `E-ARITY`. A type given some of its arguments,
+/// `Result e`, is `E-ARITY` here too: which argument is left open is said
+/// with a lambda, `a => Result a e`, since the last one isn't always the one
+/// meant.
+pub(crate) fn type_former(cx: &mut Ctx, expr: &Expr) -> Result<Option<(Term, Value)>> {
+    if !matches!(expr, Expr::Var(_) | Expr::App(..)) {
+        return Ok(None);
+    }
+    let (head, args) = crate::check::spine(expr);
+    let Expr::Var(name) = head else {
+        return Ok(None);
+    };
+    let name: &ast::Name = name;
+    if cx.lookup(&name.text).is_some() || cx.local(&name.text)?.is_some() {
+        return Ok(None);
+    }
+    let Some((Global::Data(d), _)) = cx.e.named(&name.text) else {
+        return Ok(None);
+    };
+    let d = *d;
+    let g = cx.g();
+    let data = g.data(d);
+    let all: Vec<(Name, Term)> = data
+        .params()
+        .iter()
+        .chain(data.indices())
+        .cloned()
+        .collect();
+    if data.auto_params().iter().any(|a| *a) || args.len() >= all.len() {
+        return Ok(None);
+    }
+    if !args.is_empty() {
+        let shown = data
+            .name()
+            .rsplit('.')
+            .next()
+            .unwrap_or(data.name())
+            .to_string();
+        let vars: Vec<String> = all.iter().map(|(x, _)| x.to_string()).collect();
+        return Err(cx
+            .error(
+                "E-ARITY",
+                format!("`{shown}` needs {} argument(s)", all.len()),
+                "a type constructor is expected here",
+            )
+            .with_note(format!(
+                "a type with some of its arguments isn't a type constructor; say which one is \
+                 left open with a lambda, as in `{} => {shown} {}`",
+                vars[0],
+                vars.join(" ")
+            )));
+    }
+    cx.e.note_name(name);
+    // The arguments, as the lambda's variables.
+    let mark = cx.mark();
+    let mut env = Vec::new();
+    let mut binders = Vec::new();
+    for (x, param_ty) in &all {
+        let ty = stitchwort_core::value::eval(&g, &env, param_ty)?;
+        binders.push((x.clone(), cx.quote_internal(&ty)?));
+        cx.bind_hidden(x.clone(), ty);
+        env.push(cx.last_var());
+    }
+    cx.reset(mark);
+    let open = binders.len();
+    let mut term = Term::data(d, (0..open).rev().map(Term::Var).collect());
+    let mut ty = Term::Sort(data.sort());
+    for (x, dom) in binders.into_iter().rev() {
+        ty = Term::Pi(
+            x.clone(),
+            Icit::Explicit,
+            Rc::new(dom),
+            Rc::new(ty),
+            ProofMark::Unknown,
+        );
+        term = Term::Lam(x, Icit::Explicit, Rc::new(term), ProofMark::Unknown);
+    }
+    let ty = cx.eval(&ty)?;
+    Ok(Some((term, ty)))
 }
 
 /// `E-INSTANCE-HEAD`: in an instance's type, a data type's `auto` parameter

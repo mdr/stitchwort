@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-INSTANCE-HEAD] Error: an instance of `Functor` is for a type name with one argument left open, like `Functor Option` or `Functor (a => Result a e)`; `Functor (a => List Nat)` isn't
+    ╭─[ reject/instance-head-type-constructor-constant.sw:10:10 ]
+    │
+ 10 │ instance constantFunctor: Functor (a => List Nat) := { map = xs g => xs }
+    │          ───────┬───────  
+    │                 ╰───────── an instance of `Functor` is for a type name with one argument left open, like `Functor Option` or `Functor (a => Result a e)`; `Functor (a => List Nat)` isn't
+    │ 
+    │ Note: the open argument is the lambda's variable, used once, as one argument of the type; the others are distinct variables, so two instances overlap exactly when they're for the same type name
+────╯

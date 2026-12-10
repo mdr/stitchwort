@@ -3123,6 +3123,20 @@ impl Elaborator {
             checked_indices.push((x, ty));
         }
         let sort = match sort {
+            // An interface over a type constructor holds polymorphic
+            // fields, so it's in `Type 1` (lawful-monad.md §4.5 item 1).
+            None if matches!(
+                decl,
+                Decl::Data {
+                    interface: true,
+                    ..
+                }
+            ) && checked
+                .first()
+                .is_some_and(|(_, ty)| crate::interfaces::is_type_former(ty)) =>
+            {
+                Sort::Type(1)
+            }
             None => Sort::Type(0),
             Some(e) => {
                 let mut cx = Ctx::new(self, e.span());

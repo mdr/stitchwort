@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-INTERFACE-SHAPE] Error: an interface over a type constructor has that one parameter, and is in `Type 1`: `interface Traverse (f: Type → Type) = { … }`
+   ╭─[ reject/interface-shape-type-constructor.sw:6:1 ]
+   │
+ 6 │ ╭─▶ interface Traverse (f: Type → Type) (g: Type → Type) = {
+   ┆ ┆   
+ 8 │ ├─▶ }
+   │ │       
+   │ ╰─────── an interface over a type constructor has that one parameter, and is in `Type 1`: `interface Traverse (f: Type → Type) = { … }`
+   │     
+   │     Note: its instances are found by the type name the constructor is about, and nothing would fix a later parameter
+───╯

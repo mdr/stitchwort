@@ -1,5 +1,24 @@
 -- Chapter 5: interfaces, instances, and what every type gets for free.
-import Std (Add, Eq, Field, Int, Iso, List, Nat, Neg, Ord, Rat, Set, Show, Sub, Text, Union, VectorSpace)
+import Std (
+  Add,
+  Eq,
+  Field,
+  Int,
+  Iso,
+  List,
+  Nat,
+  Neg,
+  Option,
+  Ord,
+  Rat,
+  Result,
+  Set,
+  Show,
+  Sub,
+  Text,
+  Union,
+  VectorSpace
+)
 
 -- begin derived
 type Suit = | Clubs | Diamonds | Hearts | Spades
@@ -120,6 +139,23 @@ instance Contents.instList [auto inner: Contents c item]: Contents (List c) item
 
 test "a list of hands holds cards" := howMany [hand, hand] == 4
 -- end determined-by-context
+
+-- begin type-constructor
+interface Container (f: Type → Type) = {
+  map: [a b: Type] → f a → (a → b) → f b,
+  mapId: ∀ [a: Type] (x: f a) => map x (y => y) = x
+}
+
+instance optionContainer: Container Option := { map = Option.map, mapId = match | None | Some _ => byComputing }
+
+instance resultContainer: Container (a => Result a e) :=
+  { map = Result.map, mapId = match | Ok _ | Err _ => byComputing }
+
+def addOne [f: Type → Type] [auto container: Container f] (x: f Nat): f Nat := Container.map x (n => n + 1)
+
+test "the same code on two containers" :=
+  addOne [f := Option] (Some 1) == Some 2 ∧ addOne [f := a => Result a Text] (Ok 1) == Ok 2
+-- end type-constructor
 
 -- begin custom-order
 def highestFirst (cards: List Card): List Card := cards.sortBy (a b => Ord.compare b.rank a.rank)
