@@ -193,6 +193,7 @@ pub const LITERAL_DIVISION: &str = "L-LITERAL-DIVISION";
 pub const LITERAL_ZERO_DIVISOR: &str = "L-LITERAL-ZERO-DIVISOR";
 pub const NUMERAL_WRAPS: &str = "L-NUMERAL-WRAPS";
 pub const NAT_ORDER: &str = "L-NAT-ORDER";
+pub const DECREASING_REDUNDANT: &str = "L-DECREASING-REDUNDANT";
 pub const GENERATOR_TO_LIST: &str = "L-GENERATOR-TO-LIST";
 pub const LAMBDA_BRACKETS: &str = "L-LAMBDA-BRACKETS";
 
@@ -683,6 +684,17 @@ pub const LINTS: &[Lint] = &[
               is `(a, b) => e`; the same term",
     },
     Lint {
+        name: "decreasing-redundant",
+        code: DECREASING_REDUNDANT,
+        level: Level::Hint,
+        class: FixClass::None,
+        looks: "`decreasing` definitions' recursive calls",
+        fix: None,
+        doc: "a recursive call's `[decreasing := proof]` that `auto` proves itself, from the guard \
+              or facts in scope. No fix: the proof `auto` finds is another term, so dropping the \
+              annotation changes the definition's hash",
+    },
+    Lint {
         name: "literal-division",
         code: LITERAL_DIVISION,
         level: Level::Warning,
@@ -975,6 +987,9 @@ pub(crate) struct LintFacts {
     /// make a proof, or one of their functions has a dependent type
     /// ([`note_composition`]).
     proof_compositions: stitchwort_core::collections::HashSet<Span>,
+    /// The proofs written as `[decreasing := proof]` that `auto` finds too
+    /// ([`crate::decreasing::note_given_proof`]).
+    decreasing_redundant: stitchwort_core::collections::HashSet<Span>,
     /// The spans of number groups whose type the `Nat` default chose, where a
     /// `/` of two whole numerals may have rounded down.
     nat_defaulted_groups: stitchwort_core::collections::HashSet<Span>,
@@ -1001,6 +1016,7 @@ enum Noted {
     Foldable(Span),
     Collection(Span),
     ProofComposition(Span),
+    DecreasingRedundant(Span),
     NatDefaultedGroup(Span),
     NumeralWraps(Span, Option<BigUint>),
 }
@@ -1040,6 +1056,9 @@ impl LintFacts {
                 }
                 Noted::ProofComposition(s) => {
                     self.proof_compositions.remove(&s);
+                }
+                Noted::DecreasingRedundant(s) => {
+                    self.decreasing_redundant.remove(&s);
                 }
                 Noted::NatDefaultedGroup(s) => {
                     self.nat_defaulted_groups.remove(&s);
@@ -1362,6 +1381,20 @@ impl Elaborator {
                     Noted::Collection,
                 );
             }
+        }
+    }
+
+    /// The `[decreasing := proof]` argument whose proof is written at `proof`
+    /// is one `auto` finds as well.
+    pub(crate) fn note_lint_decreasing_redundant(&self, proof: Span) {
+        if self.recording_facts() {
+            let facts = &mut self.goals.borrow_mut().lint_facts;
+            LintFacts::add(
+                &mut facts.decreasing_redundant,
+                &mut facts.log,
+                proof,
+                Noted::DecreasingRedundant,
+            );
         }
     }
 
@@ -2036,6 +2069,29 @@ impl Elaborator {
         let mut found = Vec::new();
         if let Some(d) = self.numeral_wraps(expr) {
             found.push(d);
+        }
+        if let Expr::NamedArg(name, value, _, stitchwort_syntax::ast::Bracket::Square) = expr
+            && &*name.text == "decreasing"
+            && self
+                .goals
+                .borrow()
+                .lint_facts
+                .decreasing_redundant
+                .contains(&value.span())
+        {
+            found.push(
+                Diagnostic::hint(
+                    DECREASING_REDUNDANT,
+                    "the checker proves this recursive call decreases itself: drop `[decreasing := …]`"
+                        .to_string(),
+                )
+                .with_label(expr.span(), "`auto` finds a proof of this")
+                .with_note(
+                    "the proof `auto` finds from the guard or facts in scope is another term than \
+                     the one written, so there is no quick fix: dropping the annotation changes \
+                     the definition's hash",
+                ),
+            );
         }
         match expr {
             Expr::If { cond, .. } => found.extend(self.nat_order_condition(cond)),

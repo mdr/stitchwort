@@ -5216,6 +5216,9 @@ fn named_arg(
     let Value::Pi(_, icit, dom, cod, _) = force(&cx.g(), ty.clone())? else {
         unreachable!("insert_until stops at the named implicit parameter");
     };
+    if icit == Icit::Auto {
+        crate::decreasing::note_given_proof(cx, name, value, &dom)?;
+    }
     let value = crate::lift::inside_proof(cx, &dom, |cx| check(cx, value, &dom))?;
     let value = crate::lift::lift_proof(cx, value, &dom)?;
     ty = cod.apply_lazy(&cx.g(), || eval(&cx.g(), &cx.env, &value))?;
