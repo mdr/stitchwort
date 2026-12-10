@@ -98,8 +98,10 @@ fn an_edit_elaborates_the_definition_and_its_readers() {
     assert_eq!(defs(&warm), (COMPONENTS - 3, 3, 3), "{warm:?}");
     assert_eq!((warm.proof_hits, warm.proof_misses), (0, 1), "{warm:?}");
     assert_verifies(&dir, &cache);
-    // And the undo replays everything: the records of both texts are kept.
+    // And the undo (without the namespace entry, which would be a hit on
+    // its own) replays everything: the records of both texts are kept.
     write_file(&dir, "src/P/A.sw", DEFS);
+    super::proof_records::drop_namespace_entries(&cache);
     let undone = checked(&dir, &cache);
     assert_eq!(defs(&undone), (COMPONENTS, 0, 0), "{undone:?}");
     assert_eq!(undone.proof_hits, 1, "{undone:?}");

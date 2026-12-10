@@ -31,6 +31,16 @@ pub(super) fn project(name: &str, text: &str) -> PathBuf {
     temp_project(name, &[("src/P/A.sw", text)])
 }
 
+/// Deletes the namespace entries in `cache`, so the next check of a text
+/// that has one is decided by the records alone.
+pub(super) fn drop_namespace_entries(cache: &Path) {
+    for entry in std::fs::read_dir(cache.join("check")).unwrap().flatten() {
+        if entry.file_name().to_string_lossy().contains("-ns.") {
+            std::fs::remove_file(entry.path()).unwrap();
+        }
+    }
+}
+
 /// [`fresh_and_cached`] without navigation, which proof records need.
 pub(super) fn checked(dir: &Path, cache: &Path) -> Stats {
     let source = Source::Project("p".to_string(), dir.to_path_buf());
@@ -141,8 +151,34 @@ fn undoing_an_edit_replays_the_records_from_before_it() {
     let warm = checked(&dir, &cache);
     assert_eq!(proofs(&warm), (3, 1, 1), "{warm:?}");
     write_file(&dir, "src/P/A.sw", PROOFS);
+    drop_namespace_entries(&cache);
     let undone = checked(&dir, &cache);
     assert_eq!(proofs(&undone), (4, 0, 0), "{undone:?}");
+    assert_verifies(&dir, &cache);
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cache);
+}
+
+/// An edit and its undo: the namespace's entry for the text before the edit
+/// is still there, so the undo is a whole-namespace hit and elaborates
+/// nothing (SW-6404: a unit keeps its newest few namespace entries).
+#[test]
+fn undoing_an_edit_is_a_whole_namespace_hit() {
+    let dir = project("undo-namespace", PROOFS);
+    let cache = temp_dir("undo-namespace-cache");
+    checked(&dir, &cache);
+    let edited = PROOFS.replace("double 2 = 4", "double 2 = 2 + 2");
+    write_file(&dir, "src/P/A.sw", &edited);
+    let warm = checked(&dir, &cache);
+    assert_eq!(warm.namespace_hits, 0, "{warm:?}");
+    write_file(&dir, "src/P/A.sw", PROOFS);
+    let undone = checked(&dir, &cache);
+    assert_eq!(
+        (undone.namespace_hits, undone.namespace_misses),
+        (1, 0),
+        "{undone:?}"
+    );
+    assert_eq!(proofs(&undone), (0, 0, 0), "{undone:?}");
     assert_verifies(&dir, &cache);
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&cache);
@@ -161,6 +197,7 @@ fn undoing_a_definition_edit_replays_every_proof() {
     let warm = checked(&dir, &cache);
     assert_eq!(proofs(&warm), (1, 3, 3), "{warm:?}");
     write_file(&dir, "src/P/A.sw", PROOFS);
+    drop_namespace_entries(&cache);
     let undone = checked(&dir, &cache);
     assert_eq!(proofs(&undone), (4, 0, 0), "{undone:?}");
     assert_verifies(&dir, &cache);

@@ -20,8 +20,13 @@
 //!   process id, a counter for the process and the thread's id, so writers
 //!   in one process don't share one either.
 //! - **Eviction (D283).** Writing an entry deletes the unit's other entries
-//!   for this build, but for a proof or definition record unit, whose
-//!   newest few are kept, one per key ([`PROOF_RECORDS_PER_UNIT`]); the first write of a
+//!   for this build, but for a project namespace unit (`ns.`) and a proof
+//!   or definition record or read list unit, whose newest few are kept, one
+//!   per key ([`KEPT_PER_UNIT`]), so an edit's undo finds the entry for
+//!   the text before it (a namespace's entry is looked up by its key, which
+//!   covers its text and its dependencies', so entries of one unit with
+//!   different keys never shadow one another, and an interface entry is
+//!   never on disk, so no companion can fall out of step); the first write of a
 //!   run deletes entries of other builds that are more than a day old
 //!   (two builds may share a project folder, hence the grace period),
 //!   except each unit's newest entry, which a later build may carry over.
@@ -290,8 +295,11 @@ impl Store for CheckCache {
     }
 }
 
-/// How many of a proof record unit's entries (`pr.`) a build keeps, and of
-/// a read list unit's (`sh.`): one per key, the newest by write time. A
+/// How many of a unit's entries a build keeps, for the units that keep
+/// more than one (proof and definition records, read lists, project
+/// namespaces): one per key, the newest by write time. Keeping three
+/// namespace entries makes an edit and its undo a whole-namespace hit, not
+/// a run of record replays (SW-6404). A
 /// component's record is filed under the read list its check wrote, and
 /// the answers on that list flip back and forth more often than a
 /// namespace's text does: an edit and its undo, a failed declaration below
@@ -301,23 +309,24 @@ impl Store for CheckCache {
 /// needs two; three cover two at once (a fill's two keys, then an edit and
 /// its undo), at up to three times the records' disk space (day 7 of AoC
 /// 2026: 75 KB a record on average, 1.4 MB at most; a list is a few KB).
-const PROOF_RECORDS_PER_UNIT: usize = 3;
+const KEPT_PER_UNIT: usize = 3;
 
 /// How many entries of `unit` a build keeps (D283: one, the newest, but for
-/// proof and definition records and read lists).
+/// project namespaces, proof and definition records and read lists).
 fn entries_kept(unit: &str) -> usize {
     use stitchwort_elab::cache::{
         DEF_RECORD_UNIT_PREFIX, PROOF_RECORD_UNIT_PREFIX, READ_LIST_UNIT_PREFIX,
     };
-    if [
-        PROOF_RECORD_UNIT_PREFIX,
-        DEF_RECORD_UNIT_PREFIX,
-        READ_LIST_UNIT_PREFIX,
-    ]
-    .iter()
-    .any(|p| unit.starts_with(p))
+    if unit.starts_with("ns.")
+        || [
+            PROOF_RECORD_UNIT_PREFIX,
+            DEF_RECORD_UNIT_PREFIX,
+            READ_LIST_UNIT_PREFIX,
+        ]
+        .iter()
+        .any(|p| unit.starts_with(p))
     {
-        PROOF_RECORDS_PER_UNIT
+        KEPT_PER_UNIT
     } else {
         1
     }
