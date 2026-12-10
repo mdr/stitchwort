@@ -41765,14 +41765,14 @@
     {
       "id": 5881,
       "title": "x == y vs x = y in a guard or if: different terms, only = gives the branches a fact; a lint or proving-guide line",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6065",
       "labels": [],
       "epic": "proof-automation",
       "body": "From SW-5877 (docs/proposals/non-linear-patterns.md). Finding 2. Sonnet, 20 min.",
       "created": "2026-12-04",
-      "updated": "2026-12-04",
+      "updated": "2026-12-10",
       "commits": []
     },
     {
@@ -44382,14 +44382,14 @@
     {
       "id": 6065,
       "title": "Hint: a [decreasing := …] the checker would prove itself from the guard is redundant (SW-6061 dropped ~50 by trial)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6065",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-6061's report, 5 Dec. Opus or Sonnet: needs the termination checker's own search run with the proof removed; mind cost. 30 min.",
+      "body": "From SW-6061's report, 5 Dec. Opus or Sonnet: needs the termination checker's own search run with the proof removed; mind cost. 30 min.\n\n10 Dec 16:57: Sonnet lane started with SW-5881 (est. 40 min), branch lane/SW-6065.",
       "created": "2026-12-05",
-      "updated": "2026-12-05",
+      "updated": "2026-12-10",
       "commits": []
     },
     {
