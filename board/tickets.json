@@ -50374,7 +50374,7 @@
     {
       "id": 6430,
       "title": "One shared 'forget since' helper for kernel rewinds: cache/mod.rs:5485 and cache/proof_record.rs:952 call forget_since without clearing the module's def notes (ModuleState::forget_defs, SW-6427); safe today only because neither records a def note before it can fail (found by SW-6427)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6430",
       "labels": [
@@ -50382,10 +50382,13 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "10 Dec 17:17: Sonnet lane started (est. 20 min).",
+      "body": "10 Dec 17:17: Sonnet lane started (est. 20 min).\n\nElaborator::forget_globals_since(mark) (forget_since + forget_defs) is the one way; rewind_globals and both cache undos call it. Verifier: kernel unit + projects parallel/check_cache subsets 83/83. Model result: Sonnet, worked, 17 min (est. 20)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "f038b1304",
+        "ae8dfa8d7"
+      ]
     },
     {
       "id": 6431,
