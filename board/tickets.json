@@ -44801,15 +44801,18 @@
     {
       "id": 6097,
       "title": "Hover: ⊆/⊇ (subset.rs) and operators whose dictionary is resolved late in specialise_operators may record no note_operator; check and fix like SW-6077",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6097",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-6077, 5 Dec. Sonnet, 20 min.\n\n10 Dec 11:10: Sonnet lane started (est. 25 min).",
+      "body": "From SW-6077, 5 Dec. Sonnet, 20 min.\n\n10 Dec 11:10: Sonnet lane started (est. 25 min).\n\nLate-resolved operators (literal defaulted later) showed the interface method; now the instance's function. ⊆/⊇ already show their description. Verifier: at:: + server hover + hash_stability examples 45/45. Model result: Sonnet, worked, 22 min (est. 25)",
       "created": "2026-12-05",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "08e367bf8",
+        "6c7ecc064"
+      ]
     },
     {
       "id": 6098,
