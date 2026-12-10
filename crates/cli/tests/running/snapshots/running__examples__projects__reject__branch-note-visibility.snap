@@ -9,11 +9,11 @@ expression: output
      │                                                                                           ─────┬─────  
      │                                                                                                ╰─────── `List.maxUniqueByResult state` and `Some state.fst` aren't equal
      │
-     ├─[ std/List/Toolkit.sw:967:62 ]
+     ├─[ std/List/Toolkit.sw:968:62 ]
      │
- 967 │ ╭─▶ def List.maxUniqueByResult (state: Pair a Bool): Option a := match state.snd with
+ 968 │ ╭─▶ def List.maxUniqueByResult (state: Pair a Bool): Option a := match state.snd with
      ┆ ┆   
- 969 │ ├─▶   | False => None
+ 970 │ ├─▶   | False => None
      │ │                       
      │ ╰─────────────────────── this `match`
      │     
