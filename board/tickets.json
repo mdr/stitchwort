@@ -48102,7 +48102,7 @@
     {
       "id": 6308,
       "title": "[Sonnet] Day 7 and the transport examples to T.iso + one VectorSpace line, once SW-6306 and SW-6307 land (docs/proposals/iso-transport.md; AoC session for aoc/)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -48110,11 +48110,13 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "Day 7 done in SW-6407 (c67b9b8e7). Left: examples/accept/derived-iso.sw and iso-transport-two-types.sw still use four instance lines; shorten to one.",
+      "body": "Day 7 done in SW-6407 (c67b9b8e7). Left: examples/accept/derived-iso.sw and iso-transport-two-types.sw still use four instance lines; shorten to one.\n\nExamples derived-iso, iso-transport-two-types drop Add/Sub/Neg lines; hashes re-recorded; examples 7/7, hash_stability examples pass.",
       "created": "2026-12-08",
       "updated": "2026-12-10",
       "commits": [
-        "c67b9b8e7"
+        "c67b9b8e7",
+        "fd21f30ad",
+        "e88ee97b3"
       ]
     },
     {
@@ -49872,17 +49874,20 @@
     {
       "id": 6406,
       "title": "[DeepSeek] --timings: print per-run totals of components elaborated and replayed from the cache (SW-6402 friction)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:feature"
       ],
       "epic": "performance",
-      "body": "Started 02:40 on DeepSeek with SW-6308's examples, est. 30 min.",
+      "body": "Started 02:40 on DeepSeek with SW-6308's examples, est. 30 min.\n\ncheck --timings ends with 'components: N elaborated, M from the cache' (a whole cached namespace counts once). Verifier: timings tests 4/4. Model result: DeepSeek, worked, 25 min with SW-6308 (est. 30)",
       "created": "2026-12-09",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "1a791e8af",
+        "e88ee97b3"
+      ]
     },
     {
       "id": 6407,
@@ -49988,15 +49993,15 @@
     {
       "id": 6413,
       "title": "[Opus] Check cache correctness fixes from SW-6412 review: (1) deriving reads the module's other declarations unrecorded (item_declares_instance, declares_ext, declares_index_name): add OwnInstance/Declares questions, bump SHADOW_FORMAT; (7) import questions name a file by index, carry the file name; (8) a component collect already failed can be replayed: skip records then; (5) a refused proof record isn't fully undone: compute order first, admit statements last; (6) SW-6405 helper loop: break not continue, three-helper test. docs/reviews/SW-6412-check-cache-records-review.md",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6413",
       "labels": [
         "kind:bug",
         "impact:high"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started on Opus, est. 60 min.",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
