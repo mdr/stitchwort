@@ -50486,7 +50486,7 @@
     {
       "id": 6436,
       "title": "[Opus] Functor/Monad stage 4: let p <- e through the Monad interface, calling the instance's definition by name; hashes unchanged; let-arrow-effectful.sw still checks; one effectful <- on a program's own type (waits on D4028)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6436",
       "labels": [
@@ -50494,10 +50494,13 @@
         "impact:high"
       ],
       "epic": "std-library",
-      "body": "D4028 yes (Matt, 10 Dec 16:17, page): <- calls the instance's flatMap by name for any instance whose flatMap is row-polymorphic, std's or a program's. D4027 yes (same time): Functor/Monad stay pure.\n\n10 Dec 16:38: Opus lane started (est. 45 min).\n\nD4029 (List rule: keep <- on List an error pointing at comprehensions, rec yes) on the page.",
+      "body": "D4028 yes (Matt, 10 Dec 16:17, page): <- calls the instance's flatMap by name for any instance whose flatMap is row-polymorphic, std's or a program's. D4027 yes (same time): Functor/Monad stay pure.\n\n10 Dec 16:38: Opus lane started (est. 45 min).\n\nD4029 (List rule: keep <- on List an error pointing at comprehensions, rec yes) on the page.\n\nRule: Option/Result unchanged (same terms, no Monad load); other data types with a Monad instance call the instance's flatMap definition by name with a fresh row (D4028), incl. fromFlatMap instances; lambda field or a dictionary in scope → Monad.flatMap with the pure field (effectful rest E-ABILITY with a note); List and no instance → E-BIND-TYPE (List kept pending D4029). Hashes: no existing entry moved. Tour page web/guide/54-own-monad.sw. Verifier: 95/97 with SW-6065 in the batch; both failures are L-DECREASING-REDUNDANT on four examples (one a false positive on [decreasing := ?]) → back to SW-6065's lane. Model result: Opus, worked, 37 min (est. 45)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "b2bf339da",
+        "cb9560c82"
+      ]
     },
     {
       "id": 6437,
