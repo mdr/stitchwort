@@ -38646,15 +38646,18 @@
     {
       "id": 5655,
       "title": "Hint: drop .toList on a NonEmptyList comprehension generator source",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6064",
       "labels": [],
       "epic": "diagnostics",
-      "body": "Found by SW-5653: x in xs.toList with xs a NonEmptyList can drop .toList; same term.",
+      "body": "Found by SW-5653: x in xs.toList with xs a NonEmptyList can drop .toList; same term.\n\nL-GENERATOR-TO-LIST, same-term fix. Model result: see SW-6064 (batch)",
       "created": "2026-12-03",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "6a3e9a4ac",
+        "3fab10edf"
+      ]
     },
     {
       "id": 5656,
@@ -40088,15 +40091,19 @@
     {
       "id": 5758,
       "title": "Lint hint with quick fix: redundant brackets round a lambda's tuple pattern, ((a, b)) => e → (a, b) => e (same term, hashes kept); update docs/syntax.md L-UNUSED-PATTERN example",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6064",
       "labels": [],
       "epic": "diagnostics",
-      "body": "Requested by Matt via the AoC 2018 session, 3 Dec: about 65 double forms in aoc/ (grep '\\(\\(\\([a-z][^()]*\\)\\) =>'), plus bare ones in proofs. The AoC session is converting Matt's days (2018 1-6, 2026 1-3) by hand. Same term confirmed: day 3 tests ran from cache after the change (3b59bed30). DeepSeek/Sonnet, 30 min.",
+      "body": "Requested by Matt via the AoC 2018 session, 3 Dec: about 65 double forms in aoc/ (grep '\\(\\(\\([a-z][^()]*\\)\\) =>'), plus bare ones in proofs. The AoC session is converting Matt's days (2018 1-6, 2026 1-3) by hand. Same term confirmed: day 3 tests ran from cache after the change (3b59bed30). DeepSeek/Sonnet, 30 min.\n\nL-LAMBDA-BRACKETS, same-term fix (lower/binding.rs keeps the outer brackets' span on %arg). Model result: see SW-6064 (batch)",
       "created": "2026-12-03",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "b851e1a88",
+        "3fab10edf",
+        "4100f825f"
+      ]
     },
     {
       "id": 5759,
@@ -44369,15 +44376,18 @@
     {
       "id": 6064,
       "title": "Lint hint: a guard written Nat.leq a b = True/False suggests a ≤ b / b < a (9 commits since 20 Nov added one)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6064",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-6061's report, 5 Dec. Sonnet, 25 min.\n\n10 Dec 16:13: Sonnet lane started for the batch SW-6064, SW-6069, SW-5758, SW-5655 (est. 40 min), branch lane/SW-6064.",
+      "body": "From SW-6061's report, 5 Dec. Sonnet, 25 min.\n\n10 Dec 16:13: Sonnet lane started for the batch SW-6064, SW-6069, SW-5758, SW-5655 (est. 40 min), branch lane/SW-6064.\n\nL-NAT-ORDER, hint, no fix (a ≤ b decided by a different instance: not the same term). Batch verifier 463/468: two lint-list snapshots accepted, three lints:: tests fixed by the lane (inputs drop the redundant brackets, 4100f825f); recheck 38/38. Model result: Sonnet, needed fixes (three lint unit tests it didn't run), ~45 min for 4 tickets (est. 40)",
       "created": "2026-12-05",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "ddc17c116",
+        "3fab10edf"
+      ]
     },
     {
       "id": 6065,
@@ -44438,15 +44448,18 @@
     {
       "id": 6069,
       "title": "L-MEMBERSHIP: suggest x ∈ xs for NonEmptyList.Mem x xs too (same term, hashes keep); then switch omega-ord-facts, readings-comparisons and 2020 day 9 Proofs/Part2.sw:91",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6064",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-6018's report, 5 Dec. DeepSeek, 20 min.",
+      "body": "From SW-6018's report, 5 Dec. DeepSeek, 20 min.\n\nL-MEMBERSHIP for NonEmptyList.Mem, same-term fix. Sweep later: omega-ord-facts.sw, readings-comparisons.sw, Year2020 Day09 Proofs/Part2.sw:91. Model result: see SW-6064 (batch)",
       "created": "2026-12-05",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "16a009645",
+        "3fab10edf"
+      ]
     },
     {
       "id": 6070,
