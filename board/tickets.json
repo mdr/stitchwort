@@ -50386,7 +50386,7 @@
     {
       "id": 6432,
       "title": "[Opus] Functor/Monad stage 0: interfaces over a type constructor (f: Type → Type) in the elaborator: header rule, instance heads as lambdas and bare names, lookup by head, superclass check, errors (lawful-monad.md §6; D3961)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6432",
       "labels": [
@@ -50394,10 +50394,13 @@
         "impact:high"
       ],
       "epic": "std-library",
-      "body": "10 Dec 14:49: Opus lane started (est. 45 min; lawful-monad.md's own 60, past actuals ~0.3x).",
+      "body": "10 Dec 14:49: Opus lane started (est. 45 min; lawful-monad.md's own 60, past actuals ~0.3x).\n\nOrchestrator's calls (left open by the note): Functor (Result e) refused with E-ARITY + note (Result a e is value-first, lawful-monad.md §1.5); type constructor means exactly Type → Type; bare names become constructors only where one is expected; lookup unifies instance and goal lambdas (no cache row change). Verifier: hash_stability + examples:: + elaboration interface/instance + guide 60/60. Model result: Opus, worked, 30 min (est. 45)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "f02bb43b9",
+        "a7ffb3d83"
+      ]
     },
     {
       "id": 6433,
