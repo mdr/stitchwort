@@ -50725,15 +50725,15 @@
     {
       "id": 6449,
       "title": "foldRight doesn't reduce on a cons (std defines it as foldLeft over the reversed list), so L-FOLD's foldRight suggestion breaks proofs that compute through the cons case: 9 of SW-6444's 15 kept sites. Either make List.foldRight structural (term change; check natives/pins) or add a foldRightCons equation rewrite/simp find; then L-FOLD's foldRight advice stops costing proofs. Same for sumBy/flatMap cons rules used by rewrite (Doc proofs)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6449",
       "labels": [
         "kind:improvement",
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "10 Dec 19:14: Opus lane started (est. 40 min).",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
