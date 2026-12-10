@@ -50402,7 +50402,7 @@
     {
       "id": 6433,
       "title": "[Sonnet] Functor/Monad stage 1: std Functor, Monad, instances for Option, Result, List with law proofs and API docs (lawful-monad.md §6; effectful-monad.md: receiver-first fields using std's own functions)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6433",
       "labels": [
