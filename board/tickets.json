@@ -11813,7 +11813,7 @@
         "state:confirmed"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-2703 (10 Nov 2026), docs/proposals/decidable-record.md.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): match on d.does E-MATCH-MOTIVE Size M. Evidence: No commit names it\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-2708.sw` Saw: [E-MATCH-MOTIVE] generalising this `match`'s scrutinee makes its type ill-formed ... Note 2: type mismatch Expected: generalise d through eta when the match generalises d.holds, so the match works Note: Goal mentions d.sound; matching d.holds reproduces the motive failure.\n\nProbe (SW-2708.sw):\n\n```\n-- SW-2708: a match on d.holds (was d.does) while the goal mentions d.sound.\ntheorem sameSound ∀ [p: Prop] (d: Decidable p) (x y: d.holds = True):\n    d.sound x = d.sound y :=\n  match e: d.holds with\n    | True => ?\n    | False => ?\n```\n\nReproduced 7 Dec (bug batch 3): generalising d.holds retypes x to z = True while d.sound x needs d.holds = True. Options: match keeping e: d.holds = z and rewrite x; abstract only well-typed occurrences; keep the error with the helper note. Needs Opus (matching.rs generalised/Read).\n\n10 Dec 10:35: Opus lane started (est. 45 min).\n\nCarrier meets d.sound/d.complete as accessor calls, as a third attempt (earlier matches unchanged). Verifier: hash_stability, std unreachable arms, examples:: 37/37. Finding filed SW-6421. Model result: Opus, worked, 30 min (est. 45)",
+      "body": "From SW-2703 (10 Nov 2026), docs/proposals/decidable-record.md.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): match on d.does E-MATCH-MOTIVE Size M. Evidence: No commit names it\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-2708.sw` Saw: [E-MATCH-MOTIVE] generalising this `match`'s scrutinee makes its type ill-formed ... Note 2: type mismatch Expected: generalise d through eta when the match generalises d.holds, so the match works Note: Goal mentions d.sound; matching d.holds reproduces the motive failure.\n\nProbe (SW-2708.sw):\n\n```\n-- SW-2708: a match on d.holds (was d.does) while the goal mentions d.sound.\ntheorem sameSound ∀ [p: Prop] (d: Decidable p) (x y: d.holds = True):\n    d.sound x = d.sound y :=\n  match e: d.holds with\n    | True => ?\n    | False => ?\n```\n\nReproduced 7 Dec (bug batch 3): generalising d.holds retypes x to z = True while d.sound x needs d.holds = True. Options: match keeping e: d.holds = z and rewrite x; abstract only well-typed occurrences; keep the error with the helper note. Needs Opus (matching.rs generalised/Read).\n\n10 Dec 09:46: Opus lane started (est. 45 min).\n\nCarrier meets d.sound/d.complete as accessor calls, as a third attempt (earlier matches unchanged). Verifier: hash_stability, std unreachable arms, examples:: 37/37. Finding filed SW-6421. Model result: Opus, worked, 30 min (est. 45)",
       "created": "2026-11-10",
       "updated": "2026-12-10",
       "commits": [
@@ -38984,7 +38984,7 @@
       "where": ".claude/worktrees/SW-5680",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5634 (finding 2). Either both chunked or both refused; prefer chunked (accept more).\n\n10 Dec 12:10: Opus lane started (est. 30 min).",
+      "body": "From SW-5634 (finding 2). Either both chunked or both refused; prefer chunked (accept more).\n\n10 Dec 10:18: Opus lane started (est. 30 min).",
       "created": "2026-12-03",
       "updated": "2026-12-10",
       "commits": []
@@ -39552,7 +39552,7 @@
       "where": ".claude/worktrees/SW-5721",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5661 (Fable). Repro: def r2 (h0: Box Bool = Box Nat): Nat := okBool (MkBox 3) (byFacts). Sonnet, 30 min.\n\n10 Dec 11:35: Opus lane started (est. 30 min); orchestrator's call: byFacts is a core tactic (D2506).\n\nVerifier: hash_stability + examples:: 36/36. Findings SW-6422, SW-6423. Model result: Opus, worked, 10 min (est. 30)",
+      "body": "From SW-5661 (Fable). Repro: def r2 (h0: Box Bool = Box Nat): Nat := okBool (MkBox 3) (byFacts). Sonnet, 30 min.\n\n10 Dec 10:12: Opus lane started (est. 30 min); orchestrator's call: byFacts is a core tactic (D2506).\n\nVerifier: hash_stability + examples:: 36/36. Findings SW-6422, SW-6423. Model result: Opus, worked, 10 min (est. 30)",
       "created": "2026-12-03",
       "updated": "2026-12-10",
       "commits": [
@@ -48767,7 +48767,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "10 Dec 09:05: Sonnet lane started (est. 30 min).\n\nVerifier: doc_links::, std_dir:: pass; 3 std_library failures predate this (SW-6420). Model result: Sonnet, worked, 13 min (est. 30)",
+      "body": "10 Dec 08:57: Sonnet lane started (est. 30 min).\n\nVerifier: doc_links::, std_dir:: pass; 3 std_library failures predate this (SW-6420). Model result: Sonnet, worked, 13 min (est. 30)",
       "created": "2026-12-08",
       "updated": "2026-12-10",
       "commits": [
@@ -50069,7 +50069,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "10 Dec 08:50: Opus lane started (est. 40 min); orchestrator's call: Matt asked for backlog bugs and fixes today.\n\nVerifier: core it 488/489 (recursion guard failure predates this, filed), soundness examples pass, 23 check_cache proof_records pass, day 7 verify-cache 923 agree 0 differ. Model result: Opus, worked, 7 min (est. 40)",
+      "body": "10 Dec 08:40: Opus lane started (est. 40 min); orchestrator's call: Matt asked for backlog bugs and fixes today.\n\nVerifier: core it 488/489 (recursion guard failure predates this, filed), soundness examples pass, 23 check_cache proof_records pass, day 7 verify-cache 923 agree 0 differ. Model result: Opus, worked, 7 min (est. 40)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": [
