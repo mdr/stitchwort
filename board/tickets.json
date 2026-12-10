@@ -1,5 +1,5 @@
 {
-  "next": 6466,
+  "next": 6468,
   "tickets": [
     {
       "id": 47,
@@ -51010,7 +51010,7 @@
     {
       "id": 6464,
       "title": "[Fable] Paper: knot-tied (self-referential) infinite streams, Haskell-style s = seed ++ f s, as in AoC 2026 day 8: revisit D3771 and the streams notes; compare a std combinator (Stream.fromEarlier), kernel coinduction with guardedness, sized/clocked types, Scala LazyList, Idris codata, Lean 4, a Partial-ability stream, runtime laziness; per option: day 8 accepted?, user's proof, equality/axioms, kernel/soundness, run-time cost, position access at 10^14; end state; D questions on the page (Matt, via the AoC session, 10 Dec)",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": ".claude/worktrees/SW-6464",
       "labels": [
@@ -51018,10 +51018,13 @@
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "10 Dec 19:57: Fable paper lane started (est. 60 min).",
+      "body": "10 Dec 19:57: Fable paper lane started (est. 60 min).\n\nNote docs/proposals/knot-streams.md + probe Probe/Knot.sw (7 tests, axioms Quot.sound only). D4031-D4033 on the page. Findings: Quot.funext for proof-argument functions; Eq.cong result inference; decreasing under a lambda; prepend/joined. Model result: Fable, worked, 12 min (est. 60)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "677f2a602",
+        "eaa161b36"
+      ]
     },
     {
       "id": 6465,
@@ -51034,6 +51037,38 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6466,
+      "title": "Elaborator: Eq.cong can't infer its result type for k => ((x: p) => k { proof = x }) (reports 'expected _b' until given [b := p → a]), and the message doesn't suggest the cause (SW-6464 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6467,
+      "title": "decreasing refuses a recursive call under a lambda passed to a callback (fromEarlier's shape): would make such combinators one-liners instead of fuel + irrelevance proof (SW-6464 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
       "body": "",
       "created": "2026-12-10",
       "updated": "2026-12-10",
