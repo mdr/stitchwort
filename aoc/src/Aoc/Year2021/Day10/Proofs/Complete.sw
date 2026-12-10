@@ -96,9 +96,7 @@ theorem declinesTokenEnd: Parse.Declines token [] :=
               (Both byComputing (Both byComputing (Both byComputing (Both byComputing byComputing)))))))))
 
 --| The rounds of `many token` on a line of these tokens: a token each.
-def tokenSteps: List Token → List (List Char, Token)
-  | [] => []
-  | [which, ..more] => [([which.char], which), ..tokenSteps more]
+def tokenSteps (tokens: List Token): List (List Char, Token) := tokens.map (which => ([which.char], which))
 
 theorem joinTokenSteps ∀ (tokens: List Token): Parse.joinReads (tokenSteps tokens) = tokens.map Token.char :=
   match tokens with
