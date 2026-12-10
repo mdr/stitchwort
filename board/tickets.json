@@ -39505,17 +39505,20 @@
     {
       "id": 5717,
       "title": "A new type in a recursive group is E-AMBIGUOUS ('Neg could mean Neg or Neg.Neg'), even legal type Rose = new (List Wrap2)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5717",
       "labels": [
         "kind:bug"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-5687 kernel audit (docs/reviews/SW-5687-kernel-audit-dec.md; probes in docs/reviews/SW-5687-probes/). F4. Sonnet, 30-45 min.\n\n10 Dec 21:11: Sonnet lane (est. 30 min).",
+      "body": "From SW-5687 kernel audit (docs/reviews/SW-5687-kernel-audit-dec.md; probes in docs/reviews/SW-5687-probes/). F4. Sonnet, 30-45 min.\n\n10 Dec 21:11: Sonnet lane (est. 30 min).\n\nCause: during a group's declaration the new type's T.T constructor is still Unchecked, so type_and_constructor missed the pair and E-AMBIGUOUS came out. Fix in scope.rs (8 lines); kernel unchanged, non-positive groups now E-POSITIVITY. Examples new-type-in-group(-negative). Verifier 109/109. Model result: Sonnet, worked, 42 min (est. 30)",
       "created": "2026-12-03",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "c3e5bd654",
+        "d99d18651"
+      ]
     },
     {
       "id": 5718,
@@ -50913,7 +50916,7 @@
     {
       "id": 6457,
       "title": "[Opus] Search: should the pure (filtered) tier ever match a lemma through an ability row (premises like k: () → {Abort} b)? SW-6450 fixed the eliminator case only; look at the general rule",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6457",
       "labels": [
@@ -50921,10 +50924,13 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "10 Dec 21:11: Opus lane (est. 35 min).",
+      "body": "10 Dec 21:11: Opus lane (est. 35 min).\n\nPure tier refuses a match making a written arrow's result perform an ability (D3765 intent); own empty row and whole effectful arrow for a hole still allowed. '() → ?a' 420 → 165 results; 9 other patterns unchanged. Findings SW-6474, SW-6475. Verifier 109/109. Model result: Opus, worked, 23 min (est. 35)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "fbafcd47c",
+        "f230080bb"
+      ]
     },
     {
       "id": 6458,
@@ -51117,7 +51123,7 @@
     {
       "id": 6468,
       "title": "[Sonnet] Debug builds: extraction panics at the debug_assert in crates/core/src/registry.rs:785, 'compiler code uses the library built-in List.foldRight before its file loads', for every example, before the snapshot loop; hidden because tests run --release. Likely from SW-6449 (List.foldRight became a built-in with a run body): the JS backend (or the run-body setup) refers to it before List/Toolkit loads. Fix the load order (note the use so the file loads, as other library built-ins do) rather than the assertion, unless the assertion is wrong; a debug-build test showing it (found by Overmind's SW-6455 lane)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "overmind:lane/SW-6468",
       "labels": [
@@ -51125,10 +51131,13 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "10 Dec 20:34: Sonnet lane on Overmind (est. 30 min).\n\nAlso seen by SW-6309's lane: debug CLI panics with the same message in replay_core on --std and project checks (tools/fmt).",
+      "body": "10 Dec 20:34: Sonnet lane on Overmind (est. 30 min).\n\nAlso seen by SW-6309's lane: debug CLI panics with the same message in replay_core on --std and project checks (tools/fmt).\n\nCause: SW-6449's replay check used registry().def(ListFoldRight), which debug-asserts its file loaded; now is_def. Release unaffected. Finding SW-6473. Verifier: check_cache 215/220, the 5 shadow:: failures pre-date it (SW-6476). Model result: Sonnet (Overmind), worked, 58 min (est. 30)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "b279f836a",
+        "1681acccc"
+      ]
     },
     {
       "id": 6469,
