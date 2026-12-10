@@ -15,6 +15,6 @@ def pairs (numbers: List Nat): List (Nat, Nat) :=
   numbers.flatMap (a => numbers.filterMap (b => if a < b then Some (a, b) else None))
 
 def ordered (numbers: List (Nat, Nat)): List (Nat, Nat) :=
-  numbers.flatMap (((i, x)) => numbers.filterMap (match some | (j, y) if i != j => (x, y)))
+  numbers.flatMap ((i, x) => numbers.filterMap (match some | (j, y) if i != j => (x, y)))
 
 def doubled (numbers: List Nat): List Nat := numbers.map (n => n * 2)
