@@ -263,6 +263,20 @@ impl ModuleState {
         self.item_defs.entry(item).or_default().push(id);
     }
 
+    /// Forgets the definitions from `from` up to `to`, which the kernel
+    /// just forgot (`Elaborator::rewind_globals`): a later pass over an
+    /// item's definitions would otherwise index past the environment's end,
+    /// or, once the id is taken again, read another item's definition.
+    pub fn forget_defs(&mut self, from: usize, to: usize) {
+        for id in from..to {
+            if let Some(item) = self.def_items.remove(&DefId(id))
+                && let Some(defs) = self.item_defs.get_mut(&item)
+            {
+                defs.retain(|d| d.0 < from);
+            }
+        }
+    }
+
     /// Whether `item` is in the component being checked.
     pub fn in_current(&self, item: usize) -> bool {
         self.current.contains(&item)
