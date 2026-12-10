@@ -30,7 +30,7 @@ type Extension = { letters: List Char, step: Nat }
 def Extension.start (seed: List Char): Extension := { letters = seed, step = 1 }
 
 def Extension.copied (extension: Extension): List Char :=
-  extension.letters.drop (extension.step - 1) |> .take extension.step |> .reverse
+  extension.letters.slice (extension.step - 1) (2 * extension.step - 1) |> .reverse
 
 def Extension.next (extension: Extension): Extension :=
   { letters = extension.letters ++ extension.copied, step = extension.step + 1 }
@@ -39,12 +39,7 @@ theorem Extension.copiesSome ∀ (extension: Extension)
     (started: 1 ≤ extension.step)
     (within: extension.step ≤ extension.letters.length):
     1 ≤ extension.copied.length :=
-  let rest := extension.letters.drop (extension.step - 1)
-  let dropped: extension.step - 1 + rest.length = extension.letters.length :=
-    List.lengthDrop extension.letters (extension.step - 1) (arithmetic [within])
-  rewrite List.lengthReverse then
-    if fits: extension.step ≤ rest.length then rewrite List.lengthTake rest extension.step fits then started
-    else rewrite List.takeAll rest extension.step (arithmetic [fits]) then arithmetic [dropped, within, started]
+  rewrite List.lengthReverse, List.lengthSliceMin then arithmetic [started, within]
 
 theorem Extension.nextGrows ∀ (extension: Extension)
     (started: 1 ≤ extension.step)
