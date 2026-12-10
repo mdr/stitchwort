@@ -687,6 +687,18 @@ pub struct Registry {
     library: bool,
 }
 
+/// How many times, in this process, compiler code looked up a library
+/// built-in by identity before its file had loaded (the lookup
+/// [`Registry::def`] debug-asserts against). Release builds don't assert, so
+/// tests that replay a library file from the check cache read this instead.
+static EARLY_LIBRARY_LOOKUPS: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(0);
+
+/// The count of early library built-in lookups so far in this process.
+pub fn early_library_lookups() -> usize {
+    EARLY_LIBRARY_LOOKUPS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 impl Registry {
     pub fn data(&self, b: Builtin) -> Option<DataId> {
         self.assert_usable(b);
@@ -782,6 +794,9 @@ impl Registry {
     /// be bound yet): a library built-in is reached by name, through the
     /// loader.
     fn assert_usable(&self, b: Builtin) {
+        if b.home() != Home::Core && !self.entries.contains_key(&b) {
+            EARLY_LIBRARY_LOOKUPS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
         debug_assert!(
             b.home() == Home::Core || self.entries.contains_key(&b),
             "compiler code uses the library built-in `{}` before its file loads",

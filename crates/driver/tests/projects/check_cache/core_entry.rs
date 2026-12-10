@@ -440,6 +440,40 @@ fn a_library_entry_with_a_wrong_list_fold_right_run_body_is_refused() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Replaying a library file looks up no library built-in whose file hasn't
+/// loaded yet (SW-6468: `List.foldRight`, bound by `List/Toolkit.sw`, was
+/// looked up while earlier files replayed). The registry debug-asserts that,
+/// and release builds, which every normal suite uses, count it instead
+/// ([`stitchwort_core::registry::early_library_lookups`]).
+#[test]
+fn replaying_library_files_looks_up_no_built_in_before_its_file_loads() {
+    let dir = temp_dir("early-lookup");
+    let program = "import Std (List, Nat)\n\
+                   def total: Nat := [3, 1, 2].foldRight 0 (x acc => x + acc)\n";
+    let run = || {
+        let dir = dir.clone();
+        with_stack(STACK, move || {
+            let mut session = Session::for_stack(STACK);
+            session.use_check_cache(&dir);
+            session
+                .load("t.sw", program)
+                .unwrap_or_else(|e| panic!("{e:?}"));
+            session.elab.check_cache_stats()
+        })
+    };
+    let cold = run();
+    assert!(cold.written > 0, "library entries are written");
+    let warm = run();
+    assert!(warm.hits > 0, "the second session replays entries");
+    assert_eq!((warm.refused, warm.misses), (0, 0));
+    assert_eq!(
+        stitchwort_core::registry::early_library_lookups(),
+        0,
+        "compiler code looked up a library built-in before its file loaded"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A core with a badly-styled theorem (`L-THEOREM-BINDERS`): its warning is
 /// in the library's warning report, a core that gives one is never
 /// cached (so the sweep that finds it always runs on a miss), and a core
