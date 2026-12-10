@@ -1,5 +1,5 @@
 {
-  "next": 6421,
+  "next": 6422,
   "tickets": [
     {
       "id": 47,
@@ -39544,14 +39544,14 @@
     {
       "id": 5721,
       "title": "byFacts gives E-UNIVERSE on a flipped equation between types (h0: Box Bool = Box Nat; symmetry built at the wrong universe)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5721",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5661 (Fable). Repro: def r2 (h0: Box Bool = Box Nat): Nat := okBool (MkBox 3) (byFacts). Sonnet, 30 min.",
+      "body": "From SW-5661 (Fable). Repro: def r2 (h0: Box Bool = Box Nat): Nat := okBool (MkBox 3) (byFacts). Sonnet, 30 min.\n\n10 Dec 11:35: Opus lane started (est. 30 min); orchestrator's call: byFacts is a core tactic (D2506).",
       "created": "2026-12-03",
-      "updated": "2026-12-03",
+      "updated": "2026-12-10",
       "commits": []
     },
     {
@@ -50144,6 +50144,22 @@
         "7a57ef139",
         "f0418fef0"
       ]
+    },
+    {
+      "id": 6421,
+      "title": "[Sonnet] rewrite's decision carrier (rewrite.rs has_decision/carried) only meets d.sound a as a projection; a goal read back with the accessor call folded (Decidable.sound p d x) presumably fails as match did before SW-2708: probe, then reuse Carry::with_calls (SW-2708 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
     }
   ]
 }
