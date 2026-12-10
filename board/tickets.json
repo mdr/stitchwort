@@ -50891,15 +50891,15 @@
     {
       "id": 6458,
       "title": "[Sonnet] List.slice (xs) (from until: Nat): List a, half-open like Text.slice (xs.drop from |> .take (until - from)), with a length lemma usable directly ((xs.slice from until).length = Nat.min (until - from) (xs.length - from), or the within/past-the-end pair), and get/membership lemmas if cheap; guide + syntax.md mention. Asked by Matt via the AoC 2018 session for day 8 (proves a slice's length ≥ 1)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "overmind:lane/SW-6458",
       "labels": [
         "kind:feature",
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "10 Dec 19:27: Sonnet lane on Overmind (est. 30 min).",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
