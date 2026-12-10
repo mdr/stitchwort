@@ -2738,9 +2738,17 @@ impl Elaborator {
         };
         let (ga, _) = self.scope.get(a)?;
         let (gb, _) = self.scope.get(b)?;
+        // While its group is being declared a type has no constructors yet,
+        // and its one, named like it (`T.T`), is a name of an unchecked item.
+        let pending_ctor = |ty: &str, ctor: &str, g: Global| {
+            matches!(g, Global::Unchecked(_))
+                && ctor.strip_prefix(ty).and_then(|r| r.strip_prefix('.')) == Some(short(ty))
+        };
         match (ga, gb) {
             (Global::Data(d), Global::Ctor(e, _)) if d == e => Some((a, b)),
             (Global::Ctor(e, _), Global::Data(d)) if d == e => Some((b, a)),
+            (Global::Data(_), g) if pending_ctor(a, b, g) => Some((a, b)),
+            (g, Global::Data(_)) if pending_ctor(b, a, g) => Some((b, a)),
             _ => None,
         }
     }
