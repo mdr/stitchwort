@@ -215,7 +215,7 @@ fn trusted_admission_still_refuses_what_isnt_there() {
         code(check::admit_trusted_group(&mut p.g, &[(f, calls)])),
         "E-MALFORMED"
     );
-    assert_eq!(p.g.def(f).state(), State::Failed);
+    assert_eq!(p.g.def(f).state(), State::Pending);
     // A type naming a definition that doesn't exist.
     let unknown = arrow(p.nat_ty(), app(Term::Def(DefId(9999)), []));
     assert_eq!(
@@ -236,6 +236,38 @@ fn trusted_admission_still_refuses_what_isnt_there() {
         code(check::admit_trusted_group(&mut p.g, &[(add, body)])),
         "E-MALFORMED"
     );
+}
+
+/// A refused trusted group leaves its members as they were, so the cache
+/// replay that tried it can elaborate them on a kernel it didn't change:
+/// a statement declared before the replay stays pending, and checking its
+/// proof then succeeds as it would have without the replay (SW-6416).
+#[test]
+fn a_refused_trusted_group_leaves_its_statements_pending() {
+    let mut p = Prelude::new();
+    let ty = arrow(p.nat_ty(), p.nat_ty());
+    let pending = declare(&mut p.g, "pending", ty.clone());
+    let f = declare(&mut p.g, "f", ty.clone());
+    let g = declare(&mut p.g, "g", ty);
+    let calls = lam("n", app(Term::Def(pending), [v(0)]));
+    let identity = lam("n", v(0));
+    assert_eq!(
+        code(check::admit_trusted_group(
+            &mut p.g,
+            &[(f, identity.clone()), (g, calls)]
+        )),
+        "E-MALFORMED"
+    );
+    for id in [f, g] {
+        let def = p.g.def(id);
+        assert_eq!(def.state(), State::Pending);
+        assert_eq!(def.arity(), 0);
+        assert!(def.group().is_none());
+    }
+    check::define_group(&mut p.g, &[(f, identity.clone())]).expect("defined");
+    assert_eq!(p.g.def(f).state(), State::Final);
+    check::define_group(&mut p.g, &[(g, identity)]).expect("defined");
+    assert_eq!(p.g.def(g).state(), State::Final);
 }
 
 #[test]
