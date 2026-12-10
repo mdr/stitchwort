@@ -1,5 +1,5 @@
 {
-  "next": 6469,
+  "next": 6470,
   "tickets": [
     {
       "id": 47,
@@ -51096,6 +51096,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "10 Dec 20:34: Sonnet lane on Overmind (est. 30 min).",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6469,
+      "title": "projects/reject/branch-note-visibility's snapshot quotes std/List/Toolkit.sw line numbers, so it changes with every Toolkit edit (three times on 10 Dec); move the example off a std definition (use a project-local one) or have the snapshot print std locations without line numbers",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
