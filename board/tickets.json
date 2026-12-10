@@ -50383,7 +50383,7 @@
     {
       "id": 6432,
       "title": "[Opus] Functor/Monad stage 0: interfaces over a type constructor (f: Type → Type) in the elaborator: header rule, instance heads as lambdas and bare names, lookup by head, superclass check, errors (lawful-monad.md §6; D3961)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6432",
       "labels": [
@@ -50391,7 +50391,7 @@
         "impact:high"
       ],
       "epic": "std-library",
-      "body": "10 Dec 14:49: Opus lane started (est. 45 min; lawful-monad.md's own 60, past actuals ~0.3x).",
+      "body": "10 Dec 14:49: Opus lane started (est. 45 min; lawful-monad.md's own 60, past actuals ~0.3x).\n\n10 Dec 15:20: built. Interface header over `f: Type → Type` (Type 1, written or left out); instance heads as a lambda (`a => Result a e`) or a bare name (`Functor Option`), keyed by the type name; lookup unifies the instance's lambda with the goal's; superclass fill/check works unchanged. A type name alone elaborates to `a => D a` where a type constructor is expected; a partial application (`Result e`) is E-ARITY with a note (orchestrator's/Matt's call, see report). Examples: accept/interfaces-type-constructor{,-effects}.sw; reject/instance-head-type-constructor{,-constant}.sw, instance-type-constructor-mismatch.sw, interface-shape-type-constructor.sw, type-constructor-partial.sw. hash_stability: no existing hash moved.",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
