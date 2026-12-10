@@ -1,5 +1,5 @@
 {
-  "next": 6477,
+  "next": 6479,
   "tickets": [
     {
       "id": 47,
@@ -51189,7 +51189,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Overmind lane: no change; cause is the test filling the search cache with a cold one-thread std check (145 s cold, 17 s warm). Orchestrator's call: stopgap = per-test timeout for this and pinned_hashes::every_binding_by_hash_applies_to_the_library in nextest.toml + fix the stale '13 s' comment; real fix SW-6477; profiling SW-6478.",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
@@ -51253,6 +51253,38 @@
         "impact:medium"
       ],
       "epic": "test-infra",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6477,
+      "title": "Library load inside doc/search and check --std runs on one thread (~140 s cold for all of std, was 13 s on 6 Nov): use the parallel checker (check --jobs already splits library files) for the library load; est. 140 s → 40-60 s with 4 workers (unmeasured). Makes doc:: and pinned_hashes:: fillers and every cold doc/search faster (SW-6472 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6478,
+      "title": "Profile the heaviest std files to check: Parse/Runs.sw (13% of a std check), Parse/Reads.sw, Float/Theory.sw (~36% together); Std.Float.ofNatFinite reads back 92,597 nodes, Std.ExitStatus 67,329 (SW-6472 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-10",
       "updated": "2026-12-10",
