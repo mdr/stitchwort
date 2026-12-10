@@ -38979,12 +38979,12 @@
     {
       "id": 5680,
       "title": "arithmetic: left-multiplier limit inconsistent: 1001 * (x + y) accepted (chunked), 1001 * (x * y) refused 'number too large'",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5680",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5634 (finding 2). Either both chunked or both refused; prefer chunked (accept more).\n\n10 Dec 12:10: Opus lane started (est. 30 min).",
+      "body": "From SW-5634 (finding 2). Either both chunked or both refused; prefer chunked (accept more).\n\n10 Dec 12:10: Opus lane started (est. 30 min).\n\n10:35 10 Dec: lane done (55b5a2935). Cause: past 1000, mul_left gave up on a sum's copies (quote walked them one by one, quadratic) but counted a product's and refused. Now any computed k * t past 1000 is the extra copies as sums around MulLeft 1000 t (t quoted once); a folded k * x (variable) is still refused. New examples/accept/arithmetic-large-left-multiplier.sw (fails before: product, productFact). Probe with 5000 * (x + y) as a fact: 9.9 s -> 2.2 s for the probe file. Tests: test:example arithmetic (7 pass), soundness examples, nesting a_long_sum (now 2500 *), check_work arithmetic_reads_the_copies, prelude hashes unchanged.\n",
       "created": "2026-12-03",
       "updated": "2026-12-10",
       "commits": []
