@@ -456,7 +456,8 @@ pub const LINTS: &[Lint] = &[
         doc: "a definition `| [] => acc | [x, ..xs] => f (step acc x) xs`, the accumulator \
               threaded through a tail call and its other parameters passed on unchanged, is \
               `xs.foldLeft acc step`, and `| [] => z | [x, ..xs] => step x (f xs)` is \
-              `xs.foldRight z step`; not a theorem, a `Prop`, a dependent result, a `decreasing` \
+              `xs.foldRight z step` (or, where one says it, `xs.map`, `xs.flatMap`, `xs.sumBy` or \
+              `xs.length`); not a theorem, a `Prop`, a dependent result, a `decreasing` \
               definition, a second recursive call, or (for a right fold) one under an `if`, \
               `match`, lambda or `&&`/`||`, or with abilities",
     },
@@ -510,7 +511,7 @@ pub const LINTS: &[Lint] = &[
         looks: "definitions' and theorems' bodies, and tests",
         fix: Some("Write a range"),
         doc: "a written `List.range a b` is the range `a ..< b`, and `List.range a (b + 1)` \
-              is `a ..= b`",
+              is `a ..= b`; `List.rangeFrom count start` is `start ..< start + count` (no fix)",
     },
     Lint {
         name: "shadow",
@@ -1512,6 +1513,22 @@ impl Elaborator {
             .then_some((&**start, &**end))
     }
 
+    /// The arguments of `List.rangeFrom count start`, if `expr` is a call of
+    /// the library's: the count first.
+    fn range_from_call<'a>(&self, expr: &'a Expr) -> Option<(&'a Expr, &'a Expr)> {
+        let Expr::App(f, start) = expr else {
+            return None;
+        };
+        let Expr::App(head, count) = &**f else {
+            return None;
+        };
+        let Expr::Var(n) = &**head else {
+            return None;
+        };
+        (n.text.ends_with("rangeFrom") && self.names_library_def(&n.text, "List.rangeFrom"))
+            .then_some((&**count, &**start))
+    }
+
     /// `a / b` of two whole numerals in a number group whose type the `Nat`
     /// default chose, with `b` not dividing `a`: `Nat`'s division rounds
     /// down, so the value is not the fraction `a / b` (D4000).
@@ -1809,6 +1826,36 @@ impl Elaborator {
             Expr::Binary(BinOp::Range | BinOp::RangeThrough, ..)
         ) {
             // `x in a ..< b` as a `Bool` is `List.inRange`, another term.
+            return None;
+        }
+        if matches!(strip_brackets(m.container), Expr::Record { .. }) {
+            // `x ∈ { head = x, tail = rest }` has no type for the record
+            // to be read at, which the long spelling's argument gives it.
+            return None;
+        }
+        // `x ∈ xs` on a list uses the instance that decides it, so in the
+        // library it can't be written in the declarations that instance
+        // depends on (or in its own group): they are checked first, and it
+        // isn't final yet.
+        let decided_by_final = |key: &str| {
+            self.library_stack_is_empty()
+                || matches!(
+                    self.scope.entry(&format!("{}.{key}", crate::scope::STD)),
+                    Some((_, Global::Def(id), _))
+                        if self.kernel.def(id).state() == stitchwort_core::globals::State::Final
+                )
+        };
+        let list_like = match m.form {
+            MemberForm::Mem => {
+                if self.names_library_def(&m.head.text, "NonEmptyList.Mem") {
+                    Some("NonEmptyList.decMem")
+                } else {
+                    Some("List.decMem")
+                }
+            }
+            _ => (self.contains_owner(m) == Some(Container::List)).then_some("List.decMem"),
+        };
+        if list_like.is_some_and(|key| !decided_by_final(key)) {
             return None;
         }
         if m.form != MemberForm::Mem
@@ -2581,7 +2628,11 @@ impl Elaborator {
         // were never written as lambdas (`arrow_bind.rs`).
         let mut bind_rests: stitchwort_core::collections::HashSet<*const Expr> = Default::default();
         found.extend(self.statement_lints(site));
-        found.extend(self.signature_membership(site, &mut seen_members));
+        // The instance that decides `x ∈ xs` spells out `List.Mem x xs` in its
+        // own type, since `∈` there would depend on the instance itself.
+        if !(site.instance && site.name.is_some_and(|n| n.ends_with("decMem"))) {
+            found.extend(self.signature_membership(site, &mut seen_members));
+        }
         found.extend(self.unused_abilities(site, bodies));
         while let Some(expr) = stack.pop() {
             // Whether `L-RANGE` fired on this call: `a ..< b` has no
@@ -2620,6 +2671,12 @@ impl Elaborator {
                 && let Some((start, end)) = self.range_call(expr)
             {
                 found.push(range_diagnostic(expr.span(), start, end));
+                ranged = true;
+            }
+            if !not_ranges.contains(&(expr as *const Expr))
+                && let Some((count, start)) = self.range_from_call(expr)
+            {
+                found.push(range_from_diagnostic(expr.span(), count, start));
                 ranged = true;
             }
             // A receiver is checked after its type is found, but `[x]` written
@@ -3811,6 +3868,18 @@ fn fold_diagnostic(
     if outside != 0 {
         return None;
     }
+    if let Some((simpler, written, label)) = simpler_than_fold(step.body, base.body, inner, x, list)
+    {
+        return Some(
+            Diagnostic::hint(
+                FOLD,
+                format!("this definition is `List.{simpler}`: write it with that"),
+            )
+            .with_label(name.span, format!("`{}` is `{written}`", call(list)))
+            .with_label(step.body.span(), label)
+            .with_note(fold_note(simpler)),
+        );
+    }
     let acc = ["acc", "folded", "rest"]
         .into_iter()
         .find(|n| *n != x && !mentions_variable(step.body, n))?;
@@ -3838,7 +3907,97 @@ fn fold_diagnostic(
     Some(d.with_note(fold_note("foldRight")))
 }
 
+/// A right fold with `step` (whose one call of the definition is `inner`)
+/// over `base` that a simpler list function says: `map` (`[e, ..f xs]` from
+/// `[]`), `flatMap` (`g x ++ f xs` from `[]`), `sumBy` (`e + f xs` from `0`)
+/// or `length` (`1 + f xs` or `Succ (f xs)` from `0`, the element unused).
+/// Its name, the call written and the step's label.
+fn simpler_than_fold(
+    step: &Expr,
+    base: &Expr,
+    inner: &Expr,
+    x: &str,
+    list: &str,
+) -> Option<(&'static str, String, String)> {
+    let is_inner = |e: &Expr| std::ptr::eq(strip_brackets(e), inner);
+    let step = strip_brackets(step);
+    let base = strip_brackets(base);
+    let base_nil = matches!(base, Expr::List(items, _) if items.is_empty());
+    let base_zero = matches!(base, Expr::Num(n, _) if n.to_string() == "0");
+    let one = |e: &Expr| matches!(strip_brackets(e), Expr::Num(n, _) if n.to_string() == "1");
+    let lambda = |what: &str| format!("({x} => {what})");
+    match step {
+        Expr::List(items, _) if base_nil => {
+            let [_, Expr::Spread(rest, _)] = items.as_slice() else {
+                return None;
+            };
+            is_inner(rest).then(|| {
+                (
+                    "map",
+                    format!("{list}.map {}", lambda("…")),
+                    "the element's new value, `…` above".to_string(),
+                )
+            })
+        }
+        Expr::Binary(BinOp::Append, a, b, _) if base_nil && is_inner(b) => {
+            let (head, args) = call_parts(strip_brackets(a));
+            let function = match (written_name(head), args.as_slice()) {
+                (Some(g), [arg])
+                    if x != "_"
+                        && g.split('.').next() != Some(x)
+                        && matches!(strip_brackets(arg), Expr::Var(v) if v.text == x) =>
+                {
+                    g
+                }
+                _ => lambda("…"),
+            };
+            Some((
+                "flatMap",
+                format!("{list}.flatMap {function}"),
+                "the list this element gives, `…` above".to_string(),
+            ))
+        }
+        Expr::Binary(BinOp::Add, a, b, _) if base_zero && is_inner(b) => {
+            if x == "_" && one(a) {
+                return Some((
+                    "length",
+                    format!("{list}.length"),
+                    "one for each element".to_string(),
+                ));
+            }
+            Some((
+                "sumBy",
+                format!("{list}.sumBy {}", lambda("…")),
+                "what this element adds, `…` above".to_string(),
+            ))
+        }
+        _ => {
+            if !base_zero || x != "_" {
+                return None;
+            }
+            let (head, args) = call_parts(step);
+            let succ = written_name(head).is_some_and(|n| n == "Succ" || n == "Nat.Succ");
+            (succ && args.len() == 1 && is_inner(args[0])).then(|| {
+                (
+                    "length",
+                    format!("{list}.length"),
+                    "one for each element".to_string(),
+                )
+            })
+        }
+    }
+}
+
 fn fold_note(which: &str) -> String {
+    if matches!(which, "map" | "flatMap" | "sumBy" | "length") {
+        return format!(
+            "`List.{which}` says what the fold does without a step to read. There is no quick \
+             fix: the definition becomes another term, so proofs that use its equations \
+             (`f.eq1`, `f.eq2`, `match induct`) or compute it need restating with \
+             `List.{which}`'s lemmas, and a definition kept recursive for its proofs can stay as \
+             it is (`@[allow \"fold\"]`)"
+        );
+    }
     format!(
         "`List.{which} xs initial step` runs `step` over the list{}; where `map`, `filter`, \
          `sumBy`, `all` or `any` says it, prefer that. There is no quick fix: the definition \
@@ -4489,10 +4648,12 @@ pub fn range_args(expr: &Expr) -> Option<(&Expr, &Expr)> {
     let Expr::App(f, end) = expr else {
         return None;
     };
-    let Expr::App(_, start) = &**f else {
+    let Expr::App(head, start) = &**f else {
         return None;
     };
-    Some((start, end))
+    // Not `List.rangeFrom count start`, whose arguments are the other way
+    // round and which no range is the same term as.
+    matches!(&**head, Expr::Var(n) if n.text.ends_with("range")).then_some((&**start, &**end))
 }
 
 /// Whether `end` is `b + 1`, and so `List.range a end` is `a ..= b`.
@@ -4512,6 +4673,24 @@ fn range_diagnostic(span: Span, _start: &Expr, end: &Expr) -> Diagnostic {
             "`a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term \
          (docs/syntax.md, \"Ranges\"); the quick fix \"Write a range\" does it",
         )
+}
+
+/// `List.rangeFrom count start` is `start ..< start + count`, but not the
+/// same term: `List.range a b` is `List.rangeFrom (b - a) a`, so the range
+/// is `rangeFrom ((start + count) - start) start`, equal to the call for
+/// literal numbers only. A hint without a fix.
+fn range_from_diagnostic(span: Span, _count: &Expr, _start: &Expr) -> Diagnostic {
+    Diagnostic::hint(
+        RANGE,
+        "write `List.rangeFrom count start` as the range `start ..< start + count`",
+    )
+    .with_label(span, "the count comes first here, the start second")
+    .with_note(
+        "`a ..< b` is `List.range a b`, which is `List.rangeFrom (b - a) a`; the range \
+         `start ..< start + count` is the call only for literal numbers, since \
+         `(start + count) - start` is `count` by computing only then, so there is no quick fix \
+         (docs/syntax.md, \"Ranges\")",
+    )
 }
 
 /// A block that reads a `List` with `<-` (`arrow-list`).

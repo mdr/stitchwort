@@ -34,7 +34,29 @@ def total: List Nat → Nat
   | [] => 0
   | [x, ..rest] => Nat.add x (total rest)
 
--- A right fold whose step is written out.
+-- A right fold that is a `map`: the hint says so.
 def doubled: List Nat → List Nat
   | [] => []
   | [x, ..rest] => [x * 2, ..doubled rest]
+
+-- A right fold a simpler function says: the hint names that function
+-- (`map`, `flatMap`, `sumBy`, `length`) instead of `foldRight`.
+def doubledAgain: List Nat → List Nat
+  | [] => []
+  | [x, ..rest] => [x * 2 + 1, ..doubledAgain rest]
+
+def repeated: List Nat → List Nat
+  | [] => []
+  | [x, ..rest] => List.replicate x x ++ repeated rest
+
+def weighted: List Nat → Nat
+  | [] => 0
+  | [x, ..rest] => x * 3 + weighted rest
+
+def howMany: List Nat → Nat
+  | [] => 0
+  | [_, ..rest] => 1 + howMany rest
+
+def howManyAgain: List Nat → Nat
+  | [] => 0
+  | [_, ..rest] => Succ (howManyAgain rest)

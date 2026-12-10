@@ -9,6 +9,8 @@ import Std (List, Nat, Bool, Set, Map, Bag, BiMap, Text, Option)
 
 theorem inList ∀ (x: Nat) (xs: List Nat) (h: List.Mem x xs): List.Mem x xs := h
 
+theorem inPairs ∀ (i x: Nat) (xs: List (Nat, Nat)) (h: List.Mem (i, x) xs): List.Mem (i, x) xs := h
+
 theorem notInList ∀ (x: Nat) (xs: List Nat) (h: ¬List.Mem x xs): ¬List.Mem x xs := h
 
 theorem inSet ∀ (x: Nat) (s: Set Nat) (h: s.contains x = True): s.contains x = True := h

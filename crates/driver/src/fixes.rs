@@ -920,7 +920,9 @@ fn membership_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
         let (a, b) = (e.span().start as usize, e.span().end as usize);
         let (a, b) = bracket_range(written, a, b)?;
         let t = written.get(a..b)?;
-        Some(if loose_in_range(e) {
+        // A tuple's span leaves out its brackets, which `bracket_range`
+        // takes back in: it needs no second pair.
+        Some(if loose_in_range(e) && !wholly_bracketed(t) {
             format!("({t})")
         } else {
             t.to_string()
@@ -2857,6 +2859,17 @@ mod tests {
         assert_eq!(
             membership_edit(text, from, to).unwrap().new_text,
             "position ∈ (positions lab).toSet"
+        );
+    }
+
+    #[test]
+    fn a_tuple_element_of_a_membership_is_bracketed_once() {
+        let text = "theorem t (xs: List (Nat, Nat)) (i x: Nat) := List.Mem (i, x) xs.withIndex\n";
+        let from = text.find("List.Mem").unwrap();
+        let to = text.len() - 1;
+        assert_eq!(
+            membership_edit(text, from, to).unwrap().new_text,
+            "(i, x) ∈ xs.withIndex"
         );
     }
 

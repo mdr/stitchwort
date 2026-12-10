@@ -22,10 +22,30 @@ try: write ∈
     │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
 ────╯
 try: write ∈
-[L-MEMBERSHIP] Hint: write `¬List.Mem x xs` as `x ∉ c`
-    ╭─[ accept/lint-membership.sw:12:49 ]
+[L-MEMBERSHIP] Hint: write `List.Mem x xs` as `x ∈ c`
+    ╭─[ accept/lint-membership.sw:12:56 ]
     │
- 12 │ theorem notInList ∀ (x: Nat) (xs: List Nat) (h: ¬List.Mem x xs): ¬List.Mem x xs := h
+ 12 │ theorem inPairs ∀ (i x: Nat) (xs: List (Nat, Nat)) (h: List.Mem (i, x) xs): List.Mem (i, x) xs := h
+    │                                                        ─────────┬────────  
+    │                                                                 ╰────────── `x ∈ c` says this shorter
+    │ 
+    │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+────╯
+try: write ∈
+[L-MEMBERSHIP] Hint: write `List.Mem x xs` as `x ∈ c`
+    ╭─[ accept/lint-membership.sw:12:77 ]
+    │
+ 12 │ theorem inPairs ∀ (i x: Nat) (xs: List (Nat, Nat)) (h: List.Mem (i, x) xs): List.Mem (i, x) xs := h
+    │                                                                             ─────────┬────────  
+    │                                                                                      ╰────────── `x ∈ c` says this shorter
+    │ 
+    │ Note: `x ∈ c` is `List.Mem x c` on a list (`NonEmptyList.Mem x c` on a non-empty one), and `c.contains x = True` on a set, a map, a bag or a bimap, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+────╯
+try: write ∈
+[L-MEMBERSHIP] Hint: write `¬List.Mem x xs` as `x ∉ c`
+    ╭─[ accept/lint-membership.sw:14:49 ]
+    │
+ 14 │ theorem notInList ∀ (x: Nat) (xs: List Nat) (h: ¬List.Mem x xs): ¬List.Mem x xs := h
     │                                                 ───────┬──────  
     │                                                        ╰──────── `x ∉ c` says this shorter
     │ 
@@ -33,9 +53,9 @@ try: write ∈
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `¬List.Mem x xs` as `x ∉ c`
-    ╭─[ accept/lint-membership.sw:12:66 ]
+    ╭─[ accept/lint-membership.sw:14:66 ]
     │
- 12 │ theorem notInList ∀ (x: Nat) (xs: List Nat) (h: ¬List.Mem x xs): ¬List.Mem x xs := h
+ 14 │ theorem notInList ∀ (x: Nat) (xs: List Nat) (h: ¬List.Mem x xs): ¬List.Mem x xs := h
     │                                                                  ───────┬──────  
     │                                                                         ╰──────── `x ∉ c` says this shorter
     │ 
@@ -43,9 +63,9 @@ try: write ∈
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x = True` as `x ∈ c`
-    ╭─[ accept/lint-membership.sw:14:43 ]
+    ╭─[ accept/lint-membership.sw:16:43 ]
     │
- 14 │ theorem inSet ∀ (x: Nat) (s: Set Nat) (h: s.contains x = True): s.contains x = True := h
+ 16 │ theorem inSet ∀ (x: Nat) (s: Set Nat) (h: s.contains x = True): s.contains x = True := h
     │                                           ─────────┬─────────  
     │                                                    ╰─────────── `x ∈ c` says this shorter
     │ 
@@ -53,9 +73,9 @@ try: write ∈
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x = True` as `x ∈ c`
-    ╭─[ accept/lint-membership.sw:14:65 ]
+    ╭─[ accept/lint-membership.sw:16:65 ]
     │
- 14 │ theorem inSet ∀ (x: Nat) (s: Set Nat) (h: s.contains x = True): s.contains x = True := h
+ 16 │ theorem inSet ∀ (x: Nat) (s: Set Nat) (h: s.contains x = True): s.contains x = True := h
     │                                                                 ─────────┬─────────  
     │                                                                          ╰─────────── `x ∈ c` says this shorter
     │ 
@@ -63,9 +83,9 @@ try: write ∈
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `!(c.contains x = True)` as `x ∉ c`
-    ╭─[ accept/lint-membership.sw:16:46 ]
+    ╭─[ accept/lint-membership.sw:18:46 ]
     │
- 16 │ theorem notInSet ∀ (x: Nat) (s: Set Nat) (h: !(s.contains x = True)): !(s.contains x = True) := h
+ 18 │ theorem notInSet ∀ (x: Nat) (s: Set Nat) (h: !(s.contains x = True)): !(s.contains x = True) := h
     │                                              ──────────┬──────────  
     │                                                        ╰──────────── `x ∉ c` says this shorter
     │ 
@@ -73,9 +93,9 @@ try: write ∈
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `!(c.contains x = True)` as `x ∉ c`
-    ╭─[ accept/lint-membership.sw:16:71 ]
+    ╭─[ accept/lint-membership.sw:18:71 ]
     │
- 16 │ theorem notInSet ∀ (x: Nat) (s: Set Nat) (h: !(s.contains x = True)): !(s.contains x = True) := h
+ 18 │ theorem notInSet ∀ (x: Nat) (s: Set Nat) (h: !(s.contains x = True)): !(s.contains x = True) := h
     │                                                                       ──────────┬──────────  
     │                                                                                 ╰──────────── `x ∉ c` says this shorter
     │ 
@@ -83,9 +103,9 @@ try: write ∈
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x = True` as `x ∈ c`
-    ╭─[ accept/lint-membership.sw:18:48 ]
+    ╭─[ accept/lint-membership.sw:20:48 ]
     │
- 18 │ theorem inMap ∀ (k: Nat) (m: Map Nat Text) (h: Map.contains m k = True): m.contains k = True := h
+ 20 │ theorem inMap ∀ (k: Nat) (m: Map Nat Text) (h: Map.contains m k = True): m.contains k = True := h
     │                                                ───────────┬───────────  
     │                                                           ╰───────────── `x ∈ c` says this shorter
     │ 
@@ -93,9 +113,9 @@ try: write ∈
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x = True` as `x ∈ c`
-    ╭─[ accept/lint-membership.sw:18:74 ]
+    ╭─[ accept/lint-membership.sw:20:74 ]
     │
- 18 │ theorem inMap ∀ (k: Nat) (m: Map Nat Text) (h: Map.contains m k = True): m.contains k = True := h
+ 20 │ theorem inMap ∀ (k: Nat) (m: Map Nat Text) (h: Map.contains m k = True): m.contains k = True := h
     │                                                                          ─────────┬─────────  
     │                                                                                   ╰─────────── `x ∈ c` says this shorter
     │ 
@@ -103,9 +123,9 @@ try: write ∈
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x = True` as `x ∈ c`
-    ╭─[ accept/lint-membership.sw:20:43 ]
+    ╭─[ accept/lint-membership.sw:22:43 ]
     │
- 20 │ theorem inBag ∀ (x: Nat) (b: Bag Nat) (h: b.contains x = True): b.contains x = True := h
+ 22 │ theorem inBag ∀ (x: Nat) (b: Bag Nat) (h: b.contains x = True): b.contains x = True := h
     │                                           ─────────┬─────────  
     │                                                    ╰─────────── `x ∈ c` says this shorter
     │ 
@@ -113,9 +133,9 @@ try: write ∈
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x = True` as `x ∈ c`
-    ╭─[ accept/lint-membership.sw:20:65 ]
+    ╭─[ accept/lint-membership.sw:22:65 ]
     │
- 20 │ theorem inBag ∀ (x: Nat) (b: Bag Nat) (h: b.contains x = True): b.contains x = True := h
+ 22 │ theorem inBag ∀ (x: Nat) (b: Bag Nat) (h: b.contains x = True): b.contains x = True := h
     │                                                                 ─────────┬─────────  
     │                                                                          ╰─────────── `x ∈ c` says this shorter
     │ 
@@ -123,9 +143,9 @@ try: write ∈
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x = True` as `x ∈ c`
-    ╭─[ accept/lint-membership.sw:22:52 ]
+    ╭─[ accept/lint-membership.sw:24:52 ]
     │
- 22 │ theorem inBimap ∀ (k: Nat) (m: BiMap Nat Text) (h: m.contains k = True): m.contains k = True := h
+ 24 │ theorem inBimap ∀ (k: Nat) (m: BiMap Nat Text) (h: m.contains k = True): m.contains k = True := h
     │                                                    ─────────┬─────────  
     │                                                             ╰─────────── `x ∈ c` says this shorter
     │ 
@@ -133,9 +153,9 @@ try: write ∈
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x = True` as `x ∈ c`
-    ╭─[ accept/lint-membership.sw:22:74 ]
+    ╭─[ accept/lint-membership.sw:24:74 ]
     │
- 22 │ theorem inBimap ∀ (k: Nat) (m: BiMap Nat Text) (h: m.contains k = True): m.contains k = True := h
+ 24 │ theorem inBimap ∀ (k: Nat) (m: BiMap Nat Text) (h: m.contains k = True): m.contains k = True := h
     │                                                                          ─────────┬─────────  
     │                                                                                   ╰─────────── `x ∈ c` says this shorter
     │ 
@@ -143,9 +163,9 @@ try: write ∈
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `!(c.contains x = True)` as `x ∉ c`
-    ╭─[ accept/lint-membership.sw:24:46 ]
+    ╭─[ accept/lint-membership.sw:26:46 ]
     │
- 24 │ theorem notInBag ∀ (x: Nat) (b: Bag Nat) (h: !(b.contains x = True)): !(b.contains x = True) := h
+ 26 │ theorem notInBag ∀ (x: Nat) (b: Bag Nat) (h: !(b.contains x = True)): !(b.contains x = True) := h
     │                                              ──────────┬──────────  
     │                                                        ╰──────────── `x ∉ c` says this shorter
     │ 
@@ -153,9 +173,9 @@ try: write ∈
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `!(c.contains x = True)` as `x ∉ c`
-    ╭─[ accept/lint-membership.sw:24:71 ]
+    ╭─[ accept/lint-membership.sw:26:71 ]
     │
- 24 │ theorem notInBag ∀ (x: Nat) (b: Bag Nat) (h: !(b.contains x = True)): !(b.contains x = True) := h
+ 26 │ theorem notInBag ∀ (x: Nat) (b: Bag Nat) (h: !(b.contains x = True)): !(b.contains x = True) := h
     │                                                                       ──────────┬──────────  
     │                                                                                 ╰──────────── `x ∉ c` says this shorter
     │ 
@@ -163,9 +183,9 @@ try: write ∈
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `List.Mem x xs` as `x ∈ c`
-    ╭─[ accept/lint-membership.sw:26:51 ]
+    ╭─[ accept/lint-membership.sw:28:51 ]
     │
- 26 │ theorem appended ∀ (x: Nat) (xs ys: List Nat) (h: List.Mem x (xs ++ ys)): List.Mem x (xs ++ ys) := h
+ 28 │ theorem appended ∀ (x: Nat) (xs ys: List Nat) (h: List.Mem x (xs ++ ys)): List.Mem x (xs ++ ys) := h
     │                                                   ──────────┬─────────  
     │                                                             ╰─────────── `x ∈ c` says this shorter
     │ 
@@ -173,9 +193,9 @@ try: write ∈
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `List.Mem x xs` as `x ∈ c`
-    ╭─[ accept/lint-membership.sw:26:75 ]
+    ╭─[ accept/lint-membership.sw:28:75 ]
     │
- 26 │ theorem appended ∀ (x: Nat) (xs ys: List Nat) (h: List.Mem x (xs ++ ys)): List.Mem x (xs ++ ys) := h
+ 28 │ theorem appended ∀ (x: Nat) (xs ys: List Nat) (h: List.Mem x (xs ++ ys)): List.Mem x (xs ++ ys) := h
     │                                                                           ──────────┬─────────  
     │                                                                                     ╰─────────── `x ∈ c` says this shorter
     │ 
@@ -183,9 +203,9 @@ try: write ∈
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x` as `x ∈ c`
-    ╭─[ accept/lint-membership.sw:28:44 ]
+    ╭─[ accept/lint-membership.sw:30:44 ]
     │
- 28 │ def seenSet (x: Nat) (s: Set Nat): Bool := s.contains x
+ 30 │ def seenSet (x: Nat) (s: Set Nat): Bool := s.contains x
     │                                            ──────┬─────  
     │                                                  ╰─────── `x ∈ c` says this shorter
     │ 
@@ -193,9 +213,9 @@ try: write ∈
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `!c.contains x` as `x ∉ c`
-    ╭─[ accept/lint-membership.sw:30:45 ]
+    ╭─[ accept/lint-membership.sw:32:45 ]
     │
- 30 │ def freshSet (x: Nat) (s: Set Nat): Bool := !s.contains x
+ 32 │ def freshSet (x: Nat) (s: Set Nat): Bool := !s.contains x
     │                                             ──────┬──────  
     │                                                   ╰──────── `x ∉ c` says this shorter
     │ 
@@ -203,9 +223,9 @@ try: write ∈
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x` as `x ∈ c`
-    ╭─[ accept/lint-membership.sw:32:44 ]
+    ╭─[ accept/lint-membership.sw:34:44 ]
     │
- 32 │ def seenBag (x: Nat) (b: Bag Nat): Bool := b.contains x
+ 34 │ def seenBag (x: Nat) (b: Bag Nat): Bool := b.contains x
     │                                            ──────┬─────  
     │                                                  ╰─────── `x ∈ c` says this shorter
     │ 
@@ -213,9 +233,9 @@ try: write ∈
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x` as `x ∈ c`
-    ╭─[ accept/lint-membership.sw:34:53 ]
+    ╭─[ accept/lint-membership.sw:36:53 ]
     │
- 34 │ def seenBimap (k: Nat) (m: BiMap Nat Text): Bool := m.contains k
+ 36 │ def seenBimap (k: Nat) (m: BiMap Nat Text): Bool := m.contains k
     │                                                     ──────┬─────  
     │                                                           ╰─────── `x ∈ c` says this shorter
     │ 
@@ -223,9 +243,9 @@ try: write ∈
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `!c.contains x` as `x ∉ c`
-    ╭─[ accept/lint-membership.sw:36:45 ]
+    ╭─[ accept/lint-membership.sw:38:45 ]
     │
- 36 │ def freshBag (x: Nat) (b: Bag Nat): Bool := !b.contains x
+ 38 │ def freshBag (x: Nat) (b: Bag Nat): Bool := !b.contains x
     │                                             ──────┬──────  
     │                                                   ╰──────── `x ∉ c` says this shorter
     │ 
@@ -233,9 +253,9 @@ try: write ∈
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x` as `x ∈ c`
-    ╭─[ accept/lint-membership.sw:38:46 ]
+    ╭─[ accept/lint-membership.sw:40:46 ]
     │
- 38 │ def calledBag (x: Nat) (b: Bag Nat): Bool := Bag.contains b x
+ 40 │ def calledBag (x: Nat) (b: Bag Nat): Bool := Bag.contains b x
     │                                              ────────┬───────  
     │                                                      ╰───────── `x ∈ c` says this shorter
     │ 
@@ -243,9 +263,9 @@ try: write ∈
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x` as `x ∈ c`
-    ╭─[ accept/lint-membership.sw:40:45 ]
+    ╭─[ accept/lint-membership.sw:42:45 ]
     │
- 40 │ def either (x y: Nat) (s: Set Nat): Bool := s.contains x || !s.contains y
+ 42 │ def either (x y: Nat) (s: Set Nat): Bool := s.contains x || !s.contains y
     │                                             ──────┬─────  
     │                                                   ╰─────── `x ∈ c` says this shorter
     │ 
@@ -253,9 +273,9 @@ try: write ∈
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `!c.contains x` as `x ∉ c`
-    ╭─[ accept/lint-membership.sw:40:61 ]
+    ╭─[ accept/lint-membership.sw:42:61 ]
     │
- 40 │ def either (x y: Nat) (s: Set Nat): Bool := s.contains x || !s.contains y
+ 42 │ def either (x y: Nat) (s: Set Nat): Bool := s.contains x || !s.contains y
     │                                                             ──────┬──────  
     │                                                                   ╰──────── `x ∉ c` says this shorter
     │ 
@@ -263,9 +283,9 @@ try: write ∈
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x` as `x ∈ c`
-    ╭─[ accept/lint-membership.sw:42:45 ]
+    ╭─[ accept/lint-membership.sw:44:45 ]
     │
- 42 │ def branch (x: Nat) (s: Set Nat): Nat := if s.contains x then 1 else 0
+ 44 │ def branch (x: Nat) (s: Set Nat): Nat := if s.contains x then 1 else 0
     │                                             ──────┬─────  
     │                                                   ╰─────── `x ∈ c` says this shorter
     │ 
@@ -273,9 +293,9 @@ try: write ∈
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x` as `x ∈ c`
-    ╭─[ accept/lint-membership.sw:44:67 ]
+    ╭─[ accept/lint-membership.sw:46:67 ]
     │
- 44 │ def keep (s: Set Nat) (xs: List Nat): List Nat := xs.filter (x => s.contains x)
+ 46 │ def keep (s: Set Nat) (xs: List Nat): List Nat := xs.filter (x => s.contains x)
     │                                                                   ──────┬─────  
     │                                                                         ╰─────── `x ∈ c` says this shorter
     │ 
@@ -283,9 +303,9 @@ try: write ∈
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `!c.contains x` as `x ∉ c`
-    ╭─[ accept/lint-membership.sw:46:72 ]
+    ╭─[ accept/lint-membership.sw:48:72 ]
     │
- 46 │ def keys (m: Map Nat Text) (xs: List Nat): List Nat := xs.filter (x => !m.contains x)
+ 48 │ def keys (m: Map Nat Text) (xs: List Nat): List Nat := xs.filter (x => !m.contains x)
     │                                                                        ──────┬──────  
     │                                                                              ╰──────── `x ∉ c` says this shorter
     │ 
@@ -293,9 +313,9 @@ try: write ∈
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x` as `x ∈ c`
-    ╭─[ accept/lint-membership.sw:48:43 ]
+    ╭─[ accept/lint-membership.sw:50:43 ]
     │
- 48 │ def called (x: Nat) (s: Set Nat): Bool := Set.contains s x
+ 50 │ def called (x: Nat) (s: Set Nat): Bool := Set.contains s x
     │                                           ────────┬───────  
     │                                                   ╰───────── `x ∈ c` says this shorter
     │ 
@@ -303,9 +323,9 @@ try: write ∈
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x` as `x ∈ c`
-    ╭─[ accept/lint-membership.sw:50:44 ]
+    ╭─[ accept/lint-membership.sw:52:44 ]
     │
- 50 │ def shifted (x: Nat) (s: Set Nat): Bool := s.contains (x + 1)
+ 52 │ def shifted (x: Nat) (s: Set Nat): Bool := s.contains (x + 1)
     │                                            ────────┬────────  
     │                                                    ╰────────── `x ∈ c` says this shorter
     │ 
@@ -313,9 +333,9 @@ try: write ∈
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x` as `x ∈ c`
-    ╭─[ accept/lint-membership.sw:52:58 ]
+    ╭─[ accept/lint-membership.sw:54:58 ]
     │
- 52 │ def optional (x: Nat) (s: Set Nat): Option Bool := Some (s.contains x)
+ 54 │ def optional (x: Nat) (s: Set Nat): Option Bool := Some (s.contains x)
     │                                                          ──────┬─────  
     │                                                                ╰─────── `x ∈ c` says this shorter
     │ 
@@ -323,9 +343,9 @@ try: write ∈
 ────╯
 try: write ∈
 [L-MEMBERSHIP] Hint: write `c.contains x` as `x ∈ c`
-    ╭─[ accept/lint-membership.sw:56:83 ]
+    ╭─[ accept/lint-membership.sw:58:83 ]
     │
- 56 │ def typedParameter (y: Nat) (s: Set Nat): Bool := both ((t: Set Nat) => y == 0 || t.contains y) (_ => False) s
+ 58 │ def typedParameter (y: Nat) (s: Set Nat): Bool := both ((t: Set Nat) => y == 0 || t.contains y) (_ => False) s
     │                                                                                   ──────┬─────  
     │                                                                                         ╰─────── `x ∈ c` says this shorter
     │ 

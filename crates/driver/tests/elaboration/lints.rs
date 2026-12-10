@@ -219,6 +219,7 @@ fn the_value_lints_fix_to_what_they_say_and_check_again() {
             [
                 "(h: x ∈ xs): x ∈ xs := h",
                 "(h: x ∉ xs): x ∉ xs := h",
+                "(h: (i, x) ∈ xs): (i, x) ∈ xs := h",
                 "(h: x ∈ s): x ∈ s := h",
                 "(h: x ∉ s): x ∉ s := h",
                 "(h: k ∈ m): k ∈ m := h",
@@ -454,8 +455,9 @@ fn compose_fires_on_compositions_and_nowhere_else() {
     assert!(found.iter().all(|d| d.code == "L-COMPOSE"), "{found:#?}");
 }
 
-/// `fold` fires on the six definitions of its example, four left folds and
-/// two right ones, and on none of its not-firing example's: a parameter
+/// `fold` fires on the eleven definitions of its example, four left folds,
+/// one right one, and six a simpler function says (`map` twice, `flatMap`,
+/// `sumBy` and `length` twice), and on none of its not-firing example's: a parameter
 /// other than the accumulator changing, two recursive calls, a `Prop`, a
 /// step seeing the rest, a call under an `if`, a third arm, a mutual group
 /// and an `@[allow]`.
@@ -464,11 +466,37 @@ fn fold_fires_on_folds_and_nowhere_else() {
     let (path, text) = example("lint-fold.sw");
     let session = checked(&path, &text);
     let found = lints(&session);
-    assert_eq!(found.len(), 6, "{found:#?}");
+    assert_eq!(found.len(), 11, "{found:#?}");
     assert!(found.iter().all(|d| d.code == "L-FOLD"), "{found:#?}");
+    let said = |word: &str| {
+        let message = format!("this definition is `List.{word}`: write it with that");
+        found.iter().filter(|d| d.message == message).count()
+    };
+    assert_eq!(
+        [said("map"), said("flatMap"), said("sumBy"), said("length")],
+        [2, 1, 1, 2],
+        "{found:#?}"
+    );
     let (path, text) = example("lint-fold-not-firing.sw");
     let session = checked(&path, &text);
     assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
+}
+
+/// `range` also says `List.rangeFrom count start`, without a fix (the range
+/// is the same term only for literal numbers).
+#[test]
+fn range_says_range_from_without_a_fix() {
+    let (path, text) = example("lint-range-from.sw");
+    let session = checked(&path, &text);
+    let found = lints(&session);
+    assert_eq!(found.len(), 2, "{found:#?}");
+    for d in found {
+        assert_eq!(d.code, "L-RANGE", "{d:?}");
+        let fixes = (fixes_of(&session.sources, d).into_iter())
+            .filter(|f| f.kind == FixKind::Lint)
+            .count();
+        assert_eq!(fixes, 0, "{d:?}");
+    }
 }
 
 /// `compose`'s fix writes a different term, not another spelling: the edited

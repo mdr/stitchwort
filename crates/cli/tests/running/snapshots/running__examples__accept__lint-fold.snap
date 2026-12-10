@@ -67,16 +67,81 @@ expression: warnings
     │ 
     │ Note: `List.foldRight xs initial step` runs `step` over the list from the right, stack-safe; where `map`, `filter`, `sumBy`, `all` or `any` says it, prefer that. There is no quick fix: the definition becomes another term, so proofs that use its equations (`f.eq1`, `f.eq2`, `match induct`) or compute it need restating with `List.foldRight`'s lemmas, and a definition kept recursive for its proofs can stay as it is (`@[allow "fold"]`)
 ────╯
-[L-FOLD] Hint: this definition is a right fold: write it with `List.foldRight`
+[L-FOLD] Hint: this definition is `List.map`: write it with that
     ╭─[ accept/lint-fold.sw:38:5 ]
     │
  38 │ def doubled: List Nat → List Nat
     │     ───┬───  
-    │        ╰───── `doubled rest` is `rest.foldRight [] (x acc => …)`
+    │        ╰───── `doubled rest` is `rest.map (x => …)`
     │ 
  40 │   | [x, ..rest] => [x * 2, ..doubled rest]
     │                    ───────────┬───────────  
-    │                               ╰───────────── the step, `…` above, with `acc` for this call on `rest`
+    │                               ╰───────────── the element's new value, `…` above
     │ 
-    │ Note: `List.foldRight xs initial step` runs `step` over the list from the right, stack-safe; where `map`, `filter`, `sumBy`, `all` or `any` says it, prefer that. There is no quick fix: the definition becomes another term, so proofs that use its equations (`f.eq1`, `f.eq2`, `match induct`) or compute it need restating with `List.foldRight`'s lemmas, and a definition kept recursive for its proofs can stay as it is (`@[allow "fold"]`)
+    │ Note: `List.map` says what the fold does without a step to read. There is no quick fix: the definition becomes another term, so proofs that use its equations (`f.eq1`, `f.eq2`, `match induct`) or compute it need restating with `List.map`'s lemmas, and a definition kept recursive for its proofs can stay as it is (`@[allow "fold"]`)
+────╯
+[L-FOLD] Hint: this definition is `List.map`: write it with that
+    ╭─[ accept/lint-fold.sw:44:5 ]
+    │
+ 44 │ def doubledAgain: List Nat → List Nat
+    │     ──────┬─────  
+    │           ╰─────── `doubledAgain rest` is `rest.map (x => …)`
+    │ 
+ 46 │   | [x, ..rest] => [x * 2 + 1, ..doubledAgain rest]
+    │                    ────────────────┬───────────────  
+    │                                    ╰───────────────── the element's new value, `…` above
+    │ 
+    │ Note: `List.map` says what the fold does without a step to read. There is no quick fix: the definition becomes another term, so proofs that use its equations (`f.eq1`, `f.eq2`, `match induct`) or compute it need restating with `List.map`'s lemmas, and a definition kept recursive for its proofs can stay as it is (`@[allow "fold"]`)
+────╯
+[L-FOLD] Hint: this definition is `List.flatMap`: write it with that
+    ╭─[ accept/lint-fold.sw:48:5 ]
+    │
+ 48 │ def repeated: List Nat → List Nat
+    │     ────┬───  
+    │         ╰───── `repeated rest` is `rest.flatMap (x => …)`
+    │ 
+ 50 │   | [x, ..rest] => List.replicate x x ++ repeated rest
+    │                    ─────────────────┬─────────────────  
+    │                                     ╰─────────────────── the list this element gives, `…` above
+    │ 
+    │ Note: `List.flatMap` says what the fold does without a step to read. There is no quick fix: the definition becomes another term, so proofs that use its equations (`f.eq1`, `f.eq2`, `match induct`) or compute it need restating with `List.flatMap`'s lemmas, and a definition kept recursive for its proofs can stay as it is (`@[allow "fold"]`)
+────╯
+[L-FOLD] Hint: this definition is `List.sumBy`: write it with that
+    ╭─[ accept/lint-fold.sw:52:5 ]
+    │
+ 52 │ def weighted: List Nat → Nat
+    │     ────┬───  
+    │         ╰───── `weighted rest` is `rest.sumBy (x => …)`
+    │ 
+ 54 │   | [x, ..rest] => x * 3 + weighted rest
+    │                    ──────────┬──────────  
+    │                              ╰──────────── what this element adds, `…` above
+    │ 
+    │ Note: `List.sumBy` says what the fold does without a step to read. There is no quick fix: the definition becomes another term, so proofs that use its equations (`f.eq1`, `f.eq2`, `match induct`) or compute it need restating with `List.sumBy`'s lemmas, and a definition kept recursive for its proofs can stay as it is (`@[allow "fold"]`)
+────╯
+[L-FOLD] Hint: this definition is `List.length`: write it with that
+    ╭─[ accept/lint-fold.sw:56:5 ]
+    │
+ 56 │ def howMany: List Nat → Nat
+    │     ───┬───  
+    │        ╰───── `howMany rest` is `rest.length`
+    │ 
+ 58 │   | [_, ..rest] => 1 + howMany rest
+    │                    ────────┬───────  
+    │                            ╰───────── one for each element
+    │ 
+    │ Note: `List.length` says what the fold does without a step to read. There is no quick fix: the definition becomes another term, so proofs that use its equations (`f.eq1`, `f.eq2`, `match induct`) or compute it need restating with `List.length`'s lemmas, and a definition kept recursive for its proofs can stay as it is (`@[allow "fold"]`)
+────╯
+[L-FOLD] Hint: this definition is `List.length`: write it with that
+    ╭─[ accept/lint-fold.sw:60:5 ]
+    │
+ 60 │ def howManyAgain: List Nat → Nat
+    │     ──────┬─────  
+    │           ╰─────── `howManyAgain rest` is `rest.length`
+    │ 
+ 62 │   | [_, ..rest] => Succ (howManyAgain rest)
+    │                    ───────────┬───────────  
+    │                               ╰───────────── one for each element
+    │ 
+    │ Note: `List.length` says what the fold does without a step to read. There is no quick fix: the definition becomes another term, so proofs that use its equations (`f.eq1`, `f.eq2`, `match induct`) or compute it need restating with `List.length`'s lemmas, and a definition kept recursive for its proofs can stay as it is (`@[allow "fold"]`)
 ────╯
