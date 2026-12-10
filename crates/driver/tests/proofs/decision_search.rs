@@ -157,8 +157,12 @@ fn a_decision_procedure_declared_after_a_rewind_is_found() {
         .unwrap_or_else(|errors| panic!("{errors:#?}"));
     // The same definitions as before the rewind, but for `client` now
     // checking and so having no stand-in: only the rewind tells the
-    // remembered order apart.
-    assert_eq!(session.elab.kernel.env.defs().len(), defs_before_client + 1);
+    // remembered order apart. The `Token` proof `auto` found for it is
+    // lifted to its own hidden theorem (SW-6146).
+    let after: Vec<String> = (session.elab.kernel.env.defs()[defs_before_client..].iter())
+        .map(|d| d.name().to_string())
+        .collect();
+    assert_eq!(after, ["client", "client.%proof1"]);
 }
 
 /// And the other way: a procedure that was found, rewound and declared
