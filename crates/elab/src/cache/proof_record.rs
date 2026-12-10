@@ -132,7 +132,7 @@ use stitchwort_syntax::ast::Decl;
 
 /// Part of every record's key: a change to what a record holds or how it
 /// is written bumps it.
-const RECORD_FORMAT: u32 = 6;
+const RECORD_FORMAT: u32 = 7;
 
 /// The prefix of a proof record's unit, before its first theorem's path.
 pub const UNIT_PREFIX: &str = "pr.";
@@ -200,7 +200,6 @@ pub(crate) struct ProofPending {
     tables: state::TablesMark,
     table_logs: state::TablesPositions,
     scope_logs: crate::scope::Positions,
-    used_imports: HashSet<Span>,
     /// How long the unit's include trace was before the proofs: what they
     /// included is the rest.
     includes_from: usize,
@@ -252,7 +251,7 @@ struct RecordIn {
     defs: Vec<RecordDef>,
     tables: state::TablesDelta,
     names: Vec<(String, usize, Span)>,
-    imports: Vec<Span>,
+    imports: Vec<ImportMark>,
     helpers: Vec<(usize, usize)>,
     warnings: Vec<(usize, Diagnostic)>,
     includes: Vec<(String, Key)>,
@@ -359,6 +358,7 @@ impl Elaborator {
     ) -> Option<Vec<(usize, Diagnostic)>> {
         let (unit, own, statement_hashes, origin, parts) =
             self.proof_record_key(members, ids, base)?;
+        self.scope.begin_component_uses();
         let mut pending = ProofPending {
             unit,
             key: (self.unit.module.shadow_hit.as_ref()).map(|list| filed_under(&own, list)),
@@ -373,7 +373,6 @@ impl Elaborator {
             tables: self.tables.mark(self.ids()),
             table_logs: self.tables.positions(),
             scope_logs: self.scope.positions(),
-            used_imports: self.scope.used_imports(),
             includes_from: self.unit.include_trace.borrow().len(),
             replayed: false,
             library_loaded: self.loaded_library_files().len(),
@@ -793,27 +792,9 @@ impl Elaborator {
             e.def(id);
             e.span(span);
         }
-        // The import items the proofs' lookups reached: what
-        // `L-UNUSED-IMPORT` asks. Where the imports are is in the key.
-        let files = &self.unit.module.files;
-        let mut imports: Vec<(usize, Span)> = Vec::new();
-        for span in self.scope.used_imports() {
-            if pending.used_imports.contains(&span) {
-                continue;
-            }
-            let Some(f) = files.iter().position(|f| f.id == Some(span.file)) else {
-                return Err("an import outside the namespace's files".to_string());
-            };
-            imports.push((f, span));
-        }
-        imports.sort_by_key(|(f, span)| (*f, span.start, span.end));
-        e.w.usize(imports.len());
-        // By the file's name: a file added to the namespace shifts indices.
-        for (f, span) in imports {
-            e.w.str(&files[f].name);
-            e.w.uint(u64::from(span.start));
-            e.w.uint(u64::from(span.end));
-        }
+        // The import items the proofs' lookups reached, whichever earlier
+        // component reached them too: what `L-UNUSED-IMPORT` asks.
+        self.write_import_marks(&mut e.w, &self.scope.component_uses());
         // Which member declared each helper.
         let mut helpers = Vec::new();
         for id in (base + pending.statements..defs.end).map(DefId) {
@@ -988,9 +969,7 @@ impl Elaborator {
             self.scope
                 .insert(key, Global::Def(DefId(base + k)), *span, false);
         }
-        for span in record.imports {
-            self.scope.note_import_used(span);
-        }
+        self.replay_import_marks(&record.imports);
         for (k, m) in record.helpers {
             self.unit.module.note_def(DefId(base + k), pending.items[m]);
         }
@@ -1169,17 +1148,7 @@ impl Elaborator {
             }
             names.push((key, id.0 - base, body.span()?));
         }
-        let files = &self.unit.module.files;
-        let mut imports = Vec::new();
-        for _ in 0..body.count()? {
-            let name = body.r.string()?;
-            let Some(file) = files.iter().find(|f| f.name == name).and_then(|f| f.id) else {
-                return bad("an import in a file not in the namespace");
-            };
-            let start = body.r.u32()?;
-            let end = body.r.u32()?;
-            imports.push(Span::new(file, start, end));
-        }
+        let imports = Self::read_import_marks(&mut body.r)?;
         let mut helpers = Vec::new();
         for _ in 0..body.count()? {
             let k = body.r.usize()?;

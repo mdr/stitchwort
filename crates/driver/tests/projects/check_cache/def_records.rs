@@ -331,3 +331,48 @@ def other (n: Nat): Nat := n + 1
     assert_eq!(defs(&warm), (1, 1, 1), "{warm:?}");
     clean(&dir, &cache);
 }
+
+/// Two definitions that both use an import.
+const SHARED_IMPORT: &str = "namespace P.A
+import Std (Option)
+
+def a (x: Option Nat): Nat := 0
+
+def b (x: Option Nat): Nat := 1
+";
+
+/// A record holds every import its component reached, not only the ones
+/// no earlier component had (SW-6414, finding 2 of the SW-6412 review):
+/// `a` stops using `Option`, `b` is replayed, and the import is still
+/// used, as a fresh check finds it.
+#[test]
+fn a_record_holds_the_imports_an_earlier_component_also_used() {
+    let dir = project("def-shared-import", SHARED_IMPORT);
+    let cache = temp_dir("def-shared-import-cache");
+    let cold = checked(&dir, &cache);
+    assert_eq!(defs(&cold), (0, 2, 2), "{cold:?}");
+    let edited = SHARED_IMPORT.replace("(x: Option Nat): Nat := 0", "(x: Nat): Nat := 0");
+    write_file(&dir, "src/P/A.sw", &edited);
+    let warm = checked(&dir, &cache);
+    assert_eq!(defs(&warm), (1, 1, 1), "{warm:?}");
+    assert_verifies(&dir, &cache);
+    clean(&dir, &cache);
+}
+
+/// The marks of the imports a record replays are found by name, not by
+/// where they were written: a comment line added above the imports moves
+/// them, and the replayed definitions still use `Option` (SW-6414, finding
+/// 3 of the SW-6412 review).
+#[test]
+fn a_line_added_above_the_imports_does_not_unmark_them() {
+    let dir = project("def-import-moved", SHARED_IMPORT);
+    let cache = temp_dir("def-import-moved-cache");
+    checked(&dir, &cache);
+    // Imports can't move above the namespace line; a line after it.
+    let moved = SHARED_IMPORT.replace("import Std", "-- a note\n-- another\nimport Std");
+    write_file(&dir, "src/P/A.sw", &moved);
+    let warm = checked(&dir, &cache);
+    assert_eq!(defs(&warm), (2, 0, 0), "{warm:?}");
+    assert_verifies(&dir, &cache);
+    clean(&dir, &cache);
+}
