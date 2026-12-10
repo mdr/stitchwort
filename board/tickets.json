@@ -1,5 +1,5 @@
 {
-  "next": 6493,
+  "next": 6494,
   "tickets": [
     {
       "id": 47,
@@ -48383,7 +48383,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Elaborator::is_project_qualifier shared by scope.rs and dependency finding; falls back to loaded namespaces in file mode (no list there). Test a_qualifier_that_only_starts_a_namespace_resolves (not shown failing before; no wrong result known). Model result: Sonnet, worked (with SW-6309)",
+      "body": "Elaborator::is_project_qualifier shared by scope.rs and dependency finding; falls back to loaded namespaces in file mode (no list there). Test a_qualifier_that_only_starts_a_namespace_resolves (not shown failing before; no wrong result known). Model result: Sonnet, worked (with SW-6309)\n\nReopened effect 10 Dec 23:1x: the checker side broke 8 cost_audit:: tests (a file loaded beside a project declares namespaces outside the list); reverted the scope.rs line (e8941b71b); dependency finding keeps is_project_qualifier. Checker and dependency finding can disagree again for such side-loaded files; follow-up SW-6493.",
       "created": "2026-12-08",
       "updated": "2026-12-10",
       "commits": [
@@ -51506,7 +51506,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Also: SW-6319's verifier missed 8 cost_audit:: tests (binary(proofs)); elab merges touching name resolution should run cost_audit:: too (30 s).",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
@@ -51538,6 +51538,22 @@
         "impact:medium"
       ],
       "epic": "dev-loop-speed",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6493,
+      "title": "Checker and dependency finding share 'is A a project qualifier' only partly: SW-6319's checker side broke a file loaded beside a project (cost_audit extra.sw) and was reverted; make the namespace list include side-loaded files' namespaces (Session::load after load_project) so both can read the list, then switch the checker back (SW-6319 follow-up)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-10",
       "updated": "2026-12-10",
