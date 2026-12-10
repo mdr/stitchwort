@@ -544,7 +544,7 @@ fn unused_pattern_fixes_write_underscore_and_check_again() {
     assert!(found.iter().all(|d| d.code == "L-UNUSED-PATTERN"));
     let fixed = with_fixes("lint-unused-pattern.sw", &text, &before);
     for written in [
-        "pairs.map (((a, _)) => a)",
+        "pairs.map ((a, _) => a)",
         "| Some _ => 0",
         "let (a, _) := p\n",
         "| { name = _, age } => age",

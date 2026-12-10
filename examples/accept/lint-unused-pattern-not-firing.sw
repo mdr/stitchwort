@@ -12,7 +12,7 @@ def underscore (o: Option Nat): Nat := match o with
   | Some _x => 0
   | None => 1
 
-def wildcard (pairs: List (Pair Nat Nat)): List Nat := pairs.map (((_, b)) => b)
+def wildcard (pairs: List (Pair Nat Nat)): List Nat := pairs.map ((_, b) => b)
 
 def used (o: Option Nat): Nat := match o with
   | Some x => x + 1
@@ -28,7 +28,7 @@ def nested (o: Option Nat): List Nat := match o with
 
 def dotted (pairs: List (Pair Nat Nat)): List Nat := pairs.map (p => p.fst + p.snd)
 
-def tupleDotted (xs: List (Pair (List Nat) Nat)): List Nat := xs.map (((ys, n)) => ys.length + n)
+def tupleDotted (xs: List (Pair (List Nat) Nat)): List Nat := xs.map ((ys, n) => ys.length + n)
 
 def punned (p: Person): Nat := match p with | { name, age } => name + age
 
