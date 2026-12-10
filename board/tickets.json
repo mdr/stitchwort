@@ -1,5 +1,5 @@
 {
-  "next": 6439,
+  "next": 6441,
   "tickets": [
     {
       "id": 47,
@@ -50469,15 +50469,15 @@
     {
       "id": 6436,
       "title": "[Opus] Functor/Monad stage 4: let p <- e through the Monad interface, calling the instance's definition by name; hashes unchanged; let-arrow-effectful.sw still checks; one effectful <- on a program's own type (waits on D4028)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6436",
       "labels": [
         "kind:feature",
         "impact:high"
       ],
       "epic": "std-library",
-      "body": "D4028 yes (Matt, 10 Dec 16:17, page): <- calls the instance's flatMap by name for any instance whose flatMap is row-polymorphic, std's or a program's. D4027 yes (same time): Functor/Monad stay pure.",
+      "body": "D4028 yes (Matt, 10 Dec 16:17, page): <- calls the instance's flatMap by name for any instance whose flatMap is row-polymorphic, std's or a program's. D4027 yes (same time): Functor/Monad stay pure.\n\n10 Dec 16:38: Opus lane started (est. 45 min).",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
@@ -50509,6 +50509,38 @@
         "impact:medium"
       ],
       "epic": "test-infra",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6439,
+      "title": "L-FOLD follow-up: suggest map, sumBy or length directly for the right-fold shapes they cover ([e x, ..f xs] with base [] is a map) instead of foldRight (SW-5551 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6440,
+      "title": "lint --std never lints std core (crates/elab/src/std/core), so L-FOLD and other hints miss List.reverseOnto and the like; lint core too, or say it's out of scope (SW-5551 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
       "body": "",
       "created": "2026-12-10",
       "updated": "2026-12-10",
