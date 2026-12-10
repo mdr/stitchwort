@@ -50725,7 +50725,7 @@
     {
       "id": 6449,
       "title": "foldRight doesn't reduce on a cons (std defines it as foldLeft over the reversed list), so L-FOLD's foldRight suggestion breaks proofs that compute through the cons case: 9 of SW-6444's 15 kept sites. Either make List.foldRight structural (term change; check natives/pins) or add a foldRightCons equation rewrite/simp find; then L-FOLD's foldRight advice stops costing proofs. Same for sumBy/flatMap cons rules used by rewrite (Doc proofs)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6449",
       "labels": [
@@ -50733,7 +50733,7 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "10 Dec 19:14: Opus lane started (est. 40 min).",
+      "body": "10 Dec 19:14: Opus lane started (est. 40 min).\n\n10 Dec 19:48: done, option (a). List.foldRight is structural (proofs compute through its cons case); the elaborator gives it the run body List.foldRightLoop (the old reverseOnto/foldLeft form), as List.length runs as lengthOnto, so run/JS stay stack-safe (List.foldRightLoopEq proves them equal; cache replay checks the run body). Pilots with no proof edits: List.concat, Ring.prod, Fmt.TokenProofs.codesBack; one std proof simplified (List.splitGroupsSeparators). Text.repeat pin re-pinned (moves with concat). Remaining foldRight allows (7: Ring.mulVars, Ring.prodIn, Text.unlinesChars, List.permutations, Text/Basics split, fmt pieceFold, fmt outChars) look convertible at ~0-2 min each. Caveat: run --reference/stitchwort test (kernel evaluator) now recurse on foldRight, 1M elements exceeds the 2M frame limit (100k fine).",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
