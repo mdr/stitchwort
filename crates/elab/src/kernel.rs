@@ -542,7 +542,7 @@ mod tests {
 
     use stitchwort_core::budget::{Limits, Saved};
     use stitchwort_core::globals::KernelMark;
-    use stitchwort_core::{Sort, Term, Value};
+    use stitchwort_core::{DefId, Sort, Term, Value};
     use stitchwort_syntax::{SourceMap, Span};
 
     use crate::Elaborator;
@@ -560,6 +560,36 @@ mod tests {
         e.rewind_globals(&mark);
         assert_eq!(e.kernel.mark().defs(), mark.defs(), "the def is gone");
         assert_operation_kept(&e, floor);
+        e.kernel.machine.budget.restore(saved);
+    }
+
+    /// SW-6427: a skipped equation's helper lemma, noted as its item's
+    /// definition and then rewound, is forgotten by the module too; a
+    /// parallel check's proof-record prefix walked the item's definitions
+    /// after the rewind and indexed past the environment's end.
+    #[test]
+    fn rewinding_globals_forgets_the_items_definitions_it_drops() {
+        let mut e = Elaborator::new();
+        let (saved, _) = start_operation(&mut e);
+        let kept = declare_one(&mut e).defs();
+        e.unit.module.note_def(DefId(kept), 7);
+        let mark = e.kernel.mark();
+        let dropped = mark.defs();
+        stitchwort_core::check::declare_def(
+            &mut e.kernel,
+            &"u".into(),
+            &"u".into(),
+            &Term::Sort(Sort::Type(1)),
+            false,
+            false,
+            Span::point(SourceMap::new().add("t", ""), 0),
+        )
+        .unwrap();
+        e.unit.module.note_def(DefId(dropped), 7);
+        e.rewind_globals(&mark);
+        let module = &e.unit.module;
+        assert_eq!(module.item_defs[&7], [DefId(kept)]);
+        assert!(!module.def_items.contains_key(&DefId(dropped)));
         e.kernel.machine.budget.restore(saved);
     }
 

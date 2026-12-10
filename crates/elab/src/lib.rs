@@ -2014,9 +2014,11 @@ impl Elaborator {
     /// operation's budget is kept (`Kernel::forget_since`, not `rewind`).
     pub(crate) fn rewind_globals(&mut self, mark: &stitchwort_core::globals::KernelMark) {
         self.flush_navigation();
+        let defs_before = self.kernel.env.def_count();
         self.kernel.forget_since(mark);
         self.attempt.store.clear_metas();
         let ids = self.ids();
+        self.unit.module.forget_defs(ids.defs, defs_before);
         self.session.owners.truncate(ids);
         self.session.paths.get_mut().truncate(ids);
     }
