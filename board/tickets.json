@@ -1,5 +1,5 @@
 {
-  "next": 6429,
+  "next": 6430,
   "tickets": [
     {
       "id": 47,
@@ -50331,6 +50331,22 @@
         "e3f3efcc8",
         "e52a34d06"
       ]
+    },
+    {
+      "id": 6429,
+      "title": "E-NOT-A-RECORD for 'a => {e} a': a computation type written on its own after => is read as a record literal ('this has type Type → Type, which isn't a record'); say what was meant or accept it (found by SW-6428's probes)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
     }
   ]
 }
