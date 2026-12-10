@@ -50189,7 +50189,7 @@
     {
       "id": 6421,
       "title": "[Sonnet] rewrite's decision carrier (rewrite.rs has_decision/carried) only meets d.sound a as a projection; a goal read back with the accessor call folded (Decidable.sound p d x) presumably fails as match did before SW-2708: probe, then reuse Carry::with_calls (SW-2708 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6421",
       "labels": [
@@ -50197,7 +50197,7 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "10 Dec 13:17: Opus lane started (est. 30 min); Opus as rewrite is a core tactic (D2506).",
+      "body": "10 Dec 13:17: Opus lane started (est. 30 min); Opus as rewrite is a core tactic (D2506).\n\n10 Dec 13:50: reproduced for `d.complete y` only (`d.sound x` checks on main: its type `p` doesn't mention the test). Fixed in 4c7fce197: rewrite tries `Carry::with_calls` after today's passes, and that carrier marks the `J` carrying `d.complete a` back as a proof so the round trip passes by proof irrelevance. Example rewrite-decision-test-accessor-calls.sw fails on main, checks now; prelude hashes unchanged; rewrite/decision examples and examples::soundness pass. Moved to review.\n",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
