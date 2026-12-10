@@ -41278,15 +41278,18 @@
     {
       "id": 5848,
       "title": "f.time refused by the kernel for a caller of a Set keyed by an Ord.byKey instance with a lambda key (E-NO-TIME 'the kernel refused it'); on main",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5848",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "From SW-5820 review (docs/reviews/SW-5820-review.md). Probe p1/g3.sw. Fable/Opus, 40 min.\n\nSW-5820 lane: root cause is Walk::method_cost keeping an applied lambda for an Ord.byKey field the kernel can't type; computing the cost out there (as the .cost site now does) would probably fix both.\n\n10 Dec 10:33: Opus lane started (est. 40 min).",
+      "body": "From SW-5820 review (docs/reviews/SW-5820-review.md). Probe p1/g3.sw. Fable/Opus, 40 min.\n\nSW-5820 lane: root cause is Walk::method_cost keeping an applied lambda for an Ord.byKey field the kernel can't type; computing the cost out there (as the .cost site now does) would probably fix both.\n\n10 Dec 10:33: Opus lane started (est. 40 min).\n\nCause in known_dictionary (time.rs): lambda instance arguments put in untyped. Verifier: hash_stability + index test + examples:: 37/37. Model result: Opus, worked, 16 min (est. 40)",
       "created": "2026-12-03",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "4dc074624",
+        "7c1091daf"
+      ]
     },
     {
       "id": 5849,
