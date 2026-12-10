@@ -1,5 +1,5 @@
 {
-  "next": 6441,
+  "next": 6443,
   "tickets": [
     {
       "id": 47,
@@ -50481,7 +50481,7 @@
         "impact:high"
       ],
       "epic": "std-library",
-      "body": "D4028 yes (Matt, 10 Dec 16:17, page): <- calls the instance's flatMap by name for any instance whose flatMap is row-polymorphic, std's or a program's. D4027 yes (same time): Functor/Monad stay pure.\n\n10 Dec 16:38: Opus lane started (est. 45 min).",
+      "body": "D4028 yes (Matt, 10 Dec 16:17, page): <- calls the instance's flatMap by name for any instance whose flatMap is row-polymorphic, std's or a program's. D4027 yes (same time): Functor/Monad stay pure.\n\n10 Dec 16:38: Opus lane started (est. 45 min).\n\nD4029 (List rule: keep <- on List an error pointing at comprehensions, rec yes) on the page.",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
@@ -50545,6 +50545,38 @@
         "impact:low"
       ],
       "epic": "syntax-language",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6441,
+      "title": "docs/guide/04-functions.md: the <- section ends 'The rest of the block must not perform abilities…', contradicting its earlier (true since SW-5323) sentence that steps after an arrow may perform the function's abilities; fix the wording (SW-6436 finding)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "docs-tutorials",
+      "body": "",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6442,
+      "title": "std: a generic ext lemma for one-field function records (Thunk.ext, Parser.ext via Quot.funext appear in examples and the tour's parser monad); consider where it belongs (SW-6436 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "std-library",
       "body": "",
       "created": "2026-12-10",
       "updated": "2026-12-10",
