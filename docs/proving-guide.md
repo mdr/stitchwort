@@ -577,6 +577,18 @@ Import what you use: std's theorems live in namespaces that need an import
   when that is refused (`E-MATCH-MOTIVE`: the decision computes to its
   fields), by a `match` on what its test waits for (`match h: cave.height
   with | Zero | Succ _`; `aoc/src/Aoc/Year2021/Day15/Proofs/Levels.sw`).
+  Inside a `decreasing` function's `if h:`, where `rewrite f.unfold` then
+  `match` on the condition fails (`E-MATCH-MOTIVE`, "type mismatch": a
+  branch's proof depends on the decision), `match induct (f args)` splits
+  along the function's cases instead, `| eqIfTrue … | eqIfFalse …`
+  (`aoc/src/Aoc/Year2026/Day08/Proofs/Correct.sw`, `Seed.letterAtInside`).
+- **Make a lemma's parameter `[auto …]` when every caller has the fact in
+  scope.** A lemma used only where a fact is already known (an `if`
+  condition, say) takes it as `[auto outside: ¬(position < seedLength)]`, so
+  program call sites stay clean: `sourceBelow seed.letters.length position
+  seed.long`, with no proof argument, in Day 8's `Seed.letterAt`. Program
+  code that reads well is worth some cost to the proof (Matt's preference,
+  SW-6484).
 - **`byDecision`** (`import Std (byDecision)`) is Lean's `by decide`: it
   proves a closed proposition by running its decision procedure. False is
   `E-AUTO-FALSE`; stuck on a variable is `E-AUTO-STUCK`, so split the

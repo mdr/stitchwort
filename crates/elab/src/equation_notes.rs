@@ -197,6 +197,59 @@ pub(crate) fn branch_note(e: &crate::Elaborator, terms: &[&Term]) -> Option<Stri
     ))
 }
 
+/// The note for an `E-MATCH-MOTIVE` whose type `ty` mentions a recursive
+/// function that has an induction principle (`f.induct`): a `match` on the
+/// condition of an `if h:` in `f`'s unfolded body can't be generalised when
+/// a branch's proof (`xs.getLt position h`) depends on the decision, while
+/// `match induct (f args)` splits the goal along the function's own cases
+/// without generalising anything. `None` if `ty` mentions no such function.
+pub(crate) fn induct_note(e: &crate::Elaborator, ty: &Term) -> Option<String> {
+    if e.only_tested() {
+        return None;
+    }
+    let g = &e.ev();
+    for (s, _) in ty.subterms() {
+        let Term::Def(id) = s else { continue };
+        let name = g.def(*id).name();
+        if name.contains('%') || g.def(*id).theorem() {
+            continue;
+        }
+        let Some((Global::Def(induct), _)) = e.named(&format!("{name}.induct")) else {
+            continue;
+        };
+        let mut cases = Vec::new();
+        let mut t = g.def(*induct).ty();
+        while let Term::Pi(binder, _, _, cod, _) = t.strip_loc() {
+            if is_case_name(binder) {
+                cases.push(format!("`{binder}`"));
+            }
+            t = cod;
+        }
+        if cases.is_empty() {
+            continue;
+        }
+        return Some(format!(
+            "if the `match` is on the condition of an `if h:` in `{name}`'s body, `match induct \
+             ({name} …)` splits the goal along the function's own cases instead, without \
+             generalising the condition: its cases are {}, each taking the case's variables, \
+             then its hypotheses (the condition's proof or refutation), then its induction \
+             hypotheses",
+            cases.join(", ")
+        ));
+    }
+    None
+}
+
+/// Whether `name` is a case of a function's `induct` (`eq2IfTrue`, `eq1`):
+/// `eq`, then a number or nothing, then capitalised words.
+fn is_case_name(name: &str) -> bool {
+    let Some(rest) = name.strip_prefix("eq") else {
+        return false;
+    };
+    let rest = rest.trim_start_matches(|c: char| c.is_ascii_digit());
+    rest.is_empty() || rest.starts_with(|c: char| c.is_ascii_uppercase())
+}
+
 fn quoted(names: &[String]) -> Vec<String> {
     names.iter().map(|n| format!("`{n}`")).collect()
 }

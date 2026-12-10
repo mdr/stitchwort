@@ -1,0 +1,19 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MATCH-MOTIVE] Error: generalising this `match`'s scrutinee makes its type ill-formed
+    ╭─[ reject/match-if-decision-getlt.sw:18:3 ]
+    │
+ 18 │ ╭─▶   match fits: position < xs.length with
+    ┆ ┆   
+ 20 │ ├─▶     | False => byComputing
+    │ │                                
+    │ ╰──────────────────────────────── this `match`
+    │     
+    │     Note 1: a top-level helper with a written signature can always do what this `match` would: define one and call it
+    │     
+    │     Note 2: checking the type it would have: type mismatch
+    │     
+    │     Note 3: if the `match` is on the condition of an `if h:` in `pick`'s body, `match induct (pick …)` splits the goal along the function's own cases instead, without generalising the condition: its cases are `eqIfTrue`, `eqIfFalseIfTrue`, `eqIfFalseIfFalse`, each taking the case's variables, then its hypotheses (the condition's proof or refutation), then its induction hypotheses
+────╯

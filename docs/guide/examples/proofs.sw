@@ -17,6 +17,7 @@ import Std (
   Quot,
   Set,
   Vec,
+  Void,
   byDecision
 )
 import Std.Cost (O)
@@ -607,3 +608,20 @@ theorem Spot.lookupAtMost ∀ (spots: Set Spot) (at: Spot):
     Set.contains.time spots at Ord.compare.cost ≤ (3 * Nat.log2 (spots.size + 1) + 3) * 13 + 7 :=
   Set.containsTimeAtMost spots at _ 11 (other => Spot.compareCostAtMost at other)
 -- end method-cost
+
+-- begin induct-if
+def entryAt (xs: List Nat) (position: Nat): Nat
+    decreasing position
+:=
+  if inside: position < xs.length then xs.getLt position
+  else if position = 0 then 0
+  else entryAt xs (position - 1)
+
+theorem entryAtInside ∀ (xs: List Nat) (position: Nat)
+    (inside: position < xs.length):
+    Some (entryAt xs position) = xs.get position :=
+  match induct (entryAt xs position) with
+    | eqIfTrue index fits => (List.getLtGet xs index fits).flipped
+    | eqIfFalseIfTrue _ fits _ => Void.impossible (fits inside)
+    | eqIfFalseIfFalse _ fits _ _ => Void.impossible (fits inside)
+-- end induct-if

@@ -875,6 +875,28 @@ To split on an `if`, match on its condition. Matching on the comparison's decisi
 
 Matching on a decision's test, `match e: d.holds with`, works even where the goal or a hypothesis uses `d.sound x` or `d.complete h`, whose types mention `d.holds`: the match carries those proofs along `e`, so each arm still sees `d.sound x` (`examples/accept/match-decision-test-sound-hypotheses.sw`).
 
+When the `if` is in the body of a `decreasing` function and its branch uses the proof (`if inside: position < xs.length then xs.getLt position else …`), `rewrite f.unfold` followed by a `match` on the condition fails with `E-MATCH-MOTIVE`: the `getLt` call's proof depends on the decision, so the condition can't be generalised. Use `match induct (f args)` instead. It splits the goal along the function's own cases, one for each way through its `if`s (`eqIfTrue`, `eqIfFalseIfTrue`, …), and each case is given the condition's proof or refutation as a hypothesis, then the induction hypotheses:
+
+<!-- snippet: proofs.sw#induct-if -->
+```stitchwort
+def entryAt (xs: List Nat) (position: Nat): Nat
+    decreasing position
+:=
+  if inside: position < xs.length then xs.getLt position
+  else if position = 0 then 0
+  else entryAt xs (position - 1)
+
+theorem entryAtInside ∀ (xs: List Nat) (position: Nat)
+    (inside: position < xs.length):
+    Some (entryAt xs position) = xs.get position :=
+  match induct (entryAt xs position) with
+    | eqIfTrue index fits => (List.getLtGet xs index fits).flipped
+    | eqIfFalseIfTrue _ fits _ => Void.impossible (fits inside)
+    | eqIfFalseIfFalse _ fits _ _ => Void.impossible (fits inside)
+```
+
+The error's note names the cases. `examples/reject/match-if-decision-getlt.sw` shows it.
+
 ## How many calls: `f.time`
 
 Every pure function `f` has a time function, `f.time`: it takes `f`'s arguments and gives the number of calls `f` makes on them, its own included. Constructors, matching and `let` are free; each call of a function, `+` included, counts one. An `Array` operation costs what the runtime's native for it does: `array.getOr i x` and `array.size` cost 1 wherever `i` is, and a change such as `array.set i x` costs 1 where it is the array's last use (nothing uses the old array afterwards) and a copy of the array, `array.size + 1`, where something still does. So a claim like "linear in the length" is a theorem you can prove, by the same induction as any other:
