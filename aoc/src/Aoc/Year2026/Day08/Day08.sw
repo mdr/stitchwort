@@ -25,48 +25,6 @@ def Parameters.parse (input: Text): {Fail} Parameters :=
   if long: 2 ≤ letters.length then { seed = { letters, long }, first = start - 1, length }
   else Fail.fail "the seed needs at least two letters"
 
-type Extension = { letters: List Char, step: Nat }
-
-def Extension.start (seed: List Char): Extension := { letters = seed, step = 1 }
-
-def Extension.copied (extension: Extension): List Char :=
-  extension.letters.slice (extension.step - 1) (2 * extension.step - 1) |> .reverse
-
-def Extension.next (extension: Extension): Extension :=
-  { letters = extension.letters ++ extension.copied, step = extension.step + 1 }
-
-theorem Extension.copiesSome ∀ (extension: Extension)
-    (started: 1 ≤ extension.step)
-    (within: extension.step ≤ extension.letters.length):
-    1 ≤ extension.copied.length :=
-  rewrite List.lengthReverse, List.lengthSliceMin then arithmetic [started, within]
-
-theorem Extension.nextGrows ∀ (extension: Extension)
-    (started: 1 ≤ extension.step)
-    (within: extension.step ≤ extension.letters.length):
-    extension.letters.length + 1 ≤ extension.next.letters.length :=
-  let copies := Extension.copiesSome extension started within
-  rewrite List.lengthAppend then arithmetic [copies]
-
-def Extension.reaching (extension: Extension) (required: Nat)
-    (started: 1 ≤ extension.step)
-    (within: extension.step ≤ extension.letters.length):
-    Extension
-    decreasing required - extension.letters.length
-:=
-  if short: extension.letters.length < required then
-    let grows := Extension.nextGrows extension started within
-    extension.next.reaching required (arithmetic [started]) (arithmetic [grows, within])
-  else extension
-
-def Parameters.password (parameters: Parameters): Text :=
-  let seed := parameters.seed
-  let extended :=
-    (Extension.start seed.letters).reaching (parameters.first + parameters.length) byComputing (arithmetic [seed.long])
-  extended.letters.drop parameters.first |> .take parameters.length |> Text.fromList
-
-def solvePart1 (parameters: Parameters): Text := parameters.password
-
 def partsBefore (offset: Nat): Nat := (Nat.sqrt (8 * offset + 1) - 1) / 2
 
 theorem halfRootFits ∀ (offset root parts: Nat)
@@ -120,5 +78,7 @@ def Seed.letterAt (seed: Seed) (position: Nat): Char
 
 def Parameters.farPassword (parameters: Parameters): Text :=
   parameters.first ..< parameters.first + parameters.length |> .map parameters.seed.letterAt |> Text.fromList
+
+def solvePart1 (parameters: Parameters): Text := parameters.farPassword
 
 def solvePart2 (parameters: Parameters): Text := { parameters | first = parameters.first + 100000000000000 }.farPassword
