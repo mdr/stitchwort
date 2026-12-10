@@ -1106,6 +1106,13 @@ fn restore_entry<V>(
     };
 }
 
+/// Whether `STITCHWORT_LINTS` leaves lints on (read once). It is part of
+/// the check cache's key (`Elaborator::modes`): entries hold the lints.
+pub(crate) fn lints_switch() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| stitchwort_core::env_flag::env_flag_or("STITCHWORT_LINTS", true))
+}
+
 impl Elaborator {
     /// The definition a dot call's field name written at `field` found, by the
     /// type of what is before it.
@@ -2589,10 +2596,7 @@ impl Elaborator {
     /// for them (`Options::library_lints`). `STITCHWORT_LINTS=0` turns
     /// them off, to measure what they cost.
     pub(crate) fn lints_on(&self) -> bool {
-        static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        let on =
-            *ON.get_or_init(|| stitchwort_core::env_flag::env_flag_or("STITCHWORT_LINTS", true));
-        self.lints_reach_here() && on
+        lints_switch() && self.lints_reach_here()
     }
 
     /// The lints a declaration that checked has of its own, found in the

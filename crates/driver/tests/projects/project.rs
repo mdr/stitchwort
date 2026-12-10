@@ -1352,3 +1352,32 @@ fn reading_a_project_in_parallel_reports_the_same_unreadable_files() {
     assert_eq!(parallel, one_by_one);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// `Parse.one` in `P.Own`, where `def Parse.one` makes `P.Own.Parse` the
+/// module's own namespace, stops resolving when a project namespace
+/// `P.Own.Parse.Deep` starts below it. The error says so, instead of
+/// suggesting `import Std (Parse)`, which would not help (SW-6320).
+#[test]
+fn a_namespace_below_an_own_namespace_is_named_as_what_hides_the_library_one() {
+    let errors = errors(&[
+        (
+            "src/Own.sw",
+            "namespace P.Own\n\ndef Parse.one: Nat := 1\n\ndef two: Nat := Parse.one + 1\n",
+        ),
+        (
+            "src/Own/Parse/Deep.sw",
+            "namespace P.Own.Parse.Deep\n\ndef g: Nat := 1\n",
+        ),
+    ]);
+    assert_eq!(
+        errors.iter().map(|d| d.code).collect::<Vec<_>>(),
+        ["E-UNKNOWN-NAME"]
+    );
+    let notes = errors[0].notes.join("\n");
+    assert!(
+        notes.contains("`P.Own.Parse` is now a namespace of this project")
+            && notes.contains("`Std.Parse…`")
+            && !notes.contains("import Std (Parse)"),
+        "{notes}"
+    );
+}

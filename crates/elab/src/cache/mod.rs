@@ -1085,11 +1085,12 @@ impl Elaborator {
     fn modes(&self) -> String {
         let g = &self.ev();
         format!(
-            "natives {} compact {} {} nav {:?}",
+            "natives {} compact {} {} nav {:?} lints {}",
             !g.env.builtins().disable_natives,
             g.env.builtins().compact_literals().is_some(),
             self.options.cache_key(),
             self.nav_tag(),
+            crate::lint::lints_switch(),
         )
     }
 

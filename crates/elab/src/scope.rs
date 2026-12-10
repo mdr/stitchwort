@@ -2978,7 +2978,23 @@ impl Elaborator {
         // A library namespace that isn't a default name needs an import (D50),
         // and so does a prelude type's namespace beyond its own declaration
         // (D260).
-        if let Some((first, member)) = name.text.split_once('.')
+        // A name of this module's own that starts a namespace the project
+        // has below this one (`P.Own.Parse.Deep`, for `Parse.one` in
+        // `P.Own`) is that namespace's, not the library's (SW-6320).
+        let hiding = name.text.split_once('.').and_then(|(first, _)| {
+            let key = format!("{}{first}", self.root());
+            (!self.unit.loading_prelude
+                && !self.root().is_empty()
+                && self.scope.is_namespace(&format!("Std.{first}"))
+                && self.session.project.is_prefix(&key))
+            .then_some((first, key))
+        });
+        if let Some((first, key)) = hiding {
+            d = d.with_note(format!(
+                "`{key}` is now a namespace of this project, which hides the library's `{first}` \
+                 here; write `Std.{first}…` in full for the library's, or rename the project's"
+            ));
+        } else if let Some((first, member)) = name.text.split_once('.')
             && !self.unit.loading_prelude
             && first != STD
             && self.scope.is_namespace(&format!("Std.{first}"))
