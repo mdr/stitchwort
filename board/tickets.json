@@ -11803,9 +11803,9 @@
     {
       "id": 2708,
       "title": "match on d.does fails with E-MATCH-MOTIVE while the goal mentions d.sound: generalise d through eta when a match generalises d.does",
-      "status": "backlog",
-      "agent": "Sonnet",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-2708",
       "labels": [
         "kind:bug",
         "impact:low",
@@ -11813,9 +11813,9 @@
         "state:confirmed"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-2703 (10 Nov 2026), docs/proposals/decidable-record.md.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): match on d.does E-MATCH-MOTIVE Size M. Evidence: No commit names it\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-2708.sw` Saw: [E-MATCH-MOTIVE] generalising this `match`'s scrutinee makes its type ill-formed ... Note 2: type mismatch Expected: generalise d through eta when the match generalises d.holds, so the match works Note: Goal mentions d.sound; matching d.holds reproduces the motive failure.\n\nProbe (SW-2708.sw):\n\n```\n-- SW-2708: a match on d.holds (was d.does) while the goal mentions d.sound.\ntheorem sameSound ∀ [p: Prop] (d: Decidable p) (x y: d.holds = True):\n    d.sound x = d.sound y :=\n  match e: d.holds with\n    | True => ?\n    | False => ?\n```\n\nReproduced 7 Dec (bug batch 3): generalising d.holds retypes x to z = True while d.sound x needs d.holds = True. Options: match keeping e: d.holds = z and rewrite x; abstract only well-typed occurrences; keep the error with the helper note. Needs Opus (matching.rs generalised/Read).",
+      "body": "From SW-2703 (10 Nov 2026), docs/proposals/decidable-record.md.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): match on d.does E-MATCH-MOTIVE Size M. Evidence: No commit names it\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-2708.sw` Saw: [E-MATCH-MOTIVE] generalising this `match`'s scrutinee makes its type ill-formed ... Note 2: type mismatch Expected: generalise d through eta when the match generalises d.holds, so the match works Note: Goal mentions d.sound; matching d.holds reproduces the motive failure.\n\nProbe (SW-2708.sw):\n\n```\n-- SW-2708: a match on d.holds (was d.does) while the goal mentions d.sound.\ntheorem sameSound ∀ [p: Prop] (d: Decidable p) (x y: d.holds = True):\n    d.sound x = d.sound y :=\n  match e: d.holds with\n    | True => ?\n    | False => ?\n```\n\nReproduced 7 Dec (bug batch 3): generalising d.holds retypes x to z = True while d.sound x needs d.holds = True. Options: match keeping e: d.holds = z and rewrite x; abstract only well-typed occurrences; keep the error with the helper note. Needs Opus (matching.rs generalised/Read).\n\n10 Dec 10:35: Opus lane started (est. 45 min).",
       "created": "2026-11-10",
-      "updated": "2026-12-07",
+      "updated": "2026-12-10",
       "commits": []
     },
     {
@@ -50128,7 +50128,7 @@
     {
       "id": 6420,
       "title": "[Opus] std_library tests fail on main (found by SW-6346's verifier, 10 Dec): the_index_holds_exactly_the_names_an_eager_load_makes (41 generated T.iso declared but not in the name index, e.g. Std.Map.iso, Std.Text.iso), the_library_has_no_unreachable_arms (std/Nat/Coprime.sw:7,10 and std/Rat/Rat.sw:256 'this case can't happen'), lazy_loading_changes_nothing_for_the_rejected_examples. Suspect last night's SW-6407 (T.iso via accessors) / SW-6307 (supplied parents); last night's verifiers didn't run binary(library)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6420",
       "labels": [
@@ -50136,10 +50136,14 @@
         "impact:high"
       ],
       "epic": "syntax-language",
-      "body": "10 Dec 10:00: Opus lane started (est. 40 min).",
+      "body": "10 Dec 10:00: Opus lane started (est. 40 min).\n\nCauses: SW-6306 (T.iso never indexed), dead arms written 7 Dec (SW-6219/6243), lazy-sweep test harness used plain rewind (SW-3077 note reads failed log). Verifier: std_library:: + index_cost + hash_stability 67/68, prelude snapshot moved only for the two trimmed proofs, re-recorded. Model result: Opus, worked, 16 min (est. 40)",
       "created": "2026-12-10",
       "updated": "2026-12-10",
-      "commits": []
+      "commits": [
+        "0dda0bd95",
+        "7a57ef139",
+        "f0418fef0"
+      ]
     }
   ]
 }
