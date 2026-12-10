@@ -50990,7 +50990,7 @@
     {
       "id": 6463,
       "title": "[Sonnet] Convert the 7 remaining foldRight allows now that foldRight is structural (SW-6449): Ring.mulVars, Ring.prodIn, Text.unlinesChars, List.permutations, the split definition in Text/Basics.sw, tools/fmt pieceFold and outChars; remove each @[allow \"fold\"] where proofs still check",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6463",
       "labels": [
