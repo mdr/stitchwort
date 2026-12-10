@@ -2786,6 +2786,18 @@ impl Elaborator {
         if instances.is_empty() {
             return;
         }
+        // Every library file the module names is loaded by now, and
+        // `reresolve_loaded_instance_names` looked the names up again, so
+        // nothing below sees a `Pending` interface or head as having no
+        // superclasses (SW-6303, SW-6309).
+        debug_assert!(
+            instances.iter().all(|&i| {
+                let item = &self.unit.module.items[i];
+                !matches!(item.interface, Some(Global::Pending(..)))
+                    && !matches!(item.head, Some(Global::Pending(..)))
+            }),
+            "an instance's interface or head is still unloaded in `instance_edges`"
+        );
         let add = |this: &mut Self, reached: &HashSet<usize>, from: usize, to: usize| {
             if from == to || reached.contains(&from) {
                 return;
@@ -2984,6 +2996,13 @@ impl Elaborator {
             if seen.contains(&i) {
                 continue;
             }
+            // Only called from `instance_edges`, after the library files
+            // the module names are loaded: an unloaded interface here
+            // would be taken to have no superclasses.
+            debug_assert!(
+                !matches!(i, Global::Pending(..)),
+                "`is_super_of` reached an unloaded interface"
+            );
             seen.push(i);
             let parents: Vec<Global> = match i {
                 Global::Data(d) => match self.tables.interfaces.get(&d) {

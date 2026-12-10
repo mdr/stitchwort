@@ -471,6 +471,13 @@ impl<'a> DocLinkView<'a> {
         self.0.prefixes.contains(p)
     }
 
+    /// Whether the project has no namespaces at all: a single file loaded
+    /// on its own, which has no list. Unrecorded: it is the same for a
+    /// whole run.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.namespaces.is_empty()
+    }
+
     pub(crate) fn declared(&self, ns: &str) -> Option<&'a HashMap<String, KeyKind>> {
         self.0.declared.get(ns)
     }

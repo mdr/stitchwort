@@ -228,6 +228,19 @@ pub struct Edge {
 }
 
 impl Elaborator {
+    /// Whether `first` can start a qualified name as a project namespace
+    /// (a namespace, or the start of one), from the project's namespace
+    /// list, never from what is loaded. Dependency finding and checking
+    /// both ask this, so they can't disagree about what `A.x` refers to
+    /// (SW-6319). A single file loaded on its own has no list, and no
+    /// dependencies to find: there the namespaces loaded stand in for it.
+    pub(crate) fn is_project_qualifier(&self, first: &str) -> bool {
+        if self.session.project.for_doc_links().is_empty() {
+            return self.scope.is_namespace(first);
+        }
+        self.session.project.is_prefix(first)
+    }
+
     /// Tells the elaborator which namespaces the project has (call before
     /// the pre-pass and before checking).
     pub fn set_project_namespaces(&mut self, names: impl IntoIterator<Item = String>) {
@@ -709,7 +722,7 @@ impl QualifierLevels for PrePass<'_, '_> {
     }
 
     fn project_namespace(&self, first: &str) -> bool {
-        self.e.session.project.is_prefix(first)
+        self.e.is_project_qualifier(first)
     }
 
     fn library_namespace(&self, _: &str) -> bool {
