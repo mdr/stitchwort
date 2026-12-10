@@ -931,6 +931,96 @@ pub(crate) struct LintFacts {
     /// The numerals at a `Mod n` at or past its size, which wrap, with the
     /// value each wraps to.
     numeral_wraps: stitchwort_core::collections::HashMap<Span, BigUint>,
+    /// What was newly noted, in order, so that an attempt undone
+    /// ([`crate::undo::Snapshot`]) takes back what it noted: facts are about
+    /// the elaboration that is kept. `open_membership` is outside it, since
+    /// it means "at least once".
+    log: Vec<Noted>,
+}
+
+/// One change to [`LintFacts`], with what it replaced.
+#[derive(Clone)]
+enum Noted {
+    Dot(Span, Option<stitchwort_core::DefId>),
+    BoolCondition(Span),
+    SetExpected(Span),
+    NonEmptyExpected(Span),
+    VecExpected(Span),
+    VecPattern(Span, Option<bool>),
+    BoolMembership(Span),
+    Foldable(Span),
+    Collection(Span),
+    ProofComposition(Span),
+    NatDefaultedGroup(Span),
+    NumeralWraps(Span, Option<BigUint>),
+}
+
+impl LintFacts {
+    /// How many changes have been noted, to return to with [`Self::undo_to`].
+    pub(crate) fn mark(&self) -> usize {
+        self.log.len()
+    }
+
+    /// Takes back every change noted after the first `len`.
+    pub(crate) fn undo_to(&mut self, len: usize) {
+        while self.log.len() > len {
+            match self.log.pop().expect("longer than len") {
+                Noted::Dot(s, old) => restore_entry(&mut self.dots, s, old),
+                Noted::BoolCondition(s) => {
+                    self.bool_conditions.remove(&s);
+                }
+                Noted::SetExpected(s) => {
+                    self.set_expected.remove(&s);
+                }
+                Noted::NonEmptyExpected(s) => {
+                    self.non_empty_expected.remove(&s);
+                }
+                Noted::VecExpected(s) => {
+                    self.vec_expected.remove(&s);
+                }
+                Noted::VecPattern(s, old) => restore_entry(&mut self.vec_patterns, s, old),
+                Noted::BoolMembership(s) => {
+                    self.bool_membership.remove(&s);
+                }
+                Noted::Foldable(s) => {
+                    self.foldable.remove(&s);
+                }
+                Noted::Collection(s) => {
+                    self.collections.remove(&s);
+                }
+                Noted::ProofComposition(s) => {
+                    self.proof_compositions.remove(&s);
+                }
+                Noted::NatDefaultedGroup(s) => {
+                    self.nat_defaulted_groups.remove(&s);
+                }
+                Noted::NumeralWraps(s, old) => restore_entry(&mut self.numeral_wraps, s, old),
+            }
+        }
+    }
+
+    /// Adds `span` to a set, logged if it wasn't there.
+    fn add(
+        set: &mut stitchwort_core::collections::HashSet<Span>,
+        log: &mut Vec<Noted>,
+        span: Span,
+        entry: fn(Span) -> Noted,
+    ) {
+        if set.insert(span) {
+            log.push(entry(span));
+        }
+    }
+}
+
+fn restore_entry<V>(
+    map: &mut stitchwort_core::collections::HashMap<Span, V>,
+    span: Span,
+    old: Option<V>,
+) {
+    match old {
+        Some(v) => map.insert(span, v),
+        None => map.remove(&span),
+    };
 }
 
 impl Elaborator {
@@ -1097,7 +1187,9 @@ impl Elaborator {
     /// The field written at `field` found the definition `id`.
     pub(crate) fn note_lint_dot(&self, field: Span, id: stitchwort_core::DefId) {
         if self.recording_facts() {
-            self.goals.borrow_mut().lint_facts.dots.insert(field, id);
+            let facts = &mut self.goals.borrow_mut().lint_facts;
+            let old = facts.dots.insert(field, id);
+            facts.log.push(Noted::Dot(field, old));
         }
     }
 
@@ -1105,21 +1197,45 @@ impl Elaborator {
     /// a `Set`.
     pub(crate) fn note_lint_set_expected(&self, call: Span) {
         if self.recording_facts() {
-            (self.goals.borrow_mut().lint_facts.set_expected).insert(call);
+            {
+                let facts = &mut self.goals.borrow_mut().lint_facts;
+                LintFacts::add(
+                    &mut facts.set_expected,
+                    &mut facts.log,
+                    call,
+                    Noted::SetExpected,
+                );
+            }
         }
     }
 
     /// The call or record written at `call` was checked against a `NonEmptyList`.
     pub(crate) fn note_lint_non_empty_expected(&self, call: Span) {
         if self.recording_facts() {
-            (self.goals.borrow_mut().lint_facts.non_empty_expected).insert(call);
+            {
+                let facts = &mut self.goals.borrow_mut().lint_facts;
+                LintFacts::add(
+                    &mut facts.non_empty_expected,
+                    &mut facts.log,
+                    call,
+                    Noted::NonEmptyExpected,
+                );
+            }
         }
     }
 
     /// The call written at `call` was checked against a `Vec`.
     pub(crate) fn note_lint_vec_expected(&self, call: Span) {
         if self.recording_facts() {
-            (self.goals.borrow_mut().lint_facts.vec_expected).insert(call);
+            {
+                let facts = &mut self.goals.borrow_mut().lint_facts;
+                LintFacts::add(
+                    &mut facts.vec_expected,
+                    &mut facts.log,
+                    call,
+                    Noted::VecExpected,
+                );
+            }
         }
     }
 
@@ -1128,14 +1244,24 @@ impl Elaborator {
     /// arguments: one with `[n := k]` has no bracket form.
     pub(crate) fn note_lint_vec_pattern(&self, pattern: Span, nil: bool) {
         if self.recording_facts() {
-            (self.goals.borrow_mut().lint_facts.vec_patterns).insert(pattern, nil);
+            let facts = &mut self.goals.borrow_mut().lint_facts;
+            let old = facts.vec_patterns.insert(pattern, nil);
+            facts.log.push(Noted::VecPattern(pattern, old));
         }
     }
 
     /// The membership shape written at `span` was checked against a `Bool`.
     pub(crate) fn note_lint_bool_membership(&self, span: Span) {
         if self.recording_facts() {
-            (self.goals.borrow_mut().lint_facts.bool_membership).insert(span);
+            {
+                let facts = &mut self.goals.borrow_mut().lint_facts;
+                LintFacts::add(
+                    &mut facts.bool_membership,
+                    &mut facts.log,
+                    span,
+                    Noted::BoolMembership,
+                );
+            }
         }
     }
 
@@ -1147,6 +1273,17 @@ impl Elaborator {
         }
     }
 
+    /// How many lint facts have been noted, for [`crate::undo::Snapshot`].
+    pub(crate) fn pending_lint_facts(&self) -> usize {
+        self.goals.borrow().lint_facts.mark()
+    }
+
+    /// Forgets the lint facts noted after the first `len`: their attempt
+    /// was undone.
+    pub(crate) fn drop_lint_facts_since(&self, len: usize) {
+        self.goals.borrow_mut().lint_facts.undo_to(len);
+    }
+
     /// Whether facts for lints are being recorded here.
     pub(crate) fn lints_record_facts(&self) -> bool {
         self.recording_facts()
@@ -1155,7 +1292,10 @@ impl Elaborator {
     /// The binder named at `name` has the type `c`'s elements have.
     pub(crate) fn note_lint_foldable(&self, name: Span) {
         if self.recording_facts() {
-            (self.goals.borrow_mut().lint_facts.foldable).insert(name);
+            {
+                let facts = &mut self.goals.borrow_mut().lint_facts;
+                LintFacts::add(&mut facts.foldable, &mut facts.log, name, Noted::Foldable);
+            }
         }
     }
 
@@ -1163,21 +1303,45 @@ impl Elaborator {
     /// list, a set, a map's keys or a bag: a side `⊆` takes.
     pub(crate) fn note_lint_collection(&self, span: Span) {
         if self.recording_facts() {
-            (self.goals.borrow_mut().lint_facts.collections).insert(span);
+            {
+                let facts = &mut self.goals.borrow_mut().lint_facts;
+                LintFacts::add(
+                    &mut facts.collections,
+                    &mut facts.log,
+                    span,
+                    Noted::Collection,
+                );
+            }
         }
     }
 
     /// The composition-shaped lambda written at `lambda` involves a proof.
     fn note_lint_proof_composition(&self, lambda: Span) {
         if self.recording_facts() {
-            (self.goals.borrow_mut().lint_facts.proof_compositions).insert(lambda);
+            {
+                let facts = &mut self.goals.borrow_mut().lint_facts;
+                LintFacts::add(
+                    &mut facts.proof_compositions,
+                    &mut facts.log,
+                    lambda,
+                    Noted::ProofComposition,
+                );
+            }
         }
     }
 
     /// The `if` condition written at `cond` is a `Bool`.
     pub(crate) fn note_lint_bool_condition(&self, cond: Span) {
         if self.recording_facts() {
-            (self.goals.borrow_mut().lint_facts.bool_conditions).insert(cond);
+            {
+                let facts = &mut self.goals.borrow_mut().lint_facts;
+                LintFacts::add(
+                    &mut facts.bool_conditions,
+                    &mut facts.log,
+                    cond,
+                    Noted::BoolCondition,
+                );
+            }
         }
     }
 
@@ -1185,7 +1349,15 @@ impl Elaborator {
     /// nothing said its type (`numbers::NumberGroup::apply_default`).
     pub(crate) fn note_lint_nat_defaulted_group(&self, span: Span) {
         if self.recording_facts() {
-            (self.goals.borrow_mut().lint_facts.nat_defaulted_groups).insert(span);
+            {
+                let facts = &mut self.goals.borrow_mut().lint_facts;
+                LintFacts::add(
+                    &mut facts.nat_defaulted_groups,
+                    &mut facts.log,
+                    span,
+                    Noted::NatDefaultedGroup,
+                );
+            }
         }
     }
 
@@ -1193,7 +1365,9 @@ impl Elaborator {
     /// so it is `value` (`numbers::ring_literal`).
     pub(crate) fn note_lint_numeral_wraps(&self, span: Span, value: BigUint) {
         if self.recording_facts() {
-            (self.goals.borrow_mut().lint_facts.numeral_wraps).insert(span, value);
+            let facts = &mut self.goals.borrow_mut().lint_facts;
+            let old = facts.numeral_wraps.insert(span, value);
+            facts.log.push(Noted::NumeralWraps(span, old));
         }
     }
 

@@ -20,6 +20,8 @@
 //!   (`nav.rs`), which may mention the metavariables dropped;
 //! - the open goals noted (`goals.rs`), the `_`s noted as proofs, and a
 //!   probe's steps and pending context, for the same reason;
+//! - the facts noted for lints (`lint::LintFacts`), which are about the
+//!   elaboration that is kept;
 //! - the local context and the current span;
 //! - the unifier's note of solutions made by comparing arguments
 //!   (`Attempt::lossy`), cut with the trail. Its other state is set around
@@ -62,6 +64,7 @@ pub(crate) struct Snapshot {
     local_types: usize,
     goals: usize,
     steps: usize,
+    lint_facts: usize,
     probe_pending: Option<Box<crate::goals::ProbePending>>,
 }
 
@@ -74,6 +77,7 @@ impl Snapshot {
             local_types: cx.e.pending_local_types(),
             goals: cx.e.pending_goals(),
             steps: cx.e.pending_steps(),
+            lint_facts: cx.e.pending_lint_facts(),
             probe_pending: cx.e.probe_pending(),
         }
     }
@@ -110,6 +114,7 @@ impl Snapshot {
         cx.e.drop_local_types_since(self.local_types);
         cx.e.drop_goals_since(self.goals);
         cx.e.drop_steps_since(self.steps);
+        cx.e.drop_lint_facts_since(self.lint_facts);
         cx.e.restore_probe_pending(self.probe_pending);
         cx.reset(self.mark);
         cx.span = self.span;
@@ -395,6 +400,33 @@ mod tests {
         assert!(cx.e.attempt.take_rigid_divergence());
         // Taking it clears it, as `group` does before each body.
         assert!(!cx.e.attempt.take_rigid_divergence());
+    }
+
+    #[test]
+    fn lint_facts_noted_in_an_undone_attempt_are_taken_back() {
+        let e = crate::Elaborator::test_elaborator();
+        let mut cx = Ctx::new(&e, span());
+        let field = span();
+        cx.e.note_lint_dot(field, stitchwort_core::DefId(1));
+        let before = cx.e.pending_lint_facts();
+        let found: Option<()> = transaction(&mut cx, |cx| {
+            // A new fact, and one that replaces an older fact's value.
+            cx.e.note_lint_collection(field);
+            cx.e.note_lint_dot(field, stitchwort_core::DefId(2));
+            assert_eq!(cx.e.lint_dot(field), Some(stitchwort_core::DefId(2)));
+            Ok(None)
+        })
+        .unwrap();
+        assert!(found.is_none());
+        assert_eq!(cx.e.pending_lint_facts(), before);
+        assert_eq!(cx.e.lint_dot(field), Some(stitchwort_core::DefId(1)));
+        // Kept when the attempt succeeds.
+        transaction(&mut cx, |cx| {
+            cx.e.note_lint_collection(field);
+            Ok(Some(()))
+        })
+        .unwrap();
+        assert_eq!(cx.e.pending_lint_facts(), before + 1);
     }
 
     #[test]
