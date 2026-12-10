@@ -139,7 +139,7 @@ theorem corridorFits ∀ (origin target: Position)
 theorem corridorsFit ∀ (rooms: List Area) (fit: ∀ (area: Area) => area ∈ rooms → OnMap area) (extra: Nat) (area: Area)
     (listed: area ∈ corridorsOf rooms extra):
     OnMap area :=
-  let corridorsFor: (Nat, Nat) → List Area := ((one, other)) =>
+  let corridorsFor: (Nat, Nat) → List Area := (one, other) =>
     corridorBetween (roomOf rooms one).middle (roomOf rooms other).middle
   List.anyElim
     (link => area ∈ corridorsFor link)

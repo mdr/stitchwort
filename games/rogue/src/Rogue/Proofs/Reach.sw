@@ -345,7 +345,7 @@ theorem linkJoins ∀ (level: Level) (rooms: List Area) (extra: Nat)
     (linked: ((first, second)) ∈ roomLinks extra):
     Joined level (middleOf rooms first) (middleOf rooms second) :=
   corridorJoins level (middleOf rooms first) (middleOf rooms second) (area leg =>
-    let corridorsFor: (Nat, Nat) → List Area := ((one, other)) =>
+    let corridorsFor: (Nat, Nat) → List Area := (one, other) =>
       corridorBetween (roomOf rooms one).middle (roomOf rooms other).middle
     rewrite wired then List.memFlatMapIntro corridorsFor (first, second) area (roomLinks extra) linked leg)
 
