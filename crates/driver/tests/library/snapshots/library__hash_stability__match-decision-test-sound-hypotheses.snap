@@ -1,0 +1,8 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.sameSound 4954cc4043ff45bb9a0436f3a5f8ae1bb8821fba1c7cb49fff24939e642911de
+Main.sameSound.%match1 7af871dcda1a6d522fa9cfeb60d7e9f42f938dbe6bb381660237367c01a79c58
+Main.sameComplete d35d55ca4e3dffb3c5b2142a6d483f468e672ae97955718e49241f3275f22e1c
+Main.sameComplete.%match1 e0c8e6d40df2b5aef08d8212622f870d0c1c388d428b43c769e4f9f2c2933253

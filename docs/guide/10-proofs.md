@@ -873,6 +873,8 @@ In the `False` branch the goal is `kept (if False then None else Some n) = True`
 
 To split on an `if`, match on its condition. Matching on the comparison's decision (`match Nat.decLessThan n limit with | { holds = True, sound = s, complete = _ } => … | { holds = False, … } => …`) refines the `if` as well, and also gives you evidence: `s byComputing` proves `n < limit` in the first arm (`examples/accept/match-decision-refines-if.sw`).
 
+Matching on a decision's test, `match e: d.holds with`, works even where the goal or a hypothesis uses `d.sound x` or `d.complete h`, whose types mention `d.holds`: the match carries those proofs along `e`, so each arm still sees `d.sound x` (`examples/accept/match-decision-test-sound-hypotheses.sw`).
+
 ## How many calls: `f.time`
 
 Every pure function `f` has a time function, `f.time`: it takes `f`'s arguments and gives the number of calls `f` makes on them, its own included. Constructors, matching and `let` are free; each call of a function, `+` included, counts one. An `Array` operation costs what the runtime's native for it does: `array.getOr i x` and `array.size` cost 1 wherever `i` is, and a change such as `array.set i x` costs 1 where it is the array's last use (nothing uses the old array afterwards) and a copy of the array, `array.size + 1`, where something still does. So a claim like "linear in the length" is a theorem you can prove, by the same induction as any other:
