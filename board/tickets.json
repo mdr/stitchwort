@@ -51365,7 +51365,7 @@
     {
       "id": 6481,
       "title": "E-MATCH-MOTIVE after rewrite f.unfold on a decreasing def whose body is 'if inside: position < xs.length then xs.getLt position else …': matching on the comparison fails (the getLt branch's proof depends on the decision); match induct (f args) works. Have the note suggest 'match induct (f args)' with its case names, and mention match induct for this case in the guide (Day08, AoC 2018 session)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6481",
       "labels": [
@@ -51373,7 +51373,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "10 Dec 23:36: overnight Sonnet lane with SW-6484 (est. 35 min).",
+      "body": "10 Dec 23:36: overnight Sonnet lane with SW-6484 (est. 35 min).\n\nDone on lane/SW-6481: E-MATCH-MOTIVE note (trigger: the failing type mentions a function with f.induct; wording general), reject example match-if-decision-getlt, guide + proving-guide.",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
@@ -51413,7 +51413,7 @@
     {
       "id": 6484,
       "title": "Proving guide tip: when every caller of a lemma passes a fact already in scope (an if condition), make that parameter [auto …] so program call sites stay clean; Matt prefers code that reads well at some cost to the proof (Day 8 sourceBelow, AoC 2018 session)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6481",
       "labels": [
@@ -51421,7 +51421,7 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "",
+      "body": "Done on lane/SW-6481: proving-guide tip on [auto] parameters; match induct for if h: in guide 10-proofs (checked example induct-if).",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
