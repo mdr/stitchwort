@@ -73,8 +73,9 @@ def Seed.letterAt (seed: Seed) (position: Nat): Char
 :=
   if position < seed.letters.length then seed.letters.getLt position
   else
-    let below := sourceBelow seed.letters.length position seed.long
-    seed.letterAt (sourceOf seed.letters.length position)
+    seed.letterAt
+      (sourceOf seed.letters.length position)
+      [decreasing := sourceBelow seed.letters.length position seed.long]
 
 def Parameters.farPassword (parameters: Parameters): Text :=
   parameters.first ..< parameters.first + parameters.length |> .map parameters.seed.letterAt |> Text.fromList
