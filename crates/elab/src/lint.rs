@@ -193,6 +193,7 @@ pub const LITERAL_ZERO_DIVISOR: &str = "L-LITERAL-ZERO-DIVISOR";
 pub const NUMERAL_WRAPS: &str = "L-NUMERAL-WRAPS";
 pub const NAT_ORDER: &str = "L-NAT-ORDER";
 pub const GENERATOR_TO_LIST: &str = "L-GENERATOR-TO-LIST";
+pub const LAMBDA_BRACKETS: &str = "L-LAMBDA-BRACKETS";
 
 /// Every lint.
 pub const LINTS: &[Lint] = &[
@@ -655,6 +656,16 @@ pub const LINTS: &[Lint] = &[
         fix: Some("Drop `.toList`"),
         doc: "`for x in xs.toList` where `xs` is a `NonEmptyList`: a generator reads a \
               `NonEmptyList` through its `toList` already, so the same term is `for x in xs`",
+    },
+    Lint {
+        name: "lambda-brackets",
+        code: LAMBDA_BRACKETS,
+        level: Level::Hint,
+        class: FixClass::SameTerm,
+        looks: "definitions' and theorems' bodies, and tests",
+        fix: Some("Drop the extra brackets"),
+        doc: "a lambda's tuple pattern with a pair of brackets of its own, `((a, b)) => e`, \
+              is `(a, b) => e`; the same term",
     },
     Lint {
         name: "literal-division",
@@ -2021,6 +2032,24 @@ impl Elaborator {
                     && self.field_is_library_def(to_list.span, "NonEmptyList.toList")
                 {
                     found.push(generator_to_list_diagnostic(source.span().to(to_list.span)));
+                }
+            }
+            Expr::Match {
+                scrutinees,
+                alts,
+                kind: MatchKind::Lambda,
+                ..
+            } if alts.len() == 1 => {
+                // A lambda's parameter written as a pattern is a hidden
+                // variable matched against it; the variable's span is the
+                // brackets' when the tuple pattern has a pair of its own.
+                for (scrutinee, pattern) in scrutinees.iter().zip(&alts[0].patterns) {
+                    if matches!(pattern, Pattern::Tuple(..))
+                        && matches!(&scrutinee.expr, Expr::Var(n) if n.text.starts_with("%arg")
+                            && n.span != pattern.span())
+                    {
+                        found.push(lambda_brackets_diagnostic(scrutinee.expr.span()));
+                    }
                 }
             }
             Expr::Match { alts, .. } => {
@@ -4039,6 +4068,18 @@ fn generator_to_list_diagnostic(span: Span) -> Diagnostic {
     .with_note(
         "`for x in xs` on a `NonEmptyList` reads it through its `toList` first, so this is the same \
          term; the quick fix \"Drop `.toList`\" does it",
+    )
+}
+
+fn lambda_brackets_diagnostic(span: Span) -> Diagnostic {
+    Diagnostic::hint(
+        LAMBDA_BRACKETS,
+        "a lambda's tuple pattern needs only its own brackets: write `(a, b) => e`".to_string(),
+    )
+    .with_label(span, "one pair of brackets too many")
+    .with_note(
+        "`((a, b)) => e` and `(a, b) => e` are the same term; the quick fix \"Drop the extra \
+         brackets\" does it",
     )
 }
 
