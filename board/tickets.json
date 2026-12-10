@@ -1,5 +1,5 @@
 {
-  "next": 6465,
+  "next": 6466,
   "tickets": [
     {
       "id": 47,
@@ -51019,6 +51019,22 @@
       ],
       "epic": "effects-native",
       "body": "10 Dec 19:57: Fable paper lane started (est. 60 min).",
+      "created": "2026-12-10",
+      "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6465,
+      "title": "Run bodies: List.length and List.foldRight each have hand-written run-body setup and a hand-written cache-replay check (lib.rs, cache/mod.rs); make one table of built-ins and their loop forms, and add the cache test for a wrong foldRight run body that List.length has (SW-6449 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
       "created": "2026-12-10",
       "updated": "2026-12-10",
       "commits": []
