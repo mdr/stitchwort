@@ -150,12 +150,12 @@ pub struct Options {
     #[doc(hidden)]
     #[cfg(feature = "test-bypass")]
     pub stale_pins_fall_back: bool,
-    /// For the test of the core's entry (SW-4841): `List.length` gets a run
-    /// body that isn't the elaborator's, so the entry written holds a bad
-    /// one.
+    /// For the test of the core's entry (SW-4841): this built-in (one with a
+    /// loop-form run body) gets a run body that isn't the elaborator's, so
+    /// the entry written holds a bad one.
     #[doc(hidden)]
     #[cfg(feature = "test-bypass")]
-    pub wrong_length_run_body: bool,
+    pub wrong_run_body: Option<stitchwort_core::registry::Builtin>,
 }
 
 impl Options {
@@ -236,7 +236,7 @@ impl Options {
                 stale_pins_fall_back: _,
             // Only a test's way of writing a bad entry.
             #[cfg(feature = "test-bypass")]
-                wrong_length_run_body: _,
+                wrong_run_body: _,
         } = self;
         format!(
             "succ {} limits {} {} {} {} rewrite {:?} instances {:?} uniform {} glue {} build {}",

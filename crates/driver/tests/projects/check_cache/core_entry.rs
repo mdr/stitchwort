@@ -90,8 +90,8 @@ fn start(
 struct Tuning {
     /// A work limit other than the default's (an option the entry is keyed on).
     work: Option<u64>,
-    /// `List.length` gets a run body the elaborator doesn't give it.
-    wrong_length_run_body: bool,
+    /// This built-in gets a run body the elaborator doesn't give it.
+    wrong_run_body: Option<stitchwort_core::registry::Builtin>,
 }
 
 fn start_tuned(
@@ -113,10 +113,13 @@ fn start_tuned(
                     limits.work = work;
                 }
                 // Not captured: a function pointer can't carry the flag.
-                let tune: fn(&mut stitchwort_elab::Elaborator) = if tuning.wrong_length_run_body {
-                    |elab| elab.options.wrong_length_run_body = true
-                } else {
-                    |_| {}
+                use stitchwort_core::registry::Builtin;
+                let tune: fn(&mut stitchwort_elab::Elaborator) = match tuning.wrong_run_body {
+                    Some(Builtin::ListLength) => {
+                        |elab| elab.options.wrong_run_body = Some(Builtin::ListLength)
+                    }
+                    Some(other) => panic!("no tuning for {other:?}"),
+                    None => |_| {},
                 };
                 Session::with_core_cache_tuned(
                     &prelude,
@@ -376,16 +379,16 @@ fn a_session_under_other_options_misses_the_standard_entry() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// `List.length`'s run body is admitted trusted and no hash covers it: an
-/// entry holding one the elaborator doesn't give it is refused after it is
-/// bound, and the session starts again from source.
-#[test]
-fn a_core_entry_with_a_wrong_list_length_run_body_is_refused() {
+/// `List.length`'s loop-form run body is admitted
+/// trusted and no hash covers it: an entry holding one the elaborator
+/// doesn't give it is refused after it is bound, and the session starts
+/// again from source.
+fn a_core_entry_with_a_wrong_run_body_is_refused(builtin: stitchwort_core::registry::Builtin) {
     let prelude = stitchwort_elab::prelude();
-    let dir = temp_dir("core-length");
+    let dir = temp_dir(&format!("core-run-body-{}", builtin.name()));
     let (fresh, _) = start(prelude, None, false, false, None);
     let wrong = Tuning {
-        wrong_length_run_body: true,
+        wrong_run_body: Some(builtin),
         ..Tuning::default()
     };
     let (_, stats) = start_tuned(prelude, Some(&dir), false, false, None, wrong);
@@ -396,6 +399,44 @@ fn a_core_entry_with_a_wrong_list_length_run_body_is_refused() {
     assert_same(&fresh, &again);
     let (_, stats) = start(prelude, Some(&dir), false, false, None);
     assert_eq!((stats.core_hits, stats.refused), (1, 0));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_core_entry_with_a_wrong_list_length_run_body_is_refused() {
+    a_core_entry_with_a_wrong_run_body_is_refused(stitchwort_core::registry::Builtin::ListLength);
+}
+
+/// `List.foldRight` is a library built-in: its file's entry holds the run
+/// body, and a replay of an entry with one the elaborator doesn't give it
+/// is refused, and the file is checked again from source.
+#[test]
+fn a_library_entry_with_a_wrong_list_fold_right_run_body_is_refused() {
+    use stitchwort_core::registry::Builtin;
+    let dir = temp_dir("library-fold-right");
+    let program = "import Std (List, Nat)\n\
+                   def total: Nat := [3, 1, 2].foldRight 0 (x acc => x + acc)\n";
+    let run = |wrong: bool| {
+        let dir = dir.clone();
+        with_stack(STACK, move || {
+            let mut session = Session::for_stack(STACK);
+            if wrong {
+                session.elab.options.wrong_run_body = Some(Builtin::ListFoldRight);
+            }
+            session.use_check_cache(&dir);
+            session
+                .load("t.sw", program)
+                .unwrap_or_else(|e| panic!("{e:?}"));
+            session.elab.check_cache_stats()
+        })
+    };
+    let written = run(true);
+    assert!(written.written > 0, "library entries are written");
+    let again = run(false);
+    assert!(again.refused >= 1, "the wrong run body was replayed");
+    let last = run(false);
+    assert_eq!(last.refused, 0, "the entry written after the refusal");
+    assert_eq!(last.misses, 0);
     let _ = std::fs::remove_dir_all(&dir);
 }
 

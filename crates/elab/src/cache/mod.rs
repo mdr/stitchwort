@@ -5842,33 +5842,27 @@ impl Elaborator {
                         }
                         // Bound after the run bodies: binding `List.length`
                         // or `List.foldRight` gives it the run body its entry
-                        // records, unless it has one (`length_run_body`,
-                        // `fold_right_run_body`).
+                        // records, unless it has one (`run_loop_body`).
                         for m in &group.members {
                             def_final[*m] = true;
                             if library {
                                 let id = DefId(base_defs + m);
                                 self.bind_builtin_def(id).map_err(refused)?;
-                                // `List.length`'s and `List.foldRight`'s run
-                                // bodies were admitted trusted, and no hash
-                                // covers them: each must be the one the
-                                // elaborator gives it.
-                                if self.kernel.env.registry().def(Builtin::ListLength) == Some(id)
-                                    && !self.length_run_body_is_ours(id).map_err(refused)?
+                                // The run bodies of the built-ins with a
+                                // loop form (`RUN_LOOPS`) were admitted
+                                // trusted, and no hash covers them: each
+                                // must be the one the elaborator gives it.
+                                // A library built-in's earlier files replay
+                                // before its file has bound it, which the
+                                // lookup allows for.
+                                if let Some((b, ours)) =
+                                    self.run_loop_body_is_ours(id).map_err(refused)?
+                                    && !ours
                                 {
-                                    return bad("List.length's run body isn't the elaborator's");
-                                }
-                                // A library built-in: earlier library files
-                                // replay before its file has bound it.
-                                let fold_right = self
-                                    .kernel
-                                    .env
-                                    .registry()
-                                    .is_def(Builtin::ListFoldRight, id);
-                                if fold_right
-                                    && !self.fold_right_run_body_is_ours(id).map_err(refused)?
-                                {
-                                    return bad("List.foldRight's run body isn't the elaborator's");
+                                    return bad(format!(
+                                        "{}'s run body isn't the elaborator's",
+                                        b.name()
+                                    ));
                                 }
                             }
                         }
