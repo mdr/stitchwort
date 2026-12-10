@@ -44007,14 +44007,14 @@
     {
       "id": 6039,
       "title": "Convertible-fix trial refuses a match on a recursive library call inside a {Fail} definition (option-map, or-fail: xs.find big, xs.map f |> .head say 'not convertible'); likely conv_open_bodies or the lifted helper's reading",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6039",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-6025 (Sonnet). Blocks lint --fix=or-fail sweeps. Bug: reproduce with the lane's cases first. Sonnet, 30 min.",
+      "body": "From SW-6025 (Sonnet). Blocks lint --fix=or-fail sweeps. Bug: reproduce with the lane's cases first. Sonnet, 30 min.\n\n10 Dec 12:06: Sonnet lane started (est. 30 min).",
       "created": "2026-12-04",
-      "updated": "2026-12-04",
+      "updated": "2026-12-10",
       "commits": []
     },
     {
