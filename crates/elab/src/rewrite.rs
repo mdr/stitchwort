@@ -1746,13 +1746,25 @@ fn replace_occurrences_as(
     // where the decision is known to need it, then everywhere. A motive that
     // holds unknowns is checked only once they are solved ([`check_motive`]),
     // so the usual one can't fail here: carrying where needed comes first.
-    let passes: &[Carrying] = if !has_decision(cx, equation, shape)? {
+    let projections: &[Carrying] = if !has_decision(cx, equation, shape, false)? {
         &[Carrying::No]
     } else if has_unknowns(shape) {
         &[Carrying::WhereOther, Carrying::Everywhere]
     } else {
         &[Carrying::No, Carrying::WhereOther, Carrying::Everywhere]
     };
+    // Then with `d.complete a` and `d.sound a` met as calls of the accessors
+    // too, as a goal read back holds them (SW-6421): last, so that what
+    // checked with the projections alone is unchanged, as for a `match`
+    // (SW-2708).
+    let calls: &[Carrying] = if has_decision(cx, equation, shape, true)? {
+        &[Carrying::WhereOther, Carrying::Everywhere]
+    } else {
+        &[]
+    };
+    let passes: Vec<(Carrying, bool)> = (projections.iter().map(|&c| (c, false)))
+        .chain(calls.iter().map(|&c| (c, true)))
+        .collect();
     let before = *remaining;
     let (&first, rest) = passes.split_first().expect("at least one pass");
     let e = match replace_occurrences_carrying(
@@ -1811,8 +1823,11 @@ enum Carrying {
 }
 
 /// Whether `equation` is about a `Bool` and the term `shape` searches holds
-/// a decision whose proofs could be carried along it.
-fn has_decision(cx: &Ctx, equation: &Equation, shape: Shape) -> Result<bool> {
+/// a decision whose proofs could be carried along it: with `calls`, one
+/// only a carrier that meets accessor calls finds ([`Carry::with_calls`]).
+///
+/// [`Carry::with_calls`]: crate::carry::Carry::with_calls
+fn has_decision(cx: &Ctx, equation: &Equation, shape: Shape, calls: bool) -> Result<bool> {
     if !is_bool(cx, &equation.carrier)? {
         return Ok(false);
     }
@@ -1821,7 +1836,13 @@ fn has_decision(cx: &Ctx, equation: &Equation, shape: Shape) -> Result<bool> {
         Shape::Whole(term) => term,
         Shape::Right { right, .. } => right,
     };
-    Ok(searched.subterms().any(|(t, _)| carry.met(t).is_some()))
+    if !calls {
+        return Ok(searched.subterms().any(|(t, _)| carry.met(t).is_some()));
+    }
+    let with_calls = crate::carry::Carry::with_calls(cx)?;
+    Ok(searched
+        .subterms()
+        .any(|(t, _)| carry.met(t).is_none() && with_calls.met(t).is_some()))
 }
 
 /// Whether the terms `shape` keeps in the motive hold an unknown.
@@ -1842,7 +1863,7 @@ fn is_bool(cx: &Ctx, ty: &Value) -> Result<bool> {
 }
 
 /// [`replace_occurrences_as`], carrying decisions' proofs along as
-/// `carrying` says.
+/// `carrying` says, meeting accessor calls too if `calls` is set.
 #[allow(clippy::too_many_arguments)]
 fn replace_occurrences_carrying(
     cx: &mut Ctx,
@@ -1855,7 +1876,7 @@ fn replace_occurrences_carrying(
     by_instances: bool,
     reading: Reading,
     compare: Compare,
-    carrying: Carrying,
+    (carrying, calls): (Carrying, bool),
     remaining: &mut u64,
 ) -> Result<Replaced> {
     let g = cx.g();
@@ -1869,7 +1890,7 @@ fn replace_occurrences_carrying(
     let level = cx.level();
     let carried = match carrying {
         Carrying::No => None,
-        _ => Some(carried_equation(cx, place, equation, &lhs_term)?),
+        _ => Some(carried_equation(cx, place, equation, &lhs_term, calls)?),
     };
     let mut search = Search::new(
         cx,
@@ -2167,14 +2188,20 @@ impl<'a, 'e> Search<'a, 'e> {
 
 /// What a decision's proofs are carried along in a rewrite's motive `x' q
 /// => …`: `q` itself where `J` starts from the left side, and otherwise
-/// (`q: rhs = x'`) `lhs = x'` through the rule.
+/// (`q: rhs = x'`) `lhs = x'` through the rule, with the carrier that meets
+/// accessor calls too if `calls` is set.
 fn carried_equation(
     cx: &Ctx,
     place: Place,
     equation: &Equation,
     lhs: &Term,
+    calls: bool,
 ) -> Result<(crate::carry::Carry, Term)> {
-    let carry = crate::carry::Carry::new(cx)?;
+    let carry = if calls {
+        crate::carry::Carry::with_calls(cx)?
+    } else {
+        crate::carry::Carry::new(cx)?
+    };
     let g = cx.g();
     let q = Term::Var(0);
     let equation = match place {

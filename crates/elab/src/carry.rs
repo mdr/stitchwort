@@ -38,6 +38,13 @@ pub(crate) struct Carry {
     /// a` is met as a call of the first as well as a projection: a goal read
     /// back with calls kept folded holds it so (SW-2708).
     accessors: [Option<DefId>; 2],
+    /// The mark of the `J` that carries `d.complete a` back (`X = True`, so
+    /// a proof). Marked so in [`Carry::with_calls`], so that the goal a
+    /// `rewrite` rebuilds matches the goal it started from by proof
+    /// irrelevance, where the carried proof is an argument compared as it is
+    /// (`P d.holds (d.complete y)`, SW-6421); unknown in [`Carry::new`],
+    /// whose terms stay as they were.
+    complete_mark: ProofMark,
 }
 
 /// The parts of a decision met in a term: a record built in place, or a
@@ -73,12 +80,14 @@ impl Carry {
             bool_ty: Term::Data(bool_data, Vec::new()),
             tru: Term::Ctor(bool_data, tru, Vec::new()),
             accessors: [None, None],
+            complete_mark: ProofMark::Unknown,
         })
     }
 
     /// [`Carry::new`], also meeting them as calls of the accessors.
     pub(crate) fn with_calls(cx: &Ctx) -> Result<Carry> {
         let mut carry = Carry::new(cx)?;
+        carry.complete_mark = ProofMark::Proof;
         let g = cx.g();
         // Each must be the accessor it is named for, so that the projection
         // `carried` writes in its place is the same term by computation.
@@ -166,7 +175,7 @@ impl Carry {
                     Term::Lam(_, Icit::Explicit, body, _) => body.instantiate_var(g, 0)?,
                     _ => Term::app(complete, Term::Var(0)),
                 };
-                let complete = self.backward(&c1, complete);
+                let complete = self.backward(&c1, complete, ProofMark::Unknown);
                 let lam = |x: &str, body| {
                     Rc::new(Term::Lam(
                         x.into(),
@@ -187,7 +196,7 @@ impl Carry {
             }
             Met::Complete(d, a, icit) => {
                 let h = Term::App(Rc::new(field(part(d)?, 2)), Rc::new(part(a)?), icit);
-                self.backward(c, h)
+                self.backward(c, h, self.complete_mark)
             }
         })
     }
@@ -227,19 +236,14 @@ impl Carry {
         )
     }
 
-    /// `X = True` from `h: s = True`: `J (y _ => y = True) h c`.
-    fn backward(&self, c: &Term, h: Term) -> Term {
+    /// `X = True` from `h: s = True`: `J (y _ => y = True) h c`, marked `mark`.
+    fn backward(&self, c: &Term, h: Term, mark: ProofMark) -> Term {
         let body = Term::Eq(
             Some(Rc::new(self.bool_ty.clone())),
             Rc::new(Term::Var(1)),
             Rc::new(self.tru.clone()),
         );
-        Term::J(
-            Rc::new(motive(body)),
-            Rc::new(h),
-            Rc::new(c.clone()),
-            ProofMark::Unknown,
-        )
+        Term::J(Rc::new(motive(body)), Rc::new(h), Rc::new(c.clone()), mark)
     }
 
     /// `s = t[X]` from `c: s0 = X`, where `s = t[s0]`: `J (y _ => s = t[y])
