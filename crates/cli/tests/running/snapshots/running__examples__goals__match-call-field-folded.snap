@@ -2,6 +2,15 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
+[L-DECREASING-REDUNDANT] Hint: the checker proves this recursive call decreases itself: drop `[decreasing := …]`
+    ╭─[ goals/match-call-field-folded.sw:14:68 ]
+    │
+ 14 │   if n ≤ 1 then bag else pick (n / 2) { items = [n, ..bag.items] } [decreasing := arithmetic]
+    │                                                                    ─────────────┬────────────  
+    │                                                                                 ╰────────────── `auto` finds a proof of this
+    │ 
+    │ Note: the proof `auto` finds from the guard or facts in scope is another term than the one written, so there is no quick fix: dropping the annotation changes the definition's hash
+────╯
 [GOAL] Goal: in `fits`
     ╭─[ goals/match-call-field-folded.sw:17:13 ]
     │
