@@ -52211,15 +52211,15 @@
     {
       "id": 6525,
       "title": "Sweep tools/fmt hints: 146 warnings and 518 hints in Syntax alone (lint is fast now, SW-6524); start with L-ARBITRARY-FUEL and the warnings (L-MATCHES in Syntax/DeclParser.sw)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6525",
       "labels": [
         "kind:cleanup",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Lane started 13:38 11 Dec on Sonnet: warnings + arbitrary-fuel first; hints listed by code for later lanes. Expected: 50 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
