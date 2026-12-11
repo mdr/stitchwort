@@ -2124,7 +2124,22 @@ fn clause_arms(
         // body takes it in.
         let (_, body_end) =
             bracket_range(padded, body.span().start as usize, body.span().end as usize)?;
-        let arm_end = body_end.max(arm_span.end as usize);
+        let head = padded.get(arm_span.start as usize..body.span().start as usize)?;
+        // A body wholly in brackets starts inside them, so the head ends
+        // with the `(`s and the `)`s close after the body's text.
+        let open = head.chars().fold(0usize, |depth, c| match c {
+            '(' => depth + 1,
+            ')' => depth.saturating_sub(1),
+            _ => depth,
+        });
+        let mut closed = body_end;
+        for _ in 0..open {
+            let rest = &padded[closed..];
+            let skipped = rest.len() - rest.trim_start().len();
+            rest[skipped..].starts_with(')').then_some(())?;
+            closed += skipped + 1;
+        }
+        let arm_end = closed.max(arm_span.end as usize);
         let at = |s: stitchwort_syntax::Span| {
             padded.get(
                 s.start as usize
@@ -2132,7 +2147,7 @@ fn clause_arms(
                         .max(bracket_range(padded, s.start as usize, s.end as usize)?.1),
             )
         };
-        let head = padded.get(arm_span.start as usize..body.span().start as usize)?;
+        let closing = padded.get(body_end..closed)?;
         if !head.starts_with('|') {
             return None;
         }
@@ -2140,6 +2155,7 @@ fn clause_arms(
             (MATCH_SOME, Expr::App(_, value)) => {
                 out.push_str(head);
                 out.push_str(at(value.span())?);
+                out.push_str(closing);
             }
             (MATCH_SOME, _) => return None,
             (MATCHES, Expr::Var(n)) if n.text == "True" && *unguarded => {
@@ -2148,6 +2164,7 @@ fn clause_arms(
             _ => {
                 out.push_str(head);
                 out.push_str(at(body.span())?);
+                out.push_str(closing);
             }
         }
         if let Some(next) = arms.get(i + 1) {
