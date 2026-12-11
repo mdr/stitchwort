@@ -340,6 +340,7 @@ fn fixed_json(f: &Fixed) -> Value {
         "class": f.class.name(),
         "file": f.path,
         "line": f.line,
+        "column": f.column,
         "declaration": f.declaration,
     });
     if !f.reason.is_empty() {
@@ -350,8 +351,8 @@ fn fixed_json(f: &Fixed) -> Value {
 
 fn where_(f: &Fixed) -> String {
     match &f.declaration {
-        Some(d) => format!("{}:{} (`{d}`)", f.path, f.line),
-        None => format!("{}:{}", f.path, f.line),
+        Some(d) => format!("{}:{}:{} (`{d}`)", f.path, f.line, f.column),
+        None => format!("{}:{}:{}", f.path, f.line, f.column),
     }
 }
 
