@@ -52231,15 +52231,15 @@
     {
       "id": 6526,
       "title": "fuel.md §4.3: record SW-5970's extra condition (some counting arm can stop early, else the literal is a repeat count, e.g. 2024 day 10 pathsOf 9, Random.xorBits 64) and that bitLengthSlow is called with computed fuel; plus E-TERMINATION note change (§4.4 item 6) if not done",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6526",
       "labels": [
         "kind:docs",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Lane started 14:42 11 Dec on Sonnet (docs only). Expected: 20 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
