@@ -15331,17 +15331,17 @@
     {
       "id": 3259,
       "title": "[Sonnet] A theorem's False is Bool False: '→ False' shows as 'False = True' in a Prop statement; add a hint or lint pointing to Void (SW-3243 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-3259",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "\n\nAudit note (22 Nov): 22 Nov: SW-2901 (merged) already notes, for a hole whose goal is False = True, that False is the Bool and suggests Void. Check whether that covers `→ False` in a statement; if so, close.\n\nTriage (D3799, 2026-11-29): Statement case (→ False) not covered; do with SW-3247. Size S. Evidence: crates/elab/src/goals.rs:498 is_false_eq_true note only for a hole goal False = True",
+      "body": "\n\nAudit note (22 Nov): 22 Nov: SW-2901 (merged) already notes, for a hole whose goal is False = True, that False is the Bool and suggests Void. Check whether that covers `→ False` in a statement; if so, close.\n\nTriage (D3799, 2026-11-29): Statement case (→ False) not covered; do with SW-3247. Size S. Evidence: crates/elab/src/goals.rs:498 is_false_eq_true note only for a hole goal False = True\n\nLane started 13:33 11 Dec on Sonnet. Expected: 30 min.",
       "created": "2026-11-14",
-      "updated": "2026-11-29",
+      "updated": "2026-12-11",
       "commits": []
     },
     {
