@@ -38,7 +38,7 @@ def Block.idOr (block: Block) (free: Nat): Nat := block.id.getOrElse free
 
 def Block.isFree: Block → Bool
   | Free => True
-  | FileBlock id => False
+  | FileBlock _ => False
 
 def Block.isFile (block: Block): Bool := !block.isFree
 
@@ -68,8 +68,8 @@ def fileBlocks (blocks: List Block): List Nat := blocks.filterMap .id
 --| block stays and a free one takes the next block of `moving`; the rest are
 --| free.
 def fillFront: (blocks: List Block) → (moving: List Nat) → (count: Nat) → List Block
-  | blocks, moving, Zero => List.replicate blocks.length Free
-  | [], moving, Succ count => []
+  | blocks, _, Zero => List.replicate blocks.length Free
+  | [], _, Succ _ => []
   | [FileBlock id, ..rest], moving, Succ count => [FileBlock id, ..fillFront rest moving count]
   | [Free, ..rest], [], Succ count => [Free, ..fillFront rest [] count]
   | [Free, ..rest], [id, ..moving], Succ count => [FileBlock id, ..fillFront rest moving count]

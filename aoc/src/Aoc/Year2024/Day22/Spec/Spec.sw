@@ -60,7 +60,7 @@ def offeredPrices (count buyer: Nat): List Nat := secretNumbers count buyer |> .
 --| four changes in price into this one are `sequence` ("the first price has
 --| no associated change").
 def sellsAt (sequence: Changes) (later: List Nat): Option Nat := match later with
-  | [a, b, c, d, e, ..rest] =>
+  | [a, b, c, d, e, .._] =>
     if ({
       first = b.toInt - a.toInt,
       second = c.toInt - b.toInt,

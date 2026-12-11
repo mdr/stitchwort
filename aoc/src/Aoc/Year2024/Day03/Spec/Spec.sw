@@ -9,7 +9,7 @@ import Std (Bool, List, Nat, Option)
 --| "The do() instruction enables future mul instructions. The don't()
 --| instruction disables future mul instructions."
 def setting: Instruction → Option Bool
-  | Mul left right => None
+  | Mul _ _ => None
   | Do => Some True
   | Dont => Some False
 

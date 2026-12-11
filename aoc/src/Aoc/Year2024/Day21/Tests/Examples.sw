@@ -82,7 +82,7 @@ type State = { aims: List Position, done: Nat }
 --| arm on the numeric keypad); none if a robot panics or the door gets a
 --| key that isn't the code's next.
 def pushed (code: Code) (done: Nat): (aims: List Position) → (key: DirectionKey) → Option State
-  | [], key => None
+  | [], _ => None
   | [aim], Arrow direction =>
     moved aim direction |> .flatMap (next => keyAt numericRows next |> .map (found => { aims = [next], done }))
   | [aim], Activate =>

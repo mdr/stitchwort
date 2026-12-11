@@ -24,7 +24,7 @@ def finalRegisters (machine: Machine) (program: List Nat): (fuel: Nat) → Optio
     match machine.step program with
       | Halt => Some machine.registers
       | Fault => None
-      | Next after printed => finalRegisters after program fuel
+      | Next after _ => finalRegisters after program fuel
 
 def finalOf (debugger: Debugger): Option Registers :=
   finalRegisters { registers = debugger.registers, pointer = 0 } debugger.program 1000
@@ -88,7 +88,7 @@ def hasLoopShape (debugger: Debugger) (count: Nat): Bool :=
   0 ..< count
     |> .all (a =>
       match debugger.outputFor a with
-        | [first, ..rest] => rest == (if a < 8 then [] else debugger.outputFor (a / 8))
+        | [_, ..rest] => rest == (if a < 8 then [] else debugger.outputFor (a / 8))
         | [] => False)
 
 test "the written programs have the loop shape" :=

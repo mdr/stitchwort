@@ -201,7 +201,7 @@ def checkFullAdder (gates: List Gate) (bit: Nat) (carry: Wire): BitCheck :=
           if sum == Z bit then
             outputOf gates Or generated passed |> .fold (missingInput gates Or generated passed) Passes
           else Faulty [(sum, Z bit)] []
-        | (Some sum, None) => missingInput gates And carry partial
+        | (Some _, None) => missingInput gates And carry partial
         | (None, _) => missingInput gates Xor carry partial
     | _ => Faulty [] []
 
@@ -262,7 +262,7 @@ def repair (budget bits: Nat) (gates: List Gate) (swaps: List (Wire, Wire)): Opt
         | Zero => None
         | Succ fewer =>
           (swapsToTry fixes suspects).findMap (fix => repair fewer bits (swapOutputs gates fix) (swaps.append [fix]))
-    | Passes carry => if isAdder gates bits then Some swaps else None
+    | Passes _ => if isAdder gates bits then Some swaps else None
 
 --| The swaps' wires, sorted by name and joined with commas.
 def swapNames (swaps: List (Wire, Wire)): Text :=
