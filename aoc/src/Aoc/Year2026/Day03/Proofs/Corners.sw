@@ -5,10 +5,10 @@
 --| each square once.
 
 namespace Aoc.Year2026.Day03.Proofs
-import Aoc.Common (Coords, YDown, coordsExt)
+import Aoc.Common (Coords, coordsExt)
 import Aoc.Year2026.Day03 (..)
 import Aoc.Year2026.Day03.Spec (..)
-import Std (Eq, Int, List, Set)
+import Std (Eq, Set)
 
 --| `at` is one of the four corners met walking from `start` along `edge`,
 --| by its coordinates.

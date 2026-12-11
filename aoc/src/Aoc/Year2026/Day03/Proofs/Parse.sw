@@ -8,7 +8,7 @@ import Aoc.Common (Grid, Position, cellAt, cells, checkGrid, parseGrid, position
 import Aoc.Common.Proofs (cellAtElim, checkGridRows)
 import Aoc.Year2026.Day03 (..)
 import Aoc.Year2026.Day03.Spec (..)
-import Std (Char, Eq, Fail, Iff, List, NonEmptyList, Option, Parse, Result, Text)
+import Std (Char, Fail, Iff, List, NonEmptyList, Option, Parse, Result, Text)
 
 --| The locations of the cells equal to `wanted`, in reading order.
 def locationsOf [auto eq: DecEq a] (rows: List (List a)) (wanted: a): List Location :=

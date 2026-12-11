@@ -11,7 +11,7 @@ namespace Aoc.Year2026.Day03.Proofs
 import Aoc.Common (Position, cellAt)
 import Aoc.Year2026.Day03 (..)
 import Aoc.Year2026.Day03.Spec (..)
-import Std (Fail, Iff, List, Nat, Result, Set, Text)
+import Std (Fail, List, Result, Set, Text)
 
 --| `later` is further down than `earlier`, or on the same row and further
 --| right.

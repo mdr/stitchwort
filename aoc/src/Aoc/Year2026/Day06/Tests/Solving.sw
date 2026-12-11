@@ -3,7 +3,7 @@
 namespace Aoc.Year2026.Day06.Tests
 import Aoc.Year2026.Day06 (..)
 import Aoc.Common (Completeness, Constraint, Position, Problem, Propagator, Uniqueness, Values)
-import Std (BiMap, Fail, IO, List, Map, Nat, Result, Set, Text)
+import Std (Fail, IO, Map, Nat, Result, Set, Text)
 
 --| Lights go where their wire count fits: a corner has two, a border position three, the inside
 --| four. Wired lights are next to each other, no two share a position, and the corner and the

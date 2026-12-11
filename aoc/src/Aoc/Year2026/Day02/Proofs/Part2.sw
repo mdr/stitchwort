@@ -10,7 +10,7 @@
 namespace Aoc.Year2026.Day02.Proofs
 import Aoc.Year2026.Day02 (..)
 import Aoc.Year2026.Day02.Spec (..)
-import Std (Eq, List, Nat, Ord)
+import Std (List, Nat, Ord)
 
 --| From a colour, a colour as far back from red or further is a whole run
 --| away, less how many colours further back it is.
