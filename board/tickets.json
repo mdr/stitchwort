@@ -51368,7 +51368,7 @@
     {
       "id": 6481,
       "title": "E-MATCH-MOTIVE after rewrite f.unfold on a decreasing def whose body is 'if inside: position < xs.length then xs.getLt position else …': matching on the comparison fails (the getLt branch's proof depends on the decision); match induct (f args) works. Have the note suggest 'match induct (f args)' with its case names, and mention match induct for this case in the guide (Day08, AoC 2018 session)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6481",
       "labels": [
@@ -51376,10 +51376,14 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "10 Dec 23:36: overnight Sonnet lane with SW-6484 (est. 35 min).",
+      "body": "10 Dec 23:36: overnight Sonnet lane with SW-6484 (est. 35 min).\n\nNarrower trigger: the failing motive type mentions a recursive function with f.induct (equation_notes.rs induct_note), note worded conditionally; names the induct cases. Example reject/match-if-decision-getlt. Verifier: all reject examples, only its own snapshot changed (line numbers after formatting), accepted. Model result: Sonnet, needed fixes (snapshot recorded before formatting), 18 min (est. 35)",
       "created": "2026-12-10",
-      "updated": "2026-12-10",
-      "commits": []
+      "updated": "2026-12-11",
+      "commits": [
+        "cb46ef330",
+        "c4f6a1e87",
+        "7685f0c24"
+      ]
     },
     {
       "id": 6482,
@@ -51416,7 +51420,7 @@
     {
       "id": 6484,
       "title": "Proving guide tip: when every caller of a lemma passes a fact already in scope (an if condition), make that parameter [auto …] so program call sites stay clean; Matt prefers code that reads well at some cost to the proof (Day 8 sourceBelow, AoC 2018 session)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6481",
       "labels": [
@@ -51424,10 +51428,13 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "",
+      "body": "proving-guide.md: [auto …] parameter tip with Day 8's sourceBelow; match induct for an if h: in a decreasing def in proving-guide and guide 10-proofs (checked example entryAt). Model result: Sonnet, worked (with SW-6481)",
       "created": "2026-12-10",
-      "updated": "2026-12-10",
-      "commits": []
+      "updated": "2026-12-11",
+      "commits": [
+        "cb46ef330",
+        "c4f6a1e87"
+      ]
     },
     {
       "id": 6485,
