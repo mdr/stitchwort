@@ -53175,15 +53175,15 @@
     {
       "id": 6578,
       "title": "fuzz_elab mutated_examples_check_without_internal_errors: oracle 4 (budget): case 1481 seed 0x5eede1ab00000685 from accept/large-hypothesis-calc.sw still running after 60 s: reproduce from the seed, find the mutation that makes elaboration run away, fix the budget gap",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6578",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From the D4039 remainder run on Overmind at 7ab1d2c3f (11 Dec 2026, 18:29-20:29).",
+      "body": "From the D4039 remainder run on Overmind at 7ab1d2c3f (11 Dec 2026, 18:29-20:29).\n\nLane started 21:19 11 Dec on Opus. Expected: 35 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
