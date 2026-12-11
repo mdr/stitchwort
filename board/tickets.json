@@ -1,5 +1,5 @@
 {
-  "next": 6563,
+  "next": 6564,
   "tickets": [
     {
       "id": 47,
@@ -52545,7 +52545,7 @@
     {
       "id": 6542,
       "title": "lint --fix on tools/fmt Fmt took ~35 min: each refused batch retries in halves and re-checks Fmt ElementsProofs.anyHug (~200 s under trial); cut the retries (blame first?) or speed anyHug's check",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6542",
       "labels": [
@@ -52553,10 +52553,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6525's tools/fmt sweep (11 Dec 2026).\n\nLane started 18:13 11 Dec on Sonnet (profile first). Expected: 45 min.",
+      "body": "From SW-6525's tools/fmt sweep (11 Dec 2026).\n\nLane started 18:13 11 Dec on Sonnet (profile first). Expected: 45 min.\n\nMerged 11 Dec: the project route now blames a refused batch through declaration uses (as SW-6506 did for std). Measured on a Rules.sw reproduction: refused trials are 667 of ~760 s, each re-checking ElementsProofs.anyHug (E-CASES-BUDGET then unfolding, >500M steps); blame didn't help there (all fixes upstream). Real speed-up filed as SW-6563. Model result: Sonnet, partial (correct change, no speed-up on the measured case), 46 min (est. 45).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "1e1eaf639"
+      ]
     },
     {
       "id": 6543,
@@ -52895,6 +52897,22 @@
       ],
       "epic": "performance",
       "body": "From SW-6556 (11 Dec 2026).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6563,
+      "title": "lint --fix refused trials cost ~3x a kept one on tools/fmt (667 of 760 s in SW-6542's reproduction): within a trial, stop re-checking a declaration that already failed (anyHug: E-CASES-BUDGET then unfolding, >500M steps), and carry a refused round's failing declarations forward to try a non-upstream fix first; or re-check only declarations that use an edited one, not whole namespaces",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "From SW-6542 (11 Dec 2026); measurement in docs/performance/log.md.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
