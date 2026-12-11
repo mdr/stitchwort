@@ -2481,10 +2481,11 @@ def ctorArgMinus (more: Nat) (pself: PatternGoal → {Parse Item} Pattern) (mode
     ctorArgList more pself modes name stops [argument, ..found]
 
 --| Whether the token before is an uppercase name (`found` is newest first).
-def lastIsUpper (name: Word) (found: List Pattern): Bool := match found with
-  | [] => name.text != "Quot.mk"
-  | [PatternWord kind _, .._] => kind == Upper
-  | _ => False
+def lastIsUpper (name: Word) (found: List Pattern): Bool :=
+  found
+    |> matches
+      | [] => name.text != "Quot.mk"
+      | [PatternWord kind _, .._] => kind == Upper
 
 def fieldsPattern (pself: PatternGoal → {Parse Item} Pattern) (modes: Modes): {Parse Item} FieldsPattern :=
   let open := modes.expect LBrace "`{`"

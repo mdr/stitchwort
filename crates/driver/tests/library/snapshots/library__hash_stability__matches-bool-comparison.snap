@@ -1,0 +1,11 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.lastIsSeven b07a6ade3d95d35c9ded27fbe332a184d06ef707bf75fe9fa1b5f9f98f874b01
+Main.lastIsSeven.%match1 35931fb2ec11d5d81adbb0fdb3e4e759af08fcfc347b03cf7c9f6f8ea3461ff4
+Main.belowSeven 79465d24b8080846a5c24ee700df8f674730293c2110936a35a36d71b51fb27c
+Main.belowSeven.%match1 e9db721ef3808bcb4fd1e70744aa50fac597e558f9cc0d1289bf63824be71efb
+Main.test "a comparison with no pattern variable" 38890f596a8f42b19a5f7e5e062be291d5c3eb09b6d4f305a2f0c041a3d6bd25
+Main.test "beside one with" 4160e0e1a0651387d892578bfce27f3500074803fc3523e7951b509fc146f590
+Main.test "order and membership" d370b8d87bba3ceb8639ef2802da53bdc9affe902255865b89146f927cb0520c
