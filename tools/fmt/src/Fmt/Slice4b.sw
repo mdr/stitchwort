@@ -149,7 +149,7 @@ def paramsWithin4b: List Param → Bool
   | [Grouped group, ..rest] => groupWithin4b GroupLambda group && paramsWithin4b rest
   | [_, ..rest] => False
 
-@[allow "matches"] -- the `matches` form is not convertible, and the termination proof of the mutually recursive `within` walk needs the `match`
+@[allow "matches"] -- the `matches` form's lifted `match` joins the recursive `within` walk, and the fix's trial doesn't open a recursive call, so it can't show the new term convertible
 def groupWithin4b (kind: GroupKind) (group: Syntax.Group): Bool := match group with
   | { attributes = [], auto = None, colon = Some _, annotation = Some annotation, default = None, .. } =>
     group.kind == kind && !group.names.isEmpty && annotation.inline4b

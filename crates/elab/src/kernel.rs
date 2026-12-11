@@ -200,10 +200,12 @@ pub fn define_def(g: &mut Kernel, tables: &Tables, id: DefId, body: &Term) -> Re
     define_group(g, tables, &[(id, body.clone())])
 }
 
-/// Defines a group, with every partial occurrence of a member first applied
-/// to all its parameters (`saturate.rs`).
+/// Defines a group, with every lambda that mentions a member and is applied
+/// to a variable first reduced (`beta_members.rs`), and every partial
+/// occurrence of a member applied to all its parameters (`saturate.rs`).
 pub fn define_group(g: &mut Kernel, tables: &Tables, members: &[(DefId, Term)]) -> Result<()> {
-    let (members, expanded) = crate::saturate::saturate(&g.ev(), members)?;
+    let members = crate::beta_members::reduce(&g.ev(), members)?;
+    let (members, expanded) = crate::saturate::saturate(&g.ev(), &members)?;
     dump_kernel_declaration(g, &members);
     let declaration = members
         .first()

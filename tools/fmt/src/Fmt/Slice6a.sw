@@ -209,7 +209,7 @@ def tailWithin6a: Option (Word, Pattern) → Bool
   | Some (dots, rest) => !dots.noted && !dots.trails && rest.tailStart && rest.within6a
 
 --| A record pattern with a field or a `..` (Rust copies the gap of `{}`).
-@[allow "matches"] -- the `matches` form is not convertible, and the termination proof of the mutually recursive `within` walk needs the `match`
+@[allow "matches"] -- the lint offers no fix here (`lint --fix=matches` skips it)
 def FieldsPattern.within6a (fields: FieldsPattern): Bool := match fields with
   | { fields = items, rest, trailingComma = False, .. } =>
     (!items.isEmpty || rest.isSome) && fieldPatternsWithin6a items
@@ -227,7 +227,7 @@ def paramsWithin6a: List Param → Bool
   | [Grouped group, ..rest] => groupWithin6a GroupLambda group && paramsWithin6a rest
   | [_, ..rest] => False
 
-@[allow "matches"] -- the `matches` form is not convertible, and the termination proof of the mutually recursive `within` walk needs the `match`
+@[allow "matches"] -- the `matches` form's lifted `match` joins the recursive `within` walk, and the fix's trial doesn't open a recursive call, so it can't show the new term convertible
 def groupWithin6a (kind: GroupKind) (group: Syntax.Group): Bool := match group with
   | { attributes = [], auto = None, colon = Some _, annotation = Some annotation, default = None, .. } =>
     group.kind == kind && !group.names.isEmpty && annotation.inline6a
