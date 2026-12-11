@@ -53675,7 +53675,7 @@
     {
       "id": 6607,
       "title": "[Opus] Compiler: a local def that uses a let from its enclosing body recomputes that let on every call: def counted (n: Nat): Nat := let table := (0 ..< n).map (i => i * i); def lookup (i: Nat): Nat := table.getOr i 0; (0 ..< n).foldLeft 0 (total i => total + lookup i) calls List.map 9M times for n=3000; the guide says a let is computed once. Lift the captured let's value as a parameter (closure) rather than re-elaborating it into the helper; keep kernel terms' meaning; measure the reproducer on all three runtimes before and after",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6607",
       "labels": [
@@ -53683,10 +53683,13 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-6601 (11 Dec 2026), finding 1: silently turns O(n) into O(n²); made the solver prototypes' set-up 12x slower.\n\nLane started 23:00 11 Dec on Opus. Expected: 45 min.\n\nFirst pass (23:07): cause lift.rs passable_lets refuses local defs on purpose (let.md §6.1 rule 4: helper knows table := v), so the let is rebuilt per call (machine n=3000: List.map 9,006,000 calls; native/JS grow n²). Options: A visible parameter (changes signatures, checker/runtime disagree), B opaque capture (reverses let.md rule 4), C runtime-only twin owner.f%run, proofs/hashes unchanged. Orchestrator's call: C (D3447, runtime cost only). Resumed, est. 90 min. Sweep: 25 local defs repo-wide, one (2026 Day04 butterflies) affected.\n\nOpus review (docs/reviews/SW-6607-run-twins-review.md): merge with one fix (tailrec helper called from outside fails on --js), plus twin-left-pending; sent back to the lane. Run bodies are trusted (not checked convertible), so routing correctness matters: probes with shadowing, effects, dependent lets all matched main.",
+      "body": "From SW-6601 (11 Dec 2026), finding 1: silently turns O(n) into O(n²); made the solver prototypes' set-up 12x slower.\n\nLane started 23:00 11 Dec on Opus. Expected: 45 min.\n\nFirst pass (23:07): cause lift.rs passable_lets refuses local defs on purpose (let.md §6.1 rule 4: helper knows table := v), so the let is rebuilt per call (machine n=3000: List.map 9,006,000 calls; native/JS grow n²). Options: A visible parameter (changes signatures, checker/runtime disagree), B opaque capture (reverses let.md rule 4), C runtime-only twin owner.f%run, proofs/hashes unchanged. Orchestrator's call: C (D3447, runtime cost only). Resumed, est. 90 min. Sweep: 25 local defs repo-wide, one (2026 Day04 butterflies) affected.\n\nOpus review (docs/reviews/SW-6607-run-twins-review.md): merge with one fix (tailrec helper called from outside fails on --js), plus twin-left-pending; sent back to the lane. Run bodies are trusted (not checked convertible), so routing correctness matters: probes with shadowing, effects, dependent lets all matched main.\n\nMerged 11 Dec: option C: hidden run twins owner.f%run take the owner's let values; run_lets.rs routes calls in run bodies. Machine n=3000: List.map 9,006,000 → 3,002 calls; native n=12000 3.55 → 0.44 s; JS 3.40 → 0.55 s. Opus review fix (tailrec self-calls left alone, JS loops) and twin-pending fix in. Follow-up SW-6625. Model result: Opus, worked (review fix needed), ~50 min (est. 45+20).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "e7c06ac70",
+        "7375bc8c9"
+      ]
     },
     {
       "id": 6608,
