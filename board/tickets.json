@@ -53785,15 +53785,15 @@
     {
       "id": 6614,
       "title": "[Opus] Design: the constraint solver over arrays (D4051 yes): variables numbered 0..n, domains in an array, an undo trail for search so branches don't copy the store, O3 (the agenda keeps 'what changed' only for propagators that read it) and constant-time grid reads (SW-6594) folded in; the solver's API (what day code writes; how Position-keyed problems map to numbers), which Aoc.Common/Proofs carry over or are rewritten, the proof plan in stages with sizes from past actuals, and measured targets (prototype: part 1 0.73-1.28 s vs 3.71 s, search 7.16 s vs 16.86 s)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6614",
       "labels": [
         "kind:design",
         "impact:high"
       ],
       "epic": "aoc-common",
-      "body": "D4051 answered yes by Matt in chat, 11 Dec 2026 (end state over migration cost, D2303). From docs/reviews/SW-6601-solver-speed.md; prototypes dev/prototypes/SW-6601-solver/ (SolverArr, SolverArr2).",
+      "body": "D4051 answered yes by Matt in chat, 11 Dec 2026 (end state over migration cost, D2303). From docs/reviews/SW-6601-solver-speed.md; prototypes dev/prototypes/SW-6601-solver/ (SolverArr, SolverArr2).\n\nPaper lane started 23:11 11 Dec on Opus. Expected: 40 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
