@@ -1,5 +1,5 @@
 {
-  "next": 6531,
+  "next": 6532,
   "tickets": [
     {
       "id": 47,
@@ -52307,6 +52307,22 @@
       ],
       "epic": "test-infra",
       "body": "From SW-6524 (11 Dec 2026).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6531,
+      "title": "check_cache::digest::the_digest_of_a_fixed_project_is_pinned fails on main: left [64d7434f…, 57cebb9f…] right [a48071b2…, fd65affb…] ('the interface digest's meaning changed: bump FORMAT and pin'). Passes at 1409f55c1 (9 Dec pin), fails before SW-6121; bisect running",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "Found by the SW-6524 verifier (11 Dec 2026); not caused by SW-6524 (fails at every commit back to before 05523db1d). If the cause changed what the digest covers, bump cache::FORMAT and re-pin; if it's a core Nat/Eq change, re-pin only (per the test's doc).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
