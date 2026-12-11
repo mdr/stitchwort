@@ -1,5 +1,5 @@
 {
-  "next": 6498,
+  "next": 6499,
   "tickets": [
     {
       "id": 47,
@@ -51095,7 +51095,7 @@
     {
       "id": 6466,
       "title": "Elaborator: Eq.cong can't infer its result type for k => ((x: p) => k { proof = x }) (reports 'expected _b' until given [b := p → a]), and the message doesn't suggest the cause (SW-6464 finding)",
-      "status": "done",
+      "status": "backlog",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6466",
       "labels": [
@@ -51103,9 +51103,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "10 Dec 20:28: Opus lane (est. 30 min).\n\nVerifier 138/139: two reject examples (type-constructor-ambiguous, -no-instance) lost SW-6435's former note after the unifier change; sent back to the lane. Main red on those two until it lands; not pushed.\n\nCause: a placeholder applied to an out-of-scope variable made ?b's solution impossible to prune, and sets_aside only waited for a pending head; now waits when an unknown meets a value mentioning a pending placeholder (solves_onto_pending). Fixup: queued comparisons keep former_note (two type-constructor rejects). Verifier: examples/hash 138/139 then 18/18 after fixup. Model result: Opus, needed fixes (lost note in two reject examples), 23+6 min (est. 30)",
+      "body": "10 Dec 20:28: Opus lane (est. 30 min).\n\nVerifier 138/139: two reject examples (type-constructor-ambiguous, -no-instance) lost SW-6435's former note after the unifier change; sent back to the lane. Main red on those two until it lands; not pushed.\n\nCause: a placeholder applied to an out-of-scope variable made ?b's solution impossible to prune, and sets_aside only waited for a pending head; now waits when an unknown meets a value mentioning a pending placeholder (solves_onto_pending). Fixup: queued comparisons keep former_note (two type-constructor rejects). Verifier: examples/hash 138/139 then 18/18 after fixup. Model result: Opus, needed fixes (lost note in two reject examples), 23+6 min (est. 30)\n\nReverted 11 Dec 00:54 (64de3dade): broke tools/fmt Syntax.FollowsFormsPatterns.patternLinksBlank (byComputing with blankedListAlike's implicit key functions still unknown) — SW-6497; Overmind showed the revert makes it check. Redo on Opus: keep the Eq.cong fix but make sure a waiting comparison is resumed before byComputing/normalisation reads the unknowns (or don't set aside when the unknown is a function argument the goal needs); add patternLinksBlank's shape as an example; check tools/fmt Syntax.FollowsFormsPatterns + the cong example.",
       "created": "2026-12-10",
-      "updated": "2026-12-10",
+      "updated": "2026-12-11",
       "commits": [
         "232f9203d",
         "8ed97dfda",
@@ -51657,6 +51657,22 @@
         "impact:high"
       ],
       "epic": "parser-proofs",
+      "body": "Cause SW-6466 (Overmind: reverting e9a2f2871+232f9203d makes the namespace check clean). Reverted on main 64de3dade; SW-6466 back to backlog for an Opus redo.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6498,
+      "title": "Benchmark baseline is stale (last re-recorded 1 Dec, SW-5423): std steps +28%, peak heap +25%, the seven check-closed-* +11-18% steps, all tracking std's growth (+3846 lines since 6 Dec); run-machine-set peak heap −32%. Re-record bench/baseline.toml after checking no single commit jumps (compare with 6 Dec's +35.5%: better now), and say which programs moved and why",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-11",
       "updated": "2026-12-11",
