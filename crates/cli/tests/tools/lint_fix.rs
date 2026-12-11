@@ -408,6 +408,18 @@ fn lint_std_core_imports_has_no_unused_import() {
     assert!(!table.contains("L-UNUSED-IMPORT"), "{table}\n{report}");
 }
 
+/// SW-6566: a library file's `test` declarations aren't elaborated, but the
+/// names they write still use their imports: `Ring/Ring.sw` imports `MkEnv`
+/// for its tests alone.
+#[test]
+fn lint_std_counts_an_import_only_a_library_test_uses() {
+    let out = stitchwort(&repository(), &["lint", "--std", "Ring/Ring.sw"]);
+    let table = String::from_utf8_lossy(&out.stdout);
+    let report = String::from_utf8_lossy(&out.stderr);
+    assert!(!table.contains("L-UNUSED-IMPORT"), "{table}\n{report}");
+    assert!(report.contains("0 errors"), "{report}");
+}
+
 /// SW-5342, SW-5348: `--std --fix=NAME --dry-run` finds the library's fixes
 /// and writes nothing. `Parse.readsInt`'s method sections move its hash
 /// (convertible): the trial asks the kernel, which finds the new term
