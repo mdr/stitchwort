@@ -1,5 +1,5 @@
 {
-  "next": 6590,
+  "next": 6591,
   "tickets": [
     {
       "id": 47,
@@ -53343,7 +53343,7 @@
     {
       "id": 6588,
       "title": "[Opus] Set.empty (implicit [k: Type] [auto ord: Ord k]) inside a tuple with no expected type stays generalised instead of getting fresh metavariables, so xs.foldLeft (Set.empty, []) visit |> Pair.snd fails E-TYPE-MISMATCH at visit (expected ([k: Type] → [auto ord: Ord k] → Set k [ord := ord], List _) → …); fine when the fold's result type is known. Instantiate implicits of a tuple component when unchecked; also the message prints a Π-type as a tuple component",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6588",
       "labels": [
@@ -53351,10 +53351,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Reported 11 Dec 2026 by the AoC 2018 session (aoc 2026 Day09). Repro (std only): namespace R3 / import Std (List, Nat, Set) / def visit (checked: (Set Nat, List Nat)) (n: Nat): (Set Nat, List Nat) := let (seen, found) := checked; (seen.insert n, [n, ..found]) / def run (xs: List Nat): List Nat := xs.foldLeft (Set.empty, []) visit |> Pair.snd. Workaround: let start: (Set Nat, List Nat) := (Set.empty, []).\n\nLane started 21:09 11 Dec on Opus (unifier/implicits). Expected: 35 min.",
+      "body": "Reported 11 Dec 2026 by the AoC 2018 session (aoc 2026 Day09). Repro (std only): namespace R3 / import Std (List, Nat, Set) / def visit (checked: (Set Nat, List Nat)) (n: Nat): (Set Nat, List Nat) := let (seen, found) := checked; (seen.insert n, [n, ..found]) / def run (xs: List Nat): List Nat := xs.foldLeft (Set.empty, []) visit |> Pair.snd. Workaround: let start: (Set Nat, List Nat) := (Set.empty, []).\n\nLane started 21:09 11 Dec on Opus (unifier/implicits). Expected: 35 min.\n\nMerged 11 Dec: check.rs infer_tuple now inserts each non-proof part's leading implicits/autos (as every other inferred value), at the part's span. Lists and records were already fine. No hash moved. The Π-in-a-tuple message no longer appears. Model result: Opus, worked, 17 min (est. 35).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "d69f64005"
+      ]
     },
     {
       "id": 6589,
@@ -53368,6 +53370,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-6584 (11 Dec 2026).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6590,
+      "title": "E-INSTANCE-UNKNOWN-TYPE at a value such as Set.empty suggests annotating a parameter '(xs: List Nat)'; suggest annotating the value itself, (Set.empty: Set Nat)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-6588 (11 Dec 2026).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
