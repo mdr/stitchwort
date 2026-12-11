@@ -1,5 +1,5 @@
 {
-  "next": 6545,
+  "next": 6546,
   "tickets": [
     {
       "id": 47,
@@ -52571,6 +52571,22 @@
       "commits": [
         "ed03245c1"
       ]
+    },
+    {
+      "id": 6545,
+      "title": "matches / match some arms are elaborated without the expected Bool, so an arm that is a proposition mentioning no pattern variable (| [] => name != 7) makes the match a Prop and fails E-AUTO-NONE; pass Bool down into the arms, then let L-MATCHES fire on those shapes again (SW-6539 skips them)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-6539 (11 Dec 2026). Repro: a def returning Bool with an arm '| [] => name != 7' rewritten as matches gives E-AUTO-NONE; 'n != name' (mentions a pattern variable) and 'name == 7' work.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
     }
   ]
 }
