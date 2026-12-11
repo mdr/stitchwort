@@ -51152,7 +51152,7 @@
     {
       "id": 6469,
       "title": "projects/reject/branch-note-visibility's snapshot quotes std/List/Toolkit.sw line numbers, so it changes with every Toolkit edit (three times on 10 Dec); move the example off a std definition (use a project-local one) or have the snapshot print std locations without line numbers",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6499",
       "labels": [
@@ -51160,7 +51160,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "10 Dec 20:41: Sonnet lane with SW-6454 (est. 25 min).\n\nLane (10 Dec): a project-local definition stops testing the case (local defs always have equations); proposal: an insta filter for std/…:L:C and gutter numbers, scoped to std-quoting snapshots, or a frozen std definition. Not built; four other snapshots quote std lines (refl-note-huge-parser-unfolding, walk-two-done-lemmas).",
+      "body": "10 Dec 20:41: Sonnet lane with SW-6454 (est. 25 min).\n\nLane (10 Dec): a project-local definition stops testing the case (local defs always have equations); proposal: an insta filter for std/…:L:C and gutter numbers, scoped to std-quoting snapshots, or a frozen std definition. Not built; four other snapshots quote std lines (refl-note-huge-parser-unfolding, walk-two-done-lemmas).\n\nFixed by mask_std_lines in examples.rs (std frames' :line:col and gutter numbers masked; project-own std/src untouched); three snapshots re-recorded. Commit b0ed250c7.",
       "created": "2026-12-10",
       "updated": "2026-12-11",
       "commits": []
@@ -51689,7 +51689,7 @@
     {
       "id": 6499,
       "title": "run::a_second_native_run_compiles_nothing failed once in Overmind cycle 8 (17eefc53d: second run compiled 16 of 18 natively, 2 from the cache) and passes alone on main: likely a race on the shared run-tests-cache dir (run.rs CACHE, used by ~10 run:: tests in parallel; eviction or a concurrent write). Give this test its own cache dir, or find what evicts; watch the next cycles first",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6499",
       "labels": [
@@ -51697,7 +51697,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "11 Dec 01:29: overnight Sonnet lane with SW-6469 (est. 35 min).",
+      "body": "11 Dec 01:29: overnight Sonnet lane with SW-6469 (est. 35 min).\n\nMechanism: the native code file (crates/native/src/code_cache.rs) is read, merged and replaced whole by each run that compiles something, with no lock, so concurrent runs sharing a cache dir lose updates (a late rename drops the other's entries). Fixed the test with its own cache dir; product race only costs compile time. Commit b0ed250c7.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
