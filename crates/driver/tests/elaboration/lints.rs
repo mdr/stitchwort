@@ -463,6 +463,18 @@ fn compose_stays_quiet_on_comprehension_lambdas() {
     assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
 }
 
+/// Code the compiler wrote draws no lint: the example holds every sugar that
+/// lowers to lambdas (comprehensions, clause lambdas, quantifiers, method
+/// sections and pipes, `let p <- e`, `Abort` thunks), each written naturally,
+/// and nothing there is reported (SW-6514; SW-6510 fixed comprehensions).
+#[test]
+fn lowered_code_draws_no_lint() {
+    let (path, text) = example("lint-lowered-code-not-firing.sw");
+    let session = checked(&path, &text);
+    assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
+    assert!(session.warnings.is_empty(), "{:#?}", session.warnings);
+}
+
 /// `fold` fires on the twelve definitions of its example, four left folds,
 /// two right ones (one with a `_` in the `[]` arm for a parameter the step passes on), and six a simpler function says (`map` twice, `flatMap`,
 /// `sumBy` and `length` twice), and on none of its not-firing example's: a parameter

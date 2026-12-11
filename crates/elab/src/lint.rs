@@ -2317,7 +2317,7 @@ impl Elaborator {
     }
 
     /// The lints that fire on `expr` itself, not on what it holds.
-    fn expression_lints(&self, expr: &Expr, site: &Site) -> Vec<Diagnostic> {
+    fn expression_lints(&self, expr: &Expr, site: &Site, bind_rest: bool) -> Vec<Diagnostic> {
         let mut found = Vec::new();
         if let Some(d) = self.numeral_wraps(expr) {
             found.push(d);
@@ -2484,7 +2484,9 @@ impl Elaborator {
                     found.push(d);
                 }
             }
-            Expr::Lam(..) => {
+            // The rest of a `let p <- e` block starts at its pattern, like a
+            // written lambda, but nobody wrote it as one.
+            Expr::Lam(..) if !bind_rest => {
                 if let Some(d) = method_section_diagnostic(expr) {
                     found.push(d);
                 }
@@ -2887,7 +2889,11 @@ impl Elaborator {
                 covered.extend(arrow.inner.iter().copied());
                 found.push(arrow_list_diagnostic(expr.span(), &arrow));
             }
-            found.extend(self.expression_lints(expr, site));
+            found.extend(self.expression_lints(
+                expr,
+                site,
+                bind_rests.contains(&(expr as *const Expr)),
+            ));
             // `x in List.range a b` is a membership test of the list, which
             // `x in a ..< b` is not (it is `List.inRange`): not the same term.
             if let Expr::Binary(BinOp::In, _, range, _) = expr {
