@@ -53669,15 +53669,15 @@
     {
       "id": 6607,
       "title": "[Opus] Compiler: a local def that uses a let from its enclosing body recomputes that let on every call: def counted (n: Nat): Nat := let table := (0 ..< n).map (i => i * i); def lookup (i: Nat): Nat := table.getOr i 0; (0 ..< n).foldLeft 0 (total i => total + lookup i) calls List.map 9M times for n=3000; the guide says a let is computed once. Lift the captured let's value as a parameter (closure) rather than re-elaborating it into the helper; keep kernel terms' meaning; measure the reproducer on all three runtimes before and after",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6607",
       "labels": [
         "kind:bug",
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-6601 (11 Dec 2026), finding 1: silently turns O(n) into O(n²); made the solver prototypes' set-up 12x slower.",
+      "body": "From SW-6601 (11 Dec 2026), finding 1: silently turns O(n) into O(n²); made the solver prototypes' set-up 12x slower.\n\nLane started 23:00 11 Dec on Opus. Expected: 45 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
