@@ -51932,15 +51932,15 @@
     {
       "id": 6509,
       "title": "Parser: a parenthesised lambda's span stops inside its brackets, so hints underlining a call with a lambda argument end short (SW-5449 patched L-COMPREHENSION with with_closing_bracket); give the bracketed expression its own span and drop the patch",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6509",
       "labels": [
         "kind:cleanup",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5258 (11 Dec 2026). Touches many snapshots and fix ranges.",
+      "body": "From SW-5258 (11 Dec 2026). Touches many snapshots and fix ranges.\n\nLane started 12:55 11 Dec on Sonnet. Expected: 40 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
