@@ -52016,7 +52016,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6510 (11 Dec 2026): L-METHOD-SECTION and L-COMPOSE both fired on comprehension lambdas before.\n\nLane started 12:20 11 Dec on Sonnet. Expected: 30 min.",
+      "body": "From SW-6510 (11 Dec 2026): L-METHOD-SECTION and L-COMPOSE both fired on comprehension lambdas before.\n\nLane started 12:20 11 Dec on Sonnet. Expected: 30 min.\n\nLane started 12:21 11 Dec on Sonnet. Expected: 30 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
