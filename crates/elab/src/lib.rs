@@ -18,6 +18,7 @@ mod assume;
 mod attributes;
 mod auto;
 mod autobind;
+mod beta_members;
 mod bind;
 mod build;
 mod builtin_docs;
