@@ -7463,7 +7463,7 @@
     {
       "id": 2049,
       "title": "[Sonnet] Deterministic search tests: a test-only candidate budget for search_at_aoc and search_at_bench (today an 80%/30% hit rate under a 10 s deadline, under load); the LSP cancel test on a blocking check cache instead of a sleep",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-2049",
       "labels": [
@@ -7472,10 +7472,12 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "From docs/reviews/code-review-tests.md (§9 lane 4). D2913. 60 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; search_at_aoc and search_at_bench still exist.\n\nTriage (D3799, 2026-11-29): Deterministic search tests via a candidate budget. Size M. Evidence: search_at_aoc timer-based\n\n11 Dec: the all tier on a loaded Overmind failed search_at_on_real_2021_goals at 73% (SW-6534); alone on Speedwell it passed at 81%, just over the 80% bar. Raise priority: this test flakes with load.\n\nLane started 15:26 11 Dec on Sonnet. Expected: 45 min.",
+      "body": "From docs/reviews/code-review-tests.md (§9 lane 4). D2913. 60 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; search_at_aoc and search_at_bench still exist.\n\nTriage (D3799, 2026-11-29): Deterministic search tests via a candidate budget. Size M. Evidence: search_at_aoc timer-based\n\n11 Dec: the all tier on a loaded Overmind failed search_at_on_real_2021_goals at 73% (SW-6534); alone on Speedwell it passed at 81%, just over the 80% bar. Raise priority: this test flakes with load.\n\nLane started 15:26 11 Dec on Sonnet. Expected: 45 min.\n\nMerged 11 Dec: Budget::clock (steps + nesting visits, monotone across nested operations) and set_work_cap; AtOptions.work (None in editor/CLI); tests use 140M (measured: a 10 s goal used 134-150M) with a 600 s backstop. 2021 goals 22/26 every run, bar 84%; bench stage two 20/27, bar 74%. Cancel test already waits on counters. search_at_on_aoc_goals bar unchanged, re-set after an all-heavy run. Model result: Sonnet, worked, 21 min (est. 45).",
       "created": "2026-11-07",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "a66bb9cfd"
+      ]
     },
     {
       "id": 2050,
