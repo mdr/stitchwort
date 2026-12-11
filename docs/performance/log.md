@@ -46,6 +46,53 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 11 Dec 2026
 
+### SW-6508: profile `lint --fix` on a project; a trial's fill ahead counts the namespaces its edits re-elaborate
+
+- **Problem.** `lint --fix` over all of `aoc/` ran past 60 min on 30 Nov
+  (SW-5175). The project route was never profiled. Measured here with
+  temporary timers (dropped again) around the phases of a run: `STITCHWORT_JOBS=2` or 4,
+  Speedwell under load 8-15, release build.
+- **Profile.** (1) Warm check cache, one-day targets: whole run 1-2 s
+  (`--fix=membership-list Aoc.Year2020.Day10` 2.0 s, `--fix=bounded-forall
+  Aoc.Year2020.Day01` 1.6 s, `--fix=matches Aoc.Year2021.Day12` 1.4 s).
+  Listing the candidates after each round (`lint_candidates`) is 1.5-3.7 ms,
+  the before-trial hashes and diagnostics of the affected namespaces
+  0.01-0.6 s, comparing hashes after the trial 5-200 ms, `restore`
+  (checking the old texts again) is a cache hit. (2) Cold cache,
+  `--fix=method-section src/Aoc/Common/Proofs/Propagation.sw` (30 namespaces
+  use it): 52-71 s in all; 38 s of it is the first check (`Aoc.Common`
+  elaborated 9.6 s, then a fill ahead of the other 30 namespaces 28 s), the
+  trial 11 s, and that is the edited namespace `Aoc.Common.Proofs` being
+  elaborated again (10 s); the 30 namespaces that use it replay in 1-70 ms
+  each (the interface digest cuts them off). (3) The trial's re-check is
+  elaboration of the namespaces the edit changes, nothing the fixer adds.
+  Without the project cache (no fill ahead) the same trial is serial: 50 s.
+  (4) `FixHost::uses` isn't needed on the project host: `blame_by_uses`
+  answers only for a library that no longer loads (`E-STD`), which a
+  project's trial never reports; a project trial's diagnostics and changed
+  declarations name their declaration, which `blame` follows.
+- **Change.** A trial that edits many files at once checked them one after
+  another: the fill ahead (the parallel pre-check `check --jobs` does) fired
+  only when six or more namespaces use the one just checked, and a round's
+  edited namespaces (an AoC day's `Spec`, `Proofs`, `Tests`) mostly have no
+  users. `LiveProject::trial` now tells the live project which namespaces
+  its edits re-elaborate (`expect_fresh`, the edited ones and what uses
+  them, the set it already computes for the comparison), and the fill
+  counts them too. What a trial accepts or refuses is unchanged: the fill
+  only fills cache entries.
+- **Result.** `--fix=unused-import --dry-run` on `Aoc.Year2024.Day06`,
+  `Day15`, `Day16`, `Day24` (63 fixes in 28 files, cold cache each time,
+  4 jobs): the round's trial 4.6, 4.7, 4.9 s before; 3.2, 3.3, 3.9, 3.9 s
+  after (about 20-30%; the whole run's 23-38 s is dominated by the cold first
+  check and varied with load). A whole-project run's first round (hundreds of edited
+  namespaces) should gain more, but wasn't measured (whole `aoc/` runs are
+  Overmind's).
+- **Not changed / left.** The cold first check dominates a run's time
+  (`Aoc.Common` elaborates 9.6 s on its own, serially, before anything fills
+  ahead); a namespace edited in one declaration is elaborated whole
+  (declaration cache, [../proposals/declaration-cache.md](../proposals/declaration-cache.md));
+  a failing trial is retried in halves only when no declaration is blamed.
+
 ### SW-6506: `lint --std --fix` loads the library once per trial and blames a failing declaration's fix without halving
 
 - **Problem.** `lint --std --fix=method-section --dry-run Std` (21 sites)
