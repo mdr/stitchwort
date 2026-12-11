@@ -372,8 +372,11 @@ theorem NonEmptyList.allReadsFalse ∀ (xs: NonEmptyList a) (p: a → Bool): xs.
 --| proof: `x` is the first element, or one of the rest.
 -- Its type spells out `NonEmptyList.Mem`: `∈` there would make the type
 -- mention the instance itself.
-instance NonEmptyList.decMem [auto eq: DecEq a] (x: a) (xs: NonEmptyList a): Decidable (NonEmptyList.Mem x xs) :=
-  Decidable.or (eq.decide xs.head x) (List.decMem x xs.tail)
+instance NonEmptyList.decMem [auto eq: DecEq a] (x: a) (xs: NonEmptyList a): Decidable (NonEmptyList.Mem x xs) := {
+  holds = xs.contains x,
+  sound = (NonEmptyList.containsMem xs x).forward,
+  complete = (NonEmptyList.containsMem xs x).backward
+}
 
 test "NonEmptyList.decMem" :=
   2 ∈ NonEmptyList.cons 1 [2, 3] ∧ 1 ∈ NonEmptyList.singleton 1 ∧ 4 ∉ NonEmptyList.cons 1 [2, 3]

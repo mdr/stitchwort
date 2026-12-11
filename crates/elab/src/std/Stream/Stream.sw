@@ -343,8 +343,7 @@ theorem Stream.sliceTake ∀ (s: Stream a) (from until count: Nat)
         Stream.takeGet s count (from + i) (arithmetic)
     else
       let past: (s.slice from until).length ≤ i := rewrite Stream.lengthSlice s from until then arithmetic
-      rewrite List.getSlicePast (s.take count) from until i (arithmetic), List.getPast (s.slice from until) i past then
-        byComputing)
+      rewrite List.getSlicePast (s.take count) from until i (arithmetic), List.getPast (s.slice from until) i past)
 
 test "Stream.slice" :=
   (Stream.iterate (+ 1) 0).slice 2 5 == [2, 3, 4]
