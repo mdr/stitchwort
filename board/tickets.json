@@ -1,5 +1,5 @@
 {
-  "next": 6615,
+  "next": 6623,
   "tickets": [
     {
       "id": 47,
@@ -53461,7 +53461,7 @@
         "impact:medium"
       ],
       "epic": "aoc-common",
-      "body": "From the AoC 2018 session's 2026 Day09 profile (11 Dec 2026): 36% of part 1 in List.lengthOnto from Grid.contains.\n\nSW-6601 finding 3: Grid.contains and Grid.width are O(width) per call, Grid.at O(row + column); ~0.3 s of day 9 part 1's set-up; O4+O5 (rows as arrays) measured as part of 5.3x.\n\nD4051: constant-time grid reads go into the array solver design (SW-6614); can still land first on its own if the design says so.",
+      "body": "From the AoC 2018 session's 2026 Day09 profile (11 Dec 2026): 36% of part 1 in List.lengthOnto from Grid.contains.\n\nSW-6601 finding 3: Grid.contains and Grid.width are O(width) per call, Grid.at O(row + column); ~0.3 s of day 9 part 1's set-up; O4+O5 (rows as arrays) measured as part of 5.3x.\n\nD4051: constant-time grid reads go into the array solver design (SW-6614); can still land first on its own if the design says so.\n\nArray solver stage S0 (docs/proposals/array-solver.md): cached height/width plus Grid.index. Sonnet, 20 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
@@ -53785,7 +53785,7 @@
     {
       "id": 6614,
       "title": "[Opus] Design: the constraint solver over arrays (D4051 yes): variables numbered 0..n, domains in an array, an undo trail for search so branches don't copy the store, O3 (the agenda keeps 'what changed' only for propagators that read it) and constant-time grid reads (SW-6594) folded in; the solver's API (what day code writes; how Position-keyed problems map to numbers), which Aoc.Common/Proofs carry over or are rewritten, the proof plan in stages with sizes from past actuals, and measured targets (prototype: part 1 0.73-1.28 s vs 3.71 s, search 7.16 s vs 16.86 s)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6614",
       "labels": [
@@ -53793,7 +53793,137 @@
         "impact:high"
       ],
       "epic": "aoc-common",
-      "body": "D4051 answered yes by Matt in chat, 11 Dec 2026 (end state over migration cost, D2303). From docs/reviews/SW-6601-solver-speed.md; prototypes dev/prototypes/SW-6601-solver/ (SolverArr, SolverArr2).\n\nPaper lane started 23:11 11 Dec on Opus. Expected: 40 min.",
+      "body": "D4051 answered yes by Matt in chat, 11 Dec 2026 (end state over migration cost, D2303). From docs/reviews/SW-6601-solver-speed.md; prototypes dev/prototypes/SW-6601-solver/ (SolverArr, SolverArr2).\n\nPaper lane started 23:11 11 Dec on Opus. Expected: 40 min.\n\nMerged 11 Dec: docs/proposals/array-solver.md. API in the problem's terms (D4053), branchOn (D4054) on the page; stages S0 (SW-6594) to S7 filed: S1=SW-6615 S2=SW-6616 S3=SW-6617 S4=SW-6618 S5=SW-6619 S6=SW-6620 S7=SW-6621. Model result: Opus, worked, 6 min (est. 40).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": [
+        "315c91559"
+      ]
+    },
+    {
+      "id": 6615,
+      "title": "[Opus] Array solver S1: new solver in Aoc.Common.Solver beside the old: array store (cells Absent/Open/Within, O2), O3 agenda (narrow Whole",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "aoc-common",
+      "body": "Stage of docs/proposals/array-solver.md (SW-6614, D4051). Estimate  OfChanged), propagators in an array, wake lists by variable number, searchCopy and the trail search, branchOn; ported solver tests; three day 9 benchmarks measured (answers checked); zero copies in search (check SW-6608's risk early)|60 min. Top theorems keep their statements word for word (note §5); none may get weaker (D3688).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6616,
+      "title": "[Opus] Array solver S2: store proofs: WellFormed, Admits, apply/applyAll, counters, settling",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "aoc-common",
+      "body": "Stage of docs/proposals/array-solver.md (SW-6614, D4051). Estimate 45 min. Top theorems keep their statements word for word (note §5); none may get weaker (D3688).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6617,
+      "title": "[Sonnet] Array solver S3: propagator laws and the Linear.sw part, over the new store (after S2)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "aoc-common",
+      "body": "Stage of docs/proposals/array-solver.md (SW-6614, D4051). Estimate 40 min. Top theorems keep their statements word for word (note §5); none may get weaker (D3688).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6618,
+      "title": "[Opus] Array solver S4: propagation and the deduce theorems (after S2; may run beside S3)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "aoc-common",
+      "body": "Stage of docs/proposals/array-solver.md (SW-6614, D4051). Estimate 60 min. Top theorems keep their statements word for word (note §5); none may get weaker (D3688).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6619,
+      "title": "[Opus] Array solver S5: search theorems on searchCopy, for any branching order (after S4)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "aoc-common",
+      "body": "Stage of docs/proposals/array-solver.md (SW-6614, D4051). Estimate 60 min. Top theorems keep their statements word for word (note §5); none may get weaker (D3688).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6620,
+      "title": "[Opus] Array solver S6: trail search returns the same results as searchCopy and restores the store (after S1; may run beside S2-S5; rerun on Fable if stuck)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "aoc-common",
+      "body": "Stage of docs/proposals/array-solver.md (SW-6614, D4051). Estimate 60 min. Top theorems keep their statements word for word (note §5); none may get weaker (D3688).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6621,
+      "title": "[Sonnet] Array solver S7: move day 9, day 7 and its proofs, day 6 Tests/Solving.sw, Common.Tests.Constraints to the new solver; delete the old; add task bench:solver with the three day 9 targets",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "aoc-common",
+      "body": "Stage of docs/proposals/array-solver.md (SW-6614, D4051). Estimate 45 min. Top theorems keep their statements word for word (note §5); none may get weaker (D3688).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6622,
+      "title": "[Opus] Native version arrays: --js already makes Array a version array (a runtime-kept trail); measure doing the same under --native (cost on ordinary array code; gain for backtracking programs such as the array solver's search) and design it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "effects-native",
+      "body": "From docs/proposals/array-solver.md (SW-6614), finding 1.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
