@@ -30338,17 +30338,17 @@
     {
       "id": 5200,
       "title": "lint --fix over a whole project is slow and all-or-nothing: --fix=method-section over aoc/ ran past 60 min (peak 4.5 GB) and wrote nothing, since it writes only when the run ends; write each round's accepted fixes as it goes (or per namespace), and say where the time goes (likely re-checking dependents for each convertible fix)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5200",
       "labels": [
         "kind:improvement",
         "impact:medium"
       ],
       "epic": "dev-loop-speed",
-      "body": "Overmind's SW-5175 sweep, 30 Nov 2026; range and membership (same-term) took minutes.",
+      "body": "Overmind's SW-5175 sweep, 30 Nov 2026; range and membership (same-term) took minutes.\n\nLane started 08:49 11 Dec on Sonnet with SW-5217, SW-5405, SW-5264, SW-5219 (lint --fix ergonomics; Matt: 'Improving the ergonomics of lint --fix sounds important'). Expected: 50 min.",
       "created": "2026-11-30",
-      "updated": "2026-11-30",
+      "updated": "2026-12-11",
       "commits": []
     },
     {
@@ -45197,14 +45197,14 @@
     {
       "id": 6121,
       "title": "L-PROOF-CHAIN fires on nested Iff.trans, but calc can't chain ↔ (E-PARSE: expected =, <=, <, >= or > after _). Either let calc take ↔ steps (AoC session's preference; user-visible syntax) or don't fire on Iff.trans. Repro: aoc/src/Aoc/Year2026/Day05/Proofs/Part1.sw",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6121",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From the AoC session, 5 Dec. Opus if calc gains ↔ (syntax + formatter sync); Sonnet if the lint narrows.",
+      "body": "From the AoC session, 5 Dec. Opus if calc gains ↔ (syntax + formatter sync); Sonnet if the lint narrows.\n\nMatt, 11 Dec: 'maybe calc should be able to chain' ↔. Lane started 08:49 on Opus: calc takes ↔ steps; L-PROOF-CHAIN keeps firing on nested Iff.trans. Expected: 40 min.",
       "created": "2026-12-05",
-      "updated": "2026-12-05",
+      "updated": "2026-12-11",
       "commits": []
     },
     {
