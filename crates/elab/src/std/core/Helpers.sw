@@ -5,6 +5,7 @@
 
 --| `f` on each element, the results joined in order: the core's version of
 --| `List.flatMap`.
+@[allow "fold"] -- kept recursive: the proofs about it (`List.memConcatMap`) use its equations, and `List.foldRight` is defined after it
 def List.concatMap: (xs: List a) → (f: a → List b) → List b
   | [], _ => []
   | [x, ..xs], f => List.append (f x) (List.concatMap xs f)

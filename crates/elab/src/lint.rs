@@ -4419,10 +4419,15 @@ fn fold_arms<'a>(equations: &'a [stitchwort_syntax::ast::Decl]) -> Option<FoldAr
                 } else {
                     (second, second_body, first, first_body)
                 };
-            let names = |pats: &'a [Pattern]| -> Option<Vec<Option<&'a str>>> {
+            // `ignored`: a `_` is allowed (a name of `None`). The `[]` arm
+            // may ignore a parameter the step passes on, as
+            // `L-UNUSED-PATTERN` asks of it; the step must name them.
+            let names = |pats: &'a [Pattern], ignored: bool| -> Option<Vec<Option<&'a str>>> {
                 (pats.iter().enumerate())
                     .map(|(i, p)| {
-                        if i == list_at {
+                        let wildcard = matches!(p, Pattern::Wildcard(_))
+                            || matches!(p, Pattern::Var(v) if v.text == "_");
+                        if i == list_at || (ignored && wildcard) {
                             Some(None)
                         } else {
                             var(p).map(Some)
@@ -4434,11 +4439,11 @@ fn fold_arms<'a>(equations: &'a [stitchwort_syntax::ast::Decl]) -> Option<FoldAr
             Some((
                 list_at,
                 FoldArm {
-                    names: names(base_pats)?,
+                    names: names(base_pats, true)?,
                     body: base_body,
                 },
                 FoldArm {
-                    names: names(step_pats)?,
+                    names: names(step_pats, false)?,
                     body: step_body,
                 },
                 head,

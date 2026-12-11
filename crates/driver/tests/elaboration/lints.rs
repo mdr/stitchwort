@@ -463,8 +463,8 @@ fn compose_stays_quiet_on_comprehension_lambdas() {
     assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
 }
 
-/// `fold` fires on the eleven definitions of its example, four left folds,
-/// one right one, and six a simpler function says (`map` twice, `flatMap`,
+/// `fold` fires on the twelve definitions of its example, four left folds,
+/// two right ones (one with a `_` in the `[]` arm for a parameter the step passes on), and six a simpler function says (`map` twice, `flatMap`,
 /// `sumBy` and `length` twice), and on none of its not-firing example's: a parameter
 /// other than the accumulator changing, two recursive calls, a `Prop`, a
 /// step seeing the rest, a call under an `if`, a third arm, a mutual group
@@ -474,7 +474,7 @@ fn fold_fires_on_folds_and_nowhere_else() {
     let (path, text) = example("lint-fold.sw");
     let session = checked(&path, &text);
     let found = lints(&session);
-    assert_eq!(found.len(), 11, "{found:#?}");
+    assert_eq!(found.len(), 12, "{found:#?}");
     assert!(found.iter().all(|d| d.code == "L-FOLD"), "{found:#?}");
     let said = |word: &str| {
         let message = format!("this definition is `List.{word}`: write it with that");

@@ -145,3 +145,16 @@ expression: warnings
     │ 
     │ Note: `List.length` says what the fold does without a step to read. There is no quick fix: the definition becomes another term, so proofs that use its equations (`f.eq1`, `f.eq2`, `match induct`) or compute it need restating with `List.length`'s lemmas, and a definition kept recursive for its proofs can stay as it is (`@[allow "fold"]`)
 ────╯
+[L-FOLD] Hint: this definition is a right fold: write it with `List.foldRight`
+    ╭─[ accept/lint-fold.sw:66:5 ]
+    │
+ 66 │ def joinMap: (xs: List Nat) → (f: Nat → List Nat) → List Nat
+    │     ───┬───  
+    │        ╰───── `joinMap xs f` is `xs.foldRight [] (x acc => …)`
+    │ 
+ 68 │   | [x, ..xs], f => List.append (f x) (joinMap xs f)
+    │                     ───────────────┬───────────────  
+    │                                    ╰───────────────── the step, `…` above, with `acc` for this call on `xs`
+    │ 
+    │ Note: `List.foldRight xs initial step` runs `step` over the list from the right, stack-safe; where `map`, `filter`, `sumBy`, `all` or `any` says it, prefer that. There is no quick fix: the definition becomes another term, so proofs that use its equations (`f.eq1`, `f.eq2`, `match induct`) or compute it need restating with `List.foldRight`'s lemmas, and a definition kept recursive for its proofs can stay as it is (`@[allow "fold"]`)
+────╯
