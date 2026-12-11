@@ -581,7 +581,7 @@ theorem piecesTextIsConcat ∀ (kinds: Text → Tok) (texts: List Text):
 --| plain and spelled (`pieceFoldOk`) and follow one another (`pairsFollowFold`), so `lexPrintedPairs` applies.
 theorem printedLexes ∀ (doc: Doc) (width: Nat) (kinds: Text → Tok)
     (uniform: Uniform doc)
-    (joins: Joins (Follows kinds) doc (Plain None) (after => Std.Unit))
+    (joins: Joins (Follows kinds) doc (Plain None) (after => Unit))
     (all: Every (Printable kinds) doc.words):
     lex (Doc.print doc width)
       = Ok {

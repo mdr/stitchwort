@@ -142,7 +142,7 @@ def Loose (free: Bool) (before after: Leaf): Prop :=
 
 --| `Loose` leaf by leaf, each leaf after a comma free.
 def LooseAll (free: Bool) (befores afters: List Leaf): Prop := match befores, afters with
-  | [], [] => Std.Unit
+  | [], [] => Unit
   | [before, ..more], [after, ..rest] => Loose free before after ∧ LooseAll (before.kind == Comma) more rest
   | _, _ => Void
 

@@ -485,7 +485,7 @@ theorem givesSuffixCalled ∀ (holds: Expr → Prop) (outside: ∀ (expr: Expr) 
           | False => Parse.givesDone parsed
           | True => Parse.givesThen givesBump (open _ =>
             Parse.givesThen givesBump (close _ =>
-              Parse.givesDone (outside (App target [Unit open close]) (Bool.andFalse target.grammar1)))))
+              Parse.givesDone (outside (App target [UnitExpr open close]) (Bool.andFalse target.grammar1)))))
 
 --| `suffixes` after the call: a field access starts another round on a tree outside the slice, and nothing else changes
 --| the tree.

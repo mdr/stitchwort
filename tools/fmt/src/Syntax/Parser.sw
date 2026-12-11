@@ -1480,7 +1480,7 @@ def suffixCalledOn (target: Expr) (callable paren: Bool) (items: List Item): {Pa
   if unitCall items && (callable || paren && callableParen target) then
     let open := bump()
     let close := bump()
-    App target [Unit open close]
+    App target [UnitExpr open close]
   else target
 
 --| A field access after `called`, and what follows it.
@@ -1699,7 +1699,7 @@ def parenOther (self: Goal → {Parse Item} Expr) (modes: Modes) (second third: 
   if isSome RParen second then
     let open := bump()
     let close := bump()
-    Unit open close
+    UnitExpr open close
   else if isSome Lower second && isSome ColonEq third then namedArgument self modes RParen "`)`"
   else operatorSection self modes
 

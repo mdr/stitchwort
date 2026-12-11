@@ -39,7 +39,7 @@ def Expr.walk (expr: Expr) (on: Pure): Expr :=
   let rebuilt := match expr with
     | Atom kind word => Atom kind word
     | Paren open inner close => Paren open (inner.walk on) close
-    | Unit open close => Unit open close
+    | UnitExpr open close => UnitExpr open close
     | Universe keyword level => Universe keyword level
     | Include keyword path => Include keyword path
     | Tuple open items trailingComma close => Tuple open (walkExprs on items) trailingComma close
@@ -596,7 +596,7 @@ def runBefore (on: Steps) (input: Option (Expr, k)): Result (Option (Expr, k)) T
 --| results is what the step is given (`seqRebuildsN`), and the step agrees.
 theorem exprOk ∀ (on: Steps) (p: Pure) (agree: Agrees on p) (input: Expr): runExpr on input = Ok (input.walk p) :=
   match input with
-    | Atom _ _ | Unit _ _ | Universe _ _ | Include _ _ => agree.expr input
+    | Atom _ _ | UnitExpr _ _ | Universe _ _ | Include _ _ => agree.expr input
     | Paren _ a _ | Spread _ a | RecordField _ _ a | NamedArg _ _ _ a _ | Section a | Prefix _ a | Facts _ _ a =>
       seqRebuilds1 agree.expr (exprOk on p agree a)
     | Tuple _ a _ _ | ListOf _ a _ _ => seqRebuilds1 agree.expr (exprsOk on p agree a)
@@ -1160,7 +1160,7 @@ theorem beforeOk ∀ (on: Steps) (p: Pure)
 --| case), then the induction hypotheses take `s`'s walk off each child.
 theorem exprTwice ∀ (s m: Pure) (keeps: Keeps s m) (input: Expr): (input.walk s).walk m = input.walk m :=
   match input with
-    | Atom _ _ | Unit _ _ | Universe _ _ | Include _ _ => rewrite keeps.expr input
+    | Atom _ _ | UnitExpr _ _ | Universe _ _ | Include _ _ => rewrite keeps.expr input
     | Paren _ a _ | Spread _ a | RecordField _ _ a | NamedArg _ _ _ a _ | Section a | Prefix _ a | Facts _ _ a =>
       rewrite keeps.expr _, exprTwice s m keeps a
     | Tuple _ a _ _ | ListOf _ a _ _ => rewrite keeps.expr _, exprsTwice s m keeps a

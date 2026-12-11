@@ -53,7 +53,7 @@ def blankWords (input: List Word): List Word := match input with
 def blankExpr: Expr → Expr
   | Atom kind word => Atom kind word.blank
   | Paren open inner close => Paren open.blank inner close.blank
-  | Unit open close => Unit open.blank close.blank
+  | UnitExpr open close => UnitExpr open.blank close.blank
   | Universe keyword level => Universe keyword.blank level.blank
   | Include keyword path => Include keyword.blank path.blank
   | Tuple open items comma close => Tuple open.blank items comma close.blank
