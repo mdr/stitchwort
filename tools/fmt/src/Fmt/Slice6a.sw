@@ -209,11 +209,11 @@ def tailWithin6a: Option (Word, Pattern) → Bool
   | Some (dots, rest) => !dots.noted && !dots.trails && rest.tailStart && rest.within6a
 
 --| A record pattern with a field or a `..` (Rust copies the gap of `{}`).
-@[allow "matches"] -- the lint offers no fix here (`lint --fix=matches` skips it)
-def FieldsPattern.within6a (fields: FieldsPattern): Bool := match fields with
-  | { fields = items, rest, trailingComma = False, .. } =>
-    (!items.isEmpty || rest.isSome) && fieldPatternsWithin6a items
-  | _ => False
+def FieldsPattern.within6a (fields: FieldsPattern): Bool :=
+  fields
+    |> matches
+      | { fields = items, rest, trailingComma = False, .. } =>
+        (!items.isEmpty || rest.isSome) && fieldPatternsWithin6a items
 
 def fieldPatternsWithin6a: List FieldPattern → Bool
   | [] => True

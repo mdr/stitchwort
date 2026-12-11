@@ -344,6 +344,14 @@ fn the_value_lints_fix_to_what_they_say_and_check_again() {
             .as_slice(),
         ),
         (
+            "lint-matches-body.sw",
+            [
+                ":= record.event |> matches\n  | FallsAsleep\n",
+                "  | BeginsShift guard => (guard > 9 || guard == 0) && guard != 5\n",
+            ]
+            .as_slice(),
+        ),
+        (
             "lint-sum-by.sw",
             [
                 "Nat := xs.sumBy (x => x * x)\n",

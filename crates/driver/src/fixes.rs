@@ -2167,9 +2167,12 @@ fn clause_arms(
     for (i, (arm_span, unguarded, body)) in arms.iter().enumerate() {
         // A span ends before the bracket that closes its last argument: the
         // body takes it in.
-        let (_, body_end) =
+        // A body that opens with a bracketed operand, `(a || b) && c`, starts
+        // inside the bracket and so closes one it never opened: its start is
+        // moved back before that `(`, which then isn't part of the head.
+        let (body_start, body_end) =
             bracket_range(padded, body.span().start as usize, body.span().end as usize)?;
-        let head = padded.get(arm_span.start as usize..body.span().start as usize)?;
+        let head = padded.get(arm_span.start as usize..body_start)?;
         // A body wholly in brackets starts inside them, so the head ends
         // with the `(`s and the `)`s close after the body's text.
         let open = head.chars().fold(0usize, |depth, c| match c {
@@ -2186,11 +2189,8 @@ fn clause_arms(
         }
         let arm_end = closed.max(arm_span.end as usize);
         let at = |s: stitchwort_syntax::Span| {
-            padded.get(
-                s.start as usize
-                    ..(s.end as usize)
-                        .max(bracket_range(padded, s.start as usize, s.end as usize)?.1),
-            )
+            let (start, end) = bracket_range(padded, s.start as usize, s.end as usize)?;
+            padded.get(start..end.max(s.end as usize))
         };
         let closing = padded.get(body_end..closed)?;
         if !head.starts_with('|') {

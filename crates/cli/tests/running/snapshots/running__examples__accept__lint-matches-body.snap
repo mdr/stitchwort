@@ -1,5 +1,6 @@
 ---
 source: crates/cli/tests/running/examples.rs
+assertion_line: 442
 expression: warnings
 ---
 [L-MATCHES] Warning: this definition's body only matches on its parameter: write `x |> matches |`
@@ -20,6 +21,18 @@ try: write `matches |`
  17 │ ╭─▶ def lastIsBig (limit: Nat) (found: List Nat): Bool := match found with
     ┆ ┆   
  20 │ ├─▶   | _ => False
+    │ │                    
+    │ ╰──────────────────── write `x |> matches | p`, without the last `_ => False`
+    │     
+    │     Note: `x |> matches | p => c` is `match x with | p => c | _ => False`, and an alternative with no `=> c` gives `True`, with the match lifted into a helper: a convertible term, not the same one, so the hash may change (docs/syntax.md, "Clause lambdas"); the quick fix "Write `matches |`" does it, and `stitchwort lint --fix` applies it when its trial finds the new term convertible with the old
+────╯
+try: write `matches |`
+[L-MATCHES] Warning: this definition's body only matches on its parameter: write `x |> matches |`
+    ╭─[ accept/lint-matches-body.sw:23:48 ]
+    │
+ 23 │ ╭─▶ def Record.longShift (record: Record): Bool := match record.event with
+    ┆ ┆   
+ 25 │ ├─▶   | _ => False
     │ │                    
     │ ╰──────────────────── write `x |> matches | p`, without the last `_ => False`
     │     
