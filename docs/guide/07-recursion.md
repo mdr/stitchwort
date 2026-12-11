@@ -231,6 +231,8 @@ def isOdd: Nat → Bool
 test "mutual recursion" := isEven 10 ∧ isOdd 7
 ```
 
+A clause lambda fed a parameter, `tree |> matches | Node _ kids => forestOk kids`, counts as a `match` on that parameter: `kids` is seen as a part of `tree`, as in `match tree with`.
+
 Types can refer to each other too. They are declared one after the other, and checked together, with the same parameters. A function over them is a pair of mutually recursive functions:
 
 <!-- snippet: recursion.sw#mutual-types -->
