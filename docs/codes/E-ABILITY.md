@@ -15,3 +15,5 @@ ability State where
 
 def bad (n: Nat): {State} Nat := get() + n
 ```
+
+In a test there's no type to add the ability to. A test may perform `Fail` and `Abort`: if it fails or gives up, the test fails with the message. Any other ability is handled in the test, and what the handler gives is compared: `test "counts" := State.eval 0 (() => count xs) == 3`, `test "greets" := (IO.simulate ["Ada"] greet).fst == ["Hello, Ada!"]`.

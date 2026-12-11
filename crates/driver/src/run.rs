@@ -1115,27 +1115,38 @@ impl Shapes {
     /// of scalar values.
     fn text_to_string(&self, session: &Session, value: &Value) -> Result<String, ResourceError> {
         let g = &session.elab.ev();
-        let Value::Ctor(d, 0, fields) = force(g, value.clone())? else {
-            unreachable!("a `Text` value")
-        };
-        debug_assert_eq!(d, self.text);
-        let mut out = String::new();
-        // A compact list (a literal's) is taken a cell at a time, as matching
-        // would.
-        let mut list = expand_step(g, force(g, fields[0].clone())?);
-        while let Value::Ctor(_, 1, cell) = list {
-            let Value::Ctor(_, 0, c) = force(g, cell[0].clone())? else {
-                unreachable!("a `Char` value")
-            };
-            let code = native::as_nat(g, &c[0])?
-                .and_then(|n| u32::try_from(n).ok())
-                .and_then(char::from_u32)
-                .expect("a `Char` holds a scalar value");
-            out.push(code);
-            list = expand_step(g, force(g, cell[1].clone())?);
+        if let Value::Ctor(d, _, _) = force(g, value.clone())? {
+            debug_assert_eq!(d, self.text);
         }
-        Ok(out)
+        text_to_string(g, value)
     }
+}
+
+/// A `Text` value's characters, on the reference evaluator. A checked
+/// program's text is always made of scalar values.
+pub(crate) fn text_to_string(
+    g: &stitchwort_core::Ev,
+    value: &Value,
+) -> Result<String, ResourceError> {
+    let Value::Ctor(_, 0, fields) = force(g, value.clone())? else {
+        unreachable!("a `Text` value")
+    };
+    let mut out = String::new();
+    // A compact list (a literal's) is taken a cell at a time, as matching
+    // would.
+    let mut list = expand_step(g, force(g, fields[0].clone())?);
+    while let Value::Ctor(_, 1, cell) = list {
+        let Value::Ctor(_, 0, c) = force(g, cell[0].clone())? else {
+            unreachable!("a `Char` value")
+        };
+        let code = native::as_nat(g, &c[0])?
+            .and_then(|n| u32::try_from(n).ok())
+            .and_then(char::from_u32)
+            .expect("a `Char` holds a scalar value");
+        out.push(code);
+        list = expand_step(g, force(g, cell[1].clone())?);
+    }
+    Ok(out)
 }
 
 /// The casts runs stop at, set for as long as it lives

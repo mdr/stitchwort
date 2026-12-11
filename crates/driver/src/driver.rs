@@ -1969,8 +1969,9 @@ pub struct TestResult {
     pub not_run: bool,
     /// For a test that ran and stopped at an open goal standing for data,
     /// which it can't compute with (D3777): "reached `?` at a.sw:3:10
-    /// (`half` isn't written yet)". The test fails (`outcome` is
-    /// [`Outcome::Failed`]). Never cached.
+    /// (`half` isn't written yet)", never cached; or that failed with `Fail`
+    /// or `Abort` (D4044): "failed: line 3: expected a digit", cached with
+    /// its outcome. The test fails (`outcome` is [`Outcome::Failed`]).
     pub stopped: Option<String>,
 }
 
@@ -2122,6 +2123,9 @@ pub struct Disagreement {
 struct Memory {
     known: HashMap<String, Outcome>,
     added: Vec<(String, Outcome)>,
+    /// The message of each failure with one, a test that failed with
+    /// `Fail` (D4044), by key.
+    messages: HashMap<String, String>,
 }
 
 /// Part of every cache key, so results from another version of the compiler
@@ -2191,6 +2195,7 @@ impl Cache {
             memory: Some(RefCell::new(Memory {
                 known: known.into_iter().collect(),
                 added: Vec::new(),
+                messages: HashMap::default(),
             })),
             written: std::cell::Cell::new(false),
             verify: None,
@@ -2207,6 +2212,7 @@ impl Cache {
             memory: Some(RefCell::new(Memory {
                 known: HashMap::default(),
                 added: Vec::new(),
+                messages: HashMap::default(),
             })),
             written: std::cell::Cell::new(false),
             verify: None,
@@ -2307,6 +2313,26 @@ impl Cache {
         }
     }
 
+    /// A [`Cache::memory`] cache that also knows the messages of the failures
+    /// in `messages`, by key: tests that failed with `Fail` (D4044).
+    pub fn with_messages(self, messages: impl IntoIterator<Item = (String, String)>) -> Self {
+        if let Some(memory) = &self.memory {
+            memory.borrow_mut().messages.extend(messages);
+        }
+        self
+    }
+
+    /// The messages of the failures among [`Cache::added`], by key.
+    pub fn added_messages(&self) -> Vec<(String, String)> {
+        let Some(memory) = &self.memory else {
+            return Vec::new();
+        };
+        let memory = memory.borrow();
+        (memory.added.iter())
+            .filter_map(|(key, _)| Some((key.clone(), memory.messages.get(key)?.clone())))
+            .collect()
+    }
+
     /// The results added by [`Cache::put`] during this run: only `Passed` and
     /// `Failed`, like the ones on disk. Empty for a cache without memory.
     pub fn added(&self) -> Vec<(String, Outcome)> {
@@ -2321,6 +2347,24 @@ impl Cache {
             return None;
         }
         self.stored(unit, hash, modes)
+    }
+
+    /// The message a cached failure was stored with: why a test that
+    /// performs `Fail` failed (D4044), so a cached failure still says it.
+    pub(crate) fn message(&self, unit: &str, hash: &ContentHash, modes: &str) -> Option<String> {
+        if let Some(memory) = &self.memory {
+            let known = memory
+                .borrow()
+                .messages
+                .get(&Self::key(hash, modes))
+                .cloned();
+            if known.is_some() || self.dir.is_none() {
+                return known;
+            }
+        }
+        let text = std::fs::read_to_string(self.path(unit, hash, modes)?).ok()?;
+        let (first, message) = text.split_once('\n')?;
+        (first == "failed").then(|| message.to_string())
     }
 
     /// In a [`Cache::verifying`] cache, compares the fresh `outcome` of the
@@ -2366,8 +2410,11 @@ impl Cache {
                 return known;
             }
         }
+        // The first line; a failure's message may follow it.
         match std::fs::read_to_string(self.path(unit, hash, modes)?)
             .ok()?
+            .lines()
+            .next()?
             .trim()
         {
             "passed" => Some(Outcome::Passed),
@@ -2377,7 +2424,15 @@ impl Cache {
     }
 
     /// Best effort: a cache that can't be written just means re-running later.
-    pub(crate) fn put(&self, unit: &str, hash: &ContentHash, modes: &str, outcome: Outcome) {
+    /// A failure's `message` (D4044) is kept after its first line.
+    pub(crate) fn put(
+        &self,
+        unit: &str,
+        hash: &ContentHash,
+        modes: &str,
+        outcome: Outcome,
+        message: Option<&str>,
+    ) {
         if self.verify.is_some() {
             return;
         }
@@ -2389,16 +2444,20 @@ impl Cache {
             let key = Self::key(hash, modes);
             let mut memory = memory.borrow_mut();
             memory.known.insert(key.clone(), outcome);
+            if let Some(message) = message {
+                memory.messages.insert(key.clone(), message.to_string());
+            }
             memory.added.push((key, outcome));
             return;
         }
         let Some(path) = self.path(unit, hash, modes) else {
             return;
         };
-        let text = match outcome {
-            Outcome::Passed => "passed",
-            Outcome::Failed => "failed",
-            Outcome::OutOfResources(_) => unreachable!(),
+        let text = match (outcome, message) {
+            (Outcome::Passed, _) => "passed".to_string(),
+            (Outcome::Failed, None) => "failed".to_string(),
+            (Outcome::Failed, Some(message)) => format!("failed\n{message}"),
+            (Outcome::OutOfResources(_), _) => unreachable!(),
         };
         if let Some(parent) = path.parent() {
             let _ = std::fs::create_dir_all(parent);

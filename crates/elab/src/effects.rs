@@ -952,6 +952,35 @@ fn ability_arity(
     d.with_note(note)
 }
 
+/// `d`, an `E-ABILITY` error in a test's body, said for a test: a test has no
+/// type to add an ability to, and may perform only `Fail` and `Abort`
+/// (D4045), so the advice is to handle the ability in the test (SW-6586).
+pub(crate) fn not_allowed_in_test(mut d: Diagnostic) -> Diagnostic {
+    const ALLOWED: &str = "a test may perform only `Fail` and `Abort`, which fail it";
+    let name = d
+        .message
+        .strip_prefix(NOT_ALLOWED.0)
+        .and_then(|m| m.strip_suffix(NOT_ALLOWED.1))
+        .map(str::to_string);
+    let handle = match &name {
+        Some(name) => format!("handle `{name}` in the test"),
+        None => "handle the ability in the test".to_string(),
+    };
+    if let Some(name) = &name {
+        d.message = format!("{}{name}`, which a test can't", NOT_ALLOWED.0);
+        if let Some(first) = d.labels.first_mut() {
+            first.message = ALLOWED.to_string();
+        }
+    } else {
+        d.notes.push(ALLOWED.to_string());
+    }
+    d.notes.retain(|n| !n.contains("function's type"));
+    d.with_note(format!(
+        "{handle}, with one of its handlers, and compare what that gives, as in \
+         `State.eval 0 (() => count xs) == 3`"
+    ))
+}
+
 /// How [`not_allowed`]'s message reads around the ability's name, so
 /// [`passed_not_allowed`] can tell which ability it was.
 const NOT_ALLOWED: (&str, &str) = ("this may perform `", "`, which isn't allowed here");

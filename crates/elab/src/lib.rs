@@ -2304,6 +2304,49 @@ impl Elaborator {
         }
     }
 
+    /// A test's `body` as a test that may fail or give up is checked:
+    /// `Std.Fail.testOutcome ((%test => body) : () -> {Std.Abort, Std.Fail} Std.Bool)`,
+    /// and the same with `Partial` in the row. The row is closed, so the
+    /// body may perform only those (D4045); the parameter's name can't be
+    /// written, so it hides nothing the body uses.
+    fn test_outcome_calls(body: &Expr) -> (Expr, Expr) {
+        let span = body.span();
+        let var = |text: &str| {
+            Expr::Var(ast::Name {
+                text: text.to_string(),
+                span,
+            })
+        };
+        let call = |partial: bool| {
+            let mut abilities = vec![var("Std.Abort"), var("Std.Fail")];
+            if partial {
+                abilities.push(var("Partial"));
+            }
+            let row = ast::Row {
+                abilities,
+                tail: None,
+                span,
+            };
+            let ty = Expr::Arrow(
+                Box::new(Expr::Unit(span)),
+                Box::new(Expr::Effect(row, Box::new(var("Std.Bool")))),
+            );
+            let thunk = Expr::Lam(
+                vec![ast::Name {
+                    text: "%test".to_string(),
+                    span,
+                }],
+                Box::new(body.clone()),
+                span,
+            );
+            Expr::App(
+                Box::new(var("Std.Fail.testOutcome")),
+                Box::new(Expr::Ann(Box::new(thunk), Box::new(ty), span)),
+            )
+        };
+        (call(false), call(true))
+    }
+
     fn test(&mut self, name: &str, expr: &Expr, span: Span) -> Result<()> {
         self.unit.module.phase = Phase::Body;
         // A test's name is unique in its namespace in a project, and in the
@@ -2344,11 +2387,18 @@ impl Elaborator {
             text: label.to_string(),
             span,
         };
-        // A test is checked as a `Bool` first. One that runs partial code
+        // A test is checked as a `Bool` first, so a test that performs
+        // nothing keeps its term and hash. One that runs partial code
         // (D1183) is checked again as a partial computation of a `Bool`, a
         // `Delay`: a runtime check, which only `stitchwort test` runs,
-        // stepping it as `stitchwort run` steps a partial `main`.
+        // stepping it as `stitchwort run` steps a partial `main`. One that
+        // may fail or give up (D4044, D4045) is checked again as
+        // `Std.Fail.testOutcome (u => body)`, a `Result Bool Text` whose
+        // `Err` is why it stopped: data every runner computes as it
+        // computes a `Bool`.
         let mut partial = false;
+        let mut fallible = false;
+        let wrapped = Self::test_outcome_calls(expr);
         let (body, probe, ty) = loop {
             self.decl.local_helpers.clear();
             self.decl.preadmitted.borrow_mut().clear();
@@ -2360,7 +2410,27 @@ impl Elaborator {
                 };
                 let (term, ty) = {
                     let mut cx = Ctx::new(e, span);
-                    if partial {
+                    if fallible {
+                        let call = if partial { &wrapped.1 } else { &wrapped.0 };
+                        let bool_ty = Value::Data(bool_data, Vec::new().into());
+                        let result = check::builtin_data(&cx, Builtin::ResultData)?;
+                        let text = check::builtin_data(&cx, Builtin::Text)?;
+                        let text_ty = Value::Data(text, Vec::new().into());
+                        let result_ty = Value::Data(result, vec![bool_ty, text_ty].into());
+                        let ty = if partial {
+                            let row = effects::Row {
+                                labels: Vec::new(),
+                                tail: None,
+                                partial: true,
+                                div: None,
+                            };
+                            effects::comp_type(&cx, &row, result_ty)?
+                        } else {
+                            result_ty
+                        };
+                        let term = check::check(&mut cx, call, &ty)?;
+                        (term, cx.quote_folded(&ty)?)
+                    } else if partial {
                         let row = effects::Row {
                             labels: Vec::new(),
                             tail: None,
@@ -2383,13 +2453,19 @@ impl Elaborator {
                 let body = e.finish(&term, 0)?;
                 // The probe is only for showing a failure: what can't be
                 // finished is left out. A partial test has none: its parts
-                // can't be computed apart from the run.
-                let probe =
-                    (!partial).then(|| probe::build(e, &e.decl.sides_capture.borrow(), expr));
+                // can't be computed apart from the run. Nor has one that may
+                // fail: a side that performs `Fail` is a variable its result
+                // was bound to, which the probe can't compute alone.
+                let probe = (!partial && !fallible)
+                    .then(|| probe::build(e, &e.decl.sides_capture.borrow(), expr));
                 Ok((body, probe, ty))
             });
             match result {
                 Err(d) if !partial && d.code == "E-PARTIAL" => partial = true,
+                Err(d) if !fallible && d.code == "E-ABILITY" => fallible = true,
+                Err(d) if fallible && d.code == "E-ABILITY" => {
+                    return Err(effects::not_allowed_in_test(d));
+                }
                 result => break result?,
             }
         };

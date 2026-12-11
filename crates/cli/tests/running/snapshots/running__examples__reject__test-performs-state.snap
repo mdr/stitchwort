@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ABILITY] Error: this may perform `State`, which a test can't
+    ╭─[ reject/test-performs-state.sw:11:17 ]
+    │
+ 11 │ test "ticks" := tick () == 1
+    │                 ───┬───  
+    │                    ╰───── a test may perform only `Fail` and `Abort`, which fail it
+    │ 
+    │ Note: handle `State` in the test, with one of its handlers, and compare what that gives, as in `State.eval 0 (() => count xs) == 3`
+────╯

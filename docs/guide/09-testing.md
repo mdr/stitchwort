@@ -58,9 +58,11 @@ When a test's condition is a comparison (`==`, `!=`, `<`, `<=`, `>`, `>=` or `=`
 <!-- snippet: failing/tests.sw -->
 ```stitchwort
 -- Tests that fail on purpose, to show what `stitchwort test` says.
-import Std (List, Nat, Text)
+import Std (Fail, List, Nat, Text)
 
 def parse (line: Text): List Nat := line.split ',' |> .filterMap Text.toNat
+
+def parseStrictly (line: Text): {Fail} List Nat := line.split ',' |> .toList |> .map Text.toNatOrFail
 
 def isSorted: List Nat → Bool
   | [a, b, ..rest] => a ≤ b ∧ isSorted [b, ..rest]
@@ -70,6 +72,7 @@ test "parses the example" := parse "1,2,4" == [1, 2, 3]
 test "both parts" := parse "7" == [7] ∧ List.length (parse "1,x") == 2
 test "sorted" := isSorted (parse "3,1,2")
 test "all small" := List.all (parse "1,2,3") (n => n < 3)
+test "parses strictly" := parseStrictly "1,x" == [1]
 ```
 
 <!-- output: test failing/tests.sw -->
@@ -81,15 +84,17 @@ test "all small" := List.all (parse "1,2,3") (n => n < 3)
   ✗ both parts          ran  (`==` is False)
       left:  1
       right: 2
-      in: List.length (parse "1,x") == 2  (failing/tests.sw:11:41)
+      in: List.length (parse "1,x") == 2  (failing/tests.sw:13:41)
   ✗ sorted              ran  (evaluated to False)
   ✗ all small           ran  (evaluated to False)
-4 test(s): 0 passed, 4 failed (0 from the cache)
+  ✗ parses strictly     ran  (failed: expected a whole number, got 'x')
+5 test(s): 0 passed, 5 failed (0 from the cache)
 ```
 
 - **"parses the example"** shows both lists and the path to the first difference (`[2]`; for nested values something like `[0].tags[2]`, with the two parts found there, or the two constructors if they differ).
 - **"both parts"** is an `&&` of comparisons: the failure names the first one that was false, with its text and position (`in:`).
 - **"sorted"** and **"all small"** are neither, so all the test can say is that the condition was `False`. When a test like that fails, rewrite it as a comparison to see the values: `parse "3,1,2" == [1, 2, 3]` would show what `parse` gave.
+- **"parses strictly"** calls code that may fail ([below](#testing-effectful-code)), and it did: the test fails with the message.
 
 A test that is a `match` shows the comparison in the arm that ran, so `test "parses" := match parse text with | Ok tree => tree.dump == expected | Err _ => False` says what `tree.dump` was and what `expected` was, as `tree.dump == expected` would outside the `match`. (If the arm that ran is `Err _ => False`, or a guarded arm, there is no comparison to show.)
 
@@ -97,7 +102,7 @@ The sides are computed again only when a test fails, so passing tests don't pay 
 
 ## Testing effectful code
 
-A test is pure, so effectful code is tested through a handler, which turns the computation into a value. For `Fail`, `toResult` gives a `Result` to compare:
+A test may call code that fails (`Fail`) or gives up (`Abort`): if it does, the test fails and shows the message, as "parses strictly" did above. So a parser is tested by calling it, and a failure the test expects is compared as a value, with `Fail.toResult`:
 
 <!-- snippet: testing.sw#fail -->
 ```stitchwort
@@ -105,11 +110,13 @@ def parsePair (line: Text): {Fail} (Nat, Nat) := match line.split ',' with
   | [a, b] => (a.toNatOrFail, b.toNatOrFail)
   | _ => Fail.fail "expected two numbers, got '${line}'"
 
-test "a pair" := Fail.toResult (() => parsePair "3,4") == Ok (3, 4)
+test "a pair" := parsePair "3,4" == (3, 4)
 test "not a pair" := Fail.toResult (() => parsePair "3") == Err "expected two numbers, got '3'"
 ```
 
-For `IO`, `IO.simulate` runs a computation against a list of input lines, and gives the lines it printed and its result:
+A test that is `False` without failing says only "(evaluated to False)", not the two sides: they may fail, so they can't be computed apart from the run. When you need the sides, compare `Fail.toResult (() => …)` with `Ok …`.
+
+No other ability can go unhandled in a test (`E-ABILITY`): `State` needs a starting state, `Each` a choice of which branches must hold, `IO` and `Files` aren't repeatable. A test runs them through a handler, which turns the computation into a value to compare. For `IO`, `IO.simulate` runs a computation against a list of input lines, and gives the lines it printed and its result:
 
 <!-- snippet: testing.sw#io -->
 ```stitchwort
@@ -144,6 +151,8 @@ def inputTurns: Result (List Turn) Text :=
 test "real input, part 1" := inputTurns.map solvePart1 == Ok 1076
 test "real input, part 2" := inputTurns.map solvePart2 == Ok 6379
 ```
+
+A constant such as `inputTurns` is computed once and kept for every test, while `solvePart1 (parseTurns (include …)) == 1076` parses the input again in each test. So keep the parsed input as a constant, and in a test unwrap it with `.orFail`, which fails the test with the parse's message: `solvePart1 inputTurns.orFail == 1076`.
 
 ## Tests and proofs
 
