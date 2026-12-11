@@ -52687,7 +52687,7 @@
     {
       "id": 6550,
       "title": "lint --fix trial: conv_open_bodies opens only non-recursive definitions, so matches / match some fixes on a definition in a recursive group are refused ('not convertible'); open a recursive lifted-match helper with a depth bound, then drop the 7 tools/fmt allows (groupWithin* in Slice2-6a, Rules Expr.matchedParts)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6550",
       "labels": [
@@ -52695,10 +52695,13 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6541 (11 Dec 2026). Termination is no longer the obstacle since SW-6541.\n\nLane started 20:02 11 Dec on Opus (trial soundness: it decides which fixes are accepted). Expected: 40 min.",
+      "body": "From SW-6541 (11 Dec 2026). Termination is no longer the obstacle since SW-6541.\n\nLane started 20:02 11 Dec on Opus (trial soundness: it decides which fixes are accepted). Expected: 40 min.\n\nMerged 11 Dec: conv_open_bodies opens a full call of a recursive definition to its case tree when the trees don't line up, at most 2 openings a path (each opening is one evaluation step, so every comparison stays an equation; nothing is assumed equal). 7 tools/fmt allows removed with fixes applied. Two 'lint offers no fix here' allows remain (SW-6551). Model result: Opus, worked, 25 min (est. 40).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "9e4c0cffc",
+        "4e3f8ccb9"
+      ]
     },
     {
       "id": 6551,
