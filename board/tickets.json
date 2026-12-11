@@ -53531,15 +53531,15 @@
     {
       "id": 6599,
       "title": "All tier on Overmind at 8 GB: move rt::it lower::every_example_lowers (5.15 GB RSS, >760 s) and lower::every_aoc_main_lowers (1.67 GB) to all-heavy beside the rewind tests, and look at driver::proofs nested_oracle::nested_accepted_means_translation_accepted (1200 s timeout, no output): all-heavy too, or why it hangs; docs/testing.md heavy-set sentence; dev/nextest-all-heavy_test.py",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6599",
       "labels": [
         "kind:improvement",
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "From D4039's final all-tier part on Overmind (11 Dec 2026): memguard killed the run at 8.06 GB, 543 tests short (syntax 351, rt::it 50, web 38, library 32, tools 30, server 22, …).",
+      "body": "From D4039's final all-tier part on Overmind (11 Dec 2026): memguard killed the run at 8.06 GB, 543 tests short (syntax 351, rt::it 50, web 38, library 32, tools 30, server 22, …).\n\nLane started 22:16 11 Dec on Sonnet. Expected: 20 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
