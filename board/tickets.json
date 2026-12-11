@@ -1,5 +1,5 @@
 {
-  "next": 6497,
+  "next": 6498,
   "tickets": [
     {
       "id": 47,
@@ -51638,6 +51638,22 @@
         "impact:low"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6497,
+      "title": "tools/fmt check --no-cache red (Overmind cycle 7, 0bd8ee6a6): [E-REFL] byComputing can't prove patternLinksBlank's prepend argument (tools/fmt/src/Syntax/FollowsFormsPatterns.sw:167, '_blank (_walk [link, ..rest])' vs 'prepend (…) (_blank (_walk rest))': blankedListAlike's implicit key functions not instantiated before byComputing); 83 dependents. Last pass ef76ccde1 (6 Dec; fmt-check skipped at the cap since). Suspect SW-6466 (unknown vs waiting placeholder now waits) or SW-6449; Overmind testing reverts",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "parser-proofs",
       "body": "",
       "created": "2026-12-11",
       "updated": "2026-12-11",
