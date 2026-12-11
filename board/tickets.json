@@ -53515,7 +53515,7 @@
     {
       "id": 6598,
       "title": "rt::it lower::determined_fields_are_rebuilt snapshot fails on 0e5c03694: Std.Vec.map is now lowered under its empty-row name (fn Std.Vec.map[empty](…), Std.Vec.map[empty][cells], Std.Vec.map[empty][0]); find the commit that changed Vec.map's lowering (lower.rs:187 names empty-row variants; a std change to Vec.map's row or the caller's?), decide whether intended, then re-record or fix",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6598",
       "labels": [
@@ -53523,15 +53523,17 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From D4039's final all-tier part on Overmind (11 Dec 2026, 22:05). The .snap.new is in Overmind's scratchpad (snapnew/).\n\nLane started 22:18 11 Dec on Sonnet. Expected: 25 min.",
+      "body": "From D4039's final all-tier part on Overmind (11 Dec 2026, 22:05). The .snap.new is in Overmind's scratchpad (snapnew/).\n\nLane started 22:18 11 Dec on Sonnet. Expected: 25 min.\n\nMerged 11 Dec: intended. f5e0dd84c (6 Dec) made Vec.map row-polymorphic, so the test's pure call lowers to Std.Vec.map[empty]; snapshot stale since then (confirmed at f5e0dd84c). Re-recorded. Model result: Sonnet, worked, 4 min (est. 25).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "1408c7f8c"
+      ]
     },
     {
       "id": 6599,
       "title": "All tier on Overmind at 8 GB: move rt::it lower::every_example_lowers (5.15 GB RSS, >760 s) and lower::every_aoc_main_lowers (1.67 GB) to all-heavy beside the rewind tests, and look at driver::proofs nested_oracle::nested_accepted_means_translation_accepted (1200 s timeout, no output): all-heavy too, or why it hangs; docs/testing.md heavy-set sentence; dev/nextest-all-heavy_test.py",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6599",
       "labels": [
@@ -53539,10 +53541,12 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "From D4039's final all-tier part on Overmind (11 Dec 2026): memguard killed the run at 8.06 GB, 543 tests short (syntax 351, rt::it 50, web 38, library 32, tools 30, server 22, …).\n\nLane started 22:16 11 Dec on Sonnet. Expected: 20 min.",
+      "body": "From D4039's final all-tier part on Overmind (11 Dec 2026): memguard killed the run at 8.06 GB, 543 tests short (syntax 351, rt::it 50, web 38, library 32, tools 30, server 22, …).\n\nLane started 22:16 11 Dec on Sonnet. Expected: 20 min.\n\nMerged 11 Dec: lower::every_example_lowers, every_aoc_main_lowers and nested_oracle::nested_accepted_means_translation_accepted (4,000-case sweep, prints only at the end, not a hang) to all-heavy. Memory cause (one std session + whole-library IR per concurrent example) filed as SW-6603. Model result: Sonnet, worked, 15 min (est. 20).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "61ad33ce2"
+      ]
     },
     {
       "id": 6600,
