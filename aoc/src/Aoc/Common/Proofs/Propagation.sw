@@ -17,11 +17,13 @@ def Propagator.Lawful [auto ordV: Ord v] [auto ordD: Ord d] (p: Propagator v d) 
       ∧ next.Admits a
 
 --| A solution: exactly the variables, each at a declared value, every constraint holding.
-def Problem.Solution [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (a: Assignment v d): Prop :=
+def ConstraintProblem.Solution [auto ordV: Ord v] [auto ordD: Ord d]
+    (problem: ConstraintProblem v d) (a: Assignment v d):
+    Prop :=
   problem.store.Admits a ∧ ∀ (c: Constraint v d) => c ∈ problem.constraints → c.holds a
 
 --| Every propagator of every constraint is lawful for its constraint's `holds`.
-def Problem.Lawful [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d): Prop :=
+def ConstraintProblem.Lawful [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d): Prop :=
   ∀ (c: Constraint v d) (p: Propagator v d) => c ∈ problem.constraints → p ∈ c.propagators → p.Lawful c.holds
 
 --| A pruning leaves the store's variables as they were. By cases on the pruning, as in
@@ -120,8 +122,9 @@ theorem applyAllShape ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next: Sto
     Store.WellFormed v d next ∧ next.variables = store.variables :=
   applyAllFromShape prunings store next [] narrowed wf applied
 
---| Every propagator, with its constraint's place and scope, as `Problem.network` lists them.
-def Problem.parts [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d): List (Nat, List v, Propagator v d) :=
+--| Every propagator, with its constraint's place and scope, as `ConstraintProblem.network` lists them.
+def ConstraintProblem.parts [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d):
+    List (Nat, List v, Propagator v d) :=
   [ for (place, constraint) in problem.constraints.withIndex,
         propagator in constraint.propagators =>
     (place, constraint.scope, propagator) ]
@@ -130,7 +133,7 @@ def Problem.parts [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d): 
 --| `fromList` of its entries, so a found entry is in the list (`Map.lookupLastMem`); peeling the `map`s
 --| and the `withIndex` the list is built with leaves a pair of the comprehension over the
 --| constraints and their propagators.
-theorem Problem.networkEntry ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
+theorem ConstraintProblem.networkEntry ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
     (key: Aoc.Common.Propagation.Key) (entry: Aoc.Common.Propagation.Entry v d)
     (found: problem.network.propagators.get key = Some entry):
     ∃ (c: Constraint v d) => c ∈ problem.constraints ∧ entry.propagator ∈ c.propagators :=
@@ -161,11 +164,11 @@ def Network.Keeps [auto ordV: Ord v] [auto ordD: Ord d]
       ∧ next.Admits a
 
 --| Lawful propagators keep a solution, so the problem's network keeps it.
-theorem Problem.networkKeeps ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (a: Assignment v d)
-    (lawful: problem.Lawful) (solution: problem.Solution a):
+theorem ConstraintProblem.networkKeeps ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
+    (a: Assignment v d) (lawful: problem.Lawful) (solution: problem.Solution a):
     Network.Keeps problem.network a :=
   key entry store changed found wf within =>
-    let (c, inConstraints, inPropagators) := Problem.networkEntry problem key entry found
+    let (c, inConstraints, inPropagators) := ConstraintProblem.networkEntry problem key entry found
     lawful c entry.propagator inConstraints inPropagators store changed a wf within (solution.right c inConstraints)
 
 --| A propagator that keeps `a` leaves a well-formed store with the same variables admitting it.
@@ -279,9 +282,9 @@ theorem Network.propagateFrom ∀ [auto ordV: Ord v] [auto ordD: Ord d]
                 )
 
 --| Propagation keeps every solution, and so never fails while one is within the store. The
---| propagators are lawful and the solution satisfies every constraint, so `Problem.networkKeeps`
+--| propagators are lawful and the solution satisfies every constraint, so `ConstraintProblem.networkKeeps`
 --| says each step keeps it; `Network.propagateFrom` carries that along the run.
-theorem Propagation.Network.propagateKeeps ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
+theorem Propagation.Network.propagateKeeps ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
     (agenda: Aoc.Common.Propagation.Agenda v) (store: Store v d) (a: Assignment v d) (lawful: problem.Lawful)
     (wf: Store.WellFormed v d store)
     (solution: problem.Solution a) (within: store.Admits a):
@@ -289,7 +292,12 @@ theorem Propagation.Network.propagateKeeps ∀ [auto ordV: Ord v] [auto ordD: Or
       ∧ next.Admits a
       ∧ Store.WellFormed v d next :=
   let (next, ran, admits, wfNext, _) :=
-    Network.propagateFrom problem.network a (Problem.networkKeeps problem a lawful solution) agenda store wf within
+    Network.propagateFrom problem.network a
+      (ConstraintProblem.networkKeeps problem a lawful solution)
+      agenda
+      store
+      wf
+      within
   (next, ran, admits, wfNext)
 
 theorem deducedInjective ∀ [auto ordV: Ord v] [a b: Assignment v d] (same: Deduced a = Deduced b): a = b := cases
@@ -300,7 +308,7 @@ theorem deducedNotConflict ∀ [auto ordV: Ord v] [known: Assignment v d] [x: v]
   cases
 
 --| The problem's starting store is well formed: no domain has been narrowed yet.
-theorem Problem.storeWellFormed ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d):
+theorem ConstraintProblem.storeWellFormed ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d):
     Store.WellFormed v d problem.store :=
   {
     withinDeclared = (x cs all got _ => Void.impossible (Option.noneNotSome _ (Eq.trans (Map.getEmpty x).flipped got))),
@@ -311,18 +319,18 @@ theorem Problem.storeWellFormed ∀ [auto ordV: Ord v] [auto ordD: Ord d] (probl
 
 --| Propagating from the problem's start keeps a solution, so `deduce` reaches a store admitting it,
 --| over the problem's variables.
-theorem Problem.deduceRuns ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (a: Assignment v d)
-    (lawful: problem.Lawful) (solution: problem.Solution a):
+theorem ConstraintProblem.deduceRuns ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
+    (a: Assignment v d) (lawful: problem.Lawful) (solution: problem.Solution a):
     ∃ (next: Store v d) => problem.deduce = Deduced (next.settled problem.variables)
       ∧ next.Admits a
       ∧ Store.WellFormed v d next
       ∧ next.variables = problem.variables.toSet :=
   let (next, ran, admits, wfNext, variables) :=
     Network.propagateFrom problem.network a
-      (Problem.networkKeeps problem a lawful solution)
+      (ConstraintProblem.networkKeeps problem a lawful solution)
       problem.network.everything
       problem.store
-      (Problem.storeWellFormed problem)
+      (ConstraintProblem.storeWellFormed problem)
       solution.left
   let deduced: problem.deduce = Deduced (next.settled problem.variables) := rewrite ran
   (next, deduced, admits, wfNext, variables)
@@ -342,13 +350,13 @@ theorem settledGet ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) 
       )
 
 --| What `deduce` settles, every solution has. The solution stays within the store propagation
---| ends in (`Problem.deduceRuns`), so a variable settled there has its value (`Store.valueAdmits`).
-theorem Problem.deduceForced ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (known a: Assignment v d)
-    (x: v) (value: d) (lawful: problem.Lawful)
+--| ends in (`ConstraintProblem.deduceRuns`), so a variable settled there has its value (`Store.valueAdmits`).
+theorem ConstraintProblem.deduceForced ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
+    (known a: Assignment v d) (x: v) (value: d) (lawful: problem.Lawful)
     (deduced: problem.deduce = Deduced known) (solution: problem.Solution a)
     (settled: known.get x = Some value):
     a.get x = Some value :=
-  let (next, ran, admits, wfNext, variables) := Problem.deduceRuns problem a lawful solution
+  let (next, ran, admits, wfNext, variables) := ConstraintProblem.deduceRuns problem a lawful solution
   let same: next.settled problem.variables = known := deducedInjective (Eq.trans ran.flipped deduced)
   let (inVariables, reads) := settledGet next problem.variables x value (rewrite same then settled)
   let declared: x ∈ next.variables :=
@@ -356,12 +364,12 @@ theorem Problem.deduceForced ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem:
   Store.valueAdmits next a x value wfNext admits declared reads
 
 --| A conflict means no solution: propagation can't fail while one exists.
-theorem Problem.deduceConflict ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (x: v) (place: Nat)
-    (a: Assignment v d) (lawful: problem.Lawful)
+theorem ConstraintProblem.deduceConflict ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d) (x: v)
+    (place: Nat) (a: Assignment v d) (lawful: problem.Lawful)
     (conflict: problem.deduce = Conflict x place):
     ¬problem.Solution a :=
   solution =>
-    let (next, ran, _) := Problem.deduceRuns problem a lawful solution
+    let (next, ran, _) := ConstraintProblem.deduceRuns problem a lawful solution
     deducedNotConflict (Eq.trans ran.flipped conflict)
 
 theorem foldKeepsQueued ∀ [auto ordV: Ord v]
@@ -587,14 +595,15 @@ theorem Network.propagateRan ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network:
                     wf
                     counted
 
---| The network's entries, keyed, as `Problem.network` builds them.
-def Problem.keyed [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d):
+--| The network's entries, keyed, as `ConstraintProblem.network` builds them.
+def ConstraintProblem.keyed [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d):
     List (Aoc.Common.Propagation.Key, List v, Aoc.Common.Propagation.Entry v d) :=
   problem.parts.withIndex
     |> .map ((index, (place, scope, propagator)) =>
       ((scope.length, index), scope, ({ constraint = place, propagator }: Aoc.Common.Propagation.Entry v d)))
 
-theorem Problem.partsMem ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (c: Constraint v d)
+theorem ConstraintProblem.partsMem ∀ [auto ordV: Ord v] [auto ordD: Ord d]
+    (problem: ConstraintProblem v d) (c: Constraint v d)
     (inConstraints: c ∈ problem.constraints) (p: Propagator v d)
     (inPropagators: p ∈ c.propagators):
     ∃ (place: Nat) => (place, c.scope, p) ∈ problem.parts :=
@@ -609,7 +618,7 @@ theorem Problem.partsMem ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Pro
       (List.memMap c.propagators p inPropagators (propagator => (i, c.scope, propagator)))
   )
 
-theorem Problem.keyedEntry ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
+theorem ConstraintProblem.keyedEntry ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
     (key: Aoc.Common.Propagation.Key) (scope: List v) (entry: Aoc.Common.Propagation.Entry v d)
     (member: (key, scope, entry) ∈ problem.keyed):
     ∃ (found: Aoc.Common.Propagation.Entry v d) => problem.network.propagators.get key = Some found
@@ -660,7 +669,7 @@ theorem watchesInsertHit ∀ [auto ordV: Ord v] (m: Map v (List Aoc.Common.Propa
   let (ws, Both got member) := Map.getInsertWithAppendHit m y added
   (ws, added, got, member, byComputing)
 
-theorem Problem.watchersHave ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
+theorem ConstraintProblem.watchersHave ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
     (key: Aoc.Common.Propagation.Key) (scope: List v) (entry: Aoc.Common.Propagation.Entry v d)
     (member: (key, scope, entry) ∈ problem.keyed) (x: v)
     (inScope: x ∈ scope):
@@ -709,7 +718,8 @@ theorem Network.everythingHas ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network
           (acc' => rewrite <- isKey then Set.containsInsert w.key acc'.queue))
 
 --| A propagator of a constraint with a variable is on the agenda propagation starts from.
-theorem Problem.propagatorQueued ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (c: Constraint v d)
+theorem ConstraintProblem.propagatorQueued ∀ [auto ordV: Ord v] [auto ordD: Ord d]
+    (problem: ConstraintProblem v d) (c: Constraint v d)
     (inConstraints: c ∈ problem.constraints) (p: Propagator v d)
     (inPropagators: p ∈ c.propagators) (x: v)
     (inScope: x ∈ c.scope):
@@ -717,7 +727,7 @@ theorem Problem.propagatorQueued ∀ [auto ordV: Ord v] [auto ordD: Ord d] (prob
       = Some entry
       ∧ entry.propagator = p
       ∧ key ∈ problem.network.everything.queue :=
-  let (place, inParts) := Problem.partsMem problem c inConstraints p inPropagators
+  let (place, inParts) := ConstraintProblem.partsMem problem c inConstraints p inPropagators
   let (index, got) := List.getOfMem problem.parts _ inParts
   let inKeyed: (
     (c.scope.length, index),
@@ -729,18 +739,19 @@ theorem Problem.propagatorQueued ∀ [auto ordV: Ord v] [auto ordD: Ord d] (prob
       ((List.memWithIndex problem.parts index (place, c.scope, p)).backward got)
       ((index, (place, scope, propagator)) =>
         ((scope.length, index), scope, ({ constraint = place, propagator }: Aoc.Common.Propagation.Entry v d)))
-  let (found, isFound, sameProp) := Problem.keyedEntry problem _ c.scope _ inKeyed
+  let (found, isFound, sameProp) := ConstraintProblem.keyedEntry problem _ c.scope _ inKeyed
   (
     (c.scope.length, index),
     found,
     isFound,
     sameProp,
-    Network.everythingHas problem.network x _ (Problem.watchersHave problem _ c.scope _ inKeyed x inScope)
+    Network.everythingHas problem.network x _ (ConstraintProblem.watchersHave problem _ c.scope _ inKeyed x inScope)
   )
 
 --| `deduce` answers only after every propagator of a constraint with a variable has run, and
 --| succeeded, on a store over the problem's variables.
-theorem Problem.deduceRan ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (known: Assignment v d)
+theorem ConstraintProblem.deduceRan ∀ [auto ordV: Ord v] [auto ordD: Ord d]
+    (problem: ConstraintProblem v d) (known: Assignment v d)
     (deduced: problem.deduce = Deduced known) (c: Constraint v d)
     (inConstraints: c ∈ problem.constraints) (p: Propagator v d)
     (inPropagators: p ∈ c.propagators) (x: v)
@@ -754,22 +765,24 @@ theorem Problem.deduceRan ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Pr
       ∧ next.KeepsSettled final
       ∧ Store.WellFormed v d final
       ∧ final.settled problem.variables = known :=
-  let (key, entry, found, isP, queued) := Problem.propagatorQueued problem c inConstraints p inPropagators x inScope
+  let (key, entry, found, isP, queued) :=
+    ConstraintProblem.propagatorQueued problem c inConstraints p inPropagators x inScope
   let run := problem.network.propagate problem.network.everything problem.store
   match r: run with
     | Ok final =>
       let same: final.settled problem.variables = known := deducedInjective deduced
       let (_, wfFinal) :=
         Network.propagateSettled problem.network problem.network.everything problem.store final r
-          (Problem.storeWellFormed problem)
-          (Problem.storeCounted problem)
+          (ConstraintProblem.storeWellFormed problem)
+          (ConstraintProblem.storeCounted problem)
       let (s, changed, next, narrowed, ok, variables, wfS, countedS, keeps) :=
         Network.propagateRan problem.network problem.network.everything problem.store final r key entry found queued
-          (Problem.storeWellFormed problem)
-          (Problem.storeCounted problem)
+          (ConstraintProblem.storeWellFormed problem)
+          (ConstraintProblem.storeCounted problem)
       (s, changed, next, narrowed, final, rewrite <- isP then ok, variables, wfS, countedS, keeps, wfFinal, same)
 
-theorem Problem.deducedVariables ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (known: Assignment v d)
+theorem ConstraintProblem.deducedVariables ∀ [auto ordV: Ord v] [auto ordD: Ord d]
+    (problem: ConstraintProblem v d) (known: Assignment v d)
     (deduced: problem.deduce = Deduced known)
     (x: v) (value: d)
     (got: known.get x = Some value):

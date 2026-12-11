@@ -1,6 +1,6 @@
 namespace Aoc.Year2026.Day07
 import Std (Add, Char, Fail, IO, List, Parse, Rat, Text, VectorSpace)
-import Aoc.Common (Constraint, Inference, LinearEquation, Problem, Values)
+import Aoc.Common (Constraint, Inference, LinearEquation, ConstraintProblem, Values)
 
 def main(): {IO, Fail} () :=
   let instructions := IO.readAll() |> parseInstructions
@@ -55,7 +55,7 @@ def parseInstructions (input: Text): {Fail} List Instruction :=
     { location, description = Parse.oneOf [at, between, offsetFrom] }
   Parse.eachLine input instruction
 
-def locationsProblem (instructions: List Instruction): Problem LocationName Place :=
+def locationsProblem (instructions: List Instruction): ConstraintProblem LocationName Place :=
   let equations := instructions.map (.equation)
   {
     variables = equations.flatMap (.terms.keys) |> .unique,

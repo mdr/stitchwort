@@ -1,5 +1,5 @@
 namespace Aoc.Common.Tests
-import Aoc.Common (Completeness, Constraint, Inference, Linear, LinearEquation, Problem, Values)
+import Aoc.Common (Completeness, Constraint, Inference, Linear, LinearEquation, ConstraintProblem, Values)
 import Std (List, Map, Nat, Rat)
 
 --| `Σ coefficient · variable = constant`, from whole numbers.
@@ -18,7 +18,7 @@ test "a repeated equation changes nothing" :=
 test "a variable's terms are added up" := (equation [(0, 1), (0, -1), (1, 2)] 6).terms == [(1, 2)].toMap
 test "values can be fractions" := Linear.solve [equation [(0, 2)] 1] == Some [(0, 1 / 2)].toMap
 
-def linearProblem (constraints: List (Constraint Nat Rat)): Problem Nat Rat :=
+def linearProblem (constraints: List (Constraint Nat Rat)): ConstraintProblem Nat Rat :=
   { variables = [0, 1], values = _ => Unrestricted, constraints }
 
 test "one equation at a time settles nothing here" :=

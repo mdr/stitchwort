@@ -338,13 +338,13 @@ theorem keepsWithinStepwise [auto ordV: Ord v] [auto ordD: Ord d]: Store.Stepwis
   Store.applyKeepsWithin
 )
 
---| How many candidates search sees a variable have, as `Problem.search` counts them.
+--| How many candidates search sees a variable have, as `ConstraintProblem.search` counts them.
 def searchChoices [auto ordV: Ord v] [auto ordD: Ord d] (narrowed: Store v d) (variable: v): Nat :=
   (narrowed.count variable).getOrElse 0
 
 --| One branch of search: `chosen` at `value`, its solutions added to those found so far. It
---| computes to the same term as the step of `Problem.search`'s fold.
-def searchStep [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
+--| computes to the same term as the step of `ConstraintProblem.search`'s fold.
+def searchStep [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
     (network: Aoc.Common.Propagation.Network v d) (limit: Option Nat) (pending: Set v) (narrowed: Store v d) (chosen: v)
     (acc: (List (Assignment v d), Set v)) (value: d):
     (List (Assignment v d), Set v) :=
@@ -361,7 +361,7 @@ def searchStep [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
               child
           (found ++ more, unbounded ∪ alsoUnbounded)
 
-theorem searchBranches ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
+theorem searchBranches ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
     (network: Aoc.Common.Propagation.Network v d) (limit: Option Nat) (pending: Set v)
     (agenda: Aoc.Common.Propagation.Agenda v) (store narrowed: Store v d) (chosen: v)
     (notZero: (limit == Some 0) = False)
@@ -372,7 +372,8 @@ theorem searchBranches ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Probl
       = ((narrowed.candidates chosen).getOrElse Set.empty).toList.foldLeft
         ([], Set.empty)
         (searchStep problem network limit pending narrowed chosen) :=
-  Problem.search.eq.ifFalse.ok.some problem network limit pending agenda store notZero narrowed ran chosen picked
+  ConstraintProblem.search.eq.ifFalse.ok.some problem network limit pending agenda store notZero narrowed ran chosen
+      picked
 
 --| A fold keeps what each step keeps.
 theorem foldKeeps ∀ (holds: b → Prop) (step: b → a → b) (xs: List a) (start: b)
@@ -424,7 +425,7 @@ theorem settledGetOf ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d
 --| A leaf of a store narrowed from the problem's is a solution: every variable is settled, so
 --| the assignment gives each its value, which the problem's store allows, and every constraint
 --| was checked.
-theorem leafSound ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (store: Store v d)
+theorem leafSound ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d) (store: Store v d)
     (a: Assignment v d) (narrower: problem.store.NarrowedTo store)
     (found: a ∈ problem.leaf store):
     problem.Solution a :=
@@ -463,7 +464,7 @@ theorem leafSound ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v 
 --| every such leaf holds of everything it returns. By induction on the pending variables, as
 --| `search` recurs: propagation and each branch's pruning only narrow the store
 --| (`Network.propagateNarrows`, `Store.applyNarrows`), and each branch's solutions are its search's.
-theorem searchAll ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
+theorem searchAll ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
     (network: Aoc.Common.Propagation.Network v d) (limit: Option Nat) (pending: Set v)
     (agenda: Aoc.Common.Propagation.Agenda v) (store: Store v d) (holds: Assignment v d → Prop)
     (leaves: ∀ (later: Store v d) (b: Assignment v d) => store.NarrowedTo later → b ∈ problem.leaf later → holds b)
@@ -475,12 +476,12 @@ theorem searchAll ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v 
   match zero: limit == Some 0 with
     | True =>
       Void.impossible
-        (rewrite Problem.search.eq.ifTrue problem network limit pending agenda store zero at found then found)
+        (rewrite ConstraintProblem.search.eq.ifTrue problem network limit pending agenda store zero at found then found)
     | False =>
       match ran: network.propagate agenda store with
         | Err error =>
           Void.impossible
-            (rewrite Problem.search.eq.ifFalse.err problem network limit pending agenda store zero error
+            (rewrite ConstraintProblem.search.eq.ifFalse.err problem network limit pending agenda store zero error
                     ran at found then
               found)
         | Ok narrowed =>
@@ -492,13 +493,13 @@ theorem searchAll ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v 
               match none: unbounded.isEmpty with
                 | True =>
                   leaves narrowed a propagated
-                    (rewrite Problem.search.eq.ifFalse.ok.none.ifTrue problem network limit pending agenda store zero
-                            narrowed ran picked none at found then
+                    (rewrite ConstraintProblem.search.eq.ifFalse.ok.none.ifTrue problem network limit pending agenda
+                            store zero narrowed ran picked none at found then
                       found)
                 | False =>
                   Void.impossible
-                    (rewrite Problem.search.eq.ifFalse.ok.none.ifFalse problem network limit pending agenda store zero
-                            narrowed ran picked none at found then
+                    (rewrite ConstraintProblem.search.eq.ifFalse.ok.none.ifFalse problem network limit pending agenda
+                            store zero narrowed ran picked none at found then
                       found)
             | Some chosen =>
               let filtered := (List.minBySome _ (searchChoices narrowed) chosen picked).left
@@ -536,7 +537,7 @@ theorem searchAll ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v 
                   found)
 
 --| What `searchFrom` returns is what search from the problem's store finds.
-theorem searchFromFound ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (limit: Option Nat):
+theorem searchFromFound ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d) (limit: Option Nat):
     (problem.searchFrom limit |> Completeness.found)
       = (problem.search problem.network limit problem.variables.toSet problem.network.everything problem.store).fst :=
   match r: problem.search problem.network limit problem.variables.toSet problem.network.everything problem.store with
@@ -547,7 +548,7 @@ theorem searchFromFound ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Prob
 
 --| Everything search returns is a solution, with or without a limit, finished or not; no
 --| lawfulness needed.
-theorem Problem.searchFromSound ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
+theorem ConstraintProblem.searchFromSound ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
     (limit: Option Nat) (a: Assignment v d)
     (found: a ∈ problem.searchFrom limit |> Completeness.found):
     problem.Solution a :=
@@ -557,8 +558,8 @@ theorem Problem.searchFromSound ∀ [auto ordV: Ord v] [auto ordD: Ord d] (probl
       a
       (rewrite searchFromFound problem limit at found then found)
 
---| The search of one branch, as `Problem.search`'s fold runs it.
-def searchChild [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
+--| The search of one branch, as `ConstraintProblem.search`'s fold runs it.
+def searchChild [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
     (network: Aoc.Common.Propagation.Network v d) (limit: Option Nat) (pending: Set v) (chosen: v) (child: Store v d):
     (List (Assignment v d), Set v) :=
   problem.search network limit
@@ -567,7 +568,7 @@ def searchChild [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
     child
 
 --| A leaf gives every variable of the problem the value its store settled.
-theorem leafGet ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (store: Store v d)
+theorem leafGet ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d) (store: Store v d)
     (b: Assignment v d) (x: v)
     (found: b ∈ problem.leaf store)
     (listed: x ∈ problem.variables):
@@ -589,7 +590,7 @@ theorem leafGet ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
             )
 
 --| A leaf has at most one assignment.
-theorem leafDistinct ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (store: Store v d):
+theorem leafDistinct ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d) (store: Store v d):
     (problem.leaf store).Distinct :=
   let assignment := store.settled problem.variables
   match allSettled: problem.variables.all (variable => (store.value variable).isSome) with
@@ -659,7 +660,7 @@ theorem keepWithin ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store child: Store
 --| The fold of `search` over distinct values, whose branches each return distinct assignments
 --| with their value, returns distinct assignments. By induction on the values: a branch's
 --| assignments give `chosen` its value, which no earlier branch's and no later value is.
-theorem foldDistinct ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
+theorem foldDistinct ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
     (network: Aoc.Common.Propagation.Network v d) (limit: Option Nat) (pending: Set v) (narrowed: Store v d) (chosen: v)
     (values: List d) (sofar: List (Assignment v d)) (unbounded: Set v)
     (distinctValues: values.Distinct) (distinctSofar: sofar.Distinct)
@@ -702,7 +703,7 @@ theorem foldDistinct ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem
 --| different branches give the variable branched on different values (`keepOnly`, with `searchAll`
 --| carrying the branch's value down to its leaves). The variables still to branch on are the
 --| problem's, so a leaf gives each a value.
-theorem searchDistinct ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
+theorem searchDistinct ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
     (network: Aoc.Common.Propagation.Network v d) (limit: Option Nat) (pending: Set v)
     (agenda: Aoc.Common.Propagation.Agenda v) (store: Store v d) (narrower: problem.store.NarrowedTo store)
     (declared: ∀ (x: v) => x ∈ pending → x ∈ problem.variables):
@@ -711,12 +712,12 @@ theorem searchDistinct ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Probl
 :=
   match zero: limit == Some 0 with
     | True =>
-      rewrite Problem.search.eq.ifTrue problem network limit pending agenda store zero then
+      rewrite ConstraintProblem.search.eq.ifTrue problem network limit pending agenda store zero then
         List.distinctNil [a := Assignment v d]
     | False =>
       match ran: network.propagate agenda store with
         | Err error =>
-          rewrite Problem.search.eq.ifFalse.err problem network limit pending agenda store zero error ran then
+          rewrite ConstraintProblem.search.eq.ifFalse.err problem network limit pending agenda store zero error ran then
             List.distinctNil [a := Assignment v d]
         | Ok narrowed =>
           let propagated := Network.propagateNarrows network agenda store narrowed ran
@@ -727,12 +728,12 @@ theorem searchDistinct ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Probl
               let unbounded := pending.filter (variable => narrowed.count variable == None)
               match none: unbounded.isEmpty with
                 | True =>
-                  rewrite Problem.search.eq.ifFalse.ok.none.ifTrue problem network limit pending agenda store zero
-                          narrowed ran picked none then
+                  rewrite ConstraintProblem.search.eq.ifFalse.ok.none.ifTrue problem network limit pending agenda store
+                          zero narrowed ran picked none then
                     leafDistinct problem narrowed
                 | False =>
-                  rewrite Problem.search.eq.ifFalse.ok.none.ifFalse problem network limit pending agenda store zero
-                          narrowed ran picked none then
+                  rewrite ConstraintProblem.search.eq.ifFalse.ok.none.ifFalse problem network limit pending agenda store
+                          zero narrowed ran picked none then
                     List.distinctNil [a := Assignment v d]
             | Some chosen =>
               let (filtered, _) := List.minBySome _ (searchChoices narrowed) chosen picked
@@ -784,7 +785,7 @@ theorem searchDistinct ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Probl
                           found
                     ))
 
-theorem Problem.solutionsDistinct ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d):
+theorem ConstraintProblem.solutionsDistinct ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d):
     (problem.solutions |> Completeness.found).Distinct :=
   let same: (problem.solutions |> Completeness.found)
     = (problem.search problem.network None problem.variables.toSet problem.network.everything problem.store).fst :=
@@ -795,7 +796,7 @@ theorem Problem.solutionsDistinct ∀ [auto ordV: Ord v] [auto ordD: Ord d] (pro
       (x member => (Set.containsFromListIff problem.variables x).forward member)
 
 --| A leaf has at most one assignment.
-theorem leafShort ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (store: Store v d):
+theorem leafShort ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d) (store: Store v d):
     (problem.leaf store).length ≤ 1 :=
   let assignment := store.settled problem.variables
   match allSettled: problem.variables.all (variable => (store.value variable).isSome) with
@@ -807,7 +808,7 @@ theorem leafShort ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v 
 
 --| The fold of a search under a limit keeps the first `limit` of the unlimited fold's, when each
 --| branch does. By induction on the values, with `List.takeAppendRest` for each branch.
-theorem foldTake ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
+theorem foldTake ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
     (network: Aoc.Common.Propagation.Network v d) (limit: Nat) (pending: Set v) (narrowed: Store v d) (chosen: v)
     (values: List d) (limitedSofar sofar: List (Assignment v d)) (limitedUnbounded unbounded: Set v)
     (sameSofar: limitedSofar = sofar.take limit)
@@ -843,7 +844,7 @@ theorem foldTake ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d
 
 --| Search under a limit finds the first `limit` of what it finds without one. By induction on the
 --| pending variables: both searches take the same branches, in the same order (`foldTake`).
-theorem searchTake ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
+theorem searchTake ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
     (network: Aoc.Common.Propagation.Network v d) (limit: Nat) (pending: Set v)
     (agenda: Aoc.Common.Propagation.Agenda v) (store: Store v d):
     (problem.search network (Some limit) pending agenda store).fst
@@ -851,13 +852,13 @@ theorem searchTake ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v
     decreasing pending.size
 :=
   match limit with
-    | Zero => rewrite Problem.search.eq.ifTrue problem network (Some 0) pending agenda store byComputing
+    | Zero => rewrite ConstraintProblem.search.eq.ifTrue problem network (Some 0) pending agenda store byComputing
     | Succ fewer =>
       let limited: (Some (Succ fewer) == Some 0) = False := byComputing
       let unlimited: ((None: Option Nat) == Some 0) = False := byComputing
       match ran: network.propagate agenda store with
         | Err error =>
-          rewrite Problem.search.eq.ifFalse.err problem network
+          rewrite ConstraintProblem.search.eq.ifFalse.err problem network
                 (Some (Succ fewer))
                 pending
                 agenda
@@ -865,7 +866,7 @@ theorem searchTake ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v
                 limited
                 error
                 ran,
-              Problem.search.eq.ifFalse.err problem network None pending agenda store unlimited error ran
+              ConstraintProblem.search.eq.ifFalse.err problem network None pending agenda store unlimited error ran
         | Ok narrowed =>
           match picked: pending.toList.filter (variable => searchChoices narrowed variable > 1)
             |> .minBy (searchChoices narrowed) with
@@ -873,7 +874,7 @@ theorem searchTake ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v
               let unbounded := pending.filter (variable => narrowed.count variable == None)
               match none: unbounded.isEmpty with
                 | True =>
-                  rewrite Problem.search.eq.ifFalse.ok.none.ifTrue problem network
+                  rewrite ConstraintProblem.search.eq.ifFalse.ok.none.ifTrue problem network
                         (Some (Succ fewer))
                         pending
                         agenda
@@ -883,14 +884,14 @@ theorem searchTake ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v
                         ran
                         picked
                         none,
-                      Problem.search.eq.ifFalse.ok.none.ifTrue problem network None pending agenda store unlimited
-                          narrowed ran picked none then
+                      ConstraintProblem.search.eq.ifFalse.ok.none.ifTrue problem network None pending agenda store
+                          unlimited narrowed ran picked none then
                     (List.takeAll
                       (problem.leaf narrowed)
                       (Succ fewer)
                       (arithmetic [leafShort problem narrowed])).flipped
                 | False =>
-                  rewrite Problem.search.eq.ifFalse.ok.none.ifFalse problem network
+                  rewrite ConstraintProblem.search.eq.ifFalse.ok.none.ifFalse problem network
                         (Some (Succ fewer))
                         pending
                         agenda
@@ -900,8 +901,8 @@ theorem searchTake ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v
                         ran
                         picked
                         none,
-                      Problem.search.eq.ifFalse.ok.none.ifFalse problem network None pending agenda store unlimited
-                          narrowed ran picked none
+                      ConstraintProblem.search.eq.ifFalse.ok.none.ifFalse problem network None pending agenda store
+                          unlimited narrowed ran picked none
             | Some chosen =>
               let (filtered, _) := List.minBySome _ (searchChoices narrowed) chosen picked
               let present := (Set.memToList pending chosen).forward (List.memFilter pending.toList _ filtered).left
@@ -934,7 +935,8 @@ theorem searchTake ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v
                       [decreasing := Set.removeSmaller pending chosen present])
 
 --| A limit only truncates.
-theorem Problem.solutionsUpToTake ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (n: Nat):
+theorem ConstraintProblem.solutionsUpToTake ∀ [auto ordV: Ord v] [auto ordD: Ord d]
+    (problem: ConstraintProblem v d) (n: Nat):
     (problem.solutionsUpTo n |> Completeness.found) = (problem.solutions |> Completeness.found).take n :=
   let limited: (problem.solutionsUpTo n |> Completeness.found)
     = (problem.search problem.network (Some n) problem.variables.toSet problem.network.everything problem.store).fst :=
@@ -952,14 +954,14 @@ def Reaches [auto ordV: Ord v] (a: Assignment v d) (limit: Option Nat) (result: 
 
 --| Every variable of the problem not pending has a `Within` domain that allows only `a`'s value:
 --| the invariant "non-pending variables stay settled".
-def SettledOff [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (pending: Set v)
+def SettledOff [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d) (pending: Set v)
     (store: Store v d) (a: Assignment v d):
     Prop :=
   ∀ (x: v) => x ∈ problem.variables
     → x ∉ pending
     → (∃ (cs: Set d) => store.domains.get x = Some (Within cs)) ∧ ∀ (y: d) => store.allows x y → a.get x = Some y
 
-theorem settledOffAfter ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (pending: Set v)
+theorem settledOffAfter ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d) (pending: Set v)
     (store next: Store v d) (a: Assignment v d)
     (off: SettledOff problem pending store a)
     (narrower: store.NarrowedTo next) (keeps: store.KeepsWithin next):
@@ -1053,7 +1055,7 @@ theorem choicesOf ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (
   rewrite counted
 
 --| A store that admits a solution and has every variable settled has it as its leaf.
-theorem leafComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
+theorem leafComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
     (store: Store v d) (a: Assignment v d)
     (wf: Store.WellFormed v d store)
     (within: store.Admits a) (solution: problem.Solution a)
@@ -1098,7 +1100,7 @@ theorem foldReaches ∀ (holds: b → Prop) (step: b → a → b) (xs: List a) (
         | Inr later => foldReaches holds step rest (step start y) x later reach keep
 
 --| Each branch keeps what search has shown so far.
-theorem reachesStep ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
+theorem reachesStep ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
     (network: Aoc.Common.Propagation.Network v d) (limit: Option Nat) (pending: Set v) (narrowed: Store v d) (chosen: v)
     (a: Assignment v d) (acc: (List (Assignment v d), Set v)) (value: d)
     (reached: Reaches a limit acc):
@@ -1116,7 +1118,7 @@ theorem reachesStep ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem 
               Inr (Inr (count, isLimit, arithmetic [List.lengthAppend sofar more.fst]))
 
 --| The branch whose search reaches `a` shows it, whatever was found before it.
-theorem reachesBranch ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
+theorem reachesBranch ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
     (network: Aoc.Common.Propagation.Network v d) (limit: Option Nat) (pending: Set v) (narrowed child: Store v d)
     (chosen: v) (a: Assignment v d) (acc: (List (Assignment v d), Set v)) (value: d)
     (applied: narrowed.apply (Keep chosen (Set.singleton value)) = Some child)
@@ -1145,7 +1147,7 @@ theorem reachesBranch ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Proble
 --| ones because search found nothing to branch on, the others by the invariant, so the leaf is the
 --| solution (`leafComplete`); else the branch at the solution's value keeps it, settles the
 --| variable branched on (`keepWithin`, `keepOnly`), and its search reaches it (`reachesBranch`).
-theorem searchComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (a: Assignment v d)
+theorem searchComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d) (a: Assignment v d)
     (lawful: problem.Lawful) (solution: problem.Solution a) (limit: Option Nat) (pending: Set v)
     (agenda: Aoc.Common.Propagation.Agenda v) (store: Store v d)
     (wf: Store.WellFormed v d store) (within: store.Admits a)
@@ -1158,7 +1160,7 @@ theorem searchComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Probl
   let stop := limit == Some 0
   match zero: stop with
     | True =>
-      rewrite Problem.search.eq.ifTrue problem problem.network limit pending agenda store zero then
+      rewrite ConstraintProblem.search.eq.ifTrue problem problem.network limit pending agenda store zero then
         Inr (Inr (0, limitZero limit zero, arithmetic))
     | False =>
       let (next, ran, admits, wfNext) :=
@@ -1175,8 +1177,8 @@ theorem searchComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Probl
           let unbounded := pending.filter (variable => next.count variable == None)
           match none: unbounded.isEmpty with
             | True =>
-              rewrite Problem.search.eq.ifFalse.ok.none.ifTrue problem problem.network limit pending agenda store zero
-                      next ran picked none then
+              rewrite ConstraintProblem.search.eq.ifFalse.ok.none.ifTrue problem problem.network limit pending agenda
+                      store zero next ran picked none then
                 Inl
                   (leafComplete problem next a wfNext admits solution variablesNow (x listed =>
                     let declaredX: x ∈ next.variables :=
@@ -1188,8 +1190,8 @@ theorem searchComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Probl
                           offNext x listed (held => Bool.falseNotTrue (Eq.trans inPending.flipped held))
                         settledOfOnly next a x cs wfNext admits declaredX there only))
             | False =>
-              rewrite Problem.search.eq.ifFalse.ok.none.ifFalse problem problem.network limit pending agenda store zero
-                      next ran picked none then
+              rewrite ConstraintProblem.search.eq.ifFalse.ok.none.ifFalse problem problem.network limit pending agenda
+                      store zero next ran picked none then
                 let (x, member) := Set.memOfNotEmpty unbounded none
                 Inr (Inl (x, member))
         | Some chosen =>
@@ -1255,12 +1257,12 @@ theorem searchComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Probl
               (acc other reached => reachesStep problem problem.network limit pending next chosen a acc other reached)
 
 --| Search from the problem's start reaches every solution of a lawful problem.
-theorem searchFromReaches ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (a: Assignment v d)
+theorem searchFromReaches ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d) (a: Assignment v d)
     (lawful: problem.Lawful) (solution: problem.Solution a) (limit: Option Nat):
     Reaches a limit
       (problem.search problem.network limit problem.variables.toSet problem.network.everything problem.store) :=
   searchComplete problem a lawful solution limit problem.variables.toSet problem.network.everything problem.store
-    (Problem.storeWellFormed problem)
+    (ConstraintProblem.storeWellFormed problem)
     solution.left
     byComputing
     (x member => (Set.containsFromListIff problem.variables x).forward member)
@@ -1275,7 +1277,7 @@ theorem unboundedNotComplete ∀ [auto ordV: Ord v] [variables: Set v] [found: L
   cases
 
 --| `searchFrom` finishing means search left no variable without finite candidates.
-theorem searchFromComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
+theorem searchFromComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
     (limit: Option Nat) (found: List (Assignment v d))
     (finished: problem.searchFrom limit = Complete found):
     found = (problem.search problem.network limit problem.variables.toSet problem.network.everything problem.store).fst
@@ -1287,7 +1289,7 @@ theorem searchFromComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: P
         | True => ((completeInjective finished).flipped, byComputing)
 
 --| A finished unlimited search found every solution.
-theorem Problem.solutionsComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
+theorem ConstraintProblem.solutionsComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
     (all: List (Assignment v d)) (a: Assignment v d) (lawful: problem.Lawful)
     (finished: problem.solutions = Complete all) (solution: problem.Solution a):
     a ∈ all :=
@@ -1299,8 +1301,8 @@ theorem Problem.solutionsComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (pro
     | Inr (Inr (count, isLimit, _)) => Void.impossible (Option.noneNotSome count isLimit)
 
 --| Under a limit, `Complete` means "all" only if the limit wasn't reached.
-theorem Problem.solutionsUpToComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (n: Nat)
-    (found: List (Assignment v d)) (a: Assignment v d) (lawful: problem.Lawful)
+theorem ConstraintProblem.solutionsUpToComplete ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
+    (n: Nat) (found: List (Assignment v d)) (a: Assignment v d) (lawful: problem.Lawful)
     (finished: problem.solutionsUpTo n = Complete found)
     (room: found.length < n) (solution: problem.Solution a):
     a ∈ found :=
@@ -1327,13 +1329,13 @@ theorem unboundedFound ∀ [auto ordV: Ord v] [variables others: Set v] [found m
   cases
 
 --| Everything found under a limit is a solution.
-theorem upToSound ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (n: Nat) (s: Assignment v d)
+theorem upToSound ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d) (n: Nat) (s: Assignment v d)
     (found: s ∈ problem.solutionsUpTo n |> Completeness.found):
     problem.Solution s :=
-  Problem.searchFromSound problem (Some n) s found
+  ConstraintProblem.searchFromSound problem (Some n) s found
 
 --| Nothing is found twice under a limit.
-theorem upToDistinct ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (n: Nat):
+theorem upToDistinct ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d) (n: Nat):
     (problem.solutionsUpTo n |> Completeness.found).Distinct :=
   let same: (problem.solutionsUpTo n |> Completeness.found)
     = (problem.search problem.network (Some n) problem.variables.toSet problem.network.everything problem.store).fst :=
@@ -1348,7 +1350,7 @@ theorem upToDistinct ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem
       (x member => (Set.containsFromListIff problem.variables x).forward member)
 
 --| The first two found under a limit of two are solutions, and differ.
-theorem firstTwo ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
+theorem firstTwo ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
     (s t: Assignment v d) (rest: List (Assignment v d))
     (listed: (problem.solutionsUpTo 2 |> Completeness.found) = [s, t, ..rest]):
     problem.Solution s ∧ problem.Solution t ∧ s ≠ t :=
@@ -1361,7 +1363,7 @@ theorem firstTwo ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d
   )
 
 --| `only` finding one solution means it is the only one.
-theorem Problem.onlyOne ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
+theorem ConstraintProblem.onlyOne ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
     (s: Assignment v d) (lawful: problem.Lawful)
     (one: problem.only = Complete (OneSolution s)):
     problem.Solution s ∧ ∀ (t: Assignment v d) => problem.Solution t → t = s :=
@@ -1373,7 +1375,7 @@ theorem Problem.onlyOne ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Prob
           (
             upToSound problem 2 s (rewrite r then Inl same),
             t solution =>
-              match Problem.solutionsUpToComplete problem 2 [x] t lawful r byComputing solution with
+              match ConstraintProblem.solutionsUpToComplete problem 2 [x] t lawful r byComputing solution with
                 | Inl isT => Eq.trans isT.flipped same
                 | Inr none => Void.impossible none
           )
@@ -1382,7 +1384,8 @@ theorem Problem.onlyOne ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Prob
         | [x] => Void.impossible (unboundedNotComplete one)
 
 --| `only` finding two means two different solutions; no lawfulness needed.
-theorem Problem.onlySeveral ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (s t: Assignment v d)
+theorem ConstraintProblem.onlySeveral ∀ [auto ordV: Ord v] [auto ordD: Ord d]
+    (problem: ConstraintProblem v d) (s t: Assignment v d)
     (two: problem.only = Complete (SeveralSolutions s t)):
     problem.Solution s ∧ problem.Solution t ∧ s ≠ t :=
   match r: problem.solutionsUpTo 2 with
@@ -1398,7 +1401,7 @@ theorem Problem.onlySeveral ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: 
           rewrite <- severalFirst picked, <- severalSecond picked then firstTwo problem x y rest (rewrite r)
 
 --| `only` finding none means there is none.
-theorem Problem.onlyNone ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
+theorem ConstraintProblem.onlyNone ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
     (a: Assignment v d) (lawful: problem.Lawful)
     (none: problem.only = Complete NoSolution):
     ¬problem.Solution a :=
@@ -1406,14 +1409,14 @@ theorem Problem.onlyNone ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Pro
     match r: problem.solutionsUpTo 2 with
       | Complete found =>
         match found with
-          | [] => Problem.solutionsUpToComplete problem 2 [] a lawful r byComputing solution
+          | [] => ConstraintProblem.solutionsUpToComplete problem 2 [] a lawful r byComputing solution
           | [x] => noneNotOne (completeInjective none).flipped
       | Unbounded variables found =>
         match found with
           | [x] => unboundedNotComplete none
 
 --| `Unbounded` from `only` promises only soundness and at most one solution found.
-theorem Problem.onlyUnbounded ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d)
+theorem ConstraintProblem.onlyUnbounded ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
     (variables: Set v) (found: List (Assignment v d))
     (unbounded: problem.only = Unbounded variables found):
     found.length ≤ 1 ∧ ∀ (s: Assignment v d) => s ∈ found → problem.Solution s :=

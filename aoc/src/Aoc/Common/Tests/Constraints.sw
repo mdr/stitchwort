@@ -4,7 +4,7 @@ import Aoc.Common (
   Constraint,
   Inference,
   Position,
-  Problem,
+  ConstraintProblem,
   Propagator,
   Pruning,
   Uniqueness,
@@ -17,7 +17,7 @@ def gap (a b: Nat): Nat := if a > b then a - b else b - a
 
 --| Three variables in a row on the numbers 0 to 2, each a step from the next, no value twice,
 --| the first at 0.
-def path: Problem Nat Nat :=
+def path: ConstraintProblem Nat Nat :=
   let values := (_: Nat) => Among [0, 1, 2].toSet
   let step := (a b: Nat) => gap a b == 1
   {
@@ -42,7 +42,7 @@ def diagonals (size: Nat): List (Constraint Nat Nat) :=
 
 --| One queen a row on a `size` by `size` board, each variable a row's column, no two sharing a
 --| column.
-def queens (size: Nat): Problem Nat Nat :=
+def queens (size: Nat): ConstraintProblem Nat Nat :=
   let columns := (0 ..< size).toSet
   let values := (_: Nat) => Among columns
   { variables = 0 ..< size, values, constraints = [Constraint.allDifferent (0 ..< size), ..diagonals size] }
@@ -55,7 +55,7 @@ test "eight queens' first placement" :=
 def digits: Set Nat := (1 ..< 10).toSet
 
 --| A grid's cells, each row given as nine characters, `.` for blank.
-def sudoku (rows: List Text): Problem Position Nat :=
+def sudoku (rows: List Text): ConstraintProblem Position Nat :=
   let cells := [for row in 0 ..< 9, column in 0 ..< 9 => { row, column }]
   def box (cell: Position): Nat := cell.row / 3 * 3 + cell.column / 3
   let units :=
@@ -92,10 +92,11 @@ test "two queens have no solution" := (queens 2).only |> matches | Complete NoSo
 def bits: Set Nat := [0, 1].toSet
 
 test "ten free bits have 1,024 solutions" :=
-  ({ variables = 0 ..< 10, values = _ => Among bits, constraints = [] }: Problem Nat Nat).solutions.map (.length)
+  ({ variables = 0 ..< 10, values = _ => Among bits, constraints = [] }: ConstraintProblem Nat Nat).solutions.map
+    (.length)
     == Complete 1024
 
-def below: Problem Nat Nat := {
+def below: ConstraintProblem Nat Nat := {
   variables = [0, 1],
   values = _ => Among [0, 1, 2].toSet,
   constraints = [Constraint.link 0 1 (one other => one < other) [Propagator.forward]]
@@ -109,7 +110,7 @@ test "a variable can't be fixed outside its values" :=
 test "up to none is none" := below.solutionsUpTo 0 == Complete []
 test "up to n is the first n" := (queens 8).solutionsUpTo 5 == (queens 8).solutions.map (.take 5)
 
-def queensFully (size: Nat): Problem Nat Nat := { queens size |
+def queensFully (size: Nat): ConstraintProblem Nat Nat := { queens size |
   constraints = [
     Constraint.allDifferent (0 ..< size),
     ..[ for first in 0 ..< size,
@@ -146,7 +147,7 @@ test "neighbours must be neighbours both ways" :=
     == Complete []
 
 --| Queens with the columns told apart pairwise, and the `allDifferent` only checked.
-def queensPairwise (size: Nat): Problem Nat Nat :=
+def queensPairwise (size: Nat): ConstraintProblem Nat Nat :=
   let rows := (0 ..< size)
   let apart := rows.pairs.map (match | (first, second) => Constraint.different first second)
   { queens size | constraints = [..diagonals size, ..apart, (Constraint.allDifferent rows).checkOnly] }
@@ -154,7 +155,7 @@ def queensPairwise (size: Nat): Problem Nat Nat :=
 test "pairwise different finds the same placements" := (queensPairwise 8).solutions == (queens 8).solutions
 
 --| Three variables on 0 to 2 with nothing pruning: the check alone rules out repeats.
-def unpruned: Problem Nat Nat := {
+def unpruned: ConstraintProblem Nat Nat := {
   variables = [0, 1, 2],
   values = (_: Nat) => Among [0, 1, 2].toSet,
   constraints = [(Constraint.allDifferent [0, 1, 2]).checkOnly]
@@ -183,7 +184,7 @@ def offset (first second: Nat) (by: Int): Constraint Nat Int := Constraint.equat
 ]
 
 --| Integers with no bounds, the first three below the second.
-def unbounded (constraints: List (Constraint Nat Int)): Problem Nat Int := {
+def unbounded (constraints: List (Constraint Nat Int)): ConstraintProblem Nat Int := {
   variables = [0, 1],
   values = _ => Unrestricted,
   constraints = [offset (first := 0) (second := 1) (by := 3), ..constraints]
@@ -198,7 +199,7 @@ test "an equation gives an unbounded variable its candidates" :=
   ({ unbounded [] | values = (variable: Nat) => if variable == 0 then Among [1, 2].toSet else Unrestricted }).solutions
     == Complete [[(0, 1), (1, 4)].toMap, [(0, 2), (1, 5)].toMap]
 --| The second is 7 once the first, from 1 to 3, is at least 2; otherwise nothing bounds it.
-def partlyBounded: Problem Nat Int :=
+def partlyBounded: ConstraintProblem Nat Int :=
   let fixed: Constraint Nat Int := {
     scope = [0, 1],
     holds = _ => True,

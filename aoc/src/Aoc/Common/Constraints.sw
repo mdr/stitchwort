@@ -85,7 +85,7 @@ type Constraint (v d: Type) [auto ordV: Ord v] [auto ordD: Ord d] = {
 
 --| A constraint naming a variable outside `variables` should never hold (an obligation on each
 --| constraint's constructor, not enforced by the type), so such a problem has no solutions.
-type Problem (v d: Type) [auto ordV: Ord v] [auto ordD: Ord d] = {
+type ConstraintProblem (v d: Type) [auto ordV: Ord v] [auto ordD: Ord d] = {
   variables: List v,
   values: v → Values d,
   constraints: List (Constraint v d)
@@ -169,7 +169,7 @@ def Store.applyAll [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (pru
           let changed := next.unbounded < current.unbounded || next.size < current.size
           Ok (next, if changed then [pruning.variable, ..narrowed] else narrowed)))
 
-def Problem.store [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d): Store v d :=
+def ConstraintProblem.store [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d): Store v d :=
   let variables := problem.variables.toSet
   let declared := variables.toList.map problem.values
   {
@@ -374,7 +374,8 @@ type Propagation.Agenda (v: Type) [auto ordV: Ord v] = {
   changed: Map Propagation.Key (Set v)
 }
 
-def Problem.network [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d): Propagation.Network v d :=
+def ConstraintProblem.network [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d):
+    Propagation.Network v d :=
   let keyed :=
     [ for (place, constraint) in problem.constraints.withIndex,
           propagator in constraint.propagators =>
@@ -447,14 +448,14 @@ type Inference (v d: Type) [auto ordV: Ord v] =
 
 --| Propagates without searching. It finds what solving one variable at a time finds, not what
 --| only equations solved together give.
-def Problem.deduce [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d): Inference v d :=
+def ConstraintProblem.deduce [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d): Inference v d :=
   let network := problem.network
   match network.propagate network.everything problem.store with
     | Ok store => Deduced (store.settled problem.variables)
     | Err (variable, constraint) => Conflict variable constraint
 
 --| The assignment of every variable's value, if all are settled and every constraint holds.
-def Problem.leaf [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (store: Store v d):
+def ConstraintProblem.leaf [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d) (store: Store v d):
     List (Assignment v d) :=
   let assignment := store.settled problem.variables
   if problem.variables.all (variable => (store.value variable).isSome)
@@ -486,8 +487,9 @@ def Completeness.found [auto ordV: Ord v] (completeness: Completeness v d (List 
 --| without finite candidates where search had nothing to try. `pending` holds the variables not
 --| yet branched on; branching on the unsettled one with the fewest candidates, then on each of
 --| them in turn, settles it for good.
-def Problem.search [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (network: Propagation.Network v d)
-    (limit: Option Nat) (pending: Set v) (agenda: Propagation.Agenda v) (store: Store v d):
+def ConstraintProblem.search [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d)
+    (network: Propagation.Network v d) (limit: Option Nat) (pending: Set v)
+    (agenda: Propagation.Agenda v) (store: Store v d):
     (List (Assignment v d), Set v)
     decreasing pending.size
 :=
@@ -519,18 +521,19 @@ def Problem.search [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) 
                         [decreasing := Set.removeSmaller pending chosen present]
                     (found ++ more, unbounded ∪ alsoUnbounded))
 
-def Problem.searchFrom [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (limit: Option Nat):
+def ConstraintProblem.searchFrom [auto ordV: Ord v] [auto ordD: Ord d]
+    (problem: ConstraintProblem v d) (limit: Option Nat):
     Completeness v d (List (Assignment v d)) :=
   let network := problem.network
   match problem.search network limit problem.variables.toSet network.everything problem.store with
     | (found, unbounded) => if unbounded.isEmpty then Complete found else Unbounded unbounded found
 
 --| Up to `limit` solutions, in the order search finds them.
-def Problem.solutionsUpTo [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d) (limit: Nat):
+def ConstraintProblem.solutionsUpTo [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d) (limit: Nat):
     Completeness v d (List (Assignment v d)) :=
   problem.searchFrom (Some limit)
 
-def Problem.solutions [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d):
+def ConstraintProblem.solutions [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d):
     Completeness v d (List (Assignment v d)) :=
   problem.searchFrom None
 
@@ -541,7 +544,7 @@ type Uniqueness (a: Type) =
   | SeveralSolutions (first: a) (second: a)
 
 --| Search stops at a second solution. Two found are several, whether or not search finished.
-def Problem.only [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d):
+def ConstraintProblem.only [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d):
     Completeness v d (Uniqueness (Assignment v d)) :=
   def uniqueness (found: List (Assignment v d)): Uniqueness (Assignment v d) := match found with
     | [solution] => OneSolution solution
