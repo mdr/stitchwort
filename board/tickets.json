@@ -1,5 +1,5 @@
 {
-  "next": 6583,
+  "next": 6584,
   "tickets": [
     {
       "id": 47,
@@ -53239,6 +53239,22 @@
       ],
       "epic": "test-infra",
       "body": "From the D4039 remainder run on Overmind at 7ab1d2c3f (11 Dec 2026, 18:29-20:29).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6583,
+      "title": "[Opus] Design note: let a test body perform Fail (as D1183 lets it run Partial code): a failure fails the test with its message and location; else the body is Bool / a decidable proposition as now. Settle: reporting, tests that expect a failure (Fail.toResult stays?), test cache, Abort and other pure abilities, Fail plus Partial together; then D question(s) for Matt",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6583",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "Requested 11 Dec 2026 by Matt through the AoC 2018 session: nearly every AoC parser/solver is {Fail}; tests wrap with Fail.toResult and compare == Ok n. Precedent: docs/proposals/partial-tests.md (D1183).\n\nPaper lane started 20:38 11 Dec on Opus. Expected: 25 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
