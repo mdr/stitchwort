@@ -421,12 +421,20 @@ tasks:
       - '{{.STEP}} board:test -- task board:test'
 
   test:all:
-    desc: 'All tier: every test, every corpus sweep in full. Only when Matt asks'
+    desc: 'All tier but its heavy set: every test, every sweep over the whole corpus. Only when Matt asks'
     summary: |
-      Every test, with every corpus sweep over the whole corpus and the
-      all-only tests on (the `all` nextest profile, STITCHWORT_TIER=all).
-      Takes tens of minutes and much of the machine. Only when Matt asks.
-      `task test:all:nix` is the same in the Nix sandbox.
+      Every test but the heavy set (below), with every corpus sweep over the
+      whole corpus and the all-only tests on (the `all` nextest profile,
+      STITCHWORT_TIER=all; STITCHWORT_CACHE_DEBUG is not set, SW-6533). Takes
+      tens of minutes (estimated 1 to 2 hours) and much of the machine. Only
+      when Matt asks.
+
+      The heavy set is a dozen whole-corpus sweeps and benchmarks of 5
+      minutes to 2 hours each: `task test:all:heavy` runs them, so the two
+      together are the old all tier and a run of this one finishes on a
+      predictable schedule. The set is the `all-heavy` profile's
+      `default-filter` in .config/nextest.toml.
+      `task test:all:nix` is the whole of it in the Nix sandbox.
     env:
       STITCHWORT_TIER: all
       # Two corpus sweeps run at once, each on a pool of 5 threads.
@@ -444,6 +452,38 @@ tasks:
       - '{{.STEP}} "nextest run" -- {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- cargo nextest run --release --workspace --profile all {{.TIER_THREADS}} {{.CLI_ARGS}}'
       - '{{.STEP}} doctests -- {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- cargo test --release --doc --workspace'
       - '{{.STEP}} verify-cache -- task test:verify-cache'
+
+  test:all:heavy:
+    desc: "The all tier's heavy set: whole-corpus sweeps and benchmarks, 5 min to 2 h each (estimated 2 to 3 hours in all). Only when Matt asks"
+    summary: |
+      The tests `task test:all` leaves out (the `all-heavy` nextest profile,
+      STITCHWORT_TIER=all): the sweeps over every example (accepted examples,
+      erasure, the cache, rewinding, emptying the caches, the evaluator
+      differential, the conversion shortcut), the AoC goal search and the AoC
+      web test, the benchmark baseline and its repeat, and a few others.
+      Four at once, each capped at its real length (two hours at most).
+
+      The sweeps write a progress line every 30 s to stderr and to a log in
+      target/tier-progress (`<test binary>-<pid>.log`; nextest shows a passing
+      test's stderr only with --success-output): `tail -n1
+      target/tier-progress/*.log` tells a slow test from a hung one.
+    env:
+      STITCHWORT_TIER: all
+      STITCHWORT_TEST_THREADS: '5'
+      STITCHWORT_PROGRESS_DIR: '{{.ROOT_DIR}}/target/tier-progress'
+    cmds:
+      - rm -rf '{{.ROOT_DIR}}/target/tier-progress'
+      - '{{.REPORT}} run all-heavy -- task test:all:heavy:steps MEM_CAP_ALL={{.MEM_CAP_ALL}} -- {{.CLI_ARGS}}'
+
+  test:all:heavy:steps:
+    # The heavy set's steps, without the report around them.
+    env:
+      STITCHWORT_TIER: all
+      STITCHWORT_TEST_THREADS: '5'
+      STITCHWORT_PROGRESS_DIR: '{{.ROOT_DIR}}/target/tier-progress'
+    cmds:
+      - '{{.STEP}} "nextest build" -- {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- cargo nextest run --release --workspace --profile all-heavy --no-run {{.CLI_ARGS}}'
+      - '{{.STEP}} "nextest run" -- {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- cargo nextest run --release --workspace --profile all-heavy {{.TIER_THREADS}} {{.CLI_ARGS}}'
 
   test:verify-cache:
     desc: "Fill aoc's and the roguelike's test caches, then run their tests afresh and compare (D2379; about 6 min)"

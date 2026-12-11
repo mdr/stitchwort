@@ -638,6 +638,7 @@ mod tests {
         );
         let whole = check_project(PROJECT, paths.clone(), texts.clone(), "");
         assert!(whole.starts_with(r#"{"ok":true,"checked":["#), "{whole}");
+        let progress = stitchwort_driver::driver::Progress::new(6);
         for day in 1..=6 {
             let targets = day_targets(&outline, day);
             let checked = check_project(PROJECT, paths.clone(), texts.clone(), &targets);
@@ -657,6 +658,7 @@ mod tests {
                 run_project_streaming_for_test(&paths, &texts, &main, &example(day), &mut out);
             assert_eq!(answer, r#"{"ok":true,"ran":true}"#, "day {day}: {out}");
             assert_eq!(out, EXPECTED[day as usize - 1], "day {day}");
+            progress.item_done();
         }
     }
 
