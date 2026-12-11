@@ -1,5 +1,5 @@
 {
-  "next": 6611,
+  "next": 6612,
   "tickets": [
     {
       "id": 47,
@@ -53277,7 +53277,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Requested 11 Dec 2026 by Matt through the AoC 2018 session: nearly every AoC parser/solver is {Fail}; tests wrap with Fail.toResult and compare == Ok n. Precedent: docs/proposals/partial-tests.md (D1183).\n\nPaper lane started 20:38 11 Dec on Opus. Expected: 25 min.\n\nNote merged 11 Dec: docs/proposals/fail-in-tests.md. D4044-D4046 on the decisions page. The AoC sweep after it (drop wrappers and Ok, keep parsed inputs as constants with .orFail; ~30 min DeepSeek) is the orchestrator's call: yes, after the feature. Model result: Opus, worked, 5 min (est. 25).",
+      "body": "Requested 11 Dec 2026 by Matt through the AoC 2018 session: nearly every AoC parser/solver is {Fail}; tests wrap with Fail.toResult and compare == Ok n. Precedent: docs/proposals/partial-tests.md (D1183).\n\nPaper lane started 20:38 11 Dec on Opus. Expected: 25 min.\n\nNote merged 11 Dec: docs/proposals/fail-in-tests.md. D4044-D4046 on the decisions page. The AoC sweep after it (drop wrappers and Ok, keep parsed inputs as constants with .orFail; ~30 min DeepSeek) is the orchestrator's call: yes, after the feature. Model result: Opus, worked, 5 min (est. 25).\n\nD4044 yes (Matt, 11 Dec 23:02); D4045, D4046 open. Implementation: SW-6611.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
@@ -53728,6 +53728,22 @@
       ],
       "epic": "aoc-common",
       "body": "From docs/reviews/SW-6601-solver-speed.md (the AoC session's suggestion); patch sketch dev/prototypes/SW-6601-solver/common-o2-o3-o7.patch.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6611,
+      "title": "[Opus] Fail in tests (D4044 yes): a test may call {Fail} code; on a Fail error the test fails and shows the message ('(failed: line 3: expected a digit)'); built like partial tests (D1183): checked as a Bool first so existing tests keep term, hash and cache; only on a Fail error checked again as code that may fail. Abort too only if D4045 says yes; D4046 (expected-failure tests keep Fail.toResult … == Err) open. Guide, syntax.md, E-ABILITY wording in tests (SW-6586); then AoC sweep of wrappers and Oks (orchestrator's call, DeepSeek)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "From docs/proposals/fail-in-tests.md (SW-6583). D4044 answered yes by Matt on the page, 11 Dec 2026 23:02. Estimate ~45 min Opus.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
