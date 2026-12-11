@@ -13174,6 +13174,11 @@ fn infer_tuple(cx: &mut Ctx, a: &Expr, b: &Expr) -> Result<(Term, Value)> {
                  `(…: ∃ (x: T) => …)`, or use the tuple where the goal is known",
             ));
     }
+    // A value's leading implicits are its arguments here, as anywhere a value
+    // is inferred: `(Set.empty, [])` holds a `Set ?k`, not the function from
+    // `k` (and its `Ord k`) that `Set.empty` is on its own (SW-6588).
+    let (ta, tya) = with_span(cx, a.span(), |cx| insert(cx, ta, tya))?;
+    let (tb, tyb) = with_span(cx, b.span(), |cx| insert(cx, tb, tyb))?;
     let (pair, mk) = builtin_ctor(cx, Builtin::MkPair)?;
     Ok((
         Term::ctor(pair, mk, vec![ta, tb]),
