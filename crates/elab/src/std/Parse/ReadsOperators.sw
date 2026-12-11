@@ -324,7 +324,6 @@ theorem Parse.readsOperators ∀ [inv: Parse.Invariant t] (what: Text) (levels: 
 --| `operatorsFrom` builds on its `left`: what is `kept` of `left` is kept
 --| of the value it gives, when joining a right side to a value keeps it
 --| (`keep`), whatever the right operands are (`readsRight`).
-@[allow "bool-false-prop"] -- its callers pass `byComputing` proofs of the `True` post, which `Unit` would not take (SW-3259)
 theorem Parse.readsOperatorsFromLeft ∀ [inv: Parse.Invariant t] (what: Text) (levels: List (Parse.Level t a))
     (count: Nat) (operand: () → {Parse t} a) (kept: a → Prop)
     (keep: ∀ (level: Nat) (associativity: Parse.Associativity) (combine: a
@@ -334,7 +333,7 @@ theorem Parse.readsOperatorsFromLeft ∀ [inv: Parse.Invariant t] (what: Text) (
       → kept (combine left right)) (depth: Nat)
     (readsRight: ∀ (lowest: Nat) => Parse.ReadsIn inv
       (() => Parse.operandsFrom depth what levels count operand lowest)
-      (taken value => True))
+      (taken value => Unit))
     (fuel lowest highest: Nat) (left: a) (holds: kept left):
     Parse.ReadsIn inv
       (() => Parse.operatorsFrom fuel depth what levels count operand lowest highest left)
@@ -358,7 +357,7 @@ theorem Parse.readsOperatorsFromLeft ∀ [inv: Parse.Invariant t] (what: Text) (
               Parse.optional (() =>
                 let operator := Parse.next (item => True)
                 Parse.operandsFrom depth what levels count operand (Parse.nextLowest associativity level)))
-            (Parse.Maybe (taken right => True)) :=
+            (Parse.Maybe (taken right => Unit)) :=
             Parse.readsOptional
               (Parse.readsThen (Parse.readsNext (item => True)) (firstRead operator facts =>
                 Parse.readsWeaken (readsRight (Parse.nextLowest associativity level)) (taken right any => any)))
@@ -423,15 +422,15 @@ theorem Parse.readsOperandsFromLeft ∀ [inv: Parse.Invariant t] (what: Text) (l
                       levels
                       count
                       operand
-                      (value => True)
-                      (level value => True)
-                      (level highest value => True)
-                      (Parse.readsWeaken readsOperand (taken value any => byComputing))
-                      (level highest value any => byComputing)
-                      (level highest value any => byComputing)
+                      (value => Unit)
+                      (level value => Unit)
+                      (level highest value => Unit)
+                      (Parse.readsWeaken readsOperand (taken value any => ()))
+                      (level highest value any => ())
+                      (level highest value any => ())
                       (level highest found associativity combine item left right isFine isOperator above below one other
                           =>
-                        byComputing)
+                        ())
                       inner
                       nested)
                   (at.left + 1)

@@ -462,7 +462,7 @@ theorem pairsEnd ∀ (kinds: Text → Tok) (out: List Text) (pairs: Pairs (Follo
 --| its line (`pairsEnd`); `leavesHangOfTrace` takes the trace's fold to the leaves `printedLexes` says the lexer reads.
 theorem hangsOfLays ∀ (kinds: Text → Tok) [doc: Doc] (width: Nat)
     (uniform: Uniform doc)
-    (joins: Joins (Follows kinds) doc (Plain None) (after => True))
+    (joins: Joins (Follows kinds) doc (Plain None) (after => Std.Unit))
     (all: Every (Printable kinds) doc.words)
     (lays: HangLays kinds doc 0 (place hang => place = AtStart 0 Carry.none ∧ hang = Opening) (place hang =>
       hang ≠ Broke)) (lexed: Lexed)
