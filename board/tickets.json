@@ -1,5 +1,5 @@
 {
-  "next": 6572,
+  "next": 6573,
   "tickets": [
     {
       "id": 47,
@@ -52831,7 +52831,7 @@
     {
       "id": 6558,
       "title": "auto_membership_speed::membership_in_a_long_list_costs_little_more_than_in_a_short_one failed under load (137 ms vs 447 ms, 3.2x against a 3x bar): wall-clock ratio flaky on a busy machine; count steps instead (as SW-2049 did)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6558",
       "labels": [
@@ -52839,10 +52839,12 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From the D4039 all-tier run on Overmind at 2d51f0ef8 (11 Dec 2026, 16:38-18:21). \n\nLane started 19:45 11 Dec on Sonnet. Expected: 20 min.",
+      "body": "From the D4039 all-tier run on Overmind at 2d51f0ef8 (11 Dec 2026, 16:38-18:21). \n\nLane started 19:45 11 Dec on Sonnet. Expected: 20 min.\n\nMerged 11 Dec: the test now measures budget clock (evaluator steps + elaboration levels) through the driver API: 9 → 26,295, 100 → 896,828 (≈73·n²); bar long < 60 × short. The old 3x wall-clock bar only passed because start-up and library loading hid the growth. Model result: Sonnet, worked, 3 min (est. 20).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "9e9f2277b"
+      ]
     },
     {
       "id": 6559,
@@ -53056,6 +53058,22 @@
       ],
       "epic": "test-infra",
       "body": "From SW-6555 (11 Dec 2026).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6572,
+      "title": "auto's list-membership proof work grows with the square of the list (≈73·n² budget clock: 9 → 26k, 100 → 897k, 400 → 11.7M); find why and make it linear if it can be; then tighten auto_membership_speed's 60x bar",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "From SW-6558 (11 Dec 2026).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
