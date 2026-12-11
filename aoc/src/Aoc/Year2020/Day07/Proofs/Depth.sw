@@ -12,7 +12,7 @@ import Std (Exists, Fail, List, Nat, Option, Result, Void)
 --| Some chain of `depth` bags starts at `colour`, each directly inside the
 --| one before.
 def Deep (rules: List Rule): (depth: Nat) → (colour: Colour) → Prop
-  | 0, colour => Unit
+  | 0, _ => Unit
   | Succ depth, colour => ∃ (inner: Colour) => Spec.Directly rules colour inner ∧ Deep rules depth inner
 
 --| A chain from `start` through `between` to `finish`, each directly inside

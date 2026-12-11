@@ -81,7 +81,7 @@ type Jigsaw = { tiles: List Tile }
 --| the first: what turning and flipping need (`Proofs.Rectangle`).
 def Image.isRectangle (image: Image): Bool := match image.rows with
   | [] => False
-  | [first, ..rest] => first.length != 0 && image.rows.all (.length == first.length)
+  | [first, .._] => first.length != 0 && image.rows.all (.length == first.length)
 
 def Jigsaw.rectangular (jigsaw: Jigsaw): Bool := jigsaw.tiles.all .image.isRectangle
 

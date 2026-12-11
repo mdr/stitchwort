@@ -104,7 +104,7 @@ def RuleBook.contentsOf (book: RuleBook) (colour: Colour): List Content := match
 --| The bags inside a bag of `colour`, following the rules at most `depth`
 --| bags deep: `None` if they go deeper.
 def RuleBook.bagsToDepth (book: RuleBook): (depth: Nat) → (colour: Colour) → Option Nat
-  | 0, colour => None
+  | 0, _ => None
   | Succ depth, colour =>
     book.contentsOf colour
       |> .map (content => book.bagsToDepth depth content.colour |> .map (inside => content.count * (1 + inside)))

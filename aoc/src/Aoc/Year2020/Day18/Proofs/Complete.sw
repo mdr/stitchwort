@@ -17,8 +17,8 @@ import Aoc.Year2020.Day18 (Spec)
 import Std (Bool, Char, DecEq, Eq, Exists, Fail, List, Nat, NonEmptyList, Option, Parse, Result, Text, Void)
 
 def size: Expression → Nat
-  | Number value => 1
-  | Operation operator left right => 1 + size left + size right
+  | Number _ => 1
+  | Operation _ left right => 1 + size left + size right
   | Parenthesised inner => 1 + size inner
 
 --| The levels hold every operator, a strength a level, from `strength` up.
@@ -41,11 +41,11 @@ theorem symbolInjective ∀ (one other: Operator) (same: (Spec.symbol one == Spe
     | Times, Times => byComputing
 
 def second: List Char → Char
-  | [first, char, ..rest] => char
+  | [_, char, .._] => char
   | _ => ' '
 
 def first: List Char → Char
-  | [char, ..rest] => char
+  | [char, .._] => char
   | [] => ' '
 
 theorem stopUp ∀ (strengthOf: Operator → Nat) (strength: Nat) (rest: List Char)

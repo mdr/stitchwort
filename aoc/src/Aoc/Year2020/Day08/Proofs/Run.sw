@@ -17,7 +17,7 @@ def Holds (code: Code) (program: Program): Prop :=
 def Ended (program: Program) (executed: List Int) (last: State): (outcome: Outcome) → Prop
   | Loops accumulator => last.next ∈ executed ∧ accumulator = last.accumulator
   | Terminates accumulator => last.next = program.instructions.length.toInt ∧ accumulator = last.accumulator
-  | JumpsAway accumulator => Unit
+  | JumpsAway _ => Unit
 
 --| `unvisited` holds the positions in the code that `done` hasn't run.
 def Unvisited (length: Nat) (done: List Int) (unvisited: Set Nat): Prop :=

@@ -62,7 +62,7 @@ def Part1 (notes: Notes) (answer: Nat): Prop :=
 --| ID departs at that subsequent minute"; "an x in the schedule means there
 --| are no constraints on what bus IDs must depart at that time".
 def LinedUp: (schedule: List Slot) → (time: Nat) → Prop
-  | [], time => Unit
+  | [], _ => Unit
   | [Listed id, ..rest], time => Departs id time ∧ LinedUp rest (time + 1)
   | [OutOfService, ..rest], time => LinedUp rest (time + 1)
 

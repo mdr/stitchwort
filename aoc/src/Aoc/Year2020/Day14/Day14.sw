@@ -63,8 +63,8 @@ def Mask.applyTo (mask: Mask) (value: Nat): Nat := Nat.or (Nat.and value mask.fl
 --| the address's bits beside them.
 def decodeBits: (mask: List MaskBit) → (address: List Bool) → List (List Bool)
   | [Off, ..mask], [bit, ..address] => decodeBits mask address |> .map (Cons bit)
-  | [On, ..mask], [bit, ..address] => decodeBits mask address |> .map (Cons True)
-  | [X, ..mask], [bit, ..address] =>
+  | [On, ..mask], [_, ..address] => decodeBits mask address |> .map (Cons True)
+  | [X, ..mask], [_, ..address] =>
     let rest := decodeBits mask address
     rest.map (Cons False) ++ rest.map (Cons True)
   | _, _ => [[]]

@@ -18,9 +18,9 @@ def RowFits: (row: List Tile) → Prop
 --| Each row's first tile's top edge is the bottom edge of the first tile
 --| of the row above.
 def ColumnFits: (rows: List (List Tile)) → Prop
-  | [[above, ..restAbove], [below, ..restBelow], ..rest] =>
+  | [[above, .._], [below, ..restBelow], ..rest] =>
     below.image.top = above.image.bottom ∧ ColumnFits [[below, ..restBelow], ..rest]
-  | other => Unit
+  | _ => Unit
 
 --| A tile the jigsaw has, turned, with another id than `tile`.
 def TurnedOther (jigsaw: Jigsaw) (tile placed: Tile): Prop :=

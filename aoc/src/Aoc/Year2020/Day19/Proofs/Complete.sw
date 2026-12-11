@@ -54,9 +54,9 @@ theorem matchedLength ∀ (rules: Rules) (rank: Nat → Nat) (bound: Nat)
 --| than its rank beyond `read.length * bound`; in a longer sequence, each
 --| rule reads less than all of `read`.
 def Fuelled (bound: Nat) (rank: Nat → Nat) (fuel: Nat): (sequence: List Nat) → (read: List Char) → Prop
-  | [], read => Unit
+  | [], _ => Unit
   | [only], read => read.length * bound + rank only < fuel
-  | [first, second, ..more], read => read.length * bound ≤ fuel
+  | [_, _, .._], read => read.length * bound ≤ fuel
 
 theorem scaleStep ∀ (shorter longer bound: Nat)
     (less: shorter + 1 ≤ longer):
