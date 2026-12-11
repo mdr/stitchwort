@@ -53243,7 +53243,7 @@
     {
       "id": 6582,
       "title": "All-tier timeouts at 1200 s: std_library::lazy_loading_changes_nothing_for_the_accepted_examples / _rejected_examples, the_core_alone_runs_every_example_that_uses_no_library_name, check_cache::aocs_namespaces_load_on_their_own_from_the_whole_projects_cache: whole-corpus tests: move to all-heavy or raise their caps with measured times",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6582",
       "labels": [
@@ -53251,10 +53251,12 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "From the D4039 remainder run on Overmind at 7ab1d2c3f (11 Dec 2026, 18:29-20:29).\n\nLane started 21:34 11 Dec on Sonnet. Expected: 15 min.",
+      "body": "From the D4039 remainder run on Overmind at 7ab1d2c3f (11 Dec 2026, 18:29-20:29).\n\nLane started 21:34 11 Dec on Sonnet. Expected: 15 min.\n\nMerged 11 Dec: the three std_library whole-corpus tests (each ~1,090-1,470 examples elaborated twice) and check_cache::aocs_namespaces_load_on_their_own… (whole aoc, then each namespace twice) moved to all-heavy; its 7,200 s cap is enough. Model result: Sonnet, worked, 1 min (est. 15).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "92322fdcf"
+      ]
     },
     {
       "id": 6583,
