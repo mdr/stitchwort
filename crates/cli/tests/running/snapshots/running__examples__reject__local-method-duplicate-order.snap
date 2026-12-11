@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-DUPLICATE] Error: `g` is already a local definition in `pick`
+    ╭─[ reject/local-method-duplicate-order.sw:12:9 ]
+    │
+  9 │     def g (n: Nat): Nat := n
+    │         ┬  
+    │         ╰── first defined here
+    │ 
+ 12 │     def g (n: Nat): Nat := n + 1
+    │         ┬  
+    │         ╰── defined again here
+    │ 
+    │ Note: a `def`'s local definitions are named `pick.g` from outside, and a theorem's are private to its proof; either way, their names must be different within the whole definition
+────╯

@@ -1,0 +1,21 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AMBIGUOUS] Error: `Square` could mean `Shape.Square` or `Tile.Square`
+    ╭─[ reject/local-method-ambiguous-qualifier.sw:12:7 ]
+    │
+  6 │   | Square (side: Nat)
+    │     ───┬──  
+    │        ╰──── `Shape.Square` is declared here
+    │ 
+  9 │   | Square (colour: Nat)
+    │     ───┬──  
+    │        ╰──── `Tile.Square` is declared here
+    │ 
+ 12 │   def Square.f (n: Nat): Nat := n + k
+    │       ────┬───  
+    │           ╰───── write `Shape.Square` or `Tile.Square`
+    │ 
+    │ Note: a constructor name means one thing in a file: qualify it with its type, or rename one of them. Types that share constructor names are best kept in separate files, so that only code that uses both has to import both
+────╯
