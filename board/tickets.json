@@ -51931,15 +51931,15 @@
     {
       "id": 6510,
       "title": "Hint review: lints that match Expr::Lam may fire on compiler-made lambdas (comprehensions, sugar) whose span isn't user-written, as L-METHOD-SECTION did (SW-5258): check L-COMPOSE, L-LAMBDA-BRACKETS and the rest against comprehension and clause-lambda lowering",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6510",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5258 (11 Dec 2026). Reproduce per lint first.",
+      "body": "From SW-5258 (11 Dec 2026). Reproduce per lint first.\n\nLane started 10:03 11 Dec on Sonnet with SW-6072 (hint backlog, D4036). Expected: 45 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
