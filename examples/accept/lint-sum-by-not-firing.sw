@@ -28,3 +28,15 @@ def twoStages (xs: List Nat): List Nat := xs.map (x => x + 1) |> .map (x => x * 
 
 @[allow "sum-by"]
 def allowed (xs: List Nat): Nat := (xs.map (x => x + 1)).sum
+
+def ownSumApplied (xs: List Nat): Nat := Bag.sum (xs.map (x => x + 1))
+
+def sumApplied (xs: List Nat): Nat := List.sum xs
+
+-- A theorem and a `Prop`-valued definition state the form, they don't run it.
+def Total (xs: List Nat) (total: Nat): Prop := total = List.sum (xs.map (x => x + 1))
+
+theorem totalIsSumBy ∀ (xs: List Nat): List.sum (xs.map (x => x + 1)) = xs.sumBy (x => x + 1) :=
+  List.sumMap xs (x => x + 1)
+
+theorem totalTwice ∀ (xs: List Nat): (xs.map (x => x + 1)).sum = xs.sumBy (x => x + 1) := List.sumMap xs (x => x + 1)

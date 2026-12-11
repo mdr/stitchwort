@@ -65,3 +65,48 @@ expression: warnings
     │ 
     │ Note: `List.sumMap` proves `(xs.map f).sum` equal to `xs.sumBy f`; the quick fix "Write `.sumBy`" does it, and `stitchwort lint --fix=sum-by` applies it only where the check afterwards is clean
 ────╯
+[L-SUM-BY] Hint: a `map` straight into a `sum`: write `xs.sumBy f`, one pass with no intermediate list
+    ╭─[ accept/lint-sum-by.sw:21:36 ]
+    │
+ 21 │ def applied (xs: List Nat): Nat := List.sum (xs.map (x => x * 4))
+    │                                    ──────────────┬─────────────  
+    │                                                  ╰─────────────── write `xs.sumBy f`
+    │ 
+    │ Note: `List.sumMap` proves `(xs.map f).sum` equal to `xs.sumBy f`; the quick fix "Write `.sumBy`" does it, and `stitchwort lint --fix=sum-by` applies it only where the check afterwards is clean
+────╯
+[L-SUM-BY] Hint: a `map` straight into a `sum`: write `xs.sumBy f`, one pass with no intermediate list
+    ╭─[ accept/lint-sum-by.sw:23:41 ]
+    │
+ 23 │ def pipedIntoSum (xs: List Nat): Nat := xs.map (x => x + 5) |> List.sum
+    │                                         ───────────────┬───────────────  
+    │                                                        ╰───────────────── write `xs.sumBy f`
+    │ 
+    │ Note: `List.sumMap` proves `(xs.map f).sum` equal to `xs.sumBy f`; the quick fix "Write `.sumBy`" does it, and `stitchwort lint --fix=sum-by` applies it only where the check afterwards is clean
+────╯
+[L-SUM-BY] Hint: a `map` straight into a `sum`: write `xs.sumBy f`, one pass with no intermediate list
+    ╭─[ accept/lint-sum-by.sw:25:39 ]
+    │
+ 25 │ def appliedInt (xs: List Nat): Int := List.sum (xs.map Nat.toInt)
+    │                                       ─────────────┬────────────  
+    │                                                    ╰────────────── write `xs.sumBy f`
+    │ 
+    │ Note: `List.sumMap` proves `(xs.map f).sum` equal to `xs.sumBy f`; the quick fix "Write `.sumBy`" does it, and `stitchwort lint --fix=sum-by` applies it only where the check afterwards is clean
+────╯
+[L-SUM-BY] Hint: a `map` straight into a `sum`: write `xs.sumBy f`, one pass with no intermediate list
+    ╭─[ accept/lint-sum-by.sw:29:33 ]
+    │
+ 29 │ def ofSet (s: Set Nat): Nat := (s.toList.map (x => x + 1)).sum
+    │                                 ───────────────┬──────────────  
+    │                                                ╰──────────────── write `xs.sumBy f`
+    │ 
+    │ Note: `List.sumMap` proves `(xs.map f).sum` equal to `xs.sumBy f`; the quick fix "Write `.sumBy`" does it, and `stitchwort lint --fix=sum-by` applies it only where the check afterwards is clean. When the values added are `Nat`s, a `Set` has its own `s.sumBy f`, which skips the list too (`Set.sumByToList` proves it equal to `s.toList.sumBy f`); the quick fix keeps the list, which works for any number type
+────╯
+[L-SUM-BY] Hint: a `map` straight into a `sum`: write `xs.sumBy f`, one pass with no intermediate list
+    ╭─[ accept/lint-sum-by.sw:31:36 ]
+    │
+ 31 │ def ofMap (m: Map Nat Nat): Nat := m.toList.map (entry => entry.fst + entry.snd) |> .sum
+    │                                    ──────────────────────────┬──────────────────────────  
+    │                                                              ╰──────────────────────────── write `xs.sumBy f`
+    │ 
+    │ Note: `List.sumMap` proves `(xs.map f).sum` equal to `xs.sumBy f`; the quick fix "Write `.sumBy`" does it, and `stitchwort lint --fix=sum-by` applies it only where the check afterwards is clean. When the values added are `Nat`s, a `Map` has its own `m.sumBy (key value => …)`, which skips the list of pairs too (`Map.sumByToList` proves it equal to `m.toList.sumBy (entry => …)`); the quick fix keeps the list, which works for any number type
+────╯
