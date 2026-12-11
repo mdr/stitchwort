@@ -652,10 +652,11 @@ pub const LINTS: &[Lint] = &[
         fix: None,
         doc: "a `Nat` parameter used as fuel (matched as `Zero` or `Succ p` and passed on only \
               as `p`) that every call from the namespace's programs gives a number literal, or \
-              a constant whose body is one, where running out gives an ordinary answer: not an \
-              arm that fails or is `None` or an `Err`, not a `decreasing` definition, and not \
-              when a call computes the fuel, passes the function on, or is a dot call or has \
-              named arguments (docs/proposals/fuel.md §4.3)",
+              a constant whose body is one, where running out gives an ordinary answer (not a \
+              failure, `None` or an `Err`) and a counting arm can stop early (an `if`, a \
+              `match` or a guard); not a `decreasing` definition, and not when a call computes \
+              the fuel, passes the function on, is a dot call or has named arguments \
+              (docs/proposals/fuel.md §4.3)",
     },
     Lint {
         name: "conditional-item",

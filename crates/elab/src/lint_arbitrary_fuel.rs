@@ -3,7 +3,10 @@
 //! answer (docs/proposals/fuel.md §4.3).
 //!
 //! A fuel is a `Nat` parameter the function matches as `Zero` or `Succ p`
-//! and only passes on as `p`, in the same place, to itself. The hint says
+//! and only passes on as `p`, in the same place, to itself, where some arm
+//! that counts down can stop before the fuel is spent (an `if`, a `match` or
+//! a guard): without one the number is how many times the work is done, as
+//! in "every path of 9 steps", not a cap. The hint says
 //! that a guessed cap with a silent fallback is a partial function in
 //! disguise; what to do instead is the proposal's §4.1: a `decreasing`
 //! measure, a fuel computed from the input, or an explicit give-up in the
@@ -179,6 +182,7 @@ fn fuel_of<'a>(name: &str, eqs: &[&'a Decl]) -> Option<Fuel<'a>> {
     'position: for position in 0..arity {
         let mut zero = Vec::new();
         let mut counted = false;
+        let mut gated = false;
         for (patterns, rhs, guard) in &rows {
             match count_pattern(&patterns[position]) {
                 Count::Zero => {
@@ -191,11 +195,12 @@ fn fuel_of<'a>(name: &str, eqs: &[&'a Decl]) -> Option<Fuel<'a>> {
                         continue 'position;
                     }
                     counted = true;
+                    gated |= guard.is_some() || has_branch(&exprs);
                 }
                 _ => continue 'position,
             }
         }
-        if counted && !zero.is_empty() {
+        if counted && gated && !zero.is_empty() {
             return Some(Fuel { position, zero });
         }
     }
@@ -239,6 +244,7 @@ fn match_arms<'a>(
 ) -> Option<Vec<&'a Expr>> {
     let mut zero = Vec::new();
     let mut counted = false;
+    let mut gated = false;
     for alt in alts {
         let exprs: Vec<&Expr> = (alt.body.iter())
             .chain(alt.guard.iter().map(|g| &g.cond))
@@ -250,11 +256,29 @@ fn match_arms<'a>(
                     return None;
                 }
                 counted = true;
+                gated |= alt.guard.is_some() || has_branch(&exprs);
             }
             _ => return None,
         }
     }
-    (counted && !zero.is_empty()).then_some(zero)
+    (counted && gated && !zero.is_empty()).then_some(zero)
+}
+
+/// Whether `exprs` choose between ways to go on (`if` or `match`): a
+/// function that recurses on every path just does its work that many times,
+/// so its number is what it computes, not a cap on a search.
+fn has_branch(exprs: &[&Expr]) -> bool {
+    let mut stack: Vec<&Expr> = exprs.to_vec();
+    let mut children = Vec::new();
+    while let Some(e) = stack.pop() {
+        if matches!(e, Expr::If { .. } | Expr::Match { .. }) {
+            return true;
+        }
+        children.clear();
+        sub_expressions(e, &mut children);
+        stack.extend(children.iter().copied());
+    }
+    false
 }
 
 enum Count<'a> {

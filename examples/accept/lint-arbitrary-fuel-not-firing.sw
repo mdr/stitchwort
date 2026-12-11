@@ -58,3 +58,11 @@ def passedOn: (fuel: Nat) → (n: Nat) → Nat
 def applyTo (f: Nat → Nat → Nat) (n: Nat): Nat := f 3 n
 
 def viaValue (n: Nat): Nat := passedOn 64 n + applyTo passedOn n
+
+-- Nothing stops the recursion early: the number is how many times the work is
+-- done, not a cap on a search.
+def power: (times: Nat) → (x: Nat) → Nat
+  | Zero, _ => 1
+  | Succ times, x => x * power times x
+
+def cube (x: Nat): Nat := power 3 x
