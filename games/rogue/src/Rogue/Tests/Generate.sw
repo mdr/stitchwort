@@ -27,8 +27,8 @@ def reachableFrom (level: Level) (start: Position): Set Nat :=
   explore level (levelRows * levelColumns + 1) [start] (Set.singleton (keyOf start))
 
 def explore (level: Level): Nat → List Position → Set Nat → Set Nat
-  | 0, pending, seen => seen
-  | Succ fuel, [], seen => seen
+  | 0, _, seen => seen
+  | Succ _, [], seen => seen
   | Succ fuel, [cell, ..pending], seen =>
     let fresh := [North, South, West, East].map cell.toward |> .filter (next => ¬isWall level next ∧ keyOf next ∉ seen)
     explore level fuel (fresh ++ pending) (fresh.foldLeft seen (cells next => cells.insert (keyOf next)))
