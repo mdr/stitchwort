@@ -1,5 +1,5 @@
 {
-  "next": 6527,
+  "next": 6528,
   "tickets": [
     {
       "id": 47,
@@ -51895,7 +51895,7 @@
     {
       "id": 6507,
       "title": "lint --fix on a project with an unresolved import reports '0 fixes' instead of saying the project has errors",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6507",
       "labels": [
@@ -51903,10 +51903,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Found by SW-5200 (11 Dec 2026) with --fix=range. Reproduce first.\n\nLane started 12:20 11 Dec on Sonnet. Expected: 30 min.",
+      "body": "Found by SW-5200 (11 Dec 2026) with --fix=range. Reproduce first.\n\nLane started 12:20 11 Dec on Sonnet. Expected: 30 min.\n\nMerged 11 Dec: lint --fix prints remaining errors and exits 1; --json errors array. Model result: Sonnet, worked, 18 min (est. 30).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "6c8baf944"
+      ]
     },
     {
       "id": 6508,
@@ -52226,6 +52228,22 @@
       ],
       "epic": "diagnostics",
       "body": "",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6527,
+      "title": "lint --fix=range: under an unresolved import a fix was found in one project but lost in another (SW-6507's two repros); find why some namespaces with an error still get lints. Also: bare --fix with only hints says '0 fixes' without saying it fixes warnings only; and its error lines aren't rendered like check's",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-6507 (11 Dec 2026). Reproduce first.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
