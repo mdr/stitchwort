@@ -1,5 +1,5 @@
 {
-  "next": 6509,
+  "next": 6511,
   "tickets": [
     {
       "id": 47,
@@ -30825,7 +30825,7 @@
     {
       "id": 5226,
       "title": "L-MEMBERSHIP-LIST fires on proof lambdas that copy a program's Bool predicate (Common/Proofs/Elimination.sw:72, 115, 280); its fix is convertible, not same-term, so the proof's copy should change with the program or not at all",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -30833,10 +30833,13 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "See docs/reviews/SW-5223-hint-triage.md (30 Nov 2026).",
+      "body": "See docs/reviews/SW-5223-hint-triage.md (30 Nov 2026).\n\nDone in SW-5258's lane: L-MEMBERSHIP-LIST dropped in theorems and in a program's proof forms.",
       "created": "2026-11-30",
-      "updated": "2026-11-30",
-      "commits": []
+      "updated": "2026-12-11",
+      "commits": [
+        "7e14e5285",
+        "13fd68f32"
+      ]
     },
     {
       "id": 5227,
@@ -31416,7 +31419,7 @@
     {
       "id": 5258,
       "title": "L-METHOD-SECTION fires on the lambdas a list comprehension lowers to (span at the comprehension's [): code the user didn't write and can't rewrite; skip lowered lambdas in the lint",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5258",
       "labels": [
@@ -31424,10 +31427,14 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5247 (DeepSeek, 30 Nov 2026): aoc/src/Aoc/Year2021/Day04/Proofs/Proofs.sw:110 and :129 (playFrom, winningScoresPlay). The fixer now reports them as skipped. Reproduce first.\n\nLane started 09:23 11 Dec on Sonnet with SW-5226, SW-5449, SW-5344, SW-5406 (hints that fire where they shouldn't; D4036). SW-5229 left out: narrowing what L-NAMED-ARGUMENTS flags is Matt's. SW-5080 left out: not reproduced (SW-5099). Expected: 45 min.\n\nLane started 09:25 11 Dec on Sonnet with SW-5226, SW-5449, SW-5344, SW-5406 (hints that fire where they shouldn't; D4036). SW-5229 left out: narrowing what L-NAMED-ARGUMENTS flags is Matt's. SW-5080 left out: not reproduced (SW-5099). Expected: 45 min.",
+      "body": "From SW-5247 (DeepSeek, 30 Nov 2026): aoc/src/Aoc/Year2021/Day04/Proofs/Proofs.sw:110 and :129 (playFrom, winningScoresPlay). The fixer now reports them as skipped. Reproduce first.\n\nLane started 09:23 11 Dec on Sonnet with SW-5226, SW-5449, SW-5344, SW-5406 (hints that fire where they shouldn't; D4036). SW-5229 left out: narrowing what L-NAMED-ARGUMENTS flags is Matt's. SW-5080 left out: not reproduced (SW-5099). Expected: 45 min.\n\nLane started 09:25 11 Dec on Sonnet with SW-5226, SW-5449, SW-5344, SW-5406 (hints that fire where they shouldn't; D4036). SW-5229 left out: narrowing what L-NAMED-ARGUMENTS flags is Matt's. SW-5080 left out: not reproduced (SW-5099). Expected: 45 min.\n\nMerged 11 Dec (13fd68f32). Model result: Sonnet, worked, 19 min (est. 45).",
       "created": "2026-11-30",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "13c1b7fce",
+        "88237ef7a",
+        "13fd68f32"
+      ]
     },
     {
       "id": 5259,
@@ -32998,9 +33005,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5336 (30 Nov 2026).",
+      "body": "From SW-5336 (30 Nov 2026).\n\nSW-5258 (11 Dec): needs a unit-wide fact (which f.eqN are used by name), since lints run per declaration and the check cache keeps per-declaration results; possibly a --fix-time check instead. Needs design (Opus).",
       "created": "2026-11-30",
-      "updated": "2026-11-30",
+      "updated": "2026-12-11",
       "commits": []
     },
     {
@@ -34152,7 +34159,7 @@
     {
       "id": 5406,
       "title": "After an unused-pattern fix leaves a last arm _ => False, L-MATCHES can newly fire with no quick fix; give it one, or have --fix rerun warnings after unused-pattern",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -34160,10 +34167,13 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5343 part 2 (1 Dec 2026): Omega.Fact.splits had to be fixed by hand. Also: three @[allow \"matches\"] from part 1 were dead and nothing flagged them (L-ALLOW-UNUSED should have?).",
+      "body": "From SW-5343 part 2 (1 Dec 2026): Omega.Fact.splits had to be fixed by hand. Also: three @[allow \"matches\"] from part 1 were dead and nothing flagged them (L-ALLOW-UNUSED should have?).\n\nDone in SW-5258's lane: the matches fix keeps a binder the doc names. The dead-allow half wasn't reproduced: L-ALLOW-UNUSED fires under lint (the sweep likely read check/--fix output, which hides hints).",
       "created": "2026-12-01",
-      "updated": "2026-12-01",
-      "commits": []
+      "updated": "2026-12-11",
+      "commits": [
+        "5551381ee",
+        "13fd68f32"
+      ]
     },
     {
       "id": 5407,
@@ -34967,7 +34977,7 @@
     {
       "id": 5449,
       "title": "L-COMPREHENSION hint underline ends one character before the call's final ')' (lint-comprehension, lint-comprehension-spread); SW-5415's lambda span change moved it from two short to one short",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -34976,10 +34986,13 @@
         "sev:cosmetic"
       ],
       "epic": "diagnostics",
-      "body": "Found re-recording after SW-5435's merge, 1 Dec 2026.",
+      "body": "Found re-recording after SW-5435's merge, 1 Dec 2026.\n\nDone in SW-5258's lane (with_closing_bracket in lint.rs; a parser-level lambda span is filed separately).",
       "created": "2026-12-01",
-      "updated": "2026-12-01",
-      "commits": []
+      "updated": "2026-12-11",
+      "commits": [
+        "5538b833f",
+        "13fd68f32"
+      ]
     },
     {
       "id": 5450,
@@ -51889,6 +51902,38 @@
       ],
       "epic": "dev-loop-speed",
       "body": "SW-5200 measured only the std route and a synthetic project; a cold lint of a whole AoC day took >2 min just to list. Whole-aoc runs are Overmind's.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6509,
+      "title": "Parser: a parenthesised lambda's span stops inside its brackets, so hints underlining a call with a lambda argument end short (SW-5449 patched L-COMPREHENSION with with_closing_bracket); give the bracketed expression its own span and drop the patch",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-5258 (11 Dec 2026). Touches many snapshots and fix ranges.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6510,
+      "title": "Hint review: lints that match Expr::Lam may fire on compiler-made lambdas (comprehensions, sugar) whose span isn't user-written, as L-METHOD-SECTION did (SW-5258): check L-COMPOSE, L-LAMBDA-BRACKETS and the rest against comprehension and clause-lambda lowering",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-5258 (11 Dec 2026). Reproduce per lint first.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
