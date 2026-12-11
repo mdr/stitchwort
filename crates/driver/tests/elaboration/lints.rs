@@ -455,6 +455,14 @@ fn compose_fires_on_compositions_and_nowhere_else() {
     assert!(found.iter().all(|d| d.code == "L-COMPOSE"), "{found:#?}");
 }
 
+/// A comprehension's lowered lambda is no composition (SW-6510).
+#[test]
+fn compose_stays_quiet_on_comprehension_lambdas() {
+    let (path, text) = example("lint-compose-not-firing.sw");
+    let session = checked(&path, &text);
+    assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
+}
+
 /// `fold` fires on the eleven definitions of its example, four left folds,
 /// one right one, and six a simpler function says (`map` twice, `flatMap`,
 /// `sumBy` and `length` twice), and on none of its not-firing example's: a parameter
