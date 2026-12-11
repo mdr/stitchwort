@@ -15339,7 +15339,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "\n\nAudit note (22 Nov): 22 Nov: SW-2901 (merged) already notes, for a hole whose goal is False = True, that False is the Bool and suggests Void. Check whether that covers `→ False` in a statement; if so, close.\n\nTriage (D3799, 2026-11-29): Statement case (→ False) not covered; do with SW-3247. Size S. Evidence: crates/elab/src/goals.rs:498 is_false_eq_true note only for a hole goal False = True\n\nLane started 13:33 11 Dec on Sonnet. Expected: 30 min.",
+      "body": "\n\nAudit note (22 Nov): 22 Nov: SW-2901 (merged) already notes, for a hole whose goal is False = True, that False is the Bool and suggests Void. Check whether that covers `→ False` in a statement; if so, close.\n\nTriage (D3799, 2026-11-29): Statement case (→ False) not covered; do with SW-3247. Size S. Evidence: crates/elab/src/goals.rs:498 is_false_eq_true note only for a hole goal False = True\n\nLane started 13:33 11 Dec on Sonnet. Expected: 30 min.\n\nResumed 14:24 (orchestrator's call): narrow L-BOOL-FALSE-PROP to theorem statements and hypotheses; a Bool literal in a Prop-valued def body is a deliberate idiom (65 std firings, 45 allows otherwise). Std allows removed. New est. 30 min.",
       "created": "2026-11-14",
       "updated": "2026-12-11",
       "commits": []
