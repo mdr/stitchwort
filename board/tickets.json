@@ -1,5 +1,5 @@
 {
-  "next": 6548,
+  "next": 6549,
   "tickets": [
     {
       "id": 47,
@@ -52625,6 +52625,22 @@
       "commits": [
         "6e3c2ce8e"
       ]
+    },
+    {
+      "id": 6548,
+      "title": "tools/fmt: check gives 5 W-UNREACHABLE warnings (arms that can be deleted): Syntax/FollowsStatements.sw:298 and :301, LexProofs.sw:2420, ParseKept.sw:225, SettleProofs.sw:1355; delete the arms (or say why they stay), keeping every statement",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "parser-proofs",
+      "body": "Seen in the SW-6547 verifier's check Fmt, 11 Dec 2026 (pre-existing; SW-6525's 0-warning count was lint's, not check's).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
     }
   ]
 }
