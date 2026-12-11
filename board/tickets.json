@@ -51617,7 +51617,7 @@
     {
       "id": 6495,
       "title": "nav.rs local_types/local_unfolded are keyed by span start, so any made-up node reusing a source span's start can overwrite a written variable's type (SW-6491's cause, fixed for % names in note_local/note_let_binder only); key by the whole span (care: the syntax pass stores shortened use spans) and check the ~60 places making % names don't reach references/rename tables; binder_where (driver/src/live.rs) takes the last typed use when uses disagree, so a clash wins silently (SW-6491 findings)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6495",
       "labels": [
@@ -51625,10 +51625,13 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "11 Dec 00:41: overnight Sonnet lane (est. 40 min).",
+      "body": "11 Dec 00:41: overnight Sonnet lane (est. 40 min).\n\nlocal_types/local_unfolded keyed (file, start, end) with use_span shortening like the walk; cache FORMAT 58→59; % names never reach refs/rename/highlight; binder_where prefers the binder's own typed ref, debug-asserts agreement (or-pattern tests pass in debug). Test a_made_up_node_at_a_variables_start_does_not_take_its_type (no new colliding shape found). Verifier: guards 62/62, LSP+cache 48/48. Model result: Sonnet, worked, 16+22 min (est. 40)",
       "created": "2026-12-10",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "2985261e4",
+        "29bb3bdc4"
+      ]
     },
     {
       "id": 6496,
