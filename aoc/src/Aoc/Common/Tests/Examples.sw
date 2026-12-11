@@ -3,7 +3,7 @@
 
 namespace Aoc.Common.Tests
 import Aoc.Common (..)
-import Std (Fail, List, Parse)
+import Std (Fail, Parse)
 
 --| One range read from `text`.
 def parsed (text: Text): Result Range Text := Fail.toResult (() => Parse.line text range)

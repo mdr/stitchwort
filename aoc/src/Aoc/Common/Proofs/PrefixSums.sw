@@ -5,7 +5,7 @@
 
 namespace Aoc.Common.Proofs
 import Aoc.Common (..)
-import Std (Bool, Eq, List, Map, Nat, Void)
+import Std (Eq, List, Map, Nat)
 
 --| Row r of the table, entry c: the entry of `above`, plus entry c of each of
 --| the first r rows of sums.

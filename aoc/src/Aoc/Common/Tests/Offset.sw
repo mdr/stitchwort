@@ -3,7 +3,7 @@
 
 namespace Aoc.Common.Tests
 import Aoc.Common (..)
-import Std (Int, List, Option)
+import Std (Int, Option)
 
 def by (rows columns: Int): Offset := { rows, columns }
 

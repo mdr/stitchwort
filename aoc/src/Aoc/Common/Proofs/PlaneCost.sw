@@ -5,7 +5,7 @@
 
 namespace Aoc.Common.Proofs
 import Aoc.Common (Coords, Frame)
-import Std (Int, Nat)
+import Std (Int)
 
 theorem coordsMinusTimeAtMost ∀ (coords other: Coords f): Coords.minus.time coords other ≤ 23 :=
   arithmetic [

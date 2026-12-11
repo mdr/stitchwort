@@ -5,7 +5,7 @@
 
 namespace Aoc.Common.Proofs
 import Aoc.Common (..)
-import Std (Bool, DecEq, Decidable, Eq, Exists, Iff, List, Nat, Option, Void)
+import Std (Bool, DecEq, Eq, Exists, List, Nat, Option)
 
 -- Turning
 

@@ -4,7 +4,7 @@
 
 namespace Aoc.Common.Proofs
 import Aoc.Common (..)
-import Std (Bool, Eq, List, Nat, Ordering, Void)
+import Std (Bool, Eq, List, Nat, Ordering)
 
 --| Which ids from `from` to `to` lie in the run `List.rangeFrom (to + 1 - from) from`.
 

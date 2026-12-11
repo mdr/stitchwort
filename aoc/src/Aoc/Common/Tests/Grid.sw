@@ -3,7 +3,7 @@
 
 namespace Aoc.Common.Tests
 import Aoc.Common (..)
-import Std (Fail, Graph, List, Map, Option, Parse)
+import Std (Fail, List, Option)
 import Std.Parse (digit)
 
 def at (row column: Nat): Position := { row, column }

@@ -5,7 +5,7 @@
 
 namespace Aoc.Common.Proofs
 import Aoc.Common (..)
-import Std (Array, Bool, DecEq, Eq, Exists, Fin, Iff, List, Nat, Option, Void)
+import Std (Array, Bool, DecEq, Eq, Exists, List, Nat, Option)
 
 -- Rows of cells
 

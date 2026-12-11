@@ -4,7 +4,7 @@
 
 namespace Aoc.Common.Tests
 import Aoc.Common (..)
-import Std (Int, List, NonEmptyList, Option)
+import Std (Int, NonEmptyList, Option)
 
 def up (x y: Int): Coords YUp := { x, y }
 

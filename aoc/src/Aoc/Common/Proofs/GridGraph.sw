@@ -6,7 +6,7 @@
 
 namespace Aoc.Common.Proofs
 import Aoc.Common (..)
-import Std (Bool, DecEq, Eq, Exists, Graph, List, Nat, Option, Void)
+import Std (Bool, DecEq, Eq, Exists, Graph, List, Nat, Option)
 
 --| Whether a position can be entered...
 def canEnter (enter: Position → Option Nat) (position: Position): Bool := (enter position).isSome

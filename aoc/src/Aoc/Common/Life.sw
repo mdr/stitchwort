@@ -7,7 +7,7 @@
 --| `Aoc.Common.Proofs` (Proofs/Life.sw).
 
 namespace Aoc.Common
-import Std (Bag, Bool, List, Map, Nat, Ord, Set)
+import Std (Bool, List, Map, Nat, Ord, Set)
 
 --| For each cell next to a live one, how many live cells it neighbours.
 def lifeCounts [auto ord: Ord c] (neighbours: c → List c) (alive: Set c): Map c Nat :=

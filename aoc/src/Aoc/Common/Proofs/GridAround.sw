@@ -5,7 +5,7 @@
 
 namespace Aoc.Common.Proofs
 import Aoc.Common (..)
-import Std (Bool, Eq, List, Nat, Option, Void)
+import Std (Bool, Eq, List, Nat, Option)
 
 --| How many of the cells around `at` pass `keep`, looked up position by
 --| position, is how many cells touching `at` pass it.
