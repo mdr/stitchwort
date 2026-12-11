@@ -45230,15 +45230,18 @@
     {
       "id": 6121,
       "title": "L-PROOF-CHAIN fires on nested Iff.trans, but calc can't chain ↔ (E-PARSE: expected =, <=, <, >= or > after _). Either let calc take ↔ steps (AoC session's preference; user-visible syntax) or don't fire on Iff.trans. Repro: aoc/src/Aoc/Year2026/Day05/Proofs/Part1.sw",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6121",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From the AoC session, 5 Dec. Opus if calc gains ↔ (syntax + formatter sync); Sonnet if the lint narrows.\n\nMatt, 11 Dec: 'maybe calc should be able to chain' ↔. Lane started 08:49 on Opus: calc takes ↔ steps; L-PROOF-CHAIN keeps firing on nested Iff.trans. Expected: 40 min.",
+      "body": "From the AoC session, 5 Dec. Opus if calc gains ↔ (syntax + formatter sync); Sonnet if the lint narrows.\n\nMatt, 11 Dec: 'maybe calc should be able to chain' ↔. Lane started 08:49 on Opus: calc takes ↔ steps; L-PROOF-CHAIN keeps firing on nested Iff.trans. Expected: 40 min.\n\nMerged 11 Dec (fa51f02ff): calc chains ↔ (and <->); = mixes with ↔ between propositions; ↔ with </≤ is E-CALC-RELATION. D4037 (unbracketed comparisons in ↔ steps) on the page. Model result: Opus, worked, 56 min (est. 40).",
       "created": "2026-12-05",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "05523db1d",
+        "fa51f02ff"
+      ]
     },
     {
       "id": 6122,
