@@ -429,7 +429,6 @@ def rewriteRulesOf (self: Goal → {Parse Item} Expr) (outer: Modes) (repeatedly
 --| `<-`, written as `<` and `-` with nothing between.
 def reverseAhead (modes: Modes): {Parse Item} Bool := reverseOn modes (modes.at Lt) left()
 
-@[allow "matches"] -- the `matches` form gives a `Bool`, but the result is a `{Parse Item} Bool` (E-TYPE-MISMATCH)
 def reverseOn (modes: Modes) (less: Bool): List Item → {Parse Item} Bool
   | [_, minus, .._] => if less then reverseMinus minus.glued (modes.peekAt 1) else False
   | _ => False
