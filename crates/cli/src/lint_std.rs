@@ -142,7 +142,11 @@ fn list(targets: &[String], args: &Args) -> ExitCode {
         }
         if let Some(path) = args.old_terms {
             match read(path) {
-                Ok(old) => listing["convertible"] = json!(std_terms::judge(&session, &old)),
+                Ok(old) => {
+                    let (convertible, ran_out) = std_terms::judge(&session, &old);
+                    listing["convertible"] = json!(convertible);
+                    listing["ran_out"] = json!(ran_out);
+                }
                 Err(e) => {
                     eprintln!("error: {e}");
                     super::discard(session);
@@ -251,6 +255,11 @@ struct StdHost {
     kept: PathBuf,
     targets: Vec<String>,
     found: Found,
+    /// The library's own source folder, where a kept round's files are
+    /// written as it ends (unless `--dry-run`), so a stopped run keeps its
+    /// work.
+    root: PathBuf,
+    write: bool,
 }
 
 impl StdHost {
@@ -273,7 +282,7 @@ impl StdHost {
         let Ok(()) = std::fs::create_dir_all(&scratch) else {
             return;
         };
-        let verdicts = (|| -> Result<BTreeMap<String, bool>, String> {
+        let (verdicts, ran_out) = (|| -> Result<(BTreeMap<String, bool>, Vec<String>), String> {
             let wanted = scratch.join("names.json");
             std::fs::write(&wanted, json!(names).to_string()).map_err(|e| e.to_string())?;
             let old = listing_of(&self.kept, &self.targets, &[("--terms-of", &wanted)])?;
@@ -284,11 +293,23 @@ impl StdHost {
             )
             .map_err(|e| e.to_string())?;
             let judged = listing_of(&self.copy, &self.targets, &[("--old-terms", &old_file)])?;
-            serde_json::from_value(judged.get("convertible").cloned().unwrap_or(Value::Null))
-                .map_err(|e| e.to_string())
+            let verdicts =
+                serde_json::from_value(judged.get("convertible").cloned().unwrap_or(Value::Null))
+                    .map_err(|e| e.to_string())?;
+            let ran_out =
+                serde_json::from_value(judged.get("ran_out").cloned().unwrap_or(json!([])))
+                    .map_err(|e| e.to_string())?;
+            Ok((verdicts, ran_out))
         })()
         .unwrap_or_default();
         let _ = std::fs::remove_dir_all(&scratch);
+        // A comparison that ran out of steps is undecided, as on a project's
+        // trial (SW-5219), not "isn't convertible".
+        for c in &mut diff.changed {
+            if ran_out.contains(&c.name) {
+                c.undecided = true;
+            }
+        }
         diff.changed
             .retain(|c| c.undecided || !verdicts.get(&c.name).copied().unwrap_or(false));
     }
@@ -439,12 +460,56 @@ impl FixHost for StdHost {
         }
     }
 
+    fn kept_files(&mut self, files: &[(String, String)]) -> Result<(), FixError> {
+        if !self.write {
+            return Ok(());
+        }
+        for (path, text) in files {
+            let full = self.root.join(path);
+            std::fs::write(&full, text).map_err(|e| {
+                FixError::Refused(vec![format!("can't write {}: {e}", full.display())])
+            })?;
+            eprintln!("  wrote {path}");
+        }
+        Ok(())
+    }
+
     fn restore(&mut self, (before, _, _): Self::Attempt) -> Result<(), FixError> {
         for (path, old) in before {
             std::fs::write(self.copy.join(&path), old)
                 .map_err(|e| FixError::Refused(vec![format!("can't write the copy: {e}")]))?;
         }
         Ok(())
+    }
+}
+
+/// A target written as the path of a file that exists, read as the library
+/// file it is: `Set/Operators.sw`, relative to the library's source folder
+/// `root` (SW-5405). A path that exists but is outside `root` is refused,
+/// where it would otherwise be looked for in the library and not found; a
+/// name that isn't a file here is left to be read as the library's.
+fn library_relative(target: &str, root: &Path) -> Result<Option<String>, String> {
+    let path = Path::new(target);
+    if !target.ends_with(".sw") || !path.is_file() {
+        return Ok(None);
+    }
+    let canonical = path
+        .canonicalize()
+        .map_err(|e| format!("can't read {target}: {e}"))?;
+    let root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
+    match canonical.strip_prefix(&root) {
+        Ok(relative) => Ok(Some(
+            relative
+                .components()
+                .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+                .join("/"),
+        )),
+        Err(_) => Err(format!(
+            "{target} is not a file of the library ({}): `lint --std` fixes the library's \
+             files; to fix a project's file, leave out `--std`",
+            root.display()
+        )),
     }
 }
 
@@ -461,6 +526,15 @@ fn fix(args: &Args, targets: &[String]) -> ExitCode {
     else {
         return refused("can't find the library's source: give --std-root".to_string());
     };
+    let mut targets = targets.to_vec();
+    for target in &mut targets {
+        match library_relative(target, &root) {
+            Ok(Some(relative)) => *target = relative,
+            Ok(None) => {}
+            Err(message) => return refused(message),
+        }
+    }
+    let targets = &targets[..];
     let copy = std::env::temp_dir().join(format!("stitchwort-lint-std-{}", std::process::id()));
     let kept = copy.with_extension("kept");
     let remove_copies = || {
@@ -486,6 +560,8 @@ fn fix(args: &Args, targets: &[String]) -> ExitCode {
         kept: kept.clone(),
         targets: targets.to_vec(),
         found,
+        root: root.clone(),
+        write: !args.dry_run,
     };
     let result = lint_fix::fix_host(&mut host, selection, &|host: &StdHost| -> Vec<Candidate> {
         lint_fix::candidates_from(
@@ -501,15 +577,7 @@ fn fix(args: &Args, targets: &[String]) -> ExitCode {
         Err(FixError::Cancelled) => return refused("the check was cancelled".to_string()),
     };
     let clean = report.clean();
-    let write = clean && !args.dry_run;
-    if write {
-        for (path, text) in &report.after {
-            let full = root.join(path);
-            if let Err(e) = std::fs::write(&full, text) {
-                return refused(format!("can't write {}: {e}", full.display()));
-            }
-        }
-    }
+    let write = !args.dry_run && !report.after.is_empty();
     lint_cmd::print_report(args.json, args.dry_run, &report, write);
     ExitCode::from(if clean { 0 } else { 1 })
 }

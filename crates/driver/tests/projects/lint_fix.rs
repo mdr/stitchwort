@@ -340,6 +340,43 @@ fn a_fix_its_trial_refuses_is_left_out_and_reported() {
     })
 }
 
+/// SW-5264: lines reported are those of the file as the run found it, also
+/// for a fix found, applied or refused in a text an earlier round changed.
+#[test]
+fn lines_are_reported_against_the_file_the_run_found() {
+    run(|| {
+        let mut live = project(&[("src/numbers.sw", NUMBERS)], CONFIG);
+        // The same-term fix adds a line above everything else; the
+        // convertible one, tried in a later round, changes `other`'s value
+        // and is refused.
+        let imports = rewrite(
+            "test-same",
+            FixClass::SameTerm,
+            "src/numbers.sw",
+            "import Std (Nat, Eq)",
+            "import Std (Nat)\nimport Std (Eq)",
+        );
+        let value = rewrite(
+            "test-convertible",
+            FixClass::Convertible,
+            "src/numbers.sw",
+            ":= 7",
+            ":= 8",
+        );
+        let find = move |live: &LiveProject| [imports(live), value(live)].concat();
+        let report = lint_fix::fix_with(&mut live, Selection::Unasked, &find).expect("fixed");
+        let lines = |fixes: &[lint_fix::Fixed]| -> Vec<(&'static str, u32)> {
+            fixes.iter().map(|f| (f.lint, f.line)).collect()
+        };
+        assert_eq!(lines(&report.applied), [("test-same", 3)], "{report:?}");
+        assert_eq!(
+            lines(&report.refused),
+            [("test-convertible", 9)],
+            "{report:?}"
+        );
+    })
+}
+
 #[test]
 fn a_proved_equal_fix_is_applied_only_when_its_lint_is_named() {
     run(|| {
@@ -844,6 +881,41 @@ fn a_convertible_fix_never_runs_what_uses_its_declaration() {
                 "Keys.spin.induct"
             ]
         );
+    })
+}
+
+const LONG: &str = "\
+namespace Long
+
+import Std (Nat)
+
+def slow (n: Nat): Nat := match n with
+  | 0 => 0
+  | Succ k => slow k + 1
+
+def answer: Nat := slow 1000000000
+";
+
+#[test]
+fn a_convertible_comparison_that_runs_out_of_steps_says_so() {
+    run(|| {
+        // The new body is `slow 999999999 + 1`: the same number, but only
+        // by running a billion steps, which the comparison's limits cut
+        // short (SW-5219). That is not "isn't convertible".
+        let mut live = project(&[("src/long.sw", LONG)], CONFIG);
+        let find = rewrite(
+            "test-convertible",
+            FixClass::Convertible,
+            "src/long.sw",
+            "slow 1000000000",
+            "slow 999999999 + 1",
+        );
+        let report = lint_fix::fix_with(&mut live, Selection::Unasked, &find).expect("fixed");
+        assert!(report.applied.is_empty(), "{report:?}");
+        let reasons: Vec<&str> = report.refused.iter().map(|f| f.reason.as_str()).collect();
+        assert_eq!(reasons.len(), 1, "{report:?}");
+        assert!(reasons[0].contains("ran out of steps"), "{reasons:?}");
+        assert!(!reasons[0].contains("isn't convertible"), "{reasons:?}");
     })
 }
 
