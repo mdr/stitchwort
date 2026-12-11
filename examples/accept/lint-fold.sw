@@ -60,3 +60,9 @@ def howMany: List Nat → Nat
 def howManyAgain: List Nat → Nat
   | [] => 0
   | [_, ..rest] => Succ (howManyAgain rest)
+
+-- A parameter the `[]` arm ignores (`_`, as `L-UNUSED-PATTERN` asks) is
+-- still the one the step passes on: a right fold.
+def joinMap: (xs: List Nat) → (f: Nat → List Nat) → List Nat
+  | [], _ => []
+  | [x, ..xs], f => List.append (f x) (joinMap xs f)
