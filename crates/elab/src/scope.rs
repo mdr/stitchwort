@@ -1077,7 +1077,7 @@ impl Scope {
     /// declares it, whatever the reader sees: for an error's suggestions.
     #[track_caller]
     pub(crate) fn all_extensions_of(&self, target: &str) -> Vec<(&String, &str)> {
-        reads::note_scan();
+        reads::note_scan_for_diagnostic();
         (self.extensions.get(target).into_iter().flatten())
             .filter_map(|k| Some((k, self.extended.get(k.as_str())?.1.as_str())))
             .collect()
@@ -2602,7 +2602,7 @@ impl Elaborator {
     /// suggestion. The closest, then alphabetically, when several. Only
     /// called on the error path.
     fn nearest_visible_name(&self, written: &str, locals: &[String]) -> Option<String> {
-        let visible = self.short_names_visible();
+        let visible = reads::for_diagnostic(|| self.short_names_visible());
         let mut near: Vec<(usize, &str)> = locals
             .iter()
             .map(String::as_str)
@@ -2884,6 +2884,12 @@ impl Elaborator {
 
     /// [`Self::unknown`], with what the call site tells about the name.
     fn unknown_in_call(&self, name: &ast::Name, call: CallSite) -> Diagnostic {
+        // Often built by a lookup that is only a guess and thrown away: its
+        // scans for suggestions count only if the error is reported.
+        reads::for_diagnostic(|| self.unknown_in_call_worded(name, call))
+    }
+
+    fn unknown_in_call_worded(&self, name: &ast::Name, call: CallSite) -> Diagnostic {
         let CallSite { argc, proof } = call;
         if let Resolved::Found { global, key, .. } = self.resolve_any(&name.text)
             && !self.unit.loading_prelude

@@ -2035,6 +2035,18 @@ fn unknown_member(
     tried: &[TyHead],
     receiver_ty: Ty,
 ) -> Diagnostic {
+    // A blocked lookup carries it until the receiver's type is settled, and
+    // then drops it: its scans count only if it is reported.
+    crate::reads::for_diagnostic(|| unknown_member_worded(cx, recv, field, tried, receiver_ty))
+}
+
+fn unknown_member_worded(
+    cx: &Ctx,
+    recv: &Expr,
+    field: &AstName,
+    tried: &[TyHead],
+    receiver_ty: Ty,
+) -> Diagnostic {
     let g = cx.g();
     let last = *tried.last().expect("a head was tried");
     let ns = namespace(cx, last);

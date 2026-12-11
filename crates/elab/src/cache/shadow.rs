@@ -649,7 +649,7 @@ impl Elaborator {
         if !checked || self.options.verify_cache || self.kernel.machine.budget.cancelled() {
             return None;
         }
-        let list = match self.shadow_list(&pending, kernel, recorded) {
+        let list = match self.shadow_list(&pending, kernel, recorded, !diagnostics.is_empty()) {
             Ok(list) => list,
             Err(why) => {
                 self.session.cache_stats.shadow_holes += 1;
@@ -689,9 +689,15 @@ impl Elaborator {
         &self,
         pending: &ShadowPending,
         kernel: stitchwort_core::env::Reads,
-        recorded: Reads,
+        mut recorded: Reads,
+        reported: bool,
     ) -> Result<Vec<(Ask, Key)>, String> {
         let (base, base_datas) = pending.base;
+        // A scan made to word a diagnostic matters when one was reported
+        // (its wording is part of the result), not when it was thrown away.
+        if reported {
+            recorded.scanned = recorded.scanned.or(recorded.diagnostic_scanned);
+        }
         let mut asked: BTreeMap<Ask, Key> = recorded.asked.into_iter().collect();
         // Noted where the reader can't answer it: answered now.
         if let Some(answer) = asked.get_mut(&Ask::AbstractHomes) {
