@@ -51931,8 +51931,8 @@
     },
     {
       "id": 6509,
-      "title": "Parser: a parenthesised lambda's span stops inside its brackets, so hints underlining a call with a lambda argument end short (SW-5449 patched L-COMPREHENSION with with_closing_bracket); give the bracketed expression its own span and drop the patch",
-      "status": "doing",
+      "title": "[Opus] Spans: a call ending in a bracketed lambda stops before the ')' (AST drops parens, App has no span); design a bracketed-end marker on Lam/TypedLam or a span on App, then drop with_closing_bracket",
+      "status": "backlog",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6509",
       "labels": [
@@ -51940,7 +51940,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5258 (11 Dec 2026). Touches many snapshots and fix ranges.\n\nLane started 12:55 11 Dec on Sonnet. Expected: 40 min.",
+      "body": "From SW-5258 (11 Dec 2026). Touches many snapshots and fix ranges.\n\nLane started 12:55 11 Dec on Sonnet. Expected: 40 min.\n\n11 Dec Sonnet lane stopped, no fix (30 min): AST drops parens; Expr::App has no span; widening a Lam's stored span breaks fixes/lints (start can't move: SW-6514), clamping breaks std. Real fix needs a design: a bracketed-end marker on Lam/TypedLam or a span on App (~120+ sites). Attempt patch in session scratch (not kept). Next: Opus, design then implement; low impact (underline one char short). Model result: Sonnet, failed (needs design), 30 min (est. 40).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
