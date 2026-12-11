@@ -31830,17 +31830,17 @@
     {
       "id": 5280,
       "title": "Local function helpers aren't in the elaborator's lifted record, so lint --fix refuses any fix inside a local function; record them so they can be compared by terms",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5280",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5263 (Opus, 30 Nov 2026).",
+      "body": "From SW-5263 (Opus, 30 Nov 2026).\n\nLane started 17:27 11 Dec on Sonnet. Expected: 40 min.",
       "created": "2026-11-30",
-      "updated": "2026-11-30",
+      "updated": "2026-12-11",
       "commits": []
     },
     {
