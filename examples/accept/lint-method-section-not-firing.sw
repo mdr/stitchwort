@@ -30,3 +30,10 @@ def inside (people: List Person): List Person := people.filter (p => !(p.age == 
 def allowed (people: List Person): List Text := people.map (p => p.name)
 
 def section (people: List Person): List Text := people.map .name
+
+-- A comprehension lowers to a lambda over its generator's pattern: code the
+-- reader didn't write as a lambda, so it is no method section even when the
+-- item is a dot chain on the generator's variable.
+def comprehension (people: List Person): List Text := [for p in people => p.name]
+
+def comprehensionFilter (people: List Person): List Text := [for p in people, if 18 <= p.age => p.name]

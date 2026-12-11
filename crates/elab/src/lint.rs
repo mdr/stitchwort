@@ -3645,6 +3645,11 @@ pub fn method_section_of(expr: &Expr) -> Option<(Vec<&str>, bool)> {
     if param.text == "_" || param.text.starts_with('%') {
         return None;
     }
+    // A written lambda starts at its parameter; one a comprehension lowers to
+    // spans the whole `[for …]`, code nobody wrote as a lambda.
+    if expr.span().start != param.span.start {
+        return None;
+    }
     // The leftmost operand: past the operators, then the arguments.
     let mut operand: &Expr = body;
     let mut more = false;
