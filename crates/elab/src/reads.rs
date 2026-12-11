@@ -173,6 +173,12 @@ pub(crate) struct Reads {
     pub(crate) instances: Vec<(DataId, DataId)>,
     /// Where the first scan was, if one was made.
     pub(crate) scanned: Option<&'static std::panic::Location<'static>>,
+    /// Where the first scan made while wording a diagnostic was
+    /// ([`for_diagnostic`]): it counts as a scan only if the component
+    /// reports a diagnostic, since one that is built and thrown away (a
+    /// speculative lookup that failed) leaves what the component makes as
+    /// it was.
+    pub(crate) diagnostic_scanned: Option<&'static std::panic::Location<'static>>,
     /// Which recording this is, unique in the thread ([`recording`]).
     id: u64,
 }
@@ -180,6 +186,8 @@ pub(crate) struct Reads {
 thread_local! {
     static READS: RefCell<Option<Reads>> = const { RefCell::new(None) };
     static RECORDINGS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// How many [`for_diagnostic`] calls are running.
+    static WORDING: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
 /// Starts a recording, replacing any.
@@ -285,15 +293,49 @@ pub(crate) fn note_instance(key: (DataId, DataId)) {
     });
 }
 
-/// Records a scan (S): the coarse question.
+/// Records a scan (S): the coarse question. While a diagnostic is being
+/// worded ([`for_diagnostic`]) it goes to [`Reads::diagnostic_scanned`]
+/// instead.
 #[track_caller]
 pub(crate) fn note_scan() {
     let at = std::panic::Location::caller();
+    let wording = WORDING.with(|w| w.get() > 0);
     READS.with(|r| {
         if let Some(reads) = r.borrow_mut().as_mut() {
-            reads.scanned.get_or_insert(at);
+            if wording {
+                reads.diagnostic_scanned.get_or_insert(at);
+            } else {
+                reads.scanned.get_or_insert(at);
+            }
         }
     });
+}
+
+/// A scan made only to word a diagnostic: as [`note_scan`] inside
+/// [`for_diagnostic`].
+#[track_caller]
+pub(crate) fn note_scan_for_diagnostic() {
+    let at = std::panic::Location::caller();
+    READS.with(|r| {
+        if let Some(reads) = r.borrow_mut().as_mut() {
+            reads.diagnostic_scanned.get_or_insert(at);
+        }
+    });
+}
+
+/// `f`'s result, where `f` only words a diagnostic (suggestions, notes
+/// from a scan of the names in scope): the scans it makes are kept apart,
+/// and count only if the component reports a diagnostic. A diagnostic
+/// that is built and discarded, such as the error of a constructor lookup
+/// that was only a guess, would otherwise make the component's cached
+/// entry miss on any edit (SW-6476, SW-6489). Reads that decide what is
+/// accepted must not be made inside `f`; the exact reads (`Ask::Key` and
+/// the like) are recorded as usual.
+pub(crate) fn for_diagnostic<T>(f: impl FnOnce() -> T) -> T {
+    WORDING.with(|w| w.set(w.get() + 1));
+    let result = f();
+    WORDING.with(|w| w.set(w.get() - 1));
+    result
 }
 
 /// A hash of `parts`, each length-prefixed.
@@ -335,5 +377,30 @@ mod tests {
         );
         assert!(reads.scanned.is_some());
         assert!(!on());
+    }
+
+    #[test]
+    fn scans_that_word_a_diagnostic_are_kept_apart() {
+        start();
+        for_diagnostic(|| {
+            note_scan();
+            for_diagnostic(note_scan);
+        });
+        note_scan_for_diagnostic();
+        let reads = take().expect("recording");
+        assert!(
+            reads.scanned.is_none(),
+            "a diagnostic that may be thrown away records no scan"
+        );
+        assert!(reads.diagnostic_scanned.is_some());
+        start();
+        for_diagnostic(|| ());
+        note_scan();
+        let reads = take().expect("recording");
+        assert!(
+            reads.scanned.is_some(),
+            "the nesting ended with the closure"
+        );
+        assert!(reads.diagnostic_scanned.is_none());
     }
 }
