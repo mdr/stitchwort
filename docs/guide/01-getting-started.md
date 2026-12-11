@@ -173,11 +173,11 @@ Inside a project, commands take namespaces and full names instead of files, and 
 stitchwort check                       # the whole project
 stitchwort check --only Shop.Proofs.total   # one theorem and what it uses (chapter 10)
 stitchwort test Shop                   # Shop's tests, those of namespaces under it, and of what they use
-stitchwort run Shop.Report.main        # a function, by its full name
+stitchwort run Shop.Report.main        # a function, by its full name (any name, not only main)
 stitchwort fmt                         # format every source file
 ```
 
-Running a function checks only its namespace and what it depends on. That's why tests and proofs usually live in namespaces of their own (`Shop.Tests`, `Aoc.Year2025.Day01.Proofs`): `stitchwort run` doesn't have to check them.
+`run` and `build` take any function whose type is `() → ()` with abilities among `IO`, `Fail`, `Files` and `Partial`, whatever its name; `main` is only the one a file's `run` looks for. Running a function checks only its namespace and what it depends on. That's why tests and proofs usually live in namespaces of their own (`Shop.Tests`, `Aoc.Year2025.Day01.Proofs`): `stitchwort run` doesn't have to check them.
 
 ## The playground
 
