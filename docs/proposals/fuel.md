@@ -322,11 +322,20 @@ few false positives [inferred]:
   definition;
 - its `Zero` arm neither fails nor returns `None`/`Err`, i.e. its result
   type is not `Option`/`Result`/`{Fail}`, or its `Zero` arm is a value
-  of the answer's own type.
+  of the answer's own type;
+- some counting arm can stop early (an `if`, a `match` or a guard).
+  Without that the literal is a repeat count, not a cap: 2024 day 10's
+  `pathsOf map 9` and `Random.xorBits 64` run the full count by design.
 
-On today's tree it would flag `Float.Model.isqrtFrom` and the bench's
-`digitsFrom`, and also `Float.Model.pow2From 16` and `bitLengthSlow 16`
-(correct, with proofs) and `Random.xorBits 64` (the fuel is the spec). Of
+Only calls in the same namespace are seen; a call from another namespace
+isn't. (Built as SW-5970, 11 Dec 2026; see `docs/codes/L-ARBITRARY-FUEL.md`.)
+
+Sweeping the built lint over the tree [measured], it fired only on
+`Float.Model.pow2From`, which is allowed with the reason `pow2FromPow` (its
+proof). `isqrtFrom` was already fixed (SW-5964). `bitLengthSlow 16` does not
+fire, since `bitLengthBy` calls it with a computed fuel; `Random.xorBits 64`
+does not, since nothing in it stops early. The first draft of this
+section expected both to fire [inferred]. Of
 the AoC worst cases it would miss those whose fuel is computed (2024
 day 17, 2020 day 20, 2024 day 15): those need review, not a lint. The
 false positives would be silenced by an attribute, or by the lint
@@ -351,7 +360,9 @@ than a fix. Alongside it, the `E-TERMINATION` note should offer
    a failure distinct from a wall. Done (SW-6118): the day searches with
    `InfiniteGraph.reachableAtMost`, and `pushCellsFound` proves the bound.
 6. **E-TERMINATION note and proving guide** (§3), plus a line in the
-   guide's recursion chapter giving these rules.
+   guide's recursion chapter giving these rules. Done (SW-5963, 4 Dec):
+   the note offers `decreasing` first and no longer says "or returning a
+   default".
 7. **The loop kit, SW-2147, then SW-2149** (2020 day 11, 2021 day 11):
    already designed; it makes rule 3 cheap to follow.
 8. **(b) cleanups for readability:** `Nat.digitsOnto`, `Map.Tree.buildFuel`,
@@ -360,7 +371,7 @@ than a fix. Alongside it, the `E-TERMINATION` note should offer
    `Nat.divFuel`: `arithmetic` reads `/` through it.
 9. **2020 day 19:** check `rules.productive` in `main` (`Fail` if not),
    so the fuel proof's premise holds for real input.
-10. **The lint** (§4.3), if D?b is yes.
+10. **The lint** (§4.3) (done, SW-5970, 11 Dec).
 
 ## 5. Other systems (short)
 
