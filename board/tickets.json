@@ -52074,15 +52074,15 @@
     {
       "id": 6518,
       "title": "Sweep std core's 124 hints now that lint --std lists them (SW-6440): 90 L-UNUSED-PATTERN, 6 L-FOLD (List.reverseOnto, List.append: allow where kept recursive for proofs), 5 L-METHOD-SECTION, 4 L-MATCH-LAMBDA, 3 L-MEMBERSHIP, 2 L-COMPOSE, by hand (--fix skips core), checking the prelude hash snapshot and native pins",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6518",
       "labels": [
         "kind:cleanup",
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "From SW-6440 (11 Dec 2026).",
+      "body": "From SW-6440 (11 Dec 2026).\n\nLane started 11:25 11 Dec on Sonnet. Expected: 45 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
