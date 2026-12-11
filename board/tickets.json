@@ -53503,7 +53503,7 @@
     {
       "id": 6597,
       "title": "Docs: run (and build, --profile) take any function by full name whose type is () → {IO, Fail, Files, Partial} () or less, not only main: say so in run --help and guide ch. 1/11, with the per-part entry point pattern (def runPart1 (): {IO, Fail} () that parses and calls solvePart1) for profiling one part",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6597",
       "labels": [
@@ -53511,10 +53511,12 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "From the AoC 2018 session 11 Dec 2026: it wrote a throwaway namespace with its own main to profile one part; run already accepts e.g. Day09.runPart1 (E-RUN-TYPE names the allowed types).\n\nLane started 22:54 11 Dec on Sonnet. Expected: 15 min.",
+      "body": "From the AoC 2018 session 11 Dec 2026: it wrote a throwaway namespace with its own main to profile one part; run already accepts e.g. Day09.runPart1 (E-RUN-TYPE names the allowed types).\n\nLane started 22:54 11 Dec on Sonnet. Expected: 15 min.\n\nMerged 11 Dec: run/build help and guide ch. 1 and 11 say any () → () function with IO/Fail/Files/Partial runs by full name; 'Profiling one part' passage with runPart1. Model result: Sonnet, worked, 5 min (est. 15).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "f190646bd"
+      ]
     },
     {
       "id": 6598,
