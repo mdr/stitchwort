@@ -52129,15 +52129,15 @@
     {
       "id": 6521,
       "title": "L-METHOD-SECTION says its fix is 'the same term', but .right/.left/.impossible sections elaborate to another term than the lambda (moved Bool.andReads, Bool.orReadsFalse, Void.dec pinned hashes in SW-6518): make the section elaborate to the lambda's term, or reword the note and fix class; also allow isn't accepted on an instance (Void.dec's hint can't be silenced)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6521",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6518 (11 Dec 2026). Repro: in std/core/Decidable.sw, Void.dec's complete = none => none.impossible written as .impossible moves Std.Void.dec's hash.",
+      "body": "From SW-6518 (11 Dec 2026). Repro: in std/core/Decidable.sw, Void.dec's complete = none => none.impossible written as .impossible moves Std.Void.dec's hash.\n\nLane started 11:32 11 Dec on Opus. Expected: 40 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
