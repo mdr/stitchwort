@@ -46,6 +46,36 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 11 Dec 2026
 
+### SW-6524: a check cache write no longer lists the whole folder; tools/fmt's `Syntax` checks cold in 78 s, not over an hour
+
+- **Problem.** `stitchwort lint Syntax` in `tools/fmt` ran past 11 min
+  without finishing (SW-5970), and a cold `check` of the project took about
+  28 min (SW-6511), while an AoC day lints in about 40 s.
+- **Measured.** `lint` is `check` with lints printed: same route, same
+  cache (a warm `check Syntax` then `lint Syntax`: 1.1 s). The worktree's
+  cache, cloned from main's, held 119,677 entries in `check/` (seven
+  builds' worth, about 17,000 each). A cold `check Syntax` (a new build, so
+  every entry a miss), `STITCHWORT_JOBS=2`, release: unfinished at 5 min
+  45 s, having written about 650 of the run's 11,900 entries (1.9 a
+  second). `sample` of the worker thread: 2,749 of 2,761 samples under
+  `CheckCache::write`, in `evict`'s `read_dir` of the whole folder (a
+  `getdirentries` pass over 120,000 names, then their paths) after every
+  entry written. At that rate the run would take about 100 min; elaboration
+  itself was under 1% of the samples.
+- **Change.** Only a run's first write lists the folder (its sweep of
+  other builds' old entries and stale temporary files needs the whole
+  listing). It notes this build's entries in a sorted set, which the run's
+  own writes and deletions keep up to date, and later writes find their
+  unit's older entries there by prefix. An entry another process writes
+  during the run is missed until a later run's sweep: a few more files for
+  a while, never a wrong hit, since entries are read by key. Names, hashes,
+  what is kept and check results are unchanged.
+- **After** (same cache, now 132,000 entries, new build): cold `check
+  Syntax` 77.7 s, 1.5 GB peak; cold `check Fmt` (Syntax replayed) 23.1 s,
+  2.0 GB; warm `lint Syntax` 1.1 s, warm `lint Fmt` 1.3 s. For comparison,
+  a cold `lint Syntax` in an empty cache folder: 69.6 s, 1.5 GB, so the big
+  folder now costs about 8 s, not most of the run.
+
 ### SW-6508: profile `lint --fix` on a project; a trial's fill ahead counts the namespaces its edits re-elaborate
 
 - **Problem.** `lint --fix` over all of `aoc/` ran past 60 min on 30 Nov

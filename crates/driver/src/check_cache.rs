@@ -64,6 +64,15 @@ pub struct CheckCache {
     salt: [u8; 16],
     /// Whether this run has written yet (the first write sweeps).
     written: Cell<bool>,
+    /// This build's entries in the folder, sorted, as the first write's
+    /// sweep listed them and this cache's own writes and deletions have
+    /// changed them since, so later writes find a unit's siblings without
+    /// listing the folder again (SW-6524: in a folder of 120,000 entries,
+    /// that listing was nearly all of a check's time). Entries another
+    /// process writes meanwhile are missed, so they outlive their eviction
+    /// until a later run's sweep: more files, never a wrong hit, since
+    /// entries are found by their key.
+    own_names: std::cell::RefCell<std::collections::BTreeSet<String>>,
     /// How long entries of other builds are kept.
     grace: Duration,
     /// The library's entries to read when this directory has none: the
@@ -106,6 +115,7 @@ impl CheckCache {
             listing: std::cell::RefCell::new(None),
             salt,
             written: Cell::new(false),
+            own_names: Default::default(),
             grace,
             installed: None,
             use_installed: true,
@@ -178,20 +188,72 @@ impl CheckCache {
     /// Deletes this unit's other entries for this build (all but the newest
     /// few of a proof record unit's: [`entries_kept`]), and on the first
     /// write of a run, other builds' entries older than [`GRACE`] and
-    /// temporary files left behind.
+    /// temporary files left behind. Only that first write lists the folder;
+    /// later ones find the unit's entries in [`CheckCache::own_names`].
     fn evict(&self, unit: &str, keep: &Path) {
-        let first = !self.written.replace(true);
-        let Ok(entries) = std::fs::read_dir(&self.dir) else {
-            return;
-        };
         let own = format!("{}-{}-", self.build, escaped(unit));
-        let mine = format!("{}-", self.build);
-        let now = SystemTime::now();
         let kept_per_unit = entries_kept(unit);
         // This unit's other entries for this build, with when each was
         // written or last replayed, where more than one is kept: all but
         // the newest are deleted.
         let mut siblings: Vec<(SystemTime, PathBuf)> = Vec::new();
+        if self.written.replace(true) {
+            let mut names = self.own_names.borrow_mut();
+            let found: Vec<String> = names
+                .range::<str, _>((
+                    std::ops::Bound::Included(own.as_str()),
+                    std::ops::Bound::Unbounded,
+                ))
+                .take_while(|name| name.starts_with(&own))
+                .filter(|name| keep.file_name().and_then(|k| k.to_str()) != Some(name.as_str()))
+                .cloned()
+                .collect();
+            for name in found {
+                let path = self.dir.join(&name);
+                if kept_per_unit > 1
+                    && let Ok(modified) = std::fs::metadata(&path).and_then(|m| m.modified())
+                {
+                    siblings.push((modified, path));
+                    continue;
+                }
+                let _ = std::fs::remove_file(&path);
+                names.remove(&name);
+            }
+        } else {
+            self.sweep(&own, keep, kept_per_unit, &mut siblings);
+        }
+        siblings.sort_by_key(|(modified, _)| std::cmp::Reverse(*modified));
+        let mut names = self.own_names.borrow_mut();
+        for (_, path) in siblings.into_iter().skip(kept_per_unit - 1) {
+            let _ = std::fs::remove_file(&path);
+            if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
+                names.remove(name);
+            }
+        }
+        if let Some(name) = keep.file_name().and_then(|n| n.to_str()) {
+            names.insert(name.to_string());
+        }
+    }
+
+    /// The first write's pass over the whole folder: deletes the entries
+    /// of this build's unit whose names start with `own` (all of them where
+    /// one entry is kept, else putting them in `siblings` to trim), other
+    /// builds' entries older than the grace period but for each unit's
+    /// newest, and stale temporary files; and notes this build's entries
+    /// in [`CheckCache::own_names`].
+    fn sweep(
+        &self,
+        own: &str,
+        keep: &Path,
+        kept_per_unit: usize,
+        siblings: &mut Vec<(SystemTime, PathBuf)>,
+    ) {
+        let Ok(entries) = std::fs::read_dir(&self.dir) else {
+            return;
+        };
+        let mine = format!("{}-", self.build);
+        let now = SystemTime::now();
+        let mut names = self.own_names.borrow_mut();
         // Other builds' entries past the grace period, by unit, with when
         // each was written: all but each unit's newest are deleted.
         let mut old: std::collections::BTreeMap<String, Vec<(SystemTime, PathBuf)>> =
@@ -207,18 +269,19 @@ impl CheckCache {
             if name == "header" || path == keep {
                 continue;
             }
-            if name.starts_with(&own) {
+            if name.starts_with(own) {
                 if kept_per_unit > 1
                     && let Ok(modified) = entry.metadata().and_then(|m| m.modified())
                 {
+                    names.insert(name.to_string());
                     siblings.push((modified, path));
                     continue;
                 }
                 let _ = std::fs::remove_file(&path);
                 continue;
             }
-            if !first {
-                continue;
+            if name.starts_with(&mine) {
+                names.insert(name.to_string());
             }
             let modified = entry.metadata().and_then(|m| m.modified()).ok();
             let age = modified.and_then(|t| now.duration_since(t).ok());
@@ -238,10 +301,6 @@ impl CheckCache {
                     .or_default()
                     .push((modified, path.clone()));
             }
-        }
-        siblings.sort_by_key(|(modified, _)| std::cmp::Reverse(*modified));
-        for (_, path) in siblings.into_iter().skip(kept_per_unit - 1) {
-            let _ = std::fs::remove_file(&path);
         }
         for (unit, entries) in old {
             for (modified, path) in entries {
