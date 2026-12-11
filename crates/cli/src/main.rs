@@ -703,7 +703,9 @@ enum Command {
         /// only same-term fixes are applied (and `theorem-binders`); fixes in
         /// excluded files are left alone. A plain `--fix` leaves hints
         /// alone and says how many it found and which `--fix=NAME` fixes
-        /// them. Errors left in what was checked are printed as `check`
+        /// them. Each fixed declaration is formatted, and so are the imports a
+        /// fix changed if they were formatted before. Errors left in what was
+        /// checked are printed as `check`
         /// prints them: fixes are found in each declaration that checks, not
         /// in one that doesn't. With targets, only they, the
         /// namespaces that use them and what those use are checked, so a

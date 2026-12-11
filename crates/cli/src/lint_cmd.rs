@@ -431,6 +431,9 @@ pub(super) fn print_report(
     for f in &report.skipped {
         println!("skipped {}: {}: {}", f.lint, where_(f), f.reason);
     }
+    for path in &report.header_unformatted {
+        println!("not formatted: {path}: its imports weren't formatted before the fix");
+    }
     for l in &report.leftover {
         eprintln!("unaccounted for: {l}");
     }

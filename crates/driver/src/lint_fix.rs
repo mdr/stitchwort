@@ -17,8 +17,9 @@
 //! statement means what it did) or `theorem-binders` (it keeps the
 //! statement); the editor offers the others; a file `lint: exclude:` lists is
 //! never touched; and after the edits only the declarations they touched
-//! are formatted, so a fix never leaves layout the formatter would change
-//! and never reformats code it didn't touch.
+//! are formatted, and so are the imports if a fix changed them and they
+//! were formatted before, so a fix never leaves layout the formatter would
+//! change and never reformats code it didn't touch.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -121,6 +122,9 @@ pub struct Report {
     /// The edited files' texts before and after, by path.
     pub before: BTreeMap<String, String>,
     pub after: BTreeMap<String, String>,
+    /// Files whose imports a fix changed but that were not formatted
+    /// before it: left as the fix wrote them, so the diff is the fix's alone.
+    pub header_unformatted: BTreeSet<String>,
 }
 
 impl Report {
@@ -661,6 +665,7 @@ fn fix_class<H: FixHost>(
         let mut tried: Vec<(Candidate, Located)> = Vec::new();
         let mut edits = Vec::new();
         let mut olds: BTreeMap<String, String> = BTreeMap::new();
+        let mut header_unformatted: BTreeSet<String> = BTreeSet::new();
         for (path, mut found) in by_file {
             if tried.len() >= limit {
                 break;
@@ -675,7 +680,8 @@ fn fix_class<H: FixHost>(
             }
             kept.truncate(limit - tried.len());
             let text = host.text(&path).expect("found in it");
-            let Some(new) = apply(&text, &kept, layouts[&path].as_deref()) else {
+            let mut header_left = false;
+            let Some(new) = apply(&text, &kept, layouts[&path].as_deref(), &mut header_left) else {
                 continue;
             };
             if new == text {
@@ -686,6 +692,9 @@ fn fix_class<H: FixHost>(
                 .entry(path.clone())
                 .or_insert_with(|| text.clone());
             olds.insert(path.clone(), text);
+            if header_left {
+                header_unformatted.insert(path.clone());
+            }
             edits.push((path.clone(), new));
             tried.extend(kept);
         }
@@ -724,6 +733,7 @@ fn fix_class<H: FixHost>(
             }
             host.keep(attempt);
             host.kept_files(&edits)?;
+            report.header_unformatted.extend(header_unformatted);
             for (c, at) in &tried {
                 report.applied.push(fixed(c, at, "", &report.history));
             }
@@ -969,7 +979,12 @@ fn edited_text_parses(text: &str, c: &Candidate) -> bool {
 
 /// `text` with the fixes `kept` applied, then the declarations they are
 /// in formatted. `None` if an edit doesn't fit the text.
-fn apply(text: &str, kept: &[(Candidate, Located)], layout: Option<&[Unit]>) -> Option<String> {
+fn apply(
+    text: &str,
+    kept: &[(Candidate, Located)],
+    layout: Option<&[Unit]>,
+    header_left: &mut bool,
+) -> Option<String> {
     let mut edits: Vec<(usize, usize, &str)> = Vec::new();
     for (c, _) in kept {
         for e in &c.edits {
@@ -990,10 +1005,33 @@ fn apply(text: &str, kept: &[(Candidate, Located)], layout: Option<&[Unit]>) -> 
         out.replace_range(start..end, new);
     }
     let touched: BTreeSet<usize> = kept.iter().filter_map(|(_, at)| at.unit).collect();
+    // A fix above the first declaration is in the imports: they are
+    // formatted too, but only if they were before the fix, so the diff
+    // stays about the fix.
+    let header = kept.iter().any(|(_, at)| at.unit.is_none());
+    let header_formatted = header && header_is_formatted(text);
+    if header && !header_formatted {
+        *header_left = true;
+    }
     Some(match layout {
-        Some(layout) => format_units(&out, layout.len(), &touched),
+        Some(layout) => format_parts(&out, layout.len(), &touched, header_formatted),
         None => out,
     })
+}
+
+/// Whether what `text` has before its first declaration (namespace and
+/// imports, with their comments) is as the formatter writes it.
+fn header_is_formatted(text: &str) -> bool {
+    let Ok(formatted) = stitchwort_fmt::format(text) else {
+        return false;
+    };
+    let (Some(now), Some(tidy)) = (units(text), units(&formatted)) else {
+        return false;
+    };
+    match (now.first(), tidy.first()) {
+        (Some(a), Some(b)) => text[..a.span.0] == formatted[..b.span.0],
+        _ => false,
+    }
 }
 
 /// `text` with its top-level declarations `touched` (by index) formatted,
@@ -1001,6 +1039,12 @@ fn apply(text: &str, kept: &[(Candidate, Located)], layout: Option<&[Unit]>) -> 
 /// the declarations don't line up with those of the text the indices were
 /// taken from (`count` of them).
 pub fn format_units(text: &str, count: usize, touched: &BTreeSet<usize>) -> String {
+    format_parts(text, count, touched, false)
+}
+
+/// [`format_units`], and also what comes before the first declaration if
+/// `header`.
+fn format_parts(text: &str, count: usize, touched: &BTreeSet<usize>, header: bool) -> String {
     let Ok(formatted) = stitchwort_fmt::format(text) else {
         return text.to_string();
     };
@@ -1015,6 +1059,9 @@ pub fn format_units(text: &str, count: usize, touched: &BTreeSet<usize>) -> Stri
         let (from, to) = now[i].span;
         let (tidy_from, tidy_to) = tidy[i].span;
         out.replace_range(from..to, &formatted[tidy_from..tidy_to]);
+    }
+    if header && let (Some(a), Some(b)) = (now.first(), tidy.first()) {
+        out.replace_range(..a.span.0, &formatted[..b.span.0]);
     }
     out
 }
