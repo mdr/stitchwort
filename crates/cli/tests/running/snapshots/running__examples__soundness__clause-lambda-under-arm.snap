@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TERMINATION] Error: can't show that `spin` terminates
+    ╭─[ soundness/clause-lambda-under-arm.sw:13:28 ]
+    │
+ 13 │   | Fork l r => b |> (t => spin t)
+    │                            ───┬──  
+    │                               ╰──── this recursive call might not terminate: the 1st argument, `b`, stays the same
+    │ 
+    │ Note 1: however the recursive calls are repeated, some argument must get smaller (a part of a pattern-matched constructor); an argument passed on unchanged, or rebuilt from its own pattern, is no smaller
+    │ 
+    │ Note 2: non-terminating definitions are rejected. In order of preference: a `decreasing` measure; a `fuel: Nat` argument computed from a real bound, with a proof it is enough; fuel that fails explicitly when it runs out; `{Partial}` in the result type only for a process meant to go on indefinitely or whose termination can't be proved
+────╯
