@@ -52033,15 +52033,15 @@
     {
       "id": 6516,
       "title": "lints_at resets every lint fact after each member of a mutual group, so later members' fact-based lints see none (missed hints); facts from a group whose lints were skipped carry into the next group",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6516",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6072 (11 Dec 2026); SW-6072 kept its own 'performed' record across the group. Reproduce with a mutual group whose second member should get a fact-based hint.",
+      "body": "From SW-6072 (11 Dec 2026); SW-6072 kept its own 'performed' record across the group. Reproduce with a mutual group whose second member should get a fact-based hint.\n\nLane started 10:46 11 Dec on Opus with SW-6517. Expected: 40 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
