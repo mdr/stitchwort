@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-IF-NAME-UNUSED] Hint: drop the name `h`: nothing uses it
+   ╭─[ accept/lint-if-name-unused.sw:7:31 ]
+   │
+ 7 │ def larger (a b: Nat): Nat := if h: a < b then b else a
+   │                               ────────────┬────────────  
+   │                                           ╰────────────── `h` isn't mentioned in either branch
+   │ 
+   │ Note: `if cond then … else …` puts the same condition in scope for `arithmetic` and `auto` unnamed; the quick fix drops `h:`
+───╯
+[L-IF-NAME-UNUSED] Hint: drop the name `over`: nothing uses it
+   ╭─[ accept/lint-if-name-unused.sw:9:34 ]
+   │
+ 9 │ def clamp (n limit: Nat): Nat := if over: limit < n then limit else n
+   │                                  ──────────────────┬─────────────────  
+   │                                                    ╰─────────────────── `over` isn't mentioned in either branch
+   │ 
+   │ Note: `if cond then … else …` puts the same condition in scope for `arithmetic` and `auto` unnamed; the quick fix drops `h:`
+───╯

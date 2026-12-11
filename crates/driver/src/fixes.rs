@@ -445,8 +445,64 @@ fn lint_edits(
         stitchwort_elab::lint::SUBSET => subset_edit(text, from, to).map(|e| vec![e]),
         stitchwort_elab::lint::UNUSED_ABILITY => unused_ability(text, from, to),
         stitchwort_elab::lint::UNUSED_IMPORT => unused_import(text, from, to),
+        stitchwort_elab::lint::IF_NAME_UNUSED => if_name_unused(text, from, to),
         _ => clause_lambda(text, code, from, to),
     }
+}
+
+/// The edits for `L-IF-NAME-UNUSED` on the `if h: cond then … else …` at
+/// `from..to`: `h: ` goes, and so does each `h` listed in an `arithmetic
+/// [...]` of the branches (a list left empty goes with its brackets, leaving
+/// `arithmetic`). None if the text there isn't such an `if`, or `h` is used
+/// some other way (it has changed since).
+fn if_name_unused(text: &str, from: usize, to: usize) -> Option<Vec<Edit>> {
+    use stitchwort_syntax::ast::Expr;
+    let written = text.get(from..to)?;
+    let mut sources = SourceMap::new();
+    let file = sources.add("fix", written.to_string());
+    let expr = stitchwort_syntax::parse_expression(file, written).ok()?;
+    let Expr::If {
+        binder: Some(h),
+        cond,
+        then,
+        otherwise,
+        ..
+    } = &expr
+    else {
+        return None;
+    };
+    let lists = stitchwort_elab::lint_if_name::if_name_uses(h, then, otherwise)?;
+    let at = |offset: u32| from + offset as usize;
+    let mut edits = vec![Edit {
+        range: span(text, at(h.span.start), at(cond.span().start)),
+        new_text: String::new(),
+    }];
+    for list in lists {
+        let first = list.facts.first()?;
+        let last = list.facts.last()?;
+        let kept: Vec<&str> = (list.facts.iter().enumerate())
+            .filter(|(i, _)| !list.names.contains(i))
+            .map(|(_, f)| written.get(f.start as usize..f.end as usize))
+            .collect::<Option<_>>()?;
+        let (start, end, new_text) = if kept.is_empty() {
+            // `arithmetic [h]` is `arithmetic`: the list's brackets go too.
+            let keyword = list.omega.start as usize + "arithmetic".len();
+            if !written
+                .get(list.omega.start as usize..)?
+                .starts_with("arithmetic")
+            {
+                return None;
+            }
+            (keyword, list.omega.end as usize, String::new())
+        } else {
+            (first.start as usize, last.end as usize, kept.join(", "))
+        };
+        edits.push(Edit {
+            range: span(text, from + start, from + end),
+            new_text,
+        });
+    }
+    Some(edits)
 }
 
 /// The edit for `L-UNUSED-IMPORT` on the import item at `from..to` (`x`, or

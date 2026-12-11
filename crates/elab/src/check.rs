@@ -9635,6 +9635,9 @@ pub(crate) fn check_if(
     expected: &Value,
     named: &Value,
 ) -> Result<Term> {
+    if let Some(h) = binder {
+        note_if_name(cx, h, cond, then, otherwise, expected)?;
+    }
     // A probe's steps: `then` and `else`, each with `h` in scope.
     if binder.is_some()
         && cx.e.records_steps(Span {
@@ -9689,6 +9692,49 @@ pub(crate) fn check_if(
         expected,
         named,
     )
+}
+
+/// Notes for `L-IF-NAME-UNUSED` that the name of `if h: cond` isn't needed:
+/// the branches don't mention it, or only list it in `arithmetic [...]`, and
+/// the bare `if cond` would put the condition in scope for `arithmetic`.
+fn note_if_name(
+    cx: &mut Ctx,
+    h: &AstName,
+    cond: &Expr,
+    then: &Expr,
+    otherwise: &Expr,
+    expected: &Value,
+) -> Result<()> {
+    if !cx.e.records_lint_facts() {
+        return Ok(());
+    }
+    let Some(lists) = crate::lint_if_name::if_name_uses(h, then, otherwise) else {
+        return Ok(());
+    };
+    if !lists.is_empty() && !bare_condition_binds_proof(cx, cond, expected)? {
+        return Ok(());
+    }
+    cx.e.note_lint_if_name(h.span);
+    Ok(())
+}
+
+/// Whether the branches of the bare `if cond` have a proof of `cond` in
+/// scope: always for proofs and in a `decreasing` definition; else only where
+/// `cond` is read as a proposition (a comparison, a conjunction of them),
+/// not as a plain `Bool`. Reading it is undone.
+fn bare_condition_binds_proof(cx: &mut Ctx, cond: &Expr, expected: &Value) -> Result<bool> {
+    if proof_expected(cx, expected)? || crate::logic::in_decreasing(cx) {
+        return Ok(true);
+    }
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let read = crate::undo::attempt(cx, |cx| {
+        Ok(matches!(
+            crate::logic::condition(cx, cond, "if")?,
+            crate::logic::Condition::Decided { .. } | crate::logic::Condition::Conjunction { .. }
+        ))
+    });
+    snapshot.restore(cx);
+    Ok(read?.unwrap_or(false))
 }
 
 /// One branch of an `if`: an expression, or for a guarded arm of a `match`
