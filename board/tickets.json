@@ -1,5 +1,5 @@
 {
-  "next": 6575,
+  "next": 6576,
   "tickets": [
     {
       "id": 47,
@@ -53099,7 +53099,7 @@
     {
       "id": 6574,
       "title": "[Opus] Design note: local methods: allow a qualified local definition (def Shape.fitsHere (shape: Shape): Bool := … inside a body, capturing locals), callable as shape.fitsHere / .fitsHere in its scope; today E-LOCAL-DEFINITION. Answer: lifted name, dot-call lookup through local scope, clashes with a real Shape.fitsHere or another arm's local, copies in multi-case arms (SW-6567); then D question for Matt",
-      "status": "doing",
+      "status": "backlog",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6574",
       "labels": [
@@ -53107,7 +53107,23 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Requested 11 Dec 2026 by Matt through the AoC 2018 session; motivating case aoc 2026 Day09 Board.getCandidateShapes.\n\nPaper lane started 19:59 11 Dec on Opus. Expected: 30 min.",
+      "body": "Requested 11 Dec 2026 by Matt through the AoC 2018 session; motivating case aoc 2026 Day09 Board.getCandidateShapes.\n\nPaper lane started 19:59 11 Dec on Opus. Expected: 30 min.\n\nNote merged 11 Dec: docs/proposals/local-methods.md. Today's rule was a deferral, not a decision. D4040-D4043 on the decisions page. Model result: Opus, worked, 5 min (est. 30).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6575,
+      "title": "module::local_refs drops dot references (Ref::Dot(..) => None), so local definitions that call each other with dot calls may get the wrong component order; write a test, then fix",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-6574's design note (11 Dec 2026); untested.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
