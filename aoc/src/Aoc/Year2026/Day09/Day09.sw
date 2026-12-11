@@ -86,9 +86,10 @@ def Board.links (board: Board) (position: Position): List (Constraint Position S
 
 def Board.asConstraintProblem (board: Board): ConstraintProblem Position Shape :=
   let unobstructedPositions := board.grid.positionsWhere (.isUnobstructed)
+  let candidateShapes := Map.fromKeys unobstructedPositions.toSet board.getCandidateShapes
   {
     variables = unobstructedPositions,
-    values = position => Among (board.getCandidateShapes position),
+    values = position => Among (candidateShapes.get position |> .getOrElse Set.empty),
     constraints = unobstructedPositions.flatMap board.links
   }
 
