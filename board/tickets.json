@@ -52786,15 +52786,15 @@
     {
       "id": 6556,
       "title": "warning pins: AoC W-UNREACHABLE above pins (2020 Day11 Proofs/Sight.sw 3, Day20 Proofs/Orientations.sw 1; 2024 Day17 Proofs/Run.sw 4) and W-ARRAY-COPY 1 in 2020 Day15/Day15.sw (warning_pins.rs:103): fix the code (delete the dead arms, as SW-6548 did for tools/fmt), never raise a pin",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6556",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From the D4039 all-tier run on Overmind at 2d51f0ef8 (11 Dec 2026, 16:38-18:21). ",
+      "body": "From the D4039 all-tier run on Overmind at 2d51f0ef8 (11 Dec 2026, 16:38-18:21). \n\nLane started 18:47 11 Dec on Sonnet. Expected: 25 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
