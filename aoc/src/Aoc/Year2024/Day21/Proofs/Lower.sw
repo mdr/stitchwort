@@ -57,7 +57,7 @@ theorem walksCost ∀ (keypad: Keypad k) (rows: List (List (Option k))) (costs: 
                 costFromAppend costs Activate (routeKeys route) rest,
                 lastFromAppendOne Activate (route.map Arrow) Activate,
                 <- sequenceCostFrom costs (routeKeys route) then
-              arithmetic [bound, routeBound]
+              arithmetic
   | [Arrow direction, ..rest], start, from, onFrom, route, aim, walked, pressed, operated =>
     match step: moved aim direction with
       | Some next =>
@@ -103,8 +103,7 @@ theorem throughRobotsCost ∀ (level: Nat)
               byComputing
               keys
               operated
-          let drivingBound :=
-            throughRobotsCost level (below lower => walks below (arithmetic [lower])) presses driving before
+          let drivingBound := throughRobotsCost level (below lower => walks below (arithmetic)) presses driving before
           let same :=
             costFromCong
               ((robotCosts level).next)
@@ -112,7 +111,7 @@ theorem throughRobotsCost ∀ (level: Nat)
               (nextCostsCheapest (robotCosts level))
               Activate
               keys
-          rewrite Nat.iterateSuccLast Costs.next level Costs.yours then arithmetic [pressedBound, drivingBound, same]
+          rewrite Nat.iterateSuccLast Costs.next level Costs.yours then arithmetic
 
 --| With the walk fact on each directional keypad between you and the door,
 --| and on the numeric one, the program's length is the least.
@@ -142,4 +141,4 @@ theorem optimalIfCheapestWalks ∀ (robots: Nat)
         let same: (robotCosts robots).shortestLength code
           = costFrom (cheapestBetween Keypad.numeric (robotCosts robots)) Enter code :=
           sumByPairs (cheapestBetween Keypad.numeric (robotCosts robots)) Enter code
-        arithmetic [same, pressedBound, drivingBound]
+        arithmetic

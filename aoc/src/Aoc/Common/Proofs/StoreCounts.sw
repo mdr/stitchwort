@@ -64,11 +64,10 @@ theorem smallerTrans ∀ [auto ordV: Ord v] [auto ordD: Ord d] (a b c: Store v d
   match ab, bc with
     | Inl same, _ => rewrite same then bc
     | Inr smaller, Inl same => Inr (rewrite <- same then smaller)
-    | Inr (Inl fewer), Inr (Inl fewer2) => Inr (Inl (arithmetic [fewer, fewer2]))
-    | Inr (Inl fewer), Inr (Inr (Both equal _)) => Inr (Inl (arithmetic [fewer, equal]))
-    | Inr (Inr (Both equal _)), Inr (Inl fewer) => Inr (Inl (arithmetic [fewer, equal]))
-    | Inr (Inr (Both equal smaller)), Inr (Inr (Both equal2 smaller2)) =>
-      Inr (Inr (Both (arithmetic [equal, equal2]) (arithmetic [smaller, smaller2])))
+    | Inr (Inl fewer), Inr (Inl fewer2) => Inr (Inl (arithmetic))
+    | Inr (Inl fewer), Inr (Inr (Both equal _)) => Inr (Inl (arithmetic))
+    | Inr (Inr (Both equal _)), Inr (Inl fewer) => Inr (Inl (arithmetic))
+    | Inr (Inr (Both equal smaller)), Inr (Inr (Both equal2 smaller2)) => Inr (Inr (Both (arithmetic) (arithmetic)))
 
 --| `count` reads only the variable's domain and declared values.
 theorem countSame ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next: Store v d) (x: v)
@@ -88,7 +87,7 @@ theorem candidatesOfCount ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Stor
       let (declaredAll, isDeclared, subset) := wf.excludingDeclared x removed dx
       let same: declaredAll = all := amongInjective (Eq.trans isDeclared.flipped vx)
       let sizes := Set.sizeDifferenceSubset all removed (rewrite <- same then subset)
-      (all.difference removed, byComputing, arithmetic [sizes, Option.someInjective counted])
+      (all.difference removed, byComputing, arithmetic [Option.someInjective counted])
     | None, Among all => (all, byComputing, Option.someInjective counted)
 
 --| Sums over the store's variables when only `variable`'s count changed.
@@ -172,21 +171,15 @@ theorem narrowCounted ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next: Sto
               let afterUnbounded: unboundedOf shrunk variable = 0 := rewrite nowWithin
               rewrite <- made then
                 Both
-                  (Both
-                    (arithmetic [unboundedSums, beforeUnbounded, afterUnbounded, unboundedRight])
-                    (arithmetic [sizeSums, beforeSize, afterSize, sizeRight, sizeAt, atMost, sized]))
-                  (Both
-                    (Inr
-                      (Inr
-                        (Both byComputing (arithmetic [sizeRight, sizeAt, beforeSize, atMost, sized, apart, atLeast]))))
-                    (x settled =>
-                      if here: x = variable then
-                        let one: before = 1 := Option.someInjective (Eq.trans c.flipped (rewrite <- here then settled))
-                        Void.impossible (apart (arithmetic [atMost, sized, atLeast, one]))
-                      else
-                        Eq.trans
-                          (countOthers store shrunk variable (Within kept) byComputing byComputing x here)
-                          settled))
+                  (Both (arithmetic) (arithmetic))
+                  (Both (Inr (Inr (Both byComputing (arithmetic)))) (x settled =>
+                    if here: x = variable then
+                      let one: before = 1 := Option.someInjective (Eq.trans c.flipped (rewrite <- here then settled))
+                      Void.impossible (apart (arithmetic))
+                    else
+                      Eq.trans
+                        (countOthers store shrunk variable (Within kept) byComputing byComputing x here)
+                        settled))
         | None =>
           let made := Option.someInjective narrowed
           let bounded: Store v d := { store |
@@ -204,10 +197,8 @@ theorem narrowCounted ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next: Sto
           let afterUnbounded: unboundedOf bounded variable = 0 := rewrite nowWithin
           rewrite <- made then
             Both
-              (Both
-                (arithmetic [unboundedSums, beforeUnbounded, afterUnbounded, unboundedRight, unboundedAt])
-                (arithmetic [sizeSums, beforeSize, afterSize, sizeRight]))
-              (Both (Inr (Inl (arithmetic [unboundedRight, unboundedAt, beforeUnbounded]))) (x settled =>
+              (Both (arithmetic) (arithmetic))
+              (Both (Inr (Inl (arithmetic))) (x settled =>
                 if here: x = variable then
                   Void.impossible (Option.noneNotSome _ (Eq.trans c.flipped (rewrite <- here then settled)))
                 else
@@ -225,7 +216,7 @@ theorem countGone ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next: Store v
   match most with
     | True =>
       rewrite domains, Map.getInsert variable (Within (all.difference gone)) store.domains then
-        Eq.cong Some (arithmetic [sizes])
+        Eq.cong Some (arithmetic)
     | False => rewrite domains, Map.getInsert variable (Excluding gone) store.domains, values, vx
 
 --| Removing values from a variable declared `Among all`: as `narrowCounted`, with the removed
@@ -285,20 +276,16 @@ theorem removeNewlyCounted ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next
           let afterUnbounded: unboundedOf shrunk variable = 0 := rewrite nowLeft
           rewrite <- made then
             Both
-              (Both
-                (arithmetic [unboundedSums, beforeUnbounded, afterUnbounded, unboundedRight])
-                (arithmetic [sizeSums, beforeSize, afterSize, sizeRight, sizeAt, goneSize, left, atMost]))
-              (Both
-                (Inr (Inr (Both byComputing (arithmetic [sizeRight, sizeAt, beforeSize, atLeast, left, atMost]))))
-                (x settled =>
-                  if here: x = variable then
-                    let one: all.size - removed.size = 1 :=
-                      Option.someInjective (Eq.trans before.flipped (rewrite <- here then settled))
-                    Void.impossible (Nat.equalFalse _ _ s (arithmetic [one, left, atMost, atLeast]))
-                  else
-                    Eq.trans
-                      (countOthers store shrunk variable (goneDomain most all gone) byComputing byComputing x here)
-                      settled))
+              (Both (arithmetic) (arithmetic))
+              (Both (Inr (Inr (Both byComputing (arithmetic)))) (x settled =>
+                if here: x = variable then
+                  let one: all.size - removed.size = 1 :=
+                    Option.someInjective (Eq.trans before.flipped (rewrite <- here then settled))
+                  Void.impossible (Nat.equalFalse _ _ s (arithmetic))
+                else
+                  Eq.trans
+                    (countOthers store shrunk variable (goneDomain most all gone) byComputing byComputing x here)
+                    settled))
 
 --| Every pruning keeps the counters right, and leaves the store as it was or lowers them.
 theorem Store.applyCounted ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next: Store v d) (p: Pruning v d)

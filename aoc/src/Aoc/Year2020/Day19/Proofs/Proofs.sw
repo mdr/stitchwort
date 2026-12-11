@@ -53,8 +53,8 @@ theorem productiveRanked ∀ (rules: Rules) (rank: Nat → Nat) (bound: Nat)
         (lookupMember rules.numbered number (Alternatives sequences) looked)
     let sequenceProductive := entryProductive.read sequence chosen
     match sequence with
-      | [single] => Both (List.consNotNil single []) (only same =>
-        rewrite <- List.consInjectiveHead same then arithmetic [sequenceProductive])
+      | [single] =>
+        Both (List.consNotNil single []) (only same => rewrite <- List.consInjectiveHead same then arithmetic)
       | [first, second, ..others] => Both (List.consNotNil first [second, ..others]) (only same =>
         Void.impossible (List.consNotNil second others (Eq.cong (.drop 1) same))))
 
@@ -89,7 +89,7 @@ theorem matchesCompletelyCorrect ∀ (rules: Rules)
           let same: (message.letters.length + 1) * rules.rankBound
             = message.letters.length * rules.rankBound + rules.rankBound :=
             algebra
-          arithmetic [same, rankBelow rules 0]
+          arithmetic [rankBelow rules 0]
         let found :=
           completeAll rules rules.rank rules.rankBound ranked
             [0]

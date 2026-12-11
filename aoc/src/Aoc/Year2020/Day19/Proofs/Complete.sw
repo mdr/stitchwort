@@ -62,7 +62,7 @@ theorem scaleStep ∀ (shorter longer bound: Nat)
     (less: shorter + 1 ≤ longer):
     shorter * bound + bound ≤ longer * bound :=
   let same: (shorter + 1) * bound = shorter * bound + bound := algebra
-  arithmetic [Nat.leMulRight (shorter + 1) longer bound less, same]
+  arithmetic [Nat.leMulRight (shorter + 1) longer bound less]
 
 --| A rule followed by others, with fuel enough for them all: there is
 --| enough for the rule's own part, and for the others'.
@@ -76,22 +76,17 @@ theorem fuelledSplit ∀ (bound: Nat) (rank: Nat → Nat)
   match later with
     | [] =>
       let whole := List.lengthAppend headRead laterRead
-      Both
-        (arithmetic [Nat.leMulRight headRead.length (headRead ++ laterRead).length bound (arithmetic [whole])])
-        Trivial
+      Both (arithmetic [Nat.leMulRight headRead.length (headRead ++ laterRead).length bound (arithmetic)]) Trivial
     | [second] =>
       let whole := List.lengthAppend headRead laterRead
       Both
-        (arithmetic [scaleStep headRead.length (headRead ++ laterRead).length bound (arithmetic [whole]), below number])
-        (arithmetic [
-          scaleStep laterRead.length (headRead ++ laterRead).length bound (arithmetic [whole]),
-          below second
-        ])
+        (arithmetic [scaleStep headRead.length (headRead ++ laterRead).length bound (arithmetic), below number])
+        (arithmetic [scaleStep laterRead.length (headRead ++ laterRead).length bound (arithmetic), below second])
     | [second, third, ..more] =>
       let whole := List.lengthAppend headRead laterRead
       Both
-        (arithmetic [scaleStep headRead.length (headRead ++ laterRead).length bound (arithmetic [whole]), below number])
-        (arithmetic [Nat.leMulRight laterRead.length (headRead ++ laterRead).length bound (arithmetic [whole])])
+        (arithmetic [scaleStep headRead.length (headRead ++ laterRead).length bound (arithmetic), below number])
+        (arithmetic [Nat.leMulRight laterRead.length (headRead ++ laterRead).length bound (arithmetic)])
 
 --| Enough fuel for a rule is enough, less one, for each of its
 --| alternatives.

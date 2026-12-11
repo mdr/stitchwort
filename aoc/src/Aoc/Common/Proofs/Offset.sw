@@ -193,7 +193,7 @@ theorem wrapWithin ∀ (position: Position) (offset: Offset) (height width: Nat)
     (position.wrap offset height width).within height width = True :=
   let rowBelow := Int.modNatLt (position.row.toInt + offset.rows) height [ok := tall]
   let columnBelow := Int.modNatLt (position.column.toInt + offset.columns) width [ok := wide]
-  Both (arithmetic [rowBelow]) (arithmetic [columnBelow])
+  Both (arithmetic) (arithmetic)
 
 --| By zero, a position on the board stays put.
 theorem wrapZero ∀ (position: Position) (height width: Nat)

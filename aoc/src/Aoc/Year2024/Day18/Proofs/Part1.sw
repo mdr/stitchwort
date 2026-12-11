@@ -43,14 +43,12 @@ theorem part1Some ∀ (size: Nat) (bytes: List Position) (fallen fewest: Nat)
                   let (Both stepsPath stepsCost) := walkSteps size bytes fallen source path memory.exit walked
                   Witness
                     (path.map Pair.fst)
-                    (Both
-                      (Both startSpec (rewrite fromStart then stepsPath))
-                      (arithmetic [costs, startZero, stepsCost]))))))
+                    (Both (Both startSpec (rewrite fromStart then stepsPath)) (arithmetic))))))
         (steps path =>
           let (Both walked cost) := pathSteps size bytes fallen topLeft steps memory.exit path.right
           Exists.elim (And.right shortest topLeft 0 (Inl byComputing) _ memory.exit walked) (other both =>
             let same: other = fewest := Option.someInjective (Eq.trans both.left.flipped found)
-            arithmetic [same, both.right, cost]))
+            arithmetic [both.right]))
 
 --| When part 1 finds no number of steps, there is no path.
 theorem part1None ∀ (size: Nat) (bytes: List Position) (fallen: Nat)

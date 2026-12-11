@@ -215,7 +215,6 @@ theorem routePath ∀ (allowed: Position → Bool) (height width: Nat)
     { row = 0, column = 0 }
     (rightSteps 0 0 (width - 1))
     { row = 0, column = width - 1 }
-    (rightPath allowed 0 0 (width - 1) (k above below =>
-      open { row = 0, column = k } (Both (arithmetic [tall]) (arithmetic [below, wide]))))
+    (rightPath allowed 0 0 (width - 1) (k above below => open { row = 0, column = k } (Both (arithmetic) (arithmetic))))
     (downPath allowed (width - 1) 0 (height - 1) (k above below =>
-      open { row = k, column = width - 1 } (Both (arithmetic [below, tall]) (arithmetic [wide]))))
+      open { row = k, column = width - 1 } (Both (arithmetic) (arithmetic))))

@@ -145,7 +145,7 @@ theorem part2Correct ∀ (cavern: Cavern) (answer: Nat)
     let (Both _ (Both zeros before)) := Stream.findIndexSome cavern.afterSteps syncLimit k .allZero e
     rewrite <- same then
       Both (allFlashOfZeros cavern k (rewrite <- afterStepsAt cavern k then zeros)) (earlier below =>
-        notAllFlash cavern earlier (j sameJ => before j (arithmetic [sameJ, below]))))
+        notAllFlash cavern earlier (j sameJ => before j (arithmetic))))
 
 --| ...and if it answers nothing, no step up to `syncLimit` is one.
 theorem part2None ∀ (cavern: Cavern)
@@ -153,5 +153,4 @@ theorem part2None ∀ (cavern: Cavern)
     (high: number ≤ syncLimit):
     ¬(AllFlashIn cavern number) :=
   let e := (Option.mapEqNone (cavern.afterSteps.findIndex syncLimit .allZero) (index => index + 1)).forward none
-  notAllFlash cavern number (j sameJ =>
-    Stream.findIndexNone cavern.afterSteps syncLimit .allZero e j (arithmetic [sameJ, high]))
+  notAllFlash cavern number (j sameJ => Stream.findIndexNone cavern.afterSteps syncLimit .allZero e j (arithmetic))

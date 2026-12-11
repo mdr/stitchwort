@@ -163,12 +163,12 @@ theorem walkUpTurn ∀ (lab: Lab) (column obstruction: Nat)
       = Some { position = { row = obstruction + 1, column }, facing = Right } :=
   match moves with
     | Zero =>
-      rewrite (arithmetic [distance]: obstruction + 1 = row) then
+      rewrite (arithmetic: obstruction + 1 = row) then
         stepTurns lab
           { position = { row, column }, facing = Up }
           { row = row - 1, column }
-          (aheadUp lab row column (arithmetic [distance]))
-          (rewrite (arithmetic [distance]: row - 1 = obstruction) then blocked)
+          (aheadUp lab row column (arithmetic))
+          (rewrite (arithmetic: row - 1 = obstruction) then blocked)
     | Succ moves =>
       Eq.trans
         (walkFirst lab
@@ -177,11 +177,11 @@ theorem walkUpTurn ∀ (lab: Lab) (column obstruction: Nat)
           (stepMoves lab
             { position = { row, column }, facing = Up }
             { row = row - 1, column }
-            (aheadUp lab row column (arithmetic [distance]))
-            (free (row - 1) (arithmetic [distance]) (arithmetic [distance])))
+            (aheadUp lab row column (arithmetic))
+            (free (row - 1) (arithmetic) (arithmetic)))
           (Succ moves))
-        (walkUpTurn lab column obstruction blocked moves (row - 1) (arithmetic [distance]) (other above below =>
-          free other above (arithmetic [below])))
+        (walkUpTurn lab column obstruction blocked moves (row - 1) (arithmetic) (other above below =>
+          free other above (arithmetic)))
 
 --| Facing up with nothing above in the column: she walks off the top.
 theorem walkUpLeave ∀ (lab: Lab) (column row: Nat)
@@ -200,7 +200,7 @@ theorem walkUpLeave ∀ (lab: Lab) (column row: Nat)
             (aheadUp lab (Succ row) column arithmetic)
             (free row arithmetic))
           (Succ row))
-        (walkUpLeave lab column row (other below => free other (arithmetic [below])))
+        (walkUpLeave lab column row (other below => free other (arithmetic)))
 
 --| Facing down, with an obstruction below in the column and none between:
 --| she walks to just above it and turns right.
@@ -215,12 +215,12 @@ theorem walkDownTurn ∀ (lab: Lab) (column obstruction: Nat)
       = Some { position = { row = obstruction - 1, column }, facing = Left } :=
   match moves with
     | Zero =>
-      rewrite (arithmetic [distance]: obstruction - 1 = row) then
+      rewrite (arithmetic: obstruction - 1 = row) then
         stepTurns lab
           { position = { row, column }, facing = Down }
           { row = row + 1, column }
-          (aheadDown lab row column (arithmetic [distance, fits]))
-          (rewrite (arithmetic [distance]: row + 1 = obstruction) then blocked)
+          (aheadDown lab row column (arithmetic))
+          (rewrite (arithmetic: row + 1 = obstruction) then blocked)
     | Succ moves =>
       Eq.trans
         (walkFirst lab
@@ -229,11 +229,11 @@ theorem walkDownTurn ∀ (lab: Lab) (column obstruction: Nat)
           (stepMoves lab
             { position = { row, column }, facing = Down }
             { row = row + 1, column }
-            (aheadDown lab row column (arithmetic [distance, fits]))
-            (free (row + 1) (arithmetic [distance]) (arithmetic [distance])))
+            (aheadDown lab row column (arithmetic))
+            (free (row + 1) (arithmetic) (arithmetic)))
           (Succ moves))
-        (walkDownTurn lab column obstruction fits blocked moves (row + 1) (arithmetic [distance]) (other above below =>
-          free other (arithmetic [above]) below))
+        (walkDownTurn lab column obstruction fits blocked moves (row + 1) (arithmetic) (other above below =>
+          free other (arithmetic) below))
 
 --| Facing down with nothing below in the column: she walks off the bottom.
 theorem walkDownLeave ∀ (lab: Lab) (column moves row: Nat)
@@ -243,10 +243,7 @@ theorem walkDownLeave ∀ (lab: Lab) (column moves row: Nat)
       → lab.obstructions.contains { row = other, column } = False):
     walk lab (Some { position = { row, column }, facing = Down }) (Succ moves) = None :=
   match moves with
-    | Zero =>
-      stepLeaves lab
-        { position = { row, column }, facing = Down }
-        (aheadDownEdge lab row column (arithmetic [distance]))
+    | Zero => stepLeaves lab { position = { row, column }, facing = Down } (aheadDownEdge lab row column (arithmetic))
     | Succ moves =>
       Eq.trans
         (walkFirst lab
@@ -255,11 +252,10 @@ theorem walkDownLeave ∀ (lab: Lab) (column moves row: Nat)
           (stepMoves lab
             { position = { row, column }, facing = Down }
             { row = row + 1, column }
-            (aheadDown lab row column (arithmetic [distance]))
-            (free (row + 1) (arithmetic [distance]) (arithmetic [distance])))
+            (aheadDown lab row column (arithmetic))
+            (free (row + 1) (arithmetic) (arithmetic)))
           (Succ moves))
-        (walkDownLeave lab column moves (row + 1) (arithmetic [distance]) (other above below =>
-          free other (arithmetic [above]) below))
+        (walkDownLeave lab column moves (row + 1) (arithmetic) (other above below => free other (arithmetic) below))
 
 --| Facing right, with an obstruction to the right in the row and none
 --| between: she walks to just before it and turns right.
@@ -274,12 +270,12 @@ theorem walkRightTurn ∀ (lab: Lab) (row obstruction: Nat)
       = Some { position = { row, column = obstruction - 1 }, facing = Down } :=
   match moves with
     | Zero =>
-      rewrite (arithmetic [distance]: obstruction - 1 = column) then
+      rewrite (arithmetic: obstruction - 1 = column) then
         stepTurns lab
           { position = { row, column }, facing = Right }
           { row, column = column + 1 }
-          (aheadRight lab row column (arithmetic [distance, fits]))
-          (rewrite (arithmetic [distance]: column + 1 = obstruction) then blocked)
+          (aheadRight lab row column (arithmetic))
+          (rewrite (arithmetic: column + 1 = obstruction) then blocked)
     | Succ moves =>
       Eq.trans
         (walkFirst lab
@@ -288,13 +284,11 @@ theorem walkRightTurn ∀ (lab: Lab) (row obstruction: Nat)
           (stepMoves lab
             { position = { row, column }, facing = Right }
             { row, column = column + 1 }
-            (aheadRight lab row column (arithmetic [distance, fits]))
-            (free (column + 1) (arithmetic [distance]) (arithmetic [distance])))
+            (aheadRight lab row column (arithmetic))
+            (free (column + 1) (arithmetic) (arithmetic)))
           (Succ moves))
-        (walkRightTurn lab row obstruction fits blocked moves
-          (column + 1)
-          (arithmetic [distance])
-          (other after before => free other (arithmetic [after]) before))
+        (walkRightTurn lab row obstruction fits blocked moves (column + 1) (arithmetic) (other after before =>
+          free other (arithmetic) before))
 
 --| Facing right with nothing to the right in the row: she walks off the
 --| right edge.
@@ -305,10 +299,7 @@ theorem walkRightLeave ∀ (lab: Lab) (row moves column: Nat)
       → lab.obstructions.contains { row, column = other } = False):
     walk lab (Some { position = { row, column }, facing = Right }) (Succ moves) = None :=
   match moves with
-    | Zero =>
-      stepLeaves lab
-        { position = { row, column }, facing = Right }
-        (aheadRightEdge lab row column (arithmetic [distance]))
+    | Zero => stepLeaves lab { position = { row, column }, facing = Right } (aheadRightEdge lab row column (arithmetic))
     | Succ moves =>
       Eq.trans
         (walkFirst lab
@@ -317,11 +308,10 @@ theorem walkRightLeave ∀ (lab: Lab) (row moves column: Nat)
           (stepMoves lab
             { position = { row, column }, facing = Right }
             { row, column = column + 1 }
-            (aheadRight lab row column (arithmetic [distance]))
-            (free (column + 1) (arithmetic [distance]) (arithmetic [distance])))
+            (aheadRight lab row column (arithmetic))
+            (free (column + 1) (arithmetic) (arithmetic)))
           (Succ moves))
-        (walkRightLeave lab row moves (column + 1) (arithmetic [distance]) (other after before =>
-          free other (arithmetic [after]) before))
+        (walkRightLeave lab row moves (column + 1) (arithmetic) (other after before => free other (arithmetic) before))
 
 --| Facing left, with an obstruction to the left in the row and none between:
 --| she walks to just after it and turns right.
@@ -335,12 +325,12 @@ theorem walkLeftTurn ∀ (lab: Lab) (row obstruction: Nat)
       = Some { position = { row, column = obstruction + 1 }, facing = Up } :=
   match moves with
     | Zero =>
-      rewrite (arithmetic [distance]: obstruction + 1 = column) then
+      rewrite (arithmetic: obstruction + 1 = column) then
         stepTurns lab
           { position = { row, column }, facing = Left }
           { row, column = column - 1 }
-          (aheadLeft lab row column (arithmetic [distance]))
-          (rewrite (arithmetic [distance]: column - 1 = obstruction) then blocked)
+          (aheadLeft lab row column (arithmetic))
+          (rewrite (arithmetic: column - 1 = obstruction) then blocked)
     | Succ moves =>
       Eq.trans
         (walkFirst lab
@@ -349,11 +339,11 @@ theorem walkLeftTurn ∀ (lab: Lab) (row obstruction: Nat)
           (stepMoves lab
             { position = { row, column }, facing = Left }
             { row, column = column - 1 }
-            (aheadLeft lab row column (arithmetic [distance]))
-            (free (column - 1) (arithmetic [distance]) (arithmetic [distance])))
+            (aheadLeft lab row column (arithmetic))
+            (free (column - 1) (arithmetic) (arithmetic)))
           (Succ moves))
-        (walkLeftTurn lab row obstruction blocked moves (column - 1) (arithmetic [distance]) (other after before =>
-          free other after (arithmetic [before])))
+        (walkLeftTurn lab row obstruction blocked moves (column - 1) (arithmetic) (other after before =>
+          free other after (arithmetic)))
 
 --| Facing left with nothing to the left in the row: she walks off the left
 --| edge.
@@ -373,7 +363,7 @@ theorem walkLeftLeave ∀ (lab: Lab) (row column: Nat)
             (aheadLeft lab row (Succ column) arithmetic)
             (free column arithmetic))
           (Succ column))
-        (walkLeftLeave lab row column (other before => free other (arithmetic [before])))
+        (walkLeftLeave lab row column (other before => free other (arithmetic)))
 
 --| From a guard on the map, `nextTurn` jumps to where the walk turns, and
 --| finds nothing exactly when she walks off: the four directions in turn.
@@ -431,7 +421,7 @@ theorem simulateAt ∀ (lab: Lab) (sightlines: Sightlines)
           Both (next turned => (Option.noneNotSome next turned).impossible) (none =>
             Witness
               (Succ (lab.width - column - 1))
-              (walkRightLeave lab row (lab.width - column - 1) column (arithmetic [inside]) free))
+              (walkRightLeave lab row (lab.width - column - 1) column (arithmetic) free))
     | { position = { row, column }, facing = Down } =>
       match found: (sightlines.byColumn.getOr column Set.empty).above row with
         | Some obstruction =>
@@ -458,7 +448,7 @@ theorem simulateAt ∀ (lab: Lab) (sightlines: Sightlines)
           Both (next turned => (Option.noneNotSome next turned).impossible) (none =>
             Witness
               (Succ (lab.height - row - 1))
-              (walkDownLeave lab column (lab.height - row - 1) row (arithmetic [inside]) free))
+              (walkDownLeave lab column (lab.height - row - 1) row (arithmetic) free))
     | { position = { row, column }, facing = Left } =>
       match found: (sightlines.byRow.getOr row Set.empty).below column with
         | Some obstruction =>

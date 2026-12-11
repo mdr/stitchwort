@@ -415,7 +415,7 @@ theorem writtenOfDivides ∀ (x n: Nat) (hn: 2 ≤ n) (t: Nat) (e: blockCount x 
         k
         n
         arithmetic
-        (arithmetic [ekn, Nat.digitCountLength x])
+        (arithmetic [Nat.digitCountLength x])
         (periodCong
           (digitAt (Nat.digits x).toList)
           (digitCount x)

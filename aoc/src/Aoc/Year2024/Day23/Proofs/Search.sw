@@ -18,7 +18,7 @@ theorem largestDone ∀ (links: Links) (clique candidates best: Set Computer)
     links.largestFrom clique candidates best = clique :=
   rewrite Links.largestFrom.unfold links clique candidates best, found then
     match fits: Nat.leq (clique.size + candidates.size) best.size with
-      | True => Void.impossible (arithmetic [beats, fits])
+      | True => Void.impossible (arithmetic)
       | False => byComputing
 
 --| The smallest candidate is in the clique, then not.
@@ -31,5 +31,5 @@ theorem largestStep ∀ (links: Links) (clique candidates best: Set Computer)
         (links.largestFrom (clique.insert candidate) (links.neighbours candidate |> .intersect others) best) :=
   rewrite Links.largestFrom.unfold links clique candidates best, found then
     match fits: Nat.leq (clique.size + candidates.size) best.size with
-      | True => Void.impossible (arithmetic [beats, fits])
+      | True => Void.impossible (arithmetic)
       | False => byComputing

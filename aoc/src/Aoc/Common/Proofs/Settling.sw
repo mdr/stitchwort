@@ -16,7 +16,7 @@ theorem Store.settledValue ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Sto
       (least, rewrite counted, found, minIs)
     | [] =>
       let empty: cs.size = 0 := rewrite Set.sizeToList cs, c
-      Void.impossible (arithmetic [empty, one])
+      Void.impossible (arithmetic)
 
 theorem Store.valueSettled ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (x: v) (value: d)
     (found: store.value x = Some value):
@@ -32,7 +32,7 @@ theorem narrowSettles ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next: Sto
   match e: kept.isEmpty with
     | False =>
       let (held, inKept) := Set.memOfNotEmpty kept e
-      let one: kept.size = 1 := arithmetic [atMost, Set.sizePositive kept held inKept]
+      let one: kept.size = 1 := arithmetic [Set.sizePositive kept held inKept]
       match c: store.count variable with
         | Some before =>
           match s: Nat.equal kept.size before with
@@ -55,7 +55,7 @@ theorem keepSettles ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store next: Store
   let single: (Set.singleton value).size = 1 := byComputing
   let atMost := Set.sizeSubset (Set.singleton value) kept (key held =>
     ((Set.containsFilterIff (Set.singleton value) key (store.allows x)).forward held).left)
-  match m: x ∈ store.variables with | True => narrowSettles store next x kept (arithmetic [atMost, single]) applied
+  match m: x ∈ store.variables with | True => narrowSettles store next x kept (arithmetic) applied
 
 --| After a run of prunings that keeps one value of a variable, the variable is settled: the
 --| pruning settles it, and the rest keep it so.

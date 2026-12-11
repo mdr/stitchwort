@@ -153,7 +153,7 @@ theorem fromStartFastest ∀ (racetrack: Racetrack)
           raced)
         (other both =>
           let same: time = other := Option.someInjective (Eq.trans found.flipped both.left)
-          arithmetic [same, both.right])))
+          arithmetic [both.right])))
     onIt
 
 --| A fastest time from the start is the search's.
@@ -174,7 +174,7 @@ theorem fastestFromStart ∀ (racetrack: Racetrack)
       let (Both got le) := both
       Exists.elim (reachedAll position other got).right (otherMoves parts =>
         let atMost := noFaster otherMoves parts.left
-        let same: time = other := arithmetic [le, atMost, length, parts.right]
+        let same: time = other := arithmetic [parts.right]
         rewrite same then got))
 
 --| The search's time to the end is the fastest, from a position on track.
@@ -197,7 +197,7 @@ theorem toEndFastest ∀ (racetrack: Racetrack)
           raced)
         (other both =>
           let same: time = other := Option.someInjective (Eq.trans found.flipped both.left)
-          arithmetic [same, both.right])))
+          arithmetic [both.right])))
     onIt
 
 --| A fastest time to the end, from track, is the search's.
@@ -220,5 +220,5 @@ theorem fastestToEnd ∀ (racetrack: Racetrack)
       let (Both got le) := both
       Exists.elim (reachedAll position other got).right (otherMoves parts =>
         let atMost := noFaster otherMoves parts.left
-        let same: time = other := arithmetic [le, atMost, length, parts.right]
+        let same: time = other := arithmetic [parts.right]
         rewrite same then got))

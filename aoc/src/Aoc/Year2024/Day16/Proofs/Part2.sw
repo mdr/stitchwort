@@ -276,14 +276,7 @@ theorem bestTilesCorrect ∀ (maze: Maze)
                                 Exists.elim rest3 (otherStandings joinedBoth =>
                                   let atLeast := And.right lowest otherMoves otherStandings joinedBoth.left
                                   let sum: first + second = best :=
-                                    arithmetic [
-                                      And.right firstBoth,
-                                      And.right secondBoth,
-                                      total,
-                                      scored,
-                                      atLeast,
-                                      And.left joinedBoth.right
-                                    ]
+                                    arithmetic [And.right firstBoth, And.right secondBoth, And.left joinedBoth.right]
                                   rewrite <- at then
                                     scoringTile maze.fromStart maze.toEnd best reindeer first second firstBoth.left
                                         secondBoth.left sum))))))))))

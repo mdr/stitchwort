@@ -43,7 +43,7 @@ theorem checkGridOk ∀ (rows: List (List a)) (grid: Grid a)
                 DecEq.neFalse row.length
                   (firstWidth rows)
                   (Bool.notTrue _ (List.allMem _ row rows (List.allToAll _ rows notRagged) member)))
-              (Both (arithmetic [wide]) (tallOfWide rows (arithmetic [wide])))
+              (Both (arithmetic) (tallOfWide rows (arithmetic)))
 
 --| `checkGrid` passes its rows on unchanged.
 theorem checkGridRows ∀ (rows: List (List a)) (grid: Grid a)

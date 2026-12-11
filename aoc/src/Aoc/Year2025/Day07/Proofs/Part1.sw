@@ -294,7 +294,7 @@ theorem fallFromRight ∀ (row: Vec Bool w) (rest: List (Vec Bool w)) (v: Vec Bo
     (on: reach rest c k d = True):
     beamReach (fall row v) rest k d = True ∧ beamReach v [row, ..rest] (Succ k) d = True :=
   let inside: Succ c < w := setInside v (Succ c) beam
-  let left: c < w := arithmetic [inside]
+  let left: c < w := arithmetic
   Both
     (List.anyRangeIntro
       (c => (fall row v).getOr c False ∧ reach rest c k d)

@@ -123,9 +123,9 @@ theorem operatorStepComplete ∀ (wanted later: Wanted) (more: List Bool) (versi
       = andThen packet (readPackets later { unread = more }) :=
   match lengthType with
     | TotalLength =>
-      let smallVersion: version < Nat.pow 2 3 := arithmetic [small]
+      let smallVersion: version < Nat.pow 2 3 := arithmetic
       let total := (encodeAll subPackets).length
-      let fitsTotal: total < Nat.pow 2 15 := arithmetic [fits]
+      let fitsTotal: total < Nat.pow 2 15 := arithmetic
       let length := List.lengthAppend (encodeAll subPackets) more
       let id := typeId operatorType
       let sub := encodeAll subPackets ++ more
@@ -156,14 +156,14 @@ theorem operatorStepComplete ∀ (wanted later: Wanted) (more: List Bool) (versi
         (BitReader.readAppend (Nat.toBits 15 total) sub 15 (Nat.toBitsLength 15 total))
         (Nat.fromBitsToBits 15 total fitsTotal)
         (BitReader.readAppend (encodeAll subPackets) more total byComputing)
-        (arithmetic [length])
+        (arithmetic)
         filled
         made
-        (arithmetic [length])
+        (arithmetic)
     | Count =>
-      let smallVersion: version < Nat.pow 2 3 := arithmetic [small]
+      let smallVersion: version < Nat.pow 2 3 := arithmetic
       let number := subPackets.length
-      let fitsCount: number < Nat.pow 2 11 := arithmetic [fits]
+      let fitsCount: number < Nat.pow 2 11 := arithmetic
       let length := List.lengthAppend (encodeAll subPackets) more
       let id := typeId operatorType
       let sub := encodeAll subPackets ++ more
@@ -191,10 +191,10 @@ theorem operatorStepComplete ∀ (wanted later: Wanted) (more: List Bool) (versi
         byComputing
         (BitReader.readAppend (Nat.toBits 11 number) sub 11 (Nat.toBitsLength 11 number))
         (Nat.fromBitsToBits 11 number fitsCount)
-        (arithmetic [length])
+        (arithmetic)
         counted
         made
-        (arithmetic [length])
+        (arithmetic)
 
 --| Reading what was wanted after a well-formed packet's bits reads the
 --| packet, then goes on.
@@ -205,7 +205,7 @@ theorem stepComplete ∀ (wanted later: Wanted) (more: List Bool) (packet: Packe
   match packet with
     | Literal version groups =>
       let Both smallVersion others := formed
-      let small: version < Nat.pow 2 3 := arithmetic [smallVersion]
+      let small: version < Nat.pow 2 3 := arithmetic
       let length := List.lengthAppend (groupBits groups) more
       let afterVersion := Nat.toBits 3 4 ++ (groupBits groups ++ more)
       literalStep wanted later
@@ -219,7 +219,7 @@ theorem stepComplete ∀ (wanted later: Wanted) (more: List Bool) (packet: Packe
         (BitReader.readNumberAppend 3 version afterVersion small)
         (BitReader.readNumberAppend 3 4 (groupBits groups ++ more) (arithmetic))
         (readGroupsBits more groups others)
-        (arithmetic [length])
+        (arithmetic)
     | Operator version operation lengthType ({ head = first, tail = rest }) =>
       let Both smallVersion (Both fits others) := formed
       operatorStepComplete wanted later more version
@@ -228,7 +228,7 @@ theorem stepComplete ∀ (wanted later: Wanted) (more: List Bool) (packet: Packe
         [first, ..rest]
         (Operator version operation lengthType (NonEmptyList.cons first rest))
         byComputing
-        (arithmetic [smallVersion])
+        (arithmetic)
         fits
         (fillCons first rest others)
         (countCons first rest others more)
@@ -248,7 +248,7 @@ theorem stepComplete ∀ (wanted later: Wanted) (more: List Bool) (packet: Packe
           [first, second]
           (Comparator version comparison lengthType first second)
           byComputing
-          (arithmetic [smallVersion])
+          (arithmetic)
           (rewrite List.appendNil (encode second) then fits)
           (fillPair first second firstOk secondOk)
           (countPair first second firstOk secondOk more)

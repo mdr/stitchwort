@@ -59,7 +59,7 @@ theorem countsFromSpectrum ∀ [n: Nat]
     (fits: ∀ (shift: Nat) => mismatchCount codes shift < n):
     ((inverseTransform root (spectrum root size codes)).toList.take codes.length).map .value
       = (0 ..< codes.length).map (mismatchCount codes) :=
-  let longEnough: codes.length ≤ size := arithmetic [wide]
+  let longEnough: codes.length ≤ size := arithmetic
   let sized: (inverseTransform root (spectrum root size codes)).size = size :=
     Eq.trans (inverseTransformSize root (spectrum root size codes)) (Array.sizeTabulate size _)
   let holds := (shift: Nat) (below: shift < codes.length) =>
@@ -76,7 +76,7 @@ theorem mismatchesTrue ∀ (barcode: Barcode): mismatches (barcode.map stripeCod
   let (suited, prime) := findTransformModulusSuits size (192 * length) powerOfTwo
   let (above, halfTurn, invertible) := suitsReads chosen size (192 * length) suited
   let fits := (shift: Nat) =>
-    (arithmetic [mismatchCountAtMost barcode shift, lengths, above]: mismatchCount codes shift < chosen.modulus)
+    (arithmetic [mismatchCountAtMost barcode shift]: mismatchCount codes shift < chosen.modulus)
   let counts :=
     countsFromSpectrum chosen.rootMod codes size prime powerOfTwo halfTurn invertible
       (Nat.leNextPowerOfTwo (2 * length - 1))

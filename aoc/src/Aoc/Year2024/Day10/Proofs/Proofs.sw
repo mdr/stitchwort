@@ -248,7 +248,7 @@ theorem climbsPaths ∀ (map: TopographicMap) (from: Position) (rest: List Posit
   match rest with
     | [] =>
       let nine := Option.someInjective (Eq.trans known.flipped climbing.read)
-      Both (arithmetic [nine]) (Inl byComputing)
+      Both (arithmetic) (Inl byComputing)
     | [next, ..rest] =>
       let Both (Both _ higher) restClimbs := climbing
       let nextHeight: map.heightAt next = Some (height + 1) := DecEq.sound (rewrite known at higher)

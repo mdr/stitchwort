@@ -208,7 +208,7 @@ theorem gapSquared ∀ [n: Nat] (a b: Nat):
   match ordered: Nat.leq a b with
     | True =>
       let split: (Mod.ofNat b: Mod n) = Mod.ofNat (b - a) + Mod.ofNat a :=
-        rewrite <- Mod.ofNatAdd (b - a) a, (arithmetic [ordered]: b - a + a = b)
+        rewrite <- Mod.ofNatAdd (b - a) a, (arithmetic: b - a + a = b)
       let gapIs: gap a b = b - a := rewrite ordered
       Eq.trans
         (Eq.cong (gapValue => (Mod.ofNat gapValue: Mod n) * Mod.ofNat gapValue) gapIs)
@@ -218,7 +218,7 @@ theorem gapSquared ∀ [n: Nat] (a b: Nat):
     | False =>
       let after: b < a := (Nat.leqReadsFalse a b).forward ordered
       let split: (Mod.ofNat a: Mod n) = Mod.ofNat (a - b) + Mod.ofNat b :=
-        rewrite <- Mod.ofNatAdd (a - b) b, (arithmetic [after]: a - b + b = a)
+        rewrite <- Mod.ofNatAdd (a - b) b, (arithmetic: a - b + b = a)
       let gapIs: gap a b = a - b := rewrite ordered
       Eq.trans
         (Eq.cong (gapValue => (Mod.ofNat gapValue: Mod n) * Mod.ofNat gapValue) gapIs)

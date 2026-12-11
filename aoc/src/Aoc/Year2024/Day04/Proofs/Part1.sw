@@ -233,7 +233,7 @@ theorem programLines ∀ (grid: Grid):
   Eq.trans
     (byComputing: solvePart1 grid
       = rows.sumBy countAcross + List.sum (List.zipWith4 rows (rows.drop 1) (rows.drop 2) (rows.drop 3) countThrough))
-    (arithmetic [across, through])
+    (arithmetic)
 
 --| Past the last row, and past the longest row, there are no letters.
 theorem letterBelow ∀ (grid: Grid) (r c: Nat) (below: height grid ≤ r): letterAt grid r c = None :=

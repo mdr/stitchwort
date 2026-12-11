@@ -62,11 +62,11 @@ theorem part2SomeCases ∀ (size: Nat) (bytes: List Position) (byte: Position)
       let (Both above (Both below (Both before after))) :=
         Nat.partitionPointBounds 0 (bytes.length + 1) (reachable size bytes) (Nat.zeroLe (bytes.length + 1))
       let opened: reachable size bytes index = True := match rewrite ended at before then before with
-        | Inl zero => Void.impossible (arithmetic [zero])
+        | Inl zero => Void.impossible (arithmetic)
         | Inr holds => holds
       let same: index + 1 = Succ index := arithmetic
       let blocked: reachable size bytes (Succ index) = False := match rewrite ended at after then after with
-        | Inl high => Void.impossible (arithmetic [high, inside])
+        | Inl high => Void.impossible (arithmetic)
         | Inr fails => fails
       Witness index
         (Both got
@@ -106,7 +106,7 @@ theorem part2NoneCases ∀ (size: Nat) (bytes: List Position)
     | Succ last =>
       let missing: bytes.get last = None := rewrite ended at answer then answer
       let past: ¬(last < bytes.length) := pastEnd bytes last missing
-      let stillOpen := holdsBefore (index + 1) (Nat.zeroLe (index + 1)) (rewrite ended then arithmetic [past, inside])
+      let stillOpen := holdsBefore (index + 1) (Nat.zeroLe (index + 1)) (rewrite ended then arithmetic)
       blockedAfter (reachableSound size bytes (index + 1) stillOpen)
 
 --| When part 2 finds no byte, no byte is the first whose fall leaves no

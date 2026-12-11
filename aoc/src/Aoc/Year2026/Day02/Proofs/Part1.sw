@@ -45,7 +45,7 @@ theorem moveFrom ∀ (position: Nat) (target: Color):
       (rewrite Stream.dropAt waypoints (position + 1) (distance - 1) at landed then
         rewrite (arithmetic: position + 1 + (distance - 1) = position + (distance - 1) + 1) at landed then landed)
   let positive := distancePositive (colorAt place) target
-  (rewrite moved, colorLaps position then arithmetic [positive], rewrite moved then atLanding)
+  (rewrite moved, colorLaps position then arithmetic, rewrite moved then atLanding)
 
 --| Summing the moves from a waypoint's colour gives how much further on the
 --| robot ends up: by induction on the program, each move as `moveFrom` says.
@@ -56,8 +56,8 @@ theorem movesAgree ∀ (position: Nat) (program: Program):
     | [next, ..rest] =>
       let (moved, landed) := moveFrom position next
       let later := movesAgree (nextOf position next) rest
-      rewrite List.sumByCons then rewrite landed at later then arithmetic [moved, later]
+      rewrite List.sumByCons then rewrite landed at later then arithmetic
 
 theorem part1Correct ∀ (program: Program): solvePart1 program = simulateRobot (position := 0) program :=
   let fromStart := movesAgree (position := 0) program
-  arithmetic [fromStart]
+  arithmetic

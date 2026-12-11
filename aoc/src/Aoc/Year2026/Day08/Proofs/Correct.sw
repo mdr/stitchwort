@@ -13,10 +13,10 @@ theorem Seed.lengthGrows ∀ (seed: Seed) (before: Nat):
 theorem Seed.copiesFromBefore ∀ (seed: Seed) (steps: Nat): 2 * steps + 1 ≤ seed.lengthAfter steps := match steps with
   | Zero =>
     let start: seed.lengthAfter 0 = seed.letters.length := byComputing
-    arithmetic [start, seed.long]
+    arithmetic [seed.long]
   | Succ Zero =>
     let one: seed.lengthAfter 1 = seed.letters.length + 1 := byComputing
-    arithmetic [one, seed.long]
+    arithmetic [seed.long]
   | Succ (Succ before) => arithmetic [Seed.copiesFromBefore seed (Succ before), Seed.lengthGrows seed (Succ before)]
 
 --| One more step adds the copied letters, read from the text so far.
@@ -63,30 +63,19 @@ theorem Seed.extendsUnique ∀ (seed: Seed) (s t: Stream Char)
 theorem Seed.lengthAfterTwice ∀ (seed: Seed) (steps: Nat):
     2 * seed.lengthAfter steps = 2 * seed.letters.length + steps * (steps + 1) :=
   let start: seed.lengthAfter 0 = seed.letters.length := byComputing
-  arithmetic [Nat.growsBySuccTwice seed.lengthAfter (Seed.lengthGrows seed) steps, start]
+  arithmetic [Nat.growsBySuccTwice seed.lengthAfter (Seed.lengthGrows seed) steps]
 
 theorem Seed.addedBy ∀ (seed: Seed) (steps: Nat):
     steps * (steps + 1) / 2 = seed.lengthAfter steps - seed.letters.length :=
   let twice := Seed.lengthAfterTwice seed steps
-  Nat.divUnique
-    (steps * (steps + 1))
-    2
-    (seed.lengthAfter steps - seed.letters.length)
-    0
-    (arithmetic [])
-    (arithmetic [twice])
+  Nat.divUnique (steps * (steps + 1)) 2 (seed.lengthAfter steps - seed.letters.length) 0 (arithmetic []) (arithmetic)
 
 theorem Seed.sourceOfCopied ∀ (seed: Seed) (before within: Nat)
     (inside: within ≤ before):
     sourceOf seed.letters.length (seed.lengthAfter before + within) = 2 * before - within :=
   let twice := Seed.lengthAfterTwice seed before
   let found: partsBefore (seed.lengthAfter before + within - seed.letters.length) = before :=
-    Nat.triangleRootOf
-      (seed.lengthAfter before + within - seed.letters.length)
-      before
-      within
-      (arithmetic [twice])
-      inside
+    Nat.triangleRootOf (seed.lengthAfter before + within - seed.letters.length) before within (arithmetic) inside
   calc sourceOf seed.letters.length (seed.lengthAfter before + within)
     _ = 2 * partsBefore (seed.lengthAfter before + within - seed.letters.length)
         - (seed.lengthAfter before
@@ -97,7 +86,7 @@ theorem Seed.sourceOfCopied ∀ (seed: Seed) (before within: Nat)
             / 2) := byComputing
     _ = 2 * before - (seed.lengthAfter before + within - seed.letters.length - before * (before + 1) / 2) :=
       rewrite found
-    _ = 2 * before - within := rewrite Seed.addedBy seed before then arithmetic [twice]
+    _ = 2 * before - within := rewrite Seed.addedBy seed before then arithmetic
 
 theorem Seed.letterAtInside ∀ (seed: Seed) (position: Nat)
     (inside: position < seed.letters.length):
@@ -117,7 +106,7 @@ theorem Seed.letterAtCopied ∀ (seed: Seed) (before within: Nat)
     (inside: within ≤ before):
     seed.letterAt (seed.lengthAfter before + within) = seed.letterAt (2 * before - within) :=
   let twice := Seed.lengthAfterTwice seed before
-  let outside: ¬(seed.lengthAfter before + within < seed.letters.length) := arithmetic [twice]
+  let outside: ¬(seed.lengthAfter before + within < seed.letters.length) := arithmetic
   rewrite Seed.letterAtOutside seed (seed.lengthAfter before + within) outside,
       Seed.sourceOfCopied seed before within inside
 
@@ -130,16 +119,12 @@ theorem Seed.letterAtCopies ∀ (seed: Seed) (before: Nat):
   let sourceLength: (text.slice before (2 * before + 1)).length = Succ before :=
     rewrite Stream.lengthSlice text before (2 * before + 1) then arithmetic []
   let addedLength: (text.slice (seed.lengthAfter before) (seed.lengthAfter (Succ before))).length = Succ before :=
-    rewrite Stream.lengthSlice text (seed.lengthAfter before) (seed.lengthAfter (Succ before)) then arithmetic [grown]
+    rewrite Stream.lengthSlice text (seed.lengthAfter before) (seed.lengthAfter (Succ before)) then arithmetic
   List.extGet _ _ (within =>
     if within < Succ before then
       let index: before + (Succ before - 1 - within) = 2 * before - within := arithmetic
-      rewrite Stream.getSlice text
-            (seed.lengthAfter before)
-            (seed.lengthAfter (Succ before))
-            within
-            (arithmetic [grown]),
-          List.getReverse (text.slice before (2 * before + 1)) within (arithmetic [sourceLength]),
+      rewrite Stream.getSlice text (seed.lengthAfter before) (seed.lengthAfter (Succ before)) within (arithmetic),
+          List.getReverse (text.slice before (2 * before + 1)) within (arithmetic),
           sourceLength,
           Stream.getSlice text before (2 * before + 1) (Succ before - 1 - within) (arithmetic),
           Stream.fromFnAt seed.letterAt (seed.lengthAfter before + within),
@@ -149,11 +134,8 @@ theorem Seed.letterAtCopies ∀ (seed: Seed) (before: Nat):
     else
       let reversedLength: (text.slice before (2 * before + 1)).reverse.length = Succ before :=
         rewrite List.lengthReverse (text.slice before (2 * before + 1)) then sourceLength
-      rewrite List.getPast
-            (text.slice (seed.lengthAfter before) (seed.lengthAfter (Succ before)))
-            within
-            (arithmetic [addedLength]),
-          List.getPast (text.slice before (2 * before + 1)).reverse within (arithmetic [reversedLength]))
+      rewrite List.getPast (text.slice (seed.lengthAfter before) (seed.lengthAfter (Succ before))) within (arithmetic),
+          List.getPast (text.slice before (2 * before + 1)).reverse within (arithmetic))
 
 --| The fast lookup's letters form the text the spec describes.
 theorem Seed.letterAtExtends ∀ (seed: Seed): Extends seed (Stream.fromFn seed.letterAt) := {
@@ -165,11 +147,8 @@ theorem Seed.letterAtExtends ∀ (seed: Seed): Extends seed (Stream.fromFn seed.
     else
       let taken: ((Stream.fromFn seed.letterAt).take seed.letters.length).length = seed.letters.length :=
         Stream.takeLength (Stream.fromFn seed.letterAt) seed.letters.length
-      rewrite List.getPast
-            ((Stream.fromFn seed.letterAt).take seed.letters.length)
-            position
-            (arithmetic [taken, inside]),
-          List.getPast seed.letters position (arithmetic [inside])),
+      rewrite List.getPast ((Stream.fromFn seed.letterAt).take seed.letters.length) position (arithmetic),
+          List.getPast seed.letters position (arithmetic)),
   copies = step started => match step with | Succ before => Seed.letterAtCopies seed before
 }
 
@@ -188,7 +167,7 @@ theorem Parameters.farPasswordCorrect ∀ (parameters: Parameters) (text: Stream
             | True => (Stream.getSlice fast parameters.first ending index inside).flipped
             | False =>
               let past: (fast.slice parameters.first ending).length ≤ index :=
-                rewrite Stream.lengthSlice fast parameters.first ending then arithmetic [inside]
+                rewrite Stream.lengthSlice fast parameters.first ending then arithmetic
               (List.getPast (fast.slice parameters.first ending) index past).flipped))
 
 --| Part 2's password starts `shift` letters further on.

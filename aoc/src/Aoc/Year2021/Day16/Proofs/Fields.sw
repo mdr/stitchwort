@@ -38,9 +38,9 @@ theorem readGroupsBitsFrom ∀ (rest: List Bool) (tail: List Nat) (group: Nat)
         { unread = rest }
         group
         byComputing
-        (BitReader.readNumberAppend 4 group rest (arithmetic [small]))
+        (BitReader.readNumberAppend 4 group rest (arithmetic))
     | [next, ..more] =>
-      let fits: group < 16 := arithmetic [small]
+      let fits: group < 16 := arithmetic
       let others: ({ head = next, tail = more }: NonEmptyList Nat).all (group => group < 16) = True :=
         Bool.andRight small
       let tail := groupBitsFrom next more ++ rest
@@ -53,8 +53,8 @@ theorem readGroupsBitsFrom ∀ (rest: List Bool) (tail: List Nat) (group: Nat)
         { head = next, tail = more }
         { unread = rest }
         byComputing
-        (BitReader.readNumberAppend 4 group tail (arithmetic [fits]))
-        (arithmetic [length, Nat.toBitsLength 4 group])
+        (BitReader.readNumberAppend 4 group tail (arithmetic))
+        (arithmetic [Nat.toBitsLength 4 group])
         (readGroupsBitsFrom rest more next others)
 
 theorem readGroupsBits ∀ (rest: List Bool) (groups: NonEmptyList Nat)
@@ -81,18 +81,18 @@ theorem readGroupsSome ∀ (reader: BitReader) (groups: NonEmptyList Nat) (rest:
               | True =>
                 match d: (after.length < reader.length: Bool) with
                   | True =>
-                    let shorter: after.length < reader.length := arithmetic [d]
+                    let shorter: after.length < reader.length := arithmetic
                     match g: readGroups after with
                       | Some (gs, others) =>
                         let parts := somePairInjective read
                         match readGroupsSome after gs others g with
                           | Both split small =>
-                            let first: (group < 16) = True := arithmetic [fits]
+                            let first: (group < 16) = True := arithmetic
                             rewrite <- parts.left, <- parts.right then
                               Both (rewrite bitRead, numberRead.left, split) (Bool.andIntro first small)
               | False =>
                 let parts := somePairInjective read
-                let small: (NonEmptyList.singleton group).all (x => x < 16) = True := arithmetic [fits]
+                let small: (NonEmptyList.singleton group).all (x => x < 16) = True := arithmetic
                 rewrite <- parts.left, <- parts.right then Both (rewrite bitRead, numberRead.left) small
 
 --| Each operator type is read back from its type id.

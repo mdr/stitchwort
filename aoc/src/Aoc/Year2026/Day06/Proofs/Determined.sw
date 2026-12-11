@@ -60,7 +60,7 @@ theorem sameStep ∀ (orientation other: Orientation) (spacing otherSpacing: Int
         applyManhattan orientation step,
         applyManhattan other step at sizes then
       sizes
-  let spacings: spacing = otherSpacing := rewrite unit at sizesRead then arithmetic [sizesRead]
+  let spacings: spacing = otherSpacing := rewrite unit at sizesRead then arithmetic
   let sameScaled := rewrite <- spacings at same then same
   Both spacings
     (coordsExt _ _

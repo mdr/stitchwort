@@ -50,14 +50,14 @@ theorem leavesPrefix ∀ (depth: Nat) (x y: Number) (rest1 rest2: List Leaf)
           let heads :=
             rewrite List.appendAssoc (leaves (depth + 1) left) (leaves (depth + 1) right) rest2, starts at same then
               Eq.cong headDepth same
-          Void.impossible (arithmetic [heads, deep])
+          Void.impossible (arithmetic)
     | Pair left right, Regular b =>
       match leavesHead (depth + 1) left (leaves (depth + 1) right ++ rest1) with
         | Witness first (Witness more (Both starts deep)) =>
           let heads :=
             rewrite List.appendAssoc (leaves (depth + 1) left) (leaves (depth + 1) right) rest1, starts at same then
               Eq.cong headDepth same
-          Void.impossible (arithmetic [heads, deep])
+          Void.impossible (arithmetic)
     | Pair left1 right1, Pair left2 right2 =>
       let split :=
         rewrite List.appendAssoc (leaves (depth + 1) left1) (leaves (depth + 1) right1) rest1,

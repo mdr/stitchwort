@@ -143,7 +143,7 @@ theorem drawFilesFile ∀ (size: Nat) (files: List File) (position: Nat)
   match apart with
     | Both distinct (Both pairwise within) =>
       let fits := List.allMem (.span.end ≤ size) file files within member
-      let below: position < size := arithmetic [(Span.coversIff file.span position).forward covered, fits]
+      let below: position < size := arithmetic [(Span.coversIff file.span position).forward covered]
       rewrite drawFilesAt size files position below, findCovering position files pairwise file member covered
 
 --| Where no file covers, the block is free.

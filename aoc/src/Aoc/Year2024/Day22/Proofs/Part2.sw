@@ -21,7 +21,7 @@ theorem bestTotalAtMost ∀ (possible: List Changes)
   let totals := bananasBySequence count buyers
   let most := (possible.map (bananas count buyers)).foldLeft 0 Nat.max
   match List.foldMaxMem totals.values 0 with
-    | Inl zero => arithmetic [zero]
+    | Inl zero => arithmetic
     | Inr member =>
       List.anyElim _
         (bestTotal count buyers ≤ most)
@@ -39,7 +39,7 @@ theorem bestTotalAtMost ∀ (possible: List Changes)
               (List.memMap possible key
                 (totalsKeysIn possible contains count buyers key value found)
                 (bananas count buyers))
-          arithmetic [same, earns, bound])
+          arithmetic)
 
 --| And no less than the most bananas over any list of sequences.
 theorem bestTotalAtLeast ∀ (possible: List Changes) (count: Nat) (buyers: List Nat):
@@ -47,7 +47,7 @@ theorem bestTotalAtLeast ∀ (possible: List Changes) (count: Nat) (buyers: List
   let totals := bananasBySequence count buyers
   let most := (possible.map (bananas count buyers)).foldLeft 0 Nat.max
   match List.foldMaxMem (possible.map (bananas count buyers)) 0 with
-    | Inl zero => arithmetic [zero]
+    | Inl zero => arithmetic
     | Inr member =>
       List.anyElim _
         (most ≤ bestTotal count buyers)
@@ -63,8 +63,8 @@ theorem bestTotalAtLeast ∀ (possible: List Changes) (count: Nat) (buyers: List
                     (sequence, value)
                     ((Map.memToList totals sequence value).backward found)
                     Pair.snd)
-              arithmetic [same, earns, (rewrite found: totals.getOr sequence 0 = value), bound]
-            | None => arithmetic [same, earns, getOrNone totals sequence found])
+              arithmetic [(rewrite found: totals.getOr sequence 0 = value)]
+            | None => arithmetic [getOrNone totals sequence found])
 
 --| Stated for any such list and only then for `possibleSequences`: a `≤`
 --| about `possibleSequences` itself makes the checker fold all 130,321

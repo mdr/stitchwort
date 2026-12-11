@@ -57,7 +57,7 @@ theorem inTowelLists ∀ (patterns: List Pattern) (count: Nat) (towels: List Pat
           (List.memMap
             (towelLists patterns count)
             rest
-            (inTowelLists patterns count rest restFrom (arithmetic [short]))
+            (inTowelLists patterns count rest restFrom (arithmetic))
             (Cons first)))
 
 --| There are no more towels than stripes.

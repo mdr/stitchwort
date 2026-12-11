@@ -40,7 +40,7 @@ theorem levelsAgree ∀ (cave: Cave)
 
 --| `wrap` leaves a level up to 9...
 theorem wrapSmall ∀ (level: Nat) (small: level ≤ 9): wrap level = level :=
-  rewrite Nat.leqFalseOfLess level 10 (arithmetic [small])
+  rewrite Nat.leqFalseOfLess level 10 (arithmetic)
 
 --| ...and takes 9 from one above.
 theorem wrapLarge ∀ (level: Nat) (large: 9 < level): wrap level = level - 9 := rewrite large
@@ -55,14 +55,11 @@ theorem iterateRaise ∀ (count level: Nat)
       match nine: level == 9 with
         | True =>
           let same := nine
-          let later := iterateRaise count 1 (arithmetic) (arithmetic [sum, same])
-          rewrite later,
-              wrapSmall (1 + count) (arithmetic [sum, same]),
-              wrapLarge (level + Succ count) (arithmetic [same]) then
-            arithmetic [same]
+          let later := iterateRaise count 1 (arithmetic) (arithmetic)
+          rewrite later, wrapSmall (1 + count) (arithmetic), wrapLarge (level + Succ count) (arithmetic) then arithmetic
         | False =>
           let other := nine
-          let later := iterateRaise count (level + 1) (arithmetic [low, other]) (arithmetic [sum])
+          let later := iterateRaise count (level + 1) (arithmetic) (arithmetic)
           let same: level + 1 + count = level + Succ count := arithmetic
           rewrite later, same
 
@@ -111,14 +108,14 @@ theorem tiledLevelsAgree ∀ (cave: Cave)
             let base := cave.levels place
             let found: levelAt cave place = Some base :=
               Eq.trans (levelsAgree cave rectangle place) (levelAtOn cave.risks place onMap)
-            let tileRow := Nat.divLeOfLtMul position.row 4 cave.height (arithmetic [rowIn])
-            let tileColumn := Nat.divLeOfLtMul position.column 4 cave.width (arithmetic [columnIn])
+            let tileRow := Nat.divLeOfLtMul position.row 4 cave.height (arithmetic)
+            let tileColumn := Nat.divLeOfLtMul position.column 4 cave.width (arithmetic)
             let raised :=
               iterateRaise
                 (position.row / cave.height + position.column / cave.width)
                 base
                 (arithmetic [levelBelow10 cave place base found])
-                (arithmetic [levelBelow10 cave place base found, tileRow, tileColumn])
+                (arithmetic [levelBelow10 cave place base found])
             rewrite found, raised
 
 --| A rectangle has a row.

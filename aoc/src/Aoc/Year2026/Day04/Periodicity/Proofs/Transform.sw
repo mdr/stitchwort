@@ -102,11 +102,11 @@ theorem halfTurnAt ∀ [n: Nat]
     ∃ (m: Nat) => size = Nat.pow 2 (m + 1) ∧ Mod.pow root (Nat.pow 2 m) = -Mod.one :=
   let (width, sizeIs) := powerOfTwo
   let negHalf: Mod.pow root (size / 2) = -Mod.one := match halfTurn with
-    | Inl one => (arithmetic [one, big]: Void).impossible
+    | Inl one => (arithmetic: Void).impossible
     | Inr turn => turn
   let wide: width ≠ 0 := zero =>
     let one: size = 1 := rewrite sizeIs, zero
-    arithmetic [one, big]
+    arithmetic
   let m := width - 1
   let shape: size = Nat.pow 2 (m + 1) := Eq.trans sizeIs (Eq.cong (Nat.pow 2) (arithmetic: width = width - 1 + 1))
   let doubled: size = 2 * Nat.pow 2 m := Eq.trans shape (Nat.powSucc 2 m)
@@ -248,7 +248,7 @@ theorem inverseTransformDft ∀ [n: Nat]
     let inverted := inverseRoot root size prime fullTurn positive
     let (m, shape, half) := halfTurnAt root size powerOfTwo halfTurn big
     let halfInverse: HalfTurn (inverse root) size := match halfTurn with
-      | Inl one => (arithmetic [one, big]: Void).impossible
+      | Inl one => (arithmetic: Void).impossible
       | Inr turn =>
         let cancels := inverted (size / 2)
         Inr (algebra [(-Mod.one) * cancels, Mod.pow (inverse root) (size / 2) * turn])
@@ -308,11 +308,11 @@ theorem fullTurnOf ∀ [n: Nat]
     Mod.pow root size = Mod.one :=
   let (width, sizeIs) := powerOfTwo
   let negHalf: Mod.pow root (size / 2) = -Mod.one := match halfTurn with
-    | Inl one => (arithmetic [one, big]: Void).impossible
+    | Inl one => (arithmetic: Void).impossible
     | Inr turn => turn
   let wide: width ≠ 0 := zero =>
     let one: size = 1 := rewrite sizeIs, zero
-    arithmetic [one, big]
+    arithmetic
   let half := Nat.pow 2 (width - 1)
   let shape: size = 2 * half := calc size
     _ = Nat.pow 2 width := sizeIs

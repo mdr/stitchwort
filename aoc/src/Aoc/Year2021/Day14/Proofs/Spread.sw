@@ -40,7 +40,7 @@ theorem pairCounted ∀ (counts: PairCounts) (polymer: List Char)
   match sumByPositive
     ((entry: (ElementPair, Nat)) => entry.snd * Bool.toNat (entry.fst == pair))
     (Map.toList counts)
-    (arithmetic [counted, asSum, weighted]) with
+    (arithmetic) with
     | Witness entry (Both inCounts gives) =>
       match t: entry.fst == pair with
         | True => rewrite <- t.read then List.memMap (Map.toList counts) entry inCounts Pair.fst
@@ -68,7 +68,7 @@ theorem quantitiesInto ∀ (first: Char) (tail: List Char) (counts: PairCounts)
   match List.memMapElim (elementCount first counts) v candidates inMapped with
     | Witness c (Both _ same) =>
       let equal := elementCountQuantity first tail counts represents c
-      let counted: 0 < List.count [first, ..tail] (== c) := arithmetic [equal, same, positive]
+      let counted: 0 < List.count [first, ..tail] (== c) := arithmetic
       let inPolymer := List.memOfCountPositive c [first, ..tail] counted
       let inDistinct := (List.memUnique c [first, ..tail]).backward inPolymer
       rewrite <- same, equal then List.memMap (List.unique [first, ..tail]) c inDistinct (quantity [first, ..tail])

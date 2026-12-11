@@ -19,11 +19,10 @@ theorem mergeFromTimeAtMost ∀ (length: Nat) (instructions: Array Requirement) 
       let column := index % length
       let merging := mergeTimeAtMost (instructions.getOr column AnyColor) stripe
       match merged: (instructions.getOr column AnyColor).merge stripe with
-        | Clash => arithmetic [merging]
-        | AnyColor =>
-          arithmetic [merging, mergeFromTimeAtMost length (instructions.set column AnyColor) (index + 1) rest]
+        | Clash => arithmetic
+        | AnyColor => arithmetic [mergeFromTimeAtMost length (instructions.set column AnyColor) (index + 1) rest]
         | Exactly color =>
-          arithmetic [merging, mergeFromTimeAtMost length (instructions.set column (Exactly color)) (index + 1) rest]
+          arithmetic [mergeFromTimeAtMost length (instructions.set column (Exactly color)) (index + 1) rest]
 
 theorem printableInTimeAtMost ∀ (requirements: NonEmptyList Requirement) (length: Nat):
     printableIn.time requirements length ≤ length + 20 * requirements.length + 13 :=
@@ -34,7 +33,6 @@ theorem printableInTimeAtMost ∀ (requirements: NonEmptyList Requirement) (leng
       + 1 :=
     arithmetic
   arithmetic [
-    exact,
     mergeFromTimeAtMost length (Array.replicate length AnyColor) 0 requirements.toList,
     NonEmptyList.toListTimeIs requirements,
     NonEmptyList.lengthToList requirements
@@ -75,7 +73,7 @@ theorem colorsShape ∀ (time filterTime colors length: Nat)
     (checked: filterTime ≤ colors * (5 * length + 8) + 2 * colors + 1)
     (six: colors = 6):
     time ≤ 30 * length + 70 :=
-  rewrite six at checked then arithmetic [exact, checked]
+  rewrite six at checked then arithmetic
 
 theorem colorsTimeAtMost ∀ (barcode: Barcode): Barcode.colors.time barcode ≤ 30 * barcode.length + 70 :=
   colorsShape
@@ -94,7 +92,7 @@ theorem possibleShape ∀ (time colorsTime lengthTime maxTime colors length: Nat
     (few: colors ≤ 6)
     (checking: colorsTime ≤ 30 * length + 70):
     time ≤ 30 * length + 80 :=
-  arithmetic [exact, counting, choosing, few, checking]
+  arithmetic
 
 theorem fewestPossibleTimeAtMost ∀ (barcode: Barcode): Barcode.fewestPossible.time barcode ≤ 30 * barcode.length + 80 :=
   possibleShape
@@ -123,15 +121,11 @@ theorem fewestInstructionsTimeAtMost ∀ (barcode: Barcode):
   let found :=
     List.findTimeAtMostOn lengths (printableIn requirements) (printableIn.time requirements) (21 * n + 13) tries
   let counted: lengths.length = n - start := List.lengthRange start n
-  let fewer: lengths.length ≤ n := arithmetic [counted]
+  let fewer: lengths.length ≤ n := arithmetic
   let scaled := Nat.leMulRight lengths.length n (21 * n + 14) fewer
   let turned: (21 * n + 13 + 1) * lengths.length = lengths.length * (21 * n + 14) := algebra
   let spread: n * (21 * n + 14) = 21 * (n * n) + 14 * n := algebra
   arithmetic [
-    found,
-    scaled,
-    turned,
-    spread,
     Option.getOrElseTimeIs (lengths.find (printableIn requirements)) n,
     requirementsTimeAtMost barcode,
     NonEmptyList.lengthTimeIs barcode,
@@ -171,7 +165,7 @@ theorem barcodeFoldTimeAtMost ∀ (barcodes: List Barcode) (initial: Nat) (f ste
       let m := stripes rest
       let joined: stripes [barcode, ..rest] = n + m := List.sumByCons rest barcode NonEmptyList.length
       let square: (n + m) * (n + m) = n * n + m * m + 2 * (n * m) := algebra
-      rewrite joined then arithmetic [ih, most initial barcode, square]
+      rewrite joined then arithmetic [most initial barcode]
 
 theorem joinTimeAtMost ∀ (barcodes: NonEmptyList Barcode):
     NonEmptyList.flatten.time barcodes ≤ 12 * stripes barcodes.toList + 12 :=
@@ -185,7 +179,7 @@ theorem part1AtMost ∀ (barcodes: NonEmptyList Barcode):
   let exact: solvePart1.time barcodes = List.foldLeft.time barcodes.toList 0 step stepTime + 4 := arithmetic
   let steps := barcodeFoldTimeAtMost barcodes.toList 0 step stepTime (acc barcode =>
     arithmetic [fewestInstructionsTimeAtMost barcode])
-  arithmetic [exact, steps, barcodesAtMostStripes barcodes.toList]
+  arithmetic [barcodesAtMostStripes barcodes.toList]
 
 theorem squareBound ∀ (time stripes length a b: Nat)
     (most: time ≤ 21 * (stripes * stripes) + a * stripes + b)
@@ -194,7 +188,7 @@ theorem squareBound ∀ (time stripes length a b: Nat)
   let scaled: stripes * a ≤ stripes * stripes * a := Nat.leMulRight stripes (stripes * stripes) a (Nat.leSquare stripes)
   let spread: (21 + a) * (stripes * stripes) = 21 * (stripes * stripes) + stripes * stripes * a := algebra
   let turned: a * stripes = stripes * a := algebra
-  rewrite same then arithmetic [most, scaled, spread, turned]
+  rewrite same then arithmetic
 
 theorem part2Shape ∀ (time joinTime fewestTime length stripes: Nat)
     (exact: time = joinTime + fewestTime + 1)
@@ -202,7 +196,7 @@ theorem part2Shape ∀ (time joinTime fewestTime length stripes: Nat)
     (fewest: fewestTime ≤ 21 * (length * length) + 60 * length + 130)
     (same: length = stripes):
     time ≤ 21 * (stripes * stripes) + 72 * stripes + 143 :=
-  rewrite same at fewest then arithmetic [exact, joining, fewest]
+  rewrite same at fewest then arithmetic
 
 theorem part2AtMost ∀ (barcodes: NonEmptyList Barcode):
     solvePart2.time barcodes

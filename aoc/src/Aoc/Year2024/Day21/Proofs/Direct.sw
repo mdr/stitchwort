@@ -17,11 +17,11 @@ theorem movedNear ∀ (aim to: Position) (direction: Direction) (next: Position)
   match direction with
     | Up =>
       match top: aim.row == 0 with
-        | False => rewrite <- Option.someInjective step then arithmetic [top]
+        | False => rewrite <- Option.someInjective step then arithmetic
     | Down => rewrite <- Option.someInjective step then arithmetic
     | Left =>
       match edge: aim.column == 0 with
-        | False => rewrite <- Option.someInjective step then arithmetic [edge]
+        | False => rewrite <- Option.someInjective step then arithmetic
     | Right => rewrite <- Option.someInjective step then arithmetic
 
 --| A walk has at least as many moves as the distance between its ends.
@@ -76,7 +76,7 @@ theorem cheapestWalksYours ∀ (fit: Fitted k)
         fit.cheapestLength Costs.yours from to,
         <- startPlace,
         <- endPlace then
-      arithmetic [walkBound]
+      arithmetic
 
 theorem numericWalksYours: CheapestWalks Keypad.numeric numericRows (robotCosts 0) :=
   cheapestWalksYours numericFitted numericPlaceOf
@@ -85,7 +85,7 @@ theorem directionalWalksYours: CheapestWalks Keypad.directional directionalRows 
   cheapestWalksYours directionalFitted directionalPlaceOf
 
 theorem optimalWithoutRobots: Optimal 0 :=
-  optimalIfCheapestWalks 0 (level below => Void.impossible (arithmetic [below])) numericWalksYours
+  optimalIfCheapestWalks 0 (level below => Void.impossible (arithmetic)) numericWalksYours
 
 --| With you pressing the door's keypad's keys yourself, the program's length
 --| is the shortest.

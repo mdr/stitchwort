@@ -34,7 +34,7 @@ theorem part2Correct ∀ (cave: Cave) (rectangle: Rectangle cave): Part2Answer c
   let height := (tiledSize cave rectangle).left
   let width := (tiledSize cave rectangle).right
   let tall := heightNotZero cave rectangle
-  let found := lowestRiskCorrect cave.tiled (arithmetic [height, tall]) (arithmetic [width, rectangle.left])
+  let found := lowestRiskCorrect cave.tiled (arithmetic) (arithmetic [rectangle.left])
   let target := bottomRight (5 * cave.height) (5 * cave.width)
   let sameTarget: bottomRight cave.tiled.height cave.tiled.width = target :=
     Eq.trans

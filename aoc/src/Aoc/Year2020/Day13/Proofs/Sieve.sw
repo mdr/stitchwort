@@ -115,7 +115,7 @@ theorem stepDescribes ∀ [fits: Nat → Prop] [alignment: Alignment] (bus: Bus)
                 let r := k % (again + 1)
                 let q := k / (again + 1)
                 let rBelow := Nat.modLess k (again + 1) (arithmetic)
-                let jIs: j = first + r + q * (again + 1) := arithmetic [split]
+                let jIs: j = first + r + q * (again + 1) := arithmetic
                 let rSuits: suits alignment bus (first + r) = True :=
                   rewrite <- suitsMultiple alignment bus (first + r) q (again + 1) step, <- jIs then jSuits
                 match r with
