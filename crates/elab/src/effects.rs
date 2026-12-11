@@ -2681,6 +2681,12 @@ fn walk_from(
                 if may_perform(cx, value)? {
                     return Ok(true);
                 }
+                // The rest of a block is asked about again, a `let` later,
+                // in a context with one more name: a different key. So
+                // recording the whole chain at each level would keep a
+                // square of entries (1 GB for 2,000 lines) and never be
+                // looked up, and only this `let` is recorded.
+                memo.live = false;
                 body
             }
             Expr::Seq(..) | Expr::Handle { .. } => return Ok(true),
