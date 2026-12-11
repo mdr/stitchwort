@@ -1,5 +1,5 @@
 {
-  "next": 6589,
+  "next": 6590,
   "tickets": [
     {
       "id": 47,
@@ -53121,7 +53121,7 @@
     {
       "id": 6575,
       "title": "module::local_refs drops dot references (Ref::Dot(..) => None), so local definitions that call each other with dot calls may get the wrong component order; write a test, then fix",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -53129,10 +53129,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-6574's design note (11 Dec 2026); untested.",
+      "body": "From SW-6574's design note (11 Dec 2026); untested.\n\nFixed in SW-6584's commit: module::local_refs keeps dot calls; shown failing without the fix.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "5670b0137"
+      ]
     },
     {
       "id": 6576,
@@ -53273,7 +53275,7 @@
     {
       "id": 6584,
       "title": "[Opus] Local methods (D4040-D4043): a qualified local def (def Shape.fitsHere … in a body) on any named type incl. std's, seen only in its block; dot calls try the block's local methods before the type's namespace; error at the local def if the type already has the name; block-only (no outside naming). Per docs/proposals/local-methods.md outline: local.rs define, Ctx scoped list, dot.rs find_in_view, module::local_refs dot edges (also fixes SW-6575), printer labels, 1 accept + 3 reject examples, guide ch. 4, syntax.md, E-LOCAL-DEFINITION.md",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6584",
       "labels": [
@@ -53281,10 +53283,12 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Matt answered D4040-D4043 on the decisions page, 11 Dec 2026 20:39: all recommendations accepted.\n\nLane started 20:41 11 Dec on Opus. Expected: 60 min (note's estimate 1-1.5 h).",
+      "body": "Matt answered D4040-D4043 on the decisions page, 11 Dec 2026 20:39: all recommendations accepted.\n\nLane started 20:41 11 Dec on Opus. Expected: 60 min (note's estimate 1-1.5 h).\n\nMerged 11 Dec: local methods per D4040-D4043: local.rs method + clash checks (E-EXTENSION-CLASH, incl. fields and visible extensions), Ctx::local_method scoped, dot.rs find_in_view tries local methods first, printer shows s.big; guide ch. 4, syntax.md, codes. No existing hash moved. Model result: Opus, worked, 30 min (est. 60).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "5670b0137"
+      ]
     },
     {
       "id": 6585,
@@ -53348,6 +53352,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Reported 11 Dec 2026 by the AoC 2018 session (aoc 2026 Day09). Repro (std only): namespace R3 / import Std (List, Nat, Set) / def visit (checked: (Set Nat, List Nat)) (n: Nat): (Set Nat, List Nat) := let (seen, found) := checked; (seen.insert n, [n, ..found]) / def run (xs: List Nat): List Nat := xs.foldLeft (Set.empty, []) visit |> Pair.snd. Workaround: let start: (Set Nat, List Nat) := (Set.empty, []).\n\nLane started 21:09 11 Dec on Opus (unifier/implicits). Expected: 35 min.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6589,
+      "title": "E-DUPLICATE for the same local name in two arms labels 'first defined here' on the later arm (arms are checked out of source order); and a local method's qualifier that resolves to two things says 'must be a type' instead of E-AMBIGUOUS",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-6584 (11 Dec 2026).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
