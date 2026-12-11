@@ -1,0 +1,8 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.lastIsBig 389cce415b5d64686b05ea5e6a4b682ba6979ea34353efbb1cd37d1e764f010c
+Main.lastIsBig.eq1 6e34ac45cc4be5345d5890e5cd7c260c622ddeeb7c5668055c76ae852c19470b
+Main.lastIsBig.eq2 ddbb323bf126f40303b910d63a37b509b6607c4a12101585cc72f8232c28c369
+Main.headIsBig 5a12f9e3862f75fa5c3ce7a4e312e3b1c178328e74c6325b41869aa6f853f83a
