@@ -53198,15 +53198,15 @@
     {
       "id": 6580,
       "title": "Std warnings above their pins (warning_pins::the_library_warnings_stay_within_their_pins): BiMap L-THEOREM-BINDERS 9, InfiniteGraph L-THEOREM-BINDERS 1, List/Distinct W-DECISION-TEST 1, List/Zip L-REWRITE-THEN-COMPUTING 2, more rows: fix the code (or the lint if wrong), never raise a pin; get the full list by running that test",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6580",
       "labels": [
         "kind:cleanup",
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "From the D4039 remainder run on Overmind at 7ab1d2c3f (11 Dec 2026, 18:29-20:29).",
+      "body": "From the D4039 remainder run on Overmind at 7ab1d2c3f (11 Dec 2026, 18:29-20:29).\n\nLane started 20:35 11 Dec on Sonnet. Expected: 40 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
