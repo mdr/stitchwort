@@ -51506,17 +51506,17 @@
     {
       "id": 6489,
       "title": "Diagnostics built on discarded Err paths record reads: a speculative resolve that builds unknown_in_call / hiding_note (scan_renamed) records an Ask::Scan in the component being recorded, so its cache list misses on any edit (SW-6476's cause via SW-1662). Find other ctor_named-style speculative callers; make discarded diagnostics record nothing (SW-6476 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6489",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "",
+      "body": "11 Dec 00:04: overnight Sonnet lane (est. 40 min).",
       "created": "2026-12-10",
-      "updated": "2026-12-10",
+      "updated": "2026-12-11",
       "commits": []
     },
     {
