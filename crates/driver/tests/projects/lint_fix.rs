@@ -1597,6 +1597,72 @@ fn renaming_every_variable_of_an_arm_to_underscore_is_accepted() {
     })
 }
 
+const LET_BEFORE_MATCH: &str = "\
+namespace Search
+
+import Std (Nat)
+
+def search (n: Nat) (found: Option Nat): Nat :=
+  let candidate := n * 2
+  match found with
+    | Some x => x + candidate
+    | None =>
+      let (low, high) := (n, candidate)
+      low
+";
+
+/// A `match` after a `let`, whose helper the trial reads as its old body
+/// inlined under the `let` when a fix changes the helper: the `let`'s
+/// value goes into the environment and the helper's tree is walked, so
+/// renaming an unused part of a pair in an arm to `_` is accepted, and a
+/// rewrite that changes what the definition gives is still refused
+/// (SW-6560).
+#[test]
+fn the_convertible_trial_reads_a_match_helper_under_a_let() {
+    run(|| {
+        let mut live = project(&[("src/search.sw", LET_BEFORE_MATCH)], CONFIG);
+        let report =
+            lint_fix::fix(&mut live, Selection::Named("unused-pattern"), &|_| true).expect("fixed");
+        assert!(report.refused.is_empty(), "{report:?}");
+        assert_eq!(
+            applied(&report),
+            [("unused-pattern", Some("search"))],
+            "{report:?}"
+        );
+        let text = live.text("src/search.sw").expect("the file");
+        assert!(text.contains("let (low, _) := (n, candidate)"), "{text}");
+        let mut wrong = Vec::new();
+        for (from, to) in [
+            // The other part of the pair, the `let`'s value, and an arm
+            // that no longer reads the `let`.
+            (
+                "let (low, high) := (n, candidate)",
+                "let (high, low) := (n, candidate)",
+            ),
+            ("let candidate := n * 2", "let candidate := n * 3"),
+            ("| Some x => x + candidate", "| Some x => x + n"),
+        ] {
+            let mut live = project(&[("src/search.sw", LET_BEFORE_MATCH)], CONFIG);
+            let find = rewrite(
+                "test-convertible",
+                FixClass::Convertible,
+                "src/search.sw",
+                from,
+                to,
+            );
+            let report = lint_fix::fix_with(&mut live, Selection::Unasked, &find).expect("fixed");
+            let refused = report.applied.is_empty()
+                && report.refused.len() == 1
+                && report.refused[0].reason == "its new term isn't convertible with the old"
+                && live.text("src/search.sw") == Some(LET_BEFORE_MATCH);
+            if !refused {
+                wrong.push(format!("{to}: {report:?}"));
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    })
+}
+
 /// SW-6542: a refused batch is blamed through what the failing declaration
 /// uses, as the library's is, not by halving the batch: here the theorem
 /// `doubleIsFour` fails, only `limit`'s fix is upstream of it, so it is

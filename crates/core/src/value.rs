@@ -7448,6 +7448,19 @@ fn walk_open(
             end = TreeEnd::Leaf(inner.clone(), env.clone());
             continue;
         }
+        // A `let` around a `case` (`let x := e; match x with …`, its helper
+        // inlined): the value goes into the environment, as evaluation puts
+        // it, and the body is walked on. A value with a `case` inside can't
+        // be evaluated here, so that leaf is returned as it is.
+        if let Term::Let(_, _, value, body, _, _) = term.strip_loc()
+            && has_case_inside(body)
+            && !has_case_inside(value)
+        {
+            let mut inner = env.clone();
+            inner.push(eval(g, env, value)?);
+            end = TreeEnd::Leaf(body.clone(), inner);
+            continue;
+        }
         let (head, args) = term.spine();
         // `bind (Done v) next` is `next v`, and `bind (let x := e; Done v)
         // next` is `let x := e; next v` with `x` replaced: how a call whose
