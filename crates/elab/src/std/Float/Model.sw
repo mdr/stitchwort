@@ -13,6 +13,7 @@ import Float.Model.Location (Exact, BelowHalf, Half, AboveHalf)
 
 --| 2^k, by squaring: `pow2From fuel k` is `Nat.pow 2 k` for every fuel, and
 --| takes a step per bit of `k` until the fuel runs out.
+@[allow "arbitrary-fuel"] -- `pow2FromPow` proves every fuel gives `Nat.pow 2 k`, so the fuel never changes the answer
 def Float.Model.pow2From: (fuel: Nat) → (k: Nat) → Nat
   | Zero, k => Nat.pow 2 k
   | Succ fuel, k =>

@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-ARBITRARY-FUEL] Hint: `halvings` takes a fuel that every call gives as a number
+    ╭─[ accept/lint-arbitrary-fuel.sw:14:5 ]
+    │
+ 14 │ def halvings: (fuel: Nat) → (n: Nat) → Nat
+    │     ────┬───  
+    │         ╰───── running out of fuel gives an ordinary answer here
+    │ 
+    │ Note: a guessed cap with a silent fallback is a partial function in disguise: use `decreasing` with a measure, compute the fuel from the input, or make running out a failure or `None`; or, where the fuel is proved enough, `@[allow "arbitrary-fuel"] -- why`
+────╯
+[L-ARBITRARY-FUEL] Hint: `countDown` takes a fuel that every call gives as a number
+    ╭─[ accept/lint-arbitrary-fuel.sw:22:5 ]
+    │
+ 22 │ def countDown (fuel n: Nat): Nat := match fuel with
+    │     ────┬────  
+    │         ╰────── running out of fuel gives an ordinary answer here
+    │ 
+    │ Note: a guessed cap with a silent fallback is a partial function in disguise: use `decreasing` with a measure, compute the fuel from the input, or make running out a failure or `None`; or, where the fuel is proved enough, `@[allow "arbitrary-fuel"] -- why`
+────╯

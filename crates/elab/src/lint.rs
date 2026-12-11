@@ -187,6 +187,7 @@ pub const BOUNDED_FORALL: &str = "L-BOUNDED-FORALL";
 pub const SUBSET: &str = "L-SUBSET";
 pub const UNUSED_ABILITY: &str = "L-UNUSED-ABILITY";
 pub const UNUSED_IMPORT: &str = "L-UNUSED-IMPORT";
+pub const ARBITRARY_FUEL: &str = "L-ARBITRARY-FUEL";
 pub const GUARD_REPEAT: &str = "L-GUARD-REPEAT";
 pub const OR_FAIL: &str = "L-OR-FAIL";
 pub const CONDITIONAL_ITEM: &str = "L-CONDITIONAL-ITEM";
@@ -641,6 +642,21 @@ pub const LINTS: &[Lint] = &[
               not a qualifier, and none of its constructors or operations is; a dot call, a \
               pipe and an instance need no import. Not `import N (..)`, a constructor imported \
               on its own, or the last names of a project namespace's `import`",
+    },
+    Lint {
+        name: "arbitrary-fuel",
+        code: ARBITRARY_FUEL,
+        level: Level::Hint,
+        class: FixClass::None,
+        looks: "definitions, with the calls written in the same namespace",
+        fix: None,
+        doc: "a `Nat` parameter used as fuel (matched as `Zero` or `Succ p` and passed on only \
+              as `p`) that every call from the namespace's programs gives a number literal, or \
+              a constant whose body is one, where running out gives an ordinary answer (not a \
+              failure, `None` or an `Err`) and a counting arm can stop early (an `if`, a \
+              `match` or a guard); not a `decreasing` definition, and not when a call computes \
+              the fuel, passes the function on, is a dot call or has named arguments \
+              (docs/proposals/fuel.md §4.3)",
     },
     Lint {
         name: "conditional-item",
@@ -3050,6 +3066,7 @@ impl Elaborator {
                 // `L-THEOREM-BINDERS` is found by the driver from the file's
                 // text, after the checker is done, which allows it itself.
                 if lint.code != ALLOW_UNUSED
+                    && lint.code != ARBITRARY_FUEL
                     && lint.code != THEOREM_BINDERS
                     && !fired.contains(&lint.code)
                 {
