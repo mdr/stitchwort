@@ -1,5 +1,5 @@
 {
-  "next": 6502,
+  "next": 6503,
   "tickets": [
     {
       "id": 47,
@@ -51747,6 +51747,22 @@
       ],
       "epic": "diagnostics",
       "body": "11 Dec: partitionPoint and iterateUntilStable named ifs restored with allow if-name-unused (bdd5db02d) after function_equations::a_plain_if_stays_a_bool_test_and_makes_no_plain_form failed in Overmind cycle 10.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6502,
+      "title": "Sweep L-ARITHMETIC-REDUNDANT's firings (1430 at d23b83453: std ~800 incl. Float/Theory 333, tools/fmt ~250, aoc, rogue) with lint --fix=arithmetic-redundant per project; leave aoc Year2018 (AoC session's files) and list those firings for it",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6502",
+      "labels": [
+        "kind:chore",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "11 Dec 04:51: overnight Sonnet lane (est. 40 min); Overmind full-checks the branch before merge.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
