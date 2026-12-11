@@ -1,5 +1,5 @@
 {
-  "next": 6521,
+  "next": 6523,
   "tickets": [
     {
       "id": 47,
@@ -52122,6 +52122,38 @@
       "commits": [
         "72dd25a0c"
       ]
+    },
+    {
+      "id": 6521,
+      "title": "L-METHOD-SECTION says its fix is 'the same term', but .right/.left/.impossible sections elaborate to another term than the lambda (moved Bool.andReads, Bool.orReadsFalse, Void.dec pinned hashes in SW-6518): make the section elaborate to the lambda's term, or reword the note and fix class; also allow isn't accepted on an instance (Void.dec's hint can't be silenced)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-6518 (11 Dec 2026). Repro: in std/core/Decidable.sw, Void.dec's complete = none => none.impossible written as .impossible moves Std.Void.dec's hash.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6522,
+      "title": "L-FOLD on List.concatMap stops firing when @[allow \"fold\"] is put on List.append and others in core/Data.sw; then an allow on concatMap itself is L-ALLOW-UNUSED: the hint depends on other definitions' attributes",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-6518 (11 Dec 2026). Reproduce first.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
     }
   ]
 }
