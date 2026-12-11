@@ -557,6 +557,15 @@ pub struct LintFinding {
     pub data: Option<String>,
 }
 
+/// An error the project has, with where it is.
+#[derive(Clone, Debug)]
+pub struct ErrorFound {
+    pub path: String,
+    pub range: Range,
+    pub code: String,
+    pub message: String,
+}
+
 /// A diagnostic as plain data: (path, range), and the rest.
 struct Placed<'a> {
     path: String,
@@ -625,6 +634,22 @@ impl LiveProject {
             });
         }
         out
+    }
+
+    /// The errors (not warnings or hints) of what has been checked, in the
+    /// project's files or in `stitchwort.yaml`. A namespace with an error has
+    /// no lints, so none of its fixes can be found.
+    pub fn errors(&self) -> Vec<ErrorFound> {
+        self.placed_diagnostics()
+            .into_iter()
+            .filter(|p| p.diagnostic.severity == Severity::Error)
+            .map(|p| ErrorFound {
+                path: p.path,
+                range: p.range,
+                code: p.diagnostic.code.to_string(),
+                message: p.diagnostic.message.clone(),
+            })
+            .collect()
     }
 
     /// Whether `lint: exclude:` in the project's `stitchwort.yaml` lists

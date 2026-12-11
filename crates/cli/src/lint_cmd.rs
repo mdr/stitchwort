@@ -19,7 +19,7 @@ use std::process::ExitCode;
 use serde_json::{Value, json};
 use stitchwort_cli::project::DiskFiles;
 use stitchwort_driver::lint_fix::{self, FixError, Fixed, Report, Selection};
-use stitchwort_driver::live::{LiveProject, Progress, Scope};
+use stitchwort_driver::live::{ErrorFound, LiveProject, Progress, Scope};
 
 use super::CacheArgs;
 
@@ -308,9 +308,12 @@ pub(super) fn fix(args: &Args) -> ExitCode {
         Err(FixError::Cancelled) => return refused(args.json, "the check was cancelled".into()),
     };
     undo_prefixes(&mut report, &prefixes);
-    let clean = report.clean();
+    // A namespace with an error has no lints, so a fix in it is never
+    // found: say so, as `lint` does, rather than report "0 fixes".
+    let errors = live.errors();
+    let clean = report.clean() && errors.is_empty();
     let write = wrote.get() > 0;
-    print_report(args.json, args.dry_run, &report, write);
+    print_report(args.json, args.dry_run, &report, write, &errors, &prefixes);
     ExitCode::from(if clean { CLEAN } else { PROBLEMS })
 }
 
@@ -335,8 +338,21 @@ fn where_(f: &Fixed) -> String {
     }
 }
 
-pub(super) fn print_report(json: bool, dry_run: bool, report: &Report, written: bool) {
-    let status = if !report.clean() {
+/// An error of the project as one line, `file:line: [CODE] message`.
+fn error_line(e: &ErrorFound, prefixes: &BTreeSet<String>) -> String {
+    let line = e.range[0] + 1 - u32::from(prefixes.contains(&e.path) && e.range[0] > 0);
+    format!("{}:{line}: [{}] {}", e.path, e.code, e.message)
+}
+
+pub(super) fn print_report(
+    json: bool,
+    dry_run: bool,
+    report: &Report,
+    written: bool,
+    errors: &[ErrorFound],
+    prefixes: &BTreeSet<String>,
+) {
+    let status = if !report.clean() || !errors.is_empty() {
         "problems"
     } else if written {
         "written"
@@ -363,6 +379,7 @@ pub(super) fn print_report(json: bool, dry_run: bool, report: &Report, written: 
             "refused": report.refused.iter().map(fixed_json).collect::<Vec<_>>(),
             "skipped": report.skipped.iter().map(fixed_json).collect::<Vec<_>>(),
             "unaccounted": report.leftover,
+            "errors": errors.iter().map(|e| error_line(e, prefixes)).collect::<Vec<_>>(),
             "rounds": report.rounds,
             "files": diffs,
         }));
@@ -384,6 +401,17 @@ pub(super) fn print_report(json: bool, dry_run: bool, report: &Report, written: 
     }
     for l in &report.leftover {
         eprintln!("unaccounted for: {l}");
+    }
+    for e in errors {
+        eprintln!("error: {}", error_line(e, prefixes));
+    }
+    if !errors.is_empty() {
+        eprintln!(
+            "fixes weren't tried in what doesn't check ({} error{}); fix the errors (`stitchwort check` \
+             shows them in full), then run `lint --fix` again",
+            errors.len(),
+            if errors.len() == 1 { "" } else { "s" },
+        );
     }
     let plural = |n: usize, what: &str| format!("{n} {what}{}", if n == 1 { "" } else { "es" });
     let files = report.after.len();
