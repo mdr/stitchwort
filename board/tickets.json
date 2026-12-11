@@ -50626,17 +50626,17 @@
     {
       "id": 6440,
       "title": "lint --std never lints std core (crates/elab/src/std/core), so L-FOLD and other hints miss List.reverseOnto and the like; lint core too, or say it's out of scope (SW-5551 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6440",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Lane started 11:05 11 Dec on Sonnet (hint backlog). Expected: 35 min.",
       "created": "2026-12-10",
-      "updated": "2026-12-10",
+      "updated": "2026-12-11",
       "commits": []
     },
     {
