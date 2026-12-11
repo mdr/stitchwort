@@ -1,5 +1,5 @@
 {
-  "next": 6505,
+  "next": 6506,
   "tickets": [
     {
       "id": 47,
@@ -51796,7 +51796,7 @@
     {
       "id": 6504,
       "title": "arithmetic costs more when its facts come from scope than when listed: SW-6502's sweep (333 redundant items dropped in Float/Theory.sw) raised importing Std Float from 21.3M to 25.1M steps (+18%; import_cost bound raised). Profile (STITCHWORT_TIMINGS=decls) where the extra steps go (reading all hypotheses? weaker pre-filtering?) and make scope facts as cheap as listed ones, then lower the bound back",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6504",
       "labels": [
@@ -51804,7 +51804,23 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "11 Dec 06:27: overnight Sonnet lane, profile first (est. 45 min).",
+      "body": "11 Dec 06:27: overnight Sonnet lane, profile first (est. 45 min).\n\nMeasured (Sonnet lane): SW-6502 cost nothing (26.19M both ways; no Float declaration moved). Bisect: the +3.6M is SW-6444 (408ea1147), Omega.toInts/scaleC/divC as xs.map; hand recursion back gives 21.47M. Orchestrator's call: not merged — xs.map reads better and the rule is readability over check speed (fix the checker): SW-6505. Bound comment corrected; perf log entry kept. Model result: Sonnet, worked (finding; change not kept), 21 min (est. 45)",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6505,
+      "title": "Computing through List.map costs far more than through hand recursion: SW-6444 turned Omega.toInts, scaleC and divC into xs.map and the Omega proofs every Std Float import loads went from 21.3M to 24.9M steps (+3.6M; SW-6504 measured: hand recursion back gives 21.47M). Keep .map (readable) and make the checker compute it as cheaply (map's unfolding via foldRight? SW-6449's structural foldRight?); then lower import_cost's Float bound. Also measure other L-FOLD conversions in 408ea1147 (Doc, Map/Spec, NonEmptyList, Text/Basics, wordsFrom)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
