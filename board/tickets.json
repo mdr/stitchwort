@@ -1,5 +1,5 @@
 {
-  "next": 6571,
+  "next": 6572,
   "tickets": [
     {
       "id": 47,
@@ -52775,7 +52775,7 @@
     {
       "id": 6555,
       "title": "dev_cache test two_caches_of_the_same_project_compare_equal_without_the_build_entries asserts 'A 1 scan; B 1 scan' but output says 'left out (build-specific): A 4 other, 1 scan; B 4 other, 1 scan' (dev_cache.rs:143): check whether 'other' entries are expected after today's cache changes (SW-6524, SW-6530) and update the test or fix",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6555",
       "labels": [
@@ -52783,10 +52783,12 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From the D4039 all-tier run on Overmind at 2d51f0ef8 (11 Dec 2026, 16:38-18:21). \n\nLane started 19:39 11 Dec on Sonnet. Expected: 20 min.",
+      "body": "From the D4039 all-tier run on Overmind at 2d51f0ef8 (11 Dec 2026, 16:38-18:21). \n\nLane started 19:39 11 Dec on Sonnet. Expected: 20 min.\n\nMerged 11 Dec: stale expectation, not a regression: check writes dr.* (SW-6415) and sh.* entries per definition, which cache-compare leaves out as 'other'. Test now checks A and B's left-out counts are equal and include 1 scan. Model result: Sonnet, worked, 2 min (est. 20).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "598792f63"
+      ]
     },
     {
       "id": 6556,
@@ -53038,6 +53040,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-6567 (11 Dec 2026).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6571,
+      "title": "cache-compare leaves out dr.* and sh.* entries as build-specific; if their keys depend only on content, compare them too, so two caches recording different definitions for the same project are caught",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-6555 (11 Dec 2026).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
