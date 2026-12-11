@@ -41496,14 +41496,14 @@
     {
       "id": 5858,
       "title": "Sweep: remove unused imports across aoc/ (about 44 in the sample) with --fix=unused-import, day by day; std too (lint --std)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5858",
       "labels": [],
       "epic": "aoc-common",
-      "body": "From SW-5852 (Opus). After the --fix gap is fixed. DeepSeek, 30 min. AoC files: coordinate with the AoC session.",
+      "body": "From SW-5852 (Opus). After the --fix gap is fixed. DeepSeek, 30 min. AoC files: coordinate with the AoC session.\n\nLane started 16:19 11 Dec on Sonnet. Expected: 50 min.",
       "created": "2026-12-04",
-      "updated": "2026-12-04",
+      "updated": "2026-12-11",
       "commits": []
     },
     {
