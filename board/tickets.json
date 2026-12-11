@@ -1,5 +1,5 @@
 {
-  "next": 6550,
+  "next": 6553,
   "tickets": [
     {
       "id": 47,
@@ -52669,6 +52669,54 @@
       "commits": [
         "7d427d7d0"
       ]
+    },
+    {
+      "id": 6550,
+      "title": "lint --fix trial: conv_open_bodies opens only non-recursive definitions, so matches / match some fixes on a definition in a recursive group are refused ('not convertible'); open a recursive lifted-match helper with a depth bound, then drop the 7 tools/fmt allows (groupWithin* in Slice2-6a, Rules Expr.matchedParts)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-6541 (11 Dec 2026). Termination is no longer the obstacle since SW-6541.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6551,
+      "title": "L-MATCHES fires on tools/fmt FieldsPattern.within4c and within6a but lint --fix=matches says 'no fix for the code written here': offer a fix there or don't fire",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-6541 (11 Dec 2026).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6552,
+      "title": "L-MATCHES / L-MATCH-SOME notes say the fix gives 'an equal term'; the piped clause-lambda form is only convertible (it lifts a helper where match x with inlines a case): reword",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-6541 (11 Dec 2026).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
     }
   ]
 }
