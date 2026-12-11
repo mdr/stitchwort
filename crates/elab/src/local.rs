@@ -131,6 +131,14 @@ fn define(cx: &mut Ctx, defs: &[LocalDef]) -> Result<()> {
             .find(|(k, _)| *k == key)
         {
             let owner = crate::scope::display(&e.decl.owner.borrow()[0]).to_string();
+            // Arms are checked out of source order: the earlier one in
+            // the file is the first definition.
+            let (earlier, later) = if first.file == name.span.file && first.start > name.span.start
+            {
+                (name.span, *first)
+            } else {
+                (*first, name.span)
+            };
             let note = match methods.last() {
                 Some(Some(_)) => "a local method is seen only in its block, but local \
                                   definitions' names must be different within the whole \
@@ -147,8 +155,8 @@ fn define(cx: &mut Ctx, defs: &[LocalDef]) -> Result<()> {
                 "E-DUPLICATE",
                 format!("`{}` is already a local definition in `{owner}`", name.text),
             )
-            .with_label(name.span, "defined again here")
-            .with_label(*first, "first defined here")
+            .with_label(later, "defined again here")
+            .with_label(earlier, "first defined here")
             .with_note(note));
         }
         e.attempt
@@ -177,6 +185,13 @@ fn method(
     let ns = match e.resolve(qualifier) {
         crate::scope::Resolved::Found { global, rest, .. } if rest.is_empty() => {
             crate::dot::global_namespace(cx, global)
+        }
+        crate::scope::Resolved::Ambiguous(keys, level) => {
+            let written = stitchwort_syntax::ast::Name {
+                text: qualifier.to_string(),
+                span: name.span,
+            };
+            return Err(e.ambiguous(&written, &keys, level));
         }
         _ => None,
     };
