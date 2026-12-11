@@ -51577,7 +51577,7 @@
     {
       "id": 6492,
       "title": "Each 'stitchwort run --machine' pays ~3.8 s CPU loading the check cache before running (7 per formatter CLI test run; any scripted run): measure what replay loads for a run and load only what the program needs (SW-6487 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6492",
       "labels": [
@@ -51585,7 +51585,7 @@
         "impact:medium"
       ],
       "epic": "dev-loop-speed",
-      "body": "11 Dec 05:59: overnight Sonnet lane, profile first (est. 45 min).",
+      "body": "11 Dec 05:59: overnight Sonnet lane, profile first (est. 45 min).\n\nProfiled 11 Dec (Sonnet lane): not reproduced warm — fmt run --machine Fmt.Twin.main 0.90 s user (1.04 s each with 7 in parallel), aoc Day 8 0.17 s, std-only 0.15 s; a cold cache costs ~21 s (the SW-6487 timeout's real cause). run already loads only the entry's namespace and imports (67 units for Twin). Half of the 0.9 s is replaying cached defs (Syntax ~150 ms). Further cut = replay only defs reachable from main, which needs a design note and an Opus/Fable review; not filed unless wanted. Model result: Sonnet, worked (profile only), 27 min (est. 45)",
       "created": "2026-12-10",
       "updated": "2026-12-11",
       "commits": []
