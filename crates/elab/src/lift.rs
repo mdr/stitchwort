@@ -887,7 +887,12 @@ impl Elaborator {
 /// Rebuilds `term` (in a context of `depth` variables) with each free
 /// variable, by level, replaced by `f(level)`: a term in the target context.
 /// A case split's variable must be replaced by a variable.
-fn replace(g: &Ev, term: &Term, depth: usize, f: &dyn Fn(usize) -> Result<Term>) -> Result<Term> {
+pub(crate) fn replace(
+    g: &Ev,
+    term: &Term,
+    depth: usize,
+    f: &dyn Fn(usize) -> Result<Term>,
+) -> Result<Term> {
     go_replace(g, term, depth, 0, f, &|_, _| None)
 }
 
@@ -1799,6 +1804,9 @@ impl Elaborator {
                     self.opaque_helper_admitted(*id);
                 }
                 self.set_run_bodies()?;
+                for &(i, id) in &members {
+                    self.run_twin(&drafts[i], &keys[i], id, &ordered[i])?;
+                }
                 reusing.made.extend(members.iter().map(|(_, id)| *id));
             }
         }
@@ -2746,6 +2754,243 @@ impl Elaborator {
                 _ => {}
             }
         }
+        Ok(())
+    }
+
+    /// Makes `d`'s run twin ([`crate::run_lets`]): for a local definition
+    /// whose body uses `let`s of its owner's context, or a `match` that
+    /// calls a twin and so must pass them on. `d` is admitted as `id` under
+    /// `key`, taking `caps`. A twin that can't be made is no error: the
+    /// calls stay calls of `id`, which computes those `let`s itself.
+    fn run_twin(&mut self, d: &Draft, key: &str, id: DefId, caps: &[usize]) -> Result<()> {
+        // Once the twin is declared, it must be defined: an error then is
+        // the declaration's.
+        let mut declared = false;
+        match self.try_run_twin(d, key, id, caps, &mut declared) {
+            Err(e) if !declared && !crate::undo::fatal(&e) => Ok(()),
+            other => other,
+        }
+    }
+
+    fn try_run_twin(
+        &mut self,
+        d: &Draft,
+        key: &str,
+        id: DefId,
+        caps: &[usize],
+        declared: &mut bool,
+    ) -> Result<()> {
+        if d.proof
+            || d.local.as_ref().is_some_and(|l| l.theorem)
+            || d.lets.iter().all(Option::is_none)
+            || self.kernel.def(id).state() != State::Final
+        {
+            return Ok(());
+        }
+        let tailrec = d.local.as_ref().is_some_and(|l| l.tailrec);
+        let g = &self.ev();
+        let goal = eval(g, &d.env, &d.goal)?;
+        if erased_type(self, d, &goal)? {
+            return Ok(());
+        }
+        let n = d.env.len();
+        let keep = |_| false;
+        let plain = self.unrefine_as(d, &d.body, n, &keep, true)?;
+        let is_let = |l: usize| d.lets.get(l).is_some_and(Option::is_some);
+        // The `let`s the twins it calls take, so it can pass them on: the
+        // same `let`s of the same context.
+        let mut passed_on = Vec::new();
+        for (t, _) in plain.subterms() {
+            let Term::Def(h) = t else { continue };
+            for twin in self.decl.run_twins.iter().filter(|w| w.helper == *h) {
+                for (l, def) in twin.levels.iter().zip(&twin.lets) {
+                    if d.lets
+                        .get(*l)
+                        .and_then(Option::as_ref)
+                        .is_some_and(|m| Rc::ptr_eq(m, def))
+                    {
+                        passed_on.push(*l);
+                    }
+                }
+            }
+        }
+        let lets_in = |t: &Term, out: &mut Vec<usize>| {
+            for (t, binders) in t.subterms() {
+                if let Term::Var(ix) = t
+                    && let Some(ix) = ix.checked_sub(binders)
+                    && let Some(level) = n.checked_sub(ix + 1)
+                    && is_let(level)
+                {
+                    out.push(level);
+                }
+            }
+        };
+        // The `let`s it uses, and those their types and values use.
+        let mut defs: std::collections::BTreeMap<usize, (Term, Term)> = Default::default();
+        // A `match`'s helper takes those it uses already, where it can.
+        let mut work = passed_on;
+        if d.local.is_some() {
+            lets_in(&plain, &mut work);
+        }
+        while let Some(l) = work.pop() {
+            if defs.contains_key(&l) || caps.contains(&l) {
+                continue;
+            }
+            let def = d.lets[l].as_ref().expect("a `let`'s slot");
+            let ty = self.unrefine_let(d, l, &def.ty, &keep)?;
+            let value = self.unrefine_let(d, l, &def.value, &keep)?;
+            lets_in(&ty, &mut work);
+            lets_in(&value, &mut work);
+            defs.insert(l, (ty, value));
+        }
+        if defs.is_empty() {
+            return Ok(());
+        }
+        let levels: Vec<usize> = defs.keys().copied().collect();
+        let (k, t) = (caps.len(), levels.len());
+        // Each `let`'s type and value over the captures and the `let`s
+        // before it, as the twin's parameters see them.
+        let missing = std::cell::Cell::new(false);
+        let moved = |term: &Term, j: usize| {
+            replace(g, term, n, &|l| {
+                let at = (caps.iter().position(|c| *c == l))
+                    .or_else(|| levels[..j].iter().position(|m| *m == l).map(|p| k + p));
+                Ok(match at {
+                    Some(p) => Term::Var(k + j - 1 - p),
+                    None => {
+                        missing.set(true);
+                        Term::Var(0)
+                    }
+                })
+            })
+        };
+        let mut tys = Vec::new();
+        let mut values = Vec::new();
+        for (j, l) in levels.iter().enumerate() {
+            let (ty, value) = &defs[l];
+            tys.push(moved(ty, j)?);
+            values.push(moved(value, j)?);
+        }
+        if missing.get() {
+            return Ok(());
+        }
+        // Its type: the captures, the `let`s, then the rest of `id`'s.
+        let def = self.kernel.def(id);
+        let arity = def.arity();
+        let mut rest = def.ty().clone();
+        let mut front = Vec::new();
+        for _ in 0..k {
+            let Term::Pi(x, i, a, b, m) = rest.strip_loc() else {
+                return Ok(());
+            };
+            front.push((x.clone(), *i, a.clone(), *m));
+            rest = (**b).clone();
+        }
+        let mut ty = rest.shift(g, t, 0)?;
+        for (j, l) in levels.iter().enumerate().rev() {
+            ty = Term::Pi(
+                d.names[*l].clone(),
+                Icit::Explicit,
+                Rc::new(tys[j].clone()),
+                Rc::new(ty),
+                ProofMark::Unknown,
+            );
+        }
+        for (x, i, a, m) in front.into_iter().rev() {
+            ty = Term::Pi(x, i, a, Rc::new(ty), m);
+        }
+        // Its body for the kernel: `id` applied to the captures and the
+        // parameters, the `let`s unused.
+        let Some(body) = def.body() else {
+            return Ok(());
+        };
+        let mut binders = Vec::new();
+        let mut b = body.strip_loc();
+        for _ in 0..arity {
+            let Term::Lam(x, i, inner, _) = b else {
+                return Ok(());
+            };
+            binders.push((x.clone(), *i));
+            b = inner.strip_loc();
+        }
+        if arity < k {
+            return Ok(());
+        }
+        let own = arity - k;
+        let mut call = Term::Def(id);
+        for (p, (_, i)) in binders.iter().enumerate() {
+            let ix = if p < k {
+                t + own + k - 1 - p
+            } else {
+                arity - 1 - p
+            };
+            call = Term::app_icit(call, Term::Var(ix), *i);
+        }
+        let mut kernel_body = call;
+        for (x, i) in binders[k..].iter().rev() {
+            kernel_body = Term::Lam(x.clone(), *i, Rc::new(kernel_body), ProofMark::Unknown);
+        }
+        let wrap = |mut body: Term| {
+            for l in levels.iter().rev() {
+                body = Term::Lam(
+                    d.names[*l].clone(),
+                    Icit::Explicit,
+                    Rc::new(body),
+                    ProofMark::Unknown,
+                );
+            }
+            for (x, i) in binders[..k].iter().rev() {
+                body = Term::Lam(x.clone(), *i, Rc::new(body), ProofMark::Unknown);
+            }
+            body
+        };
+        let kernel_body = wrap(kernel_body);
+        // Its body for the runtimes: `d`'s, reading those `let`s from its
+        // parameters rather than computing them.
+        let passed: BTreeSet<usize> = levels.iter().copied().collect();
+        let run = self.recreate(d, &plain, 0, true, &passed, &keep)?;
+        let order: Vec<usize> = caps.iter().chain(&levels).copied().collect();
+        let m = order.len();
+        let run = replace(g, &run, n, &|l| match order.iter().position(|c| *c == l) {
+            Some(p) => Ok(Term::Var(m - 1 - p)),
+            None => Err(Diagnostic::error(
+                "E-MALFORMED",
+                "internal error: a run twin uses a variable it doesn't take",
+            )),
+        })?;
+        let run = wrap(run);
+        if run.count_lams() != arity + t {
+            return Ok(());
+        }
+        let twin = self.declare_helper(d, &format!("{key}%run"), &ty)?;
+        *declared = true;
+        // Its recursive calls are tail calls where `d`'s are.
+        if tailrec {
+            kernel::mark_tailrec(&mut self.kernel, twin);
+        }
+        kernel::define_group(&mut self.kernel, &self.tables, &[(twin, kernel_body)])?;
+        if let Some(item) = self.unit.module.item {
+            self.unit.module.note_def(twin, item);
+        }
+        // Without its run body, it is only `d` again: no call is routed to it.
+        if let Err(e) = kernel::set_run_body(&mut self.kernel, twin, &run) {
+            return if crate::undo::fatal(&e) {
+                Err(e)
+            } else {
+                Ok(())
+            };
+        }
+        self.decl.run_twins.push(crate::run_lets::RunTwin {
+            helper: id,
+            twin,
+            caps: k,
+            lets: levels
+                .iter()
+                .map(|l| d.lets[*l].clone().expect("a `let`'s slot"))
+                .collect(),
+            levels,
+            values,
+        });
         Ok(())
     }
 

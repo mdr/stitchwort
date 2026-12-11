@@ -245,6 +245,9 @@ pub(crate) struct Decl {
     /// SW-1149 such entries stayed for the session, put back at each
     /// `set_run_bodies`, and did nothing.)
     pub(crate) pending_run_bodies: Vec<(DefId, Term)>,
+    /// The run twins of this declaration's local definitions
+    /// (`run_lets.rs`), for its final pass to route calls through.
+    pub(crate) run_twins: Vec<crate::run_lets::RunTwin>,
     /// While a declaration is elaborated: its key, then the names of the
     /// local definitions being elaborated inside it, for their keys
     /// (`local.rs`).
@@ -516,6 +519,7 @@ impl Decl {
             recursion,
             arounds,
             pending_run_bodies,
+            run_twins,
             owner,
             body_type,
             preadmitted,
@@ -591,6 +595,7 @@ impl Decl {
             ("recursion", recursion.is_none()),
             ("arounds", arounds.borrow().is_empty()),
             ("pending_run_bodies", pending_run_bodies.is_empty()),
+            ("run_twins", run_twins.is_empty()),
             ("owner", owner.borrow().is_empty()),
             ("body_type", body_type.borrow().is_none()),
             ("preadmitted", preadmitted.borrow().is_empty()),
