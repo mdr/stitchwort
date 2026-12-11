@@ -123,7 +123,7 @@ def readGroups (reader: BitReader): Option (NonEmptyList Nat, BitReader)
         | None => None
         | Some (group, after) =>
           if more then
-            if shorter: after.length < reader.length then
+            if after.length < reader.length then
               match readGroups after with
                 | None => None
                 | Some (groups, rest) => Some (NonEmptyList.cons group groups.toList, rest)
@@ -166,8 +166,7 @@ def readPackets (wanted: Wanted) (reader: BitReader): Option (List Packet, BitRe
                   match readGroups afterType with
                     | None => None
                     | Some (groups, after) =>
-                      if shorter: after.length < reader.length then
-                        andThen (Literal version groups) (readPackets later after)
+                      if after.length < reader.length then andThen (Literal version groups) (readPackets later after)
                       else None
                 | Some operatorType =>
                   match afterType.readBit with
@@ -179,14 +178,14 @@ def readPackets (wanted: Wanted) (reader: BitReader): Option (List Packet, BitRe
                           match afterLength.read length.value with
                             | None => None
                             | Some (inside, following) =>
-                              if shorter: (BitReader.of inside).length < reader.length then
+                              if (BitReader.of inside).length < reader.length then
                                 match readPackets Filling (BitReader.of inside) with
                                   | None => None
                                   | Some (subPackets, _) =>
                                     match operatorOf version operatorType TotalLength subPackets with
                                       | None => None
                                       | Some packet =>
-                                        if shorterAfter: following.length < reader.length then
+                                        if following.length < reader.length then
                                           andThen packet (readPackets later following)
                                         else None
                               else None
@@ -194,14 +193,14 @@ def readPackets (wanted: Wanted) (reader: BitReader): Option (List Packet, BitRe
                       match afterLengthType.read 11 with
                         | None => None
                         | Some (count, after) =>
-                          if shorter: after.length < reader.length then
+                          if after.length < reader.length then
                             match readPackets (Packets count.value) after with
                               | None => None
                               | Some (subPackets, following) =>
                                 match operatorOf version operatorType Count subPackets with
                                   | None => None
                                   | Some packet =>
-                                    if shorterAfter: following.length < reader.length then
+                                    if following.length < reader.length then
                                       andThen packet (readPackets later following)
                                     else None
                           else None

@@ -262,7 +262,7 @@ theorem combinedCorrelationCounts ∀ [n: Nat] (codes: NonEmptyList Nat) (size: 
       = Mod.ofNat (mismatchTerm (codes.getOr j 0) (codes.getOr (j + shift) 0)))
   let outside := (j: Nat) (member: j ∈ overlap ..< size) =>
     let (late, inRange) := List.memRangeBounds j overlap size member
-    (if within: j < length then
+    (if j < length then
       let partnerIs: partner j = j + shift := Nat.modSmall (j + shift) size arithmetic
       let across := (exponent: Nat) =>
         Eq.trans (Eq.cong (power exponent) partnerIs) (powersPast [n := n] codes size exponent (j + shift) arithmetic)

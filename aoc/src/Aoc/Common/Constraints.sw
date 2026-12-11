@@ -430,9 +430,9 @@ def Propagation.Network.propagate [auto ordV: Ord v] [auto ordD: Ord d] (network
             | Err variable => Err (variable, entry.constraint)
             | Ok (next, narrowed) =>
               let woken := narrowed.foldLeft rest (network.wake next)
-              if fewer: next.unbounded < store.unbounded then network.propagate woken next
-              else if same: next.unbounded = store.unbounded then
-                if smaller: next.size < store.size then network.propagate woken next else network.propagate rest store
+              if next.unbounded < store.unbounded then network.propagate woken next
+              else if next.unbounded = store.unbounded then
+                if next.size < store.size then network.propagate woken next else network.propagate rest store
               else network.propagate rest store
 
 --| The variables propagation settled, with their values.

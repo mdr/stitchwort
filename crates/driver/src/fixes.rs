@@ -457,10 +457,23 @@ fn lint_edits(
 /// some other way (it has changed since).
 fn if_name_unused(text: &str, from: usize, to: usize) -> Option<Vec<Edit>> {
     use stitchwort_syntax::ast::Expr;
-    let written = text.get(from..to)?;
-    let mut sources = SourceMap::new();
-    let file = sources.add("fix", written.to_string());
-    let expr = stitchwort_syntax::parse_expression(file, written).ok()?;
+    // The text keeps the column it is written at, which its continuation
+    // lines' layout is read against.
+    let line_start = text.get(..from)?.rfind('\n').map_or(0, |i| i + 1);
+    let column = text.get(line_start..from)?.chars().count();
+    // The label of an `if` that ends a bracket's contents may include the
+    // closing bracket, which the expression alone doesn't parse with.
+    let mut end = to;
+    let (written, expr) = loop {
+        let written = format!("{}{}", " ".repeat(column), text.get(from..end)?);
+        let mut sources = SourceMap::new();
+        let file = sources.add("fix", written.clone());
+        match stitchwort_syntax::parse_expression(file, &written) {
+            Ok(expr) => break (written, expr),
+            Err(_) if text.get(from..end)?.ends_with(')') => end -= 1,
+            Err(_) => return None,
+        }
+    };
     let Expr::If {
         binder: Some(h),
         cond,
@@ -472,7 +485,7 @@ fn if_name_unused(text: &str, from: usize, to: usize) -> Option<Vec<Edit>> {
         return None;
     };
     let lists = stitchwort_elab::lint_if_name::if_name_uses(h, then, otherwise)?;
-    let at = |offset: u32| from + offset as usize;
+    let at = |offset: u32| from + offset as usize - column;
     let mut edits = vec![Edit {
         range: span(text, at(h.span.start), at(cond.span().start)),
         new_text: String::new(),
@@ -498,7 +511,7 @@ fn if_name_unused(text: &str, from: usize, to: usize) -> Option<Vec<Edit>> {
             (first.start as usize, last.end as usize, kept.join(", "))
         };
         edits.push(Edit {
-            range: span(text, from + start, from + end),
+            range: span(text, from + start - column, from + end - column),
             new_text,
         });
     }

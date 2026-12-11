@@ -373,9 +373,9 @@ theorem Cost.ofThresholdFrom ∀ (g t: Nat → Nat) (m start d: Nat)
   match start with
     | Zero => Cost.ofLe g t m d (n => h n arithmetic)
     | Succ k => Cost.ofThresholdFrom g t m k (d + t k) (n from =>
-      if large: k + 1 ≤ n then arithmetic [h n (arithmetic [large])]
+      if k + 1 ≤ n then arithmetic [h n (arithmetic)]
       else
-        let same: n = k := arithmetic [from, large]
+        let same: n = k := arithmetic [from]
         rewrite same then arithmetic)
 
 --| From the textbook form, for functions of one number: a constant `m`

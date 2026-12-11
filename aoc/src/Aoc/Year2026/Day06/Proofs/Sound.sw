@@ -86,7 +86,7 @@ theorem someAdjacent ∀ (side: Nat) (position: Position)
     (wide: 2 ≤ side):
     ∃ (next: Position) => Adjacent position next ∧ InSquare side next :=
   let (rowIn, columnIn) := inside
-  if top: position.row = 0 then
+  if position.row = 0 then
     Witness { row = 1, column = position.column }
       (Both (Inr (Both byComputing (Inl arithmetic))) (Both arithmetic columnIn))
   else

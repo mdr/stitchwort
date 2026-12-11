@@ -344,7 +344,7 @@ theorem Int.ltOfMulLtMul ∀ (a b m: Int) (positive: 0 < m) (fewer: a * m < b * 
 --| A positive number is at most any positive multiple of it: `b = a * k`
 --| with `a` and `b` positive gives `a ≤ b` (Lean's `Int.le_of_dvd`).
 theorem Int.leOfEqMul ∀ (a b k: Int) (positiveA: 0 < a) (positiveB: 0 < b) (e: b = a * k): a ≤ b :=
-  if low: k ≤ 0 then
+  if k ≤ 0 then
     let product := Int.mulNonneg a (0 - k) arithmetic arithmetic
     let expand: a * (0 - k) = 0 - b := algebra [e]
     Void.impossible (arithmetic [product, expand])

@@ -13,7 +13,7 @@
 def Nat.partitionPoint (low high: Nat) (p: Nat → Bool): Nat
     decreasing high - low
 :=
-  if apart: low < high then
+  if low < high then
     let middle := (low + high) / 2
     if p middle then Nat.partitionPoint (middle + 1) high p else Nat.partitionPoint low middle p
   else low

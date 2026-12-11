@@ -60,7 +60,7 @@ theorem cutAbove ∀ (joltage: Nat) (table: List Onward)
     | [], sorted => byComputing
     | [first, ..rest], Both head sorted =>
       let all := List.sumByCons rest first (through joltage)
-      if h: first.joltage <= joltage + 3 then
+      if first.joltage <= joltage + 3 then
         let kept := List.sumByCons (rest.takeWhile (near joltage)) first (through joltage)
         rewrite takeWhileKeep first rest (near joltage) (arithmetic) then
           let later := cutAbove joltage rest sorted

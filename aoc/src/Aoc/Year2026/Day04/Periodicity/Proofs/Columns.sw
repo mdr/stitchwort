@@ -74,7 +74,7 @@ theorem agreeInColumn ∀ (barcode: Barcode) (period: Nat)
     (atSecond: barcode.get second = Some (Seen secondColor))
     (sameColumn: first % period = second % period):
     firstColor = secondColor :=
-  if ordered: first ≤ second then
+  if first ≤ second then
     let ahead: first + (second - first) = second := arithmetic
     agreeAhead barcode period positive good first
       (second - first)

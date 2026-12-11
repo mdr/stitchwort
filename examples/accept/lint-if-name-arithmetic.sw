@@ -6,13 +6,19 @@
 -- other items of a list. The `else` branch's `h` is the negated condition,
 -- dropped the same way. Uses of `h` as an argument are out of scope: `auto`
 -- could fill those, but this lint doesn't look.
-import Std (Nat)
+import Std (List, Nat)
 
 def gap (a b: Nat): Nat :=
   if h: a < b then
     let ordered: a ≤ b := arithmetic [h]
     b - a
   else 0
+
+def shifted (a: Nat) (xs: List Nat): List Nat := xs.map (x =>
+  if h: x < a then
+    let ordered: x ≤ a := arithmetic [h]
+    a - x
+  else 0)
 
 def midpoint (a b: Nat): Nat :=
   if h: a ≤ b ∧ b < 100 then

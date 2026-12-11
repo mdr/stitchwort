@@ -86,10 +86,10 @@ theorem topEdgeExists ∀ (start edge: Location)
   if right: 0 < edge.x then
     if down: 0 ≤ edge.y then (start, edge, (right, down), (aligned => arithmetic), byComputing)
     else (start + edge, second, (arithmetic, arithmetic), (aligned => arithmetic), once)
-  else if down: 0 < edge.y then
+  else if 0 < edge.y then
     (start + edge + second + third, fourth, (arithmetic, arithmetic), (aligned => arithmetic), thrice)
-  else if left: edge.x < 0 then (start + edge + second, third, (arithmetic, arithmetic), (aligned => arithmetic), twice)
-  else if up: edge.y < 0 then (start + edge, second, (arithmetic, arithmetic), (aligned => arithmetic), once)
+  else if edge.x < 0 then (start + edge + second, third, (arithmetic, arithmetic), (aligned => arithmetic), twice)
+  else if edge.y < 0 then (start + edge, second, (arithmetic, arithmetic), (aligned => arithmetic), once)
   else (nonZero (coordsExt _ _ (arithmetic) (arithmetic))).impossible
 
 --| A square's top-left corner comes first of its corners in reading order.
@@ -99,7 +99,7 @@ theorem topLeftFirst ∀ (topLeft top at: Location)
     topLeft.y < at.y ∨ (topLeft.y = at.y ∧ topLeft.x ≤ at.x) :=
   match corner with
     | Inl (sameX, sameY) => Inr (arithmetic, arithmetic)
-    | Inr (Inl (sameX, sameY)) => if level: top.y = 0 then Inr (arithmetic, arithmetic) else Inl (arithmetic)
+    | Inr (Inl (sameX, sameY)) => if top.y = 0 then Inr (arithmetic, arithmetic) else Inl (arithmetic)
     | Inr (Inr (Inl (sameX, sameY))) => Inl (arithmetic)
     | Inr (Inr (Inr (sameX, sameY))) => Inl (arithmetic)
 
