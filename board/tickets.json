@@ -53453,15 +53453,15 @@
     {
       "id": 6594,
       "title": "Aoc.Common Grid: contains recomputes height and width (List.length over rows / first row) on every call, so grid.step costs O(rows) each time; cache height and width in Grid (fields, or computed once at construction) and keep the lemmas; benefits every grid day",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6594",
       "labels": [
         "kind:perf",
         "impact:medium"
       ],
       "epic": "aoc-common",
-      "body": "From the AoC 2018 session's 2026 Day09 profile (11 Dec 2026): 36% of part 1 in List.lengthOnto from Grid.contains.\n\nSW-6601 finding 3: Grid.contains and Grid.width are O(width) per call, Grid.at O(row + column); ~0.3 s of day 9 part 1's set-up; O4+O5 (rows as arrays) measured as part of 5.3x.\n\nD4051: constant-time grid reads go into the array solver design (SW-6614); can still land first on its own if the design says so.\n\nArray solver stage S0 (docs/proposals/array-solver.md): cached height/width plus Grid.index. Sonnet, 20 min.",
+      "body": "From the AoC 2018 session's 2026 Day09 profile (11 Dec 2026): 36% of part 1 in List.lengthOnto from Grid.contains.\n\nSW-6601 finding 3: Grid.contains and Grid.width are O(width) per call, Grid.at O(row + column); ~0.3 s of day 9 part 1's set-up; O4+O5 (rows as arrays) measured as part of 5.3x.\n\nD4051: constant-time grid reads go into the array solver design (SW-6614); can still land first on its own if the design says so.\n\nArray solver stage S0 (docs/proposals/array-solver.md): cached height/width plus Grid.index. Sonnet, 20 min.\n\nLane started 23:18 11 Dec on Sonnet (array solver S0). Expected: 20 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
@@ -53745,7 +53745,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "From docs/proposals/fail-in-tests.md (SW-6583). D4044 answered yes by Matt on the page, 11 Dec 2026 23:02. Estimate ~45 min Opus.\n\nNot approved: the D4044 'accept' at 23:02 was an accidental click (Matt, 11 Dec 23:05); D4044 back to open. Don't start until it is answered.\n\nCorrection of the correction: D4044 yes is Matt's real answer (23:02); the accidental click was D4047, which stays open. D4045 yes (Fail and Abort only, 23:03). Ready to start.\n\nD4046 yes (23:04): expected-failure tests keep Fail.toResult (…) == Err \"…\"; no new matcher.\n\nLane started 23:17 11 Dec on Opus. Expected: 45 min.",
+      "body": "From docs/proposals/fail-in-tests.md (SW-6583). D4044 answered yes by Matt on the page, 11 Dec 2026 23:02. Estimate ~45 min Opus.\n\nNot approved: the D4044 'accept' at 23:02 was an accidental click (Matt, 11 Dec 23:05); D4044 back to open. Don't start until it is answered.\n\nCorrection of the correction: D4044 yes is Matt's real answer (23:02); the accidental click was D4047, which stays open. D4045 yes (Fail and Abort only, 23:03). Ready to start.\n\nD4046 yes (23:04): expected-failure tests keep Fail.toResult (…) == Err \"…\"; no new matcher.\n\nLane started 23:17 11 Dec on Opus. Expected: 45 min.\n\nWorktree made; waits for a build slot (solver S0 goes first, D4052).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
