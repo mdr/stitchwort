@@ -1,5 +1,5 @@
 {
-  "next": 6514,
+  "next": 6515,
   "tickets": [
     {
       "id": 47,
@@ -44540,13 +44540,13 @@
       "id": 6072,
       "title": "L-UNUSED-ABILITY: read the ability checker's own result (abilities each body performs) instead of a second syntactic walk that can drift (SW-6063's false positive was the walk resetting its unknown flag)",
       "status": "backlog",
-      "agent": "",
+      "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-6063's report, 5 Dec. Opus or Sonnet, 40 min.",
+      "body": "From SW-6063's report, 5 Dec. Opus or Sonnet, 40 min.\n\nSW-6510 lane (11 Dec): not done. The ability checker keeps no 'performed' set (it unifies against the written row and undoes E-ABILITY trials). Options: record each ability used where a call's row is unified into the definition's ambient row (effects.rs + unifier, undo via drop_lint_facts_since), or a trial re-elaboration per ability. Rec: the first, on Opus, existing L-UNUSED-ABILITY examples as the regression check.",
       "created": "2026-12-05",
-      "updated": "2026-12-05",
+      "updated": "2026-12-11",
       "commits": []
     },
     {
@@ -51931,7 +51931,7 @@
     {
       "id": 6510,
       "title": "Hint review: lints that match Expr::Lam may fire on compiler-made lambdas (comprehensions, sugar) whose span isn't user-written, as L-METHOD-SECTION did (SW-5258): check L-COMPOSE, L-LAMBDA-BRACKETS and the rest against comprehension and clause-lambda lowering",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6510",
       "labels": [
@@ -51939,10 +51939,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5258 (11 Dec 2026). Reproduce per lint first.\n\nLane started 10:03 11 Dec on Sonnet with SW-6072 (hint backlog, D4036). Expected: 45 min.",
+      "body": "From SW-5258 (11 Dec 2026). Reproduce per lint first.\n\nLane started 10:03 11 Dec on Sonnet with SW-6072 (hint backlog, D4036). Expected: 45 min.\n\nMerged 11 Dec: probed L-COMPOSE, L-METHOD-SECTION, L-LAMBDA-BRACKETS, L-COMPREHENSION, clause-lambda lints, L-BOUNDED-FORALL, L-UNUSED-PATTERN on comprehension and clause-lambda lowerings; only L-COMPOSE fired; shared written_lambda now guards both. Model result: Sonnet, worked, 10 min (est. 45).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "ff2515b34"
+      ]
     },
     {
       "id": 6511,
@@ -51988,6 +51990,22 @@
       ],
       "epic": "aoc-older",
       "body": "From SW-6501 (11 Dec 2026); the sweep commit is bfcfee225. Optional, cosmetic: the bare forms check and change no proof.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6514,
+      "title": "Test: run every lint that reads a lambda's shape over a fixture of compiler-lowered code (comprehensions with and without guards, clause lambdas, quantifier sugar), asserting no hint lands on code nobody wrote",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-6510 (11 Dec 2026): L-METHOD-SECTION and L-COMPOSE both fired on comprehension lambdas before.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
