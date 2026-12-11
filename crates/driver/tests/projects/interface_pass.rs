@@ -27,7 +27,7 @@ pub(crate) fn project() -> MemoryFiles {
         file(
             "Facts",
             "namespace Par.Facts\n\
-             import Std (Nat, Eq, Bool, Iff)\n\n\
+             import Std (Nat, Eq, Bool)\n\n\
              def bump (n: Nat): Nat := match n with\n  \
                | Zero => Zero\n  \
                | Succ k => Succ (bump k)\n\n\
