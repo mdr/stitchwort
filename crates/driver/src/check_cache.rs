@@ -31,8 +31,9 @@
 //!   covers its text and its dependencies', so entries of one unit with
 //!   different keys never shadow one another, and an interface entry is
 //!   never on disk, so no companion can fall out of step); the first write of a
-//!   run deletes entries of other builds that are more than a day old
-//!   (two builds may share a project folder, hence the grace period),
+//!   run deletes entries of other builds that are more than an hour old
+//!   unless the build is one of the two most recently used (two builds may
+//!   share a project folder, hence the grace period),
 //!   except each unit's newest entry, which a later build may carry over.
 //!
 //! The elaborator encodes, checks and replays entries; this only stores
@@ -50,6 +51,19 @@ use crate::driver::{FINGERPRINT, KERNEL_FINGERPRINT};
 /// How long entries of other builds are kept.
 pub(crate) const GRACE: Duration = Duration::from_secs(24 * 60 * 60);
 
+/// How long a build's entries are kept, beyond the newest few builds'
+/// ([`OTHER_BUILDS_KEPT`]): two builds sharing a folder write to it at
+/// once, and a build that has just been replaced is still running.
+pub(crate) const CHECK_GRACE: Duration = Duration::from_secs(60 * 60);
+
+/// How many other builds' entries a sweep keeps whatever their age, the
+/// builds that wrote or replayed an entry most recently: this checkout's
+/// previous build, whose entries carry-over reads, and one more for a
+/// worktree sharing the folder. Main rebuilds several times a day and each
+/// build writes about 17,000 entries (250 MB) of tools/fmt, so a day's
+/// grace alone kept 1.9 GB (SW-6530).
+pub(crate) const OTHER_BUILDS_KEPT: usize = 2;
+
 /// A check cache in a directory.
 pub struct CheckCache {
     dir: PathBuf,
@@ -58,9 +72,14 @@ pub struct CheckCache {
     compiler: String,
     /// The kernel side's fingerprint ([`KERNEL_FINGERPRINT`]).
     kernel: String,
-    /// The folder's names when last listed, and its modification time
-    /// then: the candidates for carried-over hits.
-    listing: std::cell::RefCell<Option<(SystemTime, Vec<String>)>>,
+    /// Other builds' entries by the rest of their names (unit and key),
+    /// listed once, when carrying over first looks: the candidates for
+    /// carried-over hits. Never listed again (SW-6530: listing a folder of
+    /// 120,000 entries on every lookup that followed one of this build's
+    /// writes was as slow as SW-6524's per-write listing). An entry
+    /// written or deleted since is missed or found gone when read, which
+    /// is a miss.
+    others: std::cell::RefCell<Option<std::collections::BTreeMap<String, Vec<String>>>>,
     salt: [u8; 16],
     /// Whether this run has written yet (the first write sweeps).
     written: Cell<bool>,
@@ -75,6 +94,8 @@ pub struct CheckCache {
     own_names: std::cell::RefCell<std::collections::BTreeSet<String>>,
     /// How long entries of other builds are kept.
     grace: Duration,
+    /// How many of the newest other builds are kept whatever their age.
+    other_builds_kept: usize,
     /// The library's entries to read when this directory has none: the
     /// installed binary's ([`LibraryBundle::installed`]), unless a test
     /// gave one.
@@ -86,7 +107,7 @@ impl CheckCache {
     /// The check cache in the cache directory `cache_dir` (its `check/`
     /// folder, made if needed).
     pub fn at(cache_dir: &Path) -> CheckCache {
-        Self::with_grace(cache_dir, GRACE)
+        Self::with_grace(cache_dir, CHECK_GRACE)
     }
 
     /// [`CheckCache::at`], keeping other builds' entries for `grace` only:
@@ -100,7 +121,7 @@ impl CheckCache {
     /// use it, to stand for another build of the compiler.
     #[doc(hidden)]
     pub fn as_build(cache_dir: &Path, build: &str, kernel: &str) -> CheckCache {
-        Self::for_build(cache_dir, GRACE, build, kernel)
+        Self::for_build(cache_dir, CHECK_GRACE, build, kernel)
     }
 
     fn for_build(cache_dir: &Path, grace: Duration, build: &str, kernel: &str) -> CheckCache {
@@ -112,11 +133,12 @@ impl CheckCache {
             build: build.to_string(),
             compiler,
             kernel: kernel_name,
-            listing: std::cell::RefCell::new(None),
+            others: std::cell::RefCell::new(None),
             salt,
             written: Cell::new(false),
             own_names: Default::default(),
             grace,
+            other_builds_kept: OTHER_BUILDS_KEPT,
             installed: None,
             use_installed: true,
         }
@@ -162,27 +184,27 @@ impl CheckCache {
             .join(format!("{}-{}-{}", self.build, escaped(unit), hex(key)))
     }
 
-    /// The names in the folder, listed again only when it has changed.
-    fn names(&self) -> Vec<String> {
-        let Some(modified) = std::fs::metadata(&self.dir).and_then(|m| m.modified()).ok() else {
-            return Vec::new();
-        };
-        let mut listing = self.listing.borrow_mut();
-        if let Some((when, names)) = &*listing
-            && *when == modified
-        {
-            return names.clone();
-        }
-        let names: Vec<String> = std::fs::read_dir(&self.dir)
-            .map(|entries| {
-                entries
-                    .flatten()
-                    .filter_map(|e| e.file_name().into_string().ok())
-                    .collect()
-            })
-            .unwrap_or_default();
-        *listing = Some((modified, names.clone()));
-        names
+    /// The names of other builds' entries named `suffix` (unit and key),
+    /// from the folder's one listing.
+    fn others_named(&self, suffix: &str) -> Vec<String> {
+        let mut others = self.others.borrow_mut();
+        let index = others.get_or_insert_with(|| {
+            let mine = format!("{}-", self.build);
+            let mut index: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+            for entry in std::fs::read_dir(&self.dir).into_iter().flatten().flatten() {
+                let Ok(name) = entry.file_name().into_string() else {
+                    continue;
+                };
+                if name.starts_with(&mine) {
+                    continue;
+                }
+                if let Some((_, rest)) = name.split_once('-') {
+                    index.entry(rest.to_string()).or_default().push(name);
+                }
+            }
+            index
+        });
+        index.get(suffix).cloned().unwrap_or_default()
     }
 
     /// Deletes this unit's other entries for this build (all but the newest
@@ -255,9 +277,12 @@ impl CheckCache {
         let now = SystemTime::now();
         let mut names = self.own_names.borrow_mut();
         // Other builds' entries past the grace period, by unit, with when
-        // each was written: all but each unit's newest are deleted.
-        let mut old: std::collections::BTreeMap<String, Vec<(SystemTime, PathBuf)>> =
+        // each was written and its build: all but each unit's newest are
+        // deleted if their build is not among the newest few.
+        let mut old: std::collections::BTreeMap<String, Vec<(SystemTime, PathBuf, String)>> =
             std::collections::BTreeMap::new();
+        // When each other build last wrote or replayed an entry.
+        let mut builds: std::collections::BTreeMap<String, SystemTime> = Default::default();
         // The newest entry of each unit, of any build.
         let mut newest: std::collections::BTreeMap<String, SystemTime> =
             std::collections::BTreeMap::new();
@@ -296,15 +321,30 @@ impl CheckCache {
             };
             let latest = newest.entry(unit.to_string()).or_insert(modified);
             *latest = (*latest).max(modified);
-            if !name.starts_with(&mine) && age.is_some_and(|age| age > self.grace) {
-                old.entry(unit.to_string())
-                    .or_default()
-                    .push((modified, path.clone()));
+            if !name.starts_with(&mine)
+                && let Some((build, _)) = name.split_once('-')
+            {
+                let last = builds.entry(build.to_string()).or_insert(modified);
+                *last = (*last).max(modified);
+                if age.is_some_and(|age| age > self.grace) {
+                    old.entry(unit.to_string()).or_default().push((
+                        modified,
+                        path.clone(),
+                        build.to_string(),
+                    ));
+                }
             }
         }
+        let mut ranked: Vec<(&String, &SystemTime)> = builds.iter().collect();
+        ranked.sort_by_key(|&(_, &last)| std::cmp::Reverse(last));
+        let recent: std::collections::BTreeSet<&String> = ranked
+            .into_iter()
+            .take(self.other_builds_kept)
+            .map(|(build, _)| build)
+            .collect();
         for (unit, entries) in old {
-            for (modified, path) in entries {
-                if newest.get(&unit).is_some_and(|&n| n > modified) {
+            for (modified, path, build) in entries {
+                if !recent.contains(&build) && newest.get(&unit).is_some_and(|&n| n > modified) {
                     let _ = std::fs::remove_file(&path);
                 }
             }
@@ -322,12 +362,10 @@ impl Store for CheckCache {
     }
 
     fn read_others(&self, unit: &str, key: &Key) -> Vec<Vec<u8>> {
-        let suffix = format!("-{}-{}", escaped(unit), hex(key));
-        let mine = format!("{}-", self.build);
+        let suffix = format!("{}-{}", escaped(unit), hex(key));
         let mut found: Vec<(SystemTime, PathBuf)> = self
-            .names()
+            .others_named(&suffix)
             .into_iter()
-            .filter(|name| name.ends_with(&suffix) && !name.starts_with(&mine))
             .filter_map(|name| {
                 let path = self.dir.join(name);
                 let modified = std::fs::metadata(&path).and_then(|m| m.modified()).ok()?;
@@ -1918,6 +1956,64 @@ mod tests {
         assert_eq!(
             CheckCache::at(&dir).read("ns.Aoc.Common+nav+ty", &[2; 32]),
             None
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A folder holding many old builds is trimmed to the two newest other
+    /// builds (and the unit's newest entry, which is among them), and the
+    /// carry-over listing still finds the newest build's entries.
+    #[test]
+    fn a_sweep_keeps_only_the_newest_other_builds() {
+        let nanos = SystemTime::now()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos());
+        let dir = std::env::temp_dir().join(format!(
+            "stitchwort-check-cache-builds-{}-{nanos}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        let units = ["ns.A", "ns.B", "ns.C"];
+        let key = [7u8; 32];
+        let now = SystemTime::now();
+        // Builds 1 to 5, oldest first, 10 to 6 hours old.
+        for build in 1..=5u64 {
+            let cache = CheckCache::as_build(&dir, &format!("build{build}"), "kernel");
+            for unit in units {
+                cache.write(unit, &key, format!("{build}").as_bytes());
+            }
+            let age = Duration::from_secs((11 - build) * 60 * 60);
+            for entry in std::fs::read_dir(dir.join("check")).unwrap().flatten() {
+                if entry
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with(&format!("build{build}-"))
+                {
+                    let file = std::fs::OpenOptions::new()
+                        .write(true)
+                        .open(entry.path())
+                        .unwrap();
+                    file.set_modified(now - age).unwrap();
+                }
+            }
+        }
+        let current = CheckCache::as_build(&dir, "current", "kernel");
+        current.write("ns.A", &key, b"current");
+        let mut left: Vec<String> = std::fs::read_dir(dir.join("check"))
+            .unwrap()
+            .flatten()
+            .filter_map(|e| e.file_name().into_string().ok())
+            .filter(|name| name != "header")
+            .map(|name| name.split('-').next().unwrap().to_string())
+            .collect();
+        left.sort();
+        left.dedup();
+        assert_eq!(left, ["build4", "build5", "current"]);
+        // A later run carrying over finds the newest build's entry.
+        let next = CheckCache::as_build(&dir, "next", "kernel");
+        assert_eq!(
+            next.read_others("ns.B", &key),
+            vec![b"5".to_vec(), b"4".to_vec()]
         );
         let _ = std::fs::remove_dir_all(&dir);
     }

@@ -46,6 +46,40 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 11 Dec 2026
 
+### SW-6530: the check cache keeps the two newest other builds, not a day of them; tools/fmt's folder 2.0 GB to 0.6 GB
+
+**Problem.** Main's `tools/fmt/.stitchwort/cache/check` held 118,867 files,
+1.96 GB: nine builds in 24 hours, seven of them with about 17,100 entries
+(180 to 254 MB) each, because a build's entries were kept for a day
+(`GRACE`) however many builds there were. SW-6524 stopped writes listing the
+folder, but the disk use, the first write's sweep over all of it and
+`read_others` (carry-over) were still proportional to it: `read_others`
+relisted the folder, and cloned the 120,000 names, whenever the folder's
+modification time had moved since its last listing, which this build's own
+writes do.
+
+**Change.** The sweep keeps, besides this build's entries, those of the
+two other builds that last wrote or replayed an entry (`OTHER_BUILDS_KEPT`),
+and deletes the rest once an hour old (`CHECK_GRACE`, was 24 h), except each
+unit's newest entry of any build, as before, which carry-over may read. The
+newest other build is always kept, and a worktree sharing the folder is the
+second. `read_others` lists the folder once, into a map by unit and key, and
+never again; an entry written or deleted since is missed or found gone, which
+is a miss. Entries are still found only by key, so no wrong hit is possible.
+
+**Result (measured).** On a copy of main's cache (`cp -a`, so modification
+times kept), `check Fmt` after editing one file, once on main's binary and
+once on this one:
+
+| | files | size | `check Fmt` wall time |
+|---|---|---|---|
+| before (24 h grace) | 123,464 | 2.04 GB | 98 s |
+| after (2 builds, 1 h) | 36,952 | 0.62 GB | 100 s |
+
+The wall time is the check's own; the sweep is a few seconds of it either
+way. A folder now stays at about three builds' entries (3 x 250 MB for
+tools/fmt) however often main is rebuilt.
+
 ### SW-6524: a check cache write no longer lists the whole folder; tools/fmt's `Syntax` checks cold in 78 s, not over an hour
 
 - **Problem.** `stitchwort lint Syntax` in `tools/fmt` ran past 11 min
