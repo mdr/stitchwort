@@ -105,6 +105,7 @@ impl Elaborator {
                 let mut router = Router {
                     g,
                     twins: &twins,
+                    within: id,
                     changed: false,
                 };
                 let routed = router.leading(&body, &seed)?;
@@ -131,6 +132,10 @@ impl Elaborator {
 struct Router<'a> {
     g: &'a Ev<'a>,
     twins: &'a [RunTwin],
+    /// The definition whose run body this is. A local definition's own
+    /// recursive calls stay calls of it: they are where a `@[tailrec]`
+    /// one loops, and its twin takes its place only where it's called.
+    within: DefId,
     changed: bool,
 }
 
@@ -180,6 +185,7 @@ impl Router<'_> {
                     new_args.push((self.go(a, scope)?, i));
                 }
                 let routed = match head.strip_loc() {
+                    Term::Def(f) if *f == self.within => None,
                     Term::Def(f) => match self.twins.iter().find(|t| t.helper == *f) {
                         Some(twin) if new_args.len() >= twin.caps => {
                             self.find(twin, &new_args, scope)?.map(|vars| {

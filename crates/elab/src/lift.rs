@@ -2763,13 +2763,23 @@ impl Elaborator {
     /// `key`, taking `caps`. A twin that can't be made is no error: the
     /// calls stay calls of `id`, which computes those `let`s itself.
     fn run_twin(&mut self, d: &Draft, key: &str, id: DefId, caps: &[usize]) -> Result<()> {
-        match self.try_run_twin(d, key, id, caps) {
-            Err(e) if !crate::undo::fatal(&e) => Ok(()),
+        // Once the twin is declared, it must be defined: an error then is
+        // the declaration's.
+        let mut declared = false;
+        match self.try_run_twin(d, key, id, caps, &mut declared) {
+            Err(e) if !declared && !crate::undo::fatal(&e) => Ok(()),
             other => other,
         }
     }
 
-    fn try_run_twin(&mut self, d: &Draft, key: &str, id: DefId, caps: &[usize]) -> Result<()> {
+    fn try_run_twin(
+        &mut self,
+        d: &Draft,
+        key: &str,
+        id: DefId,
+        caps: &[usize],
+        declared: &mut bool,
+    ) -> Result<()> {
         if d.proof
             || d.local.as_ref().is_some_and(|l| l.theorem)
             || d.lets.iter().all(Option::is_none)
@@ -2953,6 +2963,7 @@ impl Elaborator {
             return Ok(());
         }
         let twin = self.declare_helper(d, &format!("{key}%run"), &ty)?;
+        *declared = true;
         // Its recursive calls are tail calls where `d`'s are.
         if tailrec {
             kernel::mark_tailrec(&mut self.kernel, twin);
@@ -2961,7 +2972,14 @@ impl Elaborator {
         if let Some(item) = self.unit.module.item {
             self.unit.module.note_def(twin, item);
         }
-        kernel::set_run_body(&mut self.kernel, twin, &run)?;
+        // Without its run body, it is only `d` again: no call is routed to it.
+        if let Err(e) = kernel::set_run_body(&mut self.kernel, twin, &run) {
+            return if crate::undo::fatal(&e) {
+                Err(e)
+            } else {
+                Ok(())
+            };
+        }
         self.decl.run_twins.push(crate::run_lets::RunTwin {
             helper: id,
             twin,

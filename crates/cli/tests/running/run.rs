@@ -1109,6 +1109,35 @@ fn machine_profile_counts_a_let_once() {
     );
 }
 
+/// SW-6607: a `@[tailrec]` local definition that uses a `let` of its
+/// owner, called from outside the owner (where its own body computes the
+/// `let`), still loops on every runtime: its recursive calls stay its own.
+#[test]
+fn tailrec_local_def_with_a_let_loops_from_outside() {
+    let path = source_file(
+        "tailrec-let-outside.sw",
+        "def walked (n: Nat): Nat :=\n  \
+           let step := (0 ..< 3).map (i => i + n % 2) |> .sum\n  \
+           @[tailrec]\n  \
+           def go: Nat → Nat → Nat\n    \
+             | 0, acc => acc\n    \
+             | Succ k, acc => go k (acc + step)\n  \
+           go n 0\n\n\
+         def outside (n: Nat): Nat := walked.go n n 0\n\n\
+         def main(): {IO} () := IO.print \"${walked 300000} ${outside 300001}\"\n",
+    );
+    for runtime in [&["--machine"][..], &[], &["--js"]] {
+        let output = common::cli_with("run", runtime)
+            .args(["--cache-dir", CACHE])
+            .arg(&path)
+            .stdin(Stdio::null())
+            .output()
+            .expect("run stitchwort");
+        assert!(output.status.success(), "{runtime:?}: {}", stderr(&output));
+        assert_eq!(stdout(&output), "900000 1800006\n", "{runtime:?}");
+    }
+}
+
 /// Without samply, `run --profile` says so and profiles on the machine.
 #[test]
 fn profile_without_samply_falls_back_to_the_machine() {
