@@ -1,5 +1,5 @@
 {
-  "next": 6601,
+  "next": 6602,
   "tickets": [
     {
       "id": 47,
@@ -53551,7 +53551,23 @@
         "impact:medium"
       ],
       "epic": "aoc-common",
-      "body": "From the SW-6593 memoising note (11 Dec 2026), finding 1. Year2026 days are the AoC session's: don't edit them; check a 2020/older day using the solver.",
+      "body": "From the SW-6593 memoising note (11 Dec 2026), finding 1. Year2026 days are the AoC session's: don't edit them; check a 2020/older day using the solver.\n\nFolded into SW-6601 as one option to measure (11 Dec).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6601,
+      "title": "[Opus] Constraint solver speed investigation, measured on aoc 2026 Day09 part 1 (native 3.9 s; deduce 88%, Store.applyAll 29%, Agenda.add 21%, drop/free ~19%, tree-map compare/balance/insert ~35% self): measure the magnitude of options with prototypes, proofs ignored for now (Matt): solver-side (variables indexed by number, store/agenda in arrays instead of Position-keyed maps, cheaper agenda/wake, storing values as a table: SW-6600) and Stitchwort-side general wins (map/compare costs, allocation and drop, closure application); numbers per option and a recommendation",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "aoc-common",
+      "body": "Matt's request via the AoC 2018 session, 11 Dec 2026. Framing to keep: measure first, don't worry about proofs yet (Common/Proofs can be redone if the gain is big; if small, rethink); be open about where the fix lives; don't over-focus on one aspect. ~19,000 Position variables, ~38,000 Constraint.link with Propagator.full, six-value domains. Answer 7991196083.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
