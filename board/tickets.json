@@ -52475,15 +52475,15 @@
     {
       "id": 6539,
       "title": "L-MATCHES fires where its fix can't type: Syntax/Statements.sw reverseOn (result {Parse Item} Bool: the matches form gives Bool, E-TYPE-MISMATCH) and Syntax/Parser.sw lastIsUpper ([] arm tests another parameter: E-AUTO-NONE); the lint should not fire on these shapes",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6539",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6525's tools/fmt sweep (11 Dec 2026). Both carry @[allow \"matches\"] now; drop them after the fix.",
+      "body": "From SW-6525's tools/fmt sweep (11 Dec 2026). Both carry @[allow \"matches\"] now; drop them after the fix.\n\nLane started 16:56 11 Dec on Sonnet. Expected: 30 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
