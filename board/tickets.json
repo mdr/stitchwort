@@ -51998,15 +51998,15 @@
     {
       "id": 6513,
       "title": "Restore the if names the SW-6483 sweep dropped from four decreasing defs (Year2020 Day03 Spec repeatingAt, Year2024 Day24 settle, Year2025 Day02 copiesWeight, Year2025 Day04 settleRows): since then they carry %plain forms and goals show f.%plain instead of (step of f)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6513",
       "labels": [
         "kind:cleanup",
         "impact:low"
       ],
       "epic": "aoc-older",
-      "body": "From SW-6501 (11 Dec 2026); the sweep commit is bfcfee225. Optional, cosmetic: the bare forms check and change no proof.",
+      "body": "From SW-6501 (11 Dec 2026); the sweep commit is bfcfee225. Optional, cosmetic: the bare forms check and change no proof.\n\nLane started 13:25 11 Dec on Sonnet. Expected: 25 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
