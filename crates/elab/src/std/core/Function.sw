@@ -12,6 +12,7 @@
 --| score. Either function may perform abilities, which the composite then
 --| performs: with `parse: Text → {Fail} Nat`, `double ∘ parse` is a
 --| `Text → {Fail} Nat`.
+@[allow "compose"] -- the definition of `∘` itself
 def Function.compose (g: b → {e} c) (f: a → {e} b): a → {e} c := x => g (f x)
 
 --| Applying a composite applies the second function, then the first.

@@ -43,25 +43,23 @@ interface Finite (a: Type) = { all: List a, complete: ∀ (x: a) => x ∈ all }
 
 instance Bool.instFinite: Finite Bool := {
   all = [False, True],
-  complete = x =>
-    match x with
-      | False => Inl byComputing
-      | True => Inr (Inl byComputing)
+  complete = match
+    | False => Inl byComputing
+    | True => Inr (Inl byComputing)
 }
 
 instance Ordering.instFinite: Finite Ordering := {
   all = [Less, Equal, Greater],
-  complete = x =>
-    match x with
-      | Less => Inl byComputing
-      | Equal => Inr (Inl byComputing)
-      | Greater => Inr (Inr (Inl byComputing))
+  complete = match
+    | Less => Inl byComputing
+    | Equal => Inr (Inl byComputing)
+    | Greater => Inr (Inr (Inl byComputing))
 }
 
 --| Every option: `None`, then `Some` of every value.
 def Option.allFinite [auto fin: Finite a]: List (Option a) := [None, ..List.concatMap Finite.all (x => [Some x])]
 
-theorem Option.allFiniteComplete ∀ [auto fin: Finite a] (o: Option a): List.Mem o Option.allFinite := match o with
+theorem Option.allFiniteComplete ∀ [auto fin: Finite a] (o: Option a): o ∈ Option.allFinite := match o with
   | None => Inl byComputing
   | Some x => Inr (List.memConcatMap (y => [Some y]) x (Some x) Finite.all (Finite.complete x) (Inl byComputing))
 
@@ -72,7 +70,7 @@ instance Option.instFinite [auto fin: Finite a]: Finite (Option a) :=
 def Pair.allFinite [auto finA: Finite a] [auto finB: Finite b]: List (Pair a b) :=
   List.concatMap Finite.all (x => List.concatMap Finite.all (y => [MkPair x y]))
 
-theorem Pair.allFiniteComplete ∀ [auto finA: Finite a] [auto finB: Finite b] (p: Pair a b): List.Mem p Pair.allFinite :=
+theorem Pair.allFiniteComplete ∀ [auto finA: Finite a] [auto finB: Finite b] (p: Pair a b): p ∈ Pair.allFinite :=
   match p with
     | MkPair x y =>
       List.memConcatMap

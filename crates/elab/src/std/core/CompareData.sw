@@ -9,8 +9,8 @@
 @[noReceiver]
 def List.compareLex (cmp: a → a → Ordering): (xs: List a) → (ys: List a) → Ordering
   | [], [] => Equal
-  | [], [y, ..ys] => Less
-  | [x, ..xs], [] => Greater
+  | [], [_, .._] => Less
+  | [_, .._], [] => Greater
   | [x, ..xs], [y, ..ys] => Ordering.andThen (cmp x y) (List.compareLex cmp xs ys)
 
 theorem List.compareLexEqual ∀ (cmp: a → a → Ordering)
@@ -113,8 +113,8 @@ theorem Pair.compareWithTrans ∀ (ca: a → a → Ordering) (cb: b → b → Or
 @[noReceiver]
 def Option.compareWith (cmp: a → a → Ordering): (option: Option a) → (other: Option a) → Ordering
   | None, None => Equal
-  | None, Some y => Less
-  | Some x, None => Greater
+  | None, Some _ => Less
+  | Some _, None => Greater
   | Some x, Some y => cmp x y
 
 theorem Option.compareWithEqual ∀ (cmp: a → a → Ordering)

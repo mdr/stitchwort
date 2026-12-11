@@ -14,9 +14,9 @@ def Nat.compare (m n: Nat): Ordering := if Nat.equal m n then Equal else (if Nat
 
 --| The first comparison, unless it's `Equal`.
 def Ordering.andThen: (first: Ordering) → (second: Ordering) → Ordering
-  | Less, second => Less
+  | Less, _ => Less
   | Equal, second => second
-  | Greater, second => Greater
+  | Greater, _ => Greater
 
 --| The position of an ordering: 0 for `Less`, 1 for `Equal`, 2 for `Greater`.
 def Ordering.index: (ordering: Ordering) → Nat

@@ -10,7 +10,7 @@
 --| recursive (`n` is always enough fuel when `divisor` isn't zero). It's 0 when
 --| `divisor` is 0.
 def Nat.divFuel: (fuel: Nat) → (n: Nat) → (divisor: Nat) → Nat
-  | Zero, n, divisor => 0
+  | Zero, _, _ => 0
   | Succ fuel, n, divisor => Nat.divStep (Nat.leq divisor n) fuel n divisor
 
 --| One step of [`Nat.divFuel`], given whether `divisor` fits into `n`: if it
@@ -28,8 +28,8 @@ def Nat.divFuel: (fuel: Nat) → (n: Nat) → (divisor: Nat) → Nat
 -- is 0 and a stuck `n / d` is still one stuck comparison.
 @[noReceiver]
 def Nat.divStep: (fits: Bool) → (fuel: Nat) → (n: Nat) → (divisor: Nat) → Nat
-  | False, fuel, n, divisor => 0
-  | True, fuel, n, Zero => 0
+  | False, _, _, _ => 0
+  | True, _, _, Zero => 0
   | True, fuel, n, Succ divisor => Succ (Nat.divFuel fuel (n - Succ divisor) (Succ divisor))
 
 --| `n / divisor`, rounded down: `17 / 5` is 3. Dividing by 0 gives 0, as in

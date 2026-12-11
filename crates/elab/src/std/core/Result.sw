@@ -9,18 +9,18 @@ type Result (a: Type) (e: Type): Type = | Ok (value: a) | Err (error: e)
 
 --| The value, or `fallback` if there isn't one.
 def Result.getOrElse: (result: Result a e) → (fallback: a) → a
-  | Ok x, fallback => x
-  | Err m, fallback => fallback
+  | Ok x, _ => x
+  | Err _, fallback => fallback
 
 --| The error, or `fallback` if there isn't one.
 def Result.errorOrElse: (result: Result a e) → (fallback: e) → e
-  | Ok x, fallback => fallback
-  | Err m, fallback => m
+  | Ok _, fallback => fallback
+  | Err m, _ => m
 
 --| `Unit` (true) for an `Ok` and `Void` (false) for an `Err`: how `Ok x ≠ Err m` is proved.
 def Result.IsOk: (result: Result a e) → Prop
-  | Ok x => Unit
-  | Err m => Void
+  | Ok _ => Unit
+  | Err _ => Void
 
 theorem Result.okNotErr ∀ (x: a) (m: e): Ok x ≠ Err m
   | p => J (y q => Result.IsOk y) Trivial p
@@ -42,5 +42,5 @@ def Result.decEq (da: (x: a) → (y: a) → Decidable (x = y)) (de: (m: e) → (
     (r: Result a e) → (s: Result a e) → Decidable (r = s)
   | Ok x, Ok y => Result.decOk x y (da x y)
   | Ok x, Err n => Decidable.no (Result.okNotErr x n)
-  | Err m, Ok y => Decidable.no (Result.errNotOk)
+  | Err _, Ok _ => Decidable.no (Result.errNotOk)
   | Err m, Err n => Result.decErr m n (de m n)

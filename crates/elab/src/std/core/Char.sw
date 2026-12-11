@@ -17,7 +17,7 @@ type Char: Type = | MkChar (code: Nat) (valid: Char.isScalar code = True)
 
 --| The character's code, its scalar value: `'a'.toNat` is 97.
 def Char.toNat: (char: Char) → Nat
-  | MkChar n v => n
+  | MkChar n _ => n
 
 --| The character with this code, if it is a Unicode scalar value: `Char.fromNat 97` is `Some 'a'`.
 def Char.fromNat (n: Nat): Option Char := if h: Char.isScalar n = True then Some (MkChar n h) else None

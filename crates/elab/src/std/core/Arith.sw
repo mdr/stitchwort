@@ -154,8 +154,8 @@ theorem Bool.xorAssoc ∀ (a b c: Bool): Bool.xor (Bool.xor a b) c = Bool.xor a 
 
 --| Whether the integer is below zero.
 def Int.isNeg: (x: Int) → Bool
-  | OfNat n => False
-  | NegSucc n => True
+  | OfNat _ => False
+  | NegSucc _ => True
 
 --| `n`, negated if `negative`.
 def Int.signed: (negative: Bool) → (n: Nat) → Int

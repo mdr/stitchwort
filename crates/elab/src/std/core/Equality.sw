@@ -59,7 +59,7 @@ def Iso.flipped (iso: Iso a b): Iso b a := { to = iso.from, from = iso.to, fromT
 --| `Unit` (true) for 0 and `Void` (false) for any other number: how `0 ≠ n + 1` is proved.
 def Nat.IsZero: (n: Nat) → Prop
   | Zero => Unit
-  | Succ n => Void
+  | Succ _ => Void
 
 theorem Nat.zeroNotSucc ∀ (n: Nat): 0 ≠ Succ n
   | p => J (y q => Nat.IsZero y) Trivial p
@@ -83,8 +83,8 @@ theorem Bool.falseNotTrue: False ≠ True
 @[tailrec]
 def Nat.equal: (m: Nat) → (n: Nat) → Bool
   | Zero, Zero => True
-  | Zero, Succ n => False
-  | Succ m, Zero => False
+  | Zero, Succ _ => False
+  | Succ _, Zero => False
   | Succ m, Succ n => Nat.equal m n
 
 theorem Nat.equalRefl ∀ (n: Nat): Nat.equal n n = True := match n with
@@ -135,6 +135,7 @@ theorem Nat.leqReadsFalse ∀ (m n: Nat): Nat.leq m n = False ↔ Nat.LessThan n
 --| taken apart and built like `a ∧ b` (`match h with | Both l r`), and
 --| `h.read` is `a ∧ b`. Each `= False` has its own reading.
 @[reading]
+@[allow "method-section"] -- kept as the lambda: the section elaborates to another term and moves the theorem's pinned hash
 theorem Bool.andReads ∀ (a b: Bool): (a && b) = True ↔ a ∧ b := match a with
   | True => { forward = h => Both byComputing h, backward = h => h.right }
   | False => { forward = h => (Bool.falseNotTrue h).impossible, backward = h => h.left }
@@ -143,10 +144,9 @@ theorem Bool.andReads ∀ (a b: Bool): (a && b) = True ↔ a ∧ b := match a wi
 theorem Bool.andReadsFalse ∀ (a b: Bool): (a && b) = False ↔ a = False ∨ b = False := match a with
   | True => {
     forward = h => Inr h,
-    backward = h =>
-      match h with
-        | Inl t => (Bool.falseNotTrue t.flipped).impossible
-        | Inr f => f
+    backward = match
+      | Inl t => (Bool.falseNotTrue t.flipped).impossible
+      | Inr f => f
   }
   | False => { forward = h => Inl byComputing, backward = h => byComputing }
 
@@ -155,13 +155,13 @@ theorem Bool.orReads ∀ (a b: Bool): (a || b) = True ↔ a ∨ b := match a wit
   | True => { forward = h => Inl byComputing, backward = h => byComputing }
   | False => {
     forward = h => Inr h,
-    backward = h =>
-      match h with
-        | Inl f => (Bool.falseNotTrue f).impossible
-        | Inr t => t
+    backward = match
+      | Inl f => (Bool.falseNotTrue f).impossible
+      | Inr t => t
   }
 
 @[reading]
+@[allow "method-section"] -- kept as the lambda: the section elaborates to another term and moves the theorem's pinned hash
 theorem Bool.orReadsFalse ∀ (a b: Bool): (a || b) = False ↔ a = False ∧ b = False := match a with
   | True => { forward = h => (Bool.falseNotTrue h.flipped).impossible, backward = h => h.left }
   | False => { forward = h => Both byComputing h, backward = h => h.right }
