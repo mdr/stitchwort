@@ -527,6 +527,7 @@
               pkgs.python3 # dev/memguard, which every test task runs under
               pkgs.jq # task test:lanes-nonempty reads `cargo nextest list` JSON
               pkgs.kache # compiler cache for lane checkouts only (task worktree:new, D2200)
+              pkgs.samply # `run --profile` samples native code with it
 
               # Browser playground: Rust -> WASM
               pkgs.wasm-bindgen-cli

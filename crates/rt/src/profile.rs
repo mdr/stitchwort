@@ -190,7 +190,7 @@ fn seconds(ns: u64) -> String {
 }
 
 /// `n` with commas between thousands.
-fn grouped(n: u64) -> String {
+pub fn grouped(n: u64) -> String {
     let digits = n.to_string();
     let mut out = String::new();
     for (i, c) in digits.chars().enumerate() {
@@ -422,8 +422,9 @@ fn rows(program: &Program, image: &Image) -> (Vec<Box<str>>, Vec<u32>) {
 /// A global's name as its source has it: without the optimiser's suffix
 /// for a copy (`Std.Map.insertWith[2]`, `go[cells]`), and with a `match`
 /// the elaborator made a function of (`Std.Map.Tree.get.%match1`) charged
-/// to the definition it's in.
-fn source_name(name: &str) -> &str {
+/// to the definition it's in. Also names native code's rows for `run
+/// --profile`.
+pub fn source_name(name: &str) -> &str {
     let name = match name.find('[') {
         Some(at) if at > 0 => &name[..at],
         _ => name,

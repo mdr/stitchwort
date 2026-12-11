@@ -1022,3 +1022,88 @@ fn a_second_native_run_compiles_nothing() {
         "the second run compiled something: {notes}"
     );
 }
+
+/// A program that spends a few tenths of a second in `Prof.spin`.
+const SPIN: &str = "namespace Prof\n\
+    def step (n: Nat) (acc: Nat): Nat := (acc * 31 + n) % 1000003\n\
+    def spin: Nat -> Nat -> Nat\n  | 0, acc => acc\n  | Succ n, acc => spin n (step n acc)\n\
+    def main(): {IO} () := IO.print \"${spin 30000000 7}\"\n";
+
+/// SW-6595: `run --profile` builds the program natively and samples it with
+/// samply, then prints each definition's self and total time. Skipped where
+/// samply isn't on the PATH (the dev shell has it).
+#[test]
+fn profile_samples_native_code_by_definition() {
+    let on_path = std::env::var_os("PATH")
+        .is_some_and(|p| std::env::split_paths(&p).any(|d| d.join("samply").is_file()));
+    if !cfg!(feature = "native") || !on_path {
+        eprintln!("skipped: no samply on the PATH");
+        return;
+    }
+    let path = source_file("profile-native.sw", SPIN);
+    let output = common::cli_plain("run")
+        .args(["--cache-dir", CACHE, "--profile"])
+        .arg(&path)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run stitchwort");
+    let err = stderr(&output);
+    assert!(output.status.success(), "{err}");
+    assert_eq!(stdout(&output), "602984\n");
+    assert!(
+        err.contains("(native code, sampled by samply)")
+            && err.contains("  self %    self s   total %   total s  definition\n"),
+        "{err}"
+    );
+    assert!(
+        err.lines().any(|line| line.ends_with("  Prof.spin")),
+        "no row for Prof.spin:\n{err}"
+    );
+}
+
+/// `run --machine --profile` profiles on the machine, with each
+/// definition's calls counted.
+#[test]
+fn machine_profile_counts_calls() {
+    let path = source_file("profile-machine.sw", &SPIN.replace("30000000", "1000"));
+    let output = common::cli_plain("run")
+        .args(["--cache-dir", CACHE, "--machine", "--profile"])
+        .arg(&path)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run stitchwort");
+    let err = stderr(&output);
+    assert!(output.status.success(), "{err}");
+    assert!(
+        err.contains("  self %    self s   total %   total s          calls  definition\n"),
+        "{err}"
+    );
+    assert!(
+        err.lines().any(|line| line.contains(" 1,001  Prof.spin")),
+        "no row of 1,001 calls for Prof.spin:\n{err}"
+    );
+}
+
+/// Without samply, `run --profile` says so and profiles on the machine.
+#[test]
+fn profile_without_samply_falls_back_to_the_machine() {
+    let path = source_file("profile-fallback.sw", &SPIN.replace("30000000", "10"));
+    let empty = std::env::temp_dir().join(format!("stitchwort-no-samply-{}", std::process::id()));
+    std::fs::create_dir_all(&empty).expect("create temp dir");
+    let output = common::cli_plain("run")
+        .args(["--cache-dir", CACHE, "--profile"])
+        .arg(&path)
+        .env("PATH", &empty)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run stitchwort");
+    let err = stderr(&output);
+    assert!(output.status.success(), "{err}");
+    assert!(
+        err.starts_with(
+            "warning: profiling on the machine, not native code: `samply` isn't on the PATH"
+        ),
+        "{err}"
+    );
+    assert!(err.contains("calls  definition\n"), "{err}");
+}

@@ -378,6 +378,33 @@ fn native_object(
     }
 }
 
+/// `program` as a native executable at `out`, as `build --native` makes
+/// one, for `run --profile`; or why it can't be (the message, then its
+/// notes): the program doesn't compile to native code, or linking failed.
+pub fn native_executable(
+    program: &stitchwort_rt::Program,
+    limits: &stitchwort_rt::Limits,
+    cache: Option<&Path>,
+    out: &Path,
+) -> Result<(), Vec<String>> {
+    let (object, _) = native_object(program, limits, false, Profiling::default(), cache)?;
+    link(&object, out).map_err(|message| message_lines(&message))
+}
+
+/// An error as printed (`error: …`, then `  note: …` lines) as a refusal's
+/// message and notes.
+pub fn message_lines(message: &str) -> Vec<String> {
+    message
+        .lines()
+        .map(|line| {
+            let line = line.trim();
+            let line = line.strip_prefix("error: ").unwrap_or(line);
+            line.strip_prefix("note: ").unwrap_or(line).to_string()
+        })
+        .filter(|line| !line.is_empty())
+        .collect()
+}
+
 /// Prints a native refusal as an error.
 fn report_refusal(why: &[String]) {
     let mut lines = why.iter();
@@ -689,12 +716,12 @@ fn stale_message(found: &[PathBuf]) -> String {
 }
 
 /// A fresh temporary directory, removed when dropped.
-struct TempDir {
-    path: PathBuf,
+pub struct TempDir {
+    pub path: PathBuf,
 }
 
 impl TempDir {
-    fn new() -> Result<TempDir, String> {
+    pub fn new() -> Result<TempDir, String> {
         let nanos = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.subsec_nanos());

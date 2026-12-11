@@ -26,6 +26,7 @@ mod lint_cmd;
 mod lint_std;
 mod oracle_cmd;
 mod oracle_sites;
+mod profile_native;
 mod rename_cmd;
 mod sweep_cmd;
 mod trial_cmd;
@@ -869,23 +870,29 @@ enum Command {
         /// much slower and recurses less deeply) instead of native code
         #[arg(long, conflicts_with_all = ["js", "machine"])]
         reference: bool,
-        /// Run on the machine (the bytecode runtime) instead of native code
+        /// Run on the machine (the bytecode runtime) instead of native code.
+        /// With --profile, profile the machine's run, which also counts each
+        /// definition's calls
         #[arg(long, conflicts_with_all = ["js", "reference", "native"])]
         machine: bool,
         /// Native code is already the default. With this, don't fall back to
         /// the machine: stop with an error if the program, or this host,
-        /// can't run natively. Fails in a build without the `native` feature
-        #[arg(long, conflicts_with_all = ["js", "reference", "machine", "profile"])]
+        /// can't run natively (or, with --profile, be profiled natively).
+        /// Fails in a build without the `native` feature
+        #[arg(long, conflicts_with_all = ["js", "reference", "machine"])]
         native: bool,
         /// Say on standard error what ran natively, and why anything didn't
         #[arg(long, conflicts_with_all = ["js", "reference", "machine"])]
         verbose: bool,
-        /// After the run, print on standard error where its time went: for
-        /// each definition, its calls, and its self and total time, sampled
-        /// every millisecond. An interrupted run (Ctrl-C, `timeout`) prints
-        /// the profile so far. Only on the machine, which it then uses
-        /// (`task profile:native` profiles native code)
-        #[arg(long, conflicts_with_all = ["js", "reference", "native", "alloc_trace"])]
+        /// After the run, print on standard error where its time went: each
+        /// definition's self and total time, sampled every millisecond, most
+        /// self time first. The program is built to a temporary native
+        /// executable and sampled with samply (https://github.com/mstange/samply),
+        /// which must be on the PATH. Where it can't be (no samply, or a
+        /// program that doesn't compile to native code), it's profiled on
+        /// the machine instead, with a warning. An interrupted run (Ctrl-C,
+        /// `timeout`) prints the profile so far
+        #[arg(long, conflicts_with_all = ["js", "reference", "alloc_trace"])]
         profile: bool,
         /// With --profile, how many definitions to show, most self time
         /// first (0 for all)
@@ -4740,17 +4747,13 @@ fn run_target(
         eprintln!("error: {NO_NATIVE_FEATURE}");
         return ExitCode::FAILURE;
     }
-    // The machine-only options say so rather than leave native code
+    // The machine-only option says so rather than leave native code
     // unexplained.
-    if !native && !machine && !reference && !js {
-        if profile.is_some() {
-            eprintln!(
-                "note: --profile runs on the machine; `task profile:native` profiles native code"
-            );
-        } else if alloc_trace.is_some() {
-            eprintln!("note: --alloc-trace runs on the machine; add --native to trace native code");
-        }
+    if !native && !machine && !reference && !js && alloc_trace.is_some() {
+        eprintln!("note: --alloc-trace runs on the machine; add --native to trace native code");
     }
+    // `--profile` profiles native code unless `--machine` is given.
+    let native_profile = profile.filter(|_| !machine);
     let runner = if native {
         Runner::Native {
             verbose,
@@ -4785,6 +4788,27 @@ fn run_target(
     let native_cache = native_code_cache(target, project, cache);
     if let Some(line) = session.running_with_goals(&main) {
         eprintln!("warning: {line}");
+    }
+    if let Some(top) = native_profile {
+        let program = match session.lower_fast(&main) {
+            Ok(program) => program,
+            Err(err) => {
+                report(&session.sources, &[err.diagnostic(&main)]);
+                return ExitCode::from(2);
+            }
+        };
+        let limits = stitchwort_rt::Limits::from_core(session.elab.options.limits);
+        match profile_native::run(&program, &limits, native_cache.as_deref(), top) {
+            profile_native::Outcome::Ran(code) => return code,
+            profile_native::Outcome::Cannot(why) if native => {
+                report_native_refusal(&why);
+                return ExitCode::FAILURE;
+            }
+            // `runner` is already the machine's profile.
+            profile_native::Outcome::Cannot(why) => {
+                warn_machine_fallback("profiling on the machine, not native code", &why, verbose);
+            }
+        }
     }
     if js {
         run_main_js(&mut session, main)
@@ -7231,7 +7255,6 @@ fn compile_native(
 
 /// Why `main` can't be compiled to native code (`stitchwort_native`'s
 /// message, then its notes), as an error.
-#[cfg(feature = "native")]
 fn report_native_refusal(why: &[String]) {
     let mut lines = why.iter();
     if let Some(message) = lines.next() {
