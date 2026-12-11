@@ -1,5 +1,5 @@
 {
-  "next": 6559,
+  "next": 6560,
   "tickets": [
     {
       "id": 47,
@@ -52827,6 +52827,24 @@
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
+    },
+    {
+      "id": 6559,
+      "title": "lsp test a_program_that_writes_files_never_touches_them_in_the_editor: its source imported Pair, Path and Text without using them (dot calls need no import), so the unused-import hint failed its 'no diagnostics' check",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From the D4039 all-tier run (11 Dec 2026). Fixed by the orchestrator: import trimmed; the test passes.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": [
+        "082f76fdc"
+      ]
     }
   ]
 }
