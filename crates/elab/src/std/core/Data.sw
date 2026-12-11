@@ -24,12 +24,12 @@ def Nat.add: (m: Nat) → (n: Nat) → Nat
 @[tailrec]
 def Nat.sub: (m: Nat) → (n: Nat) → Nat
   | m, Zero => m
-  | Zero, Succ n => Zero
+  | Zero, Succ _ => Zero
   | Succ m, Succ n => Nat.sub m n
 
 --| `a * b`: multiplication of numbers.
 def Nat.mul: (m: Nat) → (n: Nat) → Nat
-  | Zero, n => 0
+  | Zero, _ => 0
   | Succ m, n => n + Nat.mul m n
 
 --| The number before `n`, and 0 for 0.
@@ -50,14 +50,14 @@ def Bool.not: (b: Bool) → Bool
 --| `if c then a else b`. The branches take a (unused) proof of `Unit` so that
 --| only the chosen one is evaluated.
 def Bool.ifThenElse: [a: Type] → (cond: Bool) → (ifTrue: Unit → a) → (ifFalse: Unit → a) → a
-  | True, thenBranch, elseBranch => thenBranch Trivial
-  | False, thenBranch, elseBranch => elseBranch Trivial
+  | True, thenBranch, _ => thenBranch Trivial
+  | False, _, elseBranch => elseBranch Trivial
 
 --| Whether `m <= n`, as a `Bool`.
 @[tailrec]
 def Nat.leq: (m: Nat) → (n: Nat) → Bool
-  | Zero, n => True
-  | Succ m, Zero => False
+  | Zero, _ => True
+  | Succ _, Zero => False
   | Succ m, Succ n => Nat.leq m n
 
 --| `m <= n` as a proposition, defined by computation: `Nat.leq m n` is `True`.
@@ -75,19 +75,22 @@ type List (a: Type): Type = | Nil | Cons (head: a) (tail: List a)
 --| [`List.length`], so a long list doesn't run out of stack
 --| (`List.lengthOntoEq` proves them equal).
 @[tailrec]
+@[allow "fold"] -- kept recursive: proofs about it (`List.lengthOntoEq`) use its equations, and it is the loop `List.length` runs as
 def List.lengthOnto: (xs: List a) → (acc: Nat) → Nat
   | [], n => n
-  | [x, ..xs], n => List.lengthOnto xs (Succ n)
+  | [_, ..xs], n => List.lengthOnto xs (Succ n)
 
 --| The number of elements: `[5, 6, 7].length` is 3. O(n), counted in
 --| a loop, so a long list doesn't run out of stack (`List.lengthOntoEq`).
 -- `a` is bound automatically, as an implicit argument: `List.length: [a: Type] -> ...`.
+@[allow "fold"] -- kept recursive: the proofs about it use its equations, and `List.foldRight` is defined after it
 def List.length: (xs: List a) → Nat
   | [] => 0
-  | [x, ..xs] => Succ (List.length xs)
+  | [_, ..xs] => Succ (List.length xs)
 
 --| `xs ++ ys`: the elements of `xs`, then those of `ys`. Costs the length of
 --| `xs`, not of `ys`; `List.concat` joins many lists, `List.flatMap` maps then joins.
+@[allow "fold"] -- kept recursive: the proofs about it use its equations, and `List.foldRight` is defined after it
 def List.append: (xs: List a) → (ys: List a) → List a
   | [], ys => ys
   | [x, ..xs], ys => [x, ..List.append xs ys]
@@ -102,6 +105,7 @@ type Pair (a: Type) (b: Type): Type = | MkPair (fst: a) (snd: b)
 --| `List.reverseOnto xs acc` is `xs` reversed, followed by `acc`; `acc` is the
 --| accumulator, so a loop can build the result in reverse. Tail-recursive, O(n).
 @[tailrec]
+@[allow "fold"] -- kept recursive: the proofs about it use its equations, and `List.foldLeft` is defined after it
 def List.reverseOnto: (xs: List a) → (acc: List a) → List a
   | [], acc => acc
   | [x, ..xs], acc => List.reverseOnto xs [x, ..acc]

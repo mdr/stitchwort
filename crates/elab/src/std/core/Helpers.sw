@@ -6,7 +6,7 @@
 --| `f` on each element, the results joined in order: the core's version of
 --| `List.flatMap`.
 def List.concatMap: (xs: List a) → (f: a → List b) → List b
-  | [], f => []
+  | [], _ => []
   | [x, ..xs], f => List.append (f x) (List.concatMap xs f)
 
 --| The value itself: `id 3` is `3`. It is the function to pass where one is

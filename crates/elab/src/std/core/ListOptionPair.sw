@@ -9,7 +9,7 @@
 --| `Unit` (true) for the empty list and `Void` (false) for any other: how `Nil ≠ Cons x xs` is proved.
 def List.IsNil: (xs: List a) → Prop
   | [] => Unit
-  | [x, ..xs] => Void
+  | [_, .._] => Void
 
 theorem List.nilNotCons ∀ (x: a) (xs: List a): [] ≠ [x, ..xs]
   | p => J (y q => List.IsNil y) Trivial p
@@ -21,13 +21,13 @@ theorem List.consNotNil ∀ (x: a) (xs: List a): [x, ..xs] ≠ []
 --| `fallback` doesn't say the list was empty; `List.head` does. O(1).
 def List.headOr: (xs: List a) → (fallback: a) → a
   | [], fallback => fallback
-  | [x, ..xs], fallback => x
+  | [x, .._], _ => x
 
 --| The list without its first element, `[]` for an empty list; the same as
 --| `List.drop xs 1`, in O(1).
 def List.tailOf: (xs: List a) → List a
   | [] => []
-  | [x, ..xs] => xs
+  | [_, ..xs] => xs
 
 --| Decides whether two non-empty lists are equal, from decisions about their heads and tails.
 @[noReceiver]
@@ -67,7 +67,7 @@ def Pair.decEq (da: (x: a) → (y: a) → Decidable (x = y)) (db: (x: b) → (y:
 --| `Unit` (true) for `None` and `Void` (false) for a `Some`: how `None ≠ Some x` is proved.
 def Option.IsNone: (option: Option a) → Prop
   | None => Unit
-  | Some x => Void
+  | Some _ => Void
 
 theorem Option.noneNotSome ∀ (x: a): None ≠ Some x
   | p => J (y q => Option.IsNone y) Trivial p
@@ -78,7 +78,7 @@ theorem Option.someNotNone ∀ (x: a): Some x ≠ None
 --| The value, or `fallback` if there isn't one.
 def Option.getOrElse: (option: Option a) → (fallback: a) → a
   | None, fallback => fallback
-  | Some x, fallback => x
+  | Some x, _ => x
 
 --| Decides whether two `Some`s are equal, from a decision about their values.
 def Option.decSome (x y: a) (dec: Decidable (x = y)): Decidable (Some x = Some y) :=
@@ -126,7 +126,7 @@ def Pair.All (p: a → Prop) (q: b → Prop): (pair: Pair a b) → Prop
   | MkPair x y => (p x) ∧ (q y)
 
 --| What holds of every element holds of each one.
-theorem List.memOfAll ∀ (p: a → Prop): ∀ (xs: List a) => List.All p xs → ∀ (x: a) => List.Mem x xs → p x
+theorem List.memOfAll ∀ (p: a → Prop): ∀ (xs: List a) => List.All p xs → ∀ (x ∈ xs) => p x
   | [], all, x, member => member.impossible
   | [y, ..ys], Both here rest, x, Inl same => J (z e => p z) here same
   | [y, ..ys], Both here rest, x, Inr member => List.memOfAll p ys rest x member

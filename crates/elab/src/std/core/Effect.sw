@@ -55,7 +55,7 @@ def Effect.sigInject: [op1: Type]
       → (m: SigMap op1 res1 op2 res2)
       → (o: op1)
       → op2
-  | MkSigMap inj rep, o => inj o
+  | MkSigMap inj _, o => inj o
 
 --| How a mapping brings an operation's response back.
 def Effect.sigReply: [op1: Type]
@@ -66,7 +66,7 @@ def Effect.sigReply: [op1: Type]
       → (o: op1)
       → (reply: res2 (sigInject m o))
       → res1 o
-  | MkSigMap inj rep, o, r => rep o r
+  | MkSigMap _ rep, o, r => rep o r
 
 --| Moves a computation along a mapping. Operations stay in the same order;
 --| only their names in the signature change.
@@ -80,6 +80,7 @@ def Effect.translate [op1: Type] [res1: op1 → Type] [op2: Type] [res2: op2 →
 def Effect.sigId: [op: Type] → [res: op → Type] → SigMap op res op res := MkSigMap (o => o) (o r => r)
 
 --| One mapping after another, as one mapping.
+@[allow "compose"] -- `Function.compose` (`∘`) is declared after this file
 def Effect.sigCompose: [op1: Type]
       → [res1: op1 → Type]
       → [op2: Type]
@@ -177,7 +178,7 @@ def Effect.handlePlus [l r: Type] [lres: l → Type] [rres: r → Type] [res: Ty
 --| A computation that performs nothing is just its result.
 def Effect.runPure: [a: Type] → (comp: Comp NoOp NoRes a) → a
   | Done x => x
-  | Call () rest
+  | Call () _
 
 --| The rows of abilities a computation may perform, as type parameters. A row parameter `e` in `{e}` or `{A | e}` is an
 --| `Effects`, used only as an index: either the empty row, or the operations
@@ -196,12 +197,12 @@ type Effect.Effects: Type 1 = | Empty | Ops (op: Type) (res: op → Type)
 --| The operation type of a row: what `{A | e}` puts after `A`.
 def Effect.rowOp: (row: Effects) → Type
   | Empty => NoOp
-  | Ops op res => op
+  | Ops op _ => op
 
 --| The response types of a row's operations.
 def Effect.rowRes: (row: Effects) → (o: rowOp row) → Type
   | Empty, o => NoRes o
-  | Ops op res, o => res o
+  | Ops _ res, o => res o
 
 --| `{e} a`: a computation in the row `e`. In the empty row it is the plain
 --| type, so pure uses of an effect-polymorphic function compute as pure code.
@@ -212,22 +213,22 @@ def Effect.CompIn: (row: Effects) → (a: Type) → Type
 --| `Done`, in any row.
 def Effect.doneIn [a: Type]: (row: Effects) → (x: a) → CompIn row a
   | Empty, value => value
-  | Ops op res, value => Done value
+  | Ops _ _, value => Done value
 
 --| `bind`, in any row. In the empty row it is application.
 def Effect.bindIn [a b: Type]: (row: Effects) → (comp: CompIn row a) → (next: a → CompIn row b) → CompIn row b
   | Empty, computation, next => next computation
-  | Ops op res, computation, next => bind computation next
+  | Ops _ _, computation, next => bind computation next
 
 --| A computation in `{e}` as a tree, to move into a row with abilities.
 def Effect.liftIn [a: Type]: (row: Effects) → (comp: CompIn row a) → Comp (rowOp row) (rowRes row) a
   | Empty, value => Done value
-  | Ops op res, computation => computation
+  | Ops _ _, computation => computation
 
 --| The converse: what a handler whose remaining row is `{e}` ends with.
 def Effect.lowerIn [a: Type]: (row: Effects) → (comp: Comp (rowOp row) (rowRes row) a) → CompIn row a
   | Empty, computation => runPure computation
-  | Ops op res, computation => computation
+  | Ops _ _, computation => computation
 
 --| A computation over closed abilities moved into the same abilities
 --| followed by a row (`{A, B}` into `{A, B | e}`). `pre t` is the abilities
@@ -240,8 +241,8 @@ def Effect.widenIn [a: Type] (pre: Type → Type) (preRes: (t: Type) → (t → 
       → (m: SigMap (pre NoOp) (preRes NoOp NoRes) (pre (rowOp row)) (preRes (rowOp row) (rowRes row)))
       → (comp: Comp (pre NoOp) (preRes NoOp NoRes) a)
       → Comp (pre (rowOp row)) (preRes (rowOp row) (rowRes row)) a
-  | Empty, m, computation => computation
-  | Ops op res, m, computation => translate m computation
+  | Empty, _, computation => computation
+  | Ops _ _, m, computation => translate m computation
 
 -- Laws of computations (docs/proposals/effect-polymorphism.md, "Proof
 -- tooling"). A computation passed where a `Comp` is expected is passed as it
@@ -360,23 +361,23 @@ def Effect.CompD: (d: Divergence) → (row: Effects) → (a: Type) → Type
 --| `doneIn`, where `e` may be partial.
 def Effect.doneD [a: Type]: (d: Divergence) → (row: Effects) → (x: a) → CompD d row a
   | Total, row, value => doneIn row value
-  | MayDiverge, row, value => now value
+  | MayDiverge, _, value => now value
 
 --| `bindIn`, where `e` may be partial.
 def Effect.bindDv [a b: Type]:
     (d: Divergence) → (row: Effects) → (comp: CompD d row a) → (next: a → CompD d row b) → CompD d row b
   | Total, row, c, next => bindIn row c next
-  | MayDiverge, row, c, next => bindD c next
+  | MayDiverge, _, c, next => bindD c next
 
 --| A total computation in `{e}`, moved to where `e` may be partial.
 def Effect.liftD [a: Type]: (d: Divergence) → (row: Effects) → (comp: CompIn row a) → CompD d row a
-  | Total, row, c => c
+  | Total, _, c => c
   | MayDiverge, row, c => lift (liftIn row c)
 
 --| A computation in `{e}`, moved into the partial row `{Partial | e}`.
 def Effect.delayD [a: Type]: (d: Divergence) → (row: Effects) → (comp: CompD d row a) → Delay (rowOp row) (rowRes row) a
   | Total, row, c => lift (liftIn row c)
-  | MayDiverge, row, c => c
+  | MayDiverge, _, c => c
 
 -- Partiality through a row with abilities, `{A | e}` (docs/proposals/partial-handlers.md
 -- §4.2, D1255): `e`'s divergence index is the whole row's.
@@ -391,8 +392,8 @@ def Effect.foldCompD [op1: Type] [res1: op1 → Type] [a b: Type]:
       → (call: (o: op1) → (res1 o → CompD d out b) → CompD d out b)
       → (comp: CompD d (Ops op1 res1) a)
       → CompD d out b
-  | Total, out, done, call, c => foldComp done call c
-  | MayDiverge, out, done, call, c => Effect.foldD done call c
+  | Total, _, done, call, c => foldComp done call c
+  | MayDiverge, _, done, call, c => Effect.foldD done call c
 
 --| Moves a computation along a mapping between two rows that may be partial:
 --| `translate` when total, `mapSig` when not.
@@ -403,7 +404,7 @@ def Effect.translateD [a: Type]:
       → (comp: CompD d from a)
       → CompD d to a
   | Total, from, to, m, c => lowerIn to (translate m (liftIn from c))
-  | MayDiverge, from, to, m, c => mapSig m c
+  | MayDiverge, _, _, m, c => mapSig m c
 
 --| Performs operation `o` of a row that may be partial, then goes on with
 --| `k`: what a handler does with an operation it doesn't handle.
