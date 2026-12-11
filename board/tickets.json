@@ -51771,15 +51771,15 @@
     {
       "id": 6501,
       "title": "L-IF-NAME-UNUSED in a decreasing def: dropping the name changes the elaborated shape (the bare if gets .%plain/.%unfoldStep helpers; goals show 'half.%plain' instead of '(step of half)'; Nat.iterateUntilStable and Nat.partitionPoint hashes moved in the SW-6483 sweep). Make the bare if in a decreasing def elaborate like the named one (and show the step name), or stop the lint firing there; reject/goal-shows-step-name has an allow for this. Also: --fix's own trial refused 4 fixes that check fine by hand (Day03 Spec:15, Day24:110, Day02:96, Day04:102), and lint --fix failures give no reason",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6501",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "11 Dec: partitionPoint and iterateUntilStable named ifs restored with allow if-name-unused (bdd5db02d) after function_equations::a_plain_if_stays_a_bool_test_and_makes_no_plain_form failed in Overmind cycle 10.",
+      "body": "11 Dec: partitionPoint and iterateUntilStable named ifs restored with allow if-name-unused (bdd5db02d) after function_equations::a_plain_if_stays_a_bool_test_and_makes_no_plain_form failed in Overmind cycle 10.\n\nLane started 09:48 11 Dec on Opus (hint backlog, D4036). Expected: 45 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
