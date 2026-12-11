@@ -26,7 +26,7 @@ expression: json
     "labels": [
       {
         "file": 0,
-        "message": "write `a ..< b`",
+        "message": "write `0 ..< n`",
         "range": [
           4,
           39,
@@ -35,7 +35,7 @@ expression: json
         ]
       }
     ],
-    "message": "write `List.range a b` as the range `a ..< b`",
+    "message": "write `List.range 0 n` as the range `0 ..< n`",
     "notes": [
       "`a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, \"Ranges\"); the quick fix \"Write a range\" does it"
     ],

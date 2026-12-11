@@ -1,0 +1,174 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: json
+---
+[
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "a",
+          "type": "Nat"
+        },
+        {
+          "name": "b",
+          "type": "Nat"
+        },
+        {
+          "name": "h",
+          "type": "a ≤ b"
+        }
+      ],
+      "lemma": "theorem conditionMatchGoal1 (a: Nat) (b: Nat) (h: a ≤ b): a = a := ?",
+      "target": "a = a"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "a: Nat\nb: Nat\nh: a ≤ b\n⊢ a = a",
+        "range": [
+          8,
+          12,
+          8,
+          13
+        ]
+      }
+    ],
+    "message": "in `conditionMatch`",
+    "notes": [],
+    "range": [
+      8,
+      12,
+      8,
+      13
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "a",
+          "type": "Nat"
+        },
+        {
+          "name": "b",
+          "type": "Nat"
+        },
+        {
+          "name": "h",
+          "type": "(a ≤ b) = False"
+        }
+      ],
+      "lemma": "theorem conditionMatchGoal2 (a: Nat) (b: Nat) (h: (a ≤ b) = False): a = a := ?",
+      "target": "a = a"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "a: Nat\nb: Nat\nh: (a ≤ b) = False\n⊢ a = a",
+        "range": [
+          9,
+          13,
+          9,
+          14
+        ]
+      }
+    ],
+    "message": "in `conditionMatch`",
+    "notes": [],
+    "range": [
+      9,
+      13,
+      9,
+      14
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "L-BOOL-FALSE-PROP",
+    "file": 0,
+    "fixes": [
+      {
+        "applicability": "check",
+        "edits": [
+          {
+            "range": [
+              11,
+              34,
+              11,
+              39
+            ],
+            "replacement": "Void"
+          }
+        ],
+        "title": "Write `Void` for `False`, `Unit` for `True`"
+      }
+    ],
+    "labels": [
+      {
+        "file": 0,
+        "message": "a proposition is expected, so this is `False = True`",
+        "range": [
+          11,
+          34,
+          11,
+          39
+        ]
+      }
+    ],
+    "message": "`False` here is the `Bool`, read as `False = True`: write `Void`",
+    "notes": [
+      "`Void` is the empty proposition. The quick fix writes it; the statement's term changes, so `stitchwort lint --fix=bool-false-prop` applies it, and only where the check afterwards is clean. Allow it with `@[allow \"bool-false-prop\"]` where the `Bool` is meant"
+    ],
+    "range": [
+      11,
+      34,
+      11,
+      39
+    ],
+    "severity": "hint"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "a",
+          "type": "Bool"
+        }
+      ],
+      "lemma": "theorem iffFalseGoal1 (a: Bool): a ↔ (False = True) := ?",
+      "target": "a ↔ (False = True)"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "a: Bool\n⊢ a ↔ (False = True)",
+        "range": [
+          11,
+          43,
+          11,
+          44
+        ]
+      }
+    ],
+    "message": "in `iffFalse`",
+    "notes": [],
+    "range": [
+      11,
+      43,
+      11,
+      44
+    ],
+    "severity": "goal"
+  }
+]
