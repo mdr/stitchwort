@@ -832,7 +832,7 @@ fn a_looping_test_never_runs() {
 fn a_program_that_writes_files_never_touches_them_in_the_editor() {
     let dir = temp_dir("vandal");
     let file = dir.join("vandal.sw");
-    let text = r#"import Std (Disk, Files, IO, Pair, Path, Result, Text)
+    let text = r#"import Std (Disk, Files, IO, Result)
 
 def vandalise(): {Files} () :=
   Files.write ("vandal.sw".toPath, "gone")
