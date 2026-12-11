@@ -1,6 +1,7 @@
 namespace Aoc.Year2026.Day09
-import Std (Fail, IO, List, Nat, Set, Text)
+import Std (Fail, IO, List, Map, Nat, Option, Set, Text)
 import Aoc.Common (
+  Completeness,
   Constraint,
   Direction,
   Grid,
@@ -8,6 +9,7 @@ import Aoc.Common (
   Position,
   ConstraintProblem,
   Propagator,
+  Uniqueness,
   Values,
   parseGridWith
 )
@@ -15,6 +17,7 @@ import Aoc.Common (
 def main(): {IO, Fail} () :=
   let board := IO.readAll() |> Board.parse
   IO.print "Part 1: ${solvePart1 board}"
+  IO.print "Part 2: ${solvePart2 board}"
 
 type Shape = | Vertical | Horizontal | DownRight | DownLeft | UpRight | UpLeft
 
@@ -89,8 +92,41 @@ def Board.asConstraintProblem (board: Board): ConstraintProblem Position Shape :
     constraints = unobstructedPositions.flatMap board.links
   }
 
+def stepsAround (shapes: Map Position Shape) (start at: Position) (leaving: Direction) (fuel: Nat): Option Nat :=
+  match fuel with
+    | Zero => None
+    | Succ rest =>
+      let next <- at.step leaving
+      if next == start then Some 1
+      else
+        let shape <- shapes.get next
+        let onward <- shape.ends.filter (!= leaving.opposite) |> .only
+        let steps <- stepsAround shapes start next onward rest
+        Some (steps + 1)
+
+def isSingleLoop (shapes: Map Position Shape): Bool := match shapes.min with
+  | None => False
+  | Some (start, shape) =>
+    match shape.ends with
+      | [leaving, .._] => stepsAround shapes start start leaving shapes.size == Some shapes.size
+      | [] => False
+
+def Board.asLoopProblem (board: Board): ConstraintProblem Position Shape :=
+  let problem := board.asConstraintProblem
+  let singleLoop: Constraint Position Shape := { scope = problem.variables, holds = isSingleLoop, propagators = [] }
+  { problem | constraints = [..problem.constraints, singleLoop] }
+
 def positionFactor (position: Position): Nat := 1 + position.row + 1000 * position.column
 
+def totalPrintTime (shapes: Map Position Shape): Nat :=
+  shapes.sumBy (position shape => shape.printTime * positionFactor position)
+
 def solvePart1 (board: Board): {Fail} Nat := match board.asConstraintProblem.deduce with
-  | Deduced known => known.sumBy (position shape => shape.printTime * positionFactor position)
+  | Deduced known => totalPrintTime known
   | Conflict position _ => Fail.fail "no shape fits row ${position.row + 1}, column ${position.column + 1}"
+
+def solvePart2 (board: Board): {Fail} Nat := match board.asLoopProblem.only with
+  | Complete (OneSolution shapes) => totalPrintTime shapes
+  | Complete NoSolution => Fail.fail "no repair makes a single loop"
+  | Complete (SeveralSolutions _ _) => Fail.fail "more than one repair makes a single loop"
+  | Unbounded _ _ => Fail.fail "some tile has no shapes to try"
