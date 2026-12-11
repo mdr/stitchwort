@@ -51776,7 +51776,7 @@
     {
       "id": 6503,
       "title": "L-ARITHMETIC-REDUNDANT's fix writes text that doesn't parse for some lists (≈36 skipped in std/tools/fmt after SW-6502, 11 in Float/Theory.sw): e.g. Bag/Size.sw:11 'arithmetic [ih, positive x (Inl byComputing), …]' and Float/Theory.sw:896 with a nested '(arithmetic)' item. Fix the item-span edit, add both as fix tests, then apply the remaining firings",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6503",
       "labels": [
@@ -51784,10 +51784,13 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "11 Dec 05:27: overnight Sonnet lane (est. 30 min).",
+      "body": "11 Dec 05:27: overnight Sonnet lane (est. 30 min).\n\nCause: Expr spans leave out the parentheses round a last argument and a parenthesised item, so the fix cut them. Fixed in fixes.rs (item ranges from the list's commas/brackets). Sweep: std 25 fixed (0 refused/skipped), tools/fmt 1, aoc 10 kept (55 Year2018 reverted).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "b42ccdfc8",
+        "d655115f4"
+      ]
     },
     {
       "id": 6504,
