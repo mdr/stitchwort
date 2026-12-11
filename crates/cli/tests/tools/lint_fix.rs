@@ -933,3 +933,27 @@ fn copy_dir(from: &Path, to: &Path) {
         }
     }
 }
+
+/// SW-6507: a namespace with an error has no lints, so none of its fixes can
+/// be found; `--fix` says so and fails, rather than report "0 fixes".
+#[test]
+fn a_project_that_does_not_check_reports_its_errors_and_fails() {
+    let dir = project_with(
+        "errors",
+        &[(
+            "missing.sw",
+            "namespace Missing\n\nimport Std (List, Nat)\nimport Nowhere (thing)\n\n\
+             def r: List Nat := List.range 2 7\n"
+                .into(),
+        )],
+    );
+    let out = stitchwort(&dir, &["lint", "--fix=range"]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(1), "{stdout}{stderr}");
+    assert!(
+        stderr.contains("error: src/missing.sw:4: [E-IMPORT-UNKNOWN]"),
+        "{stderr}"
+    );
+    assert!(stderr.contains("fixes weren't tried"), "{stderr}");
+}

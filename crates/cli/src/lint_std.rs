@@ -16,7 +16,7 @@
 //! when the run loads the whole library, so that nothing that uses it goes
 //! unchecked.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
@@ -754,6 +754,13 @@ fn fix(args: &Args, targets: &[String]) -> ExitCode {
     };
     let clean = report.clean();
     let write = !args.dry_run && !report.after.is_empty();
-    lint_cmd::print_report(args.json, args.dry_run, &report, write);
+    lint_cmd::print_report(
+        args.json,
+        args.dry_run,
+        &report,
+        write,
+        &[],
+        &BTreeSet::new(),
+    );
     ExitCode::from(if clean { 0 } else { 1 })
 }
