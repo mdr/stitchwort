@@ -35,8 +35,8 @@ def hitIn (x d: Nat) (t: List Hit): Bool := t.any (hit => hit.row == x ∧ hit.c
 --| A particle falling into column c of the first of `ls` can fall into
 --| column d of row k (the first row is row 0).
 def reach: List (Vec Bool w) → Nat → Nat → Nat → Bool
-  | ls, c, Zero, d => c == d
-  | [], c, Succ k, d => False
+  | _, c, Zero, d => c == d
+  | [], _, Succ _, _ => False
   | [row, ..rest], c, Succ k, d =>
     if splitterAt row c then
       (match c with
