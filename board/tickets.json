@@ -1,5 +1,5 @@
 {
-  "next": 6533,
+  "next": 6537,
   "tickets": [
     {
       "id": 47,
@@ -52275,7 +52275,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "Fixed by the orchestrator 11 Dec (one-line import removals in Day01, Proofs/Part2, Tests/Spec).",
+      "body": "Fixed by the orchestrator 11 Dec (one-line import removals in Day01, Proofs/Part2, Tests/Spec).\n\nThe D4038 all tier hit this at f67c3d922 (before the fix 976add0b8).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": [
@@ -52345,6 +52345,70 @@
       ],
       "epic": "std-library",
       "body": "From SW-3259 (11 Dec 2026).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6533,
+      "title": "All tier: 10 server check_cache tests fail when the all tier's shadow stats line ('check cache shadow: would_hit=… ms=N') is printed: cold vs warm output differ by that line (check_cache.rs:834 'one is a prefix of the other (30 and 31 lines)') or by its ms= timing (check_cache.rs:1380). Tests: doc_links_dont_depend_on_what_a_check_loads, doc_links_reach_what_declarations_make, plain_check_works_out_doc_links_without_loading, doc_links_through_imports_are_the_same_cold_and_warm, plain_check_checks_a_namespace_whose_entry_is_corrupt, plain_check_reports_no_arrow_forall_for_a_header_parameter_from_an_entry, plain_check_skipping_unneeded_namespaces_is_the_same_after_edits, …_for_the_example_projects, a_library_edit_re_checks_what_it_can_change_and_nothing_else, an_entry_is_a_miss_when_a_library_file_loaded_beside_it_changed. Fix: the comparison ignores the shadow line, or the tests unset the shadow env",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "From the D4038 all tier on Overmind at f67c3d922 (11 Dec 2026), STITCHWORT_TIER=all.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6534,
+      "title": "All tier: search_at_aoc::search_at_on_real_2021_goals hit rate 19/26 (73%) under the 80% bar (search_at_aoc.rs:723; 'closed by something 15; of 20 with a known closer, closed by it 10, offered as a step 3; a goal 18.7 s median, 86.0 s max'); load ~12-14 on Overmind may explain it (SW-2049: deterministic candidate budget). Rerun alone at low load first",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From the D4038 all tier on Overmind at f67c3d922 (11 Dec 2026), STITCHWORT_TIER=all.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6535,
+      "title": "All tier: walk_expand::walk_expansions_check_again snapshot walk_operation_expand_trace changed: in bound, 'Call (L (Parse.mark ())) (y => Std.Effect.bind (look ()) (x => down y.left))' became '(y => down (y.left + 1))' walked as the code it runs; decide whether the new trace is right (a recent inlining/walk change) and re-record or fix",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "From the D4038 all tier on Overmind at f67c3d922 (11 Dec 2026), STITCHWORT_TIER=all. Overmind kept the .snap.new in its scratchpad (all/).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6536,
+      "title": "All tier: 7 whole-corpus tests time out on Overmind (accepted_examples_check 1200 s, erasure_doesnt_change_what_examples_print_or_test 1200 s, search_at_on_aoc_goals 1200 s, web every_aoc_day_checks… 1200 s, the_cache_changes_nothing_for_the_examples 3600 s, differential::the_evaluators_agree… 3600 s, rewinding_changes_nothing_for_the_examples 7200 s); with them first, 3 h ran 424 of 4144 tests. Split heavy tests into their own run or profile, and give them progress output",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "From the D4038 all tier on Overmind at f67c3d922 (11 Dec 2026), STITCHWORT_TIER=all.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
