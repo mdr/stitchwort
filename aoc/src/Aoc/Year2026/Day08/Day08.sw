@@ -25,10 +25,7 @@ def Parameters.parse (input: Text): {Fail} Parameters :=
   if long: 2 ≤ letters.length then { seed = { letters, long }, first = start - 1, length }
   else Fail.fail "the seed needs at least two letters"
 
-def partsBefore (offset: Nat): Nat := (Nat.sqrt (8 * offset + 1) - 1) / 2
-
-theorem partsBeforeFit ∀ (offset: Nat): partsBefore offset * partsBefore offset + partsBefore offset ≤ 2 * offset :=
-  Nat.triangleRootLe offset
+def partsBefore (offset: Nat): Nat := Nat.triangleRoot offset
 
 def sourceOf (seedLength position: Nat): Nat :=
   let offset := position - seedLength
@@ -41,7 +38,7 @@ theorem sourceBelow ∀ (seedLength position: Nat)
     sourceOf seedLength position < position :=
   let offset := position - seedLength
   let before := partsBefore offset
-  let fit := partsBeforeFit offset
+  let fit := Nat.triangleRootLe offset
   let three := Nat.threeMulLeSquareAddTwo before
   let below: 2 * before - (offset - before * (before + 1) / 2) < position := arithmetic
   below
