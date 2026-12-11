@@ -1,5 +1,5 @@
 {
-  "next": 6591,
+  "next": 6592,
   "tickets": [
     {
       "id": 47,
@@ -53089,7 +53089,7 @@
     {
       "id": 6573,
       "title": "L-SUM-BY follow-ups: suggest s.sumBy / m.sumBy for s.toList.map f |> .sum and m.toList.map … |> .sum (needs the element type known Nat in the lint); cover List.sum (xs.map f) and xs.map f |> List.sum; and skip (or quieten) sites where a proof or spec states the map-then-sum form, which now need @[allow] (5 so far)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6573",
       "labels": [
@@ -53097,10 +53097,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6564 (11 Dec 2026).\n\nLane started 21:35 11 Dec on Sonnet. Expected: 35 min.",
+      "body": "From SW-6564 (11 Dec 2026).\n\nLane started 21:35 11 Dec on Sonnet. Expected: 35 min.\n\nMerged 11 Dec: List.sum (xs.map f) and xs.map f |> List.sum fire; theorems and Prop-valued defs skipped (2 allows removed; 3 kept where Nat code computes the form); Set/Map: a note points at s.sumBy / m.sumBy for Nats (no Nat-gated fix: lint facts carry no types). Model result: Sonnet, worked (partial: Set/Map note only), 16 min (est. 35).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "fd540bc5b"
+      ]
     },
     {
       "id": 6574,
@@ -53388,6 +53390,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-6588 (11 Dec 2026).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6591,
+      "title": "Lint facts: record the zonked result type of a dot call's function argument (dot.rs note_dot), so L-SUM-BY can suggest and fix s.sumBy f / m.sumBy (k v => …) on Nat sums of Set/Map.toList; also cover List.sum (List.map xs f)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-6573 (11 Dec 2026).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
