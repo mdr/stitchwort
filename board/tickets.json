@@ -1,5 +1,5 @@
 {
-  "next": 6528,
+  "next": 6529,
   "tickets": [
     {
       "id": 47,
@@ -52246,6 +52246,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-6507 (11 Dec 2026). Reproduce first.\n\nLane started 12:41 11 Dec on Sonnet. Expected: 35 min.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6528,
+      "title": "LSP test lsp::aoc_navigation_matches_check_index failed in the D4038 all tier: 2025 Day01.sw imported Int unused (L-UNUSED-IMPORT hint; assertion: left [L-UNUSED-IMPORT `Int` is imported but not used] right [])",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Fixed by the orchestrator 11 Dec (one-line import removals in Day01, Proofs/Part2, Tests/Spec).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []

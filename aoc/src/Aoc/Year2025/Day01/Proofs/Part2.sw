@@ -11,7 +11,7 @@
 namespace Aoc.Year2025.Day01.Proofs
 import Aoc.Year2025.Day01 (..)
 import Aoc.Year2025.Day01.Spec (..)
-import Std (Bool, Eq, Fail, Int, List, Mod, Nat)
+import Std (Bool, Eq, List, Mod, Nat)
 
 --| The zeros after the first turn, then after the rest.
 theorem zerosLandedOnCons ∀ [n: Nat]
