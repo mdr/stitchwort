@@ -53321,7 +53321,7 @@
     {
       "id": 6587,
       "title": "W-DECISION-TEST misfires on List.decDistinct ([auto eq: DecEq a], decided by noRepeats): it asks for holds = xs.isDistinct, whose reading List.isDistinctIff needs [auto ord: Ord a], which the instance lacks; match only readings whose constraints the instance can satisfy (noRepeatsIff is one). Then the std warning pins test passes again",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6587",
       "labels": [
@@ -53329,10 +53329,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6580 (11 Dec 2026). Also: lint --std doesn't show W-DECISION-TEST or W-UNREACHABLE; only check --std --no-cache --warnings does (cost the lane 3 min).\n\nLane started 20:55 11 Dec on Sonnet. Expected: 25 min.",
+      "body": "From SW-6580 (11 Dec 2026). Also: lint --std doesn't show W-DECISION-TEST or W-UNREACHABLE; only check --std --no-cache --warnings does (cost the lane 3 min).\n\nLane started 20:55 11 Dec on Sonnet. Expected: 25 min.\n\nMerged 11 Dec: reading.rs decision_mismatch skips readings whose auto classes the instance doesn't have (conservative: by class head), and accepts an instance whose test is another visible reading's test. Std pins test passes. Model result: Sonnet, worked, 13 min (est. 25).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "ab6e6da25"
+      ]
     },
     {
       "id": 6588,
