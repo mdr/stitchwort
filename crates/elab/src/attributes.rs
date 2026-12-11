@@ -38,6 +38,8 @@ pub(crate) enum Target {
     Local,
     /// A top-level theorem.
     Theorem,
+    /// An instance.
+    Instance,
 }
 
 impl Target {
@@ -51,6 +53,7 @@ impl Target {
             Target::Export => "an exported definition",
             Target::Local => "a local definition",
             Target::Theorem => "a theorem",
+            Target::Instance => "an instance",
         }
     }
 }
@@ -166,7 +169,12 @@ pub(crate) const REGISTRY: &[Spec] = &[
     },
     Spec {
         name: crate::lint::ALLOW,
-        targets: &[Target::Definition, Target::Export, Target::Theorem],
+        targets: &[
+            Target::Definition,
+            Target::Export,
+            Target::Theorem,
+            Target::Instance,
+        ],
         argument: "LINT",
         doc: "the lint of that name (`match-some`) doesn't report on the declaration; one \
               `allow` per lint, as many as needed (docs/syntax.md, \"Lints\")",
@@ -400,9 +408,9 @@ type FieldSites<'a> = Vec<Vec<(Span, &'a [Attribute])>>;
 impl Elaborator {
     /// A definition (or theorem, instance, synonym, export) with attributes:
     /// `noReceiver` applies to a plain definition, `tailrec` to a plain or
-    /// exported one, and `reading` to a theorem (`js.name` on an export is
-    /// stage 3 of docs/proposals/attributes.md); any other is refused, or
-    /// unknown.
+    /// exported one, `reading` to a theorem, and `allow` to any of these or
+    /// an instance (`js.name` on an export is stage 3 of
+    /// docs/proposals/attributes.md); any other is refused, or unknown.
     pub(crate) fn definition_attributes(&self, signature: &Decl) -> Result<DefinitionAttributes> {
         let Decl::Signature {
             attrs,
@@ -421,7 +429,7 @@ impl Elaborator {
         let place = if *synonym {
             Place::Other("a type synonym")
         } else if *instance {
-            Place::Other("an instance")
+            Place::Target(Target::Instance)
         } else if *export {
             Place::Target(Target::Export)
         } else if *theorem {

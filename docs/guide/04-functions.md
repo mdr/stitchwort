@@ -356,7 +356,7 @@ checked lint.sw
 lints: 0 errors, 2 warnings, 1 hint
 ```
 
-`@[allow "match-lambda"]` above a definition or theorem silences that lint there, for code that reads better the long way; one that silences nothing is itself a hint (`allow-unused`), as on `score`, so stale ones get cleaned up. A project changes a lint's level in `stitchwort.yaml`:
+`@[allow "match-lambda"]` above a definition, theorem or instance silences that lint there, for code that reads better the long way; one that silences nothing is itself a hint (`allow-unused`), as on `score`, so stale ones get cleaned up. A project changes a lint's level in `stitchwort.yaml`:
 
 ```yaml
 lint:

@@ -4557,9 +4557,10 @@ fn method_section_diagnostic(expr: &Expr) -> Option<Diagnostic> {
         )
         .with_note(
             "a method section `.f.g args` is the lambda `x => x.f.g args`, with the receiver \
-             left out; as an argument it takes no arguments, so a section with some is \
-             bracketed (docs/syntax.md, \"Method sections\"); the quick fix \"Write a method \
-             section\" does it",
+             left out, except that `.f` alone is the function `T.f` itself, a convertible but \
+             different term, so the declaration's hash may change; as an argument it takes no \
+             arguments, so a section with some is bracketed (docs/syntax.md, \"Method \
+             sections\"); the quick fix \"Write a method section\" does it",
         ),
     )
 }

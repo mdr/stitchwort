@@ -252,6 +252,7 @@ theorem Bool.uniqueEq ∀ (x y: Bool) (p q: x = y): p = q := Prop.irrel (x = y) 
 --| to `y = x || … || Void`, decided one disjunct at a time, and this is the
 --| last.
 -- In the core, so `auto` never depends on what is loaded (D58).
+@[allow "method-section"] -- kept as the lambda: the section is `Void.impossible` itself, another term, and moves the instance's pinned hash
 instance Void.dec: Decidable Void :=
   { holds = False, sound = e => (Bool.falseNotTrue e).impossible, complete = none => none.impossible }
 
