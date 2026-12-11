@@ -1,5 +1,5 @@
 {
-  "next": 6524,
+  "next": 6527,
   "tickets": [
     {
       "id": 47,
@@ -52174,6 +52174,54 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-6522 (11 Dec 2026). The all-tier run or Overmind's lint pass can list them; a lane fixes.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6524,
+      "title": "tools/fmt hint sweeps are impractical: lint Syntax ran over 11 min at ~1.2 GB without finishing (SW-5970); a file-level lint that skips proof checking, or reuse of the check cache, so new hints can be swept across tools/fmt",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-5970 (11 Dec 2026). Day namespaces lint in about 40 s.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6525,
+      "title": "Sweep L-ARBITRARY-FUEL across tools/fmt (not done in SW-5970: lint too slow there; after the lint speed ticket or on Overmind)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6526,
+      "title": "fuel.md §4.3: record SW-5970's extra condition (some counting arm can stop early, else the literal is a repeat count, e.g. 2024 day 10 pathsOf 9, Random.xorBits 64) and that bitLengthSlow is called with computed fuel; plus E-TERMINATION note change (§4.4 item 6) if not done",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
