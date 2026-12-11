@@ -52979,15 +52979,15 @@
     {
       "id": 6567,
       "title": "E-DUPLICATE against itself: a local def inside a _ match arm that the elaborator checks in several cases ('this arm is checked in 3 cases') is reported as already defined; the arm is written once, so its def should be defined once or shared by the copies. Repro from aoc 2026 Day09: match board.grid.at position with | Some (Trace shape) => … | _ => def fits (shape: Shape): Bool := …; Shape.all.filter fits |> .toSet (Tile = Obstruction | Damaged | Trace shape)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6567",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Reported 11 Dec 2026 by the AoC 2018 session; worked around there by hoisting fits.",
+      "body": "Reported 11 Dec 2026 by the AoC 2018 session; worked around there by hoisting fits.\n\nLane started 19:29 11 Dec on Opus (elaborator core). Expected: 30 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
