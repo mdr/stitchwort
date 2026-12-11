@@ -51152,9 +51152,9 @@
     {
       "id": 6469,
       "title": "projects/reject/branch-note-visibility's snapshot quotes std/List/Toolkit.sw line numbers, so it changes with every Toolkit edit (three times on 10 Dec); move the example off a std definition (use a project-local one) or have the snapshot print std locations without line numbers",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": ".claude/worktrees/SW-6469",
+      "where": ".claude/worktrees/SW-6499",
       "labels": [
         "kind:test",
         "impact:low"
@@ -51162,7 +51162,7 @@
       "epic": "test-infra",
       "body": "10 Dec 20:41: Sonnet lane with SW-6454 (est. 25 min).\n\nLane (10 Dec): a project-local definition stops testing the case (local defs always have equations); proposal: an insta filter for std/…:L:C and gutter numbers, scoped to std-quoting snapshots, or a frozen std definition. Not built; four other snapshots quote std lines (refl-note-huge-parser-unfolding, walk-two-done-lemmas).",
       "created": "2026-12-10",
-      "updated": "2026-12-10",
+      "updated": "2026-12-11",
       "commits": []
     },
     {
@@ -51689,15 +51689,15 @@
     {
       "id": 6499,
       "title": "run::a_second_native_run_compiles_nothing failed once in Overmind cycle 8 (17eefc53d: second run compiled 16 of 18 natively, 2 from the cache) and passes alone on main: likely a race on the shared run-tests-cache dir (run.rs CACHE, used by ~10 run:: tests in parallel; eviction or a concurrent write). Give this test its own cache dir, or find what evicts; watch the next cycles first",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6499",
       "labels": [
         "kind:test",
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "",
+      "body": "11 Dec 01:29: overnight Sonnet lane with SW-6469 (est. 35 min).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
