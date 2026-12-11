@@ -52577,15 +52577,15 @@
     {
       "id": 6545,
       "title": "matches / match some arms are elaborated without the expected Bool, so an arm that is a proposition mentioning no pattern variable (| [] => name != 7) makes the match a Prop and fails E-AUTO-NONE; pass Bool down into the arms, then let L-MATCHES fire on those shapes again (SW-6539 skips them)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6545",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-6539 (11 Dec 2026). Repro: a def returning Bool with an arm '| [] => name != 7' rewritten as matches gives E-AUTO-NONE; 'n != name' (mentions a pattern variable) and 'name == 7' work.",
+      "body": "From SW-6539 (11 Dec 2026). Repro: a def returning Bool with an arm '| [] => name != 7' rewritten as matches gives E-AUTO-NONE; 'n != name' (mentions a pattern variable) and 'name == 7' work.\n\nLane started 17:14 11 Dec on Opus (elaboration of match sugar: core-language rule D2506). Expected: 35 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
