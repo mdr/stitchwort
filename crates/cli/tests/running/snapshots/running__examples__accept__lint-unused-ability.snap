@@ -56,3 +56,21 @@ expression: warnings
     │ 
     │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
 ────╯
+[L-UNUSED-ABILITY] Hint: `Fail` is declared but never performed
+     ╭─[ accept/lint-unused-ability.sw:102:31 ]
+     │
+ 102 │ def mapsPure (xs: List Nat): {Fail} List Nat := xs.map (x => x + 1)
+     │                               ──┬─  
+     │                                 ╰─── nothing here performs `Fail`
+     │ 
+     │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+─────╯
+[L-UNUSED-ABILITY] Hint: `Log` is declared but never performed
+     ╭─[ accept/lint-unused-ability.sw:106:31 ]
+     │
+ 106 │ def failureHandled (n: Nat): {Log} Option Nat := Fail.toOption (() => if n == 0 then Fail.fail "zero" else n)
+     │                               ─┬─  
+     │                                ╰─── nothing here performs `Log`
+     │ 
+     │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+─────╯

@@ -430,6 +430,26 @@ mod tests {
         assert_eq!(cx.e.pending_lint_facts(), before + 1);
     }
 
+    /// `L-UNUSED-ABILITY` reads what the ability checker noted it moved into
+    /// a row: an attempt undone (an E-ABILITY trial) leaves nothing behind.
+    #[test]
+    fn abilities_performed_in_an_undone_attempt_are_taken_back() {
+        let e = crate::Elaborator::test_elaborator();
+        let mut cx = Ctx::new(&e, span());
+        cx.e.note_lint_performed(&[1, 0], &[0]);
+        let found: Option<()> = transaction(&mut cx, |cx| {
+            cx.e.note_lint_performed(&[0, 1], &[1]);
+            assert_eq!(cx.e.lint_performed(&[1, 0]).len(), 2);
+            Ok(None)
+        })
+        .unwrap();
+        assert!(found.is_none());
+        let kept: Vec<usize> = cx.e.lint_performed(&[0, 1]).into_iter().collect();
+        assert_eq!(kept, [0]);
+        // Another row's abilities are its own.
+        assert!(cx.e.lint_performed(&[0]).is_empty());
+    }
+
     #[test]
     fn running_out_of_resources_is_passed_on_without_undoing() {
         let e = crate::Elaborator::test_elaborator();

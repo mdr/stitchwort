@@ -69,13 +69,13 @@ def handled (prog: () → {Fail | e} a): {Fail | e} a :=
     | return x => x
     | Fail.stop msg, _ => Fail.fail msg
 
--- Not: `List.map`'s own row is the callback's (`{e}`), so a call of it may
--- perform whatever the callback does, and the walk can't say which.
+-- Not: `List.map`'s own row is the callback's (`{e}`), and this callback
+-- fails.
 def mapped (xs: List Nat) (f: Nat → {Fail} Nat): {Fail} List Nat := List.map xs f
 
 -- Not: the pipe's left side performs `Fail`. A pipe fills a method section's
--- receiver in (`x |> .f a` is `x.f a`), so the receiver is a call the walk
--- must follow, as it follows an argument (SW-5649).
+-- receiver in (`x |> .f a` is `x.f a`), and the receiver runs before the
+-- call, as an argument does (SW-5649).
 type Grid: Type = { cells: List Nat }
 
 def Grid.positionsWhere (grid: Grid) (keep: Nat → Bool): List Nat := grid.cells.filter keep
@@ -87,9 +87,8 @@ def viaPipeMethod (t: Text): {Fail} List Nat := parseGrid t |> .positionsWhere (
 -- Not: the same call without a pipe, a dot call on a call's result.
 def viaDotOnCall (t: Text): {Fail} List Nat := (parseGrid t).positionsWhere (== 1)
 
--- Not: a call with named arguments, then a name bound by a `let` (SW-6063).
--- The walk can't follow the named call, and seeing the bound name afterwards
--- must not forget that.
+-- Not: a call with named arguments of a function that fails, after a name
+-- bound by a `let` (SW-6063).
 def searching (grid: Grid) (known: List Nat): (rounds: Nat) -> {Fail} List Nat
   | Zero => Fail.fail "no"
   | Succ _ => known
@@ -97,6 +96,29 @@ def searching (grid: Grid) (known: List Nat): (rounds: Nat) -> {Fail} List Nat
 def viaNamedAfterLet (grid: Grid): {Fail} Nat :=
   let start := [0]
   searching grid (known := start) (rounds := 3) |> .length
+
+-- Fires: `List.map`'s row is its callback's, and this callback performs
+-- nothing, so the call doesn't either.
+def mapsPure (xs: List Nat): {Fail} List Nat := xs.map (x => x + 1)
+
+-- Fires on `Log`: the `Fail` the callback performs is handled by
+-- `Fail.toOption`, whose own row is what is left, here nothing.
+def failureHandled (n: Nat): {Log} Option Nat := Fail.toOption (() => if n == 0 then Fail.fail "zero" else n)
+
+-- Not: what a handled computation performs besides the handled ability
+-- passes on to the handler's row.
+def logsInHandled (n: Nat): {Log} Nat :=
+  handle (Log.say n; Fail.fail "x") with
+    | return x => x
+    | Fail.stop _, _ => 0
+
+-- Not: a recursive partial definition, whose body the checker reads with a
+-- recursion label of its own beside `Fail`.
+def countdown (n: Nat): {Fail, Partial} Nat := if n == 0 then Fail.fail "zero" else countdown (n - 1)
+
+-- Not: a function given as it is, whose row has the ability: the
+-- composition fails where `parseGrid` does.
+def cellsParsed: Text → {Fail} List Nat := .cells ∘ parseGrid
 
 -- Not: `main`'s row is the runner's, so the lint leaves it alone.
 def main(): {Fail, IO} () := IO.print "unused-ability"
