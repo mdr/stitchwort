@@ -48383,9 +48383,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Elaborator::is_project_qualifier shared by scope.rs and dependency finding; falls back to loaded namespaces in file mode (no list there). Test a_qualifier_that_only_starts_a_namespace_resolves (not shown failing before; no wrong result known). Model result: Sonnet, worked (with SW-6309)\n\nReopened effect 10 Dec 23:1x: the checker side broke 8 cost_audit:: tests (a file loaded beside a project declares namespaces outside the list); reverted the scope.rs line (e8941b71b); dependency finding keeps is_project_qualifier. Checker and dependency finding can disagree again for such side-loaded files; follow-up SW-6493.",
+      "body": "Elaborator::is_project_qualifier shared by scope.rs and dependency finding; falls back to loaded namespaces in file mode (no list there). Test a_qualifier_that_only_starts_a_namespace_resolves (not shown failing before; no wrong result known). Model result: Sonnet, worked (with SW-6309)\n\nReopened effect 10 Dec 23:1x: the checker side broke 8 cost_audit:: tests (a file loaded beside a project declares namespaces outside the list); reverted the scope.rs line (e8941b71b); dependency finding keeps is_project_qualifier. Checker and dependency finding can disagree again for such side-loaded files; follow-up SW-6493.\n\nChecker side restored by SW-6493 (side-loaded files join the namespace list), 11 Dec.",
       "created": "2026-12-08",
-      "updated": "2026-12-10",
+      "updated": "2026-12-11",
       "commits": [
         "71f492495",
         "fe1affb4e"
@@ -51582,7 +51582,7 @@
     {
       "id": 6493,
       "title": "Checker and dependency finding share 'is A a project qualifier' only partly: SW-6319's checker side broke a file loaded beside a project (cost_audit extra.sw) and was reverted; make the namespace list include side-loaded files' namespaces (Session::load after load_project) so both can read the list, then switch the checker back (SW-6319 follow-up)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6493",
       "labels": [
@@ -51590,10 +51590,13 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "11 Dec 01:04: overnight Sonnet lane (est. 35 min).",
+      "body": "11 Dec 01:04: overnight Sonnet lane (est. 35 min).\n\nProjectNames::add_namespace (no-op without a list), called from elaborate_module for the module's namespace; checker back on is_project_qualifier. Failing before: checker switched alone → cost_audit 8 failed; with the fix 13/13. LSP live path loads the same way (rewind drops additions per edit). Verifier: guards 62/62, projects/examples/LSP 122/122. Model result: Sonnet, worked, 11 min (est. 35)",
       "created": "2026-12-10",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "4d06029ab",
+        "f3c72b8e3"
+      ]
     },
     {
       "id": 6494,
