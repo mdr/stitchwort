@@ -52957,15 +52957,15 @@
     {
       "id": 6566,
       "title": "L-UNUSED-IMPORT ignores uses in test declarations: SW-5858's --fix removed import Ring.Env (MkEnv) from std Ring/Ring.sw, used only by its tests, so 'stitchwort test --std Ring/Ring.sw' failed E-STD-BROKEN (check passed: tests aren't elaborated by check, and the fix's trial didn't see them). Count test uses; make the trial check tests too; then recheck every import SW-5858 removed (std, all AoC years, Aoc.Common) by running each touched file's/day's tests, restoring any test-only import",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6566",
       "labels": [
         "kind:bug",
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "Found 11 Dec 2026 via SW-6565's report. Ring.sw import restored by the orchestrator (5/5 Ring tests pass).",
+      "body": "Found 11 Dec 2026 via SW-6565's report. Ring.sw import restored by the orchestrator (5/5 Ring tests pass).\n\nLane started 19:12 11 Dec on Sonnet. Expected: 45 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
