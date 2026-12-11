@@ -1,5 +1,5 @@
 {
-  "next": 6564,
+  "next": 6565,
   "tickets": [
     {
       "id": 47,
@@ -52913,6 +52913,22 @@
       ],
       "epic": "dev-loop-speed",
       "body": "From SW-6542 (11 Dec 2026); measurement in docs/performance/log.md.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6564,
+      "title": "New hint (Matt's request via the AoC 2018 session): xs.map f |> .sum, (xs.map f).sum and xs.map f .sum → xs.sumBy f, for List, NonEmptyList, Vec and Set (each has sumBy); with a quick fix (proved equal: std has (map f).sum = sumBy f from SW-5422; check the fix class the trial accepts). Also add Map.sumBy if it reads well (map.toList.sumBy is the form today). Seen in aoc 2026 Day09; sweep std/aoc/rogue/tools/fmt after (D: hints swept across code)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Requested 11 Dec 2026 by Matt through the AoC 2018 session: known.toList.map ((position, shape) => shape.printTime * position.factor) |> .sum became known.toList.sumBy (...) in Year2026 Day09.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
