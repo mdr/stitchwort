@@ -1,5 +1,5 @@
 {
-  "next": 6537,
+  "next": 6538,
   "tickets": [
     {
       "id": 47,
@@ -52423,6 +52423,24 @@
       "updated": "2026-12-11",
       "commits": [
         "c0084b262"
+      ]
+    },
+    {
+      "id": 6537,
+      "title": "interface_pass tests failed: their project imported Iff, which ↔ doesn't need, and the unused-import hint (rightly) fired: 'Par.Facts: [… L-UNUSED-IMPORT `Iff` is imported but not used]' (interface_pass.rs:163)",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Found by the SW-6530 verifier, 11 Dec 2026. Fixed by the orchestrator: dropped Iff from the fixture's import; 3/3 interface_pass tests pass.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": [
+        "ab29549c2"
       ]
     }
   ]
