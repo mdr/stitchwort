@@ -2819,7 +2819,10 @@ impl Elaborator {
                 && let Some(nest) = self.comprehension_nest(expr)
             {
                 covered.extend(nest.inner);
-                found.push(comprehension_diagnostic(expr.span(), nest.spread));
+                found.push(comprehension_diagnostic(
+                    with_closing_bracket(expr),
+                    nest.spread,
+                ));
             }
             if !covered.contains(&(expr as *const Expr))
                 && let Some(arrow) = self.arrow_list(expr)
@@ -4977,6 +4980,21 @@ fn arrow_list_diagnostic(span: Span, arrow: &ArrowList) -> Diagnostic {
              joined in as a spread result, `=> ..e` (docs/syntax.md, \"List comprehensions\")",
         ),
     }
+}
+
+/// The span of a call whose last argument is a lambda, with the bracket that
+/// closes the lambda's: a lambda's span stops inside its brackets, which
+/// would end the underline one character short.
+fn with_closing_bracket(call: &Expr) -> Span {
+    let mut last = call;
+    while let Expr::App(_, b) | Expr::Pipe(_, b) = last {
+        last = b;
+    }
+    let mut span = call.span();
+    if matches!(last, Expr::Lam(..)) {
+        span.end += 1;
+    }
+    span
 }
 
 fn comprehension_diagnostic(span: Span, spread: bool) -> Diagnostic {
