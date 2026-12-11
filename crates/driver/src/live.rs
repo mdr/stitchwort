@@ -704,6 +704,10 @@ pub struct LiveProject {
     /// The caller clears the cancellation flag, not each step
     /// ([`LiveProject::caller_clears_cancel`]).
     caller_clears_cancel: bool,
+    /// Namespaces a trial's edits are sure to make elaborate again (the
+    /// edited ones and what uses them), while it checks them: a fill ahead
+    /// counts them, not only the users of the step it follows.
+    expect_fresh: BTreeSet<String>,
 }
 
 /// Fills the check cache for checking the namespaces named, and what they
@@ -985,6 +989,7 @@ impl LiveProject {
             filled_ahead: false,
             fills: Vec::new(),
             caller_clears_cancel: false,
+            expect_fresh: BTreeSet::new(),
         }
     }
 
@@ -1031,7 +1036,8 @@ impl LiveProject {
 
     /// Fills the check cache for the rest of the plan, if
     /// [`LiveProject::fill_ahead_with`] says to, and enough of it uses the
-    /// namespace the last step wrote ([`MIN_FILL_AHEAD`]).
+    /// namespace the last step wrote, or is one a trial's edits make
+    /// elaborate again ([`MIN_FILL_AHEAD`]).
     fn fill_rest(&mut self) {
         if self.filled_ahead || self.fill_ahead.is_none() {
             return;
@@ -1039,7 +1045,8 @@ impl LiveProject {
         let (Some(last), Some(analysis)) = (self.steps.last(), self.analysis.as_ref()) else {
             return;
         };
-        let users: BTreeSet<String> = dependents(analysis, &last.name).into_iter().collect();
+        let mut users: BTreeSet<String> = dependents(analysis, &last.name).into_iter().collect();
+        users.extend(self.expect_fresh.iter().cloned());
         if self.plan.iter().filter(|n| users.contains(*n)).count() < MIN_FILL_AHEAD {
             return;
         }

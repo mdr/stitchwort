@@ -704,7 +704,12 @@ impl LiveProject {
             before.insert(path.clone(), old);
             self.set_text(&path, Some(text));
         }
-        if let Err(Cancelled) = self.finish() {
+        // Every edited namespace and what uses it is elaborated again: a
+        // fill ahead may take the whole lot at once, as `check --jobs` does.
+        self.expect_fresh = affected;
+        let finished = self.finish();
+        self.expect_fresh.clear();
+        if let Err(Cancelled) = finished {
             for (path, text) in before {
                 self.set_text(&path, Some(text));
             }
