@@ -51506,7 +51506,7 @@
     {
       "id": 6489,
       "title": "Diagnostics built on discarded Err paths record reads: a speculative resolve that builds unknown_in_call / hiding_note (scan_renamed) records an Ask::Scan in the component being recorded, so its cache list misses on any edit (SW-6476's cause via SW-1662). Find other ctor_named-style speculative callers; make discarded diagnostics record nothing (SW-6476 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6489",
       "labels": [
@@ -51514,7 +51514,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "11 Dec 00:04: overnight Sonnet lane (est. 40 min).",
+      "body": "11 Dec 00:04: overnight Sonnet lane (est. 40 min).\n\n11 Dec 00:26: scans made while wording a diagnostic (reads::for_diagnostic) are kept apart and become Ask::Scan only if the component reports a diagnostic; wrapped unknown_in_call, nearest_visible_name, unknown_member, all_extensions_of. No other live site found by probes (AoC days, Rogue, 30-def probe project). Evidence: without the SW-6476 guard, shadow::readings_are_asked_by_their_key fails (0,0,1,1) without the mechanism and passes with it. Unit test reads::tests::scans_that_word_a_diagnostic_are_kept_apart. test:guards 62/62, rejected_examples passes. Commit 147a74af4.",
       "created": "2026-12-10",
       "updated": "2026-12-11",
       "commits": []
