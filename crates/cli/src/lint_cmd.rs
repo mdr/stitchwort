@@ -348,6 +348,17 @@ fn fixed_json(f: &Fixed) -> Value {
     v
 }
 
+/// Prints each run of identical lines once, with its length: a pattern with
+/// two unused variables is two fixes at one line.
+fn print_counted(texts: &[String]) {
+    for run in texts.chunk_by(|a, b| a == b) {
+        match run.len() {
+            1 => println!("{}", run[0]),
+            n => println!("{} (x{n})", run[0]),
+        }
+    }
+}
+
 fn where_(f: &Fixed) -> String {
     match &f.declaration {
         Some(d) => format!("{}:{} (`{d}`)", f.path, f.line),
@@ -421,15 +432,18 @@ pub(super) fn print_report(
             print!("{}", lint_fix::diff(path, &report.before[path], after));
         }
     }
-    for f in &report.applied {
-        println!("fixed {} ({}): {}", f.lint, f.class.name(), where_(f));
-    }
-    for f in &report.refused {
-        println!("refused {}: {}: {}", f.lint, where_(f), f.reason);
-    }
-    for f in &report.skipped {
-        println!("skipped {}: {}: {}", f.lint, where_(f), f.reason);
-    }
+    let with_reason = |label: &str, fixes: &[Fixed]| {
+        let texts: Vec<String> = (fixes.iter())
+            .map(|f| format!("{label} {}: {}: {}", f.lint, where_(f), f.reason))
+            .collect();
+        print_counted(&texts);
+    };
+    let applied: Vec<String> = (report.applied.iter())
+        .map(|f| format!("fixed {} ({}): {}", f.lint, f.class.name(), where_(f)))
+        .collect();
+    print_counted(&applied);
+    with_reason("refused", &report.refused);
+    with_reason("skipped", &report.skipped);
     for l in &report.leftover {
         eprintln!("unaccounted for: {l}");
     }
