@@ -45,6 +45,12 @@ pub struct AtOptions {
     /// How long the checking may take in all; past it, what is left isn't
     /// tried, and the JSON says so (`exhausted: false`).
     pub time: Duration,
+    /// For tests: a budget of work (evaluation steps and elaboration levels,
+    /// [`stitchwort_core::budget::Budget::clock`]) that stops the search as
+    /// `time` does, but at the same place on every run, however loaded the
+    /// machine. Each check may take [`PER_CHECK_SHARE`] of it. `time` stays,
+    /// as a backstop against a hang. The editor leaves it `None`.
+    pub work: Option<u64>,
     /// Also the library's hidden helpers.
     pub all: bool,
     /// Declarations not to suggest, by full name (a benchmark leaves out
@@ -70,6 +76,7 @@ impl Default for AtOptions {
             limit: 10,
             max_candidates: 50,
             time: Duration::from_secs(10),
+            work: None,
             all: false,
             exclude: Vec::new(),
             within: Vec::new(),
@@ -384,6 +391,10 @@ pub struct AtBudget {
     pub exhausted: bool,
     #[serde(rename = "outOfBudget")]
     pub out_of_budget: usize,
+    /// The work the search took ([`AtOptions::work`]'s unit), for tests to
+    /// size their budget by; not in the JSON.
+    #[serde(skip)]
+    pub work: u64,
     /// Checks stopped at the per-check time limit (SW-1017: half the
     /// search's time): abandoned, not failed, so what they would have shown
     /// is unknown.
@@ -546,6 +557,11 @@ struct Checker<'s> {
     target_now: String,
     checks: usize,
     deadline: Instant,
+    /// The work cap the search as a whole runs under ([`AtOptions::work`]),
+    /// as a [`Budget::clock`] reading.
+    work_cap: Option<u64>,
+    /// The most work one check may take under `work_cap`.
+    per_check_work: u64,
     /// The longest one check may take (SW-1017): a share of the search's time.
     per_check: Duration,
     /// The checks stopped at that limit (the proofs, as written).
@@ -558,6 +574,7 @@ struct Checker<'s> {
 impl Checker<'_> {
     fn out_of_time(&self) -> bool {
         Instant::now() >= self.deadline
+            || (self.session.elab.kernel.machine.budget).work_cap_reached()
     }
 
     /// Checks `proof` at the goal, with `extra` hypotheses.
@@ -571,6 +588,10 @@ impl Checker<'_> {
         self.checks += 1;
         // A check may take its share of the time, and no more than is left.
         let limit = (began + self.per_check).min(self.deadline.max(began));
+        let budget = &self.session.elab.kernel.machine.budget;
+        if let Some(cap) = self.work_cap {
+            budget.set_work_cap(Some(cap.min(budget.clock() + self.per_check_work)));
+        }
         let checked = match &self.snapshot {
             Some(snapshot) => {
                 let Ok(expr) = self.session.parse_expression("<search --at>", &body) else {
@@ -598,6 +619,7 @@ impl Checker<'_> {
             }
         };
         (self.session.elab.kernel.machine.budget).set_deadline(None);
+        (self.session.elab.kernel.machine.budget).set_work_cap(self.work_cap);
         if self.session.elab.kernel.machine.budget.take_timed_out() {
             self.gave_up.push(proof.to_string());
         }
@@ -786,11 +808,21 @@ impl Session {
         file: &str,
         options: &AtOptions,
         scope: &Scope,
-        checker: Option<&mut Session>,
+        mut checker: Option<&mut Session>,
     ) -> Result<AtReport, Diagnostic> {
-        stitchwort_core::budget::within(self, |session| {
-            session.search_at_inner(found, file, options, scope, checker)
-        })
+        let clock = self.elab.kernel.machine.budget.clock();
+        let mut report = stitchwort_core::budget::within(self, |session| {
+            session.search_at_inner(found, file, options, scope, checker.as_deref_mut())
+        });
+        if let Ok(report) = &mut report {
+            report.budget.work = self.elab.kernel.machine.budget.clock() - clock;
+        }
+        // The work cap is the search's alone.
+        self.elab.kernel.machine.budget.set_work_cap(None);
+        if let Some(other) = checker {
+            other.elab.kernel.machine.budget.set_work_cap(None);
+        }
+        report
     }
 
     fn search_at_inner(
@@ -811,6 +843,10 @@ impl Session {
             c.elab.generate_deferred_equations()?;
         }
         let started = Instant::now();
+        let work_cap = options
+            .work
+            .map(|w| self.elab.kernel.machine.budget.clock() + w);
+        self.elab.kernel.machine.budget.set_work_cap(work_cap);
         let data = found.data.clone();
         // The goal as the elaborator had it, if it kept it; else its
         // statement, printed and read back.
@@ -860,6 +896,8 @@ impl Session {
                 target_now: goal.target.clone(),
                 checks: 0,
                 deadline: started + options.time,
+                work_cap: None,
+                per_check_work: u64::MAX,
                 per_check: options.time,
                 gave_up: Vec::new(),
                 recursive: None,
@@ -953,6 +991,7 @@ impl Session {
             truncated: matched > closing.plans.len(),
             exhausted: !closing.found.stats.stopped,
             out_of_budget: closing.found.stats.out_of_budget,
+            work: 0,
             gave_up: 0,
             internal_errors: closing.found.stats.internal_errors,
             checks: 0,
@@ -970,6 +1009,12 @@ impl Session {
         // loaded them. Both or neither, so that what is checked is what was
         // searched.
         let check_snapshot = snapshot.as_ref().and_then(|_| found.snapshot(checking));
+        // A separate checking session counts its own work, from now.
+        let check_cap = match (on_its_own, options.work) {
+            (true, Some(w)) => Some(checking.elab.kernel.machine.budget.clock() + w),
+            _ => work_cap,
+        };
+        checking.elab.kernel.machine.budget.set_work_cap(check_cap);
         let mut checker = Checker {
             snapshot: check_snapshot,
             session: checking,
@@ -978,6 +1023,10 @@ impl Session {
             target_now: target_now.clone(),
             checks: 0,
             deadline: started + options.time,
+            work_cap: check_cap,
+            per_check_work: options
+                .work
+                .map_or(u64::MAX, |w| (w as f64 * PER_CHECK_SHARE as f64) as u64),
             per_check: options.time.mul_f32(PER_CHECK_SHARE),
             gave_up: Vec::new(),
             recursive: None,

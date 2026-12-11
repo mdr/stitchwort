@@ -2077,6 +2077,7 @@ impl Elaborator {
                     .deadline
                     .is_some_and(|d| stitchwort_core::budget::Instant::now() >= d)
                     || g.machine.budget.cancel_requested()
+                    || g.machine.budget.work_cap_reached()
                 {
                     stats.stopped = true;
                     break;
