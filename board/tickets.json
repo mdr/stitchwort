@@ -1,5 +1,5 @@
 {
-  "next": 6595,
+  "next": 6598,
   "tickets": [
     {
       "id": 47,
@@ -53456,6 +53456,54 @@
       ],
       "epic": "aoc-common",
       "body": "From the AoC 2018 session's 2026 Day09 profile (11 Dec 2026): 36% of part 1 in List.lengthOnto from Grid.contains.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6595,
+      "title": "stitchwort run --profile profiles native code by default: build to a temporary executable, sample it (as task profile:native does), print the by-definition self/inclusive table dev/profile_top.py prints, with --profile-top; --machine --profile gives today's bytecode-machine profile; update --help, guide ch. 11, docs/profiling",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "effects-native",
+      "body": "Matt's decision, relayed by the AoC 2018 session 11 Dec 2026 after profiling aoc 2026 Day09 natively by hand (build --native, samply record, dev/profile_top.py).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6596,
+      "title": "build --native from a copy of the binary outside target/ can't find libstitchwort_standalone.a: after beside-the-binary and ../lib/stitchwort/, fall back to the build tree the binary already knows for std (set_build_tree: <checkout>/target/release/ and its deps/), still requiring the BUILD_MARKER match; the error lists every place tried, including the checkout's",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Reported by the AoC 2018 session 11 Dec 2026: build --native from $TMPDIR/sw failed. find_library in crates/cli/src/build.rs:573.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6597,
+      "title": "Docs: run (and build, --profile) take any function by full name whose type is () → {IO, Fail, Files, Partial} () or less, not only main: say so in run --help and guide ch. 1/11, with the per-part entry point pattern (def runPart1 (): {IO, Fail} () that parses and calls solvePart1) for profiling one part",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "docs-tutorials",
+      "body": "From the AoC 2018 session 11 Dec 2026: it wrote a throwaway namespace with its own main to profile one part; run already accepts e.g. Day09.runPart1 (E-RUN-TYPE names the allowed types).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
