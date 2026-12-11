@@ -38,3 +38,12 @@ expression: warnings
     │ 
     │ Note: `calc a` followed by one line `_ = b := proof` per step names every intermediate term, so a broken step is reported on its own line, and the goal at each step can be read (docs/proving-guide.md, "State, don't chain")
 ────╯
+[L-PROOF-CHAIN] Hint: a chain of `↔` is written with `trans` nested; a `calc` states each step
+    ╭─[ accept/proof-chain-warning.sw:20:83 ]
+    │
+ 20 │ theorem iffNested ∀ (p q r s: Prop) (pq: p ↔ q) (qr: q ↔ r) (rs: r ↔ s): p ↔ s := Iff.trans pq (Iff.trans qr rs)
+    │                                                                                   ──────────────┬──────────────  
+    │                                                                                                 ╰──────────────── write this chain as a `calc`
+    │ 
+    │ Note: `calc p` followed by one line `_ ↔ q := proof` per step names every intermediate term, so a broken step is reported on its own line, and the goal at each step can be read (docs/proving-guide.md, "State, don't chain")
+────╯

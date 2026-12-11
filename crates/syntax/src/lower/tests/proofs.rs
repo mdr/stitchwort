@@ -7,13 +7,26 @@ fn calc_steps_are_lines_starting_with_an_underscore() {
     let Expr::Calc { steps, .. } = &expr else {
         panic!("expected a calc");
     };
-    let shape: Vec<(BinOp, bool)> = steps.iter().map(|s| (s.rel, s.proof.is_some())).collect();
+    let shape: Vec<(CalcRel, bool)> = steps.iter().map(|s| (s.rel, s.proof.is_some())).collect();
     assert_eq!(
         shape,
-        vec![(BinOp::Eq, true), (BinOp::Le, false), (BinOp::Lt, true)]
+        vec![
+            (CalcRel::Eq, true),
+            (CalcRel::Le, false),
+            (CalcRel::Lt, true)
+        ]
     );
     // The `_` argument stays an argument when it isn't at the start of a line.
     assert!(matches!(&steps[2].proof, Some(Expr::App(..))));
+    // `<->` and `↔` are both an `Iff` step, and a comparison in brackets is
+    // the operand's, not the step's.
+    let text = "def f (p: Prop): p ↔ p :=\n  calc p\n    _ <-> (a = b) := h\n    _ ↔ p\n";
+    let expr = rhs(text);
+    let Expr::Calc { steps, .. } = &expr else {
+        panic!("expected a calc");
+    };
+    let rels: Vec<CalcRel> = steps.iter().map(|s| s.rel).collect();
+    assert_eq!(rels, vec![CalcRel::Iff, CalcRel::Iff]);
 }
 
 #[test]

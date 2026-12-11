@@ -90,6 +90,13 @@ theorem chain ∀ (a b c: Nat) (ab: a = b) (bc: b ≤ c) (small: c < 10): a < 10
   _ < 10 := small
 -- end calc
 
+-- begin calc-iff
+theorem memChain ∀ (x: Nat) (xs ys: List Nat) (same: x ∈ xs ↔ x ∈ ys) (small: x ∈ ys ↔ x < 3): x ∈ xs ↔ x < 3 :=
+  calc (x ∈ xs)
+    _ ↔ (x ∈ ys) := same
+    _ ↔ (x < 3) := small
+-- end calc-iff
+
 -- begin stated
 theorem swappedSum ∀ (a b c: Nat): (a + b) * 1 + c = b + a + c :=
   let swapped: (a + b) * 1 = b + a := rewrite Nat.mulOne (a + b), Nat.addComm a b

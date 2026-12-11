@@ -1,7 +1,7 @@
 //! Proofs: `calc`, `rewrite`, `arithmetic`, `algebra` and `cases`.
 
 use crate::Span;
-use crate::ast::{BinOp, CalcStep, Decl, Expr, Facts, Name, RewriteRule, Walk};
+use crate::ast::{CalcRel, CalcStep, Decl, Expr, Facts, Name, RewriteRule, Walk};
 use crate::lexer::Tok;
 use crate::tree::{Element, Node, NodeKind};
 
@@ -49,11 +49,12 @@ impl<'f> Lower<'f> {
         let kind = NodeKind::CalcStep;
         let rel = match node.after(&Tok::Underscore) {
             Some(Element::Leaf(leaf)) => match leaf.tok() {
-                Tok::Equals => Some((BinOp::Eq, false, leaf)),
-                Tok::Le => Some((BinOp::Le, false, leaf)),
-                Tok::Lt => Some((BinOp::Lt, false, leaf)),
-                Tok::Ge => Some((BinOp::Le, true, leaf)),
-                Tok::Gt => Some((BinOp::Lt, true, leaf)),
+                Tok::Equals => Some((CalcRel::Eq, false, leaf)),
+                Tok::Le => Some((CalcRel::Le, false, leaf)),
+                Tok::Lt => Some((CalcRel::Lt, false, leaf)),
+                Tok::Ge => Some((CalcRel::Le, true, leaf)),
+                Tok::Gt => Some((CalcRel::Lt, true, leaf)),
+                Tok::Iff => Some((CalcRel::Iff, false, leaf)),
                 _ => None,
             },
             _ => None,
@@ -334,7 +335,7 @@ pub(crate) fn reverse_calc(first: Expr, steps: Vec<CalcStep>) -> (Expr, Vec<Calc
     let mut reversed = Vec::new();
     for (i, mut step) in steps.into_iter().enumerate().rev() {
         step.rhs = elements[i].clone();
-        if step.rel == BinOp::Eq
+        if step.rel == CalcRel::Eq
             && let Some(proof) = step.proof.take()
         {
             // Empty, at the proof, so the application spans just the proof.
