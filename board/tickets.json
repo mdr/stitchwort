@@ -52226,7 +52226,7 @@
     {
       "id": 6525,
       "title": "Sweep tools/fmt hints: 146 warnings and 518 hints in Syntax alone (lint is fast now, SW-6524); start with L-ARBITRARY-FUEL and the warnings (L-MATCHES in Syntax/DeclParser.sw)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6525",
       "labels": [
@@ -52234,10 +52234,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Lane started 13:38 11 Dec on Sonnet: warnings + arbitrary-fuel first; hints listed by code for later lanes. Expected: 50 min.",
+      "body": "Lane started 13:38 11 Dec on Sonnet: warnings + arbitrary-fuel first; hints listed by code for later lanes. Expected: 50 min.\n\nMerged 11 Dec: Syntax 146 -> 0 warnings, Fmt 66 -> 0; 192 --fix rewrites, 4 bool-compare by hand, 17 allows with reasons; no theorem statement or must-accept file changed; arbitrary-fuel: no firings; glossary refs updated. Remaining hints counted (Syntax 518, Fmt 575). Findings SW-6539..6542. Model result: Sonnet, worked, ~55 min work (est. 50).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "0bb6f23b4"
+      ]
     },
     {
       "id": 6526,
