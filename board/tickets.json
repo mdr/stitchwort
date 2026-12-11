@@ -1,5 +1,5 @@
 {
-  "next": 6500,
+  "next": 6501,
   "tickets": [
     {
       "id": 47,
@@ -51701,6 +51701,22 @@
       ],
       "epic": "test-infra",
       "body": "11 Dec 01:29: overnight Sonnet lane with SW-6469 (est. 35 min).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6500,
+      "title": "Native code cache save is a lost update: crates/native/src/code_cache.rs save re-reads, merges, writes a temp file and renames, with no lock, so concurrent runs sharing a cache dir drop each other's entries (seen as SW-6499's flake). Only costs later compile time (a hit always replays equal code). Fix: a lock file around read-merge-rename, or per-entry files; test with two concurrent runs",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "effects-native",
+      "body": "",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
