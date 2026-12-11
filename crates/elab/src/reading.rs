@@ -1834,6 +1834,35 @@ fn generated(g: &Ev, id: DefId) -> bool {
     g.def(id).name().contains('%')
 }
 
+/// The classes (heads of the types) of `id`'s `auto` parameters: the
+/// constraints a caller must satisfy, or its context must provide.
+fn auto_classes(g: &Ev, id: DefId) -> Result<Vec<PropHead>> {
+    folded(g, || {
+        let mut classes = Vec::new();
+        let mut ty = g.def(id).ty_value().clone();
+        let mut level = 0;
+        while let Value::Pi(_, icit, dom, cod, _) = force(g, ty)? {
+            if icit == Icit::Auto
+                && let Some(head) = prop_head(&force(g, (*dom).clone())?)
+            {
+                classes.push(head);
+            }
+            ty = cod.apply(g, Value::var(level))?;
+            level += 1;
+        }
+        Ok(classes)
+    })
+}
+
+/// Whether the instance's own context (its `auto` parameters) provides each
+/// class the reading's `auto` parameters need: otherwise the reading's test
+/// can't be used there (`List.isDistinct` needs an `Ord`, which a decision
+/// under `DecEq` alone lacks).
+fn context_provides(g: &Ev, reading: DefId, instance: DefId) -> Result<bool> {
+    let have = auto_classes(g, instance)?;
+    Ok(auto_classes(g, reading)?.iter().all(|c| have.contains(c)))
+}
+
 /// A decision's test and the test its proposition's reading reads, where
 /// they differ (§13).
 struct Mismatch {
@@ -1856,6 +1885,9 @@ impl Elaborator {
         let Some((opened, test, prop)) = reading_sides(g, reading)? else {
             return Ok(None);
         };
+        if !context_provides(g, reading, instance)? {
+            return Ok(None);
+        }
         let level = opened.env.len();
         self.clear_metas();
         let mut cx = Ctx::from_parts(self, opened.env, opened.types, opened.names, Span::NOWHERE);
@@ -1894,6 +1926,33 @@ impl Elaborator {
                     (Some((h1, _)), Some((h2, _))) if h1 == h2
                 ))
             })?;
+            // Another reading of the same proposition, whose test the
+            // instance uses, is the one it follows.
+            let mut same = same;
+            if !same && let Some(head) = prop_head(&prop) {
+                let others: Vec<DefId> = (self.tables.readings.iter())
+                    .filter(|(id, r)| {
+                        **id != reading && r.polarity && crate::auto::visible(self, **id)
+                    })
+                    .map(|(id, _)| *id)
+                    .collect();
+                for other in others {
+                    let Some((_, other_test, other_prop)) = reading_sides(g, other)? else {
+                        continue;
+                    };
+                    if prop_head(&other_prop) == Some(head)
+                        && folded(g, || -> Result<bool> {
+                            Ok(matches!(
+                                (head_args(g, &value)?, head_args(g, &other_test)?),
+                                (Some((h1, _)), Some((h2, _))) if h1 == h2
+                            ))
+                        })?
+                    {
+                        same = true;
+                        break;
+                    }
+                }
+            }
             Ok((!same).then(|| Mismatch {
                 prop: cx.show(&prop),
                 holds: cx.show(&value),
