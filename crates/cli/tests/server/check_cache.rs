@@ -25,13 +25,28 @@ fn temp_dir(name: &str) -> PathBuf {
     dir
 }
 
+/// Runs the built command with `env` added. The debug switch is the test's
+/// to set, not the caller's: the all tier's environment can have it on,
+/// which would print `check cache:` lines in runs that expect none.
 fn stitchwort(args: &[&str], env: &[(&str, &str)]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+        .env_remove("STITCHWORT_CACHE_DEBUG")
         .args(args)
         .envs(env.iter().copied())
         .stdin(Stdio::null())
         .output()
         .expect("run stitchwort")
+}
+
+/// Standard error without the cache's shadow counts line (`check cache
+/// shadow: …`), which the all tier's environment can turn on: it is a
+/// diagnostic with timings, not part of what `check` prints.
+fn without_shadow_line(stderr: &[u8]) -> String {
+    String::from_utf8_lossy(stderr)
+        .lines()
+        .filter(|l| !l.starts_with("check cache shadow: "))
+        .map(|l| format!("{l}\n"))
+        .collect()
 }
 
 /// What a run printed, and how it ended.
@@ -40,7 +55,7 @@ fn shown(output: &Output) -> String {
         "status {:?}\nstdout:\n{}\nstderr:\n{}",
         output.status.code(),
         String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
+        without_shadow_line(&output.stderr)
     )
 }
 
@@ -820,7 +835,7 @@ fn assert_skipping_unchanged(
     let without = plain_check(project, loading, false, false);
     let left_out = skipped(&with);
     // The debug lines aside.
-    let with_err: String = String::from_utf8_lossy(&with.stderr)
+    let with_err: String = without_shadow_line(&with.stderr)
         .lines()
         .filter(|l| !l.starts_with("check cache: "))
         .map(|l| format!("{l}\n"))
@@ -931,9 +946,13 @@ fn plain_check_skipping_unneeded_namespaces_is_the_same_after_edits() {
         check("fixed"),
         names(&["Base", "Leaf", "Mid", "Other", "Other.Tests"])
     );
-    // The project's namespaces are part of every key.
+    // A removed namespace re-checks only what asked about the namespace
+    // list (SW-6330); nothing here did.
     std::fs::remove_file(project.join("src/Other/Tests/Tests.sw")).unwrap();
-    assert_eq!(check("a file deleted"), names(&[]));
+    assert_eq!(
+        check("a file deleted"),
+        names(&["Base", "Leaf", "Mid", "Other"])
+    );
     assert_eq!(
         check("warm again"),
         names(&["Base", "Leaf", "Mid", "Other"])
@@ -997,7 +1016,8 @@ fn plain_check_works_out_doc_links_without_loading() {
     assert_eq!(check("a linked name added"), names(&["Flip", "Good"]));
     assert_eq!(check("warm again"), names(&["Far", "Flip", "Good"]));
     write("src/Far/Far.sw", far);
-    assert_eq!(check("a linked name removed"), names(&["Good"]));
+    // `Far`'s text is back to one the cache still holds (SW-6404).
+    assert_eq!(check("a linked name removed"), names(&["Far", "Good"]));
     assert_eq!(check("warm once more"), names(&["Far", "Good"]));
     let _ = std::fs::remove_dir_all(&project);
     let _ = std::fs::remove_dir_all(&skipping);
@@ -1325,7 +1345,7 @@ fn check_with_std(
         "status {:?}\nstdout:\n{}\nstderr:\n{}",
         output.status.code(),
         String::from_utf8_lossy(&output.stdout),
-        stderr
+        without_shadow_line(&output.stderr)
             .lines()
             .filter(|l| !l.starts_with("check cache: "))
             .map(|l| format!("{l}\n"))
