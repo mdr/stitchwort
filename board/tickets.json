@@ -51582,17 +51582,17 @@
     {
       "id": 6493,
       "title": "Checker and dependency finding share 'is A a project qualifier' only partly: SW-6319's checker side broke a file loaded beside a project (cost_audit extra.sw) and was reverted; make the namespace list include side-loaded files' namespaces (Session::load after load_project) so both can read the list, then switch the checker back (SW-6319 follow-up)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6493",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "11 Dec 01:04: overnight Sonnet lane (est. 35 min).",
       "created": "2026-12-10",
-      "updated": "2026-12-10",
+      "updated": "2026-12-11",
       "commits": []
     },
     {
