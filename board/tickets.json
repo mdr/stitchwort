@@ -1,5 +1,5 @@
 {
-  "next": 6511,
+  "next": 6513,
   "tickets": [
     {
       "id": 47,
@@ -51934,6 +51934,38 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-5258 (11 Dec 2026). Reproduce per lint first.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6511,
+      "title": "tools/fmt checks run from scratch after any compiler change (Syntax: 28 min, 1.5 GB; the smallest unit a lane can check), and the pre-commit hook's 90 s check never finishes for tools/fmt files ('commit let through')",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "From SW-6121 (Opus, 11 Dec 2026). docs/testing.md should say tools/fmt namespaces are Syntax and Fmt and how long a cold check takes.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6512,
+      "title": "calc: 'calc p ↔ q' with the relation on the calc line gives the generic 'expected a step' error; say each relation goes on a line of its own (needs a third self-hosted formatter proof change)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-6121 (11 Dec 2026).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
