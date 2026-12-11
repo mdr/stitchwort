@@ -51901,15 +51901,15 @@
     {
       "id": 6508,
       "title": "Profile lint --fix's live-project convertible path on a real AoC namespace (aoc/ --fix=method-section ran past 60 min in SW-5175): where does a round's time go",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6508",
       "labels": [
         "kind:perf",
         "impact:medium"
       ],
       "epic": "dev-loop-speed",
-      "body": "SW-5200 measured only the std route and a synthetic project; a cold lint of a whole AoC day took >2 min just to list. Whole-aoc runs are Overmind's.",
+      "body": "SW-5200 measured only the std route and a synthetic project; a cold lint of a whole AoC day took >2 min just to list. Whole-aoc runs are Overmind's.\n\nLane started 10:35 11 Dec on Sonnet (lint --fix ergonomics). Expected: 40 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
