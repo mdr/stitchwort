@@ -1,6 +1,8 @@
 # A profiler for `stitchwort run` (SW-1528)
 
-Status: stage 1 built (SW-1528, D2458). Later stages are open.
+Status: stage 1 built (SW-1528, D2458). Native code is profiled by default
+since SW-6595 ("Native code", below); this note's stage 1 is now `run
+--machine --profile`. Later stages are open.
 
 ## The problem
 
@@ -188,3 +190,37 @@ pair): about 4%.
    counts per row, and a call-graph view (callers of a hot row).
 5. `stitchwort test --profile`, and a machine-readable output
    (`--profile-out FILE`, a speedscope or pprof file).
+
+## Native code (SW-6595)
+
+Since native code became `run`'s default, `run --profile` profiles it
+(Matt's decision on SW-6595), and `run --machine --profile` is stage 1
+unchanged. The program is built to a temporary native executable, as
+`build --native` builds it, and run under samply (`samply record
+--save-only --unstable-presymbolicate`), with standard input, output and
+arguments passed through; `crates/cli/src/profile_native.rs` then reads the
+saved profile and its symbols and prints the same table less the calls
+column, which sampling can't count. Native code names each compiled body
+after its definition (`body_symbols` in `crates/native/src/n1.rs`), so a
+sampled address finds its row, named as the machine names it
+(`stitchwort_rt::profile::source_name`, `.λ` for lambdas). A sample in the
+runtime or a system library is the self time of the innermost definition on
+its stack; one with none is `(runtime)`. Idle samples (a thread waiting) are
+left out. Ctrl-C or a `timeout` passes SIGINT to samply, which saves what it
+has, and the profile so far is printed.
+
+Where samply isn't on the `PATH`, or the program can't be built natively,
+`--profile` warns and profiles on the machine; `--native --profile` makes
+that an error. samply is in the dev shell.
+
+**Why samply, not a sampler of our own.** An in-process sampler (a timer
+signal or a sampling thread that stops the running thread, reads its
+registers and walks frame pointers, and looks the addresses up in the JIT's
+own code map) would need no external tool and could count native code's
+calls with `--count-bodies`. It is platform code for each target (Mach
+thread APIs on macOS, signals and `ucontext` on Linux), and Rust's runtime
+frames on Linux x86-64 have no frame pointers, so walking through them needs
+an unwinder. samply already does this well on both systems, and the
+repository already used it (`task profile:native`), so it came first; an
+in-process sampler is a possible later stage, if requiring samply proves a
+burden.

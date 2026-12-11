@@ -21,10 +21,48 @@ Exit codes: 0 on success; 1 when the program doesn't check, or `main` fails with
 
 ## Finding where the time goes
 
-`stitchwort run --profile` runs the program as usual, then prints on standard error where its time went, one row per definition. Here is 2020 day 11 of the AoC solutions (`aoc/`), a seating simulation that takes 20 s:
+`stitchwort run --profile` runs the program as usual, then prints on standard error where its time went, one row per definition. It builds the program to a temporary native executable, as `build` does, and runs that under [samply](https://github.com/mstange/samply), a sampling profiler that must be on the `PATH` (`cargo install --locked samply`, or `nix shell nixpkgs#samply`; the repository's dev shell has it). Standard input, output and the program's arguments are passed through as for a plain run. Here is a program that sums primes by trial division:
+
+<!-- snippet: primes.sw -->
+```stitchwort
+-- Chapter 11: a slow program to profile.
+--
+--   $ stitchwort run --profile primes.sw
+
+import Std (IO, List)
+
+def isPrime (n: Nat): Bool := n >= 2 && (List.range 2 n).all (d => d * d > n || n % d != 0)
+
+def main(): {IO} () :=
+  let primes := (List.range 0 12000).filter isPrime
+  IO.print "${primes.length} primes, sum ${primes.sum}"
+```
 
 ```
-$ stitchwort run --profile --profile-top 8 Aoc.Year2020.Day11.main < inputs/2020/day11.txt
+$ stitchwort run --profile --profile-top 6 primes.sw
+1438 primes, sum 8034435
+profile: 1.617 s in the program, 1,617 samples every 1 ms (native code, sampled by samply)
+  self %    self s   total %   total s  definition
+   53.2%     0.861     56.5%     0.913  Std.List.all
+   43.2%     0.699     43.2%     0.699  Std.List.rangeFrom
+    3.2%     0.052      3.2%     0.052  Main.isPrime.λ
+    0.2%     0.003      0.2%     0.003  (runtime)
+    0.1%     0.001     99.8%     1.613  Std.List.filter
+    0.1%     0.001      0.1%     0.001  Std.List.lengthOnto
+  (1 more; --profile-top 0 shows them all)
+```
+
+Read it from the top: the run is nearly all `List.all` and `List.rangeFrom`, which `isPrime` calls: it builds the whole list `2, 3, …, n - 1` for every number it tests, though `all` stops at the first divisor, and on a prime it never stops early. A version that tries divisors only up to the square root, without a list, does far less work.
+
+- **self** is the time spent in the definition's own code, **total** the time with it anywhere on the stack (so it includes what it calls). A recursive definition's time is counted once, however deep it goes. Time spent in the runtime (allocating, a built-in operation such as text or big-number arithmetic) is the self time of the definition that called it; `(runtime)` is time with no definition on the stack, such as starting up. Times are sampled every millisecond, so small numbers are rough, and only time on the CPU counts: a program waiting for input isn't charged for it.
+- A lambda is counted under the definition it's written in, with `.λ` after: `isPrime.λ` is the lambda inside `isPrime`. The optimiser's specialised copies of a function (`List.all[empty]` in a native symbol) are counted as the function. A small function the optimiser inlined has no row of its own; its time is its caller's. A tail call replaces its caller's frame, so a definition that ends by calling another isn't on the stack while that one runs.
+
+Where native code can't run the program (a build without native code, or a program that doesn't compile to it), or samply isn't on the `PATH`, `--profile` profiles the program on the machine instead, with a one-line warning saying why (`--verbose` says more). `--native --profile` makes that an error instead.
+
+`stitchwort run --machine --profile` profiles the run on the machine, the bytecode runtime, which also counts each definition's calls exactly; the machine is slower than native code, but its `calls` column says how many times each definition ran. Here is 2020 day 11 of the AoC solutions (`aoc/`), a seating simulation that takes 20 s on the machine:
+
+```
+$ stitchwort run --machine --profile --profile-top 8 Aoc.Year2020.Day11.main < inputs/2020/day11.txt
 Part 1: 2354
 Part 2: 2072
 profile: 21.247 s in the program, 15,782 samples every 1 ms
@@ -40,13 +78,11 @@ profile: 21.247 s in the program, 15,782 samples every 1 ms
   (69 more; --profile-top 0 shows them all)
 ```
 
-- **calls** is exact: how many times the definition was entered, each step of a loop included.
-- **self** is the time spent in the definition's own code, **total** the time with it anywhere on the stack (so it includes what it calls). A recursive definition's time is counted once, however deep it goes. Times are sampled every millisecond, so small numbers are rough.
-- A lambda is counted under the definition it's written in, with `.λ` after: `Grid.lookup.λ` is the lambda inside `Grid.lookup`. A small function the optimiser inlined has no row of its own; its time is its caller's.
+- **calls** is exact: how many times the definition was entered, each step of a loop included. **self** and **total** are as above.
 
 Read it from the top: two thirds of the run is `Map.Tree.get`, and the rows below say who calls it: `Grid.lookup`'s lambda is 60% of the run in total but under 2% itself. Every neighbour of every seat is a `Map` lookup, and 14.5 s over 113.6 million steps of `get` is 128 ns a step. Dividing a total by its calls gives the cost of one call.
 
-A run that's too slow to wait for can be stopped: Ctrl-C, or `timeout 30 stitchwort run --profile …`, prints the profile so far. `--profile-top N` shows N rows (25 by default; 0 for all). Profiling slows a run by a few percent. It runs on the machine, so `--profile` implies `--machine` (and `--native`, `--js` and `--reference` don't take it); where the time goes in native code is for a profiler such as `samply`, and the repository's `task profile:native` shows its output by definition.
+A run that's too slow to wait for can be stopped: Ctrl-C, or `timeout 30 stitchwort run --profile …`, prints the profile so far. `--profile-top N` shows N rows (25 by default; 0 for all). Profiling the machine slows a run by a few percent; samply adds a second or two after a native run to save its profile. `--js` and `--reference` don't take `--profile`. For more than the table, `samply record` on an executable from `stitchwort build` opens the whole profile in a browser, and the repository's `task profile:native` adds callers, runtime call counts and a split by bytecode instruction.
 
 ## A standalone executable
 
