@@ -51391,7 +51391,7 @@
     {
       "id": 6482,
       "title": "Lint: a fact in 'arithmetic [h]' that arithmetic already reads from scope (parameters, lets, a named or plain if condition, a match equation in a decreasing def); exact: retry without the item and flag if it still proves; fix deletes it ('arithmetic []' when last). Same idea as L-DECREASING-REDUNDANT. Sweep aoc/std/rogue/tools/fmt and fix firings (Matt via AoC 2018 session; Day 8 letterAt 6ac37f813)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6482",
       "labels": [
@@ -51399,10 +51399,13 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "11 Dec 03:30: overnight Sonnet lane, lint + tests; the sweep is the orchestrator's after merge (est. 50 min).",
+      "body": "11 Dec 03:30: overnight Sonnet lane, lint + tests; the sweep is the orchestrator's after merge (est. 50 min).\n\nL-ARITHMETIC-REDUNDANT: plain local-name items in arithmetic [...] that a retry without them still proves (drop-all once, then ≤3 one at a time; only when recording lint facts; undone). One diagnostic per list; fix drops them (SameStatement); quiet on if-names L-IF-NAME-UNUSED already removes. Verifier: guards 62/62, examples/hashes/lints/codes 60/60. Sweep found 1430 firings (std 333 in Float/Theory alone; fmt, aoc) — fixed in a follow-up sweep lane. Model result: Sonnet, worked, 20 min (est. 50)",
       "created": "2026-12-10",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "fbe5c124c",
+        "fb870c417"
+      ]
     },
     {
       "id": 6483,
@@ -51743,7 +51746,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "11 Dec: partitionPoint and iterateUntilStable named ifs restored with allow if-name-unused (bdd5db02d) after function_equations::a_plain_if_stays_a_bool_test_and_makes_no_plain_form failed in Overmind cycle 10.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
