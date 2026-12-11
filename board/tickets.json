@@ -52705,7 +52705,7 @@
     {
       "id": 6552,
       "title": "L-MATCHES / L-MATCH-SOME notes say the fix gives 'an equal term'; the piped clause-lambda form is only convertible (it lifts a helper where match x with inlines a case): reword",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -52716,7 +52716,9 @@
       "body": "From SW-6541 (11 Dec 2026).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "ce3a4e84f"
+      ]
     }
   ]
 }
