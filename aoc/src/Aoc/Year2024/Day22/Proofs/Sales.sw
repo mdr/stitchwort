@@ -5,7 +5,7 @@
 namespace Aoc.Year2024.Day22.Proofs
 import Aoc.Year2024.Day22 (..)
 import Aoc.Year2024.Day22.Spec (..)
-import Std (Bool, DecEq, Eq, List, Map, Nat, Option, Stream, Void)
+import Std (Bool, Eq, List, Map, Nat, Option, Stream)
 
 theorem secretsMatch ∀ (count secret: Nat): (secrets secret).take (count + 1) = secretNumbers count secret :=
   match count with

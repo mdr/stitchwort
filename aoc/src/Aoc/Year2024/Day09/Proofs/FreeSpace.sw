@@ -4,7 +4,7 @@
 
 namespace Aoc.Year2024.Day09.Proofs
 import Aoc.Year2024.Day09 (..)
-import Std (Bool, Eq, List, Map, Nat, Option, Set, Void)
+import Std (Bool, List, Map, Nat, Option, Set, Void)
 
 --| Whether the free spans hold `span`.
 def FreeSpace.has (free: FreeSpace) (span: Span): Bool := free.containsIn span.length span.start

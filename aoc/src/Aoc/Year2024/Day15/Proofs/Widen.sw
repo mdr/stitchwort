@@ -3,10 +3,10 @@
 
 namespace Aoc.Year2024.Day15.Proofs
 import Aoc.Common (Direction)
-import Aoc.Common.Proofs (offsetExt, offsetStepComm, offsetStepInjective, offsetStepOpposite)
+import Aoc.Common.Proofs (offsetExt)
 import Aoc.Year2024.Day15 (..)
 import Aoc.Year2024.Day15.Spec (..)
-import Std (And, Bool, Eq, Exists, Iff, List, Map, Nat, Not, Or, Set, Void)
+import Std (And, Bool, Eq, Exists, Iff, List, Or, Set, Void)
 
 --| Each wall of the wide warehouse is half of a wall of the narrow one.
 theorem wideWall ∀ (warehouse: Warehouse) (cell: Cell)

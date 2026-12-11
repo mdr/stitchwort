@@ -11,7 +11,7 @@
 namespace Aoc.Year2024.Day21.Proofs
 import Aoc.Year2024.Day21 (..)
 import Aoc.Year2024.Day21.Spec (..)
-import Std (Eq, List, Nat, Option, Void)
+import Std (List, Nat, Option)
 
 --| Every walk of an arm on `keypad` from a key to a key, typed with
 --| `costs`, costs at least the program's cheapest route between the keys.

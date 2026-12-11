@@ -10,7 +10,7 @@ import Aoc.Year2024.Day10 (..)
 import Aoc.Year2024.Day10.Spec (..)
 import Aoc.Common (Position, cellAt, cells, memCellsOfCellAt)
 import Aoc.Common.Proofs (adjacentNeighbour, cellPositionsDistinct, neighbourAdjacent, neighboursDistinct)
-import Std (And, Bool, DecEq, Eq, Iff, List, Nat, Option, Void)
+import Std (And, Bool, List, Nat, Option)
 
 --| Every position with a height is on the list.
 theorem positionsComplete ∀ (map: TopographicMap) (position: Position) (height: Nat)

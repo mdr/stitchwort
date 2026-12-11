@@ -10,7 +10,7 @@ namespace Aoc.Year2024.Day12.Proofs
 import Aoc.Year2024.Day12 (..)
 import Aoc.Common (Direction, Position, directions)
 import Aoc.Year2024.Day12.Spec (..)
-import Std (And, Exists, List, Nat)
+import Std (Exists, List, Nat)
 
 --| Part 1: the program's total is the spec's total price over the
 --| program's regions, which are the map's regions, each once

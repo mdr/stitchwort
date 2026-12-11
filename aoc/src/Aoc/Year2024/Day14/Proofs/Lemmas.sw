@@ -2,7 +2,7 @@
 --| `Int.modNat`, and iterating a wrapped step is wrapping the sum.
 
 namespace Aoc.Year2024.Day14.Proofs
-import Std (Bool, DecEq, Eq, Int, List, Nat, Option, Void)
+import Std (Eq, Int, Nat)
 
 --| A step that adds `distance` and wraps, taken `times` times, adds
 --| `times * distance` and wraps.

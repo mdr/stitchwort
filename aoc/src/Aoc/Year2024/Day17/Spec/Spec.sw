@@ -5,7 +5,7 @@
 
 namespace Aoc.Year2024.Day17.Spec
 import Aoc.Year2024.Day17 (..)
-import Std (Bool, Exists, List, Nat, Option)
+import Std (Bool, List, Nat, Option)
 
 --| "Combo operands 0 through 3 represent literal values 0 through 3. Combo
 --| operand 4 represents the value of register A. Combo operand 5 represents

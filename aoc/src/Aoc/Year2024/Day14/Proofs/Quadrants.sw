@@ -8,7 +8,7 @@ namespace Aoc.Year2024.Day14.Proofs
 import Aoc.Common (Position)
 import Aoc.Year2024.Day14 (..)
 import Aoc.Year2024.Day14.Spec (..)
-import Std (Bool, Eq, List, Nat, Option)
+import Std (Bool, List, Option)
 
 theorem topLeftAgrees ∀ (space: Space)
     (oddWidth: space.width % 2 = 1)

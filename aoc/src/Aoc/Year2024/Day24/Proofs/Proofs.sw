@@ -12,7 +12,7 @@
 namespace Aoc.Year2024.Day24.Proofs
 import Aoc.Year2024.Day24 (..)
 import Aoc.Year2024.Day24.Spec (..)
-import Std (Iff, Nat, Option)
+import Std (Nat, Option)
 
 --| Part 1 for a well-formed device: the program's number is the one the
 --| device outputs, and it gives none when the device outputs none (when a z

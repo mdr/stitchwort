@@ -10,7 +10,7 @@ import Aoc.Year2024.Day06 (..)
 import Aoc.Common (Direction, Position)
 import Aoc.Common.Proofs (positionExt)
 import Aoc.Year2024.Day06.Spec (..)
-import Std (And, Bool, DecEq, Eq, Exists, List, Map, Nat, Not, Option, Set, Void)
+import Std (And, Bool, DecEq, Eq, Exists, List, Map, Nat, Option, Set, Void)
 
 def isAt (row column: Nat) (position: Position): Bool := position.row == row && position.column == column
 

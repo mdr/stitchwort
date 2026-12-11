@@ -2,7 +2,7 @@
 --| `include`: the answers are checked on it when the tests run.
 namespace Aoc.Year2024.Day10.Tests
 import Aoc.Year2024.Day10 (..)
-import Std (Fail, List, Nat, Option, Result, Text)
+import Std (Fail, Result, Text)
 
 def inputMap: Result TopographicMap Text :=
   Fail.toResult (() => parseMap (include "../../../../../inputs/2024/day10.txt"))

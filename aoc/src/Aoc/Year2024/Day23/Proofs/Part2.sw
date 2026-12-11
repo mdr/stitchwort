@@ -15,7 +15,7 @@
 namespace Aoc.Year2024.Day23.Proofs
 import Aoc.Year2024.Day23 (..)
 import Aoc.Year2024.Day23.Spec (..)
-import Std (And, Bool, Eq, Exists, Iff, List, Nat, Not, Option, Or, Set, UndirectedGraph, Void)
+import Std (And, Bool, Eq, Exists, Nat, Option, Or, Set, UndirectedGraph, Void)
 
 --| The program's reading of a clique: every member has links, and every two
 --| different members are neighbours.

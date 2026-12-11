@@ -10,7 +10,7 @@ import Aoc.Common (Offset, Position, positions)
 import Aoc.Common.Proofs (offsetOf, offsetSome, positionExtInt)
 import Aoc.Year2024.Day08 (..)
 import Aoc.Year2024.Day08.Spec (..)
-import Std (And, Bool, DecEq, Decidable, Eq, Exists, Int, Iff, List, Nat, Or, Set, Void)
+import Std (And, Bool, DecEq, Eq, Exists, Int, List, Nat, Or, Set, Void)
 
 --| `divideBy` the gcd, with the gcd as a variable: the difference is a
 --| nonzero multiple of the result, whose parts are coprime.

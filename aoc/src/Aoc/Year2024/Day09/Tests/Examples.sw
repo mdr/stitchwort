@@ -6,7 +6,7 @@
 namespace Aoc.Year2024.Day09.Tests
 import Aoc.Year2024.Day09 (..)
 import Aoc.Year2024.Day09.Spec (..)
-import Std (Fail, List, Nat, Option, Result, Text)
+import Std (Fail, List, Result, Text)
 
 def example: Text := "2333133121414131402"
 

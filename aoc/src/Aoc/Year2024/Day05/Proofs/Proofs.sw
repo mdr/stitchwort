@@ -5,7 +5,7 @@
 namespace Aoc.Year2024.Day05.Proofs
 import Aoc.Year2024.Day05 (..)
 import Aoc.Year2024.Day05.Spec (..)
-import Std (And, Bool, DecEq, Eq, List, Map, Nat, Not, Pair, Set, Void)
+import Std (And, Bool, DecEq, Eq, List, Map, Nat, Pair, Set)
 
 --| Looking a pair up in the rule set is asking whether some rule says so.
 theorem mustPrecedeCorrect ∀ (rules: List Rule) (x y: Nat): mustPrecede (ruleSet rules) x y = ruleSays rules x y :=

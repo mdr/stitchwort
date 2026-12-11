@@ -6,7 +6,7 @@
 namespace Aoc.Year2024.Day11.Tests
 import Aoc.Year2024.Day11 (..)
 import Aoc.Year2024.Day11.Spec (blink, blinkTimes, change)
-import Std (Bag, Fail, List, Map, Nat, Result, Text)
+import Std (Fail, List, Nat, Result, Text)
 
 def parsed (input: Text): Result (List Nat) Text := Fail.toResult (() => parseStones input)
 

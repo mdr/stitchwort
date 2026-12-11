@@ -3,7 +3,7 @@
 --| the carry below, as a ripple-carry adder computes them.
 
 namespace Aoc.Year2024.Day24.Proofs
-import Std (Bool, Eq, Nat, Void)
+import Std (Bool, Eq, Nat)
 
 --| The carry out of adding bits `a` and `b` with `carry` in: both bits set,
 --| or exactly one with a carry in.

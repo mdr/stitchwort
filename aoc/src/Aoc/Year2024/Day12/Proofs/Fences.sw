@@ -7,7 +7,7 @@ namespace Aoc.Year2024.Day12.Proofs
 import Aoc.Year2024.Day12 (..)
 import Aoc.Common (Direction, Position, directions)
 import Aoc.Year2024.Day12.Spec (..)
-import Std (And, Bool, DecEq, Eq, Exists, Iff, List, Nat, Option, Or, Void)
+import Std (And, Bool, DecEq, Eq, List, Option, Void)
 
 --| A side of a plot in a region faces the same plant exactly when it
 --| touches a plot of the region.

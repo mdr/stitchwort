@@ -4,7 +4,7 @@
 
 namespace Aoc.Year2024.Day13.Spec
 import Aoc.Year2024.Day13 (Machine)
-import Std (Int, List, Nat, Option)
+import Std (List, Nat, Option)
 
 --| "It costs 3 tokens to push the A button and 1 token to push the B button."
 def cost (aPresses bPresses: Nat): Nat := 3 * aPresses + bPresses

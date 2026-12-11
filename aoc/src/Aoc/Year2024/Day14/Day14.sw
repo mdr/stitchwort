@@ -12,7 +12,7 @@
 
 namespace Aoc.Year2024.Day14
 import Aoc.Common (Offset, Position)
-import Std (Fail, IO, Int, List, Nat, Option, Parse, Text)
+import Std (Fail, IO, List, Nat, Option, Parse, Text)
 import Std.Parse (int, nat, text)
 
 --| The space is the puzzle's, 101 tiles wide and 103 tall, unless the

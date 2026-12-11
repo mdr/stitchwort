@@ -3,7 +3,7 @@
 
 namespace Aoc.Year2024.Day05.Spec
 import Aoc.Year2024.Day05 (..)
-import Std (And, Bool, List, Nat, Not)
+import Std (Bool, List, Nat)
 
 --| "Page number X must be printed at some point before page number Y": no
 --| copy of Y comes before a copy of X.

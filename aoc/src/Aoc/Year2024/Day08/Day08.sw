@@ -11,7 +11,7 @@
 
 namespace Aoc.Year2024.Day08
 import Aoc.Common (Offset, Position)
-import Std (Char, Fail, IO, Int, List, Nat, Option, Parse, Set, Text)
+import Std (Char, Fail, IO, List, Nat, Option, Parse, Set, Text)
 
 def main(): {IO, Fail} () :=
   let city := parseCity IO.readAll()

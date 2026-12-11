@@ -5,7 +5,7 @@
 namespace Aoc.Year2024.Day04.Proofs
 import Aoc.Year2024.Day04 (..)
 import Aoc.Year2024.Day04.Spec (..)
-import Std (Bool, Char, DecEq, Eq, List, Nat, Option, Void)
+import Std (Bool, Char, Eq, List, Nat, Option)
 
 --| Four letters, none missing, are X, M, A and S in that order.
 def readsXmas (first second third fourth: Option Char): Bool :=

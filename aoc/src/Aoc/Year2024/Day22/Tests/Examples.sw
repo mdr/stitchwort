@@ -8,7 +8,7 @@
 namespace Aoc.Year2024.Day22.Tests
 import Aoc.Year2024.Day22 (..)
 import Aoc.Year2024.Day22.Spec (bananas, evolve, mix, mostBananas, prune, sellingPrice)
-import Std (Fail, Int, List, Map, Nat, Option, Result, Text)
+import Std (Fail, Int, List, Nat, Option, Result, Text)
 
 def parsed (input: Text): Result (List Nat) Text := Fail.toResult (() => parseBuyers input)
 

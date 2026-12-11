@@ -7,7 +7,7 @@ namespace Aoc.Year2024.Day10.Tests
 import Aoc.Year2024.Day10 (..)
 import Aoc.Year2024.Day10.Spec (isHikingTrail, isStep, pathsOf)
 import Aoc.Common (Grid, Position)
-import Std (Fail, List, Nat, Option, Result, Text)
+import Std (Fail, Nat, Option, Result, Text)
 
 def example: Text := """
   89010123

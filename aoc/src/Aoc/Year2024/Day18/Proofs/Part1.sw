@@ -11,7 +11,7 @@ namespace Aoc.Year2024.Day18.Proofs
 import Aoc.Year2024.Day18 (..)
 import Aoc.Year2024.Day18.Spec (..)
 import Aoc.Common (Position)
-import Std (And, Bool, Eq, Exists, Graph, List, Map, Nat, Option, Void)
+import Std (And, Bool, Eq, Exists, Graph, List, Nat, Option, Void)
 
 --| From a safe start, the search.
 theorem fromStartSafe ∀ (memory: MemorySpace)

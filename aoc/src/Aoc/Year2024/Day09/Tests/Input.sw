@@ -3,7 +3,7 @@
 namespace Aoc.Year2024.Day09.Tests
 import Aoc.Year2024.Day09 (..)
 import Aoc.Year2024.Day09.Spec (part1, part2)
-import Std (Fail, List, Nat, Result, Text)
+import Std (Fail, Result, Text)
 
 def inputDiskMap: Result DiskMap Text :=
   Fail.toResult (() => parseDiskMap (include "../../../../../inputs/2024/day09.txt"))

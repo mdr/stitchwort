@@ -25,7 +25,7 @@
 namespace Aoc.Year2024.Day17.Proofs
 import Aoc.Year2024.Day17 (..)
 import Aoc.Year2024.Day17.Spec (..)
-import Std (And, Eq, Exists, List, Nat, Option, Void)
+import Std (And, Eq, List, Nat, Option, Void)
 
 --| Part 1: the output of a finished run is a halting run's.
 theorem part1Halts ∀ (debugger: Debugger) (output: List Nat)

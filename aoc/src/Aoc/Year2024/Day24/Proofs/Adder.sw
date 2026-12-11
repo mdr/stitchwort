@@ -8,7 +8,7 @@
 namespace Aoc.Year2024.Day24.Proofs
 import Aoc.Year2024.Day24 (..)
 import Aoc.Year2024.Day24.Spec (..)
-import Std (Bool, DecEq, Eq, Exists, List, Nat, Option, Void)
+import Std (Bool, Eq, Exists, List, Nat, Option, Void)
 
 --| Each operation gives the same with its inputs either way round.
 theorem gateOutputComm ∀ (operation: Operation) (a b: Bool): gateOutput operation a b = gateOutput operation b a :=

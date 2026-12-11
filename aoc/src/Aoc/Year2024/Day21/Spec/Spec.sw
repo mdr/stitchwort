@@ -9,7 +9,7 @@
 
 namespace Aoc.Year2024.Day21.Spec
 import Aoc.Year2024.Day21 (..)
-import Std (And, Exists, List, Nat, Option)
+import Std (Exists, List, Nat, Option)
 
 --| "a gap / ^ (up) / A (activate) on the first row and < (left) / v
 --| (down) / > (right) on the second row".

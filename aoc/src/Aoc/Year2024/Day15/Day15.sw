@@ -14,7 +14,7 @@
 namespace Aoc.Year2024.Day15
 import Aoc.Common (Direction, Offset, cells, positionsWhere)
 import Std (Fail, IO, InfiniteGraph, Int, List, Nat, Option, Parse, Set, Text)
-import Std.Parse (grid, lines, many1, pick, section)
+import Std.Parse (lines, many1, pick, section)
 
 def main(): {IO, Fail} () :=
   let document := parseDocument IO.readAll()

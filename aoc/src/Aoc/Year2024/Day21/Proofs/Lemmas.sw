@@ -3,7 +3,7 @@
 --| after a `Some`, and that `List.minBy` returns one of the list.
 
 namespace Aoc.Year2024.Day21.Proofs
-import Std (Bool, Eq, List, Nat, Option, Ord, Void)
+import Std (Bool, List, Nat, Option, Ord)
 
 --| The cost of pressing `keys` in turn from `from`: each key's cost from the
 --| one before.

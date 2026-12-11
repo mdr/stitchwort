@@ -6,7 +6,7 @@
 namespace Aoc.Year2024.Day11.Proofs
 import Aoc.Year2024.Day11 (..)
 import Aoc.Year2024.Day11.Spec (..)
-import Std (Bag, Eq, List, Map, Nat, Ord)
+import Std (Bag, List, Map, Nat)
 
 --| The entries' total weight: each count times its number's weight.
 def weigh (weight: Nat → Nat): List (Nat, Nat) → Nat

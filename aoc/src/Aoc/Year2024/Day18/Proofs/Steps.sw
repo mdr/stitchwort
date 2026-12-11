@@ -9,7 +9,7 @@ import Aoc.Year2024.Day18 (..)
 import Aoc.Year2024.Day18.Spec (..)
 import Aoc.Common (Position, isPath, positions)
 import Aoc.Common.Proofs (canEnter, enterCost, isPathCong, pathWalk, pathWalkCost, stepEdgeElim, unitPathCost, walkPath)
-import Std (And, Bool, Eq, Graph, List, Map, Nat, Option, Set, Void)
+import Std (And, Bool, Eq, Graph, List, Map, Nat, Option, Set)
 
 --| The program's corrupted set holds the bytes fallen.
 theorem safeAgrees ∀ (size: Nat) (bytes: List Position) (fallen: Nat) (position: Position):

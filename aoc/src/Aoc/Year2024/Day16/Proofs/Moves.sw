@@ -8,7 +8,7 @@ import Aoc.Year2024.Day16 (..)
 import Aoc.Year2024.Day16.Spec (..)
 import Aoc.Common (Direction, Heading, Position)
 import Aoc.Common.Proofs (oppositeOpposite, stepOpposite)
-import Std (And, Bool, Eq, Exists, List, Nat, Option, Or, Void)
+import Std (And, Bool, Eq, Exists, List, Nat, Option, Or)
 
 --| A step the opposite way is undone by a step forward.
 theorem stepForwardOfBack ∀ (position: Position) (direction: Direction) (previous: Position)

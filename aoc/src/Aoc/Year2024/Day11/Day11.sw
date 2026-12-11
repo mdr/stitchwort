@@ -10,7 +10,7 @@
 --| `Aoc.Year2024.Day11.Tests` (Tests/); `run` checks neither.
 
 namespace Aoc.Year2024.Day11
-import Std (Bag, Fail, IO, List, Map, Nat, Parse, Text)
+import Std (Fail, IO, List, Map, Nat, Parse, Text)
 import Std.Parse (nat, sepBy1, spaces1)
 
 def main(): {IO, Fail} () :=

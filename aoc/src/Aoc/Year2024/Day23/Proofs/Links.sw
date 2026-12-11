@@ -7,7 +7,7 @@
 namespace Aoc.Year2024.Day23.Proofs
 import Aoc.Year2024.Day23 (..)
 import Aoc.Year2024.Day23.Spec (..)
-import Std (And, Bool, DecEq, Eq, Exists, Iff, List, Option, Or, Pair, Set, UndirectedGraph)
+import Std (And, Bool, DecEq, Eq, Exists, Iff, List, Option, Or, Pair, UndirectedGraph)
 
 --| The network's edges, read either way, are the map's connections.
 theorem edgesIff ∀ (network: Network) (one other: Computer):

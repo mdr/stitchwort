@@ -7,7 +7,7 @@ namespace Aoc.Year2024.Day16.Tests
 import Aoc.Year2024.Day16 (..)
 import Aoc.Year2024.Day16.Spec (Move, follow, score, startingReindeer)
 import Aoc.Common (Direction, Heading, Position, headings)
-import Std (Fail, List, Map, Nat, Option, Result, Set, Text)
+import Std (Fail, List, Nat, Option, Result, Text)
 
 def first: Text := """
   ###############

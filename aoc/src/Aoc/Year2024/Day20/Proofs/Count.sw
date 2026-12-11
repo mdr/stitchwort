@@ -7,9 +7,9 @@
 
 namespace Aoc.Year2024.Day20.Proofs
 import Aoc.Year2024.Day20 (..)
-import Aoc.Common (Direction, Position, directions)
+import Aoc.Common (Position)
 import Aoc.Year2024.Day20.Spec (..)
-import Std (And, Bool, Eq, Exists, Iff, List, Map, Nat, Option, Set, Void)
+import Std (And, Bool, Eq, Exists, List, Map, Nat, Option, Set, Void)
 
 --| The cheats from `start` that the program counts.
 def countedFrom (fromStart toEnd: Map Position Nat) (honest length threshold: Nat) (start: Position): List Cheat :=

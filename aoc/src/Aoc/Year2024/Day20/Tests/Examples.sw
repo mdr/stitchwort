@@ -5,9 +5,9 @@
 
 namespace Aoc.Year2024.Day20.Tests
 import Aoc.Year2024.Day20 (..)
-import Aoc.Common (Direction, Position, directions)
+import Aoc.Common (Direction, Position)
 import Aoc.Year2024.Day20.Spec (race)
-import Std (Bool, Fail, List, Map, Nat, Option, Result, Set, Text)
+import Std (Fail, Nat, Option, Result, Text)
 
 def example: Text := """
   ###############

@@ -6,7 +6,7 @@
 namespace Aoc.Year2024.Day24.Proofs
 import Aoc.Year2024.Day24 (..)
 import Aoc.Year2024.Day24.Spec (..)
-import Std (Bool, DecEq, Eq, Exists, List, Nat, Option, Text, Void)
+import Std (Bool, Eq, Exists, List, Nat, Option, Text, Void)
 
 --| Gates that pass `isAdder` add, and each wire is the output of at most
 --| one of them.

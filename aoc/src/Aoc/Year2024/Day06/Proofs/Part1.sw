@@ -4,9 +4,9 @@
 
 namespace Aoc.Year2024.Day06.Proofs
 import Aoc.Year2024.Day06 (..)
-import Aoc.Common (Direction, Position)
+import Aoc.Common (Position)
 import Aoc.Year2024.Day06.Spec (..)
-import Std (Eq, List, Nat, Not, Option, Set, Void)
+import Std (Eq, Nat, Option, Set, Void)
 
 --| Off the map, there is no route.
 theorem routeNone ∀ (lab: Lab) (steps: Nat): route lab None steps = [] := match steps with
