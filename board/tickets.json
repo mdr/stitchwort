@@ -52907,7 +52907,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "From SW-6556 (11 Dec 2026).\n\nLane started 19:49 11 Dec on Sonnet. Expected: 40 min.",
+      "body": "From SW-6556 (11 Dec 2026).\n\nLane started 19:49 11 Dec on Sonnet. Expected: 40 min.\n\nOpus review 11 Dec (docs/reviews/SW-6562-array-copy-review.md): merge with one fix: F1 dependent-field types (MkBox (t: Type) (v: t)) judged to hold nothing, undercharging time and silencing the warning; runtime copies by refcount so results are never wrong. Sent back to the lane.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
