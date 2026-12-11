@@ -52555,15 +52555,15 @@
     {
       "id": 6544,
       "title": "lint --fix formats every declaration a fix touches even if it was unformatted before, mixing unrelated formatting into the fix's diff; apply SW-6538's 'only if formatted before' rule to declarations too",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6544",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6538 (11 Dec 2026).",
+      "body": "From SW-6538 (11 Dec 2026).\n\nLane started 16:50 11 Dec on Sonnet. Expected: 25 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
