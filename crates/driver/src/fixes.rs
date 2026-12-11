@@ -451,6 +451,59 @@ fn lint_edits(
     }
 }
 
+/// The byte range of each item of the `arithmetic [...]` list in `written`,
+/// whose last byte before `omega_end` is the closing `]`. An expression's
+/// span leaves out the brackets round its last (or only) argument, and
+/// round a parenthesised item, so each range is widened to the list's
+/// commas and brackets: it starts after the `[` or `,` before it and ends
+/// before the `,` or `]` after it. None if the text doesn't fit.
+fn arithmetic_item_ranges(
+    written: &str,
+    facts: &[stitchwort_syntax::ast::Expr],
+    omega_end: usize,
+) -> Option<Vec<(usize, usize)>> {
+    let close = written.get(..omega_end)?.trim_end().len().checked_sub(1)?;
+    if written.as_bytes().get(close) != Some(&b']') {
+        return None;
+    }
+    let starts: Vec<usize> = facts.iter().map(|f| f.span().start as usize).collect();
+    let mut ranges = Vec::new();
+    for (i, &start) in starts.iter().enumerate() {
+        let mut from = start;
+        // Back over the `(` the item's span leaves out, to the `[` or `,`.
+        loop {
+            let before = written.get(..from)?.trim_end();
+            match before.as_bytes().last()? {
+                b'[' | b',' => break,
+                b'(' => from = before.len() - 1,
+                _ => return None,
+            }
+        }
+        // The item ends before the `,` that precedes the next item (past
+        // any `(` its span leaves out), or before the list's `]`.
+        let limit = match starts.get(i + 1) {
+            Some(&next) => {
+                let mut n = next;
+                loop {
+                    let before = written.get(..n)?.trim_end();
+                    match before.as_bytes().last()? {
+                        b',' => break before.len() - 1,
+                        b'(' => n = before.len() - 1,
+                        _ => return None,
+                    }
+                }
+            }
+            None => close,
+        };
+        let end = written.get(..limit)?.trim_end().len();
+        if end <= from {
+            return None;
+        }
+        ranges.push((from, end));
+    }
+    Some(ranges)
+}
+
 /// The edit for `L-ARITHMETIC-REDUNDANT` on the `arithmetic [...]` at
 /// `from..to`, `data` being the positions of the items to drop (`0 2`): they
 /// go, and a list left empty goes with its brackets, leaving `arithmetic`.
@@ -475,10 +528,10 @@ fn arithmetic_redundant(text: &str, from: usize, to: usize, data: &str) -> Optio
     if dropped.is_empty() || dropped.iter().any(|&i| i >= facts.len()) {
         return None;
     }
-    let spans: Vec<stitchwort_syntax::Span> = facts.iter().map(Expr::span).collect();
+    let spans = arithmetic_item_ranges(&written, facts, omega.end as usize)?;
     let kept: Vec<&str> = (spans.iter().enumerate())
         .filter(|(i, _)| !dropped.contains(i))
-        .map(|(_, f)| written.get(f.start as usize..f.end as usize))
+        .map(|(_, f)| written.get(f.0..f.1))
         .collect::<Option<_>>()?;
     let (start, end, new_text) = if kept.is_empty() {
         let keyword = omega.start as usize + "arithmetic".len();
@@ -490,11 +543,7 @@ fn arithmetic_redundant(text: &str, from: usize, to: usize, data: &str) -> Optio
         }
         (keyword, omega.end as usize, String::new())
     } else {
-        (
-            spans.first()?.start as usize,
-            spans.last()?.end as usize,
-            kept.join(", "),
-        )
+        (spans.first()?.0, spans.last()?.1, kept.join(", "))
     };
     Some(vec![Edit {
         range: span(text, from + start - column, from + end - column),
@@ -2904,6 +2953,34 @@ mod tests {
         assert_eq!(
             applied_at_word(text, MATCH_TOTAL, "some"),
             "def a := [for (x, y) in xs => x]\n"
+        );
+    }
+
+    /// `arithmetic_redundant` on the `arithmetic [...]` in `text`, dropping
+    /// the items at `data`, applied.
+    fn arithmetic_dropped(text: &str, data: &str) -> String {
+        let from = text.find("arithmetic [").unwrap();
+        let to = text.rfind(']').unwrap() + 1;
+        let edits = arithmetic_redundant(text, from, to, data).unwrap();
+        let mut out = text.to_string();
+        for edit in edits.iter().rev() {
+            let (a, b) = (
+                offset_at(text, edit.range[0], edit.range[1]),
+                offset_at(text, edit.range[2], edit.range[3]),
+            );
+            out.replace_range(a..b, &edit.new_text);
+        }
+        out
+    }
+
+    #[test]
+    fn the_arithmetic_redundant_fix_keeps_applications_and_parenthesised_items() {
+        let text = "theorem t :=\n  match xs with\n    | [x] =>\n      let ih := f\n      arithmetic [ih, positive x (Inl byComputing), List.sumByCons rest x f]\n";
+        assert_eq!(arithmetic_dropped(text, "0"), text.replace("[ih, ", "["));
+        let text = "theorem t := Void.impossible (arithmetic [high, h, Nat.leMulRight (Succ q) k b (arithmetic), (algebra: b * k = k * b)])\n";
+        assert_eq!(
+            arithmetic_dropped(text, "0 1"),
+            text.replace("[high, h, ", "[")
         );
     }
 
