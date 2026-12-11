@@ -1,0 +1,75 @@
+--- a/aoc/src/Aoc/Common/Constraints.sw
++++ b/aoc/src/Aoc/Common/Constraints.sw
+@@ -93,23 +93,29 @@
+ 
+ --| `None` while the variable has no finite candidates.
+ def Store.candidates [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (variable: v): Option (Set d) :=
+-  match store.domains.get variable, store.values variable with
+-    | Some (Within candidates), _ => Some candidates
+-    | Some (Excluding removed), Among all => Some (all.difference removed)
+-    | None, Among all => Some all
+-    | _, Unrestricted => None
++  match store.domains.get variable with
++    | Some (Within candidates) => Some candidates
++    | other =>
++      match other, store.values variable with
++        | Some (Excluding removed), Among all => Some (all.difference removed)
++        | None, Among all => Some all
++        | _, _ => None
+ 
+ --| `None` while the variable has no finite candidates.
+ def Store.count [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (variable: v): Option Nat :=
+-  match store.domains.get variable, store.values variable with
+-    | Some (Within candidates), _ => Some candidates.size
+-    | Some (Excluding removed), Among all => Some (all.size - removed.size)
+-    | None, Among all => Some all.size
+-    | _, Unrestricted => None
++  match store.domains.get variable with
++    | Some (Within candidates) => Some candidates.size
++    | other =>
++      match other, store.values variable with
++        | Some (Excluding removed), Among all => Some (all.size - removed.size)
++        | None, Among all => Some all.size
++        | _, _ => None
+ 
+ --| The variable's value, once it has a single candidate.
+ def Store.value [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (variable: v): Option d :=
+-  if store.count variable == Some 1 then (store.candidates variable).flatMap (.min) else None
++  match store.domains.get variable with
++    | Some (Within candidates) => if candidates.size == 1 then candidates.min else None
++    | _ => if store.count variable == Some 1 then (store.candidates variable).flatMap (.min) else None
+ 
+ --| Whether the variable may still take `value`: what "an assignment within the store" means.
+ def Store.allows [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (variable: v) (value: d): Bool :=
+@@ -175,7 +181,10 @@
+   {
+     values = problem.values,
+     variables,
+-    domains = Map.empty,
++    domains = variables.toList.filterMap (variable =>
++      match problem.values variable with
++        | Among candidates => Some (variable, Within candidates)
++        | Unrestricted => None) |> .toMap,
+     unbounded = declared.count (matches | Unrestricted),
+     size = declared.foldLeft 0 (total values =>
+       match values with
+@@ -398,7 +407,9 @@
+ def Propagation.Network.everything [auto ordV: Ord v] [auto ordD: Ord d] (network: Propagation.Network v d):
+     Propagation.Agenda v :=
+   network.watchers.foldLeft { queue = Set.empty, changed = Map.empty } (agenda variable watchers =>
+-    watchers.foldLeft agenda (acc watcher => acc.add watcher.key (Set.singleton variable)))
++    watchers.foldLeft agenda (acc watcher => match watcher.wake with
++      | WhenNarrowed => { acc | queue = acc.queue.insert watcher.key }
++      | WhenSettled => acc.add watcher.key (Set.singleton variable)))
+ 
+ --| `agenda` with the propagators `variable`'s change in `store` wakes.
+ def Propagation.Network.wake [auto ordV: Ord v] [auto ordD: Ord d] (network: Propagation.Network v d) (store: Store v d)
+@@ -408,7 +419,7 @@
+   (network.watchers.get variable).getOrElse []
+     |> .foldLeft agenda (acc watcher =>
+       match watcher.wake with
+-        | WhenNarrowed => acc.add watcher.key (Set.singleton variable)
++        | WhenNarrowed => { acc | queue = acc.queue.insert watcher.key }
+         | WhenSettled => if settled then acc.add watcher.key (Set.singleton variable) else acc)
+ 
+ --| Runs the propagators on the agenda, narrowest first, each told what changed, until none is
