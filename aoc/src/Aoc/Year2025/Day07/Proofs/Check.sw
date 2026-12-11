@@ -12,7 +12,7 @@ import Std (Eq, List, Option, Result, Text)
 --| The accepted manifold, or a fallback for a rejection.
 def acceptedOr (fallback: Option Manifold): Result Manifold Text → Option Manifold
   | Ok manifold => Some manifold
-  | Err message => fallback
+  | Err _ => fallback
 
 theorem acceptedOrCheck ∀ (lines: List Text):
     acceptedOr (parseManifoldOption lines) (checkManifold lines) = parseManifoldOption lines :=

@@ -47,9 +47,9 @@ def reach: List (Vec Bool w) → Nat → Nat → Nat → Bool
 
 --| There is a splitter in row k, column d of `ls`.
 def splitterIn: List (Vec Bool w) → Nat → Nat → Bool
-  | [], k, d => False
-  | [row, ..rest], Zero, d => splitterAt row d
-  | [row, ..rest], Succ k, d => splitterIn rest k d
+  | [], _, _ => False
+  | [row, .._], Zero, d => splitterAt row d
+  | [_, ..rest], Succ k, d => splitterIn rest k d
 
 --| Putting a splitter that isn't the one looked for in front of every
 --| timeline changes nothing.
