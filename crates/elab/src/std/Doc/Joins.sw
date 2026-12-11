@@ -171,7 +171,7 @@ def Doc.Proofs.OptionsJoin (follows: Text → Text → Prop) (options: List Doc)
 
 --| The work list, from `edge` to the end.
 def Doc.Proofs.StackJoins (follows: Text → Text → Prop) (stack: List Cmd) (edge: Edge): Prop := match stack with
-  | [] => True
+  | [] => Unit
   | [Print _ _ doc, ..rest] => Joins follows doc edge (after => StackJoins follows rest after)
   | [FillSep _ item, ..rest] =>
     SepJoins follows edge (middle => Joins follows item middle (after => StackJoins follows rest after))
@@ -1353,12 +1353,7 @@ theorem Doc.Proofs.printedJoins ∀ (follows: Text → Text → Prop) (holds: Te
       ran
       (runIsReading (Printer.start width) fuel fuel [Print 0 Break doc])
       (startSound follows width)
-      (joinsWeaker follows doc
-        (Plain None)
-        (after => Unit)
-        (after => StackJoins follows [] after)
-        (after _ => byComputing)
-        joins)
+      joins
   match flushWritten ran with
     | (written, _) =>
       let flushed: Every holds ran.flushSuffixes.written := rewrite written then read
