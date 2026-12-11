@@ -649,10 +649,9 @@ theorem startPasses ∀ (kinds: Text → Tok) (before: Bool) (first: Text):
   passesStart kinds
     (Ready kinds before first)
     (Gapped before)
-    (touching ready =>
-      match touching, ready with
-        | None, waits => waits
-        | Some word, waits => waits)
+    (match
+      | None, waits => waits
+      | Some word, waits => waits)
     byComputing
 
 theorem startHerePasses ∀ (kinds: Text → Tok) (before: Bool) (first: Text):
@@ -660,10 +659,9 @@ theorem startHerePasses ∀ (kinds: Text → Tok) (before: Bool) (first: Text):
   passesStartHere kinds
     (Ready kinds before first)
     (Gapped before)
-    (touching ready =>
-      match touching, ready with
-        | None, waits => waits
-        | Some word, waits => waits)
+    (match
+      | None, waits => waits
+      | Some word, waits => waits)
     byComputing
 
 -- A token's leaf.
@@ -962,13 +960,12 @@ theorem openingPasses ∀ (kinds: Text → Tok) (word: Word) (around: Around) (c
                   (flag => rewrite notCloser at flag then flag)
                   edge
                   left))
-              (allTo (trailingPasses kinds False after token (trailing => byComputing)) (edge left =>
-                match edge, left with
-                  | Plain (Some last), same => rewrite same then free
-                  | Waiting (Some last), (same, waits) =>
-                    (rewrite Bool.orFalse word.trails at waits then waits, rewrite same then token)
-                  | Plain None, never => (Bool.falseNotTrue never).impossible
-                  | Waiting None, never => (Bool.falseNotTrue never).impossible)))))
+              (allTo (trailingPasses kinds False after token (trailing => byComputing)) (match
+                | Plain (Some last), same => rewrite same then free
+                | Waiting (Some last), (same, waits) =>
+                  (rewrite Bool.orFalse word.trails at waits then waits, rewrite same then token)
+                | Plain None, never => (Bool.falseNotTrue never).impossible
+                | Waiting None, never => (Bool.falseNotTrue never).impossible)))))
 
 -- Framing, and the elements of the slice.
 

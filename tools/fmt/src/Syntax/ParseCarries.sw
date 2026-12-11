@@ -238,10 +238,9 @@ theorem itemWordsAfterComma ∀ (comma: Item) (rest: List Item)
 -- Brackets.
 
 theorem readsTupleClose ∀ (modes: Modes): Parse.ReadsIn GoodItems (() => tupleClose modes) (OneOf RParen) :=
-  readsAfter0 (reads0At modes Colon) (annotated =>
-    match annotated with
-      | True => Parse.readsFatal
-      | False => readsExpect modes RParen _)
+  readsAfter0 (reads0At modes Colon) (match
+    | True => Parse.readsFatal
+    | False => readsExpect modes RParen _)
 
 theorem readsTupleEnds ∀ (inner: Modes) (count: Nat): Reads0 (() => tupleEnds inner count) :=
   Parse.reads0Then (reads0At inner RParen) (found => Parse.reads0Done _)

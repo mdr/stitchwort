@@ -64,9 +64,7 @@ def KeptTree (read: List Item) (expr: Expr): Prop :=
 
 --| A goal that starts a full expression: `expr` and `expr_inline`, the levels whose parser reaches `exprPlain` and so
 --| tests for an implicit binder.
-def Goal.full (goal: Goal): Bool := match goal.level with
-  | LevelFull | LevelInline => True
-  | _ => False
+def Goal.full (goal: Goal): Bool := goal.level |> matches | LevelFull | LevelInline
 
 --| `KeptTree`, and a tree of the grammar placed as a full expression's (`Syntax.AutoPlaced.Expr.autoPlaced`: no list at
 --| its start starts with an `auto` call).
@@ -827,20 +825,17 @@ theorem readsKeptParenAtom ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
 theorem readsListItem ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: NestedKept self):
     Parse.ReadsIn GoodItems (() => listItem self modes) KeptFull :=
-  readsAfter0 (reads0At modes DotDot) (spread =>
-    match spread with
-      | True => Parse.readsThen givesBump (r1 dots _ =>
-        readsAfter0
-          (Parse.reads0Then (reads0At modes Comma) (comma =>
-            match comma with
-              | True => Parse.reads0Done True
-              | False => reads0At modes RBracket))
-          (empty =>
-            match empty with
-              | True => Parse.readsFatal
-              | False => Parse.readsThen (nested { modes, level = LevelFull }) (r2 value _ =>
-                Parse.readsDone _ (keptFullOut _ byComputing))))
-      | False => nested { modes, level = LevelFull })
+  readsAfter0 (reads0At modes DotDot) (match
+    | True => Parse.readsThen givesBump (r1 dots _ =>
+      readsAfter0
+        (Parse.reads0Then (reads0At modes Comma) (match
+          | True => Parse.reads0Done True
+          | False => reads0At modes RBracket))
+        (match
+          | True => Parse.readsFatal
+          | False => Parse.readsThen (nested { modes, level = LevelFull }) (r2 value _ =>
+            Parse.readsDone _ (keptFullOut _ byComputing))))
+    | False => nested { modes, level = LevelFull })
 
 theorem readsListItemsEnd ∀ (self: Goal → {Parse Item} Expr) (inner: Modes) (open: Item) (inside: List Item)
     (items: List Expr) (trailing: Bool)
@@ -1072,10 +1067,9 @@ theorem readsArgument ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
       | False =>
         readsAfter0
           [p := () => modes.at Upper && isSome LBrace (modes.peekAt 1)]
-          (Parse.reads0Then (reads0At modes Upper) (upper =>
-            match upper with
-              | True => Parse.reads0Then (reads0PeekAt modes 1) (found => Parse.reads0Done _)
-              | False => Parse.reads0Done False))
+          (Parse.reads0Then (reads0At modes Upper) (match
+            | True => Parse.reads0Then (reads0PeekAt modes 1) (found => Parse.reads0Done _)
+            | False => Parse.reads0Done False))
           (brace => readsArgumentBrace self modes nested outside brace))
 
 theorem readsArguments ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
@@ -1085,11 +1079,10 @@ theorem readsArguments ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
   Parse.readsWeaken
     (Parse.readsLoop _
       (Parse.Maybe KeptTree)
-      (readsAfter0 (reads0StartsAtom modes) (starts =>
-        match starts with
-          | True => Parse.readsThen (readsArgument self modes nested outside) (read value kept =>
-            Parse.readsDone (Some value) (rewrite List.appendNil read then kept))
-          | False => Parse.readsDone None byComputing)))
+      (readsAfter0 (reads0StartsAtom modes) (match
+        | True => Parse.readsThen (readsArgument self modes nested outside) (read value kept =>
+          Parse.readsDone (Some value) (rewrite List.appendNil read then kept))
+        | False => Parse.readsDone None byComputing)))
     (read values rounds => roundsKept rounds)
 
 theorem readsAppliedTo ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)

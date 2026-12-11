@@ -90,9 +90,8 @@ test "cases alone is a word; with then, a node" :=
     | _, _ => False
 
 --| A `cases`'s names, if the expression is a `Cases`.
-def casesNames: Option Expr → Option (List Text)
-  | Some (Cases _ targets _) => Some (targets.map (word => word.text))
-  | _ => None
+def casesNames: Option Expr → Option (List Text) := match some
+  | Some (Cases _ targets _) => targets.map (word => word.text)
 
 test "cases takes the names after it on its line, each later one after a comma, with or without then" :=
   casesNames (bodyOf "theorem t: P := cases a, b then rfl") == Some ["a", "b"]

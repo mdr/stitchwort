@@ -1201,9 +1201,7 @@ theorem notesHangBroken ∀ (kinds: Text → Tok) (note: Note) (rest: List Note)
   laterNotesHang kinds [note, ..rest] indent column hang comments
 
 --| Whether the place is a line start that needn't follow a line break, where a `Blank` may print nothing.
-def plainStart: Place → Bool
-  | AtStart _ _ => True
-  | _ => False
+def plainStart: Place → Bool := matches | AtStart _ _
 
 --| Where a token with own-line comments above it starts its line: right after a line break if it is entered there,
 --| else on the comment break `LineStart` makes. It is never entered at a plain line start, where a blank line kept

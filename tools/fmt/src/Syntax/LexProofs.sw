@@ -1058,10 +1058,9 @@ theorem runsFromWordKind ∀ (state: Parse.State Char) (first: Char) (others res
           byComputing
           (Parse.runsBind
             (() => qualified (state.at.left + 1) (first.isAsciiUppercase) None)
-            (found =>
-              match found with
-                | Some lastUpper => if lastUpper then Upper else Lower
-                | None => wordKind False (Text.fromList read))
+            (match
+              | Some lastUpper => if lastUpper then Upper else Lower
+              | None => wordKind False (Text.fromList read))
             []
             []
             []
@@ -1322,10 +1321,9 @@ theorem runsFromWordQualified ∀ (state: Parse.State Char) (first: Char) (other
               (List.appendNil (qualChars comps)).flipped
               (Parse.runsBind
                 (() => qualified (state.at.left + 1) (first.isAsciiUppercase) None)
-                (found =>
-                  match found with
-                    | Some lastUpper => if lastUpper then Upper else Lower
-                    | None => wordKind False (Text.fromList [first, ..others]))
+                (match
+                  | Some lastUpper => if lastUpper then Upper else Lower
+                  | None => wordKind False (Text.fromList [first, ..others]))
                 (qualChars comps)
                 []
                 (qualChars comps)

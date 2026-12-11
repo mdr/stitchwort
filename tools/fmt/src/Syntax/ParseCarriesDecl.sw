@@ -127,11 +127,10 @@ theorem readsAtLoopFirst ∀ (step: () → {Parse Item} Option a) (spec first: L
 theorem givesParamStep ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self):
     Parse.Gives GoodItems (() => headerParamStep self modes (modes.at Colon)) (Parse.Perhaps (group => True)) :=
-  Parse.givesAfter0 (reads0At modes Colon) (atColon =>
-    match atColon with
-      | True => Parse.givesDone byComputing
-      | False =>
-        Parse.givesThen (givesHeaderGroup self modes nested GroupParam None) (group _ => Parse.givesDone byComputing))
+  Parse.givesAfter0 (reads0At modes Colon) (match
+    | True => Parse.givesDone byComputing
+    | False =>
+      Parse.givesThen (givesHeaderGroup self modes nested GroupParam None) (group _ => Parse.givesDone byComputing))
 
 --| A parameter round stops at a `:`, reading nothing.
 theorem readsAtParamStep ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
@@ -253,10 +252,9 @@ theorem readsUpperQualified ∀ (modes: Modes) (what: Text):
           (item, single, same, rewrite DecEq.sound took)))
 
 theorem readsDefinitionName ∀ (modes: Modes): Parse.ReadsIn GoodItems (() => definitionName modes) NameRead :=
-  readsAfter0 (reads0At modes Upper) (upper =>
-    match upper with
-      | True => readsUpperQualified modes "a name"
-      | False => readsLowerQualified modes "a name")
+  readsAfter0 (reads0At modes Upper) (match
+    | True => readsUpperQualified modes "a name"
+    | False => readsLowerQualified modes "a name")
 
 -- The parts of a header that are absent in slice 1 read nothing.
 
@@ -277,43 +275,40 @@ theorem readsForallBump ∀ (modes: Modes):
 
 theorem readsForallPart ∀ (modes: Modes) (kind: DefKind):
     Parse.ReadsIn GoodItems (() => forallPart modes kind) (read found => found = None → read = []) :=
-  readsAfter0 (reads0At modes KwForall) (found =>
-    match found with
-      | True =>
-        match kind != DefTheorem with
-          | True => Parse.readsFatal
-          | False => readsForallBump modes
-      | False => Parse.readsDone _ (equal => byComputing))
+  readsAfter0 (reads0At modes KwForall) (match
+    | True =>
+      match kind != DefTheorem with
+        | True => Parse.readsFatal
+        | False => readsForallBump modes
+    | False => Parse.readsDone _ (equal => byComputing))
 
 theorem readsDecreasingPart ∀ (self: Goal → {Parse Item} Expr) (modes headerModes: Modes) (isInstance: Bool)
     (nested: Nested self):
     Parse.ReadsIn GoodItems (() => decreasingPart self modes headerModes isInstance) (read found =>
       found = None → read = []) :=
-  readsAfter0 (reads0At modes KwDecreasing) (found =>
-    match found with
-      | True =>
-        match isInstance with
-          | True => Parse.readsFatal
-          | False => Parse.readsThen givesFixedFrom (r1 keyword _ =>
-            Parse.readsThen (nested { modes = headerModes, level = LevelFull }) (r2 tail _ =>
-              Parse.readsDone _ (equal =>
-                (Bool.falseNotTrue (Eq.cong (option => option.isSome) equal).flipped).impossible)))
-      | False => Parse.readsDone _ (equal => byComputing))
+  readsAfter0 (reads0At modes KwDecreasing) (match
+    | True =>
+      match isInstance with
+        | True => Parse.readsFatal
+        | False => Parse.readsThen givesFixedFrom (r1 keyword _ =>
+          Parse.readsThen (nested { modes = headerModes, level = LevelFull }) (r2 tail _ =>
+            Parse.readsDone _ (equal =>
+              (Bool.falseNotTrue (Eq.cong (option => option.isSome) equal).flipped).impossible)))
+    | False => Parse.readsDone _ (equal => byComputing))
 
 theorem readsUnfoldingPart ∀ (modes afterDecreasing: Modes) (isInstance: Bool):
     Parse.ReadsIn GoodItems (() => unfoldingPart modes afterDecreasing isInstance) (read found =>
       found = None → read = []) :=
-  readsAfter0 (reads0At afterDecreasing KwUnfolding) (found =>
-    match found with
-      | True =>
-        match isInstance with
-          | True => Parse.readsFatal
-          | False => Parse.readsThen givesFixedFrom (r1 keyword _ =>
-            Parse.readsThen Parse.readsMark (r2 here _ =>
-              Parse.readsThen (givesUnfoldingNames (here.left + 1) afterDecreasing []) (r3 names _ =>
-                Parse.readsDone _ (equal =>
-                  (Bool.falseNotTrue (Eq.cong (option => option.isSome) equal).flipped).impossible))))
-      | False => Parse.readsDone _ (equal => byComputing))
+  readsAfter0 (reads0At afterDecreasing KwUnfolding) (match
+    | True =>
+      match isInstance with
+        | True => Parse.readsFatal
+        | False => Parse.readsThen givesFixedFrom (r1 keyword _ =>
+          Parse.readsThen Parse.readsMark (r2 here _ =>
+            Parse.readsThen (givesUnfoldingNames (here.left + 1) afterDecreasing []) (r3 names _ =>
+              Parse.readsDone _ (equal =>
+                (Bool.falseNotTrue (Eq.cong (option => option.isSome) equal).flipped).impossible))))
+    | False => Parse.readsDone _ (equal => byComputing))
 
 -- What the clauses leave for the body: modes, found by reading nothing.
 
@@ -739,11 +734,10 @@ theorem readsAttributesOf ∀ (modes: Modes):
     (Parse.readsLoop
       (() => attributeGroupStep modes)
       (read found => found = None → read = [])
-      (readsAfter0 (reads0At modes At) (found =>
-        match found with
-          | True => Parse.readsWeaken (readsAttributeGroupSome modes) (read result got =>
-            equal => (Bool.falseNotTrue (got equal)).impossible)
-          | False => Parse.readsDone _ (equal => byComputing))))
+      (readsAfter0 (reads0At modes At) (match
+        | True => Parse.readsWeaken (readsAttributeGroupSome modes) (read result got =>
+          equal => (Bool.falseNotTrue (got equal)).impossible)
+        | False => Parse.readsDone _ (equal => byComputing))))
     (read found rounds =>
       equal =>
         let atNone := rewrite equal at rounds

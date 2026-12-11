@@ -349,10 +349,9 @@ theorem givesArgumentAt ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     | False =>
       Parse.givesAfter0
         [p := () => modes.at Upper && isSome LBrace (modes.peekAt 1)]
-        (Parse.reads0Then (reads0At modes Upper) (upper =>
-          match upper with
-            | True => Parse.reads0Then (reads0PeekAt modes 1) (found => Parse.reads0Done _)
-            | False => Parse.reads0Done False))
+        (Parse.reads0Then (reads0At modes Upper) (match
+          | True => Parse.reads0Then (reads0PeekAt modes 1) (found => Parse.reads0Done _)
+          | False => Parse.reads0Done False))
         (brace => givesArgumentBrace self modes nested outside brace)
 
 theorem givesArgument ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
@@ -366,10 +365,9 @@ theorem givesArguments ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (outside: OutsideBraced self):
     Parse.Gives GoodItems (() => arguments self modes) (List.All ArgParsed) :=
   Parse.givesLoop
-    (Parse.givesAfter0 (reads0StartsAtom modes) (starts =>
-      match starts with
-        | True => Parse.givesThen (givesArgument self modes nested outside) (value parsed => Parse.givesDone parsed)
-        | False => Parse.givesDone byComputing))
+    (Parse.givesAfter0 (reads0StartsAtom modes) (match
+      | True => Parse.givesThen (givesArgument self modes nested outside) (value parsed => Parse.givesDone parsed)
+      | False => Parse.givesDone byComputing))
 
 --| What a call of `head` gives holds, when it holds of the call on parsed arguments.
 theorem givesAppliedTo ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
@@ -556,13 +554,12 @@ theorem peekSome ∀ (modes: Modes) (items: List Item) (item: Item) (later: List
 @[walk]
 theorem givesFailName ∀ (modes: Modes) (what: Text) [holds: a → Prop]:
     Parse.Gives GoodItems (() => modes.failName what) holds :=
-  Parse.givesAfter0 reads0Left (items =>
-    match items with
-      | [item, ..rest] =>
-        match keywordHere modes item with
-          | True => Parse.readsFatal
-          | False => givesFail modes what
-      | [] => givesFail modes what)
+  Parse.givesAfter0 reads0Left (match
+    | [item, ..rest] =>
+      match keywordHere modes item with
+        | True => Parse.readsFatal
+        | False => givesFail modes what
+    | [] => givesFail modes what)
 
 theorem wordWithinWithin ∀ (kind: Tok) (word: kind.wordWithin1 = True): kind.within1 = True := cases
 
@@ -877,10 +874,9 @@ theorem listParsed ∀ (open close: Word) (items: List Expr) (trailing: Bool)
     rewrite repeatedly [openText, closeText, shaped, lexical]
 
 theorem givesTupleClose ∀ (modes: Modes): Parse.Gives GoodItems (() => tupleClose modes) (word => word.text = ")") :=
-  Parse.givesAfter0 (reads0At modes Colon) (annotated =>
-    match annotated with
-      | True => Parse.readsFatal
-      | False => givesExpect modes RParen _ byComputing)
+  Parse.givesAfter0 (reads0At modes Colon) (match
+    | True => Parse.readsFatal
+    | False => givesExpect modes RParen _ byComputing)
 
 theorem givesParenClose ∀ (inner: Modes) (open: Word) (first: Expr)
     (openText: open.text = "(")
@@ -1028,10 +1024,9 @@ theorem givesListItemAfter ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
   match spread with
     | True => Parse.givesThen givesBump (dots _ =>
       Parse.givesAfter0
-        (Parse.reads0Then (reads0At modes Comma) (comma =>
-          match comma with
-            | True => Parse.reads0Done True
-            | False => reads0At modes RBracket))
+        (Parse.reads0Then (reads0At modes Comma) (match
+          | True => Parse.reads0Done True
+          | False => reads0At modes RBracket))
         (empty => givesListSpread self modes dots empty nested))
     | False => nested { modes, level = LevelFull }
 

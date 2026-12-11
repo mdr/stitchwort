@@ -24,16 +24,16 @@ Contents: [The pipeline](#the-pipeline) · [Source text and trees](#source-text-
 lists, calls, `-`, `!`, `¬`, binary operators and `->`, with comments and blank lines anywhere. Later slices
 (`Slice2.sw` to `Slice6a.sw`) add binders, blocks, patterns, records and more. A slice is exactly its Scope
 definitions: the grammar, the driver, its gate `within1` and the token alphabet. **Defined:** the grammar in
-`inGrammar1` (Fmt/Grammar1.sw:158), the driver in `formatWithin1` (Fmt/Driver1.sw:98), the gate in `Expr.within1`
+`inGrammar1` (Fmt/Grammar1.sw:156), the driver in `formatWithin1` (Fmt/Driver1.sw:96), the gate in `Expr.within1`
 (Fmt/Slice1.sw:37).
 
 **Grammar (`inGrammar1`).** The sources slice 1 must format: the language's own lexer and parser read them,
 every token is in slice 1's alphabet, and the tree has only slice 1's forms. It says nothing about layout or
-where comments sit. **Defined:** `inGrammar1` (Fmt/Grammar1.sw:158). The grammar is fixed; the proof makes the
+where comments sit. **Defined:** `inGrammar1` (Fmt/Grammar1.sw:156). The grammar is fixed; the proof makes the
 driver accept more, never the grammar smaller (D3687).
 
 **Driver (`formatWithin1`).** The formatter's entry point for slice 1: lex the source, refuse it if a test
-fails, parse, refuse a tree outside `within1`, tidy, print. **Defined:** `formatWithin1` (Fmt/Driver1.sw:98),
+fails, parse, refuse a tree outside `within1`, tidy, print. **Defined:** `formatWithin1` (Fmt/Driver1.sw:96),
 with the tests in `leavesWithin1` (Fmt/Driver1.sw:30).
 Example: `formatWithin1 witnessSource = Ok witnessOut` is `witnessFormats` (Fmt/TopStatements.sw:550).
 
@@ -84,7 +84,7 @@ to prove. Comments cite its rows ("the stock take's row 10", "U6") as the origin
 declaration's own printed text.
 
 **Trivia.** What surrounds a token besides spaces: own-line comments before it, blank lines before its line, and
-a comment after it on its line. **Defined:** `Trivia` (Syntax/Token.sw:294).
+a comment after it on its line. **Defined:** `Trivia` (Syntax/Token.sw:292).
 
 **Word.** The tree's token: its text and its `Comments`. The tree keeps nothing of columns, line starts or
 blank-line counts beyond a flag. **Defined:** `Word` (Syntax/Expr.sw:33), `Comments = { above, after,
@@ -115,7 +115,7 @@ in the file loses its blank line. **Defined:** `SourceFile.meaning` (Fmt/Meaning
 (Fmt/OutputStatements.sw:171).
 
 **Printed text (`printed1`).** The text the file loop prints for a tree. **Defined:** `SourceFile.printed1`
-(Fmt/Slice1.sw:289). `SourceFile.lexed` (Fmt/OutputStatements.sw:141) writes out, as leaves, what the lexer
+(Fmt/Slice1.sw:282). `SourceFile.lexed` (Fmt/OutputStatements.sw:141) writes out, as leaves, what the lexer
 will read back from it.
 
 ## Comments
@@ -148,7 +148,7 @@ starts `--`, no line break, no trailing space). **Defined:** `Decl.settled` (Fmt
 **`settledOnce`, `settledBare`.** What the driver actually parses: comment placement run once on a source
 whose last commas have been made bare (`settledWith True`). `settledOnce` and the plain `settled` agree when a
 file has no last comma, which the printer's output never has. **Defined:** `Lexed.settledOnce`
-(Syntax/Settle.sw:372), `Lexed.settledWith` (Syntax/Settle.sw:281). `settledOnceNone` (Syntax/SettleBareProofs.sw:1747).
+(Syntax/Settle.sw:372), `Lexed.settledWith` (Syntax/Settle.sw:281). `settledOnceNone` (Syntax/SettleBareProofs.sw:1745).
 
 **Homed.** A comment is homed when comment placement would leave it where it is: a closer holds a trailing
 comment only if it has own-line comments above it, or the code before it (closers aside) ends its line with a
@@ -173,7 +173,7 @@ blank-line flag, a trailing comment on the word's leaf or *owed* on to a closer 
 line, none misplaced. It is what comment placement reads on the output. `stood` is the words as printed (`calm`'s,
 minus the first `def`'s own-line comments). **Defined:** `stands` (Fmt/TriviaStatements.sw:37), `Decl.stands`
 (Fmt/TriviaStatements.sw:72), `Decl.stood` (Fmt/TriviaStatements.sw:67); proved of slice 1 by `printedStands1`
-(Fmt/StandsProofs.sw:1465).
+(Fmt/StandsProofs.sw:1466).
 
 **Owed.** In `stands`, a trailing comment of a word already passed, which the lexer hasn't yet seen because
 closers and commas follow the word on its line. `tucked` (Fmt/TriviaStatements.sw:16) says a comma or closer can
@@ -190,7 +190,7 @@ lexed comment is unreturned; the printed tree's comments must be. **Defined:** `
 there. **Defined:** `Expr.autoPlaced` (Syntax/AutoPlaced.sw:30).
 
 **Comments kept.** The formatter keeps every comment's text and the place it belongs, up to the blank lines the
-printer sets by rule. **Defined:** `CommentsKept` (Fmt/Meaning.sw:295), proved for slice 1 by
+printer sets by rule. **Defined:** `CommentsKept` (Fmt/Meaning.sw:293), proved for slice 1 by
 `slice1KeepsComments` (Fmt/CommentsKeptProof.sw:601).
 
 ## Layout and the line rule
@@ -199,12 +199,12 @@ printer sets by rule. **Defined:** `CommentsKept` (Fmt/Meaning.sw:295), proved f
 column. A leaf that starts a line is right of the block column in force; a closer that starts a line is left of
 the column its bracket's current item started at; no comma starts a line, nor the leaf after `->`; a `:` that
 starts one is right of column 0. If this fails, the output would re-parse as different statements.
-**Defined:** `hangs` (Fmt/Predicates.sw:346), the step in `HangState.step` (Fmt/Predicates.sw:314). Example: in
+**Defined:** `hangs` (Fmt/Predicates.sw:342), the step in `HangState.step` (Fmt/Predicates.sw:310). Example: in
 `def x: T := f\n  a` the `a` is right of the `:=`'s block column, so it hangs.
 
 **HangState.** What `hangs` carries while it walks the leaves: the open brackets' block columns (innermost
 first), the type's or value's column, whether the next leaf starts an item, whether it must not start a line
-(after `->`). **Defined:** `HangState` (Fmt/Predicates.sw:281).
+(after `->`). **Defined:** `HangState` (Fmt/Predicates.sw:277).
 
 **Hung.** The file-level form of Hangs: every declaration's printed leaves keep the line rule
 (`SourceFile.hung`, Fmt/OutputStatements.sw:154). "Read back over hung lines" is the parser reading such leaves
@@ -239,7 +239,7 @@ line with a comment, whether its first token's own-line comments are printed by 
 and so on. **Defined:** `Around` (Fmt/Rules.sw:62).
 
 **Hug.** A call's last argument opening downwards from the call's line (`f (` … `)`): the call document carries
-a second form, the hug. **Defined:** `Applied = { doc, hug }` (Fmt/Rules.sw:655).
+a second form, the hug. **Defined:** `Applied = { doc, hug }` (Fmt/Rules.sw:654).
 
 ## Properties of a tree
 
@@ -248,10 +248,10 @@ These are the facts a printed tree is shown to have before the layout proofs sta
 
 **Shaped.** The tree is one the parser can give: a call's head is an atom, a bracket or a negative numeral; its
 arguments atoms, brackets or signs on them; operands of an infix sit at their ladder levels (a right operand of
-a left-nesting chain one level up); a tuple has two items or more. **Defined:** `Expr.shaped` (Fmt/Predicates.sw:190).
+a left-nesting chain one level up); a tuple has two items or more. **Defined:** `Expr.shaped` (Fmt/Predicates.sw:186).
 
 **Lexical.** Each word's text lexes as exactly one token of its kind, a bracket's word is its bracket, and an
-operator's text is in the operator table. **Defined:** `Expr.lexical` (Fmt/Predicates.sw:226).
+operator's text is in the operator table. **Defined:** `Expr.lexical` (Fmt/Predicates.sw:222).
 
 **Sound.** A word's text is not layout and its comments are as comment placement leaves them (so the printer can
 write it). **Defined:** `Word.sound` (Fmt/SpellProofs.sw:212).
@@ -286,8 +286,8 @@ for a settled output (no comma ever starts a line). **Defined:** `sourcePlain1` 
 kind of token for these tests.
 
 **Call head, call argument.** Which expressions may stand as a call's head or argument, including a `-` glued
-to a numeral (`-1 n` is one atom applied). **Defined:** `Expr.callHead` (Fmt/Predicates.sw:163),
-`Expr.callArgument` (Fmt/Predicates.sw:170).
+to a numeral (`-1 n` is one atom applied). **Defined:** `Expr.callHead` (Fmt/Predicates.sw:159),
+`Expr.callArgument` (Fmt/Predicates.sw:166).
 
 ## The printer's documents
 
@@ -304,7 +304,7 @@ closers and trailing comments are of the kinds the rules write (`Marked`), and i
 before. `Follows kinds word next` is the caller's relation: `word` still lexes as itself before `next`. A
 `Passes` triple takes an edge satisfying `pre` to one satisfying `post`. **Defined:** `Doc.Proofs.Joins`
 (crates/elab/src/std/Doc/Joins.sw:125), `Follows` (Fmt/PrintLexProofs.sw:44), `Passes` (Fmt/JoinProofs.sw:265);
-proved by `printLexes1` (Fmt/JoinProofs.sw:2357).
+proved by `printLexes1` (Fmt/JoinProofs.sw:2354).
 
 **Touches, Seam.** Which printed words touch the piece before them (no space or break between). A *seam* is
 where the printer is: at a line start, after pieces on the line, or with a trailing comment waiting.
@@ -346,7 +346,7 @@ declaration group (`readsBackDecl1`, Fmt/TopReadBack.sw:54) from the over-many-l
 
 **Spelt.** An expression is *spelt* by a list of items when the items are the node's tokens in order, each
 carrying the node's word, a comma between two bracket items and none after the last. It links the tree to
-what the parser reads. **Defined:** `Spelt` (Syntax/ReadBackLine.sw:154), `SlotMatch` (Fmt/SpeltSlots.sw:41).
+what the parser reads. **Defined:** `Spelt` (Syntax/ReadBackLine.sw:147), `SlotMatch` (Fmt/SpeltSlots.sw:41).
 Not the same as `Spells` (a document's words).
 
 **Group.** One declaration's leaves, as the file-level parser splits them. **Defined:** `PrintedGroup`

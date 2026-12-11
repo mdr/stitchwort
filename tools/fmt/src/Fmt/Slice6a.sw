@@ -209,6 +209,7 @@ def tailWithin6a: Option (Word, Pattern) → Bool
   | Some (dots, rest) => !dots.noted && !dots.trails && rest.tailStart && rest.within6a
 
 --| A record pattern with a field or a `..` (Rust copies the gap of `{}`).
+@[allow "matches"] -- the `matches` form is not convertible, and the termination proof of the mutually recursive `within` walk needs the `match`
 def FieldsPattern.within6a (fields: FieldsPattern): Bool := match fields with
   | { fields = items, rest, trailingComma = False, .. } =>
     (!items.isEmpty || rest.isSome) && fieldPatternsWithin6a items
@@ -226,6 +227,7 @@ def paramsWithin6a: List Param → Bool
   | [Grouped group, ..rest] => groupWithin6a GroupLambda group && paramsWithin6a rest
   | [_, ..rest] => False
 
+@[allow "matches"] -- the `matches` form is not convertible, and the termination proof of the mutually recursive `within` walk needs the `match`
 def groupWithin6a (kind: GroupKind) (group: Syntax.Group): Bool := match group with
   | { attributes = [], auto = None, colon = Some _, annotation = Some annotation, default = None, .. } =>
     group.kind == kind && !group.names.isEmpty && annotation.inline6a
@@ -236,18 +238,19 @@ def resultWithin6a: Expr → Bool
   | result => result.inline6a
 
 --| As `within4c`.
-def Header.within6a (header: Header): Bool := match header with
-  | {
-      exportKeyword = None,
-      opaqueKeyword = None,
-      kind,
-      params,
-      result,
-      decreasingClause = None,
-      unfoldingClause = None,
-      ..
-    } => kind != DefInstance && params.all (groupWithin6a GroupParam) && resultWithin6a result
-  | _ => False
+def Header.within6a (header: Header): Bool :=
+  header
+    |> matches
+      | {
+          exportKeyword = None,
+          opaqueKeyword = None,
+          kind,
+          params,
+          result,
+          decreasingClause = None,
+          unfoldingClause = None,
+          ..
+        } => kind != DefInstance && params.all (groupWithin6a GroupParam) && resultWithin6a result
 
 --| A definition with a body or arms, a namespace line, an import, or a
 --| test.

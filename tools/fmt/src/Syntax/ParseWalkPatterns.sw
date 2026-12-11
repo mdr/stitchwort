@@ -103,7 +103,7 @@ theorem givesFieldPatternNext ∀ (more: Nat) (pself: PatternGoal → {Parse Ite
 
 theorem givesFieldsPatternEnd ∀ (inner: Modes) (open: Word) (read: (List FieldPattern, Bool, Option Word)):
     Parse.Gives GoodItems (() => fieldsPatternEnd inner open read) (found => True) :=
-  byWalking [givesExpectAny]
+  byWalking []
 
 theorem givesFieldsPattern ∀ (pself: PatternGoal → {Parse Item} Pattern) (modes: Modes)
     (nested: PatternNested pself):

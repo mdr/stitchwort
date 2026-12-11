@@ -29,9 +29,7 @@ import Fmt.TreeJoinProofs (
 -- The class.
 
 --| A token with no comments and no blank line kept above it.
-def Word.quiet (word: Word): Bool := match word.comments with
-  | { above = [], after = None, blankBefore = False } => True
-  | _ => False
+def Word.quiet (word: Word): Bool := word.comments |> matches | { above = [], after = None, blankBefore = False }
 
 --| An expression whose every token is quiet, and whose calls each have an argument, as every call the parser reads
 --| does.
@@ -186,9 +184,7 @@ theorem opensNoArms ∀ (expr: Expr) (level: Option Nat) (within: expr.within1 =
 -- Comments above the first token.
 
 --| A token with no comment after it and no blank line kept above it; it may have own-line comments above it.
-def Word.lead (word: Word): Bool := match word.comments with
-  | { above = _, after = None, blankBefore = False } => True
-  | _ => False
+def Word.lead (word: Word): Bool := word.comments |> matches | { above = _, after = None, blankBefore = False }
 
 --| An expression quiet but for own-line comments above its first token (`Expr.lead`), as a declaration's type or
 --| value may have them.

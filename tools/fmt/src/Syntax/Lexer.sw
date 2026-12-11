@@ -243,6 +243,7 @@ def exponentFrom (at: Parse.Mark Char): {Parse Char} Bool := match exponentSkip 
   | None => False
 
 --| Whether a `.` and a digit come next: the fraction of a number.
+@[allow "matches"] -- the `x |> matches |` form is not convertible to this `match`, which the lexer proofs unfold
 def fractionAhead (input: List Char): Bool := match input with
   | ['.', next, .._] => next.isAsciiDigit
   | _ => False

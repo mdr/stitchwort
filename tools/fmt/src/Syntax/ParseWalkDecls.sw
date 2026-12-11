@@ -62,34 +62,31 @@ theorem definitionOk ∀ (attributes: List Attributes) (header: Header) (body: D
 theorem givesDefinition ∀ (modes: Modes) (attributes: List Attributes) (exportKeyword opaqueKeyword: Option Comments)
     (nested: Nested expressionAt) (outside: Outside expressionAt):
     Parse.Gives GoodItems (() => definition modes attributes exportKeyword opaqueKeyword) DeclOk :=
-  Parse.givesThen
-    (givesDefinitionParts expressionAt modes exportKeyword opaqueKeyword None nested outside.below)
-    (parts ok => match parts, ok with | (header, body), ok => Parse.givesDone (definitionOk attributes header body ok))
+  Parse.givesThen (givesDefinitionParts expressionAt modes exportKeyword opaqueKeyword None nested outside.below) (match
+    | (header, body), ok => Parse.givesDone (definitionOk attributes header body ok))
 
 theorem givesDeclarationBody ∀ (modes: Modes) (attributes: List Attributes) (nested: Nested expressionAt)
     (outside: Outside expressionAt) (frame: Frame expressionAt):
     Parse.Gives GoodItems (() => declarationBody modes attributes) DeclOk :=
-  Parse.givesAfter0 (reads0Peek modes) (seen =>
-    match seen with
-      | Some kind =>
-        match isDef: kind == KwDef || kind == KwTheorem with
-          | True => givesDefinition modes attributes None None nested outside
-          | False => Parse.givesWeaken (frame.others modes attributes (Some kind)) (decl out => declOut out)
-      | None => Parse.givesWeaken (frame.others modes attributes None) (decl out => declOut out))
+  Parse.givesAfter0 (reads0Peek modes) (match
+    | Some kind =>
+      match isDef: kind == KwDef || kind == KwTheorem with
+        | True => givesDefinition modes attributes None None nested outside
+        | False => Parse.givesWeaken (frame.others modes attributes (Some kind)) (decl out => declOut out)
+    | None => Parse.givesWeaken (frame.others modes attributes None) (decl out => declOut out))
 
 theorem givesDeclarationKind ∀ (seen: Seen) (modes: Modes) (attributes: List Attributes) (nested: Nested expressionAt)
     (outside: Outside expressionAt) (frame: Frame expressionAt):
     Parse.Gives GoodItems (() => declarationKind seen modes attributes modes.peek) DeclOk :=
-  Parse.givesAfter0 (reads0Peek modes) (next =>
-    match next with
-      | Some kind =>
-        match isNamespace: kind == KwNamespace with
-          | True => Parse.givesWeaken (frame.namespaces seen modes) (decl out => declOut out)
-          | False =>
-            match isImport: kind == KwImport with
-              | True => Parse.givesWeaken (frame.imports seen modes) (decl out => declOut out)
-              | False => givesDeclarationBody modes attributes nested outside frame
-      | None => givesDeclarationBody modes attributes nested outside frame)
+  Parse.givesAfter0 (reads0Peek modes) (match
+    | Some kind =>
+      match isNamespace: kind == KwNamespace with
+        | True => Parse.givesWeaken (frame.namespaces seen modes) (decl out => declOut out)
+        | False =>
+          match isImport: kind == KwImport with
+            | True => Parse.givesWeaken (frame.imports seen modes) (decl out => declOut out)
+            | False => givesDeclarationBody modes attributes nested outside frame
+    | None => givesDeclarationBody modes attributes nested outside frame)
 
 theorem givesDeclarationFinish ∀ (modes: Modes) (decl: Decl)
     (ok: DeclOk decl):

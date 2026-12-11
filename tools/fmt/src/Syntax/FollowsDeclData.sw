@@ -182,11 +182,10 @@ theorem groupNamesEmpty ∀ (group twin: Group)
 theorem followsBracketAhead ∀ (modes: Modes):
     Parse.Follows SameCode Same (() => modes.at LBracket && implicitBinderAhead (Parse.mark().left + 1) left()) (() =>
       modes.at LBracket && implicitBinderAhead (Parse.mark().left + 1) left()) :=
-  followsThenEq (followsAt modes LBracket) (here =>
-    match here with
-      | True => followsFuel (fuel => implicitBinderAhead fuel left()) (fuel => implicitBinderAhead fuel left()) (fuel =>
-        followsLook (implicitBinderAhead fuel) (implicitBinderAheadDeaf fuel))
-      | False => Parse.followsDone byComputing)
+  followsThenEq (followsAt modes LBracket) (match
+    | True => followsFuel (fuel => implicitBinderAhead fuel left()) (fuel => implicitBinderAhead fuel left()) (fuel =>
+      followsLook (implicitBinderAhead fuel) (implicitBinderAheadDeaf fuel))
+    | False => Parse.followsDone byComputing)
 
 theorem followsParenAhead ∀ (modes: Modes):
     Parse.Follows SameCode Same (() => isSome LParen modes.peek && piBinderAhead left()) (() =>
@@ -491,16 +490,14 @@ theorem annotatedAlike ∀ (expr twin: Expr)
 theorem followsTypeSynonym ∀ (rule: ExpressionRule) (modes: Modes) (name nameTwin: Word):
     Parse.Follows SameCode ExprsAlike (() => typeSynonym modes name) (() => typeSynonym modes nameTwin) :=
   Parse.followsThen (followsExpressionAt rule { modes, level = LevelFull }) (synonym synonymTwin synonyms =>
-    followsThenEq (followsAt modes Pipe) (atPipe =>
-      match atPipe with
-        | True =>
-          followsFatalAny _ (() => Syntax.fatal (ambiguousSynonym nameTwin "a sum type without its leading `|`"))
-        | False =>
-          rewrite annotatedAlike synonym synonymTwin synonyms then
-            match annotatedArgument synonymTwin with
-              | True => followsFatalAny _ (() =>
-                Syntax.fatal (ambiguousSynonym nameTwin "a constructor with named fields, without its leading `|`"))
-              | False => Parse.followsDone synonyms))
+    followsThenEq (followsAt modes Pipe) (match
+      | True => followsFatalAny _ (() => Syntax.fatal (ambiguousSynonym nameTwin "a sum type without its leading `|`"))
+      | False =>
+        rewrite annotatedAlike synonym synonymTwin synonyms then
+          match annotatedArgument synonymTwin with
+            | True => followsFatalAny _ (() =>
+              Syntax.fatal (ambiguousSynonym nameTwin "a constructor with named fields, without its leading `|`"))
+            | False => Parse.followsDone synonyms))
 
 theorem followsTypeBraced ∀ (rule: ExpressionRule) (modes: Modes) (attributes attributesTwin: List Attributes)
     (attributeses: List.All2 AttributeGroupAlike attributes attributesTwin)

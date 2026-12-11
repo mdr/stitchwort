@@ -56,6 +56,7 @@ def paramsWithin2: List Param → Bool
 
 --| `(x y: A)` or `[a: Type]`: names, a type, and nothing else (no
 --| attributes, `auto` or default).
+@[allow "matches"] -- the `matches` form is not convertible, and the termination proof of the mutually recursive `within` walk needs the `match`
 def groupWithin2 (kind: GroupKind) (group: Syntax.Group): Bool := match group with
   | { attributes = [], auto = None, colon = Some _, annotation = Some annotation, default = None, .. } =>
     group.kind == kind && !group.names.isEmpty && annotation.within2
@@ -72,18 +73,19 @@ def resultWithin2: Expr → Bool
 
 --| `def name (x: A) [b: B]: T` or `theorem name ∀ (x: A): P`: no
 --| attributes, `export`, `opaque`, `decreasing` or `unfolding`.
-def Header.within2 (header: Header): Bool := match header with
-  | {
-      exportKeyword = None,
-      opaqueKeyword = None,
-      kind,
-      params,
-      result,
-      decreasingClause = None,
-      unfoldingClause = None,
-      ..
-    } => kind != DefInstance && params.all (groupWithin2 GroupParam) && resultWithin2 result
-  | _ => False
+def Header.within2 (header: Header): Bool :=
+  header
+    |> matches
+      | {
+          exportKeyword = None,
+          opaqueKeyword = None,
+          kind,
+          params,
+          result,
+          decreasingClause = None,
+          unfoldingClause = None,
+          ..
+        } => kind != DefInstance && params.all (groupWithin2 GroupParam) && resultWithin2 result
 
 def Decl.within2: Decl → Bool
   | Definition [] header (Assigned _ value) => header.within2 && value.within2

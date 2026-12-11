@@ -176,9 +176,7 @@ theorem endsDrop ∀ (above: Token) (behind: List Leaf)
             (drEmpty x.token.kind rest)
             (endsDrop x.token rest ok).flipped).flipped
 
-def isZero (n: Nat): Bool := match n with
-  | Zero => True
-  | _ => False
+def isZero (n: Nat): Bool := n |> matches | Zero
 
 theorem drNop ∀ (above: Tok) (x: Leaf) (rest: List Leaf)
     (nop: lastPair above x rest = False):

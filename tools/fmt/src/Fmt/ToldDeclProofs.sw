@@ -1834,9 +1834,7 @@ theorem doc1Told ∀ (decl: Decl) (doc: Doc)
 -- The shape is the stood words with bare commas.
 
 --| A comma the rules write between a bracket's items: no comments, no word of the tree's.
-def isBareComma (told: Told): Bool := match told with
-  | Said text True True => text == ","
-  | _ => False
+def isBareComma (told: Told): Bool := told |> matches | Said text True True => text == ","
 
 --| The reading without its bare commas.
 def dropCommas: List Told → List Told

@@ -281,10 +281,11 @@ def nowPrinted: Option Event → List Event → List Stretch → List Event
   | Some comment, pending, stretches => (pending ++ [comment]) ++ printedOf stretches
 
 --| An entry whose event can't start a tucked stretch: a blank line, a word, or a comment that starts its line.
-def Unmoved (told: Told): Bool := match told with
-  | Gap => True
-  | Said text _ follows => !follows || !text.startsWith "--"
-  | _ => False
+def Unmoved (told: Told): Bool :=
+  told
+    |> matches
+      | Gap
+      | Said text _ follows => !follows || !text.startsWith "--"
 
 theorem blankNotComment ∀ (event: Event) (blank: event = Event.blankLine) (comment: IsComment event.word): Void :=
   Bool.falseNotTrue (rewrite blank at comment then commentStarts "\n" comment)

@@ -593,10 +593,9 @@ def itemAround (arm before: Bool) (at: Nat): Around := { before, hoisted = False
 def firstAround (bare arm before: Bool) (at: Nat): Around := { itemAround arm before at | item = !bare }
 
 --| A plain value of a list that fills its lines (D3572).
-def Expr.plainItem: Expr → Bool
+def Expr.plainItem: Expr → Bool := matches
   | Atom kind word =>
     !word.noted && (kind == Lower || kind == Num || kind == Float || kind == Str || kind == CharLit || kind == Upper)
-  | _ => False
 
 --| The parts of a tuple or list, not yet grouped (`comma_bracket_content`):
 --| a list of only plain values fills its lines, the bracket staying on the
@@ -779,17 +778,16 @@ def appFrom (id keep: Nat) (between betweenFront: Bool) (headDoc: Doc) (front: L
 
 --| A token's level among the operators that chain (`level`, S27): a broken
 --| chain puts each operator of its level at the start of a line.
-def Tok.chainLevel: Tok → Option Nat
-  | IffArrow => Some 0
-  | Arrow => Some 1
-  | OrOr => Some 2
-  | AndAnd => Some 3
-  | Equals | EqEq | NotEq | Lt | Le | Gt | Ge => Some 4
-  | PlusPlus => Some 5
-  | Plus | Minus => Some 6
-  | Star | Slash | Percent => Some 7
-  | PipeGt => Some 8
-  | _ => None
+def Tok.chainLevel: Tok → Option Nat := match some
+  | IffArrow => 0
+  | Arrow => 1
+  | OrOr => 2
+  | AndAnd => 3
+  | Equals | EqEq | NotEq | Lt | Le | Gt | Ge => 4
+  | PlusPlus => 5
+  | Plus | Minus => 6
+  | Star | Slash | Percent => 7
+  | PipeGt => 8
 
 --| An operator's level, by its spelling.
 def operatorLevel (operator: Word): Option Nat := Option.flatMap (operatorTok operator.text) Tok.chainLevel
@@ -801,9 +799,8 @@ def Expr.chainLevel: Expr → Option Nat
 
 --| Whether a node is part of the chain at `level`: a `Binary` or `Arrow`
 --| of that level (`chain_parts`).
-def Expr.inChain (expr: Expr) (level: Option Nat): Bool := match expr with
-  | Infix InfixBinary _ _ _ | Infix InfixArrow _ _ _ => level.isSome && expr.chainLevel == level
-  | _ => False
+def Expr.inChain (expr: Expr) (level: Option Nat): Bool :=
+  expr |> matches | Infix InfixBinary _ _ _ | Infix InfixArrow _ _ _ => level.isSome && expr.chainLevel == level
 
 --| An operator chain (`chain`, S27, S29): on one line if it fits,
 --| otherwise each operator of its level starting a line at 2. The nested
@@ -956,9 +953,7 @@ def displacedBody: Doc → Doc
 --| A body whose layout is measured from the header's last line: a comment
 --| after the last parameter makes the header break, since the `:` can't
 --| join the comment's line.
-def Expr.layoutBody: Expr → Bool
-  | Match _ _ _ _ | If _ _ _ _ _ _ _ | Block _ _ _ | Calc _ _ _ => True
-  | _ => False
+def Expr.layoutBody: Expr → Bool := matches | Match _ _ _ _ | If _ _ _ _ _ _ _ | Block _ _ _ | Calc _ _ _
 
 --| The last token that is no closer (`last_code`).
 def lastCode (words: List Word): Word := words.reverse.dropWhile (word => isCloserText word.text) |> .headOr Word.none
@@ -1068,9 +1063,7 @@ def premisesOf (earlier: List Text): List Syntax.Group → List Bool
         [propositionIn earlier annotation, ..premisesOf (if annotation.isSort then earlier else earlier ++ names) rest]
       | None => [False, ..premisesOf earlier rest]
 
-def Expr.isBlock: Expr → Bool
-  | Block _ _ _ => True
-  | _ => False
+def Expr.isBlock: Expr → Bool := matches | Block _ _ _
 
 --| A value's element; a lambda just before a `;` keeps its body on its
 --| line (`lambdaBoth`).
@@ -1082,9 +1075,7 @@ def valueEl (value: Expr) (around: Around) (semi: Bool): Doc := match value with
     else value.el around
   | _ => value.el around
 
-def Expr.isSort: Expr → Bool
-  | Atom TypeU _ | Atom PropU _ | Universe _ _ => True
-  | _ => False
+def Expr.isSort: Expr → Bool := matches | Atom TypeU _ | Atom PropU _ | Universe _ _
 
 --| Whether a type reads as a proposition (`is_proposition`).
 def propositionIn (earlier: List Text): Expr → Bool
@@ -1099,9 +1090,7 @@ def propositionIn (earlier: List Text): Expr → Bool
   | _ => False
 
 --| The operators whose application is a proposition.
-def Tok.relation: Tok → Bool
-  | Equals | NotEq | Lt | Le | Gt | Ge | AndAnd | OrOr | EqEq => True
-  | _ => False
+def Tok.relation: Tok → Bool := matches | Equals | NotEq | Lt | Le | Gt | Ge | AndAnd | OrOr | EqEq
 
 --| Whether a name's last part starts with a capital: `Even`, `List.Sorted`.
 def capitalised (name: Text): Bool := name.splitOn "." |> .last |> .toList |> .headOr ' ' |> .isAsciiUppercase
@@ -1131,6 +1120,7 @@ def bodyAfter (value: Expr) (assign: Word) (around: Around) (semi: Bool): (Doc, 
     (below, Choice ([Flatten (Doc.concat [Doc.text " ", doc])] ++ oneLineBelow ++ onLine ++ [below]))
 
 --| The parts of a `match` value, for its first line to stay on the `:=`'s.
+@[allow "match-some"] -- the `match some` form leaves `bodyAfter`, `matchParts` and `armLines` unprovably terminating (trial check refused it)
 def Expr.matchedParts (value: Expr) (inside: Around): Option Matched := match value with
   | Match keyword scrutinees withKeyword arms => Some (matchParts keyword scrutinees withKeyword arms inside)
   | _ => None
@@ -1146,9 +1136,7 @@ def Expr.callHug (value: Expr) (inside: Around): Option Doc := match value with
   | _ => None
 
 --| A value that opens its brackets on the `:=`'s line: a tuple, list or record.
-def Expr.opensBracket: Expr → Bool
-  | Tuple _ _ _ _ | ListOf _ _ _ _ | Record _ _ _ _ _ => True
-  | _ => False
+def Expr.opensBracket: Expr → Bool := matches | Tuple _ _ _ _ | ListOf _ _ _ _ | Record _ _ _ _ _
 
 --| A lambda's opened form, with its body below; a `calc` joins the line only when `calc` and its whole first
 --| expression fit there (flat), never one line below: one that would wrap there goes below with the calc rather
@@ -1251,9 +1239,8 @@ def Let.valueBelow (binding: Let): Bool := match binding with
 --| start a block that the `let`'s `;` ends; such a value starts below the `:=` at the indentation in force and
 --| keeps its own breaks there (`unblockedValueEl`). Other values break over comments on the `:=` line, as
 --| before (SW-3574, SW-5204, SW-5367).
-def Expr.breaksOverComment (value: Expr): Bool := match value with
-  | Binding BindsLambda _ _ _ _ | If _ None _ _ _ _ _ => value.holdsComment
-  | _ => False
+def Expr.breaksOverComment (value: Expr): Bool :=
+  value |> matches | Binding BindsLambda _ _ _ _ | If _ None _ _ _ _ _ => value.holdsComment
 
 --| An expression `let`'s value that breaks over a comment (`safe_let_value`), before its `;`: a lambda's body
 --| on the line after `=>`, and an `if`'s branches each on its keyword's line, so no line of the value starts
@@ -1492,9 +1479,7 @@ def mergeUnderscores (current: Doc): List (Doc, Pattern) → List Doc
 --| Whether a pattern may stay on its constructor's line when the others
 --| go below (`simple`): a token. Rust's `[]` pattern is no `List` node, so
 --| it is not simple, unlike the expression.
-def Pattern.simple: Pattern → Bool
-  | PatternWord _ _ => True
-  | _ => False
+def Pattern.simple: Pattern → Bool := matches | PatternWord _ _
 
 --| A constructor with an argument that is no token (`app`, with no hug: no
 --| pattern can hug): on one line if it fits, else the constructor and its
@@ -1540,9 +1525,7 @@ def patternBracket (tuple: Bool) (open: Word) (items: List Pattern) (rest: List 
     Doc.concat (if holds then parts ++ [BreakParent] else parts)
 
 --| A name or `_` with no comment above it: what a filled tuple pattern holds.
-def Pattern.plainName: Pattern → Bool
-  | PatternWord Lower word | PatternWord Underscore word => !word.noted
-  | _ => False
+def Pattern.plainName: Pattern → Bool := matches | PatternWord Lower word | PatternWord Underscore word => !word.noted
 
 --| A filled tuple pattern's cells: each item with its comma.
 def patternCells (bare arm before: Bool) (at: Nat): List Pattern → List Doc

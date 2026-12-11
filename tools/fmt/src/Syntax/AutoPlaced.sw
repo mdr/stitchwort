@@ -20,9 +20,7 @@ def Expr.autoCall: Expr → Bool
 def autoLead (full: Bool) (one: Expr): Bool := !full || !one.autoCall
 
 --| An operator whose right side is a full expression: the arrow.
-def arrowKind1: InfixKind → Bool
-  | InfixArrow => True
-  | _ => False
+def arrowKind1: InfixKind → Bool := matches | InfixArrow
 
 --| No list that starts a full expression starts with an `auto` call. `full` says whether `expr` starts one; it passes
 --| down the leftmost spine (a call's head, an operator's left side), which starts where `expr` does, and every

@@ -121,6 +121,7 @@ def invisibleName (code: Nat): Option Text := match namedInvisible code with
       Some ""
     else None
 
+@[allow "match-some"] -- `namedInvisible`'s proofs unfold its `match`, and the `x |> match some |` form is not convertible to it
 def namedInvisible (code: Nat): Option Text := match code with
   | 160 => Some "NO-BREAK SPACE"
   | 5760 => Some "OGHAM SPACE MARK"

@@ -62,11 +62,10 @@ theorem givesRuleSetOrMissing ∀ (modes: Modes) (found: Bool):
   byWalking [givesRuleSetDecl]
 
 theorem givesAfterOpaque ∀ (modes: Modes): Parse.Gives GoodItems (() => afterOpaque modes) (found => True) :=
-  Parse.givesAfter0 (reads0Peek modes) (seen =>
-    match seen with
-      | Some KwDef => Parse.givesDone byComputing
-      | Some KwTheorem | Some KwInstance | Some KwExport => Parse.readsFatal
-      | other => givesFail modes _)
+  Parse.givesAfter0 (reads0Peek modes) (match
+    | Some KwDef => Parse.givesDone byComputing
+    | Some KwTheorem | Some KwInstance | Some KwExport => Parse.readsFatal
+    | other => givesFail modes _)
 
 -- `export`, `opaque` and `instance`: definitions with a header that has a keyword slice 1 doesn't.
 
@@ -144,19 +143,15 @@ theorem definitionOut ∀ (attributes: List Attributes) (header: Header) (body: 
 theorem givesDefinitionExported ∀ (modes: Modes) (attributes: List Attributes)
     (exported: Comments) (opaqued: Option Comments):
     Parse.Gives GoodItems (() => definition modes attributes (Some exported) opaqued) DeclOut :=
-  Parse.givesThen
-    (givesDefinitionPartsAny expressionAt modes (Some exported) opaqued None givesExpressionAt)
-    (parts kept =>
-      match parts, kept with
-        | (header, body), (exportKept, opaqueKept) =>
-          Parse.givesDone (definitionOut attributes header body (headerOutOfExport header exported exportKept)))
+  Parse.givesThen (givesDefinitionPartsAny expressionAt modes (Some exported) opaqued None givesExpressionAt) (match
+    | (header, body), (exportKept, opaqueKept) =>
+      Parse.givesDone (definitionOut attributes header body (headerOutOfExport header exported exportKept)))
 
 theorem givesDefinitionOpaque ∀ (modes: Modes) (attributes: List Attributes) (opaqued: Comments):
     Parse.Gives GoodItems (() => definition modes attributes None (Some opaqued)) DeclOut :=
-  Parse.givesThen (givesDefinitionPartsAny expressionAt modes None (Some opaqued) None givesExpressionAt) (parts kept =>
-    match parts, kept with
-      | (header, body), (exportKept, opaqueKept) =>
-        Parse.givesDone (definitionOut attributes header body (headerOutOfOpaque header opaqued opaqueKept)))
+  Parse.givesThen (givesDefinitionPartsAny expressionAt modes None (Some opaqued) None givesExpressionAt) (match
+    | (header, body), (exportKept, opaqueKept) =>
+      Parse.givesDone (definitionOut attributes header body (headerOutOfOpaque header opaqued opaqueKept)))
 
 theorem givesInstanceOf ∀ (attributes: List Attributes) (parts: (Header, DefBody)):
     Parse.Gives GoodItems (() => instanceOf attributes parts) DeclOut :=
@@ -184,10 +179,9 @@ theorem givesExportAfter ∀ (modes: Modes) (attributes: List Attributes) (expor
         givesDefinitionExported modes attributes exported (Some opaqued)))
     | False =>
       Parse.givesAfter0
-        (Parse.reads0Then (reads0At modes KwDef) (atDef =>
-          match atDef with
-            | True => Parse.reads0Done True
-            | False => reads0At modes KwTheorem))
+        (Parse.reads0Then (reads0At modes KwDef) (match
+          | True => Parse.reads0Done True
+          | False => reads0At modes KwTheorem))
         (found => givesExportPlain modes attributes exported found)
 
 -- `ability`.
@@ -250,12 +244,11 @@ theorem givesDataParamBracket ∀ (modes: Modes) (word: Text) (implicit: Bool):
 
 theorem reads0ImplicitAhead ∀ (modes: Modes):
     Reads0 (() => modes.at LBracket && implicitBinderAhead (Parse.mark().left + 1) left()) :=
-  Parse.reads0Then (reads0At modes LBracket) (atBracket =>
-    match atBracket with
-      | True => Parse.reads0Then (Parse.reads0Mark (here => here)) (here =>
-        Parse.reads0Then [p := () => left()] reads0Left (items =>
-          Parse.reads0Done (implicitBinderAhead (here.left + 1) items)))
-      | False => Parse.reads0Done False)
+  Parse.reads0Then (reads0At modes LBracket) (match
+    | True => Parse.reads0Then (Parse.reads0Mark (here => here)) (here =>
+      Parse.reads0Then [p := () => left()] reads0Left (items =>
+        Parse.reads0Done (implicitBinderAhead (here.left + 1) items)))
+    | False => Parse.reads0Done False)
 
 --| A parameter group whose types are expressions: [`givesBinderGroup`] at
 --| `expressionAt`, so that a walk meets the call with a lemma that fits it
@@ -413,13 +406,12 @@ theorem givesConstructorsAt ∀ (modes: Modes) (atPipe: Bool):
 theorem givesTypeSynonym ∀ (modes: Modes) (name: Word):
     Parse.Gives GoodItems (() => typeSynonym modes name) (synonym => True) :=
   Parse.givesThen (givesSelfAny expressionAt givesExpressionAt { modes, level = LevelFull }) (synonym _ =>
-    Parse.givesAfter0 (reads0At modes Pipe) (atPipe =>
-      match atPipe with
-        | True => Parse.readsFatal
-        | False =>
-          match annotatedArgument synonym with
-            | True => Parse.readsFatal
-            | False => Parse.givesDone byComputing))
+    Parse.givesAfter0 (reads0At modes Pipe) (match
+      | True => Parse.readsFatal
+      | False =>
+        match annotatedArgument synonym with
+          | True => Parse.readsFatal
+          | False => Parse.givesDone byComputing))
 
 -- `type` and `interface`, assembled.
 
@@ -498,10 +490,9 @@ theorem givesDeclarationOther ∀ (modes: Modes) (attributes: List Attributes) (
       Parse.givesThen (givesAfterOpaque modes) (found _ => givesDefinitionOpaque modes attributes opaqued))
     | Some Lower =>
       Parse.givesAfter0
-        (Parse.reads0Then (reads0WordAhead modes "rules") (ahead =>
-          match ahead with
-            | True => Parse.reads0Then (reads0PeekAt modes 1) (next => Parse.reads0Done (isSome Lower next))
-            | False => Parse.reads0Done False))
+        (Parse.reads0Then (reads0WordAhead modes "rules") (match
+          | True => Parse.reads0Then (reads0PeekAt modes 1) (next => Parse.reads0Done (isSome Lower next))
+          | False => Parse.reads0Done False))
         (found => givesRuleSetOrMissing modes found)
     | Some Upper => Parse.readsFatal
     | other => givesFail modes _

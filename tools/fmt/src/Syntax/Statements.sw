@@ -39,9 +39,7 @@ def statementOn (self: Goal → {Parse Item} Expr) (modes: Modes): Option Tok �
 
 --| The tokens that start a line of a block other than an expression: a `let`, a local definition, an attribute, or
 --| what a block refuses.
-def startsOtherStatement: Tok → Bool
-  | KwLet | KwDef | KwTheorem | At | KwExport | KwOpaque => True
-  | _ => False
+def startsOtherStatement: Tok → Bool := matches | KwLet | KwDef | KwTheorem | At | KwExport | KwOpaque
 
 def statementValue (self: Goal → {Parse Item} Expr) (modes: Modes): {Parse Item} Statement :=
   ExprStatement (exprInline self modes)
@@ -431,6 +429,7 @@ def rewriteRulesOf (self: Goal → {Parse Item} Expr) (outer: Modes) (repeatedly
 --| `<-`, written as `<` and `-` with nothing between.
 def reverseAhead (modes: Modes): {Parse Item} Bool := reverseOn modes (modes.at Lt) left()
 
+@[allow "matches"] -- the `matches` form gives a `Bool`, but the result is a `{Parse Item} Bool` (E-TYPE-MISMATCH)
 def reverseOn (modes: Modes) (less: Bool): List Item → {Parse Item} Bool
   | [_, minus, .._] => if less then reverseMinus minus.glued (modes.peekAt 1) else False
   | _ => False
@@ -605,9 +604,7 @@ def moreTarget (modes: Modes): {Parse Item} Bool := moreTargetOn modes left()
 def moreTargetOn (modes: Modes) (items: List Item): Bool :=
   isSome Comma (peekIn modes 0 items) && isSome Lower (peekIn modes 1 items) && !endsTargets (peekIn modes 2 items)
 
-def endsTargets: Option Tok → Bool
-  | Some Equals | Some ColonEq | Some FatArrow | Some Colon => True
-  | _ => False
+def endsTargets: Option Tok → Bool := matches | Some Equals | Some ColonEq | Some FatArrow | Some Colon
 
 def casesThen (self: Goal → {Parse Item} Expr) (modes: Modes) (keyword: Word) (targets: List Word) (atThen: Bool):
     {Parse Item} Expr :=

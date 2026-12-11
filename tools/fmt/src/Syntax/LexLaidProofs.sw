@@ -32,13 +32,9 @@ import Syntax.LexReadsProofs (..)
 def lexemeText (source: Text) (lexeme: Parse.Located Lexeme): Text :=
   source.slice lexeme.offset (lexeme.offset + lexeme.length)
 
-def Lexeme.isBreak: Lexeme → Bool
-  | LineBreak => True
-  | _ => False
+def Lexeme.isBreak: Lexeme → Bool := matches | LineBreak
 
-def Lexeme.isComment: Lexeme → Bool
-  | CommentLexeme => True
-  | _ => False
+def Lexeme.isComment: Lexeme → Bool := matches | CommentLexeme
 
 --| A lexeme read from `text` as `assemble` needs it: a comment `--` to the end of its line once a carriage return is
 --| taken off, a token of the alphabet with a text that agrees with its kind.

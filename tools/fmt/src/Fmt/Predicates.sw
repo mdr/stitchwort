@@ -132,14 +132,10 @@ def SourceFile.calm (file: SourceFile): SourceFile :=
 -- Shaped and lexical.
 
 --| An atom or a bracket: what a call's argument may be, and what a sign on an argument may sit on.
-def Expr.primary: Expr → Bool
-  | Atom _ _ | Paren _ _ _ | Tuple _ _ _ _ | ListOf _ _ _ _ => True
-  | _ => False
+def Expr.primary: Expr → Bool := matches | Atom _ _ | Paren _ _ _ | Tuple _ _ _ _ | ListOf _ _ _ _
 
 --| A numeral, which a `-` glued to it reads as one atom with.
-def Expr.numberAtom: Expr → Bool
-  | Atom Num _ | Atom Float _ => True
-  | _ => False
+def Expr.numberAtom: Expr → Bool := matches | Atom Num _ | Atom Float _
 
 --| The leftmost token of an expression of the slice.
 def Expr.lead: Expr → Word

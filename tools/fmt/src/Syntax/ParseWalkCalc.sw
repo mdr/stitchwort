@@ -136,34 +136,30 @@ theorem reads0OwnLineAt ∀ (wanted: Tok) (column: Nat): Reads0 (() => ownLineAt
   Parse.reads0Then reads0Left (items => Parse.reads0Done (ownLineOn wanted column items))
 
 theorem reads0StartsAt ∀ (modes: Modes) (wanted: Tok) (column: Nat): Reads0 (() => startsAt modes wanted column) :=
-  Parse.reads0Then (reads0At modes wanted) (here =>
-    match here with
-      | True => Parse.reads0Done True
-      | False => reads0OwnLineAt wanted column)
+  Parse.reads0Then (reads0At modes wanted) (match
+    | True => Parse.reads0Done True
+    | False => reads0OwnLineAt wanted column)
 
 theorem reads0RepeatedlyAhead ∀ (outer: Modes): Reads0 (() => repeatedlyAhead outer) :=
-  Parse.reads0Then (reads0WordAhead outer "repeatedly") (word =>
-    match word with
-      | True => Parse.reads0Then (reads0PeekAt outer 1) (seen => Parse.reads0Done (isSome LBracket seen))
-      | False => Parse.reads0Done False)
+  Parse.reads0Then (reads0WordAhead outer "repeatedly") (match
+    | True => Parse.reads0Then (reads0PeekAt outer 1) (seen => Parse.reads0Done (isSome LBracket seen))
+    | False => Parse.reads0Done False)
 
 theorem reads0ReverseAhead ∀ (modes: Modes): Reads0 (() => reverseAhead modes) :=
   Parse.reads0Then (reads0At modes Lt) (less =>
-    Parse.reads0Then reads0Left (items =>
-      match items with
-        | [first, minus, ..rest] =>
-          match less with
-            | True =>
-              Parse.reads0Then (reads0PeekAt modes 1) (second => Parse.reads0Done (reverseMinus minus.glued second))
-            | False => Parse.reads0Done False
-        | other => Parse.reads0Done False))
+    Parse.reads0Then reads0Left (match
+      | [first, minus, ..rest] =>
+        match less with
+          | True =>
+            Parse.reads0Then (reads0PeekAt modes 1) (second => Parse.reads0Done (reverseMinus minus.glued second))
+          | False => Parse.reads0Done False
+      | other => Parse.reads0Done False))
 
 theorem givesReverseOf ∀ (modes: Modes): Parse.Gives GoodItems (() => reverseOf modes) (found => True) :=
-  Parse.givesAfter0 (reads0ReverseAhead modes) (reverse =>
-    match reverse with
-      | True => Parse.givesThen givesFixedFrom (less _ =>
-        Parse.givesThen givesFixedFrom (second _ => Parse.givesDone byComputing))
-      | False => Parse.givesDone byComputing)
+  Parse.givesAfter0 (reads0ReverseAhead modes) (match
+    | True => Parse.givesThen givesFixedFrom (less _ =>
+      Parse.givesThen givesFixedFrom (second _ => Parse.givesDone byComputing))
+    | False => Parse.givesDone byComputing)
 
 theorem givesRewriteRule ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (found: List RewriteRule)
     (nested: Nested self)
@@ -203,25 +199,23 @@ theorem givesSetRules ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
         | Succ more =>
           match comma with
             | True => Parse.givesThen givesBump (gone _ =>
-              Parse.givesAfter0 (reads0At modes RBracket) (closed =>
-                match closed with
-                  | True => Parse.givesDone byComputing
-                  | False => givesSetRules self modes nested more done))
+              Parse.givesAfter0 (reads0At modes RBracket) (match
+                | True => Parse.givesDone byComputing
+                | False => givesSetRules self modes nested more done))
             | False => Parse.givesDone byComputing))
 
 theorem givesRuleSet ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self):
     Parse.Gives GoodItems (() => ruleSet self modes) (set => True) :=
   Parse.givesThen givesFixedFrom (open _ =>
-    Parse.givesAfter0 (reads0At modes RBracket) (empty =>
-      match empty with
-        | True => Parse.readsFatal
-        | False => Parse.givesThen Parse.givesMark (here _ =>
-          Parse.givesThen (givesSetRules self modes.inBrackets nested (here.left + 1) []) (result _ =>
-            match result with
-              | (rules, trailingComma) =>
-                Parse.givesThen (givesExpectFixed modes.inBrackets RBracket "`,` or `]`") (close _ =>
-                  Parse.givesDone byComputing)))))
+    Parse.givesAfter0 (reads0At modes RBracket) (match
+      | True => Parse.readsFatal
+      | False => Parse.givesThen Parse.givesMark (here _ =>
+        Parse.givesThen (givesSetRules self modes.inBrackets nested (here.left + 1) []) (result _ =>
+          match result with
+            | (rules, trailingComma) =>
+              Parse.givesThen (givesExpectFixed modes.inBrackets RBracket "`,` or `]`") (close _ =>
+                Parse.givesDone byComputing)))))
 
 theorem givesTargetOf ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (at: Comments)
     (nested: Nested self)
@@ -248,10 +242,9 @@ theorem givesRewriteTarget ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (outside: OutsideBraced self)
     (bases: AtomBases self):
     Parse.Gives GoodItems (() => rewriteTarget self modes) (target => True) :=
-  Parse.givesAfter0 (reads0WordAhead modes "at") (atAhead =>
-    match atAhead with
-      | True => Parse.givesThen givesFixedFrom (at _ => givesTargetAfter self modes at nested outside bases)
-      | False => Parse.givesDone byComputing)
+  Parse.givesAfter0 (reads0WordAhead modes "at") (match
+    | True => Parse.givesThen givesFixedFrom (at _ => givesTargetAfter self modes at nested outside bases)
+    | False => Parse.givesDone byComputing)
 
 theorem givesRewriteBody ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (column: Nat) (keyword: Comments)
     (rules: Rules) (target: Option (Comments, Expr))
@@ -263,11 +256,10 @@ theorem givesRewriteThen ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (
     (rules: Rules) (target: Option (Comments, Expr))
     (nested: Nested self):
     Parse.Gives GoodItems (() => rewriteThen self modes column keyword rules target) Out :=
-  Parse.givesAfter0 (reads0StartsAt modes KwIn column) (old =>
-    match old with
-      | True => Parse.readsFatal
-      | False => Parse.givesAfter0 (reads0StartsAt modes KwThen column) (hasThen =>
-        givesRewriteBody self modes column keyword rules target nested hasThen))
+  Parse.givesAfter0 (reads0StartsAt modes KwIn column) (match
+    | True => Parse.readsFatal
+    | False => Parse.givesAfter0 (reads0StartsAt modes KwThen column) (hasThen =>
+      givesRewriteBody self modes column keyword rules target nested hasThen))
 
 theorem givesRewriteRulesOf ∀ (self: Goal → {Parse Item} Expr) (outer: Modes) (repeatedly: Bool)
     (nested: Nested self)
