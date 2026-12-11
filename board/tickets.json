@@ -1,5 +1,5 @@
 {
-  "next": 6585,
+  "next": 6586,
   "tickets": [
     {
       "id": 47,
@@ -52902,7 +52902,7 @@
     {
       "id": 6562,
       "title": "W-ARRAY-COPY is imprecise for an array held in a record parameter: any call taking the whole record before the set counts as a hold, even when it ignores it (let r := f g; g.say r with f _ := 7), and a Nat-typed alias of a field warns where the inline read doesn't; 2020 Day 15 had to duplicate Game.reply in Starting.advance (SW-6556): make Nat-typed results and unused parameters fresh, restore the readable Day 15, and document the match-destructure fix in docs/codes/W-ARRAY-COPY.md",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6562",
       "labels": [
@@ -52910,10 +52910,13 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "From SW-6556 (11 Dec 2026).\n\nLane started 19:49 11 Dec on Sonnet. Expected: 40 min.\n\nOpus review 11 Dec (docs/reviews/SW-6562-array-copy-review.md): merge with one fix: F1 dependent-field types (MkBox (t: Type) (v: t)) judged to hold nothing, undercharging time and silencing the warning; runtime copies by refcount so results are never wrong. Sent back to the lane.",
+      "body": "From SW-6556 (11 Dec 2026).\n\nLane started 19:49 11 Dec on Sonnet. Expected: 40 min.\n\nOpus review 11 Dec (docs/reviews/SW-6562-array-copy-review.md): merge with one fix: F1 dependent-field types (MkBox (t: Type) (v: t)) judged to hold nothing, undercharging time and silencing the warning; runtime copies by refcount so results are never wrong. Sent back to the lane.\n\nMerged 11 Dec: consume.rs result_holds_nothing: a call whose result type can't contain an Array (walked through fields; type variables, functions, defs, Quot refuse) is a read of its arguments until the call ends, and its result is unshared. Opus review F1 (dependent field MkBox (t: Type) (v: t)) fixed; a second regression (match array.pop) found by the lane and fixed. Day15 readable again, no warning. Verdicts only drive time charges and the warning (runtime copies by refcount). Model result: Sonnet, needed fixes (review hole + own regression), 61 min (est. 40).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "6aadbba3c",
+        "cf5a45d53"
+      ]
     },
     {
       "id": 6563,
@@ -53271,6 +53274,22 @@
       ],
       "epic": "syntax-language",
       "body": "Matt answered D4040-D4043 on the decisions page, 11 Dec 2026 20:39: all recommendations accepted.\n\nLane started 20:41 11 Dec on Opus. Expected: 60 min (note's estimate 1-1.5 h).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6585,
+      "title": "W-ARRAY-COPY: a dot field read of an owned record parameter (game.lastSeen.set …) warns even at the record's last use; only match-destructuring avoids it. Treat a projection at the record's last use as a take; also a bare Var of a Nat-typed parameter is still a root in summaries (harmless, imprecise)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "From SW-6562 (11 Dec 2026).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
