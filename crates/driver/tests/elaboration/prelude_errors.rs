@@ -35,8 +35,8 @@ fn a_duplicate_prelude_declaration_names_both_places() {
 #[test]
 fn a_changed_native_definition_refuses_the_prelude() {
     let (old, new) = (
-        "  | Zero, Succ n => Zero\n",
-        "  | Zero, Succ n => Succ Zero\n",
+        "  | Zero, Succ _ => Zero\n",
+        "  | Zero, Succ _ => Succ Zero\n",
     );
     assert!(prelude().contains(old));
     let Err(report) = Session::try_with_prelude(&prelude().replacen(old, new, 1)) else {

@@ -172,16 +172,15 @@ fn golden_terms_on_nat_and_int() {
         ("negWithSub", "(fun auto (fun (Std.Int.neg #0)))"),
         // `auto`'s proofs from the decisions: `Decidable.sound` is a proof, so
         // its call stays a call (rule F, SW-4674); it unfolded to `Refl`
-        // before.
+        // before. The proof is lifted into the hidden theorem
+        // `owner.%proofN` (SW-6146), which the body calls.
         (
             "useNat",
-            "(((Main.provedNat 1) 2) auto (((Std.Decidable.sound implicit ((True ) = (True ))) \
-             (%mk (True ) (fun Refl) (fun Refl))) Refl))",
+            "(((Main.provedNat 1) 2) auto Main.useNat.%proof1)",
         ),
         (
             "useInt",
-            "(((Main.provedInt (OfNat 1)) (OfNat 2)) auto (((Std.Decidable.sound implicit \
-             ((True ) = (True ))) (%mk (True ) (fun Refl) (fun Refl))) Refl))",
+            "(((Main.provedInt (OfNat 1)) (OfNat 2)) auto Main.useInt.%proof1)",
         ),
         ("lawNat", "(fun (fun ((Std.Nat.addComm #1) #0)))"),
         (
