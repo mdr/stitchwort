@@ -1,0 +1,26 @@
+-- expect-warning: L-IF-NAME-UNUSED
+-- The branches of an `if` have its condition in scope without a name, and
+-- `arithmetic` reads every fact in scope, so an `if h:` whose `h` is only
+-- listed in `arithmetic [h]` needs no name. The lint `if-name-unused` (a
+-- hint) says so, and its fix drops `h:` and the listed `h`, keeping the
+-- other items of a list. The `else` branch's `h` is the negated condition,
+-- dropped the same way. Uses of `h` as an argument are out of scope: `auto`
+-- could fill those, but this lint doesn't look.
+import Std (Nat)
+
+def gap (a b: Nat): Nat :=
+  if h: a < b then
+    let ordered: a ≤ b := arithmetic [h]
+    b - a
+  else 0
+
+def midpoint (a b: Nat): Nat :=
+  if h: a ≤ b ∧ b < 100 then
+    let small: a < 100 := arithmetic [h]
+    (a + b) / 2
+  else a
+
+theorem orderTotal ∀ (a b: Nat): a < b ∨ ¬(a < b) := if h: a < b then Inl arithmetic [h] else Inr arithmetic [h]
+
+theorem rangeKept ∀ (a b c: Nat) (ordered: a ≤ b): a < c ∨ c ≤ b :=
+  if h: a < c then Inl arithmetic [h, ordered] else Inr arithmetic [ordered, h]

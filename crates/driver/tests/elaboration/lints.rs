@@ -586,6 +586,55 @@ fn unused_pattern_fixes_write_underscore_and_check_again() {
     assert!(lints(&after).is_empty(), "{fixed}\n{:#?}", lints(&after));
 }
 
+/// `if-name-unused`'s fix drops `h: ` and each `h` listed in an `arithmetic
+/// [...]` (an emptied list goes), and what it writes checks and has nothing
+/// left to report. It is proved equal, not the same term, so hashes are not
+/// compared here (`stitchwort lint --fix=if-name-unused` runs the trial).
+#[test]
+fn if_name_unused_fixes_drop_the_name_and_the_listed_uses_and_check_again() {
+    for (name, count, written) in [
+        (
+            "lint-if-name-unused.sw",
+            2,
+            [
+                "Nat := if a < b then b else a\n",
+                "Nat := if limit < n then limit else n\n",
+            ]
+            .as_slice(),
+        ),
+        (
+            "lint-if-name-arithmetic.sw",
+            4,
+            [
+                "  if a < b then\n    let ordered: a ≤ b := arithmetic\n",
+                "  if a ≤ b ∧ b < 100 then\n    let small: a < 100 := arithmetic\n",
+                "if a < b then Inl arithmetic else Inr arithmetic\n",
+                "if a < c then Inl arithmetic [ordered] else Inr arithmetic [ordered]\n",
+            ]
+            .as_slice(),
+        ),
+    ] {
+        let (path, text) = example(name);
+        let before = checked(&path, &text);
+        let found = lints(&before);
+        assert_eq!(found.len(), count, "{name}: {found:#?}");
+        assert!(found.iter().all(|d| d.code == "L-IF-NAME-UNUSED"));
+        let fixed = with_fixes(name, &text, &before);
+        for written in written {
+            assert!(fixed.contains(written), "{name}: {written}\n{fixed}");
+        }
+        let after = checked(&path, &fixed);
+        assert!(lints(&after).is_empty(), "{fixed}\n{:#?}", lints(&after));
+    }
+}
+
+#[test]
+fn if_name_unused_stays_quiet_where_the_name_is_needed() {
+    let (path, text) = example("lint-if-name-not-firing.sw");
+    let session = checked(&path, &text);
+    assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
+}
+
 #[test]
 fn unused_pattern_stays_quiet_where_the_name_is_used_or_meant_unused() {
     let (path, text) = example("lint-unused-pattern-not-firing.sw");

@@ -1,0 +1,82 @@
+//! `L-IF-NAME-UNUSED`: the name `h` of an `if h: cond then … else …` that
+//! the branches don't need. The bare `if cond` already puts the condition's
+//! proof in scope for the branches, unnamed, and `arithmetic` (like `cases`)
+//! reads every hypothesis in scope; so `h` is needless where nothing
+//! mentions it, or where it is only an item of an `arithmetic [...]` list.
+//! A use as an argument (`f x h`) is not this lint's: `auto` could fill it,
+//! but that is another term, and the lint doesn't look.
+//!
+//! The syntactic rule is here ([`if_name_uses`]); whether the bare condition
+//! really puts its proof in scope (it doesn't for every `Bool` test) is what
+//! the checker notes while elaborating (`check::note_if_name`).
+
+use stitchwort_syntax::Span;
+use stitchwort_syntax::ast::{Expr, Name};
+
+use crate::module::{Ref, free_names_of};
+use crate::proof_chain::sub_expressions;
+
+/// One `arithmetic [...]` written in an `if h:`'s branches, with the items
+/// of its list that are `h`.
+pub struct ArithmeticUse {
+    /// The whole `arithmetic [...]`.
+    pub omega: Span,
+    /// Each item of the list, in order.
+    pub facts: Vec<Span>,
+    /// Which of the items are `h`.
+    pub names: Vec<usize>,
+}
+
+/// How `then` and `otherwise` use `h`: `None` if any use is not an item of an
+/// `arithmetic [...]` list (or a `cases h`), else the lists that name it,
+/// which is none if nothing does.
+pub fn if_name_uses(h: &Name, then: &Expr, otherwise: &Expr) -> Option<Vec<ArithmeticUse>> {
+    let dotted = format!("{}.", h.text);
+    let mut used: Vec<Span> = Vec::new();
+    for branch in [then, otherwise] {
+        for r in free_names_of(branch) {
+            let name = match r {
+                Ref::Name(n) | Ref::Dot(n, ..) => n,
+            };
+            if name.text == h.text || name.text.starts_with(&dotted) {
+                used.push(name.span);
+            }
+        }
+    }
+    let mut lists: Vec<ArithmeticUse> = Vec::new();
+    let mut stack = vec![then, otherwise];
+    while let Some(e) = stack.pop() {
+        match e {
+            Expr::Cases { targets, .. } if targets.iter().any(|t| t.text == h.text) => {
+                return None;
+            }
+            Expr::Omega { facts, span } => {
+                let names: Vec<usize> = (facts.iter().enumerate())
+                    .filter(|(_, f)| {
+                        matches!(f, Expr::Var(n) if n.text == h.text && used.contains(&n.span))
+                    })
+                    .map(|(i, _)| i)
+                    .collect();
+                if !names.is_empty() {
+                    lists.push(ArithmeticUse {
+                        omega: *span,
+                        facts: facts.iter().map(Expr::span).collect(),
+                        names,
+                    });
+                }
+            }
+            _ => {}
+        }
+        sub_expressions(e, &mut stack);
+    }
+    let listed: usize = lists.iter().map(|l| l.names.len()).sum();
+    // Every use is an item of a list; a name used twice at one place counts
+    // twice in `used` only if the pre-pass reports it twice.
+    let mut distinct = used.clone();
+    distinct.sort_by_key(|s| (s.start, s.end));
+    distinct.dedup();
+    (distinct.len() == listed).then(|| {
+        lists.sort_by_key(|l| l.omega.start);
+        lists
+    })
+}

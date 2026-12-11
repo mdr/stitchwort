@@ -197,6 +197,7 @@ pub const NAT_ORDER: &str = "L-NAT-ORDER";
 pub const DECREASING_REDUNDANT: &str = "L-DECREASING-REDUNDANT";
 pub const GENERATOR_TO_LIST: &str = "L-GENERATOR-TO-LIST";
 pub const LAMBDA_BRACKETS: &str = "L-LAMBDA-BRACKETS";
+pub const IF_NAME_UNUSED: &str = "L-IF-NAME-UNUSED";
 
 /// Every lint.
 pub const LINTS: &[Lint] = &[
@@ -698,6 +699,21 @@ pub const LINTS: &[Lint] = &[
               is `(a, b) => e`; the same term",
     },
     Lint {
+        name: "if-name-unused",
+        code: IF_NAME_UNUSED,
+        level: Level::Hint,
+        class: FixClass::ProvedEqual,
+        looks: "definitions' and theorems' bodies, and tests",
+        fix: Some("Drop the name"),
+        doc: "an `if h: cond then … else …` whose `h` nothing needs: not mentioned in either \
+              branch, or only an item of an `arithmetic [...]` list, since the bare `if cond` \
+              puts the condition in scope unnamed and `arithmetic` reads it there. Not where \
+              `h` is used any other way (an argument, `rewrite`, `match`, `cases h`), nor where \
+              the bare condition would put no proof in scope (a `Bool` test outside a \
+              `decreasing` definition, such as `a == b`). The fix drops `h:` and the listed \
+              `h`s; the proof terms change, so it applies only when asked for by name",
+    },
+    Lint {
         name: "decreasing-redundant",
         code: DECREASING_REDUNDANT,
         level: Level::Hint,
@@ -1001,6 +1017,9 @@ pub(crate) struct LintFacts {
     /// make a proof, or one of their functions has a dependent type
     /// ([`note_composition`]).
     proof_compositions: stitchwort_core::collections::HashSet<Span>,
+    /// The binders (their names' spans) of an `if h:` that nothing needs
+    /// ([`crate::lint_if_name`]).
+    if_name_unused: stitchwort_core::collections::HashSet<Span>,
     /// The proofs written as `[decreasing := proof]` that `auto` finds too
     /// ([`crate::decreasing::note_given_proof`]).
     decreasing_redundant: stitchwort_core::collections::HashSet<Span>,
@@ -1031,6 +1050,7 @@ enum Noted {
     Collection(Span),
     ProofComposition(Span),
     DecreasingRedundant(Span),
+    IfNameUnused(Span),
     NatDefaultedGroup(Span),
     NumeralWraps(Span, Option<BigUint>),
 }
@@ -1073,6 +1093,9 @@ impl LintFacts {
                 }
                 Noted::DecreasingRedundant(s) => {
                     self.decreasing_redundant.remove(&s);
+                }
+                Noted::IfNameUnused(s) => {
+                    self.if_name_unused.remove(&s);
                 }
                 Noted::NatDefaultedGroup(s) => {
                     self.nat_defaulted_groups.remove(&s);
@@ -1415,6 +1438,24 @@ impl Elaborator {
                 &mut facts.log,
                 proof,
                 Noted::DecreasingRedundant,
+            );
+        }
+    }
+
+    /// Whether lint facts are being recorded for the code being checked.
+    pub(crate) fn records_lint_facts(&self) -> bool {
+        self.recording_facts()
+    }
+
+    /// The `if h:` whose name `h` is written at `binder` needs no name.
+    pub(crate) fn note_lint_if_name(&self, binder: Span) {
+        if self.recording_facts() {
+            let facts = &mut self.goals.borrow_mut().lint_facts;
+            LintFacts::add(
+                &mut facts.if_name_unused,
+                &mut facts.log,
+                binder,
+                Noted::IfNameUnused,
             );
         }
     }
@@ -2159,6 +2200,23 @@ impl Elaborator {
                      the definition's hash",
                 ),
             );
+        }
+        if let Expr::If {
+            binder: Some(h),
+            then,
+            otherwise,
+            span,
+            ..
+        } = expr
+            && self
+                .goals
+                .borrow()
+                .lint_facts
+                .if_name_unused
+                .contains(&h.span)
+            && let Some(lists) = crate::lint_if_name::if_name_uses(h, then, otherwise)
+        {
+            found.push(if_name_unused_diagnostic(&h.text, !lists.is_empty(), *span));
         }
         match expr {
             Expr::If { cond, .. } => found.extend(self.nat_order_condition(cond)),
@@ -4950,6 +5008,35 @@ fn generator_to_list_diagnostic(span: Span) -> Diagnostic {
         "`for x in xs` on a `NonEmptyList` reads it through its `toList` first, so this is the same \
          term; the quick fix \"Drop `.toList`\" does it",
     )
+}
+
+fn if_name_unused_diagnostic(name: &str, arithmetic: bool, span: Span) -> Diagnostic {
+    if arithmetic {
+        Diagnostic::hint(
+            IF_NAME_UNUSED,
+            format!("drop the name `{name}`: `arithmetic` reads the condition"),
+        )
+        .with_label(
+            span,
+            format!("`{name}` is only listed in `arithmetic [...]`"),
+        )
+        .with_note(
+            "the branches have the condition in scope without a name, and `arithmetic` reads \
+             every fact in scope, so listing it adds nothing. The quick fix drops `h:` and the \
+             listed name; it changes the proof terms, so `stitchwort lint --fix=if-name-unused` \
+             applies it, and only where the check afterwards is clean",
+        )
+    } else {
+        Diagnostic::hint(
+            IF_NAME_UNUSED,
+            format!("drop the name `{name}`: nothing uses it"),
+        )
+        .with_label(span, format!("`{name}` isn't mentioned in either branch"))
+        .with_note(
+            "`if cond then … else …` puts the same condition in scope for `arithmetic` and \
+             `auto` unnamed; the quick fix drops `h:`",
+        )
+    }
 }
 
 fn lambda_brackets_diagnostic(span: Span) -> Diagnostic {

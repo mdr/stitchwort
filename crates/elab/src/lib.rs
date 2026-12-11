@@ -66,6 +66,7 @@ mod lift;
 pub mod lint;
 pub mod lint_comprehension;
 pub mod lint_guard_repeat;
+pub mod lint_if_name;
 mod lint_shadow;
 mod lint_unused_ability;
 mod lint_unused_import;
