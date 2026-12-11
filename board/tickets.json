@@ -1,5 +1,5 @@
 {
-  "next": 6570,
+  "next": 6571,
   "tickets": [
     {
       "id": 47,
@@ -52979,7 +52979,7 @@
     {
       "id": 6567,
       "title": "E-DUPLICATE against itself: a local def inside a _ match arm that the elaborator checks in several cases ('this arm is checked in 3 cases') is reported as already defined; the arm is written once, so its def should be defined once or shared by the copies. Repro from aoc 2026 Day09: match board.grid.at position with | Some (Trace shape) => … | _ => def fits (shape: Shape): Bool := …; Shape.all.filter fits |> .toSet (Tile = Obstruction | Damaged | Trace shape)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6567",
       "labels": [
@@ -52987,10 +52987,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Reported 11 Dec 2026 by the AoC 2018 session; worked around there by hoisting fits.\n\nLane started 19:29 11 Dec on Opus (elaborator core). Expected: 30 min.",
+      "body": "Reported 11 Dec 2026 by the AoC 2018 session; worked around there by hoisting fits.\n\nLane started 19:29 11 Dec on Opus (elaborator core). Expected: 30 min.\n\nMerged 11 Dec: local.rs define gives each case's copy of an arm's local def its own definition (owner.f, owner.f%2, …), told apart by span, as copied match helpers are; two different defs of one name still E-DUPLICATE; single-case defs unchanged (no hash moved). Example local-def-in-copied-arm. Model result: Opus, worked, 9 min (est. 30).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "5b707c7a9"
+      ]
     },
     {
       "id": 6568,
@@ -53020,6 +53022,22 @@
       ],
       "epic": "performance",
       "body": "From SW-6557 (11 Dec 2026).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6570,
+      "title": "A local def in an arm checked in N cases is lowered N times (9 copies each of g and h in local-def-in-copied-arm's nested case, same hashes): lift it once when no copy's context differs, or measure the elaboration cost first; also lift.rs match_prefixes numbers every copy's match helpers under the first copy's key (cosmetic)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-6567 (11 Dec 2026).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
