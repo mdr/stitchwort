@@ -1,5 +1,5 @@
 namespace Aoc.Year2026.Day09
-import Std (Fail, IO, List, Map, Nat, Option, Set, Text)
+import Std (Fail, Graph, IO, List, Map, Nat, Option, Set, Text)
 import Aoc.Common (
   Completeness,
   Constraint,
@@ -9,8 +9,8 @@ import Aoc.Common (
   Position,
   ConstraintProblem,
   Propagator,
-  Uniqueness,
   Values,
+  directions,
   parseGridWith
 )
 
@@ -111,22 +111,129 @@ def isSingleLoop (shapes: Map Position Shape): Bool := match shapes.min with
       | [leaving, .._] => stepsAround shapes start start leaving shapes.size == Some shapes.size
       | [] => False
 
-def Board.asLoopProblem (board: Board): ConstraintProblem Position Shape :=
-  let problem := board.asConstraintProblem
-  let singleLoop: Constraint Position Shape := { scope = problem.variables, holds = isSingleLoop, propagators = [] }
-  { problem | constraints = [..problem.constraints, singleLoop] }
-
 def positionFactor (position: Position): Nat := 1 + position.row + 1000 * position.column
 
 def totalPrintTime (shapes: Map Position Shape): Nat :=
   shapes.sumBy (position shape => shape.printTime * positionFactor position)
 
-def solvePart1 (board: Board): {Fail} Nat := match board.asConstraintProblem.deduce with
-  | Deduced known => totalPrintTime known
+def Board.deduceShapes (board: Board): {Fail} Map Position Shape := match board.asConstraintProblem.deduce with
+  | Deduced known => known
   | Conflict position _ => Fail.fail "no shape fits row ${position.row + 1}, column ${position.column + 1}"
 
-def solvePart2 (board: Board): {Fail} Nat := match board.asLoopProblem.only with
-  | Complete (OneSolution shapes) => totalPrintTime shapes
-  | Complete NoSolution => Fail.fail "no repair makes a single loop"
-  | Complete (SeveralSolutions _ _) => Fail.fail "more than one repair makes a single loop"
-  | Unbounded _ _ => Fail.fail "some tile has no shapes to try"
+def solvePart1 (board: Board): {Fail} Nat := board.deduceShapes |> totalPrintTime
+
+def Shape.otherEnd (shape: Shape) (arrivedFrom: Direction): Option Direction :=
+  shape.ends.filter (!= arrivedFrom) |> .only
+
+type LooseEnd = { tile: Position, towards: Direction }
+
+type ChainEnd = { tile: Position, towards: Direction, length: Nat }
+
+def connectedNext (known: Map Position Shape) (at: Position) (leaving: Direction): Option (Position, Shape) :=
+  let next <- at.step leaving
+  let shape <- known.get next
+  if leaving.opposite ∈ shape.ends then Some (next, shape) else None
+
+def farEnd (known: Map Position Shape) (at: Position) (leaving: Direction) (fuel: Nat): Option ChainEnd :=
+  match fuel with
+    | Zero => None
+    | Succ rest =>
+      match connectedNext known at leaving with
+        | None => Some { tile = at, towards = leaving, length = 1 }
+        | Some (next, shape) =>
+          let onward <- shape.otherEnd leaving.opposite
+          let far <- farEnd known next onward rest
+          Some { far | length = far.length + 1 }
+
+def chainEnds (known: Map Position Shape): Map LooseEnd ChainEnd :=
+  def looseEnds (tile: Position) (shape: Shape): List (LooseEnd, ChainEnd) := shape.ends.filterMap (towards =>
+    if (connectedNext known tile towards).isSome then None
+    else
+      let other <- shape.otherEnd towards
+      let far <- farEnd known tile other known.size
+      Some (({ tile, towards }: LooseEnd), far))
+  known.toList.flatMap ((tile, shape) => looseEnds tile shape) |> .toMap
+
+def pocketLoopLength (completion: Map Position Shape) (ends: Map LooseEnd ChainEnd) (start at: Position)
+    (leaving: Direction) (fuel: Nat):
+    Option Nat :=
+  match fuel with
+    | Zero => None
+    | Succ rest =>
+      let next <- at.step leaving
+      if next == start then Some 1
+      else
+        match completion.get next with
+          | Some shape =>
+            let onward <- shape.otherEnd leaving.opposite
+            let steps <- pocketLoopLength completion ends start next onward rest
+            Some (steps + 1)
+          | None =>
+            let far <- ends.get { tile = next, towards = leaving.opposite }
+            let after <- far.tile.step far.towards
+            if after == start then Some (far.length + 1)
+            else
+              let shape <- completion.get after
+              let onward <- shape.otherEnd far.towards.opposite
+              let steps <- pocketLoopLength completion ends start after onward rest
+              Some (far.length + 1 + steps)
+
+def closesEarly (total: Nat) (ends: Map LooseEnd ChainEnd) (completion: Map Position Shape): Bool :=
+  completion.toList.any ((start, shape) =>
+    match shape.ends with
+      | [leaving, .._] =>
+        match pocketLoopLength completion ends start start leaving (completion.size + 1) with
+          | Some length => length < total
+          | None => False
+      | [] => False)
+
+def Board.pocketProblem (board: Board) (known: Map Position Shape) (pocket: Set Position):
+    ConstraintProblem Position Shape :=
+  def fitsKnown (position: Position) (shape: Shape): Bool := directions.all (direction =>
+    match position.step direction |> .flatMap known.get with
+      | Some neighbour => shape.connects direction == neighbour.connects direction.opposite
+      | None => True)
+  def pocketLinks (position: Position): List (Constraint Position Shape) := [Right, Down].filterMap (direction =>
+    position.step direction
+      |> .filter (∈ pocket)
+      |> .map (neighbour => makeConnectivityConstraint position neighbour direction))
+  {
+    variables = pocket.toList,
+    values = position => Among (board.getCandidateShapes position |> .filter (fitsKnown position)),
+    constraints = pocket.toList.flatMap pocketLinks
+  }
+
+def agreedShapes (pocket: Set Position) (survivors: List (Map Position Shape)): List (Position, Shape) :=
+  pocket.toList.filterMap (tile =>
+    match survivors.map (.get tile) |> .unique with
+      | [Some shape] => Some (tile, shape)
+      | _ => None)
+
+def Board.settlePockets (board: Board) (total: Nat) (known: Map Position Shape) (rounds: Nat):
+    {Fail} Map Position Shape :=
+  match rounds with
+    | Zero => Fail.fail "the pockets didn't settle"
+    | Succ rest =>
+      let open := board.grid.positions.filter (position => board.isUnobstructed position && (known.get position).isNone)
+      if open.isEmpty then known
+      else
+        let openSet := open.toSet
+        let pockets :=
+          Graph.fromEdges
+            (position =>
+              directions.filterMap position.step |> .filter (∈ openSet) |> .map (neighbour => (neighbour, 1)))
+            open
+            |> .components
+        let ends := chainEnds known
+        let agreed := pockets.flatMap (pocket =>
+          match (board.pocketProblem known pocket).solutions with
+            | Complete found => agreedShapes pocket (found.filter (completion => !closesEarly total ends completion))
+            | Unbounded _ _ => [])
+        if agreed.isEmpty then Fail.fail "no pocket could be settled"
+        else board.settlePockets total (known.union agreed.toMap) rest
+
+def solvePart2 (board: Board): {Fail} Nat :=
+  let total := board.grid.positionsWhere (.isUnobstructed) |> .length
+  let shapes := board.settlePockets total board.deduceShapes (total + 1)
+  Fail.ensure (isSingleLoop shapes) "the repaired board isn't a single loop"
+  totalPrintTime shapes
