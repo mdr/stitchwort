@@ -51636,7 +51636,7 @@
     {
       "id": 6496,
       "title": "L-OPTION-MAP's quick fix writes redundant brackets ('found.map (n => (n + 1))'), now quoted in the hint too; and the L-RANGE rangeFrom hint ('List.rangeFrom count start') has no fix builder so still prints a template: give it one (SW-6494 findings)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6496",
       "labels": [
