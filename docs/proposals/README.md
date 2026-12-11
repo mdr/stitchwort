@@ -91,6 +91,7 @@ status line now says the wrong thing; the details are in
 | [error-kinds.md](error-kinds.md) | Internal error kinds, so code stops deciding by message text | proposed: D2770-D2773 | SW-1908, SW-1972-SW-1978 |
 | [proofs-about-definitions.md](proofs-about-definitions.md) | Proofs about named definitions (parsers as the example) | built: D2341, D2342 | SW-1218, SW-1225-SW-1227, SW-1229; open SW-1228 |
 | [compute-once.md](compute-once.md) | Computing a value once: computed record fields, hoisting | proposed: D2880-D2885 | SW-2014, SW-2022-SW-2027, SW-1576, SW-1602 |
+| [memoise.md](memoise.md) | Memoising a function: a std table proved equal to the function, a cache value for dynamic programming, no hidden runtime cache | proposed: D4047-D4050 | SW-6593 |
 | [namespaces.md](namespaces.md) | Namespaces, imports and dot notation | built, stages 0-2: `crates/elab/src/module.rs` | SW-14, SW-21, SW-123, SW-165; open SW-150 |
 | [multi-file.md](multi-file.md) | Programs in several files | built, stages 1-2; the rest is unbuilt design | SW-89, SW-106, SW-132, SW-511; open SW-150 |
 | [import-aliases.md](import-aliases.md) | `Spec.x` for an imported namespace; `import M (x as y)` | built, stages 1-2 | SW-804 |
