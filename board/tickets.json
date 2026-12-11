@@ -51404,17 +51404,17 @@
     {
       "id": 6483,
       "title": "Lint: an 'if h: …' whose name isn't needed because every use of h is supplied by the bare condition (arithmetic list items, arguments auto would fill): 'drop the name; auto and arithmetic read the condition'. First version: h unused or used only in arithmetic lists (no auto search). Sweep and fix firings (Matt via AoC 2018 session; Day 8 80deff948)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6483",
       "labels": [
         "kind:feature",
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "11 Dec 01:39: overnight Sonnet lane, lint + tests; the cross-repo sweep is the orchestrator's after merge (est. 45 min).",
       "created": "2026-12-10",
-      "updated": "2026-12-10",
+      "updated": "2026-12-11",
       "commits": []
     },
     {
