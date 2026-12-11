@@ -53371,7 +53371,7 @@
     {
       "id": 6589,
       "title": "E-DUPLICATE for the same local name in two arms labels 'first defined here' on the later arm (arms are checked out of source order); and a local method's qualifier that resolves to two things says 'must be a type' instead of E-AMBIGUOUS",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6589",
       "labels": [
@@ -53379,10 +53379,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6584 (11 Dec 2026).\n\nLane started 22:58 11 Dec on Sonnet. Expected: 25 min.",
+      "body": "From SW-6584 (11 Dec 2026).\n\nLane started 22:58 11 Dec on Sonnet. Expected: 25 min.\n\nMerged 11 Dec: E-DUPLICATE labels the earlier span 'first defined here' (arms are checked out of order); Resolved::Ambiguous qualifier now E-AMBIGUOUS. Model result: Sonnet, worked, 7 min (est. 25).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "7a0ffb81e"
+      ]
     },
     {
       "id": 6590,
