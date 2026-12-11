@@ -498,6 +498,44 @@ fn a_let_inside_a_tuple_lets_value_gets_its_own_inlay_hint() {
     });
 }
 
+/// The same collision in a match arm and a record literal: the effectful
+/// part run first starts where a written variable does (SW-6495).
+#[test]
+fn a_made_up_node_at_a_variables_start_does_not_take_its_type() {
+    big_stack(|| {
+        let text = "namespace Demo\nimport Std (Fail, Nat, Parse, Text)\n\ntype P = { x: Nat, y: Nat, z: Nat }\n\ndef f (input: Text): {Fail} Nat :=\n  Parse.all input (() =>\n    let a := Parse.nat()\n    let b := Parse.nat()\n    let p := { x = a, y = b, z = Parse.nat() }\n    let q := match (a, b, Parse.nat()) with\n      | (c, d, e) =>\n        let f := c + d\n        f + e\n    p.x + q)\n";
+        let mut s = Session::open(text);
+        let hints = s.request(
+            "textDocument/inlayHint",
+            json!({"textDocument": {"uri": URI},
+                   "range": {"start": {"line": 0, "character": 0}, "end": {"line": 15, "character": 0}}}),
+        );
+        let labels: Vec<(&str, u64)> = hints
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|h| {
+                (
+                    h["label"].as_str().unwrap(),
+                    h["position"]["line"].as_u64().unwrap(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            labels,
+            [
+                (": Nat", 7),
+                (": Nat", 8),
+                (": P", 9),
+                (": Nat", 10),
+                (": Nat", 12)
+            ],
+            "{hints} {:?}",
+            s.diagnostics
+        );
+    });
+}
+
 /// A let's hint names a type as the file would write it: short where the
 /// short name means the same type here (a `new` type of the file's own
 /// namespace, one it imports, inside a type argument), else the shortest
