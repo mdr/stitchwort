@@ -1,5 +1,5 @@
 {
-  "next": 6625,
+  "next": 6626,
   "tickets": [
     {
       "id": 47,
@@ -53683,7 +53683,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-6601 (11 Dec 2026), finding 1: silently turns O(n) into O(n²); made the solver prototypes' set-up 12x slower.\n\nLane started 23:00 11 Dec on Opus. Expected: 45 min.\n\nFirst pass (23:07): cause lift.rs passable_lets refuses local defs on purpose (let.md §6.1 rule 4: helper knows table := v), so the let is rebuilt per call (machine n=3000: List.map 9,006,000 calls; native/JS grow n²). Options: A visible parameter (changes signatures, checker/runtime disagree), B opaque capture (reverses let.md rule 4), C runtime-only twin owner.f%run, proofs/hashes unchanged. Orchestrator's call: C (D3447, runtime cost only). Resumed, est. 90 min. Sweep: 25 local defs repo-wide, one (2026 Day04 butterflies) affected.",
+      "body": "From SW-6601 (11 Dec 2026), finding 1: silently turns O(n) into O(n²); made the solver prototypes' set-up 12x slower.\n\nLane started 23:00 11 Dec on Opus. Expected: 45 min.\n\nFirst pass (23:07): cause lift.rs passable_lets refuses local defs on purpose (let.md §6.1 rule 4: helper knows table := v), so the let is rebuilt per call (machine n=3000: List.map 9,006,000 calls; native/JS grow n²). Options: A visible parameter (changes signatures, checker/runtime disagree), B opaque capture (reverses let.md rule 4), C runtime-only twin owner.f%run, proofs/hashes unchanged. Orchestrator's call: C (D3447, runtime cost only). Resumed, est. 90 min. Sweep: 25 local defs repo-wide, one (2026 Day04 butterflies) affected.\n\nOpus review (docs/reviews/SW-6607-run-twins-review.md): merge with one fix (tailrec helper called from outside fails on --js), plus twin-left-pending; sent back to the lane. Run bodies are trusted (not checked convertible), so routing correctness matters: probes with shadowing, effects, dependent lets all matched main.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
@@ -53958,6 +53958,22 @@
       ],
       "epic": "aoc-common",
       "body": "From docs/reviews/SW-6614-array-solver-statements.md (Fable, 11 Dec 2026). Fold into S1's commit.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6625,
+      "title": "Run twins (SW-6607) don't speed up: a local def in a match arm using a let from before the match (the let reaches the match helper as a capture, not a let), and mutually recursive local defs (isOdd gets no twin); also a dev term --run flag to print a definition's run body",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "From the Opus review of SW-6607 (docs/reviews/SW-6607-run-twins-review.md), findings 5 and friction.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
