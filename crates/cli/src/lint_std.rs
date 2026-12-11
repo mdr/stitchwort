@@ -759,7 +759,11 @@ fn fix(args: &Args, targets: &[String]) -> ExitCode {
         args.dry_run,
         &report,
         write,
-        &[],
+        &lint_cmd::Leftovers {
+            errors: &[],
+            rendered: &[],
+            hints: &BTreeMap::new(),
+        },
         &BTreeSet::new(),
     );
     ExitCode::from(if clean { 0 } else { 1 })

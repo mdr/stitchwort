@@ -952,8 +952,87 @@ fn a_project_that_does_not_check_reports_its_errors_and_fails() {
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert_eq!(out.status.code(), Some(1), "{stdout}{stderr}");
     assert!(
-        stderr.contains("error: src/missing.sw:4: [E-IMPORT-UNKNOWN]"),
+        stderr.contains("[E-IMPORT-UNKNOWN] Error:") && stderr.contains("src/missing.sw:4"),
         "{stderr}"
     );
-    assert!(stderr.contains("fixes weren't tried"), "{stderr}");
+    assert!(stderr.contains("weren't found"), "{stderr}");
+}
+
+/// A project of one file `src/a.sw` and a `stitchwort.yaml`.
+fn one_file(name: &str, text: &str) -> PathBuf {
+    let dir = scratch(name);
+    std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
+    std::fs::write(dir.join("src/a.sw"), text).unwrap();
+    dir
+}
+
+/// SW-6527: the errors are printed as `check` prints them, with the source
+/// line, not as one plain line.
+#[test]
+fn the_errors_of_a_project_are_printed_as_check_prints_them() {
+    let dir = one_file(
+        "rendered",
+        "namespace A\n\nimport Std (List, Nat)\nimport Nowhere (thing)\n\n\
+         def r: List Nat := List.range 2 7\n",
+    );
+    let out = stitchwort(&dir, &["lint", "--fix=range", "--dry-run"]);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("[E-IMPORT-UNKNOWN] Error:") && stderr.contains("import Nowhere (thing)"),
+        "{stderr}"
+    );
+    assert!(!stderr.contains("error: src/a.sw:4:"), "{stderr}");
+}
+
+/// SW-6527: lints are found in each declaration that checks, so a fix is
+/// offered beside an unresolved import, but not in a declaration that fails
+/// itself (here `List` is not imported, so `List.range` is unknown).
+#[test]
+fn a_fix_is_found_in_a_declaration_that_checks_beside_an_error() {
+    let dir = one_file(
+        "beside",
+        "namespace A\n\nimport Std (List, Nat)\nimport Nowhere (thing)\n\n\
+         def r: List Nat := List.range 2 7\n",
+    );
+    let out = stitchwort(&dir, &["lint", "--fix=range", "--dry-run"]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(out.status.code(), Some(1), "{stdout}");
+    assert!(
+        stdout.contains("fixed range (same term): src/a.sw:6"),
+        "{stdout}"
+    );
+    assert!(stdout.contains("1 fix, 0 refused"), "{stdout}");
+
+    let dir = one_file(
+        "failing",
+        "namespace A\n\nimport Nowhere (thing)\n\ndef r: List Nat := List.range 2 7\n",
+    );
+    let out = stitchwort(&dir, &["lint", "--fix=range", "--dry-run"]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("0 fixes, 0 refused"), "{stdout}");
+}
+
+/// SW-6527: a bare `--fix` leaves hints alone, and says how many it found
+/// and how to fix them, rather than only "nothing to write".
+#[test]
+fn a_bare_fix_says_which_hints_it_left() {
+    let dir = one_file(
+        "hints",
+        "namespace A\n\nimport Std (List, Nat)\n\ndef r: List Nat := List.range 2 7\n",
+    );
+    let out = stitchwort(&dir, &["lint", "--fix"]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(out.status.code(), Some(0), "{stdout}");
+    assert!(
+        stdout.contains("1 hint with fixes not fixed") && stdout.contains("--fix=range (1)"),
+        "{stdout}"
+    );
+    assert!(stdout.contains("0 fixes, 0 refused, 0 skipped, in 0 files: nothing to write"));
+    assert_eq!(read(&dir, "src/a.sw").matches("List.range").count(), 1);
+
+    // Named, the hint is fixed and nothing is left to say.
+    let out = stitchwort(&dir, &["lint", "--fix=range"]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(!stdout.contains("not fixed"), "{stdout}");
+    assert!(read(&dir, "src/a.sw").contains("2 ..< 7"));
 }

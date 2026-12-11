@@ -701,7 +701,11 @@ enum Command {
         /// (same term, same statement, convertible); `--fix=NAME`, every
         /// fix of that lint, proved-equal ones too. In a theorem's statement
         /// only same-term fixes are applied (and `theorem-binders`); fixes in
-        /// excluded files are left alone. With targets, only they, the
+        /// excluded files are left alone. A plain `--fix` leaves hints
+        /// alone and says how many it found and which `--fix=NAME` fixes
+        /// them. Errors left in what was checked are printed as `check`
+        /// prints them: fixes are found in each declaration that checks, not
+        /// in one that doesn't. With targets, only they, the
         /// namespaces that use them and what those use are checked, so a
         /// failure elsewhere doesn't stop a fix. Exit status: 0
         /// done, 1 a problem no fix accounts for, or an error in what was checked (what earlier rounds kept stays written), 2

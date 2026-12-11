@@ -166,6 +166,27 @@ pub fn lint_candidates(live: &LiveProject, files: &dyn Fn(&str) -> bool) -> Vec<
     )
 }
 
+/// The hint-level lints that have a fix and that a bare `--fix` leaves
+/// alone, in the files `files` allows: each lint's name with how many places
+/// it was found in.
+pub fn hints_left(
+    live: &LiveProject,
+    files: &dyn Fn(&str) -> bool,
+) -> BTreeMap<&'static str, usize> {
+    let mut seen = BTreeSet::new();
+    let mut out = BTreeMap::new();
+    for finding in live.lint_findings() {
+        if finding.level == Level::Hint
+            && finding.lint.class != FixClass::None
+            && files(&finding.path)
+            && seen.insert((finding.lint.name, finding.path, finding.range))
+        {
+            *out.entry(finding.lint.name).or_insert(0) += 1;
+        }
+    }
+    out
+}
+
 /// The fixes of `findings`, in the files `files` allows, `text` giving each
 /// file's text.
 pub fn candidates_from(
