@@ -1,5 +1,5 @@
 {
-  "next": 6604,
+  "next": 6605,
   "tickets": [
     {
       "id": 47,
@@ -53467,7 +53467,7 @@
     {
       "id": 6595,
       "title": "stitchwort run --profile profiles native code by default: build to a temporary executable, sample it (as task profile:native does), print the by-definition self/inclusive table dev/profile_top.py prints, with --profile-top; --machine --profile gives today's bytecode-machine profile; update --help, guide ch. 11, docs/profiling",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6595",
       "labels": [
@@ -53475,10 +53475,12 @@
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "Matt's decision, relayed by the AoC 2018 session 11 Dec 2026 after profiling aoc 2026 Day09 natively by hand (build --native, samply record, dev/profile_top.py).\n\nLane started 22:36 11 Dec on Opus. Expected: 60 min.",
+      "body": "Matt's decision, relayed by the AoC 2018 session 11 Dec 2026 after profiling aoc 2026 Day09 natively by hand (build --native, samply record, dev/profile_top.py).\n\nLane started 22:36 11 Dec on Opus. Expected: 60 min.\n\nMerged 11 Dec: native by default via samply (--save-only --unstable-presymbolicate), summarised in Rust (crates/cli/src/profile_native.rs, replacing profile_top.py's role); falls back to the machine profile with a warning when samply is missing or native can't run; --native --profile makes those errors. samply added to the dev shell (orchestrator's call). Model result: Opus, worked, 17 min (est. 60).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "c030f03ba"
+      ]
     },
     {
       "id": 6596,
@@ -53610,6 +53612,22 @@
       ],
       "epic": "test-infra",
       "body": "From SW-6599 (11 Dec 2026): 5.15 GB / 1.67 GB peaks on Overmind.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6604,
+      "title": "run --profile without samply: an in-process sampler in the native runtime (macOS thread sampling, Linux SIGPROF + an unwinder through Rust frames), so users need no external tool; also a native calls column (--count-bodies) and keeping tail-calling definitions on the stack; test the Linux samply path (perf_event_paranoid)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "effects-native",
+      "body": "From SW-6595 (11 Dec 2026); docs/proposals/run-profiler.md 'Native code'.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
