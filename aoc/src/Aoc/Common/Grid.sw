@@ -137,24 +137,29 @@ def firstWidth (rows: List (List a)): Nat := rows.headOr [] |> .length
 --| are never empty, so a width is never 0 (`Grid.widthNonZero`). A
 --| rectangle when every row is as long as the first (`Grid.Rectangle`), as
 --| `parseGrid`'s grids are. The proof is an equation, so that grids have
---| `==` and the counterexample search can make them. A grid written out as
---| a literal needs it, `{ rows, nonEmpty = … }`; `Grid.of` finds it.
+--| `==` and the counterexample search can make them. The `height` and
+--| `width` are kept beside the rows so that reading them, and
+--| `contains`, takes O(1) rather than a walk over the rows. A grid written
+--| out as a literal needs the proofs, `{ rows, height = rows.length, width
+--| = firstWidth rows, heightIs = byComputing, widthIs = byComputing,
+--| nonEmpty = … }`; `Grid.of` finds them.
 type Grid (a: Type) = {
   rows: List (List a),
+  height: Nat,
+  width: Nat,
+  heightIs: height = rows.length,
+  widthIs: width = firstWidth rows,
   nonEmpty: (firstWidth rows == 0) = False
 }
 
 --| A grid of `rows`, whose first row has a cell.
-def Grid.of (rows: List (List a)) [auto nonEmpty: (firstWidth rows == 0) = False]: Grid a := { rows, nonEmpty }
-
-def Grid.height (grid: Grid a): Nat := grid.rows.length
-
---| The first row's length.
-def Grid.width (grid: Grid a): Nat := firstWidth grid.rows
+def Grid.of (rows: List (List a)) [auto nonEmpty: (firstWidth rows == 0) = False]: Grid a :=
+  { rows, height = rows.length, width = firstWidth rows, heightIs = byComputing, widthIs = byComputing, nonEmpty }
 
 --| A grid has a column, so `column % grid.width` can be written with this
 --| in scope: `let nonZero := grid.widthNonZero`.
-theorem Grid.widthNonZero ∀ (grid: Grid a): grid.width ≠ 0 := same => grid.nonEmpty.read same
+theorem Grid.widthNonZero ∀ (grid: Grid a): grid.width ≠ 0 := same =>
+  grid.nonEmpty.read (rewrite <- grid.widthIs then same)
 
 --| Every row is as long as the first.
 def Grid.Rectangle (grid: Grid a): Prop := ∀ (row ∈ grid.rows) => row.length = grid.width
@@ -182,7 +187,7 @@ def Grid.findOnly [auto eq: DecEq a] (grid: Grid a) (wanted: a) (what: Text): {F
 --| Every position of the grid's rectangle, row by row.
 def Grid.positions (grid: Grid a): List Position := positions grid.height grid.width
 
---| On the grid's rectangle.
+--| On the grid's rectangle. O(1).
 def Grid.contains (grid: Grid a) (position: Position): Bool := position.within grid.height grid.width
 
 --| The position one step in `direction`, if it is on the grid's rectangle.
@@ -197,7 +202,7 @@ theorem mapFirstWidth ∀ (rows: List (List a)) (f: Position → a → b): first
 
 --| `f` of every cell and its position.
 def Grid.map (grid: Grid a) (f: Position → a → b): Grid b :=
-  { rows = mapCells grid.rows f, nonEmpty = rewrite mapFirstWidth grid.rows f then grid.nonEmpty }
+  Grid.of (mapCells grid.rows f) [nonEmpty := rewrite mapFirstWidth grid.rows f then grid.nonEmpty]
 
 --| `at`, through a table built once: `let find := grid.lookup` and then
 --| `find position` takes O(1) when run, the table an array of rows, each an
@@ -235,7 +240,7 @@ def checkGrid (rows: List (List a)): {Fail} Grid a :=
     match firstRagged rows with
       | Some (index, row) =>
         Fail.fail "line ${index + 1}: expected ${firstWidth rows} cells, as on the first line, got ${row.length}"
-      | None => { rows, nonEmpty = Decidable.toBoolOfNot (DecEq.decide (firstWidth rows) 0) empty }
+      | None => Grid.of rows [nonEmpty := Decidable.toBoolOfNot (DecEq.decide (firstWidth rows) 0) empty]
 
 --| The first row not as long as the first, with its index.
 def firstRagged (rows: List (List a)): Option (Nat, List a) :=

@@ -7,7 +7,7 @@ namespace Aoc.Year2021.Day11.Proofs
 import Aoc.Year2021.Day11 (..)
 import Aoc.Year2021.Day11.Spec (..)
 import Aoc.Common (Grid, Position, mapCells, touching)
-import Aoc.Common.Proofs (cellAtMapCells, countAroundIsAround, lookupOrAt, mapCellsCong, memCells)
+import Aoc.Common.Proofs (gridSameRows, cellAtMapCells, countAroundIsAround, lookupOrAt, mapCellsCong, memCells)
 import Std (Bool, Eq, Exists, List, Nat, Option, Void)
 
 --| The positions on the grid.
@@ -58,7 +58,7 @@ theorem flashRoundGrid ∀ (cavern: Cavern) (flashed: Flashed):
       (at level => (9 < energyWith flashed.lookup at level: Bool))
       (at level => (9 < flashed.energy at level: Bool))
       (q level => Eq.cong (n => (9 < n: Bool)) (energyWithIsEnergy flashed q level))
-  Grid.ext
+  gridSameRows
     (cavern.flashRound flashed).grid
     (cavern.flash (at level => 9 < flashed.energy at level)).grid
     (calc (cavern.flashRound flashed).grid.rows

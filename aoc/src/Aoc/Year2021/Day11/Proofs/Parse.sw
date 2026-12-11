@@ -9,7 +9,7 @@ namespace Aoc.Year2021.Day11.Proofs
 import Aoc.Year2021.Day11 (..)
 import Aoc.Common (Grid, parseGrid)
 import Aoc.Common.Proofs (parseGridRectangle)
-import Std (Exists, Fail, Fin, List, Nat, Result)
+import Std (Eq, Exists, Fail, Fin, List, Nat, Result)
 import Std.Parse (digit)
 
 --| Every level `parseCavern` reads is 9 or less...
@@ -34,7 +34,8 @@ theorem parseRectangular ∀ (input: Text) (cavern: Cavern)
     let (Both same rectangle) := both
     Exists.elim (List.memMapElim (.map Fin.toNat) row digits.rows (rewrite same at rowIn then rowIn)) (read found =>
       let (Both readIn made) := found
-      rewrite same, <- made, List.lengthMap read Fin.toNat, digitsFirstWidth digits.rows then rectangle read readIn))
+      rewrite same, <- made, List.lengthMap read Fin.toNat, digitsFirstWidth digits.rows then
+        Eq.trans (rectangle read readIn) digits.widthIs))
 
 --| What `parseCavern` reads is a rectangle of digits read as numbers.
 theorem parsedGrid ∀ (input: Text) (cavern: Cavern)

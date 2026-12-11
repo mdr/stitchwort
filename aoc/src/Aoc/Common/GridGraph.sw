@@ -125,6 +125,10 @@ def boxIndex (height width: Nat): Graph.Index Position := {
   roundTrip = position number numbered => boxIndexRoundTrip height width position number numbered
 }
 
+--| `boxIndex` of the grid's rectangle: `(grid.graph enter).distances
+--| (index := grid.index) sources`. Positions off the grid have no number.
+def Grid.index (grid: Grid a): Graph.Index Position := boxIndex grid.height grid.width
+
 --| A position within the box is numbered below `height * width`.
 theorem boxIndexBelow ∀ (height width: Nat) (position: Position) (number: Nat)
     (numbered: (if position.within height width then Some (position.row * width + position.column) else None)

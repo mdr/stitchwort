@@ -120,7 +120,7 @@ theorem tiledLevelsAgree ∀ (cave: Cave)
 
 --| A rectangle has a row.
 theorem heightNotZero ∀ (cave: Cave) (rectangle: Rectangle cave): cave.height ≠ 0 := zero =>
-  arithmetic [rectangle.left, noRowsNoWidth cave.grid.rows zero]
+  arithmetic [rectangle.left, cave.grid.widthIs, noRowsNoWidth cave.grid.rows (rewrite <- cave.grid.heightIs then zero)]
 
 --| Without rows there is no first row to have a width.
 theorem noRowsNoWidth ∀ (rows: List (List (Fin 10))) (zero: rows.length = 0): firstWidth rows = 0 := match rows with

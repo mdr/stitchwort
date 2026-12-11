@@ -225,13 +225,13 @@ theorem withinOfAt ∀ (grid: Grid a) (rectangle: grid.Rectangle) (position: Pos
     let wide: line.length = grid.width := rectangle line (List.memOfGet grid.rows position.row line atRow)
     let tall := (List.getInRange grid.rows position.row).backward (rewrite atRow)
     let across := (List.getInRange line position.column).backward (rewrite atColumn)
-    Both tall (rewrite <- wide then across))
+    rewrite grid.heightIs then Both tall (rewrite <- wide then across))
 
 --| ...and the other way round.
 theorem atOfWithin ∀ (grid: Grid a) (rectangle: grid.Rectangle) (position: Position)
     (inside: grid.contains position = True):
     ∃ (x: a) => grid.at position = Some x :=
-  let tall := (List.getInRange grid.rows position.row).forward inside.left
+  let tall := (List.getInRange grid.rows position.row).forward (rewrite <- grid.heightIs then inside.left)
   match atRow: List.get grid.rows position.row with
     | Some line =>
       let wide: line.length = grid.width := rectangle line (List.memOfGet grid.rows position.row line atRow)
@@ -268,9 +268,10 @@ theorem isRectangleIff ∀ (grid: Grid a): grid.isRectangle = True ↔ grid.Rect
 --| A grid mapped is as wide and as tall...
 theorem mapWidth ∀ (grid: Grid a) (f: Position → a → b):
     (grid.map f).width = grid.width ∧ (grid.map f).height = grid.height :=
-  Both
-    (mapFirstWidth grid.rows f)
-    (List.lengthMapWithIndex grid.rows (r row => row.mapWithIndex (c cell => f { row = r, column = c } cell)))
+  rewrite grid.widthIs, grid.heightIs then
+    Both
+      (mapFirstWidth grid.rows f)
+      (List.lengthMapWithIndex grid.rows (r row => row.mapWithIndex (c cell => f { row = r, column = c } cell)))
 
 --| ...and a rectangle mapped is a rectangle.
 theorem mapRectangle ∀ (grid: Grid a) (rectangle: grid.Rectangle) (f: Position → a → b): (grid.map f).Rectangle
