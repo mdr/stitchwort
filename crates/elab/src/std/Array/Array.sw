@@ -338,15 +338,15 @@ theorem Array.getOrModify ∀ (array: Array a) (j: Nat) (f: a → a) (i: Nat) (d
     | Some x =>
       match same: j == i with
         | True =>
-          let e: j = i := arithmetic [same]
+          let e: j = i := arithmetic
           let before: array.getOr j d = x := List.getOrOfGet array.toList j d x found
-          rewrite <- e, Array.getOrSet array j (f x) d (arithmetic [inside, e]), before
-        | False => rewrite Array.getOrSetOther array j (f x) i d (e => arithmetic [same, e])
+          rewrite <- e, Array.getOrSet array j (f x) d (arithmetic), before
+        | False => rewrite Array.getOrSetOther array j (f x) i d (e => arithmetic)
     | None =>
       match same: j == i with
         | False => byComputing
         | True =>
-          let e: j = i := arithmetic [same]
+          let e: j = i := arithmetic
           let there := Array.getLtGet array i inside
           rewrite e, there at found then (Option.someNotNone _ found).impossible
 

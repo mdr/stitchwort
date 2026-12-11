@@ -95,7 +95,7 @@ theorem Parse.operatorsFromOk ∀ (more depth: Nat) (what: Text) (levels: List (
                     (Witness item
                       (Witness level
                         (Witness associativity
-                          (Witness combine (Both found (Both (arithmetic [above]) (Both (arithmetic [below]) h)))))))
+                          (Witness combine (Both found (Both (arithmetic) (Both (arithmetic) h)))))))
 
 --| [`Parse.operatorsFromOk`], saying also that the operator's item is the
 --| next one left.
@@ -153,8 +153,7 @@ theorem Parse.operatorsFromOkNext ∀ (more depth: Nat) (what: Text) (levels: Li
                         (Witness level
                           (Witness associativity
                             (Witness combine
-                              (Both byComputing
-                                (Both found (Both (arithmetic [above]) (Both (arithmetic [below]) h)))))))))
+                              (Both byComputing (Both found (Both (arithmetic) (Both (arithmetic) h)))))))))
 
 --| `operatorsFrom` keeps an invariant of the values it builds: from a
 --| `left` that is `chain lowest highest` it gives a value that is `grouped

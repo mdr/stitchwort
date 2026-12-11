@@ -254,7 +254,7 @@ theorem Graph.componentsFromCovers ∀ [auto ord: Ord v] (graph: Graph v) (verte
                     match (Set.containsUnionIff seen vertex component).forward has with
                       | Inl before => Inl before
                       | Inr isIn => inComponent isIn
-                  | Inr found => Inr (arithmetic [found])
+                  | Inr found => Inr (arithmetic)
 
 --| On a symmetric graph, every vertex is in exactly one component.
 theorem Graph.componentsOnce ∀ [auto ord: Ord v] (graph: Graph v) (symmetric: graph.Symmetric) (vertex: v)
@@ -264,4 +264,4 @@ theorem Graph.componentsOnce ∀ [auto ord: Ord v] (graph: Graph v) (symmetric: 
     Graph.componentsFromAtMost graph symmetric vertex graph.vertices Set.empty (from other has onward => cases)
   match Graph.componentsFromCovers graph vertex graph.vertices Set.empty listed with
     | Inl has => cases
-    | Inr found => arithmetic [found, once.left]
+    | Inr found => arithmetic [once.left]

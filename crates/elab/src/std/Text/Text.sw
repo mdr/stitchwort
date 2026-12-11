@@ -919,7 +919,7 @@ theorem Text.lengthNeZeroOfNotEmpty ∀ (text: Text) (filled: text.isEmpty = Fal
 
 --| An ASCII character is one byte.
 theorem Char.utf8LengthAscii ∀ (char: Char) (ascii: char.toNat < 128): (Char.utf8 char).length = 1 :=
-  let leq: char.toNat ≤ 127 := arithmetic [ascii]
+  let leq: char.toNat ≤ 127 := arithmetic
   rewrite leq
 
 --| A character has some bytes.
@@ -941,7 +941,7 @@ theorem Text.containsLineBreakFalse ∀ (chars: List Char)
     | [] => byComputing
     | [char, ..rest] =>
       let notBreak: ((char != '\n'): Bool) = True := Bool.andLeft none
-      let differ: Text.sameChar '\n' char = False := arithmetic [notBreak]
+      let differ: Text.sameChar '\n' char = False := arithmetic
       rewrite differ, Text.containsLineBreakFalse rest (Bool.andRight none)
 
 --| Characters that do not contain a line break are none of them one.

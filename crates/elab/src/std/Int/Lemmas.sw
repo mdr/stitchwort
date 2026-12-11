@@ -89,7 +89,7 @@ theorem Int.divModUniqueOf ∀ (d quotient remainder other otherRemainder: Int)
     rewrite difference then Int.natAbsLt (otherRemainder - remainder) d (arithmetic) (arithmetic)
   let zero: quotient - other = 0 := Int.smallMultiple d (quotient - other) nonzero small
   let none: d * (quotient - other) = 0 := algebra [d * zero]
-  Both (arithmetic) (arithmetic [difference, none])
+  Both (arithmetic) (arithmetic)
 
 --| The quotient and remainder are the only ones with the division law and a
 --| remainder from 0 up to below `|d|` (so `d` isn't 0).
@@ -192,10 +192,10 @@ theorem Int.mulEqZero ∀ (a b: Int) (h: a * b = 0): (a = 0) ∨ (b = 0) := matc
   | OfNat m, NegSucc n =>
     match Nat.mulEqZero m (Succ n) (Int.negOfNatZero (m * Succ n) h) with
       | Inl z => Inl (Eq.cong OfNat z)
-      | Inr z => Void.impossible (arithmetic [z])
+      | Inr z => Void.impossible (arithmetic)
   | NegSucc m, OfNat n =>
     match Nat.mulEqZero (Succ m) n (Int.negOfNatZero (Succ m * n) h) with
-      | Inl z => Void.impossible (arithmetic [z])
+      | Inl z => Void.impossible (arithmetic)
       | Inr z => Inr (Eq.cong OfNat z)
 
 --| A nonzero factor cancels (Lean's `Int.mul_left_cancel`).
@@ -275,10 +275,10 @@ theorem Int.divExact ∀ (value: Int) (below times: Nat)
       rewrite quotient then Eq.cong OfNat (rewrite multiple then algebra)
     | NegSucc m, Succ times =>
       let whole: m = times * Succ below + below :=
-        arithmetic [multiple, (algebra: Succ times * Succ below = times * Succ below + Succ below)]
+        arithmetic [(algebra: Succ times * Succ below = times * Succ below + Succ below)]
       let quotient := Nat.divUnique m (Succ below) times below (arithmetic) whole
       rewrite quotient then
-        Eq.cong NegSucc (arithmetic [whole, (algebra: times + below * Succ times = times * Succ below + below)])
+        Eq.cong NegSucc (arithmetic [(algebra: times + below * Succ times = times * Succ below + below)])
 
 --| A number below `size` wraps to itself.
 theorem Int.modNatOfLt ∀ (size x: Nat) (inside: x < size): x.toInt.modNat size = x := match size with
@@ -292,7 +292,7 @@ theorem Int.modNatSuccWrap ∀ (size x: Nat)
   match size with
     | Succ n =>
       match e: x + 1 == Succ n with
-        | True => rewrite (arithmetic [e]: x = n) then Eq.flipped (Nat.modSelf (Succ n))
+        | True => rewrite (arithmetic: x = n) then Eq.flipped (Nat.modSelf (Succ n))
         | False => Eq.flipped (Nat.modSmall (x + 1) (Succ n) arithmetic)
 
 --| One step back on a line of `size` is subtracting 1 and wrapping: the
@@ -339,7 +339,7 @@ theorem Int.ltOfMulLtMul ∀ (a b m: Int) (positive: 0 < m) (fewer: a * m < b * 
   else
     let diff: 0 ≤ (a - b) * m := Int.mulNonneg (a - b) m arithmetic arithmetic
     let expand: (a - b) * m = a * m - b * m := algebra
-    arithmetic [diff, expand]
+    arithmetic
 
 --| A positive number is at most any positive multiple of it: `b = a * k`
 --| with `a` and `b` positive gives `a ≤ b` (Lean's `Int.le_of_dvd`).
@@ -347,11 +347,11 @@ theorem Int.leOfEqMul ∀ (a b k: Int) (positiveA: 0 < a) (positiveB: 0 < b) (e:
   if k ≤ 0 then
     let product := Int.mulNonneg a (0 - k) arithmetic arithmetic
     let expand: a * (0 - k) = 0 - b := algebra [e]
-    Void.impossible (arithmetic [product, expand])
+    Void.impossible (arithmetic)
   else
     let product := Int.mulNonneg a (k - 1) arithmetic arithmetic
     let expand: a * (k - 1) = b - a := algebra [e]
-    arithmetic [product, expand]
+    arithmetic
 
 --| A positive divisor's quotient plus one is more than enough steps to pass the dividend: `x` is less than
 --| `(x / d + 1) * d`. From `d * (x / d) + x % d = x` and the remainder being less than `d`.
@@ -359,7 +359,7 @@ theorem Int.ltDivSuccMul ∀ (x d: Int) (positive: 0 < d): x < (x / d + 1) * d :
   let split: d * (x / d) + x % d = x := Int.divAddMod x d
   let small: x % d < d.natAbs.toInt := Int.modLtAbs x d
   let expand: (x / d + 1) * d = d * (x / d) + d := algebra
-  arithmetic [split, small, expand]
+  arithmetic
 
 --| From `-s ≤ q * k ≤ s` to `q * |k| ≤ s`, for a count `q` (`q` copies of a step `k` stay within `s` of 0 in either
 --| direction, so `q` copies of its size do too): the two sides together say `|q * k| ≤ s` ([`Int.absLe`]),
@@ -411,7 +411,7 @@ theorem Int.ltOfScaled ∀ (a b c e p q: Int)
     let gap := Int.mulNonneg (b - a - 1) p arithmetic arithmetic
     let rest := Int.mulNonneg (c - e) q arithmetic arithmetic
     let expand: (b - a - 1) * p = 0 - (c - e) * q - p := algebra [scaled]
-    Void.impossible (arithmetic [gap, rest, expand])
+    Void.impossible (arithmetic)
 
 --| Two comparisons whose differences are positive multiples of each other
 --| agree: `(a - b) * p = (c - e) * q` with `p` and `q` positive gives

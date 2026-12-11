@@ -59,7 +59,7 @@ theorem Nat.digitsAccNonEmpty ∀ (n: Nat) (acc: List Nat): 1 ≤ List.length (N
 theorem Nat.digitsAccNotNil ∀ (n: Nat) (acc: List Nat): Nat.digitsAcc n acc ≠ [] := nil =>
   let same := Nat.digitsAccNonEmpty n acc
   let empty := rewrite nil at same then same
-  arithmetic [empty]
+  arithmetic
 
 --| Decimal digits, most significant first: `(Nat.digits 1205).toList` is `[1, 2, 0, 5]`
 --| and `(Nat.digits 0).toList` is `[0]`. There is always a digit, so the list is a

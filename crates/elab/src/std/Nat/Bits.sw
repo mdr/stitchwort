@@ -77,14 +77,14 @@ theorem Nat.bitLengthLeOfLt ∀ (n k: Nat) (h: n < Nat.pow 2 k): Nat.bitLength n
     | True => rewrite Nat.bitLengthZero n some then arithmetic
     | False =>
       match k with
-        | Zero => arithmetic [h, Nat.leqFalse n 0 some]
+        | Zero => arithmetic [Nat.leqFalse n 0 some]
         | Succ k =>
           rewrite Nat.bitLengthSome n some.read then
             arithmetic [
               Nat.bitLengthLeOfLt
                 (n / 2)
                 k
-                (arithmetic [h, Nat.powSucc 2 k, Nat.divModEq n 2, Nat.modLess n 2 (Nat.succNotZero 1)])
+                (arithmetic [Nat.powSucc 2 k, Nat.divModEq n 2, Nat.modLess n 2 (Nat.succNotZero 1)])
             ]
 
 --| A positive number is at least 2 to one less than its bit length.
@@ -98,7 +98,7 @@ theorem Nat.powBitLengthLe ∀ (n: Nat) (positive: 0 < n): Nat.pow 2 (Nat.bitLen
         let below := Nat.powBitLengthLe (n / 2) (Nat.leqFalse (n / 2) 0 half)
         let split := Nat.bitLengthSome (n / 2) half.read
         let step := Nat.powSucc 2 (Nat.bitLength (n / 2 / 2))
-        rewrite split at below then rewrite split then arithmetic [below, step, Nat.divModEq n 2]
+        rewrite split at below then rewrite split then arithmetic [Nat.divModEq n 2]
 
 test "Nat.bitLength" :=
   Nat.bitLength 0 == 0
@@ -121,7 +121,7 @@ theorem Nat.lePowCeilLog2 ∀ (n: Nat): n ≤ Nat.pow 2 (Nat.ceilLog2 n) := arit
 
 --| The ceiling log is the smallest exponent: if `n ≤ 2 ^ k` then `Nat.ceilLog2 n ≤ k`.
 theorem Nat.ceilLog2LeOfLe ∀ (n k: Nat) (h: n ≤ Nat.pow 2 k): Nat.ceilLog2 n ≤ k :=
-  Nat.bitLengthLeOfLt (n - 1) k (arithmetic [h, Nat.powSuccPos 1 k])
+  Nat.bitLengthLeOfLt (n - 1) k (arithmetic [Nat.powSuccPos 1 k])
 
 test "Nat.ceilLog2" :=
   Nat.ceilLog2 0 == 0
@@ -272,7 +272,7 @@ test "Nat.reverseBits" :=
 
 --| A larger number has at least as many binary digits.
 theorem Nat.bitLengthMono ∀ (a b: Nat) (h: a ≤ b): Nat.bitLength a ≤ Nat.bitLength b :=
-  Nat.bitLengthLeOfLt a (Nat.bitLength b) (arithmetic [h, Nat.ltPowBitLength b])
+  Nat.bitLengthLeOfLt a (Nat.bitLength b) (arithmetic [Nat.ltPowBitLength b])
 
 --| The base-2 logarithm, rounded down: the largest `k` with `2 ^ k ≤ n`, and
 --| 0 for 0. `Nat.log2 8` and `Nat.log2 15` are 3. Written `n.log2` in a cost
@@ -283,23 +283,23 @@ def Nat.log2 (n: Nat): Nat := Nat.bitLength n - 1
 --| bound under `Cost.comp`.
 theorem Nat.log2Mono ∀ (a b: Nat) (h: a ≤ b): Nat.log2 a ≤ Nat.log2 b :=
   let more := Nat.bitLengthMono a b h
-  (arithmetic [more]: Nat.bitLength a - 1 ≤ Nat.bitLength b - 1)
+  (arithmetic: Nat.bitLength a - 1 ≤ Nat.bitLength b - 1)
 
 --| One more adds at most one to the logarithm.
 theorem Nat.log2Succ ∀ (n: Nat): Nat.log2 (n + 1) ≤ Nat.log2 n + 1 :=
   let double: Nat.pow 2 (Nat.bitLength n + 1) = Nat.pow 2 (Nat.bitLength n) * 2 := byComputing
-  let bits := Nat.bitLengthLeOfLt (n + 1) (Nat.bitLength n + 1) (arithmetic [Nat.ltPowBitLength n, double])
-  (arithmetic [bits]: Nat.bitLength (n + 1) - 1 ≤ Nat.bitLength n - 1 + 1)
+  let bits := Nat.bitLengthLeOfLt (n + 1) (Nat.bitLength n + 1) (arithmetic [Nat.ltPowBitLength n])
+  (arithmetic: Nat.bitLength (n + 1) - 1 ≤ Nat.bitLength n - 1 + 1)
 
 --| `n * (n.log2 + 1)`, the `n log n` of a cost bound, never shrinks as `n`
 --| grows: a bound in a smaller size is one in a larger.
 theorem Nat.mulLog2Mono ∀ (a b: Nat) (h: a ≤ b): a * (a.log2 + 1) ≤ b * (b.log2 + 1) :=
   let logs := Nat.log2Mono a b h
   let left := Nat.leMulRight a b (a.log2 + 1) h
-  let right := Nat.leMulRight (a.log2 + 1) (b.log2 + 1) b (arithmetic [logs])
+  let right := Nat.leMulRight (a.log2 + 1) (b.log2 + 1) b (arithmetic)
   let swapA: (a.log2 + 1) * b = b * (a.log2 + 1) := algebra
   let swapB: (b.log2 + 1) * b = b * (b.log2 + 1) := algebra
-  arithmetic [left, right, swapA, swapB]
+  arithmetic
 
 --| The logarithm is at most `n * (n.log2 + 1)`, the `n log n` of a cost
 --| bound: both are 0 at 0.
@@ -307,7 +307,7 @@ theorem Nat.log2LeMulLog2 ∀ (n: Nat): n.log2 ≤ n * (n.log2 + 1) := match n w
   | 0 => arithmetic
   | Succ k =>
     let once := Nat.leMulRight 1 (k + 1) (Nat.log2 (k + 1) + 1) (arithmetic)
-    arithmetic [once]
+    arithmetic
 
 --| `n * (n.log2 + 1)` is in `O(n * n.log2)`: it is at most twice
 --| `n * n.log2`, plus one for the sizes 0 and 1, where `n.log2` is 0. The
@@ -319,13 +319,13 @@ theorem Nat.mulLog2SuccLe ∀ (n: Nat): n * (n.log2 + 1) ≤ 2 * (n * n.log2) + 
     match n with
       | 0 => arithmetic
       | 1 => byComputing
-      | Succ (Succ k) => arithmetic [c]
+      | Succ (Succ k) => arithmetic
   | False =>
-    let one: 1 ≤ Nat.log2 n := Nat.leLog2OfPowLe 1 n (arithmetic [c])
+    let one: 1 ≤ Nat.log2 n := Nat.leLog2OfPowLe 1 n (arithmetic)
     let linear := Nat.leMulRight 1 (Nat.log2 n) n one
     let spread: n * (n.log2 + 1) = n * n.log2 + n := algebra
     let swap: n.log2 * n = n * n.log2 := algebra
-    arithmetic [linear, spread, swap]
+    arithmetic
 
 --| The same for a square: `n * n * (n.log2 + 1)` is at most twice `n * n *
 --| n.log2`, plus one, so a bound for `n * n` steps of O(log n) each may be
@@ -335,25 +335,25 @@ theorem Nat.squareLog2SuccLe ∀ (n: Nat): n * n * (n.log2 + 1) ≤ 2 * (n * n *
     match n with
       | 0 => arithmetic
       | 1 => byComputing
-      | Succ (Succ k) => arithmetic [c]
+      | Succ (Succ k) => arithmetic
   | False =>
-    let one: 1 ≤ Nat.log2 n := Nat.leLog2OfPowLe 1 n (arithmetic [c])
+    let one: 1 ≤ Nat.log2 n := Nat.leLog2OfPowLe 1 n (arithmetic)
     let linear := Nat.leMulRight 1 (Nat.log2 n) (n * n) one
     let spread: n * n * (n.log2 + 1) = n * n * n.log2 + n * n := algebra
     let swap: n.log2 * (n * n) = n * n * n.log2 := algebra
-    arithmetic [linear, spread, swap]
+    arithmetic
 
 --| One more item adds at most a constant factor to `n * (n.log2 + 1)`, so a
 --| bound in `n + 1` is one in `n`.
 theorem Nat.mulLog2Succ ∀ (n: Nat): (n + 1) * (Nat.log2 (n + 1) + 1) ≤ 3 * (n * (n.log2 + 1)) + 2 :=
   let general: ∀ (a b: Nat) => a ≤ b + 1 → b ≤ n * (b + 1) → (n + 1) * (a + 1) ≤ 3 * (n * (b + 1)) + 2 :=
     a b grows small =>
-      let wider := Nat.leMulRight (a + 1) (b + 2) (n + 1) (arithmetic [grows])
+      let wider := Nat.leMulRight (a + 1) (b + 2) (n + 1) (arithmetic)
       let swap: (a + 1) * (n + 1) = (n + 1) * (a + 1) := algebra
       let spread: (b + 2) * (n + 1) = n * (b + 1) + n + b + 2 := algebra
       let linear := Nat.leMulRight 1 (b + 1) n (arithmetic)
       let order: (b + 1) * n = n * (b + 1) := algebra
-      arithmetic [wider, swap, spread, linear, order, small]
+      arithmetic
   general (Nat.log2 (n + 1)) n.log2 (Nat.log2Succ n) (Nat.log2LeMulLog2 n)
 
 --| A power of two at most `n` has its exponent at most `n.log2`.
@@ -453,7 +453,7 @@ theorem Nat.eqOfTestBit ∀ (m n: Nat) (same: ∀ (i: Nat) => Nat.testBit m i = 
           _ = Nat.testBit n (Succ i) := same (Succ i)
           _ = Nat.testBit (n / 2) i := Nat.testBitSucc n i)
 
-      arithmetic [Nat.divModEq m 2, Nat.divModEq n 2, low, high]
+      arithmetic [Nat.divModEq m 2, Nat.divModEq n 2]
 
 theorem Nat.xorExample: Nat.xor 2024 43690 = 44354 := byComputing
 
@@ -630,8 +630,8 @@ theorem Nat.xorModPow ∀ (k x y: Nat): Nat.xor x y % Nat.pow 2 k = Nat.xor (x %
       let lowY := y % Nat.pow 2 (Succ k)
       let splitX := Nat.modPowSucc x k
       let splitY := Nat.modPowSucc y k
-      let halfX: lowX / 2 = x / 2 % Nat.pow 2 k := arithmetic [splitX]
-      let halfY: lowY / 2 = y / 2 % Nat.pow 2 k := arithmetic [splitY]
+      let halfX: lowX / 2 = x / 2 % Nat.pow 2 k := arithmetic
+      let halfY: lowY / 2 = y / 2 % Nat.pow 2 k := arithmetic
       let highs: Nat.xor x y / 2 % Nat.pow 2 k = Nat.xor (x / 2 % Nat.pow 2 k) (y / 2 % Nat.pow 2 k) :=
         Eq.trans (Eq.cong (half => half % Nat.pow 2 k) (Nat.xorDiv x y)) (Nat.xorModPow k (x / 2) (y / 2))
       let lowHighs: Nat.xor lowX lowY / 2 = Nat.xor (x / 2 % Nat.pow 2 k) (y / 2 % Nat.pow 2 k) :=
@@ -884,7 +884,7 @@ theorem Nat.orBelow ∀ (k m n: Nat) (smallM: m < Nat.pow 2 k) (smallN: n < Nat.
     | 0 => rewrite (arithmetic: m = 0), (arithmetic: n = 0)
     | Succ k =>
       let power := Nat.powSucc 2 k
-      let half := Nat.orBelow k (m / 2) (n / 2) (arithmetic [power]) (arithmetic [power])
+      let half := Nat.orBelow k (m / 2) (n / 2) (arithmetic) (arithmetic)
       arithmetic [
         Nat.divModEq (Nat.or m n) 2,
         Nat.orDiv m n,

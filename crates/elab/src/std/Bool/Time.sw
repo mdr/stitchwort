@@ -13,5 +13,5 @@ theorem Bool.ifThenElseTimeAtMost ∀ [a: Type] (cond: Bool) (ifTrue ifFalse: Un
     (mostFalse: falseTime () ≤ most):
     Bool.ifThenElse.time cond ifTrue ifFalse trueTime falseTime ≤ most + 1 :=
   match cond with
-    | True => arithmetic [mostTrue]
-    | False => arithmetic [mostFalse]
+    | True => arithmetic
+    | False => arithmetic

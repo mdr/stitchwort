@@ -107,7 +107,7 @@ theorem NonEmptyList.anyTimeAtMost ∀ (xs: NonEmptyList a) (p: a → Bool) (pTi
   let rest := List.anyTimeAtMost xs.tail p pTime k most
   match p xs.head with
     | True => arithmetic [most xs.head, Nat.mulSucc (k + 1) xs.tail.length]
-    | False => arithmetic [rest, most xs.head, Nat.mulSucc (k + 1) xs.tail.length]
+    | False => arithmetic [most xs.head, Nat.mulSucc (k + 1) xs.tail.length]
 
 --| `NonEmptyList.reverseOnto` makes a few calls per element moved.
 theorem NonEmptyList.reverseOntoTimeIs ∀ (acc: NonEmptyList a) (ys: List a):

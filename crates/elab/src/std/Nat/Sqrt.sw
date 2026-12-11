@@ -66,13 +66,13 @@ theorem Nat.sqrtSearch ∀ (n: Nat):
     | False =>
       let zero: found = 0 := arithmetic [Nat.leqFalse 1 found isOne]
       match after with
-        | Inl top => Void.impossible (arithmetic [top, zero])
+        | Inl top => Void.impossible (arithmetic)
         | Inr fails =>
           Void.impossible (Bool.falseNotTrue (Eq.trans (rewrite zero at fails).flipped (Nat.sqrtTestZero n)))
   Both positive
     (Both
       (match before with
-        | Inl zero => Void.impossible (arithmetic [zero, positive])
+        | Inl zero => Void.impossible (arithmetic)
         | Inr holds => holds)
       after)
 
@@ -96,20 +96,20 @@ theorem Nat.ltSqrtSucc ∀ (n: Nat): n < (Nat.sqrt n + 1) * (Nat.sqrt n + 1) :=
 --| most `r`, whose square is at most `n` too.
 theorem Nat.sqrtUnique ∀ (n r: Nat) (low: r * r ≤ n) (high: n < (r + 1) * (r + 1)): r = Nat.sqrt n :=
   match smaller: Nat.leq (Succ r) (Nat.sqrt n) with
-    | True => Void.impossible (arithmetic [Nat.squareMono (r + 1) (Nat.sqrt n) smaller.read, Nat.sqrtSquareLe n, high])
+    | True => Void.impossible (arithmetic [Nat.squareMono (r + 1) (Nat.sqrt n) smaller.read, Nat.sqrtSquareLe n])
     | False =>
       match larger: Nat.leq (Succ (Nat.sqrt n)) r with
-        | True => Void.impossible (arithmetic [Nat.squareMono (Nat.sqrt n + 1) r larger.read, Nat.ltSqrtSucc n, low])
+        | True => Void.impossible (arithmetic [Nat.squareMono (Nat.sqrt n + 1) r larger.read, Nat.ltSqrtSucc n])
         | False => arithmetic [Nat.leqFalse (Succ r) (Nat.sqrt n) smaller, Nat.leqFalse (Succ (Nat.sqrt n)) r larger]
 
 --| A number whose square is at most `n` is at most `Nat.sqrt n`.
 theorem Nat.leSqrt ∀ (n k: Nat) (square: k * k ≤ n): k ≤ Nat.sqrt n := match larger: Nat.leq (Succ (Nat.sqrt n)) k with
-  | True => Void.impossible (arithmetic [Nat.squareMono (Nat.sqrt n + 1) k larger.read, Nat.ltSqrtSucc n, square])
+  | True => Void.impossible (arithmetic [Nat.squareMono (Nat.sqrt n + 1) k larger.read, Nat.ltSqrtSucc n])
   | False => arithmetic [Nat.leqFalse (Succ (Nat.sqrt n)) k larger]
 
 --| A number whose square is above `n` is above `Nat.sqrt n`.
 theorem Nat.sqrtLt ∀ (n k: Nat) (above: n < k * k): Nat.sqrt n < k := match within: Nat.leq k (Nat.sqrt n) with
-  | True => Void.impossible (arithmetic [Nat.squareMono k (Nat.sqrt n) within.read, Nat.sqrtSquareLe n, above])
+  | True => Void.impossible (arithmetic [Nat.squareMono k (Nat.sqrt n) within.read, Nat.sqrtSquareLe n])
   | False => arithmetic [Nat.leqFalse k (Nat.sqrt n) within]
 
 --| The root of a square is the number squared.
@@ -133,9 +133,9 @@ theorem Nat.isSquareIff ∀ (n: Nat): Nat.isSquare n = True ↔ ∃ (k: Nat) => 
 --| never negative, and is 0 at `k = 1` and `k = 2`.
 theorem Nat.threeMulLeSquareAddTwo ∀ (k: Nat): 3 * k ≤ k * k + 2 :=
   if big: 3 ≤ k then arithmetic [Nat.leMulRight 3 k k big]
-  else if two: 2 ≤ k then arithmetic [Nat.leMulRight 2 k k two, big]
-  else if one: 1 ≤ k then arithmetic [Nat.leMulRight 1 k k one, two]
-  else arithmetic [one]
+  else if two: 2 ≤ k then arithmetic [Nat.leMulRight 2 k k two]
+  else if one: 1 ≤ k then arithmetic [Nat.leMulRight 1 k k one]
+  else arithmetic
 
 --| The triangle root: the greatest `k` whose triangle number `k * (k + 1) / 2`
 --| is at most `n`, so `Nat.triangleRoot 5` is 2 (3 ≤ 5 < 6) and
@@ -165,11 +165,11 @@ theorem Nat.halfRootTriangleLe ∀ (n root k: Nat)
     (halved: k * 2 ≤ root - 1):
     k * k + k ≤ 2 * n :=
   if 1 ≤ root then
-    let squared := Nat.squareMono (2 * k + 1) root (arithmetic [halved])
+    let squared := Nat.squareMono (2 * k + 1) root (arithmetic)
     let expanded: (2 * k + 1) * (2 * k + 1) = 4 * (k * k) + 4 * k + 1 := algebra []
-    arithmetic [squared, expanded, below]
+    arithmetic
   else
-    let none: k = 0 := arithmetic [halved]
+    let none: k = 0 := arithmetic
     rewrite none then arithmetic []
 
 --| The triangle root's triangle number is at most `n`, doubled:
@@ -193,15 +193,9 @@ theorem Nat.triangleRootOf ∀ (n k within: Nat)
     Nat.triangleRoot n = k :=
   let square: (2 * k + 1) * (2 * k + 1) = 4 * (k * (k + 1)) + 1 := algebra []
   let next: (2 * k + 3) * (2 * k + 3) = 4 * (k * (k + 1)) + 8 * k + 9 := algebra []
-  let low := Nat.leSqrt (8 * n + 1) (2 * k + 1) (arithmetic [square, twice])
-  let high := Nat.sqrtLt (8 * n + 1) (2 * k + 3) (arithmetic [next, twice, inside])
-  Nat.divUnique
-    (Nat.sqrt (8 * n + 1) - 1)
-    2
-    k
-    (Nat.sqrt (8 * n + 1) - 1 - 2 * k)
-    (arithmetic [low, high])
-    (arithmetic [low])
+  let low := Nat.leSqrt (8 * n + 1) (2 * k + 1) (arithmetic)
+  let high := Nat.sqrtLt (8 * n + 1) (2 * k + 3) (arithmetic)
+  Nat.divUnique (Nat.sqrt (8 * n + 1) - 1) 2 k (Nat.sqrt (8 * n + 1) - 1 - 2 * k) (arithmetic) (arithmetic)
 
 --| A count that grows by `k + 1` at step `k` (0, 1, 3, 6, … more than it
 --| started) has added the `steps`-th triangle number after `steps` steps;
@@ -213,4 +207,4 @@ theorem Nat.growsBySuccTwice ∀ (f: Nat → Nat)
     | Zero => arithmetic []
     | Succ before =>
       let expanded: Succ before * (Succ before + 1) = before * (before + 1) + 2 * before + 2 := algebra []
-      arithmetic [Nat.growsBySuccTwice f grows before, grows before, expanded]
+      arithmetic [Nat.growsBySuccTwice f grows before, grows before]

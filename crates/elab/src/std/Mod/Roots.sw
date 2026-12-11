@@ -139,7 +139,7 @@ theorem Mod.rootsBound ∀ [p: Nat]
                 Void.impossible (out (rewrite back at member))
               | Inr zero => zero
           let below := Mod.rootsBound prime lead (Mod.divideRoot a (lead * a + c) tail) others nonzero apart onQuotient
-          arithmetic [below, Mod.lengthDivideRoot a (lead * a + c) tail]
+          arithmetic [Mod.lengthDivideRoot a (lead * a + c) tail]
 
 --| Horner's rule over `k` zero coefficients multiplies the sum so far by `x ^ k`.
 theorem Mod.foldLeftZeros ∀ [n: Nat]
@@ -192,7 +192,7 @@ theorem Mod.powRootsBound ∀ [p: Nat]
           _ = Mod.one + -Mod.one := Eq.cong (t => t + -Mod.one) (isRoot r member)
           _ = Mod.zero := Mod.addNeg Mod.one
       let bound := Mod.rootsBound prime Mod.one rest roots (Mod.oneNeZero prime) distinct allRoots
-      arithmetic [bound, List.lengthAppend (List.replicate k Mod.zero) [-Mod.one], List.lengthReplicate Mod.zero k]
+      arithmetic [List.lengthAppend (List.replicate k Mod.zero) [-Mod.one], List.lengthReplicate Mod.zero k]
 
 --| An odd prime `p` has a number `g` from 2 to `p - 1` whose power
 --| `(p - 1) / 2` is -1: a number that isn't a square (Mathlib's
@@ -216,9 +216,8 @@ theorem Mod.existsPowHalfNegOne ∀ [p: Nat]
             Void.impossible
               (List.findNoneNotMem Mod.nonzeros ((g: Mod p) => Mod.pow g half != Mod.one) r differs member found)
           | False => DecEq.neFalse (Mod.pow r half) Mod.one differs
-      let bound :=
-        Mod.powRootsBound prime half Mod.nonzeros (arithmetic [prime.left, odd, halves]) Mod.distinctNonzeros all
-      Void.impossible (arithmetic [bound, lengthNonzeros, halves, prime.left, odd])
+      let bound := Mod.powRootsBound prime half Mod.nonzeros (arithmetic [prime.left]) Mod.distinctNonzeros all
+      Void.impossible (arithmetic [prime.left])
     | Some g =>
       let (passes, member) := List.findSome Mod.nonzeros ((g: Mod p) => Mod.pow g half != Mod.one) g found
       let notOne: Mod.pow g half ≠ Mod.one := DecEq.neTrue passes
@@ -233,4 +232,4 @@ theorem Mod.existsPowHalfNegOne ∀ [p: Nat]
       let notOneValue: g.value ≠ 1 := isOne =>
         notOne (rewrite Mod.ext g Mod.one (Eq.trans isOne (Mod.valueOnePrime prime).flipped) then Mod.onePow half)
       let below: g.value < p := rewrite <- Mod.sizePrime prime then g.isLt
-      (g.value, arithmetic [Mod.valueNeZero g nonzero, notOneValue], below, rewrite Mod.ofNatValue g then negOne)
+      (g.value, arithmetic [Mod.valueNeZero g nonzero], below, rewrite Mod.ofNatValue g then negOne)

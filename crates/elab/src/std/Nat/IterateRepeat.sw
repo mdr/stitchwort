@@ -19,7 +19,7 @@ theorem Nat.iterateFixedLater ∀ (f: a → a) (x z: a)
     (reached: Nat.iterate steps f x = z)
     (le: steps ≤ later):
     Nat.iterate later f x = z :=
-  let split: later = steps + (later - steps) := arithmetic [le]
+  let split: later = steps + (later - steps) := arithmetic
   rewrite split, Nat.iterateAdd f steps (later - steps) x, reached then Nat.iterateFixed f z fixed (later - steps)
 
 --| With the same value at `first` and at a later `second`, every value is
@@ -31,11 +31,11 @@ theorem Nat.iterateRepeats ∀ (f: a → a) (x: a) (first second: Nat)
     decreasing n
 :=
   match late: Nat.leq second n with
-    | False => Witness n (Both (arithmetic [late]) byComputing)
+    | False => Witness n (Both (arithmetic) byComputing)
     | True =>
       let back := first + (n - second)
       let shifted: Nat.iterate n f x = Nat.iterate back f x := calc Nat.iterate n f x
-        _ = Nat.iterate (second + (n - second)) f x := rewrite (arithmetic [late]: second + (n - second) = n)
+        _ = Nat.iterate (second + (n - second)) f x := rewrite (arithmetic: second + (n - second) = n)
         _ = Nat.iterate (n - second) f (Nat.iterate second f x) := Nat.iterateAdd f second (n - second) x
         _ = Nat.iterate (n - second) f (Nat.iterate first f x) := rewrite same
         _ = Nat.iterate back f x := Eq.flipped (Nat.iterateAdd f first (n - second) x)

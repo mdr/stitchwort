@@ -251,7 +251,7 @@ theorem NonEmptyList.sortByNotNil ∀ (xs: NonEmptyList a) (cmp: a → a → Ord
   sorted =>
     let same := List.permLength (List.sortBy xs.toList cmp) xs.toList (List.sortByPerm xs.toList cmp)
     let empty := rewrite sorted at same then same
-    arithmetic [empty]
+    arithmetic
 
 --| Sorts by a comparison; stable, as `List.sortBy`. The result has the same elements ([`NonEmptyList.sortByToList`]).
 def NonEmptyList.sortBy (xs: NonEmptyList a) (cmp: a → a → Ordering): NonEmptyList a :=

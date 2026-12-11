@@ -480,7 +480,7 @@ theorem Mod.powOdd ∀ [n: Nat]
     (odd: e % 2 = 1):
     Mod.pow base e = Mod.mul base (Mod.pow (Mod.mul base base) (e / 2)) :=
   match some: Nat.leq e 0 with
-    | True => Void.impossible (arithmetic [odd, some.read])
+    | True => Void.impossible (arithmetic [some.read])
     | False => rewrite Mod.powHalves base e some.read, odd
 
 --| [`Mod.powSucc`] with the exponent written `Succ e`.
@@ -493,7 +493,7 @@ theorem Mod.powSuccStep ∀ [n: Nat] (base: Mod n) (e: Nat): Mod.pow base (Succ 
   let split: e = e / 2 * 2 + e % 2 := Nat.divModEq e 2
   match parity: e % 2 with
     | Zero =>
-      let shape: Succ e = e / 2 * 2 + 1 := arithmetic [split, parity]
+      let shape: Succ e = e / 2 * 2 + 1 := arithmetic
       let odd: Succ e % 2 = 1 := Nat.modUnique (Succ e) 2 (e / 2) 1 byComputing shape
       let halved: Succ e / 2 = e / 2 := Nat.divUnique (Succ e) 2 (e / 2) 1 byComputing shape
       calc Mod.pow base (Succ e)
@@ -503,11 +503,11 @@ theorem Mod.powSuccStep ∀ [n: Nat] (base: Mod n) (e: Nat): Mod.pow base (Succ 
         _ = base.mul (Mod.pow base e) := Eq.cong (t => Mod.mul base t) (Mod.powEven base e parity).flipped
     | Succ rest =>
       let below: e % 2 < 2 := Nat.modLt e 2
-      let one: e % 2 = 1 := arithmetic [below, parity]
-      let shape: Succ e = Succ (e / 2) * 2 + 0 := arithmetic [split, one]
+      let one: e % 2 = 1 := arithmetic
+      let shape: Succ e = Succ (e / 2) * 2 + 0 := arithmetic
       let even: Succ e % 2 = 0 := Nat.modUnique (Succ e) 2 (Succ (e / 2)) 0 byComputing shape
       let halved: Succ e / 2 = Succ (e / 2) := Nat.divUnique (Succ e) 2 (Succ (e / 2)) 0 byComputing shape
-      let some: 0 < e := arithmetic [split, one]
+      let some: 0 < e := arithmetic
       let step := Mod.powSuccStep (Mod.mul base base) (e / 2)
       calc Mod.pow base (Succ e)
         _ = Mod.pow (base.mul base) (Succ e / 2) := Mod.powEven base (Succ e) even

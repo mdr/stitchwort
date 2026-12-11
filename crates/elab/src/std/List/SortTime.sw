@@ -27,8 +27,8 @@ theorem List.mergeTimeAtMost ∀ (le: a → a → Bool) (xs ys: List a) (leTime:
       let spread: (k + 1) * (xs.length + 1 + (ys.length + 1)) = (k + 1) * (xs.length + ys.length + 1) + k + 1 := algebra
       let spread2: (k + 1) * (xs.length + ys.length + 1) = (k + 1) * (xs.length + ys.length) + k + 1 := algebra
       match le x y with
-        | True => arithmetic [List.mergeTimeAtMost le xs [y, ..ys] leTime k most, most x y, spread, spread2]
-        | False => arithmetic [List.mergeTimeAtMost le [x, ..xs] ys leTime k most, most x y, spread, spread2]
+        | True => arithmetic [List.mergeTimeAtMost le xs [y, ..ys] leTime k most, most x y]
+        | False => arithmetic [List.mergeTimeAtMost le [x, ..xs] ys leTime k most, most x y]
 
 -- The merge sort's slots (`List.pushRun`) as a binary counter: the slot at
 -- level `i` is empty or holds a run of `2 ^ i` elements, and the last slot
@@ -129,7 +129,7 @@ theorem List.runsWeightAtMost ∀ (level bound: Nat) (runs: List (Option (List a
         = run.length * Nat.log2 bound + List.runsSize rest * Nat.log2 bound :=
         algebra
       let swap: Nat.log2 bound * run.length = run.length * Nat.log2 bound := Nat.mulComm _ _
-      arithmetic [ih, here, spread, swap]
+      arithmetic
 
 --| A binary counter's slots hold at least `2 ^ i` elements, where `i` is
 --| the last slot's level.
@@ -142,13 +142,13 @@ theorem List.runsSizeAtLeast ∀ (level: Nat) (slot: Option (List a)) (rest: Lis
       let ih := List.runsSizeAtLeast (level + 1) next more restShaped
       let same: Nat.pow 2 (level + 1 + more.length) = Nat.pow 2 (level + [next, ..more].length) :=
         Eq.cong (Nat.pow 2) (arithmetic)
-      arithmetic [ih, same]
+      arithmetic
     | Some run, [], (sized, _) => arithmetic
     | Some run, [next, ..more], (sized, restShaped) =>
       let ih := List.runsSizeAtLeast (level + 1) next more restShaped
       let same: Nat.pow 2 (level + 1 + more.length) = Nat.pow 2 (level + [next, ..more].length) :=
         Eq.cong (Nat.pow 2) (arithmetic)
-      arithmetic [ih, same]
+      arithmetic
 
 --| A binary counter's slots holding `n` elements are at most `n.log2 + 1`
 --| and at most `n`.
@@ -159,8 +159,8 @@ theorem List.runsLengthAtMost ∀ (runs: List (Option (List a)))
     | [] => (arithmetic, arithmetic)
     | [slot, ..rest] =>
       let least := List.runsSizeAtLeast 0 slot rest shaped
-      let low := Nat.leLog2OfPowLe rest.length (List.runsSize [slot, ..rest]) (arithmetic [least])
-      (arithmetic [low], arithmetic [least, Nat.ltPowTwo rest.length])
+      let low := Nat.leLog2OfPowLe rest.length (List.runsSize [slot, ..rest]) (arithmetic)
+      (arithmetic, arithmetic [Nat.ltPowTwo rest.length])
 
 --| Adding a run at `level` to the slots: each merge moves the elements it
 --| merges up a level, so `k + 1` times the rise in weight pays for the
@@ -179,7 +179,7 @@ theorem List.pushRunTimeAtMost ∀ (le: a → a → Bool) (level: Nat) (run: Lis
       let spread: (k + 1) * (List.runsWeight (level + 1) rest + level * run.length)
         = (k + 1) * (level * run.length + List.runsWeight (level + 1) rest) :=
         algebra
-      arithmetic [spread]
+      arithmetic
     | [Some older, ..rest] =>
       let merged := List.merge le older run
       let ih := List.pushRunTimeAtMost le (level + 1) merged rest leTime k most
@@ -188,7 +188,7 @@ theorem List.pushRunTimeAtMost ∀ (le: a → a → Bool) (level: Nat) (run: Lis
         = (k + 1) * (level * older.length + List.runsWeight (level + 1) rest + level * run.length)
           + (k + 1) * (older.length + run.length) :=
         algebra
-      arithmetic [rewrite List.lengthMerge le older run at ih then ih, mergeTime, spread]
+      arithmetic [rewrite List.lengthMerge le older run at ih then ih]
 
 --| Building the slots: per element, one call of `List.buildRuns` and what
 --| `List.pushRun` costs.
@@ -205,7 +205,7 @@ theorem List.buildRunsTimeAtMost ∀ (le: a → a → Bool) (runs: List (Option 
       let ih := List.buildRunsTimeAtMost le (List.pushRun le [x] runs) xs leTime k most
       let step := List.pushRunTimeAtMost le 0 [x] runs leTime k most
       let atBottom: (k + 1) * (List.runsWeight 0 runs + 0 * [x].length) = (k + 1) * List.runsWeight 0 runs := algebra
-      arithmetic [ih, step, atBottom]
+      arithmetic
 
 --| Merging the slots' runs into `acc`: each slot costs a step, and a run
 --| a merge of at most every element.
@@ -222,7 +222,7 @@ theorem List.mergeRunsTimeAtMost ∀ (le: a → a → Bool) (acc: List a) (runs:
           + (k + 1) * (acc.length + List.runsSize rest)
           + 2 :=
         algebra
-      arithmetic [ih, spread]
+      arithmetic
     | [Some older, ..rest] =>
       let ih := List.mergeRunsTimeAtMost le (List.merge le older acc) rest leTime k most
       let mergeTime := List.mergeTimeAtMost le older acc leTime k most
@@ -232,7 +232,7 @@ theorem List.mergeRunsTimeAtMost ∀ (le: a → a → Bool) (acc: List a) (runs:
           + (k + 1) * List.runsSize rest
           + 2 :=
         algebra
-      arithmetic [rewrite List.lengthMerge le older acc at ih then ih, mergeTime, spread]
+      arithmetic [rewrite List.lengthMerge le older acc at ih then ih]
 
 --| `List.sortWith` builds the slots, then merges them.
 theorem List.sortWithTimeIs ∀ (xs: List a) (le: a → a → Bool) (leTime: a → a → Nat):
@@ -256,36 +256,23 @@ theorem List.sortWithTimeAtMost ∀ (xs: List a) (le: a → a → Bool) (leTime:
   let size: List.runsSize runs = n := arithmetic [List.runsSizeBuildRuns le [] xs]
   let build := List.buildRunsTimeAtMost le [] xs leTime k most
   let emptyWeight: k * 0 = 0 := algebra
-  let weighed := List.runsWeightAtMost 0 n runs shaped (arithmetic [size])
+  let weighed := List.runsWeightAtMost 0 n runs shaped (arithmetic)
   let weight: List.runsWeight 0 runs ≤ n * Nat.log2 n := rewrite size at weighed then weighed
   let merged := List.mergeRunsTimeAtMost le [] runs leTime k most
   let merging: List.mergeRuns.time le [] runs leTime ≤ ((k + 1) * n + 2) * runs.length + 1 :=
     rewrite size at merged then merged
   let (fewLog, fewSize) := List.runsLengthAtMost runs shaped
   let fewLog2: runs.length ≤ Nat.log2 n + 1 := rewrite size at fewLog then fewLog
-  let fewSize2: runs.length ≤ n := arithmetic [fewSize, size]
+  let fewSize2: runs.length ≤ n := arithmetic
   let weightCost := Cost.mulLe (k + 1) (List.runsWeight 0 runs) (n * Nat.log2 n) weight
   let mergeSplit: ((k + 1) * n + 2) * runs.length = (k + 1) * n * runs.length + 2 * runs.length := algebra
   let mergeLog := Cost.mulLe ((k + 1) * n) runs.length (Nat.log2 n + 1) fewLog2
   let whole: (k + 1) * (n * Nat.log2 n) + (k + 1) * n = (k + 1) * n * (Nat.log2 n + 1) := algebra
   let factor: (k + 1) * (Nat.log2 n + 1) = k * (Nat.log2 n + 1) + Nat.log2 n + 1 := algebra
-  let atLeastOne := Nat.leMulPos n ((k + 1) * (Nat.log2 n + 1)) (arithmetic [factor])
+  let atLeastOne := Nat.leMulPos n ((k + 1) * (Nat.log2 n + 1)) (arithmetic)
   let regroup: n * ((k + 1) * (Nat.log2 n + 1)) = (k + 1) * n * (Nat.log2 n + 1) := algebra
   let target: 8 * (k + 1) * n * (Nat.log2 n + 1) = 8 * ((k + 1) * n * (Nat.log2 n + 1)) := algebra
-  arithmetic [
-    List.sortWithTimeIs xs le leTime,
-    build,
-    emptyWeight,
-    weightCost,
-    merging,
-    mergeSplit,
-    mergeLog,
-    whole,
-    atLeastOne,
-    regroup,
-    target,
-    fewSize2
-  ]
+  arithmetic [List.sortWithTimeIs xs le leTime]
 
 --| `List.sortWith` is O(n log n) with a comparison of constant cost.
 theorem List.sortWithTimeBound ∀ (k: Nat):
@@ -295,7 +282,7 @@ theorem List.sortWithTimeBound ∀ (k: Nat):
     let regroup: 8 * (k + 1) * args.fst.length * (args.fst.length.log2 + 1)
       = 8 * (k + 1) * (args.fst.length * (args.fst.length.log2 + 1)) :=
       algebra
-    arithmetic [bound, regroup])
+    arithmetic)
 
 --| Comparing two numbers takes at most 3 calls: its own, the test for
 --| equal, and the test for less.
@@ -330,7 +317,7 @@ theorem List.sortByTimeAtMost ∀ (xs: List a) (cmp: a → a → Ordering) (cmpT
       (x y => cmpTime x y + Ordering.isLessEq.time (cmp x y))
       (k + 1)
       (x y => arithmetic [most x y, Ordering.isLessEqTimeIs (cmp x y)])
-  arithmetic [List.sortByTimeIs xs cmp cmpTime, sorted]
+  arithmetic [List.sortByTimeIs xs cmp cmpTime]
 
 --| `List.sortOn` sorts by a comparison of the keys, which costs the two
 --| keys' and the key `Ord`'s comparison's, and one call more.
@@ -355,7 +342,7 @@ theorem List.sortOnTimeAtMost ∀ [auto ord: Ord k] (xs: List a) (key: a → k) 
       (x y => keyTime x + keyTime y + (1 + compareTime (key x) (key y)))
       (2 * j + c + 1)
       (x y => arithmetic [mostKey x, mostKey y, mostCompare (key x) (key y)])
-  arithmetic [List.sortOnTimeIs xs key keyTime compareTime, sorted]
+  arithmetic [List.sortOnTimeIs xs key keyTime compareTime]
 
 --| `List.sortOnDescending` is `List.sortOn` with the two keys' roles swapped:
 --| the same cost, and one call more.
@@ -382,7 +369,7 @@ theorem List.sortOnDescendingTimeAtMost ∀ [auto ord: Ord k] (xs: List a) (key:
       (x y => keyTime y + keyTime x + (1 + compareTime (key y) (key x)))
       (2 * j + c + 1)
       (x y => arithmetic [mostKey x, mostKey y, mostCompare (key y) (key x)])
-  arithmetic [List.sortOnDescendingTimeIs xs key keyTime compareTime, sorted]
+  arithmetic [List.sortOnDescendingTimeIs xs key keyTime compareTime]
 
 --| `xs.sortOn key` is O(n log n) for `n` items, a key costing `j` a call and
 --| a key comparison costing `c`: `List.sortOn.time ∈ O (n * (n.log2 + 1))
@@ -397,7 +384,7 @@ theorem List.sortOnTimeBound ∀ [auto ord: Ord k] (j c: Nat):
     let regroup: 8 * (2 * j + c + 3) * xs.length * (xs.length.log2 + 1)
       = 8 * (2 * j + c + 3) * (xs.length * (xs.length.log2 + 1)) :=
       algebra
-    arithmetic [bound, regroup])
+    arithmetic)
 
 --| `xs.sortOnDescending key` is O(n log n) for `n` items, a key costing `j`
 --| a call and a key comparison costing `c`, as `List.sortOn` is:
@@ -413,4 +400,4 @@ theorem List.sortOnDescendingTimeBound ∀ [auto ord: Ord k] (j c: Nat):
     let regroup: 8 * (2 * j + c + 3) * xs.length * (xs.length.log2 + 1)
       = 8 * (2 * j + c + 3) * (xs.length * (xs.length.log2 + 1)) :=
       algebra
-    arithmetic [bound, regroup])
+    arithmetic)

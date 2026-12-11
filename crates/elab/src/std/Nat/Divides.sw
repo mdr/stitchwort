@@ -264,7 +264,7 @@ theorem Nat.dividesFactorial ∀ (k n: Nat) (positive: 1 ≤ k) (within: k ≤ n
         rewrite same, Nat.factorialSucc m, Nat.mulComm (Succ m) (Nat.factorial m) then
           Nat.dividesMul (Succ m) (Nat.factorial m)
       else
-        let below: k ≤ m := arithmetic [same]
+        let below: k ≤ m := arithmetic
         Nat.dividesMulLeft k (Nat.factorial m) (Succ m) (Nat.dividesFactorial k m positive below)
 
 --| `v * d + r` is `target`, for a remainder `r < d`, exactly when `target`
@@ -313,7 +313,7 @@ theorem Nat.divSuccStep ∀ (d a: Nat)
       _ = (d + n) / d := (Nat.addDivSelf d n).flipped
       _ = (Succ a + n) / d := rewrite (arithmetic: d = Succ a)
       _ = (a + Succ n) / d := rewrite (algebra: a + Succ n = Succ a + n)
-  else rewrite Nat.modSmall (Succ a) d (arithmetic [same]: Succ a < d)
+  else rewrite Nat.modSmall (Succ a) d (arithmetic: Succ a < d)
 
 --| Counting backwards from the top of a dial of `Succ m` positions: the
 --| position `Succ m - v` is on a multiple of `Succ m` exactly when `v` is 0.

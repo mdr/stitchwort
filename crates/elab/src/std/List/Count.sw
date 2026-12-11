@@ -113,8 +113,7 @@ theorem List.existsOfCountPositive ∀ (xs: List a) (p: a → Bool)
       match passes: p y with
         | True => (y, Inl byComputing, passes)
         | False =>
-          let (x, member, ok) :=
-            List.existsOfCountPositive rest p (arithmetic [List.countCons rest y p, passes, positive])
+          let (x, member, ok) := List.existsOfCountPositive rest p (arithmetic [List.countCons rest y p])
           (x, Inr member, ok)
 
 --| A positive count of `== c` puts `c` among the elements: the `== c` case

@@ -766,11 +766,10 @@ theorem Set.distinctOfSizeFoldInsert ∀ [auto ord: Ord k] (xs: List k) (s: Set 
     | [x, ..rest] =>
       let atMost := Set.sizeFoldInsertAtMost rest (Set.insert s x)
       match c: Set.contains s x with
-        | True => rewrite Set.sizeInsert s x, c at atMost then Void.impossible (arithmetic [atMost, full])
+        | True => rewrite Set.sizeInsert s x, c at atMost then Void.impossible (arithmetic)
         | False =>
           let grown := Set.sizeInsertNew s x c
-          let Both distinctRest missesRest :=
-            Set.distinctOfSizeFoldInsert rest (Set.insert s x) (arithmetic [full, grown])
+          let Both distinctRest missesRest := Set.distinctOfSizeFoldInsert rest (Set.insert s x) (arithmetic)
           let holdsX := Set.containsInsert x s
           Both (z => Bool.falseNotTrue (Eq.trans (missesRest x z).flipped holdsX), distinctRest) (y member =>
             match member with
@@ -789,7 +788,7 @@ theorem Set.distinctOfSizeFoldInsert ∀ [auto ord: Ord k] (xs: List k) (s: Set 
 theorem Set.distinctOfSizeFromList ∀ [auto ord: Ord k] (xs: List k)
     (full: xs.toSet.size = xs.length):
     List.Distinct xs :=
-  (Set.distinctOfSizeFoldInsert xs Set.empty (arithmetic [full, Set.sizeEmpty [ord := ord]])).left
+  (Set.distinctOfSizeFoldInsert xs Set.empty (arithmetic [Set.sizeEmpty [ord := ord]])).left
 
 --| Inserting the elements of a list with no repeats, none of them in `s`, adds one key per element.
 --| Proof: by induction on the list; the head is new, so inserting it adds one, and the rest misses
@@ -811,7 +810,7 @@ theorem Set.sizeFoldInsertDistinct ∀ [auto ord: Ord k] (xs: List k) (s: Set k)
             match elim with
               | Inl same => (notLater (rewrite <- same then inRest)).impossible
               | Inr held => Bool.falseNotTrue (Eq.trans (misses y (Inr inRest)).flipped held) |> Void.impossible)
-      arithmetic [step, grown]
+      arithmetic
 
 --| A list with no repeats has as many keys in its set as it has elements: the converse of
 --| [`Set.distinctOfSizeFromList`].

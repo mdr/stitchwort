@@ -117,10 +117,10 @@ theorem Rat.compareAdd ∀ (x y z: Rat): Rat.compare (x + z) (y + z) = Rat.compa
 --| Multiplying both sides by a positive number keeps their order.
 theorem Rat.compareMulPos ∀ (x y z: Rat) (positive: Rat.zero < z): Rat.compare (x * z) (y * z) = Rat.compare x y :=
   let raw := Int.lessOfCompare (0 * z.den.toInt) (z.num * 1) positive
-  let above: 0 < z.num := arithmetic [raw]
+  let above: 0 < z.num := arithmetic
   let product := Int.mulNonneg (z.num - 1) z.den.toInt arithmetic arithmetic
   let expand: (z.num - 1) * z.den.toInt = z.num * z.den.toInt - z.den.toInt := algebra
-  let scale: 0 < z.num * z.den.toInt := arithmetic [product, expand, z.denPos]
+  let scale: 0 < z.num * z.den.toInt := arithmetic [z.denPos]
   Eq.trans
     (Rat.compareFraction
       (x.num * z.num)

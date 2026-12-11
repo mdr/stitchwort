@@ -220,13 +220,13 @@ theorem List.getReverse ∀ (xs: List a) (i: Nat)
       rewrite List.reverseCons x rest then
         if early: i < rest.length then
           let shorter: i < rest.reverse.length := rewrite List.lengthReverse rest then early
-          let index: Succ rest.length - 1 - i = Succ (rest.length - 1 - i) := arithmetic [early]
+          let index: Succ rest.length - 1 - i = Succ (rest.length - 1 - i) := arithmetic
           rewrite List.getAppendLeft rest.reverse [x] i shorter, List.getReverse rest i early, index then byComputing
         else
-          let last: i = rest.length := arithmetic [early, inside]
-          let first: Succ rest.length - 1 - i = 0 := arithmetic [last]
-          let reached: rest.reverse.length ≤ i := rewrite List.lengthReverse rest then arithmetic [last]
-          let start: i - rest.reverse.length = 0 := rewrite List.lengthReverse rest then arithmetic [last]
+          let last: i = rest.length := arithmetic
+          let first: Succ rest.length - 1 - i = 0 := arithmetic
+          let reached: rest.reverse.length ≤ i := rewrite List.lengthReverse rest then arithmetic
+          let start: i - rest.reverse.length = 0 := rewrite List.lengthReverse rest then arithmetic
           rewrite List.getAppendRight rest.reverse [x] i reached, start, first then byComputing
 
 --| What `List.transposeN`'s columns are: column i holds element i of every
@@ -862,7 +862,7 @@ theorem List.dropNotNil ∀ (docs: List a) (count: Nat)
   match docs, count with
     | [], Zero => cases
     | [doc, ..rest], Zero => List.consNotNil doc rest
-    | [doc, ..rest], Succ more => List.dropNotNil rest more (arithmetic [short]) differs
+    | [doc, ..rest], Succ more => List.dropNotNil rest more (arithmetic) differs
 
 --| Taking a positive number of elements from a non-empty list leaves some.
 theorem List.takeConsNotNil ∀ (doc: a) (rest: List a) (count: Nat)

@@ -1988,7 +1988,7 @@ theorem Map.Tree.buildBalanced ∀ (fuel n: Nat) (xs: List (k, v))
           (Map.Tree.buildFuel fuel (m / 2) xs)
           left.left
           left.right
-          (rewrite rest then arithmetic [dropped])
+          (rewrite rest then arithmetic)
           (Both arithmetic arithmetic)
       Both joined.left (arithmetic [joined.right])
 

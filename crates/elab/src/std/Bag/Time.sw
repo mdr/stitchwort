@@ -27,7 +27,7 @@ theorem Bag.addTimeAtMost ∀ [auto ord: Ord k] (bag: Bag k) (x: k) (compareTime
   rewrite Bag.lengthEntriesIsSize bag then
     let map := Map.insertWithTimeAtMost bag.counts x 1 Nat.add (a b => 1) compareTime (bound + 1) (kk vv =>
       arithmetic [cheap x kk])
-    arithmetic [map]
+    arithmetic
 
 --| Adding never takes a distinct item away.
 theorem Bag.lengthEntriesAdd ∀ [auto ord: Ord k] (bag: Bag k) (x: k): bag.entries.length ≤ (bag.add x).entries.length :=
@@ -70,8 +70,8 @@ theorem Bag.foldAddTimeAtMost ∀ [auto ord: Ord k] (xs: List k) (bag: Bag k) (c
           final
           (Bag.lengthEntriesAdd bag x)
           (Bag.lengthEntriesFold rest (bag.add x))
-      let succLe: ∀ (m n: Nat) => m ≤ n → m + 1 ≤ n + 1 := m n h => arithmetic [h]
-      let levelsLe: ∀ (m n: Nat) => m ≤ n → 3 * m + 3 ≤ 3 * n + 3 := m n h => arithmetic [h]
+      let succLe: ∀ (m n: Nat) => m ≤ n → m + 1 ≤ n + 1 := m n h => arithmetic
+      let levelsLe: ∀ (m n: Nat) => m ≤ n → 3 * m + 3 ≤ 3 * n + 3 := m n h => arithmetic
       let logs := Nat.log2Mono (bag.entries.length + 1) (final + 1) (succLe bag.entries.length final grows)
       let wider :=
         Nat.leMulRight
@@ -79,10 +79,10 @@ theorem Bag.foldAddTimeAtMost ∀ [auto ord: Ord k] (xs: List k) (bag: Bag k) (c
           (3 * Nat.log2 (final + 1) + 3)
           (bound + 36)
           (levelsLe (Nat.log2 (bag.entries.length + 1)) (Nat.log2 (final + 1)) logs)
-      let fits: ∀ (t a b: Nat) => t ≤ a + 10 → a ≤ b → t + 1 ≤ b + 11 := t a b h1 h2 => arithmetic [h1, h2]
+      let fits: ∀ (t a b: Nat) => t ≤ a + 10 → a ≤ b → t + 1 ≤ b + 11 := t a b h1 h2 => arithmetic
       let total: ∀ (h r s n: Nat) => h + 1 ≤ s → r ≤ s * n + 1 → 1 + (h + r) ≤ s * (n + 1) + 1 := h r s n hh hr =>
         let spread: s * (n + 1) = s * n + s := algebra
-        arithmetic [hh, hr, spread]
+        arithmetic
       total
         (Bag.add.time bag x compareTime)
         (List.foldLeft.time rest (bag.add x) (b x => b.add x) (b x => Bag.add.time b x compareTime))
@@ -102,7 +102,7 @@ theorem Bag.fromListTimeAtMost ∀ [auto ord: Ord k] (xs: List k) (compareTime: 
     (cheap: ∀ (a b: k) => compareTime a b ≤ bound):
     Bag.fromList.time xs compareTime
       ≤ ((3 * Nat.log2 (xs.toBag.entries.length + 1) + 3) * (bound + 36) + 11) * xs.length + 6 :=
-  let start: ∀ (e f s: Nat) => e ≤ 4 → f ≤ s + 1 → 1 + (e + f) ≤ s + 6 := e f s he hf => arithmetic [he, hf]
+  let start: ∀ (e f s: Nat) => e ≤ 4 → f ≤ s + 1 → 1 + (e + f) ≤ s + 6 := e f s he hf => arithmetic
   start (Bag.empty.time [k := k]) _ _ (arithmetic) (Bag.foldAddTimeAtMost xs Bag.empty compareTime bound cheap)
 
 --| `xs.toBag` is O(n log d) for `n` items, `d` of them distinct, and a
@@ -121,11 +121,11 @@ theorem Bag.fromListTimeBound ∀ [auto ord: Ord k] (c: Nat):
     let e1: (3 * log + 6) * (c + 36) = 3 * (c + 36) * (log + 2) := algebra
     let e2: 3 * (c + 36) * (2 * (log + 1)) = 6 * (c + 36) * (log + 1) := algebra
     let e3: each * (log + 1) = 6 * (c + 36) * (log + 1) + 11 * (log + 1) := algebra
-    arithmetic [wider, halves, e1, e2, e3]
+    arithmetic
   let scaled: ∀ (t a n l: Nat) => t ≤ a * n + 6 → a ≤ each * l → t ≤ each * (n * l) + 6 := t a n l h1 h2 =>
     let all := Nat.leMulRight a (each * l) n h2
     let regroup: each * l * n = each * (n * l) := algebra
-    arithmetic [h1, all, regroup]
+    arithmetic
   Cost.ofLe _ _ each 6 (xs =>
     scaled
       (Bag.fromList.time xs (a b => c))

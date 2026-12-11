@@ -77,4 +77,4 @@ theorem List.compareLexTimeAtMostProduct ∀ (cmp: a → a → Ordering) (cmpTim
     List.compareLex.time cmp xs ys cmpTime ≤ (Nat.min xs.length ys.length + 1) * (bound + 2) :=
   let shorter := Nat.min xs.length ys.length
   let spread: (shorter + 1) * (bound + 2) = shorter * (bound + 2) + (bound + 2) := algebra
-  arithmetic [List.compareLexTimeAtMost cmp cmpTime bound cheap xs ys, spread]
+  arithmetic [List.compareLexTimeAtMost cmp cmpTime bound cheap xs ys]

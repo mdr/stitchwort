@@ -26,7 +26,7 @@ interface Field (k: Type) = {
 --| 0 isn't 1 in `Rat`.
 theorem Rat.zeroNeOne: Rat.zero ≠ Rat.one := same =>
   let wrong: Rat.zero.num = Rat.one.num := Eq.cong Rat.num same
-  Void.impossible (arithmetic [wrong])
+  Void.impossible (arithmetic)
 
 --| `Rat` is a field, with `Rat.inv` as its reciprocal.
 instance Rat.instField: Field Rat := {

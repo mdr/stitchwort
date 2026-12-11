@@ -398,4 +398,4 @@ theorem List.subsetOfDistinctLength ∀ [auto eq: DecEq a] (xs ys: List a)
           match inBigger with
             | Inl same => rewrite <- same then member
             | Inr inXs => drawn z inXs)
-        Void.impossible (arithmetic [bigger, long])
+        Void.impossible (arithmetic)
