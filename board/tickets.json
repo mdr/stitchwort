@@ -7472,9 +7472,9 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "From docs/reviews/code-review-tests.md (§9 lane 4). D2913. 60 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; search_at_aoc and search_at_bench still exist.\n\nTriage (D3799, 2026-11-29): Deterministic search tests via a candidate budget. Size M. Evidence: search_at_aoc timer-based",
+      "body": "From docs/reviews/code-review-tests.md (§9 lane 4). D2913. 60 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; search_at_aoc and search_at_bench still exist.\n\nTriage (D3799, 2026-11-29): Deterministic search tests via a candidate budget. Size M. Evidence: search_at_aoc timer-based\n\n11 Dec: the all tier on a loaded Overmind failed search_at_on_real_2021_goals at 73% (SW-6534); alone on Speedwell it passed at 81%, just over the 80% bar. Raise priority: this test flakes with load.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-11",
       "commits": []
     },
     {
@@ -52372,7 +52372,7 @@
     {
       "id": 6534,
       "title": "All tier: search_at_aoc::search_at_on_real_2021_goals hit rate 19/26 (73%) under the 80% bar (search_at_aoc.rs:723; 'closed by something 15; of 20 with a known closer, closed by it 10, offered as a step 3; a goal 18.7 s median, 86.0 s max'); load ~12-14 on Overmind may explain it (SW-2049: deterministic candidate budget). Rerun alone at low load first",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -52380,7 +52380,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From the D4038 all tier on Overmind at f67c3d922 (11 Dec 2026), STITCHWORT_TIER=all.",
+      "body": "From the D4038 all tier on Overmind at f67c3d922 (11 Dec 2026), STITCHWORT_TIER=all.\n\nRerun alone on Speedwell 11 Dec 15:25: PASS, hit rate 21/26 (81%), goal median 3.8 s (vs 18.7 s and 73% on loaded Overmind). Load-sensitive, not a regression; the fix is SW-2049's deterministic candidate budget. Closed in favour of SW-2049.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
