@@ -123,7 +123,7 @@ theorem Set.containsTimeBound ∀ [auto ord: Ord k] (c: Nat):
     let wider :=
       Nat.leMulRight (3 * Nat.log2 (set.size + 1) + 3) (3 * log + 6) (c + 2) (arithmetic [Nat.log2Succ set.size])
     let spread: (3 * log + 6) * (c + 2) = 3 * (c + 2) * log + (6 * (c + 2)) := algebra
-    arithmetic [Set.containsTimeAtMost set key (a b => c) c (kk => Nat.leRefl c), wider, spread])
+    arithmetic [Set.containsTimeAtMost set key (a b => c) c (kk => Nat.leRefl c)])
 
 --| `set.insert key` is O(log n) for a set of `n` keys and a comparison of
 --| constant cost `c`: `Set.insert.time ∈ O (log2 n) where n := set.size,
@@ -137,7 +137,7 @@ theorem Set.insertTimeBound ∀ [auto ord: Ord k] (c: Nat):
     let wider :=
       Nat.leMulRight (3 * Nat.log2 (set.size + 1) + 3) (3 * log + 6) (c + 35) (arithmetic [Nat.log2Succ set.size])
     let spread: (3 * log + 6) * (c + 35) = 3 * (c + 35) * log + (6 * (c + 35)) := algebra
-    arithmetic [Set.insertTimeAtMost set key (a b => c) c (kk => Nat.leRefl c), wider, spread])
+    arithmetic [Set.insertTimeAtMost set key (a b => c) c (kk => Nat.leRefl c)])
 
 --| `xs.toSet` is O(n log n) for `n` items, with any `Ord` on the keys whose
 --| comparison costs at most `c` a call. For a key type's own comparison,

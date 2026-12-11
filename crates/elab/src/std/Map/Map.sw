@@ -1863,8 +1863,7 @@ theorem Map.specInsertWithWeight ∀ [auto ord: Ord k] (f: k → Nat) (key: k) (
           rewrite same then
             arithmetic [
               List.sumByCons rest (kk, n + vv) (entry => entry.snd * f entry.fst),
-              List.sumByCons rest (kk, vv) (entry => entry.snd * f entry.fst),
-              spread
+              List.sumByCons rest (kk, vv) (entry => entry.snd * f entry.fst)
             ]
         | Greater =>
           arithmetic [

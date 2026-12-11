@@ -77,8 +77,7 @@ theorem besideNotCovers ∀ (file other: File) (position: Nat) (beside: file.Bes
       Void.impossible
         (arithmetic [
           (Span.coversIff file.span position).forward covered,
-          (Span.coversIff other.span position).forward e,
-          beside
+          (Span.coversIff other.span position).forward e
         ])
     | False => byComputing
 

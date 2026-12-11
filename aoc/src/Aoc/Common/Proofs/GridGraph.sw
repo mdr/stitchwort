@@ -63,12 +63,7 @@ theorem walkPath ∀ (enter: Position → Option Nat) (vertices: List Position)
       let entered: enterCost enter next = weight := rewrite found
       Both
         (Both near (Both (rewrite found) restPath))
-        (arithmetic [
-          Graph.costCons next weight rest,
-          restCost,
-          List.sumByCons (rest.map Pair.fst) next (enterCost enter),
-          entered
-        ])
+        (arithmetic [Graph.costCons next weight rest, List.sumByCons (rest.map Pair.fst) next (enterCost enter)])
 
 --| ...and a path is a walk, each step costing what entering its position
 --| costs...
@@ -112,7 +107,7 @@ theorem unitPathCost ∀ (enter: Position → Option Nat)
     | [next, ..rest] =>
       let one := unitEnterCost enter unit next path.right.left
       let restCost := unitPathCost enter unit next rest to path.right.right
-      arithmetic [List.sumByCons rest next (enterCost enter), restCost, one]
+      arithmetic [List.sumByCons rest next (enterCost enter)]
 
 --| Entering a position that can be entered costs 1, there.
 theorem unitEnterCost ∀ (enter: Position → Option Nat)

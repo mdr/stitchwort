@@ -568,8 +568,7 @@ theorem Stream.cycleSumPasses ∀ (xs: NonEmptyList Int) (q r: Nat):
       arithmetic [
         Eq.cong (n => List.sum ((Stream.cycle xs).take n)) shape,
         Stream.cycleSumPass xs (p * xs.length + r),
-        Stream.cycleSumPasses xs p r,
-        scaled
+        Stream.cycleSumPasses xs p r
       ]
 
 --| The first of the first `n` values to satisfy `p`, or `None`: `(Stream.iterate (+ 1) 0).find 100 (n => n * n > 50)`

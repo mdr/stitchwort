@@ -86,7 +86,7 @@ theorem orderShortfall ∀ (program arranged: Program)
       | Some most =>
         let (member, _) := List.maximumSome _ most found
         let (color, inProgram, isMost) := List.memMapElim .backFromRed most program member
-        rewrite <- isMost then arithmetic [reachShortfall Red arranged color (holds color inProgram), redHome]
+        rewrite <- isMost then arithmetic [reachShortfall Red arranged color (holds color inProgram)]
 
 --| Part 2 without sorting: a full lap for every instruction, less the
 --| furthest any of them is back from red.

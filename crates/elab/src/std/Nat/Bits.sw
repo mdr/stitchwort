@@ -885,10 +885,4 @@ theorem Nat.orBelow ∀ (k m n: Nat) (smallM: m < Nat.pow 2 k) (smallN: n < Nat.
     | Succ k =>
       let power := Nat.powSucc 2 k
       let half := Nat.orBelow k (m / 2) (n / 2) (arithmetic) (arithmetic)
-      arithmetic [
-        Nat.divModEq (Nat.or m n) 2,
-        Nat.orDiv m n,
-        Nat.modLess (Nat.or m n) 2 (Nat.succNotZero 1),
-        power,
-        half
-      ]
+      arithmetic [Nat.divModEq (Nat.or m n) 2, Nat.orDiv m n, Nat.modLess (Nat.or m n) 2 (Nat.succNotZero 1)]
