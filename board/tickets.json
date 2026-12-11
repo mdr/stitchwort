@@ -52939,15 +52939,15 @@
     {
       "id": 6565,
       "title": "Std: Map.sumBy (f: K → V → Nat… summing f key value over the entries, like List.sumBy / Set.sumBy), with API doc, a test, and a lemma tying it to toList.sumBy; first user aoc 2026 Day09 (known.sumBy (position shape => …)); then SW-6564's hint suggests it for map.toList.sumBy and map.toList.map … |> .sum",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6565",
       "labels": [
         "kind:feature",
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Requested 11 Dec 2026 by Matt through the AoC 2018 session.",
+      "body": "Requested 11 Dec 2026 by Matt through the AoC 2018 session.\n\nLane started 19:06 11 Dec on Sonnet. Expected: 30 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
