@@ -1,5 +1,5 @@
 {
-  "next": 6549,
+  "next": 6550,
   "tickets": [
     {
       "id": 47,
@@ -31830,7 +31830,7 @@
     {
       "id": 5280,
       "title": "Local function helpers aren't in the elaborator's lifted record, so lint --fix refuses any fix inside a local function; record them so they can be compared by terms",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5280",
       "labels": [
@@ -31838,10 +31838,12 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5263 (Opus, 30 Nov 2026).\n\nLane started 17:27 11 Dec on Sonnet. Expected: 40 min.",
+      "body": "From SW-5263 (Opus, 30 Nov 2026).\n\nLane started 17:27 11 Dec on Sonnet. Expected: 40 min.\n\nClosed 11 Dec, not reproduced: a local function is lifted as an ordinary named definition and the trial already compares it by terms; correct fixes inside local functions are accepted (to-set, option-map in recursive and capturing locals). Regression test added (right rewrite accepted, arm-swapped one refused). The refusals seen are the conv_open_bodies limits (SW-5279 and a match nested in a call argument, SW-6549). Model result: Sonnet, worked (no change needed), 18 min (est. 40).",
       "created": "2026-11-30",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "d51f24aee"
+      ]
     },
     {
       "id": 5281,
@@ -52645,6 +52647,22 @@
       "commits": [
         "e2f8a44c0"
       ]
+    },
+    {
+      "id": 6549,
+      "title": "lint --fix's convertible comparison refuses a correct fix to a match nested in a call's argument (e.g. option-map inside go (match pick s k with …)), top-level or local: conv_open_bodies limit (SW-5263 review F12 a1); extend the comparison",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-5280 (11 Dec 2026); sibling of SW-5279 (the if-then-match shape). Repro sources in the SW-5280 report.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
     }
   ]
 }
