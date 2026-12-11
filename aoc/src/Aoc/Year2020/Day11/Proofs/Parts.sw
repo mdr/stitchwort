@@ -11,7 +11,7 @@ import Aoc.Year2020.Day11 (..)
 import Aoc.Year2020.Day11 (Spec)
 import Aoc.Common (Position)
 import Aoc.Common.Proofs (lookupAt)
-import Std (Eq, Exists, Iff, List, Nat, Option, Void)
+import Std (Eq, Exists, List, Nat, Option)
 
 --| Layouts as tall plus as wide as `start`.
 def SameShape (start layout: Layout): Prop :=

@@ -5,7 +5,7 @@
 namespace Aoc.Year2020.Day14.Proofs
 import Aoc.Year2020.Day14 (..)
 import Aoc.Year2020.Day14.Spec (InstructionWritten, MaskBitWritten, ProgramWritten, StartsWithMask)
-import Std (Bool, Char, Fail, List, Parse, Result, Text, Void)
+import Std (Bool, Fail, List, Parse, Result, Text)
 
 theorem readsMaskBit: Parse.Reads maskBit MaskBitWritten :=
   Parse.readsWeaken (Parse.readsPickBy maskBits MaskBit.symbol) (read bit (Both member same) =>

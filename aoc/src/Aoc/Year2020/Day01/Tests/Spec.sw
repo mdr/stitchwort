@@ -3,7 +3,7 @@
 
 namespace Aoc.Year2020.Day01.Tests
 import Aoc.Year2020.Day01.Spec (..)
-import Std (List, Result)
+import Std (Result)
 
 test "example, every pair and triple" :=
   exampleEntries.map (entries => (part1Answers entries, part2Answers entries)) == Ok ([514579], [241861950])

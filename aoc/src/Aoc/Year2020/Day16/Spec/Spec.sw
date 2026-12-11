@@ -7,7 +7,7 @@
 
 namespace Aoc.Year2020.Day16.Spec
 import Aoc.Year2020.Day16 (Notes, Range, Rule, Ticket)
-import Std (Char, List, NonEmptyList, Parse, Text)
+import Std (Char, List, NonEmptyList, Parse)
 
 -- The format
 

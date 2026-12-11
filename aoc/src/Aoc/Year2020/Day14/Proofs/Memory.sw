@@ -7,7 +7,7 @@
 namespace Aoc.Year2020.Day14.Proofs
 import Aoc.Year2020.Day14 (..)
 import Aoc.Year2020.Day14 (Spec)
-import Std (Bool, DecEq, Eq, List, Map, Nat, Option, Pair, Void)
+import Std (Eq, Map, Nat, Option, Void)
 
 --| A memory the map describes sums to the sum of the map's values.
 theorem sumOfMap ∀ (memory: Map Nat Nat) (spec: Spec.Memory)

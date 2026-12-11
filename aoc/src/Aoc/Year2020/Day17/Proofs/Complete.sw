@@ -5,11 +5,11 @@
 -- From std's lemmas on what parsers do on good input (Std/Parse/Runs.sw).
 
 namespace Aoc.Year2020.Day17.Proofs
-import Aoc.Common (Grid, parseGrid)
+import Aoc.Common (parseGrid)
 import Aoc.Common.Proofs (parseGridComplete)
 import Aoc.Year2020.Day17 (..)
 import Aoc.Year2020.Day17.Spec (RowWritten, symbol)
-import Std (Bool, Char, DecEq, Eq, Exists, Fail, List, Nat, NonEmptyList, Option, Parse, Result, Text, Void)
+import Std (Bool, Char, DecEq, Eq, Fail, List, NonEmptyList, Option, Parse, Result, Text, Void)
 
 --| A character a row of cubes can start with.
 def cubeChar (char: Char): Bool := char == '#' ∨ char == '.'

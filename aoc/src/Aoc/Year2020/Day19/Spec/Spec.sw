@@ -7,7 +7,7 @@
 
 namespace Aoc.Year2020.Day19.Spec
 import Aoc.Year2020.Day19 (Message, Received, Rule, Rules)
-import Std (Char, List, NonEmptyList, Parse, Text)
+import Std (Char, List, NonEmptyList, Parse)
 
 -- The format
 

@@ -8,7 +8,7 @@
 
 namespace Aoc.Year2020.Day20.Proofs
 import Aoc.Year2020.Day20 (..)
-import Std (Bool, DecEq, Eq, List, Nat, Option, Void)
+import Std (Bool, List, Nat, Option)
 
 --| Each tile's left edge is the right edge of the tile before it.
 def RowFits: (row: List Tile) → Prop

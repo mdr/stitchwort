@@ -4,7 +4,7 @@
 
 namespace Aoc.Year2020.Day20.Spec
 import Aoc.Year2020.Day20 (Image, Jigsaw, Pixel, Tile)
-import Std (Char, List, Nat, NonEmptyList, Option, Parse, Text)
+import Std (Char, List, Nat, NonEmptyList, Option, Parse)
 
 -- The format
 

@@ -7,7 +7,7 @@
 namespace Aoc.Year2020.Day07.Proofs
 import Aoc.Year2020.Day07 (..)
 import Aoc.Year2020.Day07 (Spec)
-import Std (DecEq, Eq, Exists, Fail, List, Map, Nat, Option, Result, Void)
+import Std (Exists, Fail, List, Nat, Option, Result, Void)
 
 --| Some chain of `depth` bags starts at `colour`, each directly inside the
 --| one before.

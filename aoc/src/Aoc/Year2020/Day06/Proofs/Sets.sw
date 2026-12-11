@@ -4,7 +4,7 @@
 namespace Aoc.Year2020.Day06.Proofs
 import Aoc.Year2020.Day06 (..)
 import Aoc.Year2020.Day06 (Spec)
-import Std (Bool, Char, Eq, List, NonEmptyList, Set, Void)
+import Std (Bool, Char, Eq, List, NonEmptyList)
 
 --| The people's answer sets, asked about a question, say what their lines say.
 theorem anyAnswers: ∀ (lines: List (List Char)) (people: List Person) => List.All2 PersonWritten lines people

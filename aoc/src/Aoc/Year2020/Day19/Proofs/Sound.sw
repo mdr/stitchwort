@@ -4,7 +4,7 @@
 namespace Aoc.Year2020.Day19.Proofs
 import Aoc.Year2020.Day19 (..)
 import Aoc.Year2020.Day19.Spec (..)
-import Std (Char, DecEq, Eq, Exists, List, Option, Void)
+import Std (Char, Eq, Exists, List, Option)
 
 theorem ruleSpec ∀ (rules: Rules) (number: Nat): rules.rule number = ruleNumbered rules number := byComputing
 

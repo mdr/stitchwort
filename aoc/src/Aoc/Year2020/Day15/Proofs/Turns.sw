@@ -5,7 +5,7 @@
 namespace Aoc.Year2020.Day15.Proofs
 import Aoc.Year2020.Day15 (..)
 import Aoc.Year2020.Day15 (Spec)
-import Std (Array, Eq, List, Nat, NonEmptyList, Option, Void)
+import Std (Array, Eq, List, Nat, NonEmptyList, Option)
 
 --| `game` has played the spec's first `game.turn` turns, in an array of `room` numbers.
 def Playing (starting: Starting) (room: Nat) (game: Game): Prop :=

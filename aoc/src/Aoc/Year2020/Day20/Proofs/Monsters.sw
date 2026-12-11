@@ -4,7 +4,7 @@
 namespace Aoc.Year2020.Day20.Proofs
 import Aoc.Year2020.Day20 (..)
 import Aoc.Year2020.Day20 (Spec)
-import Std (Bool, DecEq, Eq, List, Nat, Option, Pair, Set, Void)
+import Std (Bool, Eq, List, Nat, Option, Set, Void)
 
 theorem roughAtIff ∀ (image: Image) (at: List Nat):
     at ∈ image.roughAt

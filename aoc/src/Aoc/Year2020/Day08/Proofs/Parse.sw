@@ -5,7 +5,7 @@
 namespace Aoc.Year2020.Day08.Proofs
 import Aoc.Year2020.Day08 (..)
 import Aoc.Year2020.Day08.Spec (ArgumentWritten, InstructionWritten, OperationWritten)
-import Std (Fail, List, Parse, Result, Text, Void)
+import Std (Fail, List, Parse, Result, Text)
 
 theorem readsOperation: Parse.Reads operation OperationWritten :=
   Parse.readsWeaken (Parse.readsPickBy [Acc, Jmp, Nop] Operation.word) (read operation (Both member same) =>

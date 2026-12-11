@@ -11,7 +11,7 @@
 --| in `Aoc.Year2020.Day03.Tests` (Tests/); `run` checks neither.
 
 namespace Aoc.Year2020.Day03
-import Aoc.Common (Grid, Position, parseGrid)
+import Aoc.Common (Grid, parseGrid)
 import Std (Char, Fail, IO, List, Nat, Parse, Text)
 
 def main(): {IO, Fail} () :=

@@ -17,7 +17,7 @@
 --| neither.
 
 namespace Aoc.Year2020.Day09
-import Std (Fail, IO, List, NonEmptyList, Option, Parse, Set)
+import Std (Fail, IO, List, Option, Parse)
 
 def main(): {IO, Fail} () :=
   let data := parseData IO.readAll()

@@ -4,7 +4,7 @@
 namespace Aoc.Year2020.Day08.Proofs
 import Aoc.Year2020.Day08 (..)
 import Aoc.Year2020.Day08 (Spec)
-import Std (Eq, Fail, Int, List, Map, Nat, Option, Result, Set, Void)
+import Std (Fail, Int, List, Map, Nat, Option, Result, Set)
 
 theorem codeHolds ∀ (program: Program): Holds program.code program :=
   Both byComputing (position => Map.getByPosition program.instructions position)

@@ -4,7 +4,7 @@
 namespace Aoc.Year2020.Day09.Proofs
 import Aoc.Year2020.Day09 (..)
 import Aoc.Year2020.Day09.Spec (SumOfTwo)
-import Std (Bool, DecEq, Decidable, List, Set, Void)
+import Std (Bool, Set)
 
 theorem sumsToSound ∀ (window: Window) (number: Nat)
     (sums: window.sumsTo number = True):

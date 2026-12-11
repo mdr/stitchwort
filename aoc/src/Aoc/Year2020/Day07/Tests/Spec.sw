@@ -4,7 +4,7 @@
 namespace Aoc.Year2020.Day07.Tests
 import Aoc.Year2020.Day07 (Rules)
 import Aoc.Year2020.Day07.Spec (..)
-import Std (List, Option, Result)
+import Std (Option, Result)
 
 def specTotal (input: Text) (depth: Nat): Result (Option Nat) Text :=
   (parsed input).map (rules => bagsWithin rules.all depth shinyGold)

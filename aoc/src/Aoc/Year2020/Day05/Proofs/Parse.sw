@@ -5,7 +5,7 @@
 
 namespace Aoc.Year2020.Day05.Proofs
 import Aoc.Year2020.Day05 (..)
-import Std (Bool, Char, DecEq, Eq, Exists, Fail, List, Nat, Parse, Result, Text)
+import Std (Bool, Char, Exists, Fail, List, Parse, Result, Text)
 
 def PassWritten (read: List Char) (pass: Pass): Prop :=
   pass.row.length = 7 ∧ pass.column.length = 3 ∧ read = written pass

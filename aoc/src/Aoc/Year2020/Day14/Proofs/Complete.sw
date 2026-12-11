@@ -6,7 +6,7 @@
 namespace Aoc.Year2020.Day14.Proofs
 import Aoc.Year2020.Day14 (..)
 import Aoc.Year2020.Day14.Spec (InstructionWritten, MaskBitWritten, ProgramWritten, StartsWithMask)
-import Std (Bool, Char, Eq, Exists, Fail, List, Parse, Result, Text, Void)
+import Std (Bool, Char, Eq, Exists, Fail, List, Parse, Result, Text)
 
 theorem runsMaskBit ∀ (read: List Char) (bit: MaskBit) (rest: List Char)
     (written: MaskBitWritten read bit):

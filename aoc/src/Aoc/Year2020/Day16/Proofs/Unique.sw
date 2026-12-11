@@ -7,7 +7,7 @@ namespace Aoc.Year2020.Day16.Proofs
 import Aoc.Year2020.Day16 (..)
 import Aoc.Year2020.Day16 (Spec)
 import Aoc.Common.Proofs (assignOnly)
-import Std (Bool, DecEq, Eq, List, Nat, Option, Void)
+import Std (Bool, List, Nat, Option)
 
 theorem narrowAgrees ∀ (other: List Rule) (candidates: List (List Rule)) (values: List Nat)
     (members: List.All2 (rule fields => rule ∈ fields) other candidates)

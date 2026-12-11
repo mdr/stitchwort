@@ -4,7 +4,7 @@
 namespace Aoc.Year2020.Day03.Tests
 import Aoc.Common (Grid)
 import Aoc.Year2020.Day03 (..)
-import Std (Fail, List, Result, Text)
+import Std (Fail, Result, Text)
 
 def inputMap: Result (Grid Square) Text :=
   Fail.toResult (() => parseMap (include "../../../../../inputs/2020/day03.txt"))

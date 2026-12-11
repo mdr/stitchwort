@@ -3,7 +3,7 @@
 --| the input reruns exactly these tests.
 namespace Aoc.Year2020.Day06.Tests
 import Aoc.Year2020.Day06 (..)
-import Std (Fail, List, Nat, Result, Text)
+import Std (Fail, List, Result, Text)
 
 def inputGroups: Result (List Group) Text :=
   Fail.toResult (() => parseGroups (include "../../../../../inputs/2020/day06.txt"))

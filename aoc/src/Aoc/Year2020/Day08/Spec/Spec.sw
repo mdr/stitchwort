@@ -4,7 +4,7 @@
 
 namespace Aoc.Year2020.Day08.Spec
 import Aoc.Year2020.Day08 (Instruction, Operation, Program, State)
-import Std (Char, Int, List, Parse, Text)
+import Std (Char, Int, List, Parse)
 
 -- The format
 

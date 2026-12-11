@@ -6,7 +6,7 @@ namespace Aoc.Year2020.Day17.Proofs
 import Aoc.Year2020.Day17 (..)
 import Aoc.Year2020.Day17 (Spec)
 import Aoc.Common.Proofs (stepActive)
-import Std (Bool, Eq, Nat)
+import Std (Bool, Nat)
 
 theorem activeNextRule ∀ (active: Bool) (count near: Nat)
     (same: count = near):

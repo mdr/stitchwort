@@ -5,7 +5,7 @@
 
 namespace Aoc.Year2020.Day06.Proofs
 import Aoc.Year2020.Day06 (..)
-import Std (Bool, Char, DecEq, Eq, Exists, Fail, List, NonEmptyList, Parse, Result, Set, Text, Void)
+import Std (Bool, Char, Eq, Exists, Fail, List, NonEmptyList, Parse, Result, Set, Text)
 
 theorem runsAsValue ∀ (p: () → {Parse Char} a) (read rest: List Char) (v w: a)
     (same: v = w)

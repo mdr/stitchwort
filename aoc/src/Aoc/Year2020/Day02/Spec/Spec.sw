@@ -3,7 +3,7 @@
 
 namespace Aoc.Year2020.Day02.Spec
 import Aoc.Year2020.Day02 (Entry)
-import Std (List, Text)
+import Std (List)
 
 --| "The password policy indicates the lowest and highest number of times a
 --| given letter must appear for the password to be valid."

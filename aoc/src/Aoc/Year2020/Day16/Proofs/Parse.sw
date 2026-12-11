@@ -4,8 +4,8 @@
 
 namespace Aoc.Year2020.Day16.Proofs
 import Aoc.Year2020.Day16 (..)
-import Aoc.Year2020.Day16.Spec (LineBreakWritten, NotesWritten, NumberWritten, RangeWritten, RuleWritten, TicketWritten)
-import Std (Char, Fail, List, NonEmptyList, Parse, Text)
+import Aoc.Year2020.Day16.Spec (NotesWritten, NumberWritten, RangeWritten, RuleWritten, TicketWritten)
+import Std (Char, Fail, List, Parse, Text)
 
 theorem readsRange: Parse.Reads range RangeWritten := Parse.readsThen Parse.readsNat (lowRead low lowNumber =>
   Parse.readsThen (Parse.readsChar '-') (dashRead u dash =>

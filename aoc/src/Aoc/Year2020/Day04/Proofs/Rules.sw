@@ -4,7 +4,7 @@
 namespace Aoc.Year2020.Day04.Proofs
 import Aoc.Year2020.Day04 (..)
 import Aoc.Year2020.Day04.Spec (..)
-import Std (Bool, Char, DecEq, Eq, List, Nat, Option, Parse, Text, byDecision)
+import Std (Bool, Char, Eq, List, Nat, Option, Parse, Text, byDecision)
 
 theorem betweenToNat ∀ (low high: Nat) (chars: List Char):
     between low high (Text.toNat (Text.fromList chars))

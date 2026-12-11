@@ -5,7 +5,7 @@
 namespace Aoc.Year2020.Day15.Proofs
 import Aoc.Year2020.Day15 (..)
 import Aoc.Year2020.Day15 (Spec)
-import Std (Array, Bool, DecEq, Eq, List, Nat, NonEmptyList, Option, Void)
+import Std (Array, Bool, Eq, List, Nat, Option)
 
 --| `game` is the game the spec has played in `spoken` (the most recent first):
 --| the same last number and number of turns, the last number has room in

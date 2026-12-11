@@ -5,11 +5,11 @@
 --| a parsed input are the puzzle's.
 
 namespace Aoc.Year2020.Day03.Proofs
-import Aoc.Common (Grid, checkGrid, parseGrid)
+import Aoc.Common (Grid, checkGrid)
 import Aoc.Common.Proofs (checkGridRows, isRectangleIff, parseGridRectangle)
 import Aoc.Year2020.Day03 (..)
 import Aoc.Year2020.Day03.Spec (..)
-import Std (DecEq, Eq, Exists, Fail, List, NonEmptyList, Parse, Result, Text, Void)
+import Std (Exists, Fail, List, NonEmptyList, Parse, Result, Text)
 
 --| How the puzzle writes a square.
 def symbol: Square → Char

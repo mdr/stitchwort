@@ -5,7 +5,7 @@
 
 namespace Aoc.Year2020.Day08.Proofs
 import Aoc.Year2020.Day08 (..)
-import Aoc.Year2020.Day08.Spec (ArgumentWritten, InstructionWritten, OperationWritten)
+import Aoc.Year2020.Day08.Spec (InstructionWritten, OperationWritten)
 import Std (Eq, Fail, List, Parse, Result, Text)
 
 theorem runsAsValue ∀ (p: () → {Parse Char} a) (read rest: List Char) (v w: a)

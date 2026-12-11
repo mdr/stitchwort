@@ -8,7 +8,7 @@ import Aoc.Year2020.Day21 (..)
 import Aoc.Year2020.Day21 (Spec)
 import Aoc.Common (valueAt)
 import Aoc.Common.Proofs (assignFinds, assignOnly, mapValueAt, valueAtInjective, valueAtRelated)
-import Std (Bool, DecEq, Eq, List, Nat, Option, Ord, Ordering, Text, Void)
+import Std (Bool, Eq, List, Option, Ord, Ordering, Text)
 
 --| The holders `assign` finds, read as the spec's function from allergens
 --| to ingredients.

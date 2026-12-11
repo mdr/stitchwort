@@ -8,9 +8,9 @@
 namespace Aoc.Year2020.Day11.Proofs
 import Aoc.Year2020.Day11 (..)
 import Aoc.Year2020.Day11 (Spec)
-import Aoc.Common (Grid, Offset, Position)
+import Aoc.Common (Offset, Position)
 import Aoc.Common.Proofs (lookupAt, mapWidth)
-import Std (Bool, Eq, List, Nat, Option, Void)
+import Std (Bool, List, Nat, Option)
 
 --| The walk depends only on what `find` says at each position.
 theorem firstSeatCong ∀ (f g: Position → Option Seat)

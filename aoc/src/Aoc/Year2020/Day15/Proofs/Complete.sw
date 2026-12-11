@@ -6,7 +6,7 @@
 namespace Aoc.Year2020.Day15.Proofs
 import Aoc.Year2020.Day15 (..)
 import Aoc.Year2020.Day15.Spec (NumberWritten, StartingWritten)
-import Std (Bool, Char, Eq, Exists, Fail, List, NonEmptyList, Parse, Result, Text, Void)
+import Std (Bool, Char, Eq, Exists, Fail, List, NonEmptyList, Parse, Result, Text)
 
 theorem runsNumber ∀ (read: List Char) (number: Nat) (after: List Char)
     (written: NumberWritten read number)

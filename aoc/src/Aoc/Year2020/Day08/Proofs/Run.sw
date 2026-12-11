@@ -4,8 +4,8 @@
 
 namespace Aoc.Year2020.Day08.Proofs
 import Aoc.Year2020.Day08 (..)
-import Aoc.Year2020.Day08.Spec (Executes, Runs, Step, instructionAt)
-import Std (Bool, DecEq, Eq, Int, List, Map, Nat, Option, Set, Void)
+import Aoc.Year2020.Day08.Spec (Runs, Step, instructionAt)
+import Std (Bool, Eq, Int, List, Nat, Option, Set, Void)
 
 --| `code` holds `program`'s instructions, by position.
 def Holds (code: Code) (program: Program): Prop :=

@@ -6,7 +6,7 @@
 
 namespace Aoc.Year2020.Day09.Proofs
 import Aoc.Year2020.Day09 (..)
-import Std (Bool, DecEq, Eq, List, Nat, Option, Void)
+import Std (Bool, Eq, List, Nat, Option, Void)
 import Aoc.Year2020.Day09.Spec (Weakness)
 
 --| The window can't be at the run's start and sum to more than it.

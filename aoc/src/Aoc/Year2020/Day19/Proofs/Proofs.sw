@@ -9,7 +9,7 @@ namespace Aoc.Year2020.Day19.Proofs
 import Aoc.Year2020.Day19 (..)
 import Aoc.Year2020.Day19.Spec (..)
 import Aoc.Year2020.Day19 (Spec)
-import Std (Bool, Char, DecEq, Eq, Exists, List, Nat, Option, Void)
+import Std (Bool, Char, Eq, Exists, List, Nat, Option, Void)
 
 -- The ranks
 

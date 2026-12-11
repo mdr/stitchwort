@@ -4,7 +4,7 @@
 namespace Aoc.Year2020.Day10.Proofs
 import Aoc.Year2020.Day10 (..)
 import Aoc.Year2020.Day10.Spec (..)
-import Std (Bool, Eq, List, Nat, NonEmptyList, Option, Void)
+import Std (Bool, Eq, List, Nat, NonEmptyList, Option)
 
 theorem canFeedTakes ∀ (lower higher: Nat): canFeed lower higher = Takes lower higher := cases
 

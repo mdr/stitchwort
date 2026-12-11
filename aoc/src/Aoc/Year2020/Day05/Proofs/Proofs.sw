@@ -5,7 +5,7 @@
 namespace Aoc.Year2020.Day05.Proofs
 import Aoc.Year2020.Day05 (..)
 import Aoc.Year2020.Day05.Spec (..)
-import Std (Bool, DecEq, Eq, Exists, Fail, List, Nat, Option, Result, Text, Void)
+import Std (Bool, Eq, Exists, Fail, List, Nat, Option, Result, Text, Void)
 
 theorem seatIdsWritten ∀ (lines: List (List Char)) (passes: List Pass)
     (impossible: List.All2 PassWritten lines passes):

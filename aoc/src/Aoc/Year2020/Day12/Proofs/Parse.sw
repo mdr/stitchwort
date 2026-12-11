@@ -6,7 +6,7 @@ namespace Aoc.Year2020.Day12.Proofs
 import Aoc.Common (Heading)
 import Aoc.Year2020.Day12 (..)
 import Aoc.Year2020.Day12.Spec (ActionWritten, InstructionWritten)
-import Std (Bool, Char, Fail, List, Parse, Result, Text, Void)
+import Std (Bool, Char, Fail, List, Parse, Result, Text)
 
 theorem readsAction: Parse.Reads action (read action =>
       ∃ (letter: Char) => read = [letter] ∧ ActionWritten letter action) :=

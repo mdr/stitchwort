@@ -15,7 +15,7 @@
 --| `Aoc.Year2020.Day10.Tests` (Tests/); `run` checks neither.
 
 namespace Aoc.Year2020.Day10
-import Std (Fail, IO, List, NonEmptyList, Option, Parse)
+import Std (Fail, IO, List, Option, Parse)
 
 def main(): {IO, Fail} () :=
   let bag := parseBag IO.readAll()

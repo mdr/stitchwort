@@ -6,7 +6,7 @@
 
 namespace Aoc.Year2020.Day13.Proofs
 import Aoc.Year2020.Day13 (..)
-import Std (Bool, DecEq, Decidable, Eq, Iff, List, Nat, Option, Void)
+import Std (Bool, DecEq, Eq, Iff, List, Nat, Option, Void)
 
 --| The times that pass `fits` are `alignment.time` and every
 --| `alignment.period` minutes after, and no others.

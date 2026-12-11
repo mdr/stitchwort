@@ -23,7 +23,7 @@
 
 namespace Aoc.Year2020.Day16
 import Aoc.Common (assign)
-import Std (Fail, IO, List, NonEmptyList, Option, Parse, Text)
+import Std (Fail, IO, List, Option, Parse, Text)
 
 def main(): {IO, Fail} () :=
   let notes := parseNotes IO.readAll()

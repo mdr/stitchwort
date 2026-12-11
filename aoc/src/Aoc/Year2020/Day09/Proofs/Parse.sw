@@ -4,7 +4,7 @@
 namespace Aoc.Year2020.Day09.Proofs
 import Aoc.Year2020.Day09 (..)
 import Aoc.Year2020.Day09.Spec (NumberWritten)
-import Std (Fail, List, Parse, Result, Text, Void)
+import Std (Fail, List, Parse, Result, Text)
 
 theorem parseWritten ∀ (input: Text) (data: XmasData)
     (parsed: Fail.toResult (() => parseData input) = Ok data):

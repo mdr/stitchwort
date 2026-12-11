@@ -5,7 +5,7 @@
 namespace Aoc.Year2020.Day15.Proofs
 import Aoc.Year2020.Day15 (..)
 import Aoc.Year2020.Day15.Spec (NumberWritten, StartingWritten)
-import Std (Fail, List, NonEmptyList, Parse, Text)
+import Std (Fail, List, Parse, Text)
 
 theorem readsStarting: Parse.Reads starting StartingWritten :=
   Parse.readsWeaken

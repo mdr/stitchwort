@@ -2,7 +2,7 @@
 
 namespace Aoc.Year2020.Day13.Tests
 import Aoc.Year2020.Day13 (..)
-import Std (Fail, List, Option, Result, Text)
+import Std (Fail, Option, Result, Text)
 
 def parsed (input: Text): Result Notes Text := Fail.toResult (() => parseNotes input)
 
