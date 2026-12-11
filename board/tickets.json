@@ -7463,16 +7463,16 @@
     {
       "id": 2049,
       "title": "[Sonnet] Deterministic search tests: a test-only candidate budget for search_at_aoc and search_at_bench (today an 80%/30% hit rate under a 10 s deadline, under load); the LSP cancel test on a blocking check cache instead of a sleep",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-2049",
       "labels": [
         "tests",
         "kind:test",
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "From docs/reviews/code-review-tests.md (§9 lane 4). D2913. 60 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; search_at_aoc and search_at_bench still exist.\n\nTriage (D3799, 2026-11-29): Deterministic search tests via a candidate budget. Size M. Evidence: search_at_aoc timer-based\n\n11 Dec: the all tier on a loaded Overmind failed search_at_on_real_2021_goals at 73% (SW-6534); alone on Speedwell it passed at 81%, just over the 80% bar. Raise priority: this test flakes with load.",
+      "body": "From docs/reviews/code-review-tests.md (§9 lane 4). D2913. 60 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; search_at_aoc and search_at_bench still exist.\n\nTriage (D3799, 2026-11-29): Deterministic search tests via a candidate budget. Size M. Evidence: search_at_aoc timer-based\n\n11 Dec: the all tier on a loaded Overmind failed search_at_on_real_2021_goals at 73% (SW-6534); alone on Speedwell it passed at 81%, just over the 80% bar. Raise priority: this test flakes with load.\n\nLane started 15:26 11 Dec on Sonnet. Expected: 45 min.",
       "created": "2026-11-07",
       "updated": "2026-12-11",
       "commits": []
