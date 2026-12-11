@@ -52631,7 +52631,7 @@
     {
       "id": 6548,
       "title": "tools/fmt: check gives 5 W-UNREACHABLE warnings (arms that can be deleted): Syntax/FollowsStatements.sw:298 and :301, LexProofs.sw:2420, ParseKept.sw:225, SettleProofs.sw:1355; delete the arms (or say why they stay), keeping every statement",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6548",
       "labels": [
@@ -52639,10 +52639,12 @@
         "impact:low"
       ],
       "epic": "parser-proofs",
-      "body": "Seen in the SW-6547 verifier's check Fmt, 11 Dec 2026 (pre-existing; SW-6525's 0-warning count was lint's, not check's).\n\nLane started 17:37 11 Dec on Sonnet. Expected: 25 min.",
+      "body": "Seen in the SW-6547 verifier's check Fmt, 11 Dec 2026 (pre-existing; SW-6525's 0-warning count was lint's, not check's).\n\nLane started 17:37 11 Dec on Sonnet. Expected: 25 min.\n\nMerged 11 Dec: 5 dead arms deleted, all inside theorem proofs (no program term or statement changed). Model result: Sonnet, worked, 5 min (est. 25).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "e2f8a44c0"
+      ]
     }
   ]
 }
