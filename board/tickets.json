@@ -52599,7 +52599,7 @@
     {
       "id": 6546,
       "title": "tools/fmt's Syntax constructor Unit (Word → Word → Expr) shadows Std.Unit, so proofs there must write Std.Unit and the bool-false-prop hint's advice ('write Unit') doesn't work as written; rename the constructor (e.g. UnitExpr)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6546",
       "labels": [
@@ -52607,10 +52607,12 @@
         "impact:low"
       ],
       "epic": "parser-proofs",
-      "body": "From SW-6532 (11 Dec 2026).\n\nLane started 17:44 11 Dec on Sonnet. Expected: 30 min.",
+      "body": "From SW-6532 (11 Dec 2026).\n\nLane started 17:44 11 Dec on Sonnet. Expected: 30 min.\n\nMerged 11 Dec: Expr.Unit -> UnitExpr (24 sites, 12 files), 7 Std.Unit -> Unit; three statements change by the constructor's name only (checked by the orchestrator). Model result: Sonnet, worked, 3 min (est. 30).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "f9c2a6399"
+      ]
     },
     {
       "id": 6547,
