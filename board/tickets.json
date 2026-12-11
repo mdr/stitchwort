@@ -52173,15 +52173,15 @@
     {
       "id": 6523,
       "title": "Sweep for L-FOLD hints made visible by SW-6522 (a [] arm writing _ for an ignored parameter now fires): lint std (outside core), aoc and tools/fmt for new fold hints and fix or allow them",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6523",
       "labels": [
         "kind:cleanup",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6522 (11 Dec 2026). The all-tier run or Overmind's lint pass can list them; a lane fixes.",
+      "body": "From SW-6522 (11 Dec 2026). The all-tier run or Overmind's lint pass can list them; a lane fixes.\n\nLane started 12:46 11 Dec on Sonnet, std + aoc only (tools/fmt waits for SW-6524). Expected: 40 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
