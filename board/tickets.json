@@ -52191,15 +52191,15 @@
     {
       "id": 6524,
       "title": "tools/fmt hint sweeps are impractical: lint Syntax ran over 11 min at ~1.2 GB without finishing (SW-5970); a file-level lint that skips proof checking, or reuse of the check cache, so new hints can be swept across tools/fmt",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6524",
       "labels": [
         "kind:perf",
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5970 (11 Dec 2026). Day namespaces lint in about 40 s.",
+      "body": "From SW-5970 (11 Dec 2026). Day namespaces lint in about 40 s.\n\nLane started 13:22 11 Dec on Opus: profile first, then propose/implement. Expected: 45 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
