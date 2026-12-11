@@ -4,8 +4,10 @@
 -- and the lint `arithmetic-redundant` (a hint) says so where the tactic
 -- proves the goal without the item. Its fix drops the items; an emptied list
 -- becomes plain `arithmetic`. An `if h:` whose name is only listed is
--- `if-name-unused`'s (`countDown`): its fix drops `h` from the list, so this
--- lint leaves that item alone.
+-- `if-name-unused`'s (`gap`): its fix drops `h` from the list, so this lint
+-- leaves that item alone. In a `decreasing` definition whose recursive call
+-- needs `h` (`countDown`), `if-name-unused` stays quiet and the listed `h` is
+-- this lint's.
 import Std (Nat)
 
 theorem fromParameter ∀ (a b: Nat) (ordered: a < b): a ≤ b := arithmetic [ordered]
@@ -33,4 +35,10 @@ def countDown (n: Nat): Nat
   if h: 0 < n then
     let below: n - 1 < n := arithmetic [h]
     countDown (n - 1)
+  else 0
+
+def gap (a b: Nat): Nat :=
+  if h: a < b then
+    let below: a < b + 1 := arithmetic [h]
+    b - a
   else 0
