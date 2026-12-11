@@ -53743,7 +53743,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "From docs/proposals/fail-in-tests.md (SW-6583). D4044 answered yes by Matt on the page, 11 Dec 2026 23:02. Estimate ~45 min Opus.\n\nNot approved: the D4044 'accept' at 23:02 was an accidental click (Matt, 11 Dec 23:05); D4044 back to open. Don't start until it is answered.\n\nCorrection of the correction: D4044 yes is Matt's real answer (23:02); the accidental click was D4047, which stays open. D4045 yes (Fail and Abort only, 23:03). Ready to start.",
+      "body": "From docs/proposals/fail-in-tests.md (SW-6583). D4044 answered yes by Matt on the page, 11 Dec 2026 23:02. Estimate ~45 min Opus.\n\nNot approved: the D4044 'accept' at 23:02 was an accidental click (Matt, 11 Dec 23:05); D4044 back to open. Don't start until it is answered.\n\nCorrection of the correction: D4044 yes is Matt's real answer (23:02); the accidental click was D4047, which stays open. D4045 yes (Fail and Abort only, 23:03). Ready to start.\n\nD4046 yes (23:04): expected-failure tests keep Fail.toResult (…) == Err \"…\"; no new matcher.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
