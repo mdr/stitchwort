@@ -1352,7 +1352,6 @@ theorem endsTransfer ∀ (befores afters: List Leaf) (newer: Token)
                       ends
                   match after.trivia.trailing with
                     | None => rewrite kind, passes then later
-            | [first, ..rest], [] => cases
 
 theorem backOkTail ∀ (newer: Token) (older: List Token) (ok: backOk [newer, ..older] = True): backOk older = True :=
   match older with

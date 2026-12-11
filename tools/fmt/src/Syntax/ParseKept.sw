@@ -222,7 +222,6 @@ theorem autoItemsAhead ∀ (read rest: List Item) (kinds: List Tok) (open auto: 
         List.consInjectiveHead (Eq.cong (.drop 1) (Eq.trans wordsAre.flipped readWords))
       let secondText: second.text = "auto" := Eq.trans (Eq.cong (word => word.text) secondWord) isAuto
       rewrite secondKind, secondText, thirdKind
-    | _, _ => cases
 
 --| The items of `[auto Ord]`: `autoItemsAhead`'s hypotheses hold of them.
 def autoRead: List Item := match lex "[auto Ord]" with
