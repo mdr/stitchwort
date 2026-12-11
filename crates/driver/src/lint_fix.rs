@@ -304,6 +304,13 @@ pub trait FixHost {
         Vec::new()
     }
 
+    /// The name [`Self::uses`] knows the declaration `declaration` of the
+    /// file at `path` by. Where names are unique as the files write them (the
+    /// library), the same name.
+    fn qualified(&self, _path: &str, declaration: &str) -> String {
+        declaration.to_string()
+    }
+
     /// Keeps the edits of an attempt that found no problem.
     fn keep(&mut self, attempt: Self::Attempt);
 
@@ -352,6 +359,20 @@ impl FixHost for LiveProject {
                 ))
             }
         }
+    }
+
+    fn qualified(&self, path: &str, declaration: &str) -> String {
+        match self.namespace_of(path) {
+            Some(namespace) if !namespace.is_empty() => format!("{namespace}.{declaration}"),
+            _ => declaration.to_string(),
+        }
+    }
+
+    fn uses(&self, declaration: &str) -> Vec<String> {
+        self.declaration_uses()
+            .get(declaration)
+            .cloned()
+            .unwrap_or_default()
     }
 
     fn keep(&mut self, attempt: Self::Attempt) {
@@ -404,6 +425,14 @@ impl FixHost for Saving<'_> {
 
     fn progress(&self, message: &str) {
         eprintln!("{message}");
+    }
+
+    fn qualified(&self, path: &str, declaration: &str) -> String {
+        FixHost::qualified(&*self.live, path, declaration)
+    }
+
+    fn uses(&self, declaration: &str) -> Vec<String> {
+        FixHost::uses(&*self.live, declaration)
     }
 
     fn keep(&mut self, attempt: Self::Attempt) {
@@ -936,8 +965,7 @@ fn blame_by_uses<H: FixHost>(
     let mut todo: Vec<String> = problems
         .diagnostics
         .iter()
-        .filter(|d| d.code == "E-STD")
-        .filter_map(|d| d.declaration.clone())
+        .filter_map(|d| Some(host.qualified(&d.path, d.declaration.as_deref()?)))
         .collect();
     while let Some(name) = todo.pop() {
         if reached.insert(name.clone()) {
@@ -947,15 +975,21 @@ fn blame_by_uses<H: FixHost>(
     let suspects: Vec<usize> = tried
         .iter()
         .enumerate()
-        .filter(|(_, (_, at))| {
+        .filter(|(_, (c, at))| {
             at.declaration.as_deref().is_some_and(|d| {
-                reached
-                    .iter()
-                    .any(|n| n == d || n.strip_prefix(d).is_some_and(|rest| rest.starts_with('.')))
+                let d = host.qualified(&c.path, d);
+                reached.iter().any(|n| {
+                    *n == d || n.strip_prefix(&d).is_some_and(|rest| rest.starts_with('.'))
+                })
             })
         })
         .map(|(i, _)| i)
         .collect();
+    host.progress(&format!(
+        "  {} of {} fixes are in or reachable from the failing declarations",
+        suspects.len(),
+        tried.len()
+    ));
     match suspects[..] {
         [only] => vec![(only, problems.describe(doing).join("; "))],
         _ => Vec::new(),
