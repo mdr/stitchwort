@@ -1,5 +1,5 @@
 {
-  "next": 6613,
+  "next": 6614,
   "tickets": [
     {
       "id": 47,
@@ -53762,6 +53762,22 @@
       ],
       "epic": "std-library",
       "body": "From docs/proposals/memoise.md (SW-6593) §2 (probe code inline). D4047, D4048 answered yes by Matt on the page, 11 Dec 2026 23:06. Estimate ~30 min Sonnet.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6613,
+      "title": "[Opus] Memo pilot (D4050 yes): after SW-6612, pilot a fill-as-you-go cache on one AoC dynamic-programming day (keys not known up front): Memo f = a Map plus an erased proof that every entry is f of its key, with an ability Recall handled like State for recursive use; compare with the day's current code; build the std API only if the pilot reads better; report with numbers and the .time story",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "From docs/proposals/memoise.md (SW-6593) stage 2. D4050 answered yes by Matt, 11 Dec 2026 23:07. Estimate ~45 min Opus for the pilot.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
