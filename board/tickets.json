@@ -52611,7 +52611,7 @@
     {
       "id": 6547,
       "title": "Std Doc.Proofs.StackJoins' [] arm is Bool True used as a Prop; make it Unit so printedJoins drops its joinsWeaker step (the hint skips definitions)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6547",
       "labels": [
@@ -52619,10 +52619,12 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "From SW-6532 (11 Dec 2026).\n\nLane started 17:21 11 Dec on Sonnet. Expected: 25 min.",
+      "body": "From SW-6532 (11 Dec 2026).\n\nLane started 17:21 11 Dec on Sonnet. Expected: 25 min.\n\nMerged 11 Dec: [] arm True -> Unit; printedJoins passes joins directly. Prelude hashes of StackJoins and 6 dependents re-recorded; pins unchanged. Model result: Sonnet, worked, 5 min (est. 25).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "6e3c2ce8e"
+      ]
     }
   ]
 }
