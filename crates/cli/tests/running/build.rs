@@ -642,6 +642,45 @@ fn a_stale_runtime_library_is_refused() {
     assert!(!dir.join("echo").exists());
 }
 
+/// A copy of `stitchwort` moved out of `target/` finds the runtime library
+/// in the build tree it was made in, as it finds std there (SW-6596).
+#[cfg(feature = "native")]
+#[test]
+fn a_copied_binary_finds_the_runtime_library_in_its_build_tree() {
+    if !have_cc() {
+        return;
+    }
+    let dir = work_dir("copied-binary");
+    let copy = dir.join("sw");
+    std::fs::copy(env!("CARGO_BIN_EXE_stitchwort"), &copy).expect("copy the binary");
+    std::fs::write(dir.join("echo.sw"), ECHO).expect("write the source");
+    let mut command = Command::new(&copy);
+    command
+        .args([
+            "build",
+            "echo.sw",
+            "--native",
+            "--cache-dir",
+            CACHE,
+            "-o",
+            "program",
+        ])
+        .current_dir(&dir)
+        .env_remove("STITCHWORT_RUNTIME");
+    let output = run_with_input(command, b"");
+    assert!(
+        output.status.success(),
+        "build failed: {}",
+        text(&output.stderr)
+    );
+    let ran = run_executable(&dir.join("program"), b"hello\n");
+    assert!(
+        text(&ran.stdout).contains("got hello"),
+        "{}",
+        text(&ran.stdout)
+    );
+}
+
 /// A project folder builds its one namespace with a `main`; one with none
 /// says how to name the function instead.
 #[test]
