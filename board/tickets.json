@@ -1,5 +1,5 @@
 {
-  "next": 6600,
+  "next": 6601,
   "tickets": [
     {
       "id": 47,
@@ -53431,7 +53431,7 @@
     {
       "id": 6593,
       "title": "[Fable] Design note: memoising in Stitchwort (pure, total by default, kernel-checked, three runtimes with in-place reuse): tabulating over a known finite domain vs on-demand caching; std function vs language/runtime support (ability, state-threading handler, lazy values, compiler-hoisted tables); what proofs and the kernel see, step counts, hashes, uniqueness/reuse; Lean/Koka/OCaml/Haskell/Roc compared; relation to compute-once.md (D2880-D2885 still unanswered); end in D questions",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": ".claude/worktrees/SW-6593",
       "labels": [
@@ -53439,7 +53439,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Requested 11 Dec 2026 by Matt through the AoC 2018 session. Motivation: aoc 2026 Day09's ConstraintProblem values re-ran getCandidateShapes on every store read: 73.5% of part 1's ~16 s native (samply); fixed there by Map.fromKeys tabulation.\n\nPaper lane started 22:01 11 Dec on Fable. Expected: 40 min.",
+      "body": "Requested 11 Dec 2026 by Matt through the AoC 2018 session. Motivation: aoc 2026 Day09's ConstraintProblem values re-ran getCandidateShapes on every store read: 73.5% of part 1's ~16 s native (samply); fixed there by Map.fromKeys tabulation.\n\nPaper lane started 22:01 11 Dec on Fable. Expected: 40 min.\n\nMerged 11 Dec: docs/proposals/memoise.md. D4047-D4050 on the decisions page (std memoiseOn proved equal to f; names; no hidden runtime cache, also answers D2885; Memo f pilot). Model result: Fable, worked, 7 min (est. 40).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
@@ -53536,6 +53536,22 @@
       ],
       "epic": "test-infra",
       "body": "From D4039's final all-tier part on Overmind (11 Dec 2026): memguard killed the run at 8.06 GB, 543 tests short (syntax 351, rt::it 50, web 38, library 32, tools 30, server 22, …).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6600,
+      "title": "Constraint solver: ConstraintProblem.store (aoc/src/Aoc/Common/Constraints.sw:173) already calls problem.values on every variable to count sizes; store that table (Map) instead of the function, so every problem reads its domains once (2026 Day09 spent 73.5% re-running values); carry Store.WellFormed proofs over by the equality lemma; then store.values may get a derived .time",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "aoc-common",
+      "body": "From the SW-6593 memoising note (11 Dec 2026), finding 1. Year2026 days are the AoC session's: don't edit them; check a 2020/older day using the solver.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
