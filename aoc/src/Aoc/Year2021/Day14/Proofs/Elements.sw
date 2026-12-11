@@ -7,7 +7,7 @@
 namespace Aoc.Year2021.Day14.Proofs
 import Aoc.Year2021.Day14 (..)
 import Aoc.Year2021.Day14.Spec (..)
-import Std (Bool, Eq, Exists, List, Map, Nat, Void)
+import Std (Bool, Exists, List, Map, Nat)
 
 --| A step keeps the first element...
 theorem stepKeepsFirst ∀ (rules: List Rule) (a: Char) (rest: List Char):

@@ -6,7 +6,7 @@
 namespace Aoc.Year2021.Day10.Proofs
 import Aoc.Year2021.Day10 (..)
 import Aoc.Year2021.Day10.Spec (..)
-import Std (Bool, DecEq, Eq, Exists, List, Nat, Void)
+import Std (Bool, DecEq, Eq, Exists, List, Void)
 
 --| What the scan of the rest does after a scan of the start.
 def continue (start: Scan) (rest: List Token): Scan := match start with

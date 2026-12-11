@@ -8,7 +8,7 @@ import Aoc.Year2021.Day11 (..)
 import Aoc.Year2021.Day11.Spec (..)
 import Aoc.Common (Position, touching)
 import Aoc.Common.Proofs (aroundDistinct, aroundTouching, cellPositionsDistinct, touchingAround)
-import Std (Bool, Eq, List, Nat)
+import Std (Bool, Eq, List)
 
 --| Counting the flashers around `at` counts the spec's flashing
 --| neighbours, when only octopuses on the grid flash.

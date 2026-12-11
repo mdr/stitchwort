@@ -9,7 +9,7 @@ namespace Aoc.Year2021.Day11.Proofs
 import Aoc.Year2021.Day11 (..)
 import Aoc.Common (Grid, parseGrid)
 import Aoc.Common.Proofs (parseGridRectangle)
-import Std (Eq, Exists, Fail, Fin, List, Nat, Option, Result, Void)
+import Std (Exists, Fail, Fin, List, Nat, Result)
 import Std.Parse (digit)
 
 --| Every level `parseCavern` reads is 9 or less...

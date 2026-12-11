@@ -5,7 +5,7 @@ namespace Aoc.Year2021.Day13.Proofs
 import Aoc.Common (Point)
 import Aoc.Year2021.Day13 (..)
 import Aoc.Year2021.Day13.Spec (..)
-import Std (Eq, Exists, List, Nat)
+import Std (Exists, List)
 
 --| A dot clear of the fold lands where `foldDot` puts it...
 theorem landsFoldDot ∀ (fold: Fold) (dot: Point) (clear: Clear fold dot): Lands fold dot (foldDot fold dot) :=

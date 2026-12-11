@@ -6,7 +6,7 @@
 namespace Aoc.Year2021.Day09.Spec
 import Aoc.Year2021.Day09 (..)
 import Aoc.Common (Position, adjacent)
-import Std (List, Nat, Option, Ord)
+import Std (List, Nat, Ord)
 
 --| "Adjacent locations": up, down, left or right; diagonal locations don't
 --| count. That is the shared grid code's `adjacent` (`Aoc.Common`): one

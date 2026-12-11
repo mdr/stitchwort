@@ -12,7 +12,7 @@ import Aoc.Year2021.Day15 (..)
 import Aoc.Year2021.Day15.Spec (..)
 import Aoc.Common (Position, boxEnter, boxEnterListed, positions)
 import Aoc.Common.Proofs (enterCost, pathWalkCost, route, routePath)
-import Std (Bool, DecEq, Eq, Exists, Graph, List, Map, Nat, Option, Void)
+import Std (Bool, Eq, Exists, Graph, List, Nat, Option)
 
 --| A walk in the graph is a path through its positions, and costs their
 --| total risk...

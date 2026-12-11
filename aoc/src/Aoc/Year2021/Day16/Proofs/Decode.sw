@@ -8,7 +8,7 @@ import Aoc.Year2021.Day16 (..)
 import Aoc.Year2021.Day16.Spec (encode, transmissionBits, wellFormed)
 import Aoc.Common (BitReader)
 import Aoc.Common.Proofs (..)
-import Std (Bool, Eq, Exists, Fail, List, Option, Result, Text, Void)
+import Std (Bool, Eq, Exists, Fail, List, Option, Result, Text)
 
 --| Soundness: a packet read is well formed, and its bits start the input.
 theorem readPacketSound ∀ (reader: BitReader) (packet: Packet) (rest: BitReader)

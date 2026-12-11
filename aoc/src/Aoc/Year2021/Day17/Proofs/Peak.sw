@@ -4,7 +4,7 @@
 
 namespace Aoc.Year2021.Day17.Proofs
 import Aoc.Year2021.Day17 (..)
-import Std (Bool, Eq, Exists, Int, Nat, Void)
+import Std (Int, Nat)
 
 --| Twice 1 + 2 + … + k is k * (k + 1).
 theorem triangleDouble ∀ (k: Nat): 2 * (triangle k).toInt = k.toInt * (k.toInt + 1) := match k with

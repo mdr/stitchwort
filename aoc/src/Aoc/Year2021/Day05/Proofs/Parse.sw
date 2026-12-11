@@ -7,7 +7,7 @@ namespace Aoc.Year2021.Day05.Proofs
 import Aoc.Common (..)
 import Aoc.Year2021.Day05 (..)
 import Aoc.Year2021.Day05.Spec (..)
-import Std (Bool, Eq, Fail, List, Option, Result, Void)
+import Std (Bool, Fail, List, Option, Result)
 
 --| Part 2 from the input text: if `parseLines` reads `input` as `lines`,
 --| part 2's answer is the number of points where at least two of them

@@ -5,7 +5,7 @@
 namespace Aoc.Year2021.Day10.Proofs
 import Aoc.Year2021.Day10 (..)
 import Aoc.Year2021.Day10.Spec (..)
-import Std (Bool, Eq, List, Nat, Void)
+import Std (Bool, List, Nat, Void)
 
 --| In a sorted list, at most k elements are below the one at index k.
 theorem countBelowSorted: ∀ (sorted: List Nat) => List.Sorted Nat.leq sorted

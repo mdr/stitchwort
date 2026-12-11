@@ -5,7 +5,7 @@
 namespace Aoc.Year2021.Day16.Proofs
 import Aoc.Year2021.Day16 (..)
 import Aoc.Year2021.Day16.Spec (hexDigitBits, transmissionBits)
-import Std (Bool, Eq, Exists, Fail, List, Nat, Option, Parse, Result, Text, Void)
+import Std (Bool, Exists, Fail, List, Nat, Option, Parse, Result, Text, Void)
 
 --| The program's digits are the puzzle's.
 theorem hexAgree ∀ (char: Char) (value: Nat)

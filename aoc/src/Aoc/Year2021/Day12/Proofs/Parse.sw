@@ -5,7 +5,7 @@
 namespace Aoc.Year2021.Day12.Proofs
 import Aoc.Year2021.Day12 (..)
 import Aoc.Year2021.Day12.Spec (..)
-import Std (Bool, DecEq, Eq, Fail, List, Option, Result, Void)
+import Std (Bool, Fail, List, Option, Result)
 
 --| `checkPassages` gives the passages back, and only if none joins two big
 --| caves...

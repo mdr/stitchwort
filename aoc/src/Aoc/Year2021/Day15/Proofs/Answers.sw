@@ -8,7 +8,7 @@ namespace Aoc.Year2021.Day15.Proofs
 import Aoc.Year2021.Day15 (..)
 import Aoc.Year2021.Day15.Spec (..)
 import Aoc.Common (Position)
-import Std (DecEq, Decidable, Eq, Nat, Option, Quot, Void)
+import Std (Eq, Nat, Option, Quot)
 
 --| Part 1 is the lowest total risk through the cave.
 theorem part1Correct ∀ (cave: Cave) (rectangle: Rectangle cave): Part1Answer cave (solvePart1 cave) :=

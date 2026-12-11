@@ -4,7 +4,7 @@
 namespace Aoc.Year2021.Day17.Proofs
 import Aoc.Year2021.Day17 (..)
 import Aoc.Year2021.Day17.Spec (..)
-import Std (Bool, Eq, Int, Nat, Void)
+import Std (Bool, Int, Nat)
 
 --| The program's drag, `dx - sign dx`, is the puzzle's.
 theorem dragSign ∀ (dx: Int): dx - dx.sign = drag dx := match dx with

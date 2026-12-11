@@ -4,7 +4,7 @@ namespace Aoc.Year2021.Day13.Proofs
 import Aoc.Common (Point)
 import Aoc.Year2021.Day13 (..)
 import Aoc.Year2021.Day13.Spec (..)
-import Std (Eq, Exists, List, Nat, Option, Void)
+import Std (Exists, List, Nat, Option, Void)
 
 --| Reading a list made by mapping over `List.range 0 n`: inside it, the
 --| function's value...

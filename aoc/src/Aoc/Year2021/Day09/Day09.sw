@@ -20,7 +20,7 @@
 
 namespace Aoc.Year2021.Day09
 import Aoc.Common (Grid, Position, parseGrid)
-import Std (Fail, Fin, Graph, IO, List, Map, Nat, Option, Ord, Parse, Text)
+import Std (Fail, Fin, Graph, IO, List, Nat, Option, Ord, Parse, Text)
 import Std.Parse (digit)
 
 def main(): {IO, Fail} () :=

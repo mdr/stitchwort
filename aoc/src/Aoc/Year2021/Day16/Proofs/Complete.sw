@@ -11,12 +11,11 @@ import Aoc.Year2021.Day16.Spec (
   encodeAll,
   fitsLength,
   groupBits,
-  lengthField,
   operatorBits,
   typeId,
   wellFormed
 )
-import Std (Bool, Decidable, Eq, List, Nat, NonEmptyList, Option, Void)
+import Std (Bool, Eq, List, Nat, NonEmptyList, Option)
 
 --| One step of the decoder on a literal, its fields read.
 theorem literalStep ∀ (wanted later: Wanted) (reader afterVersion afterType after: BitReader)

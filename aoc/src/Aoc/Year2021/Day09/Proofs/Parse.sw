@@ -9,7 +9,7 @@ namespace Aoc.Year2021.Day09.Proofs
 import Aoc.Year2021.Day09 (..)
 import Aoc.Common (parseGrid)
 import Aoc.Common.Proofs (parseGridRectangle)
-import Std (Eq, Fail, Fin, List, Result)
+import Std (Fail, Fin, List, Result)
 import Std.Parse (digit)
 
 --| Every row `parseHeightMap` reads is as long as the first.

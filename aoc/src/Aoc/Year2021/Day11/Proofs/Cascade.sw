@@ -12,7 +12,7 @@ namespace Aoc.Year2021.Day11.Proofs
 import Aoc.Year2021.Day11 (..)
 import Aoc.Year2021.Day11.Spec (..)
 import Aoc.Common (Position)
-import Std (Bool, DecEq, Eq, Exists, List, Nat, Option, Void)
+import Std (Bool, Eq, Exists, List, Nat, Option, Void)
 
 --| The flashers after k rounds, from nobody.
 def flashedAfter (cavern: Cavern): Nat → Flashed

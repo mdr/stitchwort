@@ -3,8 +3,8 @@
 
 namespace Aoc.Year2021.Day18.Proofs
 import Aoc.Year2021.Day18 (..)
-import Aoc.Year2021.Day18.Spec (AddsUpTo, IsReduced, IsSum, Part1, Part2, leaves)
-import Std (DecEq, Eq, Exists, List, Nat, Option, Void)
+import Aoc.Year2021.Day18.Spec (AddsUpTo, IsReduced, IsSum, Part1, Part2)
+import Std (DecEq, Eq, Exists, List, Nat, Option)
 
 --| The program's magnitude is the puzzle's.
 theorem magnitudeSame ∀ (number: Number): Aoc.Year2021.Day18.Spec.magnitude number = magnitude number :=

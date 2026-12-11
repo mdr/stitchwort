@@ -5,8 +5,8 @@
 
 namespace Aoc.Year2021.Day14.Tests
 import Aoc.Year2021.Day14 (..)
-import Aoc.Year2021.Day14.Spec (afterSteps, answer, quantity, step)
-import Std (Fail, List, Map, Nat, Result, Text)
+import Aoc.Year2021.Day14.Spec (afterSteps, answer, quantity)
+import Std (Fail, Map, Nat, Result, Text)
 
 def parsed (input: Text): Result Manual Text := Fail.toResult (() => parseManual input)
 

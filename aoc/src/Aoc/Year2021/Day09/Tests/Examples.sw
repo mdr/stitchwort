@@ -6,7 +6,7 @@ namespace Aoc.Year2021.Day09.Tests
 import Aoc.Year2021.Day09 (..)
 import Aoc.Year2021.Day09.Spec (..)
 import Aoc.Common (Grid, Position, adjacent, firstWidth)
-import Std (Fail, Fin, Graph, List, Map, Text)
+import Std (Fail, Fin, List, Text)
 
 def exampleText: Text := """
   2199943210

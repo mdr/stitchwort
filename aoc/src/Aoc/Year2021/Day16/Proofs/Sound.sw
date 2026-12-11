@@ -16,7 +16,7 @@ import Aoc.Year2021.Day16.Spec (
   typeId,
   wellFormed
 )
-import Std (Bool, Decidable, Eq, List, Nat, NonEmptyList, Option, Void)
+import Std (Bool, Eq, List, Nat, NonEmptyList, Option)
 
 --| What was wanted was read: that many packets, or packets up to the end
 --| of the bits.

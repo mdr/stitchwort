@@ -6,7 +6,7 @@
 
 namespace Aoc.Year2021.Day10.Proofs
 import Aoc.Year2021.Day10 (..)
-import Std (Eq, Exists, Fail, List, Parse, Result, Text)
+import Std (Eq, Fail, List, Parse, Result, Text)
 
 def tokenEntry (which: Token): (Text, Token) := (Text.fromList [which.char], which)
 

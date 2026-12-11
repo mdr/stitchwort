@@ -5,7 +5,7 @@ namespace Aoc.Year2021.Day17.Proofs
 import Aoc.Common (Coords)
 import Aoc.Year2021.Day17 (..)
 import Aoc.Year2021.Day17.Spec (..)
-import Std (Bool, Eq, Exists, Int, List, Nat, Option, Void)
+import Std (Bool, Eq, Exists, Int, List, Nat, Option)
 
 --| The spec's "within" is the program's `inTarget`.
 theorem withinOf ∀ (target: Target) (probe: Probe) (h: inTarget target probe = True): Within target probe := arithmetic

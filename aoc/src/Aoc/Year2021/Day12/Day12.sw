@@ -19,7 +19,7 @@
 --| `Aoc.Year2021.Day12.Tests` (Tests/). `run` checks neither.
 
 namespace Aoc.Year2021.Day12
-import Std (Bool, Char, DecEq, Fail, IO, List, Nat, Option, Parse, Text)
+import Std (Bool, Char, Fail, IO, List, Nat, Option, Parse, Text)
 import Std.Parse (char, takeWhile1)
 
 --| A cave, named by letters: `start`, `end`, a big cave in capitals or a

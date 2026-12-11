@@ -4,7 +4,7 @@
 namespace Aoc.Year2021.Day12.Proofs
 import Aoc.Year2021.Day12 (..)
 import Aoc.Year2021.Day12.Spec (..)
-import Std (Bool, DecEq, Eq, Exists, Iff, List, Option, Void)
+import Std (Bool, DecEq, Exists, List, Option, Void)
 
 --| `==` is false between different things.
 theorem differ ∀ (x y: Cave) (ne: x ≠ y): (x == y) = False := match e: x == y with

@@ -3,7 +3,7 @@
 
 namespace Aoc.Year2021.Day12.Proofs
 import Aoc.Year2021.Day12 (..)
-import Std (Bool, DecEq, Eq, List, Nat, Void)
+import Std (Bool, DecEq, Eq, List, Void)
 
 --| Leaving out a cave that is there makes the list shorter.
 theorem withoutShorter ∀ (caves: List Cave) (cave: Cave)

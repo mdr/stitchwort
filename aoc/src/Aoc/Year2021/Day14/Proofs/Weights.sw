@@ -5,7 +5,7 @@
 
 namespace Aoc.Year2021.Day14.Proofs
 import Aoc.Year2021.Day14 (..)
-import Std (List, Map, Nat, Ord)
+import Std (List, Map, Nat)
 
 --| Each entry's count times `f` of its key, added up.
 def entriesWeight (entries: List (k, Nat)) (f: k → Nat): Nat := entries.sumBy (entry => entry.snd * f entry.fst)

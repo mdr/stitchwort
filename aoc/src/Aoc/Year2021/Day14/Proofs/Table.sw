@@ -5,7 +5,7 @@
 namespace Aoc.Year2021.Day14.Proofs
 import Aoc.Year2021.Day14 (..)
 import Aoc.Year2021.Day14.Spec (..)
-import Std (Bool, DecEq, Eq, List, Map, Option, Ord, Void)
+import Std (Bool, List, Map, Option, Ord, Void)
 
 --| No rule for `key` in `rules`, if `key` isn't one of their pairs.
 theorem findAbsent ∀ (key: ElementPair) (rules: List Rule)

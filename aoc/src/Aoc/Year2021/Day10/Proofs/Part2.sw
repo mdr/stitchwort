@@ -5,7 +5,7 @@
 namespace Aoc.Year2021.Day10.Proofs
 import Aoc.Year2021.Day10 (..)
 import Aoc.Year2021.Day10.Spec (..)
-import Std (Bool, DecEq, Eq, Exists, List, Nat, Void)
+import Std (Bool, Eq, Exists, List, Nat, Void)
 
 def openOr (fallback: List Bracket): Scan → List Bracket
   | Corrupted _ => fallback

@@ -7,7 +7,7 @@ namespace Aoc.Year2021.Day09.Proofs
 import Aoc.Year2021.Day09 (..)
 import Aoc.Common (Position, cellAt, cells, memCellsOfCellAt)
 import Aoc.Common.Proofs (cellAtOfMemCells)
-import Std (Eq, Exists, Fin, List, Nat, Option, Void)
+import Std (Eq, Exists, Fin, List, Nat, Option)
 
 --| A cell is a digit of the grid, at its position.
 theorem memCellsElim ∀ (map: HeightMap) (position: Position) (height: Nat)
