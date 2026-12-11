@@ -56,7 +56,7 @@ def paramsWithin2: List Param → Bool
 
 --| `(x y: A)` or `[a: Type]`: names, a type, and nothing else (no
 --| attributes, `auto` or default).
-@[allow "matches"] -- the `matches` form is not convertible, and the termination proof of the mutually recursive `within` walk needs the `match`
+@[allow "matches"] -- the `matches` form's lifted `match` joins the recursive `within` walk, and the fix's trial doesn't open a recursive call, so it can't show the new term convertible
 def groupWithin2 (kind: GroupKind) (group: Syntax.Group): Bool := match group with
   | { attributes = [], auto = None, colon = Some _, annotation = Some annotation, default = None, .. } =>
     group.kind == kind && !group.names.isEmpty && annotation.within2
