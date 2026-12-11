@@ -1,5 +1,5 @@
 {
-  "next": 6499,
+  "next": 6500,
   "tickets": [
     {
       "id": 47,
@@ -51678,6 +51678,22 @@
         "impact:medium"
       ],
       "epic": "performance",
+      "body": "",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6499,
+      "title": "run::a_second_native_run_compiles_nothing failed once in Overmind cycle 8 (17eefc53d: second run compiled 16 of 18 natively, 2 from the cache) and passes alone on main: likely a race on the shared run-tests-cache dir (run.rs CACHE, used by ~10 run:: tests in parallel; eviction or a concurrent write). Give this test its own cache dir, or find what evicts; watch the next cycles first",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
       "body": "",
       "created": "2026-12-11",
       "updated": "2026-12-11",
