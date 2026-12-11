@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-LOCAL-DEFINITION] Error: a local definition's qualifier must be a type: `Geometry` in `Geometry.big` isn't one
+   ╭─[ reject/local-method-not-a-type.sw:9:7 ]
+   │
+ 9 │   def Geometry.big (s: Shape): Bool := k < s.name
+   │       ──────┬─────  
+   │             ╰─────── here
+   │ 
+   │ Note: a local `def T.f` is a method found by dot notation on a value of type `T`; for a plain helper, give it a short name, `big`
+───╯

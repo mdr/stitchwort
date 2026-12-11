@@ -312,6 +312,18 @@ pub(crate) fn written_of(cx: &Ctx, term: &Term) -> Result<Option<Written>> {
 }
 
 /// The key of the namespace `h` stands for.
+/// The namespace dot notation looks in for a value of the type `global`
+/// names, if it is a type with one: a data type, or a definition of a type
+/// (`def Grid: Type`, a function returning one). The qualifier of a local
+/// method (`local::define`).
+pub(crate) fn global_namespace(cx: &Ctx, global: Global) -> Option<String> {
+    match global {
+        Global::Data(d) => Some(namespace(cx, TyHead::Data(d))),
+        Global::Def(id) if cx.e.is_type_former(global) => Some(namespace(cx, TyHead::Def(id))),
+        _ => None,
+    }
+}
+
 fn namespace(cx: &Ctx, h: TyHead) -> String {
     match h {
         TyHead::Data(d) => cx.e.data_key(d),
@@ -516,6 +528,9 @@ fn dot_on_reading(
         Ok(Lookup::Method(method)) => {
             return method_bind(cx, recv, field, args, method, rterm, rty);
         }
+        Ok(Lookup::Local(term, ty)) => {
+            return local_method_call(cx, recv, field, args, (term, ty), rterm, rty);
+        }
         // A field of a test fact is the field of what it reads as: `h.left`
         // is `h.read.left` (§6.6), once. If the reading has no such field
         // either, the error is the fact's own.
@@ -536,6 +551,9 @@ fn dot_on_reading(
                 Ok(Lookup::Blocked(blocker, error)) => return Ok(Err((blocker, error))),
                 Ok(Lookup::Method(method)) => {
                     return method_bind(cx, recv, field, args, method, rterm, rty);
+                }
+                Ok(Lookup::Local(term, ty)) => {
+                    return local_method_call(cx, recv, field, args, (term, ty), rterm, rty);
                 }
                 Err(e) if e.code != "E-UNKNOWN-FIELD" => return Err(e),
                 Err(e) => e,
@@ -577,6 +595,33 @@ fn method_bind(
     let (term, ty) = apply_args(cx, head, &all).map_err(crate::arrow_bind::pure_rest_note)?;
     let own = crate::check::own_dictionaries(&term);
     Ok(Ok((term, crate::check::found_dictionaries(cx, &own, ty)?)))
+}
+
+/// `recv.field args` where `.field` is the local method `head`
+/// (docs/proposals/local-methods.md): `head recv args`, the receiver its
+/// first explicit argument.
+fn local_method_call(
+    cx: &mut Ctx,
+    recv: &Expr,
+    field: &AstName,
+    args: &[Arg],
+    head: (Term, Value),
+    rterm: Term,
+    rty: Value,
+) -> Result<std::result::Result<(Term, Value), (usize, Diagnostic)>> {
+    cx.e.note_local(cx, field, &head.1);
+    let piped = crate::check::Piped {
+        term: crate::check::without_inferred_annotation(recv, rterm),
+        ty: rty,
+        span: recv.span(),
+        origin: crate::check::PipeOrigin::Dot,
+    };
+    let all: Vec<Arg> = std::iter::once(Arg::Piped(&piped))
+        .chain(args.iter().copied())
+        .collect();
+    Ok(Ok(crate::check::apply_named_head(
+        cx, head, &all, true, field.span,
+    )?))
 }
 
 /// [`dot_on_reading`] once `.field` is found to be `f`, in `owner`'s
@@ -1102,14 +1147,19 @@ enum Lookup {
     /// method, called with the receiver as its first explicit argument
     /// ([`crate::arrow_bind::Via::Method`]).
     Method(DefId),
+    /// A local method in scope (docs/proposals/local-methods.md): its
+    /// term in the current context and its type. It takes
+    /// the receiver as its first explicit argument.
+    Local(Term, Value),
 }
 
 /// Finds `T.f` for the receiver's type `ty`: the first head in the view
-/// whose namespace has an `f`.
-fn find(cx: &Ctx, recv: &Expr, field: &AstName, ty: Ty) -> Result<(TyHead, DefId, String)> {
+/// whose namespace has an `f`; `None` if a local method comes first.
+fn find(cx: &Ctx, recv: &Expr, field: &AstName, ty: Ty) -> Result<Option<(TyHead, DefId, String)>> {
     match find_or_block(cx, recv, field, ty)? {
-        Lookup::Found(h, f, key) => Ok((h, f, key)),
+        Lookup::Found(h, f, key) => Ok(Some((h, f, key))),
         Lookup::Blocked(_, error) => Err(error),
+        Lookup::Local(..) => Ok(None),
         Lookup::Method(_) => Err(cx.error(
             "E-BIND-TYPE",
             "`<-` here reads through a `Monad` dictionary, not a namespace",
@@ -1372,6 +1422,12 @@ fn find_in_view(
                 }
                 tried.push(h);
                 let ns = namespace(cx, h);
+                // A local method is looked for first at each head; it can't
+                // share a name with the type's own or an extension, which
+                // its definition checks (`local::define`).
+                if let Some((term, ty)) = cx.local_method(&ns, &field.text)? {
+                    return Ok(Lookup::Local(term, ty));
+                }
                 let key = format!("{ns}.{}", field.text);
                 let shown_key = scope::display(&key).to_string();
                 // A field of a dictionary is its record's own projection, not
@@ -1536,7 +1592,7 @@ pub(crate) fn section_partial(
     if !matches!(&**r, Expr::Var(v) if v.text == SECTION) || name.text != field.text {
         return Ok(None);
     }
-    let Ok((owner, f, _)) = find(cx, &recv, field, Ty::Value(dom.clone())) else {
+    let Ok(Some((owner, f, _))) = find(cx, &recv, field, Ty::Value(dom.clone())) else {
         return Ok(None);
     };
     let g = cx.g();
@@ -2617,7 +2673,7 @@ pub(crate) fn prefix_form<'a>(
             match find_or_block_with(cx, recv, field, start, true, true) {
                 Ok(Lookup::Found(owner, f, _)) => Ok(Some((owner, f))),
                 Ok(Lookup::Blocked(_, error)) => Err(error),
-                Ok(Lookup::Method(_)) => Ok(None),
+                Ok(Lookup::Method(_) | Lookup::Local(..)) => Ok(None),
                 Err(e) if crate::undo::fatal(&e) => Err(e),
                 Err(_) => Ok(None),
             }

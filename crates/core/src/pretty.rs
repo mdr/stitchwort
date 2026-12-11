@@ -3475,7 +3475,7 @@ impl<'g> Printer<'g> {
             head = f.strip_loc();
         }
         args.reverse();
-        let (name, levels, defaults) = self.g.shown.print_label(&mut |l| match (&l.head, head) {
+        let (name, levels, defaults, method) = self.g.shown.print_label(&mut |l| match (&l.head, head) {
             (Term::Meta(a), Term::Meta(b)) => a == b && args.len() >= l.levels.len(),
             (Term::Def(a), Term::Def(b)) => {
                 let depth = names.len();
@@ -3499,6 +3499,22 @@ impl<'g> Printer<'g> {
             && let Some(shown) = self.defaulted(names, name.clone(), params, &defaults)
         {
             return Some(shown);
+        }
+        // A local method's call as the dot call it is written as, where the
+        // receiver reads before a dot (as in [`Printer::dot_call`]).
+        if method
+            && !self.ascii.get()
+            && !self.calls.get()
+            && let Some((receiver, after)) = rest.split_first()
+            && let Some((_, short)) = name.rsplit_once('.')
+        {
+            let text = self.print_as(names, receiver, Prec::Atom, Expect::Unknown);
+            if !(text.contains('✝')
+                || text == "…"
+                || text.starts_with(|c: char| c.is_ascii_digit()))
+            {
+                return Some(self.applied(names, format!("{text}.{short}"), after.iter().copied()));
+            }
         }
         Some(self.applied(names, name, rest.into_iter()))
     }

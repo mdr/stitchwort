@@ -510,6 +510,7 @@ impl stitchwort_core::Shown for Elaborator {
         stitchwort_core::Name,
         usize,
         Option<Rc<stitchwort_core::globals::CallDefaults>>,
+        bool,
     )> {
         let labels = self.attempt.store.print_labels.borrow();
         let label = labels.iter().find(|l| found(l))?;
@@ -517,6 +518,7 @@ impl stitchwort_core::Shown for Elaborator {
             label.name.clone(),
             label.levels.len(),
             label.defaults.clone(),
+            label.method,
         ))
     }
 
