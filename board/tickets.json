@@ -52557,7 +52557,7 @@
     {
       "id": 6544,
       "title": "lint --fix formats every declaration a fix touches even if it was unformatted before, mixing unrelated formatting into the fix's diff; apply SW-6538's 'only if formatted before' rule to declarations too",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6544",
       "labels": [
@@ -52565,10 +52565,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6538 (11 Dec 2026).\n\nLane started 16:50 11 Dec on Sonnet. Expected: 25 min.",
+      "body": "From SW-6538 (11 Dec 2026).\n\nLane started 16:50 11 Dec on Sonnet. Expected: 25 min.\n\nMerged 11 Dec: each touched declaration is formatted only if its pre-fix text was formatted; else 'not formatted: FILE:LINE: `name` wasn't formatted before the fix'. Model result: Sonnet, worked, 16 min (est. 25).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "ed03245c1"
+      ]
     }
   ]
 }
