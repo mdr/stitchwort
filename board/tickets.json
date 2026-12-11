@@ -1,5 +1,5 @@
 {
-  "next": 6530,
+  "next": 6531,
   "tickets": [
     {
       "id": 47,
@@ -51974,7 +51974,7 @@
         "impact:medium"
       ],
       "epic": "dev-loop-speed",
-      "body": "From SW-6121 (Opus, 11 Dec 2026). docs/testing.md should say tools/fmt namespaces are Syntax and Fmt and how long a cold check takes.",
+      "body": "From SW-6121 (Opus, 11 Dec 2026). docs/testing.md should say tools/fmt namespaces are Syntax and Fmt and how long a cold check takes.\n\nSW-6524 (11 Dec) found the likely cause of the 28-min cold check (cache eviction listing the folder per write); measured ~101 s for the whole project after. Recheck and close.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
@@ -52193,7 +52193,7 @@
     {
       "id": 6524,
       "title": "tools/fmt hint sweeps are impractical: lint Syntax ran over 11 min at ~1.2 GB without finishing (SW-5970); a file-level lint that skips proof checking, or reuse of the check cache, so new hints can be swept across tools/fmt",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6524",
       "labels": [
@@ -52201,14 +52201,16 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5970 (11 Dec 2026). Day namespaces lint in about 40 s.\n\nLane started 13:22 11 Dec on Opus: profile first, then propose/implement. Expected: 45 min.",
+      "body": "From SW-5970 (11 Dec 2026). Day namespaces lint in about 40 s.\n\nLane started 13:22 11 Dec on Opus: profile first, then propose/implement. Expected: 45 min.\n\nMerged 11 Dec: profile showed 99.6% of a cold check in CheckCache::evict listing a 120k-entry folder per write. First write sweeps; later writes use an in-memory list. Cold Syntax check unfinished at 5m45 (~100 min projected) -> 77.7 s; warm lint 1.1 s. Model result: Opus, worked, 14 min (est. 45).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "dd3b51440"
+      ]
     },
     {
       "id": 6525,
-      "title": "Sweep L-ARBITRARY-FUEL across tools/fmt (not done in SW-5970: lint too slow there; after the lint speed ticket or on Overmind)",
+      "title": "Sweep tools/fmt hints: 146 warnings and 518 hints in Syntax alone (lint is fast now, SW-6524); start with L-ARBITRARY-FUEL and the warnings (L-MATCHES in Syntax/DeclParser.sw)",
       "status": "backlog",
       "agent": "",
       "where": "",
@@ -52292,6 +52294,22 @@
         "9b6176354",
         "7663d08c0"
       ]
+    },
+    {
+      "id": 6530,
+      "title": "Check cache folder bloat: main's tools/fmt cache is 1.9 GB, 120k files (every build's entries kept 24 h; main rebuilds several times a day); per-build subfolders or a shorter grace for the main checkout. Also read_others (--carry-over) relists the folder after each change, same pattern as SW-6524",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-6524 (11 Dec 2026).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
     }
   ]
 }
