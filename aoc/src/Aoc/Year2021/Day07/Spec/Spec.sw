@@ -31,6 +31,7 @@ def part1Fuel (steps: Nat): Nat := steps
 def part2Fuel (steps: Nat): Nat := (1 ..= steps).sum
 
 --| The fuel every crab spends moving to `position`, added up.
+@[allow "sum-by"] -- the spec reads as the question does; the proofs unfold it as `map` then `sum`
 def totalFuel (fuel: Nat → Nat) (crabs: List Nat) (position: Nat): Nat :=
   crabs.map (crab => fuel (distance crab position)) |> .sum
 

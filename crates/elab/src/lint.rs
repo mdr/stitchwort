@@ -201,6 +201,7 @@ pub const LAMBDA_BRACKETS: &str = "L-LAMBDA-BRACKETS";
 pub const IF_NAME_UNUSED: &str = "L-IF-NAME-UNUSED";
 pub const ARITHMETIC_REDUNDANT: &str = "L-ARITHMETIC-REDUNDANT";
 pub const BOOL_FALSE_PROP: &str = "L-BOOL-FALSE-PROP";
+pub const SUM_BY: &str = "L-SUM-BY";
 
 /// Every lint.
 pub const LINTS: &[Lint] = &[
@@ -759,6 +760,19 @@ pub const LINTS: &[Lint] = &[
               `Bool` position, nor a definition (a `Prop`-valued definition's `True` and \
               `False` arms are an idiom its proofs compute through). The fix writes `Void` or `Unit`; the statement's term changes, so it applies only \
               when asked for by name, and only where the check afterwards is clean",
+    },
+    Lint {
+        name: "sum-by",
+        code: SUM_BY,
+        level: Level::Hint,
+        class: FixClass::ProvedEqual,
+        looks: "definitions' and theorems' bodies, and tests",
+        fix: Some("Write `.sumBy`"),
+        doc: "`xs.map f |> .sum`, `(xs.map f).sum` and `xs |> .map f |> .sum`, on a list, a \
+              `NonEmptyList` or a `Vec` of `Nat`, with `map` and `sum` the library's, is \
+              `xs.sumBy f`: one pass, no intermediate list. Not a `Set`'s (`set.map f` \
+              collapses duplicates, so the sum differs from `set.sumBy f`), nor a `map` with \
+              more arguments, nor one whose result is named and used elsewhere",
     },
     Lint {
         name: "decreasing-redundant",
@@ -2524,11 +2538,13 @@ impl Elaborator {
                 if let Some(d) = self.to_set_to_list(expr) {
                     found.push(d);
                 }
+                found.extend(self.sum_by(expr));
             }
             Expr::Field(..) => {
                 if let Some(d) = self.to_set_to_list(expr) {
                     found.push(d);
                 }
+                found.extend(self.sum_by(expr));
             }
             Expr::List(items, _) => {
                 for item in items {
@@ -2761,6 +2777,24 @@ impl Elaborator {
             return None;
         }
         Some(to_set_to_list_diagnostic(expr.span()))
+    }
+
+    /// `xs.map f |> .sum`, `(xs.map f).sum` or `xs |> .map f |> .sum` with
+    /// `map` and `sum` the library's, of one type: a `List`, a
+    /// `NonEmptyList` or a `Vec`. A `Set`'s `map` collapses duplicates, so
+    /// it is not here.
+    fn sum_by(&self, expr: &Expr) -> Option<Diagnostic> {
+        let SumByCall { sum, map, .. } = sum_by_parts(expr)?;
+        let ok = [
+            ("List.map", "List.sum"),
+            ("NonEmptyList.map", "NonEmptyList.sum"),
+            ("Vec.map", "Vec.sum"),
+        ]
+        .iter()
+        .any(|(m, s)| {
+            self.field_is_library_def(map.span, m) && self.field_is_library_def(sum.span, s)
+        });
+        ok.then(|| sum_by_diagnostic(expr.span()))
     }
 
     /// For a `match` on an `Option` that is `.map` or `.flatMap`: whether it
@@ -4734,6 +4768,34 @@ fn dot_step(expr: &Expr) -> Option<(&stitchwort_syntax::ast::Name, &Expr)> {
     }
 }
 
+/// `expr` as `r.map f` followed by `.sum`, by its syntax alone: the `sum`
+/// and `map` names, the receiver `r` and the function `f`. Whether the names
+/// are the library's is for the checker's facts to say.
+pub fn sum_by_parts(expr: &Expr) -> Option<SumByCall<'_>> {
+    let (sum, mid) = dot_step(expr)?;
+    if sum.text != "sum" {
+        return None;
+    }
+    let (head, args) = call_parts(strip_brackets(mid));
+    let (Expr::Field(receiver, map, _), [function]) = (head, &args[..]) else {
+        return None;
+    };
+    (map.text == "map").then_some(SumByCall {
+        sum,
+        map,
+        receiver,
+        function,
+    })
+}
+
+/// The parts of a `map` followed by a `sum`, as written.
+pub struct SumByCall<'a> {
+    pub sum: &'a stitchwort_syntax::ast::Name,
+    pub map: &'a stitchwort_syntax::ast::Name,
+    pub receiver: &'a Expr,
+    pub function: &'a Expr,
+}
+
 /// A call of `union` or `intersect` on two operands, as written.
 pub struct SetOperatorCall<'a> {
     /// `union`, not `intersect`.
@@ -5382,6 +5444,20 @@ fn bool_false_prop_diagnostic(name: &str, span: Span) -> Diagnostic {
          lint --fix=bool-false-prop` applies it, and only where the check afterwards is clean. \
          Allow it with `@[allow \"bool-false-prop\"]` where the `Bool` is meant"
     ))
+}
+
+fn sum_by_diagnostic(span: Span) -> Diagnostic {
+    Diagnostic::hint(
+        SUM_BY,
+        "a `map` straight into a `sum`: write `xs.sumBy f`, one pass with no intermediate list"
+            .to_string(),
+    )
+    .with_label(span, "write `xs.sumBy f`")
+    .with_note(
+        "`List.sumMap` proves `(xs.map f).sum` equal to `xs.sumBy f`; the quick fix \"Write \
+         `.sumBy`\" does it, and `stitchwort lint --fix=sum-by` applies it only where the \
+         check afterwards is clean",
+    )
 }
 
 fn lambda_brackets_diagnostic(span: Span) -> Diagnostic {

@@ -57,6 +57,7 @@ def additionFirst: Precedence := { levels = [[Times], [Plus]] }
 
 type Homework = { expressions: List Expression }
 
+@[allow "sum-by"] -- `map` then `sum`, as `Spec.Answer` states it, so `sumSpec` rewrites it
 def Homework.sum (homework: Homework): Nat := homework.expressions.map .value |> .sum
 
 -- The format
