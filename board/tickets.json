@@ -1,5 +1,5 @@
 {
-  "next": 6573,
+  "next": 6574,
   "tickets": [
     {
       "id": 47,
@@ -52931,7 +52931,7 @@
     {
       "id": 6564,
       "title": "New hint (Matt's request via the AoC 2018 session): xs.map f |> .sum, (xs.map f).sum and xs.map f .sum → xs.sumBy f, for List, NonEmptyList, Vec and Set (each has sumBy); with a quick fix (proved equal: std has (map f).sum = sumBy f from SW-5422; check the fix class the trial accepts). Also add Map.sumBy if it reads well (map.toList.sumBy is the form today). Seen in aoc 2026 Day09; sweep std/aoc/rogue/tools/fmt after (D: hints swept across code)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6564",
       "labels": [
@@ -52939,10 +52939,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Requested 11 Dec 2026 by Matt through the AoC 2018 session: known.toList.map ((position, shape) => shape.printTime * position.factor) |> .sum became known.toList.sumBy (...) in Year2026 Day09.\n\nLane started 19:17 11 Dec on Sonnet. Expected: 45 min.",
+      "body": "Requested 11 Dec 2026 by Matt through the AoC 2018 session: known.toList.map ((position, shape) => shape.printTime * position.factor) |> .sum became known.toList.sumBy (...) in Year2026 Day09.\n\nLane started 19:17 11 Dec on Sonnet. Expected: 45 min.\n\nMerged 11 Dec: L-SUM-BY (sum-by) fires on xs.map f |> .sum, (xs.map f).sum, xs |> .map f |> .sum for List, NonEmptyList, Vec Nat; not Set.map (duplicates collapse). Fix class ProvedEqual (List.sumMap). Sweep: 1 aoc site fixed (2018 Day06 tests), 3 aoc + 2 std allowed where proofs state the map-then-sum form. xs.map f .sum doesn't parse. Map/Set forms need a type fact: SW-6573. Model result: Sonnet, worked, 27 min (est. 45).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "71df402ff"
+      ]
     },
     {
       "id": 6565,
@@ -53074,6 +53076,22 @@
       ],
       "epic": "performance",
       "body": "From SW-6558 (11 Dec 2026).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6573,
+      "title": "L-SUM-BY follow-ups: suggest s.sumBy / m.sumBy for s.toList.map f |> .sum and m.toList.map … |> .sum (needs the element type known Nat in the lint); cover List.sum (xs.map f) and xs.map f |> List.sum; and skip (or quieten) sites where a proof or spec states the map-then-sum form, which now need @[allow] (5 so far)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-6564 (11 Dec 2026).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
