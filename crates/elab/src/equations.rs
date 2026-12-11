@@ -3128,7 +3128,12 @@ impl Elaborator {
                 }
             }
             let at_lhs = |l: usize| seen.iter().position(|&m| m == l);
-            for b in wanted.split_off(at) {
+            // The `_`s go in as they stand on the left side, so that with
+            // no named variable to place them by they still read in that
+            // order, whatever order their levels were made in.
+            let mut unnamed = wanted.split_off(at);
+            unnamed.sort_by_key(|&l| at_lhs(l).unwrap_or(usize::MAX));
+            for b in unnamed {
                 let to = at_lhs(b)
                     .and_then(|pb| {
                         wanted

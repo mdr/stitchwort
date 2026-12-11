@@ -35,7 +35,7 @@ def InstructionWritten (read: List Char) (instruction: Instruction): Prop := mat
       ∧ DecimalWritten valueRead value
 
 def StartsWithMask: (instructions: List Instruction) → Prop
-  | [SetMask mask, ..rest] => Unit
+  | [SetMask _, .._] => Unit
   | _ => Void
 
 --| One instruction a line, the first setting the mask (every program in the

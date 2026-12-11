@@ -1503,3 +1503,33 @@ def total (n: Nat): Nat :=
         assert!(text.contains("import Std (Nat)\n"), "{text}");
     })
 }
+
+const UNUSED_ARMS: &str = "\
+namespace Arms
+
+import Std (List, Nat)
+
+type Instruction = | SetMask (mask: Nat) | Write (address: Nat)
+
+def startsWithMask: List Instruction → Nat
+  | [SetMask mask, ..rest] => 1
+  | _ => 0
+";
+
+#[test]
+fn renaming_every_variable_of_an_arm_to_underscore_is_accepted() {
+    run(|| {
+        // Both `_`s used to take their equation's binders in the order
+        // their levels were made (`rest`, `mask`), not as the arm's left
+        // side reads (`mask`, `rest`), so `startsWithMask.eq1` changed
+        // statement and the trial refused the fix (SW-6553).
+        let mut live = project(&[("src/arms.sw", UNUSED_ARMS)], CONFIG);
+        let report =
+            lint_fix::fix(&mut live, Selection::Named("unused-pattern"), &|_| true).expect("fixed");
+        assert!(report.refused.is_empty(), "{report:?}");
+        assert!(
+            report.after["src/arms.sw"].contains("[SetMask _, .._] => 1"),
+            "{report:?}"
+        );
+    })
+}
