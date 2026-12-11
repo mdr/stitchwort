@@ -807,8 +807,7 @@ theorem NonEmptyList.sumByFlatten ∀ (xss: NonEmptyList (NonEmptyList a)) (f: a
     NonEmptyList.sumByHead xss (xs => xs.sumBy f),
     NonEmptyList.sumByHead xss.head f,
     List.sumByAppend xss.head.tail (xss.tail.flatMap NonEmptyList.toList) f,
-    List.sumByFlatMap xss.tail f NonEmptyList.toList,
-    same
+    List.sumByFlatMap xss.tail f NonEmptyList.toList
   ]
 
 --| Sorting keeps the members: a member of the sorted list is a member of the original, and conversely.

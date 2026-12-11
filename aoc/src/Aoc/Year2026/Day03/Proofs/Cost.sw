@@ -65,8 +65,7 @@ theorem completesSquareAtMost ∀ (forest: Forest) (topLeft topRight: Location):
     coordsTurnRightTimeAtMost (topRight - topLeft),
     coordsPlusTimeAtMost topLeft down,
     coordsPlusTimeAtMost topRight down,
-    lookupAtMost forest.trees (topLeft + down),
-    rest
+    lookupAtMost forest.trees (topLeft + down)
   ]
 
 --| Counting the squares of a forest whose test costs at most `testCost`: a
@@ -138,7 +137,7 @@ theorem fromTreesAtMost ∀ (trees: List Location):
     Forest.fromTrees.time trees ≤ (46 * (3 * log2 (trees.length + 1) + 3) + 8) * trees.length + 9 :=
   let levels := 3 * log2 (trees.length + 1) + 3
   let regroup: (levels * (11 + 35) + 8) * trees.length = (46 * levels + 8) * trees.length := algebra
-  arithmetic [Set.fromListTimeAtMostLength trees Ord.compare.cost 11 (a b => coordsCompareCostAtMost a b), regroup]
+  arithmetic [Set.fromListTimeAtMostLength trees Ord.compare.cost 11 (a b => coordsCompareCostAtMost a b)]
 
 --| Building the forest and counting its squares with a test that costs at
 --| most `testCost`: what both parts do.

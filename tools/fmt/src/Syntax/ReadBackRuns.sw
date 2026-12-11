@@ -527,8 +527,7 @@ theorem tupleFuelEnough ∀ (comma close: Item) (read2 rest: List Item) (steps: 
   arithmetic [
     List.lengthAppend [comma, ..read2] (commaReads steps ++ [close]),
     List.lengthAppend ([comma, ..read2] ++ (commaReads steps ++ [close])) rest,
-    List.lengthAppend (commaReads steps) [close],
-    long
+    List.lengthAppend (commaReads steps) [close]
   ]
 
 --| The `)` after a tuple's elements.

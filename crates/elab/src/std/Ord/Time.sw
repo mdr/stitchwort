@@ -66,8 +66,7 @@ theorem List.compareLexTimeAtMost ∀ (cmp: a → a → Ordering) (cmpTime: a �
         arithmetic [
           List.compareLexTimeAtMost cmp cmpTime bound cheap xs ys,
           Ordering.andThenTimeIs (cmp x y) (List.compareLex cmp xs ys),
-          cheap x y,
-          spread
+          cheap x y
         ]
 
 --| Comparing two lists costs at most `(shorter + 1) * (bound + 2)`, for

@@ -196,7 +196,7 @@ theorem List.lengthFlatMapLe ∀ (xs: List a) (f: a → List b) (n: Nat)
     | [x, ..rest] =>
       let tail := List.lengthFlatMapLe rest f n (y member => h y (Inr member))
       let longer: List.length [x, ..rest] * n = n + List.length rest * n := byComputing
-      arithmetic [List.lengthAppend (f x) (List.flatMap rest f), h x (Inl byComputing), tail, longer]
+      arithmetic [List.lengthAppend (f x) (List.flatMap rest f), h x (Inl byComputing)]
 
 theorem List.lengthFlatMapExample: List.length (List.flatMap [1, 2, 3] (n => List.replicate n n)) = 6 := byComputing
 

@@ -44,7 +44,6 @@ theorem requirementsTimeAtMost ∀ (barcode: Barcode):
   let each := List.sumByTimesAtMost barcode.toList (stripe => Stripe.requirement.time stripe) 1 (stripe => cases stripe)
   arithmetic [
     NonEmptyList.mapTimeIs barcode Stripe.requirement (stripe => Stripe.requirement.time stripe),
-    each,
     NonEmptyList.lengthToList barcode
   ]
 

@@ -109,7 +109,7 @@ theorem Nat.hasSmallDivisorOfFactors ∀ (n d t: Nat)
     Nat.hasSmallDivisorComplete n 0 d dBig (arithmetic [Nat.leMulRight d t d order]) (rewrite e then Nat.dividesMul d t)
   else
     Nat.hasSmallDivisorComplete n 0 t tBig
-      (arithmetic [Nat.leMulRight t d t (arithmetic), Nat.mulComm d t, e])
+      (arithmetic [Nat.leMulRight t d t (arithmetic), Nat.mulComm d t])
       (rewrite e, Nat.mulComm t d then Nat.dividesMul t d)
 
 theorem Nat.primeOfIsPrime ∀ (n: Nat) (decided: Nat.isPrime n = True): Nat.Prime n :=
@@ -154,7 +154,7 @@ theorem Nat.primeOdd ∀ [p: Nat] (prime: Nat.Prime p) (odd: p ≠ 2): p % 2 = 1
     match prime.right 2 divides with
       | Inl one => arithmetic
       | Inr two => odd two.flipped
-  arithmetic [Nat.modLess p 2 (Nat.succNotZero 1), notEven]
+  arithmetic [Nat.modLess p 2 (Nat.succNotZero 1)]
 
 --| For an odd prime `p`, `(p - 1) / 2` is exactly half of `p - 1`: adding it to
 --| itself gives `p - 1` back, with nothing lost to the division. Euler's
@@ -181,7 +181,7 @@ theorem Nat.notDividesBothSucc ∀ (p a: Nat)
   let oneBelow: 1 % p = 1 := Nat.modSmall 1 p two
   let shifted: (1 + s * p) % p = 1 % p := Nat.modAddMul 1 s p
   let same: a + 1 = 1 + s * p := arithmetic
-  Void.impossible (arithmetic [rewrite same at remainder, rewrite shifted at (rewrite same at remainder), oneBelow])
+  Void.impossible (arithmetic [rewrite same at remainder, rewrite shifted at (rewrite same at remainder)])
 
 theorem Nat.existsPrimeFactor ∀ (n: Nat) (big: 2 ≤ n): ∃ (p: Nat) => Nat.Prime p ∧ Nat.divides p n = True
     decreasing n

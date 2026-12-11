@@ -28,4 +28,4 @@ theorem mismatchCountAtMost ∀ (barcode: Barcode) (shift: Nat):
         rewrite codeAt barcode index, codeAt barcode (index + shift) then
           termAtMost (barcode.getOr index Unreadable) (barcode.getOr (index + shift) Unreadable))
   let lengths: codes.length = barcode.length := NonEmptyList.lengthMap barcode stripeCode
-  arithmetic [each, List.lengthRange 0 (codes.length - shift), lengths]
+  arithmetic [List.lengthRange 0 (codes.length - shift)]

@@ -8,7 +8,7 @@ theorem List.lengthLeSumBy ∀ (xs: List a) (f: a → Nat) (positive: ∀ (x ∈
     | [] => byComputing
     | [x, ..rest] =>
       let ih := List.lengthLeSumBy rest f (y mem => positive y (Inr mem))
-      arithmetic [ih, positive x (Inl byComputing), List.sumByCons rest x f]
+      arithmetic [positive x (Inl byComputing), List.sumByCons rest x f]
 
 --| A bag lists at most as many entries as it holds items.
 theorem Bag.lengthEntries ∀ (bag: Bag k [ord := o]): bag.entries.length ≤ bag.size :=

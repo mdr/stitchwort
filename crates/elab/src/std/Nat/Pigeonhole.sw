@@ -23,8 +23,8 @@ theorem Nat.pigeonhole ∀ (n: Nat) (f: Nat → Nat)
             match atLast: f i == n with
               | True =>
                 let notLast: f (Succ n) ≠ n := same => missed i le (Eq.trans atLast.read same.flipped)
-                arithmetic [small (Succ n) (Nat.leRefl (Succ n)), notLast]
-              | False => arithmetic [small i (arithmetic), atLast]
+                arithmetic [small (Succ n) (Nat.leRefl (Succ n))]
+              | False => arithmetic [small i (arithmetic)]
           Exists.elim (Nat.pigeonhole n swapped swappedSmall) (i rest =>
             Exists.elim rest (j both =>
               let ij := both.left
