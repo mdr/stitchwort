@@ -313,7 +313,24 @@ pub(super) fn fix(args: &Args) -> ExitCode {
     let errors = live.errors();
     let clean = report.clean() && errors.is_empty();
     let write = wrote.get() > 0;
-    print_report(args.json, args.dry_run, &report, write, &errors, &prefixes);
+    // What a bare `--fix` leaves: hints, which `--fix=NAME` applies.
+    let hints = match selection {
+        Selection::Unasked => lint_fix::hints_left(&live, &wanted),
+        Selection::Named(_) => BTreeMap::new(),
+    };
+    let rendered = live.errors_rendered(super::color_on_stderr());
+    print_report(
+        args.json,
+        args.dry_run,
+        &report,
+        write,
+        &Leftovers {
+            errors: &errors,
+            rendered: &rendered,
+            hints: &hints,
+        },
+        &prefixes,
+    );
     ExitCode::from(if clean { CLEAN } else { PROBLEMS })
 }
 
@@ -344,14 +361,27 @@ fn error_line(e: &ErrorFound, prefixes: &BTreeSet<String>) -> String {
     format!("{}:{line}: [{}] {}", e.path, e.code, e.message)
 }
 
+/// What a run leaves that no fix accounts for.
+pub(super) struct Leftovers<'a> {
+    /// The project's errors: no lints are found in what doesn't check.
+    pub errors: &'a [ErrorFound],
+    /// Each error as `check` prints it, in the same order; empty to print
+    /// the one-line form.
+    pub rendered: &'a [String],
+    /// Hint-level lints with fixes that a bare `--fix` doesn't apply, and
+    /// how many places each was found in.
+    pub hints: &'a BTreeMap<&'static str, usize>,
+}
+
 pub(super) fn print_report(
     json: bool,
     dry_run: bool,
     report: &Report,
     written: bool,
-    errors: &[ErrorFound],
+    left: &Leftovers,
     prefixes: &BTreeSet<String>,
 ) {
+    let errors = left.errors;
     let status = if !report.clean() || !errors.is_empty() {
         "problems"
     } else if written {
@@ -380,6 +410,7 @@ pub(super) fn print_report(
             "skipped": report.skipped.iter().map(fixed_json).collect::<Vec<_>>(),
             "unaccounted": report.leftover,
             "errors": errors.iter().map(|e| error_line(e, prefixes)).collect::<Vec<_>>(),
+            "hints_not_fixed": left.hints,
             "rounds": report.rounds,
             "files": diffs,
         }));
@@ -402,15 +433,34 @@ pub(super) fn print_report(
     for l in &report.leftover {
         eprintln!("unaccounted for: {l}");
     }
-    for e in errors {
-        eprintln!("error: {}", error_line(e, prefixes));
+    for (i, e) in errors.iter().enumerate() {
+        // A lone file is checked with a namespace line added above it, so
+        // the rendering's line numbers would be one too many.
+        match left.rendered.get(i) {
+            Some(text) if !prefixes.contains(&e.path) => eprint!("{text}"),
+            _ => eprintln!("error: {}", error_line(e, prefixes)),
+        }
     }
     if !errors.is_empty() {
         eprintln!(
-            "fixes weren't tried in what doesn't check ({} error{}); fix the errors (`stitchwort check` \
-             shows them in full), then run `lint --fix` again",
+            "fixes in a declaration that doesn't check weren't found ({} error{}); fix the errors, \
+             then run `lint --fix` again",
             errors.len(),
             if errors.len() == 1 { "" } else { "s" },
+        );
+    }
+    if !left.hints.is_empty() {
+        let total: usize = left.hints.values().sum();
+        let names: Vec<String> = left
+            .hints
+            .iter()
+            .map(|(name, n)| format!("--fix={name} ({n})"))
+            .collect();
+        println!(
+            "{total} hint{} with fixes not fixed (a bare --fix leaves hints alone; \
+             name a lint to fix its hints): {}",
+            if total == 1 { "" } else { "s" },
+            names.join(", "),
         );
     }
     let plural = |n: usize, what: &str| format!("{n} {what}{}", if n == 1 { "" } else { "es" });

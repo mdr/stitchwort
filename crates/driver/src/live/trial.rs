@@ -652,6 +652,17 @@ impl LiveProject {
             .collect()
     }
 
+    /// [`LiveProject::errors`] as `check` prints them (the code, the source
+    /// lines, the notes), in the same order. `color` as for
+    /// [`crate::render::render`].
+    pub fn errors_rendered(&self, color: bool) -> Vec<String> {
+        self.placed_diagnostics()
+            .into_iter()
+            .filter(|p| p.diagnostic.severity == Severity::Error)
+            .map(|p| crate::render::render(&self.session.sources, p.diagnostic, color))
+            .collect()
+    }
+
     /// Whether `lint: exclude:` in the project's `stitchwort.yaml` lists
     /// the file at `path`.
     pub fn lint_excluded(&self, path: &str) -> bool {
