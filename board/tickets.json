@@ -52275,15 +52275,15 @@
     {
       "id": 6529,
       "title": "L-UNUSED-PATTERN reported twice at the same place for '| [x, ..rest] => 1' in a 'match xs with'",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6529",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6527 (11 Dec 2026). Reproduce first.",
+      "body": "From SW-6527 (11 Dec 2026). Reproduce first.\n\nLane started 13:10 11 Dec on Sonnet. Expected: 25 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
