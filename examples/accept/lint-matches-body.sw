@@ -11,3 +11,10 @@ type Record = { time: Nat, event: Event }
 def Record.asleep (record: Record): Bool := match record.event with
   | FallsAsleep => True
   | _ => False
+
+-- A comparison that mentions nothing its pattern binds is the `Bool` test
+-- in `matches` too (SW-6545).
+def lastIsBig (limit: Nat) (found: List Nat): Bool := match found with
+  | [] => limit != 7
+  | [n, m, .._] => n == m
+  | _ => False

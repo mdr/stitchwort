@@ -524,6 +524,7 @@ pub(crate) fn check_match(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Ter
 }
 
 fn check_match_once(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term> {
+    matches_gives_bool(cx, expr, goal)?;
     let kept = cx.kept_matches;
     if crate::patlet::applies(cx, expr, goal)?
         && let Some(term) = crate::patlet::check_let(cx, expr, goal)?
@@ -533,6 +534,35 @@ fn check_match_once(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term> {
     let result = check_match_as_match(cx, expr, goal);
     cx.kept_matches = kept;
     result
+}
+
+/// A `matches` whose type is still unknown is a `Bool`, whatever its arms
+/// say: its hidden last arm is `False`. Fixing that before the arms are
+/// checked gives an arm such as `n != 7` the `Bool` reading of its
+/// operator; checked against the unknown, a first arm that reads as a
+/// proposition would make the whole `matches` one, which nothing then
+/// decides (SW-6545).
+fn matches_gives_bool(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<()> {
+    if !matches!(
+        expr,
+        Expr::Match {
+            kind: MatchKind::ClauseMatches,
+            ..
+        }
+    ) {
+        return Ok(());
+    }
+    if !matches!(
+        stitchwort_core::value::force(&cx.g(), goal.clone())?,
+        Value::Neutral(Head::Meta(_), _)
+    ) {
+        return Ok(());
+    }
+    let bool_data = crate::check::builtin_data(cx, stitchwort_core::registry::Builtin::Bool)?;
+    let bool_ty = Value::Data(bool_data, Vec::new().into());
+    // If it doesn't unify, the arms report the mismatch as before.
+    crate::undo::unify(cx, goal, &bool_ty)?;
+    Ok(())
 }
 
 /// [`check_match_once`] for a `match` that isn't a pattern `let` made into
