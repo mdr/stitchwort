@@ -52775,15 +52775,15 @@
     {
       "id": 6555,
       "title": "dev_cache test two_caches_of_the_same_project_compare_equal_without_the_build_entries asserts 'A 1 scan; B 1 scan' but output says 'left out (build-specific): A 4 other, 1 scan; B 4 other, 1 scan' (dev_cache.rs:143): check whether 'other' entries are expected after today's cache changes (SW-6524, SW-6530) and update the test or fix",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6555",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From the D4039 all-tier run on Overmind at 2d51f0ef8 (11 Dec 2026, 16:38-18:21). ",
+      "body": "From the D4039 all-tier run on Overmind at 2d51f0ef8 (11 Dec 2026, 16:38-18:21). \n\nLane started 19:39 11 Dec on Sonnet. Expected: 20 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
