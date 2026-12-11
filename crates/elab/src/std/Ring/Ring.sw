@@ -18,6 +18,7 @@
 --| an `Int` side may mention a `Nat` atom under `OfNat`.
 -- (docs/proposals/proof-automation.md §6.2, stage 2)
 
+import Ring.Env (MkEnv)
 import Ring.NExpr (NAtom, NNum, NAdd, NMul, NSucc)
 import Ring.ZExpr (ZAtom, ZNum, ZAdd, ZMul, ZNeg, ZSub, ZOfNat, ZNegSucc)
 import Ring.Mono (MkMono)
