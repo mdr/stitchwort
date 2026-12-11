@@ -62,9 +62,7 @@ theorem firstColumn ∀ (fallback: a) (rows: List (List a)) (k: Nat)
 theorem lastDrop ∀ (fallback: a) (row: List a) (k: Nat)
     (sized: row.length = Succ (Succ k)):
     (row.drop 1).last.getOrElse fallback = row.last.getOrElse fallback :=
-  match row with
-    | [x] => Void.impossible (Nat.zeroNotSucc _ (Nat.succInjective sized))
-    | [x, y, ..rest] => byComputing
+  match row with | [x, y, ..rest] => byComputing
 
 theorem lastsDrop ∀ (fallback: a) (rows: List (List a)) (k: Nat)
     (h: List.AllLength (Succ (Succ k)) rows):

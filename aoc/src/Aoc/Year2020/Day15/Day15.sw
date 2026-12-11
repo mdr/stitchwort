@@ -48,8 +48,8 @@ type Game = { turn: Nat, last: Nat, lastSeen: Array Nat }
 --| After the first turn, which says `first`, with room for the numbers below `room`.
 def Game.begin (room first: Nat): Game := { turn = 1, last = first, lastSeen = Array.replicate (count := room) 0 }
 
-def Game.say (game: Game) (number: Nat): Game :=
-  { turn = game.turn + 1, last = number, lastSeen = game.lastSeen.set game.last game.turn }
+def Game.say (game: Game) (number: Nat): Game := match game with
+  | { turn, last, lastSeen } => { turn = turn + 1, last = number, lastSeen = lastSeen.set last turn }
 
 --| What the rules say after the last number: 0 if it was new, else how
 --| many turns ago it was spoken before.
@@ -65,7 +65,17 @@ def Starting.nextAfter (starting: Starting) (count: Nat) (game: Game): Nat :=
 
 def Starting.next (starting: Starting) (game: Game): Nat := starting.nextAfter starting.numbers.length game
 
-def Starting.takeTurn (starting: Starting) (game: Game): Game := game.say (starting.next game)
+--| `game.say (starting.nextAfter count game)` with the game taken apart: the
+--| next number is read from the array, and then the array is changed in
+--| place (`Game.say` after a call that holds the game would copy it).
+def Starting.advance (starting: Starting) (count: Nat) (game: Game): Game := match game with
+  | { turn, last, lastSeen } =>
+    let before := lastSeen.getOr last 0
+    let reply := if before == 0 then 0 else turn - before
+    let number := if turn < count then starting.numbers.toList.getOr turn 0 else reply
+    { turn = turn + 1, last = number, lastSeen = lastSeen.set last turn }
+
+def Starting.takeTurn (starting: Starting) (game: Game): Game := starting.advance starting.numbers.length game
 
 --| Room for every number spoken in the first `turns` turns: a reply is less
 --| than the turn it's said on, and a starting number at most the largest.
@@ -76,7 +86,4 @@ def Starting.numberSpoken (starting: Starting) (turn: Nat): Nat := match turn wi
   | Zero => 0
   | Succ later =>
     let count := starting.numbers.length
-    Nat.iterate later
-      (game => game.say (starting.nextAfter count game))
-      (Game.begin (starting.room turn) starting.numbers.head)
-      |> .last
+    Nat.iterate later (starting.advance count) (Game.begin (starting.room turn) starting.numbers.head) |> .last

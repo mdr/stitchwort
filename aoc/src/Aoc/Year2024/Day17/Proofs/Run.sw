@@ -44,11 +44,9 @@ theorem runHalts ∀ (program: List Nat) (fuel: Nat) (machine: Machine) (output:
     (finished: Emit.toList (() => machine.run program fuel) = (output, Finished)):
     Halts program machine output :=
   match fuel with
-    | Zero => Void.impossible (outOfFuelNotFinished (Eq.cong Pair.snd finished))
     | Succ fuel =>
       let matches := stepMatches program machine
       match moved: machine.step program with
-        | Fault => Void.impossible (faultedNotFinished (Eq.cong Pair.snd finished))
         | Halt => rewrite Eq.flipped (Eq.cong Pair.fst finished) then Stops machine matches
         | Next after None => Quiet machine after output matches (runHalts program fuel after output finished)
         | Next after (Some value) =>
@@ -67,11 +65,9 @@ theorem runMoreFuel ∀ (program: List Nat) (extra fuel: Nat) (machine: Machine)
     (finished: Emit.toList (() => machine.run program fuel) = (output, Finished)):
     Emit.toList (() => machine.run program (fuel + extra)) = (output, Finished) :=
   match fuel with
-    | Zero => Void.impossible (outOfFuelNotFinished (Eq.cong Pair.snd finished))
     | Succ fuel =>
       match moved: machine.step program with
         | Halt => finished
-        | Fault => Void.impossible (faultedNotFinished (Eq.cong Pair.snd finished))
         | Next after None => runMoreFuel program extra fuel after output finished
         | Next after (Some value) =>
           match emitSplit value (() => after.run program fuel) output finished with
