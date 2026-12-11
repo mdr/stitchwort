@@ -2127,7 +2127,11 @@ impl Elaborator {
         // replaces alone.
         let mut chained = stitchwort_core::collections::HashSet::default();
         while let Some(expr) = stack.pop() {
+            let from = found.len();
             self.membership_at(expr, seen, &mut found);
+            if site.theorem {
+                drop_membership_list(&mut found, from);
+            }
             found.extend(self.bounded_forall_at(expr));
             if let Expr::Pi { cod, span, .. } = expr
                 && matches!(&**cod, Expr::Pi { span: inner, .. } if inner == span)
@@ -2815,7 +2819,10 @@ impl Elaborator {
                 && let Some(nest) = self.comprehension_nest(expr)
             {
                 covered.extend(nest.inner);
-                found.push(comprehension_diagnostic(expr.span(), nest.spread));
+                found.push(comprehension_diagnostic(
+                    with_closing_bracket(expr),
+                    nest.spread,
+                ));
             }
             if !covered.contains(&(expr as *const Expr))
                 && let Some(arrow) = self.arrow_list(expr)
@@ -2883,7 +2890,11 @@ impl Elaborator {
                     seen_members.insert(&**cond as *const Expr);
                 }
             }
+            let from = found.len();
             self.membership_at(expr, &mut seen_members, &mut found);
+            if site.theorem || proof_terms.contains(&(expr as *const Expr)) {
+                drop_membership_list(&mut found, from);
+            }
             found.extend(self.bounded_forall_at(expr));
             if let Expr::Pi { cod, span, .. } = expr
                 && matches!(&**cod, Expr::Pi { span: inner, .. } if inner == span)
@@ -3643,6 +3654,11 @@ pub fn method_section_of(expr: &Expr) -> Option<(Vec<&str>, bool)> {
         return None;
     };
     if param.text == "_" || param.text.starts_with('%') {
+        return None;
+    }
+    // A written lambda starts at its parameter; one a comprehension lowers to
+    // spans the whole `[for …]`, code nobody wrote as a lambda.
+    if expr.span().start != param.span.start {
         return None;
     }
     // The leftmost operand: past the operators, then the arguments.
@@ -4435,6 +4451,18 @@ fn composition_diagnostic(expr: &Expr) -> Option<Diagnostic> {
     )
 }
 
+/// Drops the `L-MEMBERSHIP-LIST` hints from `found[from..]`. In a proof the
+/// test is a copy of a program's term, which `x ∈ xs` (only convertible with
+/// it) would no longer match, and its fix is never applied to a theorem's
+/// statement, so the hint would sit there unanswerable.
+fn drop_membership_list(found: &mut Vec<Diagnostic>, from: usize) {
+    let mut at = 0;
+    found.retain(|d| {
+        at += 1;
+        at <= from || d.code != MEMBERSHIP_LIST
+    });
+}
+
 fn method_section_diagnostic(expr: &Expr) -> Option<Diagnostic> {
     let (fields, more) = method_section_of(expr)?;
     let rest = if more { " …" } else { "" };
@@ -4952,6 +4980,21 @@ fn arrow_list_diagnostic(span: Span, arrow: &ArrowList) -> Diagnostic {
              joined in as a spread result, `=> ..e` (docs/syntax.md, \"List comprehensions\")",
         ),
     }
+}
+
+/// The span of a call whose last argument is a lambda, with the bracket that
+/// closes the lambda's: a lambda's span stops inside its brackets, which
+/// would end the underline one character short.
+fn with_closing_bracket(call: &Expr) -> Span {
+    let mut last = call;
+    while let Expr::App(_, b) | Expr::Pipe(_, b) = last {
+        last = b;
+    }
+    let mut span = call.span();
+    if matches!(last, Expr::Lam(..)) {
+        span.end += 1;
+    }
+    span
 }
 
 fn comprehension_diagnostic(span: Span, spread: bool) -> Diagnostic {

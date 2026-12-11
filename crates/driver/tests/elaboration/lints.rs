@@ -964,10 +964,11 @@ fn no_clause_lambda_lint_fires_on_a_definition_that_is_not_one() {
     assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
 }
 
-/// A definition's arms fire the lint, but the fix is left out where the
-/// parameter's name is said elsewhere: in the doc comment above (a clause lambda names nothing).
+/// A definition's arms fire the lint; where the doc comment above says the
+/// parameter's name, the fix keeps the binder (a clause lambda names nothing),
+/// as `(event: Event) → Option Nat := match some | …`.
 #[test]
-fn a_definition_whose_parameter_is_named_elsewhere_has_no_fix() {
+fn a_definition_whose_parameter_is_named_in_its_doc_keeps_the_binder() {
     let text = "import Std (Nat, Option)
 
 type Event = | BeginsShift (guard: Nat) | FallsAsleep
@@ -998,8 +999,12 @@ def Event.plain: (event: Event) → Option Nat
                 + 1
         })
         .collect();
-    // Only the first has its name in the doc.
-    assert_eq!(fixable, [10], "{found:#?}");
+    assert_eq!(fixable, [6, 10], "{found:#?}");
+    let fixed = with_fixes("named.sw", text, &session);
+    assert!(
+        fixed.contains("def Event.documented: (event: Event) → Option Nat := match some\n"),
+        "{fixed}"
+    );
 }
 
 /// SW-5852: `unused-import` names each listed name nothing looks up, and
