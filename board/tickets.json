@@ -52014,7 +52014,7 @@
     {
       "id": 6514,
       "title": "Test: run every lint that reads a lambda's shape over a fixture of compiler-lowered code (comprehensions with and without guards, clause lambdas, quantifier sugar), asserting no hint lands on code nobody wrote",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6514",
       "labels": [
@@ -52022,10 +52022,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6510 (11 Dec 2026): L-METHOD-SECTION and L-COMPOSE both fired on comprehension lambdas before.\n\nLane started 12:20 11 Dec on Sonnet. Expected: 30 min.\n\nLane started 12:21 11 Dec on Sonnet. Expected: 30 min.",
+      "body": "From SW-6510 (11 Dec 2026): L-METHOD-SECTION and L-COMPOSE both fired on comprehension lambdas before.\n\nLane started 12:20 11 Dec on Sonnet. Expected: 30 min.\n\nLane started 12:21 11 Dec on Sonnet. Expected: 30 min.\n\nMerged 11 Dec: fixture covers comprehensions, clause lambdas, quantifier sugar, sections, pipes, let-arrow, Abort thunks; found L-METHOD-SECTION firing on let p <- e lowering (fixed via bind_rest). Model result: Sonnet, worked, 22 min (est. 30).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "39c31919e"
+      ]
     },
     {
       "id": 6515,
