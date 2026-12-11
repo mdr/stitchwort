@@ -13276,6 +13276,13 @@ pub(crate) fn bool_as_prop(
     if !is_bool || is_equation_side(cx, expr) {
         return Ok(None);
     }
+    // `False` or `True` written as a proposition is nearly always `Void` or
+    // `Unit` meant (`L-BOOL-FALSE-PROP`).
+    if let Expr::Var(n) = expr
+        && matches!(&*n.text, "False" | "True")
+    {
+        cx.e.note_lint_bool_literal_prop(n.span);
+    }
     Ok(Some(crate::logic::true_prop(cx, term.clone())?))
 }
 

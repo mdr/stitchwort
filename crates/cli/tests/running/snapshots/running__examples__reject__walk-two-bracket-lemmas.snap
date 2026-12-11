@@ -2,6 +2,24 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
+[L-BOOL-FALSE-PROP] Hint: `True` here is the `Bool`, read as `True = True`: write `Unit`
+   ╭─[ reject/walk-two-bracket-lemmas.sw:9:87 ]
+   │
+ 9 │ theorem givesLook: Parse.Gives Parse.Invariant.any (() => look()) ((v: Option Nat) => True) :=
+   │                                                                                       ──┬─  
+   │                                                                                         ╰─── a proposition is expected, so this is `True = True`
+   │ 
+   │ Note: `Unit` is the trivially true proposition. The quick fix writes it; the statement's term changes, so `stitchwort lint --fix=bool-false-prop` applies it, and only where the check afterwards is clean. Allow it with `@[allow "bool-false-prop"]` where the `Bool` is meant
+───╯
+[L-BOOL-FALSE-PROP] Hint: `True` here is the `Bool`, read as `True = True`: write `Unit`
+    ╭─[ reject/walk-two-bracket-lemmas.sw:12:92 ]
+    │
+ 12 │ theorem givesLookAgain: Parse.Gives Parse.Invariant.any (() => look()) ((v: Option Nat) => True) := givesLook
+    │                                                                                            ──┬─  
+    │                                                                                              ╰─── a proposition is expected, so this is `True = True`
+    │ 
+    │ Note: `Unit` is the trivially true proposition. The quick fix writes it; the statement's term changes, so `stitchwort lint --fix=bool-false-prop` applies it, and only where the check afterwards is clean. Allow it with `@[allow "bool-false-prop"]` where the `Bool` is meant
+────╯
 [E-WALK] Error: the walk stops: two lemmas fit this call in the brackets
     ╭─[ reject/walk-two-bracket-lemmas.sw:20:3 ]
     │

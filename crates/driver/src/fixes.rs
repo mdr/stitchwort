@@ -446,6 +446,7 @@ fn lint_edits(
         stitchwort_elab::lint::UNUSED_ABILITY => unused_ability(text, from, to),
         stitchwort_elab::lint::UNUSED_IMPORT => unused_import(text, from, to),
         stitchwort_elab::lint::IF_NAME_UNUSED => if_name_unused(text, from, to),
+        stitchwort_elab::lint::BOOL_FALSE_PROP => bool_false_prop(text, from, to).map(|e| vec![e]),
         stitchwort_elab::lint::ARITHMETIC_REDUNDANT => arithmetic_redundant(text, from, to, data?),
         _ => clause_lambda(text, code, from, to),
     }
@@ -1182,6 +1183,20 @@ fn membership_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
         } else {
             membership
         },
+    })
+}
+
+/// `Void` for the `False` written at `from..to`, `Unit` for a `True`. `None`
+/// if the text there is neither (it has changed since).
+fn bool_false_prop(text: &str, from: usize, to: usize) -> Option<Edit> {
+    let new_text = match text.get(from..to)? {
+        "False" => "Void",
+        "True" => "Unit",
+        _ => return None,
+    };
+    Some(Edit {
+        range: span(text, from, to),
+        new_text: new_text.to_string(),
     })
 }
 

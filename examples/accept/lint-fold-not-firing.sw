@@ -14,7 +14,7 @@ def twice: List Nat → Nat
   | [x, ..rest] => twice rest + x + twice rest
 
 def AllSmall: List Nat → Prop
-  | [] => True
+  | [] => Unit
   | [x, ..rest] => x < 10 ∧ AllSmall rest
 
 def withRest (acc: Nat): List Nat → Nat

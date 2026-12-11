@@ -8,14 +8,14 @@ import Std (Parse, Option, Nat)
 def look(): {Parse Nat} Option Nat := Parse.next (n => True)
 
 @[walk]
-theorem givesLook: Parse.Gives Parse.Invariant.any (() => look()) ((v: Option Nat) => True) :=
-  Parse.readsWeaken (Parse.readsNext (n => True)) (read value proved => byComputing)
+theorem givesLook: Parse.Gives Parse.Invariant.any (() => look()) ((v: Option Nat) => Unit) :=
+  Parse.readsWeaken (Parse.readsNext (n => True)) (read value proved => Trivial)
 
 theorem oneEqOne: 1 = 1 := byComputing
 
 def once(): {Parse Nat} Option Nat := look()
 
-theorem givesOnce: Parse.Gives Parse.Invariant.any (() => once()) ((v: Option Nat) => True) :=
+theorem givesOnce: Parse.Gives Parse.Invariant.any (() => once()) ((v: Option Nat) => Unit) :=
   byWalking [givesLook, oneEqOne]
 ```
 
@@ -25,11 +25,11 @@ import Std (Parse, Option, Nat)
 def look(): {Parse Nat} Option Nat := Parse.next (n => True)
 
 @[walk]
-theorem givesLook: Parse.Gives Parse.Invariant.any (() => look()) ((v: Option Nat) => True) :=
-  Parse.readsWeaken (Parse.readsNext (n => True)) (read value proved => byComputing)
+theorem givesLook: Parse.Gives Parse.Invariant.any (() => look()) ((v: Option Nat) => Unit) :=
+  Parse.readsWeaken (Parse.readsNext (n => True)) (read value proved => Trivial)
 
 def once(): {Parse Nat} Option Nat := look()
 
-theorem givesOnce: Parse.Gives Parse.Invariant.any (() => once()) ((v: Option Nat) => True) :=
+theorem givesOnce: Parse.Gives Parse.Invariant.any (() => once()) ((v: Option Nat) => Unit) :=
   byWalking [givesLook]
 ```
