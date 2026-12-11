@@ -1326,11 +1326,11 @@ impl Elaborator {
         self.lints_reach_here()
     }
 
-    /// Whether the code being elaborated is a program's, or a library
-    /// file's under `stitchwort lint --std`.
+    /// Whether the code being elaborated is a program's, or the core's or a
+    /// library file's under `stitchwort lint --std`.
     fn lints_reach_here(&self) -> bool {
-        if self.library_stack_is_empty() {
-            !self.unit.loading_prelude
+        if self.library_stack_is_empty() && !self.unit.loading_prelude {
+            true
         } else {
             // A library file loads as the prelude does (`Unit::nested`).
             self.options.library_lints

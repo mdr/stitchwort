@@ -70,6 +70,9 @@ struct SessionOptions {
     /// Probe the goal at this byte of the core's joined text while the core
     /// is checked (`goal --at` in a core file).
     probe_core: Option<u32>,
+    /// Keep the lints of the core and the library files (`lint --std`,
+    /// `Options::library_lints`), from the core on.
+    library_lints: bool,
 }
 
 /// A compiler session: the prelude plus whatever has been loaded since.
@@ -718,6 +721,24 @@ impl Session {
         session
     }
 
+    /// A session that keeps the lints of the core and of the library files
+    /// it loads (`stitchwort lint --std`), for a thread with `stack` bytes
+    /// of stack. The core is checked with them on, so they have to be asked
+    /// for here, not after the session is made.
+    pub fn linting_library_for_stack(stack: usize) -> Self {
+        Self::start(
+            prelude(),
+            Library::Standard,
+            SessionOptions {
+                library_lints: true,
+                ..Default::default()
+            },
+            Limits::for_stack(stack),
+            StdCache::Source,
+        )
+        .unwrap_or_else(|report| panic!("{report}"))
+    }
+
     /// [`Session::navigable`], for a thread with `stack` bytes of stack.
     pub fn navigable_for_stack(stack: usize) -> Self {
         let mut session = Session::navigable();
@@ -925,6 +946,7 @@ impl Session {
                 library_tests,
                 navigation: false,
                 probe_core: None,
+                library_lints: false,
             },
             Limits::default(),
             StdCache::Source,
@@ -957,6 +979,7 @@ impl Session {
                 library_tests: true,
                 navigation: false,
                 probe_core: None,
+                library_lints: false,
             },
             Limits::default(),
             StdCache::Source,
@@ -1158,6 +1181,7 @@ impl Session {
             library_tests,
             navigation,
             probe_core,
+            library_lints,
         } = options;
         let mut session = Session {
             sources: SourceMap::new(),
@@ -1199,6 +1223,7 @@ impl Session {
         };
         session.elab.set_loading_prelude(true);
         session.elab.options.library_tests = library_tests;
+        session.elab.options.library_lints = library_lints;
         let file = session.sources.add("<prelude>", prelude);
         if let Some(offset) = probe_core {
             session.elab.probe_context(file, offset);
@@ -1257,11 +1282,13 @@ impl Session {
         // The core's own proofs aren't a program's to be told to restyle
         // (SW-3589: nested `trans` is the core's style until it is touched).
         // They are kept as the library's warnings (`library_warnings`).
+        // Under `lint --std` every lint of the core is kept the same way.
+        let lints_too = session.elab.options.library_lints;
         let (chains, rest): (Vec<_>, Vec<_>) = diagnostics.into_iter().partition(|d| {
             matches!(
                 d.code,
                 "L-PROOF-CHAIN" | "L-REWRITE-THEN-COMPUTING" | "L-REWRITE-JOIN"
-            )
+            ) || (lints_too && stitchwort_elab::lint::by_code(d.code).is_some())
         });
         // Its entry, if it checked with no other diagnostic: then the
         // kept warnings are all a replay has to give back.

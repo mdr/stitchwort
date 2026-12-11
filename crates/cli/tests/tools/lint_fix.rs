@@ -361,6 +361,42 @@ fn lint_std_lists_a_hint_of_a_library_file() {
     );
 }
 
+/// SW-6440: the core is linted too: `lint --std core/Show.sw` lists a hint
+/// in a core file, named as its own file, and `--fix` skips the site with a
+/// reason, leaving the core alone.
+#[test]
+fn lint_std_lists_a_hint_of_a_core_file_and_fix_leaves_it() {
+    let copy = std_copy("core", &[PLANTED_CORE_PATTERN]);
+    let dir = copy.to_str().unwrap();
+    let out = stitchwort(
+        &repository(),
+        &["--std-dir", dir, "lint", "--std", "core/Show.sw"],
+    );
+    let table = String::from_utf8_lossy(&out.stdout);
+    let report = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        table.contains("L-UNUSED-PATTERN\tstd/core/Show.sw\t"),
+        "{table}\n{report}"
+    );
+    let fixed = stitchwort(
+        &repository(),
+        &[
+            "--std-dir",
+            dir,
+            "lint",
+            "--std",
+            "--fix=unused-pattern",
+            "--dry-run",
+            "--std-root",
+            dir,
+            "core/Show.sw",
+        ],
+    );
+    let _ = std::fs::remove_dir_all(&copy);
+    let text = String::from_utf8_lossy(&fixed.stdout);
+    assert!(text.contains("core: fix by hand"), "{text}");
+}
+
 /// SW-5342, SW-5348: `--std --fix=NAME --dry-run` finds the library's fixes
 /// and writes nothing. `Parse.readsInt`'s method sections move its hash
 /// (convertible): the trial asks the kernel, which finds the new term
@@ -849,6 +885,13 @@ const UNUSED_PATTERN: Edit = (
     "Parse/Tokens.sw",
     "| [token, .._] => token.offset",
     "| [token, ..more] => token.offset",
+);
+
+/// An `unused-pattern` hint in the core's `Show.sw`.
+const PLANTED_CORE_PATTERN: Edit = (
+    "core/Show.sw",
+    "| [next, .._] =>\n    if Nat.equal (Char.toNat char) 36",
+    "| [next, ..more] =>\n    if Nat.equal (Char.toNat char) 36",
 );
 
 /// `method-section` hints in `Parse.ReadsChars`: lambdas that only call a
