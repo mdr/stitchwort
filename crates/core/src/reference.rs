@@ -2394,7 +2394,18 @@ pub fn validate_marks(
         let def = g.def(*id);
         let name = def.name();
         let mut cx = crate::check::Ctx::new(g, def.span);
-        let Ok((_, sort)) = crate::check::check_type(&mut cx, &def.ty) else {
+        // Glued, under no transparency, as `declare_def` checks a
+        // signature: unglued, a type mentioning a call that doubles at each
+        // level (`Wrap (grow 44 leaf)`) is unfolded when two copies of it
+        // are compared, which only the step limit ends (SW-6578, SW-1779).
+        let sorted = {
+            let _set = g.machine.transparent.set(Default::default());
+            let glued = g.machine.glue.replace(true);
+            let sorted = crate::check::check_type(&mut cx, &def.ty);
+            g.machine.glue.set(glued);
+            sorted
+        };
+        let Ok((_, sort)) = sorted else {
             continue; // out of resources: no answer, as the kernel would give
         };
         assert!(

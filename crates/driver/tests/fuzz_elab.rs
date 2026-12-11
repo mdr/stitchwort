@@ -46,7 +46,9 @@
 //! and the generator's state, and writes the input to
 //! `target/fuzz-elab/<seed>-<case>.sw`. `FUZZ_CASES` and `FUZZ_SEED` (decimal or
 //! `0x…`) control a longer or different run; `FUZZ_CORPUS=1` skips the
-//! mutation and checks the unmutated examples (a calibration of the oracles).
+//! mutation and checks the unmutated examples (a calibration of the oracles);
+//! `FUZZ_INPUT=path` checks that one file as case 0 (a saved input, from
+//! another machine or an older corpus, replayed through the same oracles).
 //!
 //! Every case is generated, so case `n` is the same program whatever the
 //! count (for the same examples: a new one changes every case), but only cases `FUZZ_FROM..FUZZ_TO` are checked (default: all), and
@@ -959,7 +961,15 @@ fn mutated_examples_check_without_internal_errors() {
     // The cases are made first, in order, from the one generator, so a case
     // doesn't depend on how the checks are spread over threads.
     let mut rng = Rng(seed);
-    let all: Vec<Case> = if corpus_only {
+    let all: Vec<Case> = if let Ok(path) = std::env::var("FUZZ_INPUT") {
+        vec![Case {
+            number: 0,
+            state: 0,
+            base: path.clone(),
+            text: std::fs::read_to_string(&path)
+                .unwrap_or_else(|e| panic!("can't read FUZZ_INPUT {path}: {e}")),
+        }]
+    } else if corpus_only {
         corpus
             .iter()
             .enumerate()
