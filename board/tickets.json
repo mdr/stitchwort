@@ -52306,15 +52306,15 @@
     {
       "id": 6530,
       "title": "Check cache folder bloat: main's tools/fmt cache is 1.9 GB, 120k files (every build's entries kept 24 h; main rebuilds several times a day); per-build subfolders or a shorter grace for the main checkout. Also read_others (--carry-over) relists the folder after each change, same pattern as SW-6524",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6530",
       "labels": [
         "kind:perf",
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From SW-6524 (11 Dec 2026).",
+      "body": "From SW-6524 (11 Dec 2026).\n\nLane started 15:48 11 Dec on Sonnet. Expected: 40 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
