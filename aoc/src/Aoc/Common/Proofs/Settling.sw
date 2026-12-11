@@ -112,7 +112,8 @@ theorem foldStepSumBy ∀ (xs: List a) (f: a → b) (step: Nat → b → Nat) (g
         arithmetic
 
 --| The problem's starting store counts right: nothing is narrowed yet.
-theorem Problem.storeCounted ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Problem v d): problem.store.Counted :=
+theorem ConstraintProblem.storeCounted ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: ConstraintProblem v d):
+    problem.store.Counted :=
   let store := problem.store
   Both
     (Eq.trans

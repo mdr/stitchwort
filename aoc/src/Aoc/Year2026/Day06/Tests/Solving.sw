@@ -2,13 +2,13 @@
 
 namespace Aoc.Year2026.Day06.Tests
 import Aoc.Year2026.Day06 (..)
-import Aoc.Common (Completeness, Constraint, Position, Problem, Propagator, Uniqueness, Values)
+import Aoc.Common (Completeness, Constraint, Position, ConstraintProblem, Propagator, Uniqueness, Values)
 import Std (Fail, IO, Map, Nat, Result, Set, Text)
 
 --| Lights go where their wire count fits: a corner has two, a border position three, the inside
 --| four. Wired lights are next to each other, no two share a position, and the corner and the
 --| light below it are fixed, as `layOut` places them.
-def Wiring.layoutProblem (wiring: Wiring) (side: Nat): {Fail} Problem LightId Position :=
+def Wiring.layoutProblem (wiring: Wiring) (side: Nat): {Fail} ConstraintProblem LightId Position :=
   let corner := wiring.getArbitraryCorner
   let positions := [for row in 0 ..< side, column in 0 ..< side => { row, column }]
   def borders (position: Position): Nat :=

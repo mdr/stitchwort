@@ -1,6 +1,6 @@
 namespace Aoc.Year2026.Day07.Proofs
 import Aoc.Year2026.Day07 (..)
-import Aoc.Common (Constraint, Inference, LinearEquation, Problem, Store)
+import Aoc.Common (Constraint, Inference, LinearEquation, ConstraintProblem, Store)
 import Aoc.Common.Proofs (..)
 import Aoc.Common.Proofs.LinearEquation (fromTermsHolds, fromTermsTotal)
 import Std (Add, Bool, DecEq, Eq, Fail, List, Map, Nat, Option, Rat, Result, Set, Text, VectorSpace, Void)
@@ -349,7 +349,7 @@ theorem locateForced ∀ (instructions: List Instruction) (location: LocationNam
             | Some place =>
               let same: place = answer := Result.okInjective result
               let forced :=
-                Problem.deduceForced problem known
+                ConstraintProblem.deduceForced problem known
                   (placement.on names)
                   location
                   place
@@ -378,7 +378,7 @@ theorem locateConflict ∀ (instructions: List Instruction) (conflicted: Locatio
     (conflict: (locationsProblem instructions).deduce = Conflict conflicted constraint) (placement: Placement):
     ¬(∀ (instruction ∈ instructions) => placement.Satisfies instruction) :=
   obeys =>
-    Problem.deduceConflict
+    ConstraintProblem.deduceConflict
       (locationsProblem instructions)
       conflicted
       constraint
@@ -439,11 +439,12 @@ theorem locateConsistent ∀ (instructions: List Instruction) (location: Locatio
           let result := Eq.trans (locateDeduced instructions location known clear d).flipped answered
           match g: known.get location with
             | Some place =>
-              let named: location ∈ problem.variables := Problem.deducedVariables problem known d location place g
+              let named: location ∈ problem.variables :=
+                ConstraintProblem.deducedVariables problem known d location place g
               let inSystem: system ∈ problem.constraints :=
                 List.memAppendRight system (equations.map Constraint.linear) [system] (Inl byComputing)
               let (s, changed, next, narrowed, _, applied, sameVariables, _) :=
-                Problem.deduceRan problem known d system inSystem _ (Inl byComputing) location named
+                ConstraintProblem.deduceRan problem known d system inSystem _ (Inl byComputing) location named
               let declared: system.scope ⊆ s.variables := name member =>
                 rewrite sameVariables then (Set.containsFromListIff problem.variables name).backward member
               let (a, balanced) :=
@@ -556,7 +557,10 @@ theorem locateAmbiguous ∀ (instructions: List Instruction) (location: Location
                           (Set.containsFromListIff problem.variables location).forward named
                         let (s, changed, next, narrowed, final, applied, sameVariables, wfS, countedS, keeps, wfFinal,
                           same) :=
-                          Problem.deduceRan problem known d system inSystem _ (Inl byComputing) location inVariables
+                          ConstraintProblem.deduceRan problem known d system inSystem _
+                            (Inl byComputing)
+                            location
+                            inVariables
                         let declared: system.scope ⊆ s.variables := name member =>
                           rewrite sameVariables then (Set.containsFromListIff problem.variables name).backward member
                         let unsettled: ¬next.Settled location := settledNext =>
@@ -599,7 +603,7 @@ theorem locateAmbiguous ∀ (instructions: List Instruction) (location: Location
                             | [y, ..rest] =>
                               let inY: y ∈ problem.variables := rewrite v then Inl byComputing
                               let (s, changed, next, narrowed, _, applied, sameVariables, _) :=
-                                Problem.deduceRan problem known d system inSystem _ (Inl byComputing) y inY
+                                ConstraintProblem.deduceRan problem known d system inSystem _ (Inl byComputing) y inY
                               let declared: system.scope ⊆ s.variables := name member =>
                                 rewrite sameVariables then
                                   (Set.containsFromListIff problem.variables name).backward member

@@ -532,7 +532,7 @@ def Constraint.Lawful [auto ordV: Ord v] [auto ordD: Ord d] (c: Constraint v d):
   ∀ (p: Propagator v d) => p ∈ c.propagators → p.Lawful c.holds
 
 theorem Constraint.lawfulOfProblem ∀ [auto ordV: Ord v] [auto ordD: Ord d]
-    (problem: Problem v d) (lawful: ∀ (c: Constraint v d) => c ∈ problem.constraints → c.Lawful):
+    (problem: ConstraintProblem v d) (lawful: ∀ (c: Constraint v d) => c ∈ problem.constraints → c.Lawful):
     problem.Lawful :=
   c p inConstraints inPropagators => lawful c inConstraints p inPropagators
 
