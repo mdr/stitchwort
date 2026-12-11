@@ -927,6 +927,69 @@ fn the_convertible_trial_reads_a_match_after_an_if_or_in_an_argument() {
     })
 }
 
+const RECURSIVE_GROUP: &str = "\
+namespace Group
+
+import Std (Bool, List, Nat)
+
+type Tree = | Leaf (n: Nat) | Node (kids: List Tree)
+
+def Tree.small: Tree → Bool
+  | Leaf n => n < 3
+  | Node kids => firstSmall kids
+
+def firstSmall (kids: List Tree): Bool := match kids with | [kid, .._] => kid.small | _ => False
+";
+
+/// A `match` in a definition of a recursive group, rewritten as a clause
+/// lambda whose lifted helper calls back into the group: the trial opens
+/// the helper's call once to compare its tree with the `match`'s, so the
+/// `matches` fix is accepted, and a rewrite that changes what the
+/// definition gives is still refused (SW-6550).
+#[test]
+fn the_convertible_trial_opens_a_helper_that_joins_a_recursive_group() {
+    run(|| {
+        let mut live = project(&[("src/group.sw", RECURSIVE_GROUP)], CONFIG);
+        let report =
+            lint_fix::fix(&mut live, Selection::Named("matches"), &|_| true).expect("fixed");
+        assert!(report.refused.is_empty(), "{report:?}");
+        assert_eq!(
+            applied(&report),
+            [("matches", Some("firstSmall"))],
+            "{report:?}"
+        );
+        let text = live.text("src/group.sw").expect("the file");
+        assert!(text.contains("kids |> matches"), "{text}");
+        let from = "match kids with | [kid, .._] => kid.small | _ => False";
+        let mut wrong = Vec::new();
+        for to in [
+            // Another leaf, a recursive call, or another tree, each behind
+            // the helper's call.
+            "kids |> matches | [kid, .._] => !kid.small",
+            "kids |> matches | [_, ..rest] => firstSmall rest",
+            "kids |> matches | [_, kid, .._] => kid.small",
+        ] {
+            let mut live = project(&[("src/group.sw", RECURSIVE_GROUP)], CONFIG);
+            let find = rewrite(
+                "test-convertible",
+                FixClass::Convertible,
+                "src/group.sw",
+                from,
+                to,
+            );
+            let report = lint_fix::fix_with(&mut live, Selection::Unasked, &find).expect("fixed");
+            let refused = report.applied.is_empty()
+                && report.refused.len() == 1
+                && report.refused[0].reason == "its new term isn't convertible with the old"
+                && live.text("src/group.sw") == Some(RECURSIVE_GROUP);
+            if !refused {
+                wrong.push(format!("{to}: {report:?}"));
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    })
+}
+
 /// A user-written declaration named under another (the method
 /// `Crate.bump` under the type `Crate`) isn't generated from it: a wrong
 /// rewrite of it is refused even when its owner is accepted in the same

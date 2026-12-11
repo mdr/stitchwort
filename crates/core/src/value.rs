@@ -7134,12 +7134,23 @@ pub fn next_parameter(g: &Ev, value: &Value) -> Option<(Icit, ProofMark)> {
 /// member is recursive, so a test that means to exercise the tree comparison
 /// needs each definition in its own group.
 pub fn opens_by_tree(g: &Ev, value: &Value) -> bool {
+    opens_by_tree_once(g, value) && !is_recursive_call(g, value)
+}
+
+/// Whether `value` is a call of a recursive definition.
+fn is_recursive_call(g: &Ev, value: &Value) -> bool {
+    matches!(value, Value::Neutral(Head::Def(id), _) if g.def(*id).recursive)
+}
+
+/// [`opens_by_tree`], recursive definitions included: a call that may be
+/// opened to its case tree once, by a walk that bounds how often it does
+/// so ([`conv_open_bodies`]).
+fn opens_by_tree_once(g: &Ev, value: &Value) -> bool {
     let Value::Neutral(Head::Def(id), spine) = value else {
         return false;
     };
     let def = g.def(*id);
     body_seen(g, *id).is_some()
-        && !def.recursive
         && !def.bare_lift_leaf
         && !folds(g, *id)
         && def.arity > 0
@@ -7509,8 +7520,16 @@ fn case_inside(end: &TreeEnd) -> bool {
     matches!(end, TreeEnd::Leaf(term, _) if has_case_inside(term))
 }
 
-/// A pair of terms, each in its own environment, to compare at a level.
-type Pending = (usize, Rc<Term>, Vec<Value>, Rc<Term>, Vec<Value>);
+/// A pair of terms, each in its own environment, to compare at a level,
+/// with how many more calls of recursive definitions the comparison may
+/// open on its way ([`RECURSIVE_OPENINGS`]).
+type Pending = (usize, usize, Rc<Term>, Vec<Value>, Rc<Term>, Vec<Value>);
+
+/// How many calls of recursive definitions [`conv_open_bodies`] may open
+/// along any one path of its comparison. One is enough for a `match`
+/// lifted to a helper that joins a recursive group (`x |> matches | …`
+/// whose arms call the group); the bound is what makes the walk end.
+const RECURSIVE_OPENINGS: usize = 2;
 
 /// Whether leaves `t1` in `e1` and `t2` in `e2`, at least one with a `case`
 /// inside that evaluation can't run, can be equal by congruence: two
@@ -7522,9 +7541,11 @@ type Pending = (usize, Rc<Term>, Vec<Value>, Rc<Term>, Vec<Value>);
 /// and applications: a `case` in a function's argument (`go (match …)`,
 /// the branches of an `if` on a call) is compared where it stands, and
 /// never moved, run or dropped.
+#[allow(clippy::too_many_arguments)]
 fn congruent(
     g: &Ev,
     level: usize,
+    fuel: usize,
     t1: &Term,
     e1: Vec<Value>,
     t2: &Term,
@@ -7542,7 +7563,7 @@ fn congruent(
             let (mut e1, mut e2) = (e1, e2);
             e1.push(var.clone());
             e2.push(var);
-            pending.push((next, b1.clone(), e1, b2.clone(), e2));
+            pending.push((next, fuel, b1.clone(), e1, b2.clone(), e2));
             Ok(true)
         }
         (x @ Term::App(..), y @ Term::App(..)) => {
@@ -7557,7 +7578,7 @@ fn congruent(
                 return Ok(false);
             }
             for ((x, _), (y, _)) in a1.into_iter().zip(a2) {
-                pending.push((level, x.clone(), e1.clone(), y.clone(), e2.clone()));
+                pending.push((level, fuel, x.clone(), e1.clone(), y.clone(), e2.clone()));
             }
             Ok(true)
         }
@@ -7679,6 +7700,20 @@ fn strip_done(g: &Ev, term: &Rc<Term>, args: usize) -> Option<Rc<Term>> {
 /// other side's by congruence ([`congruent`]). Used by the lint trial only,
 /// which asks whether a rewrite kept a declaration's meaning; never by the
 /// kernel.
+///
+/// Where the two sides don't line up (a tree against a leaf, or leaves that
+/// aren't equal), a leaf that calls a recursive definition is opened to
+/// that definition's tree too, at most [`RECURSIVE_OPENINGS`] times along
+/// any path: a `match` that a rewrite lifted to a helper calling back into
+/// a recursive group (`x |> matches | …`) against the `match` it replaced.
+/// Opening a call, recursive or not, replaces it by the definition's body
+/// with its arguments in place: one step of evaluation, which the call
+/// equals, so every step of the walk is an equation and a `true` stays
+/// sound. Nothing is assumed about the calls left unopened (no pair of
+/// recursive calls is taken as equal on trust, as a bisimulation would):
+/// they are compared by conversion, so two different recursive functions
+/// that only a proof by induction shows equal are refused. Recursion only
+/// threatens the walk's end, which the bound keeps.
 pub fn conv_open_bodies(g: &Ev, k: usize, a: &Rc<Term>, b: &Rc<Term>) -> Result<bool> {
     let _restore = RestoreReached(g.machine, g.machine.reached.get());
     let level = fresh_past(g, 0, k)?;
@@ -7695,8 +7730,8 @@ pub fn conv_open_bodies(g: &Ev, k: usize, a: &Rc<Term>, b: &Rc<Term>) -> Result<
         (Some(a), Some(b)) => (a, b),
         _ => (a, b),
     };
-    let mut pending = vec![(level, a, env.clone(), b, env)];
-    while let Some((level, t1, e1, t2, e2)) = pending.pop() {
+    let mut pending = vec![(level, RECURSIVE_OPENINGS, a, env.clone(), b, env)];
+    while let Some((level, mut fuel, t1, e1, t2, e2)) = pending.pop() {
         let mut ends = (
             walk_open(g, t1.clone(), e1.clone(), false, true)?.0,
             walk_open(g, t2.clone(), e2.clone(), false, true)?.0,
@@ -7709,16 +7744,66 @@ pub fn conv_open_bodies(g: &Ev, k: usize, a: &Rc<Term>, b: &Rc<Term>) -> Result<
                 walk_open(g, t2, e2, false, false)?.0,
             );
         }
+        // Where the two ends don't line up (a tree against a leaf, or two
+        // leaves that aren't equal), a leaf that calls a recursive
+        // definition is opened to its tree: a `match` lifted to a helper
+        // that calls back into its group. That is the definition's own
+        // equation, so the comparison stays sound; `fuel` bounds the
+        // openings on this path, so it ends. `equal` keeps whether the two
+        // leaves `ends` has now are equal, once compared.
+        let mut equal = None;
+        while fuel > 0 {
+            let open = match &ends {
+                (TreeEnd::Stuck(..), TreeEnd::Leaf(..)) => (false, true),
+                (TreeEnd::Leaf(..), TreeEnd::Stuck(..)) => (true, false),
+                (TreeEnd::Leaf(t1, e1), TreeEnd::Leaf(t2, e2))
+                    if !has_case_inside(t1) && !has_case_inside(t2) =>
+                {
+                    let found = same(level, &eval(g, e1, t1)?, &eval(g, e2, t2)?)?;
+                    equal = Some(found);
+                    if found {
+                        break;
+                    }
+                    (true, true)
+                }
+                _ => break,
+            };
+            let first = if open.0 {
+                open_recursive(g, &ends.0)?
+            } else {
+                None
+            };
+            let second = if open.1 {
+                open_recursive(g, &ends.1)?
+            } else {
+                None
+            };
+            if first.is_none() && second.is_none() {
+                break;
+            }
+            equal = None;
+            if let Some(end) = first {
+                ends.0 = end;
+            }
+            if let Some(end) = second {
+                ends.1 = end;
+            }
+            fuel -= 1;
+        }
         match ends {
             (TreeEnd::Leaf(t1, e1), TreeEnd::Leaf(t2, e2))
                 if has_case_inside(&t1) || has_case_inside(&t2) =>
             {
-                if !congruent(g, level, &t1, e1, &t2, e2, &mut pending)? {
+                if !congruent(g, level, fuel, &t1, e1, &t2, e2, &mut pending)? {
                     return Ok(false);
                 }
             }
             (TreeEnd::Leaf(t1, e1), TreeEnd::Leaf(t2, e2)) => {
-                if !same(level, &eval(g, &e1, &t1)?, &eval(g, &e2, &t2)?)? {
+                let found = match equal {
+                    Some(found) => found,
+                    None => same(level, &eval(g, &e1, &t1)?, &eval(g, &e2, &t2)?)?,
+                };
+                if !found {
                     return Ok(false);
                 }
             }
@@ -7750,7 +7835,7 @@ pub fn conv_open_bodies(g: &Ev, k: usize, a: &Rc<Term>, b: &Rc<Term>) -> Result<
                             let mut e2 = e2.clone();
                             e1.extend(fresh.clone());
                             e2.extend(fresh);
-                            pending.push((next, x.clone(), e1, y.clone(), e2));
+                            pending.push((next, fuel, x.clone(), e1, y.clone(), e2));
                         }
                         _ => return Ok(false),
                     }
@@ -7760,6 +7845,24 @@ pub fn conv_open_bodies(g: &Ev, k: usize, a: &Rc<Term>, b: &Rc<Term>) -> Result<
         }
     }
     Ok(true)
+}
+
+/// `end` with its leaf, when that is a call of a recursive definition
+/// applied to all its arguments, opened to the definition's case tree and
+/// walked on ([`walk_open`]); `None` for any other end.
+fn open_recursive(g: &Ev, end: &TreeEnd) -> Result<Option<TreeEnd>> {
+    let TreeEnd::Leaf(term, env) = end else {
+        return Ok(None);
+    };
+    if has_case_inside(term) {
+        return Ok(None);
+    }
+    let value = force(g, eval(g, env, term)?)?;
+    if !is_recursive_call(g, &value) || !opens_by_tree_once(g, &value) {
+        return Ok(None);
+    }
+    let (tree, args, held) = call_tree(g, &value);
+    Ok(Some(walk_open(g, tree, args, held, true)?.0))
 }
 
 /// The head of `value` as a `case` in [`walk_tree`] decides on it (rule E,
