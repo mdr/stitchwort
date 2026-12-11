@@ -19,7 +19,7 @@ walk-operation.sw:44: walk
   in `fromMark`: `Call (L (Parse.mark ())) (r => Done r)`: Parse.givesMark (registered `@[walk]`), then `Parse.givesThen`
   in `fromMark`: `Std.Effect.bind (look ()) (x => down markValue.left)`: givesDown (named in the brackets)
 walk-operation.sw:50: walk
-  in `bound`: `Call (L (Parse.mark ())) (y => Std.Effect.bind (look ()) (x => down y.left))` walked as the code it runs, then `Parse.givesThen`
+  in `bound`: `Call (L (Parse.mark ())) (y => down (y.left + 1))` walked as the code it runs, then `Parse.givesThen`
   in `bound`: `Call (L (Parse.mark ())) (y => Done (Succ y.left))` walked as the code it runs, then `Parse.givesThen`
   in `bound`: `Call (L (Parse.mark ())) (y => Done y.left)` walked as the code it runs, then `Parse.givesThen`
   in `bound`: `Call (L (Parse.mark ())) (r => Done r)`: Parse.givesMark (registered `@[walk]`), then `Parse.givesThen`
