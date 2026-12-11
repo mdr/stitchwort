@@ -6,7 +6,6 @@
 
 import Std (Nat)
 
-@[allow "if-name-unused"]
 def half (n: Nat): Nat
     decreasing n
 :=

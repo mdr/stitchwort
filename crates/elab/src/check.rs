@@ -9635,9 +9635,59 @@ pub(crate) fn check_if(
     expected: &Value,
     named: &Value,
 ) -> Result<Term> {
-    if let Some(h) = binder {
+    // In a `decreasing` definition the name is judged on the elaborated
+    // branches, so it is noted after them.
+    let decreasing = crate::logic::in_decreasing(cx);
+    if let Some(h) = binder
+        && !decreasing
+    {
         note_if_name(cx, h, cond, then, otherwise, expected)?;
     }
+    let term = check_if_branches(cx, binder, cond, then, otherwise, expected, named)?;
+    if let Some(h) = binder
+        && decreasing
+        && cx.e.records_lint_facts()
+        && !branches_use_proof(cx, &term)?
+    {
+        note_if_name(cx, h, cond, then, otherwise, expected)?;
+    }
+    Ok(term)
+}
+
+/// Whether an elaborated `if h:` (`elimDec d (h => a) (h => b)`) may use
+/// `h` in a branch where the source doesn't: a recursive call's proof in a
+/// `decreasing` definition, or `arithmetic` reading it from scope. The bare
+/// `if` would bind that proof as `_`, and a used `_` gives the definition a
+/// `%plain` form and states its `unfold` with it (`decreasing/plain.rs`):
+/// another hash and other goals. An unsolved metavariable left in a branch
+/// counts as a use.
+fn branches_use_proof(cx: &mut Ctx, term: &Term) -> Result<bool> {
+    let Ok(term) = cx.e.zonk_keeping(term, cx.level(), &|_| true) else {
+        return Ok(true);
+    };
+    let elim = builtin_def(cx, Builtin::ElimDec)?;
+    let (head, args) = term.spine();
+    if !matches!(head, Term::Def(d) if *d == elim) || args.len() != 5 {
+        return Ok(false);
+    }
+    Ok(args[3..].iter().any(|branch| match branch.strip_loc() {
+        Term::Lam(_, _, body, _) => {
+            body.mentions(0) || body.subterms().any(|(t, _)| matches!(t, Term::Meta(_)))
+        }
+        _ => true,
+    }))
+}
+
+/// [`check_if`] after its lint note.
+fn check_if_branches(
+    cx: &mut Ctx,
+    binder: Option<&AstName>,
+    cond: &Expr,
+    then: &Expr,
+    otherwise: &Expr,
+    expected: &Value,
+    named: &Value,
+) -> Result<Term> {
     // A probe's steps: `then` and `else`, each with `h` in scope.
     if binder.is_some()
         && cx.e.records_steps(Span {
