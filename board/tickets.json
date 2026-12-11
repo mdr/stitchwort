@@ -1,5 +1,5 @@
 {
-  "next": 6504,
+  "next": 6505,
   "tickets": [
     {
       "id": 47,
@@ -51778,6 +51778,22 @@
         "impact:low"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6504,
+      "title": "arithmetic costs more when its facts come from scope than when listed: SW-6502's sweep (333 redundant items dropped in Float/Theory.sw) raised importing Std Float from 21.3M to 25.1M steps (+18%; import_cost bound raised). Profile (STITCHWORT_TIMINGS=decls) where the extra steps go (reading all hypotheses? weaker pre-filtering?) and make scope facts as cheap as listed ones, then lower the bound back",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-11",
       "updated": "2026-12-11",
