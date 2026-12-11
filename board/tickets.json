@@ -52173,7 +52173,7 @@
     {
       "id": 6523,
       "title": "Sweep for L-FOLD hints made visible by SW-6522 (a [] arm writing _ for an ignored parameter now fires): lint std (outside core), aoc and tools/fmt for new fold hints and fix or allow them",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6523",
       "labels": [
@@ -52181,10 +52181,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6522 (11 Dec 2026). The all-tier run or Overmind's lint pass can list them; a lane fixes.\n\nLane started 12:46 11 Dec on Sonnet, std + aoc only (tools/fmt waits for SW-6524). Expected: 40 min.",
+      "body": "From SW-6522 (11 Dec 2026). The all-tier run or Overmind's lint pass can list them; a lane fixes.\n\nLane started 12:46 11 Dec on Sonnet, std + aoc only (tools/fmt waits for SW-6524). Expected: 40 min.\n\nMerged 11 Dec: only List.foldLeft and List.occurrences in std fired; both allowed (base fold; Perm proofs use occurrences' equations). aoc: no candidates. Model result: Sonnet, worked, 8 min (est. 40).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "f0dc1f772"
+      ]
     },
     {
       "id": 6524,
@@ -52264,7 +52266,9 @@
       "body": "Fixed by the orchestrator 11 Dec (one-line import removals in Day01, Proofs/Part2, Tests/Spec).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "976add0b8"
+      ]
     }
   ]
 }
