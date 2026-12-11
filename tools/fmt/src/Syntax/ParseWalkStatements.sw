@@ -185,12 +185,11 @@ theorem givesDefinitionPartsAny ∀ (self: Goal → {Parse Item} Expr) (modes: M
                   Parse.givesThen (givesAfterDecreasingOf modes decreasingClause) (afterDecreasing _ =>
                     Parse.givesThen (givesUnfoldingPart modes afterDecreasing _) (unfoldingClause _ =>
                       Parse.givesThen (givesAfterUnfoldingOf afterDecreasing unfoldingClause) (afterUnfolding _ =>
-                        Parse.givesAfter0 (reads0ClauseConflict afterUnfolding unfoldingClause) (conflict =>
-                          match conflict with
-                            | True => Parse.readsFatal
-                            | False => Parse.givesThen (givesBodyModes afterUnfolding _ local) (bodyModes _ =>
-                              Parse.givesThen (givesDefinitionBody self bodyModes result _ _ nested) (body bodyOk =>
-                                Parse.givesDone (Both byComputing byComputing)))))))))))))))
+                        Parse.givesAfter0 (reads0ClauseConflict afterUnfolding unfoldingClause) (match
+                          | True => Parse.readsFatal
+                          | False => Parse.givesThen (givesBodyModes afterUnfolding _ local) (bodyModes _ =>
+                            Parse.givesThen (givesDefinitionBody self bodyModes result _ _ nested) (body bodyOk =>
+                              Parse.givesDone (Both byComputing byComputing)))))))))))))))
 
 theorem givesLocalDef ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (attributes: List Attributes)
     (nested: Nested self):
@@ -354,10 +353,9 @@ theorem givesIff ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (logic: E
   Parse.givesThen givesBump (operator _ =>
     Parse.givesAfter0 (reads0QuantifierAhead modes) (quantified =>
       Parse.givesThen (givesIffRight self modes quantified nested outside bases) (right _ =>
-        Parse.givesAfter0 (reads0At modes IffArrow) (chained =>
-          match chained with
-            | True => Parse.readsFatal
-            | False => Parse.givesDone byComputing))))
+        Parse.givesAfter0 (reads0At modes IffArrow) (match
+          | True => Parse.readsFatal
+          | False => Parse.givesDone byComputing))))
 
 --| Each tier of `Outside` from `Nested` and what is not yet proved: a tier's facts are proved with the walks of the
 --| tiers below it.

@@ -38,20 +38,18 @@ theorem givesParamNames ∀ (modes: Modes): Parse.Gives GoodItems (() => paramNa
   Parse.givesWeaken
     (Parse.givesLoop
       [holds := word => True]
-      (Parse.givesAfter0 (reads0At modes Lower) (atLower =>
-        match atLower with
-          | True => Parse.givesThen (givesParamName modes) (found _ => Parse.givesDone byComputing)
-          | False => Parse.givesDone byComputing)))
+      (Parse.givesAfter0 (reads0At modes Lower) (match
+        | True => Parse.givesThen (givesParamName modes) (found _ => Parse.givesDone byComputing)
+        | False => Parse.givesDone byComputing)))
     (found ok => byComputing)
 
 theorem givesLowerNames ∀ (modes: Modes): Parse.Gives GoodItems (() => lowerNames modes) (found => True) :=
   Parse.givesWeaken
     (Parse.givesLoop
       [holds := word => True]
-      (Parse.givesAfter0 (reads0At modes Lower) (atLower =>
-        match atLower with
-          | True => Parse.givesThen (givesLower modes "a name") (found _ => Parse.givesDone byComputing)
-          | False => Parse.givesDone byComputing)))
+      (Parse.givesAfter0 (reads0At modes Lower) (match
+        | True => Parse.givesThen (givesLower modes "a name") (found _ => Parse.givesDone byComputing)
+        | False => Parse.givesDone byComputing)))
     (found ok => byComputing)
 
 theorem givesConsumedBare ∀ (started: Parse.Mark Item):
@@ -188,10 +186,10 @@ theorem givesHeaderParams ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
   Parse.givesWeaken
     (Parse.givesLoop
       [holds := group => True]
-      (Parse.givesAfter0 (reads0At modes Colon) (atColon =>
-        match atColon with
-          | True => Parse.givesDone byComputing
-          | False => Parse.givesThen (givesHeaderGroup self modes nested GroupParam None) (group _ =>
+      (Parse.givesAfter0 (reads0At modes Colon) (match
+        | True => Parse.givesDone byComputing
+        | False =>
+          Parse.givesThen (givesHeaderGroup self modes nested GroupParam None) (group _ =>
             Parse.givesDone byComputing))))
     (found ok => byComputing)
 
@@ -384,10 +382,9 @@ theorem givesResultTypeAny ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self):
     Parse.Gives GoodItems (() => resultType self modes) (expr => True) :=
   Parse.givesAfter0 (reads0AllowBrace modes) (allowed =>
-    Parse.givesAfter0 (reads0RowAhead allowed) (row =>
-      match row with
-        | True => Parse.givesWeaken (givesEffectResult self allowed nested) (found out => byComputing)
-        | False => givesFullAny self allowed nested))
+    Parse.givesAfter0 (reads0RowAhead allowed) (match
+      | True => Parse.givesWeaken (givesEffectResult self allowed nested) (found out => byComputing)
+      | False => givesFullAny self allowed nested))
 
 theorem givesPiBinder ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self) (implicit: Bool):

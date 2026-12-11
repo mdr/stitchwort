@@ -350,16 +350,15 @@ theorem followsLetStatement ∀ [self selfTwin: Goal → {Parse Item} Expr]
     (knot: SelfFollows self selfTwin)
     (expects: ExpectFixedFollows) (modes: Modes):
     Parse.Follows SameCode LetsAlike (() => letStatement self modes) (() => letStatement selfTwin modes) :=
-  followsThenEq followsHere (found =>
-    match found with
-      | (index, depth) => Parse.followsThen followsFixedFrom (keyword keywordTwin keywords =>
-        Parse.followsThen (followsLetPattern modes) (bound boundTwin patterns =>
-          Parse.followsThen
-            (followsThenEq (followsAt modes Colon) (atColon => followsLetAnnotation knot modes atColon))
-            (annotation annotationTwin annotations =>
-              followsThenEq (followsAt modes Equals) (atEquals =>
-                followsLetEquals knot expects modes depth keyword keywordTwin bound boundTwin patterns annotation
-                    annotationTwin annotations atEquals)))))
+  followsThenEq followsHere (match
+    | (index, depth) => Parse.followsThen followsFixedFrom (keyword keywordTwin keywords =>
+      Parse.followsThen (followsLetPattern modes) (bound boundTwin patterns =>
+        Parse.followsThen
+          (followsThenEq (followsAt modes Colon) (atColon => followsLetAnnotation knot modes atColon))
+          (annotation annotationTwin annotations =>
+            followsThenEq (followsAt modes Equals) (atEquals =>
+              followsLetEquals knot expects modes depth keyword keywordTwin bound boundTwin patterns annotation
+                  annotationTwin annotations atEquals)))))
 
 theorem followsLetEnd ∀ [self selfTwin: Goal → {Parse Item} Expr]
     (knot: SelfFollows self selfTwin)
@@ -643,22 +642,21 @@ theorem followsClausesFrom ∀ [self selfTwin: Goal → {Parse Item} Expr]
     (founds: List.All2 ClauseAlike found foundTwin):
     Parse.Follows SameCode (List.All2 ClauseAlike) (() => clausesFrom fuel self modes column found) (() =>
       clausesFrom fuel selfTwin modes column foundTwin) :=
-  followsThenEq (followsArmColumn column) (columned =>
-    match columned with
-      | (lined, next) => followsThenEq (followsAt modes Pipe) (atPipe =>
-        match fuel with
-          | Zero => Parse.followsDone (List.all2Reverse found foundTwin founds)
-          | Succ more =>
-            match atPipe && lined with
-              | True => Parse.followsThen followsFixedFrom (bar barTwin bars =>
-                Parse.followsThen
-                  (followsHandlerClause knot expects lowers modes bar barTwin)
-                  (clause clauseTwin clauses =>
-                    followsClausesFrom knot expects lowers more modes next
-                      [clause, ..found]
-                      [clauseTwin, ..foundTwin]
-                      (Both clauses founds)))
-              | False => Parse.followsDone (List.all2Reverse found foundTwin founds)))
+  followsThenEq (followsArmColumn column) (match
+    | (lined, next) => followsThenEq (followsAt modes Pipe) (atPipe =>
+      match fuel with
+        | Zero => Parse.followsDone (List.all2Reverse found foundTwin founds)
+        | Succ more =>
+          match atPipe && lined with
+            | True => Parse.followsThen followsFixedFrom (bar barTwin bars =>
+              Parse.followsThen
+                (followsHandlerClause knot expects lowers modes bar barTwin)
+                (clause clauseTwin clauses =>
+                  followsClausesFrom knot expects lowers more modes next
+                    [clause, ..found]
+                    [clauseTwin, ..foundTwin]
+                    (Both clauses founds)))
+            | False => Parse.followsDone (List.all2Reverse found foundTwin founds)))
 
 theorem followsHandlerClausesEnd ∀ (modes: Modes) (clauses twins: List HandlerClause)
     (alike: List.All2 ClauseAlike clauses twins):
@@ -728,39 +726,36 @@ theorem followsInductArms ∀ [self selfTwin: Goal → {Parse Item} Expr]
     (founds: List.All2 InductArmAlike found foundTwin):
     Parse.Follows SameCode (List.All2 InductArmAlike) (() => inductArms fuel self modes column found) (() =>
       inductArms fuel selfTwin modes column foundTwin) :=
-  followsThenEq (followsArmColumn column) (columned =>
-    match columned with
-      | (lined, next) => followsThenEq (followsAt modes Pipe) (atPipe =>
-        match fuel with
-          | Zero => Parse.followsDone (List.all2Reverse found foundTwin founds)
-          | Succ more =>
-            match atPipe && lined with
-              | True => Parse.followsThen followsFixedFrom (bar barTwin bars =>
-                Parse.followsThen (followsLower modes "the name of a case of `f.induct`") (label labelTwin labels =>
-                  Parse.followsThen Parse.followsMark (here hereTwin marks =>
-                    rewrite <- marks.right.right then
-                      Parse.followsThen
-                        (followsCaseNames (here.left + 1) modes [] [] Trivial)
-                        (names namesTwin nameses =>
-                          Parse.followsThen (expects modes FatArrow "`=>`") (arrow arrowTwin arrows =>
-                            Parse.followsThen (followsFull knot modes) (body bodyTwin bodies =>
-                              followsInductArms knot expects more modes next
-                                [{ bar, case = label, names, arrow, body }, ..found]
-                                [
-                                  {
-                                    bar = barTwin,
-                                    case = labelTwin,
-                                    names = namesTwin,
-                                    arrow = arrowTwin,
-                                    body = bodyTwin
-                                  },
-                                  ..foundTwin
-                                ]
-                                (Both
-                                  (alikeInductArm bar barTwin label labelTwin labels names namesTwin nameses arrow
-                                      arrowTwin body bodyTwin bodies)
-                                  founds)))))))
-              | False => Parse.followsDone (List.all2Reverse found foundTwin founds)))
+  followsThenEq (followsArmColumn column) (match
+    | (lined, next) => followsThenEq (followsAt modes Pipe) (atPipe =>
+      match fuel with
+        | Zero => Parse.followsDone (List.all2Reverse found foundTwin founds)
+        | Succ more =>
+          match atPipe && lined with
+            | True => Parse.followsThen followsFixedFrom (bar barTwin bars =>
+              Parse.followsThen (followsLower modes "the name of a case of `f.induct`") (label labelTwin labels =>
+                Parse.followsThen Parse.followsMark (here hereTwin marks =>
+                  rewrite <- marks.right.right then
+                    Parse.followsThen (followsCaseNames (here.left + 1) modes [] [] Trivial) (names namesTwin nameses =>
+                      Parse.followsThen (expects modes FatArrow "`=>`") (arrow arrowTwin arrows =>
+                        Parse.followsThen (followsFull knot modes) (body bodyTwin bodies =>
+                          followsInductArms knot expects more modes next
+                            [{ bar, case = label, names, arrow, body }, ..found]
+                            [
+                              {
+                                bar = barTwin,
+                                case = labelTwin,
+                                names = namesTwin,
+                                arrow = arrowTwin,
+                                body = bodyTwin
+                              },
+                              ..foundTwin
+                            ]
+                            (Both
+                              (alikeInductArm bar barTwin label labelTwin labels names namesTwin nameses arrow arrowTwin
+                                  body bodyTwin bodies)
+                              founds)))))))
+            | False => Parse.followsDone (List.all2Reverse found foundTwin founds)))
 
 theorem followsInductEnd ∀ (modes: Modes) (keyword keywordTwin induct inductTwin: Comments) (call callTwin: Expr)
     (calls: ExprsAlike call callTwin)
@@ -901,15 +896,14 @@ theorem followsCalcLine ∀ [self selfTwin: Goal → {Parse Item} Expr]
     followsThenEq
       (followsPeeked modes (seen => stepSign modes seen) (seen => stepSign modes seen) (seen =>
         followsStepSign modes seen))
-      (signs =>
-        match signs with
-          | (up, down) =>
-            followsCalcRelation knot operands more modes indent place found foundTwin founds
-              (ascending || up)
-              (descending || down)
-              underscore
-              underscoreTwin
-              rest))
+      (match
+        | (up, down) =>
+          followsCalcRelation knot operands more modes indent place found foundTwin founds
+            (ascending || up)
+            (descending || down)
+            underscore
+            underscoreTwin
+            rest))
 
 theorem followsCalcSteps ∀ [self selfTwin: Goal → {Parse Item} Expr]
     (knot: SelfFollows self selfTwin)
@@ -1243,10 +1237,9 @@ theorem followsSetRules ∀ [self selfTwin: Goal → {Parse Item} Expr]
         | Succ more =>
           match comma with
             | True => Parse.followsThen followsBump (written writtenTwin writtens =>
-              followsThenEq (followsAt modes RBracket) (closed =>
-                match closed with
-                  | True => Parse.followsDone (List.all2Reverse done doneTwin dones, byComputing)
-                  | False => followsSetRules knot more modes done doneTwin dones))
+              followsThenEq (followsAt modes RBracket) (match
+                | True => Parse.followsDone (List.all2Reverse done doneTwin dones, byComputing)
+                | False => followsSetRules knot more modes done doneTwin dones))
             | False => Parse.followsDone (List.all2Reverse done doneTwin dones, byComputing)
         | Zero => Parse.followsDone (List.all2Reverse done doneTwin dones, byComputing)))
 

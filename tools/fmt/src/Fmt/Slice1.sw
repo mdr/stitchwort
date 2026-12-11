@@ -56,8 +56,7 @@ def operatorTextA1 (text: Text): Bool :=
   else if text == "||" then True
   else if text == "∨" then True
   else if text == "&&" then True
-  else if text == "∧" then True
-  else False
+  else text == "∧"
 
 def operatorTextB1 (text: Text): Bool :=
   if text == "+" then True
@@ -65,24 +64,21 @@ def operatorTextB1 (text: Text): Bool :=
   else if text == "-" then True
   else if text == "*" then True
   else if text == "/" then True
-  else if text == "%" then True
-  else False
+  else text == "%"
 
 def operatorTextC1 (text: Text): Bool :=
   if text == "!=" then True
   else if text == "≠" then True
   else if text == "<" then True
   else if text == "<=" then True
-  else if text == "≤" then True
-  else False
+  else text == "≤"
 
 def operatorTextD1 (text: Text): Bool :=
   if text == ">" then True
   else if text == ">=" then True
   else if text == "≥" then True
   else if text == "==" then True
-  else if text == "=" then True
-  else False
+  else text == "="
 
 --| An arrow's text, `->` or `→`: the operator of an `InfixArrow`, and of no `InfixBinary`, so the kind of infix the
 --| tree says is the one the parser reads its token as.
@@ -99,19 +95,18 @@ def allWithin1: List Expr → Bool
   | [expr, ..rest] => expr.within1 && allWithin1 rest
 
 --| The token kinds a slice 1 `Atom` may have: names and numerals.
-def Tok.wordWithin1: Tok → Bool
-  | Lower | Upper | Num | Float => True
-  | _ => False
+def Tok.wordWithin1: Tok → Bool := matches | Lower | Upper | Num | Float
 
 --| A name or numeral's text is spelled as the lexer proofs need: a name (word characters, or components joined by
 --| `.` after an upper-case one, as `List.map`; `auto` too, a name to the lexer), a numeral of digits, or digits with a fraction, an exponent or both
 --| (`1.5`, `1e3`, `1.5e-13`). `Syntax.LexProofs.Spells` says the same as a proposition (`spellsOfText1`).
-def textSpells1 (kind: Tok) (text: Text): Bool := match kind with
-  | Lower => nameText1 Lower text.toList
-  | Upper => nameText1 Upper text.toList
-  | Num => numberText1 text.toList
-  | Float => floatText1 text.toList
-  | _ => False
+def textSpells1 (kind: Tok) (text: Text): Bool :=
+  kind
+    |> matches
+      | Lower => nameText1 Lower text.toList
+      | Upper => nameText1 Upper text.toList
+      | Num => numberText1 text.toList
+      | Float => floatText1 text.toList
 
 def nameText1 (kind: Tok) (chars: List Char): Bool := match chars with
   | [first, ..others] => isWordStart first && nameRest1 kind (Text.fromList chars) first others
@@ -203,37 +198,36 @@ def SourceFile.within1 (file: SourceFile): Bool := file.decls.all Decl.within1
 
 --| Slice 1's tokens: `def`, names, numerals, `:`, `:=`, the brackets, `,`,
 --| the binary operators, `-`, `!` and `→`.
-def Tok.within1: Tok → Bool
+def Tok.within1: Tok → Bool := matches
   | KwDef |
-      Lower |
-      Upper |
-      Num |
-      Float |
-      Colon |
-      ColonEq |
-      LParen |
-      RParen |
-      LBracket |
-      RBracket |
-      Comma |
-      OrOr |
-      AndAnd |
-      Equals |
-      EqEq |
-      NotEq |
-      Lt |
-      Le |
-      Gt |
-      Ge |
-      PlusPlus |
-      Plus |
-      Minus |
-      Star |
-      Slash |
-      Percent |
-      Bang |
-      Arrow => True
-  | _ => False
+    Lower |
+    Upper |
+    Num |
+    Float |
+    Colon |
+    ColonEq |
+    LParen |
+    RParen |
+    LBracket |
+    RBracket |
+    Comma |
+    OrOr |
+    AndAnd |
+    Equals |
+    EqEq |
+    NotEq |
+    Lt |
+    Le |
+    Gt |
+    Ge |
+    PlusPlus |
+    Plus |
+    Minus |
+    Star |
+    Slash |
+    Percent |
+    Bang |
+    Arrow
 
 -- Printing.
 
@@ -242,9 +236,8 @@ def width: Nat := 120
 
 --| A definition's document (slices 1 and 2), or `None` for another
 --| declaration.
-def Decl.doc1: Decl → Option Doc
-  | Definition [] header (Assigned colonEq value) => Some (defDoc header colonEq value)
-  | _ => None
+def Decl.doc1: Decl → Option Doc := match some
+  | Definition [] header (Assigned colonEq value) => defDoc header colonEq value
 
 --| A declaration printed in 120 columns, if it is within slice 1.
 def Decl.printed1 (decl: Decl): Option Text := if decl.within1 then decl.doc1.map (doc => Doc.print doc width) else None

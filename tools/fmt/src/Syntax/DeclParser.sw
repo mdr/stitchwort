@@ -436,9 +436,7 @@ def binderTypeOn (self: Goal → {Parse Item} Expr) (allowed: Modes) (seen: Opti
         | _ => full self allowed
     | _, _ => full self allowed
 
-def typeStarts: Tok → Bool
-  | Upper | Lower | LParen | LBracket | TypeU | PropU => True
-  | _ => False
+def typeStarts: Tok → Bool := matches | Upper | Lower | LParen | LBracket | TypeU | PropU
 
 -- Types.
 
@@ -1188,10 +1186,9 @@ def typeSynonym (modes: Modes) (name: Word): {Parse Item} Expr :=
 def ambiguousSynonym (name: Word) (what: Text): Text :=
   "`type ${name.text} = …` names a type, but this looks like ${what}"
 
-def annotatedArgument: Expr → Bool
+def annotatedArgument: Expr → Bool := matches
   | App _ arguments => arguments.any (matches
     | Annotation _ _ _ _ _)
-  | _ => False
 
 --| `{IO, Fail}` after `type T =`: the row's names, `IO, Fail` or `IO, …`.
 def abilityRowInBraces: List Item → Option Text
@@ -1407,19 +1404,18 @@ def splitFrom (state: Splitter) (current: List Leaf) (groups: List (List Leaf)):
     splitFrom next [leaf, ..current] groups rest
 
 --| A declaration's keyword, which starts a group even inside an open `@[`.
-def Tok.startsGroup: Tok → Bool
+def Tok.startsGroup: Tok → Bool := matches
   | KwType |
-      KwInterface |
-      KwDef |
-      KwTheorem |
-      KwExport |
-      KwOpaque |
-      KwInstance |
-      KwAbility |
-      KwTest |
-      KwNamespace |
-      KwImport => True
-  | _ => False
+    KwInterface |
+    KwDef |
+    KwTheorem |
+    KwExport |
+    KwOpaque |
+    KwInstance |
+    KwAbility |
+    KwTest |
+    KwNamespace |
+    KwImport
 
 --| A file's tree (`parse_tokens`, then the lowering's checks): the first
 --| error, in file order, if any declaration has one. Each declaration is

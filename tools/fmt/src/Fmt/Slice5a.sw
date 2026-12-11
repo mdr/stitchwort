@@ -107,6 +107,7 @@ def paramsWithin5a: List Param → Bool
   | [Grouped group, ..rest] => groupWithin5a GroupLambda group && paramsWithin5a rest
   | [_, ..rest] => False
 
+@[allow "matches"] -- the `matches` form is not convertible, and the termination proof of the mutually recursive `within` walk needs the `match`
 def groupWithin5a (kind: GroupKind) (group: Syntax.Group): Bool := match group with
   | { attributes = [], auto = None, colon = Some _, annotation = Some annotation, default = None, .. } =>
     group.kind == kind && !group.names.isEmpty && annotation.inline5a
@@ -117,18 +118,19 @@ def resultWithin5a: Expr → Bool
   | result => result.inline5a
 
 --| As `within2`, with field access in the types.
-def Header.within5a (header: Header): Bool := match header with
-  | {
-      exportKeyword = None,
-      opaqueKeyword = None,
-      kind,
-      params,
-      result,
-      decreasingClause = None,
-      unfoldingClause = None,
-      ..
-    } => kind != DefInstance && params.all (groupWithin5a GroupParam) && resultWithin5a result
-  | _ => False
+def Header.within5a (header: Header): Bool :=
+  header
+    |> matches
+      | {
+          exportKeyword = None,
+          opaqueKeyword = None,
+          kind,
+          params,
+          result,
+          decreasingClause = None,
+          unfoldingClause = None,
+          ..
+        } => kind != DefInstance && params.all (groupWithin5a GroupParam) && resultWithin5a result
 
 --| A definition with a body or arms, a namespace line, an import, or a
 --| test.
@@ -150,13 +152,12 @@ def Tok.within5a: Tok → Bool
 -- Printing.
 
 --| A declaration's document (slices 1 to 5a), or `None` for another.
-def Decl.doc5a: Decl → Option Doc
-  | Definition [] header (Assigned colonEq value) => Some (assignedDoc header colonEq value)
-  | Definition [] header (Arms arms) => Some (defArmsDoc header arms)
-  | Namespace keyword name => Some (namespaceDoc keyword name)
-  | Import keyword path open imported close => Some (importDoc keyword path open imported close)
-  | Test keyword name colonEq body => Some (testDoc keyword name colonEq body)
-  | _ => None
+def Decl.doc5a: Decl → Option Doc := match some
+  | Definition [] header (Assigned colonEq value) => assignedDoc header colonEq value
+  | Definition [] header (Arms arms) => defArmsDoc header arms
+  | Namespace keyword name => namespaceDoc keyword name
+  | Import keyword path open imported close => importDoc keyword path open imported close
+  | Test keyword name colonEq body => testDoc keyword name colonEq body
 
 --| A declaration printed in 120 columns, if it is within slices 1 to 5a.
 def Decl.printed5a (decl: Decl): Option Text :=

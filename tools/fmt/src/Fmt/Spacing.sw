@@ -23,14 +23,10 @@ def prefixGap (operator: Word) (operand: Expr): Doc :=
   else Nothing
 
 --| A numeral: what `-` glued to it reads as one atom with.
-def Expr.numeral1: Expr → Bool
-  | Atom Num _ | Atom Float _ => True
-  | _ => False
+def Expr.numeral1: Expr → Bool := matches | Atom Num _ | Atom Float _
 
 --| An application whose head is a numeral (`numeral_application`).
-def Expr.numeralApplication: Expr → Bool
-  | App (Atom Num _) _ | App (Atom Float _) _ => True
-  | _ => False
+def Expr.numeralApplication: Expr → Bool := matches | App (Atom Num _) _ | App (Atom Float _) _
 
 --| The token an operator's spelling is, as the lexer reads it.
 def operatorTok (text: Text): Option Tok := match text.toList with

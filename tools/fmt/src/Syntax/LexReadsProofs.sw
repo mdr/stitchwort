@@ -157,9 +157,7 @@ def Lexeme.within: Lexeme → Bool
   | TokenLexeme kind => kind.within1
   | _ => True
 
-def startsBreak: List Char → Bool
-  | ['\n', .._] => True
-  | _ => False
+def startsBreak: List Char → Bool := matches | ['\n', .._]
 
 --| What follows a comment: the end of the input or a line break.
 def endsLine (next: List Char): Bool := next.isEmpty || startsBreak next
@@ -394,13 +392,12 @@ theorem soundWordFrom ∀ (afterDot: Bool) (from: Parse.Mark Char): Sound (() =>
             None
             at.rest
             (upper2 found2 => soundQualified from.left upper2 found2))
-          (found =>
-            match found with
-              | Some lastUpper =>
-                match lastUpper with
-                  | True => soundDone Upper
-                  | False => soundDone Lower
-              | None => soundDone (wordKind afterDot (Text.fromList first))))
+          (match
+            | Some lastUpper =>
+              match lastUpper with
+                | True => soundDone Upper
+                | False => soundDone Lower
+            | None => soundDone (wordKind afterDot (Text.fromList first))))
         (kind => soundLocated _ from)))
 
 theorem soundWord ∀ (afterDot: Bool): Sound (() => word afterDot) :=

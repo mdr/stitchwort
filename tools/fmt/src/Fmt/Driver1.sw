@@ -60,9 +60,7 @@ def leavesRefusal1 (leaves: List Leaf): Text := match firstOutsideAlphabet1 leav
       | [] => "outside slice 1: a token out of place"
 
 --| Whether a definition is a plain `def`, not a `theorem` or an `instance`.
-def DefKind.isPlain1: DefKind → Bool
-  | DefPlain => True
-  | _ => False
+def DefKind.isPlain1: DefKind → Bool := matches | DefPlain
 
 --| The construct that puts a declaration outside `Decl.within1`.
 def Decl.outside1: Decl → Text

@@ -196,17 +196,15 @@ theorem followsMatchArms ∀ [self selfTwin: Goal → {Parse Item} Expr]
     (founds: List.All2 ArmAlike found foundTwin):
     Parse.Follows SameCode (List.All2 ArmAlike) (() => matchArms fuel self modes scrutinees column found) (() =>
       matchArms fuel selfTwin modes scrutinees column foundTwin) :=
-  followsThenEq (followsArmColumn column) (columned =>
-    match columned with
-      | (lined, next) => followsThenEq (followsAt modes Pipe) (atPipe =>
-        match fuel with
-          | Zero => Parse.followsDone (List.all2Reverse found foundTwin founds)
-          | Succ more =>
-            match atPipe && lined with
-              | True =>
-                followsMatchArm knot alts more modes scrutinees next found foundTwin founds (more1 more2 mores =>
-                  followsMatchArms knot alts more modes scrutinees next more1 more2 mores)
-              | False => Parse.followsDone (List.all2Reverse found foundTwin founds)))
+  followsThenEq (followsArmColumn column) (match
+    | (lined, next) => followsThenEq (followsAt modes Pipe) (atPipe =>
+      match fuel with
+        | Zero => Parse.followsDone (List.all2Reverse found foundTwin founds)
+        | Succ more =>
+          match atPipe && lined with
+            | True => followsMatchArm knot alts more modes scrutinees next found foundTwin founds (more1 more2 mores =>
+              followsMatchArms knot alts more modes scrutinees next more1 more2 mores)
+            | False => Parse.followsDone (List.all2Reverse found foundTwin founds)))
 
 -- Clause lambdas.
 
@@ -297,18 +295,16 @@ theorem followsClauseArms ∀ [self selfTwin: Goal → {Parse Item} Expr]
     (founds: List.All2 ArmAlike found foundTwin):
     Parse.Follows SameCode (List.All2 ArmAlike) (() => clauseArms fuel self modes kind count column found) (() =>
       clauseArms fuel selfTwin modes kind count column foundTwin) :=
-  followsThenEq (followsArmColumn column) (columned =>
-    match columned with
-      | (lined, next) => followsThenEq (followsAt modes Pipe) (atPipe =>
-        match fuel with
-          | Zero => Parse.followsDone (List.all2Reverse found foundTwin founds)
-          | Succ more =>
-            match atPipe && lined with
-              | True =>
-                followsClauseArm knot alts more modes kind count next found foundTwin founds
-                  (count1 more1 more2 mores =>
-                    followsClauseArms knot alts more modes kind count1 next more1 more2 mores)
-              | False => Parse.followsDone (List.all2Reverse found foundTwin founds)))
+  followsThenEq (followsArmColumn column) (match
+    | (lined, next) => followsThenEq (followsAt modes Pipe) (atPipe =>
+      match fuel with
+        | Zero => Parse.followsDone (List.all2Reverse found foundTwin founds)
+        | Succ more =>
+          match atPipe && lined with
+            | True =>
+              followsClauseArm knot alts more modes kind count next found foundTwin founds (count1 more1 more2 mores =>
+                followsClauseArms knot alts more modes kind count1 next more1 more2 mores)
+            | False => Parse.followsDone (List.all2Reverse found foundTwin founds)))
 
 theorem alikeClauseLambda ∀ (keyword keywordTwin: Word)
     (keywords: WordsAlike keyword keywordTwin) (word wordTwin: Option Word)

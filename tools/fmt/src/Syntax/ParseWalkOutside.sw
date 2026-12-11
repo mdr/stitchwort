@@ -75,11 +75,10 @@ theorem givesAttributeItems ∀ (fuel: Nat) (modes: Modes) (found: List Attribut
         | False => Parse.givesThen (givesLowerQualifiedAny modes "an attribute's name, such as `js.name`") (name _ =>
           Parse.givesThen (givesAttributeParts modes) (parts _ =>
             Parse.givesThen (givesAttributeArgument modes) (written _ =>
-              Parse.givesAfter0 [p := () => modes.at Comma] (reads0At modes Comma) (comma =>
-                match comma with
-                  | True => Parse.givesThen givesBump (gone _ =>
-                    givesAttributeItems more modes [{ name, parts, argument = written }, ..found])
-                  | False => Parse.givesDone byComputing)))))
+              Parse.givesAfter0 [p := () => modes.at Comma] (reads0At modes Comma) (match
+                | True => Parse.givesThen givesBump (gone _ =>
+                  givesAttributeItems more modes [{ name, parts, argument = written }, ..found])
+                | False => Parse.givesDone byComputing)))))
 
 theorem givesAttributeGroup ∀ (modes: Modes):
     Parse.Gives GoodItems (() => attributeGroup modes) (Parse.Perhaps (found => True)) :=
@@ -95,10 +94,9 @@ theorem givesAttributeGroup ∀ (modes: Modes):
 theorem givesAttributesOf ∀ (modes: Modes): Parse.Gives GoodItems (() => attributesOf modes) (found => True) :=
   Parse.givesWeaken
     (Parse.givesLoop
-      (Parse.givesAfter0 (reads0At modes At) (found =>
-        match found with
-          | True => givesAttributeGroup modes
-          | False => Parse.givesDone byComputing)))
+      (Parse.givesAfter0 (reads0At modes At) (match
+        | True => givesAttributeGroup modes
+        | False => Parse.givesDone byComputing)))
     (found ok => byComputing)
 
 -- The parsers outside slice 1, proved.
@@ -136,16 +134,15 @@ theorem givesAnnotated ∀ (self: Goal → {Parse Item} Expr) (inner: Modes) (op
   byWalking [givesBump, givesAnnotatedEnd]
 
 theorem givesLower ∀ (modes: Modes) (what: Text): Parse.Gives GoodItems (() => modes.lower what) (word => True) :=
-  Parse.givesAfter0 reads0Left (items =>
-    match items with
-      | [item, ..rest] =>
-        match named: item.kind == Lower && !modes.stops item with
-          | True =>
-            match qualified: isQualified item with
-              | True => Parse.readsFatal
-              | False => givesBump
-          | False => givesFailName modes what
-      | [] => givesFailName modes what)
+  Parse.givesAfter0 reads0Left (match
+    | [item, ..rest] =>
+      match named: item.kind == Lower && !modes.stops item with
+        | True =>
+          match qualified: isQualified item with
+            | True => Parse.readsFatal
+            | False => givesBump
+        | False => givesFailName modes what
+    | [] => givesFailName modes what)
 
 theorem givesNamedClose ∀ (inner: Modes) (open name colonEq: Word) (value: Expr) (closer: Tok) (closeText: Text):
     Parse.Gives GoodItems (() => namedClose inner open name colonEq value closer closeText) Out :=
@@ -512,46 +509,41 @@ theorem givesFacts ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (token:
     (plain: token.wordWithin1 = False):
     Parse.Gives GoodItems (() => facts self modes token kind) Out :=
   Parse.givesThen givesBump (keyword _ =>
-    Parse.givesAfter0 (reads0At modes LBracket) (bracket =>
-      match bracket with
-        | True => Parse.givesThen (givesListExprAny self modes nested) (list _ => givesFactsEnd kind keyword list)
-        | False => Parse.givesDone (Tok.atomFalseOfWord1 token plain)))
+    Parse.givesAfter0 (reads0At modes LBracket) (match
+      | True => Parse.givesThen (givesListExprAny self modes nested) (list _ => givesFactsEnd kind keyword list)
+      | False => Parse.givesDone (Tok.atomFalseOfWord1 token plain)))
 
 theorem givesIncludeAtom ∀ (modes: Modes): Parse.Gives GoodItems (() => includeAtom modes) Out :=
   Parse.givesThen givesBump (keyword _ =>
-    Parse.givesAfter0 (reads0At modes Str) (path =>
-      match path with
-        | True => Parse.givesThen givesBump (taken _ => Parse.givesDone byComputing)
-        | False => givesFail modes _))
+    Parse.givesAfter0 (reads0At modes Str) (match
+      | True => Parse.givesThen givesBump (taken _ => Parse.givesDone byComputing)
+      | False => givesFail modes _))
 
 theorem givesCasesAtom ∀ (modes: Modes): Parse.Gives GoodItems (() => casesAtom modes) Out :=
-  Parse.givesAfter0 (reads0BareCases modes) (bare =>
-    match bare with
-      | True => Parse.givesThen givesBump (keyword _ => Parse.givesDone byComputing)
-      | False => givesFail modes _)
+  Parse.givesAfter0 (reads0BareCases modes) (match
+    | True => Parse.givesThen givesBump (keyword _ => Parse.givesDone byComputing)
+    | False => givesFail modes _)
 
 theorem givesUniverseAtom ∀ (modes: Modes): Parse.Gives GoodItems (() => universeAtom modes) Out :=
   Parse.givesThen givesBump (keyword _ =>
-    Parse.givesAfter0 reads0Left (items =>
-      match items with
-        | [level, ..rest] =>
-          match named: level.kind == Num && !modes.stops level with
-            | True =>
-              match big: (level.text.toNat |> .getOrElse 0) > 65535 with
-                | True => Parse.readsFatal
-                | False => Parse.givesThen givesBump (digits _ => Parse.givesDone byComputing)
-            | False => Parse.givesDone byComputing
-        | [] => Parse.givesDone byComputing))
+    Parse.givesAfter0 reads0Left (match
+      | [level, ..rest] =>
+        match named: level.kind == Num && !modes.stops level with
+          | True =>
+            match big: (level.text.toNat |> .getOrElse 0) > 65535 with
+              | True => Parse.readsFatal
+              | False => Parse.givesThen givesBump (digits _ => Parse.givesDone byComputing)
+          | False => Parse.givesDone byComputing
+      | [] => Parse.givesDone byComputing))
 
 theorem givesSectionStart ∀ (modes: Modes): Parse.Gives GoodItems (() => sectionStart modes) Out :=
   Parse.givesThen givesBump (dot _ =>
-    Parse.givesAfter0 reads0Left (items =>
-      match items with
-        | [name, ..rest] =>
-          match named: name.kind == Lower && name.glued && !isQualified name && !modes.stops name with
-            | True => Parse.givesThen givesBump (field _ => Parse.givesDone byComputing)
-            | False => Parse.readsFatal
-        | [] => Parse.readsFatal))
+    Parse.givesAfter0 reads0Left (match
+      | [name, ..rest] =>
+        match named: name.kind == Lower && name.glued && !isQualified name && !modes.stops name with
+          | True => Parse.givesThen givesBump (field _ => Parse.givesDone byComputing)
+          | False => Parse.readsFatal
+      | [] => Parse.readsFatal))
 
 theorem givesInterpolationOpen ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (nested: Nested self):

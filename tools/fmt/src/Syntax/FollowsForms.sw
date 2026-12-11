@@ -1011,15 +1011,14 @@ theorem followsAtomRecord ∀ [self selfTwin: Goal → {Parse Item} Expr]
     (bases: ExprsAlike base baseTwin) (callable: Bool):
     Parse.Follows SameCode (PairAlike ExprsAlike Same) (() => atomRecord self modes head upper base callable) (() =>
       atomRecord selfTwin modes head upper baseTwin callable) :=
-  followsThenEq (followsAtBrace modes head upper) (here =>
-    match here with
-      | True =>
-        Parse.followsMap
-          (fields => (CtorFields base fields, False))
-          (fields => (CtorFields baseTwin fields, False))
-          (followsRecordExpr knot modes)
-          (fields fieldsTwin fieldses => (alikeCtorFields base baseTwin bases fields fieldsTwin fieldses, byComputing))
-      | False => Parse.followsDone (bases, byComputing))
+  followsThenEq (followsAtBrace modes head upper) (match
+    | True =>
+      Parse.followsMap
+        (fields => (CtorFields base fields, False))
+        (fields => (CtorFields baseTwin fields, False))
+        (followsRecordExpr knot modes)
+        (fields fieldsTwin fieldses => (alikeCtorFields base baseTwin bases fields fieldsTwin fieldses, byComputing))
+    | False => Parse.followsDone (bases, byComputing))
 
 theorem followsAtomAfter ∀ [self selfTwin: Goal → {Parse Item} Expr]
     (knot: SelfFollows self selfTwin)

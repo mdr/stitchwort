@@ -401,18 +401,17 @@ theorem followsOperatorLinks ∀ (modes: Modes) (takes: Tok → Bool) (operand o
       (() => operatorLinks modes takes operand)
       (() => operatorLinks modes takes operandTwin) :=
   Parse.followsLoop
-    (followsThenEq (followsPeek modes) (seen =>
-      match seen with
-        | Some kind =>
-          match takes kind with
-            | True => Parse.followsThen followsBump (operator operatorTwin operators =>
-              Parse.followsMap
-                (value => Some (operator, value))
-                (value => Some (operatorTwin, value))
-                operands
-                (value valueTwin values => (operators, values)))
-            | False => Parse.followsDone Trivial
-        | None => Parse.followsDone Trivial))
+    (followsThenEq (followsPeek modes) (match
+      | Some kind =>
+        match takes kind with
+          | True => Parse.followsThen followsBump (operator operatorTwin operators =>
+            Parse.followsMap
+              (value => Some (operator, value))
+              (value => Some (operatorTwin, value))
+              operands
+              (value valueTwin values => (operators, values)))
+          | False => Parse.followsDone Trivial
+      | None => Parse.followsDone Trivial))
 
 theorem followsMulExpr ∀ [self selfTwin: Goal → {Parse Item} Expr]
     (facts: MatchFacts self selfTwin) (modes: Modes):

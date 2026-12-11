@@ -14,9 +14,7 @@ import Syntax.ReadBackTree (..)
 
 --| The kinds that end every expression they follow in slice 1: the `:=` after a type, a comma or closer after a
 --| bracket's element.
-def endsOperand: Tok → Bool
-  | ColonEq | Comma | RParen | RBracket => True
-  | _ => False
+def endsOperand: Tok → Bool := matches | ColonEq | Comma | RParen | RBracket
 
 def endsHere: List Item → Bool
   | [] => True
@@ -112,35 +110,34 @@ theorem operandEndsAt ∀ (modes: Modes) (next: Item) (later: List Item)
   }
 
 --| The kinds of slice 1's items from a declaration's type on: its alphabet less `def` and `:`.
-def plainKind: Tok → Bool
+def plainKind: Tok → Bool := matches
   | Lower |
-      Upper |
-      Num |
-      Float |
-      ColonEq |
-      LParen |
-      RParen |
-      LBracket |
-      RBracket |
-      Comma |
-      OrOr |
-      AndAnd |
-      Equals |
-      EqEq |
-      NotEq |
-      Lt |
-      Le |
-      Gt |
-      Ge |
-      PlusPlus |
-      Plus |
-      Minus |
-      Star |
-      Slash |
-      Percent |
-      Bang |
-      Arrow => True
-  | _ => False
+    Upper |
+    Num |
+    Float |
+    ColonEq |
+    LParen |
+    RParen |
+    LBracket |
+    RBracket |
+    Comma |
+    OrOr |
+    AndAnd |
+    Equals |
+    EqEq |
+    NotEq |
+    Lt |
+    Le |
+    Gt |
+    Ge |
+    PlusPlus |
+    Plus |
+    Minus |
+    Star |
+    Slash |
+    Percent |
+    Bang |
+    Arrow
 
 def plainAll (items: List Item): Bool := items.all (item => plainKind item.kind)
 

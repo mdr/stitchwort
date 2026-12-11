@@ -136,10 +136,8 @@ def tailWithin4b: Option (Word, Pattern) → Bool
   | None => True
   | Some (dots, rest) => !dots.noted && !dots.trails && rest.tailStart && rest.within4b
 
-def Pattern.tailStart: Pattern → Bool
-  | PatternWord Lower _ | PatternWord Upper _ | PatternParen _ _ _ | PatternTuple _ _ _ _ | PatternList _ _ _ _ _ =>
-    True
-  | _ => False
+def Pattern.tailStart: Pattern → Bool := matches
+  | PatternWord Lower _ | PatternWord Upper _ | PatternParen _ _ _ | PatternTuple _ _ _ _ | PatternList _ _ _ _ _
 
 def Tok.patternWord4b (kind: Tok) (word: Word): Bool :=
   kind.patternWord3 || (kind == Str || kind == CharLit) && !word.text.contains "\n"
@@ -151,6 +149,7 @@ def paramsWithin4b: List Param → Bool
   | [Grouped group, ..rest] => groupWithin4b GroupLambda group && paramsWithin4b rest
   | [_, ..rest] => False
 
+@[allow "matches"] -- the `matches` form is not convertible, and the termination proof of the mutually recursive `within` walk needs the `match`
 def groupWithin4b (kind: GroupKind) (group: Syntax.Group): Bool := match group with
   | { attributes = [], auto = None, colon = Some _, annotation = Some annotation, default = None, .. } =>
     group.kind == kind && !group.names.isEmpty && annotation.inline4b
@@ -161,18 +160,19 @@ def resultWithin4b: Expr → Bool
   | result => result.inline4b
 
 --| As `within5a`.
-def Header.within4b (header: Header): Bool := match header with
-  | {
-      exportKeyword = None,
-      opaqueKeyword = None,
-      kind,
-      params,
-      result,
-      decreasingClause = None,
-      unfoldingClause = None,
-      ..
-    } => kind != DefInstance && params.all (groupWithin4b GroupParam) && resultWithin4b result
-  | _ => False
+def Header.within4b (header: Header): Bool :=
+  header
+    |> matches
+      | {
+          exportKeyword = None,
+          opaqueKeyword = None,
+          kind,
+          params,
+          result,
+          decreasingClause = None,
+          unfoldingClause = None,
+          ..
+        } => kind != DefInstance && params.all (groupWithin4b GroupParam) && resultWithin4b result
 
 --| A definition with a body or arms, a namespace line, an import, or a
 --| test.

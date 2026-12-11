@@ -333,10 +333,9 @@ theorem followsDefKindOf ∀ (modes: Modes):
 
 theorem followsDefinitionName ∀ (modes: Modes):
     Parse.Follows SameCode WordsAlike (() => definitionName modes) (() => definitionName modes) :=
-  followsThenEq (followsAt modes Upper) (upper =>
-    match upper with
-      | True => followsUpperQualified modes "a name"
-      | False => followsLowerQualified modes "a name")
+  followsThenEq (followsAt modes Upper) (match
+    | True => followsUpperQualified modes "a name"
+    | False => followsLowerQualified modes "a name")
 
 theorem followsForallEnd ∀ (modes: Modes) (word twin: Word)
     (words: WordsAlike word twin) (paren bracket: Bool):

@@ -66,9 +66,8 @@ def Expr.inline4a (expr: Expr): Bool := expr.within4a && !expr.isBlock
 --| Whether the expression starts with a numeral and a `.`: after a `-`,
 --| Rust copies the source's gap there (`- 1.abs` is not `-1.abs`), which
 --| the tree doesn't keep.
-def Expr.numeralField (expr: Expr): Bool := match expr.words with
-  | [first, dot, .._] => dot.text == "." && (first.text.toList.headOr ' ').isAsciiDigit
-  | _ => False
+def Expr.numeralField (expr: Expr): Bool :=
+  expr.words |> matches | [first, dot, .._] => dot.text == "." && (first.text.toList.headOr ' ').isAsciiDigit
 
 def allInline4a: List Expr → Bool
   | [] => True
@@ -114,6 +113,7 @@ def paramsWithin4a: List Param → Bool
   | [Grouped group, ..rest] => groupWithin4a GroupLambda group && paramsWithin4a rest
   | [_, ..rest] => False
 
+@[allow "matches"] -- the `matches` form is not convertible, and the termination proof of the mutually recursive `within` walk needs the `match`
 def groupWithin4a (kind: GroupKind) (group: Syntax.Group): Bool := match group with
   | { attributes = [], auto = None, colon = Some _, annotation = Some annotation, default = None, .. } =>
     group.kind == kind && !group.names.isEmpty && annotation.inline4a
@@ -124,18 +124,19 @@ def resultWithin4a: Expr → Bool
   | result => result.inline4a
 
 --| As `within2`, with field access in the types.
-def Header.within4a (header: Header): Bool := match header with
-  | {
-      exportKeyword = None,
-      opaqueKeyword = None,
-      kind,
-      params,
-      result,
-      decreasingClause = None,
-      unfoldingClause = None,
-      ..
-    } => kind != DefInstance && params.all (groupWithin4a GroupParam) && resultWithin4a result
-  | _ => False
+def Header.within4a (header: Header): Bool :=
+  header
+    |> matches
+      | {
+          exportKeyword = None,
+          opaqueKeyword = None,
+          kind,
+          params,
+          result,
+          decreasingClause = None,
+          unfoldingClause = None,
+          ..
+        } => kind != DefInstance && params.all (groupWithin4a GroupParam) && resultWithin4a result
 
 def Decl.within4a: Decl → Bool
   | Definition [] header (Assigned _ value) => header.within4a && value.within4a

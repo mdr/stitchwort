@@ -57,19 +57,13 @@ def PlainShape.isItem: PlainShape → Bool
   | _ => True
 
 --| What an expression's tokens end with.
-def PlainShape.isEnder: PlainShape → Bool
-  | ShapeCloser | ShapeOther => True
-  | _ => False
+def PlainShape.isEnder: PlainShape → Bool := matches | ShapeCloser | ShapeOther
 
 --| What may not follow `->`.
-def PlainShape.follows: PlainShape → Bool
-  | ShapeComma | ShapeCloser | ShapeArrow => True
-  | _ => False
+def PlainShape.follows: PlainShape → Bool := matches | ShapeComma | ShapeCloser | ShapeArrow
 
 --| A comma or closer.
-def PlainShape.passes: PlainShape → Bool
-  | ShapeComma | ShapeCloser => True
-  | _ => False
+def PlainShape.passes: PlainShape → Bool := matches | ShapeComma | ShapeCloser
 
 --| `sourcePlainFrom`'s test of one pair, without line starts: no `->` before a comma, closer or `->`; no comma before
 --| a comma; a comma before a closer only after an item (`item`, of the token before the comma).

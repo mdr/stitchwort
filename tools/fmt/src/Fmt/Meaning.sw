@@ -161,34 +161,32 @@ def forgetLeft (atomOnly: Bool): Expr → Expr
   | FieldAccess (Some target) dot field => FieldAccess (Some (forgetLeft True target)) dot field
   | other => other
 
-def Expr.negativeNumeral: Expr → Bool
+def Expr.negativeNumeral: Expr → Bool := matches
   | Prefix operator (Atom Num _) | Prefix operator (Atom Float _) => operator.text == "-"
-  | _ => False
 
 --| The forms a pair may be forgotten around at an application's head: one
 --| bracketed or single-token thing, none of which lowers to an
 --| application. A list of what may go, so a form added to the tree is kept
 --| until someone checks its lowering. A constructor update
 --| (`C { r | x = 1 }`) lowers to an application, so it isn't here.
-def Expr.atomic: Expr → Bool
+def Expr.atomic: Expr → Bool := matches
   | Atom _ _ |
-      Paren _ _ _ |
-      Unit _ _ |
-      Universe _ _ |
-      Include _ _ |
-      Tuple _ _ _ _ |
-      ListOf _ _ _ _ |
-      Spread _ _ |
-      Record _ _ _ _ _ |
-      RecordField _ _ _ => True
+    Paren _ _ _ |
+    Unit _ _ |
+    Universe _ _ |
+    Include _ _ |
+    Tuple _ _ _ _ |
+    ListOf _ _ _ _ |
+    Spread _ _ |
+    Record _ _ _ _ _ |
+    RecordField _ _ _
   | CtorFields _ (Record _ (Some _) _ _ _) => False
   | CtorFields _ _ |
-      NamedArg _ _ _ _ _ |
-      FieldAccess (Some _) _ _ |
-      OperatorSection _ _ _ _ _ |
-      Annotation _ _ _ _ _ |
-      Interpolated _ => True
-  | _ => False
+    NamedArg _ _ _ _ _ |
+    FieldAccess (Some _) _ _ |
+    OperatorSection _ _ _ _ _ |
+    Annotation _ _ _ _ _ |
+    Interpolated _
 
 -- Parameter groups.
 

@@ -54,47 +54,45 @@ import Syntax (Decl, DefBody, DefKind, Expr, Header, InfixKind, SourceFile, Tok,
 --| The design's token alphabet: `def`, names, numerals, `:`, `:=`, the brackets, `,`, the binary operators, `-`, `!`
 --| and the arrow (`¬`, `→` and the other unicode spellings are the same tokens). The grammar's own list, apart from
 --| the driver's (`Tok.within1`), so that a change to the driver's can't change the grammar.
-def Tok.alphabet1: Tok → Bool
-  | KwDef => True
-  | Lower => True
-  | Upper => True
-  | Num => True
-  | Float => True
-  | Colon => True
-  | ColonEq => True
-  | LParen => True
-  | RParen => True
-  | LBracket => True
-  | RBracket => True
-  | Comma => True
-  | OrOr => True
-  | AndAnd => True
-  | Equals => True
-  | EqEq => True
-  | NotEq => True
-  | Lt => True
-  | Le => True
-  | Gt => True
-  | Ge => True
-  | PlusPlus => True
-  | Plus => True
-  | Minus => True
-  | Star => True
-  | Slash => True
-  | Percent => True
-  | Bang => True
-  | Arrow => True
-  | _ => False
+def Tok.alphabet1: Tok → Bool := matches
+  | KwDef
+  | Lower
+  | Upper
+  | Num
+  | Float
+  | Colon
+  | ColonEq
+  | LParen
+  | RParen
+  | LBracket
+  | RBracket
+  | Comma
+  | OrOr
+  | AndAnd
+  | Equals
+  | EqEq
+  | NotEq
+  | Lt
+  | Le
+  | Gt
+  | Ge
+  | PlusPlus
+  | Plus
+  | Minus
+  | Star
+  | Slash
+  | Percent
+  | Bang
+  | Arrow
 
 --| The token kinds of a name or numeral: a lower-case or upper-case name, plain or qualified, a whole number, and a
 --| number with a fraction or an exponent. Any text the lexer reads as one of these is in: the grammar puts no test
 --| of its own on the spelling.
-def Tok.atom1: Tok → Bool
-  | Lower => True
-  | Upper => True
-  | Num => True
-  | Float => True
-  | _ => False
+def Tok.atom1: Tok → Bool := matches
+  | Lower
+  | Upper
+  | Num
+  | Float
 
 --| Whether an expression is one of slice 1's, all the way down. An operator is whatever the parser built the node
 --| with: a binary node's is one of the `binary` operators of the grammar above, an arrow node's `->` or `→`, a prefix

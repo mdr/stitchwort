@@ -530,9 +530,7 @@ theorem readsAtQualifiedOn ∀ (more: Nat) (upper: Bool) (found: Option Bool) (s
     | _ => Parse.readsAtDone start found (Inl (Both byComputing byComputing))
 
 --| Num and Float.
-def Tok.isNumeral: Tok → Bool
-  | Num | Float => True
-  | _ => False
+def Tok.isNumeral: Tok → Bool := matches | Num | Float
 
 theorem wordKindNotNumeral ∀ (afterDot: Bool) (word: Text): (wordKind afterDot word).isNumeral = False :=
   match word with

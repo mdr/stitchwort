@@ -62,10 +62,11 @@ theorem lexKindOfLexes ∀ (text: Text) (kind: Tok) (lexes: textLexesAs text kin
     | Err _, never => (Bool.falseNotTrue never).impossible
 
 --| The kind of infix a text is the operator of, in slice 1.
-def infixText (kind: InfixKind) (text: Text): Bool := match kind with
-  | InfixArrow => arrowText1 text
-  | InfixBinary => binaryText1 text
-  | _ => False
+def infixText (kind: InfixKind) (text: Text): Bool :=
+  kind
+    |> matches
+      | InfixArrow => arrowText1 text
+      | InfixBinary => binaryText1 text
 
 --| What `Spelt` asks of an infix's operator item, from its text: the token `infixTok` takes and the level
 --| `tokLevel` gives.

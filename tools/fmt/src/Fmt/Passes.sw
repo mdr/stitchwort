@@ -198,24 +198,23 @@ def headIsLower: Expr → Bool
 --| `{e}` before it would swallow: a section's `.`, a prefix operator,
 --| `match`, `if`, `include` and the like. A `fun`, `facts` and the atoms
 --| read fine after it.
-def startsApart: Expr → Bool
+def startsApart: Expr → Bool := matches
   | Prefix _ _ |
-      Section _ |
-      FieldAccess None _ _ |
-      Include _ _ |
-      If _ _ _ _ _ _ _ |
-      Match _ _ _ _ |
-      ClauseLambda _ _ _ |
-      LetIn _ _ _ |
-      Block _ _ _ |
-      Handle _ _ _ _ |
-      Reify _ _ _ _ _ |
-      Induct _ _ _ _ _ |
-      Calc _ _ _ |
-      Rewrite _ _ _ _ |
-      Cases _ _ _ |
-      Walk _ _ _ => True
-  | _ => False
+    Section _ |
+    FieldAccess None _ _ |
+    Include _ _ |
+    If _ _ _ _ _ _ _ |
+    Match _ _ _ _ |
+    ClauseLambda _ _ _ |
+    LetIn _ _ _ |
+    Block _ _ _ |
+    Handle _ _ _ _ |
+    Reify _ _ _ _ _ |
+    Induct _ _ _ _ _ |
+    Calc _ _ _ |
+    Rewrite _ _ _ _ |
+    Cases _ _ _ |
+    Walk _ _ _
 
 --| A bracket pair that stays: a negative numeral (`{Fail} -1` doesn't read
 --| as the number), before a membership test a `!` (which the grammar

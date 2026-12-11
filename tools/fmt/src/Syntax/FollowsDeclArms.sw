@@ -186,6 +186,7 @@ theorem followsDefinitionBody ∀ [self selfTwin: Goal → {Parse Item} Expr]
       (followsDefinitionBodyOn knot alts modes result resultTwin results d seen)
       (body bodyTwin bodies => followsDefinitionChecked isInstance body bodyTwin bodies))
 
+@[allow "match-lambda"] -- the fix writes text that does not parse here (a fix bug), so `conflict =>` stays
 theorem followsDefinitionParts ∀ [self selfTwin: Goal → {Parse Item} Expr]
     (knot: SelfFollows self selfTwin)
     (alts: AltPatternFollows) (modes: Modes) (exportKeyword exportTwin opaqueKeyword opaqueTwin: Option Comments)
@@ -290,61 +291,60 @@ theorem followsDefinitionParts ∀ [self selfTwin: Goal → {Parse Item} Expr]
                               (afterUnfolding =>
                                 followsThenEq
                                   (followsClauseConflict afterUnfolding opacity opacityTwin opacities)
-                                  (conflict =>
-                                    match conflict with
-                                      | True =>
-                                        followsFatalAny _ (() => Syntax.fatal "`decreasing` goes before `unfolding`")
-                                      | False =>
-                                        followsThenEq
-                                          (followsBodyModesOf afterUnfolding (kind == DefInstance) local)
-                                          (bodyModes =>
-                                            Parse.followsMap
-                                              (body =>
-                                                (
-                                                  {
-                                                    exportKeyword,
-                                                    opaqueKeyword,
-                                                    kind,
-                                                    keyword,
-                                                    name,
-                                                    forallKeyword,
-                                                    params,
-                                                    colon,
-                                                    result,
-                                                    decreasingClause = clause,
-                                                    unfoldingClause = opacity
-                                                  },
-                                                  body
-                                                ))
-                                              (body =>
-                                                (
-                                                  {
-                                                    exportKeyword = exportTwin,
-                                                    opaqueKeyword = opaqueTwin,
-                                                    kind,
-                                                    keyword = keywordTwin,
-                                                    name = nameTwin,
-                                                    forallKeyword = forallTwin,
-                                                    params = paramsTwin,
-                                                    colon = colonTwin,
-                                                    result = resultTwin,
-                                                    decreasingClause = clauseTwin,
-                                                    unfoldingClause = opacityTwin
-                                                  },
-                                                  body
-                                                ))
-                                              (followsDefinitionBody knot alts bodyModes result resultTwin results
-                                                (kind == DefInstance)
-                                                (local.getOrElse 0))
-                                              (body bodyTwin bodies =>
-                                                (
-                                                  alikeHeader exportKeyword exportTwin opaqueKeyword opaqueTwin exports
-                                                      opaques kind keyword keywordTwin name nameTwin names forallKeyword
-                                                      forallTwin foralls params paramsTwin paramses colon colonTwin
-                                                      result resultTwin results clause clauseTwin clauses opacity
-                                                      opacityTwin opacities,
-                                                  bodies
-                                                )))))))))))))))
+                                  (match
+                                    | True =>
+                                      followsFatalAny _ (() => Syntax.fatal "`decreasing` goes before `unfolding`")
+                                    | False =>
+                                      followsThenEq
+                                        (followsBodyModesOf afterUnfolding (kind == DefInstance) local)
+                                        (bodyModes =>
+                                          Parse.followsMap
+                                            (body =>
+                                              (
+                                                {
+                                                  exportKeyword,
+                                                  opaqueKeyword,
+                                                  kind,
+                                                  keyword,
+                                                  name,
+                                                  forallKeyword,
+                                                  params,
+                                                  colon,
+                                                  result,
+                                                  decreasingClause = clause,
+                                                  unfoldingClause = opacity
+                                                },
+                                                body
+                                              ))
+                                            (body =>
+                                              (
+                                                {
+                                                  exportKeyword = exportTwin,
+                                                  opaqueKeyword = opaqueTwin,
+                                                  kind,
+                                                  keyword = keywordTwin,
+                                                  name = nameTwin,
+                                                  forallKeyword = forallTwin,
+                                                  params = paramsTwin,
+                                                  colon = colonTwin,
+                                                  result = resultTwin,
+                                                  decreasingClause = clauseTwin,
+                                                  unfoldingClause = opacityTwin
+                                                },
+                                                body
+                                              ))
+                                            (followsDefinitionBody knot alts bodyModes result resultTwin results
+                                              (kind == DefInstance)
+                                              (local.getOrElse 0))
+                                            (body bodyTwin bodies =>
+                                              (
+                                                alikeHeader exportKeyword exportTwin opaqueKeyword opaqueTwin exports
+                                                    opaques kind keyword keywordTwin name nameTwin names forallKeyword
+                                                    forallTwin foralls params paramsTwin paramses colon colonTwin result
+                                                    resultTwin results clause clauseTwin clauses opacity opacityTwin
+                                                    opacities,
+                                                bodies
+                                              )))))))))))))))
 
 -- Declarations: relations and the trees built from alike parts.
 

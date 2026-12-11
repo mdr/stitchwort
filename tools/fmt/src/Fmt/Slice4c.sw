@@ -84,9 +84,7 @@ def Expr.spreadStart: Expr → Bool
   | App head _ | FieldAccess (Some head) _ _ => head.spreadStart
   | _ => False
 
-def Expr.isRecord: Expr → Bool
-  | Record _ _ _ _ _ => True
-  | _ => False
+def Expr.isRecord: Expr → Bool := matches | Record _ _ _ _ _
 
 --| An update's record, with no comment after it (Rust prints that one
 --| after the `|`).
@@ -164,6 +162,7 @@ def tailWithin4c: Option (Word, Pattern) → Bool
   | Some (dots, rest) => !dots.noted && !dots.trails && rest.tailStart && rest.within4c
 
 --| A record pattern with a field or a `..` (Rust copies the gap of `{}`).
+@[allow "matches"] -- the `matches` form is not convertible, and the termination proof of the mutually recursive `within` walk needs the `match`
 def FieldsPattern.within4c (fields: FieldsPattern): Bool := match fields with
   | { fields = items, rest, trailingComma = False, .. } =>
     (!items.isEmpty || rest.isSome) && fieldPatternsWithin4c items
@@ -183,6 +182,7 @@ def paramsWithin4c: List Param → Bool
   | [Grouped group, ..rest] => groupWithin4c GroupLambda group && paramsWithin4c rest
   | [_, ..rest] => False
 
+@[allow "matches"] -- the `matches` form is not convertible, and the termination proof of the mutually recursive `within` walk needs the `match`
 def groupWithin4c (kind: GroupKind) (group: Syntax.Group): Bool := match group with
   | { attributes = [], auto = None, colon = Some _, annotation = Some annotation, default = None, .. } =>
     group.kind == kind && !group.names.isEmpty && annotation.inline4c
@@ -193,18 +193,19 @@ def resultWithin4c: Expr → Bool
   | result => result.inline4c
 
 --| As `within4b`.
-def Header.within4c (header: Header): Bool := match header with
-  | {
-      exportKeyword = None,
-      opaqueKeyword = None,
-      kind,
-      params,
-      result,
-      decreasingClause = None,
-      unfoldingClause = None,
-      ..
-    } => kind != DefInstance && params.all (groupWithin4c GroupParam) && resultWithin4c result
-  | _ => False
+def Header.within4c (header: Header): Bool :=
+  header
+    |> matches
+      | {
+          exportKeyword = None,
+          opaqueKeyword = None,
+          kind,
+          params,
+          result,
+          decreasingClause = None,
+          unfoldingClause = None,
+          ..
+        } => kind != DefInstance && params.all (groupWithin4c GroupParam) && resultWithin4c result
 
 --| A definition with a body or arms, a namespace line, an import, or a
 --| test.

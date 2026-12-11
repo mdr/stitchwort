@@ -201,87 +201,79 @@ def Tok.name: Tok → Text
 
 --| The keyword a word spells, ignoring context (`crates/syntax`'s
 --| `keyword_table`).
-def Tok.keyword: Text → Option Tok
-  | "ability" => Some KwAbility
-  | "algebra" => Some KwAlgebra
-  | "arithmetic" => Some KwArithmetic
-  | "byFacts" => Some KwByFacts
-  | "byWalking" => Some KwByWalking
-  | "calc" => Some KwCalc
-  | "cases" => Some KwCases
-  | "decreasing" => Some KwDecreasing
-  | "def" => Some KwDef
-  | "else" => Some KwElse
-  | "exists" => Some KwExists
-  | "export" => Some KwExport
-  | "forall" => Some KwForall
-  | "handle" => Some KwHandle
-  | "if" => Some KwIf
-  | "import" => Some KwImport
-  | "in" => Some KwIn
-  | "include" => Some KwInclude
-  | "instance" => Some KwInstance
-  | "interface" => Some KwInterface
-  | "let" => Some KwLet
-  | "match" => Some KwMatch
-  | "namespace" => Some KwNamespace
-  | "opaque" => Some KwOpaque
-  | "return" => Some KwReturn
-  | "rewrite" => Some KwRewrite
-  | "test" => Some KwTest
-  | "then" => Some KwThen
-  | "theorem" => Some KwTheorem
-  | "type" => Some KwType
-  | "unfolding" => Some KwUnfolding
-  | "where" => Some KwWhere
-  | "with" => Some KwWith
-  | _ => None
+def Tok.keyword: Text → Option Tok := match some
+  | "ability" => KwAbility
+  | "algebra" => KwAlgebra
+  | "arithmetic" => KwArithmetic
+  | "byFacts" => KwByFacts
+  | "byWalking" => KwByWalking
+  | "calc" => KwCalc
+  | "cases" => KwCases
+  | "decreasing" => KwDecreasing
+  | "def" => KwDef
+  | "else" => KwElse
+  | "exists" => KwExists
+  | "export" => KwExport
+  | "forall" => KwForall
+  | "handle" => KwHandle
+  | "if" => KwIf
+  | "import" => KwImport
+  | "in" => KwIn
+  | "include" => KwInclude
+  | "instance" => KwInstance
+  | "interface" => KwInterface
+  | "let" => KwLet
+  | "match" => KwMatch
+  | "namespace" => KwNamespace
+  | "opaque" => KwOpaque
+  | "return" => KwReturn
+  | "rewrite" => KwRewrite
+  | "test" => KwTest
+  | "then" => KwThen
+  | "theorem" => KwTheorem
+  | "type" => KwType
+  | "unfolding" => KwUnfolding
+  | "where" => KwWhere
+  | "with" => KwWith
 
 --| The token a Unicode spelling of an operator stands for (D1200).
-def Tok.unicodeAlias: Char → Option Tok
-  | '∈' => Some KwIn
-  | '∉' => Some NotIn
-  | '→' => Some Arrow
-  | '↔' => Some IffArrow
-  | '∧' => Some AndAnd
-  | '∨' => Some OrOr
-  | '¬' => Some Bang
-  | '≤' => Some Le
-  | '≥' => Some Ge
-  | '≠' => Some NotEq
-  | '∘' => Some Compose
-  | '∃' => Some KwExists
-  | '∀' => Some KwForall
-  | _ => None
+def Tok.unicodeAlias: Char → Option Tok := match some
+  | '∈' => KwIn
+  | '∉' => NotIn
+  | '→' => Arrow
+  | '↔' => IffArrow
+  | '∧' => AndAnd
+  | '∨' => OrOr
+  | '¬' => Bang
+  | '≤' => Le
+  | '≥' => Ge
+  | '≠' => NotEq
+  | '∘' => Compose
+  | '∃' => KwExists
+  | '∀' => KwForall
 
-def Tok.isOpener: Tok → Bool
-  | LParen | LBracket | LBrace => True
-  | _ => False
+def Tok.isOpener: Tok → Bool := matches | LParen | LBracket | LBrace
 
-def Tok.isCloser: Tok → Bool
-  | RParen | RBracket | RBrace => True
-  | _ => False
+def Tok.isCloser: Tok → Bool := matches | RParen | RBracket | RBrace
 
 --| Whether a token can start an atom (`crates/syntax`'s `opens_atom`).
-def Tok.opensAtom: Tok → Bool
-  | Lower | Upper | Num | Float | Str | StrStart | CharLit | LParen | LBracket | LBrace | Underscore | Question => True
-  | _ => False
+def Tok.opensAtom: Tok → Bool := matches
+  | Lower | Upper | Num | Float | Str | StrStart | CharLit | LParen | LBracket | LBrace | Underscore | Question
 
 --| Whether a token starts a declaration, for comment placement's search for an
 --| expression `let`.
-def Tok.startsDeclaration: Tok → Bool
+def Tok.startsDeclaration: Tok → Bool := matches
   | KwDef |
-      KwTheorem |
-      KwType |
-      KwTest |
-      KwExport |
-      KwInstance |
-      KwInterface |
-      KwNamespace |
-      KwImport |
-      KwInclude |
-      KwAbility => True
-  | _ => False
+    KwTheorem |
+    KwType |
+    KwTest |
+    KwExport |
+    KwInstance |
+    KwInterface |
+    KwNamespace |
+    KwImport |
+    KwInclude |
+    KwAbility
 
 --| A `--` comment: its text from `--` to the end of the line (without a
 --| trailing `\r`), its column in bytes, and for a comment on a line of its

@@ -118,18 +118,16 @@ theorem readsPipeChain ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (in
 -- Ranges and the pipelines around them.
 
 theorem reads0RangeChained ∀ (modes: Modes): Reads0 (() => modes.at DotDotLt || modes.at DotDotEq) :=
-  Parse.reads0Then (reads0At modes DotDotLt) (lt =>
-    match lt with
-      | True => Parse.reads0Done True
-      | False => reads0At modes DotDotEq)
+  Parse.reads0Then (reads0At modes DotDotLt) (match
+    | True => Parse.reads0Done True
+    | False => reads0At modes DotDotEq)
 
 --| A range is outside the slice: `..<` and `..=` aren't in it.
 theorem givesRangeEndOut ∀ (modes: Modes) (low: Expr) (operator: Word) (high: Expr):
     Parse.Gives GoodItems (() => rangeEnd modes low operator high) Out :=
-  Parse.givesAfter0 (reads0RangeChained modes) (chained =>
-    match chained with
-      | True => Parse.readsFatal
-      | False => Parse.givesDone byComputing)
+  Parse.givesAfter0 (reads0RangeChained modes) (match
+    | True => Parse.readsFatal
+    | False => Parse.givesDone byComputing)
 
 theorem givesRangeHighOut ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (low: Expr)
     (nested: Nested self)
@@ -512,10 +510,9 @@ theorem readsResultType ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (outside: OutsideIffed self):
     Parse.ReadsIn GoodItems (() => resultType self modes) KeptFull :=
   readsAfter0 (reads0AllowBrace modes) (allowed =>
-    readsAfter0 (reads0RowAhead allowed) (row =>
-      match row with
-        | True => readsOutFull (outside.effectResults allowed)
-        | False => carries { modes = allowed, level = LevelFull }))
+    readsAfter0 (reads0RowAhead allowed) (match
+      | True => readsOutFull (outside.effectResults allowed)
+      | False => carries { modes = allowed, level = LevelFull }))
 
 theorem readsArrowEnd ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (value: Expr) (item: Item) (before: List Item)
     (carries: NestedKept self)
@@ -1186,24 +1183,23 @@ theorem readsThenBody ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (carries: NestedKept self)
     (outside: Outside self):
     Parse.ReadsIn GoodItems (() => thenBody self modes) KeptTree :=
-  readsAfter0 reads0Left (items =>
-    match items with
-      | [next, ..rest] =>
-        match here: next.leaf.token.lineStart
-          && modes.allow != Some next.index
-          && !modes.endsConstruct next
-          && modes.limit == Some next.leaf.token.column with
-          | True =>
-            Parse.readsWeaken
-              [p := () => block self modes next.leaf.token.column True]
-              (readsBlock self modes next.leaf.token.column True nested carries outside)
-              (read value full => full.left)
-          | False =>
-            Parse.readsWeaken
-              [p := () => expr self modes]
-              (readsExprOf self modes nested carries outside)
-              (read value full => full.left)
-      | [] => Parse.readsWeaken (readsExprOf self modes nested carries outside) (read value full => full.left))
+  readsAfter0 reads0Left (match
+    | [next, ..rest] =>
+      match here: next.leaf.token.lineStart
+        && modes.allow != Some next.index
+        && !modes.endsConstruct next
+        && modes.limit == Some next.leaf.token.column with
+        | True =>
+          Parse.readsWeaken
+            [p := () => block self modes next.leaf.token.column True]
+            (readsBlock self modes next.leaf.token.column True nested carries outside)
+            (read value full => full.left)
+        | False =>
+          Parse.readsWeaken
+            [p := () => expr self modes]
+            (readsExprOf self modes nested carries outside)
+            (read value full => full.left)
+    | [] => Parse.readsWeaken (readsExprOf self modes nested carries outside) (read value full => full.left))
 
 --| The ladder above `append_expr` keeps its items, which gives the second half of the walk: with `keptExpressionAt`,
 --| `expressionAt` keeps its items at every goal.

@@ -58,63 +58,56 @@ theorem quietBrackets ∀ (modes: Modes) (quiet: QuietModes modes): QuietModes m
 
 --| The kinds of a one-line declaration's items from its type on, in this part: words, signs, brackets, commas and
 --| `:=`.
-def lineKind: Tok → Bool
+def lineKind: Tok → Bool := matches
   | Lower |
-      Upper |
-      Num |
-      Float |
-      Minus |
-      Star |
-      Slash |
-      Percent |
-      Plus |
-      PlusPlus |
-      Equals |
-      EqEq |
-      NotEq |
-      Lt |
-      Le |
-      Gt |
-      Ge |
-      AndAnd |
-      OrOr |
-      Bang |
-      Arrow |
-      ColonEq |
-      LParen |
-      RParen |
-      LBracket |
-      RBracket |
-      Comma => True
-  | _ => False
+    Upper |
+    Num |
+    Float |
+    Minus |
+    Star |
+    Slash |
+    Percent |
+    Plus |
+    PlusPlus |
+    Equals |
+    EqEq |
+    NotEq |
+    Lt |
+    Le |
+    Gt |
+    Ge |
+    AndAnd |
+    OrOr |
+    Bang |
+    Arrow |
+    ColonEq |
+    LParen |
+    RParen |
+    LBracket |
+    RBracket |
+    Comma
 
 def lineAll (items: List Item): Bool := items.all (item => lineKind item.kind)
 
 --| The kinds an expression of this part starts with.
-def startKind: Tok → Bool
-  | Lower | Upper | Num | Float | LParen | LBracket => True
-  | _ => False
+def startKind: Tok → Bool := matches | Lower | Upper | Num | Float | LParen | LBracket
 
 --| The signs a prefix of this part is written with.
-def signKind: Tok → Bool
-  | Minus | Bang => True
-  | _ => False
+def signKind: Tok → Bool := matches | Minus | Bang
 
 --| The kinds any expression of this part starts with: an atom's or a sign.
-def leadKind: Tok → Bool
-  | Lower | Upper | Num | Float | LParen | LBracket | Minus | Bang => True
-  | _ => False
+def leadKind: Tok → Bool := matches | Lower | Upper | Num | Float | LParen | LBracket | Minus | Bang
 
 --| The binary operators of this part.
-def binaryTok: Tok → Bool
-  | Star | Slash | Percent | Plus | Minus | PlusPlus | Equals | EqEq | NotEq | Lt | Le | Gt | Ge | AndAnd | OrOr => True
-  | _ => False
+def binaryTok: Tok → Bool := matches
+  | Star | Slash | Percent | Plus | Minus | PlusPlus | Equals | EqEq | NotEq | Lt | Le | Gt | Ge | AndAnd | OrOr
 
 --| The operator token an infix of this kind is spelt with: `->` for an arrow, a binary operator of this part.
-def infixTok (kind: InfixKind) (tok: Tok): Bool := match kind with
-  | InfixArrow => tok == Arrow
-  | InfixBinary => binaryTok tok
-  | _ => False
+def infixTok (kind: InfixKind) (tok: Tok): Bool :=
+  kind
+    |> matches
+      | InfixArrow => tok == Arrow
+      | InfixBinary => binaryTok tok
 
 --| `infixLevel` by the operator's token: how tightly it binds in the parser's ladder.
 def tokLevel: Tok → Nat
@@ -217,9 +210,7 @@ def Spelt: Expr → List Item → Prop
       ∧ Spelt right rightRead
   | _, _ => Void
 
-def Expr.prefix: Expr → Bool
-  | Prefix _ _ => True
-  | _ => False
+def Expr.prefix: Expr → Bool := matches | Prefix _ _
 
 --| A call's head: an atom or a bracket, or a sign read as a negative numeral (`-1 n`), the one sign `unaryNext` hands
 --| to `app`.
@@ -332,34 +323,33 @@ theorem speltPlainStarts ∀ (expr: Expr) (read: List Item)
     | _, never, _ => Void.impossible never
 
 --| The kinds inside an expression of this part: `lineKind` without `:=`.
-def exprKind: Tok → Bool
+def exprKind: Tok → Bool := matches
   | Lower |
-      Upper |
-      Num |
-      Float |
-      Minus |
-      Star |
-      Slash |
-      Percent |
-      Plus |
-      PlusPlus |
-      Equals |
-      EqEq |
-      NotEq |
-      Lt |
-      Le |
-      Gt |
-      Ge |
-      AndAnd |
-      OrOr |
-      Bang |
-      Arrow |
-      LParen |
-      RParen |
-      LBracket |
-      RBracket |
-      Comma => True
-  | _ => False
+    Upper |
+    Num |
+    Float |
+    Minus |
+    Star |
+    Slash |
+    Percent |
+    Plus |
+    PlusPlus |
+    Equals |
+    EqEq |
+    NotEq |
+    Lt |
+    Le |
+    Gt |
+    Ge |
+    AndAnd |
+    OrOr |
+    Bang |
+    Arrow |
+    LParen |
+    RParen |
+    LBracket |
+    RBracket |
+    Comma
 
 def exprAll (items: List Item): Bool := items.all (item => exprKind item.kind)
 
@@ -1833,16 +1823,15 @@ theorem orFlat ∀ (depth: Nat) (expr: Expr) (read: List Item)
               _ = firstRead ++ Parse.loopReads [] (linkSteps links) := isLeft),
             operand,
             linksSpelt,
-            fuel small =>
-              match fuel, small with
-                | Zero, small => Void.impossible (arithmetic)
-                | Succ more, small =>
-                  rewrite groupOr more first left rightFirst op.leaf.word
-                        (Parse.stepValues (linkSteps links))
-                        (Parse.stepValues (linkSteps rightLinks))
-                        conj,
-                      rightGroup more (arithmetic),
-                      isWord
+            match
+              | Zero, small => Void.impossible (arithmetic)
+              | Succ more, small =>
+                rewrite groupOr more first left rightFirst op.leaf.word
+                      (Parse.stepValues (linkSteps links))
+                      (Parse.stepValues (linkSteps rightLinks))
+                      conj,
+                    rightGroup more (arithmetic),
+                    isWord
           )
         | Inr (Inl is5) => orOfConj depth (Infix InfixBinary left operator right) read sp (arithmetic) free deep
         | Inr (Inr high) => orOfConj depth (Infix InfixBinary left operator right) read sp (arithmetic) free deep

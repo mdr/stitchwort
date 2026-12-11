@@ -69,54 +69,50 @@ def itemsAfter (before: Option Token) (index depth lineIndent: Nat): List Leaf �
     ]
 
 --| Whether a token ends an operand (`crates/syntax`'s `closes_operand`).
-def Tok.closesOperand: Tok → Bool
+def Tok.closesOperand: Tok → Bool := matches
   | Lower |
-      Upper |
-      Num |
-      Float |
-      Str |
-      StrEnd |
-      CharLit |
-      RParen |
-      RBracket |
-      RBrace |
-      Underscore |
-      Question |
-      TypeU |
-      PropU |
-      KwArithmetic |
-      KwAlgebra |
-      KwCases => True
-  | _ => False
+    Upper |
+    Num |
+    Float |
+    Str |
+    StrEnd |
+    CharLit |
+    RParen |
+    RBracket |
+    RBrace |
+    Underscore |
+    Question |
+    TypeU |
+    PropU |
+    KwArithmetic |
+    KwAlgebra |
+    KwCases
 
 --| A binary operator, which can stand alone as a function, `(&&)`.
-def Tok.isOperator: Tok → Bool
+def Tok.isOperator: Tok → Bool := matches
   | Plus |
-      Minus |
-      Star |
-      Slash |
-      Percent |
-      PlusPlus |
-      Equals |
-      NotEq |
-      EqEq |
-      Lt |
-      Le |
-      Gt |
-      Ge |
-      AndAnd |
-      OrOr |
-      KwIn |
-      NotIn |
-      IffArrow => True
-  | _ => False
+    Minus |
+    Star |
+    Slash |
+    Percent |
+    PlusPlus |
+    Equals |
+    NotEq |
+    EqEq |
+    Lt |
+    Le |
+    Gt |
+    Ge |
+    AndAnd |
+    OrOr |
+    KwIn |
+    NotIn |
+    IffArrow
 
 --| An operator a section can take: any but `-`, so `(- 1)` is a number.
 def Tok.isSectionOperator (tok: Tok): Bool := tok.isOperator && tok != Minus
 
-def Tok.isComparison: Tok → Bool
-  | Equals | NotEq | EqEq | Lt | Le | Gt | Ge => True
-  | _ => False
+def Tok.isComparison: Tok → Bool := matches | Equals | NotEq | EqEq | Lt | Le | Gt | Ge
 
 --| How the Rust parser writes a comparison in a message: its ASCII form.
 def Tok.written: Tok → Text
@@ -235,25 +231,24 @@ def Modes.stopsByLine (modes: Modes) (item: Item): Bool := match modes.limit wit
   | None => False
 
 --| An infix operator no expression starts with (`is_infix_only`).
-def Tok.isInfixOnly: Tok → Bool
+def Tok.isInfixOnly: Tok → Bool := matches
   | AndAnd |
-      OrOr |
-      IffArrow |
-      Arrow |
-      Equals |
-      EqEq |
-      NotEq |
-      Lt |
-      Le |
-      Gt |
-      Ge |
-      Plus |
-      PlusPlus |
-      Star |
-      Slash |
-      Percent |
-      NotIn => True
-  | _ => False
+    OrOr |
+    IffArrow |
+    Arrow |
+    Equals |
+    EqEq |
+    NotEq |
+    Lt |
+    Le |
+    Gt |
+    Ge |
+    Plus |
+    PlusPlus |
+    Star |
+    Slash |
+    Percent |
+    NotIn
 
 --| The rungs of the precedence ladder that are parsed from more than one
 --| place, each with the Rust function it stands for.
@@ -491,9 +486,8 @@ def namesThen (items: List Item) (count: Nat) (accepts: Tok → Bool): Bool := m
   | [] => False
 
 --| `[auto Ord a]`.
-def namelessAutoAt: List Item → Bool
+def namelessAutoAt: List Item → Bool := matches
   | [_, auto, upper, .._] => auto.kind == Lower && auto.text == "auto" && upper.kind == Upper
-  | _ => False
 
 --| `(x y: A)`: names, then `:`.
 def annotatedParamAhead (items: List Item): Bool := match items with
@@ -543,19 +537,17 @@ def piBinderAhead (items: List Item): Bool := match items with
   | _ => False
 
 --| `.name` with no space after the `.` and one before it: a method section.
-def sectionAt: List Item → Bool
+def sectionAt: List Item → Bool := matches
   | [dot, name, .._] => dot.kind == Dot && name.kind == Lower && name.glued && !dot.glued
-  | _ => False
 
 --| A `-` or `!` that negates an argument: `f -x`, `g !b`.
-def argumentPrefix: List Item → Bool
+def argumentPrefix: List Item → Bool := matches
   | [sign, next, .._] =>
     (sign.kind == Minus || sign.kind == Bang)
       && sign.afterOperand
       && (sign.leaf.token.lineStart || !sign.glued)
       && next.glued
       && next.kind.opensAtom
-  | _ => False
 
 def argumentMinus (items: List Item): Bool := match items with
   | [sign, .._] => sign.kind == Minus && argumentPrefix items
@@ -566,18 +558,16 @@ def argumentBang (items: List Item): Bool := match items with
   | [] => False
 
 --| `-1` written as one atom.
-def negativeNumeral: List Item → Bool
+def negativeNumeral: List Item → Bool := matches
   | [minus, number, .._] =>
     minus.kind == Minus
       && (number.kind == Num || number.kind == Float)
       && number.glued
       && !(minus.afterOperand && minus.glued)
-  | _ => False
 
 --| `f()`: a `(` against what came before, and its `)` against it.
-def unitCall: List Item → Bool
+def unitCall: List Item → Bool := matches
   | [open, close, .._] => open.kind == LParen && close.kind == RParen && open.glued && close.glued
-  | _ => False
 
 --| The number of items inside a `(k +)` section's brackets, if its last is
 --| a section's operator.
@@ -690,9 +680,7 @@ def blockEnd (lines: List BlockLine) (next: Option Item): Option Text := match l
 --| A line at the block's column that starts with one of these after a
 --| line that ran out is the next statement (R1), not the rest of the line
 --| above.
-def startsStatement: Tok → Bool
-  | KwLet | KwDef | KwTheorem => True
-  | _ => False
+def startsStatement: Tok → Bool := matches | KwLet | KwDef | KwTheorem
 
 --| Whether the line `items` starts has a `;` before the next line at or
 --| left of `limit` (`line_has_semicolon`).
@@ -776,9 +764,7 @@ def blockOffset (more: Nat) (self: Goal → {Parse Item} Expr) (modes: Modes) (c
     blockLines more self modes column many done
   else done
 
-def endsBlocks: Tok → Bool
-  | Pipe | KwWhere | ColonEq | KwDecreasing | KwUnfolding => True
-  | _ => False
+def endsBlocks: Tok → Bool := matches | Pipe | KwWhere | ColonEq | KwDecreasing | KwUnfolding
 
 --| The column of the first token on the line of the next token.
 def headIndent(): {Parse Item} Nat := headIndentOn left()
@@ -792,9 +778,7 @@ def exprInlineOn (self: Goal → {Parse Item} Expr) (modes: Modes): Option Tok �
   | None => exprOther self modes
 
 --| The keywords that start an expression read by the layout and proof constructs (stage 2c).
-def startsKeywordExpr: Tok → Bool
-  | KwHandle | KwLet | KwCalc | KwRewrite | KwCases | KwMatch => True
-  | _ => False
+def startsKeywordExpr: Tok → Bool := matches | KwHandle | KwLet | KwCalc | KwRewrite | KwCases | KwMatch
 
 def exprKeyword (self: Goal → {Parse Item} Expr) (modes: Modes) (kind: Tok): {Parse Item} Expr :=
   if kind == KwHandle then handleExpr self modes
@@ -1435,25 +1419,24 @@ def startsAtomKind (modes: Modes) (kind: Tok) (items: List Item): Bool :=
     || (kind == KwCases && bareCasesOn modes items)
     || argumentPrefix items
 
-def opensArgument: Tok → Bool
+def opensArgument: Tok → Bool := matches
   | Lower |
-      Upper |
-      Num |
-      Float |
-      CharLit |
-      Str |
-      StrStart |
-      KwInclude |
-      KwArithmetic |
-      KwAlgebra |
-      TypeU |
-      PropU |
-      LParen |
-      LBracket |
-      LBrace |
-      Underscore |
-      Question => True
-  | _ => False
+    Upper |
+    Num |
+    Float |
+    CharLit |
+    Str |
+    StrStart |
+    KwInclude |
+    KwArithmetic |
+    KwAlgebra |
+    TypeU |
+    PropU |
+    LParen |
+    LBracket |
+    LBrace |
+    Underscore |
+    Question
 
 def bareCases (modes: Modes): {Parse Item} Bool := bareCasesOn modes left()
 
@@ -1518,9 +1501,7 @@ def suffixesOn (more: Nat) (modes: Modes) (called: Expr) (paren: Bool) (items: L
     | _ => called
 
 --| Whether `(e)()` calls `e`: a name or a field access, in brackets.
-def callableParen: Expr → Bool
-  | Paren _ inner _ => callableInside inner
-  | _ => False
+def callableParen: Expr → Bool := matches | Paren _ inner _ => callableInside inner
 
 def callableInside: Expr → Bool
   | Atom kind _ => kind == Lower || kind == Upper
@@ -1614,9 +1595,7 @@ def bracketAt (self: Goal → {Parse Item} Expr) (modes: Modes) (second third: O
     namedArgument self modes RBracket "`]`"
   else listExpr self modes
 
-def isWord: Tok → Bool
-  | Lower | Upper | Num | Float | Str | CharLit | Underscore | Question | PropU => True
-  | _ => False
+def isWord: Tok → Bool := matches | Lower | Upper | Num | Float | Str | CharLit | Underscore | Question | PropU
 
 def negativeAtom (self: Goal → {Parse Item} Expr) (modes: Modes): {Parse Item} Expr := negativeAtomOn self modes left()
 
@@ -1661,10 +1640,9 @@ def factsAfter (self: Goal → {Parse Item} Expr) (modes: Modes) (token: Tok) (k
 def factsEnd (kind: FactsKind) (keyword: Word) (list: Expr): {Parse Item} Expr :=
   if hasSpread list then fatal "a list of facts can't have a `..` spread" else Facts kind keyword list
 
-def hasSpread: Expr → Bool
+def hasSpread: Expr → Bool := matches
   | ListOf _ items _ _ => items.any (matches
     | Spread _ _)
-  | _ => False
 
 --| `.name` with no receiver, starting a method section.
 def sectionStart (modes: Modes): {Parse Item} Expr :=
@@ -1939,9 +1917,7 @@ def recordLiteral (self: Goal → {Parse Item} Expr) (inner: Modes) (open: Word)
   let base := recordBase self inner literal
   recordFields self inner open base
 
-def literalSecond: Option Tok → Bool
-  | Some Equals | Some Comma | Some RBrace => True
-  | _ => False
+def literalSecond: Option Tok → Bool := matches | Some Equals | Some Comma | Some RBrace
 
 def recordBase (self: Goal → {Parse Item} Expr) (inner: Modes) (literal: Bool): {Parse Item} Option (Expr, Word) :=
   if literal then None
@@ -2438,9 +2414,8 @@ def altPatternOneOf (pself: PatternGoal → {Parse Item} Pattern) (modes: Modes)
     patternAppend pself modes ctor PatternAltOne
   else tupleComponent pself modes
 
-def endsAltArguments: Tok → Bool
-  | Comma | Arrow | FatArrow | Pipe | KwIf | PlusPlus | RParen | RBracket | RBrace => True
-  | _ => False
+def endsAltArguments: Tok → Bool := matches
+  | Comma | Arrow | FatArrow | Pipe | KwIf | PlusPlus | RParen | RBracket | RBrace
 
 --| A constructor's arguments, up to a token `stops` accepts (or the end).
 def ctorArgs (pself: PatternGoal → {Parse Item} Pattern) (modes: Modes) (name: Word) (stops: Tok → Bool):
@@ -2506,6 +2481,7 @@ def ctorArgMinus (more: Nat) (pself: PatternGoal → {Parse Item} Pattern) (mode
     ctorArgList more pself modes name stops [argument, ..found]
 
 --| Whether the token before is an uppercase name (`found` is newest first).
+@[allow "matches"] -- the `x |> matches |` form fails with E-AUTO-NONE: the `[] =>` arm tests the other parameter, `name`
 def lastIsUpper (name: Word) (found: List Pattern): Bool := match found with
   | [] => name.text != "Quot.mk"
   | [PatternWord kind _, .._] => kind == Upper
@@ -2577,9 +2553,7 @@ def patternAppendOf (pself: PatternGoal → {Parse Item} Pattern) (modes: Modes)
     PatternAppend start operator (pself { modes, level = next })
   else fatal "a text pattern can only take a fixed start"
 
-def isTextPattern: Pattern → Bool
-  | PatternWord kind _ => kind == Str
-  | _ => False
+def isTextPattern: Pattern → Bool := matches | PatternWord kind _ => kind == Str
 
 --| `p | q`, with the `|` on the same line.
 def alternatives (pself: PatternGoal → {Parse Item} Pattern) (modes: Modes) (first: Pattern) (next: PatternLevel):

@@ -183,9 +183,7 @@ def LinedArgs (kinds: Text → Tok) (inset: Nat) (before trails: Bool) (docs: Li
     docs
 
 --| Whether the place is right after a line break.
-def brokenPlace: Place → Bool
-  | Broken _ _ => True
-  | _ => False
+def brokenPlace: Place → Bool := matches | Broken _ _
 
 --| Where an argument on a line of its own starts: a seat right after the line break before it.
 def LineSeat (state: HangState) (inset: Nat): Place → Hang → Prop := place hang =>

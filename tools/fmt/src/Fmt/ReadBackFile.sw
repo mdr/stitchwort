@@ -306,10 +306,9 @@ theorem refusalNone ∀ (leaves: List Leaf) (decls: List Decl)
             | [leaf, ..rest] =>
               let sameFirst: leaf.token = first.token :=
                 Eq.cong
-                  (texts =>
-                    match texts with
-                      | [] => leaf.token
-                      | [text, .._] => text)
+                  (match
+                    | [] => leaf.token
+                    | [text, .._] => text)
                   same
               refusalOf leaf rest
                 (rewrite sameFirst then Bool.andLeft (Bool.andRight decHung))

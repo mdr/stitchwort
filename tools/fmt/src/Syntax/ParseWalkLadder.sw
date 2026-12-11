@@ -96,10 +96,9 @@ theorem peekNone ∀ (modes: Modes) (items: List Item)
 -- Unary.
 
 theorem reads0QuantifierAhead ∀ (modes: Modes): Reads0 (() => quantifierAhead modes) :=
-  Parse.reads0Then (reads0At modes KwExists) (found =>
-    match found with
-      | True => Parse.reads0Done True
-      | False => reads0At modes KwForall)
+  Parse.reads0Then (reads0At modes KwExists) (match
+    | True => Parse.reads0Done True
+    | False => reads0At modes KwForall)
 
 --| A sign's operand: a quantifier, outside the slice, or what `self` reads at the unary level.
 theorem givesPrefixOperand ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (quantified: Bool)
@@ -228,14 +227,12 @@ theorem reads0AtPipe ∀ (modes: Modes): Reads0 (() => atPipe modes) :=
 theorem givesRangeEnd ∀ (modes: Modes) (low: Expr) (operator: Word) (high: Expr):
     Parse.Gives GoodItems (() => rangeEnd modes low operator high) (Parsed 12) :=
   Parse.givesAfter0
-    (Parse.reads0Then (reads0At modes DotDotLt) (lt =>
-      match lt with
-        | True => Parse.reads0Done True
-        | False => reads0At modes DotDotEq))
-    (chained =>
-      match chained with
-        | True => Parse.readsFatal
-        | False => Parse.givesDone (parsedOutside 12 _ byComputing))
+    (Parse.reads0Then (reads0At modes DotDotLt) (match
+      | True => Parse.reads0Done True
+      | False => reads0At modes DotDotEq))
+    (match
+      | True => Parse.readsFatal
+      | False => Parse.givesDone (parsedOutside 12 _ byComputing))
 
 theorem givesRangeHigh ∀ (self: Goal → {Parse Item} Expr) (modes: Modes) (low: Expr)
     (nested: Nested self)
@@ -267,13 +264,12 @@ theorem givesPipedOf ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     Parse.Gives GoodItems (() => pipedRange self modes) (Parsed 12) :=
   Parse.givesAfter0 reads0HeadIndent (indent =>
     Parse.givesThen (givesRangeOf self modes nested outside.below bases) (range rangeParsed =>
-      Parse.givesAfter0 (reads0AtPipe modes) (pipe =>
-        match pipe with
-          | True => Parse.givesWeaken (outside.pipeChains modes indent range) (result chained =>
-            match chained with
-              | Inl same => rewrite same then rangeParsed
-              | Inr out => inSliceOut (expr => 12 <= expr.level) out)
-          | False => Parse.givesDone rangeParsed)))
+      Parse.givesAfter0 (reads0AtPipe modes) (match
+        | True => Parse.givesWeaken (outside.pipeChains modes indent range) (result chained =>
+          match chained with
+            | Inl same => rewrite same then rangeParsed
+            | Inr out => inSliceOut (expr => 12 <= expr.level) out)
+        | False => Parse.givesDone rangeParsed)))
 
 -- Comparisons.
 
@@ -284,24 +280,21 @@ theorem cmpTakesGood ∀ (kind: Tok) (text: Text)
     | Equals | EqEq | Lt | Gt, _ => (byComputing, same => Both (rewrite same) (rewrite same))
     | NotEq, took => (
       byComputing,
-      spelled =>
-        match spelled with
-          | Inl same => Both (rewrite same) (rewrite same)
-          | Inr same => Both (rewrite same) (rewrite same)
+      match
+        | Inl same => Both (rewrite same) (rewrite same)
+        | Inr same => Both (rewrite same) (rewrite same)
     )
     | Le, took => (
       byComputing,
-      spelled =>
-        match spelled with
-          | Inl same => Both (rewrite same) (rewrite same)
-          | Inr same => Both (rewrite same) (rewrite same)
+      match
+        | Inl same => Both (rewrite same) (rewrite same)
+        | Inr same => Both (rewrite same) (rewrite same)
     )
     | Ge, took => (
       byComputing,
-      spelled =>
-        match spelled with
-          | Inl same => Both (rewrite same) (rewrite same)
-          | Inr same => Both (rewrite same) (rewrite same)
+      match
+        | Inl same => Both (rewrite same) (rewrite same)
+        | Inr same => Both (rewrite same) (rewrite same)
     )
     | other, took => (Bool.falseNotTrue took).impossible
 
@@ -612,10 +605,9 @@ theorem givesResultType ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (outside: OutsideIffed self):
     Parse.Gives GoodItems (() => resultType self modes) (Parsed 1) :=
   Parse.givesAfter0 (reads0AllowBrace modes) (allowed =>
-    Parse.givesAfter0 (reads0RowAhead allowed) (row =>
-      match row with
-        | True => givesOutIn (expr => 1 <= expr.level) (outside.effectResults allowed)
-        | False => nested { modes = allowed, level = LevelFull }))
+    Parse.givesAfter0 (reads0RowAhead allowed) (match
+      | True => givesOutIn (expr => 1 <= expr.level) (outside.effectResults allowed)
+      | False => nested { modes = allowed, level = LevelFull }))
 
 theorem arrowParsed ∀ (left right: Expr) (arrow: Word)
     (spelled: (operatorTok arrow.text).isSome = True)
@@ -1019,16 +1011,15 @@ theorem givesThenBody ∀ (self: Goal → {Parse Item} Expr) (modes: Modes)
     (outside: Outside self)
     (bases: AtomBases self):
     Parse.Gives GoodItems (() => thenBody self modes) (Parsed 1) :=
-  Parse.givesAfter0 reads0Left (items =>
-    match items with
-      | [next, ..rest] =>
-        match here: next.leaf.token.lineStart
-          && modes.allow != Some next.index
-          && !modes.endsConstruct next
-          && modes.limit == Some next.leaf.token.column with
-          | True => givesBlock self modes next.leaf.token.column True nested outside bases
-          | False => givesExprOf self modes nested outside bases
-      | [] => givesExprOf self modes nested outside bases)
+  Parse.givesAfter0 reads0Left (match
+    | [next, ..rest] =>
+      match here: next.leaf.token.lineStart
+        && modes.allow != Some next.index
+        && !modes.endsConstruct next
+        && modes.limit == Some next.leaf.token.column with
+        | True => givesBlock self modes next.leaf.token.column True nested outside bases
+        | False => givesExprOf self modes nested outside bases
+    | [] => givesExprOf self modes nested outside bases)
 
 -- The recursion.
 

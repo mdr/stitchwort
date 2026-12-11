@@ -85,18 +85,13 @@ def guardWithin3: Option Guard → Bool
   | None => True
 
 --| A name, `_`, a numeral, or a constructor applied to those.
-def Pattern.within3: Pattern → Bool
+def Pattern.within3: Pattern → Bool := matches
   | PatternWord kind _ => kind.patternWord3
   | PatternCtor _ arguments => !arguments.isEmpty && arguments.all Pattern.isWord3
-  | _ => False
 
-def Pattern.isWord3: Pattern → Bool
-  | PatternWord kind _ => kind.patternWord3
-  | _ => False
+def Pattern.isWord3: Pattern → Bool := matches | PatternWord kind _ => kind.patternWord3
 
-def Tok.patternWord3: Tok → Bool
-  | Lower | Upper | Num | Underscore => True
-  | _ => False
+def Tok.patternWord3: Tok → Bool := matches | Lower | Upper | Num | Underscore
 
 --| Whether an expression `let`'s value prints as Rust's does before its
 --| `;`: a lambda keeps its body on its line only at the top of the value

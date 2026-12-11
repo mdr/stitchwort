@@ -114,9 +114,7 @@ theorem followsBreak ∀ (piece: Piece) (rest: List Char): piece.Follows ['\n', 
   | Gap count => Both byDecision byDecision
   | Break | Remark _ => byComputing
 
-def startsBreak: List Piece → Bool
-  | [Break, .._] => True
-  | _ => False
+def startsBreak: List Piece → Bool := matches | [Break, .._]
 
 --| Pieces that follow one another, then pieces that start with a line break, or nothing.
 theorem pairsAppend ∀ (front back: List Piece)
