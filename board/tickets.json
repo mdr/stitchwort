@@ -51391,17 +51391,17 @@
     {
       "id": 6482,
       "title": "Lint: a fact in 'arithmetic [h]' that arithmetic already reads from scope (parameters, lets, a named or plain if condition, a match equation in a decreasing def); exact: retry without the item and flag if it still proves; fix deletes it ('arithmetic []' when last). Same idea as L-DECREASING-REDUNDANT. Sweep aoc/std/rogue/tools/fmt and fix firings (Matt via AoC 2018 session; Day 8 letterAt 6ac37f813)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6482",
       "labels": [
         "kind:feature",
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "11 Dec 03:30: overnight Sonnet lane, lint + tests; the sweep is the orchestrator's after merge (est. 50 min).",
       "created": "2026-12-10",
-      "updated": "2026-12-10",
+      "updated": "2026-12-11",
       "commits": []
     },
     {
