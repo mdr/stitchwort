@@ -350,9 +350,13 @@ fn the_value_lints_fix_to_what_they_say_and_check_again() {
                 "Nat := xs.sumBy (x => x + 1)\n",
                 "Nat := xs.sumBy (x => x + 2)\n",
                 "Nat := xs.sumBy Nat.Succ\n",
-                "Int := xs.sumBy Nat.toInt\n",
                 "Nat := xs.sumBy (x => x * 3)\n",
                 "Nat := v.sumBy (x => x * 2)\n",
+                "Nat := xs.sumBy (x => x * 4)\n",
+                "Nat := xs.sumBy (x => x + 5)\n",
+                "Int := xs.sumBy Nat.toInt\n",
+                "Nat := s.toList.sumBy (x => x + 1)\n",
+                "Nat := m.toList.sumBy (entry => entry.fst + entry.snd)\n",
             ]
             .as_slice(),
         ),
@@ -838,7 +842,7 @@ fn the_hint_lints_fire_where_they_should() {
         ),
         ("lint-named-arguments.sw", vec!["L-NAMED-ARGUMENTS"; 2]),
         ("lint-to-set-to-list.sw", vec!["L-TO-SET-TO-LIST"; 3]),
-        ("lint-sum-by.sw", vec!["L-SUM-BY"; 7]),
+        ("lint-sum-by.sw", vec!["L-SUM-BY"; 12]),
     ] {
         let (path, text) = example(name);
         let session = checked(&path, &text);

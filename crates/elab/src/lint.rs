@@ -2519,6 +2519,9 @@ impl Elaborator {
             }
             _ => {}
         }
+        // A theorem and a `Prop`-valued definition say what is true, not how
+        // fast it is computed: the form they state is the one proofs unfold.
+        let statement = site.theorem || site.signature.is_some_and(result_is_prop);
         match expr {
             Expr::App(f, arg) => {
                 if let Expr::Var(n) = &**f
@@ -2527,6 +2530,7 @@ impl Elaborator {
                 {
                     found.push(to_set_diagnostic(what, expr.span()));
                 }
+                found.extend(self.sum_by(expr, statement));
             }
             Expr::Pipe(lhs, rhs) => {
                 if let Expr::Var(n) = &**rhs
@@ -2538,13 +2542,13 @@ impl Elaborator {
                 if let Some(d) = self.to_set_to_list(expr) {
                     found.push(d);
                 }
-                found.extend(self.sum_by(expr));
+                found.extend(self.sum_by(expr, statement));
             }
             Expr::Field(..) => {
                 if let Some(d) = self.to_set_to_list(expr) {
                     found.push(d);
                 }
-                found.extend(self.sum_by(expr));
+                found.extend(self.sum_by(expr, statement));
             }
             Expr::List(items, _) => {
                 for item in items {
@@ -2779,12 +2783,23 @@ impl Elaborator {
         Some(to_set_to_list_diagnostic(expr.span()))
     }
 
-    /// `xs.map f |> .sum`, `(xs.map f).sum` or `xs |> .map f |> .sum` with
-    /// `map` and `sum` the library's, of one type: a `List`, a
-    /// `NonEmptyList` or a `Vec`. A `Set`'s `map` collapses duplicates, so
-    /// it is not here.
-    fn sum_by(&self, expr: &Expr) -> Option<Diagnostic> {
-        let SumByCall { sum, map, .. } = sum_by_parts(expr)?;
+    /// `xs.map f |> .sum`, `(xs.map f).sum`, `xs |> .map f |> .sum`,
+    /// `List.sum (xs.map f)` or `xs.map f |> List.sum` with `map` and `sum`
+    /// the library's, of one type: a `List`, a `NonEmptyList` or a `Vec`. A
+    /// `Set`'s `map` collapses duplicates, so it is not here. `statement`
+    /// says the declaration is a theorem or a `Prop`-valued definition, where
+    /// the form is what proofs unfold and nothing is computed.
+    fn sum_by(&self, expr: &Expr, statement: bool) -> Option<Diagnostic> {
+        if statement {
+            return None;
+        }
+        let SumByCall {
+            sum,
+            map,
+            dotted,
+            receiver,
+            ..
+        } = sum_by_parts(expr)?;
         let ok = [
             ("List.map", "List.sum"),
             ("NonEmptyList.map", "NonEmptyList.sum"),
@@ -2792,9 +2807,28 @@ impl Elaborator {
         ]
         .iter()
         .any(|(m, s)| {
-            self.field_is_library_def(map.span, m) && self.field_is_library_def(sum.span, s)
+            self.field_is_library_def(map.span, m)
+                && if dotted {
+                    self.field_is_library_def(sum.span, s)
+                } else {
+                    self.names_library_def(&sum.text, s)
+                }
         });
-        ok.then(|| sum_by_diagnostic(expr.span()))
+        // The list of a `Set` or a `Map`: for a `Nat` sum they have a
+        // `sumBy` of their own. The summed type is not a fact the lint
+        // reads, so this is said, not fixed.
+        let container = dot_step(strip_brackets(receiver)).and_then(|(to_list, _)| {
+            if to_list.text != "toList" {
+                None
+            } else if self.field_is_library_def(to_list.span, "Set.toList") {
+                Some(SumByContainer::Set)
+            } else if self.field_is_library_def(to_list.span, "Map.toList") {
+                Some(SumByContainer::Map)
+            } else {
+                None
+            }
+        });
+        ok.then(|| sum_by_diagnostic(expr.span(), container))
     }
 
     /// For a `match` on an `Option` that is `.map` or `.flatMap`: whether it
@@ -4768,12 +4802,27 @@ fn dot_step(expr: &Expr) -> Option<(&stitchwort_syntax::ast::Name, &Expr)> {
     }
 }
 
-/// `expr` as `r.map f` followed by `.sum`, by its syntax alone: the `sum`
-/// and `map` names, the receiver `r` and the function `f`. Whether the names
-/// are the library's is for the checker's facts to say.
+/// `expr` as `r.map f` followed by `.sum`, or as `List.sum (r.map f)` or
+/// `r.map f |> List.sum`, by its syntax alone: the `sum` and `map` names, the
+/// receiver `r` and the function `f`. Whether the names are the library's is
+/// for the checker's facts to say.
 pub fn sum_by_parts(expr: &Expr) -> Option<SumByCall<'_>> {
-    let (sum, mid) = dot_step(expr)?;
-    if sum.text != "sum" {
+    let called = |n: &str| n.rsplit('.').next() == Some("sum");
+    let (sum, mid, dotted) = match expr {
+        Expr::App(f, arg) if matches!(&**f, Expr::Var(n) if called(&n.text)) => {
+            let Expr::Var(n) = &**f else { return None };
+            (n, &**arg, false)
+        }
+        Expr::Pipe(value, f) if matches!(&**f, Expr::Var(n) if called(&n.text)) => {
+            let Expr::Var(n) = &**f else { return None };
+            (n, &**value, false)
+        }
+        _ => {
+            let (sum, mid) = dot_step(expr)?;
+            (sum, mid, true)
+        }
+    };
+    if dotted && sum.text != "sum" {
         return None;
     }
     let (head, args) = call_parts(strip_brackets(mid));
@@ -4782,6 +4831,7 @@ pub fn sum_by_parts(expr: &Expr) -> Option<SumByCall<'_>> {
     };
     (map.text == "map").then_some(SumByCall {
         sum,
+        dotted,
         map,
         receiver,
         function,
@@ -4790,6 +4840,8 @@ pub fn sum_by_parts(expr: &Expr) -> Option<SumByCall<'_>> {
 
 /// The parts of a `map` followed by a `sum`, as written.
 pub struct SumByCall<'a> {
+    /// Written `.sum` after the map, not as `List.sum` applied to it.
+    pub dotted: bool,
     pub sum: &'a stitchwort_syntax::ast::Name,
     pub map: &'a stitchwort_syntax::ast::Name,
     pub receiver: &'a Expr,
@@ -5446,18 +5498,38 @@ fn bool_false_prop_diagnostic(name: &str, span: Span) -> Diagnostic {
     ))
 }
 
-fn sum_by_diagnostic(span: Span) -> Diagnostic {
+/// What a sum's `toList` was of, when `sumBy` has a form of its own there.
+#[derive(Clone, Copy)]
+enum SumByContainer {
+    Set,
+    Map,
+}
+
+fn sum_by_diagnostic(span: Span, container: Option<SumByContainer>) -> Diagnostic {
+    let own = match container {
+        None => "",
+        Some(SumByContainer::Set) => {
+            ". When the values added are `Nat`s, a `Set` has its own `s.sumBy f`, which skips \
+             the list too (`Set.sumByToList` proves it equal to `s.toList.sumBy f`); the quick \
+             fix keeps the list, which works for any number type"
+        }
+        Some(SumByContainer::Map) => {
+            ". When the values added are `Nat`s, a `Map` has its own `m.sumBy (key value => …)`, \
+             which skips the list of pairs too (`Map.sumByToList` proves it equal to `m.toList.sumBy \
+             (entry => …)`); the quick fix keeps the list, which works for any number type"
+        }
+    };
     Diagnostic::hint(
         SUM_BY,
         "a `map` straight into a `sum`: write `xs.sumBy f`, one pass with no intermediate list"
             .to_string(),
     )
     .with_label(span, "write `xs.sumBy f`")
-    .with_note(
+    .with_note(format!(
         "`List.sumMap` proves `(xs.map f).sum` equal to `xs.sumBy f`; the quick fix \"Write \
          `.sumBy`\" does it, and `stitchwort lint --fix=sum-by` applies it only where the \
-         check afterwards is clean",
-    )
+         check afterwards is clean{own}"
+    ))
 }
 
 fn lambda_brackets_diagnostic(span: Span) -> Diagnostic {
