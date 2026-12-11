@@ -1,5 +1,5 @@
 {
-  "next": 6538,
+  "next": 6539,
   "tickets": [
     {
       "id": 47,
@@ -41496,15 +41496,24 @@
     {
       "id": 5858,
       "title": "Sweep: remove unused imports across aoc/ (about 44 in the sample) with --fix=unused-import, day by day; std too (lint --std)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5858",
       "labels": [],
       "epic": "aoc-common",
-      "body": "From SW-5852 (Opus). After the --fix gap is fixed. DeepSeek, 30 min. AoC files: coordinate with the AoC session.\n\nLane started 16:19 11 Dec on Sonnet. Expected: 50 min.",
+      "body": "From SW-5852 (Opus). After the --fix gap is fixed. DeepSeek, 30 min. AoC files: coordinate with the AoC session.\n\nLane started 16:19 11 Dec on Sonnet. Expected: 50 min.\n\nMerged 11 Dec: unused imports removed in every AoC year, Aoc.Common and std (~407 files, import lines only; no fix refused); prelude and pins unchanged. games/rogue and tools/fmt not swept. Model result: Sonnet, worked, 15 min (est. 50).",
       "created": "2026-12-04",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "283bf4828",
+        "c27c8831d",
+        "ec0ef6eb9",
+        "c09d37765",
+        "1f827ea4a",
+        "09612ed16",
+        "34f2ce134",
+        "ed68d05dc"
+      ]
     },
     {
       "id": 5859,
@@ -52442,6 +52451,22 @@
       "commits": [
         "ab29549c2"
       ]
+    },
+    {
+      "id": 6538,
+      "title": "lint --fix writes edits that stitchwort fmt then changes (an import list left on several lines that now fits one, a blank line where an import was), so the pre-commit hook refuses the fixer's output: format the touched declarations (or files) as part of --fix",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-5858 (11 Dec 2026). Matt asked for lint --fix ergonomics (D4036).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
     }
   ]
 }
