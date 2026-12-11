@@ -1233,15 +1233,15 @@ theorem endsAtUp ∀ (modes: Modes) (low high: Nat) (rest: List Item)
     EndsAt modes high rest :=
   {
     unary = ends.unary,
-    noMul = below => ends.noMul (arithmetic [below, up]),
-    noAdd = below => ends.noAdd (arithmetic [below, up]),
-    noAppend = below => ends.noAppend (arithmetic [below, up]),
+    noMul = below => ends.noMul (arithmetic),
+    noAdd = below => ends.noAdd (arithmetic),
+    noAppend = below => ends.noAppend (arithmetic),
     noRange = ends.noRange,
     noPipe = ends.noPipe,
-    noCmp = below => ends.noCmp (arithmetic [below, up]),
-    noAndOr = below => ends.noAndOr (arithmetic [below, up]),
+    noCmp = below => ends.noCmp (arithmetic),
+    noAndOr = below => ends.noAndOr (arithmetic),
     noIff = ends.noIff,
-    noEnd = below => ends.noEnd (arithmetic [below, up])
+    noEnd = below => ends.noEnd (arithmetic)
   }
 
 --| An operator of this part, as `infixTok` admits them.
@@ -1413,7 +1413,7 @@ theorem opEnds ∀ (modes: Modes) (level: Nat) (op: Item) (after: List Item) (ki
     noCmp = low => rewrite peek then rungCmp op.kind level opIs above low,
     noAndOr = low => rewrite peek then rungAndOr op.kind level opIs above low,
     noIff = rewrite peek then facts.notIff,
-    noEnd = low => Void.impossible (arithmetic [low, above, facts.ranked])
+    noEnd = low => Void.impossible (arithmetic [facts.ranked])
   }
 
 theorem binaryAtMost ∀ (tok: Tok) (isOp: binaryTok tok = True): tokLevel tok <= 16 := cases
@@ -1431,7 +1431,7 @@ theorem highUnary ∀ (expr: Expr) (read: List Item)
     expr.unary = True :=
   match expr, spelt, high with
     | Infix kind _ operator _, (_, op, _, _, isOp, _, level, _), high =>
-      Void.impossible (arithmetic [high, level, infixAtMost kind op.kind isOp])
+      Void.impossible (arithmetic [infixAtMost kind op.kind isOp])
     | Atom _ _ | Paren _ _ _ | Tuple _ _ _ _ | ListOf _ _ _ _ | App _ _ | Prefix _ _, _, _ => byComputing
     | _, never, _ => Void.impossible never
 
@@ -1568,10 +1568,10 @@ theorem rungAppendOf ∀ (tok: Tok) (isAppend: (tok == PlusPlus) = True): tokRun
 theorem aboveCmp ∀ (expr: Expr) (read: List Item) (spelt: Spelt expr read) (fits: 7 <= expr.level): 12 <= expr.level :=
   match expr, spelt, fits with
     | Infix InfixBinary _ operator _, (_, op, _, _, isOp, _, level, _), fits =>
-      match binaryCmp op.kind isOp (arithmetic [fits, level]) with
-        | Inl is6 => Void.impossible (arithmetic [fits, level, is6])
-        | Inr high => arithmetic [level, high]
-    | Infix InfixArrow _ _ _, _, fits => Void.impossible (arithmetic [fits])
+      match binaryCmp op.kind isOp (arithmetic) with
+        | Inl is6 => Void.impossible (arithmetic)
+        | Inr high => arithmetic
+    | Infix InfixArrow _ _ _, _, fits => Void.impossible (arithmetic)
     | Infix _ _ _ _, (_, _, _, _, never, _), _ => (Bool.falseNotTrue never).impossible
     | other, spelt, _ => arithmetic [unaryLevel other read spelt byComputing]
 
@@ -1582,9 +1582,8 @@ theorem binaryAboveArrow ∀ (tok: Tok) (isOp: binaryTok tok = True): 4 <= tokLe
 --| A spelt expression that is no arrow binds at the `||` level or tighter: no looser operator is spelt yet.
 theorem plainLevel ∀ (expr: Expr) (read: List Item) (spelt: Spelt expr read) (fits: 2 <= expr.level): 4 <= expr.level :=
   match expr, spelt, fits with
-    | Infix InfixBinary _ operator _, (_, op, _, _, isOp, _, level, _), _ =>
-      arithmetic [level, binaryAboveArrow op.kind isOp]
-    | Infix InfixArrow _ _ _, _, fits => Void.impossible (arithmetic [fits])
+    | Infix InfixBinary _ operator _, (_, op, _, _, isOp, _, level, _), _ => arithmetic [binaryAboveArrow op.kind isOp]
+    | Infix InfixArrow _ _ _, _, fits => Void.impossible (arithmetic)
     | Infix _ _ _ _, (_, _, _, _, never, _), _ => (Bool.falseNotTrue never).impossible
     | other, spelt, _ => arithmetic [unaryLevel other read spelt byComputing]
 
@@ -1720,17 +1719,12 @@ theorem conjFlat ∀ (depth: Nat) (expr: Expr) (read: List Item) (tail: List (It
       let (leftRead, op, rightRead, isRead, isOp, isWord, level, leftFits, rightFits, apart, leftSpelt, rightSpelt) :=
         sp
       match binaryLogic op.kind isOp with
-        | Inl is4 => Void.impossible (arithmetic [fits, level, is4])
+        | Inl is4 => Void.impossible (arithmetic)
         | Inr (Inl is5) =>
-          let at5: infixLevel InfixBinary operator.text = 5 := arithmetic [level, is5]
+          let at5: infixLevel InfixBinary operator.text = 5 := arithmetic
           let (leftNeed, rightNeed, andText) := andNeeds operator.text at5
           let (first, firstRead, links, isRight, rightOperand, linksSpelt, longer, conj) :=
-            conjFlat depth right rightRead tail rightSpelt
-              (arithmetic [rightFits, rightNeed])
-              (Bool.andRight free)
-              (arithmetic [deep])
-              tailSpelt
-              stop
+            conjFlat depth right rightRead tail rightSpelt (arithmetic) (Bool.andRight free) (arithmetic) tailSpelt stop
           let and: isAnd op.leaf.word = True := rewrite isWord then andText
           let firstApart: operandApart firstRead = True := calc operandApart firstRead
             _ = operandApart (firstRead ++ Parse.loopReads [] (linkSteps links)) :=
@@ -1747,31 +1741,17 @@ theorem conjFlat ∀ (depth: Nat) (expr: Expr) (read: List Item) (tail: List (It
               _ = leftRead ++ [op, ..rightRead ++ Parse.loopReads [] (linkSteps tail)] :=
                 List.appendAssoc leftRead [op, ..rightRead] (Parse.loopReads [] (linkSteps tail))
               _ = leftRead ++ [op, ..firstRead ++ Parse.loopReads [] (linkSteps links)] := rewrite isRight),
-            {
-              spelt = leftSpelt,
-              fits = arithmetic [leftFits, leftNeed],
-              free = Bool.andLeft free,
-              deep = arithmetic [deep]
-            },
-            (logicTok op.kind isOp (arithmetic [is5]), firstApart, rightOperand, linksSpelt),
-            arithmetic [longer],
+            { spelt = leftSpelt, fits = arithmetic, free = Bool.andLeft free, deep = arithmetic },
+            (logicTok op.kind isOp (arithmetic), firstApart, rightOperand, linksSpelt),
+            arithmetic,
             (calc conjunctionOf left [(op.leaf.word, first), ..Parse.stepValues (linkSteps links)]
               _ = conjunctionJoin left op.leaf.word (conjunctionOf first (Parse.stepValues (linkSteps links))) :=
                 conjunctionAnd left first op.leaf.word (Parse.stepValues (linkSteps links)) and
               _ = (Infix InfixBinary left operator right, Parse.stepValues (linkSteps tail)) := rewrite conj, isWord)
           )
         | Inr (Inr high) =>
-          conjLeaf depth
-            (Infix InfixBinary left operator right)
-            read
-            tail
-            sp
-            (arithmetic [level, high])
-            free
-            deep
-            tailSpelt
-            stop
-    | Infix InfixArrow _ _ _, _, fits => Void.impossible (arithmetic [fits])
+          conjLeaf depth (Infix InfixBinary left operator right) read tail sp (arithmetic) free deep tailSpelt stop
+    | Infix InfixArrow _ _ _, _, fits => Void.impossible (arithmetic)
     | Infix _ _ _ _, (_, _, _, _, never, _), _ => (Bool.falseNotTrue never).impossible
     | other, spelt, _ =>
       conjLeaf depth other read tail spelt
@@ -1826,13 +1806,10 @@ theorem orFlat ∀ (depth: Nat) (expr: Expr) (read: List Item)
         sp
       match binaryLogic op.kind isOp with
         | Inl is4 =>
-          let at4: infixLevel InfixBinary operator.text = 4 := arithmetic [level, is4]
+          let at4: infixLevel InfixBinary operator.text = 4 := arithmetic
           let (leftNeed, rightNeed, orText) := orNeeds operator.text at4
           let (rightFirst, rightFirstRead, rightLinks, isRight, rightOperand, rightLinksSpelt, rightGroup) :=
-            orFlat depth right rightRead rightSpelt
-              (arithmetic [rightFits, rightNeed])
-              (Bool.andRight free)
-              (arithmetic [deep])
+            orFlat depth right rightRead rightSpelt (arithmetic) (Bool.andRight free) (arithmetic)
           let tail := [(op, rightFirstRead, rightFirst), ..rightLinks]
           let firstApart: operandApart rightFirstRead = True := calc operandApart rightFirstRead
             _ = operandApart (rightFirstRead ++ Parse.loopReads [] (linkSteps rightLinks)) :=
@@ -1841,15 +1818,10 @@ theorem orFlat ∀ (depth: Nat) (expr: Expr) (read: List Item)
             _ = operandApart rightRead := rewrite isRight
             _ = True := apart
           let tailSpelt: LinksSpelt depth tail :=
-            (logicTok op.kind isOp (arithmetic [is4]), firstApart, rightOperand, rightLinksSpelt)
+            (logicTok op.kind isOp (arithmetic), firstApart, rightOperand, rightLinksSpelt)
           let stop: andLed (Parse.stepValues (linkSteps tail)) = False := rewrite isWord then orText
           let (first, firstRead, links, isLeft, operand, linksSpelt, longer, conj) :=
-            conjFlat depth left leftRead tail leftSpelt
-              (arithmetic [leftFits, leftNeed])
-              (Bool.andLeft free)
-              (arithmetic [deep])
-              tailSpelt
-              stop
+            conjFlat depth left leftRead tail leftSpelt (arithmetic) (Bool.andLeft free) (arithmetic) tailSpelt stop
           (
             first,
             firstRead,
@@ -1863,20 +1835,18 @@ theorem orFlat ∀ (depth: Nat) (expr: Expr) (read: List Item)
             linksSpelt,
             fuel small =>
               match fuel, small with
-                | Zero, small => Void.impossible (arithmetic [small])
+                | Zero, small => Void.impossible (arithmetic)
                 | Succ more, small =>
                   rewrite groupOr more first left rightFirst op.leaf.word
                         (Parse.stepValues (linkSteps links))
                         (Parse.stepValues (linkSteps rightLinks))
                         conj,
-                      rightGroup more (arithmetic [small, longer]),
+                      rightGroup more (arithmetic),
                       isWord
           )
-        | Inr (Inl is5) =>
-          orOfConj depth (Infix InfixBinary left operator right) read sp (arithmetic [level, is5]) free deep
-        | Inr (Inr high) =>
-          orOfConj depth (Infix InfixBinary left operator right) read sp (arithmetic [level, high]) free deep
-    | Infix InfixArrow _ _ _, _, fits => Void.impossible (arithmetic [fits])
+        | Inr (Inl is5) => orOfConj depth (Infix InfixBinary left operator right) read sp (arithmetic) free deep
+        | Inr (Inr high) => orOfConj depth (Infix InfixBinary left operator right) read sp (arithmetic) free deep
+    | Infix InfixArrow _ _ _, _, fits => Void.impossible (arithmetic)
     | Infix _ _ _ _, (_, _, _, _, never, _), _ => (Bool.falseNotTrue never).impossible
     | other, spelt, _ =>
       orOfConj depth other read spelt (arithmetic [unaryLevel other read spelt byComputing]) free deep

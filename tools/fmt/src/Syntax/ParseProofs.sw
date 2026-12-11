@@ -28,7 +28,7 @@ theorem parsedWeaken ∀ [floor lower: Nat] [expr: Expr]
     (parsed: Parsed floor expr)
     (below: lower <= floor):
     Parsed lower expr :=
-  inSliceWeaken (expr => floor <= expr.level) (expr => lower <= expr.level) parsed (high => arithmetic [high, below])
+  inSliceWeaken (expr => floor <= expr.level) (expr => lower <= expr.level) parsed (high => arithmetic)
 
 --| A binary operator's right operand is at the level `rightNeeds` asks, given the floor its parser reads it at: the
 --| operator's own level, for a comparison (`leftNeeds` is 8) the 8 its operand needs, and for an operator that nests
@@ -44,7 +44,7 @@ theorem rightNeedsLe ∀ (text: Text) (rightFloor: Nat)
     | False =>
       match isLeft: leftNeeds InfixBinary text == infixLevel InfixBinary text with
         | True => arithmetic [leftward (DecEq.sound isLeft)]
-        | False => arithmetic [allows]
+        | False => arithmetic
 
 --| A binary operator's tree is parsed when its operands are, at levels the operator's table allows.
 theorem infixParsed ∀ (left right: Expr) (operator: Word) (leftFloor rightFloor: Nat)
@@ -61,9 +61,9 @@ theorem infixParsed ∀ (left right: Expr) (operator: Word) (leftFloor rightFloo
     let (leftWithin, rightWithin, operatorWithin) := within
     let (leftShaped, leftLexical, leftHigh) := leftParsed leftWithin
     let (rightShaped, rightLexical, rightHigh) := rightParsed rightWithin
-    let needed: leftNeeds InfixBinary operator.text <= left.level := arithmetic [needs, leftHigh]
+    let needed: leftNeeds InfixBinary operator.text <= left.level := arithmetic
     let allowed: rightNeeds InfixBinary operator.text <= right.level :=
-      arithmetic [rightNeedsLe operator.text rightFloor allows compares leftward, rightHigh]
+      arithmetic [rightNeedsLe operator.text rightFloor allows compares leftward]
     let own: infixLevel InfixBinary operator.text <= infixLevel InfixBinary operator.text := arithmetic
     (Both leftShaped (Both rightShaped (Both needed allowed)), Both leftLexical (Both spelled rightLexical), own)
 
@@ -108,10 +108,10 @@ theorem leftNestedParsed ∀ (level: Nat) (first: Expr) (links: List (Word, Expr
           firstParsed
           nextParsed
           spelled
-          (arithmetic [needs])
-          (arithmetic [own])
-          (same => arithmetic [needs, same])
-          (same => arithmetic [own])
+          (arithmetic)
+          (arithmetic)
+          (same => arithmetic)
+          (same => arithmetic)
           own)
         restParsed
 
@@ -141,10 +141,10 @@ theorem rightNestedParsed ∀ (level: Nat) (first: Expr) (links: List (Word, Exp
         firstParsed
         (rightNestedParsed level next rest high nextParsed restParsed)
         spelled
-        (arithmetic [needs])
-        (arithmetic [own])
-        (same => arithmetic [needs, same, high])
-        (same => arithmetic [needs, own, same])
+        (arithmetic)
+        (arithmetic)
+        (same => arithmetic)
+        (same => arithmetic)
         own
 
 -- The items.

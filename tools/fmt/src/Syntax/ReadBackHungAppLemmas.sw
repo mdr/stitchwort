@@ -16,7 +16,7 @@ import Syntax.ReadBackHungAtomsLemmas (hungStep, leadHung, leadPlain)
 
 --| `fullHung` below a depth holds below any smaller depth.
 theorem belowLess ∀ (small big: Nat) (le: small <= big) (inner: FullHungBelow big): FullHungBelow small :=
-  smaller less => inner smaller (arithmetic [less, le])
+  smaller less => inner smaller (arithmetic)
 
 --| After an expression's first item, the bound that held of the state the item entered holds of the state it left.
 theorem pastFirst ∀ (modes: Modes) (state: HangState) (item: Item) (rest: List Item)

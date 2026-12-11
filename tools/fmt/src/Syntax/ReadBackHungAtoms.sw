@@ -55,7 +55,7 @@ theorem atomHung ∀ (modes: Modes)
         )
     | Paren open body close, (first, inside, last, isRead, isOpen, isOpenWord, isClose, isCloseWord, bodySpelt) =>
       match depth, deep with
-        | Zero, deep => Void.impossible (arithmetic [deep])
+        | Zero, deep => Void.impossible (arithmetic)
         | Succ below, deep =>
           let lineItems: lineAll [first, ..inside ++ [last]] = True := rewrite <- isRead then facts.lineRead
           let openItems: openHead modes [first, ..inside ++ [last]] = True := rewrite <- isRead then facts.openFirst
@@ -86,7 +86,7 @@ theorem atomHung ∀ (modes: Modes)
               [last, ..rest]
               s1
               innerQuiet
-              (arithmetic [deep])
+              (arithmetic)
               bodySpelt
               free
               lineInside
@@ -138,7 +138,7 @@ theorem atomHung ∀ (modes: Modes)
     | Tuple open [one, two, ..others] comma close, (first, read1, separator, read2, steps, last, isRead, isBare, isOpen,
         isOpenWord, isComma, isClose, isCloseWord, oneSpelt, twoSpelt, stepsSpelt) =>
       match depth, deep with
-        | Zero, deep => Void.impossible (arithmetic [deep])
+        | Zero, deep => Void.impossible (arithmetic)
         | Succ below, deep =>
           let elements := [separator, ..read2] ++ (commaReads steps ++ [last])
           let lineItems: lineAll [first, ..read1 ++ elements] = True := rewrite <- isRead then facts.lineRead
@@ -206,7 +206,7 @@ theorem atomHung ∀ (modes: Modes)
               (elements ++ rest)
               s1
               innerQuiet
-              (arithmetic [deep])
+              (arithmetic)
               oneSpelt
               (Bool.andLeft free)
               line1
@@ -225,7 +225,7 @@ theorem atomHung ∀ (modes: Modes)
               ((commaReads steps ++ [last]) ++ rest)
               s2
               innerQuiet
-              (arithmetic [deep])
+              (arithmetic)
               twoSpelt
               (Bool.andLeft (Bool.andRight free))
               line2
@@ -239,7 +239,7 @@ theorem atomHung ∀ (modes: Modes)
             tupleStepsHung innerModes innerQuiet others steps 2 last rest below
               (s2.enters read2)
               inner
-              (arithmetic [deep])
+              (arithmetic)
               stepsSpelt
               (Bool.andRight (Bool.andRight free))
               lineCommas
@@ -339,7 +339,7 @@ theorem atomHung ∀ (modes: Modes)
     | ListOf open [one, ..others] comma close, (first, read1, steps, last, isRead, isBare, isOpen, isOpenWord, isClose,
         isCloseWord, oneSpelt, stepsSpelt) =>
       match depth, deep with
-        | Zero, deep => Void.impossible (arithmetic [deep])
+        | Zero, deep => Void.impossible (arithmetic)
         | Succ below, deep =>
           let elements := commaReads steps ++ [last]
           let lineItems: lineAll [first, ..read1 ++ elements] = True := rewrite <- isRead then facts.lineRead
@@ -393,7 +393,7 @@ theorem atomHung ∀ (modes: Modes)
               (elements ++ rest)
               s1
               innerQuiet
-              (arithmetic [deep])
+              (arithmetic)
               oneSpelt
               (Bool.andLeft free)
               line1
@@ -412,7 +412,7 @@ theorem atomHung ∀ (modes: Modes)
             listStepsHung innerModes innerQuiet others steps 1 last rest below
               (s1.enters read1)
               inner
-              (arithmetic [deep])
+              (arithmetic)
               stepsSpelt
               (Bool.andRight free)
               lineCommas
@@ -536,7 +536,7 @@ theorem tupleStepsHung ∀ (modes: Modes)
             tail
             state.nextItem
             quiet
-            (arithmetic [deep])
+            (arithmetic)
             exprSpelt
             (Bool.andLeft free)
             lineRead
@@ -553,7 +553,7 @@ theorem tupleStepsHung ∀ (modes: Modes)
             depth
             (state.nextItem.enters read)
             inner
-            (arithmetic [deep])
+            (arithmetic)
             moreSpelt
             (Bool.andRight free)
             lineLater
@@ -630,7 +630,7 @@ theorem listStepsHung ∀ (modes: Modes)
               tail
               state.nextItem
               quiet
-              (arithmetic [deep])
+              (arithmetic)
               exprSpelt
               (Bool.andLeft free)
               lineRead
@@ -648,7 +648,7 @@ theorem listStepsHung ∀ (modes: Modes)
             depth
             (state.nextItem.enters read)
             inner
-            (arithmetic [deep])
+            (arithmetic)
             moreSpelt
             (Bool.andRight free)
             lineLater

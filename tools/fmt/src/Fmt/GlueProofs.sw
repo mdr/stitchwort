@@ -140,7 +140,7 @@ theorem pastEnd ∀ (end column count: Nat)
     | False => byComputing
     | True =>
       let equal: end = column + count := DecEq.sound same
-      (filled (arithmetic [equal, reached])).impossible
+      (filled (arithmetic)).impossible
 
 theorem gapGlue ∀ (before: Option Token) (fresh: Bool) (column count: Nat)
     (reach: reachOf before fresh column = True)
@@ -161,7 +161,7 @@ theorem gapReach ∀ (before: Option Token) (fresh: Bool) (column count: Nat)
     | Some previous, reach =>
       match fresh, reach with
         | True, _ => byComputing
-        | False, reached => arithmetic [reached]
+        | False, reached => arithmetic
 
 theorem freshGlue ∀ (before: Option Token) (column: Nat): glueAt before True column = False := match before with
   | None | Some _ => byComputing

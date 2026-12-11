@@ -1190,7 +1190,7 @@ theorem homeFromHomed ∀ (behind rest: List Leaf) (pending: Bool)
               let (passed, walked, quiet) :=
                 walkSteps leaf behind after 0 (clean leaf after leafLaid leafPending) within behindWithin
               let (landed, walkedToo, lands) := walkLands leaf behind after 0 within behindWithin
-              let same: landed = passed := arithmetic [walked, walkedToo]
+              let same: landed = passed := arithmetic
               let landsHere := rewrite same at lands then lands
               rewrite walked then
                 match passed, quiet with

@@ -287,7 +287,7 @@ theorem arrowHung ∀ (modes: Modes)
         peekFirst modes rightFirst (rightMore ++ rest) openRight,
         startNotBrace rightFirst.kind rightStarts
   match depth, deep with
-    | Zero, deep => Void.impossible (arithmetic [deep])
+    | Zero, deep => Void.impossible (arithmetic)
     | Succ below, deep =>
       let sub := TreeN (Succ below)
       let leftEnds: EndsAt modes 5 [arrow, ..after] :=
@@ -304,7 +304,7 @@ theorem arrowHung ∀ (modes: Modes)
             rest
             next
             quiet
-            (arithmetic [deep])
+            (arithmetic)
             rightSpelt
             (Bool.andRight free)
             lineRight
@@ -332,7 +332,7 @@ theorem arrowHung ∀ (modes: Modes)
           state
           inner
           isRead
-          (arithmetic [deep])
+          (arithmetic)
           leftSpelt
           (autoPlacedInner left (Bool.andLeft free))
           {
@@ -458,7 +458,7 @@ theorem inlineHung ∀ (modes: Modes)
         hung
         deepItems
         ends
-        (arithmetic [level, binaryAboveArrow op.kind isOp])
+        (arithmetic [binaryAboveArrow op.kind isOp])
     | Infix _ _ _ _, (_, _, _, _, never, _) => (Bool.falseNotTrue never).impossible
     | other, spelt =>
       inlinePlainHung modes quiet other item more rest depth state inner deep spelt free lineRead lineRest open bound

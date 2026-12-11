@@ -32,8 +32,8 @@ theorem keepEnds ∀ (char: Char) (kept: List Char)
             | False =>
               match isSp: char == ' ' with
                 | False =>
-                  let differCr: Text.sameChar '\r' char = False := arithmetic [isCr]
-                  let differSp: Text.sameChar ' ' char = False := arithmetic [isSp]
+                  let differCr: Text.sameChar '\r' char = False := arithmetic
+                  let differSp: Text.sameChar ' ' char = False := arithmetic
                   ((rewrite differCr), (rewrite differSp))
         | [next, ..more] =>
           let filled: (List.reverse [next, ..more]).isEmpty = False := List.reverseOntoNonEmpty more [next] byComputing

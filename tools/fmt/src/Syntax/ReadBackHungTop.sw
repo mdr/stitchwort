@@ -26,7 +26,7 @@ import Syntax.ReadBackHungFull (fullHungStep)
 
 --| `fullHung` at every depth below `limit`, by induction on `limit`.
 theorem fullHungUpTo ∀ (limit depth: Nat) (below: depth < limit): FullHungAt depth := match limit with
-  | Succ smaller => fullHungStep depth (inside less => fullHungUpTo smaller inside (arithmetic [below, less]))
+  | Succ smaller => fullHungStep depth (inside less => fullHungUpTo smaller inside (arithmetic))
 
 --| What `expr` reads, on any lines: a spelt expression at the start of a type, a value or a bracket's item
 --| (`state.start`), or after `->` (`state.glue`), whose leaves and what follows keep the line rule. Inline where its

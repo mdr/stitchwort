@@ -47,7 +47,7 @@ theorem runsSkip ∀ (count: Nat) (read rest: List Char)
         ()
         byComputing
         (Parse.runsNext (char => True) first (others ++ rest) byComputing)
-        (runsSkip more others rest (arithmetic [counted]))
+        (runsSkip more others rest (arithmetic))
 
 --| A token of `count` characters, read from where `state` is.
 --|
@@ -88,8 +88,7 @@ theorem runsFromTokenOf ∀ (state: Parse.State Char) (kind: Tok) (count: Nat) (
           []
           rest
           { value = TokenLexeme kind, offset = state.at.offset, length = count }
-          (rewrite (arithmetic [offset, counted]: middle.at.offset - state.at.offset = count) then
-            Parse.runsPure _ rest middle)))
+          (rewrite (arithmetic: middle.at.offset - state.at.offset = count) then Parse.runsPure _ rest middle)))
 
 --| One token lexeme, as a list.
 --|
@@ -147,7 +146,7 @@ theorem roundsShort ∀ (self: Place → {Parse Char} List (Parse.Located Lexeme
         | [] => (nonEmpty byComputing).impossible
         | [char, ..more] =>
           let shorter := roundsShort self source steps rest later
-          arithmetic [shorter, List.lengthAppend more (Parse.joinReads steps)]
+          arithmetic [List.lengthAppend more (Parse.joinReads steps)]
 
 --| `manyFrom` over `item`, from a state at its `before` mark with enough fuel, after `found`: it gives the rounds.
 --|
@@ -161,7 +160,7 @@ theorem runsItemsFrom ∀ (self: Place → {Parse Char} List (Parse.Located Lexe
         (Parse.joinReads steps)
         rest
         (found.reverse ++ roundsAt state.at.offset steps)
-  | steps, rest, Zero, found, enough, rounds, state, starts, honest => Void.impossible (arithmetic [enough])
+  | steps, rest, Zero, found, enough, rounds, state, starts, honest => Void.impossible (arithmetic)
   | [], rest, Succ more, found, enough, declines, state, starts, honest =>
     rewrite List.appendNil found.reverse then
       (Parse.runsFromBindAt state
@@ -178,7 +177,7 @@ theorem runsItemsFrom ∀ (self: Place → {Parse Char} List (Parse.Located Lexe
             (middle atRest honest2 offset => Parse.runsPure found.reverse rest middle)) starts honest
   | [(read, lexeme), ..steps], rest, Succ more, found, enough, Both nonEmpty
       (Both reads later), state, starts, honest =>
-    let short: steps.length < more := arithmetic [enough]
+    let short: steps.length < more := arithmetic
     let value: found.reverse
       ++ [
         [{ value = lexeme, offset = state.at.offset, length = read.length }],
@@ -210,7 +209,7 @@ theorem runsItemsFrom ∀ (self: Place → {Parse Char} List (Parse.Located Lexe
             (middle atRest honest2 offset =>
               let advanced: state.at.offset < middle.at.offset := match read with
                 | [] => (nonEmpty byComputing).impossible
-                | [char, ..others] => arithmetic [offset]
+                | [char, ..others] => arithmetic
               let same: roundsAt middle.at.offset steps = roundsAt (state.at.offset + read.length) steps :=
                 rewrite offset
               rewrite <- same then
@@ -256,7 +255,7 @@ theorem runsItems ∀ (self: Place → {Parse Char} List (Parse.Located Lexeme))
       (Parse.joinReads steps)
       rest
       (roundsAt state.at.offset steps)
-      (runsItemsFrom self source steps rest (state.at.left + 1) [] (arithmetic [short, lengths, honest]) rounds state)
+      (runsItemsFrom self source steps rest (state.at.left + 1) [] (arithmetic) rounds state)
       starts
       honest
 
@@ -329,7 +328,7 @@ theorem utf8OfAsciiRun ∀ (chars: List Char)
     | [first, ..more], ascii =>
       let small: ((first.toNat <= 127): Bool) = True := Bool.andLeft ascii
       let later: more.all (char => char.toNat <= 127) = True := Bool.andRight ascii
-      rewrite Char.utf8LengthAscii first (arithmetic [small]), utf8OfAsciiRun more later
+      rewrite Char.utf8LengthAscii first (arithmetic), utf8OfAsciiRun more later
 
 theorem afterLastBreakNone ∀ (chars: List Char) (acc: Option Nat)
     (none: acc = None)
@@ -874,7 +873,7 @@ theorem runsFromThenLocated ∀ (state: Parse.State Char) (p: () → {Parse Char
         []
         rest
         [{ value, offset = state.at.offset, length = read.length }]
-        (rewrite (arithmetic [offset]: middle.at.offset - state.at.offset = read.length) then
+        (rewrite (arithmetic: middle.at.offset - state.at.offset = read.length) then
           Parse.runsPure [{ value, offset = state.at.offset, length = read.length }] rest middle))
 
 -- Spaces, line breaks and comments.
@@ -964,7 +963,7 @@ theorem itemReadsComment ∀ (others rest: List Char)
             []
             rest
             [{ value = CommentLexeme, offset = state.at.offset, length = ['-', '-', ..others].length }]
-            (rewrite (arithmetic [offset]: middle.at.offset - state.at.offset = ['-', '-', ..others].length) then
+            (rewrite (arithmetic: middle.at.offset - state.at.offset = ['-', '-', ..others].length) then
               Parse.runsPure
                 [{ value = CommentLexeme, offset = state.at.offset, length = ['-', '-', ..others].length }]
                 rest
@@ -989,7 +988,7 @@ theorem runsFromLocatedAfter ∀ (state middle: Parse.State Char) (value: Lexeme
     []
     rest
     { value, offset = state.at.offset, length = read.length }
-    (rewrite (arithmetic [offset]: middle.at.offset - state.at.offset = read.length) then
+    (rewrite (arithmetic: middle.at.offset - state.at.offset = read.length) then
       Parse.runsPure { value, offset = state.at.offset, length = read.length } rest middle)
 
 --| A qualified name doesn't go on after a text that doesn't start with a `.`.
@@ -1079,7 +1078,7 @@ theorem runsFromWordKind ∀ (state: Parse.State Char) (first: Char) (others res
               rest
               atRest2
               honest2
-              (arithmetic [offset, offset2]))))
+              (arithmetic))))
 
 theorem runsFromWord ∀ (state: Parse.State Char) (first: Char) (others rest: List Char) (kind: Tok)
     (word: others.all isWordChar = True)
@@ -1181,7 +1180,7 @@ theorem qualCharsLength ∀ (comps: List (Pair Char (List Char))): comps.length 
     | [] => byComputing
     | [(letter, word), ..more] =>
       let ih := qualCharsLength more
-      arithmetic [ih, List.lengthAppend ['.', letter, ..word] (qualChars more)]
+      arithmetic [List.lengthAppend ['.', letter, ..word] (qualChars more)]
 
 --| `qualified` with no `.` and letter next stops, giving what it has found.
 theorem runsQualifiedStop ∀ (fuel: Nat) (upper: Bool) (found: Option Bool) (rest: List Char)
@@ -1209,7 +1208,7 @@ theorem runsQualified ∀ (fuel: Nat) (upper: Bool) (found: Option Bool)
     (enough: comps.length < fuel):
     Parse.Runs (() => qualified fuel upper found) (qualChars comps) rest (qualFound found comps) :=
   match fuel, comps, tail, enough with
-    | Zero, comps, tail, enough => (arithmetic [enough]: Void).impossible
+    | Zero, comps, tail, enough => (arithmetic: Void).impossible
     | Succ more, [], tail, enough => runsQualifiedStop more upper found rest noDot
     | Succ more, [(letter, word), ..others], Both isUpper (Both isLetter (Both isWord next)), enough => state =>
       Parse.runsFromMark state
@@ -1254,9 +1253,9 @@ theorem runsQualified ∀ (fuel: Nat) (upper: Bool) (found: Option Bool)
                       ends
                       noDot
                       next
-                      (arithmetic [enough])))) state starts honest)
+                      (arithmetic)))) state starts honest)
 
-theorem letterWordChar ∀ (char: Char) (letter: char.isAsciiLetter = True): isWordChar char = True := arithmetic [letter]
+theorem letterWordChar ∀ (char: Char) (letter: char.isAsciiLetter = True): isWordChar char = True := arithmetic
 
 --| The kind a qualified name's last component gives reads nothing.
 theorem runsPureKind ∀ (lastUpper: Bool) (rest: List Char):
@@ -1345,7 +1344,6 @@ theorem runsFromWordQualified ∀ (state: Parse.State Char) (first: Char) (other
                   tail
                   (arithmetic [
                     qualCharsLength comps,
-                    honest1,
                     Eq.cong List.length starts1,
                     List.lengthAppend read rest,
                     List.lengthAppend [first, ..others] (qualChars comps)
@@ -1358,8 +1356,7 @@ theorem runsFromWordQualified ∀ (state: Parse.State Char) (first: Char) (other
                   rest
                   atRest2
                   honest2
-                  (arithmetic [offset, offset2, List.lengthAppend [first, ..others] (qualChars comps)])))) starts1
-        honest1)
+                  (arithmetic [List.lengthAppend [first, ..others] (qualChars comps)])))) starts1 honest1)
 
 --| `word`, as the one-item list `item` gives.
 theorem runsFromWordQualifiedList ∀ (state: Parse.State Char) (first: Char) (others rest: List Char)
@@ -1454,7 +1451,7 @@ theorem exponentSkipPlain ∀ (marker digit: Char) (more: List Char)
     (isMarker: (marker == 'e' || marker == 'E') = True)
     (isDigit: digit.isAsciiDigit = True):
     exponentSkip [marker, digit, ..more] = Some 1 :=
-  let notSign: (digit == '+' || digit == '-') = False := arithmetic [isDigit]
+  let notSign: (digit == '+' || digit == '-') = False := arithmetic
   match more with
     | [] => rewrite isMarker, isDigit
     | [next, ..later] => rewrite isMarker, isDigit, notSign
@@ -1552,10 +1549,10 @@ theorem runsTailExponent ∀ (exponent rest: List Char)
     Parse.Runs (() => numberTail False) exponent rest True :=
   let noDot: (exponent ++ rest).head ≠ Some '.' := match exponent, shape with
     | exponent, Inl (Witness marker (Witness digit (Witness digits (Both same (Both isMarker rest2))))) =>
-      rewrite same then List.headNeOfBeqFalse marker ([digit, ..digits] ++ rest) '.' (arithmetic [isMarker])
+      rewrite same then List.headNeOfBeqFalse marker ([digit, ..digits] ++ rest) '.' (arithmetic)
     | exponent, Inr
         (Witness marker (Witness sign (Witness digit (Witness digits (Both same (Both isMarker rest2)))))) =>
-      rewrite same then List.headNeOfBeqFalse marker ([sign, digit, ..digits] ++ rest) '.' (arithmetic [isMarker])
+      rewrite same then List.headNeOfBeqFalse marker ([sign, digit, ..digits] ++ rest) '.' (arithmetic)
   Parse.runsBind
     (() => fractionPart())
     (fraction =>
@@ -1591,7 +1588,7 @@ theorem runsTailFractionExponent ∀ (fraction exponent rest: List Char)
   let stops: (exponent ++ rest).takeWhile Char.isAsciiDigit = [] := match exponent, exponentShape with
     | _, Inl (Witness marker (Witness _ (Witness _ (Both same (Both isMarker _))))) |
         Inr (Witness marker (Witness _ (Witness _ (Witness _ (Both same (Both isMarker _)))))) =>
-      rewrite same then (rewrite (arithmetic [isMarker]: marker.isAsciiDigit = False))
+      rewrite same then (rewrite (arithmetic: marker.isAsciiDigit = False))
   match fraction, fractionShape with
     | fraction, Witness second (Witness more (Both same (Both digit digits))) =>
       rewrite same then
@@ -1624,8 +1621,8 @@ theorem runsTailFractionExponent ∀ (fraction exponent rest: List Char)
 -- Numbers.
 
 theorem digitNotWordStart ∀ (char: Char) (digit: char.isAsciiDigit = True): isWordStart char = False :=
-  let letter: char.isAsciiLetter = False := arithmetic [digit]
-  let underscore: (char == '_') = False := arithmetic [digit]
+  let letter: char.isAsciiLetter = False := arithmetic
+  let underscore: (char == '_') = False := arithmetic
   rewrite letter, underscore
 
 theorem fractionNone ∀ (rest: List Char) (noDot: rest.head ≠ Some '.'): fractionAhead rest = False :=
@@ -1821,7 +1818,7 @@ theorem runsFromNumber ∀ (state: Parse.State Char) (digits tail read rest: Lis
               rest
               atRest2
               honest2
-              (arithmetic [offset, offset2, Eq.cong List.length joined, List.lengthAppend digits tail]))))
+              (arithmetic [Eq.cong List.length joined, List.lengthAppend digits tail]))))
 
 --| Digits and nothing that goes on with a number after them.
 --|
@@ -1888,7 +1885,7 @@ theorem exponentStops ∀ (exponent rest: List Char)
   match exponent, shape with
     | _, Inl (Witness marker (Witness _ (Witness _ (Both same (Both isMarker _))))) |
         Inr (Witness marker (Witness _ (Witness _ (Witness _ (Both same (Both isMarker _)))))) =>
-      rewrite same then (rewrite (arithmetic [isMarker]: marker.isAsciiDigit = False))
+      rewrite same then (rewrite (arithmetic: marker.isAsciiDigit = False))
 
 --| A float's tail doesn't start with a digit.
 theorem floatTailStops ∀ (tail rest: List Char)
@@ -2197,11 +2194,9 @@ theorem lexPieces ∀ (pieces: List Piece)
     (self => lexableRounds self (piecesText pieces) pieces [] plain lexable byComputing)
     plain
 
-theorem wordCharNoBreak ∀ (char: Char) (word: isWordChar char = True): ((char != '\n'): Bool) = True :=
-  arithmetic [word]
+theorem wordCharNoBreak ∀ (char: Char) (word: isWordChar char = True): ((char != '\n'): Bool) = True := arithmetic
 
-theorem digitNoBreak ∀ (char: Char) (digit: char.isAsciiDigit = True): ((char != '\n'): Bool) = True :=
-  arithmetic [digit]
+theorem digitNoBreak ∀ (char: Char) (digit: char.isAsciiDigit = True): ((char != '\n'): Bool) = True := arithmetic
 
 theorem qualCharsNoBreak ∀ (upper: Bool) (comps: List (Pair Char (List Char)))
     (tail: QualTail upper comps):
@@ -2226,7 +2221,7 @@ theorem exponentNoBreak ∀ (exponent: List Char)
         (Witness marker (Witness digit (Witness digits (Both same (Both isMarker (Both isDigit isDigits)))))) =>
       rewrite same then
         Bool.andIntro
-          (arithmetic [isMarker])
+          (arithmetic)
           (Bool.andIntro
             (digitNoBreak digit isDigit)
             (List.allImpliesBool digits Char.isAsciiDigit (char => char != '\n') digitNoBreak isDigits))
@@ -2236,9 +2231,9 @@ theorem exponentNoBreak ∀ (exponent: List Char)
             (Witness digit (Witness digits (Both same (Both isMarker (Both isSign (Both isDigit isDigits)))))))) =>
       rewrite same then
         Bool.andIntro
-          (arithmetic [isMarker])
+          (arithmetic)
           (Bool.andIntro
-            (arithmetic [isSign])
+            (arithmetic)
             (Bool.andIntro
               (digitNoBreak digit isDigit)
               (List.allImpliesBool digits Char.isAsciiDigit (char => char != '\n') digitNoBreak isDigits)))

@@ -35,7 +35,7 @@ theorem solidSpaces ∀ (text: Text) (solid: isLayout text = False): text.all (c
 
 theorem commaNotCloser ∀ (kind: Tok) (comma: (kind == Comma) = True): kind.isCloser = False := cases
 
-theorem wordStartChar ∀ (char: Char) (starts: isWordStart char = True): isWordChar char = True := arithmetic [starts]
+theorem wordStartChar ∀ (char: Char) (starts: isWordStart char = True): isWordChar char = True := arithmetic
 
 theorem headerResultWithin ∀ (header: Header) (within: header.within1 = True): header.result.within1 = True :=
   match header with

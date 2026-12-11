@@ -266,7 +266,7 @@ theorem parenWalkForgotten ∀ (floor: Nat) (membership recordRow atomOnly: Bool
               match within: floor <= inner.level with
                 | False => cases
                 | True =>
-                  let high: 22 <= inner.level := arithmetic [enough byComputing, within]
+                  let high: 22 <= inner.level := arithmetic [enough byComputing]
                   let atomicAfterAll := levelAtomic inner high
                   cases
 
