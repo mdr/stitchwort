@@ -6,7 +6,7 @@ namespace Aoc.Year2021.Day11.Proofs
 import Aoc.Year2021.Day11 (..)
 import Aoc.Year2021.Day11.Spec (..)
 import Aoc.Common (Grid, Position)
-import Aoc.Common.Proofs (cellsMapCells, mapCellsCong)
+import Aoc.Common.Proofs (gridSameRows, cellsMapCells, mapCellsCong)
 import Std (Bool, Eq, Exists, List, Nat, Void)
 
 --| Two sets of flashers of the same cavern are the same.
@@ -30,7 +30,7 @@ theorem flashersOnGrid ∀ (cavern: Cavern): OnGrid cavern cavern.flashers.has :
 theorem stepIsSpec ∀ (cavern: Cavern):
     cavern.step = cavern.map (at level => if cavern.flashers.has at then 0 else cavern.flashers.energy at level) :=
   Cavern.ext _ _
-    (Grid.ext _ _
+    (gridSameRows _ _
       (mapCellsCong cavern.grid.rows
         (at level => if cavern.flashers.lookup at then 0 else energyWith cavern.flashers.lookup at level)
         (at level => if cavern.flashers.has at then 0 else cavern.flashers.energy at level)
@@ -45,7 +45,7 @@ theorem stepCorrect ∀ (cavern: Cavern) (flashed: Position → Bool)
     let program := flashersCorrect cavern
     let same := flashersUnique cavern cavern.flashers.has flashed program spec
     Cavern.ext _ _
-      (Grid.ext _ _
+      (gridSameRows _ _
         (mapCellsCong cavern.grid.rows
           (at level => if cavern.flashers.has at then 0 else cavern.flashers.energy at level)
           (at level => if flashed at then 0 else energyIn cavern flashed at level)

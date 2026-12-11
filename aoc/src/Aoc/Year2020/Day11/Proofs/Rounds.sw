@@ -7,7 +7,7 @@ namespace Aoc.Year2020.Day11.Proofs
 import Aoc.Year2020.Day11 (..)
 import Aoc.Year2020.Day11 (Spec)
 import Aoc.Common (Grid, Position, cellAt)
-import Aoc.Common.Proofs (countAround, lookupAt, mapCellsCongAt)
+import Aoc.Common.Proofs (gridSameRows, countAround, lookupAt, mapCellsCongAt)
 import Std (List, Option)
 
 theorem nextBecomes ∀ (seat: Seat) (occupiedNear crowded: Nat):
@@ -30,7 +30,7 @@ theorem roundSpec ∀ (layout: Layout) (plan: Plan) (considered: Position → Na
       → (plan.inView position).count (near => layout.grid.lookup near == Some Occupied) = considered position):
     layout.round plan = Spec.round layout considered plan.tolerance :=
   Layout.ext _ _
-    (Grid.ext _ _
+    (gridSameRows _ _
       (mapCellsCongAt layout.grid.rows
         (position here =>
           here.next ((plan.inView position).count (near => layout.grid.lookup near == Some Occupied)) plan.tolerance)

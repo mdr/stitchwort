@@ -37,13 +37,16 @@ theorem checkGridOk ∀ (rows: List (List a)) (grid: Grid a)
             List.findNoneAll rows
               (.length != firstWidth rows)
               (List.findWithIndexFromNone (.length != firstWidth rows) 0 rows e)
+          let widthIs: grid.width = firstWidth rows := rewrite same then grid.widthIs
+          let heightIs: grid.height = rows.length := rewrite same then grid.heightIs
           rewrite <- same then
             Both
               (row member =>
-                DecEq.neFalse row.length
-                  (firstWidth rows)
-                  (Bool.notTrue _ (List.allMem _ row rows (List.allToAll _ rows notRagged) member)))
-              (Both (arithmetic) (tallOfWide rows (arithmetic)))
+                rewrite widthIs then
+                  DecEq.neFalse row.length
+                    (firstWidth rows)
+                    (Bool.notTrue _ (List.allMem _ row rows (List.allToAll _ rows notRagged) member)))
+              (Both (arithmetic) (rewrite heightIs then tallOfWide rows (arithmetic)))
 
 --| `checkGrid` passes its rows on unchanged.
 theorem checkGridRows ∀ (rows: List (List a)) (grid: Grid a)
@@ -63,7 +66,8 @@ theorem tallOfWide ∀ (rows: List (List a)) (wide: 0 < firstWidth rows): 0 < ro
 theorem checkGridComplete ∀ (grid: Grid a) (rectangle: grid.Rectangle):
     Fail.toResult (() => checkGrid grid.rows) = Ok grid :=
   match Nat.decEq (firstWidth grid.rows) 0 with
-    | { holds = True, sound = s, complete = _ } => Void.impossible (grid.widthNonZero (s byComputing))
+    | { holds = True, sound = s, complete = _ } =>
+      Void.impossible (grid.widthNonZero (rewrite grid.widthIs then s byComputing))
     | { holds = False, sound = _, complete = _ } =>
       match ragged: firstRagged grid.rows with
         | Some (index, row) =>
@@ -77,11 +81,62 @@ theorem checkGridComplete ∀ (grid: Grid a) (rectangle: grid.Rectangle):
                     0
                     grid.rows
                     (List.findNoneOfMem (.length != firstWidth grid.rows) grid.rows (row member =>
-                      rewrite rectangle row member then DecEq.neSelf (firstWidth grid.rows)))))
+                      rewrite rectangle row member, grid.widthIs then DecEq.neSelf (firstWidth grid.rows)))))
                 ragged))
         | None =>
           match grid with
-            | { rows, nonEmpty } => byComputing
+            | { rows, height, width, heightIs, widthIs, nonEmpty } =>
+              Eq.cong Ok (gridCached rows height width heightIs widthIs nonEmpty)
+
+--| A grid is what `Grid.of` makes of its rows: the cached height and width
+--| are those of the rows, whatever proofs say so.
+theorem gridCached ∀ (rows: List (List a)) (height width: Nat)
+    (heightIs: height = rows.length)
+    (widthIs: width = firstWidth rows)
+    (nonEmpty: (firstWidth rows == 0) = False):
+    Grid.of rows [nonEmpty := nonEmpty] = ({ rows, height, width, heightIs, widthIs, nonEmpty }: Grid a) :=
+  J
+    (tall tallIs =>
+      Grid.of rows [nonEmpty := nonEmpty]
+        = ({ rows, height = tall, width, heightIs = Eq.flipped tallIs, widthIs, nonEmpty }: Grid a))
+    (J
+      (wide wideIs =>
+        Grid.of rows [nonEmpty := nonEmpty]
+          = ({
+            rows,
+            height = rows.length,
+            width = wide,
+            heightIs = byComputing,
+            widthIs = Eq.flipped wideIs,
+            nonEmpty
+          }: Grid a))
+      byComputing
+      (Eq.flipped widthIs))
+    (Eq.flipped heightIs)
+
+--| Grids with the same rows are equal: the cached size and the proofs
+--| follow from the rows.
+theorem gridSameRows ∀ (grid other: Grid a) (same: grid.rows = other.rows): grid = other := match grid, other with
+  | { rows, height, width, heightIs, widthIs, nonEmpty }, {
+      rows = otherRows,
+      height = otherHeight,
+      width = otherWidth,
+      heightIs = otherHeightIs,
+      widthIs = otherWidthIs,
+      nonEmpty = otherNonEmpty
+    } =>
+    let swap :=
+      J
+        (others _ =>
+          ∀ (kept: (firstWidth others == 0) = False) => Grid.of rows [nonEmpty := nonEmpty]
+            = Grid.of others [nonEmpty := kept])
+        (kept => byComputing)
+        same
+    Eq.trans
+      (Eq.flipped (gridCached rows height width heightIs widthIs nonEmpty))
+      (Eq.trans
+        (swap otherNonEmpty)
+        (gridCached otherRows otherHeight otherWidth otherHeightIs otherWidthIs otherNonEmpty))
 
 --| The converse of `parseGridRectangle`: a rectangular grid
 --| whose rows `Parse.eachLine` reads off the lines is what `parseGrid` reads.
