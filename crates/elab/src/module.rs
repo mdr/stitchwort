@@ -3204,6 +3204,10 @@ impl Elaborator {
         component: &[usize],
         diagnostics: &mut Vec<(usize, Diagnostic)>,
     ) {
+        // What was noted for lints while checking another component (one
+        // that failed, or a declaration that isn't linted) is not about this
+        // one.
+        self.forget_lint_facts();
         let first = &items[component[0]];
         if component
             .iter()

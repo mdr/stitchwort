@@ -1067,3 +1067,26 @@ fn unused_import_stays_quiet_where_each_name_is_used() {
     let session = checked(&path, &text);
     assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
 }
+
+/// The members of a mutual group are checked together, then linted one by
+/// one: each member's lints read the facts the checker noted for it, the
+/// second's as well as the first's (SW-6516).
+#[test]
+fn every_member_of_a_mutual_group_gets_its_fact_based_lints() {
+    let text = "def even: Nat → Bool\n  | Zero => 1 / 2 == 0\n  | Succ n => odd n\n\n\
+                def odd: Nat → Bool\n  | Zero => 7 / 2 == 3\n  | Succ n => even n\n";
+    let session = checked("mutual.sw", text);
+    let messages: Vec<&str> = (lints(&session).into_iter())
+        .filter(|d| d.code == "L-LITERAL-DIVISION")
+        .map(|d| d.message.as_str())
+        .collect();
+    assert_eq!(
+        messages,
+        [
+            "`1 / 2` is `Nat` division, which rounds down to `0`",
+            "`7 / 2` is `Nat` division, which rounds down to `3`",
+        ],
+        "{:#?}",
+        lints(&session)
+    );
+}
