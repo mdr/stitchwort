@@ -1,5 +1,5 @@
 {
-  "next": 6546,
+  "next": 6548,
   "tickets": [
     {
       "id": 47,
@@ -52353,7 +52353,7 @@
     {
       "id": 6532,
       "title": "Std: five theorem statements use Bool True as a proposition (Doc/Joins printedJoins, Doc/Told printToldExample, Parse/Gives givesNote/givesMark, Parse/ReadsOperators readsOperatorsFromLeft), allowed under L-BOOL-FALSE-PROP; write Unit and prove callers with Trivial, including tools/fmt's uses of Parse.Gives",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6532",
       "labels": [
@@ -52361,10 +52361,12 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "From SW-3259 (11 Dec 2026).\n\nLane started 17:08 11 Dec on Sonnet. Expected: 35 min.",
+      "body": "From SW-3259 (11 Dec 2026).\n\nLane started 17:08 11 Dec on Sonnet. Expected: 35 min.\n\nMerged 11 Dec: givesNote, givesMark, readsOperatorsFromLeft, printedJoins, printToldExample say Unit (proofs ()); meaning unchanged (trivial continuations, checked statement by statement by the orchestrator). tools/fmt: 4 proof files (Std.Unit, since tools/fmt's own Unit constructor shadows it). Prelude + 2 walk example hashes re-recorded. Model result: Sonnet, worked, 20 min (est. 35).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "8899137c9"
+      ]
     },
     {
       "id": 6533,
@@ -52586,6 +52588,38 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-6539 (11 Dec 2026). Repro: a def returning Bool with an arm '| [] => name != 7' rewritten as matches gives E-AUTO-NONE; 'n != name' (mentions a pattern variable) and 'name == 7' work.\n\nLane started 17:14 11 Dec on Opus (elaboration of match sugar: core-language rule D2506). Expected: 35 min.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6546,
+      "title": "tools/fmt's Syntax constructor Unit (Word → Word → Expr) shadows Std.Unit, so proofs there must write Std.Unit and the bool-false-prop hint's advice ('write Unit') doesn't work as written; rename the constructor (e.g. UnitExpr)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "parser-proofs",
+      "body": "From SW-6532 (11 Dec 2026).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6547,
+      "title": "Std Doc.Proofs.StackJoins' [] arm is Bool True used as a Prop; make it Unit so printedJoins drops its joinsWeaker step (the hint skips definitions)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "From SW-6532 (11 Dec 2026).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
