@@ -53371,15 +53371,15 @@
     {
       "id": 6589,
       "title": "E-DUPLICATE for the same local name in two arms labels 'first defined here' on the later arm (arms are checked out of source order); and a local method's qualifier that resolves to two things says 'must be a type' instead of E-AMBIGUOUS",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6589",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6584 (11 Dec 2026).",
+      "body": "From SW-6584 (11 Dec 2026).\n\nLane started 22:58 11 Dec on Sonnet. Expected: 25 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
