@@ -1,5 +1,5 @@
 {
-  "next": 6539,
+  "next": 6543,
   "tickets": [
     {
       "id": 47,
@@ -52464,6 +52464,70 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-5858 (11 Dec 2026). Matt asked for lint --fix ergonomics (D4036).\n\nLane started 16:35 11 Dec on Sonnet. Expected: 40 min.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6539,
+      "title": "L-MATCHES fires where its fix can't type: Syntax/Statements.sw reverseOn (result {Parse Item} Bool: the matches form gives Bool, E-TYPE-MISMATCH) and Syntax/Parser.sw lastIsUpper ([] arm tests another parameter: E-AUTO-NONE); the lint should not fire on these shapes",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-6525's tools/fmt sweep (11 Dec 2026). Both carry @[allow \"matches\"] now; drop them after the fix.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6540,
+      "title": "L-MATCH-LAMBDA's fix writes text that doesn't parse at tools/fmt/src/Syntax/FollowsDeclArms.sw:222 (followsDefinitionParts, 'conflict =>'); reproduce and fix the edit",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-6525's tools/fmt sweep (11 Dec 2026). Allowed there for now.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6541,
+      "title": "L-MATCHES / L-MATCH-SOME fixes on mutually recursive definitions are refused because termination can no longer be shown (tools/fmt groupWithin*, FieldsPattern.within* in Slice2-6a, Rules.sw Expr.matchedParts: 10 allows); either the termination checker sees through matches/match some, or the lints skip such groups",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-6525's tools/fmt sweep (11 Dec 2026).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6542,
+      "title": "lint --fix on tools/fmt Fmt took ~35 min: each refused batch retries in halves and re-checks Fmt ElementsProofs.anyHug (~200 s under trial); cut the retries (blame first?) or speed anyHug's check",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-6525's tools/fmt sweep (11 Dec 2026).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
