@@ -51861,15 +51861,15 @@
     {
       "id": 6506,
       "title": "lint --std --fix: each kept convertible trial starts two library-loading subprocesses (--terms-of, --old-terms), 30-90 s each, and finding which fix to blame halves the batch one full trial at a time (21→10→5→2→1); --fix=method-section over Std ran past 8 min in 12 rounds. Judge a batch in one subprocess pair, and blame without a trial per halving",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6506",
       "labels": [
         "kind:perf",
         "impact:medium"
       ],
       "epic": "dev-loop-speed",
-      "body": "Measured by SW-5200 (Sonnet, 11 Dec 2026): refused trial ~6.4 s, kept trial 30 s (90 s for single fixes). The project route was 0.0 s per trial once cached on a synthetic case; the live-project path on a real AoC namespace wasn't profiled.",
+      "body": "Measured by SW-5200 (Sonnet, 11 Dec 2026): refused trial ~6.4 s, kept trial 30 s (90 s for single fixes). The project route was 0.0 s per trial once cached on a synthetic case; the live-project path on a real AoC namespace wasn't profiled.\n\nLane started 09:46 11 Dec on Sonnet (lint --fix ergonomics, Matt 11 Dec). Expected: 40 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
