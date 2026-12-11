@@ -52274,7 +52274,7 @@
     },
     {
       "id": 6529,
-      "title": "L-UNUSED-PATTERN reported twice at the same place for '| [x, ..rest] => 1' in a 'match xs with'",
+      "title": "lint --fix report prints identical lines for two fixes on one line (e.g. both binders of '| [x, ..rest] => 1'): the fixed/refused/skipped lines carry no column",
       "status": "doing",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6529",
@@ -52283,7 +52283,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6527 (11 Dec 2026). Reproduce first.\n\nLane started 13:10 11 Dec on Sonnet. Expected: 25 min.",
+      "body": "From SW-6527 (11 Dec 2026). Reproduce first.\n\nLane started 13:10 11 Dec on Sonnet. Expected: 25 min.\n\nResumed 13:16: carry the column through Located/Fixed rather than fold lines with (x2) (orchestrator's call: end state). New est. 30 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
