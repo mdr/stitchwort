@@ -1,0 +1,26 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-ARRAY-COPY] Warning: this `set` copies its array: it is used again afterwards
+    ╭─[ accept/array-copy-dependent-field.sw:19:59 ]
+    │
+ 19 │ def step (a: Array Nat): Out := (let b := wrap a; { arr = a.set 0 5, box = b })
+    │                                                ┬          ────┬────  
+    │                                                ╰───────────────────── used here too, and still held
+    │                                                               │      
+    │                                                               ╰────── copies the whole array, O(size)
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯
+[W-ARRAY-COPY] Warning: this `set` copies its array: it is used again afterwards
+    ╭─[ accept/array-copy-dependent-field.sw:21:68 ]
+    │
+ 21 │ def stepAny (a: Array Nat): OutAny := (let b := wrapAny a; { arr = a.set 0 5, box = b })
+    │                                                         ┬          ────┬────  
+    │                                                         ╰───────────────────── used here too, and still held
+    │                                                                        │      
+    │                                                                        ╰────── copies the whole array, O(size)
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯

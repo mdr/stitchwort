@@ -48,6 +48,10 @@
 //! whose summaries don't settle in a few rounds is analysed as owning
 //! nothing.
 //!
+//! **What a verdict does.** Verdicts only drive the time charges and
+//! `W-ARRAY-COPY`. The runtimes copy by reference count, so a wrong verdict
+//! understates a cost and never changes a result.
+//!
 //! **Sites** are keyed by the innermost source span around the call (as
 //! the counter sees it while evaluating) and the callee. Summaries and
 //! verdicts are worked out on demand from the kernel's bodies, so they
@@ -312,6 +316,55 @@ impl Elaborator {
         (reads || (!r.is_runtime_native(id) && self.native_owner(id)))
             .then(|| self.array_param(id))
             .flatten()
+    }
+
+    /// Whether a saturated call of `id` with `n` arguments has a result whose
+    /// type cannot contain an array: no `Array` anywhere in it (through the
+    /// fields of the data types it names), no type variable that could stand
+    /// for one, no function type (a closure may capture one). Such a result
+    /// holds nothing of the arguments, so passing a value to the call is a
+    /// read, as `getOr` is: `let r := f game; game.say r` changes `game`'s
+    /// array in place when `f` returns a `Nat` (SW-6562).
+    fn result_holds_nothing(&self, id: DefId, n: usize) -> bool {
+        let mut ty = self.kernel.def(id).ty().strip_loc();
+        for _ in 0..n {
+            let Term::Pi(_, _, _, cod, _) = ty else {
+                return false;
+            };
+            ty = cod.strip_loc();
+        }
+        let registry = self.kernel.env.registry();
+        let mut seen: HashSet<DataId> = HashSet::default();
+        // The second part: for the type of a constructor's field `k`, whose
+        // context is the data type's parameters then the `k` earlier fields.
+        // A variable reaching past the fields is a parameter, standing for
+        // an argument already checked; one naming an earlier field is
+        // unknown (`MkBox (t: Type) (v: t)`: `v` may be an array). No
+        // binder is entered (a function type is refused), so an index is
+        // read as it stands.
+        let mut work: Vec<(&Term, Option<usize>)> = vec![(ty, None)];
+        while let Some((t, field)) = work.pop() {
+            match t.strip_loc() {
+                Term::Sort(_) | Term::Nat(_) | Term::Chars(_) => {}
+                Term::Var(ix) if field.is_some_and(|k| *ix >= k) => {}
+                Term::Data(d, args) => {
+                    if registry.is_data(Builtin::Array, *d) {
+                        return false;
+                    }
+                    work.extend(args.iter().map(|a| (&**a, field)));
+                    if seen.insert(*d) {
+                        for ctor in self.kernel.env.data(*d).ctors() {
+                            let kept = ctor.fields.iter().zip(&ctor.field_erased);
+                            work.extend(kept.enumerate().filter_map(|(k, ((_, f), erased))| {
+                                (!*erased).then_some((f, Some(k)))
+                            }));
+                        }
+                    }
+                }
+                _ => return false,
+            }
+        }
+        true
     }
 
     /// Whether `id` builds a new array: `Array.replicate`, or a change.
@@ -589,6 +642,11 @@ enum Kind {
     /// The array a `set`, `push` or `pop` changes. With a later use of the
     /// array it copies, so the new array holds nothing of this one.
     Change,
+    /// An argument of the call (by its node) of a definition whose result
+    /// holds no array (SW-6562): held by the call until it returns, and
+    /// nothing after. A change in a later argument, or in the lifted
+    /// `match` the call is, still sees it held.
+    Read(usize),
     /// A projection of field `j`.
     Field(usize),
     Plain,
@@ -822,6 +880,8 @@ impl An<'_> {
                                     Kind::Change
                                 } else if let Some(j) = self.projection_field(*id) {
                                     Kind::Field(j)
+                                } else if self.e.result_holds_nothing(*id, args.len()) {
+                                    Kind::Read(ptr(t))
                                 } else {
                                     Kind::Plain
                                 };
@@ -1573,6 +1633,10 @@ impl An<'_> {
                         if args.len() < def.arity() {
                             return Err((Reason::NotOwned, None));
                         }
+                        // No array can be in the result (SW-6562).
+                        if self.e.result_holds_nothing(*id, args.len()) {
+                            return Ok(Vec::new());
+                        }
                         // A field read with a dot, `table.cells`: held by
                         // the record as a projection is, but never taken
                         // out of it, so a copy even at the record's last
@@ -1699,11 +1763,15 @@ impl An<'_> {
             if o.ptr == at {
                 continue;
             }
-            if o.idx >= cut {
+            let used = match o.kind {
+                Kind::Read(call) => lf.end.get(&call).copied().unwrap_or(usize::MAX),
+                _ => o.idx,
+            };
+            if used >= cut {
                 return Err((later, o.span));
             }
             match o.kind {
-                Kind::Borrow | Kind::Change => {}
+                Kind::Borrow | Kind::Change | Kind::Read(_) => {}
                 Kind::Field(j) if path.first().is_some_and(|f| *f != j) => {}
                 _ => return Err((Reason::UsedLater, o.span)),
             }
