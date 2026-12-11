@@ -43085,15 +43085,19 @@
     {
       "id": 5970,
       "title": "L-ARBITRARY-FUEL hint: literal fuel with a non-failing fallback (fuel.md §4.3), with an allow attribute",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5970",
       "labels": [],
       "epic": "diagnostics",
-      "body": "D3952 (Matt, 4 Dec): fuel rules, docs/proposals/fuel.md §4. Migration item 10: after the migrations above land. Sonnet, 40 min.\n\nLane started 11:29 11 Dec on Sonnet (hint backlog). Expected: 45 min.",
+      "body": "D3952 (Matt, 4 Dec): fuel rules, docs/proposals/fuel.md §4. Migration item 10: after the migrations above land. Sonnet, 40 min.\n\nLane started 11:29 11 Dec on Sonnet (hint backlog). Expected: 45 min.\n\nMerged 11 Dec. Orchestrator's call: added 'some counting arm can stop early' (else the literal is a repeat count: 2024 day 10 pathsOf 9, Random.xorBits 64); only same-namespace calls seen. Fires only on Float.Model.pow2From (allowed: pow2FromPow). tools/fmt not swept (SW-6524/6525). Model result: Sonnet, worked, 50 min (est. 50).",
       "created": "2026-12-04",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "5f6d416a0",
+        "69895557c",
+        "df721ba4d"
+      ]
     },
     {
       "id": 5971,
