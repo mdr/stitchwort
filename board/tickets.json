@@ -1,5 +1,5 @@
 {
-  "next": 6592,
+  "next": 6593,
   "tickets": [
     {
       "id": 47,
@@ -53185,7 +53185,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From the D4039 remainder run on Overmind at 7ab1d2c3f (11 Dec 2026, 18:29-20:29).\n\nLane started 21:19 11 Dec on Opus. Expected: 35 min.",
+      "body": "From the D4039 remainder run on Overmind at 7ab1d2c3f (11 Dec 2026, 18:29-20:29).\n\nLane started 21:19 11 Dec on Opus. Expected: 35 min.\n\nFable review 11 Dec (docs/reviews/SW-6578-validator-review.md): merge as is; validate_marks checks proof marks via the kernel's check_type; independence (route to the mark) kept; only loss is a glued-vs-eager sort disagreement, a force bug covered by glue tests.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
@@ -53406,6 +53406,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-6573 (11 Dec 2026).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6592,
+      "title": "Reference validator: validate_marks's whole-type check and validate_pi_marks swallow non-resource errors (Err(_) => None / continue) while the computed walk panics; now the whole-type check runs in declare_def's mode, a non-resource error there is internal: panic (read retype_def and assume paths first; run the elaborator fuzzer); fix the 'out of resources' comment; docs/core.md 'Proof marks': say the whole-type check runs glued under no transparency; optionally a glued/unglued sort-agreement fuzz oracle (sketch in docs/reviews/SW-6578-validator-review.md)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From the Fable review of SW-6578 (11 Dec 2026).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
