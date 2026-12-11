@@ -999,9 +999,15 @@ fn a_second_native_run_compiles_nothing() {
          def square (n: Nat): Nat := n * n\n\
          def main () : {IO} () := IO.print (Nat.toText (List.sum ((List.range 0 10).map square)))\n",
     );
+    // The code file is replaced whole by each run that compiles something,
+    // without a lock, so a run of another test sharing [`CACHE`] can drop
+    // this test's entries (SW-6499). This test has a directory of its own,
+    // with its code file removed so that the first run is cold.
+    let cache = concat!(env!("CARGO_TARGET_TMPDIR"), "/run-tests-cache-native-code");
+    let _ = std::fs::remove_file(Path::new(cache).join("native-code"));
     let run_verbose = || {
         let output = common::cli_with("run", &["--native", "--verbose"])
-            .args(["--cache-dir", CACHE])
+            .args(["--cache-dir", cache])
             .arg(&path)
             .output()
             .expect("run stitchwort");
