@@ -52883,15 +52883,15 @@
     {
       "id": 6561,
       "title": "L-MATCHES fires on aoc 2020 Day14 Spec StartsWithMask (a Prop-valued def by cases: | [SetMask _, .._] => Unit | _ => Void), but matches gives a Bool: skip Prop-valued definitions whose arms are Unit/Void (or check it was firing before SW-6553)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6561",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6553 (11 Dec 2026).",
+      "body": "From SW-6553 (11 Dec 2026).\n\nLane started 19:57 11 Dec on Sonnet. Expected: 20 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
