@@ -1,6 +1,8 @@
 # E-LOCAL-DEFINITION: A local definition that can't be used here
 
-Local definitions live inside a definition's, theorem's or test's body. They can't be used outside one, can't have a qualified name, can't take a name the compiler generates for the enclosing definition's equations (such as `eq2`), and can't be recursive and partial, which only a top-level definition may be. Define it at top level instead.
+Local definitions live inside a definition's, theorem's or test's body. They can't be used outside one, can't take a name the compiler generates for the enclosing definition's equations (such as `eq2`), and can't be recursive and partial, which only a top-level definition may be. Define it at top level instead.
+
+A qualified local name, `def Shape.fitsHere …`, is a local method, found by dot notation on a `Shape` in the lines below it; its qualifier must name a type (`def Geometry.big` with no type `Geometry` is this error). For a plain helper, give it a short name.
 
 ```sw broken
 def collatz (n: Nat): {Partial} Nat :=

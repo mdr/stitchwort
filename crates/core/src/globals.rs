@@ -867,6 +867,9 @@ pub struct PrintLabel {
     pub levels: Vec<usize>,
     /// The local definition's parameter defaults, if it has any.
     pub defaults: Option<Rc<CallDefaults>>,
+    /// A local method, `T.f`: a call with an explicit argument is shown as
+    /// the dot call on it, `x.f`, as it is written.
+    pub method: bool,
 }
 
 /// How the printer finds the defaults a call filled: an argument that is

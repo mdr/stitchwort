@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-DUPLICATE] Error: `Shape.score` is already a local definition in `pick`
+    ╭─[ reject/local-method-duplicate.sw:10:9 ]
+    │
+ 10 │     def Shape.score (s: Shape): Nat := k + s.name
+    │         ─────┬─────  
+    │              ╰─────── defined again here
+    │ 
+ 13 │     def Shape.score (s: Shape): Nat := k
+    │         ─────┬─────  
+    │              ╰─────── first defined here
+    │ 
+    │ Note: a local method is seen only in its block, but local definitions' names must be different within the whole definition
+────╯

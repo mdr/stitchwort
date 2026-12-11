@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-EXTENSION-CLASH] Error: `List` already has a `length`
+   ╭─[ reject/local-method-clash-std.sw:6:7 ]
+   │
+ 6 │   def List.length (ys: List Nat): Nat := k
+   │       ─────┬─────  
+   │            ╰─────── this would add a second `List.length`
+   │ 
+   │ Note: `List.length` is already found by dot notation on a `List`, and a local method can't take its place: give this one another name
+───╯

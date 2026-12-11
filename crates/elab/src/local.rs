@@ -83,19 +83,13 @@ fn define(cx: &mut Ctx, defs: &[LocalDef]) -> Result<()> {
     }
     // Keys: unique within the whole top-level definition (§3.1).
     let mut keys = Vec::new();
+    let mut methods = Vec::new();
     for def in defs {
         let (name, ..) = signature(def);
-        if name.text.contains('.') {
-            return Err(Diagnostic::error(
-                "E-LOCAL-DEFINITION",
-                format!(
-                    "a local definition's name can't be qualified: `{}`",
-                    name.text
-                ),
-            )
-            .with_label(name.span, "here")
-            .with_note("give it a short name"));
-        }
+        methods.push(match name.text.rsplit_once('.') {
+            Some((qualifier, short)) => Some(method(cx, name, qualifier, short)?),
+            None => None,
+        });
         if crate::equations::reserved_local(&name.text) {
             return Err(Diagnostic::error(
                 "E-LOCAL-DEFINITION",
@@ -137,18 +131,25 @@ fn define(cx: &mut Ctx, defs: &[LocalDef]) -> Result<()> {
             .find(|(k, _)| *k == key)
         {
             let owner = crate::scope::display(&e.decl.owner.borrow()[0]).to_string();
+            let note = match methods.last() {
+                Some(Some(_)) => "a local method is seen only in its block, but local \
+                                  definitions' names must be different within the whole \
+                                  definition"
+                    .to_string(),
+                _ => format!(
+                    "a `def`'s local definitions are named `{}` from outside, and a theorem's \
+                     are private to its proof; either way, their names must be different within \
+                     the whole definition",
+                    crate::scope::display(&key)
+                ),
+            };
             return Err(Diagnostic::error(
                 "E-DUPLICATE",
                 format!("`{}` is already a local definition in `{owner}`", name.text),
             )
             .with_label(name.span, "defined again here")
             .with_label(*first, "first defined here")
-            .with_note(format!(
-                "a `def`'s local definitions are named `{}` from outside, and a theorem's are \
-                 private to its proof; either way, their names must be different within the \
-                 whole definition",
-                crate::scope::display(&key)
-            )));
+            .with_note(note));
         }
         e.attempt
             .local_keys
@@ -157,9 +158,81 @@ fn define(cx: &mut Ctx, defs: &[LocalDef]) -> Result<()> {
         keys.push(key);
     }
     for component in components(defs) {
-        self::component(cx, defs, &keys, &component)?;
+        self::component(cx, defs, &keys, &methods, &component)?;
     }
     Ok(())
+}
+
+/// A local method's namespace key and short name, for `def T.f` written in
+/// a block (docs/proposals/local-methods.md): `T` must name a type with a
+/// namespace, which has no `f` of its own and none from an extension this
+/// file sees (D4041: a clash is an error here, not a shadowing).
+fn method(
+    cx: &Ctx,
+    name: &stitchwort_syntax::ast::Name,
+    qualifier: &str,
+    short: &str,
+) -> Result<(String, String)> {
+    let e = cx.e;
+    let ns = match e.resolve(qualifier) {
+        crate::scope::Resolved::Found { global, rest, .. } if rest.is_empty() => {
+            crate::dot::global_namespace(cx, global)
+        }
+        _ => None,
+    };
+    let Some(ns) = ns else {
+        return Err(Diagnostic::error(
+            "E-LOCAL-DEFINITION",
+            format!(
+                "a local definition's qualifier must be a type: `{qualifier}` in `{}` isn't one",
+                name.text
+            ),
+        )
+        .with_label(name.span, "here")
+        .with_note(format!(
+            "a local `def T.f` is a method found by dot notation on a value of type `T`; for a \
+             plain helper, give it a short name, `{short}`"
+        )));
+    };
+    let target = format!("{ns}.{short}");
+    let existing = match e.scope.get(&target) {
+        Some((_, span)) => Some((target.clone(), Some(span))),
+        None => match e.visible_extension(&target) {
+            crate::scope::Extension::Found(key) => Some((key, None)),
+            crate::scope::Extension::Ambiguous(mut keys) => Some((keys.remove(0), None)),
+            crate::scope::Extension::Missing => None,
+        },
+    };
+    if let Some((key, span)) = existing {
+        let mut d = Diagnostic::error(
+            "E-EXTENSION-CLASH",
+            format!("`{qualifier}` already has a `{short}`"),
+        )
+        .with_label(
+            name.span,
+            format!("this would add a second `{qualifier}.{short}`"),
+        )
+        .with_note(format!(
+            "`{}` is already found by dot notation on a `{qualifier}`, and a local method can't \
+             take its place: give this one another name",
+            crate::scope::display(&key)
+        ));
+        if let Some(span) = span.filter(|s| s.file == name.span.file) {
+            d = d.with_label(span, "declared here");
+        }
+        return Err(d);
+    }
+    Ok((ns, short.to_string()))
+}
+
+/// Whether `refs` ([`crate::module::local_refs`]) may refer to the local
+/// definition `name`: by name, or for a local method `T.f`, by a dot call
+/// `.f` (whatever its receiver, which isn't elaborated yet; a dot call of
+/// another type's `f` only orders the two, or puts them in one group).
+fn refers(refs: &[String], name: &str) -> bool {
+    let short = name.rsplit_once('.').map(|(_, f)| f);
+    refs.iter()
+        .any(|r| r == name || short.is_some_and(|f| r.strip_prefix('.') == Some(f)))
 }
 
 /// The strongly connected components of `defs` by which refer to which,
@@ -172,7 +245,7 @@ fn components(defs: &[LocalDef]) -> Vec<Vec<usize>> {
         .map(|d| {
             let refs = crate::module::local_refs(d);
             let mut out: Vec<usize> = (0..defs.len())
-                .filter(|&j| refs.iter().any(|r| r == names[j]))
+                .filter(|&j| refers(&refs, names[j]))
                 .collect();
             out.dedup();
             out
@@ -210,7 +283,13 @@ fn components(defs: &[LocalDef]) -> Vec<Vec<usize>> {
 
 /// Elaborates one component: every signature, then (with every member's
 /// name in scope) every body, each recorded as a draft.
-fn component(cx: &mut Ctx, defs: &[LocalDef], keys: &[String], members: &[usize]) -> Result<()> {
+fn component(
+    cx: &mut Ctx,
+    defs: &[LocalDef],
+    keys: &[String],
+    methods: &[Option<(String, String)>],
+    members: &[usize],
+) -> Result<()> {
     let e = cx.e;
     let base = cx.level();
     // How many implicit parameters each type gets in front of its written
@@ -236,7 +315,10 @@ fn component(cx: &mut Ctx, defs: &[LocalDef], keys: &[String], members: &[usize]
             .map(|r| (r.id, r.captures.clone()));
         match found {
             Some((id, captures)) => {
-                let (term, ty) = bind_admitted(cx, &signature(&defs[i]).0.text, id, &captures)?;
+                let name = &signature(&defs[i]).0.text;
+                let method = methods[i].is_some();
+                let (term, ty) = admitted_call(cx, name, method, id, &captures)?;
+                cx.bind_local_method(name, methods[i].clone(), term.clone(), ty.clone());
                 heads.push((m, term, ty));
             }
             None => todo.push(i),
@@ -245,7 +327,7 @@ fn component(cx: &mut Ctx, defs: &[LocalDef], keys: &[String], members: &[usize]
     // The partial translation (`partial.rs`) is for top-level groups.
     let recursive = members.len() > 1 || {
         let name = &signature(&defs[members[0]]).0.text;
-        crate::module::local_refs(&defs[members[0]]).contains(name)
+        refers(&crate::module::local_refs(&defs[members[0]]), name)
     };
     for &i in &todo {
         let (name, ty, ..) = signature(&defs[i]);
@@ -282,11 +364,17 @@ fn component(cx: &mut Ctx, defs: &[LocalDef], keys: &[String], members: &[usize]
             name: name.text.as_str().into(),
             levels,
             defaults: None,
+            method: methods[i].is_some(),
         });
         elaborated.push((i, ty, value, meta, call));
     }
     for (i, _, value, _, call) in &elaborated {
-        cx.bind_local(&signature(&defs[*i]).0.text, call.clone(), value.clone());
+        cx.bind_local_method(
+            &signature(&defs[*i]).0.text,
+            methods[*i].clone(),
+            call.clone(),
+            value.clone(),
+        );
         let m = members.iter().position(|j| j == i).expect("a member");
         heads.push((m, call.clone(), value.clone()));
     }
@@ -339,6 +427,7 @@ fn component(cx: &mut Ctx, defs: &[LocalDef], keys: &[String], members: &[usize]
                 theorem,
                 whole,
                 tailrec,
+                method: methods[i].is_some(),
             }),
             in_body: false,
             update: None,
@@ -391,24 +480,12 @@ fn local_type(
     result
 }
 
-/// Makes `name` mean the admitted local definition `id`, applied to its
-/// captures (levels of the context it was elaborated in, which is `cx`'s).
-fn bind_admitted(
-    cx: &mut Ctx,
-    name: &str,
-    id: stitchwort_core::DefId,
-    captures: &[(usize, Icit, stitchwort_core::Name)],
-) -> Result<(Term, Value)> {
-    let (term, ty) = admitted_call(cx, name, id, captures)?;
-    cx.bind_local(name, term.clone(), ty.clone());
-    Ok((term, ty))
-}
-
 /// The admitted local definition `id` applied to its captures, and its
-/// type then.
+/// type then; `method` if it is a local method (`T.f`).
 pub(crate) fn admitted_call(
     cx: &Ctx,
     name: &str,
+    method: bool,
     id: stitchwort_core::DefId,
     captures: &[(usize, Icit, stitchwort_core::Name)],
 ) -> Result<(Term, Value)> {
@@ -440,6 +517,7 @@ pub(crate) fn admitted_call(
         name: name.into(),
         levels: captures.iter().map(|(l, _, _)| *l).collect(),
         defaults: None,
+        method,
     });
     Ok((term, ty))
 }
@@ -473,6 +551,7 @@ pub(crate) fn draft(
         name: name.into(),
         levels,
         defaults: None,
+        method: false,
     });
     e.attempt.drafts.borrow_mut().push(Draft {
         meta,
@@ -493,6 +572,7 @@ pub(crate) fn draft(
             theorem: false,
             whole: span,
             tailrec: false,
+            method: false,
         }),
         in_body: false,
         update: None,

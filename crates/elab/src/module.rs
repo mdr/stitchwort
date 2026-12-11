@@ -5622,13 +5622,15 @@ fn local_def_work(def: &ast::LocalDef) -> Vec<Work<'_>> {
     work
 }
 
-/// The names a local definition refers to (and doesn't bind itself).
+/// The names a local definition refers to (and doesn't bind itself), with
+/// each dot call's field as `.f`: it may call a local method `T.f`
+/// (`local::refers`).
 pub(crate) fn local_refs(def: &ast::LocalDef) -> Vec<String> {
     free_names(local_def_work(def))
         .into_iter()
-        .filter_map(|r| match r {
-            Ref::Name(n) => Some(n.text.clone()),
-            Ref::Dot(..) => None,
+        .map(|r| match r {
+            Ref::Name(n) => n.text.clone(),
+            Ref::Dot(_, field, _) => format!(".{field}"),
         })
         .collect()
 }

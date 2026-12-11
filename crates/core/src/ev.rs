@@ -76,12 +76,12 @@ pub trait Shown {
     }
 
     /// The first local definition's label `found` accepts, as its name, the
-    /// number of variables its head is applied to first, and its defaults
-    /// (see [`PrintLabel`]).
+    /// number of variables its head is applied to first, its defaults, and
+    /// whether it is a local method (see [`PrintLabel`]).
     fn print_label(
         &self,
         _found: &mut dyn FnMut(&PrintLabel) -> bool,
-    ) -> Option<(Name, usize, Option<Rc<CallDefaults>>)> {
+    ) -> Option<(Name, usize, Option<Rc<CallDefaults>>, bool)> {
         None
     }
 

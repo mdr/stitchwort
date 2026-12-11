@@ -145,6 +145,8 @@ pub(crate) struct LocalDraft {
     pub whole: Span,
     /// Written `@[tailrec]` (docs/proposals/tailrec.md).
     pub tailrec: bool,
+    /// A local method, `T.f` (`PrintLabel::method`).
+    pub method: bool,
 }
 
 /// What resolving a batch gives: the helpers to admit with the owner, and
@@ -1734,6 +1736,7 @@ impl Elaborator {
                                 name: local.name.as_str().into(),
                                 levels: ordered[i].clone(),
                                 defaults: None,
+                                method: local.method,
                             },
                         );
                     }

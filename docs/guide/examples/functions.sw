@@ -131,6 +131,14 @@ test "local definition" := sumOfSquares 3 == 14
 test "named from outside" := sumOfSquares.go 2 0 == 5
 -- end local
 
+-- begin local-method
+def above (limit: Nat) (xs: List Nat): List Nat :=
+  def Nat.isBig (n: Nat): Bool := limit < n
+  xs.filter (.isBig)
+
+test "a local method" := above 2 [1, 3, 5] == [3, 5]
+-- end local-method
+
 -- begin clauses
 type Reading = | Valid (value: Nat) | Garbled (text: Text) | Missing
 

@@ -1461,7 +1461,7 @@ fn local_helper(
             .get(key)
             .map(|r| (r.id, r.captures.clone()));
     let helper = match found {
-        Some((id, admitted)) => crate::local::admitted_call(cx, shown, id, &admitted)?.0,
+        Some((id, admitted)) => crate::local::admitted_call(cx, shown, false, id, &admitted)?.0,
         None => crate::local::draft(cx, key, shown, span, body, goal)?,
     };
     Ok(LocalDefault {

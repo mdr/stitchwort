@@ -288,6 +288,11 @@ pub(crate) struct LocalName {
     pub term: Term,
     pub base: usize,
     pub ty: Value,
+    /// For a local method (`def Shape.fitsHere …`, docs/proposals/
+    /// local-methods.md): the namespace key of the type it's on, as dot
+    /// notation names it ([`crate::dot::global_namespace`]), and its short
+    /// name.
+    pub method: Option<(String, String)>,
 }
 
 /// A [`Ctx`] without its elaborator, kept by a queued check to be resumed
@@ -890,14 +895,48 @@ impl<'e> Ctx<'e> {
     /// Makes `name` refer to a local definition: `term`, in the context of
     /// the variables now in scope, of type `ty`.
     pub(crate) fn bind_local(&mut self, name: &str, term: Term, ty: Value) {
+        self.bind_local_method(name, None, term, ty);
+    }
+
+    /// [`Ctx::bind_local`], for a local method if `method` is its type's
+    /// namespace key and short name: dot notation on a value of that type
+    /// finds it too ([`Ctx::local_method`]).
+    pub(crate) fn bind_local_method(
+        &mut self,
+        name: &str,
+        method: Option<(String, String)>,
+        term: Term,
+        ty: Value,
+    ) {
         self.locals.push(LocalName {
             name: name.to_string(),
             scope: self.scope.len(),
             term,
             base: self.level(),
             ty,
+            method,
         });
         self.identity = fresh_identity();
+    }
+
+    /// The local method `field` on the type whose namespace key is `ns`, if
+    /// one is in scope: its term in the current context, and its type.
+    pub(crate) fn local_method(&self, ns: &str, field: &str) -> Result<Option<(Term, Value)>> {
+        let Some(local) = self.locals.iter().rev().find(|l| {
+            l.method
+                .as_ref()
+                .is_some_and(|(n, f)| n == ns && f == field)
+        }) else {
+            return Ok(None);
+        };
+        if !self
+            .local_entry(&local.name)
+            .is_some_and(|l| std::ptr::eq(l, local))
+        {
+            return Ok(None);
+        }
+        let term = local.term.shift(&self.g(), self.level() - local.base, 0)?;
+        Ok(Some((term, local.ty.clone())))
     }
 
     /// The local definition `name` refers to, if it does: one bound after
@@ -3878,7 +3917,7 @@ pub(crate) fn infer_app(cx: &mut Ctx, head: &Expr, args: &[Arg]) -> Result<(Term
 /// definition: with `fill`, a defaulted parameter `args` don't name gets its
 /// default (docs/proposals/signature-defaults.md §6.1). Its name is written
 /// at `at`.
-fn apply_named_head(
+pub(crate) fn apply_named_head(
     cx: &mut Ctx,
     head: (Term, Value),
     args: &[Arg],

@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-EXTENSION-CLASH] Error: `Shape` already has a `size`
+    ╭─[ reject/local-method-clash-own.sw:11:7 ]
+    │
+  8 │ def Shape.size (shape: Shape): Nat := shape.ends.length
+    │     ─────┬────  
+    │          ╰────── declared here
+    │ 
+ 11 │   def Shape.size (s: Shape): Nat := k + s.ends.length
+    │       ─────┬────  
+    │            ╰────── this would add a second `Shape.size`
+    │ 
+    │ Note: `Shape.size` is already found by dot notation on a `Shape`, and a local method can't take its place: give this one another name
+────╯

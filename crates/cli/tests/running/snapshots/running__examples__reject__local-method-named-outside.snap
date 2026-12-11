@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: expected a field name after `.`
+    ╭─[ reject/local-method-named-outside.sw:11:41 ]
+    │
+ 11 │ def outside (shape: Shape): Nat := total.Shape.score 1 shape
+    │                                         ┬  
+    │                                         ╰── here
+    │ 
+    │ Note: `.` is for field access, as in `p.name`
+────╯
