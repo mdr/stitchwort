@@ -1154,3 +1154,74 @@ def f (xs: List Nat): Nat := xs.length
         "{stdout}"
     );
 }
+
+fn fix_match_lambda(name: &str, source: &str) -> (PathBuf, String) {
+    let dir = scratch(name);
+    std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
+    std::fs::write(dir.join("src/main.sw"), source).unwrap();
+    let out = stitchwort(&dir, &["lint", "--fix=match-lambda"]);
+    let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
+    assert!(
+        out.status.success(),
+        "{stdout}{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    (dir, stdout)
+}
+
+/// SW-6544: a declaration that was not formatted before its fix keeps the
+/// rest of its layout (the diff is the fix's alone), and the run says so;
+/// the one beside it, formatted before, is formatted after.
+#[test]
+fn a_declaration_unformatted_before_its_fix_is_left_as_the_fix_wrote_it() {
+    let source = "\
+namespace Demo
+
+type Op = | Add | Multiply
+
+def  costs (operators: List Op) : List Nat :=   operators.map (op =>
+  match op with
+    | Add => 1
+    | Multiply => 2)
+
+def weights (operators: List Op): List Nat := operators.map (op =>
+  match op with
+    | Add => 3
+    | Multiply => 4)
+";
+    let (dir, stdout) = fix_match_lambda("unit-unformatted", source);
+    let fixed = read(&dir, "src/main.sw");
+    assert!(
+        fixed.contains("def  costs (operators: List Op) : List Nat :=   operators.map"),
+        "{stdout}{fixed}"
+    );
+    assert!(
+        stdout.contains("not formatted: src/main.sw:5: `costs` wasn't formatted before the fix"),
+        "{stdout}"
+    );
+    assert!(!stdout.contains("`weights` wasn't"), "{stdout}");
+    assert!(
+        fixed.contains("def weights (operators: List Op): List Nat := operators.map (match\n"),
+        "{fixed}"
+    );
+}
+
+/// SW-6544: a declaration that was formatted before its fix is formatted
+/// after it, and nothing is reported.
+#[test]
+fn a_declaration_formatted_before_its_fix_is_formatted_after_it() {
+    let source = "\
+namespace Demo
+
+type Op = | Add | Multiply
+
+def weights (operators: List Op): List Nat := operators.map (op =>
+  match op with
+    | Add => 3
+    | Multiply => 4)
+";
+    let (dir, stdout) = fix_match_lambda("unit-formatted", source);
+    assert!(!stdout.contains("not formatted"), "{stdout}");
+    let out = stitchwort(&dir, &["fmt", "--check", "src/main.sw"]);
+    assert!(out.status.success(), "{}", read(&dir, "src/main.sw"));
+}
