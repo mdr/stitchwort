@@ -52706,7 +52706,7 @@
     {
       "id": 6551,
       "title": "L-MATCHES fires on tools/fmt FieldsPattern.within4c and within6a but lint --fix=matches says 'no fix for the code written here': offer a fix there or don't fire",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6551",
       "labels": [
@@ -52714,10 +52714,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6541 (11 Dec 2026).\n\nLane started 22:00 11 Dec on Sonnet. Expected: 25 min.",
+      "body": "From SW-6541 (11 Dec 2026).\n\nLane started 22:00 11 Dec on Sonnet. Expected: 25 min.\n\nMerged 11 Dec: clause_arms (fixes.rs ~2170) cut the arm head inside a body that opens with '('; now uses bracket_range. Both tools/fmt allows removed, defs rewritten to |> matches. Model result: Sonnet, worked, 14 min (est. 25).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "cbfd9dcc3"
+      ]
     },
     {
       "id": 6552,
@@ -52870,7 +52872,7 @@
     {
       "id": 6560,
       "title": "lint --fix=unused-pattern refused at aoc 2026 Day04 Periodicity/Search.sw:151 (searchFrom: let (stillAhead, notPast) := primeStillAhead …, notPast → _): check accepts it and the kernel output looks the same, but the trial's comparison of the lifted recursion step (searchFrom.%go, decreasing) fails; likely a gap in comparing lifted steps with a proof-typed tuple component; minimise and fix the trial",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6560",
       "labels": [
@@ -52878,10 +52880,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6553 (11 Dec 2026).\n\nLane started 22:00 11 Dec on Opus (fix trial). Expected: 35 min.",
+      "body": "From SW-6553 (11 Dec 2026).\n\nLane started 22:00 11 Dec on Opus (fix trial). Expected: 35 min.\n\nMerged 11 Dec: not about proofs: a let before a match whose lifted helper the fix changes; walk_open (value.rs ~7450, lint trial only) now steps through a let around a case as evaluation does. Day04 fix now kept (dry run). Follow-up SW-6602 (NumCase). Model result: Opus, worked, 15 min (est. 35).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "39d16326e"
+      ]
     },
     {
       "id": 6561,
