@@ -43085,14 +43085,14 @@
     {
       "id": 5970,
       "title": "L-ARBITRARY-FUEL hint: literal fuel with a non-failing fallback (fuel.md §4.3), with an allow attribute",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5970",
       "labels": [],
       "epic": "diagnostics",
-      "body": "D3952 (Matt, 4 Dec): fuel rules, docs/proposals/fuel.md §4. Migration item 10: after the migrations above land. Sonnet, 40 min.",
+      "body": "D3952 (Matt, 4 Dec): fuel rules, docs/proposals/fuel.md §4. Migration item 10: after the migrations above land. Sonnet, 40 min.\n\nLane started 11:29 11 Dec on Sonnet (hint backlog). Expected: 45 min.",
       "created": "2026-12-04",
-      "updated": "2026-12-04",
+      "updated": "2026-12-11",
       "commits": []
     },
     {
