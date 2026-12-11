@@ -7,16 +7,16 @@ expression: warnings
    │
  8 │ def window (start count: Nat): List Nat := List.rangeFrom count start
    │                                            ─────────────┬────────────  
-   │                                                         ╰────────────── the count comes first here, the start second
+   │                                                         ╰────────────── write `start ..< start + count`
    │ 
    │ Note: `a ..< b` is `List.range a b`, which is `List.rangeFrom (b - a) a`; the range `start ..< start + count` is the call only for literal numbers, since `(start + count) - start` is `count` by computing only then, so there is no quick fix (docs/syntax.md, "Ranges")
 ───╯
-[L-RANGE] Hint: write `List.rangeFrom count start` as the range `start ..< start + count`
+[L-RANGE] Hint: write `List.rangeFrom 5 0` as the range `0 ..< 0 + 5`
     ╭─[ accept/lint-range-from.sw:10:28 ]
     │
  10 │ def firstFive: List Nat := List.rangeFrom 5 0
     │                            ─────────┬────────  
-    │                                     ╰────────── the count comes first here, the start second
+    │                                     ╰────────── write `0 ..< 0 + 5`
     │ 
     │ Note: `a ..< b` is `List.range a b`, which is `List.rangeFrom (b - a) a`; the range `start ..< start + count` is the call only for literal numbers, since `(start + count) - start` is `count` by computing only then, so there is no quick fix (docs/syntax.md, "Ranges")
 ────╯

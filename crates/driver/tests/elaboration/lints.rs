@@ -151,7 +151,7 @@ fn the_value_lints_fix_to_what_they_say_and_check_again() {
         (
             "lint-option-map.sw",
             [
-                "Option Nat := found.map (n => (n + 1))",
+                "Option Nat := found.map (n => n + 1)",
                 "Option Nat := found.flatMap (n => if n % 2 == 0 then Some (n / 2) else None)",
             ]
             .as_slice(),

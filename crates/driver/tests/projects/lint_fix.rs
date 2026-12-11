@@ -656,7 +656,7 @@ fn the_convertible_trial_reads_a_match_on_a_library_call_in_a_fail_definition() 
         for (lint, written) in [
             ("or-fail", ".orFail \"no big number\""),
             ("or-fail", ".orFail \"empty\""),
-            ("option-map", ".map (n => (n + 1))"),
+            ("option-map", ".map (n => n + 1)"),
         ] {
             let mut live = project(&[("src/failing.sw", FAILING)], CONFIG);
             let report =

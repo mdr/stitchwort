@@ -4683,6 +4683,18 @@ pub fn range_args(expr: &Expr) -> Option<(&Expr, &Expr)> {
     matches!(&**head, Expr::Var(n) if n.text.ends_with("range")).then_some((&**start, &**end))
 }
 
+/// The count and start of a written `List.rangeFrom count start`, whatever
+/// the name.
+pub fn range_from_args(expr: &Expr) -> Option<(&Expr, &Expr)> {
+    let Expr::App(f, start) = expr else {
+        return None;
+    };
+    let Expr::App(head, count) = &**f else {
+        return None;
+    };
+    matches!(&**head, Expr::Var(n) if n.text.ends_with("rangeFrom")).then_some((&**count, &**start))
+}
+
 /// Whether `end` is `b + 1`, and so `List.range a end` is `a ..= b`.
 pub fn range_through_of(end: &Expr) -> bool {
     matches!(end, Expr::Binary(BinOp::Add, _, one, _) if matches!(&**one, Expr::Num(n, _) if n.bits() == 1))
