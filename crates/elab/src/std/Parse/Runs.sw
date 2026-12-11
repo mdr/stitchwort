@@ -2400,7 +2400,6 @@ theorem Parse.declinesOperators ∀ (what: Text) (levels: List (Parse.Level t a)
       honest
 
 --| Every one of some parsers declines on `input`.
-@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Parse.DeclinesAll: (parsers: List (() → {Parse t} a)) → (input: List t) → Prop
   | [], _ => True
   | [p, ..parsers], input => Parse.Declines p input ∧ Parse.DeclinesAll parsers input

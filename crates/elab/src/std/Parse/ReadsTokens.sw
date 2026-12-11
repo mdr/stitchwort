@@ -73,7 +73,6 @@ def Parse.LexemeReads (inv: Parse.Invariant Char)
 --| What `locatedToEnd` read, lexeme by lexeme: each step's characters
 --| (never none) and value, of which `spec` holds given the characters that
 --| were left when it was read (the step's own, then the later steps').
-@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Parse.LexemesRead (spec: List Char → List Char → a → Prop): (steps: List (List Char, a)) → Prop
   | [] => True
   | [(read, value), ..steps] =>

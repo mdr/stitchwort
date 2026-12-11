@@ -99,7 +99,6 @@ theorem Parse.givesWeaken ∀ [inv: Parse.Invariant t] [p: () → {Parse t} a] [
   Parse.readsWeaken gives (read value proved => implies value proved)
 
 --| What holds of an optional value: `holds`, if there is one.
-@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Parse.Perhaps (holds: a → Prop): Option a → Prop
   | None => True
   | Some value => holds value
@@ -214,15 +213,15 @@ theorem Parse.givesRecursiveWith ∀ [inv: Parse.Invariant t]
     Parse.Gives inv (() => Parse.recursiveWith body argument) (holds argument) :=
   Parse.readsRecursiveWith body (argument read value => holds argument value) givesBody argument
 
+@[allow "bool-false-prop"] -- its callers pass `byComputing` proofs of the `True` post, which `Unit` would not take (SW-3259)
 --| A note gives nothing to speak of.
-@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 theorem Parse.givesNote ∀ [inv: Parse.Invariant t] (problem: Parse.Problem):
     Parse.Gives inv (() => Parse.note problem) (noted => True) :=
   Parse.readsWeaken (Parse.readsNote problem) (read noted none => byComputing)
 
 --| A mark gives nothing to speak of.
 @[walk]
-@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
+@[allow "bool-false-prop"] -- its callers pass `byComputing` proofs of the `True` post, which `Unit` would not take (SW-3259)
 theorem Parse.givesMark [inv: Parse.Invariant t]: Parse.Gives inv (() => Parse.mark()) ((at: Parse.Mark t) => True) :=
   Parse.readsWeaken Parse.readsMark (read at none => byComputing)
 

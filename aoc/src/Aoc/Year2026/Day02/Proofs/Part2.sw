@@ -26,7 +26,7 @@ theorem sortedFurthest ∀ (position: Nat) (arranged: Program)
     (behind: ∀ (color ∈ arranged) => (colorAt position).backFromRed ≤ color.backFromRed):
     Furthest position arranged :=
   match arranged with
-    | [] => Trivial
+    | [] => byComputing
     | [next, ..rest] =>
       let (_, restSorted) := sorted
       let after: ∀ (other ∈ rest) => next.backFromRed ≤ other.backFromRed := other later =>

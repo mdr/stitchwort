@@ -11,3 +11,5 @@ theorem noNegative ∀ (n: Nat) (h: n < 0): False := arithmetic
 theorem skipFalse ∀ (p: Prop): p → False → p := h _ => h
 
 theorem splitTrue ∀ (n: Nat) (both: n ≥ 0 ∧ True): n ≥ 0 := both.left
+
+theorem fromHypothesis ∀ (n: Nat) (h: False): n = n := byComputing

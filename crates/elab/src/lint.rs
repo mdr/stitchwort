@@ -750,14 +750,14 @@ pub const LINTS: &[Lint] = &[
         code: BOOL_FALSE_PROP,
         level: Level::Hint,
         class: FixClass::ProvedEqual,
-        looks: "definitions' and theorems' statements and bodies, and tests",
+        looks: "theorems' statements",
         fix: Some("Write `Void` for `False`, `Unit` for `True`"),
         doc: "the `Bool` constructor `False` (or `True`) written where a proposition is \
               expected, as in `theorem t (n: Nat) (h: n < 0): False` or `p → False`: the \
               checker reads it as `False = True` (or `True = True`), which is not the empty \
               proposition `Void` (or the trivial one, `Unit`). Not a side of an `=`, nor a \
-              `Bool` position (a `Bool` definition's body, a `Bool` argument). The fix \
-              writes `Void` or `Unit`; the statement's term changes, so it applies only \
+              `Bool` position, nor a definition (a `Prop`-valued definition's `True` and \
+              `False` arms are an idiom its proofs compute through). The fix writes `Void` or `Unit`; the statement's term changes, so it applies only \
               when asked for by name, and only where the check afterwards is clean",
     },
     Lint {
@@ -2266,7 +2266,11 @@ impl Elaborator {
                 chained.insert(&**cod as *const Expr);
             }
             found.extend(self.subset_lint_at(expr, &chained));
-            found.extend(self.bool_literal_prop_at(expr));
+            // A theorem's statement only: in a `Prop`-valued definition a
+            // `Bool` literal is an idiom its proofs compute through.
+            if site.theorem {
+                found.extend(self.bool_literal_prop_at(expr));
+            }
             children.clear();
             sub_expressions(expr, &mut children);
             stack.extend(children.iter().copied());
@@ -2439,7 +2443,6 @@ impl Elaborator {
                 }
             }
         }
-        found.extend(self.bool_literal_prop_at(expr));
         if let Expr::Omega { facts, span } = expr
             && let Some(d) = self.arithmetic_redundant(facts, *span)
         {

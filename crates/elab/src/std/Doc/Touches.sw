@@ -102,7 +102,6 @@ def Doc.Proofs.DisplacedTouches (seam: Seam) (trace: List Touch) (inner: Seam �
     | _ => inner seam trace
 
 --| A trailing comment, after pieces on its line, with no other waiting.
-@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.SuffixTouches (comment: Text) (seam: Seam) (trace: List Touch) (next: Seam → List Touch → Prop): Prop :=
   match seam with
     | Along word => isLayout comment = False ∧ next (Awaiting word comment) trace
@@ -410,7 +409,6 @@ def Doc.Printer.seam (printer: Printer): Seam :=
 
 --| What may wait: nothing, with no spaces held; or one comment that isn't
 --| layout, on a line with pieces on it.
-@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.WaitsTouch (suffixes: List Text) (atLineStart: Bool) (heldSpaces: Nat): Prop := match suffixes with
   | [] => heldSpaces = 0
   | [only] => isLayout only = False ∧ atLineStart = False

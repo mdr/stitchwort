@@ -52,7 +52,6 @@ def Doc.Proofs.edgeOf (suffixes out: List Text): Edge :=
 def Doc.Printer.edge (printer: Printer): Edge := edgeOf printer.suffixes printer.out
 
 --| `text` may be put after what the line ends with.
-@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.PutOk (follows: Text → Text → Prop) (touching: Option Text) (text: Text): Prop := match touching with
   | Some word => follows word (gapOr text)
   | None => True
@@ -117,7 +116,6 @@ def Doc.Proofs.DisplacedJoins (edge: Edge) (inner: Edge → Prop): Prop := match
 --| space at the end of the line. A
 --| second one while the first waits is refused: both would be flushed on
 --| one line, the second inside the first.
-@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.SuffixJoins (follows: Text → Text → Prop) (edge: Edge) (next: Edge → Prop): Prop := match edge with
   | Plain touching => PutOk follows touching " " ∧ next (Waiting touching)
   | Waiting _ => False
@@ -173,7 +171,6 @@ def Doc.Proofs.OptionsJoin (follows: Text → Text → Prop) (options: List Doc)
     | [option, ..others] => Joins follows option edge next ∧ OptionsJoin follows others edge next
 
 --| The work list, from `edge` to the end.
-@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.StackJoins (follows: Text → Text → Prop) (stack: List Cmd) (edge: Edge): Prop := match stack with
   | [] => True
   | [Print _ _ doc, ..rest] => Joins follows doc edge (after => StackJoins follows rest after)
@@ -431,26 +428,22 @@ def Doc.Proofs.Pair (follows: Text → Text → Prop) (earlier later: Text): Pro
   isLayout earlier = True ∨ later = "\n" ∨ follows earlier (gapOr later)
 
 --| `later` may be written after the pieces `out` (the last first).
-@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.Accepts (follows: Text → Text → Prop) (out: List Text) (later: Text): Prop := match out with
   | [] => True
   | [earlier, .._] => Doc.Proofs.Pair follows earlier later
 
 --| Every piece of `out` (the last first) has at least one character and
 --| may stand after the one before.
-@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.Pairs (follows: Text → Text → Prop): List Text → Prop
   | [] => True
   | [later, ..earlier] => later.isEmpty = False ∧ Accepts follows earlier later ∧ Pairs follows earlier
 
 --| Nothing is on the last line of `out`.
-@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.Fresh: List Text → Prop
   | [] => True
   | [last, .._] => last = "\n"
 
 --| A space may be written after `out`.
-@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.HeadReady (follows: Text → Text → Prop): List Text → Prop
   | [] => True
   | [last, .._] => isLayout last = True ∨ follows last " "
@@ -458,7 +451,6 @@ def Doc.Proofs.HeadReady (follows: Text → Text → Prop): List Text → Prop
 --| At most one trailing comment waits; it has at least one character and
 --| may be written, after a space, at the end of the line once the spaces
 --| there are dropped.
-@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.WaitsParts (follows: Text → Text → Prop) (suffixes out: List Text): Prop := match suffixes with
   | [] => True
   | [only] => only.isEmpty = False ∧ HeadReady follows (trimSpaces out)
@@ -1336,7 +1328,7 @@ theorem Doc.Proofs.startSound ∀ (follows: Text → Text → Prop) (width: Nat)
 --| `print`'s text can be said of the same pieces as `printLays`: what
 --| holds of every word of the document holds of every word printed, and
 --| each piece stands after one it may follow.
-@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
+@[allow "bool-false-prop"] -- its callers pass `byComputing` proofs of the `True` post, which `Unit` would not take (SW-3259)
 theorem Doc.Proofs.printedJoins ∀ (follows: Text → Text → Prop) (holds: Text → Prop) (doc: Doc) (width: Nat)
     (uniform: Uniform doc)
     (joins: Joins follows doc (Plain None) (after => True))
@@ -1404,7 +1396,6 @@ theorem Doc.Proofs.printedWords ∀ (keep: Text → Bool) (closer suffix: Text �
 --| `printedWords` computes, and its hypotheses can be met: of `x) -- c`,
 --| printed from `x`, the comment, then the closer, a filter that drops
 --| the closer sees the document's order.
-@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 theorem Doc.Proofs.printedWordsExample ∀ (width: Nat):
     (wordsOf (printedPieces (Concat [Chunk "x" 1, LineSuffix "-- c", Closing ")"]) width)).filter (word => word != ")")
       = ["x", "-- c"] :=

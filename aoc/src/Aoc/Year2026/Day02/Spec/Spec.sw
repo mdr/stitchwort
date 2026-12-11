@@ -50,7 +50,7 @@ def simulateRobot (position: Nat) (program: Program): Nat := program.foldLeft po
 --| Each move goes at least as far as any instruction still to come would
 --| have taken the robot from the same waypoint.
 def Furthest (position: Nat): Program → Prop
-  | [] => Unit
+  | [] => True
   | [next, ..rest] =>
     (∀ (other ∈ rest) => nextOf position other ≤ nextOf position next) ∧ Furthest (nextOf position next) rest
 

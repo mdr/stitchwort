@@ -46,7 +46,6 @@ theorem Parse.runsFromLocated ∀ (state: Parse.State Char) (p: () → {Parse Ch
 --| `lexeme` reads the input lexeme by lexeme, to its end: each step's
 --| characters (never none) and value, read by `lexeme` given the characters
 --| left, as `Parse.locatedToEnd` calls it.
-@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Parse.LexemesRun (lexeme: List Char → {Parse Char} a): (steps: List (List Char, a)) → Prop
   | [] => True
   | [(read, value), ..steps] =>

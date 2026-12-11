@@ -1132,13 +1132,14 @@ fn bool_false_prop_fixes_write_void_and_unit_and_check_again() {
     let (path, text) = example(name);
     let before = checked(&path, &text);
     let found = lints(&before);
-    assert_eq!(found.len(), 3, "{found:#?}");
+    assert_eq!(found.len(), 4, "{found:#?}");
     assert!(found.iter().all(|d| d.code == "L-BOOL-FALSE-PROP"));
     let fixed = with_fixes(name, &text, &before);
     for written in [
         "(h: n < 0): Void :=",
         "p → Void → p",
         "(both: n ≥ 0 ∧ Unit)",
+        "(h: Void): n = n",
     ] {
         assert!(fixed.contains(written), "{written}\n{fixed}");
     }

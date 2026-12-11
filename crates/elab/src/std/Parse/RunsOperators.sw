@@ -252,7 +252,6 @@ def Parse.OperatorTree.bound (tree: Parse.OperatorTree t a) (count: Nat): Nat :=
 --| of its own level or tighter on its left); and its right side holds only
 --| operators its right operand may ([`Parse.nextLowest`]: tighter ones for
 --| a left-associative operator).
-@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Parse.OperatorTree.Formed (tree: Parse.OperatorTree t a) (levels: List (Parse.Level t a)) (count: Nat): Prop :=
   match tree with
     | Operand _ _ => True

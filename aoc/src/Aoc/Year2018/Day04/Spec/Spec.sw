@@ -59,7 +59,7 @@ def Strategy2 (naps: List Nap) (answer: Nat): Prop :=
 --| hour (as the puzzle promises) and on the same day (as we assume: a nap
 --| ends before the shift does). `onDuty` says whether a shift has begun.
 def KeepsRules (onDuty: Bool): (records: List Record) → Prop
-  | [] => Unit
+  | [] => True
   | [{ time = _, event = BeginsShift _ }, ..rest] => KeepsRules True rest
   | [{ time = sleep, event = FallsAsleep }, { time = wake, event = WakesUp }, ..rest] =>
     onDuty ∧ sleep.hour = 0 ∧ wake.hour = 0 ∧ sleep.sameDay wake ∧ KeepsRules onDuty rest

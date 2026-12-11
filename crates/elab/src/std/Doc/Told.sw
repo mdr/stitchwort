@@ -79,7 +79,6 @@ def Doc.Proofs.startsAs (starts follows: Bool) (start: Option Nat): Bool := matc
 --| The events read as `told` says: a blank line for each `Gap`, one or
 --| none for each `MaybeGap`, a word with its text and a line start it
 --| allows for each `Said`, and anything after `Lost`.
-@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 def Doc.Proofs.ReadsAs (told: List Told) (events: List Event): Prop := match told, events with
   | [], events => events = []
   | [Lost, .._], _ => True
@@ -991,7 +990,7 @@ theorem Doc.Proofs.toldTuckedCloser: (Concat [Chunk "a" 1, LineSuffix "-- c", Cl
 
 --| Every printing of `f`, a line break, a blank line and `x` reads as
 --| `told` says, at any width.
-@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
+@[allow "bool-false-prop"] -- its callers pass `byComputing` proofs of the `True` post, which `Unit` would not take (SW-3259)
 theorem Doc.Proofs.printToldExample ∀ (width: Nat):
     ∃ (place: Place) => ∃ (laid: List Event) => True
       ∧ ReadsAs [Said "f" True False, Gap, Said "x" True False] laid

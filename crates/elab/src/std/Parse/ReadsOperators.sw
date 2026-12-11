@@ -324,7 +324,7 @@ theorem Parse.readsOperators ∀ [inv: Parse.Invariant t] (what: Text) (levels: 
 --| `operatorsFrom` builds on its `left`: what is `kept` of `left` is kept
 --| of the value it gives, when joining a right side to a value keeps it
 --| (`keep`), whatever the right operands are (`readsRight`).
-@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
+@[allow "bool-false-prop"] -- its callers pass `byComputing` proofs of the `True` post, which `Unit` would not take (SW-3259)
 theorem Parse.readsOperatorsFromLeft ∀ [inv: Parse.Invariant t] (what: Text) (levels: List (Parse.Level t a))
     (count: Nat) (operand: () → {Parse t} a) (kept: a → Prop)
     (keep: ∀ (level: Nat) (associativity: Parse.Associativity) (combine: a
@@ -383,7 +383,6 @@ theorem Parse.readsOperatorsFromLeft ∀ [inv: Parse.Invariant t] (what: Text) (
 --| `operandsFrom` reads its first operand first and builds on it: what
 --| it read starts with what that operand read (`first` of it), and the
 --| value keeps what `kept` says of that operand's value.
-@[allow "bool-false-prop"] -- a `Bool` read as `= True`, which its proofs compute; `Void` and `Unit` would need them rewritten (SW-3259)
 theorem Parse.readsOperandsFromLeft ∀ [inv: Parse.Invariant t] (what: Text) (levels: List (Parse.Level t a))
     (count: Nat) (operand: () → {Parse t} a) (first: List t → a → Prop) (kept: a → a → Prop)
     (readsOperand: Parse.ReadsIn inv operand first)

@@ -3,15 +3,6 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [L-BOOL-FALSE-PROP] Hint: `True` here is the `Bool`, read as `True = True`: write `Unit`
-    ╭─[ reject/walk-family-ignores-arguments.sw:10:60 ]
-    │
- 10 │ def Mine (p: () → {Parse Nat} a) (post: a → Prop): Prop := True
-    │                                                            ──┬─  
-    │                                                              ╰─── a proposition is expected, so this is `True = True`
-    │ 
-    │ Note: `Unit` is the trivially true proposition. The quick fix writes it; the statement's term changes, so `stitchwort lint --fix=bool-false-prop` applies it, and only where the check afterwards is clean. Allow it with `@[allow "bool-false-prop"]` where the `Bool` is meant
-────╯
-[L-BOOL-FALSE-PROP] Hint: `True` here is the `Bool`, read as `True = True`: write `Unit`
     ╭─[ reject/walk-family-ignores-arguments.sw:28:59 ]
     │
  28 │ theorem mineLook: Mine (() => look()) ((v: Option Nat) => True) := byComputing
