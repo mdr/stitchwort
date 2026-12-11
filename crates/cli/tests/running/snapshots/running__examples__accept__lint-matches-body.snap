@@ -11,7 +11,7 @@ expression: warnings
     │ │                    
     │ ╰──────────────────── write `x |> matches | p`, without the last `_ => False`
     │     
-    │     Note: `x |> matches | p => c` is `match x with | p => c | _ => False`, and an alternative with no `=> c` gives `True`: an equal term (docs/syntax.md, "Clause lambdas"); the quick fix "Write `matches |`" does it, and `stitchwort lint --fix` applies it when its trial finds the hash kept
+    │     Note: `x |> matches | p => c` is `match x with | p => c | _ => False`, and an alternative with no `=> c` gives `True`, with the match lifted into a helper: a convertible term, not the same one, so the hash may change (docs/syntax.md, "Clause lambdas"); the quick fix "Write `matches |`" does it, and `stitchwort lint --fix` applies it when its trial finds the new term convertible with the old
 ────╯
 try: write `matches |`
 [L-MATCHES] Warning: this definition's body only matches on its parameter: write `x |> matches |`
@@ -23,6 +23,6 @@ try: write `matches |`
     │ │                    
     │ ╰──────────────────── write `x |> matches | p`, without the last `_ => False`
     │     
-    │     Note: `x |> matches | p => c` is `match x with | p => c | _ => False`, and an alternative with no `=> c` gives `True`: an equal term (docs/syntax.md, "Clause lambdas"); the quick fix "Write `matches |`" does it, and `stitchwort lint --fix` applies it when its trial finds the hash kept
+    │     Note: `x |> matches | p => c` is `match x with | p => c | _ => False`, and an alternative with no `=> c` gives `True`, with the match lifted into a helper: a convertible term, not the same one, so the hash may change (docs/syntax.md, "Clause lambdas"); the quick fix "Write `matches |`" does it, and `stitchwort lint --fix` applies it when its trial finds the new term convertible with the old
 ────╯
 try: write `matches |`

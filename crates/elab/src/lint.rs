@@ -1011,10 +1011,11 @@ fn definition_clause_diagnostic(code: &'static str, span: Span, whole: bool) -> 
         (MATCH_SOME, false) => (
             "this definition's body only matches on its parameter: write `x |> match some |`",
             "write `x |> match some | p => e`, without the `Some`s and the last `_ => None`",
-            "`x |> match some | p => e` is `match x with | p => Some e | _ => None`, \
-             an equal term (docs/syntax.md, \"Clause lambdas\"); the quick fix \"Write \
-             `match some |`\" does it, and `stitchwort lint --fix` applies it when its trial \
-             finds the hash kept",
+            "`x |> match some | p => e` is `match x with | p => Some e | _ => None` with the match lifted \
+             into a helper: a convertible term, not the same one, so the hash may change \
+             (docs/syntax.md, \"Clause lambdas\"); the quick fix \"Write `match some |`\" does \
+             it, and `stitchwort lint --fix` applies it when its trial finds the new term \
+             convertible with the old",
         ),
         (_, true) => (
             "this definition's arms only match: write `:= matches |`",
@@ -1027,9 +1028,10 @@ fn definition_clause_diagnostic(code: &'static str, span: Span, whole: bool) -> 
             "this definition's body only matches on its parameter: write `x |> matches |`",
             "write `x |> matches | p`, without the last `_ => False`",
             "`x |> matches | p => c` is `match x with | p => c | _ => False`, and an \
-             alternative with no `=> c` gives `True`: an equal term (docs/syntax.md, \"Clause \
-             lambdas\"); the quick fix \"Write `matches |`\" does it, and `stitchwort lint \
-             --fix` applies it when its trial finds the hash kept",
+             alternative with no `=> c` gives `True`, with the match lifted into a helper: a \
+             convertible term, not the same one, so the hash may change (docs/syntax.md, \
+             \"Clause lambdas\"); the quick fix \"Write `matches |`\" does it, and `stitchwort \
+             lint --fix` applies it when its trial finds the new term convertible with the old",
         ),
     };
     let lint = by_code(code).expect("a lint");
