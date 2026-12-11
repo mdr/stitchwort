@@ -6,7 +6,7 @@ namespace Aoc.Year2018.Day03.Proofs
 import Aoc.Common (Point)
 import Aoc.Year2018.Day03 (..)
 import Aoc.Year2018.Day03.Spec (..)
-import Std (Bag, Bool, Eq, List, Map, Nat)
+import Std (Bag, Bool, Eq, List, Nat)
 
 --| The square inches of a rectangle's row `down`, as `Rect.points` lists them.
 def Rect.row (rect: Rect) (down: Nat): List Point :=

@@ -1,7 +1,7 @@
 --| The real puzzle input (inputs/2018/day01.txt), through `include`.
 namespace Aoc.Year2018.Day01.Tests
 import Aoc.Year2018.Day01 (..)
-import Std (Fail, Int, List, NonEmptyList, Result, Text)
+import Std (Int, NonEmptyList, Result, Text)
 
 def inputChanges: Result (NonEmptyList Int) Text := tryParseChanges (include "../../../../../inputs/2018/day01.txt")
 

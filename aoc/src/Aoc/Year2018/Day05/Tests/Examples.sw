@@ -2,7 +2,7 @@
 
 namespace Aoc.Year2018.Day05.Tests
 import Aoc.Year2018.Day05 (..)
-import Std (Fail, List, Result, Text)
+import Std (Fail, Result, Text)
 
 --| The polymer `input` describes, fully reacted, written back as letters.
 def tryReact (input: Text): Result Text Text := Fail.toResult (() =>

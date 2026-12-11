@@ -15,7 +15,6 @@ import Aoc.Common.Proofs (
   boxAroundContains,
   boxContains,
   boxLocationsDistinct,
-  boxMemEdge,
   boxMemLocations,
   boxOnEdge,
   boxClampOnEdge,
@@ -24,7 +23,7 @@ import Aoc.Common.Proofs (
 )
 import Aoc.Year2018.Day06 (..)
 import Aoc.Year2018.Day06.Spec (..)
-import Std (Bag, Bool, DecEq, List, Map, Nat, NonEmptyList, Option, Set, Void)
+import Std (Bag, Bool, DecEq, List, Nat, NonEmptyList, Option, Set, Void)
 
 --| Whether `findNearestCoordinate` names `coordinate` as the location's owner.
 def ownerIs (coordinates: List Location) (coordinate location: Location): Bool :=

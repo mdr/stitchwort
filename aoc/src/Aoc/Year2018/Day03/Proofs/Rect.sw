@@ -3,7 +3,7 @@
 namespace Aoc.Year2018.Day03.Proofs
 import Aoc.Common (Point)
 import Aoc.Year2018.Day03 (..)
-import Std (List, Nat)
+import Std (List)
 
 theorem overlapsShares ∀ (rect other: Rect):
     rect.overlaps other ↔ ∃ (point: Point) => rect.contains point ∧ other.contains point :=
