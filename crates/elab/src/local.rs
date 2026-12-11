@@ -111,7 +111,24 @@ fn define(cx: &mut Ctx, defs: &[LocalDef]) -> Result<()> {
             .with_label(name.span, "here")
             .with_note("give it another name"));
         }
-        let key = format!("{prefix}.{}", name.text);
+        let mut key = format!("{prefix}.{}", name.text);
+        // An arm checked in several cases (a `_` arm, say) elaborates its
+        // right-hand side once per case, and each copy of a local
+        // definition in it is its own definition: the first keeps the
+        // name, the others are `f%2`, `f%3`… (as a copied `match`'s
+        // helpers are numbered apart). A copy is told by its span, the
+        // one it was first defined at.
+        let mut copy = 1;
+        while e
+            .attempt
+            .local_keys
+            .borrow()
+            .iter()
+            .any(|(k, first)| *k == key && *first == name.span)
+        {
+            copy += 1;
+            key = format!("{prefix}.{}%{copy}", name.text);
+        }
         if let Some((_, first)) = e
             .attempt
             .local_keys
