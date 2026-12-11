@@ -1,5 +1,5 @@
 {
-  "next": 6532,
+  "next": 6533,
   "tickets": [
     {
       "id": 47,
@@ -15331,7 +15331,7 @@
     {
       "id": 3259,
       "title": "[Sonnet] A theorem's False is Bool False: '→ False' shows as 'False = True' in a Prop statement; add a hint or lint pointing to Void (SW-3243 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-3259",
       "labels": [
@@ -15339,10 +15339,14 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "\n\nAudit note (22 Nov): 22 Nov: SW-2901 (merged) already notes, for a hole whose goal is False = True, that False is the Bool and suggests Void. Check whether that covers `→ False` in a statement; if so, close.\n\nTriage (D3799, 2026-11-29): Statement case (→ False) not covered; do with SW-3247. Size S. Evidence: crates/elab/src/goals.rs:498 is_false_eq_true note only for a hole goal False = True\n\nLane started 13:33 11 Dec on Sonnet. Expected: 30 min.\n\nResumed 14:24 (orchestrator's call): narrow L-BOOL-FALSE-PROP to theorem statements and hypotheses; a Bool literal in a Prop-valued def body is a deliberate idiom (65 std firings, 45 allows otherwise). Std allows removed. New est. 30 min.",
+      "body": "\n\nAudit note (22 Nov): 22 Nov: SW-2901 (merged) already notes, for a hole whose goal is False = True, that False is the Bool and suggests Void. Check whether that covers `→ False` in a statement; if so, close.\n\nTriage (D3799, 2026-11-29): Statement case (→ False) not covered; do with SW-3247. Size S. Evidence: crates/elab/src/goals.rs:498 is_false_eq_true note only for a hole goal False = True\n\nLane started 13:33 11 Dec on Sonnet. Expected: 30 min.\n\nResumed 14:24 (orchestrator's call): narrow L-BOOL-FALSE-PROP to theorem statements and hypotheses; a Bool literal in a Prop-valued def body is a deliberate idiom (65 std firings, 45 allows otherwise). Std allows removed. New est. 30 min.\n\nMerged 11 Dec: L-BOOL-FALSE-PROP in theorem statements and hypotheses only; fix to Void/Unit. Five std statements (Doc/Joins, Doc/Told, Parse/Gives x2, Parse/ReadsOperators) allowed: callers prove True posts by computing. Model result: Sonnet, needed fixes (first version fired in Prop-valued def bodies: 65 std firings; narrowed on resume), 75 min (est. 40).",
       "created": "2026-11-14",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "bc5160834",
+        "bb909d5d2",
+        "e6ab1d52a"
+      ]
     },
     {
       "id": 3260,
@@ -52323,6 +52327,22 @@
       ],
       "epic": "test-infra",
       "body": "Found by the SW-6524 verifier (11 Dec 2026); not caused by SW-6524 (fails at every commit back to before 05523db1d). If the cause changed what the digest covers, bump cache::FORMAT and re-pin; if it's a core Nat/Eq change, re-pin only (per the test's doc).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6532,
+      "title": "Std: five theorem statements use Bool True as a proposition (Doc/Joins printedJoins, Doc/Told printToldExample, Parse/Gives givesNote/givesMark, Parse/ReadsOperators readsOperatorsFromLeft), allowed under L-BOOL-FALSE-PROP; write Unit and prove callers with Trivial, including tools/fmt's uses of Parse.Gives",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "From SW-3259 (11 Dec 2026).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
