@@ -1,5 +1,5 @@
 {
-  "next": 6587,
+  "next": 6588,
   "tickets": [
     {
       "id": 47,
@@ -53201,7 +53201,7 @@
     {
       "id": 6580,
       "title": "Std warnings above their pins (warning_pins::the_library_warnings_stay_within_their_pins): BiMap L-THEOREM-BINDERS 9, InfiniteGraph L-THEOREM-BINDERS 1, List/Distinct W-DECISION-TEST 1, List/Zip L-REWRITE-THEN-COMPUTING 2, more rows: fix the code (or the lint if wrong), never raise a pin; get the full list by running that test",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6580",
       "labels": [
@@ -53209,10 +53209,12 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "From the D4039 remainder run on Overmind at 7ab1d2c3f (11 Dec 2026, 18:29-20:29).\n\nLane started 20:35 11 Dec on Sonnet. Expected: 40 min.",
+      "body": "From the D4039 remainder run on Overmind at 7ab1d2c3f (11 Dec 2026, 18:29-20:29).\n\nLane started 20:35 11 Dec on Sonnet. Expected: 40 min.\n\nMerged 11 Dec: 16 over-pin sites: theorem-binders fixes in BiMap (9) and InfiniteGraph (1) (trial: same statement), 5 exposed W-UNREACHABLE arms in BiMap deleted, rewrite-then-computing in Zip (2) and Stream (1), NonEmptyList.decMem now holds = xs.contains x. Left: List/Distinct W-DECISION-TEST misfire (SW-6587). Model result: Sonnet, worked, 13 min (est. 40).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "df8dac1dd"
+      ]
     },
     {
       "id": 6581,
@@ -53306,6 +53308,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-6583's design note (11 Dec 2026).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6587,
+      "title": "W-DECISION-TEST misfires on List.decDistinct ([auto eq: DecEq a], decided by noRepeats): it asks for holds = xs.isDistinct, whose reading List.isDistinctIff needs [auto ord: Ord a], which the instance lacks; match only readings whose constraints the instance can satisfy (noRepeatsIff is one). Then the std warning pins test passes again",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-6580 (11 Dec 2026). Also: lint --std doesn't show W-DECISION-TEST or W-UNREACHABLE; only check --std --no-cache --warnings does (cost the lane 3 min).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
