@@ -2,112 +2,112 @@
 source: crates/cli/tests/running/examples.rs
 expression: warnings
 ---
-[L-RANGE] Hint: write `List.range a b` as the range `a ..< b`
+[L-RANGE] Hint: write `List.range 0 n` as the range `0 ..< n`
    ╭─[ accept/lint-range.sw:8:33 ]
    │
  8 │ def below (n: Nat): List Nat := List.range 0 n
    │                                 ───────┬──────  
-   │                                        ╰──────── write `a ..< b`
+   │                                        ╰──────── write `0 ..< n`
    │ 
    │ Note: `a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, "Ranges"); the quick fix "Write a range" does it
 ───╯
 try: write a range
-[L-RANGE] Hint: write `List.range a (b + 1)` as the range `a ..= b`
+[L-RANGE] Hint: write `List.range 1 (n + 1)` as the range `1 ..= n`
     ╭─[ accept/lint-range.sw:10:35 ]
     │
  10 │ def through (n: Nat): List Nat := List.range 1 (n + 1)
     │                                   ─────────┬─────────  
-    │                                            ╰─────────── write `a ..= b`
+    │                                            ╰─────────── write `1 ..= n`
     │ 
     │ Note: `a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, "Ranges"); the quick fix "Write a range" does it
 ────╯
 try: write a range
-[L-RANGE] Hint: write `List.range a b` as the range `a ..< b`
+[L-RANGE] Hint: write `List.range 0 xs.length` as the range `0 ..< xs.length`
     ╭─[ accept/lint-range.sw:12:40 ]
     │
  12 │ def sized (xs: List Text): List Nat := List.range 0 xs.length
     │                                        ───────────┬──────────  
-    │                                                   ╰──────────── write `a ..< b`
+    │                                                   ╰──────────── write `0 ..< xs.length`
     │ 
     │ Note: `a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, "Ranges"); the quick fix "Write a range" does it
 ────╯
 try: write a range
-[L-RANGE] Hint: write `List.range a b` as the range `a ..< b`
+[L-RANGE] Hint: write `List.range (a + 1) (b * 2)` as the range `a + 1 ..< b * 2`
     ╭─[ accept/lint-range.sw:14:37 ]
     │
  14 │ def shifted (a b: Nat): List Nat := List.range (a + 1) (b * 2)
     │                                     ────────────┬────────────  
-    │                                                 ╰────────────── write `a ..< b`
+    │                                                 ╰────────────── write `a + 1 ..< b * 2`
     │ 
     │ Note: `a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, "Ranges"); the quick fix "Write a range" does it
 ────╯
 try: write a range
-[L-RANGE] Hint: write `List.range a b` as the range `a ..< b`
+[L-RANGE] Hint: write `List.range (if c then 1 else 2) n` as the range `(if c then 1 else 2) ..< n`
     ╭─[ accept/lint-range.sw:16:44 ]
     │
  16 │ def chosen (c: Bool) (n: Nat): List Nat := List.range (if c then 1 else 2) n
     │                                            ────────────────┬────────────────  
-    │                                                            ╰────────────────── write `a ..< b`
+    │                                                            ╰────────────────── write `(if c then 1 else 2) ..< n`
     │ 
     │ Note: `a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, "Ranges"); the quick fix "Write a range" does it
 ────╯
 try: write a range
-[L-RANGE] Hint: write `List.range a b` as the range `a ..< b`
+[L-RANGE] Hint: write `List.range 0 n` as the range `(0 ..< n)`
     ╭─[ accept/lint-range.sw:18:34 ]
     │
  18 │ def joined (n: Nat): List Nat := List.range 0 n ++ List.range n (n + 3)
     │                                  ───────┬──────  
-    │                                         ╰──────── write `a ..< b`
+    │                                         ╰──────── write `(0 ..< n)`
     │ 
     │ Note: `a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, "Ranges"); the quick fix "Write a range" does it
 ────╯
 try: write a range
-[L-RANGE] Hint: write `List.range a b` as the range `a ..< b`
+[L-RANGE] Hint: write `List.range n (n + 3)` as the range `(n ..< n + 3)`
     ╭─[ accept/lint-range.sw:18:52 ]
     │
  18 │ def joined (n: Nat): List Nat := List.range 0 n ++ List.range n (n + 3)
     │                                                    ─────────┬─────────  
-    │                                                             ╰─────────── write `a ..< b`
+    │                                                             ╰─────────── write `(n ..< n + 3)`
     │ 
     │ Note: `a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, "Ranges"); the quick fix "Write a range" does it
 ────╯
 try: write a range
-[L-RANGE] Hint: write `List.range a b` as the range `a ..< b`
+[L-RANGE] Hint: write `List.range 0 n` as the range `0 ..< n`
     ╭─[ accept/lint-range.sw:20:34 ]
     │
  20 │ def mapped (n: Nat): List Nat := List.range 0 n |> .map (i => i + 1)
     │                                  ───────┬──────  
-    │                                         ╰──────── write `a ..< b`
+    │                                         ╰──────── write `0 ..< n`
     │ 
     │ Note: `a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, "Ranges"); the quick fix "Write a range" does it
 ────╯
 try: write a range
-[L-RANGE] Hint: write `List.range a b` as the range `a ..< b`
+[L-RANGE] Hint: write `List.range 0 n` as the range `0 ..< n`
     ╭─[ accept/lint-range.sw:22:31 ]
     │
  22 │ def counted (n: Nat): Nat := (List.range 0 n).length
     │                               ───────┬──────  
-    │                                      ╰──────── write `a ..< b`
+    │                                      ╰──────── write `0 ..< n`
     │ 
     │ Note: `a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, "Ranges"); the quick fix "Write a range" does it
 ────╯
 try: write a range
-[L-RANGE] Hint: write `List.range a b` as the range `a ..< b`
+[L-RANGE] Hint: write `List.range 1 n` as the range `1 ..< n`
     ╭─[ accept/lint-range.sw:24:40 ]
     │
  24 │ def spread (n: Nat): List Nat := [0, ..List.range 1 n]
     │                                        ───────┬──────  
-    │                                               ╰──────── write `a ..< b`
+    │                                               ╰──────── write `1 ..< n`
     │ 
     │ Note: `a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, "Ranges"); the quick fix "Write a range" does it
 ────╯
 try: write a range
-[L-RANGE] Hint: write `List.range a b` as the range `a ..< b`
+[L-RANGE] Hint: write `List.range 0 4` as the range `0 ..< 4`
     ╭─[ accept/lint-range.sw:26:24 ]
     │
  26 │ def fixed: List Nat := List.range 0 4
     │                        ───────┬──────  
-    │                               ╰──────── write `a ..< b`
+    │                               ╰──────── write `0 ..< 4`
     │ 
     │ Note: `a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, "Ranges"); the quick fix "Write a range" does it
 ────╯

@@ -2,48 +2,48 @@
 source: crates/cli/tests/running/examples.rs
 expression: warnings
 ---
-[L-BOOL-COMPARE] Warning: a `Bool` compared with a `Bool` literal is the `Bool` or its negation
+[L-BOOL-COMPARE] Warning: `done == True` compares a `Bool` with a literal: write `done`
    ╭─[ accept/lint-bool-compare.sw:9:34 ]
    │
  9 │ def isDone (done: Bool): Bool := done == True
    │                                  ──────┬─────  
-   │                                        ╰─────── write the `Bool` itself
+   │                                        ╰─────── write `done`
    │ 
    │ Note: proved equal by `Bool.beqTrue` (std); the quick fix "Drop the comparison with a `Bool` literal" does it, and the result is worth checking
 ───╯
-[L-BOOL-COMPARE] Warning: a `Bool` compared with a `Bool` literal is the `Bool` or its negation
+[L-BOOL-COMPARE] Warning: `done == False` compares a `Bool` with a literal: write `!done`
     ╭─[ accept/lint-bool-compare.sw:11:34 ]
     │
  11 │ def isOpen (done: Bool): Bool := done == False
     │                                  ──────┬──────  
-    │                                        ╰──────── write `!` and the `Bool`
+    │                                        ╰──────── write `!done`
     │ 
     │ Note: proved equal by `Bool.beqFalse` (std); the quick fix "Drop the comparison with a `Bool` literal" does it, and the result is worth checking
 ────╯
-[L-BOOL-COMPARE] Warning: a `Bool` compared with a `Bool` literal is the `Bool` or its negation
+[L-BOOL-COMPARE] Warning: `(a && b) == False` compares a `Bool` with a literal: write `!(a && b)`
     ╭─[ accept/lint-bool-compare.sw:13:32 ]
     │
  13 │ def both (a b: Bool): Bool := (a && b) == False
     │                                ────────┬───────  
-    │                                        ╰───────── write `!` and the `Bool`
+    │                                        ╰───────── write `!(a && b)`
     │ 
     │ Note: proved equal by `Bool.beqFalse` (std); the quick fix "Drop the comparison with a `Bool` literal" does it, and the result is worth checking
 ────╯
-[L-BOOL-COMPARE] Warning: an `if` that gives the two `Bool` literals is its condition or the negation
+[L-BOOL-COMPARE] Warning: `if n == 3 then True else False` gives the two `Bool` literals: write `n == 3`
     ╭─[ accept/lint-bool-compare.sw:15:29 ]
     │
  15 │ def small (n: Nat): Bool := if n == 3 then True else False
     │                             ───────────────┬──────────────  
-    │                                            ╰──────────────── write the condition itself
+    │                                            ╰──────────────── write `n == 3`
     │ 
     │ Note: proved equal by `Bool.ifTrueElseFalse` (std); the quick fix "Drop the comparison with a `Bool` literal" does it, and the result is worth checking
 ────╯
-[L-BOOL-COMPARE] Warning: an `if` that gives the two `Bool` literals is its condition or the negation
+[L-BOOL-COMPARE] Warning: `if n == 3 then False else True` gives the two `Bool` literals: write `!(n == 3)`
     ╭─[ accept/lint-bool-compare.sw:17:29 ]
     │
  17 │ def other (n: Nat): Bool := if n == 3 then False else True
     │                             ───────────────┬──────────────  
-    │                                            ╰──────────────── write `!` and the condition
+    │                                            ╰──────────────── write `!(n == 3)`
     │ 
     │ Note: proved equal by `Bool.ifFalseElseTrue` (std); the quick fix "Drop the comparison with a `Bool` literal" does it, and the result is worth checking
 ────╯

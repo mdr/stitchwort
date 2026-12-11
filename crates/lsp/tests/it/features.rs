@@ -291,6 +291,22 @@ fn a_statement_written_with_an_arrow_gets_a_quick_fix_that_writes_forall() {
 }
 
 #[test]
+fn a_rewrite_hint_quotes_the_written_code() {
+    big_stack(|| {
+        let text = "namespace Demo\n\ndef f (xs: List Nat): Bool := xs.length == 0\n";
+        let s = Session::open(text);
+        let d = s
+            .diagnostics
+            .iter()
+            .find(|d| d["code"] == "L-IS-EMPTY")
+            .unwrap_or_else(|| panic!("{:?}", s.diagnostics));
+        let message = d["message"].as_str().unwrap();
+        assert!(message.contains("`xs.length == 0`"), "{message}");
+        assert!(message.contains("write `xs.isEmpty`"), "{message}");
+    });
+}
+
+#[test]
 fn fix_all_applies_every_same_term_lint_fix_and_no_other() {
     big_stack(|| {
         let text = "namespace Demo\n\n\

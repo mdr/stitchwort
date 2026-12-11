@@ -1949,6 +1949,22 @@ fn lint_rewrite(text: &str, code: &str, from: usize, to: usize) -> Option<Edit> 
     }
 }
 
+/// The text the fix for the lint `code` writes over the code at `from..to`,
+/// for a hint to quote (`hint_quote`): the rewrite itself, with no edit
+/// around it. `None` for a code with no such fix, or where the text isn't
+/// what the lint found.
+pub(crate) fn lint_new_text(text: &str, code: &str, from: usize, to: usize) -> Option<String> {
+    use stitchwort_elab::lint::{BOOL_COMPARE, IS_EMPTY, OPTION_MAP, OR_FAIL, RANGE, TO_SET};
+    match code {
+        RANGE => range_edit(text, from, to),
+        TO_SET | OPTION_MAP | OR_FAIL | BOOL_COMPARE | IS_EMPTY => {
+            lint_rewrite(text, code, from, to)
+        }
+        _ => None,
+    }
+    .map(|e| e.new_text)
+}
+
 /// `from..to` with the brackets it is missing: the `(`s just before it that
 /// its own `)`s close, and the `)`s just after it that close its own `(`s
 /// (a span ends before the bracket that closes its last argument). None if
