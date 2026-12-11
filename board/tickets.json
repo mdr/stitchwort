@@ -1,5 +1,5 @@
 {
-  "next": 6554,
+  "next": 6559,
   "tickets": [
     {
       "id": 47,
@@ -52744,6 +52744,86 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-5329 (11 Dec 2026).\n\nLane started 18:21 11 Dec on Sonnet. Expected: 30 min.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6554,
+      "title": "goal_index snapshots: goal_examples_in_the_index (arm-as-written-gaps: VCons n✝ True xs✝ now prints VCons True xs✝, dropping a constructor's implicit-looking first argument) and lemmas_check_as_the_same_goal (230 -> 235 lemmas: comparison-false-and-iff-printed conditionMatchGoal1, ctor-implicit-fields twoMoreGoal1 and three more): decide intended vs regression, re-record or fix",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "From the D4039 all-tier run on Overmind at 2d51f0ef8 (11 Dec 2026, 16:38-18:21). Overmind keeps the .snap.new files in its scratchpad (snapnew/).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6555,
+      "title": "dev_cache test two_caches_of_the_same_project_compare_equal_without_the_build_entries asserts 'A 1 scan; B 1 scan' but output says 'left out (build-specific): A 4 other, 1 scan; B 4 other, 1 scan' (dev_cache.rs:143): check whether 'other' entries are expected after today's cache changes (SW-6524, SW-6530) and update the test or fix",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From the D4039 all-tier run on Overmind at 2d51f0ef8 (11 Dec 2026, 16:38-18:21). ",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6556,
+      "title": "warning pins: AoC W-UNREACHABLE above pins (2020 Day11 Proofs/Sight.sw 3, Day20 Proofs/Orientations.sw 1; 2024 Day17 Proofs/Run.sw 4) and W-ARRAY-COPY 1 in 2020 Day15/Day15.sw (warning_pins.rs:103): fix the code (delete the dead arms, as SW-6548 did for tools/fmt), never raise a pin",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From the D4039 all-tier run on Overmind at 2d51f0ef8 (11 Dec 2026, 16:38-18:21). ",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6557,
+      "title": "elaboration test nesting::long_blocks alone takes 5.8 GB RSS, so the all tier hit the 8 GB memguard and stopped at test 1,805 of 4,142: move it to the all-heavy profile (SW-6536) and find why it needs that much memory",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "From the D4039 all-tier run on Overmind at 2d51f0ef8 (11 Dec 2026, 16:38-18:21). ",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6558,
+      "title": "auto_membership_speed::membership_in_a_long_list_costs_little_more_than_in_a_short_one failed under load (137 ms vs 447 ms, 3.2x against a 3x bar): wall-clock ratio flaky on a busy machine; count steps instead (as SW-2049 did)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From the D4039 all-tier run on Overmind at 2d51f0ef8 (11 Dec 2026, 16:38-18:21). ",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
