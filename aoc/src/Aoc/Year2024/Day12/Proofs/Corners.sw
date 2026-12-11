@@ -16,7 +16,7 @@ import Std (Bool, Eq, Nat)
 
 --| `f 0 + f 1 + … + f (n - 1)`.
 def total: (n: Nat) → (f: Nat → Nat) → Nat
-  | Zero, f => 0
+  | Zero, _ => 0
   | Succ n, f => f 0 + total n (i => f (Succ i))
 
 theorem totalCong ∀ (n: Nat) (f g: Nat → Nat) (agree: ∀ (i: Nat) => f i = g i): total n f = total n g := match n with

@@ -12,7 +12,7 @@ import Std (Eq, List, Result, Text)
 --| The accepted problems, or a fallback for a rejection.
 def acceptedOr (fallback: List Problem): Result (List Problem) Text → List Problem
   | Ok problems => problems
-  | Err message => fallback
+  | Err _ => fallback
 
 theorem acceptedOrCheck ∀ (lines: List Text):
     acceptedOr (parseWorksheet lines) (checkWorksheet lines) = parseWorksheet lines :=

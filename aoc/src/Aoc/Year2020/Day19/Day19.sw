@@ -117,11 +117,11 @@ def Rules.leftAfterAll (rules: Rules) (fuel: Nat) (sequence: List Nat) (message:
 --| a rule can't come back to itself without reading one.
 def Rules.productiveWith (rules: Rules) (rank: Nat → Nat): Bool := rules.numbered.all (entry =>
   match entry.snd with
-    | Letter letter => True
+    | Letter _ => True
     | Alternatives sequences => sequences.all (match
       | [] => False
       | [only] => rank only < rank entry.fst
-      | [first, second, ..more] => True))
+      | [_, _, .._] => True))
 
 --| The longest chain of one-rule alternatives from rule `number`, up to
 --| `fuel` long.
@@ -136,7 +136,7 @@ def Rules.chain (rules: Rules) (fuel number: Nat): Nat := match fuel with
 def Rules.chainThrough (rules: Rules) (fuel: Nat): (sequence: List Nat) → Nat
   | [] => 0
   | [only] => rules.chain fuel only + 1
-  | [first, second, ..more] => 0
+  | [_, _, .._] => 0
 
 --| More than any chain of one-rule alternatives can be long, when no rule
 --| can come back to itself through them.

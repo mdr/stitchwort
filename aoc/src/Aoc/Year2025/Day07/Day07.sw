@@ -59,7 +59,7 @@ def checkManifold (lines: List Text): Result Manifold Text := match manifoldErro
 --| The first character that isn't . ^ or S, if any, named by its line and column.
 def manifoldError (lines: List Text): Option Text :=
   match Fail.toResult (() => Parse.all (Text.joinWith lines "\n") manifoldCells) with
-    | Ok rows => None
+    | Ok _ => None
     | Err message => Some message
 
 --| Lines of . ^ and S, of any lengths.

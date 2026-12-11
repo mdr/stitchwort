@@ -48,7 +48,7 @@ def List.runsSize: (runs: List (Option (List a))) → Nat
 def List.runsHeld: (runs: List (Option (List a))) → Nat
   | [] => 0
   | [None, ..rest] => List.runsHeld rest
-  | [Some run, ..rest] => List.runsHeld rest + 1
+  | [Some _, ..rest] => List.runsHeld rest + 1
 
 --| The merge sort's slots' elements, each counted once per level of the
 --| slot it is in, the first slot being at `level`.

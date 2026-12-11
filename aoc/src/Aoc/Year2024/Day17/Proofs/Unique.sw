@@ -57,11 +57,11 @@ def isHalt: Step → Bool
   | _ => False
 
 def printedOf: Step → Option Nat
-  | Next after printed => printed
+  | Next _ printed => printed
   | _ => None
 
 def afterOf (otherwise: Machine): Step → Machine
-  | Next after printed => after
+  | Next after _ => after
   | _ => otherwise
 
 theorem haltNotNext ∀ (after: Machine) (printed: Option Nat) (same: Halt = Next after printed): Void :=

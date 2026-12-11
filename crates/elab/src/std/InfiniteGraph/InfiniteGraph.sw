@@ -286,7 +286,7 @@ theorem InfiniteGraph.reachableWithinLabels ∀ (labels: List e) (follow: e → 
 def InfiniteGraph.breadthFrom [auto ord: Ord v] (graph: InfiniteGraph v) (depth: Nat) (settled: Map v Nat):
     (frontier: List v) → (steps: Nat) → Map v Nat
   | [], _ => settled
-  | [first, ..rest], 0 => settled
+  | [_, .._], 0 => settled
   | [first, ..rest], Succ fewer =>
     let visited := Graph.visitLevel graph.edges (depth + 1) [first, ..rest] settled
     graph.breadthFrom (depth + 1) visited.fst visited.snd fewer

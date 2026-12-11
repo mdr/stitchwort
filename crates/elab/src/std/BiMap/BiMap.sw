@@ -559,7 +559,7 @@ theorem BiMap.insertNewNone ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m: 
 --| `remove` after the lookup, so a proof can split on its result.
 def BiMap.removeFrom [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k):
     (a: Option v) → m.forward.get key = a → BiMap k v
-  | None, missing => m
+  | None, _ => m
   | Some value, bound => {
     forward = m.forward.remove key,
     backward = m.backward.remove value,

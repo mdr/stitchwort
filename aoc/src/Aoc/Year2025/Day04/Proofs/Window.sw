@@ -14,8 +14,8 @@ def rowsCells (rows: Vec (Vec Cell w) h): Cells := r c =>
 
 --| The cells counted from 1, with an empty border: row 0 and column 0 are floor.
 def bord (cells: Cells): Nat → Nat → Cell
-  | Zero, c => Floor
-  | Succ r, Zero => Floor
+  | Zero, _ => Floor
+  | Succ _, Zero => Floor
   | Succ r, Succ c => cells r c
 
 --| The rolls in column c of rows r, r + 1 and r + 2 (all counted from 1).

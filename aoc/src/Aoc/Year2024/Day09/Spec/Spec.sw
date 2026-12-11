@@ -39,7 +39,7 @@ def moveLastBlock: List Block → List Block
 --| A gap between file blocks: a free block with a file block after it.
 def hasGap: List Block → Bool
   | [] => False
-  | [FileBlock id, ..rest] => hasGap rest
+  | [FileBlock _, ..rest] => hasGap rest
   | [Free, ..rest] => rest.any .isFile
 
 --| "Until there are no gaps remaining between file blocks", for at most

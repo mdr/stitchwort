@@ -11,7 +11,7 @@ import Std (Char, List, Nat, NonEmptyList, Parse)
 --| Each level holds operators of one strength, from `strength` up by one
 --| a level.
 def Ranked (strengthOf: Operator → Nat): (strength: Nat) → (levels: List (NonEmptyList Operator)) → Prop
-  | strength, [] => Unit
+  | _, [] => Unit
   | strength, [operators, ..tighter] =>
     List.All (operator => strengthOf operator = strength) operators.toList ∧ Ranked strengthOf (strength + 1) tighter
 

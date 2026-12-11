@@ -41,7 +41,7 @@ def Clear (fold: Fold) (dot: Point): Prop := match fold with
   | AlongX line => dot.x ≠ line ∧ dot.x ≤ 2 * line
 
 def Promise: List Fold → (Point → Prop) → Prop
-  | [], marked => Unit
+  | [], _ => Unit
   | [fold, ..rest], marked => (∀ (dot: Point) => marked dot → Clear fold dot) ∧ Promise rest (AfterFold fold marked)
 
 --| Part 1's answer is how many dots there are: `count` of them, listed

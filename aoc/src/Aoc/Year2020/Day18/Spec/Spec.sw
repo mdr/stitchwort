@@ -51,14 +51,14 @@ def part2Strength: Operator → Nat
 --| `expression`, as a side of an operation, binds at least `strength`
 --| strongly: a number or parentheses always do.
 def BindsAtLeast (strengthOf: Operator → Nat) (strength: Nat): Expression → Prop
-  | Number value => Unit
-  | Operation operator left right => strength ≤ strengthOf operator
-  | Parenthesised inner => Unit
+  | Number _ => Unit
+  | Operation operator _ _ => strength ≤ strengthOf operator
+  | Parenthesised _ => Unit
 
 --| Every operation in `expression` has a left side binding at least as
 --| strongly as its operator, and a right side binding more strongly.
 def Follows (strengthOf: Operator → Nat): Expression → Prop
-  | Number value => Unit
+  | Number _ => Unit
   | Operation operator left right =>
     BindsAtLeast strengthOf (strengthOf operator) left
       ∧ BindsAtLeast strengthOf (strengthOf operator + 1) right

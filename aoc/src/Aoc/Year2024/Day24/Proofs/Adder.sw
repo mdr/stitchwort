@@ -52,13 +52,13 @@ theorem outputCarries ∀ (device: Device) (operation: Operation) (a b output: W
 
 --| Whether a check passed.
 def checkPassed (check: BitCheck): Bool := match check with
-  | Passes carry => True
-  | Faulty fixes suspects => False
+  | Passes _ => True
+  | Faulty _ _ => False
 
 --| The carry wire of a check that passed.
 def carryOr (check: BitCheck) (fallback: Wire): Wire := match check with
   | Passes carry => carry
-  | Faulty fixes suspects => fallback
+  | Faulty _ _ => fallback
 
 theorem faultyNotPasses ∀ [fixes: List (Wire, Wire)] [suspects: List Wire] [carry: Wire]
     (same: Faulty fixes suspects = Passes carry):

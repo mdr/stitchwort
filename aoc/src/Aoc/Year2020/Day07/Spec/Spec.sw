@@ -74,7 +74,7 @@ def Part1 (rules: List Rule) (answer: Nat): Prop :=
 --| bags, and the bags inside each of them. Followed at most `depth` bags
 --| deep, and `None` if the rules go deeper.
 def bagsWithin (rules: List Rule): (depth: Nat) → (colour: Colour) → Option Nat
-  | 0, colour => None
+  | 0, _ => None
   | Succ depth, colour =>
     contentsOf rules colour
       |> .map (content => bagsWithin rules depth content.colour |> .map (inside => content.count * (1 + inside)))
