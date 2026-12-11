@@ -3638,6 +3638,15 @@ fn clause_lambda_diagnostic(code: &'static str, span: Span) -> Diagnostic {
     d.with_label(span, label).with_note(note)
 }
 
+/// Whether `expr` is a lambda the author wrote, `x => …`. A written lambda
+/// starts at its first parameter; the one a list comprehension lowers to spans
+/// the whole `[for …]`, code nobody wrote as a lambda, so a lint about how a
+/// lambda is written must skip it.
+pub fn written_lambda(expr: &Expr) -> bool {
+    matches!(expr, Expr::Lam(names, ..)
+        if names.first().is_some_and(|param| param.span.start == expr.span().start))
+}
+
 /// The method section a lambda `x => x.f.g args` is: its fields, `["f",
 /// "g"]`, and whether arguments or an operator and its right operand follow
 /// them (so the section needs brackets as an argument). The lambda has one
@@ -3656,9 +3665,7 @@ pub fn method_section_of(expr: &Expr) -> Option<(Vec<&str>, bool)> {
     if param.text == "_" || param.text.starts_with('%') {
         return None;
     }
-    // A written lambda starts at its parameter; one a comprehension lowers to
-    // spans the whole `[for …]`, code nobody wrote as a lambda.
-    if expr.span().start != param.span.start {
+    if !written_lambda(expr) {
         return None;
     }
     // The leftmost operand: past the operators, then the arguments.
@@ -3735,7 +3742,7 @@ pub fn composition_of(expr: &Expr) -> Option<Vec<&Expr>> {
     let [param] = names.as_slice() else {
         return None;
     };
-    if param.text == "_" || param.text.starts_with('%') {
+    if param.text == "_" || param.text.starts_with('%') || !written_lambda(expr) {
         return None;
     }
     // The body is one call per function, the innermost of them the
