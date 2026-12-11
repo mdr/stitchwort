@@ -138,8 +138,6 @@ theorem firstSeatPlan ∀ (f g: Position → Option Seat)
             | Some Floor =>
               match g next with
                 | Some Floor => firstSeatPlan f g same from direction (distance + 1) more
-                | Some Empty | Some Occupied => cases
             | Some Empty | Some Occupied =>
               match g next with
-                | Some Floor => cases
                 | Some Empty | Some Occupied => byComputing
