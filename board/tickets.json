@@ -52455,15 +52455,15 @@
     {
       "id": 6538,
       "title": "lint --fix writes edits that stitchwort fmt then changes (an import list left on several lines that now fits one, a blank line where an import was), so the pre-commit hook refuses the fixer's output: format the touched declarations (or files) as part of --fix",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6538",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5858 (11 Dec 2026). Matt asked for lint --fix ergonomics (D4036).",
+      "body": "From SW-5858 (11 Dec 2026). Matt asked for lint --fix ergonomics (D4036).\n\nLane started 16:35 11 Dec on Sonnet. Expected: 40 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
