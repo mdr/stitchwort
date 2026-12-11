@@ -248,6 +248,54 @@ fn a_failure_in_a_namespace_the_fix_cannot_reach_does_not_stop_it() {
     assert_ne!(read(&dir, "src/fixes.sw"), LAMBDAS);
 }
 
+/// SW-5200: each kept round's files are written as soon as it is kept, with
+/// a progress line on stderr, so a run that stops partway keeps its work.
+/// SW-5217: a namespace named as the target fixes what its file named as
+/// the target does.
+#[test]
+fn kept_files_are_written_as_the_run_goes_and_a_namespace_target_fixes_like_its_file() {
+    let by_namespace = project_with("progress-ns", &[]);
+    let out = stitchwort(&by_namespace, &["lint", "--fix=match-lambda", "Fixes"]);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(0), "{stderr}");
+    assert!(stderr.contains("kept ("), "{stderr}");
+    assert!(stderr.contains("wrote src/fixes.sw"), "{stderr}");
+    let by_file = project_with("progress-file", &[]);
+    let out = stitchwort(&by_file, &["lint", "--fix=match-lambda", "src/fixes.sw"]);
+    assert_eq!(out.status.code(), Some(0));
+    assert_ne!(read(&by_namespace, "src/fixes.sw"), LAMBDAS);
+    assert_eq!(
+        read(&by_namespace, "src/fixes.sw"),
+        read(&by_file, "src/fixes.sw")
+    );
+}
+
+/// SW-5405: a library file named without `--std` is refused at once, saying
+/// how to fix it, rather than read as a project's file and fixed nothing; and
+/// a file outside the library given to `--std` is refused too.
+#[test]
+fn a_library_file_needs_std_and_a_project_file_cannot_have_it() {
+    let out = stitchwort(
+        &repository(),
+        &["lint", "--fix=range", "crates/elab/src/std/List/Append.sw"],
+    );
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(2), "{stderr}");
+    assert!(
+        stderr.contains("lint --std --fix[=NAME] List/Append.sw"),
+        "{stderr}"
+    );
+    let dir = project_with("std-outside", &[]);
+    let outside = dir.join("src/fixes.sw");
+    let out = stitchwort(
+        &repository(),
+        &["lint", "--std", "--fix=range", outside.to_str().unwrap()],
+    );
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(2), "{stderr}");
+    assert!(stderr.contains("is not a file of the library"), "{stderr}");
+}
+
 /// SW-5417: a library file loads with the first namespace checked that
 /// needs it. `Fixes.B` loads `countRangeEq`'s first; the fix's trial
 /// checks `Fixes` and `Fixes.C`, which uses it, again before `Fixes.B`, so

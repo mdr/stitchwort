@@ -1,7 +1,7 @@
 //! `stitchwort lint --fix` (docs/proposals/lint.md §3): applies the lints'
 //! fixes, each checked by a trial with the promise its class makes
-//! ([`stitchwort_driver::lint_fix`]), and writes only what every trial
-//! accepted.
+//! ([`stitchwort_driver::lint_fix`]), and writes each round's fixes as its
+//! trial accepts them.
 //!
 //! `--fix` applies the fixes of the warning-level lints of the classes
 //! that keep meaning by construction or by conversion (same term, same
@@ -10,7 +10,7 @@
 //! writes nothing; `--json` prints the result as JSON (version 1).
 //!
 //! Exit status: 0 done, or nothing to fix; 1 a problem no fix accounts for
-//! (nothing written); 2 refused or not understood.
+//! (what earlier rounds kept stays written); 2 refused or not understood.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -175,11 +175,38 @@ fn undo_prefixes(report: &mut Report, prefixes: &BTreeSet<String>) {
     }
 }
 
+/// Why a target that is a file of the library's source folder can't be fixed
+/// here, if one is: without `--std` it is read as a project's file, which it
+/// isn't, and finds nothing (SW-5405).
+fn library_file(targets: &[String]) -> Option<String> {
+    let root = super::sweep_cmd::default_std_root()?.canonicalize().ok()?;
+    targets.iter().find_map(|target| {
+        let path = Path::new(target);
+        if !is_file(target) || !path.is_file() {
+            return None;
+        }
+        let relative = path
+            .canonicalize()
+            .ok()?
+            .strip_prefix(&root)
+            .ok()?
+            .to_path_buf();
+        Some(format!(
+            "{target} is a file of the standard library: fix its lints with \
+             `stitchwort lint --std --fix[=NAME] {}`",
+            relative.display()
+        ))
+    })
+}
+
 pub(super) fn fix(args: &Args) -> ExitCode {
     let selection = match selection(args.only) {
         Ok(selection) => selection,
         Err(message) => return refused(args.json, message),
     };
+    if let Some(message) = library_file(args.targets) {
+        return refused(args.json, message);
+    }
     let (what, example) = ("fix the lints of", "lint --fix");
     let opened = if args.targets.is_empty() {
         super::trial_cmd::load(args.project, args.cache, what, example)
@@ -240,26 +267,49 @@ pub(super) fn fix(args: &Args) -> ExitCode {
         live.set_scope(Some(scope));
         while let Ok(Progress::Checked { .. }) = live.step() {}
     }
-    let mut report = match lint_fix::fix(&mut live, selection, &wanted) {
+    // Each round's accepted fixes are written as soon as the trial keeps
+    // them, so a run that is interrupted, or stopped by a problem no fix
+    // accounts for, leaves what it had kept (SW-5200). A dry run writes
+    // nothing.
+    let find = |live: &LiveProject| lint_fix::lint_candidates(live, &wanted);
+    let wrote = std::cell::Cell::new(0usize);
+    let result = {
+        let excluded: BTreeSet<String> = live
+            .paths()
+            .filter(|p| live.lint_excluded(p))
+            .map(str::to_string)
+            .collect();
+        let mut save = |path: &str, text: &str| -> Result<(), String> {
+            if args.dry_run {
+                return Ok(());
+            }
+            // Excluded files are never candidates; this is the last guard.
+            if excluded.contains(path) {
+                return Ok(());
+            }
+            let mut text = text;
+            if prefixes.contains(path)
+                && let Some(end) = text.find('\n')
+            {
+                text = &text[end + 1..];
+            }
+            let full = project.dir.join(path);
+            std::fs::write(&full, text)
+                .map_err(|e| format!("can't write {}: {e}", full.display()))?;
+            wrote.set(wrote.get() + 1);
+            eprintln!("  wrote {path}");
+            Ok(())
+        };
+        lint_fix::fix_saving(&mut live, selection, &find, &mut save)
+    };
+    let mut report = match result {
         Ok(report) => report,
         Err(FixError::Refused(messages)) => return refused(args.json, messages.join("; ")),
         Err(FixError::Cancelled) => return refused(args.json, "the check was cancelled".into()),
     };
     undo_prefixes(&mut report, &prefixes);
     let clean = report.clean();
-    let write = clean && !args.dry_run;
-    if write {
-        for (path, text) in &report.after {
-            // Excluded files are never candidates; this is the last guard.
-            if live.lint_excluded(path) {
-                continue;
-            }
-            let full = project.dir.join(path);
-            if let Err(e) = std::fs::write(&full, text) {
-                return refused(args.json, format!("can't write {}: {e}", full.display()));
-            }
-        }
-    }
+    let write = wrote.get() > 0;
     print_report(args.json, args.dry_run, &report, write);
     ExitCode::from(if clean { CLEAN } else { PROBLEMS })
 }

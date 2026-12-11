@@ -362,13 +362,23 @@ pub(crate) fn declaration(
     }
 }
 
+/// What [`convertible`] found.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Verdict {
+    Convertible,
+    NotConvertible,
+    /// The comparison ran out of steps (or was cancelled) before it could
+    /// tell: not the same as a term that isn't convertible (SW-5219).
+    RanOut,
+}
+
 /// Whether a declaration is the old one up to conversion
 /// (`Promise::Convertible`): its type the same term outside proof
 /// positions, and, unless its result is a proof, its old and new bodies
 /// convertible in the re-checked environment, the check `theorem _: old =
 /// new := byComputing` makes. The old terms' ids are read by name, so an
-/// old name with no declaration now, or a conversion that runs out of
-/// steps, is "not convertible". A lifted helper is never read by name: it
+/// old name with no declaration now is "not convertible", and a conversion
+/// that runs out of steps is [`Verdict::RanOut`]. A lifted helper is never read by name: it
 /// is the helper now with the same terms, or else its old body
 /// ([`same_helper`]), and one that reaches itself through helpers gives up.
 ///
@@ -386,28 +396,29 @@ pub(crate) fn convertible(
     new_proof_result: bool,
     ids: &NewIds,
     limits: Limits,
-) -> bool {
+) -> Verdict {
+    use Verdict::{Convertible, NotConvertible, RanOut};
     let Ok(old_ty) = translate(g, &old.ty, &old.names, ids, &mut Vec::new()) else {
-        return false;
+        return NotConvertible;
     };
     if compare(g, &old_ty, new_ty).is_some() {
-        return false;
+        return NotConvertible;
     }
     if old.proof_result && new_proof_result {
-        return true;
+        return Convertible;
     }
     match (old.body.as_deref(), new_body) {
-        (None, None) => true,
+        (None, None) => Convertible,
         (Some(old_body), Some(new_body)) => {
             let Ok(old_body) = translate(g, old_body, &old.names, ids, &mut Vec::new()) else {
-                return false;
+                return NotConvertible;
             };
             // The same term outside proofs is convertible (rule I), and is
             // what a declaration that only uses an edited one has: its hash
             // moved with the edited one's. Evaluating such a body could run
             // a whole computation (`answer := solve input`, SW-5203).
             if compare(g, &old_body, new_body).is_none() {
-                return true;
+                return Convertible;
             }
             // Glued, as the kernel checks a body, so a call is compared by
             // its arguments before its unfolding is computed; and within
@@ -442,9 +453,15 @@ pub(crate) fn convertible(
                     .unwrap_or(false)
             };
             g.machine.glue.set(was);
-            same
+            if same {
+                Convertible
+            } else if g.machine.budget.exhausted().is_some() {
+                RanOut
+            } else {
+                NotConvertible
+            }
         }
-        _ => false,
+        _ => NotConvertible,
     }
 }
 

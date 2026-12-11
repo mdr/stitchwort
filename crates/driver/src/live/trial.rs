@@ -372,8 +372,10 @@ pub struct ChangedMeaning {
     /// Under [`Promise::ProofsOnly`]: the first place its old and new terms
     /// differ outside proof positions, when it has one.
     pub difference: Option<Difference>,
-    /// A hash of it, before or after, ran out, so it can't be told whether
-    /// it changed: reported as a problem rather than assumed kept.
+    /// A hash of it, before or after, ran out, or (under the convertible
+    /// promise) the comparison of its new term with the old did, so it can't
+    /// be told whether it changed: reported as a problem rather than
+    /// assumed kept.
     pub undecided: bool,
 }
 
@@ -418,7 +420,7 @@ impl Problems {
             };
             if c.undecided {
                 out.push(format!(
-                    "{doing}: can't tell whether `{}` still means the same{at}: a hash of it ran out of steps",
+                    "{doing}: can't tell whether `{}` still means the same{at}: it ran out of steps (a hash of it, or comparing it with the old term)",
                     c.name
                 ));
                 continue;
@@ -1104,13 +1106,22 @@ impl LiveProject {
         let mut kinds: BTreeMap<String, Kind> = BTreeMap::new();
         // The lifted helpers the accepted declarations reach.
         let mut accepted_helpers: BTreeSet<String> = BTreeSet::new();
+        // Declarations whose conversion with the old term ran out of steps:
+        // undecided, not known to differ (SW-5219).
+        let ran_out_converting: std::cell::RefCell<BTreeSet<String>> = Default::default();
         let keeps = |was: &Decl, now: &Decl, id: Id| {
             promise.keeps(was, now)
                 || (matches!(promise, Promise::Convertible { .. })
                     && !was.ran_out
                     && !now.ran_out
-                    && (convertible_definition(g, &new_ids, was, id, limits)
-                        || same_data(g, &new_ids, was, id)))
+                    && (match convertible_definition(g, &new_ids, was, id, limits) {
+                        term_diff::Verdict::Convertible => true,
+                        term_diff::Verdict::NotConvertible => same_data(g, &new_ids, was, id),
+                        term_diff::Verdict::RanOut => {
+                            ran_out_converting.borrow_mut().insert(now.name.clone());
+                            false
+                        }
+                    }))
         };
         for step in &self.steps {
             // A renamed namespace is compared with itself under its old
@@ -1344,7 +1355,7 @@ impl LiveProject {
                     uses,
                     reproved,
                     difference: difference.clone(),
-                    undecided: undecided.contains(name),
+                    undecided: undecided.contains(name) || ran_out_converting.borrow().contains(name),
                 }
             })
             .collect();
@@ -1472,9 +1483,9 @@ fn convertible_definition(
     was: &Decl,
     id: Id,
     limits: Limits,
-) -> bool {
+) -> term_diff::Verdict {
     let (Id::Def(i), Some(old)) = (id, was.terms.as_ref()) else {
-        return false;
+        return term_diff::Verdict::NotConvertible;
     };
     let def = &g.env.defs()[i];
     let proof_result = proof_positions(g, DefId(i)).is_some_and(|positions| positions.result);

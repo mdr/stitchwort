@@ -704,7 +704,7 @@ enum Command {
         /// excluded files are left alone. With targets, only they, the
         /// namespaces that use them and what those use are checked, so a
         /// failure elsewhere doesn't stop a fix. Exit status: 0
-        /// done, 1 a problem no fix accounts for (nothing written), 2
+        /// done, 1 a problem no fix accounts for (what earlier rounds kept stays written), 2
         /// refused
         #[arg(long, value_name = "NAME", num_args = 0..=1, require_equals = true,
               default_missing_value = "", action = clap::ArgAction::Append)]

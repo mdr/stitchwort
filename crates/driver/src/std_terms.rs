@@ -68,7 +68,7 @@ pub fn judge(session: &Session, old: &Value) -> BTreeMap<String, bool> {
                             proof_result,
                             &ids,
                             limits,
-                        )
+                        ) == term_diff::Verdict::Convertible
                     }
                     _ => false,
                 }

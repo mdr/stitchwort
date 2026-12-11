@@ -110,6 +110,9 @@ pub struct Report {
     pub leftover: Vec<String>,
     /// Trials run.
     pub rounds: usize,
+    /// Per file, [`line_map`] of each kept round, so every line reported is
+    /// against the file as the run found it, not the text a round left.
+    history: BTreeMap<String, Vec<Vec<Option<usize>>>>,
     /// The edited files' texts before and after, by path.
     pub before: BTreeMap<String, String>,
     pub after: BTreeMap<String, String>,
@@ -262,6 +265,15 @@ pub trait FixHost {
     /// Keeps the edits of an attempt that found no problem.
     fn keep(&mut self, attempt: Self::Attempt);
 
+    /// Told after [`Self::keep`] which files (path, whole new text) the kept
+    /// attempt changed, so a host can save them at once: by default nothing.
+    /// Each kept attempt was checked on top of the ones before it, so the
+    /// texts it names are a state that checked; written in order, whatever
+    /// is on disk when a run stops is the last one kept.
+    fn kept_files(&mut self, _files: &[(String, String)]) -> Result<(), FixError> {
+        Ok(())
+    }
+
     /// Puts the texts from before an attempt back.
     fn restore(&mut self, attempt: Self::Attempt) -> Result<(), FixError>;
 }
@@ -306,6 +318,65 @@ impl FixHost for LiveProject {
 
     fn restore(&mut self, attempt: Self::Attempt) -> Result<(), FixError> {
         Ok(LiveProject::restore(self, attempt)?)
+    }
+}
+
+/// [`fix_with`], saving each kept round's files as it goes: `save` is given
+/// the (path, whole new text) of every file a kept trial changed (a dry run's
+/// does nothing), and progress goes to stderr. A run that stops partway (interrupted, or
+/// stopped by a problem no fix accounts for) leaves what it had kept.
+pub fn fix_saving(
+    live: &mut LiveProject,
+    selection: Selection,
+    find: &Finder,
+    save: &mut dyn FnMut(&str, &str) -> Result<(), String>,
+) -> Result<Report, FixError> {
+    let mut host = Saving { live, save };
+    fix_host(&mut host, selection, &|host: &Saving| find(&*host.live))
+}
+
+/// A [`LiveProject`] host that saves what each kept trial changed.
+struct Saving<'a> {
+    live: &'a mut LiveProject,
+    save: &'a mut dyn FnMut(&str, &str) -> Result<(), String>,
+}
+
+impl FixHost for Saving<'_> {
+    type Attempt = crate::live::Trial;
+
+    fn text(&self, path: &str) -> Option<String> {
+        FixHost::text(&*self.live, path)
+    }
+
+    fn excluded(&self, path: &str) -> bool {
+        FixHost::excluded(&*self.live, path)
+    }
+
+    fn attempt(
+        &mut self,
+        files: &[(String, String)],
+        class: FixClass,
+    ) -> Result<(Problems, Self::Attempt), FixError> {
+        self.live.attempt(files, class)
+    }
+
+    fn progress(&self, message: &str) {
+        eprintln!("{message}");
+    }
+
+    fn keep(&mut self, attempt: Self::Attempt) {
+        FixHost::keep(&mut *self.live, attempt);
+    }
+
+    fn kept_files(&mut self, files: &[(String, String)]) -> Result<(), FixError> {
+        for (path, text) in files {
+            (self.save)(path, text).map_err(|e| FixError::Refused(vec![e]))?;
+        }
+        Ok(())
+    }
+
+    fn restore(&mut self, attempt: Self::Attempt) -> Result<(), FixError> {
+        FixHost::restore(&mut *self.live, attempt)
     }
 }
 
@@ -492,7 +563,7 @@ fn fix_class<H: FixHost>(
             let key = (c.path.clone(), c.lint, at.declaration.clone());
             if let Some(why) = host.unjudged(class) {
                 if skipped.insert((c.path.clone(), at.line, c.lint)) {
-                    report.skipped.push(fixed(&c, &at, why));
+                    report.skipped.push(fixed(&c, &at, why, &report.history));
                 }
                 continue;
             }
@@ -502,6 +573,7 @@ fn fix_class<H: FixHost>(
                         &c,
                         &at,
                         "the lint has no fix for the code written here: the editor offers none either",
+                        &report.history,
                     ));
                 }
                 continue;
@@ -512,6 +584,7 @@ fn fix_class<H: FixHost>(
                         &c,
                         &at,
                         "refused with the other fixes of its lint in this declaration",
+                        &report.history,
                     ));
                 }
                 continue;
@@ -526,6 +599,7 @@ fn fix_class<H: FixHost>(
                         &c,
                         &at,
                         "it is in a theorem's statement: the editor offers it",
+                        &report.history,
                     ));
                 }
                 continue;
@@ -538,6 +612,7 @@ fn fix_class<H: FixHost>(
                         &c,
                         &at,
                         "the text the fix would write doesn't parse: not applied (a bug in the fix)",
+                        &report.history,
                     ));
                 }
                 continue;
@@ -548,6 +623,7 @@ fn fix_class<H: FixHost>(
         // again in the text it leaves, in the next round.
         let mut tried: Vec<(Candidate, Located)> = Vec::new();
         let mut edits = Vec::new();
+        let mut olds: BTreeMap<String, String> = BTreeMap::new();
         for (path, mut found) in by_file {
             if tried.len() >= limit {
                 break;
@@ -572,6 +648,7 @@ fn fix_class<H: FixHost>(
                 .before
                 .entry(path.clone())
                 .or_insert_with(|| text.clone());
+            olds.insert(path.clone(), text);
             edits.push((path.clone(), new));
             tried.extend(kept);
         }
@@ -586,9 +663,10 @@ fn fix_class<H: FixHost>(
             tried.len(),
             edits.len()
         ));
+        let started = std::time::Instant::now();
         let (problems, attempt) = host.attempt(&edits, class)?;
         host.progress(&format!(
-            "  {}",
+            "  {} ({:.1} s)",
             if problems.is_empty() {
                 "kept".to_string()
             } else {
@@ -596,12 +674,23 @@ fn fix_class<H: FixHost>(
                     "refused: {} problems",
                     problems.diagnostics.len() + problems.changed.len()
                 )
-            }
+            },
+            started.elapsed().as_secs_f64()
         ));
         if problems.is_empty() {
             host.keep(attempt);
+            host.kept_files(&edits)?;
             for (c, at) in &tried {
-                report.applied.push(fixed(c, at, ""));
+                report.applied.push(fixed(c, at, "", &report.history));
+            }
+            for (path, new) in &edits {
+                if let Some(old) = olds.get(path) {
+                    report
+                        .history
+                        .entry(path.clone())
+                        .or_default()
+                        .push(line_map(old, new));
+                }
             }
             // Fixes that overlapped these are found in the new text.
             continue;
@@ -638,21 +727,72 @@ fn fix_class<H: FixHost>(
             let (c, at) = &tried[index];
             skipped.insert((c.path.clone(), at.line, c.lint));
             if refused.insert((c.path.clone(), c.lint, at.declaration.clone())) {
-                report.refused.push(fixed(c, at, &reason));
+                report.refused.push(fixed(c, at, &reason, &report.history));
             }
         }
     }
 }
 
-fn fixed(c: &Candidate, at: &Located, reason: &str) -> Fixed {
+fn fixed(
+    c: &Candidate,
+    at: &Located,
+    reason: &str,
+    history: &BTreeMap<String, Vec<Vec<Option<usize>>>>,
+) -> Fixed {
     Fixed {
         lint: c.lint,
         class: c.class,
         path: c.path.clone(),
         declaration: at.declaration.clone(),
-        line: at.line,
+        line: original_line(history.get(&c.path), at.line),
         reason: reason.to_string(),
     }
+}
+
+/// Where each line of a text is in the text before: `None` for a line the
+/// change wrote, by the longest common subsequence of lines.
+fn line_map(before: &str, after: &str) -> Vec<Option<usize>> {
+    let old: Vec<&str> = before.lines().collect();
+    let new: Vec<&str> = after.lines().collect();
+    let (n, m) = (old.len(), new.len());
+    let mut table = vec![vec![0u32; m + 1]; n + 1];
+    for i in (0..n).rev() {
+        for j in (0..m).rev() {
+            table[i][j] = if old[i] == new[j] {
+                table[i + 1][j + 1] + 1
+            } else {
+                table[i + 1][j].max(table[i][j + 1])
+            };
+        }
+    }
+    let mut map = vec![None; m];
+    let (mut i, mut j) = (0, 0);
+    while i < n && j < m {
+        if old[i] == new[j] {
+            map[j] = Some(i);
+            i += 1;
+            j += 1;
+        } else if table[i + 1][j] >= table[i][j + 1] {
+            i += 1;
+        } else {
+            j += 1;
+        }
+    }
+    map
+}
+
+/// `line` (from 1) of a file's text after the kept rounds `maps` ([`line_map`]
+/// of each, in order), as it is in the file as the run found it. A line a
+/// round wrote is put at the nearest line before it that it kept.
+fn original_line(maps: Option<&Vec<Vec<Option<usize>>>>, line: u32) -> u32 {
+    let mut at = line.saturating_sub(1) as usize;
+    for map in maps.into_iter().flatten().rev() {
+        let Some(last) = map.len().checked_sub(1) else {
+            return 1;
+        };
+        at = (0..=at.min(last)).rev().find_map(|k| map[k]).unwrap_or(0);
+    }
+    at as u32 + 1
 }
 
 /// The fixes among `tried` that `problems` lead back to, by index, each
@@ -696,6 +836,7 @@ fn blame(
         }
         let Some(path) = &c.path else { continue };
         let what = match class {
+            _ if c.undecided => "it ran out of steps: it can't be told whether it means the same",
             FixClass::Convertible => convertible_reason,
             _ => "it would change what the declaration means",
         };
