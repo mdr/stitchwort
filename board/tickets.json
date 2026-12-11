@@ -52386,15 +52386,15 @@
     {
       "id": 6535,
       "title": "All tier: walk_expand::walk_expansions_check_again snapshot walk_operation_expand_trace changed: in bound, 'Call (L (Parse.mark ())) (y => Std.Effect.bind (look ()) (x => down y.left))' became '(y => down (y.left + 1))' walked as the code it runs; decide whether the new trace is right (a recent inlining/walk change) and re-record or fix",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6535",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "From the D4038 all tier on Overmind at f67c3d922 (11 Dec 2026), STITCHWORT_TIER=all. Overmind kept the .snap.new in its scratchpad (all/).",
+      "body": "From the D4038 all tier on Overmind at f67c3d922 (11 Dec 2026), STITCHWORT_TIER=all. Overmind kept the .snap.new in its scratchpad (all/).\n\nLane started 14:59 11 Dec on Opus (trace text changed meaning: y.left vs y.left + 1). Expected: 40 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
