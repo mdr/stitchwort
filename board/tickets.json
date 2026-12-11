@@ -53515,15 +53515,15 @@
     {
       "id": 6598,
       "title": "rt::it lower::determined_fields_are_rebuilt snapshot fails on 0e5c03694: Std.Vec.map is now lowered under its empty-row name (fn Std.Vec.map[empty](…), Std.Vec.map[empty][cells], Std.Vec.map[empty][0]); find the commit that changed Vec.map's lowering (lower.rs:187 names empty-row variants; a std change to Vec.map's row or the caller's?), decide whether intended, then re-record or fix",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6598",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From D4039's final all-tier part on Overmind (11 Dec 2026, 22:05). The .snap.new is in Overmind's scratchpad (snapnew/).",
+      "body": "From D4039's final all-tier part on Overmind (11 Dec 2026, 22:05). The .snap.new is in Overmind's scratchpad (snapnew/).\n\nLane started 22:18 11 Dec on Sonnet. Expected: 25 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
