@@ -52687,15 +52687,15 @@
     {
       "id": 6550,
       "title": "lint --fix trial: conv_open_bodies opens only non-recursive definitions, so matches / match some fixes on a definition in a recursive group are refused ('not convertible'); open a recursive lifted-match helper with a depth bound, then drop the 7 tools/fmt allows (groupWithin* in Slice2-6a, Rules Expr.matchedParts)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6550",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6541 (11 Dec 2026). Termination is no longer the obstacle since SW-6541.",
+      "body": "From SW-6541 (11 Dec 2026). Termination is no longer the obstacle since SW-6541.\n\nLane started 20:02 11 Dec on Opus (trial soundness: it decides which fixes are accepted). Expected: 40 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
