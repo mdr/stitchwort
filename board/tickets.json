@@ -1,5 +1,5 @@
 {
-  "next": 6496,
+  "next": 6497,
   "tickets": [
     {
       "id": 47,
@@ -51625,6 +51625,22 @@
       "body": "",
       "created": "2026-12-10",
       "updated": "2026-12-10",
+      "commits": []
+    },
+    {
+      "id": 6496,
+      "title": "L-OPTION-MAP's quick fix writes redundant brackets ('found.map (n => (n + 1))'), now quoted in the hint too; and the L-RANGE rangeFrom hint ('List.rangeFrom count start') has no fix builder so still prints a template: give it one (SW-6494 findings)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
       "commits": []
     }
   ]
