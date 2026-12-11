@@ -2156,6 +2156,7 @@ fn run(mut cli: Cli) -> ExitCode {
                     limit,
                     max_candidates: candidates,
                     time,
+                    work: None,
                     all,
                     exclude: Vec::new(),
                     within,

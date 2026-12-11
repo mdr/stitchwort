@@ -588,6 +588,12 @@ pub struct Budget {
     /// Whether an operation was stopped by the deadline since
     /// [`Budget::take_timed_out`] last cleared it.
     timed_out: Cell<bool>,
+    /// A cap on the [`Budget::clock`], standing in for a deadline where the
+    /// stop must not depend on the machine's speed ([`Budget::set_work_cap`]).
+    work_cap: Cell<Option<u64>>,
+    /// The steps of the operations the running one interrupted, so that the
+    /// clock doesn't run backwards inside a nested operation.
+    suspended: Cell<u64>,
     /// Who to tell when an operation runs long, if anyone
     /// ([`Budget::set_progress`]).
     progress: RefCell<Option<Progress>>,
@@ -621,6 +627,8 @@ impl Default for Budget {
             number_words: Cell::new(false),
             deadline: Cell::new(None),
             timed_out: Cell::new(false),
+            work_cap: Cell::new(None),
+            suspended: Cell::new(0),
             progress: RefCell::new(None),
             progress_on: Cell::new(false),
         }
@@ -894,6 +902,7 @@ impl Budget {
         if step_phases() {
             flush_phase(self);
         }
+        self.suspended.set(self.suspended.get() + self.work.get());
         let saved = Saved {
             work: self.work.replace(0),
             limit: self.limit.replace(limits.work),
@@ -946,6 +955,8 @@ impl Budget {
         }
         self.finished_work
             .set(self.finished_work.get() + self.work.get());
+        self.suspended
+            .set(self.suspended.get().saturating_sub(saved.work));
         self.work.set(saved.work);
         self.limit.set(saved.limit);
         self.stack_floor.set(saved.stack_floor);
@@ -969,7 +980,11 @@ impl Budget {
     fn arm(&self) {
         let at = if self.exhausted.get().is_some() {
             0
-        } else if self.watching.get() || self.deadline.get().is_some() || self.progress_on.get() {
+        } else if self.watching.get()
+            || self.deadline.get().is_some()
+            || self.work_cap.get().is_some()
+            || self.progress_on.get()
+        {
             self.limit.get().min(self.work.get().saturating_add(POLL))
         } else {
             self.limit.get()
@@ -1003,6 +1018,34 @@ impl Budget {
     pub fn set_deadline(&self, deadline: Option<Instant>) {
         self.deadline.set(deadline);
         self.arm();
+    }
+
+    /// Work done so far, in a unit that is the same on every run and never
+    /// goes back: the evaluation steps of every operation (interrupted ones
+    /// included) and the levels of the passes that recurse over terms
+    /// ([`Budget::nesting`]). Where a test needs "the time is up" to mean
+    /// the same on a loaded machine and an idle one.
+    pub fn clock(&self) -> u64 {
+        self.finished_work.get() + self.suspended.get() + self.work.get() + self.visits.get()
+    }
+
+    /// Sets (or clears) a cap on [`Budget::clock`]: once it has passed, the
+    /// operation running stops as at a deadline ([`ResourceError::Deadline`],
+    /// within [`POLL`] steps, noted by [`Budget::take_timed_out`]).
+    pub fn set_work_cap(&self, cap: Option<u64>) {
+        self.work_cap.set(cap);
+        self.arm();
+    }
+
+    /// The cap [`Budget::set_work_cap`] set.
+    pub fn work_cap(&self) -> Option<u64> {
+        self.work_cap.get()
+    }
+
+    /// Whether the clock has reached the cap: for the loops that look
+    /// between candidates, as they do at a deadline.
+    pub fn work_cap_reached(&self) -> bool {
+        self.work_cap.get().is_some_and(|cap| self.clock() >= cap)
     }
 
     /// Installs (or, with `None`, removes) a sink told when the work goes on
@@ -1062,7 +1105,7 @@ impl Budget {
     /// Whether the deadline has passed, noting it so if so (and, through
     /// [`Budget::attempt`], ending the operations the one running is part of).
     fn deadline_passed(&self) -> bool {
-        if self.deadline.get().is_some_and(|d| Instant::now() >= d) {
+        if self.deadline.get().is_some_and(|d| Instant::now() >= d) || self.work_cap_reached() {
             self.timed_out.set(true);
             self.out_of_stack.set(true);
             true
@@ -1739,6 +1782,33 @@ mod tests {
         // A deadline far away costs nothing.
         b.set_deadline(Some(Instant::now() + std::time::Duration::from_secs(3600)));
         assert_eq!(steps(&b, 4 * POLL as u32), Ok(()));
+    }
+
+    /// SW-2049: a cap on the clock stops the operation like a deadline, at
+    /// the same step on every run, and the clock keeps counting through a
+    /// nested operation.
+    #[test]
+    fn a_work_cap_stops_at_the_same_work_and_the_clock_never_goes_back() {
+        let b = Budget::default();
+        let _op = b.operation(Limits::default());
+        assert_eq!(steps(&b, 100), Ok(()));
+        let before = b.clock();
+        {
+            let _inner = b.operation(Limits::default());
+            assert!(
+                b.clock() >= before,
+                "the clock ran back inside an operation"
+            );
+            assert_eq!(steps(&b, 50), Ok(()));
+        }
+        assert_eq!(b.clock(), before + 50);
+        b.set_work_cap(Some(before + 50 + 2 * POLL));
+        assert!(!b.work_cap_reached());
+        assert_eq!(steps(&b, 8 * POLL as u32), Err(ResourceError::Deadline));
+        assert!(b.work_cap_reached());
+        assert!(b.take_timed_out());
+        // It stopped within a poll of the cap, not at a time.
+        assert!(b.clock() <= before + 50 + 3 * POLL);
     }
 
     /// SW-2009: the sink is told when the steps pass its first count and

@@ -18,6 +18,11 @@ use stitchwort_syntax::{GoalData, Hypothesis};
 
 const STACK: usize = 64 * 1024 * 1024;
 
+/// The work one goal's search may take: what 10 s, the editor's limit, is on
+/// Speedwell (`search_at_aoc` measured a search that ran to it at 134 to 150
+/// million, 11 December 2026).
+const WORK: u64 = 140_000_000;
+
 /// The lemma a theorem's proof applies, if its whole proof is one
 /// application of another theorem (after its parameters' lambdas) to the
 /// theorem's own variables, or to closers stage 2 tries (`byComputing`): the goals
@@ -179,6 +184,19 @@ fn run(
             let lemma_path = lemma.map(|l| Item::Def(l).path(g));
             let options = AtOptions {
                 exclude: vec![theorem_path.clone()],
+                // A budget of work, not of time, so that the hits don't
+                // depend on the machine's load (SW-2049); the time only
+                // backs it up against a hang. `SEARCH_AT_BENCH_TIME`
+                // (seconds) turns it back into a deadline, to compare.
+                work: std::env::var_os("SEARCH_AT_BENCH_TIME")
+                    .is_none()
+                    .then_some(WORK),
+                time: std::time::Duration::from_secs(
+                    std::env::var("SEARCH_AT_BENCH_TIME")
+                        .ok()
+                        .and_then(|v| v.parse().ok())
+                        .unwrap_or(600),
+                ),
                 ..AtOptions::default()
             };
             r.goals += 1;
@@ -244,8 +262,10 @@ fn stage_two_closes_std_goals_with_their_lemma() {
         applied_lemma(s, id).map(Some)
     });
     assert!(r.goals > 0);
+    // 11 December 2026 (SW-2049): 20 of 27 in broad (74.1%) on every run,
+    // with the work budget; the bar had been 45% for the time limit's sake.
     assert!(
-        r.lemma_found * 100 >= r.with_lemma * 45,
+        r.lemma_found * 100 >= r.with_lemma * 74,
         "the lemma was among the closers for too few goals"
     );
 }

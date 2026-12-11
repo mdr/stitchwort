@@ -31,6 +31,38 @@ use stitchwort_syntax::{SourceMap, parse_module_recovering};
 
 const STACK: usize = 64 * 1024 * 1024;
 
+/// The work (evaluation steps and elaboration levels) one goal's search may
+/// take, in place of a time limit: the hits then don't depend on how loaded
+/// the machine is (SW-2049). `STITCHWORT_AT_BENCH_WORK` sizes it afresh, and
+/// `STITCHWORT_AT_BENCH_TIME` (seconds) turns the backstop into a deadline
+/// to measure what a time limit would have cost.
+/// 140 million is what a goal takes in the 10 s the editor allows, on
+/// Speedwell (a goal that runs to its limit measured 134 to 150 million, 11
+/// December 2026, SW-2049).
+const WORK: u64 = 140_000_000;
+
+fn work_budget() -> u64 {
+    std::env::var("STITCHWORT_AT_BENCH_WORK")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(WORK)
+}
+
+/// What `search --at` is asked under: the work budget decides where it
+/// stops, and the time is only a backstop for a hang.
+fn options() -> AtOptions {
+    AtOptions {
+        work: Some(work_budget()),
+        time: Duration::from_secs(
+            std::env::var("STITCHWORT_AT_BENCH_TIME")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(600),
+        ),
+        ..AtOptions::default()
+    }
+}
+
 // Each goal is a fresh session of the whole library and project (about
 // 600 MB), dropped after; with the system allocator macOS keeps what they
 // free, and four workers passed 10 GB. Hence mimalloc, as the CLI uses.
@@ -191,6 +223,8 @@ fn cases_in(path: &str, text: &str) -> Vec<Case> {
 struct Outcome {
     case: Case,
     time: Duration,
+    /// The work the search took ([`AtOptions::work`]'s unit).
+    work: u64,
     /// Something closes it (a lemma, or a tactic alone).
     closed: bool,
     /// The original lemma's place among the closing suggestions (1-based).
@@ -227,7 +261,7 @@ fn run(case: &Case, files: &dyn Files, cache: &Path) -> Outcome {
         at: GoalAt::Line(case.line, Some(case.column)),
     };
     let mut session = Session::for_stack(STACK);
-    let found = session.search_at_project(&goal, &AtOptions::default());
+    let found = session.search_at_project(&goal, &options());
     drop(session);
     let time = started.elapsed();
     if stitchwort_core::env_flag::env_flag("STITCHWORT_AT_BENCH_VERBOSE") {
@@ -243,6 +277,7 @@ fn run(case: &Case, files: &dyn Files, cache: &Path) -> Outcome {
     let mut outcome = Outcome {
         case: case.clone(),
         time,
+        work: 0,
         closed: false,
         rank: None,
         elsewhere: None,
@@ -256,6 +291,7 @@ fn run(case: &Case, files: &dyn Files, cache: &Path) -> Outcome {
             return outcome;
         }
     };
+    outcome.work = report.budget.work;
     outcome.rejected_in_file = report.budget.in_file.map_or(0, |f| f.rejected);
     let closing: Vec<_> = (report.results.iter())
         .filter(|s| s.class != "applicable")
@@ -375,9 +411,10 @@ fn report(label: &str, outcomes: &[Outcome]) {
             (None, None) => "MISS".to_string(),
         };
         eprintln!(
-            "  {:<12} {:>5.2} s  {}:{} {} := {}  -> {}",
+            "  {:<12} {:>5.2} s {:>6.1} M  {}:{} {} := {}  -> {}",
             what,
             o.time.as_secs_f64(),
+            o.work as f64 / 1e6,
             o.case.path.trim_start_matches("src/Aoc/"),
             o.case.line,
             o.case.theorem,
@@ -551,6 +588,8 @@ struct RealOutcome {
     /// rewrites.
     step: bool,
     time: Duration,
+    /// The work the search took, in [`AtOptions::work`]'s unit.
+    work: u64,
     first: String,
 }
 
@@ -597,7 +636,7 @@ fn run_real(real: &Real, files: &dyn Files, cache: &Path) -> RealOutcome {
     let mut session = Session::for_stack(STACK);
     let options = AtOptions {
         exclude: real.exclude.iter().map(|e| e.to_string()).collect(),
-        ..AtOptions::default()
+        ..options()
     };
     let found = session.search_at_project(&goal, &options);
     drop(session);
@@ -616,6 +655,7 @@ fn run_real(real: &Real, files: &dyn Files, cache: &Path) -> RealOutcome {
                 wanted: false,
                 step: false,
                 time,
+                work: 0,
                 first: String::new(),
             };
         }
@@ -640,6 +680,7 @@ fn run_real(real: &Real, files: &dyn Files, cache: &Path) -> RealOutcome {
         wanted: wanted(&closing),
         step: wanted(&steps),
         time,
+        work: report.budget.work,
         first: (closing.first().or(steps.first())).map_or("nothing".to_string(), |s| s.to_string()),
     }
 }
@@ -709,17 +750,20 @@ fn search_at_on_real_2021_goals() {
             (None, false, false, false) => "MISS",
         };
         eprintln!(
-            "  {what:<24} {:>5.1} s  [{}] {}  -> {}",
+            "  {what:<24} {:>5.1} s {:>6.1} M  [{}] {}  -> {}",
             o.time.as_secs_f64(),
+            o.work as f64 / 1e6,
             r.kind,
             r.label,
             o.refused.as_deref().unwrap_or(&o.first)
         );
     }
-    // 1 November 2026: none refused, 23 of 29 (SW-989); 27 of 29 (SW-993),
-    // the bar raised to 80% (a goal near the time limit can miss under load).
+    // 1 November 2026: none refused, 23 of 29 (SW-989); 27 of 29 (SW-993).
+    // 11 December 2026 (SW-2049): the search stops at a budget of work, not
+    // of time, so the count is the same on every run: 22 of 26, and the bar
+    // is that (84%), with no slack for a loaded machine.
     if only.is_none() {
         assert_eq!(count(&|o| o.refused.is_some()), 0, "a goal was refused");
-        assert!(hits * 100 >= n * 80, "the hit rate fell below 80%");
+        assert!(hits * 100 >= n * 84, "the hit rate fell below 84%");
     }
 }
