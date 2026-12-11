@@ -565,7 +565,10 @@ fn link(object: &[u8], out: &Path) -> Result<(), String> {
 /// `libstitchwort_standalone.a` beside this `stitchwort`, or in
 /// `../lib/stitchwort/` from it (where the Nix package installs it), or one
 /// of cargo's own copies in `deps/` beside it (the CLI depends on the
-/// runtime crate, so every cargo build of the CLI makes a current one).
+/// runtime crate, so every cargo build of the CLI makes a current one). A
+/// copy of the binary moved out of `target/` also tries the same places in
+/// its build tree's `target/release/` (`target/debug/` for a debug build),
+/// the tree it records for finding std, if that is still on disk.
 ///
 /// Only a library built from the same runtime sources as this `stitchwort`
 /// will do (`stitchwort_rt::BUILD_MARKER`): one left over from an older
@@ -591,13 +594,64 @@ fn find_library() -> Result<PathBuf, String> {
              isn't known\n  note: set {LIBRARY_VARIABLE} to its path\n"
         ));
     };
-    let mut candidates = vec![
-        dir.join(LIBRARY),
-        dir.join("..").join("lib").join("stitchwort").join(LIBRARY),
+    // The folders to look in, in order: beside this binary, where the Nix
+    // package puts it, then (for a copy of the binary moved away from its
+    // build) the build tree's own `target/` folder, whose `deps/` holds
+    // cargo's copies.
+    let mut places = vec![
+        dir.to_path_buf(),
+        dir.join("..").join("lib").join("stitchwort"),
     ];
-    // Cargo's copies are named with a hash of their build settings; the
-    // newest first.
-    let mut built: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(dir.join("deps"))
+    let mut cargo_folders = vec![dir.to_path_buf()];
+    if let Some(tree) = stitchwort_elab::build_tree() {
+        let profile = if cfg!(debug_assertions) {
+            "debug"
+        } else {
+            "release"
+        };
+        let target = tree.join("target").join(profile);
+        if target != dir {
+            places.push(target.clone());
+            cargo_folders.push(target);
+        }
+    }
+    let mut candidates: Vec<PathBuf> = places.iter().map(|place| place.join(LIBRARY)).collect();
+    for folder in &cargo_folders {
+        candidates.extend(cargo_copies(&folder.join("deps")));
+    }
+    let existing: Vec<PathBuf> = candidates
+        .iter()
+        .filter(|path| path.is_file())
+        .cloned()
+        .collect();
+    if let Some(found) = existing.iter().find(|path| is_current(path)) {
+        return Ok(found.clone());
+    }
+    if !existing.is_empty() {
+        return Err(stale_message(&existing));
+    }
+    let tried: Vec<String> = places
+        .iter()
+        .map(|place| place.join(LIBRARY).display().to_string())
+        .chain(cargo_folders.iter().map(|folder| {
+            folder
+                .join("deps")
+                .join("libstitchwort_standalone-*.a")
+                .display()
+                .to_string()
+        }))
+        .collect();
+    Err(format!(
+        "error: can't find the runtime library ({LIBRARY}): it isn't at {}\n  \
+         note: build it with `task build` (it goes beside `target/release/stitchwort`), or set {LIBRARY_VARIABLE} to its path\n",
+        tried.join(", ")
+    ))
+}
+
+/// Cargo's copies of the runtime library in `deps`, named with a hash of
+/// their build settings; the newest first.
+fn cargo_copies(deps: &Path) -> Vec<PathBuf> {
+    let mut built: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(deps)
         .into_iter()
         .flatten()
         .filter_map(Result::ok)
@@ -615,24 +669,7 @@ fn find_library() -> Result<PathBuf, String> {
         })
         .collect();
     built.sort_by_key(|(modified, _)| std::cmp::Reverse(*modified));
-    candidates.extend(built.into_iter().map(|(_, path)| path));
-    let existing: Vec<PathBuf> = candidates
-        .iter()
-        .filter(|path| path.is_file())
-        .cloned()
-        .collect();
-    if let Some(found) = existing.iter().find(|path| is_current(path)) {
-        return Ok(found.clone());
-    }
-    if !existing.is_empty() {
-        return Err(stale_message(&existing));
-    }
-    Err(format!(
-        "error: can't find the runtime library ({LIBRARY}): it isn't at {} or {}\n  \
-         note: build it with `task build` (it goes beside `target/release/stitchwort`), or set {LIBRARY_VARIABLE} to its path\n",
-        candidates[0].display(),
-        candidates[1].display()
-    ))
+    built.into_iter().map(|(_, path)| path).collect()
 }
 
 /// Whether the library at `path` was built from this `stitchwort`'s runtime

@@ -261,8 +261,11 @@ seconds, where A needs a C linker and costs a fraction of a second.
 
 **Where the `.a` comes from.**
 - The CLI looks for `libstitchwort_standalone.a` next to its own executable,
-  then in `../lib/stitchwort/`. The environment variable
-  `STITCHWORT_RUNTIME` overrides both.
+  then in `../lib/stitchwort/`, then cargo's copies in `deps/` beside it;
+  a copy of the binary moved out of `target/` also tries the same in its
+  build tree's `target/release/` (`target/debug/` for a debug build), the
+  tree it records for finding std (SW-6596). The environment variable
+  `STITCHWORT_RUNTIME` overrides all of these.
 - `cargo build --release -p stitchwort-cli -p stitchwort-standalone` puts
   both files in `target/release/`.
 - The Nix package installs the library under `lib/stitchwort/`.

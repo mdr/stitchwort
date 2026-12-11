@@ -95,6 +95,16 @@ pub fn set_build_tree(root: &Path) {
     let _ = BUILD_TREE.set(root.to_path_buf());
 }
 
+/// The checkout this binary was built in ([`set_build_tree`]), if it is
+/// still on disk: where a copy of the binary can find the rest of its build
+/// (the standard library, the runtime library).
+pub fn build_tree() -> Option<&'static Path> {
+    BUILD_TREE
+        .get()
+        .map(PathBuf::as_path)
+        .filter(|root| root.is_dir())
+}
+
 /// The standard library's text, from where the module's documentation says.
 /// Panics, saying where it looked, if there is none or it can't be read: a
 /// fault in the installation or the developer's setup, not in a program.
