@@ -53089,15 +53089,15 @@
     {
       "id": 6573,
       "title": "L-SUM-BY follow-ups: suggest s.sumBy / m.sumBy for s.toList.map f |> .sum and m.toList.map … |> .sum (needs the element type known Nat in the lint); cover List.sum (xs.map f) and xs.map f |> List.sum; and skip (or quieten) sites where a proof or spec states the map-then-sum form, which now need @[allow] (5 so far)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6573",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6564 (11 Dec 2026).",
+      "body": "From SW-6564 (11 Dec 2026).\n\nLane started 21:35 11 Dec on Sonnet. Expected: 35 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
