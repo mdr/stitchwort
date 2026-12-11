@@ -246,7 +246,7 @@ pub trait FixHost {
         "its new term isn't convertible with the old"
     }
 
-    fn unjudged(&self, _class: FixClass) -> Option<&'static str> {
+    fn unjudged(&self, _class: FixClass, _path: &str) -> Option<&'static str> {
         None
     }
 
@@ -569,7 +569,7 @@ fn fix_class<H: FixHost>(
                 .or_insert_with(|| units(&text));
             let at = locate(layout.as_deref(), &text, &c);
             let key = (c.path.clone(), c.lint, at.declaration.clone());
-            if let Some(why) = host.unjudged(class) {
+            if let Some(why) = host.unjudged(class, &c.path) {
                 if skipped.insert((c.path.clone(), at.line, c.lint)) {
                     report.skipped.push(fixed(&c, &at, why, &report.history));
                 }

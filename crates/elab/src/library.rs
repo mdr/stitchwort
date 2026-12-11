@@ -172,6 +172,26 @@ pub(crate) struct Needs {
     pub equations: BTreeSet<String>,
 }
 
+/// The core files a `lint --std` target names, as their paths under `std/`
+/// (`core/Division.sw`): one core file, `core` or `core/` for all of them,
+/// and `Std` for all of them too (with the library's). The core isn't a
+/// library file to [`Elaborator::library_files_named`]: it is checked as
+/// the session starts, so there is nothing to load for it, only lints to
+/// pick out.
+pub fn core_files_named(target: &str) -> Vec<&'static str> {
+    let rest = target
+        .strip_prefix("std/")
+        .or_else(|| target.strip_prefix("Std."))
+        .unwrap_or(target);
+    let rest = rest.trim_end_matches('/');
+    let all = rest == "Std" || rest == "core";
+    crate::core_layout()
+        .iter()
+        .map(|(path, _)| *path)
+        .filter(|path| all || *path == rest)
+        .collect()
+}
+
 /// The namespace of the built-in equality's dot calls (`dot.rs`).
 const EQ_NAMESPACE: &str = "Std.Eq";
 

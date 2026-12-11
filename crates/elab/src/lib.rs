@@ -134,7 +134,7 @@ pub use kernel::{
     Rejection, RejectionLocation, record_rejections as record_kernel_rejections,
     take_rejections as take_kernel_rejections,
 };
-pub use library::{IndexCache, LibraryIndex, use_index_cache};
+pub use library::{IndexCache, LibraryIndex, core_files_named, use_index_cache};
 pub mod std_dir;
 pub use equations::{is_equation_name, is_function_induct, is_generated_name};
 pub use goals::{ContextAt, EqDecider, GoalSnapshot, StepAt, StepForm};

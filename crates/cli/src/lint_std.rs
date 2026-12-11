@@ -22,6 +22,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
 use serde_json::{Value, json};
+use stitchwort_cli::driver::Session;
 use stitchwort_driver::declhash::{self, DeclHash};
 use stitchwort_driver::lint_fix::{self, Candidate, FixError, FixHost};
 use stitchwort_driver::live::{ChangedMeaning, LintFinding, NewDiagnostic, Problems};
@@ -66,10 +67,20 @@ fn list(targets: &[String], args: &Args) -> ExitCode {
     let (json, cache) = (args.json, args.cache);
     super::LINT_MODE.store(true, std::sync::atomic::Ordering::Relaxed);
     super::use_index_cache(cache, Path::new("."));
-    // No check cache: a file it answers for has no lints to give.
-    let mut session = super::new_session(false);
-    session.elab.options.library_lints = true;
-    let files = match session.elab.check_library_targets(targets) {
+    // No check cache: a file it answers for has no lints to give. The
+    // core is checked as the session starts, so it is made with the lints
+    // on, and the targets only pick out whose lints are listed.
+    let mut session = Session::linting_library_for_stack(super::STACK);
+    let core: Vec<&str> = targets
+        .iter()
+        .flat_map(|t| stitchwort_elab::core_files_named(t))
+        .collect();
+    let library_targets: Vec<String> = targets
+        .iter()
+        .filter(|t| t.as_str() == "Std" || stitchwort_elab::core_files_named(t).is_empty())
+        .cloned()
+        .collect();
+    let mut files = match session.elab.check_library_targets(&library_targets) {
         Ok(files) => files,
         Err(diagnostics) => {
             super::report(&session.sources, &diagnostics);
@@ -77,19 +88,31 @@ fn list(targets: &[String], args: &Args) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    files.extend(core.iter().map(|p| p.to_string()));
+    files.sort();
+    files.dedup();
     let named = |name: &str| {
         name.strip_prefix("std/")
             .is_some_and(|path| files.iter().any(|n| n == path))
     };
-    let mut all = session.library_warning_report(&named);
+    // A core file's lint is in the core's joined text: its file's name, and
+    // where that file starts in it.
+    let placed = |span: stitchwort_syntax::Span| -> (String, usize) {
+        let file = session.sources.get(span.file);
+        if file.name == "<prelude>" {
+            let (path, start, _) = stitchwort_elab::core_file_at(span.start as usize);
+            return (format!("std/{path}"), start);
+        }
+        (file.name.clone(), 0)
+    };
+    let mut all = session.library_warning_report(&|name: &str| name != "<prelude>" && named(name));
     all.retain(|d| {
-        stitchwort_cli::lint::is_lint(d)
-            && d.primary_span()
-                .is_some_and(|s| named(&session.sources.get(s.file).name))
+        stitchwort_cli::lint::is_lint(d) && d.primary_span().is_some_and(|s| named(&placed(s).0))
     });
     all.sort_by_key(|d| {
         d.primary_span().map_or((String::new(), 0), |s| {
-            (session.sources.get(s.file).name.clone(), s.start)
+            let (name, start) = placed(s);
+            (name, s.start as usize - start)
         })
     });
     all.dedup();
@@ -102,10 +125,12 @@ fn list(targets: &[String], args: &Args) -> ExitCode {
             .filter_map(|d| {
                 let span = d.primary_span()?;
                 let source = session.sources.get(span.file);
-                let from = stitchwort_driver::at::position_at(&source.text, span.start as usize);
-                let to = stitchwort_driver::at::position_at(&source.text, span.end as usize);
+                let (name, base) = placed(span);
+                let text = &source.text[base..];
+                let from = stitchwort_driver::at::position_at(text, span.start as usize - base);
+                let to = stitchwort_driver::at::position_at(text, span.end as usize - base);
                 Some(json!({
-                    "file": source.name.strip_prefix("std/").unwrap_or(&source.name),
+                    "file": name.strip_prefix("std/").unwrap_or(&name),
                     "range": [from.0, from.1, to.0, to.1],
                     "code": d.code,
                     "severity": format!("{:?}", d.severity).to_lowercase(),
@@ -193,10 +218,9 @@ fn list(targets: &[String], args: &Args) -> ExitCode {
     super::report(&session.sources, &all);
     let mut counts: BTreeMap<(String, String), usize> = BTreeMap::new();
     for d in &all {
-        let file = d.primary_span().map_or_else(
-            || "?".to_string(),
-            |s| session.sources.get(s.file).name.clone(),
-        );
+        let file = d
+            .primary_span()
+            .map_or_else(|| "?".to_string(), |s| placed(s).0);
         *counts.entry((d.code.to_string(), file)).or_default() += 1;
     }
     println!("code\tfile\tcount");
@@ -458,7 +482,13 @@ impl FixHost for StdHost {
         false
     }
 
-    fn unjudged(&self, class: FixClass) -> Option<&'static str> {
+    fn unjudged(&self, class: FixClass, path: &str) -> Option<&'static str> {
+        // The core is checked as a whole before any trial's hashes are read,
+        // and its natives and pins are tied to its terms: a fix there is
+        // made by hand.
+        if path.starts_with("core/") {
+            return Some("core: fix by hand (the core's natives and pins are not trial-checked)");
+        }
         // A convertible fix is judged by its hashes being kept; a
         // proved-equal one may move them, so a declaration outside the
         // targets that uses it would go unchecked.
