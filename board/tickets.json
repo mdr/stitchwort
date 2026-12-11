@@ -1,5 +1,5 @@
 {
-  "next": 6513,
+  "next": 6514,
   "tickets": [
     {
       "id": 47,
@@ -51774,7 +51774,7 @@
     {
       "id": 6501,
       "title": "L-IF-NAME-UNUSED in a decreasing def: dropping the name changes the elaborated shape (the bare if gets .%plain/.%unfoldStep helpers; goals show 'half.%plain' instead of '(step of half)'; Nat.iterateUntilStable and Nat.partitionPoint hashes moved in the SW-6483 sweep). Make the bare if in a decreasing def elaborate like the named one (and show the step name), or stop the lint firing there; reject/goal-shows-step-name has an allow for this. Also: --fix's own trial refused 4 fixes that check fine by hand (Day03 Spec:15, Day24:110, Day02:96, Day04:102), and lint --fix failures give no reason",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6501",
       "labels": [
@@ -51782,10 +51782,13 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "11 Dec: partitionPoint and iterateUntilStable named ifs restored with allow if-name-unused (bdd5db02d) after function_equations::a_plain_if_stays_a_bool_test_and_makes_no_plain_form failed in Overmind cycle 10.\n\nLane started 09:48 11 Dec on Opus (hint backlog, D4036). Expected: 45 min.",
+      "body": "11 Dec: partitionPoint and iterateUntilStable named ifs restored with allow if-name-unused (bdd5db02d) after function_equations::a_plain_if_stays_a_bool_test_and_makes_no_plain_form failed in Overmind cycle 10.\n\nLane started 09:48 11 Dec on Opus (hint backlog, D4036). Expected: 45 min.\n\nMerged 11 Dec (a59aad78f): option (a), the hint stays quiet in a decreasing def when the elaborated branches use the if's proof (the bare form makes a %plain form by design, decreasing-with-hypothesis.md stage 1). The four --fix refusals were this bug. Allows removed. Model result: Opus, worked, 14 min (est. 45).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "03c326d3a",
+        "a59aad78f"
+      ]
     },
     {
       "id": 6502,
@@ -51969,6 +51972,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-6121 (11 Dec 2026).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6513,
+      "title": "Restore the if names the SW-6483 sweep dropped from four decreasing defs (Year2020 Day03 Spec repeatingAt, Year2024 Day24 settle, Year2025 Day02 copiesWeight, Year2025 Day04 settleRows): since then they carry %plain forms and goals show f.%plain instead of (step of f)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "aoc-older",
+      "body": "From SW-6501 (11 Dec 2026); the sweep commit is bfcfee225. Optional, cosmetic: the bare forms check and change no proof.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
