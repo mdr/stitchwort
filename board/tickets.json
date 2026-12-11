@@ -53483,15 +53483,15 @@
     {
       "id": 6596,
       "title": "build --native from a copy of the binary outside target/ can't find libstitchwort_standalone.a: after beside-the-binary and ../lib/stitchwort/, fall back to the build tree the binary already knows for std (set_build_tree: <checkout>/target/release/ and its deps/), still requiring the BUILD_MARKER match; the error lists every place tried, including the checkout's",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6596",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "Reported by the AoC 2018 session 11 Dec 2026: build --native from $TMPDIR/sw failed. find_library in crates/cli/src/build.rs:573.",
+      "body": "Reported by the AoC 2018 session 11 Dec 2026: build --native from $TMPDIR/sw failed. find_library in crates/cli/src/build.rs:573.\n\nLane started 22:29 11 Dec on Sonnet. Expected: 25 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
