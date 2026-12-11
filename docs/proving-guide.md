@@ -412,8 +412,9 @@ theorem, its hypotheses and the lemmas about the helper, as above.
 8. **State, don't chain** (D3656, Matt, 16 Nov 2026). Every fact a proof
    passes through should be on the page where a reader, or an agent
    repairing the proof, can see it. Two parts:
-   - A chain of two or more equalities is a `calc`, one line per step, not
-     `Eq.trans a (Eq.trans b c)` or `(a.trans b).trans c`. `check` warns
+   - A chain of two or more equalities (or `↔`s) is a `calc`, one line per
+     step, not `Eq.trans a (Eq.trans b c)`, `Iff.trans h (Iff.trans k l)` or
+     `(a.trans b).trans c`. `check` warns
      (`L-PROOF-CHAIN`) on `trans` nested two deep, however it is laid out, and the fix is
      the `calc`: the intermediate terms are the ones the nest left out. A
      single `Eq.trans a b` is fine.
@@ -446,7 +447,7 @@ Import what you use: std's theorems live in namespaces that need an import
 | A `Bool` property of every value of a finite type, more than 64 cases | `Finite.check` |
 | Replace one side of an equation inside the goal | `rewrite` |
 | Rewrite with several equations until none fits, then close | `rewrite repeatedly [rules]` |
-| A chain of `=`, `<=`, `<` steps | `calc` |
+| A chain of `=`, `<=`, `<` steps, or of `↔` steps | `calc` |
 | Induction | recursion in the theorem (structural, or `decreasing`) |
 | Induction that follows a function's own cases | `match induct (f args) with` |
 | Induction over a nested type (`List T` inside `T`) | `T.induct`, `T.inductMem`, `T.size` |
@@ -660,8 +661,8 @@ Import what you use: std's theorems live in namespaces that need an import
   of `e` inside a definition the goal mentions, or an `e` that computes
   to a constructor) they replace what that search finds, and the arms'
   goals hold no calls (`examples/accept/match-as-written.sw`).
-- **`calc`** chains steps `_ = e := proof`, `_ <= e`, `_ < e`; a step with
-  no proof is `byComputing`. Use it when `rewrite` picks the wrong occurrence, or
+- **`calc`** chains steps `_ = e := proof`, `_ <= e`, `_ < e`, or `_ ↔ q`
+  between propositions; a step with no proof is `byComputing`. Use it when `rewrite` picks the wrong occurrence, or
   to say exactly which form you want.
 - **Induction is recursion.** A theorem that calls itself on a smaller
   argument is a proof by induction; the recursive call is the induction

@@ -847,10 +847,10 @@ theorem followsCalcProof ∀ [self selfTwin: Goal → {Parse Item} Expr]
 theorem followsStepSign ∀ (modes: Modes) (seen: Option Tok):
     Parse.Follows SameCode Same (() => stepSign modes seen) (() => stepSign modes seen) :=
   match seen with
-    | Some Equals | Some Le | Some Lt | Some Ge | Some Gt => Parse.followsDone byComputing
+    | Some Equals | Some IffArrow | Some Le | Some Lt | Some Ge | Some Gt => Parse.followsDone byComputing
     | Some NotEq | Some EqEq => followsFatalAny calcRelations (() => Syntax.fatal calcRelations)
-    | _ => followsFail modes "`=`, `<=`, `<`, `>=` or `>` after `_`" (() =>
-      modes.fail "`=`, `<=`, `<`, `>=` or `>` after `_`")
+    | _ => followsFail modes "`=`, `<=`, `<`, `>=`, `>` or `<->` after `_`" (() =>
+      modes.fail "`=`, `<=`, `<`, `>=`, `>` or `<->` after `_`")
 
 def CalcRest (self selfTwin: Goal → {Parse Item} Expr) (more: Nat) (modes: Modes) (indent place: Nat): Prop :=
   ∀ (found foundTwin: List CalcStep) (ascending descending: Bool) => List.All2 StepAlike found foundTwin

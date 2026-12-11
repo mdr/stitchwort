@@ -86,16 +86,39 @@ pub(crate) fn warnings(equations: &[Decl]) -> Vec<Diagnostic> {
 }
 
 fn diagnostic(e: &Expr) -> Diagnostic {
+    // Only the name tells: `.trans` on a proof could be either.
+    let iff = matches!(head_name(e), Some(name) if name.ends_with("Iff.trans"));
+    let (chain, start, step) = if iff {
+        ("a chain of `↔`", "`calc p`", "`_ ↔ q := proof`")
+    } else {
+        ("a chain of equalities", "`calc a`", "`_ = b := proof`")
+    };
     Diagnostic::hint(
         CODE,
-        "a chain of equalities is written with `trans` nested; a `calc` states each step",
+        format!("{chain} is written with `trans` nested; a `calc` states each step"),
     )
     .with_label(e.span(), "write this chain as a `calc`")
-    .with_note(
-        "`calc a` followed by one line `_ = b := proof` per step names every intermediate term, \
-         so a broken step is reported on its own line, and the goal at each step can be read \
-         (docs/proving-guide.md, \"State, don't chain\")",
-    )
+    .with_note(format!(
+        "{start} followed by one line {step} per step names every intermediate term, so a \
+         broken step is reported on its own line, and the goal at each step can be read \
+         (docs/proving-guide.md, \"State, don't chain\")"
+    ))
+}
+
+/// The name `e` calls, if it is a call of a named function.
+fn head_name(e: &Expr) -> Option<&str> {
+    let mut e = e;
+    while let Expr::Bracketed(inner, _) = e {
+        e = inner;
+    }
+    let head = match e {
+        Expr::Pipe(_, right) => spine(right).0,
+        _ => spine(e).0,
+    };
+    match head {
+        Expr::Var(name) => Some(&name.text),
+        _ => None,
+    }
 }
 
 /// The expressions directly inside `e`.

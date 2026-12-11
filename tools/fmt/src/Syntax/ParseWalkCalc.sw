@@ -40,7 +40,7 @@ theorem givesStepSign ∀ (modes: Modes): Parse.Gives GoodItems (() => stepSign 
     (start fine stops => givesFail modes _ start fine)
     (start item later shape fine stopped =>
       match item.kind with
-        | Equals | Le | Lt | Ge | Gt => Parse.givesDone byComputing start fine
+        | Equals | IffArrow | Le | Lt | Ge | Gt => Parse.givesDone byComputing start fine
         | NotEq | EqEq => Parse.readsFatal start fine
         | other => givesFail modes _ start fine)
 

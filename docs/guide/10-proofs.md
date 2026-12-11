@@ -220,7 +220,19 @@ theorem chain ∀ (a b c: Nat) (ab: a = b) (bc: b ≤ c) (small: c < 10): a < 10
 
 A step with no proof is proved by computing.
 
-Write a chain of equalities as a `calc`, not as `Eq.trans` nested inside `Eq.trans`: the `calc` names every term the proof passes through, and `check` warns (`L-PROOF-CHAIN`) on a nested `trans`, however it is laid out. In the same way, a `rewrite` that runs more than about three rules, or whose result a later step uses, goes through a `let` that states the fact it reaches:
+A chain of propositions, each equivalent to the next, is a `calc` of `↔` (or `<->`) steps. Every expression in a `calc` is written above comparisons, so a proposition with `=`, `<` or `∈` in it goes in brackets:
+
+<!-- snippet: proofs.sw#calc-iff -->
+```stitchwort
+theorem memChain ∀ (x: Nat) (xs ys: List Nat) (same: x ∈ xs ↔ x ∈ ys) (small: x ∈ ys ↔ x < 3): x ∈ xs ↔ x < 3 :=
+  calc (x ∈ xs)
+    _ ↔ (x ∈ ys) := same
+    _ ↔ (x < 3) := small
+```
+
+`=` steps between propositions mix with `↔` steps, but `↔` doesn't mix with `<` or `<=`: one chain is about propositions or about numbers.
+
+Write a chain of equalities (or of `↔`) as a `calc`, not as `Eq.trans` nested inside `Eq.trans`: the `calc` names every term the proof passes through, and `check` warns (`L-PROOF-CHAIN`) on a nested `trans`, however it is laid out. In the same way, a `rewrite` that runs more than about three rules, or whose result a later step uses, goes through a `let` that states the fact it reaches:
 
 A `rewrite` closes the goal by computing by itself, so `rewrite h then byComputing` is written `rewrite h` (`L-REWRITE-THEN-COMPUTING`), and `rewrite a then rewrite b` is `rewrite a, b` (`L-REWRITE-JOIN`); the editor offers both fixes.
 

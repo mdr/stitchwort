@@ -10,23 +10,26 @@
 //! Each step `_ R e` is a proposition `previous R e`, proved by its `:= proof`
 //! or, with none, by `byComputing` (checked against the step's own proposition, so for
 //! `<=` and `<` it means that the order proposition computes to true, not that
-//! the two ends are convertible). The steps are combined left to right with
+//! the two ends are convertible; a `↔` step with none holds when its sides
+//! are convertible, by `Iff.refl`). The steps are combined left to right with
 //! the table in [`combine`] into terms people write by hand (`Eq.trans`, `J`,
-//! `Nat.leTrans`, `Nat.lessTrans`); the chain proves what the fold ends with.
+//! `Nat.leTrans`, `Nat.lessTrans`, `Iff.trans`); the chain proves what the
+//! fold ends with.
 //! Elaboration only: the kernel re-checks the result.
 
 use std::rc::Rc;
 use stitchwort_core::ProofMark;
 
+use stitchwort_core::Sort;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{Elim, Head, force};
 use stitchwort_core::{Icit, Term, Value};
-use stitchwort_syntax::ast::{BinOp, CalcStep, Expr};
+use stitchwort_syntax::ast::{CalcRel, CalcStep, Expr};
 use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::check::{
-    Arg, Ctx, PipeOrigin, Piped, Result, apply_args, builtin_ctor, builtin_def, check, infer,
-    insert, nat,
+    Arg, Ctx, PipeOrigin, Piped, Result, apply_args, builtin_ctor, builtin_data, builtin_def,
+    check, infer, insert, nat,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,15 +37,16 @@ enum Rel {
     Eq,
     Le,
     Lt,
+    Iff,
 }
 
 impl Rel {
-    fn of(op: BinOp) -> Rel {
-        match op {
-            BinOp::Eq => Rel::Eq,
-            BinOp::Le => Rel::Le,
-            BinOp::Lt => Rel::Lt,
-            _ => unreachable!("the parser only accepts `=`, `<=` and `<` in a calc step"),
+    fn of(rel: CalcRel) -> Rel {
+        match rel {
+            CalcRel::Eq => Rel::Eq,
+            CalcRel::Le => Rel::Le,
+            CalcRel::Lt => Rel::Lt,
+            CalcRel::Iff => Rel::Iff,
         }
     }
 
@@ -51,6 +55,7 @@ impl Rel {
             Rel::Eq => "=",
             Rel::Le => "<=",
             Rel::Lt => "<",
+            Rel::Iff => "↔",
         }
     }
 }
@@ -103,6 +108,7 @@ fn elaborate(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value, Ends)> {
     let Expr::Calc { first, steps, .. } = expr else {
         unreachable!("only called on a calc");
     };
+    mixed_check(steps)?;
     let queued_from = cx.e.attempt.queue.len();
     let (start, ty) = infer(cx, first)?;
     let (start, ty) = insert(cx, start, ty)?;
@@ -111,7 +117,12 @@ fn elaborate(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value, Ends)> {
     let mut link: Option<Link> = None;
     for (index, step) in steps.iter().enumerate() {
         let rel = Rel::of(step.rel);
-        if rel != Rel::Eq && !cx.unify(&ty, &nat_ty)? {
+        let fits = match rel {
+            Rel::Eq => true,
+            Rel::Le | Rel::Lt => cx.unify(&ty, &nat_ty)?,
+            Rel::Iff => cx.unify(&ty, &Value::Sort(Sort::Prop))?,
+        };
+        if !fits {
             return Err(relation_error(cx, step, rel, &ty));
         }
         let end = link
@@ -155,6 +166,7 @@ fn elaborate(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value, Ends)> {
         }
         let proof = match &step.proof {
             Some(p) => check_step(cx, p, &prop, &prop_term, &line)?,
+            None if rel == Rel::Iff => iff_by_computation(cx, step, &end, &next, &line)?,
             None => by_computation(cx, step, &prop, &line)?,
         };
         link = Some(match link {
@@ -192,13 +204,41 @@ fn elaborate(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value, Ends)> {
     Ok((link.proof, link.prop, ends))
 }
 
+/// `↔` steps are between propositions and order steps between numbers, so a
+/// chain with both can't hold: reported before anything is elaborated, naming
+/// one step of each kind, rather than as the second kind's wrong type.
+fn mixed_check(steps: &[CalcStep]) -> Result<()> {
+    let first_of = |iff: bool| {
+        steps
+            .iter()
+            .find(|s| (s.rel == CalcRel::Iff) == iff && s.rel != CalcRel::Eq)
+    };
+    let (Some(iff), Some(order)) = (first_of(true), first_of(false)) else {
+        return Ok(());
+    };
+    Err(Diagnostic::error(
+        "E-CALC-RELATION",
+        "`↔` can't be mixed with `<`, `<=`, `>` or `>=` in a `calc` chain",
+    )
+    .with_label(iff.rel_span, "a `↔` step, between propositions")
+    .with_label(order.rel_span, "an order step, between numbers")
+    .with_note("one chain is either about propositions or about numbers; `=` steps go with either"))
+}
+
 /// A step's proposition `end rel next`.
 fn relation(cx: &Ctx, rel: Rel, ty: &Rc<Term>, a: Term, b: Term) -> Result<Term> {
     Ok(match rel {
         Rel::Eq => Term::Eq(Some(ty.clone()), Rc::new(a), Rc::new(b)),
         Rel::Le => ordering(cx, Builtin::LessEq, a, b)?,
         Rel::Lt => ordering(cx, Builtin::LessThan, a, b)?,
+        Rel::Iff => iff(cx, a, b)?,
     })
+}
+
+/// `a ↔ b`.
+fn iff(cx: &Ctx, a: Term, b: Term) -> Result<Term> {
+    let iff = builtin_data(cx, Builtin::Iff)?;
+    Ok(Term::Data(iff, vec![Rc::new(a), Rc::new(b)]))
 }
 
 fn ordering(cx: &Ctx, which: Builtin, a: Term, b: Term) -> Result<Term> {
@@ -311,6 +351,35 @@ fn by_computation(cx: &mut Ctx, step: &CalcStep, prop: &Value, line: &str) -> Re
     Err(error.with_note("a step without `:=` must hold by computation alone"))
 }
 
+/// A `↔` step with no proof: it holds by computation when its two sides
+/// compute to the same proposition, and is then `Iff.refl`.
+fn iff_by_computation(
+    cx: &mut Ctx,
+    step: &CalcStep,
+    before: &Term,
+    after: &Term,
+    line: &str,
+) -> Result<Term> {
+    let (a, b) = (cx.eval(before)?, cx.eval(after)?);
+    if cx.unify(&a, &b)? {
+        let refl = Term::Def(builtin_def(cx, Builtin::IffRefl)?);
+        return Ok(Term::app(refl, before.clone()));
+    }
+    Err(Diagnostic::error(
+        "E-CALC-STEP",
+        "this step has no proof, and `byComputing` doesn't prove it",
+    )
+    .with_label(step.span, format!("`{line}` doesn't hold by computation"))
+    .with_note(format!(
+        "its sides compute to `{}` and `{}`",
+        cx.show_side(&a),
+        cx.show_side(&b)
+    ))
+    .with_note(
+        "a `↔` step without `:=` holds only when both sides compute to the same proposition",
+    ))
+}
+
 /// `Nat.leq x y = True`, which is what `x <= y` computes to (and `a < b`,
 /// with `Succ a` for `x`): its `x` and `y`.
 fn order_sides(cx: &Ctx, value: &Value) -> Option<(Value, Value)> {
@@ -336,8 +405,8 @@ fn order_sides(cx: &Ctx, value: &Value) -> Option<(Value, Value)> {
     Some((x.clone(), y.clone()))
 }
 
-/// A proposition read as `a = b`, `a <= b` or `a < b` (`Succ a <= b` is read
-/// as `a < b`).
+/// A proposition read as `a = b`, `a <= b`, `a < b` or `a ↔ b` (`Succ a <=
+/// b` is read as `a < b`).
 fn reading(cx: &Ctx, prop: &Value) -> Option<(Rel, Value, Value)> {
     let prop = force(&cx.g(), prop.clone()).ok()?;
     if let Some((x, y)) = order_sides(cx, &prop) {
@@ -350,6 +419,11 @@ fn reading(cx: &Ctx, prop: &Value) -> Option<(Rel, Value, Value)> {
     }
     match prop {
         Value::Eq(_, a, b) => Some((Rel::Eq, (*a).clone(), (*b).clone())),
+        Value::Data(d, args)
+            if args.len() == 2 && cx.g().env.registry().is_data(Builtin::Iff, d) =>
+        {
+            Some((Rel::Iff, args[0].clone(), args[1].clone()))
+        }
         _ => None,
     }
 }
@@ -373,12 +447,16 @@ fn relation_error(cx: &Ctx, step: &CalcStep, rel: Rel, ty: &Value) -> Diagnostic
     .with_label(
         step.rel_span,
         format!(
-            "`{}` steps are on `Nat`, but this chain is on `{}`",
+            "`{}` steps are on `{}`, but this chain is on `{}`",
             rel.symbol(),
+            if rel == Rel::Iff { "Prop" } else { "Nat" },
             cx.show(ty)
         ),
     )
-    .with_note("a chain of `=` steps works at any type; `<=` and `<` only on `Nat` for now")
+    .with_note(
+        "a chain of `=` steps works at any type; `<=` and `<` only on `Nat` for now, and `↔` \
+         between propositions",
+    )
 }
 
 /// The step being added to the chain.
@@ -403,7 +481,9 @@ struct Step {
 /// | `<`, `<=` | `<` | `Nat.leTrans (Succ a) b c p q` |
 /// | `<=`, `<` | `<` | `Nat.leTrans (Succ a) (Succ b) c p q` |
 /// | `<`, `<` | `<` | `Nat.lessTrans a b c p q` |
+/// | `↔`, `↔` | `↔` | `Iff.trans p q` |
 ///
+/// (`R` is an order or `↔`; [`mixed_check`] keeps `↔` and orders apart.)
 /// `a < b` is `Succ a <= b` and `Succ a <= Succ b` computes to `a <= b`, so
 /// the proofs fit the lemmas by conversion and the table needs no new lemma.
 fn combine(cx: &mut Ctx, start: &Term, ty_term: &Rc<Term>, acc: Link, step: Step) -> Result<Link> {
@@ -454,6 +534,17 @@ fn combine(cx: &mut Ctx, start: &Term, ty_term: &Rc<Term>, acc: Link, step: Step
                 ),
             )
         }
+        (Rel::Iff, Rel::Iff) => {
+            let mut trans = Term::Def(builtin_def(cx, Builtin::IffTrans)?);
+            for end in [&a, &b, &c] {
+                trans = Term::app_icit(trans, end.clone(), Icit::Implicit);
+            }
+            let trans = Term::app(Term::app(trans, acc.proof.clone()), step.proof.clone());
+            (Rel::Iff, trans)
+        }
+        (Rel::Iff, _) | (_, Rel::Iff) => {
+            unreachable!("`mixed_check` refuses a chain mixing `↔` with orders")
+        }
         (r1, r2) => {
             let (nat_data, succ) = builtin_ctor(cx, Builtin::Succ)?;
             let succ_of = |t: &Term| Term::ctor(nat_data, succ, vec![t.clone()]);
@@ -480,12 +571,13 @@ fn combine(cx: &mut Ctx, start: &Term, ty_term: &Rc<Term>, acc: Link, step: Step
     })
 }
 
-/// `x rel y` for an order, as the body of a `J` motive.
+/// `x rel y` for an order or `↔`, as the body of a `J` motive.
 fn ordering_of(cx: &Ctx, rel: Rel, x: Term, y: Term) -> Result<Term> {
     match rel {
         Rel::Le => ordering(cx, Builtin::LessEq, x, y),
         Rel::Lt => ordering(cx, Builtin::LessThan, x, y),
-        Rel::Eq => unreachable!("only orders go through a `J` motive"),
+        Rel::Iff => iff(cx, x, y),
+        Rel::Eq => unreachable!("only orders and `↔` go through a `J` motive"),
     }
 }
 

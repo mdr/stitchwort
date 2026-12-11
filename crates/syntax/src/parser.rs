@@ -3610,20 +3610,20 @@ impl<'t> Parser<'t> {
             let underscore = self.mark();
             self.bump();
             match self.peek() {
-                Some(Tok::Equals) => {}
                 Some(Tok::Le | Tok::Lt) => ascending = true,
                 Some(Tok::Ge | Tok::Gt) => descending = true,
+                Some(Tok::Equals | Tok::Iff) => {}
                 Some(Tok::NotEq | Tok::EqEq) => {
                     return Err(error(
                         self.here(),
-                        "a `calc` step is `=`, `<=`, `<`, `>=` or `>`: other relations can't \
-                         be chained",
+                        "a `calc` step is `=`, `<=`, `<`, `>=`, `>` or `<->`: other relations \
+                         can't be chained",
                     )
                     .into());
                 }
                 _ => {
                     return Err(self
-                        .unexpected("`=`, `<=`, `<`, `>=` or `>` after `_`")
+                        .unexpected("`=`, `<=`, `<`, `>=`, `>` or `<->` after `_`")
                         .into());
                 }
             }

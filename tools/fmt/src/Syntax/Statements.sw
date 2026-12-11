@@ -382,13 +382,13 @@ def calcRecord (more: Nat) (self: Goal → {Parse Item} Expr) (modes: Modes) (in
   let proof := calcProof self modes colonEq
   calcSteps more self modes indent (Some at) [{ underscore, relation, operand, proof }, ..found] ascending descending
 
---| Whether a relation goes up (`<`, `<=`) or down (`>`, `>=`).
+--| Whether a relation goes up (`<`, `<=`) or down (`>`, `>=`); `=` and `<->` go neither way.
 def stepSign (modes: Modes): Option Tok → {Parse Item} (Bool, Bool)
-  | Some Equals => (False, False)
+  | Some Equals | Some IffArrow => (False, False)
   | Some Le | Some Lt => (True, False)
   | Some Ge | Some Gt => (False, True)
   | Some NotEq | Some EqEq => fatal calcRelations
-  | _ => modes.fail "`=`, `<=`, `<`, `>=` or `>` after `_`"
+  | _ => modes.fail "`=`, `<=`, `<`, `>=`, `>` or `<->` after `_`"
 
 def calcProof (self: Goal → {Parse Item} Expr) (modes: Modes) (colonEq: Bool): {Parse Item} Option (Comments, Expr) :=
   if colonEq then
@@ -397,7 +397,7 @@ def calcProof (self: Goal → {Parse Item} Expr) (modes: Modes) (colonEq: Bool):
     Some (colonEqKeyword, proof)
   else None
 
-def calcRelations: Text := "a `calc` step is `=`, `<=`, `<`, `>=` or `>`: other relations can't be chained"
+def calcRelations: Text := "a `calc` step is `=`, `<=`, `<`, `>=`, `>` or `<->`: other relations can't be chained"
 
 -- `rewrite` and `cases`.
 

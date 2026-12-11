@@ -467,16 +467,30 @@ pub struct RewriteRule {
     pub span: Span,
 }
 
-/// One line of a `calc`: `_ R rhs := proof`. `R` is `=`, `<=` or `<` (as a
-/// [`BinOp`]); without a proof the step is closed by computation.
+/// One line of a `calc`: `_ R rhs := proof`. Without a proof the step is
+/// closed by computation.
 #[derive(Clone, Debug)]
 pub struct CalcStep {
-    pub rel: BinOp,
+    pub rel: CalcRel,
     pub rel_span: Span,
     pub rhs: Expr,
     pub proof: Option<Expr>,
     /// From the `_` to the end of the line's proof or expression.
     pub span: Span,
+}
+
+/// A `calc` step's relation. `>` and `>=` are read as `<` and `<=` with the
+/// chain reversed ([`crate::lower`]), so they have no variants of their own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CalcRel {
+    /// `=`, at any type.
+    Eq,
+    /// `<=`, on `Nat`.
+    Le,
+    /// `<`, on `Nat`.
+    Lt,
+    /// `<->` (or `↔`), between propositions.
+    Iff,
 }
 
 /// A local `def` or `theorem`, lowered as at top level: a

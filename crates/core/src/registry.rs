@@ -254,6 +254,8 @@ builtins! {
     EqTrans = "Eq.trans": Def => "[a] [x] [y] [z] p q",
     LeTrans = "Nat.leTrans": Def => "a b c h1 h2",
     LessTrans = "Nat.lessTrans": Def => "m n p h1 h2",
+    IffRefl = "Iff.refl": Def => "p",
+    IffTrans = "Iff.trans": Def => "[p] [q] [r] h k",
     // What `decreasing` generates refers to these (crates/elab/src/decreasing.rs)
     VoidAbsurd = "Void.absurd": Def => "[a] v",
     VoidImpossible = "Void.impossible": Def => "[p] v",

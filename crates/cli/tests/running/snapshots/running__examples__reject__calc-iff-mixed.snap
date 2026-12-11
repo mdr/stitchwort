@@ -1,0 +1,16 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CALC-RELATION] Error: `↔` can't be mixed with `<`, `<=`, `>` or `>=` in a `calc` chain
+   ╭─[ reject/calc-iff-mixed.sw:5:5 ]
+   │
+ 5 │   _ ↔ (a < b) := h1
+   │     ┬  
+   │     ╰── a `↔` step, between propositions
+ 6 │   _ < 3 := h2
+   │     ┬  
+   │     ╰── an order step, between numbers
+   │ 
+   │ Note: one chain is either about propositions or about numbers; `=` steps go with either
+───╯
