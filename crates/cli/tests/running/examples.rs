@@ -272,6 +272,66 @@ fn panic_text(payload: &(dyn std::any::Any + Send)) -> String {
         .unwrap_or_else(|| "(a panic with no message)".to_string())
 }
 
+/// `output` with the line and column numbers of the standard library's
+/// frames masked, so that a snapshot quoting `std/List/Toolkit.sw` doesn't
+/// change with each edit of that file (SW-6469). A frame is one whose header
+/// names a file under a capitalised std folder (`std/List/…`; a project's own
+/// `std/src/…` keeps its numbers); the masked numbers are the header's
+/// `:line:column` and the gutter's line numbers in that frame. The gutter's
+/// width still follows the largest real line number.
+fn mask_std_lines(output: &str) -> String {
+    let mut in_std = false;
+    let mut lines = Vec::new();
+    for line in output.lines() {
+        if let Some(header) = std_header(line) {
+            in_std = true;
+            lines.push(header);
+        } else if line.contains("╭─[") || line.contains("├─[") || line.contains('╯') {
+            in_std = false;
+            lines.push(line.to_string());
+        } else if let (true, Some(masked)) = (in_std, mask_gutter(line)) {
+            lines.push(masked);
+        } else {
+            lines.push(line.to_string());
+        }
+    }
+    let mut masked = lines.join("\n");
+    if output.ends_with('\n') {
+        masked.push('\n');
+    }
+    masked
+}
+
+/// `line` as a frame header of a std file with its `:line:column` masked.
+fn std_header(line: &str) -> Option<String> {
+    let at = line.find("─[ std/")?;
+    let (before, after) = line.split_at(at + "─[ ".len());
+    let (file, _) = after.split_once(".sw:")?;
+    let after_std = file.strip_prefix("std/")?;
+    if !after_std.starts_with(|c: char| c.is_ascii_uppercase())
+        || !before.trim_start().starts_with(['╭', '├'])
+    {
+        return None;
+    }
+    Some(format!("{before}{file}.sw:_:_ ]"))
+}
+
+/// A gutter line `  996 │ …` with its number replaced by `_`, keeping its width.
+fn mask_gutter(line: &str) -> Option<String> {
+    let indent = line.len() - line.trim_start().len();
+    let rest = &line[indent..];
+    let digits = rest.len() - rest.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+    if digits == 0 || !rest[digits..].starts_with(" │") && !rest[digits..].starts_with(" ┆") {
+        return None;
+    }
+    Some(format!(
+        "{}{:>digits$}{}",
+        &line[..indent],
+        "_",
+        &rest[digits..]
+    ))
+}
+
 fn snapshot_name(example: &Example) -> String {
     example.name.trim_end_matches(".sw").replace('/', "__")
 }
@@ -789,6 +849,7 @@ fn rejected_projects_fail_for_the_expected_reason() {
                         diagnostics.iter().any(|d| d.code == expected),
                         "projects/reject/{name} was rejected, but not with {expected}:\n\n{output}"
                     );
+                    let output = mask_std_lines(&output);
                     insta::assert_snapshot!(format!("projects__reject__{name}"), output);
                 }
             }
@@ -977,6 +1038,7 @@ fn assert_rejected_with(session: &mut Session, example: &Example, names_checked:
             if names_checked {
                 assert_no_compiler_names(&example.name, &output);
             }
+            let output = mask_std_lines(&output);
             insta::assert_snapshot!(snapshot_name(example), output);
         }
     }

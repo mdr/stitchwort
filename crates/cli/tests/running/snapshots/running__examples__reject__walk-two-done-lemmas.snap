@@ -9,9 +9,9 @@ expression: output
     │   ────┬────  
     │       ╰────── a second one
     │
-    ├─[ std/Parse/Gives.sw:78:3 ]
+    ├─[ std/Parse/Gives.sw:_:_ ]
     │
- 78 │ @[walk.done]
+  _ │ @[walk.done]
     │   ────┬────  
     │       ╰────── the first
     │ 
