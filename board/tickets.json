@@ -31814,7 +31814,7 @@
     {
       "id": 5279,
       "title": "lint --fix's convertible comparison can't decide if <stuck Bool> then … else match <call> with … (SW-5248 review p5 e1, p1 a1): correct fixes of this shape are refused since SW-5263; extend the comparison",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5279",
       "labels": [
@@ -31822,10 +31822,12 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5263 (Opus, 30 Nov 2026).\n\nLane started 17:46 11 Dec on Opus, with SW-6549 (both conv_open_bodies limits). Expected: 45 min.",
+      "body": "From SW-5263 (Opus, 30 Nov 2026).\n\nLane started 17:46 11 Dec on Opus, with SW-6549 (both conv_open_bodies limits). Expected: 45 min.\n\nMerged 11 Dec (with SW-5279/SW-6549): value.rs walk_open hands back a leaf with a case inside; conv_open_bodies re-walks without opening and compares such leaves by congruence (app: same head by conv, args pairwise; lam: bodies under a fresh var). Only reached from term_diff (the fix trial), not the kernel (orchestrator checked callers). 9-case test: 2 right rewrites accepted, 7 wrong refused. Model result: Opus, worked, 12 min (est. 45).",
       "created": "2026-11-30",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "7d427d7d0"
+      ]
     },
     {
       "id": 5280,
@@ -52653,7 +52655,7 @@
     {
       "id": 6549,
       "title": "lint --fix's convertible comparison refuses a correct fix to a match nested in a call's argument (e.g. option-map inside go (match pick s k with …)), top-level or local: conv_open_bodies limit (SW-5263 review F12 a1); extend the comparison",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -52661,10 +52663,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5280 (11 Dec 2026); sibling of SW-5279 (the if-then-match shape). Repro sources in the SW-5280 report.",
+      "body": "From SW-5280 (11 Dec 2026); sibling of SW-5279 (the if-then-match shape). Repro sources in the SW-5280 report.\n\nMerged 11 Dec (with SW-5279/SW-6549): value.rs walk_open hands back a leaf with a case inside; conv_open_bodies re-walks without opening and compares such leaves by congruence (app: same head by conv, args pairwise; lam: bodies under a fresh var). Only reached from term_diff (the fix trial), not the kernel (orchestrator checked callers). 9-case test: 2 right rewrites accepted, 7 wrong refused. Model result: Opus, worked, 12 min (est. 45).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "7d427d7d0"
+      ]
     }
   ]
 }
