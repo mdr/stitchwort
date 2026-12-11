@@ -51649,7 +51649,7 @@
     {
       "id": 6497,
       "title": "tools/fmt check --no-cache red (Overmind cycle 7, 0bd8ee6a6): [E-REFL] byComputing can't prove patternLinksBlank's prepend argument (tools/fmt/src/Syntax/FollowsFormsPatterns.sw:167, '_blank (_walk [link, ..rest])' vs 'prepend (…) (_blank (_walk rest))': blankedListAlike's implicit key functions not instantiated before byComputing); 83 dependents. Last pass ef76ccde1 (6 Dec; fmt-check skipped at the cap since). Suspect SW-6466 (unknown vs waiting placeholder now waits) or SW-6449; Overmind testing reverts",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -51657,10 +51657,12 @@
         "impact:high"
       ],
       "epic": "parser-proofs",
-      "body": "Cause SW-6466 (Overmind: reverting e9a2f2871+232f9203d makes the namespace check clean). Reverted on main 64de3dade; SW-6466 back to backlog for an Opus redo.",
+      "body": "Cause SW-6466 (Overmind: reverting e9a2f2871+232f9203d makes the namespace check clean). Reverted on main 64de3dade; SW-6466 back to backlog for an Opus redo.\n\nConfirmed both ways by Overmind at 0bd8ee6a6: with SW-6466 reverted the whole tools/fmt (150 namespaces) checks clean; without, E-REFL in patternLinksBlank reproduces. Fixed by the revert 64de3dade; the redo is SW-6466.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "64de3dade"
+      ]
     },
     {
       "id": 6498,
