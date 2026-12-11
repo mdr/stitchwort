@@ -314,6 +314,51 @@ impl Elaborator {
             .flatten()
     }
 
+    /// Whether a saturated call of `id` with `n` arguments has a result whose
+    /// type cannot contain an array: no `Array` anywhere in it (through the
+    /// fields of the data types it names), no type variable that could stand
+    /// for one, no function type (a closure may capture one). Such a result
+    /// holds nothing of the arguments, so passing a value to the call is a
+    /// read, as `getOr` is: `let r := f game; game.say r` changes `game`'s
+    /// array in place when `f` returns a `Nat` (SW-6562).
+    fn result_holds_nothing(&self, id: DefId, n: usize) -> bool {
+        let mut ty = self.kernel.def(id).ty().strip_loc();
+        for _ in 0..n {
+            let Term::Pi(_, _, _, cod, _) = ty else {
+                return false;
+            };
+            ty = cod.strip_loc();
+        }
+        let registry = self.kernel.env.registry();
+        let mut seen: HashSet<DataId> = HashSet::default();
+        // The bool: inside a field type, where a variable is a parameter of
+        // the data type, standing for an argument already checked.
+        let mut work: Vec<(&Term, bool)> = vec![(ty, false)];
+        while let Some((t, in_field)) = work.pop() {
+            match t.strip_loc() {
+                Term::Sort(_) | Term::Nat(_) | Term::Chars(_) => {}
+                Term::Var(_) if in_field => {}
+                Term::Data(d, args) => {
+                    if registry.is_data(Builtin::Array, *d) {
+                        return false;
+                    }
+                    work.extend(args.iter().map(|a| (&**a, in_field)));
+                    if seen.insert(*d) {
+                        for ctor in self.kernel.env.data(*d).ctors() {
+                            let kept = ctor.fields.iter().zip(&ctor.field_erased);
+                            work.extend(
+                                kept.filter(|(_, erased)| !**erased)
+                                    .map(|((_, f), _)| (f, true)),
+                            );
+                        }
+                    }
+                }
+                _ => return false,
+            }
+        }
+        true
+    }
+
     /// Whether `id` builds a new array: `Array.replicate`, or a change.
     fn fresh_native(&self, id: DefId) -> bool {
         let r = self.kernel.env.registry();
@@ -822,6 +867,8 @@ impl An<'_> {
                                     Kind::Change
                                 } else if let Some(j) = self.projection_field(*id) {
                                     Kind::Field(j)
+                                } else if self.e.result_holds_nothing(*id, args.len()) {
+                                    Kind::Borrow
                                 } else {
                                     Kind::Plain
                                 };
@@ -1572,6 +1619,10 @@ impl An<'_> {
                         let def = g.def(*id);
                         if args.len() < def.arity() {
                             return Err((Reason::NotOwned, None));
+                        }
+                        // No array can be in the result (SW-6562).
+                        if self.e.result_holds_nothing(*id, args.len()) {
+                            return Ok(Vec::new());
                         }
                         // A field read with a dot, `table.cells`: held by
                         // the record as a projection is, but never taken

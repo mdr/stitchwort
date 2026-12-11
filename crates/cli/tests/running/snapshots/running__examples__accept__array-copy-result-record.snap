@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-ARRAY-COPY] Warning: this call of `Game.say` copies the array it changes: it is used again afterwards
+    ╭─[ accept/array-copy-result-record.sw:15:59 ]
+    │
+ 15 │ def sayKept (game: Game): Game := (let kept := game.same; game.say kept.turn)
+    │                                                ──┬─       ─────────┬────────  
+    │                                                  ╰──────────────────────────── used here too, and still held
+    │                                                                    │          
+    │                                                                    ╰────────── copies the whole array, O(size)
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯
