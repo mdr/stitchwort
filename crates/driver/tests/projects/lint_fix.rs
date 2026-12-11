@@ -850,6 +850,83 @@ fn the_convertible_trial_checks_a_rewrite_inside_a_local_function() {
     })
 }
 
+const MATCH_SHAPES: &str = "\
+namespace Shapes
+
+import Std (Bool, List, Nat, Option)
+
+def pick (o: Option Nat) (k: Nat): Option Nat := if k == 0 then None else o
+
+def afterIf (xs: List Nat) (s: Option Nat) (k: Nat): Option Nat :=
+  if xs.isEmpty then None else match pick s k with | Some v => Some (v + 1) | None => None
+
+def inArgument (xs: List Nat) (s: Option Nat) (k: Nat): Option Nat :=
+  def go (ys: List Nat) (o: Option Nat): Option Nat :=
+    match ys with
+      | [] => o
+      | [_, ..rest] => go rest (match pick o k with | Some v => Some (v + k) | None => None)
+  go xs s
+";
+
+/// Two shapes of `match` on a call that the trial compares: one after an
+/// `if` on a call (`xs.isEmpty`, SW-5279), and one in an argument of a
+/// call (`go (match …)` in a recursive local function, SW-6549). The right
+/// rewrite of each is accepted and a wrong one refused.
+#[test]
+fn the_convertible_trial_reads_a_match_after_an_if_or_in_an_argument() {
+    run(|| {
+        let after_if = "match pick s k with | Some v => Some (v + 1) | None => None";
+        let in_argument = "match pick o k with | Some v => Some (v + k) | None => None";
+        let cases: [(&'static str, &'static str, bool); 9] = [
+            (after_if, "(pick s k).map (v => v + 1)", true),
+            (in_argument, "(pick o k).map (v => v + k)", true),
+            // `Some (f v)` against `map g`.
+            (after_if, "(pick s k).map (v => v + 2)", false),
+            (in_argument, "(pick o k).map (v => v + 1)", false),
+            // The results of the arms exchanged.
+            (
+                after_if,
+                "match pick s k with | Some v => None | None => Some 1",
+                false,
+            ),
+            (
+                in_argument,
+                "match pick o k with | Some v => None | None => Some k",
+                false,
+            ),
+            // Another scrutinee.
+            (after_if, "(pick s 1).map (v => v + 1)", false),
+            (in_argument, "o.map (v => v + k)", false),
+            // Another result of the `if`.
+            (
+                "if xs.isEmpty then None else match",
+                "if xs.isEmpty then Some 0 else match",
+                false,
+            ),
+        ];
+        let mut wrong = Vec::new();
+        for (from, to, ok) in cases {
+            let mut live = project(&[("src/shapes.sw", MATCH_SHAPES)], CONFIG);
+            let find = rewrite(
+                "test-convertible",
+                FixClass::Convertible,
+                "src/shapes.sw",
+                from,
+                to,
+            );
+            let report = lint_fix::fix_with(&mut live, Selection::Unasked, &find).expect("fixed");
+            let accepted = report.applied.len() == 1 && report.refused.is_empty();
+            let refused = report.applied.is_empty()
+                && report.refused.len() == 1
+                && live.text("src/shapes.sw") == Some(MATCH_SHAPES);
+            if (ok && !accepted) || (!ok && !refused) {
+                wrong.push(format!("{to}: {report:?}"));
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    })
+}
+
 /// A user-written declaration named under another (the method
 /// `Crate.bump` under the type `Crate`) isn't generated from it: a wrong
 /// rewrite of it is refused even when its owner is accepted in the same
