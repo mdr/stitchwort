@@ -53,7 +53,7 @@ theorem guardHolds [p: Prop] [a: Type]: ∀ (d: Decidable p) => p → ∀ (x y: 
 --| (`weight.unfold`, with the guard `d < m` discharged for each d of the run).
 theorem weightBelow ∀ (j: Nat): copiesWeight (Succ (Succ j)) = 1 - divisorWeights copiesWeight (Succ (Succ j)) j :=
   let guarded: Nat → Int := d =>
-    if h: d < Succ (Succ j) then (if Nat.divides d (Succ (Succ j)) then copiesWeight d else 0) else 0
+    if d < Succ (Succ j) then (if Nat.divides d (Succ (Succ j)) then copiesWeight d else 0) else 0
   let plain: Nat → Int := d => if Nat.divides d (Succ (Succ j)) then copiesWeight d else 0
   calc copiesWeight (Succ (Succ j))
     _ = 1 - List.sumBy (List.rangeFrom (j + 1 - 1) 2) guarded := copiesWeight.unfold (Succ (Succ j))

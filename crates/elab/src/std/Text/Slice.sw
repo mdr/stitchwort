@@ -41,7 +41,7 @@ theorem Text.lengthSlice ∀ (text: Text) (from to: Nat)
   List.lengthTake
     (text.toList.drop from)
     (to - from)
-    (if ordered: from ≤ to then arithmetic [List.lengthDrop text.toList from (arithmetic)] else arithmetic)
+    (if from ≤ to then arithmetic [List.lengthDrop text.toList from (arithmetic)] else arithmetic)
 
 --| Two slices that meet join into one: the lexer's theorem in miniature,
 --| since tokens cut at increasing positions and joined give back the text.

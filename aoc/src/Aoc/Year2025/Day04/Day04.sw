@@ -99,4 +99,4 @@ def settleRows (rows: Vec (Vec Cell w) h): Vec (Vec Cell w) h
     decreasing countRolls rows
 :=
   let next := roundRows rows
-  if fewer: countRolls next < countRolls rows then settleRows next else rows
+  if countRolls next < countRolls rows then settleRows next else rows

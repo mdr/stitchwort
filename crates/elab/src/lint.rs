@@ -5020,22 +5020,22 @@ fn if_name_unused_diagnostic(name: &str, arithmetic: bool, span: Span) -> Diagno
             span,
             format!("`{name}` is only listed in `arithmetic [...]`"),
         )
-        .with_note(
+        .with_note(format!(
             "the branches have the condition in scope without a name, and `arithmetic` reads \
-             every fact in scope, so listing it adds nothing. The quick fix drops `h:` and the \
-             listed name; it changes the proof terms, so `stitchwort lint --fix=if-name-unused` \
-             applies it, and only where the check afterwards is clean",
-        )
+             every fact in scope, so listing it adds nothing. The quick fix drops `{name}:` and \
+             the listed `{name}`; it changes the proof terms, so `stitchwort lint \
+             --fix=if-name-unused` applies it, and only where the check afterwards is clean"
+        ))
     } else {
         Diagnostic::hint(
             IF_NAME_UNUSED,
             format!("drop the name `{name}`: nothing uses it"),
         )
         .with_label(span, format!("`{name}` isn't mentioned in either branch"))
-        .with_note(
+        .with_note(format!(
             "`if cond then … else …` puts the same condition in scope for `arithmetic` and \
-             `auto` unnamed; the quick fix drops `h:`",
-        )
+             `auto` unnamed; the quick fix drops `{name}:`"
+        ))
     }
 }
 

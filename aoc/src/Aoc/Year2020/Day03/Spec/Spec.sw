@@ -12,8 +12,8 @@ import Std (List, Nat, Option)
 def repeatingAt (pattern: List Square) (column: Nat): Option Square
     decreasing column
 :=
-  if within: column < pattern.length then pattern.get column
-  else if nonEmpty: pattern.length ≠ 0 then repeatingAt pattern (column - pattern.length)
+  if column < pattern.length then pattern.get column
+  else if pattern.length ≠ 0 then repeatingAt pattern (column - pattern.length)
   else None
 
 --| The square at `position` of the repeating map; none past the bottom.

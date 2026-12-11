@@ -95,7 +95,7 @@ def Cave.tiles (cave: Cave): RiskMap :=
 
 --| The full cave; a cave with no levels has no tiles.
 def Cave.tiled (cave: Cave): RiskMap :=
-  if tall: cave.height != 0 then if wide: cave.width != 0 then cave.tiles else cave.risks else cave.risks
+  if cave.height != 0 then if cave.width != 0 then cave.tiles else cave.risks else cave.risks
 
 def solvePart1 (cave: Cave): Nat := cave.risks.lowestRisk
 

@@ -164,12 +164,12 @@ theorem Nat.halfRootTriangleLe ∀ (n root k: Nat)
     (below: root * root ≤ 8 * n + 1)
     (halved: k * 2 ≤ root - 1):
     k * k + k ≤ 2 * n :=
-  if some: 1 ≤ root then
-    let squared := Nat.squareMono (2 * k + 1) root (arithmetic [halved, some])
+  if 1 ≤ root then
+    let squared := Nat.squareMono (2 * k + 1) root (arithmetic [halved])
     let expanded: (2 * k + 1) * (2 * k + 1) = 4 * (k * k) + 4 * k + 1 := algebra []
     arithmetic [squared, expanded, below]
   else
-    let none: k = 0 := arithmetic [halved, some]
+    let none: k = 0 := arithmetic [halved]
     rewrite none then arithmetic []
 
 --| The triangle root's triangle number is at most `n`, doubled:

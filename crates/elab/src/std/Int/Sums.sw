@@ -44,14 +44,14 @@ theorem Int.withinReach ∀ (points: List a) (position: a → Int) (low high v: 
     low - (limit / points.length).toInt ≤ v ∧ v ≤ high + (limit / points.length).toInt :=
   let enough := Nat.ltMulDivSucc limit points.length nonempty
   let left: low - (limit / points.length).toInt ≤ v :=
-    if far: v < low - (limit / points.length).toInt then
+    if v < low - (limit / points.length).toInt then
       let total := List.sumByAtLeast points (p => (position p - v).natAbs) (limit / points.length + 1) (p member =>
         let (above, _) := inRange p member
         arithmetic)
       (arithmetic: Void).impossible
     else arithmetic
   let right: v ≤ high + (limit / points.length).toInt :=
-    if far: high + (limit / points.length).toInt < v then
+    if high + (limit / points.length).toInt < v then
       let total := List.sumByAtLeast points (p => (position p - v).natAbs) (limit / points.length + 1) (p member =>
         let (_, below) := inRange p member
         arithmetic)

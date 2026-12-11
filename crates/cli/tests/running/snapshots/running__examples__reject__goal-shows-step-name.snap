@@ -3,11 +3,11 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-REFL] Error: `byComputing` can't prove this
-    ╭─[ reject/goal-shows-step-name.sw:13:11 ]
+    ╭─[ reject/goal-shows-step-name.sw:15:52 ]
     │
- 13 │   rewrite half.unfold n
-    │           ──────┬──────  
-    │                 ╰──────── `(step of half) n (n [auto decreasing: _] => half n)` and `0` aren't equal
+ 15 │ theorem halfZero ∀ (n: Nat): half n = 0 := rewrite half.unfold n
+    │                                                    ──────┬──────  
+    │                                                          ╰──────── `(step of half) n (n [auto decreasing: _] => half n)` and `0` aren't equal
     │ 
     │ Note 1: this statement is false; a counterexample:
     │           n = 2

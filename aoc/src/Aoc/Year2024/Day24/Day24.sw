@@ -107,8 +107,7 @@ def settle (values: Values) (waiting: List Gate): Values
     decreasing waiting.length
 :=
   let stillWaiting := waiting.filter (gate => ¬(gate.ready values))
-  if fewer: stillWaiting.length < waiting.length then
-    settle (fireAll values (waiting.filter (.ready values))) stillWaiting
+  if stillWaiting.length < waiting.length then settle (fireAll values (waiting.filter (.ready values))) stillWaiting
   else values
 
 def Device.wires (device: Device): List Wire :=

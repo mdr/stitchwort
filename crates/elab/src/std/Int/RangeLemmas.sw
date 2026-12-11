@@ -18,9 +18,7 @@ theorem Int.memRangeFrom ∀ (x: Int) (c: Nat) (s: Int) (h: x ∈ Int.rangeFrom 
 --| `Int.rangeFrom c s`.
 theorem Int.memRangeFromOf ∀ (x: Int) (c: Nat) (s: Int) (h: s ≤ x < s + c.toInt): x ∈ Int.rangeFrom c s := match c with
   | Zero => Void.impossible (arithmetic [h.left, h.right])
-  | Succ c =>
-    if here: x ≤ s then Inl (arithmetic [h.left, here])
-    else Inr (Int.memRangeFromOf x c (s + 1) (arithmetic [h.right, here]))
+  | Succ c => if x ≤ s then Inl (arithmetic [h.left]) else Inr (Int.memRangeFromOf x c (s + 1) (arithmetic [h.right]))
 
 --| `x ∈ Int.range a b` gives `a ≤ x < b`; for `arithmetic` and `auto`, which
 --| take a hypothesis `x ∈ a ..< b` apart into `a ≤ x` and `x < b` with it.

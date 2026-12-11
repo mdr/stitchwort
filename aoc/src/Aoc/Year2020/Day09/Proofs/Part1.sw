@@ -54,7 +54,7 @@ theorem walkSound ∀ (numbers: List Nat) (preamble answer: Nat) (front: List Na
                 (start + 1)
                 moved
                 (earlier bounds n listed =>
-                  if h: earlier < start + preamble then valid earlier (arithmetic) n listed
+                  if earlier < start + preamble then valid earlier (arithmetic) n listed
                   else
                     let same: earlier = start + preamble := arithmetic
                     let isNumber: n = number :=

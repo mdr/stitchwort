@@ -132,28 +132,28 @@ theorem Seed.letterAtCopies ∀ (seed: Seed) (before: Nat):
   let addedLength: (text.slice (seed.lengthAfter before) (seed.lengthAfter (Succ before))).length = Succ before :=
     rewrite Stream.lengthSlice text (seed.lengthAfter before) (seed.lengthAfter (Succ before)) then arithmetic [grown]
   List.extGet _ _ (within =>
-    if inside: within < Succ before then
-      let index: before + (Succ before - 1 - within) = 2 * before - within := arithmetic [inside]
+    if within < Succ before then
+      let index: before + (Succ before - 1 - within) = 2 * before - within := arithmetic
       rewrite Stream.getSlice text
             (seed.lengthAfter before)
             (seed.lengthAfter (Succ before))
             within
-            (arithmetic [grown, inside]),
-          List.getReverse (text.slice before (2 * before + 1)) within (arithmetic [sourceLength, inside]),
+            (arithmetic [grown]),
+          List.getReverse (text.slice before (2 * before + 1)) within (arithmetic [sourceLength]),
           sourceLength,
-          Stream.getSlice text before (2 * before + 1) (Succ before - 1 - within) (arithmetic [inside]),
+          Stream.getSlice text before (2 * before + 1) (Succ before - 1 - within) (arithmetic),
           Stream.fromFnAt seed.letterAt (seed.lengthAfter before + within),
           Stream.fromFnAt seed.letterAt (before + (Succ before - 1 - within)),
           index,
-          Seed.letterAtCopied seed before within (arithmetic [inside])
+          Seed.letterAtCopied seed before within (arithmetic)
     else
       let reversedLength: (text.slice before (2 * before + 1)).reverse.length = Succ before :=
         rewrite List.lengthReverse (text.slice before (2 * before + 1)) then sourceLength
       rewrite List.getPast
             (text.slice (seed.lengthAfter before) (seed.lengthAfter (Succ before)))
             within
-            (arithmetic [addedLength, inside]),
-          List.getPast (text.slice before (2 * before + 1)).reverse within (arithmetic [reversedLength, inside]))
+            (arithmetic [addedLength]),
+          List.getPast (text.slice before (2 * before + 1)).reverse within (arithmetic [reversedLength]))
 
 --| The fast lookup's letters form the text the spec describes.
 theorem Seed.letterAtExtends ∀ (seed: Seed): Extends seed (Stream.fromFn seed.letterAt) := {

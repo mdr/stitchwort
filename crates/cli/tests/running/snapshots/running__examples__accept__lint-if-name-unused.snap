@@ -18,5 +18,5 @@ expression: warnings
    │                                  ──────────────────┬─────────────────  
    │                                                    ╰─────────────────── `over` isn't mentioned in either branch
    │ 
-   │ Note: `if cond then … else …` puts the same condition in scope for `arithmetic` and `auto` unnamed; the quick fix drops `h:`
+   │ Note: `if cond then … else …` puts the same condition in scope for `arithmetic` and `auto` unnamed; the quick fix drops `over:`
 ───╯

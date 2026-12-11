@@ -146,7 +146,7 @@ theorem mirrorApart ∀ (size shift i: Nat)
   else
     let mirrorIs: mirrored size shift = size - shift := Nat.modSmall (size - shift) size arithmetic
     rewrite mirrorIs then
-      if early: i < shift then Nat.dividesSmall size (i + (size - shift)) arithmetic arithmetic
+      if i < shift then Nat.dividesSmall size (i + (size - shift)) arithmetic arithmetic
       else
         let after: shift ≠ i := same => apart same.flipped
         let regroup: i + (size - shift) = i - shift + size := arithmetic

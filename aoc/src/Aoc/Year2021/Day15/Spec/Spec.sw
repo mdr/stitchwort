@@ -61,8 +61,8 @@ def raise (level: Nat): Nat := if level == 9 then 1 else level + 1
 --| row, and each tile raises the one up or left of it by 1, so the level is
 --| the first tile's at that place, raised once per tile.
 def tiledLevelAt (cave: Cave) (position: Position): Option Nat :=
-  if tall: cave.height != 0 then
-    if wide: cave.width != 0 then
+  if cave.height != 0 then
+    if cave.width != 0 then
       if position.row < 5 * cave.height && position.column < 5 * cave.width then
         levelAt cave { row = position.row % cave.height, column = position.column % cave.width }
           |> .map (level => (position.row / cave.height + position.column / cave.width).iterate raise level)

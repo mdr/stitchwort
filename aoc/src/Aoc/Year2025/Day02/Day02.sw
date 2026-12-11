@@ -93,7 +93,7 @@ def copiesWeight (copies: Nat): Int
   let divisorWeights :=
     2 ..< copies
       |> .sumBy (divisor =>
-        if h: divisor < copies then (if divisor.divides copies then copiesWeight divisor else 0) else 0)
+        if divisor < copies then (if divisor.divides copies then copiesWeight divisor else 0) else 0)
   1 - divisorWeights
 
 --| The sum of the ids in the range whose digits are a block of the template's

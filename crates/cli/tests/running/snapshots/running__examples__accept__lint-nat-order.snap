@@ -20,6 +20,15 @@ expression: warnings
     │ 
     │ Note: `a ≤ b` is `Nat.leq a b = True` as a proposition, but a condition on it is decided by another instance, so this is not the same term and has no quick fix
 ────╯
+[L-IF-NAME-UNUSED] Hint: drop the name `h`: nothing uses it
+    ╭─[ accept/lint-nat-order.sw:13:30 ]
+    │
+ 13 │ def named (a b: Nat): Nat := if h: Nat.leq a b = True then 1 else 0
+    │                              ───────────────────┬──────────────────  
+    │                                                 ╰──────────────────── `h` isn't mentioned in either branch
+    │ 
+    │ Note: `if cond then … else …` puts the same condition in scope for `arithmetic` and `auto` unnamed; the quick fix drops `h:`
+────╯
 [L-NAT-ORDER] Hint: write the condition `Nat.leq a b = True` as `a ≤ b`
     ╭─[ accept/lint-nat-order.sw:13:36 ]
     │

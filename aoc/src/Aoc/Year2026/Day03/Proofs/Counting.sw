@@ -18,7 +18,7 @@ theorem comesBeforeOneWay ∀ (earlier later: Location)
 theorem topEdgeComesBefore ∀ (topLeft topRight: Location)
     (isTop: IsTopEdge (topRight - topLeft)):
     ComesBefore topLeft topRight :=
-  if level: topRight.y = topLeft.y then Inr (arithmetic, arithmetic) else Inl (arithmetic)
+  if topRight.y = topLeft.y then Inr (arithmetic, arithmetic) else Inl (arithmetic)
 
 --| With trees at both ends of its top edge, `completesSquare` says the
 --| whole square stands on trees: the two locations it looks up are the

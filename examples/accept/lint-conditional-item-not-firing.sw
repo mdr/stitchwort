@@ -13,6 +13,7 @@ def spreadOf (c: Bool) (xs: List Nat): List Nat := [..(if c then xs else [])]
 
 def literal (c: Bool) (a: Nat): List Nat := [a] ++ (if c then [a + 1] else [])
 
+@[allow "if-name-unused"]
 def binder (a: Nat): List Nat := [a, ..(if h: a > 0 then [a] else [])]
 
 def written (c: Bool) (a: Nat): List Nat := [a, if c => a + 1]
