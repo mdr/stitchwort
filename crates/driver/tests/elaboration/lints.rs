@@ -1170,3 +1170,13 @@ fn bool_false_prop_stays_quiet_where_the_bool_is_meant() {
         .collect();
     assert!(found.is_empty(), "{found:#?}");
 }
+
+/// `matches` gives a pure `Bool` and can't decide a proposition about
+/// nothing the pattern binds, so a definition with an effectful result or
+/// such an alternative isn't offered it (SW-6539).
+#[test]
+fn matches_stays_quiet_where_its_form_cannot_express_the_definition() {
+    let (path, text) = example("lint-matches-not-firing.sw");
+    let session = checked(&path, &text);
+    assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
+}

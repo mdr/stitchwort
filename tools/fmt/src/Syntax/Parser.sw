@@ -2481,7 +2481,6 @@ def ctorArgMinus (more: Nat) (pself: PatternGoal → {Parse Item} Pattern) (mode
     ctorArgList more pself modes name stops [argument, ..found]
 
 --| Whether the token before is an uppercase name (`found` is newest first).
-@[allow "matches"] -- the `x |> matches |` form fails with E-AUTO-NONE: the `[] =>` arm tests the other parameter, `name`
 def lastIsUpper (name: Word) (found: List Pattern): Bool := match found with
   | [] => name.text != "Quot.mk"
   | [PatternWord kind _, .._] => kind == Upper

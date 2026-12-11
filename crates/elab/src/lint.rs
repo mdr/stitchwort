@@ -928,7 +928,14 @@ fn clause_lambda_kind(e: &Elaborator, expr: &Expr) -> Option<&'static str> {
         {
             return Some(MATCH_SOME);
         }
-        if is_ctor(last_body, Builtin::False) {
+        if is_ctor(last_body, Builtin::False)
+            && !init.iter().any(|a| {
+                let patterns: Vec<&Pattern> = a.patterns.iter().collect();
+                a.body
+                    .as_ref()
+                    .is_some_and(|body| proposition_outside_patterns(&patterns, body))
+            })
+        {
             return Some(MATCHES);
         }
     }
@@ -966,7 +973,11 @@ fn definition_alts_kind(
     if is_ctor(last_body, Builtin::None) && init.iter().all(|(_, _, body)| some(*body)) {
         return Some(MATCH_SOME);
     }
-    if is_ctor(last_body, Builtin::False) {
+    if is_ctor(last_body, Builtin::False)
+        && !init.iter().any(|(pattern, _, body)| {
+            body.is_some_and(|body| proposition_outside_patterns(&[pattern], body))
+        })
+    {
         return Some(MATCHES);
     }
     None
@@ -983,6 +994,45 @@ fn result_is_prop(ty: &Expr) -> bool {
             _ => return false,
         }
     }
+}
+
+/// Whether the type `ty` of a definition ends, after its parameters, in an
+/// ability row (`{Parse Item} Bool`). `matches` gives a pure `Bool`.
+fn result_is_effectful(ty: &Expr) -> bool {
+    let mut layer = ty;
+    loop {
+        match layer {
+            Expr::Pi { cod, .. } | Expr::Arrow(_, cod) => layer = cod,
+            Expr::Bracketed(inner, _) => layer = inner,
+            Expr::Effect(..) => return true,
+            _ => return false,
+        }
+    }
+}
+
+/// Whether an alternative's result `body` is a proposition (an equation,
+/// `≠`, `<`, `≤`, `in`, `⊆`) none of whose names the alternative's
+/// `patterns` bind. The `matches` form checks its alternatives without a
+/// known `Bool` result, so such a proposition makes the whole match one, and
+/// nothing decides it (E-AUTO-NONE); one that mentions a bound name is
+/// decided alternative by alternative. As a `Bool` match it checks.
+fn proposition_outside_patterns(patterns: &[&Pattern], body: &Expr) -> bool {
+    let Expr::Binary(
+        BinOp::Eq | BinOp::Ne(_) | BinOp::Lt | BinOp::Le | BinOp::In | BinOp::Subset,
+        ..,
+    ) = strip_brackets(body)
+    else {
+        return false;
+    };
+    let mut bound = Vec::new();
+    for p in patterns {
+        crate::autobind::pattern_vars(p, &mut bound);
+    }
+    !free_names_of(body).iter().any(|r| {
+        let (Ref::Name(n) | Ref::Dot(n, ..)) = r;
+        let head = n.text.split('.').next().unwrap_or("");
+        bound.iter().any(|b| b == head)
+    })
 }
 
 fn definition_clause_diagnostic(code: &'static str, span: Span, whole: bool) -> Diagnostic {
@@ -1302,9 +1352,9 @@ impl Elaborator {
             header_len = Some(*h);
             arms.push((&patterns[*h], guard.is_some(), rhs.as_ref()));
         }
-        // `matches` checks a `Bool`: a `Prop` whose conditions it can't
-        // decide stays a `match`.
-        let prop = result_is_prop(ty);
+        // `matches` checks a pure `Bool`: a `Prop` whose conditions it can't
+        // decide, or an effectful result, stays a `match`.
+        let prop = result_is_prop(ty) || result_is_effectful(ty);
         if equations.len() == arms.len()
             && let Some(code) = definition_alts_kind(self, &arms)
             && !(prop && code == MATCHES)
