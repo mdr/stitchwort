@@ -1,5 +1,5 @@
 {
-  "next": 6614,
+  "next": 6615,
   "tickets": [
     {
       "id": 47,
@@ -53461,7 +53461,7 @@
         "impact:medium"
       ],
       "epic": "aoc-common",
-      "body": "From the AoC 2018 session's 2026 Day09 profile (11 Dec 2026): 36% of part 1 in List.lengthOnto from Grid.contains.\n\nSW-6601 finding 3: Grid.contains and Grid.width are O(width) per call, Grid.at O(row + column); ~0.3 s of day 9 part 1's set-up; O4+O5 (rows as arrays) measured as part of 5.3x.",
+      "body": "From the AoC 2018 session's 2026 Day09 profile (11 Dec 2026): 36% of part 1 in List.lengthOnto from Grid.contains.\n\nSW-6601 finding 3: Grid.contains and Grid.width are O(width) per call, Grid.at O(row + column); ~0.3 s of day 9 part 1's set-up; O4+O5 (rows as arrays) measured as part of 5.3x.\n\nD4051: constant-time grid reads go into the array solver design (SW-6614); can still land first on its own if the design says so.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
@@ -53559,7 +53559,7 @@
     {
       "id": 6600,
       "title": "Constraint solver: ConstraintProblem.store (aoc/src/Aoc/Common/Constraints.sw:173) already calls problem.values on every variable to count sizes; store that table (Map) instead of the function, so every problem reads its domains once (2026 Day09 spent 73.5% re-running values); carry Store.WellFormed proofs over by the equality lemma; then store.values may get a derived .time",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -53567,7 +53567,7 @@
         "impact:medium"
       ],
       "epic": "aoc-common",
-      "body": "From the SW-6593 memoising note (11 Dec 2026), finding 1. Year2026 days are the AoC session's: don't edit them; check a 2020/older day using the solver.\n\nFolded into SW-6601 as one option to measure (11 Dec).\n\nSW-6601 measured it (O2): part 1 1.08x, reading-order search 1.33x, pockets (main's solvePart2) 6.1x; patch sketch in dev/prototypes/SW-6601-solver/common-o2-o3-o7.patch.",
+      "body": "From the SW-6593 memoising note (11 Dec 2026), finding 1. Year2026 days are the AoC session's: don't edit them; check a 2020/older day using the solver.\n\nFolded into SW-6601 as one option to measure (11 Dec).\n\nSW-6601 measured it (O2): part 1 1.08x, reading-order search 1.33x, pockets (main's solvePart2) 6.1x; patch sketch in dev/prototypes/SW-6601-solver/common-o2-o3-o7.patch.\n\nSuperseded by D4051 (array solver, SW-6614): the interim change would be replaced; not built.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
@@ -53713,7 +53713,7 @@
         "impact:medium"
       ],
       "epic": "aoc-common",
-      "body": "From docs/reviews/SW-6601-solver-speed.md; patch sketch dev/prototypes/SW-6601-solver/common-o2-o3-o7.patch.",
+      "body": "From docs/reviews/SW-6601-solver-speed.md; patch sketch dev/prototypes/SW-6601-solver/common-o2-o3-o7.patch.\n\nFolded into SW-6614 (D4051): O3 goes into the array solver.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
@@ -53721,7 +53721,7 @@
     {
       "id": 6610,
       "title": "Constraint solver O7: Store.value as a single domains lookup instead of count then candidates (~4 tree lookups per call); day 9 reading-order search 16.86 → 13.07 s user (1.29x), pockets 1.30x",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -53729,7 +53729,7 @@
         "impact:medium"
       ],
       "epic": "aoc-common",
-      "body": "From docs/reviews/SW-6601-solver-speed.md (the AoC session's suggestion); patch sketch dev/prototypes/SW-6601-solver/common-o2-o3-o7.patch.",
+      "body": "From docs/reviews/SW-6601-solver-speed.md (the AoC session's suggestion); patch sketch dev/prototypes/SW-6601-solver/common-o2-o3-o7.patch.\n\nSuperseded by D4051 (array solver, SW-6614): the interim change would be replaced; not built.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
@@ -53778,6 +53778,22 @@
       ],
       "epic": "std-library",
       "body": "From docs/proposals/memoise.md (SW-6593) stage 2. D4050 answered yes by Matt, 11 Dec 2026 23:07. Estimate ~45 min Opus for the pilot.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6614,
+      "title": "[Opus] Design: the constraint solver over arrays (D4051 yes): variables numbered 0..n, domains in an array, an undo trail for search so branches don't copy the store, O3 (the agenda keeps 'what changed' only for propagators that read it) and constant-time grid reads (SW-6594) folded in; the solver's API (what day code writes; how Position-keyed problems map to numbers), which Aoc.Common/Proofs carry over or are rewritten, the proof plan in stages with sizes from past actuals, and measured targets (prototype: part 1 0.73-1.28 s vs 3.71 s, search 7.16 s vs 16.86 s)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:design",
+        "impact:high"
+      ],
+      "epic": "aoc-common",
+      "body": "D4051 answered yes by Matt in chat, 11 Dec 2026 (end state over migration cost, D2303). From docs/reviews/SW-6601-solver-speed.md; prototypes dev/prototypes/SW-6601-solver/ (SolverArr, SolverArr2).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
