@@ -107,11 +107,11 @@ def paramsWithin5a: List Param → Bool
   | [Grouped group, ..rest] => groupWithin5a GroupLambda group && paramsWithin5a rest
   | [_, ..rest] => False
 
-@[allow "matches"] -- the `matches` form's lifted `match` joins the recursive `within` walk, and the fix's trial doesn't open a recursive call, so it can't show the new term convertible
-def groupWithin5a (kind: GroupKind) (group: Syntax.Group): Bool := match group with
-  | { attributes = [], auto = None, colon = Some _, annotation = Some annotation, default = None, .. } =>
-    group.kind == kind && !group.names.isEmpty && annotation.inline5a
-  | _ => False
+def groupWithin5a (kind: GroupKind) (group: Syntax.Group): Bool :=
+  group
+    |> matches
+      | { attributes = [], auto = None, colon = Some _, annotation = Some annotation, default = None, .. } =>
+        group.kind == kind && !group.names.isEmpty && annotation.inline5a
 
 def resultWithin5a: Expr → Bool
   | Effect ({ abilities, variable = None, .. }) result => !abilities.isEmpty && allWithin2 abilities && result.inline5a
