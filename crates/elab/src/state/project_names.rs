@@ -211,6 +211,18 @@ impl ProjectNames {
         tables.namespaces = namespaces;
     }
 
+    /// Adds `namespace` to the list, if the host set one: a file loaded
+    /// beside a project declares a namespace outside it, whose own qualified
+    /// names must resolve as a project's do (SW-6493).
+    pub(crate) fn add_namespace(&mut self, namespace: &str) {
+        if self.tables.namespaces.is_empty() || self.tables.namespaces.contains(namespace) {
+            return;
+        }
+        let mut all = self.tables.namespaces.clone();
+        all.insert(namespace.to_string());
+        self.set_namespaces(all);
+    }
+
     pub(crate) fn set_names(&mut self, names: BTreeMap<String, BTreeSet<String>>) {
         Arc::make_mut(&mut self.tables).names = names;
     }
