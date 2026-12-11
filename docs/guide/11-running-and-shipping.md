@@ -84,6 +84,15 @@ Read it from the top: two thirds of the run is `Map.Tree.get`, and the rows belo
 
 A run that's too slow to wait for can be stopped: Ctrl-C, or `timeout 30 stitchwort run --profile …`, prints the profile so far. `--profile-top N` shows N rows (25 by default; 0 for all). Profiling the machine slows a run by a few percent; samply adds a second or two after a native run to save its profile. `--js` and `--reference` don't take `--profile`. For more than the table, `samply record` on an executable from `stitchwort build` opens the whole profile in a browser, and the repository's `task profile:native` adds callers, runtime call counts and a split by bytecode instruction.
 
+Profiling one part: `run` (and `build`) start any function of type `() → ()` with abilities among `IO`, `Fail`, `Files` and `Partial`, not only `main`. Give a day an entry point per part, which reads the input and prints one answer:
+
+```sw
+def runPart1 (): {IO, Fail} () :=
+  IO.print "${solvePart1 (parseEntries IO.readAll()) |> .orFail "no two entries sum to 2020"}"
+```
+
+and profile it alone with `stitchwort run --profile Aoc.Year2020.Day01.runPart1 < inputs/2020/day01.txt`.
+
 ## A standalone executable
 
 `stitchwort build FILE` (or a project folder, or a function's full name) writes an executable that runs `main` and needs neither `stitchwort` nor the source. It links with the system's C compiler (`$CC`, or `cc`). `-o` names the executable. Like `run`, it compiles `main` and everything it reaches to native code, so the executable carries no machine; if some of it can't be compiled, `build` writes the machine's executable instead and says so once on standard error. `--native` fails in that case instead (it never falls back to anything else), and `--machine` asks for the machine's executable.

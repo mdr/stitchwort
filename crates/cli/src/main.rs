@@ -850,11 +850,15 @@ enum Command {
         std: bool,
     },
     /// Type-check a file, then run its `main`; or run a function of the
-    /// project by its full name (`Day05.main`). Reads standard input and
-    /// writes standard output. The program runs as native code where it
+    /// project by its full name (`Day05.main`). A project function needn't
+    /// be called `main`: any of type `() → ()` whose abilities are among
+    /// `IO`, `Fail`, `Files` and `Partial` runs (`Day05.runPart1`). Reads
+    /// standard input and writes standard output. The program runs as native code where it
     /// compiles to it, else on the machine, with a warning saying why
     Run {
-        /// A file, or the full name of a function in the project
+        /// A file, or the full name of a function in the project: any
+        /// `() → ()` function with abilities among `IO`, `Fail`, `Files`
+        /// and `Partial`, not only `main`
         target: String,
         /// Make an open goal (`?`) an error, so a check with one fails. By
         /// default an open goal is a warning (D3817); `check: open-goals:
@@ -1351,13 +1355,16 @@ enum Command {
     Lsp,
     /// Build a standalone executable that runs a file's `main`, a project
     /// folder's (its one namespace with a `main`), or a function of the
-    /// project by its full name (`Rogue.main`), and needs neither
+    /// project by its full name (`Rogue.main`; any `() → ()` function with
+    /// abilities among `IO`, `Fail`, `Files` and `Partial` will do, as for
+    /// `run`), and needs neither
     /// `stitchwort` nor the source. It links with the system's C compiler
     /// (`$CC`, or `cc`). With --js, extract a file's exports, or a
     /// namespace's, to JavaScript instead
     Build {
         /// A file, a project folder, or the full name of a function in the
-        /// project; with --js, a file or a namespace of the project
+        /// project (not only `main`; see above); with --js, a file or a
+        /// namespace of the project
         target: String,
         /// Refuse to build while an open goal (`?`) is among what is
         /// built. By default a program with holes is built, with a
