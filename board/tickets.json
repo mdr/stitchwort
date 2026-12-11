@@ -1,5 +1,5 @@
 {
-  "next": 6523,
+  "next": 6524,
   "tickets": [
     {
       "id": 47,
@@ -52147,7 +52147,7 @@
     {
       "id": 6522,
       "title": "L-FOLD on List.concatMap stops firing when @[allow \"fold\"] is put on List.append and others in core/Data.sw; then an allow on concatMap itself is L-ALLOW-UNUSED: the hint depends on other definitions' attributes",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6522",
       "labels": [
@@ -52155,7 +52155,25 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6518 (11 Dec 2026). Reproduce first.\n\nLane started 11:46 11 Dec on Sonnet. Expected: 30 min.",
+      "body": "From SW-6518 (11 Dec 2026). Reproduce first.\n\nLane started 11:46 11 Dec on Sonnet. Expected: 30 min.\n\nMerged 11 Dec: cause was SW-6518's rename of concatMap's [] arm parameter to _, which fold_arms refused; allows weren't involved. _ now allowed there; concatMap allowed with reason. Model result: Sonnet, worked, 55 min (est. 30; mostly builds).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": [
+        "32e80298e"
+      ]
+    },
+    {
+      "id": 6523,
+      "title": "Sweep for L-FOLD hints made visible by SW-6522 (a [] arm writing _ for an ignored parameter now fires): lint std (outside core), aoc and tools/fmt for new fold hints and fix or allow them",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-6522 (11 Dec 2026). The all-tier run or Overmind's lint pass can list them; a lane fixes.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
