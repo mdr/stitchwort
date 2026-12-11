@@ -52489,15 +52489,15 @@
     {
       "id": 6540,
       "title": "L-MATCH-LAMBDA's fix writes text that doesn't parse at tools/fmt/src/Syntax/FollowsDeclArms.sw:222 (followsDefinitionParts, 'conflict =>'); reproduce and fix the edit",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6540",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6525's tools/fmt sweep (11 Dec 2026). Allowed there for now.",
+      "body": "From SW-6525's tools/fmt sweep (11 Dec 2026). Allowed there for now.\n\nLane started 16:39 11 Dec on Sonnet. Expected: 30 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
