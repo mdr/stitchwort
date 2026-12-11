@@ -53177,7 +53177,7 @@
     {
       "id": 6578,
       "title": "fuzz_elab mutated_examples_check_without_internal_errors: oracle 4 (budget): case 1481 seed 0x5eede1ab00000685 from accept/large-hypothesis-calc.sw still running after 60 s: reproduce from the seed, find the mutation that makes elaboration run away, fix the budget gap",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6578",
       "labels": [
@@ -53185,10 +53185,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From the D4039 remainder run on Overmind at 7ab1d2c3f (11 Dec 2026, 18:29-20:29).\n\nLane started 21:19 11 Dec on Opus. Expected: 35 min.\n\nFable review 11 Dec (docs/reviews/SW-6578-validator-review.md): merge as is; validate_marks checks proof marks via the kernel's check_type; independence (route to the mark) kept; only loss is a glued-vs-eager sort disagreement, a force bug covered by glue tests.",
+      "body": "From the D4039 remainder run on Overmind at 7ab1d2c3f (11 Dec 2026, 18:29-20:29).\n\nLane started 21:19 11 Dec on Opus. Expected: 35 min.\n\nFable review 11 Dec (docs/reviews/SW-6578-validator-review.md): merge as is; validate_marks checks proof marks via the kernel's check_type; independence (route to the mark) kept; only loss is a glued-vs-eager sort disagreement, a force bug covered by glue tests.\n\nMerged 11 Dec: slow not unbounded: test builds' reference validate_marks re-checked types unglued, unfolding a 2^44-node tree to the step limit (inside uncounted). Now glued with nothing transparent, as declare_def. Replay 43.6 s → 2.0 s. FUZZ_INPUT added to fuzz_elab. Fable: merge as is. Model result: Opus, worked, 15 min (est. 35).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "c769fab6b"
+      ]
     },
     {
       "id": 6579,
