@@ -397,6 +397,17 @@ fn lint_std_lists_a_hint_of_a_core_file_and_fix_leaves_it() {
     assert!(text.contains("core: fix by hand"), "{text}");
 }
 
+/// SW-6519: the core's `Imports.sw` brings the effect names into the core's
+/// other files, which share its imports, so a name no core file uses is a
+/// real unused import (the core's names are not re-exported to programs).
+#[test]
+fn lint_std_core_imports_has_no_unused_import() {
+    let out = stitchwort(&repository(), &["lint", "--std", "core/Imports.sw"]);
+    let table = String::from_utf8_lossy(&out.stdout);
+    let report = String::from_utf8_lossy(&out.stderr);
+    assert!(!table.contains("L-UNUSED-IMPORT"), "{table}\n{report}");
+}
+
 /// SW-5342, SW-5348: `--std --fix=NAME --dry-run` finds the library's fixes
 /// and writes nothing. `Parse.readsInt`'s method sections move its hash
 /// (convertible): the trial asks the kernel, which finds the new term
