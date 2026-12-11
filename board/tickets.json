@@ -1,5 +1,5 @@
 {
-  "next": 6529,
+  "next": 6530,
   "tickets": [
     {
       "id": 47,
@@ -52239,7 +52239,7 @@
     {
       "id": 6527,
       "title": "lint --fix=range: under an unresolved import a fix was found in one project but lost in another (SW-6507's two repros); find why some namespaces with an error still get lints. Also: bare --fix with only hints says '0 fixes' without saying it fixes warnings only; and its error lines aren't rendered like check's",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6527",
       "labels": [
@@ -52247,10 +52247,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6507 (11 Dec 2026). Reproduce first.\n\nLane started 12:41 11 Dec on Sonnet. Expected: 35 min.",
+      "body": "From SW-6507 (11 Dec 2026). Reproduce first.\n\nLane started 12:41 11 Dec on Sonnet. Expected: 35 min.\n\nMerged 11 Dec: (1) not a bug: fixes are per declaration that checks; the lost case was a declaration that errored itself; message and docs say so. (2) bare --fix lists hints it left with --fix=NAME. (3) errors rendered as check does. Model result: Sonnet, worked, 28 min (est. 35).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "826b59624"
+      ]
     },
     {
       "id": 6528,
@@ -52269,6 +52271,22 @@
       "commits": [
         "976add0b8"
       ]
+    },
+    {
+      "id": 6529,
+      "title": "L-UNUSED-PATTERN reported twice at the same place for '| [x, ..rest] => 1' in a 'match xs with'",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-6527 (11 Dec 2026). Reproduce first.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
     }
   ]
 }
