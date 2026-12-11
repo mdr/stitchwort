@@ -7,7 +7,7 @@
 namespace Aoc.Year2024.Day24.Tests
 import Aoc.Common (Bits)
 import Aoc.Year2024.Day24 (..)
-import Std (Bool, Fail, List, Map, Nat, Option, Result, Text)
+import Std (Bool, Fail, List, Nat, Option, Result, Text)
 
 def parsed (input: Text): Result Device Text := Fail.toResult (() => parseDevice input)
 

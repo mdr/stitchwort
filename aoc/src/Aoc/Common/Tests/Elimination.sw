@@ -2,7 +2,7 @@
 
 namespace Aoc.Common.Tests
 import Aoc.Common (..)
-import Std (List, Nat, Option, Text)
+import Std (List, Nat, Option)
 
 test "assign settles a position at a time" := assign [["a", "b"], ["a"], ["b", "c"]] == Some ["b", "a", "c"]
 test "assign settles an allergen at a time" :=

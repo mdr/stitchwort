@@ -4,7 +4,7 @@
 namespace Aoc.Year2024.Day22.Proofs
 import Aoc.Year2024.Day22 (..)
 import Aoc.Year2024.Day22.Spec (..)
-import Std (Bool, DecEq, Eq, Int, List, Map, Nat, Option, Void)
+import Std (Bool, Eq, Int, List, Map, Nat, Option)
 
 theorem changePossible ∀ (before after: Nat)
     (beforeDigit: before < 10)

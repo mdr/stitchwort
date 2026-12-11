@@ -7,7 +7,7 @@
 namespace Aoc.Year2024.Day19.Proofs
 import Aoc.Year2024.Day19 (..)
 import Aoc.Year2024.Day19.Spec (..)
-import Std (Bool, Eq, List, Nat, Void)
+import Std (Bool, Eq, List, Nat)
 
 --| How many lists of at most `count` towels lay down exactly `stripes`.
 def matching (patterns: List Pattern) (count: Nat) (stripes: List Stripe): Nat :=

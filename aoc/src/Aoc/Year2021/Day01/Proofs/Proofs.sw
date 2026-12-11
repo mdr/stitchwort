@@ -7,7 +7,7 @@
 namespace Aoc.Year2021.Day01.Proofs
 import Aoc.Year2021.Day01 (..)
 import Aoc.Year2021.Day01.Spec (..)
-import Std (Bool, DecEq, Decidable, Eq, List, Nat, Void)
+import Std (Bool, DecEq, Decidable, Eq, List, Nat)
 
 --| Counting increases one pair at a time.
 theorem increasesCons [a b: Nat] [rest: List Nat]:

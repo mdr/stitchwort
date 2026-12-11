@@ -5,7 +5,7 @@
 namespace Aoc.Year2020.Day06.Proofs
 import Aoc.Year2020.Day06 (..)
 import Aoc.Year2020.Day06 (Spec)
-import Std (Bool, Char, Eq, Exists, Fail, List, Nat, NonEmptyList, Parse, Result, Set, Text, Void)
+import Std (Bool, Char, Eq, Exists, Fail, List, Nat, NonEmptyList, Parse, Result, Set, Text)
 
 --| A group as the lines its people wrote.
 def GroupLines (lines: List (List Char)) (group: Group): Prop := List.All2 PersonWritten lines group.people.toList

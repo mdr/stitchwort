@@ -6,7 +6,7 @@
 namespace Aoc.Year2024.Day19.Proofs
 import Aoc.Year2024.Day19 (..)
 import Aoc.Year2024.Day19.Spec (..)
-import Std (And, Bool, DecEq, Exists, Iff, List, Nat, NonEmptyList, Void)
+import Std (And, Bool, DecEq, Exists, List, Nat, NonEmptyList)
 
 --| Every towel in the list has one of the patterns.
 def FromPatterns (patterns towels: List Pattern): Prop := List.All (towel => towel ∈ patterns) towels

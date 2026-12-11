@@ -1,5 +1,3 @@
-import Effect.AlwaysTreeOf (AlwaysCall)
-
 -- Two runs of one kind of parser on inputs that are alike: `Parse.Follows`,
 -- for facts such as "this parser's result doesn't depend on the comments in
 -- its input", proved one parser function at a time with one lemma per

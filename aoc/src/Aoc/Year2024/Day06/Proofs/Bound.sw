@@ -9,7 +9,7 @@ namespace Aoc.Year2024.Day06.Proofs
 import Aoc.Year2024.Day06 (..)
 import Aoc.Common (Direction, Position)
 import Aoc.Year2024.Day06.Spec (..)
-import Std (And, Bool, DecEq, Eq, Exists, Nat, Not, Option, Void)
+import Std (Bool, Eq, Exists, Nat, Option, Void)
 
 theorem walkIterate ∀ (lab: Lab) (steps: Nat) (guard: Option Guard):
     walk lab guard steps = Nat.iterate steps (state => state.flatMap lab.step) guard :=

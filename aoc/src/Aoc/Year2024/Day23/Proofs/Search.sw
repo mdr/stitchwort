@@ -2,7 +2,7 @@
 
 namespace Aoc.Year2024.Day23.Proofs
 import Aoc.Year2024.Day23 (..)
-import Std (Bool, Eq, Nat, Option, Set, Void)
+import Std (Bool, Nat, Option, Set, Void)
 
 --| Too few candidates left to beat `best`.
 theorem largestPruned ∀ (links: Links) (clique candidates best: Set Computer)

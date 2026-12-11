@@ -9,7 +9,7 @@ import Aoc.Year2021.Day09 (..)
 import Aoc.Year2021.Day09.Spec (..)
 import Aoc.Common (Position, adjacent)
 import Aoc.Common.Proofs (adjacentNeighbour, neighbourAdjacent)
-import Std (Bool, Eq, List, Nat, Option, Void)
+import Std (Bool, List, Nat, Option)
 
 --| Part 1 is the sum of the risk levels of the low points, for every map.
 theorem part1Correct ∀ (map: HeightMap): solvePart1 map = part1 map :=

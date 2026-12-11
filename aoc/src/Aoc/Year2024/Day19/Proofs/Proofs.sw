@@ -8,7 +8,7 @@
 namespace Aoc.Year2024.Day19.Proofs
 import Aoc.Year2024.Day19 (..)
 import Aoc.Year2024.Day19.Spec (..)
-import Std (List, Nat)
+import Std (List)
 
 --| A design is possible exactly when there are ways to make it.
 theorem possibleWays ∀ (patterns: List Pattern) (design: Design):

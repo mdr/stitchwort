@@ -6,7 +6,7 @@ namespace Aoc.Year2020.Day11.Tests
 import Aoc.Year2020.Day11 (..)
 import Aoc.Year2020.Day11 (Spec)
 import Aoc.Common (Position)
-import Std (Fail, List, Nat, Option, Result, Text)
+import Std (Fail, Nat, Option, Result, Text)
 
 def parsed (input: Text): Result Layout Text := Fail.toResult (() => parseLayout input)
 

@@ -5,7 +5,7 @@ namespace Aoc.Year2024.Day15.Proofs
 import Aoc.Common (Direction)
 import Aoc.Year2024.Day15 (..)
 import Aoc.Year2024.Day15.Spec (ahead)
-import Std (And, Bool, DecEq, Decidable, Eq, Exists, Int, List, Nat, Not, Or)
+import Std (And, Bool, DecEq, Eq, Exists, Int, List, Nat, Or)
 
 --| How far along `direction` a position is.
 def progress (direction: Direction) (position: Cell): Int := match direction with

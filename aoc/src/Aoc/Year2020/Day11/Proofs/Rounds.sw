@@ -8,7 +8,7 @@ import Aoc.Year2020.Day11 (..)
 import Aoc.Year2020.Day11 (Spec)
 import Aoc.Common (Grid, Position, cellAt)
 import Aoc.Common.Proofs (countAround, lookupAt, mapCellsCongAt)
-import Std (Eq, List, Option)
+import Std (List, Option)
 
 theorem nextBecomes ∀ (seat: Seat) (occupiedNear crowded: Nat):
     seat.next occupiedNear crowded = Spec.becomes seat occupiedNear crowded :=

@@ -10,7 +10,7 @@
 namespace Aoc.Year2020.Day09.Proofs
 import Aoc.Year2020.Day09 (..)
 import Aoc.Year2020.Day09 (Spec)
-import Std (Fail, Iff, List, Option, Result, Text)
+import Std (Fail, List, Option, Result, Text)
 
 theorem part1Correct ∀ (input: Text) (data: XmasData)
     (parsed: Fail.toResult (() => parseData input) = Ok data) (preamble answer: Nat)

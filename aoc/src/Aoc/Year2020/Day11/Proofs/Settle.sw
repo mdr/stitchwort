@@ -8,7 +8,7 @@
 namespace Aoc.Year2020.Day11.Proofs
 import Aoc.Year2020.Day11 (..)
 import Aoc.Year2020.Day11.Spec (Settles)
-import Std (DecEq, Eq, Exists, Nat, Option, Void)
+import Std (Eq, Exists, Nat, Option, Void)
 
 --| The rounds from `start` reach `final` in fewer than `limit` rounds, and
 --| a round changes nothing there.

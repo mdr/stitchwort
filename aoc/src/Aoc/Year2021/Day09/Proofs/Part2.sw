@@ -9,7 +9,7 @@
 namespace Aoc.Year2021.Day09.Proofs
 import Aoc.Year2021.Day09 (..)
 import Aoc.Year2021.Day09.Spec (..)
-import Aoc.Common (Position, adjacent, cellAt, cells, cellsEnter, cellsEnterListed)
+import Aoc.Common (Position, cellAt, cells, cellsEnter, cellsEnterListed)
 import Aoc.Common.Proofs (canEnter, enterCost, isPathCong, isPathEnd, stepEdgeElim)
 import Std (Bool, DecEq, Decidable, Eq, Exists, Graph, List, Map, Nat, Option, Void)
 

@@ -4,7 +4,7 @@
 namespace Aoc.Year2021.Day07.Proofs
 import Aoc.Year2021.Day07 (..)
 import Aoc.Year2021.Day07.Spec (..)
-import Std (And, Eq, Exists, List, Nat, Option, Void)
+import Std (And, Eq, Exists, List, Nat, Option)
 
 --| The answers.
 

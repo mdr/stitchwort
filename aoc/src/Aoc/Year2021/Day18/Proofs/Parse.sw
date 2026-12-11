@@ -6,7 +6,7 @@
 namespace Aoc.Year2021.Day18.Proofs
 import Aoc.Year2021.Day18 (..)
 import Aoc.Year2021.Day18.Spec (IsReduced, Part1, Part2, leaves)
-import Std (Bool, Fail, List, Nat, Option, Result, Void)
+import Std (Bool, Fail, List, Nat, Option, Result)
 
 --| A number `reduced` accepts, inside at most four pairs, has its leaves
 --| inside at most four pairs and below 10.

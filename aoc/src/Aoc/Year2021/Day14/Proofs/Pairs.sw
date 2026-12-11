@@ -6,7 +6,7 @@
 namespace Aoc.Year2021.Day14.Proofs
 import Aoc.Year2021.Day14 (..)
 import Aoc.Year2021.Day14.Spec (..)
-import Std (Bool, List, Nat, Option)
+import Std (List, Option)
 
 --| What a pair becomes in a step, by the puzzle's rules: with a rule, the
 --| pairs either side of the inserted element; without one, itself.

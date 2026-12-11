@@ -9,7 +9,7 @@
 namespace Aoc.Year2020.Day11.Spec
 import Aoc.Year2020.Day11 (Layout, Seat)
 import Aoc.Common (Offset, Position, touching)
-import Std (Int, List, Nat, Option)
+import Std (List, Nat, Option)
 
 --| "The following rules are applied to every seat simultaneously: If a
 --| seat is empty (L) and there are no occupied seats adjacent to it, the

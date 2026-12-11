@@ -5,7 +5,7 @@
 
 namespace Aoc.Year2020.Day15.Spec
 import Aoc.Year2020.Day15 (Starting)
-import Std (Char, List, NonEmptyList, Option, Parse)
+import Std (Char, List, Option, Parse)
 
 -- The format
 

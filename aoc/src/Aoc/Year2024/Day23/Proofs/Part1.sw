@@ -10,7 +10,7 @@
 namespace Aoc.Year2024.Day23.Proofs
 import Aoc.Year2024.Day23 (..)
 import Aoc.Year2024.Day23.Spec (..)
-import Std (And, Bool, DecEq, Eq, Exists, Iff, List, Map, Nat, Not, Or, Set, UndirectedGraph, Void)
+import Std (And, Bool, Eq, Exists, List, Or, Set, UndirectedGraph, Void)
 
 theorem sizeThree ∀ (set: Set Computer) (three: (set.size == 3) = True): set.size = 3 := three.read
 

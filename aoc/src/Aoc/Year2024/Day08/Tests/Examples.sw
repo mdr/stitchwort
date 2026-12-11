@@ -6,7 +6,7 @@
 namespace Aoc.Year2024.Day08.Tests
 import Aoc.Common (Position, positions)
 import Aoc.Year2024.Day08 (..)
-import Aoc.Year2024.Day08.Spec (isAntinode, isHarmonicAntinode, part1, part2)
+import Aoc.Year2024.Day08.Spec (part1, part2)
 import Std (Fail, List, Nat, Result, Text)
 
 def example: Text := """

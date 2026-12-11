@@ -6,7 +6,7 @@ import Aoc.Year2020.Day17 (..)
 import Aoc.Year2020.Day17 (Spec)
 import Aoc.Common (Position)
 import Aoc.Common.Proofs (memGridPositionsWhere)
-import Std (DecEq, Eq, Exists, List, Nat, Set)
+import Std (Exists, List, Nat, Set)
 
 theorem startsPocket ∀ (slice: Slice) (dimensions: Nat):
     Spec.Starts slice dimensions (slice.pocket dimensions).active :=

@@ -6,7 +6,7 @@
 namespace Aoc.Year2021.Day08.Proofs
 import Aoc.Year2021.Day08 (..)
 import Aoc.Year2021.Day08.Spec (..)
-import Std (Bool, DecEq, Eq, Exists, Fail, List, Nat, Option, Result, Void)
+import Std (Bool, Eq, Exists, Fail, List, Option, Result)
 
 --| Part 1 from the input text: if `parseEntries` reads `input` as
 --| `entries`, part 1's answer is the puzzle's.

@@ -5,7 +5,7 @@
 namespace Aoc.Year2024.Day03.Proofs
 import Aoc.Year2024.Day03 (..)
 import Aoc.Year2024.Day03.Spec (..)
-import Std (Bool, Eq, List, Nat, Void)
+import Std (Bool, Eq, List, Nat)
 
 --| A `mul` leaves `mul` enabled or disabled, as it was.
 theorem enabledAfterMul ∀ (earlier: List Instruction) (left right: Nat):

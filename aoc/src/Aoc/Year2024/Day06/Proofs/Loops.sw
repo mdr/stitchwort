@@ -9,7 +9,7 @@ namespace Aoc.Year2024.Day06.Proofs
 import Aoc.Year2024.Day06 (..)
 import Aoc.Common (Direction, Position)
 import Aoc.Year2024.Day06.Spec (..)
-import Std (And, Bool, DecEq, Eq, Exists, Iff, Nat, Not, Option, Or, Set, Void)
+import Std (And, Bool, Eq, Exists, Nat, Option, Or, Set, Void)
 
 --| Each next turn `sightlines` finds is where the walk in `lab` is some
 --| steps on, and when there is none, the walk leaves.

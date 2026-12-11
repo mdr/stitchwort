@@ -4,7 +4,7 @@
 -- doesn't check them.
 
 namespace Aoc.Year2025.Day09.Tests
-import Aoc.Common (Line, Point, PrefixSums)
+import Aoc.Common (Line, Point)
 import Aoc.Year2025.Day09 (..)
 import Std (Fail, List, Nat, Result, Text)
 

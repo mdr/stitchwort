@@ -12,7 +12,7 @@
 
 namespace Aoc.Year2024.Day24
 import Aoc.Common (Bits)
-import Std (Bool, Char, Fail, IO, List, Map, Nat, Option, Parse, Text, Void)
+import Std (Bool, Char, Fail, IO, List, Map, Nat, Option, Parse, Text)
 import Std.Parse (label, lines, pick, section, takeWhile1, text)
 
 def main(): {IO, Fail} () :=

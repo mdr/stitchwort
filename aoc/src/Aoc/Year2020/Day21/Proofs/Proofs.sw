@@ -11,7 +11,7 @@
 namespace Aoc.Year2020.Day21.Proofs
 import Aoc.Year2020.Day21 (..)
 import Aoc.Year2020.Day21 (Spec)
-import Std (Eq, Fail, List, Option, Result, Text, Void)
+import Std (Fail, List, Option, Result, Text)
 
 --| Part 2's holders, when the elimination settles them, are a way the
 --| allergens could be: the puzzle's promise, for part 1.

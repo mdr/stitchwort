@@ -7,7 +7,7 @@ namespace Aoc.Year2024.Day18.Tests
 import Aoc.Year2024.Day18 (..)
 import Aoc.Year2024.Day18.Spec (isSafe)
 import Aoc.Common (Direction, Position, isPath)
-import Std (Fail, List, Map, Nat, Option, Result, Set, Text)
+import Std (Fail, List, Nat, Option, Result, Text)
 
 def example: Text := """
   5,4

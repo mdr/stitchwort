@@ -7,7 +7,7 @@
 namespace Aoc.Year2024.Day19.Proofs
 import Aoc.Year2024.Day19 (..)
 import Aoc.Year2024.Day19.Spec (..)
-import Std (Bool, Eq, List, Nat, Void)
+import Std (Bool, List, Nat, Void)
 
 theorem tableCorrect ∀ (patterns: List Pattern):
     ∀ (stripes: List Stripe) (index: Nat) => index ≤ stripes.length

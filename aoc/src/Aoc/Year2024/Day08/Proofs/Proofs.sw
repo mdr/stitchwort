@@ -11,7 +11,7 @@ import Aoc.Common (Position, positions)
 import Aoc.Common.Proofs (memPositions)
 import Aoc.Year2024.Day08 (..)
 import Aoc.Year2024.Day08.Spec (..)
-import Std (And, Bool, DecEq, Eq, Int, Iff, List, Map, Nat, Set, Void)
+import Std (And, Bool, DecEq, List, Map, Nat, Set)
 
 --| A location on the map is in `positions`, and only those are.
 theorem positionsOnMap ∀ (city: City) (position: Position)

@@ -5,7 +5,7 @@
 namespace Aoc.Year2020.Day13.Proofs
 import Aoc.Year2020.Day13 (..)
 import Aoc.Year2020.Day13.Spec (NotesWritten, SlotWritten)
-import Std (Bool, Fail, List, NonEmptyList, Parse, Text, Void)
+import Std (Bool, Fail, List, Parse, Text)
 
 theorem readsSlot: Parse.Reads slot SlotWritten :=
   Parse.readsThen (Parse.readsOptional (Parse.readsChar 'x')) (optionRead found maybe =>

@@ -6,7 +6,7 @@
 namespace Aoc.Year2021.Day17.Proofs
 import Aoc.Year2021.Day17 (..)
 import Aoc.Year2021.Day17.Spec (..)
-import Std (Bool, Eq, Fail, Result, Void)
+import Std (Bool, Fail, Result)
 
 --| `checkTarget` passes its target on unchanged, and only if it is right
 --| of the start and below it.

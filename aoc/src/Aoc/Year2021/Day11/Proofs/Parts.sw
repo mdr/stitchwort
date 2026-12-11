@@ -8,7 +8,7 @@ namespace Aoc.Year2021.Day11.Proofs
 import Aoc.Year2021.Day11 (..)
 import Aoc.Year2021.Day11.Spec (..)
 import Aoc.Common (Position)
-import Std (Bool, Eq, Exists, List, Nat, Option, Stream, Void)
+import Std (Bool, Eq, Exists, List, Nat, Option, Stream)
 
 --| The cavern at position `k` of `afterSteps` is the one after step k + 1.
 theorem afterStepsAt ∀ (cavern: Cavern) (k: Nat): cavern.afterSteps.at k = (Nat.iterate k Cavern.step cavern).step :=

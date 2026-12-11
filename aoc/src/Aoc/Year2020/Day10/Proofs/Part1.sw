@@ -3,7 +3,7 @@
 namespace Aoc.Year2020.Day10.Proofs
 import Aoc.Year2020.Day10 (..)
 import Aoc.Year2020.Day10.Spec (..)
-import Std (Bool, Eq, List, Option, Void)
+import Std (Bool, Eq, List, Option)
 
 theorem part1Rules ∀ (bag: Bag) (answer: Nat) (found: bag.distribution = Some answer): Part1 bag.adapters answer :=
   match d: bag.device with

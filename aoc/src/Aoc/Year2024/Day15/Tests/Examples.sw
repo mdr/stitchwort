@@ -6,7 +6,7 @@
 namespace Aoc.Year2024.Day15.Tests
 import Aoc.Common (Direction)
 import Aoc.Year2024.Day15 (..)
-import Std (Fail, Int, List, Nat, Option, Result, Set, Text)
+import Std (Fail, Int, List, Nat, Option, Result, Text)
 
 --| The smaller example of part 1.
 def smallExample: Text := """

@@ -6,7 +6,7 @@ namespace Aoc.Year2024.Day24.Proofs
 import Aoc.Common (Bits)
 import Aoc.Year2024.Day24 (..)
 import Aoc.Year2024.Day24.Spec (..)
-import Std (Bool, Eq, Exists, List, Map, Nat, Option, Void)
+import Std (Bool, Eq, Exists, List, Map, Nat, Option)
 
 --| Every value in `values` is one its wire carries.
 def Sound (device: Device) (values: Values): Prop :=

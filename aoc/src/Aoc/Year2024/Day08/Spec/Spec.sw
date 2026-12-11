@@ -4,7 +4,7 @@
 namespace Aoc.Year2024.Day08.Spec
 import Aoc.Common (Position, positions)
 import Aoc.Year2024.Day08 (..)
-import Std (Bool, Int, List, Nat, Set)
+import Std (Bool, Int, Nat, Set)
 
 --| "Perfectly in line": the directions from `point` to `first` and to
 --| `second` are parallel (their cross product is 0), or one of them is 0.

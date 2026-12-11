@@ -9,7 +9,7 @@
 namespace Aoc.Year2020.Day12.Spec
 import Aoc.Common (Heading)
 import Aoc.Year2020.Day12 (Action, Instruction, Location, Side)
-import Std (Char, Int, List, Nat, Parse)
+import Std (Char, List, Nat, Parse)
 
 -- The format
 

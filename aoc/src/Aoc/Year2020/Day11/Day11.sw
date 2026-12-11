@@ -20,7 +20,7 @@
 
 namespace Aoc.Year2020.Day11
 import Aoc.Common (Grid, Offset, Position, parseGridWith)
-import Std (Fail, IO, Int, List, Map, NonEmptyList, Option, Parse)
+import Std (Fail, IO, List, Option, Parse)
 
 def main(): {IO, Fail} () :=
   let layout := parseLayout IO.readAll()

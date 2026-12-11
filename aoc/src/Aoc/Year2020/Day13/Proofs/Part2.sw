@@ -6,7 +6,7 @@
 namespace Aoc.Year2020.Day13.Proofs
 import Aoc.Year2020.Day13 (..)
 import Aoc.Year2020.Day13 (Spec)
-import Std (Eq, Iff, List, Nat, Option, Void)
+import Std (Iff, List, Nat, Option, Void)
 
 --| Every bus in service has an ID of at least 1: what the parser checks.
 def IdsPositive (notes: Notes): Prop := ∀ (id: Nat) => Listed id ∈ notes.schedule → id ≠ 0

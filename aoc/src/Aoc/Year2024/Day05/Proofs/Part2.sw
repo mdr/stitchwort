@@ -6,7 +6,7 @@
 namespace Aoc.Year2024.Day05.Proofs
 import Aoc.Year2024.Day05 (..)
 import Aoc.Year2024.Day05.Spec (..)
-import Std (And, Bool, DecEq, Eq, List, Nat, Not, Void)
+import Std (And, Bool, Eq, List, Nat, Void)
 
 --| A page ordered before one in the update may come before it; the sort's test.
 def mayPrecede (precedes: Nat → Nat → Bool) (page next: Nat): Bool := !(precedes next page)

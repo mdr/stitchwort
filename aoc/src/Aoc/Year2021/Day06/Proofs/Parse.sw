@@ -6,7 +6,7 @@
 namespace Aoc.Year2021.Day06.Proofs
 import Aoc.Year2021.Day06 (..)
 import Aoc.Year2021.Day06.Spec (..)
-import Std (Bool, Eq, Fail, List, Option, Result, Void)
+import Std (Bool, Fail, List, Option, Result)
 
 --| Part 1 from the input text: if `parseTimers` reads `input` as `fish`,
 --| part 1's answer is the number of fish the puzzle's list has after 80

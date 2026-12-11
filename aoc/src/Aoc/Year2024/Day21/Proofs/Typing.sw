@@ -9,7 +9,7 @@
 namespace Aoc.Year2024.Day21.Proofs
 import Aoc.Year2024.Day21 (..)
 import Aoc.Year2024.Day21.Spec (..)
-import Std (Bool, DecEq, Eq, Finite, List, Nat, NonEmptyList, Option, Void)
+import Std (Bool, DecEq, Finite, List, Nat, NonEmptyList, Option)
 
 --| Where the arrows of `route` take an arm from `aim`: none if it is ever
 --| aimed at a gap or off the keypad.

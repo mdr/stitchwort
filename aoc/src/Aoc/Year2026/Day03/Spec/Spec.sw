@@ -6,9 +6,9 @@
 --| number of such squares.
 
 namespace Aoc.Year2026.Day03.Spec
-import Aoc.Common (Coords, YDown)
+import Aoc.Common (Coords)
 import Aoc.Year2026.Day03 (..)
-import Std (Char, Int, List, Nat, Set, Text)
+import Std (Nat, Set, Text)
 
 --| Rows count down from 0 at the top, columns across from 0 at the left.
 def TreeAt (input: Text) (at: Location): Prop :=

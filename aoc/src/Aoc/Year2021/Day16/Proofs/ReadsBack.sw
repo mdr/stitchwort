@@ -6,7 +6,7 @@
 namespace Aoc.Year2021.Day16.Proofs
 import Aoc.Year2021.Day16 (..)
 import Aoc.Year2021.Day16.Spec (hexDigitBits, transmissionBits)
-import Std (Bool, Eq, Exists, Fail, List, Nat, Option, Parse, Result, Text, Void)
+import Std (Bool, Eq, Exists, Fail, List, Nat, Option, Parse, Result, Text)
 
 --| A character with bits in the puzzle's table is one the program reads, and
 --| its bits are the program's.

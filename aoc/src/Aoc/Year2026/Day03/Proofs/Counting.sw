@@ -3,10 +3,10 @@
 --| square has one top edge.
 
 namespace Aoc.Year2026.Day03.Proofs
-import Aoc.Common (Coords, YDown, coordsExt)
+import Aoc.Common (Coords, coordsExt)
 import Aoc.Year2026.Day03 (..)
 import Aoc.Year2026.Day03.Spec (..)
-import Std (Bool, Eq, List, Nat, Set, Void)
+import Std (Bool, Eq, List, Set, Void)
 
 theorem comesBeforeOneWay ∀ (earlier later: Location)
     (before: ComesBefore earlier later)

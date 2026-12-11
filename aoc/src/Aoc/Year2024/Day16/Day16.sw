@@ -13,7 +13,7 @@
 
 namespace Aoc.Year2024.Day16
 import Aoc.Common (Heading, Position, headings, parseGridWith)
-import Std (Bool, DecEq, Eq, Exists, Fail, Graph, IO, List, Map, Nat, Option, Parse, Set, Text, Void)
+import Std (Bool, Eq, Exists, Fail, Graph, IO, List, Map, Nat, Option, Parse, Set, Text)
 
 def main(): {IO, Fail} () :=
   let maze := parseMaze IO.readAll()

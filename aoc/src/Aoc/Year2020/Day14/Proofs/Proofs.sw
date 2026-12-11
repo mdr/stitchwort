@@ -7,7 +7,7 @@
 namespace Aoc.Year2020.Day14.Proofs
 import Aoc.Year2020.Day14 (..)
 import Aoc.Year2020.Day14 (Spec)
-import Std (Eq, Fail, Result, Text)
+import Std (Fail, Result, Text)
 
 theorem part1Correct ∀ (input: Text) (program: Program)
     (parsed: Fail.toResult (() => parseProgram input) = Ok program):

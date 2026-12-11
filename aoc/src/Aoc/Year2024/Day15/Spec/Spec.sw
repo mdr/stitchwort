@@ -5,7 +5,7 @@
 namespace Aoc.Year2024.Day15.Spec
 import Aoc.Common (Direction)
 import Aoc.Year2024.Day15 (..)
-import Std (And, Bool, Exists, Iff, List, Nat, Not, Or, Set)
+import Std (Bool, Nat)
 
 --| The position `count` steps from `position` in `direction`.
 def ahead (position: Cell) (direction: Direction): (count: Nat) → Cell

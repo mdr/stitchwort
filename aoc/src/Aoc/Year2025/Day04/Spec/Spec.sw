@@ -23,7 +23,7 @@
 
 namespace Aoc.Year2025.Day04.Spec
 import Aoc.Year2025.Day04 (..)
-import Std (List, Nat, Option, Vec)
+import Std (Nat, Vec)
 
 --| What each position holds, (row, column) -> cell.
 type Cells = Nat → Nat → Cell

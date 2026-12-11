@@ -7,7 +7,7 @@ import Aoc.Common (BitReader)
 import Aoc.Common.Proofs (..)
 import Aoc.Year2021.Day16 (..)
 import Aoc.Year2021.Day16.Spec (groupBits, groupBitsFrom, typeId)
-import Std (Bool, Eq, List, Nat, NonEmptyList, Option, Void)
+import Std (Bool, List, Nat, NonEmptyList, Option)
 
 --| The last group: a bit saying no more follow, then four bits.
 theorem readGroupsLast ∀ (reader afterBit after: BitReader) (group: Nat)

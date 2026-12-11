@@ -6,7 +6,7 @@
 namespace Aoc.Year2021.Day14.Proofs
 import Aoc.Year2021.Day14 (..)
 import Aoc.Year2021.Day14.Spec (..)
-import Std (Bool, DecEq, Eq, Fail, List, Option, Result, Void)
+import Std (Bool, DecEq, Eq, Fail, List, Option, Result)
 
 --| If no pair is listed again further on, the pairs are distinct.
 theorem firstRepeatedNone ∀ (pairs: List ElementPair) (none: firstRepeated pairs = None): List.Distinct pairs :=

@@ -8,7 +8,7 @@
 namespace Aoc.Year2025.Day04.Proofs
 import Aoc.Year2025.Day04 (..)
 import Aoc.Year2025.Day04.Spec (..)
-import Std (Bool, Eq, List, Nat, Vec, Void)
+import Std (Bool, Eq, Nat, Vec)
 
 --| The rolls the program counts are the spec's.
 theorem rollsIsCount ∀ (grid: Grid)

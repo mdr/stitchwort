@@ -5,7 +5,7 @@
 namespace Aoc.Year2020.Day07.Proofs
 import Aoc.Year2020.Day07 (..)
 import Aoc.Year2020.Day07.Spec (ColourWritten, ContentWritten, ContentsWritten, RuleWritten)
-import Std (Fail, List, NonEmptyList, Parse, Result, Text, Void)
+import Std (Fail, List, NonEmptyList, Parse, Result, Text)
 
 theorem readsColour: Parse.Reads colour ColourWritten :=
   Parse.readsThen Parse.readsTakeWhile1 (shadeRead shade (Both shadeNonEmpty (Both shadeLetters shadeIs)) =>

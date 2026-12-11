@@ -5,7 +5,7 @@
 namespace Aoc.Year2020.Day09.Proofs
 import Aoc.Year2020.Day09 (..)
 import Aoc.Year2020.Day09.Spec (Contiguous, Weakness)
-import Std (Bool, DecEq, Eq, List, Nat, NonEmptyList, Option, Void)
+import Std (Bool, List, Nat, NonEmptyList, Option, Void)
 
 --| The window is `count` numbers from `start` on, summing to `sum`, and
 --| `rest` is what follows it.

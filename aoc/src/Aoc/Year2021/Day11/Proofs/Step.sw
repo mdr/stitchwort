@@ -7,7 +7,7 @@ import Aoc.Year2021.Day11 (..)
 import Aoc.Year2021.Day11.Spec (..)
 import Aoc.Common (Grid, Position)
 import Aoc.Common.Proofs (cellsMapCells, mapCellsCong)
-import Std (Bool, DecEq, Eq, Exists, List, Nat, Option, Void)
+import Std (Bool, Eq, Exists, List, Nat, Void)
 
 --| Two sets of flashers of the same cavern are the same.
 theorem flashersUnique ∀ (cavern: Cavern) (f g: Position → Bool)

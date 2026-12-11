@@ -6,7 +6,7 @@
 
 namespace Aoc.Year2020.Day06.Proofs
 import Aoc.Year2020.Day06 (..)
-import Std (Bool, Char, Eq, Exists, Fail, List, NonEmptyList, Parse, Result, Set, Text)
+import Std (Bool, Char, Exists, Fail, List, NonEmptyList, Parse, Result, Set, Text)
 
 --| A person's line: at least one letter, all questions, and the person's
 --| answers hold those letters and no others.

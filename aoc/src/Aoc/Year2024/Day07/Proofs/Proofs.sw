@@ -7,7 +7,7 @@
 namespace Aoc.Year2024.Day07.Proofs
 import Aoc.Year2024.Day07 (..)
 import Aoc.Year2024.Day07.Spec (..)
-import Std (And, Bool, DecEq, Eq, List, Nat, Void)
+import Std (And, Bool, DecEq, Eq, List, Nat)
 
 --| `left || right` is `left`, shifted left by the digits of `right`, plus
 --| `right`.

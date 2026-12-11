@@ -4,7 +4,7 @@
 namespace Aoc.Year2021.Day18.Proofs
 import Aoc.Year2021.Day18 (..)
 import Aoc.Year2021.Day18.Spec (Leaf, leaves, splitLeaves)
-import Std (Eq, List, Nat, Option, Void)
+import Std (Eq, List, Nat, Option)
 
 --| What `splitLeaves` makes of what follows `xs`, after `xs`, if `xs` has
 --| nothing to split.

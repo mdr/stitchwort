@@ -4,15 +4,8 @@
 
 namespace Aoc.Year2020.Day21.Proofs
 import Aoc.Year2020.Day21 (..)
-import Aoc.Year2020.Day21.Spec (
-  AllergenWritten,
-  CommaWritten,
-  FoodListWritten,
-  FoodWritten,
-  IngredientWritten,
-  LineBreakWritten
-)
-import Std (Char, Fail, List, NonEmptyList, Parse, Text)
+import Aoc.Year2020.Day21.Spec (AllergenWritten, CommaWritten, FoodListWritten, FoodWritten, IngredientWritten)
+import Std (Char, Fail, List, Parse, Text)
 
 theorem readsWord: Parse.Reads word (read taken =>
       read ≠ [] ∧ read.all Char.isAsciiLowercase = True ∧ taken = Text.fromList read) :=

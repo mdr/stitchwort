@@ -20,7 +20,7 @@
 --| ends (`Seam.ending`).
 
 import Doc (..)
-import Bool (andLeft, not)
+import Bool (not)
 import Doc.Proofs (..)
 
 --| A printed word, and whether it touches the piece before it: that

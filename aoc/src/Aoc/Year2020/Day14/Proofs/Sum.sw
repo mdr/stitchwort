@@ -3,7 +3,7 @@
 
 namespace Aoc.Year2020.Day14.Proofs
 import Aoc.Year2020.Day14 (Spec)
-import Std (Bool, DecEq, Eq, List, Nat, Void)
+import Std (List, Nat)
 
 theorem sumOfMemoryUnique ∀ (memory: Spec.Memory) (first second: Nat)
     (isFirst: Spec.SumOfMemory memory first)

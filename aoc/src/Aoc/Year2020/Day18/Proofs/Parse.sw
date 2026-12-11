@@ -6,7 +6,7 @@
 namespace Aoc.Year2020.Day18.Proofs
 import Aoc.Year2020.Day18 (..)
 import Aoc.Year2020.Day18 (Spec)
-import Std (Char, Eq, List, Nat, NonEmptyList, Parse)
+import Std (Char, List, Nat, NonEmptyList, Parse)
 
 --| Each level holds operators of one strength, from `strength` up by one
 --| a level.

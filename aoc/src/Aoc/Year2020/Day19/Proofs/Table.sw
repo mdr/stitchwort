@@ -4,7 +4,7 @@
 
 namespace Aoc.Year2020.Day19.Proofs
 import Aoc.Year2020.Day19 (..)
-import Std (DecEq, Eq, List, Map, Nat, Option, Void)
+import Std (Eq, List, Map, Nat, Option)
 
 theorem tableGet ∀ (entries: List (Nat, Rule)) (number: Nat): (ruleTable entries).get number = entries.lookup number :=
   match entries with

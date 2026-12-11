@@ -8,7 +8,7 @@
 
 namespace Aoc.Year2020.Day14.Spec
 import Aoc.Year2020.Day14 (Instruction, Mask, MaskBit, Program)
-import Std (Char, List, Nat, Parse, Text)
+import Std (Char, List, Nat, Parse)
 
 -- The format
 

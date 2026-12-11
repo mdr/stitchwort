@@ -11,7 +11,7 @@ import Aoc.Common (Coords, Heading, YUp)
 import Aoc.Common.Proofs (coordsTurnedHeading, iterateMod)
 import Aoc.Year2020.Day12 (..)
 import Aoc.Year2020.Day12.Spec (quarterLeft, quarterRight, turned, unit)
-import Std (Eq, Int, Nat, Void)
+import Std (Eq, Nat, Void)
 
 theorem fullTurnLeft ∀ (location: Coords YUp): Nat.iterate 4 quarterLeft location = location :=
   Coords.ext _ _ (arithmetic) (arithmetic)

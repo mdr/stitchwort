@@ -3,7 +3,7 @@
 
 namespace Aoc.Year2024.Day13.Proofs
 import Aoc.Year2024.Day13 (..)
-import Std (And, Bool, DecEq, Eq, Int, Nat, Option, Void)
+import Std (And, Bool, Int, Nat, Option)
 
 --| A win is the two equations, one per axis.
 theorem winsEquations ∀ (machine: Machine) (aPresses bPresses: Nat)

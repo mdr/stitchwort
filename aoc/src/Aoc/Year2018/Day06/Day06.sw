@@ -1,6 +1,6 @@
 namespace Aoc.Year2018.Day06
 import Aoc.Common (Box, Coords, YDown)
-import Std (Bag, Fail, Int, IO, List, Nat, NonEmptyList, Option, Parse, Set, Text)
+import Std (Fail, Int, IO, List, Nat, NonEmptyList, Option, Parse, Text)
 
 def main(): {IO, Fail} () :=
   let coordinates := IO.readAll() |> parseCoordinates

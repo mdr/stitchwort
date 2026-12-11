@@ -19,7 +19,7 @@
 
 namespace Aoc.Year2020.Day17
 import Aoc.Common (Grid, Position, lifeStep, parseGridWith)
-import Std (Bool, Eq, Fail, IO, Int, List, Nat, NonEmptyList, Ord, Parse, Set)
+import Std (Bool, Fail, IO, Int, List, Nat, Ord, Set)
 
 def main(): {IO, Fail} () :=
   let slice := parseSlice IO.readAll()

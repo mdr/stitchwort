@@ -4,7 +4,7 @@
 namespace Aoc.Year2024.Day16.Proofs
 import Aoc.Year2024.Day16 (..)
 import Aoc.Year2024.Day16.Spec (..)
-import Std (And, Bool, Eq, Exists, List, Nat, Option, Or, Void)
+import Std (And, Bool, Eq, Exists, List, Option, Or)
 
 --| Where the moves leave the reindeer; `None` if one runs into a wall.
 def final (maze: Maze) (reindeer: Reindeer): List Move → Option Reindeer

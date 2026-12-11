@@ -9,7 +9,7 @@
 namespace Aoc.Year2020.Day21.Proofs
 import Aoc.Year2020.Day21 (..)
 import Aoc.Year2020.Day21 (Spec)
-import Std (Bool, DecEq, Eq, List, Nat, Option, Text, Void)
+import Std (Bool, DecEq, Eq, List, Option, Void)
 
 --| `holder` with `allergen` moved to `ingredient`.
 def moveTo (holder: Allergen → Ingredient) (allergen: Allergen) (ingredient: Ingredient) (other: Allergen):

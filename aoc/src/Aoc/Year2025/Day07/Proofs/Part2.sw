@@ -10,7 +10,7 @@
 namespace Aoc.Year2025.Day07.Proofs
 import Aoc.Year2025.Day07 (..)
 import Aoc.Year2025.Day07.Spec (..)
-import Std (Eq, Fin, List, Nat, Option, Vec, Void)
+import Std (Eq, List, Nat, Vec)
 
 --| `splitRow` column by column.
 theorem splitRowAt ∀ (row: Vec Bool w) (below: Vec Nat w) (c: Nat):

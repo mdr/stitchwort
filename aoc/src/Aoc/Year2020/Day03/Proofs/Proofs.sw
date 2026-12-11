@@ -3,7 +3,7 @@
 --| (Spec/), so both answers are the puzzle's.
 
 namespace Aoc.Year2020.Day03.Proofs
-import Aoc.Common (Grid, Position, cellAt)
+import Aoc.Common (Grid, Position)
 import Aoc.Common.Proofs (isRectangleIff, lookupOrAt)
 import Aoc.Year2020.Day03 (..)
 import Aoc.Year2020.Day03.Spec (..)

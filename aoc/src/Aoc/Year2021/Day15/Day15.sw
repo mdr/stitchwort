@@ -21,7 +21,7 @@
 
 namespace Aoc.Year2021.Day15
 import Aoc.Common (Grid, Position, boxEnter, boxGraph, boxIndex, parseGrid)
-import Std (Bool, Fail, Fin, Graph, IO, List, Map, Nat, Option, Parse, Text)
+import Std (Fail, Fin, Graph, IO, Nat, Option, Text)
 import Std.Parse (digit)
 
 def main(): {IO, Fail} () :=

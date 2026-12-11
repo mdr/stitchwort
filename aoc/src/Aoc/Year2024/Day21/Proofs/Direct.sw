@@ -8,7 +8,7 @@
 namespace Aoc.Year2024.Day21.Proofs
 import Aoc.Year2024.Day21 (..)
 import Aoc.Year2024.Day21.Spec (..)
-import Std (Bool, Eq, List, Nat, Option, Void)
+import Std (Bool, List, Nat, Option, Void)
 
 --| One move changes the distance to anywhere by at most one.
 theorem movedNear ∀ (aim to: Position) (direction: Direction) (next: Position)

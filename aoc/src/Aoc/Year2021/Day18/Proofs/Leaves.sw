@@ -5,7 +5,7 @@
 namespace Aoc.Year2021.Day18.Proofs
 import Aoc.Year2021.Day18 (..)
 import Aoc.Year2021.Day18.Spec (Leaf, addToFirst, addToLast, leaves)
-import Std (Eq, List, Nat, Void)
+import Std (Eq, List, Nat)
 
 --| How many pairs deep a number's deepest regular number is.
 def height: Number → Nat

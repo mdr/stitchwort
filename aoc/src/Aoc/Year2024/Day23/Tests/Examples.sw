@@ -6,7 +6,7 @@
 namespace Aoc.Year2024.Day23.Tests
 import Aoc.Year2024.Day23 (..)
 import Aoc.Year2024.Day23.Spec (computers, connected, hasT)
-import Std (Fail, List, Nat, Result, Set, Text)
+import Std (Fail, List, Result, Set, Text)
 
 def parsed (input: Text): Result Network Text := Fail.toResult (() => parseNetwork input)
 

@@ -5,7 +5,7 @@
 
 namespace Aoc.Year2024.Day03.Tests
 import Aoc.Year2024.Day03 (..)
-import Std (Fail, List, Nat, Parse, Result, Text)
+import Std (Fail, List, Parse, Result, Text)
 
 def parsed (memory: Text): Result (List Instruction) Text := Fail.toResult (() => parseInstructions memory)
 

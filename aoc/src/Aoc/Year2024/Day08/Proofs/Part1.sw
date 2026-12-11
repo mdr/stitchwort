@@ -8,7 +8,7 @@ import Aoc.Common (Offset, Position)
 import Aoc.Common.Proofs (offsetOf, offsetSome)
 import Aoc.Year2024.Day08 (..)
 import Aoc.Year2024.Day08.Spec (..)
-import Std (And, Bool, DecEq, Eq, Int, Iff, List, Nat, Option, Or, Set, Void)
+import Std (And, Bool, DecEq, Eq, Int, List, Option, Or, Set, Void)
 
 --| With `u` the direction from the point to `far` and `v` to `near`: in line
 --| (`u × v = 0`) with `|u|² = 4|v|²` means `u = 2v` or `u = -2v`.

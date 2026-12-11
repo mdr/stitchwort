@@ -7,7 +7,7 @@
 namespace Aoc.Year2024.Day09.Proofs
 import Aoc.Year2024.Day09 (..)
 import Aoc.Year2024.Day09.Spec (..)
-import Std (Eq, List, Nat, Option, Void)
+import Std (Eq, List, Nat, Option)
 
 --| The disk map's files where they start.
 def filesOf (diskMap: DiskMap): List File := (layoutFrom (id := 0) (position := 0) diskMap.lengths).fst

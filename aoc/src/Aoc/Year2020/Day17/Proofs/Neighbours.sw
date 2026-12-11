@@ -4,7 +4,7 @@
 namespace Aoc.Year2020.Day17.Proofs
 import Aoc.Year2020.Day17 (..)
 import Aoc.Year2020.Day17 (Spec)
-import Std (Bool, DecEq, Eq, Int, List, Nat, Void)
+import Std (Bool, DecEq, Eq, Int, List, Void)
 
 theorem countPrefixed ∀ (here: Int) (others: List (List Int)) (y: Int) (ys: List Int):
     (others.map (more => [here, ..more])).count (== [y, ..ys]) = (if here == y then others.count (== ys) else 0) :=

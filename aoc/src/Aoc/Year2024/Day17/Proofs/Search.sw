@@ -7,7 +7,7 @@
 namespace Aoc.Year2024.Day17.Proofs
 import Aoc.Year2024.Day17 (..)
 import Aoc.Year2024.Day17.Spec (..)
-import Std (And, Bool, DecEq, Decidable, Eq, Exists, List, Nat, Option, Or, Void)
+import Std (And, Bool, DecEq, Eq, Exists, List, Nat, Option, Or, Void)
 
 --| `a` is `a / 8` times 8 plus a number below 8, so it is among the values
 --| built from `a / 8`.

@@ -13,7 +13,7 @@
 --| (Offset.sw).
 
 namespace Aoc.Common
-import Std (Array, Bool, Char, Decidable, DecEq, Fail, Fin, List, Nat, NonEmptyList, Option, Parse, Text)
+import Std (Array, Bool, Char, Decidable, DecEq, Fail, List, Nat, NonEmptyList, Option, Parse, Text)
 import Std.Parse (many1)
 
 --| A position on a grid: row 0 is the top row, column 0 the left column.

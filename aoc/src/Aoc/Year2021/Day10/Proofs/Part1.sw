@@ -4,7 +4,7 @@
 namespace Aoc.Year2021.Day10.Proofs
 import Aoc.Year2021.Day10 (..)
 import Aoc.Year2021.Day10.Spec (..)
-import Std (Bool, DecEq, Eq, Exists, List, Nat, Void)
+import Std (Bool, Eq, Exists, List, Nat, Void)
 
 --| The scan of the start ending with `stack` open, and the scan of the rest
 --| from there stopping at `illegal`: that closer is the first illegal

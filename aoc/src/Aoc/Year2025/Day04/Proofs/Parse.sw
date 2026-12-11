@@ -5,7 +5,7 @@
 namespace Aoc.Year2025.Day04.Proofs
 import Aoc.Year2025.Day04 (..)
 import Aoc.Year2025.Day04.Spec (..)
-import Std (Bool, Eq, Fin, List, Nat, Option, Result, Text, Vec, Void)
+import Std (Bool, Eq, Fin, List, Nat, Option, Result, Text, Vec)
 
 --| Rows that `traverseOption` accepted, cell by cell.
 theorem parsedCell ∀ (lines: List Text)

@@ -1,4 +1,4 @@
-import Parse.Problem (Expected, Literal, Literals, Message)
+import Parse.Problem (Expected)
 import Parse.Tests.Tok (Number, Symbol, Word)
 
 -- Lex, then parse: a lexer reads characters (`{Parse Char}`) into tokens

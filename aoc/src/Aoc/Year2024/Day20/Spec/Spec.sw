@@ -9,8 +9,8 @@
 
 namespace Aoc.Year2024.Day20.Spec
 import Aoc.Year2024.Day20 (..)
-import Aoc.Common (Direction, Position, directions)
-import Std (And, Exists, Iff, List, Nat, Option, Set)
+import Aoc.Common (Direction, Position)
+import Std (List, Nat, Option)
 
 --| "The map consists of track (.) - including the start (S) and end (E)
 --| positions (both of which also count as track) - and walls (#)."

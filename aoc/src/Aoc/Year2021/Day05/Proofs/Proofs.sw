@@ -8,7 +8,7 @@ namespace Aoc.Year2021.Day05.Proofs
 import Aoc.Common (..)
 import Aoc.Year2021.Day05 (..)
 import Aoc.Year2021.Day05.Spec (..)
-import Std (And, Bag, Bool, DecEq, Eq, Exists, Iff, List, Map, Nat, Pair, Void)
+import Std (And, Bag, Bool, Eq, Exists, List, Map, Nat, Pair, Void)
 
 --| The answers.
 

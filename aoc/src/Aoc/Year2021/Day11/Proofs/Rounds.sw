@@ -8,7 +8,7 @@ import Aoc.Year2021.Day11 (..)
 import Aoc.Year2021.Day11.Spec (..)
 import Aoc.Common (Grid, Position, mapCells, touching)
 import Aoc.Common.Proofs (cellAtMapCells, countAroundIsAround, lookupOrAt, mapCellsCong, memCells)
-import Std (Bool, DecEq, Eq, Exists, Iff, List, Nat, Option, Void)
+import Std (Bool, Eq, Exists, List, Nat, Option, Void)
 
 --| The positions on the grid.
 def positions (cavern: Cavern): List Position := cavern.grid.cells.map Pair.fst

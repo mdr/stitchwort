@@ -3,7 +3,7 @@
 
 namespace Aoc.Year2020.Day16.Proofs
 import Aoc.Year2020.Day16 (..)
-import Std (Bool, DecEq, Eq, List, Nat, Void)
+import Std (Bool, Eq, List, Nat)
 
 --| Every field in `fields` allows `value`.
 def AllAllow (fields: List Rule) (value: Nat): Prop := ∀ (rule: Rule) => rule ∈ fields → rule.allows value = True

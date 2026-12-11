@@ -8,7 +8,7 @@
 namespace Aoc.Year2020.Day19.Proofs
 import Aoc.Year2020.Day19 (..)
 import Aoc.Year2020.Day19.Spec (..)
-import Std (Char, DecEq, Eq, Exists, List, Nat, Option, Void)
+import Std (Char, DecEq, List, Nat, Option, Void)
 
 --| Every rank is below `bound`, a rule's alternatives aren't empty, and an
 --| alternative of one rule leads to a rule of lower rank.

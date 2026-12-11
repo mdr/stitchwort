@@ -7,9 +7,9 @@
 
 namespace Aoc.Year2024.Day20.Proofs
 import Aoc.Year2024.Day20 (..)
-import Aoc.Common (Direction, Position, directions)
+import Aoc.Common (Direction, Position)
 import Aoc.Year2024.Day20.Spec (..)
-import Std (And, Bool, Eq, Exists, Graph, List, Map, Nat, Option, Void)
+import Std (And, Bool, Eq, Exists, Graph, List, Map, Nat, Option)
 
 --| On track, and some moves from the start reach `position` in `time`.
 def FromStart (racetrack: Racetrack) (position: Position) (time: Nat): Prop :=

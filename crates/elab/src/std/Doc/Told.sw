@@ -19,7 +19,6 @@
 --| a reading in which every blank line is exact.
 
 import Doc (..)
-import Bool (not)
 import Decidable (..)
 import Doc.Proofs (..)
 

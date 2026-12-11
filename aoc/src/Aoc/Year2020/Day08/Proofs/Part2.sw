@@ -4,7 +4,7 @@
 namespace Aoc.Year2020.Day08.Proofs
 import Aoc.Year2020.Day08 (..)
 import Aoc.Year2020.Day08 (Spec)
-import Std (Bool, DecEq, Eq, Fail, Int, List, Map, Nat, Option, Result, Void)
+import Std (Bool, Eq, Fail, Int, List, Map, Nat, Option, Result)
 
 def Program.replaceAt (program: Program) (index: Nat) (instruction: Instruction): Program :=
   { instructions = List.set program.instructions index instruction }

@@ -1,7 +1,7 @@
 --| Facts about lists that std doesn't have.
 
 namespace Aoc.Year2024.Day18.Proofs
-import Std (Bool, DecEq, List, Nat, Void)
+import Std (Bool, DecEq, List, Nat)
 
 theorem containsCons ∀ [auto eq: DecEq a] (x: a) (rest: List a) (wanted: a):
     [x, ..rest].contains wanted = (x == wanted ∨ rest.contains wanted) :=

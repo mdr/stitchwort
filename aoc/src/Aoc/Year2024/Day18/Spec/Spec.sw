@@ -8,7 +8,7 @@
 namespace Aoc.Year2024.Day18.Spec
 import Aoc.Year2024.Day18 (..)
 import Aoc.Common (Position, isPath)
-import Std (And, Bool, Exists, List, Nat, Option)
+import Std (Bool, Exists, List, Nat, Option)
 
 --| "Your memory space is a two-dimensional grid with coordinates that range
 --| from 0 to 70 both horizontally and vertically" (0 to `size - 1` here, in

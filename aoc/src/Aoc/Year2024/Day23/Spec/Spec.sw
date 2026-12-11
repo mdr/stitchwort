@@ -10,7 +10,7 @@
 
 namespace Aoc.Year2024.Day23.Spec
 import Aoc.Year2024.Day23 (Computer, Network, Party)
-import Std (And, Bool, Exists, Iff, List, Nat, Not, Set, Text)
+import Std (Bool, List, Nat, Set, Text)
 
 --| "the line kh-tc represents a connection between the computer named kh and
 --| the computer named tc. Connections aren't directional; tc-kh would mean

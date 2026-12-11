@@ -2,7 +2,7 @@
 --| puzzle.
 
 namespace Aoc.Year2024.Day23.Proofs
-import Std (Bool, DecEq, Eq, Iff, List, Map, Or, Set, Void)
+import Std (Bool, DecEq, Map, Or, Set)
 
 theorem sameKeyRefl ∀ [auto ord: Ord k] (key: k): Map.Spec.sameKey key key = True :=
   rewrite Map.Spec.sameKeyDecide key key then DecEq.refl key

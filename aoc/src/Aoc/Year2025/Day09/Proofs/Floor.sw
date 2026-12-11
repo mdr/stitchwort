@@ -17,7 +17,7 @@ import Aoc.Common (Line, Point, PrefixSums)
 import Aoc.Common.Proofs (..)
 import Aoc.Year2025.Day09 (..)
 import Aoc.Year2025.Day09.Spec (..)
-import Std (Bool, DecEq, Decidable, Eq, List, Nat, Void)
+import Std (Bool, Eq, List, Nat)
 
 --| The key tile at key column c and key row r.
 def keyTile (floor: Floor) (c r: Nat): Point := { x = List.getOr floor.columns c 0, y = List.getOr floor.rows r 0 }

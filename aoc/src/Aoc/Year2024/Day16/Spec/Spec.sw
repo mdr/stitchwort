@@ -9,7 +9,7 @@
 namespace Aoc.Year2024.Day16.Spec
 import Aoc.Year2024.Day16 (..)
 import Aoc.Common (Heading, Position)
-import Std (And, Exists, Iff, List, Nat, Option, Set)
+import Std (Exists, List, Nat, Option, Set)
 
 --| "They can move forward one tile at a time (increasing their score by 1
 --| point), but never into a wall (#). They can also rotate clockwise or

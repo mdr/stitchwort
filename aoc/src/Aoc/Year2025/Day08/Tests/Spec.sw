@@ -3,7 +3,7 @@
 namespace Aoc.Year2025.Day08.Tests
 import Aoc.Year2025.Day08 (..)
 import Aoc.Year2025.Day08.Spec (..)
-import Std (List, Result)
+import Std (Result)
 
 test "the example's first connections" :=
   example.map (boxes => firstConnections 4 boxes.points) == Ok [(0, 19), (0, 7), (2, 13), (7, 19)]

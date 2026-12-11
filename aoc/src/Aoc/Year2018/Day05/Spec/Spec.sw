@@ -8,7 +8,7 @@
 
 namespace Aoc.Year2018.Day05.Spec
 import Aoc.Year2018.Day05 (..)
-import Std (List, Relation)
+import Std (Relation)
 
 --| Two units react: "r and R are units with the same type but opposite
 --| polarity, whereas r and s are entirely different types and do not

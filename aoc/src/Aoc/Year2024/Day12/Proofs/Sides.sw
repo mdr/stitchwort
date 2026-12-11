@@ -9,7 +9,7 @@ namespace Aoc.Year2024.Day12.Proofs
 import Aoc.Year2024.Day12 (..)
 import Aoc.Common (Direction, Position, directions)
 import Aoc.Year2024.Day12.Spec (..)
-import Std (And, Bool, DecEq, Eq, Exists, Iff, List, Nat, Option, Or, Void)
+import Std (And, Bool, Eq, List, Nat, Option, Void)
 
 --| The region as a grid of booleans.
 def insideOf (region: Region) (row column: Nat): Bool := region.contains { row, column }

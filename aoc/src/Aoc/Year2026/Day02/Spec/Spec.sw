@@ -10,7 +10,7 @@
 
 namespace Aoc.Year2026.Day02.Spec
 import Aoc.Year2026.Day02 (..)
-import Std (Eq, Fin, Finite, List, Nat, NonEmptyList, Option, Stream, Void)
+import Std (Eq, Fin, Finite, List, Nat, Option, Stream, Void)
 
 def waypoints: Stream Color := Stream.cycle { head = Red, tail = [Orange, Yellow, Green, Blue, Violet] }
 

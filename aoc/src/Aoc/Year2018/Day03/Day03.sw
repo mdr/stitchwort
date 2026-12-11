@@ -1,6 +1,6 @@
 namespace Aoc.Year2018.Day03
 import Aoc.Common (Point)
-import Std (Bag, Fail, IO, List, Map, Nat, Parse, Text)
+import Std (Bag, Fail, IO, List, Nat, Parse, Text)
 
 def main(): {IO, Fail} () :=
   let claims := parseClaims IO.readAll()

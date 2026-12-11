@@ -3,7 +3,7 @@
 namespace Aoc.Year2020.Day16.Proofs
 import Aoc.Year2020.Day16 (..)
 import Aoc.Year2020.Day16 (Spec)
-import Std (Bool, Eq, List)
+import Std (Bool, List)
 
 theorem errorTerm ∀ (notes: Notes) (value: Nat):
     (if not (notes.fitsSomeField value) then value else 0)

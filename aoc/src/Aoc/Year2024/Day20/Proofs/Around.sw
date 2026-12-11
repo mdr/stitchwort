@@ -3,7 +3,7 @@
 
 namespace Aoc.Year2024.Day20.Proofs
 import Aoc.Year2024.Day20 (..)
-import Aoc.Common (Direction, Position, directions)
+import Aoc.Common (Position)
 import Std (And, Eq, Exists, List, Nat)
 
 --| The row of positions in the diamond, `spare` either side of the column.

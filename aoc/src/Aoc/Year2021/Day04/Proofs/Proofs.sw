@@ -4,7 +4,7 @@
 namespace Aoc.Year2021.Day04.Proofs
 import Aoc.Year2021.Day04 (..)
 import Aoc.Year2021.Day04.Spec (..)
-import Std (Decidable, Eq, List, Nat)
+import Std (Eq, List, Nat)
 
 --| When a number is marked. The draws so far are `drawn`, and `rest` are
 --| still to come. A number is marked once its first place among all the

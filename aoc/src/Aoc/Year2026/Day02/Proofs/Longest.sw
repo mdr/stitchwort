@@ -10,7 +10,7 @@
 namespace Aoc.Year2026.Day02.Proofs
 import Aoc.Year2026.Day02 (..)
 import Aoc.Year2026.Day02.Spec (..)
-import Std (List, Nat, Option, Void)
+import Std (List, Nat, Option)
 
 theorem moveAtMostLap ∀ (here target: Color): distanceTo here target ≤ Color.count := cases here, target
 

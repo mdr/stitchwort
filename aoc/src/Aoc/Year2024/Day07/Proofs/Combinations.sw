@@ -5,7 +5,7 @@
 namespace Aoc.Year2024.Day07.Proofs
 import Aoc.Year2024.Day07 (..)
 import Aoc.Year2024.Day07.Spec (..)
-import Std (And, Eq, List, Nat, Void)
+import Std (And, Eq, List, Nat)
 
 --| Every list of allowed operators is among the combinations of its length.
 theorem combinationsComplete ∀ (operators chosen: List Operator)

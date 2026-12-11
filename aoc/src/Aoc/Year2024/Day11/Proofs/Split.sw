@@ -7,7 +7,7 @@
 namespace Aoc.Year2024.Day11.Proofs
 import Aoc.Year2024.Day11 (..)
 import Aoc.Year2024.Day11.Spec (..)
-import Std (Bool, DecEq, Eq, List, Nat, Void)
+import Std (Bool, Eq, List, Nat)
 
 --| The stone is its left half shifted past the right half's digits, plus its
 --| right half.

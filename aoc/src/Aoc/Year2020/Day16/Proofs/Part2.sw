@@ -5,7 +5,7 @@ namespace Aoc.Year2020.Day16.Proofs
 import Aoc.Year2020.Day16 (..)
 import Aoc.Year2020.Day16 (Spec)
 import Aoc.Common.Proofs (assignFinds)
-import Std (Bool, DecEq, Eq, List, Nat, Option, Void)
+import Std (Bool, Eq, List, Nat, Option)
 
 theorem validTicketValid ∀ (notes: Notes) (ticket: Ticket)
     (nearby: ticket ∈ notes.nearby)

@@ -19,7 +19,7 @@
 
 namespace Aoc.Year2021.Day05
 import Aoc.Common (Line, Point)
-import Std (Bag, Fail, IO, List, Nat, Parse)
+import Std (Fail, IO, List, Nat, Parse)
 import Std.Parse (char, nat, text)
 
 def main(): {IO, Fail} () :=

@@ -7,7 +7,7 @@ namespace Aoc.Year2024.Day15.Proofs
 import Aoc.Common (Direction)
 import Aoc.Year2024.Day15 (..)
 import Aoc.Year2024.Day15.Spec (..)
-import Std (And, Bool, DecEq, Decidable, Eq, Exists, Iff, Int, List, Map, Nat, Not, Option, Or, Set, Void)
+import Std (And, Bool, Eq, Exists, List, Nat, Option, Or, Set, Void)
 
 --| What `firstFree` finds: a position without a box, which is where it
 --| started or past a box there.

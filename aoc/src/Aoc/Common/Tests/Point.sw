@@ -2,7 +2,6 @@
 
 namespace Aoc.Common.Tests
 import Aoc.Common (..)
-import Std (List)
 
 def line (x1 y1 x2 y2: Nat): Line := { from = { x = x1, y = y1 }, to = { x = x2, y = y2 } }
 

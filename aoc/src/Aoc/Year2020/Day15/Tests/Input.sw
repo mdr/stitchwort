@@ -4,7 +4,7 @@
 --| when asked for.
 namespace Aoc.Year2020.Day15.Tests
 import Aoc.Year2020.Day15 (..)
-import Std (List, NonEmptyList, Result, Text)
+import Std (Result, Text)
 
 def input: Text := include "../../../../../inputs/2020/day15.txt"
 

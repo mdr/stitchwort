@@ -5,7 +5,7 @@
 namespace Aoc.Year2020.Day17.Tests
 import Aoc.Year2020.Day17 (..)
 import Aoc.Year2020.Day17 (Spec)
-import Std (Fail, Int, List, Nat, Result, Set, Text)
+import Std (Fail, List, Nat, Result, Text)
 
 def parsed (input: Text): Result Slice Text := Fail.toResult (() => parseSlice input)
 

@@ -1,5 +1,4 @@
-import Parse.Problem (Expected, Literal, Literals)
-import Effect.AlwaysTreeOf (AlwaysCall)
+import Parse.Problem (Expected, Literals)
 
 -- `Parse.Runs` lemmas for the character pieces of Parse/Chars.sw and the
 -- text runners, with the examples; the generic ones are in Parse/Runs.sw.

@@ -7,7 +7,7 @@
 
 namespace Aoc.Year2021.Day10.Spec
 import Aoc.Year2021.Day10 (Bracket, Token)
-import Std (Exists, List, Nat)
+import Std (List, Nat)
 
 --| Balanced lines (the puzzle's chunks): the empty line, two balanced lines
 --| one after the other, or a balanced line between an opener and the closer

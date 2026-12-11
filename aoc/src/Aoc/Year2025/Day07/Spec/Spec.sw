@@ -28,7 +28,7 @@
 
 namespace Aoc.Year2025.Day07.Spec
 import Aoc.Year2025.Day07 (..)
-import Std (Fin, List, Option, Vec)
+import Std (List, Vec)
 
 --| Is there a splitter in column c of a row? Past its end, empty space.
 def splitterAt (row: Vec Bool w) (c: Nat): Bool := row.getOr c False

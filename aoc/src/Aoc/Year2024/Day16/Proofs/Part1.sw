@@ -7,8 +7,8 @@
 namespace Aoc.Year2024.Day16.Proofs
 import Aoc.Year2024.Day16 (..)
 import Aoc.Year2024.Day16.Spec (..)
-import Aoc.Common (Heading, headings)
-import Std (And, Bool, Eq, Exists, Graph, List, Map, Nat, Option, Or, Void)
+import Aoc.Common (headings)
+import Std (And, Bool, Eq, Exists, Graph, List, Map, Nat, Option, Or)
 
 --| Some moves from the start end at `reindeer`, scoring `cost`.
 def ReachedFromStart (maze: Maze) (reindeer: Reindeer) (cost: Nat): Prop :=

@@ -7,7 +7,7 @@ namespace Aoc.Year2021.Day13.Proofs
 import Aoc.Common (Point)
 import Aoc.Year2021.Day13 (..)
 import Aoc.Year2021.Day13.Spec (..)
-import Std (Bool, Eq, Fail, Iff, List, Option, Result, Void)
+import Std (Bool, Fail, Iff, List, Option, Result, Void)
 
 --| The program's test, `clears`, is the puzzle's promise for one dot.
 theorem clearsClear ∀ (fold: Fold) (dot: Point) (h: clears fold dot = True): Clear fold dot := cases

@@ -4,7 +4,7 @@
 namespace Aoc.Year2018.Day01.Proofs
 import Aoc.Year2018.Day01 (..)
 import Aoc.Year2018.Day01.Spec (..)
-import Std (Int, List, NonEmptyList, Option, Stream)
+import Std (Int, NonEmptyList, Option, Stream)
 
 --| The stream `solvePart2` searches holds, at position `n`, the frequency
 --| after the first `n` changes.

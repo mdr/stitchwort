@@ -5,9 +5,9 @@
 namespace Aoc.Year2020.Day12.Proofs
 import Aoc.Year2020.Day12 (..)
 import Aoc.Year2020.Day12 (Spec)
-import Aoc.Year2020.Day12.Spec (along, turned, unit)
+import Aoc.Year2020.Day12.Spec (along, unit)
 import Aoc.Common (Coords, Heading)
-import Std (Eq, Int, List, Nat)
+import Std (List, Nat)
 
 --| Folding commutes with a map that commutes with each step.
 theorem foldLeftRelate ∀ (relate: s → t) (f: s → a → s) (g: t → a → t)

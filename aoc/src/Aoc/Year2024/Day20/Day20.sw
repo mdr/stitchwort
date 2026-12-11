@@ -11,7 +11,7 @@
 
 namespace Aoc.Year2024.Day20
 import Aoc.Common (Direction, Position, cells, directions, onlyCell, positionsWhere)
-import Std (And, Bool, Eq, Exists, Fail, Graph, IO, List, Map, Nat, Option, Parse, Set, Text, Void)
+import Std (Bool, Eq, Exists, Fail, Graph, IO, List, Map, Nat, Option, Parse, Set, Text, Void)
 import Std.Parse (grid, pick)
 
 --| The least saving counted is 100 picoseconds, unless the arguments give

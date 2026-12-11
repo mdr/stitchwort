@@ -13,7 +13,7 @@ import Aoc.Year2021.Day15 (..)
 import Aoc.Year2021.Day15.Spec (..)
 import Aoc.Common (parseGrid)
 import Aoc.Common.Proofs (parseGridRectangle)
-import Std (Eq, Fail, Fin, List, Nat, Result)
+import Std (Fail, Result)
 import Std.Parse (digit)
 
 --| What `parseCave` reads is a rectangle with a digit.

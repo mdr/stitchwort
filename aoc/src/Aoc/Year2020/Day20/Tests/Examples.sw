@@ -4,7 +4,7 @@
 
 namespace Aoc.Year2020.Day20.Tests
 import Aoc.Year2020.Day20 (..)
-import Std (Fail, List, Nat, Option, Result, Set, Text)
+import Std (Fail, List, Result, Text)
 
 def parsed (input: Text): Result Jigsaw Text := Fail.toResult (() => parseJigsaw input)
 

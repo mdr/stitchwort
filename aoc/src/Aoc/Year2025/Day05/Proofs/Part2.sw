@@ -10,7 +10,7 @@ import Aoc.Common (..)
 import Aoc.Common.Proofs (..)
 import Aoc.Year2025.Day05 (..)
 import Aoc.Year2025.Day05.Spec (..)
-import Std (Bool, Eq, Fail, List, Nat, Ordering, Void)
+import Std (Bool, Eq, List, Nat, Ordering)
 
 --| Whether some range holds the id.
 def covered (rs: List Range) (id: Nat): Bool := rs.any (.contains id)

@@ -2,7 +2,7 @@
 
 namespace Aoc.Year2018.Day01.Tests
 import Aoc.Year2018.Day01 (..)
-import Std (Fail, Int, List, NonEmptyList, Result, Text)
+import Std (Int, NonEmptyList, Result, Text)
 
 --| The worked example: +1, -2, +3, +1 results in 3.
 def example: Text := """

@@ -5,7 +5,7 @@
 namespace Aoc.Year2018.Day02.Proofs
 import Aoc.Year2018.Day02 (..)
 import Aoc.Year2018.Day02.Spec (..)
-import Std (Eq, List, Map, NonEmptyList, Option, Text)
+import Std (Eq, List, Map, Option, Text)
 
 theorem boxIdOfLetters ∀ (a b: BoxId) (same: a.letters.toList = b.letters.toList): a = b := match a, b with
   | { letters = s }, { letters = t } => rewrite Text.toListInjective s t same

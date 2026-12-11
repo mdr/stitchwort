@@ -4,7 +4,7 @@
 namespace Aoc.Year2020.Day10.Proofs
 import Aoc.Year2020.Day10 (..)
 import Aoc.Year2020.Day10.Spec (RatingWritten)
-import Std (Fail, List, Parse, Result, Text, Void)
+import Std (Fail, List, Parse, Result, Text)
 
 theorem parseWritten ∀ (input: Text) (bag: Bag)
     (parsed: Fail.toResult (() => parseBag input) = Ok bag):

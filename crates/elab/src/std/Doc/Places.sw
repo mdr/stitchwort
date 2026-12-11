@@ -20,7 +20,6 @@
 --| order, and `laysPuts` there takes it to this one.
 
 import Doc (..)
-import Bool (not)
 import Doc.Proofs (..)
 
 --| Whether the last line of the output (its pieces the last first) has

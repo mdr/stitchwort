@@ -4,8 +4,8 @@
 
 namespace Aoc.Year2021.Day18.Proofs
 import Aoc.Year2021.Day18 (..)
-import Aoc.Year2021.Day18.Spec (IsReduced, Leaf, leaves)
-import Std (List, Nat, Option, Void)
+import Aoc.Year2021.Day18.Spec (IsReduced, leaves)
+import Std (List, Nat, Option)
 
 --| A number at most four pairs deep with nothing to split has its leaves
 --| inside at most four pairs and below 10.

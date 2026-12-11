@@ -7,7 +7,7 @@ namespace Aoc.Year2018.Day03.Proofs
 import Aoc.Common (Point)
 import Aoc.Year2018.Day03 (..)
 import Aoc.Year2018.Day03.Spec (..)
-import Std (Bool, Eq, List, Nat, Option)
+import Std (Bool, List, Nat, Option)
 
 --| The square inches of the square of side `2 ^ level` at `origin`, listed
 --| quarter by quarter as the quadtree splits it.

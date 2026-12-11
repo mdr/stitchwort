@@ -5,7 +5,7 @@
 
 namespace Aoc.Year2024.Day01.Tests
 import Aoc.Year2024.Day01 (..)
-import Std (Fail, List, Text)
+import Std (Fail, Text)
 
 def example: Text := """
   3   4

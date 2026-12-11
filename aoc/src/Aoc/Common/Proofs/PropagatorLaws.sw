@@ -4,7 +4,7 @@
 
 namespace Aoc.Common.Proofs
 import Aoc.Common (..)
-import Std (Bag, Bool, DecEq, Eq, Field, List, Map, Nat, Option, Result, Set, VectorSpace, Void)
+import Std (Bag, Bool, DecEq, Eq, Field, List, Map, Option, Result, Set, VectorSpace, Void)
 
 --| A propagator whose every pruning permits `a`, whenever `a` is within the store and satisfies
 --| `holds`, is lawful.

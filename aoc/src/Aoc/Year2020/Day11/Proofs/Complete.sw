@@ -5,11 +5,11 @@
 -- From std's lemmas on what parsers do on good input (Std/Parse/Runs.sw).
 
 namespace Aoc.Year2020.Day11.Proofs
-import Aoc.Common (Grid, parseGrid)
+import Aoc.Common (parseGrid)
 import Aoc.Common.Proofs (parseGridComplete)
 import Aoc.Year2020.Day11 (..)
 import Aoc.Year2020.Day11.Spec (RowWritten, symbol)
-import Std (Bool, DecEq, Eq, Fail, List, NonEmptyList, Parse, Result, Text, Void)
+import Std (Bool, Eq, Fail, List, NonEmptyList, Parse, Result, Text, Void)
 
 --| The characters a layout is drawn with.
 def isSeatChar (char: Char): Bool := char == '.' ∨ char == 'L' ∨ char == '#'

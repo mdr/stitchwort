@@ -6,7 +6,6 @@ namespace Aoc.Year2020.Day19.Proofs
 import Aoc.Year2020.Day19 (..)
 import Aoc.Year2020.Day19.Spec (
   LetterWritten,
-  LineBreakWritten,
   MessageWritten,
   NumberedWritten,
   NumberWritten,
@@ -14,7 +13,7 @@ import Aoc.Year2020.Day19.Spec (
   RuleWritten,
   SequenceWritten
 )
-import Std (Char, Fail, List, NonEmptyList, Parse, Text)
+import Std (Char, Fail, List, Parse, Text)
 
 theorem readsLetter: Parse.Reads letter LetterWritten := Parse.readsSatisfy
 

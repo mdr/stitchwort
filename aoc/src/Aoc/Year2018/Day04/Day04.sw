@@ -1,5 +1,5 @@
 namespace Aoc.Year2018.Day04
-import Std (Bag, Fail, IO, List, Map, Nat, NonEmptyList, Option, Parse, Text)
+import Std (Fail, IO, List, Nat, NonEmptyList, Option, Parse, Text)
 
 def main(): {IO, Fail} () :=
   let naps := IO.readAll() |> parseRecords |> reconstructNaps

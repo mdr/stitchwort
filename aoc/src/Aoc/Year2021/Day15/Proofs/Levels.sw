@@ -9,7 +9,7 @@ import Aoc.Year2021.Day15 (..)
 import Aoc.Year2021.Day15.Spec (..)
 import Aoc.Common (Position, cellAt, firstWidth)
 import Aoc.Common.Proofs (atOfWithin, cellAtMapCells, lookupOrAt, withinOfAt)
-import Std (Bool, DecEq, Eq, Exists, Fin, List, Map, Nat, Option, Void)
+import Std (Bool, Eq, Exists, Fin, List, Nat, Option, Void)
 
 --| The spec's level is the digit at the position.
 theorem levelAtCell ∀ (cave: Cave) (position: Position):

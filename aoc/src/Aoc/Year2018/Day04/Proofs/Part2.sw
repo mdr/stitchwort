@@ -5,7 +5,7 @@
 namespace Aoc.Year2018.Day04.Proofs
 import Aoc.Year2018.Day04 (..)
 import Aoc.Year2018.Day04.Spec (..)
-import Std (Bag, Eq, Fail, List, Map, Nat, Option, Result)
+import Std (Bag, Eq, Fail, List, Nat, Result)
 
 --| The tallies `solvePart2` compares are how often each guard was asleep at
 --| each minute.

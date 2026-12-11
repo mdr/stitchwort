@@ -11,7 +11,7 @@
 namespace Aoc.Year2020.Day16.Proofs
 import Aoc.Year2020.Day16 (..)
 import Aoc.Year2020.Day16 (Spec)
-import Std (Eq, Fail, List, Option, Result, Text, Void)
+import Std (Eq, Fail, List, Option, Result, Text)
 
 theorem part1Correct ∀ (input: Text) (notes: Notes)
     (parsed: Fail.toResult (() => parseNotes input) = Ok notes):

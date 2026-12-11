@@ -9,7 +9,7 @@ namespace Aoc.Year2024.Day14.Proofs
 import Aoc.Common (Position)
 import Aoc.Year2024.Day14 (..)
 import Aoc.Year2024.Day14.Spec (..)
-import Std (And, Bool, Eq, Iff, List, Nat, Option, Void)
+import Std (And, Bool, Eq, List, Nat, Option)
 
 --| Every robot starts inside the space.
 def StartInside (space: Space) (robots: List Robot): Prop :=

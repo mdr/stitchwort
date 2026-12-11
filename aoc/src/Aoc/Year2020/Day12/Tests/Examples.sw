@@ -4,7 +4,7 @@ namespace Aoc.Year2020.Day12.Tests
 import Aoc.Common (Heading)
 import Aoc.Year2020.Day12 (..)
 import Aoc.Year2020.Day12 (Spec)
-import Std (Fail, List, Option, Result, Text)
+import Std (Fail, List, Result, Text)
 
 def parsed (input: Text): Result Route Text := Fail.toResult (() => parseRoute input)
 

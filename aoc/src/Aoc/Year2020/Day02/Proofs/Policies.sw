@@ -4,7 +4,7 @@
 namespace Aoc.Year2020.Day02.Proofs
 import Aoc.Year2020.Day02 (..)
 import Aoc.Year2020.Day02.Spec (..)
-import Std (Bool, DecEq, Eq, List, Nat, Option, Text)
+import Std (Bool, Eq, List, Nat, Option)
 
 theorem validByCountSpec ∀ (entry: Entry): entry.validByCount = validPart1 entry :=
   rewrite List.lengthFilter entry.password.toList (== entry.letter)

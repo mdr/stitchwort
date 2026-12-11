@@ -7,7 +7,6 @@ namespace Aoc.Year2020.Day19.Proofs
 import Aoc.Year2020.Day19 (..)
 import Aoc.Year2020.Day19.Spec (
   LetterWritten,
-  LineBreakWritten,
   MessageWritten,
   NumberedWritten,
   NumberWritten,
@@ -15,7 +14,7 @@ import Aoc.Year2020.Day19.Spec (
   RuleWritten,
   SequenceWritten
 )
-import Std (Bool, Char, DecEq, Eq, Exists, Fail, List, NonEmptyList, Parse, Result, Text, Void)
+import Std (Bool, Char, DecEq, Eq, Exists, Fail, List, NonEmptyList, Parse, Result, Text)
 
 theorem runsAsValue ∀ (p: () → {Parse Char} a) (read rest: List Char) (v w: a)
     (same: v = w)

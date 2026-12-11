@@ -4,7 +4,7 @@
 --| (Tests/Spec.sw) check it on the puzzle's example.
 
 namespace Aoc.Year2018.Day01.Spec
-import Std (Int, List, NonEmptyList, Stream)
+import Std (Int, NonEmptyList, Stream)
 
 --| The frequency after the first `n` changes, going through the list over and over.
 def frequencyAfter (changes: NonEmptyList Int) (n: Nat): Int := (Stream.cycle changes).take n |> .sum

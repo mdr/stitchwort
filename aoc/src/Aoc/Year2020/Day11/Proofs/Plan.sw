@@ -8,7 +8,7 @@
 namespace Aoc.Year2020.Day11.Proofs
 import Aoc.Year2020.Day11 (..)
 import Aoc.Year2020.Day11 (Spec)
-import Aoc.Common (Grid, Position, cellAt)
+import Aoc.Common (Position, cellAt)
 import Aoc.Common.Proofs (cellAtMapCells, lookupAt, lookupOrAt)
 import Std (Bool, Eq, Exists, List, Option, Void)
 

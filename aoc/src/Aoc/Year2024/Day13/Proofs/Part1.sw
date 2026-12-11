@@ -9,8 +9,8 @@
 namespace Aoc.Year2024.Day13.Proofs
 import Aoc.Year2024.Day13 (..)
 import Aoc.Year2024.Day13 (Spec)
-import Aoc.Year2024.Day13.Spec (part1, winningCosts)
-import Std (And, Bool, Decidable, Eq, Exists, Int, List, Nat, Option, Void)
+import Aoc.Year2024.Day13.Spec (winningCosts)
+import Std (And, Bool, Eq, Exists, Int, List, Nat, Option)
 
 --| Presses of at most 100 each that win for `tokensSpent`.
 def WinWithin (machine: Machine) (tokensSpent: Nat): Prop :=

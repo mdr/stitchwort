@@ -8,7 +8,7 @@
 
 namespace Aoc.Year2020.Day02.Proofs
 import Aoc.Year2020.Day02 (..)
-import Std (Char, Eq, Exists, Fail, List, Parse, Text)
+import Std (Char, Exists, Fail, List, Parse, Text)
 
 --| Decimal digits, at least one, with the value `n`.
 def Digits (read: List Char) (n: Nat): Prop := read ≠ [] ∧ read.all Parse.isDigit = True ∧ n = Parse.digitsValue read

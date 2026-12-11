@@ -19,7 +19,7 @@
 --| checks neither.
 
 namespace Aoc.Year2020.Day13
-import Std (Fail, IO, List, Nat, NonEmptyList, Option, Parse)
+import Std (Fail, IO, List, Nat, Option, Parse)
 
 def main(): {IO, Fail} () :=
   let notes := parseNotes IO.readAll()

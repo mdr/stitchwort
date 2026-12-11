@@ -3,7 +3,7 @@
 namespace Aoc.Year2025.Day04.Tests
 import Aoc.Year2025.Day04 (..)
 import Aoc.Year2025.Day04.Spec (..)
-import Std (Result, Vec)
+import Std (Result)
 
 def exampleGrid: Grid := Result.getOrElse (parseGrid example) ({ height = 0, width = 0, rows = [] }: Grid)
 

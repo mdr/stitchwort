@@ -5,7 +5,7 @@
 namespace Aoc.Year2020.Day21.Proofs
 import Aoc.Year2020.Day21 (..)
 import Aoc.Year2020.Day21 (Spec)
-import Std (Bool, DecEq, Eq, List, Nat, Ord, Ordering, Text, Void)
+import Std (Bool, Eq, List, Ord, Void)
 
 theorem memAllergens ∀ (list: FoodList) (allergen: Allergen): allergen ∈ list.allergens ↔ Spec.Listed list allergen :=
   let all := list.foods.flatMap .allergens

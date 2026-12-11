@@ -8,7 +8,7 @@
 namespace Aoc.Year2020.Day13.Proofs
 import Aoc.Year2020.Day13 (..)
 import Aoc.Year2020.Day13 (Spec)
-import Std (Eq, Fail, Iff, List, Option, Result, Text, Void)
+import Std (Eq, Fail, List, Option, Result, Text, Void)
 
 def Written (input: Text) (notes: Notes): Prop :=
   ∃ (read: List Char) => ∃ (ending: List Char) => input.toList = read ++ ending

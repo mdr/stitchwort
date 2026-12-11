@@ -4,7 +4,7 @@
 namespace Aoc.Year2021.Day08.Proofs
 import Aoc.Year2021.Day08 (..)
 import Aoc.Year2021.Day08.Spec (..)
-import Std (Bool, DecEq, Eq, List, Nat, Option, Void)
+import Std (Bool, DecEq, List, Nat, Option)
 
 --| How many digits light the segment.
 def digitsLighting (segment: Segment): Nat := digits.count (digit => (digitSegments digit).contains segment)

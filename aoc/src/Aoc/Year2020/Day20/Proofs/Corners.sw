@@ -4,7 +4,7 @@
 namespace Aoc.Year2020.Day20.Proofs
 import Aoc.Year2020.Day20 (..)
 import Aoc.Year2020.Day20 (Spec)
-import Std (Bool, DecEq, Eq, Iff, List, Nat, Void)
+import Std (Bool, DecEq, Eq, List, Nat)
 
 theorem edgesPixels ∀ (image: Image): image.edges.map (.pixels) = Spec.edges image := byComputing
 

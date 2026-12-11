@@ -5,7 +5,7 @@
 namespace Aoc.Year2020.Day01.Proofs
 import Aoc.Year2020.Day01 (..)
 import Aoc.Year2020.Day01.Spec (..)
-import Std (Bool, DecEq, Eq, List, Nat, Option, Pair, Set, Void)
+import Std (Bool, Eq, List, Nat, Option, Pair, Set, Void)
 
 --| A pair still possible partway through `findPairAfter`: `a` was passed (it
 --| is in `before`) and `b` is still to come, or both are still to come, `a`

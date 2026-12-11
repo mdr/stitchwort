@@ -1,5 +1,5 @@
 namespace Aoc.Year2026.Day01
-import Std (Bag, Fail, IO, List, Map, Option, Text)
+import Std (Fail, IO, List, Text)
 
 def main(): {IO, Fail} () :=
   let ids := IO.readAll() |> parseIds

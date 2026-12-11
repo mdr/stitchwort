@@ -2,7 +2,7 @@
 
 namespace Aoc.Year2018.Day02.Proofs
 import Aoc.Year2018.Day02 (..)
-import Std (Eq, List, Map, NonEmptyList, Ord)
+import Std (List, Map, NonEmptyList, Ord)
 
 --| What `groupByMulti` files under `key`: each element with `key` among its
 --| keys, once for each time, in list order.

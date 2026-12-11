@@ -9,7 +9,7 @@
 namespace Aoc.Year2021.Day11.Spec
 import Aoc.Year2021.Day11 (Cavern)
 import Aoc.Common (Position, touching)
-import Std (Exists, Nat)
+import Std (Nat)
 
 --| Adjacent octopuses, "including diagonally": a different position at
 --| most one row and at most one column away, the shared grid code's

@@ -14,7 +14,7 @@
 
 namespace Aoc.Year2024.Day18
 import Aoc.Common (Position, memPositionsOfWithin, positions, stepGraph)
-import Std (Bool, Fail, Graph, IO, List, Map, Nat, Option, Parse, Set, Text, Void)
+import Std (Bool, Fail, Graph, IO, List, Map, Nat, Option, Parse, Set, Text)
 import Std.Parse (nat, text)
 
 --| The memory space is the puzzle's, 71 positions each way, after 1024

@@ -8,28 +8,10 @@
 
 namespace Aoc.Year2024.Day15.Proofs
 import Aoc.Common (Direction, Offset)
-import Aoc.Common.Proofs (offsetExt, offsetStepComm, offsetStepInjective, offsetStepOpposite)
+import Aoc.Common.Proofs (offsetStepComm, offsetStepInjective, offsetStepOpposite)
 import Aoc.Year2024.Day15 (..)
 import Aoc.Year2024.Day15.Spec (..)
-import Std (
-  And,
-  Bool,
-  DecEq,
-  Decidable,
-  Eq,
-  Exists,
-  Iff,
-  InfiniteGraph,
-  Int,
-  List,
-  Map,
-  Nat,
-  Not,
-  Option,
-  Or,
-  Set,
-  Void
-)
+import Std (And, Bool, Decidable, Eq, Exists, Iff, InfiniteGraph, List, Nat, Option, Or, Set, Void)
 
 --| A cell a box covers after a step is one it moves into, or one of its own.
 theorem frontOrOwn ∀ (box: Cell) (direction: Direction) (cell: Cell)
