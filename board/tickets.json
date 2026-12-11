@@ -1,5 +1,5 @@
 {
-  "next": 6598,
+  "next": 6600,
   "tickets": [
     {
       "id": 47,
@@ -53504,6 +53504,38 @@
       ],
       "epic": "docs-tutorials",
       "body": "From the AoC 2018 session 11 Dec 2026: it wrote a throwaway namespace with its own main to profile one part; run already accepts e.g. Day09.runPart1 (E-RUN-TYPE names the allowed types).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6598,
+      "title": "rt::it lower::determined_fields_are_rebuilt snapshot fails on 0e5c03694: Std.Vec.map is now lowered under its empty-row name (fn Std.Vec.map[empty](…), Std.Vec.map[empty][cells], Std.Vec.map[empty][0]); find the commit that changed Vec.map's lowering (lower.rs:187 names empty-row variants; a std change to Vec.map's row or the caller's?), decide whether intended, then re-record or fix",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From D4039's final all-tier part on Overmind (11 Dec 2026, 22:05). The .snap.new is in Overmind's scratchpad (snapnew/).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6599,
+      "title": "All tier on Overmind at 8 GB: move rt::it lower::every_example_lowers (5.15 GB RSS, >760 s) and lower::every_aoc_main_lowers (1.67 GB) to all-heavy beside the rewind tests, and look at driver::proofs nested_oracle::nested_accepted_means_translation_accepted (1200 s timeout, no output): all-heavy too, or why it hangs; docs/testing.md heavy-set sentence; dev/nextest-all-heavy_test.py",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "From D4039's final all-tier part on Overmind (11 Dec 2026): memguard killed the run at 8.06 GB, 543 tests short (syntax 351, rt::it 50, web 38, library 32, tools 30, server 22, …).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
