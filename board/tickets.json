@@ -1,5 +1,5 @@
 {
-  "next": 6602,
+  "next": 6603,
   "tickets": [
     {
       "id": 47,
@@ -53568,6 +53568,22 @@
       ],
       "epic": "aoc-common",
       "body": "Matt's request via the AoC 2018 session, 11 Dec 2026. Framing to keep: measure first, don't worry about proofs yet (Common/Proofs can be redone if the gain is big; if small, rethink); be open about where the fix lives; don't over-focus on one aspect. ~19,000 Position variables, ~38,000 Constraint.link with Propagator.full, six-value domains. Answer 7991196083.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6602,
+      "title": "Lint trial: every rewrite inside a match on a Nat with number patterns is refused (match n with | 0 => 0 | _ => let (a, b) := (n, n); a, renaming b → _), even without a let before; likely walk_tree returns TreeEnd::Other for Term::NumCase and two Other ends never compare equal (unconfirmed); give NumCase a walk rule",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-6560 (11 Dec 2026).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
