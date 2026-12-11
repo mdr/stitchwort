@@ -198,6 +198,7 @@ pub const DECREASING_REDUNDANT: &str = "L-DECREASING-REDUNDANT";
 pub const GENERATOR_TO_LIST: &str = "L-GENERATOR-TO-LIST";
 pub const LAMBDA_BRACKETS: &str = "L-LAMBDA-BRACKETS";
 pub const IF_NAME_UNUSED: &str = "L-IF-NAME-UNUSED";
+pub const ARITHMETIC_REDUNDANT: &str = "L-ARITHMETIC-REDUNDANT";
 
 /// Every lint.
 pub const LINTS: &[Lint] = &[
@@ -714,6 +715,20 @@ pub const LINTS: &[Lint] = &[
               `h`s; the proof terms change, so it applies only when asked for by name",
     },
     Lint {
+        name: "arithmetic-redundant",
+        code: ARITHMETIC_REDUNDANT,
+        level: Level::Hint,
+        class: FixClass::SameStatement,
+        looks: "definitions' and theorems' bodies, and tests",
+        fix: Some("Drop the redundant items"),
+        doc: "an item of `arithmetic [h, ...]` that is a plain name in scope (a parameter, a \
+              `let`, an `if` condition, a match equation) whose fact `arithmetic` reads from \
+              scope anyway: it still proves the goal without the item. The check retries the \
+              tactic without the item. Not an item that is an expression or an applied lemma, \
+              nor one the tactic needs. The fix drops the items, and the brackets of a list \
+              left empty, leaving `arithmetic`",
+    },
+    Lint {
         name: "decreasing-redundant",
         code: DECREASING_REDUNDANT,
         level: Level::Hint,
@@ -1023,6 +1038,11 @@ pub(crate) struct LintFacts {
     /// The proofs written as `[decreasing := proof]` that `auto` finds too
     /// ([`crate::decreasing::note_given_proof`]).
     decreasing_redundant: stitchwort_core::collections::HashSet<Span>,
+    /// The plain names listed in an `arithmetic [...]` (the item's span),
+    /// whether every check of the tactic proved the goal without the item
+    /// as well: an `arithmetic` checked more than once, in another context
+    /// each time, needs the item if any of them does.
+    arithmetic_items: stitchwort_core::collections::HashMap<Span, bool>,
     /// The spans of number groups whose type the `Nat` default chose, where a
     /// `/` of two whole numerals may have rounded down.
     nat_defaulted_groups: stitchwort_core::collections::HashSet<Span>,
@@ -1051,6 +1071,7 @@ enum Noted {
     ProofComposition(Span),
     DecreasingRedundant(Span),
     IfNameUnused(Span),
+    ArithmeticItem(Span, Option<bool>),
     NatDefaultedGroup(Span),
     NumeralWraps(Span, Option<BigUint>),
 }
@@ -1097,6 +1118,7 @@ impl LintFacts {
                 Noted::IfNameUnused(s) => {
                     self.if_name_unused.remove(&s);
                 }
+                Noted::ArithmeticItem(s, old) => restore_entry(&mut self.arithmetic_items, s, old),
                 Noted::NatDefaultedGroup(s) => {
                     self.nat_defaulted_groups.remove(&s);
                 }
@@ -1457,6 +1479,20 @@ impl Elaborator {
                 binder,
                 Noted::IfNameUnused,
             );
+        }
+    }
+
+    /// The plain name listed in an `arithmetic [...]` at `item` was, in this
+    /// check of the tactic, `redundant` (the goal is proved without it) or
+    /// needed.
+    pub(crate) fn note_lint_arithmetic_item(&self, item: Span, redundant: bool) {
+        if self.recording_facts() {
+            let facts = &mut self.goals.borrow_mut().lint_facts;
+            let old = facts.arithmetic_items.get(&item).copied();
+            facts
+                .arithmetic_items
+                .insert(item, old.unwrap_or(true) && redundant);
+            facts.log.push(Noted::ArithmeticItem(item, old));
         }
     }
 
@@ -2172,6 +2208,51 @@ impl Elaborator {
         )
     }
 
+    /// `L-ARITHMETIC-REDUNDANT` on the `arithmetic [...]` at `span`, if the
+    /// checker found items of `facts` it can do without.
+    fn arithmetic_redundant(&self, facts: &[Expr], span: Span) -> Option<Diagnostic> {
+        let noted = self.goals.borrow();
+        let items: Vec<(usize, &Expr)> = facts
+            .iter()
+            .enumerate()
+            .filter(|(_, f)| {
+                noted
+                    .lint_facts
+                    .arithmetic_items
+                    .get(&f.span())
+                    .copied()
+                    .unwrap_or(false)
+            })
+            .collect();
+        if items.is_empty() {
+            return None;
+        }
+        let name = |f: &Expr| match f {
+            Expr::Var(n) => n.text.clone(),
+            _ => String::new(),
+        };
+        let first = name(items[0].1);
+        let message = if items.len() == 1 {
+            format!("`arithmetic` already reads `{first}` from scope")
+        } else {
+            let names: Vec<String> = items
+                .iter()
+                .map(|(_, f)| format!("`{}`", name(f)))
+                .collect();
+            format!("`arithmetic` already reads {} from scope", names.join(", "))
+        };
+        let mut d = Diagnostic::hint(ARITHMETIC_REDUNDANT, message)
+            .with_label(span, "these facts are in scope without being listed");
+        for (i, f) in &items {
+            d = d.with_label(f.span(), format!("`{}` (item {})", name(f), i + 1));
+        }
+        Some(d.with_note(
+            "`arithmetic` reads every hypothesis in scope; the goal is proved without these \
+             items too. The quick fix drops them (an emptied list becomes plain `arithmetic`); \
+             it changes the proof, not the statement",
+        ))
+    }
+
     /// The lints that fire on `expr` itself, not on what it holds.
     fn expression_lints(&self, expr: &Expr, site: &Site) -> Vec<Diagnostic> {
         let mut found = Vec::new();
@@ -2217,6 +2298,19 @@ impl Elaborator {
             && let Some(lists) = crate::lint_if_name::if_name_uses(h, then, otherwise)
         {
             found.push(if_name_unused_diagnostic(&h.text, !lists.is_empty(), *span));
+            // That lint's fix drops `h` from these lists itself, so the
+            // `arithmetic` lint leaves the items alone.
+            let mut facts = self.goals.borrow_mut();
+            for list in &lists {
+                for &i in &list.names {
+                    facts.lint_facts.arithmetic_items.remove(&list.facts[i]);
+                }
+            }
+        }
+        if let Expr::Omega { facts, span } = expr
+            && let Some(d) = self.arithmetic_redundant(facts, *span)
+        {
+            found.push(d);
         }
         match expr {
             Expr::If { cond, .. } => found.extend(self.nat_order_condition(cond)),
@@ -3393,6 +3487,19 @@ pub fn fix_data_of<'a>(code: &str, mut labels: impl Iterator<Item = &'a str>) ->
             }
             .to_string(),
         );
+    }
+    if code == ARITHMETIC_REDUNDANT {
+        // The positions of the items to drop, `0 2`: the labels after the
+        // first read "`h` (item 1)".
+        let items: Vec<String> = labels
+            .skip(1)
+            .filter_map(|message| {
+                let rest = message.rsplit_once("(item ")?.1;
+                let n: usize = rest.strip_suffix(')')?.parse().ok()?;
+                Some((n - 1).to_string())
+            })
+            .collect();
+        return Some(items.join(" "));
     }
     if code == GUARD_REPEAT {
         // `a b`: the label reads "`b` is compared with `a` in the guard".
