@@ -140,7 +140,16 @@ fn two_caches_of_the_same_project_compare_equal_without_the_build_entries() {
         out.contains("only in A: 0\nonly in B: 0\nsame: 3\n"),
         "{out}"
     );
-    assert!(out.contains("A 1 scan; B 1 scan"), "{out}");
+    // Left out of the comparison: the scan entry, and the definition-record
+    // (`dr.`) and shadow (`sh.`) entries, one of each per definition. The
+    // counts are the same on both sides and are not what the test is about.
+    let left_out = out
+        .lines()
+        .find_map(|l| l.strip_prefix("left out (build-specific): A "))
+        .unwrap_or_else(|| panic!("{out}"));
+    let (a_side, b_side) = left_out.split_once("; B ").unwrap();
+    assert_eq!(a_side, b_side, "{out}");
+    assert!(a_side.contains("1 scan"), "{out}");
 }
 
 #[test]
