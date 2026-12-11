@@ -52491,7 +52491,7 @@
     {
       "id": 6540,
       "title": "L-MATCH-LAMBDA's fix writes text that doesn't parse at tools/fmt/src/Syntax/FollowsDeclArms.sw:222 (followsDefinitionParts, 'conflict =>'); reproduce and fix the edit",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6540",
       "labels": [
@@ -52499,10 +52499,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6525's tools/fmt sweep (11 Dec 2026). Allowed there for now.\n\nLane started 16:39 11 Dec on Sonnet. Expected: 30 min.",
+      "body": "From SW-6525's tools/fmt sweep (11 Dec 2026). Allowed there for now.\n\nLane started 16:39 11 Dec on Sonnet. Expected: 30 min.\n\nMerged 11 Dec: a last arm wholly in brackets lost its closing ')' (body span starts inside the bracket); clause_arms now carries the ')'s the head left open, refusing if absent. Covers match some / matches arms too. FollowsDeclArms allow removed, fix applied. Model result: Sonnet, worked, 12 min (est. 30).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "5e94b59dc"
+      ]
     },
     {
       "id": 6541,
