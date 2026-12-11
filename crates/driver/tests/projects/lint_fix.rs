@@ -796,6 +796,60 @@ fn the_convertible_trial_checks_a_rewrite_inside_a_match_helper() {
     })
 }
 
+const LOCAL_FUNCTION: &str = "\
+namespace Locals
+
+import Std (Nat, Option)
+
+def pick (o: Option Nat) (k: Nat): Option Nat := if k == 0 then None else o
+
+def twice (k: Nat) (o: Option Nat): Option Nat :=
+  def step (s: Option Nat): Option Nat :=
+    match pick s k with | None => None | Some n => Some (n + k)
+  step (step o)
+";
+
+/// A rewrite inside a local function (a `def` in a body, lifted to
+/// `twice.step`, which holds a lifted `match` helper of its own) is judged
+/// by terms like one in a top-level definition: the right one is accepted,
+/// a wrong one refused (SW-5280).
+#[test]
+fn the_convertible_trial_checks_a_rewrite_inside_a_local_function() {
+    run(|| {
+        let cases: [(&'static str, &'static str, bool); 2] = [
+            (
+                "match pick s k with | None => None | Some n => Some (n + k)",
+                "match pick s k with | None => Some 0 | Some n => None",
+                false,
+            ),
+            (
+                "match pick s k with | None => None | Some n => Some (n + k)",
+                "(pick s k).map (n => n + k)",
+                true,
+            ),
+        ];
+        for (from, to, ok) in cases {
+            let mut live = project(&[("src/locals.sw", LOCAL_FUNCTION)], CONFIG);
+            let find = rewrite(
+                "test-convertible",
+                FixClass::Convertible,
+                "src/locals.sw",
+                from,
+                to,
+            );
+            let report = lint_fix::fix_with(&mut live, Selection::Unasked, &find).expect("fixed");
+            if ok {
+                assert_eq!(report.applied.len(), 1, "{to}: {report:?}");
+                assert!(report.refused.is_empty(), "{to}: {report:?}");
+            } else {
+                assert!(report.applied.is_empty(), "{to}: {report:?}");
+                assert_eq!(report.refused.len(), 1, "{to}: {report:?}");
+                assert_eq!(live.text("src/locals.sw"), Some(LOCAL_FUNCTION));
+            }
+        }
+    })
+}
+
 /// A user-written declaration named under another (the method
 /// `Crate.bump` under the type `Crate`) isn't generated from it: a wrong
 /// rewrite of it is refused even when its owner is accepted in the same
