@@ -206,6 +206,23 @@ tasks:
         fi
         {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release $scope "$@"
 
+  test:guards:
+    desc: 'The cheap guard tests the verifier runs after every code merge (SW-6490)'
+    summary: |
+      Tests that pin incidental detail of the code and drifted unseen
+      while merges were verified without them: the elab guards (a held
+      size, the files that may call an accessor, the shape of bare body
+      reads), the driver's eta_hold, decision_search and cost_audit
+      proofs, the check cache's shadow projects, and core's recursion
+      audit (62 tests, about 86 s at two threads under load). One nextest call, so the binaries build once. The filterset
+      is the single list; docs/workflow.md, "Checks after a merge", says
+      when it runs. Extra nextest arguments go after `--`.
+    cmds:
+      - |
+        set -- -E '(package(stitchwort-elab) & test(/held_size_is_bounded|unrecorded_accessors_are_called_only_from_listed_files|bare_body_reads_are_pinned/)) | (package(stitchwort-driver) & binary(proofs) & test(/eta_hold::|decision_search::|cost_audit::/)) | (package(stitchwort-driver) & binary(projects) & test(/check_cache::shadow::/)) | (package(stitchwort-core) & test(/self_recursion_is_guarded_or_stated/))' {{.CLI_ARGS}}
+        scope=$('{{.SCOPE}}' -- "$@")
+        STITCHWORT_TEST_THREADS=2 NEXTEST_TEST_THREADS=2 nice -n 19 {{.GUARD}} --cap-gb {{.MEM_CAP_SELECTED}} -- cargo nextest run --release $scope "$@"
+
   test:example:
     desc: 'Check one example''s snapshots: NAME is part of a file or project folder name, or a comma-separated list (task test:example NAME=test-hole)'
     summary: |

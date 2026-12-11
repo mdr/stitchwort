@@ -867,8 +867,8 @@ def loopCount (n: Nat): {Partial} Nat :=
 
 /// The values the evaluator copies into closure environments while
 /// searching for a chain of `arrows` arrows, in a file of `defs` two-place
-/// functions. Counted over the whole process, so it relies on nextest
-/// running each test in a process of its own.
+/// functions. Counted on the searching thread, so tests sharing a process
+/// don't disturb it.
 fn values_copied_searching_a_chain(arrows: usize, defs: usize) -> u64 {
     let source: String = (0..defs)
         .map(|i| format!("def f{i} (a: Nat) (b: Nat): Nat := a\n\n"))

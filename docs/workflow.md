@@ -292,11 +292,7 @@ A batch that changes `std/core` or `crates/elab/src/cache` also runs
 differential tests that a core replayed from its entry equals one
 elaborated, which carry the completeness of SW-4814's state list
 (SW-4814 Fable review).
-A batch that touches Rust in `crates/elab`, `crates/core` or `crates/syntax`
-also runs the recursion audit,
-`package(stitchwort-core) & test(/recursion::self_recursion_is_guarded_or_stated/)`
-(0.2 s): new unguarded self-recursion in lint helpers turned the quick
-tier red twice on 29 Nov 2026 (SW-5127).
+(The recursion audit that SW-5127 added is in step 4's guard set.)
 
 When something slips past, it is fixed or reverted; the merge check does
 not grow to cover it. Matt, 16 Nov 2026: "We want to be really
@@ -327,12 +323,18 @@ failures with the last passing commit.
    -c task test:selected -- '<filterset>'` for an edited one. Both run `task test:features` and
    `cargo fmt --check`, then nextest as `test:quick` does, and logs a line
    to `dev/selector-log.tsv`.
-4. On any merge touching `crates/elab` or std, it also runs the cheap guard
-   tests that pin incidental detail (a held size, the files that may call an
-   accessor, the shape of bare body reads) and drifted unseen between 6 and
-   10 Dec 2026 (SW-6454), each as its own `task test:one` run:
-   `-E 'package(stitchwort-elab) & test(/held_size_is_bounded|unrecorded_accessors_are_called_only_from_listed_files|bare_body_reads_are_pinned/)'` and
-   `-E 'package(stitchwort-driver) & binary(proofs) & test(/eta_hold::|decision_search::/)'`.
+4. After every code merge (Rust or std, not board or docs only), it runs
+   the guard set, `nix develop -c task test:guards`: cheap tests that pin
+   incidental detail and drifted unseen in the 6 to 10 Dec 2026 batches
+   (SW-6454, SW-6490), in one nextest call at two threads. It holds
+   elab's `held_size_is_bounded`, `unrecorded_accessors_are_called_only_from_listed_files`
+   and `bare_body_reads_are_pinned`; the driver's `proofs` tests
+   `eta_hold::`, `decision_search::` and `cost_audit::`; the check
+   cache's `check_cache::shadow::` projects; and core's
+   `self_recursion_is_guarded_or_stated`. 62 tests; 86 s of tests at two threads on a loaded machine
+   (10 Dec 2026), the slowest being the two `eta_hold` runs at 30 s each, so
+   it runs beside the selection, not after it. The list lives in the task's
+   filterset in `Taskfile.yml`.
 
 A batch's whole check is the 90 s selection plus `task audit:touched` for a
 proof lane's namespaces, and nothing else. **Push after each verified batch,
