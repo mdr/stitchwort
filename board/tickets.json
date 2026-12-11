@@ -52579,7 +52579,7 @@
     {
       "id": 6545,
       "title": "matches / match some arms are elaborated without the expected Bool, so an arm that is a proposition mentioning no pattern variable (| [] => name != 7) makes the match a Prop and fails E-AUTO-NONE; pass Bool down into the arms, then let L-MATCHES fire on those shapes again (SW-6539 skips them)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-6545",
       "labels": [
@@ -52587,10 +52587,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-6539 (11 Dec 2026). Repro: a def returning Bool with an arm '| [] => name != 7' rewritten as matches gives E-AUTO-NONE; 'n != name' (mentions a pattern variable) and 'name == 7' work.\n\nLane started 17:14 11 Dec on Opus (elaboration of match sugar: core-language rule D2506). Expected: 35 min.",
+      "body": "From SW-6539 (11 Dec 2026). Repro: a def returning Bool with an arm '| [] => name != 7' rewritten as matches gives E-AUTO-NONE; 'n != name' (mentions a pattern variable) and 'name == 7' work.\n\nLane started 17:14 11 Dec on Opus (elaboration of match sugar: core-language rule D2506). Expected: 35 min.\n\nMerged 11 Dec: matching.rs matches_gives_bool unifies an unknown goal with Bool before a matches' arms are checked (its hidden last arm is False, so any accepted matches was Bool already); no existing hash moved. SW-6539's proposition skip removed; tools/fmt lastIsUpper now uses matches. match some left (gives Option Prop, not an error). Model result: Opus, worked, 21 min (est. 35).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "54875ab09"
+      ]
     },
     {
       "id": 6546,
