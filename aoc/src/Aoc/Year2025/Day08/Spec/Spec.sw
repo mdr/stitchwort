@@ -22,7 +22,7 @@
 
 namespace Aoc.Year2025.Day08.Spec
 import Aoc.Year2025.Day08 (..)
-import Std (Iff, List, Nat, Ord, Ordering)
+import Std (List, Nat)
 
 --| Box number i.
 def boxAt (points: List Point) (i: Nat): Point := points.getOr i Point.origin

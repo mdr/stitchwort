@@ -5,7 +5,7 @@
 
 namespace Aoc.Year2025.Day08.Tests
 import Aoc.Year2025.Day08 (..)
-import Std (Fail, List, Map, Nat, Option, Result, Text)
+import Std (Fail, List, Nat, Option, Result, Text)
 
 --| The puzzle's 20 boxes (also in aoc/examples/2025/day08.txt), or why they
 --| didn't parse.

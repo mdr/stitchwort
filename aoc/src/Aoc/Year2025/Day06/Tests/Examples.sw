@@ -5,7 +5,7 @@
 
 namespace Aoc.Year2025.Day06.Tests
 import Aoc.Year2025.Day06 (..)
-import Std (Char, List, Text)
+import Std (List, Text)
 
 --| (The lines end in spaces, as in the puzzle.)
 def example: List Text := """

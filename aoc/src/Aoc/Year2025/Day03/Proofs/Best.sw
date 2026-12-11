@@ -7,7 +7,7 @@
 namespace Aoc.Year2025.Day03.Proofs
 import Aoc.Year2025.Day03 (..)
 import Aoc.Year2025.Day03.Spec (..)
-import Std (Bool, Decidable, Eq, Fin, List, Nat, Or, Ordering, Pair, Void)
+import Std (Bool, Eq, Fin, List, Nat, Or, Pair)
 
 --| Four facts about `best k bank`:
 --|   1. `bestSub`: it is a subsequence of `bank` (batteries taken in order).

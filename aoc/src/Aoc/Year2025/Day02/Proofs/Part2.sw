@@ -30,7 +30,7 @@ namespace Aoc.Year2025.Day02.Proofs
 import Aoc.Common (Range)
 import Aoc.Year2025.Day02 (..)
 import Aoc.Year2025.Day02.Spec (..)
-import Std (Bool, DecEq, Decidable, Eq, Int, List, Nat, Void)
+import Std (Bool, Decidable, Eq, Int, List, Nat, Void)
 import Std.Nat (digitCount)
 
 -- (1) n copies ------------------------------------------------------------

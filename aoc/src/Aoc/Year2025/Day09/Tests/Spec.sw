@@ -2,7 +2,7 @@
 --| cases: the spec's own reading, tile by tile, gives the puzzle's answers.
 
 namespace Aoc.Year2025.Day09.Tests
-import Aoc.Common (Line, Point)
+import Aoc.Common (Point)
 import Aoc.Year2025.Day09 (..)
 import Aoc.Year2025.Day09.Spec (..)
 import Std (List, Nat, Result)

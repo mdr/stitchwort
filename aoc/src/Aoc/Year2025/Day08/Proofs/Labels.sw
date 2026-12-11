@@ -19,7 +19,7 @@
 namespace Aoc.Year2025.Day08.Proofs
 import Aoc.Year2025.Day08 (..)
 import Aoc.Year2025.Day08.Spec (..)
-import Std (And, Bool, DecEq, Eq, List, Map, Nat, Option, Ord, Ordering, Pair, Void)
+import Std (And, Bool, DecEq, Eq, List, Map, Nat, Option, Ord, Ordering, Pair)
 
 --| Joining the connections in order, from the circuits given: `solvePart1`'s fold.
 def joinAll (circuits: Circuits) (connections: List (Nat, Nat)): Circuits :=

@@ -6,7 +6,7 @@
 namespace Aoc.Year2025.Day04.Proofs
 import Aoc.Year2025.Day04 (..)
 import Aoc.Year2025.Day04.Spec (..)
-import Std (And, Bool, DecEq, Eq, List, Nat, Vec, Void)
+import Std (And, Bool, Eq, List, Nat, Vec)
 
 --| Rows of any size as cells by position, as `Grid.cells` reads a grid's.
 def rowsCells (rows: Vec (Vec Cell w) h): Cells := r c =>

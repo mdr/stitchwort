@@ -22,7 +22,7 @@
 namespace Aoc.Year2025.Day07.Proofs
 import Aoc.Year2025.Day07 (..)
 import Aoc.Year2025.Day07.Spec (..)
-import Std (Bool, DecEq, Decidable, Eq, Fin, List, Nat, Option, Vec, Void)
+import Std (Bool, DecEq, Eq, Fin, List, Nat, Vec, Void)
 
 --| Past the right edge there is no splitter.
 theorem splitterPast ∀ (row: Vec Bool w) (c: Nat) (h: w ≤ c): splitterAt row c = False := Vec.getOrPast row c False h

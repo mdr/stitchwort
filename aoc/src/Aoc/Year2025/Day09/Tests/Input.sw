@@ -2,7 +2,7 @@
 --| `include`: the answers are checked on it when the tests run, and editing
 --| the input reruns exactly these tests.
 namespace Aoc.Year2025.Day09.Tests
-import Aoc.Common (Line, Point)
+import Aoc.Common (Point)
 import Aoc.Year2025.Day09 (..)
 import Std (Fail, List, Result, Text)
 

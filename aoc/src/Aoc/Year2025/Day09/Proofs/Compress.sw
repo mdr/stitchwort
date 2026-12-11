@@ -18,7 +18,7 @@ namespace Aoc.Year2025.Day09.Proofs
 import Aoc.Common (Line, Point)
 import Aoc.Year2025.Day09 (..)
 import Aoc.Year2025.Day09.Spec (..)
-import Std (Bool, Eq, Exists, List, Nat, Void)
+import Std (Bool, Eq, Exists, List, Nat)
 
 --| `v` and `w` compare the same way with each of `values`.
 def SameSide (values: List Nat) (v w: Nat): Prop :=

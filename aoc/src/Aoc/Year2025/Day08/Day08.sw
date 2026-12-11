@@ -18,7 +18,7 @@
 --| The tests are in `Aoc.Year2025.Day08.Tests` (Tests/); `run` checks none of them.
 
 namespace Aoc.Year2025.Day08
-import Std (Bag, Fail, IO, List, Map, Nat, Option, Parse, Text)
+import Std (Fail, IO, List, Map, Nat, Option, Parse, Text)
 import Std.Parse (char, nat, token)
 
 def main(): {IO, Fail} () :=

@@ -12,7 +12,7 @@
 namespace Aoc.Year2025.Day07.Proofs
 import Aoc.Year2025.Day07 (..)
 import Aoc.Year2025.Day07.Spec (..)
-import Std (DecEq, Decidable, Eq, Fin, List, Option, Vec)
+import Std (DecEq, Decidable, Eq, List, Vec)
 
 --| Two hits at the same splitter that go different ways are different.
 theorem turnsDiffer ∀ (r c: Nat):

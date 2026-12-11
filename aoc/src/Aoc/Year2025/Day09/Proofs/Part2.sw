@@ -6,7 +6,7 @@
 --| red or green (Floor.sw), which says that every tile is (Compress.sw).
 
 namespace Aoc.Year2025.Day09.Proofs
-import Aoc.Common (Line, Point)
+import Aoc.Common (Point)
 import Aoc.Year2025.Day09 (..)
 import Aoc.Year2025.Day09.Spec (..)
 import Std (Eq, List, Nat)

@@ -4,10 +4,10 @@
 --| `largest` finds the largest (`largestIsLargest`), which part 2 uses too.
 
 namespace Aoc.Year2025.Day09.Proofs
-import Aoc.Common (Line, Point)
+import Aoc.Common (Point)
 import Aoc.Year2025.Day09 (..)
 import Aoc.Year2025.Day09.Spec (..)
-import Std (List, Nat, Void)
+import Std (List, Nat)
 
 --| `largest` is the largest of the areas, in the spec's sense.
 theorem largestIsLargest ∀ (areas: List Nat): Largest areas (largest areas) :=

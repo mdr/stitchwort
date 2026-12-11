@@ -5,7 +5,7 @@
 
 namespace Aoc.Year2025.Day04.Tests
 import Aoc.Year2025.Day04 (..)
-import Std (Bool, Fail, IO, List, Nat, Option, Pair, Result, Text)
+import Std (Bool, Fail, IO, List, Nat, Pair, Result, Text)
 
 def example: List Text := """
   ..@@.@@@@.

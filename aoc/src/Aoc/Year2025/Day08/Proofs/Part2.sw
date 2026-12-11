@@ -21,7 +21,7 @@
 namespace Aoc.Year2025.Day08.Proofs
 import Aoc.Year2025.Day08 (..)
 import Aoc.Year2025.Day08.Spec (..)
-import Std (And, Bool, DecEq, Eq, Exists, Iff, List, Map, Nat, Option, Ord, Ordering, Pair, Void)
+import Std (And, Bool, DecEq, Eq, Exists, List, Nat, Option, Ordering, Void)
 
 -- Counting --------------------------------------------------------------------
 

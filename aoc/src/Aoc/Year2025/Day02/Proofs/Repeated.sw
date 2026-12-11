@@ -13,7 +13,7 @@ import Aoc.Common (..)
 import Aoc.Common.Proofs (..)
 import Aoc.Year2025.Day02 (..)
 import Aoc.Year2025.Day02.Spec (..)
-import Std (Bool, DecEq, Decidable, Eq, List, Nat, Void)
+import Std (Bool, Decidable, Eq, List, Nat, Void)
 
 -- Why `RepetitionTemplate.sumIn` is right (a):
 -- `RepetitionTemplate.sumIn template r` equals `repeatedSpec r k n`, the

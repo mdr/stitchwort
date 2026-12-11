@@ -18,7 +18,7 @@
 namespace Aoc.Year2025.Day06.Proofs
 import Aoc.Year2025.Day06 (..)
 import Aoc.Year2025.Day06.Spec (..)
-import Std (Bool, Eq, List, Nat, Option, Text)
+import Std (Bool, List, Nat, Option, Text)
 
 --| The spec's problem test is the library's maximal run of non-blank columns.
 theorem isProblemRun ∀ (lines: List Text) (lo hi: Nat): isProblem lines lo hi = Nat.isRun (c => blank lines c) lo hi :=

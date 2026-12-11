@@ -12,7 +12,7 @@ import Aoc.Common (..)
 import Aoc.Common.Proofs (..)
 import Aoc.Year2025.Day02 (..)
 import Aoc.Year2025.Day02.Spec (..)
-import Std (Add, And, Bool, Decidable, DecEq, Eq, Exists, List, Nat, Or, Void)
+import Std (Add, And, Bool, Eq, Exists, List, Nat)
 
 --| A template fits a range when it is a block of one or more digits written
 --| two or more times, with no more digits than the range's end has.

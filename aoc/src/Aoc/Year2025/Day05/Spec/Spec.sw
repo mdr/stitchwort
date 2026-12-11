@@ -6,7 +6,7 @@
 namespace Aoc.Year2025.Day05.Spec
 import Aoc.Common (..)
 import Aoc.Year2025.Day05 (..)
-import Std (List, Nat)
+import Std (Nat)
 
 --| Part 2 as the puzzle says it, by brute force: the ids, up to the largest
 --| end of a range, that some fresh range holds.
