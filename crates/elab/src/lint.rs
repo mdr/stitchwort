@@ -1049,6 +1049,13 @@ pub(crate) struct LintFacts {
     /// The numerals at a `Mod n` at or past its size, which wrap, with the
     /// value each wraps to.
     numeral_wraps: stitchwort_core::collections::HashMap<Span, BigUint>,
+    /// What the ability checker moved into a row with no variable: the
+    /// item being checked, the row's abilities (sorted), and an ability a
+    /// computation moved into it has ([`Elaborator::note_lint_performed`]).
+    /// A definition's body performs what went into its own row
+    /// ([`crate::lint_unused_ability`]). Kept across the members of a
+    /// group, which are checked together and linted one by one.
+    performed: stitchwort_core::collections::HashSet<Performed>,
     /// What was newly noted, in order, so that an attempt undone
     /// ([`crate::undo::Snapshot`]) takes back what it noted: facts are about
     /// the elaboration that is kept. `open_membership` is outside it, since
@@ -1074,7 +1081,11 @@ enum Noted {
     ArithmeticItem(Span, Option<bool>),
     NatDefaultedGroup(Span),
     NumeralWraps(Span, Option<BigUint>),
+    Performed(Performed),
 }
+
+/// One entry of [`LintFacts::performed`].
+type Performed = (Option<usize>, Box<[usize]>, usize);
 
 impl LintFacts {
     /// How many changes have been noted, to return to with [`Self::undo_to`].
@@ -1123,6 +1134,9 @@ impl LintFacts {
                     self.nat_defaulted_groups.remove(&s);
                 }
                 Noted::NumeralWraps(s, old) => restore_entry(&mut self.numeral_wraps, s, old),
+                Noted::Performed(entry) => {
+                    self.performed.remove(&entry);
+                }
             }
         }
     }
@@ -1161,6 +1175,7 @@ pub(crate) fn lints_switch() -> bool {
 impl Elaborator {
     /// The definition a dot call's field name written at `field` found, by the
     /// type of what is before it.
+    #[cfg(test)]
     pub(crate) fn lint_dot(&self, field: Span) -> Option<stitchwort_core::DefId> {
         self.goals.borrow().lint_facts.dots.get(&field).copied()
     }
@@ -1417,6 +1432,47 @@ impl Elaborator {
     /// was undone.
     pub(crate) fn drop_lint_facts_since(&self, len: usize) {
         self.goals.borrow_mut().lint_facts.undo_to(len);
+    }
+
+    /// The ability checker moved a computation performing `abilities` into
+    /// a row with no variable whose abilities are `row`, in the item being
+    /// checked.
+    pub(crate) fn note_lint_performed(&self, row: &[usize], abilities: &[usize]) {
+        if !self.recording_facts() || abilities.is_empty() {
+            return;
+        }
+        let mut key: Box<[usize]> = row.into();
+        key.sort_unstable();
+        let item = self.unit.module.item;
+        let facts = &mut self.goals.borrow_mut().lint_facts;
+        for &ability in abilities {
+            let entry = (item, key.clone(), ability);
+            if facts.performed.insert(entry.clone()) {
+                facts.log.push(Noted::Performed(entry));
+            }
+        }
+    }
+
+    /// The abilities the item being checked moved into a row with no
+    /// variable whose abilities are `row`. An entry noted while no item was
+    /// known counts for every item.
+    pub(crate) fn lint_performed(
+        &self,
+        row: &[usize],
+    ) -> stitchwort_core::collections::HashSet<usize> {
+        let mut key = row.to_vec();
+        key.sort_unstable();
+        let item = self.unit.module.item;
+        (self.goals.borrow().lint_facts.performed.iter())
+            .filter(|(at, into, _)| (at.is_none() || *at == item) && **into == *key)
+            .map(|(_, _, ability)| *ability)
+            .collect()
+    }
+
+    /// Forgets what [`Self::note_lint_performed`] noted: the group it was
+    /// for is linted.
+    pub(crate) fn forget_lint_performed(&self) {
+        self.goals.borrow_mut().lint_facts.performed.clear();
     }
 
     /// Whether facts for lints are being recorded here.
@@ -2764,7 +2820,12 @@ impl Elaborator {
             return Vec::new();
         }
         let found = self.lints_found(site, bodies);
-        self.goals.borrow_mut().lint_facts = LintFacts::default();
+        let facts = &mut self.goals.borrow_mut().lint_facts;
+        let performed = std::mem::take(&mut facts.performed);
+        *facts = LintFacts {
+            performed,
+            ..LintFacts::default()
+        };
         found
     }
 

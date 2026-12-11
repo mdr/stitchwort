@@ -8274,6 +8274,7 @@ fn check_special(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Special>
                 let (term, found) = infer_unrun(cx, expr)?;
                 let (term, found) = insert(cx, term, found)?;
                 if effects::is_comp_type(cx, &found)? && cx.unify(&found, &expected)? {
+                    effects::note_passed(cx, &found, &expected);
                     Ok(term)
                 } else {
                     Err(cx.error("E-TYPE-MISMATCH", "not passed as it is", "here"))
@@ -11271,6 +11272,21 @@ pub(crate) fn compare(cx: &mut Ctx, term: Term, found: &Value, expected: &Value)
 /// `doc`, where `?doc` blocks one unfolding while the other computes, so
 /// comparing the unfoldings can't solve it.
 fn compare_named(
+    cx: &mut Ctx,
+    term: Term,
+    found: &Value,
+    expected: &Value,
+    named: Option<&Value>,
+) -> Result<Term> {
+    let term = compare_as_is(cx, term, found, expected, named)?;
+    // A computation given as it is, where one is expected: whatever its row
+    // has may run there (`L-UNUSED-ABILITY`).
+    effects::note_passed(cx, found, expected);
+    Ok(term)
+}
+
+/// [`compare_named`], without noting anything for lints.
+fn compare_as_is(
     cx: &mut Ctx,
     term: Term,
     found: &Value,

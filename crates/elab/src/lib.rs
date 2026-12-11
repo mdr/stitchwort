@@ -4126,6 +4126,7 @@ impl Elaborator {
                 );
             }
         }
+        self.forget_lint_performed();
         for (index, _, equations) in members.iter().filter(|_| !replayed) {
             found.extend(
                 crate::proof_chain::warnings(equations)

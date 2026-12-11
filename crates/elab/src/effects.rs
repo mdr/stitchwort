@@ -1395,7 +1395,96 @@ fn align(cx: &mut Ctx, from: &Row, to: &Row) -> Result<(Row, Row)> {
             None => return Err(not_allowed(cx, label)),
         }
     }
-    Ok((refresh(cx, &from)?, refresh(cx, &to)?))
+    let (from, to) = (refresh(cx, &from)?, refresh(cx, &to)?);
+    note_performed(cx, &from, &to);
+    Ok((from, to))
+}
+
+/// Notes for `L-UNUSED-ABILITY` that a computation in `from` moved into
+/// `to`, when `to` has no variable: it may be a definition's own row. A
+/// `from` with a variable left may perform any of `to`'s abilities. The
+/// recursion label a partial group's bodies are checked with ([`REC`]) is
+/// the checker's own, not an ability the definition names.
+fn note_performed(cx: &Ctx, from: &Row, to: &Row) {
+    if to.tail.is_some() || !cx.e.lints_record_facts() {
+        return;
+    }
+    let into = named_abilities(to);
+    if from.tail.is_some() {
+        cx.e.note_lint_performed(&into, &into);
+    } else {
+        cx.e.note_lint_performed(&into, &named_abilities(from));
+    }
+}
+
+/// The abilities of `row` a definition can name: not [`REC`].
+fn named_abilities(row: &Row) -> Vec<usize> {
+    (row.labels.iter())
+        .map(|l| l.ability)
+        .filter(|&a| a != REC)
+        .collect()
+}
+
+/// Notes for `L-UNUSED-ABILITY` what a handler of `handled` passes on: the
+/// other abilities its body performed in `inner` reach `out`. Reads only:
+/// what it can't read is not noted.
+fn note_handled(cx: &Ctx, handled: usize, inner: &Row, out: &Row) {
+    if !cx.e.lints_record_facts() {
+        return;
+    }
+    let (Ok(inner), Ok(out)) = (refresh(cx, inner), refresh(cx, out)) else {
+        return;
+    };
+    if inner.tail.is_some() || out.tail.is_some() {
+        return;
+    }
+    let passed: Vec<usize> = (cx.e.lint_performed(&named_abilities(&inner)).into_iter())
+        .filter(|&ability| ability != handled)
+        .collect();
+    cx.e.note_lint_performed(&named_abilities(&out), &passed);
+}
+
+/// Notes for `L-UNUSED-ABILITY` that a value of type `found` was given as
+/// it is where one of type `expected` was: a computation, or a function
+/// whose result is one. What `found`'s row has may be performed where
+/// `expected`'s runs. Reads only: what it can't read is not noted.
+pub(crate) fn note_passed(cx: &Ctx, found: &Value, expected: &Value) {
+    if !cx.e.lints_record_facts() {
+        return;
+    }
+    // `Some(None)` for a type that is no computation, `None` for one that
+    // can't be told yet.
+    let row_of = |ty: &Value| -> Option<Option<Row>> {
+        let read = || -> Result<Option<Option<Row>>> {
+            let mut ty = force(&cx.g(), ty.clone())?;
+            let mut level = cx.level();
+            loop {
+                if comp_headed(cx, &ty) {
+                    return match comp_parts_at(cx, level, &ty)? {
+                        Some((row, _)) => Ok(Some(Some(refresh(cx, &row)?))),
+                        None => Ok(None),
+                    };
+                }
+                match ty {
+                    Value::Pi(_, _, _, cod, _) => {
+                        ty = force(&cx.g(), cod.apply(&cx.g(), Value::var(level))?)?;
+                        level += 1;
+                    }
+                    Value::Neutral(Head::Meta(_), _) => return Ok(None),
+                    _ => return Ok(Some(None)),
+                }
+            }
+        };
+        read().ok().flatten()
+    };
+    let Some(Some(to)) = row_of(expected) else {
+        return;
+    };
+    match row_of(found) {
+        Some(Some(from)) => note_performed(cx, &from, &to),
+        Some(None) => {}
+        None => note_performed(cx, &to, &to),
+    }
 }
 
 /// [`lift`] for two rows without divergence indices.
@@ -5010,6 +5099,14 @@ fn op_call(
     };
     let row = &row;
     let label = row.labels[pos].clone();
+    note_performed(
+        cx,
+        &Row {
+            labels: vec![label.clone()],
+            ..Row::empty()
+        },
+        row,
+    );
     let op_data = info.op_data;
     let field_ty = cx.g().data(op_data).ctors()[i].fields[0].1.clone();
     let dom = stitchwort_core::value::eval(&cx.g(), &label.args, &field_ty)?;
@@ -5404,6 +5501,7 @@ fn handle(cx: &mut Ctx, body: &Expr, clauses: &[Clause], out: &Row, t: &Value) -
         }
         Err(e) => return Err(e),
     };
+    note_handled(cx, a, &inner, out);
     let r = comp_type(cx, out, t.clone())?;
 
     // return x -> …
