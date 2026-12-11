@@ -1931,8 +1931,8 @@ fn clause_body_edit(text: &str, code: &str, from: usize, to: usize) -> Option<Ed
 /// A definition `def f: (x: A) → Option B | p => Some e | _ => None` at
 /// `from..to` as `def f: A → Option B := match some | p => e`: the arms are
 /// the same equations. Not offered where the parameter's name is used after
-/// it in the type or in the doc comment above, which the form has nowhere
-/// to say.
+/// it in the type, which the form has nowhere to say. Where the doc comment
+/// above uses it, the binder stays: `def f: (x: A) → Option B := match some | …`.
 fn clause_definition_edits(text: &str, code: &str, from: usize, to: usize) -> Option<Vec<Edit>> {
     use stitchwort_elab::lint::{MATCH_SOME, MATCHES};
     use stitchwort_syntax::ast::{Decl, Expr};
@@ -2018,7 +2018,9 @@ fn clause_definition_edits(text: &str, code: &str, from: usize, to: usize) -> Op
             if word_in(written.get(cod.span().start as usize..sig_end)?) {
                 return None;
             }
-            // The doc comment above, which may say what the parameter is.
+            // The doc comment above, which may say what the parameter is:
+            // then the name stays, as `(fact: Fact) → Bool := matches | …`.
+            let mut named_in_doc = false;
             for line in text[..from].lines().rev() {
                 let line = line.trim_start();
                 if line.starts_with("@[") {
@@ -2027,9 +2029,7 @@ fn clause_definition_edits(text: &str, code: &str, from: usize, to: usize) -> Op
                 if !line.starts_with("--") {
                     break;
                 }
-                if word_in(line) {
-                    return None;
-                }
+                named_in_doc |= word_in(line);
             }
             let (open, dom_start) = (pi.start as usize, dom.span().start as usize);
             let prefix = written.get(open..dom_start)?;
@@ -2050,14 +2050,16 @@ fn clause_definition_edits(text: &str, code: &str, from: usize, to: usize) -> Op
             if !written.get(close..)?.starts_with(')') {
                 return None;
             }
-            edits.push(Edit {
-                range: span(text, from + open, from + dom_start),
-                new_text: String::new(),
-            });
-            edits.push(Edit {
-                range: span(text, from + dom_end, from + close + 1),
-                new_text: String::new(),
-            });
+            if !named_in_doc {
+                edits.push(Edit {
+                    range: span(text, from + open, from + dom_start),
+                    new_text: String::new(),
+                });
+                edits.push(Edit {
+                    range: span(text, from + dom_end, from + close + 1),
+                    new_text: String::new(),
+                });
+            }
         }
         _ => return None,
     }
