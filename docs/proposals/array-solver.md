@@ -1,0 +1,283 @@
+# The constraint solver over arrays
+
+**Status:** design, 11 Dec 2026 (SW-6614, Opus paper lane). Matt decided the end state in
+D4051: rewrite `Aoc.Common`'s constraint solver over arrays, with an undo trail for search,
+and redo its proofs; the interim tweaks (SW-6600, SW-6610) are dropped. Nothing is built.
+Inputs: [SW-6601's measurements](../reviews/SW-6601-solver-speed.md) and its prototypes
+(`dev/prototypes/SW-6601-solver/`), the solver `aoc/src/Aoc/Common/Constraints.sw` (556
+lines) and its proofs, read at `592f49d4b`. Labels: **[measured]** in SW-6601, user CPU,
+native, median of 3; **[estimated]** my reckoning.
+
+## 1. Summary
+
+- **Day code doesn't change shape.** `ConstraintProblem v d` stays in the problem's terms:
+  variables are `Position`s, `LightId`s or `LocationName`s, values are shapes or places, and
+  solutions are `Map v d`. The solver numbers the variables itself, once, through a
+  `Graph.Index v`; a grid day may pass `grid.index` so a variable's number is arithmetic.
+- **Inside, everything is an array**: domains, propagators (numbered in run order), wake
+  lists. The agenda keeps "what changed" only for propagators that read it (O3).
+- **Search mutates one store in place and undoes from a trail** on backtracking. The proofs
+  never see the trail: they are stated for a reference search that copies, and one theorem
+  says the trail search returns the same.
+- **Every top theorem keeps its statement word for word** (§5). Seven proof stages, about
+  5-6 h of agent time by past actuals.
+- **Targets** [measured on the prototypes]: part 1 3.71 s → ≤ 1.1 s; part 2 (pockets)
+  28.7 s → ≤ 3.5 s; the reading-order search 16.9 s → ≤ 6 s [estimated], at no more than
+  today's 145 MB.
+
+## 2. The API day code writes
+
+**Recommendation: keep it in the problem's terms; the solver numbers variables.**
+
+The users are four: 2026 day 9 (`Position → Shape`, 19,028 variables), day 7
+(`LocationName → Place`, unbounded values, linear equations), day 6's solver test
+(`LightId → Position`) and `Aoc.Common.Tests.Constraints` (`Nat`, `Position`). Asking days
+to number would put `row * width + column` and its inverse into every day, turn solutions
+into `Map Nat d`, and lose the readable `Conflict position _ =>` messages. SW-6601 measured
+what numbering buys by itself: **1.04x** on part 1 (O1) [measured]. The large gains come from
+arrays and fewer lookups, not from `Nat` keys.
+
+What stays the same: `ConstraintProblem { variables, values, constraints }`, `Values`
+(`Among | Unrestricted`), `Constraint { scope, holds, propagators }` with its constructors
+(`link`, `is`, `different`, `allDifferent`, `equation`, `linear`, `linearSystem`,
+`checkOnly`), `Propagator.forward/full/byNeighbours`, `Pruning v d`, `deduce`,
+`solutions`, `solutionsUpTo`, `only`, `Inference`, `Completeness`, `Uniqueness`.
+
+What changes:
+
+- **Numbering.** `problem.compile` builds a `Graph.Index v` from `variables` (a `Map v Nat`
+  and an `Array v`, once), unless the problem names one: `{ …, index = grid.index }`, which
+  numbers positions by arithmetic (`boxIndex`, `Aoc/Common/GridGraph.sw:120`). A given index
+  that misses a variable is replaced by the built one (checked once at compile), so no
+  theorem gets a condition on the index.
+- **Propagators read the store by name**, as now (`store.candidates first`); a read is one
+  `index.number` plus an array read, instead of today's three or four tree lookups. Their
+  prunings name variables, as now. Custom propagators in days (Spike09's `noEarlyLoop`) keep
+  their code.
+- **O3 by type.** `Propagator.narrow` becomes a choice:
+  `| Whole (Store v d → List (Pruning v d))` or
+  `| OfChanged (Store v d → Set v → List (Pruning v d))`. Only `allDifferent` among the
+  built-ins (and `noEarlyLoop`) reads what changed; the agenda keeps a changed set only for
+  `OfChanged` ones. A type rather than a flag means a propagator can't claim one thing and
+  do another.
+- **Branching order** (D4054): search picks the unsettled variable with the fewest
+  candidates, as now, or follows a given order: `problem.solutionsUpTo 1 (branchOn :=
+  InOrder board.readingOrder)`. Spike09 had to copy the whole search out of `Aoc.Common` to
+  get reading order, the strategy it measured (`runReadingOrder`, 16.9 s). Soundness and
+  completeness don't depend on the order, since the solver still branches only on unsettled
+  pending variables.
+- **`Domain` and `Excluding` go** (internal; no day uses them). `Excluding` kept a variable
+  with 1,681 values cheap while few were ruled out. With declared values read into the store
+  once (O2), every variable starts at its declared `Set`, shared, not copied; a removal
+  path-copies O(log n) nodes. That loses nothing and removes about a fifth of the store's
+  proofs (`removeAmong`, `goneDomain` and their kin).
+
+## 3. Store and agenda
+
+```
+Store v d = { index: Graph.Index v, cells: Array (Cell d), unbounded: Nat, size: Nat,
+              trail: List (Nat, Cell d) }
+Cell d    = | Absent | Open | Within (candidates: Set d)
+```
+
+`Absent` is a number that isn't a variable (an obstructed tile under `grid.index`); `Open` a
+variable with no finite candidates yet (`Unrestricted`); `Within` the rest, starting at the
+declared values (O2). **`Store.WellFormed`** becomes: `cells.size = index.size`; a cell is
+`Absent` exactly when its number is no variable's; and `Counted` (`unbounded`, `size` are
+the counts of `Open` cells and of candidates), which is `StoreCounts`' invariant today.
+`withinDeclared` and `excludingDeclared` disappear: the declared values are the starting
+store, and search's `NarrowedTo` already says a store allows nothing its start didn't.
+
+**Bit masks (O6): no.** 9% over the array store [measured], and they lose `Unrestricted` and
+tie `d` to a declared list's order. They can come back later as a second `Cell` form if a
+day needs it; nothing in this design blocks that.
+
+**Network.** Propagators in an `Array (Entry v d)` numbered in run order (scope length,
+then place, as today's `(Nat, Nat)` keys), so a key is one `Nat` and `Pair.compareWith`
+(8% of part 1 [measured]) goes. Wake lists in an `Array (List Watcher)` by variable number,
+`Watcher = { key: Nat, wake: Wake }`. **Agenda** `{ queue: Set Nat, changed: Map Nat (Set
+v) }`, the prototype's, with `changed` entries only for `OfChanged` keys. A bucket queue or
+bit set for `queue` is the implementer's call after profiling. `propagate` keeps its
+`decreasing (unbounded, size, queue.size)`.
+
+## 4. Search
+
+**Recommendation: an undo trail, in the solver's code; proofs through a copying reference.**
+
+The measurement: SW-6601's array search copied the store at each of about 950 branches,
+19,600 cells each, and peaked at **392 MB** against today's **145 MB** [measured]; it still
+ran 2.35x faster than today, against 2.9x on part 1 without search. Three ways out:
+
+| | Branch cost | Read cost | Proof cost |
+|---|---|---|---|
+| Copy the array per branch | O(n) | O(1) | the reference itself |
+| Persistent tree (today's `Map`) | O(log n) | O(log n), compares | today's |
+| **Trail**: record each change, undo to a mark | O(changes) | O(1) | one equivalence theorem |
+
+**How the trail lives in a pure language.** The semantics stay pure: `Array.set` returns a
+new array, and the runtime does it in place when nothing else holds the old one. Search
+threads one store through the branches linearly: at a node it reads the chosen variable's
+candidates into a `List d` first (an immutable `Set`, so holding it shares no array), then
+for each value takes `mark := trail.length`, applies `Keep chosen {value}`, propagates
+(every write pushes `(number, old cell)` and the counters are saved at the mark), recurses,
+and calls `undoTo mark`, which writes the old cells back and pops them. The fold carries
+the store as its accumulator, never in a closure; the leaf builds its `Map` before the
+store moves on. The implementer checks with the runtime's copy count (`stitchwort run
+--machine`), aiming at zero copies in search; SW-6608's unexplained copy (an array in a
+record in a tail loop) may bite here, so stage 1 runs that check.
+
+`deduce` uses the same `apply`, recording into a trail it drops: at most one entry per
+narrowing (≤ 78,476 on part 1), so one code path and one set of lemmas.
+
+**Proofs.** `Proofs` defines `searchCopy`, the plain recursive search over the new store
+(today's `search`, with the order option). It is never run. Every search theorem is proved
+for it, porting `Search.sw` nearly line for line. One theorem then says
+`(problem.searchTrail …).found = (problem.searchCopy …).found` and the store comes back
+equal, resting on `undoTo mark (store after recorded sets) = store at mark` (by `Array.ext`,
+`Array.getSet`, `Array.getSetOther`, all in std). The hard invariant (the trail since the
+mark records exactly the overwritten cells) is in one place.
+
+**A persistent native array instead?** Under `--js` std's `Array` is already a version
+array (Baker's): older versions rebuild from a change log, which is a trail kept by the
+runtime. If `--native` did the same, the solver could run `searchCopy` itself and drop the
+trail and its theorem. That's a runtime design with a cost on every array program, and
+unmeasured; the reference-search split keeps the switch cheap if it ever lands (the run-time
+search becomes the reference one). Not proposed here; worth a measurement ticket.
+
+**Search as an ability handler: no.** A `Choose` handler that resumes once per value would
+hold the continuation, and with it the store, across resumptions, so the store is shared and
+every `set` copies, which is exactly the cost the trail removes. A handler that threads the
+store as state with undo is the trail again, behind more machinery. `solutions` stays a
+function; a lazy stream of solutions is a separate question (streams, D3770-D3772).
+
+## 5. Proofs
+
+Today's solver proofs are 4,028 lines: `Proofs/Constraints.sw` 631 (store, `Admits`,
+`WellFormed`, `apply`), `StoreCounts` 398, `Settling` 208, `Propagation` 794,
+`PropagatorLaws` 566, `Search` 1,431, plus `Linear.sw`'s propagator part (about 100 of its
+899) and day 7's `Correct.sw` (668, using `deduce*` and `Store.settledValue`).
+
+**Top theorems, verbatim; each keeps its statement in the new solver** (the types it names
+keep their names and meaning; `problem.Lawful` and `Solution` keep their definitions):
+
+```
+deduceForced (problem) (known a) (x) (value) (lawful: problem.Lawful)
+    (deduced: problem.deduce = Deduced known) (solution: problem.Solution a)
+    (settled: known.get x = Some value): a.get x = Some value
+deduceConflict (problem) (x) (place) (a) (lawful: problem.Lawful)
+    (conflict: problem.deduce = Conflict x place): ¬problem.Solution a
+deducedVariables (problem) (known) (deduced: problem.deduce = Deduced known) (x) (value)
+    (got: known.get x = Some value): x ∈ problem.variables
+searchFromSound (problem) (limit) (a) (found: a ∈ problem.searchFrom limit |> Completeness.found):
+    problem.Solution a
+solutionsDistinct (problem): (problem.solutions |> Completeness.found).Distinct
+solutionsUpToTake (problem) (n): (problem.solutionsUpTo n |> Completeness.found)
+    = (problem.solutions |> Completeness.found).take n
+solutionsComplete (problem) (all) (a) (lawful: problem.Lawful)
+    (finished: problem.solutions = Complete all) (solution: problem.Solution a): a ∈ all
+solutionsUpToComplete (problem) (n) (found) (a) (lawful: problem.Lawful)
+    (finished: problem.solutionsUpTo n = Complete found) (room: found.length < n)
+    (solution: problem.Solution a): a ∈ found
+onlyOne (problem) (s) (lawful: problem.Lawful) (one: problem.only = Complete (OneSolution s)):
+    problem.Solution s ∧ ∀ (t: Assignment v d) => problem.Solution t → t = s
+onlySeveral (problem) (s t) (two: problem.only = Complete (SeveralSolutions s t)):
+    problem.Solution s ∧ problem.Solution t ∧ s ≠ t
+onlyNone (problem) (a) (lawful: problem.Lawful) (none: problem.only = Complete NoSolution):
+    ¬problem.Solution a
+onlyUnbounded (problem) (variables) (found) (unbounded: problem.only = Unbounded variables found):
+    found.length ≤ 1 ∧ ∀ (s: Assignment v d) => s ∈ found → problem.Solution s
+```
+
+(all prefixed `ConstraintProblem.`, with `[auto ordV: Ord v] [auto ordD: Ord d]`), plus every
+constructor's `…IsLawful`/`…Lawful` and `…NeedsScope` in `PropagatorLaws` and
+`Constraint.linearSystemLawful`/`linearLawful` in `Linear.sw`, statements unchanged. With a
+branching order, the search theorems hold for every order: `solutionsComplete` gains no
+hypothesis, and `solutionsUpTo`'s take-theorem compares against `solutions` with the same
+order. `Propagator.Lawful` keeps its meaning; with `narrow` a choice its body reads
+`p.run store changed` where it read `p.narrow store changed` (the `Whole` form ignores
+`changed`), so it still quantifies over whatever the propagator is told changed.
+
+The internal theorems (`propagateKeeps`, `deduceRuns`, `deduceRan`, `propagateSettled`,
+`storeWellFormed`) are restated over the new `Store`/`Network`/`Agenda` with the same
+conclusions; they aren't top theorems, but the orchestrator checks each keeps its meaning
+(D2436).
+
+| File | Fate | Why |
+|---|---|---|
+| `Proofs/Constraints.sw` (631) | rewritten, ~400 | array cells; no `Excluding` |
+| `StoreCounts` (398) | rewritten, ~250 | counters over `Cell`s |
+| `Settling` (208) | carries over, edits | stated through `count`/`value` |
+| `PropagatorLaws` (566) | carries over | through read lemmas (`memOfGet`, `valueGet`); `allDifferent` takes `OfChanged` |
+| `Linear.sw` store part (~100) | carries over, edits | same |
+| `Propagation` (794) | half each | `propagateKeeps`' induction stays; network, watchers, agenda lemmas redone for arrays and O3 |
+| `Search` (1,431) | carries over to `searchCopy` | same recursion, plus the order |
+| new: trail equivalence | ~300 [estimated] | §4 |
+| day 7 `Correct.sw` | names only | uses `deduce*`, `settledValue` |
+
+## 6. Grid
+
+**Not part of this work; do SW-6594 first or beside it.** O(1) grid reads gave part 1 about
+1.08x [estimated by difference], and day 9's candidate shapes are read once at compile now
+(O2), so the solver's speed doesn't hang on the grid. SW-6594 (cache height and width in
+`Grid`) plus a one-line `Grid.index` (`boxIndex grid.height grid.width`) is what the solver
+wants from it; day 9 can read cells through the existing `grid.lookup` (O(1) table).
+Rows as arrays inside `Grid` is a wider change, with 78 files and the `Grid`/`GridCells`
+proofs (695 lines), and its own ticket if wanted.
+
+## 7. Targets and the benchmark
+
+Day 9's input, native, user CPU, median of 3:
+
+| Benchmark | Today | Target | Basis |
+|---|---|---|---|
+| P1, `solvePart1` | 3.71 s, 111 MB | ≤ 1.1 s | O4+O3 1.05 s; with O(1) grid 0.73 s [measured] |
+| PK, `main`'s `solvePart2` | 28.74 s, 136 MB | ≤ 3.5 s | O2+O3+O7 on the old store 3.53 s [measured] |
+| RO, reading-order search | 16.86 s, 145 MB | ≤ 6 s, ≤ 145 MB | 7.16 s / 392 MB with copies [measured]; trail [estimated] |
+
+A task, `bench:solver`, builds day 9 native and prints the three, best of 3, with peak
+memory, and the performance log gets an entry per stage that moves them. RO needs Spike09's
+`noEarlyLoop` and loop problem, which live only in the AoC session's
+`/Users/Shared/sw-day09-spike/`; they should be committed (as a day 9 test or benchmark
+program, the AoC session's call), else RO is measured from the prototype harness.
+
+## 8. Migration
+
+All users move in the last stage, with no compatibility layer: 2026 day 9 (`deduce`,
+`solutions`), day 7 and `Day07/Proofs/Correct.sw`, day 6's `Tests/Solving.sw`, and
+`Aoc.Common.Tests.Constraints`. While the proofs are redone, the new solver lives beside the
+old one (`aoc/src/Aoc/Common/Solver/`, namespace `Aoc.Common.Solver`), so `aoc/` keeps
+checking; the last stage deletes the old solver and proofs and moves the new names into
+`Aoc.Common` (orchestrator's call).
+
+## 9. Stages
+
+Sizes from the solver-proof lanes of 7-8 Dec: steps 2 (store, Opus 16 min), 3
+(propagation, Sonnet 15), 4 (propagator laws, Sonnet 30), 5 (linear, Opus 25) and 7 (search,
+Opus 44); and SW-6601 (Opus 43). Estimates in agent time.
+
+| # | Model | Est. | Delivers | Tests |
+|---|---|---|---|---|
+| S0 | Sonnet | 20 min | SW-6594: `Grid` caches height and width; `Grid.index`; lemmas kept | `Common.Tests` grid tests; check `Aoc.Common` |
+| S1 | Opus | 60 min | `Aoc.Common.Solver`: the array store, `Cell`, compile with index, network, O3 agenda, `searchCopy` and the trail search, `branchOn`; ported `Common.Tests.Constraints`; P1/PK/RO measured on scratch copies; zero copies in search | the ported tests; P1, PK, RO answers and times |
+| S2 | Opus | 45 min | store proofs: `WellFormed`, `Admits`, `apply`/`applyAll` keep both, counters, settling | check `Aoc.Common` proof files |
+| S3 | Sonnet | 40 min | propagator laws for every constructor, `Linear.sw`'s part (after S2) | same |
+| S4 | Opus | 60 min | propagation: network/watchers/agenda lemmas with O3, `propagateKeeps`, the `deduce` theorems (after S2, beside S3) | same |
+| S5 | Opus | 60 min | search theorems on `searchCopy`, any order (after S4) | same |
+| S6 | Opus | 60 min | trail search = `searchCopy`, store restored (after S1; beside S2-S5) | same |
+| S7 | Sonnet | 45 min | switch: days 9, 7 (and its proofs), 6's test, `Common.Tests` move; old solver deleted; names into `Aoc.Common`; `bench:solver`; performance-log entry | check each moved day; `bench:solver` |
+
+S6 is the hard invariant: an Opus lane that reports itself stuck there is rerun on Fable
+(D3682). Statements are kept word for word, so the orchestrator checks them statement by
+statement (D2436); a Fable review is needed only if one has to change.
+
+## 10. Decisions for Matt
+
+**D4053: day code keeps writing problems in its own terms (`Position`-keyed variables,
+domain values, solutions as `Map Position Shape`), with the solver numbering variables
+internally, optionally through a `Graph.Index` a day passes (`index = grid.index`)?**
+[rec: yes. Numbering in days measured only 1.04x and would spread `row * width + column`
+through every solver day.]
+
+**D4054: search takes a branching order, `branchOn := InOrder variables`, besides today's
+fewest-candidates default?** [rec: yes. Day 9's fast search was reading order, which today
+needs a copy of the solver's search; every search theorem holds for any order.]
