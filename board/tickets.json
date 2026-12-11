@@ -1,5 +1,5 @@
 {
-  "next": 6568,
+  "next": 6570,
   "tickets": [
     {
       "id": 47,
@@ -52809,7 +52809,7 @@
     {
       "id": 6557,
       "title": "elaboration test nesting::long_blocks alone takes 5.8 GB RSS, so the all tier hit the 8 GB memguard and stopped at test 1,805 of 4,142: move it to the all-heavy profile (SW-6536) and find why it needs that much memory",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6557",
       "labels": [
@@ -52817,10 +52817,14 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "From the D4039 all-tier run on Overmind at 2d51f0ef8 (11 Dec 2026, 16:38-18:21). \n\nLane started 19:00 11 Dec on Sonnet. Expected: 35 min.",
+      "body": "From the D4039 all-tier run on Overmind at 2d51f0ef8 (11 Dec 2026, 16:38-18:21). \n\nLane started 19:00 11 Dec on Sonnet. Expected: 35 min.\n\nMerged 11 Dec: long_blocks and long_pattern_blocks moved to all-heavy. Memory grows with n² in a let-chain: (1) effects memo recorded keys for every later line at each let (fixed: 1,226 -> 1,001 MB, 2.5 -> 1.5 s at 2,000 lines); (2) each queued check saves a full Ctx copy (not fixed: SW-6568). Pattern lets much worse (SW-6569). Model result: Sonnet, worked (partial fix + diagnosis), 15 min (est. 35).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "cda324908",
+        "df9e72fb9",
+        "4547d9f58"
+      ]
     },
     {
       "id": 6558,
@@ -52982,6 +52986,38 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Reported 11 Dec 2026 by the AoC 2018 session; worked around there by hoisting fits.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6568,
+      "title": "[Opus] Elaborator memory grows with n² in a block of n lets: each queued check (defaulted literals, give_frame) saves a full copy of Ctx in SavedContext, alive as long as the nesting (548 MB for 2,000 'let v := ()' lines, 5.8 GB for the long_blocks test). Design: share Ctx's common prefix (persistent vectors) or save a pointer to the shared prefix; touches every Ctx field and Frozen<Vec> uses",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "From SW-6557 (11 Dec 2026); RSS table in docs/performance/log.md.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6569,
+      "title": "Pattern-let blocks are far slower than plain lets: 'let (v, w) := (1, i)' x 1,000 lines takes 1.76 GB and 29 s, time ~6x per doubling; profile and fix",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "From SW-6557 (11 Dec 2026).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
