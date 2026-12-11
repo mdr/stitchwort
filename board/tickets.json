@@ -51639,7 +51639,7 @@
     {
       "id": 6496,
       "title": "L-OPTION-MAP's quick fix writes redundant brackets ('found.map (n => (n + 1))'), now quoted in the hint too; and the L-RANGE rangeFrom hint ('List.rangeFrom count start') has no fix builder so still prints a template: give it one (SW-6494 findings)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6496",
       "labels": [
@@ -51647,10 +51647,13 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "11 Dec 01:16: overnight Sonnet lane (est. 30 min).",
+      "body": "11 Dec 01:16: overnight Sonnet lane (est. 30 min).\n\nlambda_body strips brackets around the whole body for map/flatMap (tuples keep theirs); rangeFrom hint quotes 'start ..< start + count' (range_from_text, hint only, no quick fix since not the same term). L-OR-FAIL had no over-bracketing. Verifier: guards 62/62, examples/fix tests 89/89. Model result: Sonnet, worked, 12 min (est. 30)",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "a5f5939a1",
+        "e0c8f1c27"
+      ]
     },
     {
       "id": 6497,
