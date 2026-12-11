@@ -114,6 +114,20 @@ fn clause_lambda_fixes_keep_every_hash() {
     }
 }
 
+/// An arm whose body is a bracketed application over several lines (the
+/// last argument's bracket ends the arm) keeps its brackets, so the fixed
+/// text still parses and checks.
+#[test]
+fn match_lambda_fix_keeps_a_multiline_bracketed_arm() {
+    let text = "namespace X\n\ndef thenEq (a: Nat) (k: Bool → Nat): Nat := k (a == 0)\n\n\
+def go (n: Nat): Nat :=\n  thenEq n (conflict =>\n    match conflict with\n      | True => 1\n      | False =>\n        (Nat.Succ\n          n))\n";
+    let before = checked("x.sw", text);
+    assert_eq!(lints(&before).len(), 1);
+    let fixed = with_fixes("x.sw", text, &before);
+    let after = checked("x.sw", &fixed);
+    assert!(lints(&after).is_empty(), "{fixed}");
+}
+
 /// `text` with each lint's one fix applied.
 fn with_fixes(name: &str, text: &str, session: &Session) -> String {
     let mut edits = Vec::new();

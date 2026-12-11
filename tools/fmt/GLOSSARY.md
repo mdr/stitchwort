@@ -219,14 +219,14 @@ its hang facts; the proof is an induction over the expression (`AnyFacts`). **De
 
 **Lays.** From a given place and trace, every way a document may print puts its words where the predicate
 `next` lists them. It does not follow the printer's modes: a `Line` may be a space or a break wherever it
-stands, so a theorem about `Lays` holds at every width. **Defined:** `Doc.Proofs.Lays` (crates/elab/src/std/Doc/Lays.sw:123);
+stands, so a theorem about `Lays` holds at every width. **Defined:** `Doc.Proofs.Lays` (crates/elab/src/std/Doc/Lays.sw:122);
 `Fmt/LaysKinds.sw` checks it by computing, for a continuation that holds everywhere.
 
 **Place, carry, mark, floor.** Std's printer position: at a line start (`AtStart`), after words (`Mid`), after
 a break that follows a waiting comment (`Broken`), or with a trailing comment waiting (`Held`). It carries the
 *comment floor* (the least indentation of lines up to the next code, after an own-line comment) and *marks* (the
 opener's indentation, remembered for a closer comments put on a line of its own). **Defined:** `Doc.Proofs.Place`
-(crates/elab/src/std/Doc/Places.sw:56), `Mark` and `CloserLine` constructors (crates/elab/src/std/Doc/Doc.sw:97).
+(crates/elab/src/std/Doc/Places.sw:55), `Mark` and `CloserLine` constructors (crates/elab/src/std/Doc/Doc.sw:97).
 
 **Led.** An element with own-line comments above its first token: those comments start the line, and the
 first token starts the line after them. **Defined:** `Led` (Fmt/ElementsApp.sw:20), `LedAt` (Fmt/ElementsKeys.sw:381).
@@ -303,7 +303,7 @@ closers and trailing comments are of the kinds the rules write (`Marked`), and i
 **Joins, Follows.** `Joins` says what the printer puts next to what: each printed piece may stand after the one
 before. `Follows kinds word next` is the caller's relation: `word` still lexes as itself before `next`. A
 `Passes` triple takes an edge satisfying `pre` to one satisfying `post`. **Defined:** `Doc.Proofs.Joins`
-(crates/elab/src/std/Doc/Joins.sw:125), `Follows` (Fmt/PrintLexProofs.sw:44), `Passes` (Fmt/JoinProofs.sw:265);
+(crates/elab/src/std/Doc/Joins.sw:124), `Follows` (Fmt/PrintLexProofs.sw:44), `Passes` (Fmt/JoinProofs.sw:265);
 proved by `printLexes1` (Fmt/JoinProofs.sw:2354).
 
 **Touches, Seam.** Which printed words touch the piece before them (no space or break between). A *seam* is
@@ -313,7 +313,7 @@ where the printer is: at a line start, after pieces on the line, or with a trail
 
 **Told.** What a document says of its words whatever layout prints it: whether each word starts its line, follows
 words on it, or may do either, and whether each blank leaves a blank line. `Spot` is where the printer may be
-when telling. **Defined:** `Doc.tell` (crates/elab/src/std/Doc/Told.sw:157); the rules' side in
+when telling. **Defined:** `Doc.tell` (crates/elab/src/std/Doc/Told.sw:156); the rules' side in
 Fmt/ToldWordProofs.sw and Fmt/ToldDeclProofs.sw; `Refines` (Fmt/ToldDeclProofs.sw:30).
 
 **Trace, events.** The printer's own account of where it puts each word: a word and the column its line starts at,
