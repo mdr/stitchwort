@@ -43,8 +43,8 @@ def Text.decEq (a b: Text): Decidable (a = b) :=
 --| Lists of characters compared lexicographically, by scalar value.
 def Text.compareChars: (xs: List Char) → (ys: List Char) → Ordering
   | [], [] => Equal
-  | [], [y, ..ys] => Less
-  | [x, ..xs], [] => Greater
+  | [], [_, .._] => Less
+  | [_, .._], [] => Greater
   | [x, ..xs], [y, ..ys] => Ordering.andThen (Nat.compare (Char.toNat x) (Char.toNat y)) (Text.compareChars xs ys)
 
 --| How `a` compares with `b`, lexicographically by scalar value: `"ab"` is `Less` than `"b"`. (Not JavaScript's order, which compares
@@ -70,7 +70,7 @@ def Nat.digitChar: (digit: Nat) → Char
 --| recursive; `n + 1` is always enough.
 @[tailrec]
 def Nat.digitsOnto: (fuel: Nat) → (n: Nat) → (acc: List Char) → List Char
-  | Zero, n, acc => acc
+  | Zero, _, acc => acc
   | Succ fuel, n, acc =>
     if Nat.leq n 9 then [Nat.digitChar n, ..acc] else Nat.digitsOnto fuel (n / 10) [Nat.digitChar (n % 10), ..acc]
 

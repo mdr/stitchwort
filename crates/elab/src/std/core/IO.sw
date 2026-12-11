@@ -36,7 +36,7 @@ ability IO where
 --| The first line of scripted input, if there is one.
 def IO.nextLine: (lines: List Text) → Option Text
   | [] => None
-  | [line, ..lines] => Some line
+  | [line, .._] => Some line
 
 --| All of the scripted input, as [`IO.readAll`] gives it: each line followed by a
 --| line feed, as a real interpreter would read it.

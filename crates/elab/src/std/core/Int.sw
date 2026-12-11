@@ -52,14 +52,14 @@ def Int.natAbs: (x: Int) → Nat
 --| `x` if it isn't negative, otherwise `0`.
 def Int.toNat: (x: Int) → Nat
   | OfNat n => n
-  | NegSucc n => 0
+  | NegSucc _ => 0
 
 -- The two constructors are different, and each is injective.
 
 --| `Unit` (true) for an `OfNat` and `Void` (false) for a `NegSucc`: how `OfNat m ≠ NegSucc n` is proved.
 def Int.IsOfNat: (x: Int) → Prop
-  | OfNat n => Unit
-  | NegSucc n => Void
+  | OfNat _ => Unit
+  | NegSucc _ => Void
 
 theorem Int.ofNatNotNegSucc ∀ (m n: Nat): OfNat m ≠ NegSucc n
   | p => J (y q => Int.IsOfNat y) Trivial p
@@ -91,15 +91,15 @@ def Int.decEq: (a: Int) → (b: Int) → Decidable (a = b)
 --| order flips, since `NegSucc n` is `-(n+1)`.
 def Int.leq: (x: Int) → (y: Int) → Bool
   | OfNat m, OfNat n => Nat.leq m n
-  | OfNat m, NegSucc n => False
-  | NegSucc m, OfNat n => True
+  | OfNat _, NegSucc _ => False
+  | NegSucc _, OfNat _ => True
   | NegSucc m, NegSucc n => Nat.leq n m
 
 --| Whether `a < b`, as a `Bool`.
 def Int.less: (x: Int) → (y: Int) → Bool
   | OfNat m, OfNat n => Nat.leq (Succ m) n
-  | OfNat m, NegSucc n => False
-  | NegSucc m, OfNat n => True
+  | OfNat _, NegSucc _ => False
+  | NegSucc _, OfNat _ => True
   | NegSucc m, NegSucc n => Nat.leq (Succ n) m
 
 --| `a <= b` as a proposition, defined by computation.
@@ -141,8 +141,8 @@ instance Int.decLessThan (a: Int) (b: Int): Decidable (Int.LessThan a b) := Bool
 --| How `x` compares with `y`: `Int.compare (-3) 2` is `Less`.
 def Int.compare: (x: Int) → (y: Int) → Ordering
   | OfNat m, OfNat n => Nat.compare m n
-  | OfNat m, NegSucc n => Greater
-  | NegSucc m, OfNat n => Less
+  | OfNat _, NegSucc _ => Greater
+  | NegSucc _, OfNat _ => Less
   | NegSucc m, NegSucc n => Nat.compare n m
 
 --| Decimal, with a `-` in front of a negative: `"-42"`. Never `"-0"`.
@@ -156,7 +156,7 @@ def Int.toText: (x: Int) → Text
 --| with `0 <= dividend % divisor < |divisor|`, whatever the signs, so `-18 % 100` is `82`.
 --| Dividing by 0 gives 0, as for `Nat`: `x / 0 = 0` and `x % 0 = x`.
 def Int.div: (dividend: Int) → (divisor: Int) → Int
-  | dividend, OfNat Zero => OfNat Zero
+  | _, OfNat Zero => OfNat Zero
   | OfNat m, OfNat (Succ n) => OfNat (m / Succ n)
   | NegSucc m, OfNat (Succ n) => NegSucc (m / Succ n)
   | OfNat m, NegSucc n => Int.neg (OfNat (m / Succ n))
