@@ -2,7 +2,7 @@
 source: crates/cli/tests/server/goal_index.rs
 expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
 ---
-230 lemmas, 54 goals without one
+235 lemmas, 54 goals without one
 
 arm-as-written-computes goal 1: no lemma
 arm-as-written-computes goal 2: theorem stepsGoal2: f "" ≠ 0 ∨ "" = "" := ?
@@ -126,6 +126,9 @@ closed-comparison-as-written goal 8: theorem decidedGoal1 (n: Nat): pick True < 
 closed-comparison-as-written goal 9: theorem decidedGoal2 (n: Nat): pick False < 2 := ?
 closed-comparison-as-written goal 10: theorem apartGoal1 (h: 0 < 1 → 2 < 3): 0 < 1 := ?
 closed-comparison-as-written goal 11: theorem underGoal1 (n: Nat) (same: n = n): 0 < 1 := ?
+comparison-false-and-iff-printed goal 1: theorem conditionMatchGoal1 (a: Nat) (b: Nat) (h: a ≤ b): a = a := ?
+comparison-false-and-iff-printed goal 2: theorem conditionMatchGoal2 (a: Nat) (b: Nat) (h: (a ≤ b) = False): a = a := ?
+comparison-false-and-iff-printed goal 3: theorem iffFalseGoal1 (a: Bool): a ↔ (False = True) := ?
 composition-printed goal 1: theorem shownGoal1 (x: Nat) (h1: (double ∘ succ) x = 8) (h2: succ ∘ double = succ ∘ double) (h3: (double ∘ succ ∘ double) x = x): (double ∘ succ) x = 8 := ?
 constant-by-name goal 1: theorem healedAtMostGoal1 (hitPoints: Nat) (rooms: List Nat) (same: rooms = startingRooms): healed hitPoints ≤ maxHitPoints := ?
 constructor-clash-qualified goal 1: theorem mkIsGoal1 (t: Text): mk t = Doc.Str t := ?
@@ -134,6 +137,8 @@ counterexample-big-numbers goal 1: theorem doubleTimesHalvedGoal1 (n: Nat) (coun
 counterexample-big-numbers goal 2: theorem powTwoIsPowGoal1 (fuel: Nat) (k: Nat): powTwo fuel k = Nat.pow 2 k := ?
 counterexample-out-of-steps goal 1: theorem slowGoal1 (n: Nat): countDown (n.max 100000000) = 1 := ?
 counterexample-weak-evidence goal 1: theorem shortIncreasingGoal1 (xs: List Nat) (h: increasing xs): xs.length < 6 := ?
+ctor-implicit-fields goal 1: theorem twoMoreGoal1 (n: Nat) (x: Nat) (y: Nat) (v: Seq Nat n): SCons x (SCons y v) = SCons y (SCons x v) := ?
+ctor-implicit-fields goal 2: theorem closedGoal1: (SCons 1 (SCons 2 SNil): Seq Nat 2) = SCons 1 (SCons 2 SNil) := ?
 decided-tests-as-written goal 1: theorem shownGoal1 (x: Nat) (xs: List Nat) (h1: xs == []) (h2: (x != 4) = True) (h3: (xs == [] && x != 4) = True): guarded x xs = 0 := ?
 decreasing-callback-argument goal 1: theorem gGoal1 (xs: List Nat) (k: Nat) (other: Nat): (xs.filter (c => c == other)).length < xs.length := ?
 decreasing-callback-argument goal 2: no lemma
@@ -190,16 +195,16 @@ match-arm-pattern-order goal 1: def sumRestOrZeroGoal1 (xs: List Nat) (x: Nat) (
 match-branches goal 1: theorem addZeroGoal1: 0 + 0 = 0 := ?
 match-branches goal 2: theorem addZeroGoal2 (k: Nat): Succ k = Succ k := ?
 match-call-field-folded goal 1: theorem fitsGoal1 (n: Nat) (small: n ≤ 1): (pick n empty).items.length ≤ 100 := ?
-match-call-field-folded goal 2: theorem fitsGoal2 (n: Nat) (small: (n <= 1) = False): (pick n empty).items.length ≤ 100 := ?
+match-call-field-folded goal 2: theorem fitsGoal2 (n: Nat) (small: (n ≤ 1) = False): (pick n empty).items.length ≤ 100 := ?
 match-copied-hypothesis-goal goal 1: theorem copiedGoal1 (n: Nat) (h: True = True): h = h := ?
 match-copied-hypothesis-goal goal 2: theorem copiedGoal2 (n: Nat) (h: False = True): h = h := ?
 match-hypothesis goal 1: def describeGoal1 (xs: List Nat) (k: Nat) (h: xs.length = Succ k): Text := ?
 match-hypothesis-folded goal 1: theorem steppedGoal1 (row: Nat) (column: Nat) (wall: isWall row column = False): row = row := ?
 match-induct goal 1: theorem firstBigIsBigGoal1 (xs: List Nat) (y: Nat) (found: None = Some y): 10 ≤ y := ?
 match-induct goal 2: theorem firstBigIsBigGoal2 (xs: List Nat) (y: Nat) (x: Nat) (rest: List Nat) (big: 10 ≤ x) (found: Some x = Some y): 10 ≤ y := ?
-match-induct goal 3: theorem firstBigIsBigGoal3 (xs: List Nat) (y: Nat) (x: Nat) (rest: List Nat) (big: (10 <= x) = False) (ih: firstBig rest = Some y → 10 ≤ y) (found: firstBig rest = Some y): 10 ≤ y := ?
-match-induct-cases-unstated goal 1: theorem leGoal1 (k: Nat) (x: Nat) (xs: List Nat) (h1: (k <= x) = False) (ih: countAbove k xs ≤ xs.length): countAbove k xs ≤ [x, ..xs].length := ?
-match-induct-list-cases goal 1: theorem leGoal1 (k: Nat) (x: Nat) (xs: List Nat) (h1: (k <= x) = False) (ih: countAbove k xs ≤ xs.length): countAbove k xs ≤ [x, ..xs].length := ?
+match-induct goal 3: theorem firstBigIsBigGoal3 (xs: List Nat) (y: Nat) (x: Nat) (rest: List Nat) (big: (10 ≤ x) = False) (ih: firstBig rest = Some y → 10 ≤ y) (found: firstBig rest = Some y): 10 ≤ y := ?
+match-induct-cases-unstated goal 1: theorem leGoal1 (k: Nat) (x: Nat) (xs: List Nat) (h1: (k ≤ x) = False) (ih: countAbove k xs ≤ xs.length): countAbove k xs ≤ [x, ..xs].length := ?
+match-induct-list-cases goal 1: theorem leGoal1 (k: Nat) (x: Nat) (xs: List Nat) (h1: (k ≤ x) = False) (ih: countAbove k xs ≤ xs.length): countAbove k xs ≤ [x, ..xs].length := ?
 match-no-rescue-through-calls goal 1: theorem boundedGoal1 (more: Nat) (lists: List (List Nat)) (cap: Nat) (found: (lists.map (chainThrough more)).maximum = None): chainOf more lists ≤ cap := ?
 match-no-rescue-through-calls goal 2: theorem boundedGoal2 (more: Nat) (lists: List (List Nat)) (cap: Nat) (most: Nat) (found: (lists.map (chainThrough more)).maximum = Some most): chainOf more lists ≤ cap := ?
 match-partial-unfold goal 1: no lemma

@@ -84,6 +84,50 @@ expression: json
     "severity": "goal"
   },
   {
+    "code": "L-IF-NAME-UNUSED",
+    "file": 0,
+    "fixes": [
+      {
+        "applicability": "check",
+        "edits": [
+          {
+            "range": [
+              25,
+              5,
+              25,
+              8
+            ],
+            "replacement": ""
+          }
+        ],
+        "title": "Drop the name"
+      }
+    ],
+    "labels": [
+      {
+        "file": 0,
+        "message": "`h` isn't mentioned in either branch",
+        "range": [
+          25,
+          2,
+          29,
+          18
+        ]
+      }
+    ],
+    "message": "drop the name `h`: nothing uses it",
+    "notes": [
+      "`if cond then … else …` puts the same condition in scope for `arithmetic` and `auto` unnamed; the quick fix drops `h:`"
+    ],
+    "range": [
+      25,
+      2,
+      29,
+      18
+    ],
+    "severity": "hint"
+  },
+  {
     "code": "GOAL",
     "file": 0,
     "fixes": [],

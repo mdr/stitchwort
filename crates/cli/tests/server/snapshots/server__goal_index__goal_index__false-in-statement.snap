@@ -4,6 +4,50 @@ expression: json
 ---
 [
   {
+    "code": "L-BOOL-FALSE-PROP",
+    "file": 0,
+    "fixes": [
+      {
+        "applicability": "check",
+        "edits": [
+          {
+            "range": [
+              4,
+              36,
+              4,
+              41
+            ],
+            "replacement": "Void"
+          }
+        ],
+        "title": "Write `Void` for `False`, `Unit` for `True`"
+      }
+    ],
+    "labels": [
+      {
+        "file": 0,
+        "message": "a proposition is expected, so this is `False = True`",
+        "range": [
+          4,
+          36,
+          4,
+          41
+        ]
+      }
+    ],
+    "message": "`False` here is the `Bool`, read as `False = True`: write `Void`",
+    "notes": [
+      "`Void` is the empty proposition. The quick fix writes it; the statement's term changes, so `stitchwort lint --fix=bool-false-prop` applies it, and only where the check afterwards is clean. Allow it with `@[allow \"bool-false-prop\"]` where the `Bool` is meant"
+    ],
+    "range": [
+      4,
+      36,
+      4,
+      41
+    ],
+    "severity": "hint"
+  },
+  {
     "code": "GOAL",
     "counterexample": {
       "bindings": [

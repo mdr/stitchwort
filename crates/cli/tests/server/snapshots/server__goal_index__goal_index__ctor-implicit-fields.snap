@@ -1,0 +1,85 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: json
+---
+[
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "n",
+          "type": "Nat"
+        },
+        {
+          "name": "x",
+          "type": "Nat"
+        },
+        {
+          "name": "y",
+          "type": "Nat"
+        },
+        {
+          "name": "v",
+          "type": "Seq Nat n"
+        }
+      ],
+      "lemma": "theorem twoMoreGoal1 (n: Nat) (x: Nat) (y: Nat) (v: Seq Nat n): SCons x (SCons y v) = SCons y (SCons x v) := ?",
+      "target": "SCons x (SCons y v) = SCons y (SCons x v)"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "n: Nat\nx: Nat\ny: Nat\nv: Seq Nat n\n⊢ SCons x (SCons y v) = SCons y (SCons x v)",
+        "range": [
+          9,
+          90,
+          9,
+          91
+        ]
+      }
+    ],
+    "message": "in `twoMore`",
+    "notes": [],
+    "range": [
+      9,
+      90,
+      9,
+      91
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [],
+      "lemma": "theorem closedGoal1: (SCons 1 (SCons 2 SNil): Seq Nat 2) = SCons 1 (SCons 2 SNil) := ?",
+      "target": "SCons 1 (SCons 2 SNil) = SCons 1 (SCons 2 SNil)"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "⊢ SCons 1 (SCons 2 SNil) = SCons 1 (SCons 2 SNil)",
+        "range": [
+          11,
+          80,
+          11,
+          81
+        ]
+      }
+    ],
+    "message": "in `closed`",
+    "notes": [],
+    "range": [
+      11,
+      80,
+      11,
+      81
+    ],
+    "severity": "goal"
+  }
+]

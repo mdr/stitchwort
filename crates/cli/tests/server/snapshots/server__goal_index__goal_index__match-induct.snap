@@ -131,7 +131,7 @@ expression: json
         },
         {
           "name": "big",
-          "type": "(10 <= x) = False"
+          "type": "(10 ≤ x) = False"
         },
         {
           "name": "ih",
@@ -142,13 +142,13 @@ expression: json
           "type": "firstBig rest = Some y"
         }
       ],
-      "lemma": "theorem firstBigIsBigGoal3 (xs: List Nat) (y: Nat) (x: Nat) (rest: List Nat) (big: (10 <= x) = False) (ih: firstBig rest = Some y → 10 ≤ y) (found: firstBig rest = Some y): 10 ≤ y := ?",
+      "lemma": "theorem firstBigIsBigGoal3 (xs: List Nat) (y: Nat) (x: Nat) (rest: List Nat) (big: (10 ≤ x) = False) (ih: firstBig rest = Some y → 10 ≤ y) (found: firstBig rest = Some y): 10 ≤ y := ?",
       "target": "10 ≤ y"
     },
     "labels": [
       {
         "file": 0,
-        "message": "xs: List Nat\ny: Nat\nx: Nat\nrest: List Nat\nbig: (10 <= x) = False\nih: firstBig rest = Some y → 10 ≤ y\nfound: firstBig rest = Some y\n⊢ 10 ≤ y",
+        "message": "xs: List Nat\ny: Nat\nx: Nat\nrest: List Nat\nbig: (10 ≤ x) = False\nih: firstBig rest = Some y → 10 ≤ y\nfound: firstBig rest = Some y\n⊢ 10 ≤ y",
         "range": [
           15,
           32,

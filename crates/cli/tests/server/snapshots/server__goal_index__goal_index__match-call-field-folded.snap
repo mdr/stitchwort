@@ -4,6 +4,34 @@ expression: json
 ---
 [
   {
+    "code": "L-DECREASING-REDUNDANT",
+    "file": 0,
+    "fixes": [],
+    "labels": [
+      {
+        "file": 0,
+        "message": "`auto` finds a proof of this",
+        "range": [
+          13,
+          67,
+          13,
+          93
+        ]
+      }
+    ],
+    "message": "the checker proves this recursive call decreases itself: drop `[decreasing := …]`",
+    "notes": [
+      "the proof `auto` finds from the guard or facts in scope is another term than the one written, so there is no quick fix: dropping the annotation changes the definition's hash"
+    ],
+    "range": [
+      13,
+      67,
+      13,
+      93
+    ],
+    "severity": "hint"
+  },
+  {
     "code": "GOAL",
     "file": 0,
     "fixes": [],
@@ -55,16 +83,16 @@ expression: json
         },
         {
           "name": "small",
-          "type": "(n <= 1) = False"
+          "type": "(n ≤ 1) = False"
         }
       ],
-      "lemma": "theorem fitsGoal2 (n: Nat) (small: (n <= 1) = False): (pick n empty).items.length ≤ 100 := ?",
+      "lemma": "theorem fitsGoal2 (n: Nat) (small: (n ≤ 1) = False): (pick n empty).items.length ≤ 100 := ?",
       "target": "(pick n empty).items.length ≤ 100"
     },
     "labels": [
       {
         "file": 0,
-        "message": "n: Nat\nsmall: (n <= 1) = False\n⊢ (pick n empty).items.length ≤ 100",
+        "message": "n: Nat\nsmall: (n ≤ 1) = False\n⊢ (pick n empty).items.length ≤ 100",
         "range": [
           17,
           13,
