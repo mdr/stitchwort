@@ -1,5 +1,5 @@
 {
-  "next": 6603,
+  "next": 6604,
   "tickets": [
     {
       "id": 47,
@@ -53588,6 +53588,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-6560 (11 Dec 2026).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6603,
+      "title": "rt::it lower::every_example_lowers / every_aoc_main_lowers hold a full elaborated std session plus the whole library's lowered IR per concurrent example (lower.rs:127/218, par_map, lower_everything lowers every definition, std included): lower only what the example reaches, or reuse one session per worker (par_map_sessions/rewind_fresh), so they fit the all tier's 8 GB again; and give nested_oracle a progress line (par_map_labelled)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-6599 (11 Dec 2026): 5.15 GB / 1.67 GB peaks on Overmind.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
