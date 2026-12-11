@@ -51614,7 +51614,7 @@
     {
       "id": 6495,
       "title": "nav.rs local_types/local_unfolded are keyed by span start, so any made-up node reusing a source span's start can overwrite a written variable's type (SW-6491's cause, fixed for % names in note_local/note_let_binder only); key by the whole span (care: the syntax pass stores shortened use spans) and check the ~60 places making % names don't reach references/rename tables; binder_where (driver/src/live.rs) takes the last typed use when uses disagree, so a clash wins silently (SW-6491 findings)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6495",
       "labels": [
@@ -51622,7 +51622,7 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "11 Dec 00:41: overnight Sonnet lane (est. 40 min).",
+      "body": "11 Dec 00:41: overnight Sonnet lane (est. 40 min).\n\nLane: local types keyed by whole span (use spans shortened as the walk does; cache FORMAT 59); with the % filter disabled the SW-6491 test and a new match/record test still pass, so keying is an independent defence. References/locals/binders tables already exclude % names (walk). binder_where prefers the binder's own typed ref, debug-asserts agreement. Tests: lsp inlay/hover/references/rename/highlight (32) and test:guards pass.",
       "created": "2026-12-10",
       "updated": "2026-12-11",
       "commits": []
