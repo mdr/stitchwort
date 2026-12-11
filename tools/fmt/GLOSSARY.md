@@ -281,7 +281,7 @@ built from: the tree has the words of the items read (Syntax/ParseCarries.sw:1).
 
 **Shapes, plain.** `sourcePlain1` is the driver's test on a source's tokens: no `->` before a comma, closer or
 `->`; no comma starting a line except a last comma; the first token no comma or closer. `plain1` is the same
-for a settled output (no comma ever starts a line). **Defined:** `sourcePlain1` (Syntax/SettleProofs.sw:1594),
+for a settled output (no comma ever starts a line). **Defined:** `sourcePlain1` (Syntax/SettleProofs.sw:1593),
 `plain1` (Syntax/SettleProofs.sw:1251). A *shape* (`SourceFile.shapes`, Fmt/SourcePlainProofs.sw:126) is the
 kind of token for these tests.
 

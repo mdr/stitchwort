@@ -2417,7 +2417,6 @@ theorem notJustI ∀ (piece: Piece) (rest: List Char) (spells: piece.Spells) (fo
     | Gap count, _, _ =>
       match count with
         | Succ more => cases
-    | Break, _, _ => cases
     | Remark text, Witness others (Both split _), _ =>
       let never: ['-', '-', ..others] = ['i'] := Eq.trans split.flipped single
       cases
