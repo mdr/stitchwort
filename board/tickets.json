@@ -52275,7 +52275,7 @@
     {
       "id": 6529,
       "title": "lint --fix report prints identical lines for two fixes on one line (e.g. both binders of '| [x, ..rest] => 1'): the fixed/refused/skipped lines carry no column",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6529",
       "labels": [
@@ -52283,10 +52283,13 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-6527 (11 Dec 2026). Reproduce first.\n\nLane started 13:10 11 Dec on Sonnet. Expected: 25 min.\n\nResumed 13:16: carry the column through Located/Fixed rather than fold lines with (x2) (orchestrator's call: end state). New est. 30 min.",
+      "body": "From SW-6527 (11 Dec 2026). Reproduce first.\n\nLane started 13:10 11 Dec on Sonnet. Expected: 25 min.\n\nResumed 13:16: carry the column through Located/Fixed rather than fold lines with (x2) (orchestrator's call: end state). New est. 30 min.\n\nMerged 11 Dec: not a duplicate hint; the --fix report lacked columns. Lines now file:line:column; --json column. Model result: Sonnet, needed fixes (first folded lines with (x2); resumed for columns), 19 min (est. 25).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "9b6176354",
+        "7663d08c0"
+      ]
     }
   ]
 }
