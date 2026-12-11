@@ -1,5 +1,5 @@
 {
-  "next": 6607,
+  "next": 6611,
   "tickets": [
     {
       "id": 47,
@@ -53459,7 +53459,7 @@
         "impact:medium"
       ],
       "epic": "aoc-common",
-      "body": "From the AoC 2018 session's 2026 Day09 profile (11 Dec 2026): 36% of part 1 in List.lengthOnto from Grid.contains.",
+      "body": "From the AoC 2018 session's 2026 Day09 profile (11 Dec 2026): 36% of part 1 in List.lengthOnto from Grid.contains.\n\nSW-6601 finding 3: Grid.contains and Grid.width are O(width) per call, Grid.at O(row + column); ~0.3 s of day 9 part 1's set-up; O4+O5 (rows as arrays) measured as part of 5.3x.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
@@ -53565,7 +53565,7 @@
         "impact:medium"
       ],
       "epic": "aoc-common",
-      "body": "From the SW-6593 memoising note (11 Dec 2026), finding 1. Year2026 days are the AoC session's: don't edit them; check a 2020/older day using the solver.\n\nFolded into SW-6601 as one option to measure (11 Dec).",
+      "body": "From the SW-6593 memoising note (11 Dec 2026), finding 1. Year2026 days are the AoC session's: don't edit them; check a 2020/older day using the solver.\n\nFolded into SW-6601 as one option to measure (11 Dec).\n\nSW-6601 measured it (O2): part 1 1.08x, reading-order search 1.33x, pockets (main's solvePart2) 6.1x; patch sketch in dev/prototypes/SW-6601-solver/common-o2-o3-o7.patch.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
@@ -53662,6 +53662,70 @@
       ],
       "epic": "test-infra",
       "body": "From D4039's last all-tier part on Overmind (11 Dec 2026).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6607,
+      "title": "[Opus] Compiler: a local def that uses a let from its enclosing body recomputes that let on every call: def counted (n: Nat): Nat := let table := (0 ..< n).map (i => i * i); def lookup (i: Nat): Nat := table.getOr i 0; (0 ..< n).foldLeft 0 (total i => total + lookup i) calls List.map 9M times for n=3000; the guide says a let is computed once. Lift the captured let's value as a parameter (closure) rather than re-elaborating it into the helper; keep kernel terms' meaning; measure the reproducer on all three runtimes before and after",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-6601 (11 Dec 2026), finding 1: silently turns O(n) into O(n²); made the solver prototypes' set-up 12x slower.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6608,
+      "title": "[Opus] Unexplained array copy: an Array (Set Nat) inside a record, taken apart and passed on in a tail-recursive loop, is copied every step (21,524 copies on a 30-row input, propagateParts.%match1[reuse]); a smaller probe of the same shape copies nothing. Reproducer: dev/prototypes/SW-6601-solver/SolverArrCopies/Solver.sw. Also W-ARRAY-COPY false alarms at foldLeft callbacks threading a record holding an array (no copies at run time); see SW-6585",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "effects-native",
+      "body": "From SW-6601 (11 Dec 2026), findings 2 and 4.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6609,
+      "title": "Constraint solver O3: the agenda keeps its 'what changed' sets only for propagators that read them (each propagator declares it); part 1 of 2026 day 9 3.71 → 2.74 s user (measured with a stand-in: only WhenSettled keeps them); proofs adjusted locally",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "aoc-common",
+      "body": "From docs/reviews/SW-6601-solver-speed.md; patch sketch dev/prototypes/SW-6601-solver/common-o2-o3-o7.patch.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6610,
+      "title": "Constraint solver O7: Store.value as a single domains lookup instead of count then candidates (~4 tree lookups per call); day 9 reading-order search 16.86 → 13.07 s user (1.29x), pockets 1.30x",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "aoc-common",
+      "body": "From docs/reviews/SW-6601-solver-speed.md (the AoC session's suggestion); patch sketch dev/prototypes/SW-6601-solver/common-o2-o3-o7.patch.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
