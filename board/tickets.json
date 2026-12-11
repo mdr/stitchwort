@@ -1,5 +1,5 @@
 {
-  "next": 6588,
+  "next": 6589,
   "tickets": [
     {
       "id": 47,
@@ -53330,6 +53330,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-6580 (11 Dec 2026). Also: lint --std doesn't show W-DECISION-TEST or W-UNREACHABLE; only check --std --no-cache --warnings does (cost the lane 3 min).\n\nLane started 20:55 11 Dec on Sonnet. Expected: 25 min.",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6588,
+      "title": "[Opus] Set.empty (implicit [k: Type] [auto ord: Ord k]) inside a tuple with no expected type stays generalised instead of getting fresh metavariables, so xs.foldLeft (Set.empty, []) visit |> Pair.snd fails E-TYPE-MISMATCH at visit (expected ([k: Type] → [auto ord: Ord k] → Set k [ord := ord], List _) → …); fine when the fold's result type is known. Instantiate implicits of a tuple component when unchecked; also the message prints a Π-type as a tuple component",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Reported 11 Dec 2026 by the AoC 2018 session (aoc 2026 Day09). Repro (std only): namespace R3 / import Std (List, Nat, Set) / def visit (checked: (Set Nat, List Nat)) (n: Nat): (Set Nat, List Nat) := let (seen, found) := checked; (seen.insert n, [n, ..found]) / def run (xs: List Nat): List Nat := xs.foldLeft (Set.empty, []) visit |> Pair.snd. Workaround: let start: (Set Nat, List Nat) := (Set.empty, []).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
