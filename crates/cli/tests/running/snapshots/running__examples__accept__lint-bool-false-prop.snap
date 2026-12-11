@@ -1,0 +1,40 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-BOOL-FALSE-PROP] Hint: `False` here is the `Bool`, read as `False = True`: write `Void`
+   ╭─[ accept/lint-bool-false-prop.sw:9:43 ]
+   │
+ 9 │ theorem noNegative ∀ (n: Nat) (h: n < 0): False := arithmetic
+   │                                           ──┬──  
+   │                                             ╰──── a proposition is expected, so this is `False = True`
+   │ 
+   │ Note: `Void` is the empty proposition. The quick fix writes it; the statement's term changes, so `stitchwort lint --fix=bool-false-prop` applies it, and only where the check afterwards is clean. Allow it with `@[allow "bool-false-prop"]` where the `Bool` is meant
+───╯
+[L-BOOL-FALSE-PROP] Hint: `False` here is the `Bool`, read as `False = True`: write `Void`
+    ╭─[ accept/lint-bool-false-prop.sw:11:36 ]
+    │
+ 11 │ theorem skipFalse ∀ (p: Prop): p → False → p := h _ => h
+    │                                    ──┬──  
+    │                                      ╰──── a proposition is expected, so this is `False = True`
+    │ 
+    │ Note: `Void` is the empty proposition. The quick fix writes it; the statement's term changes, so `stitchwort lint --fix=bool-false-prop` applies it, and only where the check afterwards is clean. Allow it with `@[allow "bool-false-prop"]` where the `Bool` is meant
+────╯
+[L-BOOL-FALSE-PROP] Hint: `True` here is the `Bool`, read as `True = True`: write `Unit`
+    ╭─[ accept/lint-bool-false-prop.sw:13:45 ]
+    │
+ 13 │ theorem splitTrue ∀ (n: Nat) (both: n ≥ 0 ∧ True): n ≥ 0 := both.left
+    │                                             ──┬─  
+    │                                               ╰─── a proposition is expected, so this is `True = True`
+    │ 
+    │ Note: `Unit` is the trivially true proposition. The quick fix writes it; the statement's term changes, so `stitchwort lint --fix=bool-false-prop` applies it, and only where the check afterwards is clean. Allow it with `@[allow "bool-false-prop"]` where the `Bool` is meant
+────╯
+[L-BOOL-FALSE-PROP] Hint: `False` here is the `Bool`, read as `False = True`: write `Void`
+    ╭─[ accept/lint-bool-false-prop.sw:15:39 ]
+    │
+ 15 │ theorem fromHypothesis ∀ (n: Nat) (h: False): n = n := byComputing
+    │                                       ──┬──  
+    │                                         ╰──── a proposition is expected, so this is `False = True`
+    │ 
+    │ Note: `Void` is the empty proposition. The quick fix writes it; the statement's term changes, so `stitchwort lint --fix=bool-false-prop` applies it, and only where the check afterwards is clean. Allow it with `@[allow "bool-false-prop"]` where the `Bool` is meant
+────╯

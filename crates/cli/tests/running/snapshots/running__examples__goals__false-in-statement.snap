@@ -2,6 +2,15 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
+[L-BOOL-FALSE-PROP] Hint: `False` here is the `Bool`, read as `False = True`: write `Void`
+   ╭─[ goals/false-in-statement.sw:5:37 ]
+   │
+ 5 │ theorem noProof ∀ (n: Nat): n = 0 → False := n0 => ?
+   │                                     ──┬──  
+   │                                       ╰──── a proposition is expected, so this is `False = True`
+   │ 
+   │ Note: `Void` is the empty proposition. The quick fix writes it; the statement's term changes, so `stitchwort lint --fix=bool-false-prop` applies it, and only where the check afterwards is clean. Allow it with `@[allow "bool-false-prop"]` where the `Bool` is meant
+───╯
 [GOAL] Goal: in `noProof`
    ╭─[ goals/false-in-statement.sw:5:52 ]
    │

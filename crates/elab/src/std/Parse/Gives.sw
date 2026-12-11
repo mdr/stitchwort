@@ -213,6 +213,7 @@ theorem Parse.givesRecursiveWith ∀ [inv: Parse.Invariant t]
     Parse.Gives inv (() => Parse.recursiveWith body argument) (holds argument) :=
   Parse.readsRecursiveWith body (argument read value => holds argument value) givesBody argument
 
+@[allow "bool-false-prop"] -- its callers pass `byComputing` proofs of the `True` post, which `Unit` would not take (SW-3259)
 --| A note gives nothing to speak of.
 theorem Parse.givesNote ∀ [inv: Parse.Invariant t] (problem: Parse.Problem):
     Parse.Gives inv (() => Parse.note problem) (noted => True) :=
@@ -220,6 +221,7 @@ theorem Parse.givesNote ∀ [inv: Parse.Invariant t] (problem: Parse.Problem):
 
 --| A mark gives nothing to speak of.
 @[walk]
+@[allow "bool-false-prop"] -- its callers pass `byComputing` proofs of the `True` post, which `Unit` would not take (SW-3259)
 theorem Parse.givesMark [inv: Parse.Invariant t]: Parse.Gives inv (() => Parse.mark()) ((at: Parse.Mark t) => True) :=
   Parse.readsWeaken Parse.readsMark (read at none => byComputing)
 

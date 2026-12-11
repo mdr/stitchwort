@@ -1122,3 +1122,37 @@ fn every_member_of_a_mutual_group_gets_its_fact_based_lints() {
         lints(&session)
     );
 }
+
+/// `bool-false-prop` fires on a `False` or `True` read as a proposition,
+/// and its fix (`Void`, `Unit`) checks and has nothing left to report. The
+/// statement's term changes, so hashes are not compared.
+#[test]
+fn bool_false_prop_fixes_write_void_and_unit_and_check_again() {
+    let name = "lint-bool-false-prop.sw";
+    let (path, text) = example(name);
+    let before = checked(&path, &text);
+    let found = lints(&before);
+    assert_eq!(found.len(), 4, "{found:#?}");
+    assert!(found.iter().all(|d| d.code == "L-BOOL-FALSE-PROP"));
+    let fixed = with_fixes(name, &text, &before);
+    for written in [
+        "(h: n < 0): Void :=",
+        "p → Void → p",
+        "(both: n ≥ 0 ∧ Unit)",
+        "(h: Void): n = n",
+    ] {
+        assert!(fixed.contains(written), "{written}\n{fixed}");
+    }
+    let after = checked(&path, &fixed);
+    assert!(lints(&after).is_empty(), "{fixed}\n{:#?}", lints(&after));
+}
+
+#[test]
+fn bool_false_prop_stays_quiet_where_the_bool_is_meant() {
+    let (path, text) = example("lint-bool-false-prop-not-firing.sw");
+    let session = checked(&path, &text);
+    let found: Vec<_> = (lints(&session).into_iter())
+        .filter(|d| d.code == "L-BOOL-FALSE-PROP")
+        .collect();
+    assert!(found.is_empty(), "{found:#?}");
+}

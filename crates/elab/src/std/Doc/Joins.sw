@@ -1328,6 +1328,7 @@ theorem Doc.Proofs.startSound ∀ (follows: Text → Text → Prop) (width: Nat)
 --| `print`'s text can be said of the same pieces as `printLays`: what
 --| holds of every word of the document holds of every word printed, and
 --| each piece stands after one it may follow.
+@[allow "bool-false-prop"] -- its callers pass `byComputing` proofs of the `True` post, which `Unit` would not take (SW-3259)
 theorem Doc.Proofs.printedJoins ∀ (follows: Text → Text → Prop) (holds: Text → Prop) (doc: Doc) (width: Nat)
     (uniform: Uniform doc)
     (joins: Joins follows doc (Plain None) (after => True))

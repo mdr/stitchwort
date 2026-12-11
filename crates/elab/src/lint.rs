@@ -200,6 +200,7 @@ pub const GENERATOR_TO_LIST: &str = "L-GENERATOR-TO-LIST";
 pub const LAMBDA_BRACKETS: &str = "L-LAMBDA-BRACKETS";
 pub const IF_NAME_UNUSED: &str = "L-IF-NAME-UNUSED";
 pub const ARITHMETIC_REDUNDANT: &str = "L-ARITHMETIC-REDUNDANT";
+pub const BOOL_FALSE_PROP: &str = "L-BOOL-FALSE-PROP";
 
 /// Every lint.
 pub const LINTS: &[Lint] = &[
@@ -745,6 +746,21 @@ pub const LINTS: &[Lint] = &[
               left empty, leaving `arithmetic`",
     },
     Lint {
+        name: "bool-false-prop",
+        code: BOOL_FALSE_PROP,
+        level: Level::Hint,
+        class: FixClass::ProvedEqual,
+        looks: "theorems' statements",
+        fix: Some("Write `Void` for `False`, `Unit` for `True`"),
+        doc: "the `Bool` constructor `False` (or `True`) written where a proposition is \
+              expected, as in `theorem t (n: Nat) (h: n < 0): False` or `p → False`: the \
+              checker reads it as `False = True` (or `True = True`), which is not the empty \
+              proposition `Void` (or the trivial one, `Unit`). Not a side of an `=`, nor a \
+              `Bool` position, nor a definition (a `Prop`-valued definition's `True` and \
+              `False` arms are an idiom its proofs compute through). The fix writes `Void` or `Unit`; the statement's term changes, so it applies only \
+              when asked for by name, and only where the check afterwards is clean",
+    },
+    Lint {
         name: "decreasing-redundant",
         code: DECREASING_REDUNDANT,
         level: Level::Hint,
@@ -1055,6 +1071,9 @@ pub(crate) struct LintFacts {
     /// The binders (their names' spans) of an `if h:` that nothing needs
     /// ([`crate::lint_if_name`]).
     if_name_unused: stitchwort_core::collections::HashSet<Span>,
+    /// The `False` and `True` constructors (the variable's span) the checker
+    /// read as a proposition, `False = True`.
+    bool_literal_props: stitchwort_core::collections::HashSet<Span>,
     /// The proofs written as `[decreasing := proof]` that `auto` finds too
     /// ([`crate::decreasing::note_given_proof`]).
     decreasing_redundant: stitchwort_core::collections::HashSet<Span>,
@@ -1097,6 +1116,7 @@ enum Noted {
     ProofComposition(Span),
     DecreasingRedundant(Span),
     IfNameUnused(Span),
+    BoolLiteralProp(Span),
     ArithmeticItem(Span, Option<bool>),
     NatDefaultedGroup(Span),
     NumeralWraps(Span, Option<BigUint>),
@@ -1147,6 +1167,9 @@ impl LintFacts {
                 }
                 Noted::IfNameUnused(s) => {
                     self.if_name_unused.remove(&s);
+                }
+                Noted::BoolLiteralProp(s) => {
+                    self.bool_literal_props.remove(&s);
                 }
                 Noted::ArithmeticItem(s, old) => restore_entry(&mut self.arithmetic_items, s, old),
                 Noted::NatDefaultedGroup(s) => {
@@ -1553,6 +1576,19 @@ impl Elaborator {
                 &mut facts.log,
                 binder,
                 Noted::IfNameUnused,
+            );
+        }
+    }
+
+    /// The `Bool` constructor written at `at` was read as a proposition.
+    pub(crate) fn note_lint_bool_literal_prop(&self, at: Span) {
+        if self.recording_facts() {
+            let facts = &mut self.goals.borrow_mut().lint_facts;
+            LintFacts::add(
+                &mut facts.bool_literal_props,
+                &mut facts.log,
+                at,
+                Noted::BoolLiteralProp,
             );
         }
     }
@@ -2188,8 +2224,24 @@ impl Elaborator {
         )
     }
 
-    /// The membership lints in a declaration's statement, which the other
-    /// lints don't read.
+    /// `L-BOOL-FALSE-PROP` on `expr`, a `False` or `True` the checker read as
+    /// a proposition.
+    fn bool_literal_prop_at(&self, expr: &Expr) -> Option<Diagnostic> {
+        let Expr::Var(n) = expr else {
+            return None;
+        };
+        let noted = self
+            .goals
+            .borrow()
+            .lint_facts
+            .bool_literal_props
+            .contains(&n.span);
+        (noted && matches!(&*n.text, "False" | "True"))
+            .then(|| bool_false_prop_diagnostic(&n.text, n.span))
+    }
+
+    /// The membership and `False`-as-proposition lints in a declaration's
+    /// statement, which the other lints don't read.
     fn signature_membership(
         &self,
         site: &Site,
@@ -2214,6 +2266,11 @@ impl Elaborator {
                 chained.insert(&**cod as *const Expr);
             }
             found.extend(self.subset_lint_at(expr, &chained));
+            // A theorem's statement only: in a `Prop`-valued definition a
+            // `Bool` literal is an idiom its proofs compute through.
+            if site.theorem {
+                found.extend(self.bool_literal_prop_at(expr));
+            }
             children.clear();
             sub_expressions(expr, &mut children);
             stack.extend(children.iter().copied());
@@ -5288,6 +5345,27 @@ fn if_name_unused_diagnostic(name: &str, arithmetic: bool, span: Span) -> Diagno
              `auto` unnamed; the quick fix drops `{name}:`"
         ))
     }
+}
+
+fn bool_false_prop_diagnostic(name: &str, span: Span) -> Diagnostic {
+    let (prop, what) = if name == "False" {
+        ("Void", "the empty proposition")
+    } else {
+        ("Unit", "the trivially true proposition")
+    };
+    Diagnostic::hint(
+        BOOL_FALSE_PROP,
+        format!("`{name}` here is the `Bool`, read as `{name} = True`: write `{prop}`"),
+    )
+    .with_label(
+        span,
+        format!("a proposition is expected, so this is `{name} = True`"),
+    )
+    .with_note(format!(
+        "`{prop}` is {what}. The quick fix writes it; the statement's term changes, so `stitchwort \
+         lint --fix=bool-false-prop` applies it, and only where the check afterwards is clean. \
+         Allow it with `@[allow \"bool-false-prop\"]` where the `Bool` is meant"
+    ))
 }
 
 fn lambda_brackets_diagnostic(span: Span) -> Diagnostic {

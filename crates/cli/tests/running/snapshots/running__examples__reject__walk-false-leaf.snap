@@ -2,6 +2,15 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
+[L-BOOL-FALSE-PROP] Hint: `True` here is the `Bool`, read as `True = True`: write `Unit`
+    ╭─[ reject/walk-false-leaf.sw:10:87 ]
+    │
+ 10 │ theorem givesLook: Parse.Gives Parse.Invariant.any (() => look()) ((v: Option Nat) => True) :=
+    │                                                                                       ──┬─  
+    │                                                                                         ╰─── a proposition is expected, so this is `True = True`
+    │ 
+    │ Note: `Unit` is the trivially true proposition. The quick fix writes it; the statement's term changes, so `stitchwort lint --fix=bool-false-prop` applies it, and only where the check afterwards is clean. Allow it with `@[allow "bool-false-prop"]` where the `Bool` is meant
+────╯
 [E-WALK] Error: the walk stops: a goal is left that the closers don't prove
     ╭─[ reject/walk-false-leaf.sw:18:3 ]
     │

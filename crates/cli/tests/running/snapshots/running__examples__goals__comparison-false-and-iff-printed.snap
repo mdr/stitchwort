@@ -22,6 +22,15 @@ expression: output
     │                  h: (a ≤ b) = False
     │                  ⊢ a = a
 ────╯
+[L-BOOL-FALSE-PROP] Hint: `False` here is the `Bool`, read as `False = True`: write `Void`
+    ╭─[ goals/comparison-false-and-iff-printed.sw:12:35 ]
+    │
+ 12 │ theorem iffFalse ∀ (a: Bool): a ↔ False := ?
+    │                                   ──┬──  
+    │                                     ╰──── a proposition is expected, so this is `False = True`
+    │ 
+    │ Note: `Void` is the empty proposition. The quick fix writes it; the statement's term changes, so `stitchwort lint --fix=bool-false-prop` applies it, and only where the check afterwards is clean. Allow it with `@[allow "bool-false-prop"]` where the `Bool` is meant
+────╯
 [GOAL] Goal: in `iffFalse`
     ╭─[ goals/comparison-false-and-iff-printed.sw:12:44 ]
     │

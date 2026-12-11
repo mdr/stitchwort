@@ -990,6 +990,7 @@ theorem Doc.Proofs.toldTuckedCloser: (Concat [Chunk "a" 1, LineSuffix "-- c", Cl
 
 --| Every printing of `f`, a line break, a blank line and `x` reads as
 --| `told` says, at any width.
+@[allow "bool-false-prop"] -- its callers pass `byComputing` proofs of the `True` post, which `Unit` would not take (SW-3259)
 theorem Doc.Proofs.printToldExample ∀ (width: Nat):
     ∃ (place: Place) => ∃ (laid: List Event) => True
       ∧ ReadsAs [Said "f" True False, Gap, Said "x" True False] laid
