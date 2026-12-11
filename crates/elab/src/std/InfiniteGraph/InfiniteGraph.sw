@@ -347,40 +347,41 @@ def InfiniteGraph.WithinResult [auto ord: Ord v] (graph: InfiniteGraph v) (sourc
 theorem InfiniteGraph.breadthFromCorrect ∀ [auto ord: Ord v] (graph: InfiniteGraph v) (sources: List v)
     (reach: v → Nat → Prop)
     (edgesReach: ∀ (vertex: v) (count: Nat) => reach vertex count
-      → ∀ (next: v) (weight: Nat) => (next, weight) ∈ graph.edges vertex → reach next (count + 1)):
-    ∀ (depth: Nat) (settled: Map v Nat) (frontier: List v) (steps: Nat) => Graph.LevelState graph.edges sources reach
-        depth settled frontier
-      → InfiniteGraph.WithinResult graph sources reach (depth + steps) (graph.breadthFrom depth settled frontier steps)
-  | depth, settled, [], steps, invariant =>
-    let (Both settledReach (Both atFrontier (Both closedBelow sourcesBound))) := invariant
-    Both
-      (vertex count got =>
-        let (Both reached below) := settledReach vertex count got
-        Both reached (arithmetic))
-      (Both sourcesBound (vertex count got short next weight edge =>
-        if lower: count < depth then closedBelow vertex count got lower next weight edge
-        else
-          let atDepth: count = depth := arithmetic [(settledReach vertex count got).right]
-          Void.impossible ((atFrontier vertex).backward (rewrite <- atDepth then got))))
-  | depth, settled, [first, ..rest], 0, invariant =>
-    let (Both settledReach (Both atFrontier (Both closedBelow sourcesBound))) := invariant
-    Both
-      (vertex count got =>
-        let (Both reached below) := settledReach vertex count got
-        Both reached (arithmetic))
-      (Both sourcesBound (vertex count got short => closedBelow vertex count got (arithmetic)))
-  | depth, settled, [first, ..rest], Succ fewer, invariant =>
-    let visited := Graph.visitLevel graph.edges (depth + 1) [first, ..rest] settled
-    let kept :=
-      Graph.levelKeeps graph.edges sources reach edgesReach depth settled
-        [first, ..rest]
-        visited.fst
-        visited.snd
-        byComputing
-        invariant
-    let result :=
-      InfiniteGraph.breadthFromCorrect graph sources reach edgesReach (depth + 1) visited.fst visited.snd fewer kept
-    rewrite (arithmetic: depth + Succ fewer = depth + 1 + fewer) then result
+      → ∀ (next: v) (weight: Nat) => (next, weight) ∈ graph.edges vertex → reach next (count + 1)) (depth: Nat)
+    (settled: Map v Nat) (frontier: List v) (steps: Nat)
+    (invariant: Graph.LevelState graph.edges sources reach depth settled frontier):
+    InfiniteGraph.WithinResult graph sources reach (depth + steps) (graph.breadthFrom depth settled frontier steps) :=
+  match frontier, steps with
+    | [], steps =>
+      let (Both settledReach (Both atFrontier (Both closedBelow sourcesBound))) := invariant
+      Both
+        (vertex count got =>
+          let (Both reached below) := settledReach vertex count got
+          Both reached (arithmetic))
+        (Both sourcesBound (vertex count got short next weight edge =>
+          if lower: count < depth then closedBelow vertex count got lower next weight edge
+          else
+            let atDepth: count = depth := arithmetic [(settledReach vertex count got).right]
+            Void.impossible ((atFrontier vertex).backward (rewrite <- atDepth then got))))
+    | [first, ..rest], 0 =>
+      let (Both settledReach (Both atFrontier (Both closedBelow sourcesBound))) := invariant
+      Both
+        (vertex count got =>
+          let (Both reached below) := settledReach vertex count got
+          Both reached (arithmetic))
+        (Both sourcesBound (vertex count got short => closedBelow vertex count got (arithmetic)))
+    | [first, ..rest], Succ fewer =>
+      let visited := Graph.visitLevel graph.edges (depth + 1) [first, ..rest] settled
+      let kept :=
+        Graph.levelKeeps graph.edges sources reach edgesReach depth settled
+          [first, ..rest]
+          visited.fst
+          visited.snd
+          byComputing
+          invariant
+      let result :=
+        InfiniteGraph.breadthFromCorrect graph sources reach edgesReach (depth + 1) visited.fst visited.snd fewer kept
+      rewrite (arithmetic: depth + Succ fewer = depth + 1 + fewer) then result
 
 --| Step-limited breadth-first search returns what `WithinResult` says, for
 --| any `reach` that holds at each source for 0 and one more along each edge.

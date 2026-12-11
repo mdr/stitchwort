@@ -155,26 +155,25 @@ def BiMap.insertNew [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (
   m.insertNewFrom key value (m.forward.get key) (m.backward.get value) byComputing byComputing
 
 --| What `insertNewFrom` returning `Some` says: both lookups were empty and the maps are the old ones with the pair inserted.
-theorem BiMap.insertNewFromSome ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k) (value: v):
-    ∀ (a: Option v) (b: Option k) (ek: m.forward.get key = a) (ev: m.backward.get value = b) (result: BiMap k
-        v) => m.insertNewFrom key value a b ek ev = Some result
-      → a = None
-        ∧ b = None
-        ∧ result.forward = m.forward.insert key value
-        ∧ result.backward = m.backward.insert value key
-  | None, None, ek, ev, result, built =>
-    rewrite <- Option.someInjective built then Both byComputing (Both byComputing (Both byComputing byComputing))
-  | None, Some x, ek, ev, result, built => Void.impossible (Option.noneNotSome result built)
-  | Some x, _, ek, ev, result, built => Void.impossible (Option.noneNotSome result built)
+theorem BiMap.insertNewFromSome ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k) (value: v)
+    (a: Option v) (b: Option k)
+    (ek: m.forward.get key = a)
+    (ev: m.backward.get value = b) (result: BiMap k v)
+    (built: m.insertNewFrom key value a b ek ev = Some result):
+    a = None ∧ b = None ∧ result.forward = m.forward.insert key value ∧ result.backward = m.backward.insert value key :=
+  match a, b with
+    | None, None =>
+      rewrite <- Option.someInjective built then Both byComputing (Both byComputing (Both byComputing byComputing))
 
 --| `insertNewFrom` returns `Some` when both lookups were empty.
-theorem BiMap.insertNewFromFresh ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k) (value: v):
-    ∀ (a: Option v) (b: Option k) (ek: m.forward.get key = a) (ev: m.backward.get value = b) => a = None
-      → b = None
-      → (m.insertNewFrom key value a b ek ev).isSome = True
-  | None, None, ek, ev, ka, kb => byComputing
-  | None, Some x, ek, ev, ka, kb => Void.impossible (Option.noneNotSome x kb.flipped)
-  | Some x, _, ek, ev, ka, kb => Void.impossible (Option.noneNotSome x ka.flipped)
+theorem BiMap.insertNewFromFresh ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k) (value: v)
+    (a: Option v) (b: Option k)
+    (ek: m.forward.get key = a)
+    (ev: m.backward.get value = b)
+    (ka: a = None)
+    (kb: b = None):
+    (m.insertNewFrom key value a b ek ev).isSome = True :=
+  match a, b with | None, None => byComputing
 
 --| Whether `key` is bound ([`BiMap.containsReads`]). O(log n).
 def BiMap.contains [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k): Bool := key ∈ m.forward
@@ -573,13 +572,15 @@ def BiMap.remove [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key
   m.removeFrom key (m.forward.get key) byComputing
 
 --| `removeFrom` either found nothing and changed nothing, or took the key and its value out of the two maps.
-theorem BiMap.removeFromCases ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k):
-    ∀ (a: Option v) (e: m.forward.get key = a) => (a = None ∧ m.removeFrom key a e = m)
+theorem BiMap.removeFromCases ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k) (a: Option v)
+    (e: m.forward.get key = a):
+    (a = None ∧ m.removeFrom key a e = m)
       ∨ (∃ (value: v) => a = Some value
         ∧ (m.removeFrom key a e).forward = m.forward.remove key
-        ∧ (m.removeFrom key a e).backward = m.backward.remove value)
-  | None, e => Inl (Both byComputing byComputing)
-  | Some value, e => Inr (Witness value (Both byComputing (Both byComputing byComputing)))
+        ∧ (m.removeFrom key a e).backward = m.backward.remove value) :=
+  match a with
+    | None => Inl (Both byComputing byComputing)
+    | Some value => Inr (Witness value (Both byComputing (Both byComputing byComputing)))
 
 --| `remove` either found nothing and changed nothing, or took the key and its value out of the two maps.
 theorem BiMap.removeCases ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k):
@@ -608,14 +609,16 @@ theorem BiMap.getRemoveOther ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m:
         Map.getRemoveOther m.forward key other ne
 
 --| `keyOfRemove`, after the lookup of the removed key.
-theorem BiMap.keyOfRemoveFrom ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k) (value: v):
-    ∀ (a: Option v) (e: m.forward.get key = a) => (m.removeFrom key a e).keyOf value
-      = (if a = Some value then None else m.keyOf value)
-  | None, e => byComputing
-  | Some old, e =>
-    match same: old == value with
-      | True => rewrite <- DecEq.sound same then Map.getRemove m.backward old
-      | False => Map.getRemoveOther m.backward old value (e => DecEq.soundFalse old value same e.flipped)
+theorem BiMap.keyOfRemoveFrom ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k)
+    (value: v) (a: Option v)
+    (e: m.forward.get key = a):
+    (m.removeFrom key a e).keyOf value = (if a = Some value then None else m.keyOf value) :=
+  match a with
+    | None => byComputing
+    | Some old =>
+      match same: old == value with
+        | True => rewrite <- DecEq.sound same then Map.getRemove m.backward old
+        | False => Map.getRemoveOther m.backward old value (e => DecEq.soundFalse old value same e.flipped)
 
 --| Removing `key` takes away the value it was bound to, and no other value's key.
 theorem BiMap.keyOfRemove ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k) (value: v):
@@ -659,11 +662,11 @@ def List.toBiMap [auto ordKey: Ord k] [auto ordValue: Ord v] (pairs: List (k, v)
   BiMap.fromList pairs
 
 --| `insertAll` after the first `insertNew`: that one gave `Some`, and the rest were added to its result.
-theorem BiMap.insertAllAfter ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (rest: List (k, v)) (r: BiMap k v):
-    ∀ (o: Option (BiMap k v)) => o.flatMap (next => BiMap.insertAll next rest) = Some r
-      → ∃ (next: BiMap k v) => o = Some next ∧ BiMap.insertAll next rest = Some r
-  | None, built => Void.impossible (Option.noneNotSome r built)
-  | Some next, built => Witness next (Both byComputing built)
+theorem BiMap.insertAllAfter ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (rest: List (k, v))
+    (r: BiMap k v) (o: Option (BiMap k v))
+    (built: o.flatMap (next => BiMap.insertAll next rest) = Some r):
+    ∃ (next: BiMap k v) => o = Some next ∧ BiMap.insertAll next rest = Some r :=
+  match o with | Some next => Witness next (Both byComputing built)
 
 --| What `insertAll` needs of `m` and the pairs: keys and values each without repeats and not yet in `m`.
 def BiMap.Fits [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (pairs: List (k, v)): Prop :=
@@ -716,28 +719,32 @@ theorem BiMap.fitsRest ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m next: 
             fv y (Inr inRest)))
 
 --| `insertAll` succeeding means the pairs fit.
-theorem BiMap.insertAllFits ∀ [auto ordKey: Ord k] [auto ordValue: Ord v]:
-    ∀ (pairs: List (k, v)) (m r: BiMap k v) (built: BiMap.insertAll m pairs = Some r) => BiMap.Fits m pairs
-  | [], m, r, built => Both (Both Trivial (x mem => mem.impossible)) (Both Trivial (y mem => mem.impossible))
-  | [(key, value), ..rest], m, r, built =>
-    match BiMap.insertAllAfter rest r (m.insertNew key value) built with
-      | Witness next (Both inserted built2) =>
-        BiMap.fitsStep m next key value rest inserted (BiMap.insertAllFits rest next r built2)
+theorem BiMap.insertAllFits ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (pairs: List (k, v)) (m r: BiMap k v)
+    (built: BiMap.insertAll m pairs = Some r):
+    BiMap.Fits m pairs :=
+  match pairs with
+    | [] => Both (Both Trivial (x mem => mem.impossible)) (Both Trivial (y mem => mem.impossible))
+    | [(key, value), ..rest] =>
+      match BiMap.insertAllAfter rest r (m.insertNew key value) built with
+        | Witness next (Both inserted built2) =>
+          BiMap.fitsStep m next key value rest inserted (BiMap.insertAllFits rest next r built2)
 
 --| Pairs that fit are all added.
-theorem BiMap.insertAllSome ∀ [auto ordKey: Ord k] [auto ordValue: Ord v]:
-    ∀ (pairs: List (k, v)) (m: BiMap k v) (fits: BiMap.Fits m pairs) => (BiMap.insertAll m pairs).isSome = True
-  | [], m, fits => byComputing
-  | [(key, value), ..rest], m, fits =>
-    match fits with
-      | Both (Both (Both notKey dk) fk) (Both (Both notValue dv) fv) =>
-        let fresh: (m.insertNew key value).isSome = True :=
-          BiMap.insertNewFresh m key value
-            (BiMap.containsFalseOfNone m key (fk key (Inl byComputing)))
-            (BiMap.containsValueFalseOfNone m value (fv value (Inl byComputing)))
-        match (Option.isSomeReads (m.insertNew key value)).forward fresh with
-          | Witness next inserted =>
-            rewrite inserted then BiMap.insertAllSome rest next (BiMap.fitsRest m next key value rest inserted fits)
+theorem BiMap.insertAllSome ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (pairs: List (k, v)) (m: BiMap k v)
+    (fits: BiMap.Fits m pairs):
+    (BiMap.insertAll m pairs).isSome = True :=
+  match pairs with
+    | [] => byComputing
+    | [(key, value), ..rest] =>
+      match fits with
+        | Both (Both (Both notKey dk) fk) (Both (Both notValue dv) fv) =>
+          let fresh: (m.insertNew key value).isSome = True :=
+            BiMap.insertNewFresh m key value
+              (BiMap.containsFalseOfNone m key (fk key (Inl byComputing)))
+              (BiMap.containsValueFalseOfNone m value (fv value (Inl byComputing)))
+          match (Option.isSomeReads (m.insertNew key value)).forward fresh with
+            | Witness next inserted =>
+              rewrite inserted then BiMap.insertAllSome rest next (BiMap.fitsRest m next key value rest inserted fits)
 
 --| After a successful `insertNew`, a key has a value if it did, or if it is the new pair's.
 theorem BiMap.insertNewGet ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m next: BiMap k v) (key: k) (value: v)
@@ -772,50 +779,54 @@ theorem BiMap.insertNewGet ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m ne
         }
 
 --| `insertAll` binds what `m` bound and what the pairs give.
-theorem BiMap.insertAllGet ∀ [auto ordKey: Ord k] [auto ordValue: Ord v]:
-    ∀ (pairs: List (k, v)) (m r: BiMap k v) (built: BiMap.insertAll m pairs = Some r) (a: k) (b: v) => r.get a = Some b
-      ↔ (m.get a = Some b ∨ (a, b) ∈ pairs)
-  | [], m, r, built, a, b =>
-    rewrite <- Option.someInjective built then
-      {
-        forward = h => Inl h,
-        backward = found =>
-          match found with
-            | Inl c => c
-            | Inr mem => mem.impossible
-      }
-  | [(key, value), ..rest], m, r, built, a, b =>
-    match BiMap.insertAllAfter rest r (m.insertNew key value) built with
-      | Witness next (Both inserted built2) =>
-        let ih := BiMap.insertAllGet rest next r built2 a b
-        let step := BiMap.insertNewGet m next key value inserted a b
+theorem BiMap.insertAllGet ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (pairs: List (k, v)) (m r: BiMap k v)
+    (built: BiMap.insertAll m pairs = Some r)
+    (a: k) (b: v):
+    r.get a = Some b ↔ (m.get a = Some b ∨ (a, b) ∈ pairs) :=
+  match pairs with
+    | [] =>
+      rewrite <- Option.someInjective built then
         {
-          forward = h =>
-            match ih.forward h with
-              | Inl atNext =>
-                match step.forward atNext with
-                  | Inl c => Inl c
-                  | Inr (Both ea eb) => Inr (Inl (rewrite ea, eb))
-              | Inr inRest => Inr (Inr inRest),
+          forward = h => Inl h,
           backward = found =>
             match found with
-              | Inl c => ih.backward (Inl (step.backward (Inl c)))
-              | Inr (Inl head) =>
-                ih.backward
-                  (Inl
-                    (step.backward
-                      (Inr (Both (Eq.flipped (Eq.cong Pair.fst head)) (Eq.flipped (Eq.cong Pair.snd head))))))
-              | Inr (Inr inRest) => ih.backward (Inr inRest)
+              | Inl c => c
+              | Inr mem => mem.impossible
         }
+    | [(key, value), ..rest] =>
+      match BiMap.insertAllAfter rest r (m.insertNew key value) built with
+        | Witness next (Both inserted built2) =>
+          let ih := BiMap.insertAllGet rest next r built2 a b
+          let step := BiMap.insertNewGet m next key value inserted a b
+          {
+            forward = h =>
+              match ih.forward h with
+                | Inl atNext =>
+                  match step.forward atNext with
+                    | Inl c => Inl c
+                    | Inr (Both ea eb) => Inr (Inl (rewrite ea, eb))
+                | Inr inRest => Inr (Inr inRest),
+            backward = found =>
+              match found with
+                | Inl c => ih.backward (Inl (step.backward (Inl c)))
+                | Inr (Inl head) =>
+                  ih.backward
+                    (Inl
+                      (step.backward
+                        (Inr (Both (Eq.flipped (Eq.cong Pair.fst head)) (Eq.flipped (Eq.cong Pair.snd head))))))
+                | Inr (Inr inRest) => ih.backward (Inr inRest)
+          }
 
 --| `insertAll` adds as many pairs as the list has.
-theorem BiMap.insertAllSize ∀ [auto ordKey: Ord k] [auto ordValue: Ord v]:
-    ∀ (pairs: List (k, v)) (m r: BiMap k v) (built: BiMap.insertAll m pairs = Some r) => r.size = m.size + pairs.length
-  | [], m, r, built => rewrite <- Option.someInjective built then arithmetic
-  | [(key, value), ..rest], m, r, built =>
-    match BiMap.insertAllAfter rest r (m.insertNew key value) built with
-      | Witness next (Both inserted built2) =>
-        arithmetic [BiMap.insertAllSize rest next r built2, BiMap.sizeInsertNew m key value next inserted]
+theorem BiMap.insertAllSize ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (pairs: List (k, v)) (m r: BiMap k v)
+    (built: BiMap.insertAll m pairs = Some r):
+    r.size = m.size + pairs.length :=
+  match pairs with
+    | [] => rewrite <- Option.someInjective built then arithmetic
+    | [(key, value), ..rest] =>
+      match BiMap.insertAllAfter rest r (m.insertNew key value) built with
+        | Witness next (Both inserted built2) =>
+          arithmetic [BiMap.insertAllSize rest next r built2, BiMap.sizeInsertNew m key value next inserted]
 
 --| `fromList` refuses exactly when the keys or the values have a repeat.
 theorem BiMap.fromListNone ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (pairs: List (k, v)):
