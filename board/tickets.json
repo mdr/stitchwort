@@ -53467,15 +53467,15 @@
     {
       "id": 6595,
       "title": "stitchwort run --profile profiles native code by default: build to a temporary executable, sample it (as task profile:native does), print the by-definition self/inclusive table dev/profile_top.py prints, with --profile-top; --machine --profile gives today's bytecode-machine profile; update --help, guide ch. 11, docs/profiling",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-6595",
       "labels": [
         "kind:feature",
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "Matt's decision, relayed by the AoC 2018 session 11 Dec 2026 after profiling aoc 2026 Day09 natively by hand (build --native, samply record, dev/profile_top.py).",
+      "body": "Matt's decision, relayed by the AoC 2018 session 11 Dec 2026 after profiling aoc 2026 Day09 natively by hand (build --native, samply record, dev/profile_top.py).\n\nLane started 22:36 11 Dec on Opus. Expected: 60 min.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
