@@ -51595,17 +51595,17 @@
     {
       "id": 6494,
       "title": "Hints quoting real code, part 2: L-TO-SET, L-IS-EMPTY, L-OPTION-MAP, L-OR-FAIL, L-BOOL-COMPARE and L-RANGE still print templates; their fix code in fixes.rs already builds the real edit text, so extend SW-6447's quote_hints pass to them; also check the editor (LSP, live.rs) and cached-replay paths show quoted hints, since quote_hints runs only in Driver::statement_style (SW-6447 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-6494",
       "labels": [
         "kind:feature",
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "11 Dec 00:27: overnight Sonnet lane (est. 40 min).",
       "created": "2026-12-10",
-      "updated": "2026-12-10",
+      "updated": "2026-12-11",
       "commits": []
     },
     {
