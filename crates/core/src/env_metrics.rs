@@ -2,9 +2,12 @@
 //! evaluator extends one by a value, and how often the environment being
 //! extended has no other holder, so that it could have grown in place
 //! (docs/proposals/cheaper-values.md, step 0). The timings report
-//! (`STITCHWORT_TIMINGS`, `check --timings`) prints them. Counted over the
-//! whole process, every thread together; nothing reads them but the report.
+//! (`STITCHWORT_TIMINGS`, `check --timings`) prints them, counted over the
+//! whole process, every thread together. [`values_copied`] is the one
+//! reading that is per thread, so tests sharing a process don't see each
+//! other's copying.
 
+use std::cell::Cell;
 use std::fmt::Write;
 use std::sync::atomic::{AtomicU8, AtomicU64, Ordering::Relaxed};
 
@@ -18,6 +21,11 @@ static UNSHARED: [AtomicU64; BUCKETS] = [const { AtomicU64::new(0) }; BUCKETS];
 /// The values copied into new environments: the sum of the lengths
 /// extended.
 static COPIED: AtomicU64 = AtomicU64::new(0);
+
+thread_local! {
+    /// [`COPIED`] for this thread alone.
+    static COPIED_HERE: Cell<u64> = const { Cell::new(0) };
+}
 
 /// 0 before the variable is read, then 1 for off and 2 for on: one relaxed
 /// load on the evaluator's path when off.
@@ -38,13 +46,13 @@ pub fn turn_on() {
     STATE.store(2, Relaxed);
 }
 
-/// The values copied into new environments so far, while the counters were
-/// on: a measure of the evaluator's copying that, unlike time, is the same
+/// The values this thread has copied into new environments so far, while the
+/// counters were on: a measure of the evaluator's copying that, unlike time, is the same
 /// on every run. Extending an environment of `n` values copies `n`, so
 /// opening a chain of `n` binders one closure at a time copies about
 /// `n²/2`.
 pub fn values_copied() -> u64 {
-    COPIED.load(Relaxed)
+    COPIED_HERE.with(Cell::get)
 }
 
 #[cold]
@@ -83,6 +91,7 @@ pub fn record(len: usize, unshared: bool) {
     let b = bucket(len);
     EXTENDED[b].fetch_add(1, Relaxed);
     COPIED.fetch_add(len as u64, Relaxed);
+    COPIED_HERE.with(|c| c.set(c.get() + len as u64));
     if unshared {
         UNSHARED[b].fetch_add(1, Relaxed);
     }
@@ -142,6 +151,16 @@ pub fn report() -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn values_copied_counts_this_thread_only() {
+        turn_on();
+        let before = values_copied();
+        record(5, false);
+        std::thread::spawn(|| record(100, false)).join().unwrap();
+        assert_eq!(values_copied() - before, 5);
+        assert!(COPIED.load(Relaxed) >= 105);
+    }
 
     #[test]
     fn lengths_fall_in_their_buckets() {
