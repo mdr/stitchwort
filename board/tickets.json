@@ -1,5 +1,5 @@
 {
-  "next": 6567,
+  "next": 6568,
   "tickets": [
     {
       "id": 47,
@@ -52939,7 +52939,7 @@
     {
       "id": 6565,
       "title": "Std: Map.sumBy (f: K → V → Nat… summing f key value over the entries, like List.sumBy / Set.sumBy), with API doc, a test, and a lemma tying it to toList.sumBy; first user aoc 2026 Day09 (known.sumBy (position shape => …)); then SW-6564's hint suggests it for map.toList.sumBy and map.toList.map … |> .sum",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-6565",
       "labels": [
@@ -52947,10 +52947,12 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Requested 11 Dec 2026 by Matt through the AoC 2018 session.\n\nLane started 19:06 11 Dec on Sonnet. Expected: 30 min.",
+      "body": "Requested 11 Dec 2026 by Matt through the AoC 2018 session.\n\nLane started 19:06 11 Dec on Sonnet. Expected: 30 min.\n\nMerged 11 Dec: def Map.sumBy (m) (f: k → v → Nat): Nat := foldLeft; Map.sumByToList (= toList.sumBy over entries) via a helper Map.Spec.foldLeftSumBy; test 'map: sumBy'. Day09's form known.sumBy (position shape => …) checked in a scratch project. Model result: Sonnet, worked, 5 min (est. 30).",
       "created": "2026-12-11",
       "updated": "2026-12-11",
-      "commits": []
+      "commits": [
+        "594620add"
+      ]
     },
     {
       "id": 6566,
@@ -52964,6 +52966,22 @@
       ],
       "epic": "diagnostics",
       "body": "Found 11 Dec 2026 via SW-6565's report. Ring.sw import restored by the orchestrator (5/5 Ring tests pass).",
+      "created": "2026-12-11",
+      "updated": "2026-12-11",
+      "commits": []
+    },
+    {
+      "id": 6567,
+      "title": "E-DUPLICATE against itself: a local def inside a _ match arm that the elaborator checks in several cases ('this arm is checked in 3 cases') is reported as already defined; the arm is written once, so its def should be defined once or shared by the copies. Repro from aoc 2026 Day09: match board.grid.at position with | Some (Trace shape) => … | _ => def fits (shape: Shape): Bool := …; Shape.all.filter fits |> .toSet (Tile = Obstruction | Damaged | Trace shape)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Reported 11 Dec 2026 by the AoC 2018 session; worked around there by hoisting fits.",
       "created": "2026-12-11",
       "updated": "2026-12-11",
       "commits": []
